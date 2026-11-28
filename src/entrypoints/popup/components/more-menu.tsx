@@ -13,6 +13,7 @@ import {
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
@@ -23,7 +24,6 @@ import { cn } from "@/utils/styles/utils"
 import { getReviewUrl } from "@/utils/utils"
 import { useLatestBlogPost } from "./use-latest-blog-post"
 
-const SUPPORT_EMAIL = "contact@readfrog.app"
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
 const GITHUB_REPO_URL = "https://github.com/mengxi-ream/read-frog"
 const WECHAT_QR_URL = `${GITHUB_REPO_URL}/blob/main/assets/wechat-account.jpg`

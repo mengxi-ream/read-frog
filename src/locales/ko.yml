@@ -127,7 +127,7 @@ options:
       description: 문서를 읽고 Read Frog 사용법을 알아보세요
     email:
       title: 이메일 문의
-      description: contact@readfrog.app 으로 팀에 직접 연락하세요
+      description: support@readfrog.app 으로 팀에 직접 연락하세요
     featureRequest:
       title: 기능 제안
       description: 아이디어를 제안하고 다음에 개발할 기능에 투표하세요

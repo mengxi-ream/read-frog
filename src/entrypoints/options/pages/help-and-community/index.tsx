@@ -21,13 +21,13 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/b
 import { env } from "@/env"
 import { useExportDiagnostics } from "@/hooks/use-export-diagnostics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
 
-const SUPPORT_EMAIL = "contact@readfrog.app"
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
 
 /**

@@ -127,7 +127,7 @@ options:
       description: Sənədləri oxuyun və Read Frog genişlənməsindən istifadə etməyi öyrənin
     email:
       title: Bizə e-poçt göndər
-      description: Komanda ilə birbaşa contact@readfrog.app ünvanında əlaqə saxlayın
+      description: Komanda ilə birbaşa support@readfrog.app ünvanında əlaqə saxlayın
     featureRequest:
       title: Funksiya təklif et
       description: Fikir təklif edin və komandanın növbəti işlərinə səs verin
