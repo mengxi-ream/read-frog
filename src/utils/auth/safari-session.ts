@@ -25,6 +25,15 @@ const CHOICE_KEY = "session:safariSessionCookieChoice" as const
 const SEEN_KEY = "session:safariSessionCookiesSeen" as const
 /** When a get-session carrying the session last went out, in milliseconds. */
 const ASKED_KEY = "session:safariSessionAskedAt" as const
+/**
+ * The ids of the stores seen holding a session cookie, each kept until a look
+ * reads it without one. Safari lists only the extension's own store and those
+ * of open tabs, so while no normal window is open, or only private ones are,
+ * the store with the website's session is missing from the list, yet it can
+ * still be read by its id. Ids hold for one run of Safari, as
+ * `storage.session` does.
+ */
+const SESSION_STORES_KEY = "session:safariSessionCookieStores" as const
 
 interface SessionCookieChoice {
   /** The session cookies there were, as `describe` puts them. */
@@ -55,10 +64,13 @@ type SessionCookiesByStore = Map<string, Browser.cookies.Cookie[] | undefined>
  *
  * Each store is read by its id. Asked without one, Safari reads the store of
  * the extension's own pages, which no tab uses, so the website's cookies are
- * never in it. Private windows' stores are left out, as other browsers'
- * backgrounds see only normal windows' cookies. A store that can't be read has
- * no session cookies, and the others are read all the same. Each cookie keeps
- * the id of the store it was read from, so that the cookie is changed there.
+ * never in it. The stores read are the ones Safari lists, save private
+ * windows' stores, as other browsers' backgrounds see only normal windows'
+ * cookies, and the ones remembered as holding a session, which Safari leaves
+ * out of the list while no tab uses them (see `SESSION_STORES_KEY`). A store
+ * that can't be read has no session cookies, and the others are read all the
+ * same. Each cookie keeps the id of the store it was read from, so that the
+ * cookie is changed there.
  *
  * The API names its cookie `<prefix>.session_token`, and staging and preview
  * APIs set their own prefix in place of the default `better-auth`, so any
@@ -72,10 +84,11 @@ async function readSessionCookiesByStore(): Promise<SessionCookiesByStore> {
     const apiHosts = `${api.protocol}//${api.hostname}/*`
     if (!(await browser.permissions.contains({ origins: [apiHosts] }))) return new Map()
     const stores: CookieStore[] = await browser.cookies.getAllCookieStores()
+    const listed = stores.filter((store) => store.incognito !== true).map((store) => store.id)
+    const remembered = (await storage.getItem<string[]>(SESSION_STORES_KEY)) ?? []
     const reads = await Promise.all(
-      stores
-        .filter((store) => store.incognito !== true)
-        .map(async ({ id }): Promise<[string, Browser.cookies.Cookie[] | undefined]> => {
+      [...new Set([...listed, ...remembered])].map(
+        async (id): Promise<[string, Browser.cookies.Cookie[] | undefined]> => {
           try {
             const cookies = await browser.cookies.getAll({ url: env.WXT_API_URL, storeId: id })
             const sessionCookies = cookies
@@ -86,7 +99,8 @@ async function readSessionCookiesByStore(): Promise<SessionCookiesByStore> {
             log.warn("Could not read a cookie store", { store: id, error })
             return [id, undefined]
           }
-        }),
+        },
+      ),
     )
     return new Map(reads)
   } catch (error) {
@@ -362,8 +376,25 @@ const sessionChangeListeners: Array<() => void> = []
 let checking: Promise<void> | null = null
 let checkAgain = false
 
+/**
+ * Remembers the stores this look saw holding a session cookie, and forgets
+ * those it read without one: see `SESSION_STORES_KEY`. A store it couldn't
+ * read stays as it was.
+ */
+async function rememberSessionStores(byStore: SessionCookiesByStore) {
+  const remembered = (await storage.getItem<string[]>(SESSION_STORES_KEY)) ?? []
+  const holding = new Set(remembered)
+  for (const [id, cookies] of byStore) {
+    if (cookies?.length) holding.add(id)
+    else if (cookies) holding.delete(id)
+  }
+  const ids = [...holding]
+  if (ids.join("\n") !== remembered.join("\n")) await storage.setItem(SESSION_STORES_KEY, ids)
+}
+
 async function compareWithLastSeen() {
   const byStore = await readSessionCookiesByStore()
+  await rememberSessionStores(byStore)
   const seen = await describe([...byStore.values()].flatMap((cookies) => cookies ?? []))
   const lastSeen = await storage.getItem<string>(SEEN_KEY)
   if (seen === lastSeen) return

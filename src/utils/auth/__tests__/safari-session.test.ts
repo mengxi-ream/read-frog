@@ -947,6 +947,58 @@ describe("onSessionCookiesChange", () => {
     expect(another).toHaveBeenCalledOnce()
   })
 
+  it("keeps reading the session's store once no tab uses it and Safari stops listing it", async () => {
+    const cookie = sessionCookie()
+    const w = newWorld({ jar: [cookie] })
+    const { changed, report, fetchWithSessionToken, mocks } = await watch(w)
+
+    // Only a private window open: Safari lists the extension's own store and
+    // the private window's, yet the tabs' store can still be read by its id.
+    w.stores = [w.stores[0]!, { id: "ephemeral-3", tabIds: [3], incognito: true }]
+    mocks.getAll.mockClear()
+    report()
+    await settle()
+    await fetchWithSessionToken(RPC)
+
+    expect(mocks.getAll).toHaveBeenCalledWith({ url: API, storeId: TABS_STORE })
+    expect(changed).not.toHaveBeenCalled()
+    expect(w.requests[0]).toEqual({
+      url: RPC,
+      method: "GET",
+      authorization: `Bearer ${cookie.value}`,
+    })
+
+    // A normal window again.
+    w.stores = newWorld().stores
+    report()
+    await settle()
+    expect(changed).not.toHaveBeenCalled()
+  })
+
+  it("reads a store Safari doesn't list until a look reads it without a session", async () => {
+    const w = newWorld({ jar: [sessionCookie()] })
+    const { report, mocks } = await watch(w)
+    w.stores = [w.stores[0]!]
+    /** Whether a look reads the tabs' store. */
+    async function looksInTabsStore() {
+      mocks.getAll.mockClear()
+      report()
+      await settle()
+      return mocks.getAll.mock.calls.some(([details]) => details.storeId === TABS_STORE)
+    }
+
+    // A store a look couldn't read may hold the session yet.
+    w.unreadable.add(TABS_STORE)
+    expect(await looksInTabsStore()).toBe(true)
+    w.unreadable.delete(TABS_STORE)
+    expect(await looksInTabsStore()).toBe(true)
+
+    // Signed out from the extension, or the session ran out.
+    w.jar = []
+    expect(await looksInTabsStore()).toBe(true)
+    expect(await looksInTabsStore()).toBe(false)
+  })
+
   it("logs how many session cookies each store holds at the first look and at each change, and only then", async () => {
     const w = newWorld({ jar: [sessionCookie()] })
     const { report, logs, fetchWithSessionToken } = await watch(w)
