@@ -127,7 +127,7 @@ options:
       description: Прочитайте документацию и узнайте, как пользоваться Read Frog
     email:
       title: Написать нам
-      description: Свяжитесь с командой напрямую по адресу contact@readfrog.app
+      description: Свяжитесь с командой напрямую по адресу support@readfrog.app
     featureRequest:
       title: Предложить функцию
       description: Предложите идею и голосуйте за то, что команда сделает дальше

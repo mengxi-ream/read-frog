@@ -127,7 +127,7 @@ options:
       description: Belgeleri okuyun ve Read Frog'u nasıl kullanacağınızı öğrenin
     email:
       title: Bize e-posta gönderin
-      description: Ekibe doğrudan contact@readfrog.app adresinden ulaşın
+      description: Ekibe doğrudan support@readfrog.app adresinden ulaşın
     featureRequest:
       title: Özellik önerisi
       description: Bir fikir önerin ve ekibin sırada ne geliştireceğini oylayın

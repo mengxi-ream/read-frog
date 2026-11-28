@@ -127,7 +127,7 @@ options:
       description: Read the docs and learn how to use Read Frog
     email:
       title: Email us
-      description: Reach the team directly at contact@readfrog.app
+      description: Reach the team directly at support@readfrog.app
     featureRequest:
       title: Feature request
       description: Suggest an idea and vote on what the team builds next

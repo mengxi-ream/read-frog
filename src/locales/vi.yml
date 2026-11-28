@@ -127,7 +127,7 @@ options:
       description: Đọc tài liệu để biết cách sử dụng Read Frog
     email:
       title: Gửi email cho chúng tôi
-      description: Liên hệ trực tiếp với nhóm qua contact@readfrog.app
+      description: Liên hệ trực tiếp với nhóm qua support@readfrog.app
     featureRequest:
       title: Đề xuất tính năng
       description: Đề xuất ý tưởng và bình chọn cho tính năng nhóm sẽ làm tiếp theo
