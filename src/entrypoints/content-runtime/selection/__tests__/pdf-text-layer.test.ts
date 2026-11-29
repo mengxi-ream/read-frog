@@ -229,9 +229,9 @@ describe("readPdfTextLayerSelection", () => {
   it("leaves out smaller lines and text turned round that a drag into the next column sweeps up", () => {
     // A plot at the top of the next column, which pdf.js lays out before that
     // column's text: a label under it, and one up its side. The column's text
-    // starts with a heading.
+    // starts with a heading, above the foot of the column the drag starts in.
     renderTextLayer([
-      ...PAPER,
+      ...PAPER.map((line) => ({ ...line, y: line.y + 400 })),
       { runs: "iter. (1e4)", x: 486, y: 103, size: 7 },
       { runs: "training error (%)", x: 421, y: 23, size: 7, rotate: "-90deg" },
       { runs: "2. Related Work", x: 400, y: 125, size: 12 },
@@ -244,19 +244,68 @@ describe("readPdfTextLayerSelection", () => {
     })
   })
 
-  it("keeps a table that a selection within a column runs through, though its cells step back up", () => {
-    // A table drawn cell by cell: a header cell that wraps onto a second line,
-    // then the next cell, back at the top of the row.
+  it("leaves out a paragraph in smaller type whole, though one of its lines is about the size of the text", () => {
+    // The foot of a table and its caption, which the rules read as one
+    // paragraph: a number set a little larger than the rest, about the size of
+    // the text, then a row and the caption in smaller type.
     renderTextLayer([
-      { runs: "as the table below shows.", x: 50, y: 0 },
-      { runs: "Accuracy on the", x: 50, y: 20, size: 8 },
-      { runs: "test set", x: 50, y: 29, size: 8 },
-      { runs: "92.1", x: 150, y: 20, size: 8 },
-      { runs: "The results are clear.", x: 50, y: 50 },
+      ...PAPER.slice(0, -1),
+      { runs: "64.2", x: 200, y: 200, size: 9 },
+      { runs: "Mask R-CNN, keypoint & mask 52.0 45.1 64.7", x: 100, y: 210, size: 8 },
+      {
+        runs: "Table 5: Multi-task learning of boxes, masks and keypoints.",
+        x: 50,
+        y: 220,
+        size: 8,
+      },
+      ...PAPER.slice(-1),
     ])
+    renderTextLayer(NEXT_PAGE)
+    const reading = read("image classification.", "greatly benefited")
+
+    expect(reading).toEqual({
+      text: "image classification.\n\ngreatly benefited",
+      paragraphs: [INTRODUCTION, NEXT_COLUMN_PARAGRAPH],
+    })
+    expect(toSelectionPromptContext(reading?.paragraphs, reading?.text ?? "")).toBeDefined()
+  })
+
+  it("keeps a table that a selection within a column runs through, though its cells step back up", () => {
+    // A table drawn column by column: its first column of cells from top to
+    // bottom, then its second, back at the top. Then an equation set in the
+    // middle of the column.
+    const methods = ["Method", "Plain-18", "Plain-34", "ResNet-18", "ResNet-34", "ResNet-50"]
+    const errors = ["Error", "27.94", "28.54", "27.88", "25.03", "22.85"]
+    renderTextLayer([
+      { runs: "Results", x: 50, y: 0, size: 12 },
+      { runs: "as the table below shows.", x: 50, y: 20 },
+      ...methods.map((runs, row) => ({ runs, x: 50, y: 40 + row * 10, size: 8 })),
+      ...errors.map((runs, row) => ({ runs, x: 150, y: 40 + row * 10, size: 8 })),
+      { runs: "y = F(x) + x", x: 120, y: 110 },
+      { runs: "The results are clear.", x: 50, y: 130 },
+    ])
+    const table = `${methods.join(" ")}\n\n${errors.join(" ")}`
 
     expect(read("as the table", "The results")?.text).toBe(
-      "as the table below shows.\n\nAccuracy on the test set\n\n92.1\n\nThe results",
+      `as the table below shows.\n\n${table}\n\ny = F(x) + x\n\nThe results`,
+    )
+    // A selection that ends right of where it started, but lower down, is in
+    // one column too.
+    expect(read("Results", "F(x)")?.text).toBe(
+      `Results\n\nas the table below shows.\n\n${table}\n\ny = F(x)`,
+    )
+  })
+
+  it("keeps every line of a selection that goes back up its own column", () => {
+    // A page that draws its running head last, after its footnote.
+    renderTextLayer([
+      { runs: "The last line of the page's text.", x: 50, y: 100 },
+      { runs: "1 A footnote in smaller type.", x: 50, y: 300, size: 8 },
+      { runs: "Journal of Things", x: 50, y: 0 },
+    ])
+
+    expect(read("page's text.", "Journal")?.text).toBe(
+      "page's text.\n\n1 A footnote in smaller type.\n\nJournal",
     )
   })
 
@@ -338,6 +387,19 @@ describe("readPdfTextLayerSelection", () => {
     expect(toSelectionPromptContext(address?.paragraphs, address?.text ?? "")).toBeDefined()
   })
 
+  it("mends a word broken before a part spelled like to or nor", () => {
+    renderTextLayer([
+      { runs: "Presentamos este proyec-", x: 50, y: 0 },
+      { runs: "to de investigación, from low-", x: 50, y: 12 },
+      { runs: "to high-resolution, with mi-", x: 50, y: 24 },
+      { runs: "nor changes.", x: 50, y: 36 },
+    ])
+
+    expect(read("Presentamos", "changes.")?.text).toBe(
+      "Presentamos este proyecto de investigación, from low- to high-resolution, with minor changes.",
+    )
+  })
+
   it("keeps a hyphen left hanging for a later word at the end of a line", () => {
     renderTextLayer([
       { runs: "It plans for the short-", x: 50, y: 0 },
@@ -398,6 +460,23 @@ describe("readPdfTextLayerSelection", () => {
     expect(read("reformulate")).toEqual({ text: "reformulate", paragraphs: [ABSTRACT] })
   })
 
+  it("asks the range about a few runs only, however many the page has", () => {
+    // pdf.js puts the runs of a page that isn't tagged under one parent, and a
+    // browser finds where a run is for a range by counting the runs before it.
+    // These 1,000 runs are under one parent.
+    const lines = Array.from({ length: 500 }, (_, row) => ({
+      runs: [`Line ${row} starts `, "and ends."],
+      x: 50,
+      y: row * 12,
+    }))
+    renderTextLayer(lines)
+    const intersectsNode = vi.spyOn(Range.prototype, "intersectsNode")
+    const comparePoint = vi.spyOn(Range.prototype, "comparePoint")
+
+    expect(read("Line 250", "Line 251")?.text).toBe("Line 250 starts and ends. Line 251")
+    expect(intersectsNode.mock.calls.length + comparePoint.mock.calls.length).toBeLessThan(100)
+  })
+
   describe("leaves to the DOM reading", () => {
     it("a selection outside any text layer", () => {
       renderTextLayer(PAPER, { className: "page-text" })
@@ -452,6 +531,43 @@ describe("readPdfTextLayerSelection", () => {
 
       expect(read("arXiv")).toBeNull()
       expect(read("今", "す")).toBeNull()
+    })
+
+    it("a drag into the next page that ends in text turned round", () => {
+      renderTextLayer(PAPER)
+      renderTextLayer([
+        ...NEXT_PAGE,
+        { runs: "Table 1: Every method", x: 300, y: 1100, rotate: "-90deg" },
+      ])
+
+      expect(read("image classification.", "Every method")).toBeNull()
+    })
+
+    it("a drag across a page set sideways", () => {
+      renderTextLayer(PAPER)
+      // A landscape page: all its text turned a quarter turn.
+      renderTextLayer([
+        { runs: "Table 2: Every method we tried", x: 100, y: 500, rotate: "-90deg" },
+        { runs: "Baseline network 71.2 28.8", x: 130, y: 500, rotate: "-90deg" },
+      ])
+      renderTextLayer(NEXT_PAGE)
+
+      expect(read("image classification.", "greatly benefited")).toBeNull()
+    })
+
+    it("a click, at once", () => {
+      renderTextLayer(PAPER)
+      const { node, offset } = findText("reformulate")
+      const intersectsNode = vi.spyOn(Range.prototype, "intersectsNode")
+      const click = {
+        startContainer: node,
+        startOffset: offset,
+        endContainer: node,
+        endOffset: offset,
+      }
+
+      expect(readPdfTextLayerSelection([click])).toBeNull()
+      expect(intersectsNode).not.toHaveBeenCalled()
     })
 
     it("a selection that takes in a slanted line", () => {

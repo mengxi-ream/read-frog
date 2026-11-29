@@ -26,7 +26,10 @@ import { SELECTION_CONTEXT_CHAR_LIMIT } from "@/utils/prompts/selection-context"
  *
  * The rules read text that runs left to right on an upright page. A selection
  * that takes in any other text is left to the DOM reading, except text turned
- * round that a drag into the next column or page sweeps up, which is left out.
+ * round that a drag into the next column or page sweeps up on the way, such as
+ * a stamp in the margin, which is left out. Turned text the selection starts or
+ * ends in, or a page whose text is mostly turned, such as a table set sideways,
+ * is what is read, so such a selection is left to the DOM reading too.
  */
 
 /** Where a selection starts and ends, as ./utils keeps it. */
@@ -72,6 +75,8 @@ interface Paragraph {
   lines: Line[]
   left: number
   right: number
+  /** The height most of its characters have, as for a line. */
+  size: number
 }
 
 /**
@@ -129,7 +134,6 @@ const SIZE_TOLERANCE = 0.12
 const PARAGRAPH_MAX_OVERLAP = 0.3
 const PARAGRAPH_MAX_GAP = 0.8
 const PARAGRAPH_MAX_INDENT = 0.8
-const COLUMN_MIN_JUMP = 5
 // How far, in degrees, a run can be drawn from level or from a right angle
 // before it counts as slanted.
 const MAX_SLANT = 0.01
@@ -152,19 +156,11 @@ const HYPHEN_REGEX = /[-­‐]/u
 const ADDRESS_REGEX = /\/|[^.]\.[^.]/u
 const TRAILING_PUNCTUATION_REGEX = /\p{P}+$/u
 // The words a hyphen left hanging for a later word comes before, as in short-
-// and long-term or Ein- und Ausgang.
-const SUSPENDED_HYPHEN_FOLLOWERS = new Set([
-  "and",
-  "or",
-  "nor",
-  "to",
-  "und",
-  "oder",
-  "bzw",
-  "sowie",
-  "et",
-  "ou",
-])
+// and long-term or Ein- und Ausgang. To and nor also end words that a line
+// break splits (proyec-to, mi-nor), so they count only before a word with a
+// hyphen of its own, as in low- to high-resolution.
+const SUSPENDED_HYPHEN_FOLLOWERS = new Set(["and", "or", "und", "oder", "bzw", "sowie", "et", "ou"])
+const SUSPENDED_HYPHEN_FOLLOWERS_BEFORE_COMPOUND = new Set(["to", "nor"])
 // Chinese and Japanese put no spaces between words, so a line break in them
 // stands for nothing. Korean puts spaces between words and isn't here.
 const ENDS_UNSPACED_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]$/u
@@ -176,35 +172,45 @@ const STARTS_UNSPACED_REGEX = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Kata
  * rules can't read, the page is shown turned, or the layer isn't laid out the
  * way pdf.js lays it out. Also null for a selection of several ranges, which
  * only Firefox makes (a Ctrl+drag, or a drag across a figure pdf.js keeps
- * from being selected).
+ * from being selected), and at once for a click, which selects nothing.
  */
 export function readPdfTextLayerSelection(
   ranges: readonly RangeBoundaries[],
 ): PdfTextLayerSelection | null {
   const [boundaries] = ranges
-  const reading = boundaries && ranges.length === 1 ? readSelectedLines(boundaries) : null
+  const reading =
+    boundaries && ranges.length === 1 && !isCollapsed(boundaries)
+      ? readSelectedLines(boundaries)
+      : null
   const first = reading?.lines[0]
   const last = reading?.lines.at(-1)
   if (!reading || !first || !last) {
     return null
   }
 
-  // A drag from one column or page into the next also sweeps up what the PDF
-  // draws in between: footnotes, the labels in a figure, a stamp in the
-  // margin. Lines in smaller type than both ends are left out of it, and so is
-  // text turned round, while a heading, in larger type, stays. Within a column
-  // every line is kept, and a selection that takes in text turned round is
-  // left to the DOM reading, as that text may be part of what is read, such as
-  // a number in vertical Japanese.
+  // A drag from the foot of one column or page into the head of the next also
+  // sweeps up what the PDF draws in between: footnotes, the labels in a
+  // figure, a stamp in the margin. Such a drag ends on another page, or above
+  // and right of the column it started in. Paragraphs in smaller type than
+  // those at both ends are left out of it, and so is text turned round, while
+  // a heading, in larger type, stays. Each paragraph is kept or left out
+  // whole, by the size most of its text is set in, so the text read stays part
+  // of the paragraphs that go with it. Any other selection keeps every line, a
+  // table or a figure in its column too, and one that takes in text turned
+  // round is left to the DOM reading, as that text may be part of what is
+  // read, such as a number in vertical Japanese.
   const selected = reading.lines
-  const movesOn = selected.some((line, index) => startsNewColumn(selected[index - 1], line))
+  const movesOn =
+    first.layer !== last.layer ||
+    (last.paragraph.left >= first.paragraph.right && last.line.top < first.line.top)
   if (reading.takesInTurned && !movesOn) {
     return null
   }
   const kept = movesOn
     ? selected.filter(
-        ({ line }) =>
-          !isSmaller(line.size, first.line.size) || !isSmaller(line.size, last.line.size),
+        ({ paragraph }) =>
+          !isSmaller(paragraph.size, first.paragraph.size) ||
+          !isSmaller(paragraph.size, last.paragraph.size),
       )
     : selected
   const groups = groupByParagraph(kept)
@@ -212,18 +218,8 @@ export function readPdfTextLayerSelection(
   return text === "" ? null : { text, paragraphs: fitParagraphs(groups) }
 }
 
-// A selected line that starts another column or page: it is on another page,
-// or it starts more than a few lines above the line before it and right of
-// where that one starts, as the next column of text that runs left to right
-// does. A table drawn cell by cell, or a grid of authors and their addresses,
-// steps back up only a line or two.
-function startsNewColumn(previous: SelectedLine | undefined, { layer, line }: SelectedLine) {
-  return (
-    previous !== undefined &&
-    (layer !== previous.layer ||
-      (previous.line.top - line.bottom > COLUMN_MIN_JUMP * previous.line.size &&
-        line.left > previous.line.left))
-  )
+function isCollapsed({ startContainer, startOffset, endContainer, endOffset }: RangeBoundaries) {
+  return startContainer === endContainer && startOffset === endOffset
 }
 
 function findTextLayer(node: Node) {
@@ -255,16 +251,30 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
   const layers = startLayer === endLayer ? [startLayer] : findLayersIn(range)
   const selected: SelectedLine[] = []
   let takesInTurned = false
+  // How the text the selection starts and ends in runs.
+  let firstDirection: RunDirection | undefined
+  let lastDirection: RunDirection | undefined
   for (const layer of layers) {
     const elements = collectRunElements(layer)
-    for (const element of elements) {
-      const direction = readRunDirection(element)
-      if (direction !== "across" && readSelectedText(element, range).trim() !== "") {
-        if (direction === "other") {
-          return null
-        }
-        takesInTurned = true
+    const covered = readCoveredRuns(elements, range)
+    let layerTakesInTurned = false
+    for (const [element, text] of covered.texts) {
+      if (text.trim() === "") {
+        continue
       }
+      const direction = readRunDirection(element)
+      firstDirection ??= direction
+      lastDirection = direction
+      if (direction === "other") {
+        return null
+      }
+      layerTakesInTurned ||= direction === "turned"
+    }
+    if (layerTakesInTurned) {
+      if (isMostlyTurned(elements)) {
+        return null
+      }
+      takesInTurned = true
     }
 
     const runs = readRuns(elements)
@@ -278,7 +288,7 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
 
     for (const paragraph of groupParagraphs(groupLines(runs))) {
       paragraph.lines.forEach((line, index) => {
-        const text = line.runs.map(({ element }) => readSelectedText(element, range)).join("")
+        const text = line.runs.map(({ element }) => covered.texts.get(element) ?? "").join("")
         if (text.trim() !== "") {
           selected.push({
             layer,
@@ -286,13 +296,85 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
             line,
             index,
             text,
-            reachesLineEnd: coversLineEnd(line, range),
+            reachesLineEnd: coversLineEnd(line, covered, range),
           })
         }
       })
     }
   }
+  if (firstDirection === "turned" || lastDirection === "turned") {
+    return null
+  }
   return { lines: selected, takesInTurned }
+}
+
+// A page whose text is mostly turned round, such as a table set sideways or a
+// landscape page, rather than a page with a stamp or a label turned round.
+function isMostlyTurned(elements: readonly Element[]) {
+  let across = 0
+  let turned = 0
+  for (const element of elements) {
+    const length = element.textContent?.trim().length ?? 0
+    if (length === 0) {
+      continue
+    }
+    const direction = readRunDirection(element)
+    if (direction === "across") {
+      across += length
+    } else if (direction === "turned") {
+      turned += length
+    }
+  }
+  return turned > across
+}
+
+interface CoveredRuns {
+  /** The part of each run's text the range covers, for the runs it touches. */
+  texts: Map<Element, string>
+  /** The last run the range touches, which it may cover only in part. */
+  last: Element | undefined
+}
+
+// The runs of a layer that a range touches: the runs are in document order,
+// so they are the ones from the first it touches to the last, and it covers
+// those in between whole. Browsers find where a node is for a range by
+// counting the siblings before it, and pdf.js puts most of a page's runs under
+// one parent, so asking the range about every run would take time growing with
+// the square of their number. Two binary searches ask about a few.
+function readCoveredRuns(elements: readonly Element[], range: Range): CoveredRuns {
+  const first = findFirstIndex(elements, (element) => placeInRange(element, range) >= 0)
+  const end = findFirstIndex(elements, (element) => placeInRange(element, range) > 0)
+  const texts = new Map<Element, string>()
+  elements.slice(first, end).forEach((element, index) => {
+    const isEdge = index === 0 || first + index === end - 1
+    texts.set(element, isEdge ? readSelectedText(element, range) : (element.textContent ?? ""))
+  })
+  return { texts, last: end > first ? elements[end - 1] : undefined }
+}
+
+// Where a run is against a range: before it (-1), touching it (0) or after it (1).
+function placeInRange(element: Element, range: Range) {
+  if (range.intersectsNode(element)) {
+    return 0
+  }
+  return range.comparePoint(element, 0) < 0 ? -1 : 1
+}
+
+// The first index whose element passes, where every element that passes comes
+// after every element that doesn't.
+function findFirstIndex(elements: readonly Element[], passes: (element: Element) => boolean) {
+  let low = 0
+  let high = elements.length
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    const element = elements[middle]
+    if (element && passes(element)) {
+      high = middle
+    } else {
+      low = middle + 1
+    }
+  }
+  return low
 }
 
 // A selection from one page into another: every text layer it crosses.
@@ -440,22 +522,22 @@ function groupLines(runs: readonly Run[]): Line[] {
   }
 
   for (const each of lines) {
-    each.size = readMainSize(each)
+    each.size = readMainSize(each.runs, each.height)
   }
   return lines
 }
 
-// The height that the most characters in the line have.
-function readMainSize(line: Line) {
+// The height that the most characters in some runs have.
+function readMainSize(runs: readonly Run[], fallback: number) {
   const lengthBySize = new Map<number, number>()
-  for (const { element, box } of line.runs) {
+  for (const { element, box } of runs) {
     if (box) {
       const size = Math.round(boxHeight(box) * 2) / 2
       lengthBySize.set(size, (lengthBySize.get(size) ?? 0) + (element.textContent?.length ?? 0))
     }
   }
 
-  let mainSize = line.height
+  let mainSize = fallback
   let mostCharacters = -1
   for (const [size, length] of lengthBySize) {
     if (length > mostCharacters) {
@@ -501,8 +583,15 @@ function groupParagraphs(lines: readonly Line[]): Paragraph[] {
       continue
     }
 
-    paragraph = { lines: [line], left: line.left, right: line.right }
+    paragraph = { lines: [line], left: line.left, right: line.right, size: line.size }
     paragraphs.push(paragraph)
+  }
+
+  for (const each of paragraphs) {
+    each.size = readMainSize(
+      each.lines.flatMap(({ runs }) => runs),
+      each.size,
+    )
   }
   return paragraphs
 }
@@ -535,9 +624,17 @@ function readSelectedText(element: Element, range: Range) {
   return text
 }
 
-function coversLineEnd(line: Line, range: Range) {
+// Whether a range goes on to the end of a line: it covers the line's last run
+// whole, or it ends at that run's end.
+function coversLineEnd(line: Line, { texts, last }: CoveredRuns, range: Range) {
   const lastRun = line.runs.findLast(({ box }) => box)
-  const lastText = lastRun ? readTextNodes(lastRun.element).at(-1) : undefined
+  if (!lastRun || !texts.has(lastRun.element)) {
+    return false
+  }
+  if (lastRun.element !== last) {
+    return true
+  }
+  const lastText = readTextNodes(lastRun.element).at(-1)
   return lastText !== undefined && range.comparePoint(lastText, lastText.length) === 0
 }
 
@@ -561,9 +658,13 @@ function cleanText(text: string) {
 function readLineJoin(line: string, nextLine: string): LineJoin {
   if (ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)) {
     const lastWord = line.slice(line.lastIndexOf(" ") + 1, -1)
-    const firstWord = nextLine.split(" ", 1)[0] ?? ""
+    const [firstWord = "", secondWord = ""] = nextLine.split(" ", 2)
     // A hyphen left hanging for a later word stays, with the space after it.
-    if (SUSPENDED_HYPHEN_FOLLOWERS.has(firstWord.replace(TRAILING_PUNCTUATION_REGEX, ""))) {
+    const follower = firstWord.replace(TRAILING_PUNCTUATION_REGEX, "")
+    if (
+      SUSPENDED_HYPHEN_FOLLOWERS.has(follower) ||
+      (SUSPENDED_HYPHEN_FOLLOWERS_BEFORE_COMPOUND.has(follower) && HYPHEN_REGEX.test(secondWord))
+    ) {
       return "space"
     }
     return HYPHEN_REGEX.test(lastWord) ||
@@ -642,17 +743,26 @@ function fitParagraphs(groups: readonly SelectedParagraph[]) {
   const lines = groups.flatMap((group) =>
     group.lineTexts.map((lineText, index) => ({ group, lineText, index })),
   )
-  const join = (from: number, to: number) =>
-    groups
-      .map((group) =>
-        joinLines(
+  // The lines from `from` to `to` joined into their paragraphs, in one pass, as
+  // each paragraph's lines are next to each other.
+  const join = (from: number, to: number) => {
+    const paragraphs: string[] = []
+    let start = from
+    for (let end = from; end <= to; end++) {
+      if (end === to || lines[end + 1]?.group !== lines[end]?.group) {
+        const paragraph = joinLines(
           lines
-            .slice(from, to + 1)
-            .filter((entry) => entry.group === group)
+            .slice(start, end + 1)
             .map(({ lineText }) => ({ ...lineText, reachesLineEnd: true })),
-        ),
-      )
-      .filter((paragraph) => paragraph !== "")
+        )
+        if (paragraph !== "") {
+          paragraphs.push(paragraph)
+        }
+        start = end + 1
+      }
+    }
+    return paragraphs
+  }
 
   const whole = join(0, lines.length - 1)
   const firstGroup = groups[0]
