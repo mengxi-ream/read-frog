@@ -20,7 +20,8 @@ import { SELECTION_CONTEXT_CHAR_LIMIT } from "@/utils/prompts/selection-context"
  *
  * Lines join back into running text the way they were written: a word broken
  * at a hyphen is mended, a compound or a web address broken at one of its own
- * hyphens keeps it, CJK lines join with nothing between them, and other lines
+ * hyphens keeps it, and so does a hyphen left hanging for a later word (short-
+ * and long-term). CJK lines join with nothing between them, and other lines
  * join with a space.
  *
  * The rules read text that runs left to right on an upright page. A selection
@@ -128,6 +129,7 @@ const SIZE_TOLERANCE = 0.12
 const PARAGRAPH_MAX_OVERLAP = 0.3
 const PARAGRAPH_MAX_GAP = 0.8
 const PARAGRAPH_MAX_INDENT = 0.8
+const COLUMN_MIN_JUMP = 5
 // How far, in degrees, a run can be drawn from level or from a right angle
 // before it counts as slanted.
 const MAX_SLANT = 0.01
@@ -148,6 +150,21 @@ const STARTS_LOWERCASE_REGEX = /^\p{Ll}/u
 const HYPHEN_REGEX = /[-­‐]/u
 // A slash or a dot inside a word: a web address or a path.
 const ADDRESS_REGEX = /\/|[^.]\.[^.]/u
+const TRAILING_PUNCTUATION_REGEX = /\p{P}+$/u
+// The words a hyphen left hanging for a later word comes before, as in short-
+// and long-term or Ein- und Ausgang.
+const SUSPENDED_HYPHEN_FOLLOWERS = new Set([
+  "and",
+  "or",
+  "nor",
+  "to",
+  "und",
+  "oder",
+  "bzw",
+  "sowie",
+  "et",
+  "ou",
+])
 // Chinese and Japanese put no spaces between words, so a line break in them
 // stands for nothing. Korean puts spaces between words and isn't here.
 const ENDS_UNSPACED_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]$/u
@@ -174,11 +191,11 @@ export function readPdfTextLayerSelection(
 
   // A drag from one column or page into the next also sweeps up what the PDF
   // draws in between: footnotes, the labels in a figure, a stamp in the
-  // margin. Lines whose size is neither end's are left out of it, and so is
-  // text turned round. Within a column every line is kept, headings too, and a
-  // selection that takes in text turned round is left to the DOM reading, as
-  // that text may be part of what is read, such as a number in vertical
-  // Japanese.
+  // margin. Lines in smaller type than both ends are left out of it, and so is
+  // text turned round, while a heading, in larger type, stays. Within a column
+  // every line is kept, and a selection that takes in text turned round is
+  // left to the DOM reading, as that text may be part of what is read, such as
+  // a number in vertical Japanese.
   const selected = reading.lines
   const movesOn = selected.some((line, index) => startsNewColumn(selected[index - 1], line))
   if (reading.takesInTurned && !movesOn) {
@@ -187,7 +204,7 @@ export function readPdfTextLayerSelection(
   const kept = movesOn
     ? selected.filter(
         ({ line }) =>
-          isSimilarSize(line.size, first.line.size) || isSimilarSize(line.size, last.line.size),
+          !isSmaller(line.size, first.line.size) || !isSmaller(line.size, last.line.size),
       )
     : selected
   const groups = groupByParagraph(kept)
@@ -196,13 +213,16 @@ export function readPdfTextLayerSelection(
 }
 
 // A selected line that starts another column or page: it is on another page,
-// or it starts above the line before it and right of where that one starts,
-// as the next column of text that runs left to right does.
+// or it starts more than a few lines above the line before it and right of
+// where that one starts, as the next column of text that runs left to right
+// does. A table drawn cell by cell, or a grid of authors and their addresses,
+// steps back up only a line or two.
 function startsNewColumn(previous: SelectedLine | undefined, { layer, line }: SelectedLine) {
   return (
     previous !== undefined &&
     (layer !== previous.layer ||
-      (line.bottom <= previous.line.top && line.left > previous.line.left))
+      (previous.line.top - line.bottom > COLUMN_MIN_JUMP * previous.line.size &&
+        line.left > previous.line.left))
   )
 }
 
@@ -450,6 +470,10 @@ function isSimilarSize(a: number, b: number) {
   return Math.abs(a - b) <= SIZE_TOLERANCE * Math.max(a, b)
 }
 
+function isSmaller(a: number, b: number) {
+  return a < b && !isSimilarSize(a, b)
+}
+
 function continuesParagraph(paragraph: Paragraph, line: Line) {
   const previous = paragraph.lines.at(-1)
   if (!previous || !isSimilarSize(line.size, previous.size)) {
@@ -538,6 +562,10 @@ function readLineJoin(line: string, nextLine: string): LineJoin {
   if (ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)) {
     const lastWord = line.slice(line.lastIndexOf(" ") + 1, -1)
     const firstWord = nextLine.split(" ", 1)[0] ?? ""
+    // A hyphen left hanging for a later word stays, with the space after it.
+    if (SUSPENDED_HYPHEN_FOLLOWERS.has(firstWord.replace(TRAILING_PUNCTUATION_REGEX, ""))) {
+      return "space"
+    }
     return HYPHEN_REGEX.test(lastWord) ||
       HYPHEN_REGEX.test(firstWord) ||
       ADDRESS_REGEX.test(lastWord)

@@ -226,20 +226,38 @@ describe("readPdfTextLayerSelection", () => {
     }
   })
 
-  it("leaves out lines of another size and text turned round that a drag into the next column sweeps up", () => {
+  it("leaves out smaller lines and text turned round that a drag into the next column sweeps up", () => {
     // A plot at the top of the next column, which pdf.js lays out before that
-    // column's text: a label under it, and one up its side.
+    // column's text: a label under it, and one up its side. The column's text
+    // starts with a heading.
     renderTextLayer([
       ...PAPER,
       { runs: "iter. (1e4)", x: 486, y: 103, size: 7 },
       { runs: "training error (%)", x: 421, y: 23, size: 7, rotate: "-90deg" },
+      { runs: "2. Related Work", x: 400, y: 125, size: 12 },
       ...NEXT_COLUMN.map((line) => ({ ...line, y: line.y + 150 })),
     ])
 
     expect(read("image classification.", "greatly benefited")).toEqual({
-      text: "image classification.\n\ngreatly benefited",
-      paragraphs: [INTRODUCTION, NEXT_COLUMN_PARAGRAPH],
+      text: "image classification.\n\n2. Related Work\n\ngreatly benefited",
+      paragraphs: [INTRODUCTION, "2. Related Work", NEXT_COLUMN_PARAGRAPH],
     })
+  })
+
+  it("keeps a table that a selection within a column runs through, though its cells step back up", () => {
+    // A table drawn cell by cell: a header cell that wraps onto a second line,
+    // then the next cell, back at the top of the row.
+    renderTextLayer([
+      { runs: "as the table below shows.", x: 50, y: 0 },
+      { runs: "Accuracy on the", x: 50, y: 20, size: 8 },
+      { runs: "test set", x: 50, y: 29, size: 8 },
+      { runs: "92.1", x: 150, y: 20, size: 8 },
+      { runs: "The results are clear.", x: 50, y: 50 },
+    ])
+
+    expect(read("as the table", "The results")?.text).toBe(
+      "as the table below shows.\n\nAccuracy on the test set\n\n92.1\n\nThe results",
+    )
   })
 
   it("keeps a heading that a selection within a column runs through", () => {
@@ -318,6 +336,19 @@ describe("readPdfTextLayerSelection", () => {
     // Only the line's last word holds the slash that keeps its hyphen.
     expect(address?.text).toBe("very-long")
     expect(toSelectionPromptContext(address?.paragraphs, address?.text ?? "")).toBeDefined()
+  })
+
+  it("keeps a hyphen left hanging for a later word at the end of a line", () => {
+    renderTextLayer([
+      { runs: "It plans for the short-", x: 50, y: 0 },
+      { runs: "and long-term, for Ein-", x: 50, y: 12 },
+      { runs: "bzw. Ausgang, and learn-", x: 50, y: 24 },
+      { runs: "ing goes on.", x: 50, y: 36 },
+    ])
+
+    expect(read("It", "goes on.")?.text).toBe(
+      "It plans for the short- and long-term, for Ein- bzw. Ausgang, and learning goes on.",
+    )
   })
 
   it("folds ligatures and Kangxi radicals into the characters they stand for", () => {
