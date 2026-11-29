@@ -256,6 +256,17 @@ describe("readPdfTextLayerSelection", () => {
     expect(read("We", "ﬂows")?.text).toBe("We find that 用户 flows")
   })
 
+  it("reads the control characters BabelDOC puts around Latin terms as spaces", () => {
+    renderTextLayer([{ runs: "我们用\u0003Faster R-CNN\u0003检测图像中的目标。", x: 50, y: 0 }])
+    const reading = read("用", "检测")
+
+    expect(reading).toEqual({
+      text: "用 Faster R-CNN 检测",
+      paragraphs: ["我们用 Faster R-CNN 检测图像中的目标。"],
+    })
+    expect(toSelectionPromptContext(reading?.paragraphs, reading?.text ?? "")).toBeDefined()
+  })
+
   it("cuts a paragraph too long for a prompt to the lines around the selection", () => {
     const lines = Array.from({ length: 60 }, (_, index) => ({
       runs: `Reference ${String(index).padStart(2, "0")} has a title, authors and a year.`,
