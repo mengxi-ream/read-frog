@@ -14,13 +14,14 @@ interface FixtureLine {
   y: number
   /** Font size: the height of the line's box. */
   size?: number
-  turned?: boolean
+  /** The angle pdf.js draws the line at, as its --rotate property. */
+  rotate?: string
+  dir?: "rtl"
 }
 
 interface LayerOptions {
   className?: string
   absolute?: boolean
-  layerStyle?: string
 }
 
 // jsdom lays nothing out, so each run gets the box pdf.js would give it: as tall
@@ -43,15 +44,12 @@ function mockBox(element: Element, left: number, top: number, width: number, hei
 // after each line.
 function renderTextLayer(
   lines: FixtureLine[],
-  { className = "textLayer", absolute = true, layerStyle }: LayerOptions = {},
+  { className = "textLayer", absolute = true }: LayerOptions = {},
 ) {
   const page = document.createElement("div")
   page.className = "page"
   const layer = document.createElement("div")
   layer.className = className
-  if (layerStyle) {
-    layer.setAttribute("style", layerStyle)
-  }
 
   for (const line of lines) {
     const size = line.size ?? 10
@@ -63,9 +61,10 @@ function renderTextLayer(
       if (absolute) {
         span.style.position = "absolute"
       }
-      if (line.turned) {
-        span.style.setProperty("--rotate", "90deg")
+      if (line.rotate) {
+        span.style.setProperty("--rotate", line.rotate)
       }
+      span.dir = line.dir ?? "ltr"
       const width = text.length * size * 0.5
       mockBox(span, left, line.y, width, size)
       layer.append(span)
@@ -79,6 +78,19 @@ function renderTextLayer(
   page.append(layer)
   document.body.append(page)
   return layer
+}
+
+// jsdom gives a layer's transform back as it was written, where a browser
+// gives the matrix it computes.
+function mockLayerTransform(layer: Element, transform: string) {
+  const getComputedStyle = window.getComputedStyle.bind(window)
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudoElement) => {
+    const style = getComputedStyle(element, pseudoElement)
+    if (element === layer) {
+      Object.defineProperty(style, "transform", { value: transform })
+    }
+    return style
+  })
 }
 
 function findText(needle: string, occurrence = 0) {
@@ -132,6 +144,17 @@ const NEXT_COLUMN: FixtureLine[] = [
 ]
 const NEXT_COLUMN_PARAGRAPH =
   "greatly benefited from very deep models. Is learning better networks as easy as"
+// The same lines at the top of the next page, below this one.
+const NEXT_PAGE: FixtureLine[] = NEXT_COLUMN.map((line) => ({ ...line, x: 50, y: line.y + 1000 }))
+
+// arXiv's stamp in the left margin of a paper's first page.
+const ARXIV_STAMP: FixtureLine = {
+  runs: "arXiv:1512.03385v1 [cs.CV] 10 Dec 2015",
+  x: 10,
+  y: 0,
+  size: 20,
+  rotate: "-90deg",
+}
 
 const CHINESE: FixtureLine[] = [
   { runs: "我们提出了一个概念简单、灵活且通用的目标实例分", x: 50, y: 0 },
@@ -203,8 +226,15 @@ describe("readPdfTextLayerSelection", () => {
     }
   })
 
-  it("leaves out lines of another size that a drag into the next column sweeps up", () => {
-    renderTextLayer([...PAPER, ...NEXT_COLUMN])
+  it("leaves out lines of another size and text turned round that a drag into the next column sweeps up", () => {
+    // A plot at the top of the next column, which pdf.js lays out before that
+    // column's text: a label under it, and one up its side.
+    renderTextLayer([
+      ...PAPER,
+      { runs: "iter. (1e4)", x: 486, y: 103, size: 7 },
+      { runs: "training error (%)", x: 421, y: 23, size: 7, rotate: "-90deg" },
+      ...NEXT_COLUMN.map((line) => ({ ...line, y: line.y + 150 })),
+    ])
 
     expect(read("image classification.", "greatly benefited")).toEqual({
       text: "image classification.\n\ngreatly benefited",
@@ -212,9 +242,27 @@ describe("readPdfTextLayerSelection", () => {
     })
   })
 
+  it("keeps a heading that a selection within a column runs through", () => {
+    renderTextLayer([
+      { runs: "That ends the first section.", x: 50, y: 0 },
+      { runs: "2. Related Work", x: 50, y: 20, size: 12 },
+      { runs: "Prior studies have shown it.", x: 50, y: 40 },
+    ])
+
+    expect(read("first section.", "Prior")).toEqual({
+      text: "first section.\n\n2. Related Work\n\nPrior",
+      paragraphs: [
+        "That ends the first section.",
+        "2. Related Work",
+        "Prior studies have shown it.",
+      ],
+    })
+  })
+
   it("reads a selection from one page into the next", () => {
-    renderTextLayer(PAPER)
-    renderTextLayer(NEXT_COLUMN)
+    // arXiv draws its stamp after the rest of a paper's first page.
+    renderTextLayer([...PAPER, ARXIV_STAMP])
+    renderTextLayer(NEXT_PAGE)
 
     expect(read("image classification.", "greatly benefited")).toEqual({
       text: "image classification.\n\ngreatly benefited",
@@ -225,7 +273,7 @@ describe("readPdfTextLayerSelection", () => {
   it("passes over a page in between whose text pdf.js hasn't laid out yet", () => {
     renderTextLayer(PAPER)
     renderTextLayer([])
-    renderTextLayer(NEXT_COLUMN)
+    renderTextLayer(NEXT_PAGE)
 
     expect(read("image classification.", "greatly benefited")?.paragraphs).toEqual([
       INTRODUCTION,
@@ -233,12 +281,16 @@ describe("readPdfTextLayerSelection", () => {
     ])
   })
 
-  it("leaves out the hyphen of a selection that ends on a broken word", () => {
+  it("leaves out the hyphen of a broken word that a selection starts or ends on", () => {
     renderTextLayer(PAPER)
-    const reading = read("as learn-")
+    const ending = read("as learn-")
+    const starting = read("-", "ing residual")
 
-    expect(reading?.text).toBe("as learn")
-    expect(toSelectionPromptContext(reading?.paragraphs, reading?.text ?? "")).toBeDefined()
+    expect(ending?.text).toBe("as learn")
+    expect(starting?.text).toBe("ing residual")
+    for (const reading of [ending, starting]) {
+      expect(toSelectionPromptContext(reading?.paragraphs, reading?.text ?? "")).toBeDefined()
+    }
   })
 
   it("keeps a hyphen that doesn't break a word", () => {
@@ -248,6 +300,24 @@ describe("readPdfTextLayerSelection", () => {
     ])
 
     expect(read("well-known", "Of-The")?.text).toBe("well-known result of the state- Of-The")
+  })
+
+  it("keeps the hyphen of a compound or a web address broken at the end of a line", () => {
+    renderTextLayer([
+      { runs: "It beats the state-of-", x: 50, y: 0 },
+      { runs: "the-art and a state-of-the-", x: 50, y: 12 },
+      { runs: "art model, as https://example.com/very-", x: 50, y: 24 },
+      { runs: "long shows, and learn-", x: 50, y: 36 },
+      { runs: "ing goes on.", x: 50, y: 48 },
+    ])
+    const address = read("very-", "long")
+
+    expect(read("It", "goes on.")?.text).toBe(
+      "It beats the state-of-the-art and a state-of-the-art model, as https://example.com/very-long shows, and learning goes on.",
+    )
+    // Only the line's last word holds the slash that keeps its hyphen.
+    expect(address?.text).toBe("very-long")
+    expect(toSelectionPromptContext(address?.paragraphs, address?.text ?? "")).toBeDefined()
   })
 
   it("folds ligatures and Kangxi radicals into the characters they stand for", () => {
@@ -284,14 +354,17 @@ describe("readPdfTextLayerSelection", () => {
     expect(toSelectionPromptContext(reading?.paragraphs, "Reference 55")).toBeDefined()
   })
 
-  it("leaves out runs drawn at an angle", () => {
-    renderTextLayer([
-      { runs: "arXiv:1512.03385v1 [cs.CV] 10 Dec 2015", x: 10, y: 0, size: 20, turned: true },
-      ...PAPER,
-    ])
+  it("passes over text turned round that a selection doesn't take in", () => {
+    renderTextLayer([...PAPER.slice(0, 3), ARXIV_STAMP, ...PAPER.slice(3)])
 
     expect(read("reformulate")).toEqual({ text: "reformulate", paragraphs: [ABSTRACT] })
-    expect(read("arXiv")).toBeNull()
+  })
+
+  it("reads a page whose text layer is only moved or scaled", () => {
+    const layer = renderTextLayer(PAPER)
+    mockLayerTransform(layer, "matrix(1.5, 0, 0, 1.5, 10, 20)")
+
+    expect(read("reformulate")).toEqual({ text: "reformulate", paragraphs: [ABSTRACT] })
   })
 
   describe("leaves to the DOM reading", () => {
@@ -314,10 +387,65 @@ describe("readPdfTextLayerSelection", () => {
       expect(read("reformulate")).toBeNull()
     })
 
-    it("a page shown turned", () => {
-      renderTextLayer(PAPER, { layerStyle: "transform: rotate(90deg)" })
+    // The transforms Chrome computes for pdf.js's rotated text layers.
+    it.each([
+      ["a quarter", "matrix(0, 1, -1, 0, 1056, 0)"],
+      ["half", "matrix(-1, 0, 0, -1, 816, 1056)"],
+      ["three quarters of the", "matrix(0, -1, 1, 0, 0, 816)"],
+    ])("a page shown turned %s way round", (_, matrix) => {
+      const layer = renderTextLayer(PAPER)
+      mockLayerTransform(layer, matrix)
 
       expect(read("reformulate")).toBeNull()
+    })
+
+    it("a selection within a column that takes in text turned round", () => {
+      renderTextLayer([...PAPER, ARXIV_STAMP])
+      // Vertical Japanese as LuaTeX-ja sets it: each character upright and a
+      // run of its own, a number turned a quarter round, and the next column
+      // on the left.
+      const columns = [
+        ["今", "日", "は", "12", "月", "の"],
+        ["話", "で", "す", "。"],
+      ]
+      renderTextLayer(
+        columns.flatMap((column, at) =>
+          column.map((runs, index) => ({
+            runs,
+            x: 900 - at * 15,
+            y: 400 + index * 10,
+            ...(runs === "12" ? { rotate: "90deg" } : {}),
+          })),
+        ),
+      )
+
+      expect(read("arXiv")).toBeNull()
+      expect(read("今", "す")).toBeNull()
+    })
+
+    it("a selection that takes in a slanted line", () => {
+      // A scan whose text recognition found one line a little skewed.
+      renderTextLayer([
+        { runs: "The first line of a scanned page,", x: 50, y: 0 },
+        { runs: "the second a little skewed,", x: 50, y: 12, rotate: "0.4deg" },
+        { runs: "and the third level again.", x: 50, y: 24 },
+      ])
+
+      expect(read("first line", "third")).toBeNull()
+    })
+
+    it("a selection that takes in text written right to left", () => {
+      renderTextLayer([{ runs: ["שלום", " ", "עולם"], x: 50, y: 0, dir: "rtl" }])
+
+      expect(read("שלום", "עולם")).toBeNull()
+    })
+
+    it("a selection of several ranges", () => {
+      renderTextLayer(PAPER)
+
+      expect(
+        readPdfTextLayerSelection([rangeBetween("Deeper"), rangeBetween("reformulate")]),
+      ).toBeNull()
     })
 
     it("a text layer with no layout", () => {

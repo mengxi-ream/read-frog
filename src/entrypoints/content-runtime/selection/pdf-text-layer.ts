@@ -19,8 +19,13 @@ import { SELECTION_CONTEXT_CHAR_LIMIT } from "@/utils/prompts/selection-context"
  *   it doesn't start indented.
  *
  * Lines join back into running text the way they were written: a word broken
- * at a hyphen is mended, CJK lines join with nothing between them, and other
- * lines with a space.
+ * at a hyphen is mended, a compound or a web address broken at one of its own
+ * hyphens keeps it, CJK lines join with nothing between them, and other lines
+ * join with a space.
+ *
+ * The rules read text that runs left to right on an upright page. A selection
+ * that takes in any other text is left to the DOM reading, except text turned
+ * round that a drag into the next column or page sweeps up, which is left out.
  */
 
 /** Where a selection starts and ends, as ./utils keeps it. */
@@ -68,7 +73,21 @@ interface Paragraph {
   right: number
 }
 
+/**
+ * Which way a run's text goes: across the page from left to right, turned a
+ * quarter, half or three-quarter turn round, or any other way.
+ */
+type RunDirection = "across" | "turned" | "other"
+
+interface SelectedText {
+  lines: SelectedLine[]
+  /** Whether the selection takes in text turned round, which isn't in the lines. */
+  takesInTurned: boolean
+}
+
 interface SelectedLine {
+  /** The text layer of the page the line is on. */
+  layer: Element
   paragraph: Paragraph
   line: Line
   /** Where the line is in its paragraph. */
@@ -77,9 +96,24 @@ interface SelectedLine {
   reachesLineEnd: boolean
 }
 
+/**
+ * How a line runs on into the next line: with its hyphen dropped and nothing
+ * between them, with nothing between them, or with a space.
+ */
+type LineJoin = "mend" | "close" | "space"
+
+interface LineText {
+  /** A line's text, or the part of it a selection covers. */
+  text: string
+  /** How the whole line runs on into the next line of its paragraph. */
+  join?: LineJoin
+}
+
 interface SelectedParagraph {
   paragraph: Paragraph
   lines: SelectedLine[]
+  /** The text of each line in the paragraph. */
+  lineTexts: LineText[]
 }
 
 const TEXT_LAYER_SELECTOR = ".textLayer"
@@ -94,6 +128,9 @@ const SIZE_TOLERANCE = 0.12
 const PARAGRAPH_MAX_OVERLAP = 0.3
 const PARAGRAPH_MAX_GAP = 0.8
 const PARAGRAPH_MAX_INDENT = 0.8
+// How far, in degrees, a run can be drawn from level or from a right angle
+// before it counts as slanted.
+const MAX_SLANT = 0.01
 
 const PARAGRAPH_SEPARATOR = "\n\n"
 const WHITESPACE_REGEX = /\s+/g
@@ -105,8 +142,12 @@ const ZERO_WIDTH_SPACE_REGEX = /​/g
 // wouldn't match it.
 const COMPATIBILITY_CHARACTERS_REGEX =
   /[ µ;ຳ -  Ω⼀-⿕ﬀ-ﬆﬠ-זּטּ-לּמּנּסּףּפּצּ-ﮡﮤ-ﮩﮮ-ﮱﯓ-ﯜﯞ-ﯧﯪ-ﯸﯼﯽﰀ-ﱝﱤ-ﳱﳵ-ﴽﶈﷴﷺﷻﹱﹷﹹﹻﹽ]+/gu
+const ROTATE_REGEX = /rotate\(([^)]*)deg\)/
 const ENDS_WITH_WORD_HYPHEN_REGEX = /\p{L}[-­‐]$/u
 const STARTS_LOWERCASE_REGEX = /^\p{Ll}/u
+const HYPHEN_REGEX = /[-­‐]/u
+// A slash or a dot inside a word: a web address or a path.
+const ADDRESS_REGEX = /\/|[^.]\.[^.]/u
 // Chinese and Japanese put no spaces between words, so a line break in them
 // stands for nothing. Korean puts spaces between words and isn't here.
 const ENDS_UNSPACED_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]$/u
@@ -114,37 +155,55 @@ const STARTS_UNSPACED_REGEX = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Kata
 
 /**
  * The selection read from the pdf.js text layers it is in. Null when it isn't
- * all in readable text layers: one end is outside them, the page is shown
- * turned, or the layer isn't laid out the way pdf.js lays it out.
+ * all in readable text layers: one end is outside them, it takes in text the
+ * rules can't read, the page is shown turned, or the layer isn't laid out the
+ * way pdf.js lays it out. Also null for a selection of several ranges, which
+ * only Firefox makes (a Ctrl+drag, or a drag across a figure pdf.js keeps
+ * from being selected).
  */
 export function readPdfTextLayerSelection(
   ranges: readonly RangeBoundaries[],
 ): PdfTextLayerSelection | null {
-  const selected: SelectedLine[] = []
-  for (const boundaries of ranges) {
-    const lines = readSelectedLines(boundaries)
-    if (!lines) {
-      return null
-    }
-    selected.push(...lines)
-  }
-
-  const first = selected[0]
-  const last = selected.at(-1)
-  if (!first || !last) {
+  const [boundaries] = ranges
+  const reading = boundaries && ranges.length === 1 ? readSelectedLines(boundaries) : null
+  const first = reading?.lines[0]
+  const last = reading?.lines.at(-1)
+  if (!reading || !first || !last) {
     return null
   }
 
-  // A drag from one column into the next also sweeps up what the PDF draws in
-  // between, such as footnotes and the labels in a figure. Lines whose size is
-  // neither end's are left out.
-  const kept = selected.filter(
-    ({ line }) =>
-      isSimilarSize(line.size, first.line.size) || isSimilarSize(line.size, last.line.size),
-  )
+  // A drag from one column or page into the next also sweeps up what the PDF
+  // draws in between: footnotes, the labels in a figure, a stamp in the
+  // margin. Lines whose size is neither end's are left out of it, and so is
+  // text turned round. Within a column every line is kept, headings too, and a
+  // selection that takes in text turned round is left to the DOM reading, as
+  // that text may be part of what is read, such as a number in vertical
+  // Japanese.
+  const selected = reading.lines
+  const movesOn = selected.some((line, index) => startsNewColumn(selected[index - 1], line))
+  if (reading.takesInTurned && !movesOn) {
+    return null
+  }
+  const kept = movesOn
+    ? selected.filter(
+        ({ line }) =>
+          isSimilarSize(line.size, first.line.size) || isSimilarSize(line.size, last.line.size),
+      )
+    : selected
   const groups = groupByParagraph(kept)
   const text = groups.map(joinSelectedParagraph).join(PARAGRAPH_SEPARATOR)
   return text === "" ? null : { text, paragraphs: fitParagraphs(groups) }
+}
+
+// A selected line that starts another column or page: it is on another page,
+// or it starts above the line before it and right of where that one starts,
+// as the next column of text that runs left to right does.
+function startsNewColumn(previous: SelectedLine | undefined, { layer, line }: SelectedLine) {
+  return (
+    previous !== undefined &&
+    (layer !== previous.layer ||
+      (line.bottom <= previous.line.top && line.left > previous.line.left))
+  )
 }
 
 function findTextLayer(node: Node) {
@@ -152,7 +211,7 @@ function findTextLayer(node: Node) {
   return element?.closest(TEXT_LAYER_SELECTOR) ?? null
 }
 
-function readSelectedLines(boundaries: RangeBoundaries): SelectedLine[] | null {
+function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
   const { startContainer, startOffset, endContainer, endOffset } = boundaries
   const startLayer = findTextLayer(startContainer)
   const endLayer = findTextLayer(endContainer)
@@ -175,8 +234,20 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedLine[] | null {
 
   const layers = startLayer === endLayer ? [startLayer] : findLayersIn(range)
   const selected: SelectedLine[] = []
+  let takesInTurned = false
   for (const layer of layers) {
-    const runs = readRuns(layer)
+    const elements = collectRunElements(layer)
+    for (const element of elements) {
+      const direction = readRunDirection(element)
+      if (direction !== "across" && readSelectedText(element, range).trim() !== "") {
+        if (direction === "other") {
+          return null
+        }
+        takesInTurned = true
+      }
+    }
+
+    const runs = readRuns(elements)
     // A page pdf.js hasn't laid its text out on yet has nothing to read.
     if (!runs.some(({ box }) => box)) {
       continue
@@ -190,17 +261,18 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedLine[] | null {
         const text = line.runs.map(({ element }) => readSelectedText(element, range)).join("")
         if (text.trim() !== "") {
           selected.push({
+            layer,
             paragraph,
             line,
             index,
             text,
-            reachesLineEnd: reachesLineEnd(line, range),
+            reachesLineEnd: coversLineEnd(line, range),
           })
         }
       })
     }
   }
-  return selected
+  return { lines: selected, takesInTurned }
 }
 
 // A selection from one page into another: every text layer it crosses.
@@ -232,9 +304,11 @@ function collectRunElements(container: Element, elements: Element[] = []) {
   return elements
 }
 
-function readRuns(layer: Element): Run[] {
+// Text that runs any other way is passed over, so a stamp in the margin
+// doesn't break the lines it is drawn among.
+function readRuns(elements: readonly Element[]): Run[] {
   const runs: Run[] = []
-  for (const element of collectRunElements(layer)) {
+  for (const element of elements) {
     const text = element.textContent ?? ""
     if (text === "") {
       continue
@@ -243,7 +317,7 @@ function readRuns(layer: Element): Run[] {
       runs.push({ element, box: null })
       continue
     }
-    if (isTurnedRun(element)) {
+    if (readRunDirection(element) !== "across") {
       continue
     }
 
@@ -255,21 +329,31 @@ function readRuns(layer: Element): Run[] {
   return runs
 }
 
-// pdf.js turns a run drawn at an angle (a note in the margin, a label in a
-// figure, a line of vertical CJK) with a --rotate property. Versions before 4
-// put the rotation in the transform.
-function isTurnedRun(element: Element) {
-  if (!(element instanceof HTMLElement)) {
-    return false
+// pdf.js gives each run the direction of its text, rtl for Hebrew or Arabic
+// and ttb for vertical CJK, and turns a run drawn at an angle with a --rotate
+// property (versions before 4 with a rotate() in the transform). A run turned
+// a right angle is a stamp in the margin, a label in a figure, or a number or
+// a Latin word in vertical Japanese; one at any other angle is a line of a
+// skewed scan.
+function readRunDirection(element: Element): RunDirection {
+  const direction = element.getAttribute("dir")
+  if (direction === "rtl" || direction === "ttb") {
+    return "other"
   }
-  const rotate = Number.parseFloat(element.style.getPropertyValue("--rotate"))
-  return (
-    (Number.isFinite(rotate) && rotate % 360 !== 0) || element.style.transform.includes("rotate")
-  )
+  const style = element instanceof HTMLElement ? element.style : null
+  const rotate =
+    style?.getPropertyValue("--rotate") || ROTATE_REGEX.exec(style?.transform ?? "")?.[1] || "0"
+  const angle = Number.parseFloat(rotate)
+  const quarterTurns = Math.round(angle / 90)
+  if (!Number.isFinite(angle) || Math.abs(angle - quarterTurns * 90) > MAX_SLANT) {
+    return "other"
+  }
+  return quarterTurns % 4 === 0 ? "across" : "turned"
 }
 
 // A page shown turned, which pdf.js does with a rotate() on the whole layer.
-// Browsers give a computed transform as none or a matrix.
+// Browsers give a computed transform as none or a matrix, and a matrix keeps
+// the page upright when it only scales and moves it.
 function isTurnedTransform(transform: string) {
   if (transform === "" || transform === "none") {
     return false
@@ -278,8 +362,8 @@ function isTurnedTransform(transform: string) {
   if (!matrix?.[1]) {
     return true
   }
-  const [, b = 0, c = 0] = matrix[1].split(",").map(Number)
-  return Math.abs(b) > 1e-6 || Math.abs(c) > 1e-6
+  const [a = 0, b = 0, c = 0, d = 0] = matrix[1].split(",").map(Number)
+  return !(a > 0 && d > 0 && Math.abs(b) < 1e-6 && Math.abs(c) < 1e-6)
 }
 
 // The rules work on runs laid out where the PDF draws them, on a page that
@@ -427,7 +511,7 @@ function readSelectedText(element: Element, range: Range) {
   return text
 }
 
-function reachesLineEnd(line: Line, range: Range) {
+function coversLineEnd(line: Line, range: Range) {
   const lastRun = line.runs.findLast(({ box }) => box)
   const lastText = lastRun ? readTextNodes(lastRun.element).at(-1) : undefined
   return lastText !== undefined && range.comparePoint(lastText, lastText.length) === 0
@@ -445,26 +529,46 @@ function cleanText(text: string) {
     .trim()
 }
 
-// A word broken at the end of a line, such as learn- before ing.
-function breaksWord(line: string, nextLine: string) {
-  return ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)
+// A line ending in a word broken at a hyphen, such as learn- before ing, is
+// mended. A word with a hyphen of its own, such as state-of- before the-art,
+// was broken at one of its own hyphens, as TeX breaks such a word nowhere else,
+// and a web address keeps its hyphens: such a line keeps its hyphen and runs
+// on into the next with nothing between them.
+function readLineJoin(line: string, nextLine: string): LineJoin {
+  if (ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)) {
+    const lastWord = line.slice(line.lastIndexOf(" ") + 1, -1)
+    const firstWord = nextLine.split(" ", 1)[0] ?? ""
+    return HYPHEN_REGEX.test(lastWord) ||
+      HYPHEN_REGEX.test(firstWord) ||
+      ADDRESS_REGEX.test(lastWord)
+      ? "close"
+      : "mend"
+  }
+  return ENDS_UNSPACED_REGEX.test(line) || STARTS_UNSPACED_REGEX.test(nextLine) ? "close" : "space"
 }
 
-function joinLines(lines: readonly string[]) {
+function readLineTexts(paragraph: Paragraph): LineText[] {
+  const texts = paragraph.lines.map((line) => cleanText(readLineText(line)))
+  return texts.map((text, index) => {
+    const nextText = texts[index + 1]
+    return { text, join: nextText === undefined ? undefined : readLineJoin(text, nextText) }
+  })
+}
+
+// Lines of a paragraph, or the parts of them a selection covers, joined into
+// running text. A part joins the way its whole line does, so a selection
+// joins the way its paragraph does and is always in it. A part that goes on to
+// a mended hyphen, as one that starts or ends on it does, leaves it out.
+function joinLines(lines: readonly (LineText & { reachesLineEnd: boolean })[]) {
   let joined = ""
-  for (const line of lines.map(cleanText)) {
-    if (line === "") {
+  let separator = ""
+  for (const { text, join, reachesLineEnd } of lines) {
+    const part = join === "mend" && reachesLineEnd ? text.slice(0, -1) : text
+    if (part === "") {
       continue
     }
-    if (joined === "") {
-      joined = line
-    } else if (breaksWord(joined, line)) {
-      joined = joined.slice(0, -1) + line
-    } else if (ENDS_UNSPACED_REGEX.test(joined) || STARTS_UNSPACED_REGEX.test(line)) {
-      joined += line
-    } else {
-      joined += ` ${line}`
-    }
+    joined = joined === "" ? part : joined + separator + part
+    separator = join === "space" ? " " : ""
   }
   return joined.replace(COMPATIBILITY_CHARACTERS_REGEX, (characters) =>
     characters.normalize("NFKC"),
@@ -478,26 +582,24 @@ function groupByParagraph(lines: readonly SelectedLine[]) {
     if (group?.paragraph === line.paragraph) {
       group.lines.push(line)
     } else {
-      groups.push({ paragraph: line.paragraph, lines: [line] })
+      groups.push({
+        paragraph: line.paragraph,
+        lines: [line],
+        lineTexts: readLineTexts(line.paragraph),
+      })
     }
   }
   return groups
 }
 
-function joinSelectedParagraph({ paragraph, lines }: SelectedParagraph) {
-  const texts = lines.map(({ text }) => cleanText(text))
-  const last = lines.at(-1)
-  const nextLine = last ? paragraph.lines[last.index + 1] : undefined
-  // The paragraph mends a word broken at the end of a line. A selection that
-  // ends on that line's hyphen leaves it out as well, or the paragraph wouldn't
-  // hold the selection.
-  if (last?.reachesLineEnd && nextLine) {
-    const lastText = texts.at(-1) ?? ""
-    if (breaksWord(lastText, cleanText(readLineText(nextLine)))) {
-      texts[texts.length - 1] = lastText.slice(0, -1)
-    }
-  }
-  return joinLines(texts)
+function joinSelectedParagraph({ lines, lineTexts }: SelectedParagraph) {
+  return joinLines(
+    lines.map(({ index, text, reachesLineEnd }) => ({
+      text: cleanText(text),
+      join: lineTexts[index]?.join,
+      reachesLineEnd,
+    })),
+  )
 }
 
 function fitsPrompt(paragraphs: readonly string[]) {
@@ -510,7 +612,7 @@ function fitsPrompt(paragraphs: readonly string[]) {
 // as fit, as a list of references with no space between its entries is.
 function fitParagraphs(groups: readonly SelectedParagraph[]) {
   const lines = groups.flatMap((group) =>
-    group.paragraph.lines.map((line, index) => ({ group, line, index })),
+    group.lineTexts.map((lineText, index) => ({ group, lineText, index })),
   )
   const join = (from: number, to: number) =>
     groups
@@ -519,7 +621,7 @@ function fitParagraphs(groups: readonly SelectedParagraph[]) {
           lines
             .slice(from, to + 1)
             .filter((entry) => entry.group === group)
-            .map((entry) => readLineText(entry.line)),
+            .map(({ lineText }) => ({ ...lineText, reachesLineEnd: true })),
         ),
       )
       .filter((paragraph) => paragraph !== "")
