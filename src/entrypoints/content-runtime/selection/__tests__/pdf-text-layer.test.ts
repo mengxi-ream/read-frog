@@ -388,6 +388,43 @@ describe("readPdfTextLayerSelection", () => {
     )
   })
 
+  it("keeps the indented first line of a paragraph a translation set smaller, alone at the foot of a column", () => {
+    // The paragraph goes on in the next column, so all the first column has of
+    // it is its first line, indented by more than a character of the text.
+    renderTextLayer([
+      { runs: "我们在训练时采用以图像为中心的采样方式，", x: 50, y: 100, size: 12 },
+      { runs: "每张图像都会调整大小，使其短边为八百像素。", x: 50, y: 114, size: 12 },
+      { runs: "此外，我们将三十四层网络中的每个两层模块替换为", x: 66, y: 140 },
+      { runs: "一个三层瓶颈模块，从而得到一个五十层的", x: 250, y: 0 },
+      { runs: "网络。我们使用选项二来增加维度。", x: 250, y: 12 },
+      { runs: "该模型有三十八亿次浮点运算，比此前", x: 250, y: 30, size: 12 },
+      { runs: "最好的模型都要少，准确率却更高。", x: 250, y: 44, size: 12 },
+    ])
+
+    expect(read("每张图像", "该模型")?.text).toBe(
+      "每张图像都会调整大小，使其短边为八百像素。\n\n此外，我们将三十四层网络中的每个两层模块替换为\n\n一个三层瓶颈模块，从而得到一个五十层的网络。我们使用选项二来增加维度。\n\n该模型",
+    )
+  })
+
+  it("keeps a paragraph in smaller type lined up with the text whose first line holds a fraction", () => {
+    // The fraction's denominator is set below the line, but what comes before
+    // it isn't raised, as a footnote's number is.
+    renderTextLayer([
+      { runs: "We train the network for many", x: 50, y: 0 },
+      { runs: "epochs with a falling rate.", x: 50, y: 12 },
+      { runs: "Each step costs 1/", x: 50, y: 30, size: 8 },
+      { runs: "n", x: 122, y: 34.7, size: 5.6 },
+      { runs: " of a full epoch,", x: 124.8, y: 30, size: 8 },
+      { runs: "and the rate falls as it goes.", x: 50, y: 40, size: 8 },
+      { runs: "Then we evaluate the network", x: 250, y: 0 },
+      { runs: "on the test set of the benchmark.", x: 250, y: 12 },
+    ])
+
+    expect(read("epochs", "Then we evaluate")?.text).toBe(
+      "epochs with a falling rate.\n\nEach step costs 1/n of a full epoch, and the rate falls as it goes.\n\nThen we evaluate",
+    )
+  })
+
   it("keeps a caption a translation set smaller across both columns of the next page", () => {
     // The caption of a figure as wide as the page, lined up on the left with
     // the first column's text and on the right with the second's.
@@ -592,6 +629,23 @@ describe("readPdfTextLayerSelection", () => {
     // from a word broken at a line end.
     expect(read("Its", "shows.")?.text).toBe(
       "Its self-attention layer helps, and a second self-attention’s weights help again, as a realtime system shows.",
+    )
+  })
+
+  it("keeps the hyphen of a term written against Chinese with no space", () => {
+    // A Chinese character ends a word as a space does, so the rules for a
+    // hyphen at a line end see x and self, not 并沿x or 层后加入self.
+    renderTextLayer([
+      { runs: "我们用k-", x: 50, y: 0 },
+      { runs: "means聚类，并沿x-", x: 50, y: 12 },
+      { runs: "axis方向平移。", x: 50, y: 24 },
+      { runs: "我们的模型使用self-attention机制。", x: 50, y: 50 },
+      { runs: "之后我们在每一层后加入self-", x: 50, y: 62 },
+      { runs: "attention层。", x: 50, y: 74 },
+    ])
+
+    expect(read("我们用", "attention层。")?.text).toBe(
+      "我们用k-means聚类，并沿x-axis方向平移。\n\n我们的模型使用self-attention机制。之后我们在每一层后加入self-attention层。",
     )
   })
 

@@ -108,7 +108,7 @@ interface SelectedLine {
   /**
    * The size the text of the line's page is set in: that of most of its
    * paragraphs of more than one line, so a figure's many small labels don't
-   * count.
+   * count, or, on a page with none, that of most of its text.
    */
   textSize: number
   /** The paragraphs of more than one line on the line's page in about that size. */
@@ -154,6 +154,9 @@ const PARAGRAPH_MAX_GAP = 0.8
 const PARAGRAPH_MAX_INDENT = 0.8
 // How far above its line, for the line's size, a footnote's number is raised.
 const MARK_MIN_RAISE = 0.25
+// How far right of the text's left edge, for the text's size, the first line
+// of a paragraph can start, as it does when indented.
+const FIRST_LINE_MAX_INDENT = 2
 // How far, in degrees, a run can be drawn from level or from a right angle
 // before it counts as slanted.
 const MAX_SLANT = 0.01
@@ -203,6 +206,9 @@ const SUSPENDED_HYPHEN_FOLLOWERS_BEFORE_COMPOUND = new Set(["to", "nor"])
 // stands for nothing. Korean puts spaces between words and isn't here.
 const ENDS_UNSPACED_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]$/u
 const STARTS_UNSPACED_REGEX = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]/u
+// Nor do they put spaces around a word of another script, such as x-axis in
+// 沿x-axis方向, which ends at them as at a space.
+const UNSPACED_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}　-〿＀-￯]/gu
 
 /**
  * The selection read from the pdf.js text layers it is in. Null when it isn't
@@ -258,7 +264,8 @@ export function readPdfTextLayerSelection(
 //   text, a heading, a caption;
 // - those in smaller type lined up with the text, in their column or across
 //   the page, as BabelDOC sets each translated paragraph, a caption too, as
-//   small as it needs to fit the box of the original; but not a footnote,
+//   small as it needs to fit the box of the original, even the indented
+//   first line of one that goes on in the next column; but not a footnote,
 //   which starts with its number raised;
 // - those with lines of the selected text above and below them in their
 //   column, such as code, a formula, or a figure between two captions.
@@ -297,22 +304,34 @@ function keepMovedOnParagraphs(
   )
 }
 
-// Whether a paragraph's left edge is lined up, to within about a character,
-// with that of a paragraph of the text on its page, and its right edge with
-// that of one too, which is the same one unless it is set across columns.
+// Whether a paragraph's left edge is lined up with that of a paragraph of the
+// text on its page, to within about a character or indented by up to about
+// two, as a paragraph's first line can be; and its right edge with that of
+// one too, which is the same one unless it is set across columns.
 function isLinedUpWithText({ paragraph, lines }: SelectedParagraph) {
   const text = lines[0]?.textParagraphs ?? []
   return (
-    text.some((other) => Math.abs(other.left - paragraph.left) <= other.size) &&
-    text.some((other) => Math.abs(other.right - paragraph.right) <= other.size)
+    text.some(
+      ({ left, size }) =>
+        paragraph.left >= left - size && paragraph.left <= left + FIRST_LINE_MAX_INDENT * size,
+    ) && text.some(({ right, size }) => Math.abs(right - paragraph.right) <= size)
   )
 }
 
 // Whether a paragraph starts with a mark raised above its line, as a footnote
-// starts with its number.
+// starts with its number. The line's foot is that of its runs in its main
+// size, so the denominator of a fraction, set lower, doesn't count.
 function startsWithMark({ lines: [line] }: Paragraph) {
   const box = line?.runs.find((run) => run.box)?.box
-  return !!line && !!box && line.bottom - box.bottom >= MARK_MIN_RAISE * line.size
+  if (!line || !box) {
+    return false
+  }
+  const foot = line.runs.reduce(
+    (lowest, { box: each }) =>
+      each && readSize(each) === line.size ? Math.max(lowest, each.bottom) : lowest,
+    -Infinity,
+  )
+  return foot - box.bottom >= MARK_MIN_RAISE * line.size
 }
 
 // Whether lines of the selected text are above and below a paragraph in its
@@ -611,6 +630,12 @@ function boxHeight(box: Box) {
   return box.bottom - box.top
 }
 
+// A box's height to the nearest half pixel, so that the runs of one size have
+// the same one.
+function readSize(box: Box) {
+  return Math.round(boxHeight(box) * 2) / 2
+}
+
 function continuesLine(line: Line, box: Box) {
   const smaller = Math.min(line.height, boxHeight(box))
   const shared = Math.min(line.bottom, box.bottom) - Math.max(line.top, box.top)
@@ -657,7 +682,7 @@ function readMainSize(runs: readonly Run[], fallback: number) {
   const lengthBySize = new Map<number, number>()
   for (const { element, box } of runs) {
     if (box) {
-      const size = Math.round(boxHeight(box) * 2) / 2
+      const size = readSize(box)
       lengthBySize.set(size, (lengthBySize.get(size) ?? 0) + (element.textContent?.length ?? 0))
     }
   }
@@ -781,7 +806,8 @@ function cleanText(text: string) {
 function readHyphenatedWords(lines: readonly Line[]) {
   const words = new Set<string>()
   for (const line of lines) {
-    for (const [word] of cleanText(readLineText(line)).matchAll(HYPHENATED_WORD_REGEX)) {
+    const text = cleanText(readLineText(line)).replace(UNSPACED_REGEX, " ")
+    for (const [word] of text.matchAll(HYPHENATED_WORD_REGEX)) {
       const parts = word.toLowerCase().split(INNER_HYPHEN_REGEX)
       for (let index = 1; index < parts.length; index++) {
         words.add(`${parts[index - 1]}-${parts[index]}`)
@@ -797,15 +823,17 @@ function readHyphenatedWords(lines: readonly Line[]) {
 // another of its own, such as state-of- before the-art, as TeX breaks such a
 // word nowhere else, one in a web address, one after a part that a line break
 // doesn't leave of a word, as in k-means, α-helix or CNN-based, and one in a
-// word the page spells with it elsewhere, as self-attention.
+// word the page spells with it elsewhere, as self-attention. A word ends at a
+// Chinese or Japanese character as at a space: in 沿x- before axis方向 it is x-.
 function readLineJoin(
   line: string,
   nextLine: string,
   hyphenatedWords: ReadonlySet<string>,
 ): LineJoin {
   if (ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)) {
-    const lastWord = line.slice(line.lastIndexOf(" ") + 1, -1)
-    const [firstWord = "", secondWord = ""] = nextLine.split(" ", 2)
+    const words = line.slice(0, -1).replace(UNSPACED_REGEX, " ")
+    const lastWord = words.slice(words.lastIndexOf(" ") + 1)
+    const [firstWord = "", secondWord = ""] = nextLine.replace(UNSPACED_REGEX, " ").split(" ", 2)
     // A hyphen left hanging for a later word stays, with the space after it.
     const follower = firstWord.replace(TRAILING_PUNCTUATION_REGEX, "")
     if (
