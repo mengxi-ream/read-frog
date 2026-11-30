@@ -34,6 +34,7 @@ vi.mock("@/utils/atoms/config", async () => {
     ...DEFAULT_CONFIG,
     floatingButton: {
       enabled: true,
+      visible: true,
       position: 0.66,
       side: "right",
       clickAction: "panel",
@@ -115,7 +116,7 @@ afterEach(() => {
   setViewport(1024, 768)
 })
 
-/** The test setup's `t` returns the bare key; this spells out the two places in the hint. */
+/** The test setup's `t` returns the bare key; this spells out the place in the hint. */
 function spellOutRestoreHint() {
   const spy = vi
     .spyOn(i18n, "t")
@@ -308,7 +309,7 @@ describe("floatingButton controls", () => {
       fireEvent.click(screen.getByRole("menuitem", { name }))
     }
 
-    it("names what it hides, offers three scopes, and says where to turn it back on", () => {
+    it("names what it hides, offers three scopes, and says where to show it again", () => {
       spellOutRestoreHint()
       renderFloatingButton()
       fireEvent.mouseEnter(getMainButton())
@@ -328,10 +329,9 @@ describe("floatingButton controls", () => {
         "title",
         window.location.hostname,
       )
-      // On one site: the button's page, which lists the sites. On all sites: simple mode, which
-      // switches it back on, as the button's page is gone while it is off.
+      // Every choice only hides it, and the button's page undoes each: its switch, its sites.
       expect(screen.getByText(/^hideMenu\.restoreHint/)).toHaveTextContent(
-        "hideMenu.restoreHint: popup.options → options.floatingButton.title | popup.options → options.simpleMode.title",
+        "hideMenu.restoreHint: popup.options → options.floatingButton.title",
       )
     })
 
@@ -357,12 +357,14 @@ describe("floatingButton controls", () => {
       expect(screen.queryByTestId("floating-button-container")).toBeNull()
     })
 
-    it("turns the button off on all sites", () => {
+    it("hides the button on all sites and leaves the feature on", () => {
       const { store } = renderFloatingButton()
 
       chooseHideOption("hideMenu.onAllSites")
 
-      expect(getFloatingButtonConfig(store).enabled).toBe(false)
+      expect(getFloatingButtonConfig(store).visible).toBe(false)
+      // Only simple mode turns the feature off.
+      expect(getFloatingButtonConfig(store).enabled).toBe(true)
       expect(screen.queryByTestId("floating-button-container")).toBeNull()
     })
   })

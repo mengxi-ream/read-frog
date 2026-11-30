@@ -79,7 +79,7 @@ export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const THEME_STORAGE_KEY = "theme"
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 134
+export const CONFIG_SCHEMA_VERSION = 135
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -225,6 +225,7 @@ export const DEFAULT_CONFIG: Config = {
   tts: DEFAULT_TTS_CONFIG,
   floatingButton: {
     enabled: true,
+    visible: true,
     position: DEFAULT_FLOATING_BUTTON_POSITION,
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
@@ -233,6 +234,7 @@ export const DEFAULT_CONFIG: Config = {
   },
   selectionToolbar: {
     enabled: true,
+    visible: true,
     disabledSelectionToolbarPatterns: [],
     opacity: DEFAULT_SELECTION_OVERLAY_OPACITY,
     placement: "followDirection",

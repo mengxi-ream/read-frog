@@ -1454,39 +1454,55 @@ describe("selection toolbar requests", () => {
     )
   })
 
-  it("opens selection translation from the shortcut while the toolbar is hidden on the site", async () => {
-    translateTextCoreMock.mockResolvedValue("Toolbar disabled shortcut result")
-    getOrCreateWebPageContextMock.mockResolvedValue(null)
+  it.each([
+    [
+      "on the site",
+      (config: Config) => {
+        config.selectionToolbar.disabledSelectionToolbarPatterns = [window.location.hostname]
+      },
+    ],
+    [
+      "on all sites",
+      (config: Config) => {
+        config.selectionToolbar.visible = false
+      },
+    ],
+  ])(
+    "opens selection translation from the shortcut while the toolbar is hidden %s",
+    async (_, hide) => {
+      translateTextCoreMock.mockResolvedValue("Toolbar disabled shortcut result")
+      getOrCreateWebPageContextMock.mockResolvedValue(null)
 
-    const paragraph = document.createElement("p")
-    paragraph.textContent = "Selected text inside a paragraph."
-    document.body.appendChild(paragraph)
+      const paragraph = document.createElement("p")
+      paragraph.textContent = "Selected text inside a paragraph."
+      document.body.appendChild(paragraph)
 
-    const config = cloneConfig(DEFAULT_CONFIG)
-    config.selectionToolbar.disabledSelectionToolbarPatterns = [window.location.hostname]
+      const config = cloneConfig(DEFAULT_CONFIG)
+      hide(config)
 
-    const store = createStore()
-    store.set(configAtom, config)
-    setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
-    renderWithProviders(<SelectionToolbar />, store)
+      const store = createStore()
+      store.set(configAtom, config)
+      setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+      renderWithProviders(<SelectionToolbar />, store)
 
-    expect(screen.queryByRole("button", { name: "action.translation" })).toBeNull()
+      expect(screen.queryByRole("button", { name: "action.translation" })).toBeNull()
 
-    const shortcutCallback = () => pressShortcut()
+      const shortcutCallback = () => pressShortcut()
 
-    await act(async () => {
-      shortcutCallback()
-      await Promise.resolve()
-    })
+      await act(async () => {
+        shortcutCallback()
+        await Promise.resolve()
+      })
 
-    await waitFor(() => {
-      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
-    })
+      await waitFor(() => {
+        expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+      })
 
-    expect(screen.getByTestId("translation-result").textContent).toBe(
-      "Toolbar disabled shortcut result",
-    )
-  })
+      expect(screen.getByTestId("translation-result").textContent).toBe(
+        "Toolbar disabled shortcut result",
+      )
+    },
+  )
 
   it("ignores the selection translation shortcut when no selection is available", async () => {
     const store = createStore()

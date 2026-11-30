@@ -630,6 +630,9 @@ options:
     demoImageAlt: Üzən düymə nümunəsi
     display:
       title: Görünüş
+      visible:
+        title: "Üzən düyməni göstər"
+        description: "Düyməni veb səhifələrin kənarında göstərir"
       side:
         title: Düymənin tərəfi
         description: Üzən düymənin səhifənin hansı tərəfinə bərkidildiyini seçin
@@ -680,6 +683,9 @@ options:
         providerDescription: Təklifi yaradan süni intellekt provayderi
     display:
       title: Görünüş
+      visible:
+        title: "Alətlər panelini göstər"
+        description: "Mətn seçəndə alətlər panelini açır. Söndürüləndə qısayollar və kontekst menyusu işləməyə davam edir"
       placement:
         title: Mövqe
         description: Alətlər panelinin seçilmiş mətnin hansı tərəfində görünəcəyini seçin. Seçilmiş tərəfdə yer yoxdursa, digər tərəfdə görünür
@@ -1730,7 +1736,7 @@ hideMenu:
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında
   onAllSites: Bütün saytlarda
-  restoreHint: "$1 və ya $2 bölməsində yenidən aktivləşdirə bilərsiniz."
+  restoreHint: "$1 bölməsində yenidən göstərə bilərsiniz."
 action:
   copy: Köçür
   copied: Köçürüldü

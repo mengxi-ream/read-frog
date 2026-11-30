@@ -629,6 +629,9 @@ options:
     demoImageAlt: 플로팅 버튼 데모
     display:
       title: 표시
+      visible:
+        title: "플로팅 버튼 표시"
+        description: "웹페이지 가장자리에 플로팅 버튼을 표시합니다"
       side:
         title: 버튼 위치
         description: 플로팅 버튼을 페이지 어느 쪽에 고정할지 선택합니다
@@ -679,6 +682,9 @@ options:
         providerDescription: 저장 제안을 만드는 AI 제공업체
     display:
       title: 표시
+      visible:
+        title: "툴바 표시"
+        description: "텍스트를 선택하면 툴바를 엽니다. 꺼도 단축키와 컨텍스트 메뉴는 계속 사용할 수 있습니다"
       placement:
         title: 위치
         description: 선택한 텍스트의 어느 쪽에 툴바를 표시할지 선택합니다. 선택한 쪽에 공간이 없으면 반대쪽에 표시합니다
@@ -1725,7 +1731,7 @@ hideMenu:
   untilReload: 페이지를 새로고침할 때까지
   onSite: $1에서
   onAllSites: 모든 사이트에서
-  restoreHint: "'$1' 또는 '$2'에서 다시 켤 수 있습니다."
+  restoreHint: "'$1'에서 다시 표시할 수 있습니다."
 action:
   copy: 복사
   copied: 복사됨

@@ -546,8 +546,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   )
 
   // Turned off, the button and its key go together, as Speak's and the actions' do, also with
-  // the whole toolbar switched off. Hidden from its × menu until the page reloads or on one
-  // site, the toolbar only stops showing, and the key stays.
+  // the whole toolbar switched off in simple mode. Hidden (from its × menu until the page
+  // reloads, on one site or on all of them, or from its options page), the toolbar only stops
+  // showing, and the key stays.
   useSelectionShortcuts(
     { translate: translateOn ? selectionToolbar.features.translate.shortcut : undefined },
     (_, session) => {
