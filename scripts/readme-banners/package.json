@@ -1,0 +1,13 @@
+{
+  "name": "readme-banners",
+  "private": true,
+  "description": "Generates the README feature banners. See README.md.",
+  "type": "module",
+  "scripts": {
+    "start": "node run.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "puppeteer-core": "24.10.0"
+  }
+}

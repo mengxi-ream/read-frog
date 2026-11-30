@@ -53,10 +53,12 @@ Học ngôn ngữ dễ hơn và sâu hơn ngay trong trình duyệt của bạn.
   - [🧠 Thẻ ghi nhớ và lặp lại ngắt quãng](#-thẻ-ghi-nhớ-và-lặp-lại-ngắt-quãng)
   - [🔄 Song ngữ / Chỉ bản dịch](#-song-ngữ--chỉ-bản-dịch)
   - [✨ Dịch văn bản đã chọn](#-dịch-văn-bản-đã-chọn)
+  - [📝 Chú thích từ](#-chú-thích-từ)
   - [🧠 Dịch theo ngữ cảnh](#-dịch-theo-ngữ-cảnh)
   - [🎬 Dịch phụ đề](#-dịch-phụ-đề)
+  - [📄 Dịch PDF](#-dịch-pdf)
+  - [📚 Dịch EPUB](#-dịch-epub)
   - [🔊 Chuyển văn bản thành giọng nói (TTS)](#-chuyển-văn-bản-thành-giọng-nói-tts)
-  - [📦 Yêu cầu theo lô](#-yêu-cầu-theo-lô)
   - [🤖 Hơn 20 nhà cung cấp AI](#-hơn-20-nhà-cung-cấp-ai)
 - [🤝 Đóng góp](#-đóng-góp)
 - [📜 Cấp phép thương mại](#-cấp-phép-thương-mại)
@@ -117,11 +119,15 @@ Dù bạn là người dùng hay nhà phát triển, Read Frog có thể là m�
 
 Biến việc đọc web hằng ngày thành trải nghiệm học ngôn ngữ nhập vai với các tính năng của Read Frog.
 
+[![Hành động AI tùy chỉnh][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [Hành động AI tùy chỉnh][docs-custom-actions]
 
 Biến văn bản đã chọn thành công cụ AI có thể tái sử dụng, phù hợp với cách bạn đọc và học. Tự định nghĩa prompt và các trường đầu ra có cấu trúc, chọn nhà cung cấp, mô hình và biểu tượng, rồi chạy tác vụ ngay từ thanh công cụ để tra từ, viết lại, tóm tắt, giải thích hoặc thực hiện quy trình riêng.
 
 Bắt đầu với mẫu **Từ điển** và **Cải thiện bài viết** có sẵn, hoặc tạo tác vụ từ đầu. Bạn cũng có thể ánh xạ và lưu kết quả có cấu trúc vào Notebase để học sau.
+
+[![Thẻ ghi nhớ và lặp lại ngắt quãng][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [Thẻ ghi nhớ và lặp lại ngắt quãng][docs-learning]
 
@@ -129,11 +135,15 @@ Lưu từ vựng, định nghĩa, câu ví dụ, bản dịch và ghi chú đọ
 
 Ôn các thẻ đến hạn trực tuyến và đánh giá từng thẻ là **Lại**, **Khó**, **Tốt** hoặc **Dễ**. Bộ lập lịch lặp lại ngắt quãng của Read Frog dùng phản hồi này để đưa mỗi thẻ trở lại ngay trước khi bạn có thể quên.
 
+[![Song ngữ / Chỉ bản dịch][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [Song ngữ / Chỉ bản dịch][docs-page-translation]
 
 Chuyển đổi mượt mà giữa hai chế độ hiển thị bản dịch. **Chế độ song ngữ** hiển thị văn bản gốc cùng bản dịch, phù hợp để học và so sánh. **Chỉ bản dịch** thay thế văn bản gốc để trải nghiệm đọc gọn gàng hơn.
 
 Khi đang dịch, việc đổi chế độ sẽ tự động dịch lại toàn bộ nội dung đang hiển thị mà không cần tải lại trang.
+
+[![Dịch văn bản đã chọn][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [Dịch văn bản đã chọn][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Chọn bất kỳ đoạn văn bản nào trên trang để mở thanh công c�
 
 Thanh công cụ tự đặt vị trí trong khung nhìn, hỗ trợ kéo thả và hoạt động trên mọi website.
 
-### 🧠 [Dịch theo ngữ cảnh][blog-context-translation]
+[![Chú thích từ][image-feat-annotation]][docs-annotation]
+
+### 📝 [Chú thích từ][docs-annotation]
+
+Chọn một từ hoặc cụm từ rồi bấm vào cây bút trên thanh công cụ chọn: Read Frog gạch chân nó và viết nghĩa vào giữa các dòng, ngay bên dưới từ đó, trang vẫn dễ đọc. Bật **Chế độ chú thích** bằng <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, mọi từ bạn chọn đều được chú thích, nên bạn có thể đánh dấu cả bài viết trong lúc đọc. Chú thích dùng nhà cung cấp của tính năng dịch văn bản đã chọn.
+
+[![Dịch theo ngữ cảnh][image-feat-context]][docs-context-translation]
+
+### 🧠 [Dịch theo ngữ cảnh][docs-context-translation]
 
 Cho phép AI hiểu đầy đủ ngữ cảnh của nội dung bạn đang đọc. Read Frog trích xuất tiêu đề trang và phiên bản Markdown ngắn gọn của nội dung để AI tạo bản dịch chính xác và phù hợp ngữ cảnh hơn.
 
 Thuật ngữ kỹ thuật được dịch đúng trong lĩnh vực của nó, cách diễn đạt văn học giữ được sắc thái, còn những cụm từ mơ hồ được hiểu dựa trên nội dung xung quanh.
 
+[![Dịch phụ đề][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [Dịch phụ đề][video-subtitles]
 
-Dịch phụ đề YouTube, X và Netflix ngay trong trình phát video. Bản dịch hiển thị cùng dòng phụ đề gốc và khớp theo video. Với video YouTube không có phụ đề, AI có thể chép lời từ âm thanh rồi hiển thị thành phụ đề song ngữ như trên (có trong gói Pro và Ultra). Chọn bất kỳ từ nào trong phụ đề để tra nghĩa và lưu lại để ôn tập.
+Dịch phụ đề YouTube, Netflix, X, Bilibili, Prime Video, Udemy và edX ngay trong trình phát video. Bản dịch hiển thị cùng dòng phụ đề gốc và khớp theo video. Với video YouTube không có phụ đề, AI có thể chép lời từ âm thanh rồi hiển thị thành phụ đề song ngữ như trên (có trong gói Pro và Ultra). Chọn bất kỳ từ nào trong phụ đề để tra nghĩa và lưu lại để ôn tập.
+
+[![Dịch PDF][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [Dịch PDF][web-pdf-translation]
+
+Tải PDF lên trang web Read Frog để dịch cả tài liệu; tiêu đề, cột, công thức, bảng và hình ảnh vẫn giữ nguyên vị trí. Đọc bản dịch song song với bản gốc ngay trên web, rồi tải xuống PDF song ngữ hoặc chỉ có bản dịch. Tài khoản miễn phí dịch được một PDF; muốn tải xuống và dịch thêm cần gói Pro hoặc Ultra.
+
+[![Dịch EPUB][image-feat-epub]][web-epub-reader]
+
+### 📚 [Dịch EPUB][web-epub-reader]
+
+Mở EPUB trong trình đọc trực tuyến, không cần cài đặt gì. Khi có tiện ích Read Frog, bật dịch trang để bản dịch hiện bên dưới từng đoạn, hoặc chọn một từ để tra nghĩa và lưu lại để ôn tập. Vị trí đọc được lưu, nên sách mở đúng chỗ bạn dừng trên mọi thiết bị.
+
+[![Chuyển văn bản thành giọng nói (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [Chuyển văn bản thành giọng nói (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ Nghe văn bản đã chọn bằng giọng AI chất lượng cao. Hoàn toàn m
 
 Tự động phát hiện ngôn ngữ và ánh xạ giọng nói theo từng ngôn ngữ giúp chọn đúng giọng. Văn bản dài được chia theo ranh giới câu tự nhiên và tải trước đoạn tiếp theo để phát mượt mà.
 
-### 📦 [Yêu cầu theo lô][docs-request-control]
-
-Tiết kiệm tới 70% chi phí API bằng cách gom yêu cầu thông minh. Read Frog nhóm nhiều yêu cầu dịch thành một lệnh gọi API duy nhất, giảm overhead và lượng token sử dụng mà vẫn giữ chất lượng dịch.
-
-Hệ thống có cơ chế retry với exponential backoff và tự động fallback về yêu cầu riêng lẻ nếu xử lý theo lô thất bại.
+[![Hơn 20 nhà cung cấp AI][image-feat-providers]][docs-providers]
 
 ### 🤖 [Hơn 20 nhà cung cấp AI][docs-providers]
 
@@ -267,12 +297,28 @@ Mỗi khoản đóng góp giúp chúng tôi xây dựng trải nghiệm học ng
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/vi/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
+[docs-annotation]: https://www.readfrog.app/vi/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi#thanh-c%C3%B4ng-c%E1%BB%A5-ch%E1%BB%8Dn
+[docs-context-translation]: https://www.readfrog.app/vi/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi#ng%E1%BB%AF-c%E1%BA%A3nh-th%C3%B4ng-minh-ai
 [docs-custom-actions]: https://www.readfrog.app/vi/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
 [docs-learning]: https://www.readfrog.app/vi/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
 [docs-page-translation]: https://www.readfrog.app/vi/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
 [docs-providers]: https://www.readfrog.app/vi/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
-[docs-request-control]: https://www.readfrog.app/vi/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
 [docs-selection-translation]: https://www.readfrog.app/vi/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
 [docs-tts]: https://www.readfrog.app/vi/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
-[video-subtitles]: https://www.readfrog.app/vi/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
+[video-subtitles]: https://www.readfrog.app/vi/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
+[web-epub-reader]: https://www.readfrog.app/vi/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
+[web-pdf-translation]: https://www.readfrog.app/vi/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=vi
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/vi/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/vi/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/vi/bilingual.webp
+[image-feat-selection]: ../assets/readme/vi/selection.webp
+[image-feat-annotation]: ../assets/readme/vi/annotation.webp
+[image-feat-context]: ../assets/readme/vi/context.webp
+[image-feat-subtitles]: ../assets/readme/vi/subtitles.webp
+[image-feat-pdf]: ../assets/readme/vi/pdf.webp
+[image-feat-epub]: ../assets/readme/vi/epub.webp
+[image-feat-tts]: ../assets/readme/vi/tts.webp
+[image-feat-providers]: ../assets/readme/vi/providers.webp

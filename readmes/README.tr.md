@@ -53,10 +53,12 @@ AI ile dilleri doğrudan tarayıcınızda daha kolay ve derin öğrenin.
   - [🧠 Bilgi kartları ve aralıklı tekrar](#-bilgi-kartları-ve-aralıklı-tekrar)
   - [🔄 İki dilli / Yalnızca çeviri](#-i̇ki-dilli--yalnızca-çeviri)
   - [✨ Seçili metin çevirisi](#-seçili-metin-çevirisi)
+  - [📝 Sözcük notları](#-sözcük-notları)
   - [🧠 Bağlama duyarlı çeviri](#-bağlama-duyarlı-çeviri)
   - [🎬 Altyazı çevirisi](#-altyazı-çevirisi)
+  - [📄 PDF çevirisi](#-pdf-çevirisi)
+  - [📚 EPUB çevirisi](#-epub-çevirisi)
   - [🔊 Metinden sese (TTS)](#-metinden-sese-tts)
-  - [📦 Toplu istekler](#-toplu-istekler)
   - [🤖 20+ AI sağlayıcısı](#-20-ai-sağlayıcısı)
 - [🤝 Katkıda bulun](#-katkıda-bulun)
 - [📜 Ticari lisans izni](#-ticari-lisans-izni)
@@ -117,11 +119,15 @@ Kullanıcı ya da geliştirici olmanız fark etmez; Read Frog bu vizyona giden y
 
 Read Frog'un güçlü özellikleriyle günlük web okumalarınızı sürükleyici bir dil öğrenme deneyimine dönüştürün.
 
+[![Özel AI Eylemleri][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [Özel AI Eylemleri][docs-custom-actions]
 
 Seçtiğiniz metni okuma ve öğrenme biçiminize uygun, yeniden kullanılabilir AI araçlarına dönüştürün. Kendi istemlerinizi ve yapılandırılmış çıktı alanlarınızı tanımlayın; sağlayıcı, model ve simgeyi seçin; ardından sözlük arama, yeniden yazma, özetleme, açıklama veya tasarladığınız herhangi bir iş akışını seçim araç çubuğundan çalıştırın.
 
 Yerleşik **Sözlük** ve **Yazıyı İyileştir** şablonlarıyla başlayabilir ya da sıfırdan bir eylem oluşturabilirsiniz. Yapılandırılmış sonuçları daha sonra çalışmak üzere Notebase alanlarına eşleyip kaydedebilirsiniz.
+
+[![Bilgi kartları ve aralıklı tekrar][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [Bilgi kartları ve aralıklı tekrar][docs-learning]
 
@@ -129,11 +135,15 @@ Kelimeleri, tanımları, örnek cümleleri, çevirileri ve okuma notlarını Not
 
 Zamanı gelen kartları çevrimiçi gözden geçirin ve her birini **Tekrar**, **Zor**, **İyi** veya **Kolay** olarak değerlendirin. Read Frog'un aralıklı tekrar planlayıcısı, geri bildiriminize göre her kartı unutmanızdan hemen önce yeniden gösterir.
 
+[![İki dilli / Yalnızca çeviri][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [İki dilli / Yalnızca çeviri][docs-page-translation]
 
 İki çeviri görüntüleme modu arasında kolayca geçiş yapın. **İki dilli mod**, orijinal metni çeviriyle birlikte gösterir ve öğrenme ile karşılaştırma için idealdir. **Yalnızca çeviri modu**, orijinal metni çeviriyle değiştirerek daha sade bir okuma deneyimi sunar.
 
 Çeviri aktifken mod değiştirdiğinizde uzantı görünen tüm içeriği otomatik olarak yeniden çevirir; sayfayı yenilemeniz gerekmez.
+
+[![Seçili metin çevirisi][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [Seçili metin çevirisi][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Web sayfasındaki herhangi bir metni seçtiğinizde akıllı bir araç çubuğu 
 
 Araç çubuğu görünüm alanı içinde kalacak şekilde konumlanır, sürüklenebilir ve tüm web sitelerinde çalışır.
 
-### 🧠 [Bağlama duyarlı çeviri][blog-context-translation]
+[![Sözcük notları][image-feat-annotation]][docs-annotation]
+
+### 📝 [Sözcük notları][docs-annotation]
+
+Bir sözcük ya da ifade seçip seçim araç çubuğundaki kaleme tıklayın: Read Frog altını çizer ve anlamını satır arasına, sözcüğün hemen altına yazar; sayfa okunaklı kalır. **Not modu**nu <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> ile açtığınızda seçtiğiniz her sözcüğe not eklenir; böylece okurken bütün bir makaleyi işaretleyebilirsiniz. Notlar, seçili metin çevirisinin sağlayıcısını kullanır.
+
+[![Bağlama duyarlı çeviri][image-feat-context]][docs-context-translation]
+
+### 🧠 [Bağlama duyarlı çeviri][docs-context-translation]
 
 AI'nin okuduğunuz içeriğin tam bağlamını anlamasını sağlayın. Read Frog sayfa başlığını ve sayfa içeriğinin kısa bir Markdown sürümünü çıkarır, daha doğru ve bağlama uygun çeviri için AI'ye iletir.
 
 Teknik terimler alanına göre doğru çevrilir, edebi ifadeler nüansını korur ve belirsiz ifadeler çevredeki içeriğe göre yorumlanır.
 
+[![Altyazı çevirisi][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [Altyazı çevirisi][video-subtitles]
 
-YouTube, X ve Netflix altyazılarını doğrudan video oynatıcıda çevirin. Çeviri, orijinal satırla birlikte ve videoyla eş zamanlı gösterilir. Altyazısı olmayan YouTube videolarında AI, sesi yazıya döküp aynı iki dilli altyazıyı gösterebilir (Pro ve Ultra planlarına dahildir). Altyazıdaki herhangi bir kelimeyi seçerek anlamına bakabilir ve tekrar için kaydedebilirsiniz.
+YouTube, Netflix, X, Bilibili, Prime Video, Udemy ve edX altyazılarını doğrudan video oynatıcıda çevirin. Çeviri, orijinal satırla birlikte ve videoyla eş zamanlı gösterilir. Altyazısı olmayan YouTube videolarında AI, sesi yazıya döküp aynı iki dilli altyazıyı gösterebilir (Pro ve Ultra planlarına dahildir). Altyazıdaki herhangi bir kelimeyi seçerek anlamına bakabilir ve tekrar için kaydedebilirsiniz.
+
+[![PDF çevirisi][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [PDF çevirisi][web-pdf-translation]
+
+Read Frog web sitesine bir PDF yükleyin; başlıklar, sütunlar, formüller, tablolar ve görseller yerinde kalarak belgenin tamamı çevrilir. Çeviriyi çevrimiçi olarak orijinalle yan yana okuyun, ardından iki dilli ya da yalnızca çeviri içeren PDF'yi indirin. Ücretsiz bir hesap bir PDF çevirebilir; indirmek ve daha fazlasını çevirmek için Pro veya Ultra gerekir.
+
+[![EPUB çevirisi][image-feat-epub]][web-epub-reader]
+
+### 📚 [EPUB çevirisi][web-epub-reader]
+
+EPUB dosyalarını hiçbir şey kurmadan çevrimiçi okuyucuda açın. Read Frog uzantısıyla sayfa çevirisini açtığınızda her paragrafın çevirisi altında görünür; bir sözcüğü seçip anlamına bakabilir ve tekrar için kaydedebilirsiniz. Kaldığınız yer kaydedilir, böylece kitap her cihazda bıraktığınız yerden açılır.
+
+[![Metinden sese (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [Metinden sese (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ Seçili metni yüksek kaliteli AI sesleriyle dinleyin. Tamamen ücretsizdir ve 7
 
 Otomatik dil algılama ve dile göre ses eşleme, her dil için doğru sesi seçmeye yardımcı olur. Uzun metinler doğal cümle sınırlarında bölünür ve sonraki parça önceden yüklenir.
 
-### 📦 [Toplu istekler][docs-request-control]
-
-Akıllı istek toplama ile API maliyetlerinde %70'e kadar tasarruf edin. Read Frog birden çok çeviri isteğini tek API çağrısında birleştirerek kaliteyi korurken overhead ve token kullanımını azaltır.
-
-Sistem üstel geri çekilmeli yeniden deneme ve toplu işlem başarısız olduğunda tekil isteklere otomatik dönüş içerir.
+[![20+ AI sağlayıcısı][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI sağlayıcısı][docs-providers]
 
@@ -267,12 +297,28 @@ Her bağış daha iyi bir dil öğrenme deneyimi oluşturmamıza yardımcı olur
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/tr/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
+[docs-annotation]: https://www.readfrog.app/tr/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr#se%C3%A7im-ara%C3%A7-%C3%A7ubu%C4%9Fu
+[docs-context-translation]: https://www.readfrog.app/tr/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr#ai-ak%C4%B1ll%C4%B1-ba%C4%9Flam
 [docs-custom-actions]: https://www.readfrog.app/tr/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
 [docs-learning]: https://www.readfrog.app/tr/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
 [docs-page-translation]: https://www.readfrog.app/tr/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
 [docs-providers]: https://www.readfrog.app/tr/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
-[docs-request-control]: https://www.readfrog.app/tr/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
 [docs-selection-translation]: https://www.readfrog.app/tr/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
 [docs-tts]: https://www.readfrog.app/tr/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
-[video-subtitles]: https://www.readfrog.app/tr/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
+[video-subtitles]: https://www.readfrog.app/tr/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
+[web-epub-reader]: https://www.readfrog.app/tr/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
+[web-pdf-translation]: https://www.readfrog.app/tr/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=tr
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/tr/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/tr/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/tr/bilingual.webp
+[image-feat-selection]: ../assets/readme/tr/selection.webp
+[image-feat-annotation]: ../assets/readme/tr/annotation.webp
+[image-feat-context]: ../assets/readme/tr/context.webp
+[image-feat-subtitles]: ../assets/readme/tr/subtitles.webp
+[image-feat-pdf]: ../assets/readme/tr/pdf.webp
+[image-feat-epub]: ../assets/readme/tr/epub.webp
+[image-feat-tts]: ../assets/readme/tr/tts.webp
+[image-feat-providers]: ../assets/readme/tr/providers.webp

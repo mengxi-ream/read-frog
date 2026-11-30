@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The quiet harbour</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #08090a;
+      }
+      body {
+        font-family: Inter, "PingFang SC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        color: #edeef0;
+      }
+      .win {
+        position: absolute;
+        left: 77px;
+        top: 45px;
+        width: 998px;
+        height: 352px;
+        border-radius: 13px;
+        background: linear-gradient(180deg, #161718, #121314);
+        border: 1px solid rgba(255, 255, 255, 0.075);
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+      }
+      .hdr {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 43px;
+        padding: 0 19px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 12px;
+        color: #b4b8bf;
+      }
+      .crumb {
+        color: #51555c;
+      }
+      article {
+        padding: 22px 48px;
+        width: 740px;
+        font-size: 16px;
+        line-height: 30px;
+        color: #7f848c;
+      }
+      article p {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="win">
+      <div class="hdr">
+        <span class="crumb">longreads.com</span><span class="crumb">›</span>The quiet harbour
+      </div>
+      <article>
+        <p>
+          The harbour was <span id="a1">serene</span> at dawn. A few fishermen were
+          <span id="a2">hauling</span> their nets onto the pier, and the
+          <span id="a3">faint aroma</span> of fresh bread <span id="a4">drifted</span> from a bakery
+          that had stood on the corner for a century. Nobody seemed in a hurry to be anywhere else.
+        </p>
+        <p style="margin-top: 22px; color: #51555c">
+          By the time the sun cleared the hills, the boats were back on the water and the gulls had
+          taken their places along the railings, waiting for whatever the morning would bring.
+        </p>
+      </article>
+    </div>
+  </body>
+</html>
