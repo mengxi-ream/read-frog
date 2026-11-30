@@ -1,5 +1,17 @@
-import type { VocabEvent, VocabJudgeInput, VocabLang, VocabSeen } from "@read-frog/api-contract"
-import type { DifficultWordsAccess, DifficultWordsFailure } from "@/utils/difficult-words/types"
+import type {
+  VocabEvent,
+  VocabJudgeInput,
+  VocabJudgeOutput,
+  VocabLang,
+  VocabLangVersion,
+  VocabSeen,
+} from "@read-frog/api-contract"
+import type {
+  DifficultWordSeen,
+  DifficultWordsAccess,
+  DifficultWordsFailure,
+  DifficultWordsThresholdChange,
+} from "@/utils/difficult-words/types"
 import { ORPCError } from "@orpc/client"
 import {
   VOCAB_JUDGE_MAX_EVENTS,
@@ -24,12 +36,22 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 //
 // The marked words the reader saw go with the records, but only once: the
 // server counts them and keeps nothing to tell a second sending by, so a
-// request that fails is not sent again with them.
+// request that fails is not sent again with them. Each lemma is counted once
+// a UTC day, over every page and tab, as the records of what the reader did
+// with it are; a record of a word seen that day says the version it was seen
+// under, so the server counts both in the same bin.
+//
+// The answers say the latest version of the reader's threshold in each
+// language they touched. A newer one goes to every tab, for the pages to
+// judge again what it makes stale.
 
 const log = createLogger("background/difficult-words")
 
 const OUTBOX_KEY = "local:difficultWordsOutbox" as const
+const SEEN_TODAY_KEY = "session:difficultWordsSeenToday" as const
 const ACCESS_CACHE_KEY = "session:difficultWordsAccess" as const
+/** Every page the content runtime runs in, local files included. */
+const PAGE_URLS = ["http://*/*", "https://*/*", "file:///*"]
 
 /**
  * Every page with the floating button asks, and so does the popup each time it
@@ -77,6 +99,22 @@ function isUnsendable(failure: DifficultWordsFailure) {
   return failure.kind === "signedOut" || failure.kind === "restricted" || failure.kind === "error"
 }
 
+function lemmaKey(lang: VocabLang, lemma: string) {
+  return `${lang}\u0000${lemma}`
+}
+
+/** Today's UTC date, as `YYYY-MM-DD`. */
+function utcDay() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** The lemmas seen on one UTC day, each with the version that marked it when it was first seen. */
+interface SeenToday {
+  day: string
+  /** By `lemmaKey`. */
+  versions: Array<[string, number]>
+}
+
 /**
  * The records still to be stored, oldest first, and the seen words still to
  * be sent.
@@ -88,11 +126,16 @@ function isUnsendable(failure: DifficultWordsFailure) {
  *
  * One request names at most VOCAB_JUDGE_MAX_LANGS languages in its records
  * and seen words together; the rest go in the next one.
+ *
+ * The lemmas seen today are kept in session storage, cleared each UTC day
+ * and when the account changes.
  */
 export class DifficultWordsOutbox {
   private events: VocabEvent[] = []
   /** By language and version. */
   private readonly seen = new Map<string, { lang: VocabLang; v: number; words: Set<string> }>()
+  /** The lemmas seen today, by `lemmaKey`, each with the version it was first seen under. */
+  private seenToday = { day: utcDay(), versions: new Map<string, number>() }
   private seenTimer: ReturnType<typeof setTimeout> | null = null
   private readonly inFlight = new Set<string>()
   /** Handed to a request at least once, or left from before: the server may have them. */
@@ -106,21 +149,58 @@ export class DifficultWordsOutbox {
   constructor(private readonly send: (input: VocabJudgeInput) => Promise<{ acked: string[] }>) {}
 
   private load() {
-    this.loaded ??= storage
-      .getItem<VocabEvent[]>(OUTBOX_KEY)
-      .then((saved) => {
-        if (!Array.isArray(saved)) return
-        const known = new Set(this.events.map((event) => event.id))
-        const left = saved.filter((event) => !known.has(event.id))
-        // They may have gone out before the worker was torn down.
-        for (const event of left) this.attempted.add(event.id)
-        this.events = [...left, ...this.events]
-        if (this.events.length > 0) this.schedule(FLUSH_DELAY_MS)
-      })
-      .catch((error) => {
-        log.warn("Failed to read the record queue", { error })
-      })
+    this.loaded ??= Promise.all([
+      storage
+        .getItem<VocabEvent[]>(OUTBOX_KEY)
+        .then((saved) => {
+          if (!Array.isArray(saved)) return
+          const known = new Set(this.events.map((event) => event.id))
+          const left = saved.filter((event) => !known.has(event.id))
+          // They may have gone out before the worker was torn down.
+          for (const event of left) this.attempted.add(event.id)
+          this.events = [...left, ...this.events]
+          if (this.events.length > 0) this.schedule(FLUSH_DELAY_MS)
+        })
+        .catch((error) => {
+          log.warn("Failed to read the record queue", { error })
+        }),
+      storage
+        .getItem<SeenToday>(SEEN_TODAY_KEY)
+        .then((saved) => {
+          if (saved?.day !== this.seenToday.day || !Array.isArray(saved.versions)) return
+          this.seenToday.versions = new Map([...saved.versions, ...this.seenToday.versions])
+        })
+        .catch((error) => {
+          log.warn("Failed to read the words seen today", { error })
+        }),
+    ]).then(() => {})
     return this.loaded
+  }
+
+  /** The lemmas seen today, emptied when the UTC day changes. */
+  private today() {
+    const day = utcDay()
+    if (this.seenToday.day !== day) this.seenToday = { day, versions: new Map() }
+    return this.seenToday.versions
+  }
+
+  private persistSeenToday() {
+    const { day, versions } = this.seenToday
+    void storage
+      .setItem<SeenToday>(SEEN_TODAY_KEY, { day, versions: [...versions] })
+      .catch((error) => {
+        log.warn("Failed to save the words seen today", { error })
+      })
+  }
+
+  /**
+   * A record of a marked word seen today counts in the bin it was seen in:
+   * its `hl` becomes the version that marked it then.
+   */
+  private withSeenVersion(event: VocabEvent): VocabEvent {
+    if (event.kind === "undo" || event.hl === undefined || event.lemma === undefined) return event
+    const seenV = this.today().get(lemmaKey(event.lang, event.lemma))
+    return seenV === undefined || seenV === event.hl ? event : { ...event, hl: seenV }
   }
 
   /** Starts the queue: records left from before are sent. */
@@ -148,7 +228,7 @@ export class DifficultWordsOutbox {
         dropped = true
         continue
       }
-      added.push(event)
+      added.push(this.withSeenVersion(event))
     }
     if (added.length === 0) {
       if (dropped) this.persist()
@@ -251,35 +331,46 @@ export class DifficultWordsOutbox {
   }
 
   /**
-   * Drops every record and seen word not stored yet: the account changed,
-   * and they say nothing about the new one. A request already on its way
-   * went as the account that made them.
+   * Drops every record and seen word not stored yet, and the lemmas seen
+   * today: the account changed, and they say nothing about the new one. A
+   * request already on its way went as the account that made them.
    */
   async clear() {
     await this.load()
     this.events = []
     this.attempted.clear()
     this.seen.clear()
+    this.seenToday = { day: utcDay(), versions: new Map() }
     this.retries = 0
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
     if (this.seenTimer) clearTimeout(this.seenTimer)
     this.seenTimer = null
     this.persist()
+    this.persistSeenToday()
   }
 
-  /** Queues marked words the reader saw, to go with the next request. */
-  addSeen(groups: VocabSeen[]) {
-    for (const { lang, v, words } of groups) {
+  /** Queues marked words the reader saw, to go with the next request: each lemma once a UTC day. */
+  async addSeen(words: DifficultWordSeen[]) {
+    await this.load()
+    const today = this.today()
+    let added = false
+    for (const { lang, v, word, lemma } of words) {
+      const lemmaId = lemmaKey(lang, lemma)
+      if (today.has(lemmaId)) continue
+      today.set(lemmaId, v)
+      added = true
       const key = `${lang}\u0000${v}`
       let group = this.seen.get(key)
       if (!group) {
         group = { lang, v, words: new Set() }
         this.seen.set(key, group)
       }
-      for (const word of words) group.words.add(word)
+      group.words.add(word)
     }
-    if (this.seen.size > 0 && !this.seenTimer) this.scheduleSeen(SEEN_FLUSH_DELAY_MS)
+    if (!added) return
+    this.persistSeenToday()
+    if (!this.seenTimer) this.scheduleSeen(SEEN_FLUSH_DELAY_MS)
   }
 
   /**
@@ -362,15 +453,64 @@ interface CachedAccess {
   cachedAt: number
 }
 
+/**
+ * The latest version of the reader's threshold in each language, as the
+ * answers give it. Within one account a version only goes up, so a higher
+ * one is newer, whichever tab's request found it.
+ */
+export class ThresholdVersions {
+  private readonly latest = new Map<VocabLang, number>()
+  /** Bumped when the account changes: answers to requests sent before then are another's. */
+  private account = 0
+
+  /** Taken before a request goes, and handed back with its answer. */
+  get stamp() {
+    return this.account
+  }
+
+  /** The versions in an answer that are newer than any before, now the latest. */
+  newer(versions: VocabLangVersion[] | undefined, stamp: number): VocabLangVersion[] {
+    if (!versions || stamp !== this.account) return []
+    const newer = versions.filter(({ lang, v }) => v > (this.latest.get(lang) ?? 0))
+    for (const { lang, v } of newer) this.latest.set(lang, v)
+    return newer
+  }
+
+  clear() {
+    this.latest.clear()
+    this.account += 1
+  }
+}
+
 let accessInflight: Promise<DifficultWordsAccess> | null = null
 let activeOutbox: DifficultWordsOutbox | null = null
+let activeVersions: ThresholdVersions | null = null
+
+/** The tabs of every open page, but the one given. */
+async function pageTabs(exceptTabId?: number): Promise<number[]> {
+  const tabs = await browser.tabs.query({ url: PAGE_URLS })
+  return tabs.flatMap((tab) => (tab.id === undefined || tab.id === exceptTabId ? [] : [tab.id]))
+}
+
+/** Tells every open page's top frame, the one whose request or level brought it included. */
+async function tellPages(change: DifficultWordsThresholdChange) {
+  for (const tabId of await pageTabs()) {
+    void sendMessage("difficultWordsThresholdChanged", change, { tabId, frameId: 0 }).catch(
+      () => {},
+    )
+  }
+}
 
 /**
- * Drops the records not sent yet: the auth cookie changed, so the account
- * may have, and the server would count them for whoever is signed in now.
+ * The auth cookie changed, so the account may have: the records not sent
+ * yet are dropped, since the server would count them for whoever is signed in
+ * now, and so are the lemmas seen today and the versions known. Every page
+ * drops its marks and judges again.
  */
-export async function clearDifficultWordsOutbox(): Promise<void> {
+export async function resetDifficultWordsAccount(): Promise<void> {
+  activeVersions?.clear()
   await activeOutbox?.clear()
+  await tellPages({ kind: "account" })
 }
 
 /** Drops the verdict: the auth cookie changed, so the account may have. */
@@ -457,7 +597,21 @@ async function cacheAccess(access: Exclude<DifficultWordsAccess, "unknown">) {
 }
 
 export function setupDifficultWordsHandlers() {
-  const outbox = new DifficultWordsOutbox((input) => backgroundOrpcClient.vocab.judge(input))
+  const versions = new ThresholdVersions()
+  activeVersions = versions
+  /** Asks the server; a newer threshold in the answer goes to every page. */
+  const judge = async (input: VocabJudgeInput): Promise<VocabJudgeOutput> => {
+    const stamp = versions.stamp
+    const output = await backgroundOrpcClient.vocab.judge(input)
+    const newer = versions.newer(output.versions, stamp)
+    if (newer.length > 0) {
+      tellPages({ kind: "versions", versions: newer }).catch((error) => {
+        log.warn("Failed to tell the pages of a newer threshold", { error })
+      })
+    }
+    return output
+  }
+  const outbox = new DifficultWordsOutbox(judge)
   activeOutbox = outbox
   outbox.start()
 
@@ -475,7 +629,7 @@ export function setupDifficultWordsHandlers() {
     const events = await outbox.take()
     const seen = outbox.takeSeen(events)
     try {
-      const output = await backgroundOrpcClient.vocab.judge({
+      const output = await judge({
         ...(own ? { own } : {}),
         ...(events.length > 0 ? { events } : {}),
         ...(seen.length > 0 ? { seen } : {}),
@@ -499,21 +653,21 @@ export function setupDifficultWordsHandlers() {
     await outbox.add(message.data.events)
   })
 
-  onMessage("recordDifficultWordsSeen", (message) => {
-    outbox.addSeen(message.data.seen)
+  onMessage("recordDifficultWordsSeen", async (message) => {
+    await outbox.addSeen(message.data.seen)
   })
 
   // A word the reader knows is unmarked in every open page, not just this one.
   onMessage("broadcastDifficultWordLemma", async (message) => {
-    const senderTabId = message.sender?.tab?.id
-    // Every page the content runtime runs in, local files included.
-    const tabs = await browser.tabs.query({ url: ["http://*/*", "https://*/*", "file:///*"] })
-    for (const tab of tabs) {
-      if (tab.id === undefined || tab.id === senderTabId) continue
-      void sendMessage("difficultWordLemmaChanged", message.data, {
-        tabId: tab.id,
-        frameId: 0,
-      }).catch(() => {})
+    for (const tabId of await pageTabs(message.sender?.tab?.id)) {
+      void sendMessage("difficultWordLemmaChanged", message.data, { tabId, frameId: 0 }).catch(
+        () => {},
+      )
     }
+  })
+
+  // A level picked, in a page or the settings, marks its language anew in every page.
+  onMessage("broadcastDifficultWordsLevel", async (message) => {
+    await tellPages({ kind: "level", ...message.data })
   })
 }

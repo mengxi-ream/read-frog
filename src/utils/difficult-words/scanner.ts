@@ -3,13 +3,13 @@ import type {
   VocabJudgeBlock,
   VocabJudgedBlock,
   VocabLang,
+  VocabLangVersion,
   VocabMarkedWord,
-  VocabSeen,
   VocabSkippedBlock,
 } from "@read-frog/api-contract"
 import type { BlockText } from "./blocks"
 import type { MarkTone } from "./highlights"
-import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "./types"
+import type { DifficultWordSeen, DifficultWordsFailure, DifficultWordsJudgeResponse } from "./types"
 import {
   VOCAB_JUDGE_MAX_BLOCKS,
   VOCAB_JUDGE_MAX_TEXT_LENGTH,
@@ -40,13 +40,17 @@ import { isVocabLang } from "./types"
 // text changed.
 //
 // Each answer says which version of the reader's threshold in its language
-// it was judged with. A newer version (the reader just said they know a word,
-// and the threshold moved) makes the paragraphs judged before it stale: they
-// are judged again as they come near.
+// it was judged with, and the background passes on newer ones other tabs'
+// requests found. A newer version (the reader said they know a word, and the
+// threshold moved) makes the paragraphs judged before it stale: those near
+// but off screen are judged again at once, the rest as they come near. The
+// marks on screen stay while the reader may be reading them, unless the
+// reader picked another level or account. A hidden page waits until it shows.
 //
 // The server also counts the marked words the reader saw, to learn what
 // passing one over says: a word is seen once it has been on screen for a
-// second in all, or opened, or said known, and each lemma once a page.
+// second in all, or opened, or said known. Each lemma is reported once a
+// page; the background keeps it to once a day.
 
 export interface DifficultWordMark {
   tone: MarkTone
@@ -75,8 +79,8 @@ export interface DifficultWordsScannerHost {
   onRecovered: () => void
   /** The marked words changed. */
   onMarksChange: () => void
-  /** Marked words the reader saw, by language and the version that marked them. */
-  seen: (groups: VocabSeen[]) => void
+  /** Marked words the reader saw. */
+  seen: (words: DifficultWordSeen[]) => void
   /** The whole page was read, and there is nothing on it to judge. */
   onEmpty: () => void
 }
@@ -198,8 +202,15 @@ export class DifficultWordsScanner {
   private readonly byLemma = new Map<string, Set<DifficultWordMark>>()
   /** Words the reader said they know, unmarked here whatever an answer says. */
   private readonly hidden = new Set<string>()
-  /** For each language, the threshold the newest request's answer used, and when that request went. */
-  private readonly versions = new Map<VocabLang, { v: number; sentAt: number }>()
+  /** For each language, the newest threshold version known, and when it was learned (`performance.now()`). */
+  private readonly versions = new Map<VocabLang, { v: number; learnedAt: number }>()
+  /**
+   * While the page is hidden, the languages whose stale paragraphs wait for
+   * it to show: `true` for those whose paragraphs on screen go too.
+   */
+  private readonly heldBack = new Map<VocabLang, boolean>()
+  /** Hidden when the account changed: what is near is judged afresh once the page shows. */
+  private freshWhenShown = false
   private readonly groups = new WeakMap<Element, string>()
   private readonly dirty = new Set<Element>()
   private readonly added: Node[] = []
@@ -235,6 +246,15 @@ export class DifficultWordsScanner {
     this.scheduleFlush(0)
   }
 
+  // Shown again: what was held back while hidden is judged now.
+  private readonly onVisibilityChange = () => {
+    if (document.visibilityState !== "visible") return
+    const held = [...this.heldBack]
+    this.heldBack.clear()
+    for (const [lang, force] of held) this.queueStale(lang, force)
+    if (this.freshWhenShown) this.queueNew()
+  }
+
   constructor(private readonly host: DifficultWordsScannerHost) {}
 
   get available() {
@@ -257,6 +277,7 @@ export class DifficultWordsScanner {
       subtree: true,
     })
     window.addEventListener("online", this.onOnline)
+    document.addEventListener("visibilitychange", this.onVisibilityChange)
     this.discovery = new BlockDiscovery(root, this.resolver)
     this.scheduleDiscovery()
     this.lastSeenSample = performance.now()
@@ -273,6 +294,7 @@ export class DifficultWordsScanner {
     this.intersections.disconnect()
     this.mutations.disconnect()
     window.removeEventListener("online", this.onOnline)
+    document.removeEventListener("visibilitychange", this.onVisibilityChange)
     this.highlights.dispose()
     removeDifficultWordsDocumentStyles()
     this.blocks.clear()
@@ -430,6 +452,45 @@ export class DifficultWordsScanner {
       if (this.near.has(block)) this.pending.add(block)
     }
     this.scheduleFlush(0)
+  }
+
+  /** Newer thresholds, as a request in any tab found them. */
+  noteVersions(versions: VocabLangVersion[]) {
+    for (const { lang, v } of versions) this.noteVersion(lang, v, null)
+  }
+
+  /**
+   * The reader picked a level in `lang`, here or in another tab, which gave
+   * the threshold version `v`: the near paragraphs judged before it are
+   * judged again, those on screen too.
+   */
+  noteLevel(lang: VocabLang, v: number) {
+    this.noteVersion(lang, v, null, true)
+  }
+
+  /**
+   * Another account signed in: every mark, word said known and version goes,
+   * an answer on its way is dropped, and each paragraph is judged afresh as
+   * it comes near, those near now at once (or once the page shows).
+   */
+  resetAccount() {
+    this.versions.clear()
+    this.heldBack.clear()
+    this.hidden.clear()
+    this.onScreenMs.clear()
+    this.awaitingLevel.clear()
+    this.pending.clear()
+    pageSeen = null
+    for (const block of this.blocks.values()) {
+      block.seq += 1
+      block.dirty = false
+      this.clearMarks(block)
+      if (block.state === "empty") continue
+      block.state = "new"
+      block.hard = null
+    }
+    this.host.onMarksChange()
+    this.queueNew()
   }
 
   /** Requests may go out again: the reader signed in, or a new day began. */
@@ -761,6 +822,8 @@ export class DifficultWordsScanner {
       block.hard = result.hard
       this.paint(block)
       this.noteVersion(result.lang, result.v, sentAt)
+      // Judged with a threshold already gone: judged again, on screen too, since
+      // it was painted only now.
       if (this.isStale(block) && this.near.has(block)) this.pending.add(block)
     }
     if (block.dirty) {
@@ -770,18 +833,56 @@ export class DifficultWordsScanner {
   }
 
   /**
-   * The newest request's answer says which threshold is current: a newer one
-   * for the same account, or a lower one after the reader switched accounts.
-   * The paragraphs judged with any other are judged again.
+   * A request found `v` the current threshold in `lang`. Within one account a
+   * version only goes up, so a higher one is newer, whichever tab asked. A
+   * lower one is older, unless it answers a request of this page's sent
+   * (`sentAt`) after the current one was learned: another account then, whose
+   * threshold is numbered afresh, and its marks on screen are wrong too.
+   * `force`: the marks on screen are wrong anyway (another level).
    */
-  private noteVersion(lang: VocabLang, v: number, sentAt: number) {
+  private noteVersion(lang: VocabLang, v: number, sentAt: number | null, force = false) {
     const current = this.versions.get(lang)
-    if (current && sentAt < current.sentAt) return
-    this.versions.set(lang, { v, sentAt })
-    if (current?.v === v) return
-    for (const block of this.near) {
-      if (this.isStale(block)) this.pending.add(block)
+    const otherAccount =
+      current !== undefined && v < current.v && sentAt !== null && sentAt > current.learnedAt
+    if (current === undefined || v > current.v || otherAccount) {
+      this.versions.set(lang, { v, learnedAt: performance.now() })
+    } else if (!force) {
+      return
     }
+    this.queueStale(lang, force || otherAccount)
+  }
+
+  /**
+   * Queues the near paragraphs in `lang` judged with another threshold than
+   * the current one. Those on screen keep their marks while the reader may be
+   * reading them, until they leave and come back, unless `force`. A hidden
+   * page holds them back until it shows: a reader new to marking moves the
+   * threshold often, and every open tab judging again each time would spend
+   * the words and requests of the day.
+   */
+  private queueStale(lang: VocabLang, force: boolean) {
+    if (document.visibilityState === "hidden") {
+      this.heldBack.set(lang, force || this.heldBack.get(lang) === true)
+      return
+    }
+    let queued = false
+    for (const block of this.near) {
+      if (block.lang !== lang || !this.isStale(block)) continue
+      if (!force && isOnScreen(block.element)) continue
+      this.pending.add(block)
+      queued = true
+    }
+    if (queued) this.scheduleFlush(0)
+  }
+
+  /** Queues the near paragraphs not judged yet, once the page shows. */
+  private queueNew() {
+    this.freshWhenShown = document.visibilityState === "hidden"
+    if (this.freshWhenShown) return
+    for (const block of this.near) {
+      if (block.state === "new") this.pending.add(block)
+    }
+    this.scheduleFlush(0)
   }
 
   private paint(block: ScanBlock) {
@@ -842,19 +943,16 @@ export class DifficultWordsScanner {
   /** `marks` were seen: each lemma once a page, under the version that marked it. */
   private reportSeen(marks: DifficultWordMark[]) {
     const seen = seenOnThisPage()
-    const groups = new Map<string, VocabSeen>()
-    for (const mark of marks) {
-      const key = lemmaKey(mark.lang, mark.lemma)
+    const words: DifficultWordSeen[] = []
+    for (const { lang, v, word, lemma } of marks) {
+      const key = lemmaKey(lang, lemma)
       if (seen.has(key)) continue
       seen.add(key)
       this.onScreenMs.delete(key)
-      if (mark.word.length > VOCAB_WORD_MAX_LENGTH) continue
-      const groupKey = `${mark.lang}\u0000${mark.v}`
-      const group = groups.get(groupKey)
-      if (group) group.words.push(mark.word)
-      else groups.set(groupKey, { lang: mark.lang, v: mark.v, words: [mark.word] })
+      if (word.length > VOCAB_WORD_MAX_LENGTH) continue
+      words.push({ lang, v, word, lemma })
     }
-    if (groups.size > 0) this.host.seen([...groups.values()])
+    if (words.length > 0) this.host.seen(words)
   }
 
   /** Where `word` is in the text that was sent, each place checked against that text. */

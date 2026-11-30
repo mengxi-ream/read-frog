@@ -10,7 +10,7 @@ const {
   clearAuthCacheMock,
   getCachedMock,
   clearDifficultWordsAccessCacheMock,
-  clearDifficultWordsOutboxMock,
+  resetDifficultWordsAccountMock,
   fetchWithSessionTokenMock,
   onSessionCookiesChangeMock,
 } = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ const {
   clearAuthCacheMock: vi.fn<() => Promise<void>>(async () => {}),
   getCachedMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   clearDifficultWordsAccessCacheMock: vi.fn<() => Promise<void>>(async () => {}),
-  clearDifficultWordsOutboxMock: vi.fn<() => Promise<void>>(async () => {}),
+  resetDifficultWordsAccountMock: vi.fn<() => Promise<void>>(async () => {}),
   fetchWithSessionTokenMock: vi.fn<typeof fetch>(async () => new Response("from the API")),
   onSessionCookiesChangeMock: vi.fn<(listener: () => void) => void>(),
 }))
@@ -32,7 +32,7 @@ vi.mock("@/utils/auth/safari-session", () => ({
 
 vi.mock("../difficult-words", () => ({
   clearDifficultWordsAccessCache: clearDifficultWordsAccessCacheMock,
-  clearDifficultWordsOutbox: clearDifficultWordsOutboxMock,
+  resetDifficultWordsAccount: resetDifficultWordsAccountMock,
 }))
 
 vi.mock("../hosted-ai-status", () => ({
@@ -135,7 +135,7 @@ describe("proxyFetch in Safari", () => {
       expect(clearAuthCacheMock).toHaveBeenCalledOnce()
       expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce()
       expect(clearDifficultWordsAccessCacheMock).toHaveBeenCalledOnce()
-      expect(clearDifficultWordsOutboxMock).toHaveBeenCalledOnce()
+      expect(resetDifficultWordsAccountMock).toHaveBeenCalledOnce()
     })
   })
 
