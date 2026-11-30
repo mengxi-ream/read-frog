@@ -270,6 +270,53 @@ describe("readPdfTextLayerSelection", () => {
     expect(toSelectionPromptContext(reading?.paragraphs, reading?.text ?? "")).toBeDefined()
   })
 
+  it("keeps smaller text that a drag into the next page has text above and below", () => {
+    // Code between two paragraphs, a footnote at the foot of the page and the
+    // page number centred under it, as LaTeX sets them. Then a formula's
+    // fraction, in smaller type, between two lines of the next page.
+    renderTextLayer([
+      { runs: "The algorithm is as follows.", x: 50, y: 0 },
+      { runs: "for i in range(n): step(i)", x: 62, y: 14, size: 8 },
+      { runs: "Then we evaluate it on the test set.", x: 50, y: 28 },
+      { runs: "1 https://example.com/note", x: 50, y: 300, size: 8 },
+      { runs: "1", x: 100, y: 330 },
+    ])
+    renderTextLayer([
+      { runs: "greatly benefited from very deep models,", x: 50, y: 1000 },
+      { runs: "1/√dk", x: 150, y: 1014, size: 7 },
+      { runs: "as the scaled dot product shows.", x: 50, y: 1026 },
+    ])
+
+    expect(read("The algorithm", "as the scaled")).toEqual({
+      text: "The algorithm is as follows.\n\nfor i in range(n): step(i)\n\nThen we evaluate it on the test set.\n\n1\n\ngreatly benefited from very deep models,\n\n1/√dk\n\nas the scaled",
+      paragraphs: [
+        "The algorithm is as follows.",
+        "for i in range(n): step(i)",
+        "Then we evaluate it on the test set.",
+        "1",
+        "greatly benefited from very deep models,",
+        "1/√dk",
+        "as the scaled dot product shows.",
+      ],
+    })
+  })
+
+  it("leaves out a figure between two captions in a drag that ends in the second", () => {
+    // Two figures at the head of the next page, each over its caption, which
+    // is set a little smaller than the text.
+    renderTextLayer(PAPER.slice(0, -1))
+    renderTextLayer([
+      { runs: "0 10 20", x: 60, y: 1000, size: 6 },
+      { runs: "Figure 1: Training error.", x: 50, y: 1010, size: 9 },
+      { runs: "iter. (1e4)", x: 60, y: 1030, size: 6 },
+      { runs: "Figure 2: Test error.", x: 50, y: 1040, size: 9 },
+    ])
+
+    expect(read("image classification.", "Test error.")?.text).toBe(
+      "image classification.\n\nFigure 1: Training error.\n\nFigure 2: Test error.",
+    )
+  })
+
   it("keeps a table that a selection within a column runs through, though its cells step back up", () => {
     // A table drawn column by column: its first column of cells from top to
     // bottom, then its second, back at the top. Then an equation set in the
@@ -400,16 +447,47 @@ describe("readPdfTextLayerSelection", () => {
     )
   })
 
+  it("keeps a hyphen after a part that a line break doesn't leave of a word", () => {
+    renderTextLayer([
+      { runs: "We cluster the features with k-", x: 50, y: 0 },
+      { runs: "means and train a CNN-", x: 50, y: 12 },
+      { runs: "based detector on 3D-", x: 50, y: 24 },
+      { runs: "aware views. A Trans-", x: 50, y: 36 },
+      { runs: "former reaches the same error.", x: 50, y: 48 },
+    ])
+
+    expect(read("We cluster", "same error.")?.text).toBe(
+      "We cluster the features with k-means and train a CNN-based detector on 3D-aware views. A Transformer reaches the same error.",
+    )
+  })
+
+  it("keeps the hyphen of a word the page spells with it elsewhere", () => {
+    renderTextLayer([
+      { runs: "Its self-attention layer helps, and a second self-", x: 50, y: 0 },
+      { runs: "attention’s weights help again, as a real-", x: 50, y: 12 },
+      { runs: "time system shows.", x: 50, y: 24 },
+    ])
+
+    // A compound of plain words the page doesn't show whole can't be told
+    // from a word broken at a line end.
+    expect(read("Its", "shows.")?.text).toBe(
+      "Its self-attention layer helps, and a second self-attention’s weights help again, as a realtime system shows.",
+    )
+  })
+
   it("keeps a hyphen left hanging for a later word at the end of a line", () => {
     renderTextLayer([
       { runs: "It plans for the short-", x: 50, y: 0 },
       { runs: "and long-term, for Ein-", x: 50, y: 12 },
       { runs: "bzw. Ausgang, and learn-", x: 50, y: 24 },
-      { runs: "ing goes on.", x: 50, y: 36 },
+      { runs: "ing goes on. La atención pre-", x: 50, y: 36 },
+      { runs: "y postoperatoria es importan-", x: 50, y: 48 },
+      { runs: "te, como двух-", x: 50, y: 60 },
+      { runs: "и трёхэтажные дома.", x: 50, y: 72 },
     ])
 
-    expect(read("It", "goes on.")?.text).toBe(
-      "It plans for the short- and long-term, for Ein- bzw. Ausgang, and learning goes on.",
+    expect(read("It", "дома.")?.text).toBe(
+      "It plans for the short- and long-term, for Ein- bzw. Ausgang, and learning goes on. La atención pre- y postoperatoria es importante, como двух- и трёхэтажные дома.",
     )
   })
 

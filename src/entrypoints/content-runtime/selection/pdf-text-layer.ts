@@ -19,10 +19,15 @@ import { SELECTION_CONTEXT_CHAR_LIMIT } from "@/utils/prompts/selection-context"
  *   it doesn't start indented.
  *
  * Lines join back into running text the way they were written: a word broken
- * at a hyphen is mended, a compound or a web address broken at one of its own
- * hyphens keeps it, and so does a hyphen left hanging for a later word (short-
- * and long-term). CJK lines join with nothing between them, and other lines
- * join with a space.
+ * at a hyphen is mended, and a hyphen that a line break can't have put there
+ * stays. That is the hyphen of a word with another hyphen (state-of-the-art)
+ * or of a web address, one after a letter, a capital inside a word or a digit
+ * (k-means, CNN-based, 3D-aware), one in a word the page spells with it
+ * elsewhere (self-attention), and one left hanging for a later word (short-
+ * and long-term). A compound of plain words broken at its only hyphen, which
+ * the page doesn't show whole, can't be told from a broken word without a
+ * dictionary, and is mended. CJK lines join with nothing between them, and
+ * other lines join with a space.
  *
  * The rules read text that runs left to right on an upright page. A selection
  * that takes in any other text is left to the DOM reading, except text turned
@@ -100,6 +105,11 @@ interface SelectedLine {
   index: number
   text: string
   reachesLineEnd: boolean
+  /**
+   * The words with a hyphen inside a line on the line's page, in lower case,
+   * cut into pairs of the parts on either side of each hyphen.
+   */
+  hyphenatedWords: ReadonlySet<string>
 }
 
 /**
@@ -155,11 +165,32 @@ const HYPHEN_REGEX = /[-­‐]/u
 // A slash or a dot inside a word: a web address or a path.
 const ADDRESS_REGEX = /\/|[^.]\.[^.]/u
 const TRAILING_PUNCTUATION_REGEX = /\p{P}+$/u
+// The letters and digits at the end of a word, after any hyphen or bracket,
+// and at its start, before any apostrophe or punctuation.
+const WORD_END_REGEX = /[\p{L}\p{N}]+$/u
+const WORD_START_REGEX = /^[\p{L}\p{N}]+/u
+// What a line break doesn't leave of a word before its hyphen: one Latin
+// letter, as hyphenation leaves at least two in English and most other
+// languages (Greek may leave one), or a part with a capital after its first
+// letter or a digit, as hyphenation hardly ever breaks a name or an acronym
+// to go on in lower case, and TeX doesn't hyphenate a word with a digit.
+const WHOLE_WORD_PART_REGEX = /^\p{Script=Latin}$|.\p{Lu}|\p{N}/u
+// A word with a hyphen inside it, such as self-attention.
+const HYPHENATED_WORD_REGEX = /[\p{L}\p{N}]+(?:[-‐][\p{L}\p{N}]+)+/gu
+const INNER_HYPHEN_REGEX = /[-‐]/u
 // The words a hyphen left hanging for a later word comes before, as in short-
-// and long-term or Ein- und Ausgang. To and nor also end words that a line
-// break splits (proyec-to, mi-nor), so they count only before a word with a
+// and long-term, Ein- und Ausgang or pre- y postoperatoria: and and or, and
+// those of one letter in Spanish, Italian, Portuguese, Catalan and the Slavic
+// languages. A word of one letter can't be what a line break leaves of
+// another, as hyphenation in these languages leaves at least two letters
+// after a break. Longer ones, such as Dutch en or Swedish och, also end words
+// that a line break splits (Ide-en, ep-och), and aren't here. To and nor end
+// such words too (proyec-to, mi-nor), so they count only before a word with a
 // hyphen of its own, as in low- to high-resolution.
-const SUSPENDED_HYPHEN_FOLLOWERS = new Set(["and", "or", "und", "oder", "bzw", "sowie", "et", "ou"])
+const SUSPENDED_HYPHEN_FOLLOWERS = new Set([
+  ...["and", "or", "und", "oder", "bzw", "sowie", "et", "ou"],
+  ...["y", "e", "o", "u", "i", "a", "и", "і", "й"],
+])
 const SUSPENDED_HYPHEN_FOLLOWERS_BEFORE_COMPOUND = new Set(["to", "nor"])
 // Chinese and Japanese put no spaces between words, so a line break in them
 // stands for nothing. Korean puts spaces between words and isn't here.
@@ -192,30 +223,69 @@ export function readPdfTextLayerSelection(
   // sweeps up what the PDF draws in between: footnotes, the labels in a
   // figure, a stamp in the margin. Such a drag ends on another page, or above
   // and right of the column it started in. Paragraphs in smaller type than
-  // those at both ends are left out of it, and so is text turned round, while
-  // a heading, in larger type, stays. Each paragraph is kept or left out
-  // whole, by the size most of its text is set in, so the text read stays part
-  // of the paragraphs that go with it. Any other selection keeps every line, a
-  // table or a figure in its column too, and one that takes in text turned
-  // round is left to the DOM reading, as that text may be part of what is
-  // read, such as a number in vertical Japanese.
-  const selected = reading.lines
+  // those at both ends are left out of it, but for those the selected text
+  // goes on above and below in their column, such as code or a formula in
+  // the text. Text turned round is left out too, while a heading, in larger
+  // type, stays. Each paragraph is kept or left out whole, by the size most of
+  // its text is set in, so the text read stays part of the paragraphs that go
+  // with it. Any other selection keeps every line, a table or a figure in its
+  // column too, and one that takes in text turned round is left to the DOM
+  // reading, as that text may be part of what is read, such as a number in
+  // vertical Japanese.
   const movesOn =
     first.layer !== last.layer ||
     (last.paragraph.left >= first.paragraph.right && last.line.top < first.line.top)
   if (reading.takesInTurned && !movesOn) {
     return null
   }
-  const kept = movesOn
-    ? selected.filter(
-        ({ paragraph }) =>
-          !isSmaller(paragraph.size, first.paragraph.size) ||
-          !isSmaller(paragraph.size, last.paragraph.size),
-      )
-    : selected
-  const groups = groupByParagraph(kept)
-  const text = groups.map(joinSelectedParagraph).join(PARAGRAPH_SEPARATOR)
-  return text === "" ? null : { text, paragraphs: fitParagraphs(groups) }
+  const groups = groupByParagraph(reading.lines)
+  const kept = movesOn ? keepMovedOnParagraphs(groups, first.paragraph, last.paragraph) : groups
+  const text = kept.map(joinSelectedParagraph).join(PARAGRAPH_SEPARATOR)
+  return text === "" ? null : { text, paragraphs: fitParagraphs(kept) }
+}
+
+// The paragraphs a drag that moves on keeps: those not in smaller type than
+// both ends, and smaller ones with the selected text above and below them in
+// their column. That text is the paragraphs lined up on the left with the one
+// at either end, set in its size, or in the larger size where the two are
+// about the same, as text and a caption are. So a page number centred under
+// the footnotes doesn't keep them, nor do a figure's own labels or captions
+// keep the figure.
+function keepMovedOnParagraphs(
+  groups: readonly SelectedParagraph[],
+  first: Paragraph,
+  last: Paragraph,
+) {
+  const isLarge = ({ paragraph }: SelectedParagraph) =>
+    !isSmaller(paragraph.size, first.size) || !isSmaller(paragraph.size, last.size)
+  const textSizes = isSimilarSize(first.size, last.size)
+    ? [Math.max(first.size, last.size)]
+    : [first.size, last.size]
+  const textLines = groups
+    .filter(
+      ({ paragraph }) =>
+        textSizes.includes(paragraph.size) &&
+        [first, last].some(
+          (end) => Math.abs(paragraph.left - end.left) <= PARAGRAPH_MAX_INDENT * paragraph.size,
+        ),
+    )
+    .flatMap(({ lines }) => lines)
+  return groups.filter((group) => isLarge(group) || isAmidText(group, textLines))
+}
+
+// Whether lines of text are above and below a paragraph in its column.
+function isAmidText({ paragraph, lines }: SelectedParagraph, textLines: readonly SelectedLine[]) {
+  const layer = lines[0]?.layer
+  const top = paragraph.lines[0]?.top ?? 0
+  const bottom = paragraph.lines.at(-1)?.bottom ?? 0
+  const inColumn = textLines.filter(
+    ({ layer: textLayer, line }) =>
+      textLayer === layer && line.left < paragraph.right && line.right > paragraph.left,
+  )
+  return (
+    inColumn.some(({ line }) => line.bottom <= top) &&
+    inColumn.some(({ line }) => line.top >= bottom)
+  )
 }
 
 function isCollapsed({ startContainer, startOffset, endContainer, endOffset }: RangeBoundaries) {
@@ -286,7 +356,9 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
       return null
     }
 
-    for (const paragraph of groupParagraphs(groupLines(runs))) {
+    const lines = groupLines(runs)
+    const hyphenatedWords = readHyphenatedWords(lines)
+    for (const paragraph of groupParagraphs(lines)) {
       paragraph.lines.forEach((line, index) => {
         const text = line.runs.map(({ element }) => covered.texts.get(element) ?? "").join("")
         if (text.trim() !== "") {
@@ -297,6 +369,7 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
             index,
             text,
             reachesLineEnd: coversLineEnd(line, covered, range),
+            hyphenatedWords,
           })
         }
       })
@@ -650,12 +723,34 @@ function cleanText(text: string) {
     .trim()
 }
 
+// The words with a hyphen inside a line of a page, in lower case, as pairs of
+// the parts on either side of each hyphen: self-attention, and state-of and
+// of-the and the-art for state-of-the-art.
+function readHyphenatedWords(lines: readonly Line[]) {
+  const words = new Set<string>()
+  for (const line of lines) {
+    for (const [word] of cleanText(readLineText(line)).matchAll(HYPHENATED_WORD_REGEX)) {
+      const parts = word.toLowerCase().split(INNER_HYPHEN_REGEX)
+      for (let index = 1; index < parts.length; index++) {
+        words.add(`${parts[index - 1]}-${parts[index]}`)
+      }
+    }
+  }
+  return words
+}
+
 // A line ending in a word broken at a hyphen, such as learn- before ing, is
-// mended. A word with a hyphen of its own, such as state-of- before the-art,
-// was broken at one of its own hyphens, as TeX breaks such a word nowhere else,
-// and a web address keeps its hyphens: such a line keeps its hyphen and runs
-// on into the next with nothing between them.
-function readLineJoin(line: string, nextLine: string): LineJoin {
+// mended. A hyphen a line break can't have put there stays: the line runs on
+// into the next with nothing between them. That is a hyphen in a word with
+// another of its own, such as state-of- before the-art, as TeX breaks such a
+// word nowhere else, one in a web address, one after a part that a line break
+// doesn't leave of a word, as in k-means or CNN-based, and one in a word the
+// page spells with it elsewhere, as self-attention.
+function readLineJoin(
+  line: string,
+  nextLine: string,
+  hyphenatedWords: ReadonlySet<string>,
+): LineJoin {
   if (ENDS_WITH_WORD_HYPHEN_REGEX.test(line) && STARTS_LOWERCASE_REGEX.test(nextLine)) {
     const lastWord = line.slice(line.lastIndexOf(" ") + 1, -1)
     const [firstWord = "", secondWord = ""] = nextLine.split(" ", 2)
@@ -667,20 +762,27 @@ function readLineJoin(line: string, nextLine: string): LineJoin {
     ) {
       return "space"
     }
+    const lastPart = WORD_END_REGEX.exec(lastWord)?.[0] ?? ""
+    const firstPart = WORD_START_REGEX.exec(firstWord)?.[0] ?? ""
     return HYPHEN_REGEX.test(lastWord) ||
       HYPHEN_REGEX.test(firstWord) ||
-      ADDRESS_REGEX.test(lastWord)
+      ADDRESS_REGEX.test(lastWord) ||
+      WHOLE_WORD_PART_REGEX.test(lastPart) ||
+      hyphenatedWords.has(`${lastPart}-${firstPart}`.toLowerCase())
       ? "close"
       : "mend"
   }
   return ENDS_UNSPACED_REGEX.test(line) || STARTS_UNSPACED_REGEX.test(nextLine) ? "close" : "space"
 }
 
-function readLineTexts(paragraph: Paragraph): LineText[] {
+function readLineTexts(paragraph: Paragraph, hyphenatedWords: ReadonlySet<string>): LineText[] {
   const texts = paragraph.lines.map((line) => cleanText(readLineText(line)))
   return texts.map((text, index) => {
     const nextText = texts[index + 1]
-    return { text, join: nextText === undefined ? undefined : readLineJoin(text, nextText) }
+    return {
+      text,
+      join: nextText === undefined ? undefined : readLineJoin(text, nextText, hyphenatedWords),
+    }
   })
 }
 
@@ -714,7 +816,7 @@ function groupByParagraph(lines: readonly SelectedLine[]) {
       groups.push({
         paragraph: line.paragraph,
         lines: [line],
-        lineTexts: readLineTexts(line.paragraph),
+        lineTexts: readLineTexts(line.paragraph, line.hyphenatedWords),
       })
     }
   }
