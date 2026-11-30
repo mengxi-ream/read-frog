@@ -283,6 +283,34 @@ describe("DifficultWordsSession", () => {
     expect(scanner.resetAccount).toHaveBeenCalledTimes(1)
   })
 
+  it("takes a level picked in another tab as given here: what waited for it is judged, and it is not asked", async () => {
+    session = createSession()
+    const host = mocks.host!
+    const scanner = mocks.scanner!
+    host.onNeedsLevel(["de", "fr", "es"], performance.now())
+    expect(session.getView().levelLang).toBe("de")
+    const sentBefore = performance.now()
+    await vi.advanceTimersByTimeAsync(10)
+
+    // The language asked now: the picker moves on.
+    session.applyThresholdChange({ kind: "level", lang: "de", v: 4 })
+    expect(scanner.retryLevel).toHaveBeenCalledWith("de")
+    expect(scanner.noteLevel).toHaveBeenCalledWith("de", 4)
+    expect(session.getView().levelLang).toBe("fr")
+
+    // A language waiting its turn: it is not asked later.
+    session.applyThresholdChange({ kind: "level", lang: "es", v: 2 })
+    expect(scanner.retryLevel).toHaveBeenCalledWith("es")
+    session.dismissLevel()
+    expect(session.getView().levelLang).toBeNull()
+
+    // A request out before the level came: its paragraphs go again, nothing is asked.
+    host.onNeedsLevel(["de"], sentBefore)
+    expect(scanner.retryLevel).toHaveBeenCalledTimes(3)
+    expect(session.getView().levelLang).toBeNull()
+    expect(mocks.setLevel).not.toHaveBeenCalled()
+  })
+
   it("leaves a click on a word in a control to the control, whether native or by its role", async () => {
     document.body.innerHTML = `
       <p id="a">The ubiquitous cat.</p>

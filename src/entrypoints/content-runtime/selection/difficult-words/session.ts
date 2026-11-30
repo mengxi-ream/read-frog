@@ -317,8 +317,18 @@ export class DifficultWordsSession {
     // Every page judges the language again with it, this one included.
     void sendMessage("broadcastDifficultWordsLevel", { lang, v: profile.v })
     if (this.disposed) return
+    this.levelGiven(lang)
+  }
+
+  /**
+   * A level in `lang` was saved, here or in another tab: the paragraphs that
+   * waited for one are judged, and it is no longer asked for.
+   */
+  private levelGiven(lang: VocabLang) {
     this.levelSavedAt.set(lang, performance.now())
     this.scanner.retryLevel(lang)
+    const queued = this.levelQueue.indexOf(lang)
+    if (queued !== -1) this.levelQueue.splice(queued, 1)
     if (this.view.levelLang === lang) this.askNextLevel()
   }
 
@@ -336,9 +346,14 @@ export class DifficultWordsSession {
 
   /** The reader's threshold changed, as a request, a level or the account did. */
   applyThresholdChange(change: DifficultWordsThresholdChange) {
-    if (change.kind === "versions") this.scanner.noteVersions(change.versions)
-    else if (change.kind === "level") this.scanner.noteLevel(change.lang, change.v)
-    else this.scanner.resetAccount()
+    if (change.kind === "versions") {
+      this.scanner.noteVersions(change.versions)
+    } else if (change.kind === "level") {
+      this.levelGiven(change.lang)
+      this.scanner.noteLevel(change.lang, change.v)
+    } else {
+      this.scanner.resetAccount()
+    }
   }
 
   /**

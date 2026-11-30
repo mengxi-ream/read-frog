@@ -211,6 +211,8 @@ export class DifficultWordsScanner {
   private readonly heldBack = new Map<VocabLang, boolean>()
   /** Hidden when the account changed: what is near is judged afresh once the page shows. */
   private freshWhenShown = false
+  /** Counts account changes: a request answers for the account it was sent for. */
+  private account = 0
   private readonly groups = new WeakMap<Element, string>()
   private readonly dirty = new Set<Element>()
   private readonly added: Node[] = []
@@ -470,10 +472,21 @@ export class DifficultWordsScanner {
 
   /**
    * Another account signed in: every mark, word said known and version goes,
-   * an answer on its way is dropped, and each paragraph is judged afresh as
-   * it comes near, those near now at once (or once the page shows).
+   * an answer on its way is dropped (its failure and the level it asks for
+   * too), a stop or wait the old account ran into is over, and each paragraph
+   * is judged afresh as it comes near, those near now at once (or once the
+   * page shows).
    */
   resetAccount() {
+    this.account += 1
+    if (this.resumeTimer) clearTimeout(this.resumeTimer)
+    this.resumeTimer = null
+    this.halted = null
+    this.pausedUntil = 0
+    this.pausedOffline = false
+    // A flush set for the end of the old wait would hold back the one below.
+    if (this.flushTimer) clearTimeout(this.flushTimer)
+    this.flushTimer = null
     this.versions.clear()
     this.heldBack.clear()
     this.hidden.clear()
@@ -685,6 +698,7 @@ export class DifficultWordsScanner {
 
   private async send(batch: ScanBlock[], events?: VocabEvent[]) {
     const sentAt = performance.now()
+    const account = this.account
     const sent = batch.map((block) => {
       block.seq += 1
       block.state = "sending"
@@ -704,6 +718,12 @@ export class DifficultWordsScanner {
     }
     this.inFlight -= 1
     if (this.disposed) return
+    // Sent for the account before: what it says, a failure or a level to
+    // ask, is not this account's. Its paragraphs went back to be judged.
+    if (account !== this.account) {
+      this.scheduleFlush(0)
+      return
+    }
 
     if (!response.ok) {
       this.onSendFailed(sent, response.failure)

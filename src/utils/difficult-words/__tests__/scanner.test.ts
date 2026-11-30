@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { VocabEvent, VocabJudgeBlock, VocabJudgeOutput } from "@read-frog/api-contract"
 import type { DifficultWordsScannerHost } from "../scanner"
-import type { DifficultWordsJudgeResponse } from "../types"
+import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "../types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
@@ -620,6 +620,77 @@ describe("DifficultWordsScanner", () => {
 
       expect(host.judge).toHaveBeenCalledTimes(2)
       expect(painted()).toEqual(["cat"])
+    })
+
+    it("judges afresh past a daily limit or a rate limit the old account ran into", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const later = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString()
+      let failure: DifficultWordsFailure | null = { kind: "dailyLimit", resetAt: later }
+      const host = createHost((blocks) =>
+        failure ? { ok: false, failure } : judgeHard(["ubiquitous"])(blocks),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      expect(host.onFailure).toHaveBeenCalledTimes(1)
+
+      // Out of words for the day, hours from the reset: the new account is not.
+      failure = null
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+
+      // A rate limit's wait, minutes long, holds nothing back either.
+      failure = {
+        kind: "rateLimited",
+        resetAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      }
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(3)
+      failure = null
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(4)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("drops the failure and the level asked for in the old account's answer", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p>`
+      const first = hold()
+      const second = hold()
+      const host = createHost(async (blocks) => {
+        const call = host.judge.mock.calls.length
+        if (call === 1) {
+          await first.held
+          return { ok: false, failure: { kind: "dailyLimit", resetAt: null } }
+        }
+        if (call === 2) {
+          await second.held
+          return answer([{ id: blocks[0]!.id, skip: "level" }], ["de"])
+        }
+        return judgeHard(["ubiquitous"])(blocks)
+      })
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      started.observer.fire([$("#b")])
+      await flush()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+
+      scanner.resetAccount()
+      first.release()
+      second.release()
+      await settle()
+      await settle()
+
+      expect(host.onFailure).not.toHaveBeenCalled()
+      expect(host.onNeedsLevel).not.toHaveBeenCalled()
+      expect(sentIds(host, 2)).toEqual(["b1", "b2"])
+      expect(painted()).toHaveLength(4)
     })
 
     it("on a hidden page waits for it to show before judging afresh", async () => {
