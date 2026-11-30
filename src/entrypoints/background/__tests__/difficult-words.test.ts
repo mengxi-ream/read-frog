@@ -1,5 +1,6 @@
 import type { VocabEvent, VocabJudgeInput, VocabLang, VocabSeen } from "@read-frog/api-contract"
 import type { Browser } from "#imports"
+import type { DifficultWordSeen } from "@/utils/difficult-words/types"
 import { ORPCError } from "@orpc/client"
 import {
   VOCAB_JUDGE_MAX_EVENTS,
@@ -32,13 +33,17 @@ vi.mock("@/utils/message", () => ({
 
 const {
   DifficultWordsOutbox,
+  ThresholdVersions,
   clearDifficultWordsAccessCache,
-  clearDifficultWordsOutbox,
+  noteDifficultWordsAccount,
+  resetDifficultWordsAccount,
   setupDifficultWordsHandlers,
   toDifficultWordsFailure,
 } = await import("../difficult-words")
 
 const OUTBOX_KEY = "local:difficultWordsOutbox"
+const ACCOUNT_KEY = "local:difficultWordsAccount"
+const SEEN_TODAY_KEY = "session:difficultWordsSeenToday"
 const ACCESS_TTL_MS = 60 * 60_000
 
 /** Stands in for extension storage, cloning as it does. */
@@ -56,9 +61,20 @@ function event(word = "ubiquitous", lang: VocabLang = "en"): VocabEvent {
   }
 }
 
-/** Marked words seen in `lang`, marked under version 1. */
+/** Marked words seen in `lang`, marked under version 1, as the server is sent them. */
 function seenIn(lang: VocabLang, ...words: string[]): VocabSeen {
   return { lang, v: 1, words }
+}
+
+/** Marked words a page saw in `lang`, each its own lemma, marked under version `v`. */
+function saw(lang: VocabLang, words: string[], v = 1): DifficultWordSeen[] {
+  return words.map((word) => ({ lang, v, word, lemma: word.toLowerCase() }))
+}
+
+/** A record of a marked word, marked under version `hl`. */
+function markedEvent(kind: "known" | "open", word: string, hl: number): VocabEvent {
+  const { id, lang, at } = event(word)
+  return { id, lang, kind, word, hl, lemma: word.toLowerCase(), at }
 }
 
 function undoOf(record: VocabEvent): VocabEvent {
@@ -302,7 +318,7 @@ describe("DifficultWordsOutbox", () => {
       const outbox = new DifficultWordsOutbox(send)
       const record = event()
 
-      outbox.addSeen([seenIn("en", "ubiquitous"), seenIn("en", "mat", "ubiquitous")])
+      await outbox.addSeen([...saw("en", ["ubiquitous"]), ...saw("en", ["mat", "ubiquitous"])])
       await outbox.add([record])
       await vi.advanceTimersByTimeAsync(300)
 
@@ -319,7 +335,7 @@ describe("DifficultWordsOutbox", () => {
       const send = vi.fn<Send>(ackAll)
       const outbox = new DifficultWordsOutbox(send)
 
-      outbox.addSeen([seenIn("en", "ubiquitous"), { lang: "en", v: 2, words: ["mat"] }])
+      await outbox.addSeen([...saw("en", ["ubiquitous"]), ...saw("en", ["mat"], 2)])
       await vi.advanceTimersByTimeAsync(4_999)
       expect(send).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
@@ -336,7 +352,7 @@ describe("DifficultWordsOutbox", () => {
       const outbox = new DifficultWordsOutbox(send)
       const record = event()
 
-      outbox.addSeen([seenIn("en", "ubiquitous")])
+      await outbox.addSeen(saw("en", ["ubiquitous"]))
       await outbox.add([record])
       await vi.advanceTimersByTimeAsync(300)
       expect(send).toHaveBeenLastCalledWith({
@@ -355,7 +371,7 @@ describe("DifficultWordsOutbox", () => {
       const outbox = new DifficultWordsOutbox(send)
       const words = Array.from({ length: VOCAB_SEEN_MAX_WORDS + 5 }, (_, index) => `word${index}`)
 
-      outbox.addSeen([seenIn("en", ...words)])
+      await outbox.addSeen(saw("en", words))
       await vi.advanceTimersByTimeAsync(5_001)
 
       expect(send).toHaveBeenCalledTimes(2)
@@ -372,7 +388,11 @@ describe("DifficultWordsOutbox", () => {
       const outbox = new DifficultWordsOutbox(send)
       const records = [event("cat", "en"), event("chat", "fr"), event("Katze", "de")]
 
-      outbox.addSeen([seenIn("fr", "omniprésent"), seenIn("es", "gato"), seenIn("it", "gatto")])
+      await outbox.addSeen([
+        ...saw("fr", ["omniprésent"]),
+        ...saw("es", ["gato"]),
+        ...saw("it", ["gatto"]),
+      ])
       await outbox.add(records)
       await vi.advanceTimersByTimeAsync(301)
 
@@ -382,6 +402,63 @@ describe("DifficultWordsOutbox", () => {
         seen: [seenIn("fr", "omniprésent"), seenIn("es", "gato")],
       })
       expect(send.mock.calls[1]![0]).toEqual({ seen: [seenIn("it", "gatto")] })
+    })
+
+    it("count each lemma once a UTC day, whatever form, page or tab it was seen in", async () => {
+      vi.setSystemTime(new Date("2026-11-29T23:59:00.000Z"))
+      const send = vi.fn<Send>(ackAll)
+      const outbox = new DifficultWordsOutbox(send)
+
+      await outbox.addSeen([{ lang: "en", v: 1, word: "Mats", lemma: "mat" }])
+      // Another page, or another tab: the same lemma in another form.
+      await outbox.addSeen([
+        { lang: "en", v: 2, word: "mat", lemma: "mat" },
+        { lang: "fr", v: 1, word: "mat", lemma: "mat" },
+      ])
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenLastCalledWith({
+        seen: [seenIn("en", "Mats"), seenIn("fr", "mat")],
+      })
+
+      // A new UTC day counts it again.
+      vi.setSystemTime(new Date("2026-11-30T00:00:01.000Z"))
+      await outbox.addSeen([{ lang: "en", v: 2, word: "mat", lemma: "mat" }])
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(send).toHaveBeenLastCalledWith({ seen: [{ lang: "en", v: 2, words: ["mat"] }] })
+    })
+
+    it("keep the lemmas seen today for a worker started again", async () => {
+      vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"))
+      const send = vi.fn<Send>(ackAll)
+      await new DifficultWordsOutbox(send).addSeen(saw("en", ["mat"]))
+      expect(store.get(SEEN_TODAY_KEY)).toEqual({
+        day: "2026-11-29",
+        versions: [["en\u0000mat", 1]],
+      })
+      await vi.advanceTimersByTimeAsync(5_000)
+
+      const restarted = new DifficultWordsOutbox(send)
+      await restarted.addSeen(saw("en", ["mat", "cat"]))
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(send).toHaveBeenLastCalledWith({ seen: [seenIn("en", "cat")] })
+    })
+
+    it("give a record of a word seen today the version it was seen under", async () => {
+      vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"))
+      const send = vi.fn<Send>(ackAll)
+      const outbox = new DifficultWordsOutbox(send)
+      await outbox.addSeen(saw("en", ["ubiquitous"], 3))
+
+      // Marked again under a newer threshold, on this page or another.
+      const known = markedEvent("known", "ubiquitous", 5)
+      const unseen = markedEvent("open", "mat", 5)
+      const lookup = event("cat")
+      await outbox.add([known, unseen, lookup])
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(send.mock.calls[0]![0].events).toEqual([{ ...known, hl: 3 }, unseen, lookup])
     })
 
     it(`hands out records in ${VOCAB_JUDGE_MAX_LANGS} languages at most, the others still in order`, async () => {
@@ -398,14 +475,22 @@ describe("DifficultWordsOutbox", () => {
 })
 
 describe("difficult words handlers", () => {
-  const sessionCookie = { name: "__Secure-better-auth.session_token" } as Browser.cookies.Cookie
+  const sessionCookie = {
+    name: "__Secure-better-auth.session_token",
+    value: "token-1",
+  } as Browser.cookies.Cookie
   const getCookiesMock =
     vi.fn<(details: Browser.cookies.GetAllDetails) => Promise<Browser.cookies.Cookie[]>>()
 
-  beforeEach(() => {
+  beforeEach(async () => {
     getCookiesMock.mockResolvedValue([sessionCookie])
     browser.cookies.getAll = getCookiesMock
     setupDifficultWordsHandlers()
+    // It takes the session at startup as the one kept for.
+    await vi.waitFor(() => {
+      if (!store.has(ACCOUNT_KEY)) throw new Error("No session kept yet")
+    })
+    getCookiesMock.mockClear()
   })
 
   afterEach(() => {
@@ -606,27 +691,49 @@ describe("difficult words handlers", () => {
 
     it("carries the words seen a page sent, once", async () => {
       judgeMock.mockResolvedValue(output)
-      const seen = [seenIn("en", "ubiquitous")]
 
-      await ask("recordDifficultWordsSeen", { seen })
+      await ask("recordDifficultWordsSeen", { seen: saw("en", ["ubiquitous"]) })
       await ask("judgeDifficultWords", { own: "zh-Hans", blocks })
       await ask("judgeDifficultWords", { own: "zh-Hans", blocks })
 
       expect(judgeMock).toHaveBeenCalledTimes(2)
-      expect(judgeMock.mock.calls[0]![0]).toEqual({ own: "zh-Hans", seen, blocks })
+      expect(judgeMock.mock.calls[0]![0]).toEqual({
+        own: "zh-Hans",
+        seen: [seenIn("en", "ubiquitous")],
+        blocks,
+      })
       expect(judgeMock.mock.calls[1]![0]).toEqual({ own: "zh-Hans", blocks })
     })
 
-    it("does not carry records made before the account changed", async () => {
+    it("gives the records it carries the version their word was seen under today", async () => {
+      judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
+        ...output,
+        acked: input.events?.map((entry) => entry.id) ?? [],
+      }))
+      const known = markedEvent("known", "ubiquitous", 4)
+
+      await ask("recordDifficultWordsSeen", { seen: saw("en", ["ubiquitous"], 2) })
+      await ask("judgeDifficultWords", { blocks, events: [known] })
+
+      expect(judgeMock.mock.calls[0]![0]).toEqual({
+        events: [{ ...known, hl: 2 }],
+        seen: [{ lang: "en", v: 2, words: ["ubiquitous"] }],
+        blocks,
+      })
+    })
+
+    it("does not carry records made before the account changed, nor count again only the words seen since", async () => {
+      vi.spyOn(browser.tabs, "query").mockResolvedValue([] as any)
       const before = event("ubiquitous")
-      const seen = seenIn("en", "ubiquitous")
       judgeMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
       await ask("judgeDifficultWords", { blocks, events: [before] })
-      await ask("recordDifficultWordsSeen", { seen: [seen] })
+      await ask("recordDifficultWordsSeen", { seen: saw("en", ["ubiquitous"]) })
       expect(store.get(OUTBOX_KEY)).toEqual([before])
 
-      await clearDifficultWordsOutbox()
+      await resetDifficultWordsAccount()
       expect(store.get(OUTBOX_KEY)).toEqual([])
+      // The new account has seen none of them yet.
+      await ask("recordDifficultWordsSeen", { seen: saw("en", ["ubiquitous"]) })
 
       const after = event("cat")
       judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
@@ -634,7 +741,11 @@ describe("difficult words handlers", () => {
         acked: input.events?.map((entry) => entry.id) ?? [],
       }))
       await ask("judgeDifficultWords", { blocks, events: [after] })
-      expect(judgeMock).toHaveBeenLastCalledWith({ events: [after], blocks })
+      expect(judgeMock).toHaveBeenLastCalledWith({
+        events: [after],
+        seen: [seenIn("en", "ubiquitous")],
+        blocks,
+      })
     })
 
     it("answers a failure the page can act on, and keeps the verdict it gives", async () => {
@@ -654,6 +765,131 @@ describe("difficult words handlers", () => {
     })
   })
 
+  describe("the threshold versions the answers give", () => {
+    const blocks = [{ id: "b1", text: "The ubiquitous cat." }]
+    /** What the pages were told of the threshold, by tab. */
+    function told() {
+      return sendMessageMock.mock.calls
+        .filter(([type]) => type === "difficultWordsThresholdChanged")
+        .map(([, change, target]) => [(target as { tabId: number }).tabId, change])
+    }
+
+    beforeEach(() => {
+      vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 1 }, { id: 2 }] as any)
+    })
+
+    it("go to every page, the one that asked too, only when newer than any before", async () => {
+      const answer = (versions: Array<{ lang: VocabLang; v: number }>) => ({
+        acked: [],
+        blocks: [],
+        needsLevel: [],
+        versions,
+      })
+      judgeMock.mockResolvedValueOnce(answer([{ lang: "en", v: 3 }]))
+      await ask("judgeDifficultWords", { blocks }, { tab: { id: 1 } })
+      await vi.waitFor(() => expect(told()).toHaveLength(2))
+      expect(told()).toEqual([
+        [1, { kind: "versions", versions: [{ lang: "en", v: 3 }] }],
+        [2, { kind: "versions", versions: [{ lang: "en", v: 3 }] }],
+      ])
+
+      // The same, an older one from a slower request, and one newer in another language.
+      judgeMock.mockResolvedValueOnce(answer([{ lang: "en", v: 3 }]))
+      await ask("judgeDifficultWords", { blocks })
+      judgeMock.mockResolvedValueOnce(
+        answer([
+          { lang: "en", v: 2 },
+          { lang: "fr", v: 1 },
+        ]),
+      )
+      await ask("judgeDifficultWords", { blocks })
+      await vi.waitFor(() => expect(told()).toHaveLength(4))
+      expect(told().slice(2)).toEqual([
+        [1, { kind: "versions", versions: [{ lang: "fr", v: 1 }] }],
+        [2, { kind: "versions", versions: [{ lang: "fr", v: 1 }] }],
+      ])
+    })
+
+    it("go to every page from the records sent on their own too", async () => {
+      vi.useFakeTimers()
+      judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
+        acked: input.events?.map((entry) => entry.id) ?? [],
+        blocks: [],
+        needsLevel: [],
+        versions: [{ lang: "en", v: 4 }],
+      }))
+
+      await ask("recordDifficultWordEvents", { events: [event()] })
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(judgeMock).toHaveBeenCalledTimes(1)
+      expect(told()).toEqual([
+        [1, { kind: "versions", versions: [{ lang: "en", v: 4 }] }],
+        [2, { kind: "versions", versions: [{ lang: "en", v: 4 }] }],
+      ])
+    })
+
+    it("are another account's when the request went before the account changed", async () => {
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      judgeMock.mockImplementation(async () => {
+        await held
+        return { acked: [], blocks: [], needsLevel: [], versions: [{ lang: "en", v: 50 }] }
+      })
+
+      const answered = ask("judgeDifficultWords", { blocks })
+      await vi.waitFor(() => expect(judgeMock).toHaveBeenCalledTimes(1))
+      await resetDifficultWordsAccount()
+      release()
+      await answered
+
+      expect(told()).toEqual([
+        [1, { kind: "account" }],
+        [2, { kind: "account" }],
+      ])
+
+      // The new account's first answer is news, whatever its number.
+      judgeMock.mockReset()
+      judgeMock.mockResolvedValue({
+        acked: [],
+        blocks: [],
+        needsLevel: [],
+        versions: [{ lang: "en", v: 1 }],
+      })
+      await ask("judgeDifficultWords", { blocks })
+      await vi.waitFor(() => expect(told()).toHaveLength(4))
+    })
+
+    it("are newer only when higher, and forgotten when the account changes", () => {
+      const versions = new ThresholdVersions()
+      const stamp = versions.stamp
+      expect(versions.newer([{ lang: "en", v: 3 }], stamp)).toEqual([{ lang: "en", v: 3 }])
+      expect(versions.newer([{ lang: "en", v: 3 }], stamp)).toEqual([])
+      expect(versions.newer([{ lang: "en", v: 2 }], stamp)).toEqual([])
+      expect(versions.newer(undefined, stamp)).toEqual([])
+
+      versions.clear()
+      expect(versions.newer([{ lang: "en", v: 4 }], stamp)).toEqual([])
+      expect(versions.newer([{ lang: "en", v: 2 }], versions.stamp)).toEqual([{ lang: "en", v: 2 }])
+    })
+  })
+
+  it("tells every open page of a level picked, the one it was picked in too", async () => {
+    vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 1 }, { id: 2 }] as any)
+
+    await ask("broadcastDifficultWordsLevel", { lang: "en", v: 9 }, { tab: { id: 1 } })
+
+    for (const tabId of [1, 2]) {
+      expect(sendMessageMock).toHaveBeenCalledWith(
+        "difficultWordsThresholdChanged",
+        { kind: "level", lang: "en", v: 9 },
+        { tabId, frameId: 0 },
+      )
+    }
+  })
+
   it("tells the other open pages about a word the reader knows, local files included", async () => {
     const query = vi
       .spyOn(browser.tabs, "query")
@@ -668,6 +904,79 @@ describe("difficult words handlers", () => {
     expect(sendMessageMock).toHaveBeenCalledWith("difficultWordLemmaChanged", change, {
       tabId: 2,
       frameId: 0,
+    })
+  })
+
+  describe("when the session cookie changes", () => {
+    const blocks = [{ id: "b1", text: "The ubiquitous cat." }]
+    const sessionIs = (value: string) =>
+      getCookiesMock.mockResolvedValue([{ ...sessionCookie, value }])
+    /** How many times the pages were told the account changed. */
+    const accountChanges = () =>
+      sendMessageMock.mock.calls.filter(
+        ([type, change]) =>
+          type === "difficultWordsThresholdChanged" &&
+          (change as { kind: string }).kind === "account",
+      ).length
+
+    beforeEach(async () => {
+      vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 1 }] as any)
+      // A record the server hasn't taken yet.
+      judgeMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      await ask("judgeDifficultWords", { blocks, events: [event()] })
+    })
+
+    it("keeps everything while the session is the same: set again as it was, after a restart too", async () => {
+      sessionIs("token-1")
+      await noteDifficultWordsAccount()
+      await noteDifficultWordsAccount()
+      // The browser restarted: what it kept for its session is gone.
+      for (const key of store.keys()) {
+        if (key.startsWith("session:")) store.delete(key)
+      }
+      await noteDifficultWordsAccount()
+
+      expect(getCookiesMock).toHaveBeenLastCalledWith({ url: env.WXT_API_URL })
+      expect(store.get(OUTBOX_KEY)).toHaveLength(1)
+      expect(accountChanges()).toBe(0)
+
+      sessionIs("token-2")
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
+      // Signed out is another session too.
+      getCookiesMock.mockResolvedValue([])
+      await noteDifficultWordsAccount()
+      expect(accountChanges()).toBe(2)
+      // No value is kept, only a digest.
+      expect(JSON.stringify([...store.values()])).not.toContain("token-")
+    })
+
+    it("drops everything on the first switch after an install or update, the session at startup kept", async () => {
+      sessionIs("token-2")
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
+    })
+
+    it("keeps the session it was kept for over a restart, to tell a switch made meanwhile", async () => {
+      sessionIs("token-2")
+      setupDifficultWordsHandlers()
+      await noteDifficultWordsAccount()
+
+      expect(accountChanges()).toBe(1)
+    })
+
+    it("drops everything when the cookies can't be read", async () => {
+      getCookiesMock.mockRejectedValue(new Error("First-Party Isolation is enabled"))
+      expect(store.get(OUTBOX_KEY)).toHaveLength(1)
+
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
     })
   })
 })

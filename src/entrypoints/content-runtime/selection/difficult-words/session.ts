@@ -1,11 +1,21 @@
-import type { VocabEvent, VocabLang, VocabLevel, VocabWordEventKind } from "@read-frog/api-contract"
+import type {
+  VocabEvent,
+  VocabLang,
+  VocabLevel,
+  VocabProfile,
+  VocabWordEventKind,
+} from "@read-frog/api-contract"
 import type { SelectionSession } from "../selection-toolbar/atoms"
 import type { CustomActionRequest } from "@/components/custom-action/atoms"
 import type { SaveToNotebaseOutcome } from "@/components/custom-action/use-save-to-notebase"
 import type { SelectionPopoverPosition } from "@/components/ui/selection-popover"
 import type { Config } from "@/types/config/config"
 import type { DifficultWordMark } from "@/utils/difficult-words/scanner"
-import type { DifficultWordLemmaChange, DifficultWordsFailure } from "@/utils/difficult-words/types"
+import type {
+  DifficultWordLemmaChange,
+  DifficultWordsFailure,
+  DifficultWordsThresholdChange,
+} from "@/utils/difficult-words/types"
 import { VOCAB_WORD_MAX_LENGTH } from "@read-frog/api-contract"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { createSelectionToolbarPrecheckError } from "@/components/ui/selection-popover/inline-error"
@@ -184,8 +194,8 @@ export class DifficultWordsSession {
       onFailure: (failure) => this.showFailure(failure),
       onRecovered: () => toastManager.close(OFFLINE_TOAST_ID),
       onMarksChange: () => this.options.onCountChange(this.scanner.count),
-      seen: (groups) => {
-        void sendMessage("recordDifficultWordsSeen", { seen: groups })
+      seen: (words) => {
+        void sendMessage("recordDifficultWordsSeen", { seen: words })
       },
       onEmpty: () => {
         toastManager.add({
@@ -256,10 +266,9 @@ export class DifficultWordsSession {
     if (!card) return
     this.options.setRequest(null)
     this.setView({ card: null })
-    // Opened and closed without "I know it": counts against knowing it,
-    // and the paragraphs on screen are judged again with it counted.
-    const event = this.event(card.mark, "open")
-    if (event) this.scanner.refreshVisible([event])
+    // Opened and closed without "I know it": counts against knowing it. A
+    // threshold it moves comes back in the answer, for the pages to judge again.
+    this.record(card.mark, "open")
   }
 
   markCardKnown = () => {
@@ -267,7 +276,7 @@ export class DifficultWordsSession {
     if (!card) return
     this.options.setRequest(null)
     this.setView({ card: null })
-    this.markKnown(card.mark, true)
+    this.markKnown(card.mark)
   }
 
   /**
@@ -282,7 +291,7 @@ export class DifficultWordsSession {
     const check = this.view.check
     if (!check) return
     this.setView({ check: null })
-    this.markKnown(check.mark, false)
+    this.markKnown(check.mark)
   }
 
   checkPointerEnter = () => {
@@ -298,15 +307,28 @@ export class DifficultWordsSession {
   pickLevel = async (level: VocabLevel) => {
     const lang = this.view.levelLang
     if (!lang) return
+    let profile: VocabProfile
     try {
-      await orpcClient.vocab.setLevel({ lang, level })
+      profile = await orpcClient.vocab.setLevel({ lang, level })
     } catch (error) {
       toastManager.add({ type: "error", title: i18n.t("difficultWords.level.saveFailed") })
       throw error
     }
+    // Every page judges the language again with it, this one included.
+    void sendMessage("broadcastDifficultWordsLevel", { lang, v: profile.v })
     if (this.disposed) return
+    this.levelGiven(lang)
+  }
+
+  /**
+   * A level in `lang` was saved, here or in another tab: the paragraphs that
+   * waited for one are judged, and it is no longer asked for.
+   */
+  private levelGiven(lang: VocabLang) {
     this.levelSavedAt.set(lang, performance.now())
     this.scanner.retryLevel(lang)
+    const queued = this.levelQueue.indexOf(lang)
+    if (queued !== -1) this.levelQueue.splice(queued, 1)
     if (this.view.levelLang === lang) this.askNextLevel()
   }
 
@@ -320,6 +342,18 @@ export class DifficultWordsSession {
   applyLemmaChange(change: DifficultWordLemmaChange) {
     if (change.known) this.hideLemma(change.lang, change.lemma)
     else this.scanner.showLemma(change.lang, change.lemma)
+  }
+
+  /** The reader's threshold changed, as a request, a level or the account did. */
+  applyThresholdChange(change: DifficultWordsThresholdChange) {
+    if (change.kind === "versions") {
+      this.scanner.noteVersions(change.versions)
+    } else if (change.kind === "level") {
+      this.levelGiven(change.lang)
+      this.scanner.noteLevel(change.lang, change.v)
+    } else {
+      this.scanner.resetAccount()
+    }
   }
 
   /**
@@ -365,7 +399,11 @@ export class DifficultWordsSession {
     }
   }
 
-  private markKnown(mark: DifficultWordMark, withVisible: boolean) {
+  /**
+   * Only records: a threshold the record moves comes back in the answer, and
+   * the pages judge again what it makes stale.
+   */
+  private markKnown(mark: DifficultWordMark) {
     this.scanner.noteSeen(mark)
     const event = this.event(mark, "known")
     this.hideLemma(mark.lang, mark.lemma)
@@ -374,11 +412,7 @@ export class DifficultWordsSession {
       lemma: mark.lemma,
       known: true,
     })
-    if (event) {
-      // The card closing judges what is on screen again; the ✓ only records.
-      if (withVisible) this.scanner.refreshVisible([event])
-      else void sendMessage("recordDifficultWordEvents", { events: [event] })
-    }
+    if (event) void sendMessage("recordDifficultWordEvents", { events: [event] })
 
     const toastId = toastManager.add({
       title: i18n.t("difficultWords.markedKnown"),
@@ -405,21 +439,26 @@ export class DifficultWordsSession {
             if (undo) void sendMessage("recordDifficultWordEvents", { events: [undo] })
             return
           }
-          live.takeBack(mark, undo, withVisible || live !== this)
+          live.takeBack(mark, undo, live !== this)
         },
       },
     })
   }
 
   /**
-   * Marks a word again after an undone "I know it". `judgeAgain`: what is on
-   * screen was judged without it (the card's closing did that, or this is a
-   * session that never had it), so it is judged again with the undo.
+   * Marks a word again after an undone "I know it", where the answers had it,
+   * and judges again with the undo the paragraphs whose answers came after the
+   * record. `judgeAgain`: this session never had the word, so that is all of
+   * them on screen.
    */
   private takeBack(mark: DifficultWordMark, undo: VocabEvent | null, judgeAgain: boolean) {
+    const events = undo ? [undo] : []
+    if (!judgeAgain) {
+      this.scanner.showLemma(mark.lang, mark.lemma, events)
+      return
+    }
     this.scanner.showLemma(mark.lang, mark.lemma)
-    if (undo && judgeAgain) this.scanner.refreshVisible([undo])
-    else if (undo) void sendMessage("recordDifficultWordEvents", { events: [undo] })
+    if (undo) this.scanner.refreshVisible(events)
   }
 
   // ---- records

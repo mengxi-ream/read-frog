@@ -312,8 +312,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.37.0
-        version: 0.37.0(@opentelemetry/api@1.9.1)
+        specifier: 0.38.0
+        version: 0.38.0(@opentelemetry/api@1.9.1)
       '@read-frog/definitions':
         specifier: 0.22.0
         version: 0.22.0
@@ -2209,8 +2209,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.37.0':
-    resolution: {integrity: sha512-izuVl0CZoJQcgmP1TSlQ4rxxY7qUDBavPWBCQqCONhZoX6h7QMXBd2iUmdVCBjNt231Y9IkEQ/iacNSbXiSGnw==}
+  '@read-frog/api-contract@0.38.0':
+    resolution: {integrity: sha512-8PiLtP3trbalYLiaYrZYsaFbxRqPPiGluHmZ0HjyWQu+4Pk5EURfXJx5hsSsh0v3JGq5vWwXRylr/Dtf47lXzw==}
 
   '@read-frog/definitions@0.22.0':
     resolution: {integrity: sha512-6ubFo9PvfwGU2aFEF5eDM8/mRs8t0rwmoP0v+/NhkVsuv3YU/4CYNWB8XmqyUpREKtQBig6pYuzxiUmTeAJQCw==}
@@ -8382,7 +8382,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.37.0(@opentelemetry/api@1.9.1)':
+  '@read-frog/api-contract@0.38.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@orpc/contract': 1.16.6(@opentelemetry/api@1.9.1)
       '@read-frog/definitions': 0.22.0

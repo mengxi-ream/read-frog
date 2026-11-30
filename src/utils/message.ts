@@ -1,10 +1,12 @@
-import type { VocabEvent, VocabJudgeBlock, VocabSeen } from "@read-frog/api-contract"
+import type { VocabEvent, VocabJudgeBlock, VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type {
   DifficultWordLemmaChange,
+  DifficultWordSeen,
   DifficultWordsAccess,
   DifficultWordsJudgeResponse,
   DifficultWordsTabState,
+  DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
 import type {
@@ -245,11 +247,14 @@ interface ProtocolMap {
     events?: VocabEvent[]
   }) => DifficultWordsJudgeResponse
   recordDifficultWordEvents: (data: { events: VocabEvent[] }) => void
-  // Marked words the reader saw: they go with the next request, sent once.
-  recordDifficultWordsSeen: (data: { seen: VocabSeen[] }) => void
+  // Marked words the reader saw: each lemma goes once a UTC day, with the next request.
+  recordDifficultWordsSeen: (data: { seen: DifficultWordSeen[] }) => void
   broadcastDifficultWordLemma: (data: DifficultWordLemmaChange) => void
+  // The reader picked a level, in a page or the settings: every tab judges the language again.
+  broadcastDifficultWordsLevel: (data: { lang: VocabLang; v: number }) => void
   // to a tab's top frame
   difficultWordLemmaChanged: (data: DifficultWordLemmaChange) => void
+  difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void
   getDifficultWordsState: () => DifficultWordsTabState
   setDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
   // network proxy
