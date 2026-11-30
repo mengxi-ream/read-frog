@@ -914,6 +914,54 @@ describe("DifficultWordsScanner", () => {
     expect(painted().sort()).toEqual(["Ubiquitous", "cat", "cats", "ubiquitous", "ubiquitous"])
   })
 
+  it("sends an undo with the paragraphs nearest the screen first, and the rest once it is counted", async () => {
+    const above = Array.from({ length: 25 }, (_, i) => `<p>Ubiquitous note ${i}.</p>`).join("")
+    document.body.innerHTML = `${above}<p id="c">Ubiquitous on screen.</p>`
+    // As the server does: a word known is left out of the answers, until its undo.
+    const known = new Set(["ubiquitous"])
+    const judgeAll = judgeHard(["ubiquitous"])
+    const host = createHost(async (blocks, events) => {
+      if (events?.some((record) => record.kind === "undo")) known.delete("ubiquitous")
+      const response = await judgeAll(blocks)
+      if (!response.ok) return response
+      for (const block of response.output.blocks) {
+        if ("hard" in block) block.hard = block.hard.filter((word) => !known.has(word.lemma))
+      }
+      return response
+    })
+    const started = await startScanner(host)
+    scanner = started.scanner
+    const paragraphs = [...document.querySelectorAll("p")]
+    for (const paragraph of paragraphs) offScreen(paragraph)
+    onScreen($("#c"))
+    // Said known before any of them was judged.
+    scanner.hideLemma("en", "ubiquitous")
+    started.observer.fire(paragraphs)
+    await flush()
+    expect(host.judge).toHaveBeenCalledTimes(2)
+    expect(painted()).toEqual([])
+    const undo: VocabEvent = {
+      id: "0190f5c6-2d0c-7000-8000-000000000021",
+      lang: "en",
+      kind: "undo",
+      target: KNOWN.id,
+      at: "2026-11-03T00:00:01.000Z",
+    }
+
+    scanner.showLemma("en", "ubiquitous", [undo])
+    await settle()
+
+    // One request holds 20: the one on screen goes first, though last on the page.
+    expect(host.judge.mock.calls[2]![1]).toEqual([undo])
+    expect(sentIds(host, 2)).toHaveLength(20)
+    expect(sentIds(host, 2)[0]).toBe("b26")
+    await settle()
+    expect(host.judge).toHaveBeenCalledTimes(4)
+    expect(host.judge.mock.calls[3]![1]).toBeUndefined()
+    expect(sentIds(host, 3).sort()).toEqual(["b20", "b21", "b22", "b23", "b24", "b25"])
+    expect(painted()).toHaveLength(26)
+  })
+
   it("drops the answer for a paragraph the page removed while it was being judged", async () => {
     document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
     const answerHeld = hold()

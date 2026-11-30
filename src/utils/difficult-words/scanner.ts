@@ -171,6 +171,12 @@ function viewportDistance(element: Element) {
     : window.innerHeight * 2 - rect.bottom
 }
 
+/** Sorts `blocks` by `viewportDistance`, and returns them. */
+function nearestFirst(blocks: ScanBlock[]) {
+  const distances = new Map(blocks.map((block) => [block, viewportDistance(block.element)]))
+  return blocks.sort((a, b) => distances.get(a)! - distances.get(b)!)
+}
+
 function isOnScreen(target: Element | Range) {
   const rect = target.getBoundingClientRect()
   return (
@@ -404,10 +410,10 @@ export class DifficultWordsScanner {
 
   /**
    * Marks a word again where the answers had it: an undone "I know it".
-   * `events`, the undo, go to the server with the near paragraphs sent since
-   * the word was said known, on screen too: the server leaves a word known
-   * out of its answers, so theirs may lack it. With none, they are only
-   * recorded.
+   * The near paragraphs sent since the word was said known are judged again
+   * with `events`, the undo, those on screen too: the server leaves a word
+   * known out of its answers, so theirs may lack it. With none, `events` are
+   * only recorded.
    */
   showLemma(lang: VocabLang, lemma: string, events: VocabEvent[] = []) {
     const key = lemmaKey(lang, lemma)
@@ -454,27 +460,42 @@ export class DifficultWordsScanner {
     )
   }
 
-  /** Sends `events` with `blocks`; only records them with none to send, or while stopped. */
+  /**
+   * Sends `events` with the nearest of `blocks` that fit in one request. The
+   * rest are judged once its answer is back, when the server has counted the
+   * records, unless sent since. Only records `events` with none to send, or
+   * while stopped.
+   */
   private sendAgainWith(blocks: ScanBlock[], events: VocabEvent[]) {
     if (this.halted || blocks.length === 0) {
       this.host.record(events)
       return
     }
     const batch: ScanBlock[] = []
+    const rest: ScanBlock[] = []
     let chars = 0
-    for (const block of blocks) {
+    for (const block of nearestFirst(blocks)) {
       const blockChars = block.payload!.text.length
       if (
         batch.length >= VOCAB_JUDGE_MAX_BLOCKS ||
         chars + blockChars > VOCAB_JUDGE_MAX_TEXT_LENGTH
       ) {
-        break
+        rest.push(block)
+        continue
       }
       this.pending.delete(block)
       batch.push(block)
       chars += blockChars
     }
-    void this.send(batch, events)
+    const account = this.account
+    const sentAt = performance.now()
+    void this.send(batch, events).then(() => {
+      if (this.disposed || account !== this.account || rest.length === 0) return
+      for (const block of rest) {
+        if (this.near.has(block) && block.sentAt <= sentAt) this.pending.add(block)
+      }
+      this.scheduleFlush(0)
+    })
   }
 
   /** The reader gave a level in `lang`: its paragraphs waiting for it are judged. */
@@ -670,8 +691,7 @@ export class DifficultWordsScanner {
       if (!block.element.isConnected) this.drop(block)
       else if (block.notBefore <= now) candidates.push(block)
     }
-    const distances = new Map(candidates.map((block) => [block, viewportDistance(block.element)]))
-    candidates.sort((a, b) => distances.get(a)! - distances.get(b)!)
+    nearestFirst(candidates)
 
     const batch: ScanBlock[] = []
     let chars = 0
