@@ -53,10 +53,12 @@ Domina idiomas con más facilidad y profundidad usando IA directamente en tu nav
   - [🧠 Tarjetas y repetición espaciada](#-tarjetas-y-repetición-espaciada)
   - [🔄 Bilingüe / Solo traducción](#-bilingüe--solo-traducción)
   - [✨ Traducción de selección](#-traducción-de-selección)
+  - [📝 Anotación de palabras](#-anotación-de-palabras)
   - [🧠 Traducción con contexto](#-traducción-con-contexto)
   - [🎬 Traducción de subtítulos](#-traducción-de-subtítulos)
+  - [📄 Traducción de PDF](#-traducción-de-pdf)
+  - [📚 Traducción de EPUB](#-traducción-de-epub)
   - [🔊 Texto a voz (TTS)](#-texto-a-voz-tts)
-  - [📦 Solicitudes por lotes](#-solicitudes-por-lotes)
   - [🤖 Más de 20 proveedores de IA](#-más-de-20-proveedores-de-ia)
 - [🤝 Contribuir](#-contribuir)
 - [📜 Licencia comercial](#-licencia-comercial)
@@ -117,11 +119,15 @@ Tanto si eres usuario como desarrollador, Read Frog puede ser una parte importan
 
 Convierte tu lectura diaria en la web en una experiencia inmersiva de aprendizaje de idiomas con Read Frog.
 
+[![Acciones AI personalizadas][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [Acciones AI personalizadas][docs-custom-actions]
 
 Convierte el texto seleccionado en herramientas de IA reutilizables que se adapten a tu forma de leer y aprender. Define tus propios prompts y campos de salida estructurados, elige proveedor, modelo e icono, y ejecuta la acción desde la barra de selección para consultar palabras, reescribir, resumir, explicar o crear cualquier flujo de trabajo.
 
 Empieza con las plantillas integradas de **Diccionario** y **Mejorar escritura**, o crea una acción desde cero. También puedes asignar y guardar los resultados estructurados en Notebase para estudiarlos después.
+
+[![Tarjetas y repetición espaciada][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [Tarjetas y repetición espaciada][docs-learning]
 
@@ -129,11 +135,15 @@ Guarda vocabulario, definiciones, ejemplos, traducciones y notas de lectura en N
 
 Repasa en línea las tarjetas pendientes y califica cada una como **Otra vez**, **Difícil**, **Bien** o **Fácil**. El planificador de repetición espaciada de Read Frog usa tus respuestas para mostrar cada tarjeta de nuevo justo antes de que la olvides.
 
+[![Bilingüe / Solo traducción][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [Bilingüe / Solo traducción][docs-page-translation]
 
 Cambia sin fricción entre dos modos de traducción. El **modo bilingüe** muestra el texto original junto a su traducción, ideal para aprender y comparar. El modo **solo traducción** reemplaza el texto original para una lectura más limpia.
 
 Si cambias de modo mientras la traducción está activa, la extensión vuelve a traducir automáticamente todo el contenido visible sin recargar la página.
+
+[![Traducción de selección][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [Traducción de selección][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Selecciona cualquier texto en una página para abrir una barra de herramientas i
 
 La barra se coloca automáticamente dentro de la ventana, se puede arrastrar y funciona en cualquier sitio web.
 
-### 🧠 [Traducción con contexto][blog-context-translation]
+[![Anotación de palabras][image-feat-annotation]][docs-annotation]
+
+### 📝 [Anotación de palabras][docs-annotation]
+
+Selecciona una palabra o frase y pulsa el lápiz de la barra de selección: Read Frog la subraya y escribe su significado entre líneas, justo debajo de la palabra, sin tapar la página. Activa el **Modo de anotación** con <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> y cada palabra que selecciones se anotará, así puedes marcar un artículo entero mientras lees. Las anotaciones usan el proveedor de la traducción de selección.
+
+[![Traducción con contexto][image-feat-context]][docs-context-translation]
+
+### 🧠 [Traducción con contexto][docs-context-translation]
 
 Permite que la IA entienda el contexto completo de lo que lees. Read Frog extrae el título de la página y una versión Markdown concisa del contenido para generar traducciones más precisas y adecuadas al contexto.
 
 Así los términos técnicos se traducen correctamente, las expresiones literarias conservan matices y las frases ambiguas se interpretan según el contenido que las rodea.
 
+[![Traducción de subtítulos][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [Traducción de subtítulos][video-subtitles]
 
-Traduce los subtítulos de YouTube, X y Netflix directamente en el reproductor. La traducción aparece junto a la línea original, sincronizada con el vídeo. En los vídeos de YouTube sin subtítulos, la IA puede transcribir el audio y mostrarlo con los mismos subtítulos bilingües (incluido en Pro y Ultra). Selecciona cualquier palabra de los subtítulos para consultarla y guardarla para repasar.
+Traduce los subtítulos de YouTube, Netflix, X, Bilibili, Prime Video, Udemy y edX directamente en el reproductor. La traducción aparece junto a la línea original, sincronizada con el vídeo. En los vídeos de YouTube sin subtítulos, la IA puede transcribir el audio y mostrarlo con los mismos subtítulos bilingües (incluido en Pro y Ultra). Selecciona cualquier palabra de los subtítulos para consultarla y guardarla para repasar.
+
+[![Traducción de PDF][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [Traducción de PDF][web-pdf-translation]
+
+Sube un PDF a la web de Read Frog y se traduce el documento entero, con títulos, columnas, fórmulas, tablas e imágenes en su sitio. Léelo online junto al original y descarga el PDF bilingüe o solo con la traducción. Una cuenta gratuita puede traducir un PDF; para descargar y traducir más necesitas Pro o Ultra.
+
+[![Traducción de EPUB][image-feat-epub]][web-epub-reader]
+
+### 📚 [Traducción de EPUB][web-epub-reader]
+
+Abre un EPUB en el lector online, sin instalar nada. Con la extensión Read Frog, activa la traducción de página para ver la traducción de cada párrafo debajo de él, o selecciona una palabra para buscarla y guardarla para repasar. Se guarda por dónde vas, así que el libro se abre donde lo dejaste en cualquier dispositivo.
+
+[![Texto a voz (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [Texto a voz (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ Escucha cualquier texto seleccionado con voces de IA de alta calidad. Es complet
 
 La detección automática de idioma y el mapeo de voces por idioma ayudan a elegir la voz adecuada. El texto largo se divide en límites naturales y se precarga el siguiente fragmento para una reproducción fluida.
 
-### 📦 [Solicitudes por lotes][docs-request-control]
-
-Ahorra hasta un 70% en costes de API con agrupación inteligente de solicitudes. Read Frog combina varias traducciones en una sola llamada, reduciendo overhead y uso de tokens sin sacrificar calidad.
-
-Incluye reintentos con backoff exponencial y fallback automático a solicitudes individuales si falla el procesamiento por lotes.
+[![Más de 20 proveedores de IA][image-feat-providers]][docs-providers]
 
 ### 🤖 [Más de 20 proveedores de IA][docs-providers]
 
@@ -267,12 +297,28 @@ Cada donación nos ayuda a crear una mejor experiencia de aprendizaje de idiomas
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/es/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
+[docs-annotation]: https://www.readfrog.app/es/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es#barra-de-selecci%C3%B3n
+[docs-context-translation]: https://www.readfrog.app/es/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es#ai-smart-context
 [docs-custom-actions]: https://www.readfrog.app/es/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
 [docs-learning]: https://www.readfrog.app/es/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
 [docs-page-translation]: https://www.readfrog.app/es/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
 [docs-providers]: https://www.readfrog.app/es/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
-[docs-request-control]: https://www.readfrog.app/es/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
 [docs-selection-translation]: https://www.readfrog.app/es/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
 [docs-tts]: https://www.readfrog.app/es/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
-[video-subtitles]: https://www.readfrog.app/es/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
+[video-subtitles]: https://www.readfrog.app/es/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
+[web-epub-reader]: https://www.readfrog.app/es/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
+[web-pdf-translation]: https://www.readfrog.app/es/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=es
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/es/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/es/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/es/bilingual.webp
+[image-feat-selection]: ../assets/readme/es/selection.webp
+[image-feat-annotation]: ../assets/readme/es/annotation.webp
+[image-feat-context]: ../assets/readme/es/context.webp
+[image-feat-subtitles]: ../assets/readme/es/subtitles.webp
+[image-feat-pdf]: ../assets/readme/es/pdf.webp
+[image-feat-epub]: ../assets/readme/es/epub.webp
+[image-feat-tts]: ../assets/readme/es/tts.webp
+[image-feat-providers]: ../assets/readme/es/providers.webp

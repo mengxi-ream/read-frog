@@ -53,10 +53,12 @@ AI로 언어를 배우는 브라우저 확장 프로그램이자, Immersive Tran
   - [🧠 플래시카드와 간격 반복](#-플래시카드와-간격-반복)
   - [🔄 이중 언어 / 번역만 보기](#-이중-언어--번역만-보기)
   - [✨ 선택 번역](#-선택-번역)
+  - [📝 단어 주석](#-단어-주석)
   - [🧠 문맥 인식 번역](#-문맥-인식-번역)
   - [🎬 자막 번역](#-자막-번역)
+  - [📄 PDF 번역](#-pdf-번역)
+  - [📚 EPUB 번역](#-epub-번역)
   - [🔊 텍스트 음성 변환 (TTS)](#-텍스트-음성-변환-tts)
-  - [📦 배치 요청](#-배치-요청)
   - [🤖 20+ AI 제공업체](#-20-ai-제공업체)
 - [🤝 기여](#-기여)
 - [📜 상업 라이선스 부여](#-상업-라이선스-부여)
@@ -117,11 +119,15 @@ Read Frog의 목표는 모든 수준의 언어 학습자에게 쉽고 지능적�
 
 Read Frog의 강력한 기능으로 일상적인 웹 읽기를 몰입형 언어 학습 경험으로 바꿀 수 있습니다.
 
+[![사용자 정의 AI 액션][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [사용자 정의 AI 액션][docs-custom-actions]
 
 선택한 텍스트를 자신의 읽기와 학습 방식에 맞는 재사용 가능한 AI 도구로 만들 수 있습니다. 프롬프트와 구조화된 출력 필드를 정의하고 제공자, 모델, 아이콘을 선택한 뒤 사전 검색, 다시 쓰기, 요약, 설명 등 원하는 작업을 선택 도구 모음에서 바로 실행하세요.
 
 기본 제공되는 **사전** 및 **글쓰기 개선** 템플릿으로 시작하거나 처음부터 직접 만들 수 있습니다. 구조화된 결과를 Notebase에 매핑해 저장하고 나중에 학습할 수도 있습니다.
+
+[![플래시카드와 간격 반복][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [플래시카드와 간격 반복][docs-learning]
 
@@ -129,11 +135,15 @@ Read Frog의 강력한 기능으로 일상적인 웹 읽기를 몰입형 언어 
 
 온라인에서 복습할 카드를 확인하고 **다시**, **어려움**, **좋음**, **쉬움**으로 평가하세요. Read Frog의 간격 반복 스케줄러가 피드백을 바탕으로 각 카드가 잊힐 무렵 다시 나타나도록 일정을 정합니다.
 
+[![이중 언어 / 번역만 보기][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [이중 언어 / 번역만 보기][docs-page-translation]
 
 두 가지 번역 표시 모드를 부드럽게 전환할 수 있습니다. **이중 언어 모드**는 원문과 번역을 함께 보여 주어 학습과 비교에 적합합니다. **번역만 보기 모드**는 원문을 번역문으로 대체해 더 깔끔한 읽기 경험을 제공합니다.
 
 번역이 활성화된 상태에서 모드를 바꾸면 표시 중인 모든 내용을 자동으로 다시 번역하므로 페이지를 새로 고칠 필요가 없습니다.
+
+[![선택 번역][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [선택 번역][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Read Frog의 강력한 기능으로 일상적인 웹 읽기를 몰입형 언어 
 
 도구 모음은 화면 안에 머물도록 자동 배치되고 드래그를 지원하며, 모든 웹사이트에서 사용할 수 있습니다.
 
-### 🧠 [문맥 인식 번역][blog-context-translation]
+[![단어 주석][image-feat-annotation]][docs-annotation]
+
+### 📝 [단어 주석][docs-annotation]
+
+단어나 구를 선택하고 선택 툴바의 펜을 클릭하면, Read Frog가 밑줄을 긋고 그 뜻을 줄 사이, 단어 바로 아래에 적어 줍니다. 페이지는 그대로 읽기 편합니다. <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>로 **주석 모드**를 켜면 선택하는 단어마다 주석이 달려, 읽으면서 글 전체에 표시할 수 있습니다. 주석은 선택 번역 제공업체를 사용합니다.
+
+[![문맥 인식 번역][image-feat-context]][docs-context-translation]
+
+### 🧠 [문맥 인식 번역][docs-context-translation]
 
 AI가 읽고 있는 내용의 전체 문맥을 이해하도록 합니다. 활성화하면 Read Frog가 페이지 제목과 간결한 Markdown 형태의 페이지 내용을 추출하여 AI에 전달하고, 더 정확하고 문맥에 맞는 번역을 제공합니다.
 
 전문 용어는 해당 분야에 맞게 번역되고, 문학적 표현은 뉘앙스를 유지하며, 모호한 표현은 주변 문맥에 따라 해석됩니다.
 
+[![자막 번역][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [자막 번역][video-subtitles]
 
-YouTube, X, Netflix 자막을 동영상 플레이어 안에서 바로 번역합니다. 번역은 원문 자막과 함께 영상에 맞춰 표시됩니다. 자막이 없는 YouTube 영상은 AI가 음성을 받아써서 같은 이중 언어 자막으로 보여 줍니다(Pro, Ultra 요금제에 포함). 자막에서 단어를 선택하면 바로 뜻을 찾아보고 복습용으로 저장할 수 있습니다.
+YouTube, Netflix, X, Bilibili, Prime Video, Udemy, edX 자막을 동영상 플레이어 안에서 바로 번역합니다. 번역은 원문 자막과 함께 영상에 맞춰 표시됩니다. 자막이 없는 YouTube 영상은 AI가 음성을 받아써서 같은 이중 언어 자막으로 보여 줍니다(Pro, Ultra 요금제에 포함). 자막에서 단어를 선택하면 바로 뜻을 찾아보고 복습용으로 저장할 수 있습니다.
+
+[![PDF 번역][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [PDF 번역][web-pdf-translation]
+
+Read Frog 웹사이트에 PDF를 업로드하면 문서 전체가 번역되고, 제목, 단, 수식, 표, 이미지는 제자리에 남습니다. 온라인에서 원문과 대조하며 읽은 뒤, 대조본이나 번역문만 있는 PDF를 다운로드할 수 있습니다. 무료 계정은 PDF 한 개를 번역할 수 있고, 다운로드와 추가 번역에는 Pro 또는 Ultra가 필요합니다.
+
+[![EPUB 번역][image-feat-epub]][web-epub-reader]
+
+### 📚 [EPUB 번역][web-epub-reader]
+
+설치할 것 없이 온라인 리더에서 EPUB을 엽니다. Read Frog 확장 프로그램을 설치하고 페이지 번역을 켜면 문단마다 아래에 번역이 표시되고, 단어를 선택해 뜻을 찾아보고 복습용으로 저장할 수도 있습니다. 읽던 위치가 저장되어 어느 기기에서든 이어서 읽을 수 있습니다.
+
+[![텍스트 음성 변환 (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [텍스트 음성 변환 (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ YouTube, X, Netflix 자막을 동영상 플레이어 안에서 바로 번역합�
 
 자동 언어 감지와 언어별 음성 매핑으로 각 언어에 적합한 음성을 사용할 수 있습니다. 긴 텍스트는 자연스러운 문장 경계에서 나누고 다음 조각을 미리 불러와 부드럽게 재생합니다.
 
-### 📦 [배치 요청][docs-request-control]
-
-지능형 요청 배치로 API 비용을 최대 70% 절감할 수 있습니다. Read Frog는 여러 번역 요청을 하나의 API 호출로 묶어 번역 품질을 유지하면서 오버헤드와 token 사용량을 줄입니다.
-
-시스템은 지수 백오프 재시도와 배치 실패 시 개별 요청으로 자동 전환하는 기능을 포함합니다.
+[![20+ AI 제공업체][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI 제공업체][docs-providers]
 
@@ -267,12 +297,28 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/ko/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
+[docs-annotation]: https://www.readfrog.app/ko/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko#%EC%84%A0%ED%83%9D-%ED%88%B4%EB%B0%94
+[docs-context-translation]: https://www.readfrog.app/ko/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko#ai-%EC%8A%A4%EB%A7%88%ED%8A%B8-%EC%BB%A8%ED%85%8D%EC%8A%A4%ED%8A%B8
 [docs-custom-actions]: https://www.readfrog.app/ko/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
 [docs-learning]: https://www.readfrog.app/ko/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
 [docs-page-translation]: https://www.readfrog.app/ko/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
 [docs-providers]: https://www.readfrog.app/ko/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
-[docs-request-control]: https://www.readfrog.app/ko/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
 [docs-selection-translation]: https://www.readfrog.app/ko/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
 [docs-tts]: https://www.readfrog.app/ko/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
-[video-subtitles]: https://www.readfrog.app/ko/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
+[video-subtitles]: https://www.readfrog.app/ko/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
+[web-epub-reader]: https://www.readfrog.app/ko/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
+[web-pdf-translation]: https://www.readfrog.app/ko/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ko
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/ko/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/ko/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/ko/bilingual.webp
+[image-feat-selection]: ../assets/readme/ko/selection.webp
+[image-feat-annotation]: ../assets/readme/ko/annotation.webp
+[image-feat-context]: ../assets/readme/ko/context.webp
+[image-feat-subtitles]: ../assets/readme/ko/subtitles.webp
+[image-feat-pdf]: ../assets/readme/ko/pdf.webp
+[image-feat-epub]: ../assets/readme/ko/epub.webp
+[image-feat-tts]: ../assets/readme/ko/tts.webp
+[image-feat-providers]: ../assets/readme/ko/providers.webp
