@@ -301,9 +301,12 @@ describe("readPdfTextLayerSelection", () => {
     })
   })
 
-  it("leaves out a figure between two captions in a drag that ends in the second", () => {
+  it("leaves out a figure at the head of the next page, but not one between two captions", () => {
     // Two figures at the head of the next page, each over its caption, which
-    // is set a little smaller than the text.
+    // is set a little smaller than the text. Nothing is above the first
+    // figure. The second has a caption above and below it, and a caption is
+    // about the size of the text, so it stays, as code between two
+    // paragraphs does.
     renderTextLayer(PAPER.slice(0, -1))
     renderTextLayer([
       { runs: "0 10 20", x: 60, y: 1000, size: 6 },
@@ -313,7 +316,25 @@ describe("readPdfTextLayerSelection", () => {
     ])
 
     expect(read("image classification.", "Test error.")?.text).toBe(
-      "image classification.\n\nFigure 1: Training error.\n\nFigure 2: Test error.",
+      "image classification.\n\nFigure 1: Training error.\n\niter. (1e4)\n\nFigure 2: Test error.",
+    )
+  })
+
+  it("keeps a paragraph a translation set smaller in a drag into the next column", () => {
+    // BabelDOC sets each translated paragraph as small as it needs to fit the
+    // box of the original, so the text of one column comes in many sizes. The
+    // next column starts with a figure's label and its caption, and the text
+    // under them with the paragraph set smallest.
+    renderTextLayer([
+      { runs: "我们采用以图像为中心的训练方式，图像会调整大小。", x: 50, y: 500, size: 12.5 },
+      { runs: "1.00", x: 330, y: 50, size: 6.5 },
+      { runs: "图 3. 头部架构：我们扩展了两个现有的头部。", x: 300, y: 70, size: 11 },
+      { runs: "N 对于 C4 主干网络为 64，对于 FPN 为 512。", x: 300, y: 100, size: 10.5 },
+      { runs: "RPN 锚框涵盖 5 种尺度和 3 种宽高比。", x: 300, y: 120, size: 12 },
+    ])
+
+    expect(read("我们采用", "RPN 锚框")?.text).toBe(
+      "我们采用以图像为中心的训练方式，图像会调整大小。\n\n图 3. 头部架构：我们扩展了两个现有的头部。\n\nN 对于 C4 主干网络为 64，对于 FPN 为 512。\n\nRPN 锚框",
     )
   })
 
@@ -452,12 +473,17 @@ describe("readPdfTextLayerSelection", () => {
       { runs: "We cluster the features with k-", x: 50, y: 0 },
       { runs: "means and train a CNN-", x: 50, y: 12 },
       { runs: "based detector on 3D-", x: 50, y: 24 },
-      { runs: "aware views. A Trans-", x: 50, y: 36 },
-      { runs: "former reaches the same error.", x: 50, y: 48 },
+      { runs: "aware views of an α-", x: 50, y: 36 },
+      { runs: "helix and a Т-", x: 50, y: 48 },
+      { runs: "образный joint. A Trans-", x: 50, y: 60 },
+      { runs: "former reaches the same error, η α-", x: 50, y: 72 },
+      { runs: "λήθεια.", x: 50, y: 84 },
     ])
 
-    expect(read("We cluster", "same error.")?.text).toBe(
-      "We cluster the features with k-means and train a CNN-based detector on 3D-aware views. A Transformer reaches the same error.",
+    // Greek hyphenation may leave one letter before a break, so a Greek
+    // letter before more Greek is mended.
+    expect(read("We cluster", "λήθεια.")?.text).toBe(
+      "We cluster the features with k-means and train a CNN-based detector on 3D-aware views of an α-helix and a Т-образный joint. A Transformer reaches the same error, η αλήθεια.",
     )
   })
 

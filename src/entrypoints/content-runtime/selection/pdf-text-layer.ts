@@ -21,13 +21,13 @@ import { SELECTION_CONTEXT_CHAR_LIMIT } from "@/utils/prompts/selection-context"
  * Lines join back into running text the way they were written: a word broken
  * at a hyphen is mended, and a hyphen that a line break can't have put there
  * stays. That is the hyphen of a word with another hyphen (state-of-the-art)
- * or of a web address, one after a letter, a capital inside a word or a digit
- * (k-means, CNN-based, 3D-aware), one in a word the page spells with it
- * elsewhere (self-attention), and one left hanging for a later word (short-
- * and long-term). A compound of plain words broken at its only hyphen, which
- * the page doesn't show whole, can't be told from a broken word without a
- * dictionary, and is mended. CJK lines join with nothing between them, and
- * other lines join with a space.
+ * or of a web address, one after a single letter, a capital inside a word or a
+ * digit (k-means, α-helix, CNN-based, 3D-aware), one in a word the page spells
+ * with it elsewhere (self-attention), and one left hanging for a later word
+ * (short- and long-term). A compound of plain words broken at its only
+ * hyphen, which the page doesn't show whole, can't be told from a broken word
+ * without a dictionary, and is mended. CJK lines join with nothing between
+ * them, and other lines join with a space.
  *
  * The rules read text that runs left to right on an upright page. A selection
  * that takes in any other text is left to the DOM reading, except text turned
@@ -169,12 +169,9 @@ const TRAILING_PUNCTUATION_REGEX = /\p{P}+$/u
 // and at its start, before any apostrophe or punctuation.
 const WORD_END_REGEX = /[\p{L}\p{N}]+$/u
 const WORD_START_REGEX = /^[\p{L}\p{N}]+/u
-// What a line break doesn't leave of a word before its hyphen: one Latin
-// letter, as hyphenation leaves at least two in English and most other
-// languages (Greek may leave one), or a part with a capital after its first
-// letter or a digit, as hyphenation hardly ever breaks a name or an acronym
-// to go on in lower case, and TeX doesn't hyphenate a word with a digit.
-const WHOLE_WORD_PART_REGEX = /^\p{Script=Latin}$|.\p{Lu}|\p{N}/u
+const ONE_LETTER_REGEX = /^\p{L}$/u
+const CAPITAL_INSIDE_OR_DIGIT_REGEX = /.\p{Lu}|\p{N}/u
+const GREEK_REGEX = /^\p{Script=Greek}/u
 // A word with a hyphen inside it, such as self-attention.
 const HYPHENATED_WORD_REGEX = /[\p{L}\p{N}]+(?:[-‐][\p{L}\p{N}]+)+/gu
 const INNER_HYPHEN_REGEX = /[-‐]/u
@@ -224,14 +221,15 @@ export function readPdfTextLayerSelection(
   // figure, a stamp in the margin. Such a drag ends on another page, or above
   // and right of the column it started in. Paragraphs in smaller type than
   // those at both ends are left out of it, but for those the selected text
-  // goes on above and below in their column, such as code or a formula in
-  // the text. Text turned round is left out too, while a heading, in larger
-  // type, stays. Each paragraph is kept or left out whole, by the size most of
-  // its text is set in, so the text read stays part of the paragraphs that go
-  // with it. Any other selection keeps every line, a table or a figure in its
-  // column too, and one that takes in text turned round is left to the DOM
-  // reading, as that text may be part of what is read, such as a number in
-  // vertical Japanese.
+  // goes on above and below in their column, such as code, a formula, or a
+  // paragraph a translation set smaller to fit the box of the original. Text
+  // turned round is left out too, while a heading, in larger type, stays.
+  // Each paragraph is kept or left out whole, by the size most of its text is
+  // set in, so the text read stays part of the paragraphs that go with it.
+  // Any other selection keeps every line, a table or a figure in its column
+  // too, and one that takes in text turned round is left to the DOM reading,
+  // as that text may be part of what is read, such as a number in vertical
+  // Japanese.
   const movesOn =
     first.layer !== last.layer ||
     (last.paragraph.left >= first.paragraph.right && last.line.top < first.line.top)
@@ -245,12 +243,14 @@ export function readPdfTextLayerSelection(
 }
 
 // The paragraphs a drag that moves on keeps: those not in smaller type than
-// both ends, and smaller ones with the selected text above and below them in
-// their column. That text is the paragraphs lined up on the left with the one
-// at either end, set in its size, or in the larger size where the two are
-// about the same, as text and a caption are. So a page number centred under
-// the footnotes doesn't keep them, nor do a figure's own labels or captions
-// keep the figure.
+// both ends, and smaller ones with such paragraphs above and below them in
+// their column, lined up on the left with an end, as the selected text is.
+// No size marks that text out: BabelDOC sets each translated paragraph as
+// small as it needs to fit the box of the original, so the text of one
+// column comes in many sizes. So code, a formula or a paragraph set smaller
+// stays, while a figure's labels at the head of a column, the footnotes at
+// its foot and a page number centred under them are left out. A figure
+// between two captions stays, as a caption is about the size of the text.
 function keepMovedOnParagraphs(
   groups: readonly SelectedParagraph[],
   first: Paragraph,
@@ -258,15 +258,14 @@ function keepMovedOnParagraphs(
 ) {
   const isLarge = ({ paragraph }: SelectedParagraph) =>
     !isSmaller(paragraph.size, first.size) || !isSmaller(paragraph.size, last.size)
-  const textSizes = isSimilarSize(first.size, last.size)
-    ? [Math.max(first.size, last.size)]
-    : [first.size, last.size]
   const textLines = groups
     .filter(
-      ({ paragraph }) =>
-        textSizes.includes(paragraph.size) &&
+      (group) =>
+        isLarge(group) &&
         [first, last].some(
-          (end) => Math.abs(paragraph.left - end.left) <= PARAGRAPH_MAX_INDENT * paragraph.size,
+          (end) =>
+            Math.abs(group.paragraph.left - end.left) <=
+            PARAGRAPH_MAX_INDENT * group.paragraph.size,
         ),
     )
     .flatMap(({ lines }) => lines)
@@ -744,8 +743,8 @@ function readHyphenatedWords(lines: readonly Line[]) {
 // into the next with nothing between them. That is a hyphen in a word with
 // another of its own, such as state-of- before the-art, as TeX breaks such a
 // word nowhere else, one in a web address, one after a part that a line break
-// doesn't leave of a word, as in k-means or CNN-based, and one in a word the
-// page spells with it elsewhere, as self-attention.
+// doesn't leave of a word, as in k-means, α-helix or CNN-based, and one in a
+// word the page spells with it elsewhere, as self-attention.
 function readLineJoin(
   line: string,
   nextLine: string,
@@ -767,12 +766,26 @@ function readLineJoin(
     return HYPHEN_REGEX.test(lastWord) ||
       HYPHEN_REGEX.test(firstWord) ||
       ADDRESS_REGEX.test(lastWord) ||
-      WHOLE_WORD_PART_REGEX.test(lastPart) ||
+      isWholeWordPart(lastPart, firstPart) ||
       hyphenatedWords.has(`${lastPart}-${firstPart}`.toLowerCase())
       ? "close"
       : "mend"
   }
   return ENDS_UNSPACED_REGEX.test(line) || STARTS_UNSPACED_REGEX.test(nextLine) ? "close" : "space"
+}
+
+// Whether the part of a word before a hyphen at a line end is more than a
+// line break leaves of a word, so the hyphen is the word's own. That is a
+// part of one letter (k-means, α-helix, Т-образный), as hyphenation leaves at
+// least two letters before a break in nearly every language, but not a Greek
+// letter before more Greek, as Greek hyphenation may leave one. It is also a
+// part with a capital after its first letter or a digit (CNN-based,
+// 3D-aware), as hyphenation hardly ever breaks a name or an acronym to go on
+// in lower case, and TeX doesn't hyphenate a word with a digit.
+function isWholeWordPart(part: string, nextPart: string) {
+  return ONE_LETTER_REGEX.test(part)
+    ? !(GREEK_REGEX.test(part) && GREEK_REGEX.test(nextPart))
+    : CAPITAL_INSIDE_OR_DIGIT_REGEX.test(part)
 }
 
 function readLineTexts(paragraph: Paragraph, hyphenatedWords: ReadonlySet<string>): LineText[] {
