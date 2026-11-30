@@ -89,15 +89,17 @@ function space(element: HTMLElement) {
   fireEvent.keyUp(element, { key: " ", bubbles: true, composed: true })
 }
 
+/** A rich editor holding one <p> per line, an empty line held open by a <br>, as in ChatGPT. */
 function reply(text: string) {
   const element = document.createElement("div")
   element.tabIndex = 0
-  element.textContent = text.replaceAll("\n", "")
-  // jsdom has no layout-backed innerText or isContentEditable.
-  Object.defineProperties(element, {
-    isContentEditable: { value: true },
-    innerText: { value: text, writable: true },
-  })
+  for (const line of text.split("\n")) {
+    const paragraph = document.createElement("p")
+    paragraph.append(line || document.createElement("br"))
+    element.append(paragraph)
+  }
+  // jsdom does not implement isContentEditable.
+  Object.defineProperty(element, "isContentEditable", { value: true })
   document.body.append(element)
   element.focus()
   return element
@@ -167,8 +169,10 @@ describe("input translation across editors", () => {
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
   })
 
-  it("preserves rich-text paragraph breaks when requesting translation", async () => {
+  it("reads one blank line between rich-text paragraphs as one blank line", async () => {
     const element = reply("你好\n\n谢谢分享")
+    // What Chrome's innerText gives for it: two line breaks around each <p>, plus the <br>.
+    Object.defineProperty(element, "innerText", { value: "你好\n\n\n\n\n谢谢分享" })
     renderHook(useInputTranslation)
     await act(async () => {
       space(element)
@@ -198,7 +202,7 @@ describe("input translation across editors", () => {
       { type: "READ_FROG_INPUT_REPLACE", text: "First reply" },
       window.location.origin,
     )
-    expect(second.innerText).toBe("第二条")
+    expect(second.textContent).toBe("第二条")
   })
 
   it("does not replace text the user edited while translation was pending", async () => {
@@ -212,7 +216,7 @@ describe("input translation across editors", () => {
       space(element)
       space(element)
     })
-    element.innerText = "你好，新内容"
+    element.firstElementChild!.textContent = "你好，新内容"
     await act(async () => pending.resolve("Hello"))
     expect(post).not.toHaveBeenCalled()
   })
