@@ -572,38 +572,61 @@ async function mayBeSignedIn(): Promise<boolean> {
 
 let lookingAtAccount: Promise<void> = Promise.resolve()
 
+/** Runs `look` once the looks at the account before it are done. Never rejects. */
+function lookAtAccount(look: () => Promise<void>): Promise<void> {
+  lookingAtAccount = lookingAtAccount
+    .then(look)
+    .catch((error) => log.error("Failed to look at the account", { error }))
+  return lookingAtAccount
+}
+
+/** The session the API sees, as a digest of its cookies; `null` when they can't be read. */
+async function readSession(): Promise<string | null> {
+  const cookies = await readApiSessionCookies()
+  if (cookies === null) return null
+  return await digest(
+    cookies
+      .map((cookie) => cookie.value)
+      .sort()
+      .join("\n"),
+  )
+}
+
 /**
  * The session cookie changed: what is kept here goes (see
  * `resetDifficultWordsAccount`) if the session the API sees is not the one it
  * was kept for. The API sets the cookie again, with the same value, whenever it
  * extends the session, and nothing else tells that from a sign-in once the
  * browser or the extension has restarted. So the session the API sees is kept
- * across restarts, as a digest of its cookies; the first one seen is taken as
- * the one the state was kept for. A sign-in in a private window changes
- * nothing: the requests from here carry the cookies of the normal windows.
- * With no telling, the state goes. One look at a time. Never rejects.
+ * across restarts, as a digest of its cookies (see `keepFirstSession`). A
+ * sign-in in a private window changes nothing: the requests from here carry
+ * the cookies of the normal windows. With no telling, the state goes.
  */
 export function noteDifficultWordsAccount(): Promise<void> {
-  lookingAtAccount = lookingAtAccount
-    .then(async () => {
-      const cookies = await readApiSessionCookies()
-      if (cookies === null) {
-        await resetDifficultWordsAccount()
-        return
-      }
-      const session = await digest(
-        cookies
-          .map((cookie) => cookie.value)
-          .sort()
-          .join("\n"),
-      )
-      const keptFor = await storage.getItem<string>(ACCOUNT_KEY)
-      if (session === keptFor) return
-      await storage.setItem(ACCOUNT_KEY, session)
-      if (keptFor !== null) await resetDifficultWordsAccount()
-    })
-    .catch((error) => log.error("Failed to reset difficult words for the new account", { error }))
-  return lookingAtAccount
+  return lookAtAccount(async () => {
+    const session = await readSession()
+    if (session === null) {
+      await resetDifficultWordsAccount()
+      return
+    }
+    const keptFor = await storage.getItem<string>(ACCOUNT_KEY)
+    if (session === keptFor) return
+    await storage.setItem(ACCOUNT_KEY, session)
+    if (keptFor !== null) await resetDifficultWordsAccount()
+  })
+}
+
+/**
+ * With no session kept yet, just installed or updated, takes the one the API
+ * sees now as the one the state is kept for, so that the first sign-in as
+ * someone else is told from it.
+ */
+function keepFirstSession(): Promise<void> {
+  return lookAtAccount(async () => {
+    if ((await storage.getItem<string>(ACCOUNT_KEY)) !== null) return
+    const session = await readSession()
+    if (session !== null) await storage.setItem(ACCOUNT_KEY, session)
+  })
 }
 
 async function checkAccess(): Promise<DifficultWordsAccess> {
@@ -644,6 +667,7 @@ async function cacheAccess(access: Exclude<DifficultWordsAccess, "unknown">) {
 }
 
 export function setupDifficultWordsHandlers() {
+  void keepFirstSession()
   const versions = new ThresholdVersions()
   activeVersions = versions
   /** Asks the server; a newer threshold in the answer goes to every page. */

@@ -42,6 +42,7 @@ const {
 } = await import("../difficult-words")
 
 const OUTBOX_KEY = "local:difficultWordsOutbox"
+const ACCOUNT_KEY = "local:difficultWordsAccount"
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday"
 const ACCESS_TTL_MS = 60 * 60_000
 
@@ -474,14 +475,22 @@ describe("DifficultWordsOutbox", () => {
 })
 
 describe("difficult words handlers", () => {
-  const sessionCookie = { name: "__Secure-better-auth.session_token" } as Browser.cookies.Cookie
+  const sessionCookie = {
+    name: "__Secure-better-auth.session_token",
+    value: "token-1",
+  } as Browser.cookies.Cookie
   const getCookiesMock =
     vi.fn<(details: Browser.cookies.GetAllDetails) => Promise<Browser.cookies.Cookie[]>>()
 
-  beforeEach(() => {
+  beforeEach(async () => {
     getCookiesMock.mockResolvedValue([sessionCookie])
     browser.cookies.getAll = getCookiesMock
     setupDifficultWordsHandlers()
+    // It takes the session at startup as the one kept for.
+    await vi.waitFor(() => {
+      if (!store.has(ACCOUNT_KEY)) throw new Error("No session kept yet")
+    })
+    getCookiesMock.mockClear()
   })
 
   afterEach(() => {
@@ -942,6 +951,22 @@ describe("difficult words handlers", () => {
       expect(accountChanges()).toBe(2)
       // No value is kept, only a digest.
       expect(JSON.stringify([...store.values()])).not.toContain("token-")
+    })
+
+    it("drops everything on the first switch after an install or update, the session at startup kept", async () => {
+      sessionIs("token-2")
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
+    })
+
+    it("keeps the session it was kept for over a restart, to tell a switch made meanwhile", async () => {
+      sessionIs("token-2")
+      setupDifficultWordsHandlers()
+      await noteDifficultWordsAccount()
+
+      expect(accountChanges()).toBe(1)
     })
 
     it("drops everything when the cookies can't be read", async () => {
