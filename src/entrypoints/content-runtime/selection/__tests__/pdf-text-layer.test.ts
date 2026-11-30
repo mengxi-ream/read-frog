@@ -338,6 +338,100 @@ describe("readPdfTextLayerSelection", () => {
     )
   })
 
+  it("keeps the text between two headings in larger type that a drag into the next page starts and ends on", () => {
+    // A section from its heading to the next one, both set larger than the
+    // text of the section on either page.
+    renderTextLayer([{ runs: "2. Related Work", x: 50, y: 0, size: 12 }, ...PAPER.slice(1, -1)])
+    renderTextLayer([...NEXT_PAGE, { runs: "3. Method", x: 50, y: 1040, size: 12 }])
+
+    expect(read("2. Related Work", "3. Method")?.text).toBe(
+      `2. Related Work\n\n${ABSTRACT}\n\n${INTRODUCTION}\n\n${NEXT_COLUMN_PARAGRAPH}\n\n3. Method`,
+    )
+  })
+
+  it("keeps smaller text between paragraphs of a column that a drag into the next page passes over", () => {
+    // The drag takes in the page's second column whole, and the text there,
+    // with code between two paragraphs, is lined up with neither end.
+    renderTextLayer([
+      ...PAPER.slice(1, -1),
+      { runs: "We write the method out as code,", x: 400, y: 0 },
+      { runs: "a loop over the steps of training:", x: 400, y: 12 },
+      { runs: "for i in range(n): step(i)", x: 412, y: 26, size: 8 },
+      { runs: "Then we evaluate the network on", x: 400, y: 40 },
+      { runs: "the test set of the benchmark.", x: 400, y: 52 },
+    ])
+    renderTextLayer(NEXT_PAGE)
+
+    expect(read("image classification.", "greatly benefited")?.text).toBe(
+      "image classification.\n\nWe write the method out as code, a loop over the steps of training:\n\nfor i in range(n): step(i)\n\nThen we evaluate the network on the test set of the benchmark.\n\ngreatly benefited",
+    )
+  })
+
+  it("keeps a paragraph a translation set smaller at the foot of a column, but not the footnote under it", () => {
+    // The paragraph set smallest is the last of its column, and lined up with
+    // the text on both sides. So is the footnote under it, which starts with
+    // its number raised.
+    renderTextLayer([
+      { runs: "我们在训练时采用以图像为中心的采样方式，", x: 50, y: 0, size: 12 },
+      { runs: "每张图像都会调整大小，使其短边为八百像素。", x: 50, y: 14, size: 12 },
+      { runs: "值得注意的是，与常用的网络相比，我们的模型使用了", x: 50, y: 40 },
+      { runs: "更少的滤波器，复杂度也更低，只有其百分之十八。", x: 50, y: 52 },
+      { runs: "1", x: 50, y: 297, size: 6 },
+      { runs: "代码与训练日志见 https://example.com/code", x: 53, y: 300, size: 8 },
+      { runs: "，其中也列出了每一轮训练所用的全部超参数。", x: 50, y: 310, size: 8 },
+      { runs: "这一设计使网络在加深时仍然易于优化，", x: 250, y: 0, size: 12 },
+      { runs: "并且能从显著增加的深度中获得准确率。", x: 250, y: 14, size: 12 },
+    ])
+
+    expect(read("每张图像", "这一设计")?.text).toBe(
+      "每张图像都会调整大小，使其短边为八百像素。\n\n值得注意的是，与常用的网络相比，我们的模型使用了更少的滤波器，复杂度也更低，只有其百分之十八。\n\n这一设计",
+    )
+  })
+
+  it("keeps a caption a translation set smaller across both columns of the next page", () => {
+    // The caption of a figure as wide as the page, lined up on the left with
+    // the first column's text and on the right with the second's.
+    renderTextLayer(PAPER.slice(0, -1))
+    renderTextLayer([
+      {
+        runs: "图 2. Mask R-CNN 在 COCO 测试集上的结果。这些结果基于 ResNet-101，掩码 AP 为 35.7，",
+        x: 50,
+        y: 1000,
+        size: 8,
+      },
+      { runs: "运行速度为每秒 5 帧。掩码以彩色显示。", x: 50, y: 1010, size: 8 },
+      { runs: "我们的方法在所有指标上均优于此前最佳的单", x: 50, y: 1030 },
+      { runs: "模型结果，包括二零一六年挑战赛的冠军，而", x: 50, y: 1042 },
+      { runs: "且没有使用任何额外的技巧。", x: 50, y: 1054 },
+      { runs: "我们还给出了速度与精度之间的权衡，并在附", x: 200, y: 1030 },
+      { runs: "录中列出了更多的消融实验结果与分析，以供", x: 200, y: 1042 },
+      { runs: "后续的研究参考和比较。", x: 200, y: 1054 },
+    ])
+
+    expect(read("image classification.", "模型结果")?.text).toBe(
+      "image classification.\n\n图 2. Mask R-CNN 在 COCO 测试集上的结果。这些结果基于 ResNet-101，掩码 AP 为 35.7，运行速度为每秒 5 帧。掩码以彩色显示。\n\n我们的方法在所有指标上均优于此前最佳的单模型结果",
+    )
+  })
+
+  it("leaves out a figure's small labels at the head of the next page, though they outnumber its text", () => {
+    // The labels have more characters than the page's text, so the size the
+    // text is set in comes from the paragraphs of more than one line.
+    renderTextLayer(PAPER.slice(0, -1))
+    renderTextLayer([
+      ...Array.from({ length: 12 }, (_, index) => ({
+        runs: "person 1.00",
+        x: 50 + (index % 3) * 90,
+        y: 1000 + Math.floor(index / 3) * 20,
+        size: 6,
+      })),
+      ...NEXT_PAGE.map((line) => ({ ...line, y: line.y + 100 })),
+    ])
+
+    expect(read("image classification.", "greatly benefited")?.text).toBe(
+      "image classification.\n\ngreatly benefited",
+    )
+  })
+
   it("keeps a table that a selection within a column runs through, though its cells step back up", () => {
     // A table drawn column by column: its first column of cells from top to
     // bottom, then its second, back at the top. Then an equation set in the

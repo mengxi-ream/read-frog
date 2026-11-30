@@ -106,6 +106,14 @@ interface SelectedLine {
   text: string
   reachesLineEnd: boolean
   /**
+   * The size the text of the line's page is set in: that of most of its
+   * paragraphs of more than one line, so a figure's many small labels don't
+   * count.
+   */
+  textSize: number
+  /** The paragraphs of more than one line on the line's page in about that size. */
+  textParagraphs: readonly Paragraph[]
+  /**
    * The words with a hyphen inside a line on the line's page, in lower case,
    * cut into pairs of the parts on either side of each hyphen.
    */
@@ -144,6 +152,8 @@ const SIZE_TOLERANCE = 0.12
 const PARAGRAPH_MAX_OVERLAP = 0.3
 const PARAGRAPH_MAX_GAP = 0.8
 const PARAGRAPH_MAX_INDENT = 0.8
+// How far above its line, for the line's size, a footnote's number is raised.
+const MARK_MIN_RAISE = 0.25
 // How far, in degrees, a run can be drawn from level or from a right angle
 // before it counts as slanted.
 const MAX_SLANT = 0.01
@@ -220,10 +230,11 @@ export function readPdfTextLayerSelection(
   // sweeps up what the PDF draws in between: footnotes, the labels in a
   // figure, a stamp in the margin. Such a drag ends on another page, or above
   // and right of the column it started in. Paragraphs in smaller type than
-  // those at both ends are left out of it, but for those the selected text
-  // goes on above and below in their column, such as code, a formula, or a
-  // paragraph a translation set smaller to fit the box of the original. Text
-  // turned round is left out too, while a heading, in larger type, stays.
+  // both ends and the text of their page are left out of it, unless they are
+  // lined up with that text, as a paragraph a translation set smaller to fit
+  // the box of the original is, or the selected text goes on above and below
+  // them in their column, as it does for code or a formula. Text turned round
+  // is left out too, while a heading, in larger type, stays.
   // Each paragraph is kept or left out whole, by the size most of its text is
   // set in, so the text read stays part of the paragraphs that go with it.
   // Any other selection keeps every line, a table or a figure in its column
@@ -242,37 +253,70 @@ export function readPdfTextLayerSelection(
   return text === "" ? null : { text, paragraphs: fitParagraphs(kept) }
 }
 
-// The paragraphs a drag that moves on keeps: those not in smaller type than
-// both ends, and smaller ones with such paragraphs above and below them in
-// their column, lined up on the left with an end, as the selected text is.
-// No size marks that text out: BabelDOC sets each translated paragraph as
-// small as it needs to fit the box of the original, so the text of one
-// column comes in many sizes. So code, a formula or a paragraph set smaller
-// stays, while a figure's labels at the head of a column, the footnotes at
-// its foot and a page number centred under them are left out. A figure
-// between two captions stays, as a caption is about the size of the text.
+// The paragraphs a drag that moves on keeps:
+// - those not in smaller type than an end or than the text of their page: the
+//   text, a heading, a caption;
+// - those in smaller type lined up with the text, in their column or across
+//   the page, as BabelDOC sets each translated paragraph, a caption too, as
+//   small as it needs to fit the box of the original; but not a footnote,
+//   which starts with its number raised;
+// - those with lines of the selected text above and below them in their
+//   column, such as code, a formula, or a figure between two captions.
+// The selected text is the paragraphs kept by their size that run to more
+// than one line or are lined up on the left with an end, so a page number
+// centred under the footnotes doesn't keep those. So a figure's labels and a
+// table's cells in smaller type, set apart from the text, are left out, and
+// so is a caption in smaller type on one line, which ends short of the text's
+// right edge.
 function keepMovedOnParagraphs(
   groups: readonly SelectedParagraph[],
   first: Paragraph,
   last: Paragraph,
 ) {
-  const isLarge = ({ paragraph }: SelectedParagraph) =>
-    !isSmaller(paragraph.size, first.size) || !isSmaller(paragraph.size, last.size)
+  const isLarge = ({ paragraph, lines }: SelectedParagraph) =>
+    [first.size, last.size, lines[0]?.textSize ?? 0].some(
+      (size) => !isSmaller(paragraph.size, size),
+    )
   const textLines = groups
     .filter(
       (group) =>
         isLarge(group) &&
-        [first, last].some(
-          (end) =>
-            Math.abs(group.paragraph.left - end.left) <=
-            PARAGRAPH_MAX_INDENT * group.paragraph.size,
-        ),
+        (group.paragraph.lines.length > 1 ||
+          [first, last].some(
+            (end) =>
+              Math.abs(group.paragraph.left - end.left) <=
+              PARAGRAPH_MAX_INDENT * group.paragraph.size,
+          )),
     )
     .flatMap(({ lines }) => lines)
-  return groups.filter((group) => isLarge(group) || isAmidText(group, textLines))
+  return groups.filter(
+    (group) =>
+      isLarge(group) ||
+      (isLinedUpWithText(group) && !startsWithMark(group.paragraph)) ||
+      isAmidText(group, textLines),
+  )
 }
 
-// Whether lines of text are above and below a paragraph in its column.
+// Whether a paragraph's left edge is lined up, to within about a character,
+// with that of a paragraph of the text on its page, and its right edge with
+// that of one too, which is the same one unless it is set across columns.
+function isLinedUpWithText({ paragraph, lines }: SelectedParagraph) {
+  const text = lines[0]?.textParagraphs ?? []
+  return (
+    text.some((other) => Math.abs(other.left - paragraph.left) <= other.size) &&
+    text.some((other) => Math.abs(other.right - paragraph.right) <= other.size)
+  )
+}
+
+// Whether a paragraph starts with a mark raised above its line, as a footnote
+// starts with its number.
+function startsWithMark({ lines: [line] }: Paragraph) {
+  const box = line?.runs.find((run) => run.box)?.box
+  return !!line && !!box && line.bottom - box.bottom >= MARK_MIN_RAISE * line.size
+}
+
+// Whether lines of the selected text are above and below a paragraph in its
+// column.
 function isAmidText({ paragraph, lines }: SelectedParagraph, textLines: readonly SelectedLine[]) {
   const layer = lines[0]?.layer
   const top = paragraph.lines[0]?.top ?? 0
@@ -356,8 +400,15 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
     }
 
     const lines = groupLines(runs)
+    const paragraphs = groupParagraphs(lines)
+    const longParagraphs = paragraphs.filter((paragraph) => paragraph.lines.length > 1)
+    const textSize = readMainSize(
+      longParagraphs.flatMap((paragraph) => paragraph.lines.flatMap((line) => line.runs)),
+      readMainSize(runs, 0),
+    )
+    const textParagraphs = longParagraphs.filter(({ size }) => isSimilarSize(size, textSize))
     const hyphenatedWords = readHyphenatedWords(lines)
-    for (const paragraph of groupParagraphs(lines)) {
+    for (const paragraph of paragraphs) {
       paragraph.lines.forEach((line, index) => {
         const text = line.runs.map(({ element }) => covered.texts.get(element) ?? "").join("")
         if (text.trim() !== "") {
@@ -368,6 +419,8 @@ function readSelectedLines(boundaries: RangeBoundaries): SelectedText | null {
             index,
             text,
             reachesLineEnd: coversLineEnd(line, covered, range),
+            textSize,
+            textParagraphs,
             hyphenatedWords,
           })
         }
