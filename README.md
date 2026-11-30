@@ -53,10 +53,12 @@ Master languages effortlessly and deeply with AI, right in your browser.
   - [🧠 Flashcards \& Spaced Repetition](#-flashcards--spaced-repetition)
   - [🔄 Bilingual / Translation Only](#-bilingual--translation-only)
   - [✨ Selection Translation](#-selection-translation)
+  - [📝 Word Annotation](#-word-annotation)
   - [🧠 Context-Aware Translation](#-context-aware-translation)
   - [🎬 Subtitle Translation](#-subtitle-translation)
+  - [📄 PDF Translation](#-pdf-translation)
+  - [📚 EPUB Translation](#-epub-translation)
   - [🔊 Text-to-Speech (TTS)](#-text-to-speech-tts)
-  - [📦 Batch Requests](#-batch-requests)
   - [🤖 20+ AI Providers](#-20-ai-providers)
 - [🤝 Contribute](#-contribute)
   - [Contribute Code](#contribute-code)
@@ -124,6 +126,8 @@ Whether you are a user or a developer, Read Frog will be an important part of yo
 
 Transform your everyday web reading into an immersive language learning journey with Read Frog's powerful features.
 
+[![Custom AI Actions][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [Custom AI Actions][docs-custom-actions]
 
 Turn selected text into reusable AI tools that match the way you read and learn. Define your own prompts and structured output fields, choose a provider, model, and icon, then run the action directly from the selection toolbar for dictionary lookups, rewriting, summaries, explanations, or any workflow you design.
@@ -135,6 +139,8 @@ Start with the built-in **Dictionary** and **Improve Writing** templates, or bui
 [![Back to top][back-to-top]](#readme-top)
 
 </div>
+
+[![Flashcards & Spaced Repetition][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [Flashcards & Spaced Repetition][docs-learning]
 
@@ -148,7 +154,7 @@ Review due cards online and rate each one **Again**, **Hard**, **Good**, or **Ea
 
 </div>
 
-<!-- ![][image-feat-bilingual] -->
+[![Bilingual / Translation Only][image-feat-bilingual]][docs-page-translation]
 
 ### 🔄 [Bilingual / Translation Only][docs-page-translation]
 
@@ -162,7 +168,7 @@ The extension automatically re-translates all visible content when you switch mo
 
 </div>
 
-<!-- ![][image-feat-selection] -->
+[![Selection Translation][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [Selection Translation][docs-selection-translation]
 
@@ -176,9 +182,21 @@ The toolbar intelligently positions itself to stay within the viewport, supports
 
 </div>
 
-<!-- ![][image-feat-context] -->
+[![Word Annotation][image-feat-annotation]][docs-annotation]
 
-### 🧠 [Context-Aware Translation][blog-context-translation]
+### 📝 [Word Annotation][docs-annotation]
+
+Select a word or phrase and click the pen in the selection toolbar: Read Frog underlines it and writes its meaning between the lines, right under the word, so the page stays readable. Turn on **Annotation mode** with <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> and every word you select is annotated, so you can mark up a whole article as you read. Annotations use your selection translation provider.
+
+<div align="right">
+
+[![Back to top][back-to-top]](#readme-top)
+
+</div>
+
+[![Context-Aware Translation][image-feat-context]][docs-context-translation]
+
+### 🧠 [Context-Aware Translation][docs-context-translation]
 
 Enable AI to understand the full context of what you're reading. When activated, Read Frog extracts the page title and a concise Markdown version of the page content, providing this context to the AI for more accurate, contextually-appropriate translations.
 
@@ -190,11 +208,11 @@ This means technical terms get translated correctly within their domain, literar
 
 </div>
 
-<!-- ![][image-feat-subtitle] -->
+[![Subtitle Translation][image-feat-subtitles]][video-subtitles]
 
 ### 🎬 [Subtitle Translation][video-subtitles]
 
-Translate subtitles on YouTube, X, and Netflix right in the video player. The translation appears with the original line, in sync with the video. For YouTube videos without captions, AI can transcribe the audio and show the result as the same bilingual subtitles (included in Pro and Ultra). Select any word in the subtitles to look it up and save it for review.
+Translate subtitles on YouTube, Netflix, X, Bilibili, Prime Video, Udemy, and edX right in the video player. The translation appears with the original line, in sync with the video. For YouTube videos without captions, AI can transcribe the audio and show the result as the same bilingual subtitles (included in Pro and Ultra). Select any word in the subtitles to look it up and save it for review.
 
 <div align="right">
 
@@ -202,7 +220,31 @@ Translate subtitles on YouTube, X, and Netflix right in the video player. The tr
 
 </div>
 
-<!-- ![][image-feat-tts] -->
+[![PDF Translation][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [PDF Translation][web-pdf-translation]
+
+Upload a PDF on the Read Frog website and get the whole document translated, with headings, columns, formulas, tables and images left where they were. Read it side by side online, then download a side-by-side or translation-only PDF. A free account can translate one PDF; downloading and translating more need Pro or Ultra.
+
+<div align="right">
+
+[![Back to top][back-to-top]](#readme-top)
+
+</div>
+
+[![EPUB Translation][image-feat-epub]][web-epub-reader]
+
+### 📚 [EPUB Translation][web-epub-reader]
+
+Open an EPUB in the online reader, with nothing to install. With the Read Frog extension, turn on page translation to show each paragraph's translation under it, or select a word to look it up and save it for review. Your place is saved, so a book opens where you left off on any device.
+
+<div align="right">
+
+[![Back to top][back-to-top]](#readme-top)
+
+</div>
+
+[![Text-to-Speech (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [Text-to-Speech (TTS)][docs-tts]
 
@@ -216,21 +258,7 @@ Automatic language detection (basic or LLM-powered) with per-language voice mapp
 
 </div>
 
-<!-- ![][image-feat-batch] -->
-
-### 📦 [Batch Requests][docs-request-control]
-
-Save up to 70% on API costs with intelligent request batching. Read Frog groups multiple translation requests into single API calls, reducing overhead and token usage while maintaining translation quality.
-
-The system includes smart retry logic with exponential backoff and automatic fallback to individual requests if batch processing fails. All handled transparently in the background.
-
-<div align="right">
-
-[![Back to top][back-to-top]](#readme-top)
-
-</div>
-
-<!-- ![][image-feat-providers] -->
+[![20+ AI Providers][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI Providers][docs-providers]
 
@@ -348,12 +376,28 @@ Every donation helps us build a better language learning experience. Thank you f
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/en/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
+[docs-annotation]: https://www.readfrog.app/en/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en#selection-toolbar
+[docs-context-translation]: https://www.readfrog.app/en/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en#ai-smart-context
 [docs-custom-actions]: https://www.readfrog.app/en/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [docs-learning]: https://www.readfrog.app/en/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [docs-page-translation]: https://www.readfrog.app/en/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [docs-providers]: https://www.readfrog.app/en/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
-[docs-request-control]: https://www.readfrog.app/en/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [docs-selection-translation]: https://www.readfrog.app/en/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [docs-tts]: https://www.readfrog.app/en/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
 [video-subtitles]: https://www.readfrog.app/en/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
+[web-epub-reader]: https://www.readfrog.app/en/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
+[web-pdf-translation]: https://www.readfrog.app/en/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=en
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: /assets/readme/en/custom-actions.webp
+[image-feat-flashcards]: /assets/readme/en/flashcards.webp
+[image-feat-bilingual]: /assets/readme/en/bilingual.webp
+[image-feat-selection]: /assets/readme/en/selection.webp
+[image-feat-annotation]: /assets/readme/en/annotation.webp
+[image-feat-context]: /assets/readme/en/context.webp
+[image-feat-subtitles]: /assets/readme/en/subtitles.webp
+[image-feat-pdf]: /assets/readme/en/pdf.webp
+[image-feat-epub]: /assets/readme/en/epub.webp
+[image-feat-tts]: /assets/readme/en/tts.webp
+[image-feat-providers]: /assets/readme/en/providers.webp

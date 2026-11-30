@@ -7,6 +7,7 @@ import {
 import {
   NoSubtitlesError,
   OverlaySubtitlesError,
+  SubtitlesError,
   ToastSubtitlesError,
   VideoNotFoundError,
 } from "@/utils/subtitles/errors"
@@ -415,7 +416,7 @@ describe("universalVideoAdapter", () => {
     expect(startTranslationSpy).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
+  it.each<{ reason: string; error: SubtitlesError }>([
     {
       reason: "a refusal",
       error: new ToastSubtitlesError("subtitles.errors.aiSubscriptionRequired"),

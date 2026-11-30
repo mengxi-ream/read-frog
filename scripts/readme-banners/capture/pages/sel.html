@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Learning words in the wild</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #08090a;
+        overflow: hidden;
+      }
+      body {
+        font-family: Inter, "PingFang SC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        color: #edeef0;
+        height: 480px;
+      }
+      .win {
+        position: absolute;
+        left: 96px;
+        top: 56px;
+        width: 1248px;
+        height: 440px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #161718, #121314);
+        border: 1px solid rgba(255, 255, 255, 0.075);
+        overflow: hidden;
+        -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+        zoom: 0.8;
+      }
+      .hdr {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 54px;
+        padding: 0 24px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 15px;
+        color: #b4b8bf;
+      }
+      .crumb {
+        color: #51555c;
+      }
+      article {
+        padding: 34px 60px;
+        width: 560px;
+        font-size: 20px;
+        line-height: 37px;
+        color: #7f848c;
+      }
+      article p {
+        margin: 0;
+      }
+      ::selection {
+        background: rgba(111, 191, 127, 0.28);
+        color: #edeef0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="win">
+      <div class="hdr">
+        <span class="crumb">medium.com</span><span class="crumb">›</span>Learning words in the wild
+      </div>
+      <article>
+        <p>
+          Reading in a new language is slow at first. You meet a word three times in a week, and
+          <span id="t">by the fourth time it feels like an old friend you have always known.</span>
+        </p>
+        <p style="color: #51555c; margin-top: 72px">
+          That is how vocabulary grows: not from lists, but from meeting words in places you care
+          about.
+        </p>
+      </article>
+    </div>
+  </body>
+</html>

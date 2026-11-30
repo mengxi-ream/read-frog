@@ -20,6 +20,7 @@ import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
+import { hasSidePanel } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -29,6 +30,7 @@ import {
 } from "../../atoms"
 import { shadowWrapper } from "../../main"
 import HiddenButton from "./components/hidden-button"
+import DifficultWordsButton from "./difficult-words-button"
 import TranslateButton from "./translate-button"
 
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
@@ -214,7 +216,8 @@ export default function FloatingButton() {
   }
 
   const handleFloatingButtonClick = () => {
-    if (floatingButton.clickAction === "translate") {
+    // Without a side panel, the button translates whatever its click action says.
+    if (floatingButton.clickAction === "translate" || !hasSidePanel()) {
       if (!isFeatureOn(config, "pageTranslation")) {
         showPageTranslationOffToast()
         return
@@ -422,6 +425,9 @@ export default function FloatingButton() {
       style={containerStyle}
       onMouseLeave={handleMouseLeave}
     >
+      {!isDraggingButton && (
+        <DifficultWordsButton side={floatingButtonSide} expanded={isFloatingButtonExpanded} />
+      )}
       {/* Translating the page goes with page translation when simple mode turns it off. */}
       {!isDraggingButton && isFeatureOn(config, "pageTranslation") && (
         <TranslateButton side={floatingButtonSide} expanded={isFloatingButtonExpanded} />

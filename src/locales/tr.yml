@@ -127,7 +127,7 @@ options:
       description: Belgeleri okuyun ve Read Frog'u nasıl kullanacağınızı öğrenin
     email:
       title: Bize e-posta gönderin
-      description: Ekibe doğrudan contact@readfrog.app adresinden ulaşın
+      description: Ekibe doğrudan support@readfrog.app adresinden ulaşın
     featureRequest:
       title: Özellik önerisi
       description: Bir fikir önerin ve ekibin sırada ne geliştireceğini oylayın
@@ -300,7 +300,7 @@ options:
         anthropic: Güvenlik ve akıl yürütme mükemmelliğiyle tanınan Claude modelleri
         xai: Gerçek zamanlı veri erişimli Grok modelleri sunan Elon Musk'ın AI şirketi
         atlascloud: DeepSeek, Kimi, Qwen, Doubao ve GLM gibi yeni modellere OpenAI uyumlu birleşik erişim platformu
-        jalapenocloud: "Flash her hafta sabit %50~30 indirimli"
+        jalapenocloud: "GLM-5.3 %40 indirimli"
         ifapi: GPT, Claude, Gemini ve daha fazlası, resmi fiyatın %10'undan başlayan fiyatlarla
         siliconflow: Çin ve uluslararası modeller için yüksek performanslı çıkarım platformu
         tensdaq: Yüksek maliyetli sabit fiyatlandırmayı ortadan kaldıran pazar odaklı fiyatlandırma ile devrimci açık artırma AI MaaS platformu
@@ -428,6 +428,7 @@ options:
         lastSyncTime: Son senkronizasyon
         logout: Çıkış yap
         logoutSuccess: Google hesabından çıkış yapıldı
+        unsupported: Google Drive senkronizasyonu bu tarayıcıda henüz kullanılamıyor
         unresolved:
           title: Yapılandırma senkronizasyon çözümü
           description: Yerel ve uzak yapılandırmalar farklı. Lütfen her alan için hangi sürümün tutulacağını seçin.
@@ -567,6 +568,9 @@ options:
     translationMode:
       title: Çeviri modu
       description: İki dilli ve yalnızca çeviri arasında geçiş yapar.
+    difficultWords:
+      title: Zor kelimeleri tara
+      description: Sayfada muhtemelen bilmediğiniz kelimeleri vurgular. Temizlemek için yeniden basın.
     selectionTranslation:
       title: Seçim çevirisi
       description: Seçtiğiniz metni çevirir.
@@ -621,6 +625,7 @@ options:
   floatingButton:
     title: Yüzen Buton
     pageDescription: Yüzen düğmenin hangi tarafta duracağını, tıklamanın ne yapacağını ve nerede gizleneceğini ayarlayın.
+    pageDescriptionWithoutClickAction: Yüzen düğmenin hangi tarafta duracağını ve nerede gizleneceğini ayarlayın.
     demoImageAlt: Yüzen buton demosu
     display:
       title: Görünüm
@@ -1193,6 +1198,24 @@ options:
           confirm: Onayla
           cancel: İptal
           description: "$1 terimin tamamı kalıcı olarak silinecek. Bu işlem geri alınamaz."
+  difficultWords:
+    title: Zor kelimeler
+    pageDescription: Bir sayfada muhtemelen bilmediğiniz kelimeleri vurgular. Anlamına bakmak için birine tıklayın; bildiklerinizi işaretleyin ki bir daha vurgulanmasın.
+    enable:
+      title: Zor kelimeleri etkinleştir
+      description: Tarama butonunu açılır pencerede ve yüzen butonda gösterir, kısayolunu açar
+    usage:
+      title: Kullanım
+    lookupAction:
+      title: Bir kelimeye tıklayınca çalışır
+      description: Vurgulanan bir kelimeye tıkladığınızda açılan AI eylemi. Başkasını seçmediğiniz sürece yerleşik Sözlük.
+    levels:
+      title: Okuma seviyeniz
+      description: Her dilin kendi seviyesi vardır. O dilde bir sayfayı ilk kez taradığınızda sorulur ve bildiğiniz kelimeleri işaretledikçe ayarlanır.
+      empty: Henüz yok. Bir dilde bir sayfayı ilk kez taradığınızda o dildeki seviyeniz sorulur.
+      known: Muhtemelen en yaygın $1 kelimeyi biliyorsunuz
+      loginRequired: Her dildeki seviyenizi görmek ve değiştirmek için giriş yapın
+      loadError: Okuma seviyeleriniz yüklenemedi. Daha sonra tekrar deneyin.
   contextMenu:
     title: Bağlam Menüsü
     pageDescription: Tarayıcının sağ tık menüsündeki Read Frog seçeneklerini yönetin.
@@ -1693,6 +1716,8 @@ speak:
   fetchingAudio: Ses oluşturuluyor...
   playingAudio: Ses çalınıyor...
   failedToGenerateSpeech: Konuşma oluşturulamadı
+  failedToPlaySound: Ses çalınamadı
+  playbackBlocked: Safari yalnızca sayfaya tıkladıktan hemen sonra ses çalar. Lütfen yeniden deneyin.
   noTextSelected: Metin seçilmedi
   openaiNotConfigured: OpenAI sağlayıcısı yapılandırılmadı veya etkinleştirilmedi
   openaiApiKeyNotConfigured: OpenAI API anahtarı yapılandırılmadı
@@ -1906,3 +1931,39 @@ translationHub:
   translationFailed: Çeviri Başarısız
   translationFailedFallback: Çeviri başarısız
   retryTranslation: Çeviriyi yeniden dene
+difficultWords:
+  name: Zor kelimeler
+  scan: Kelimeleri tara
+  clear: Temizle
+  clearCount: $1 zor kelimeyi temizle
+  scanTooltip: Bu sayfada muhtemelen bilmediğiniz kelimeleri vurgular
+  clearTooltip: Bu sayfadaki vurguları kaldırır
+  translationOnlyUnavailable: Sayfada orijinal metin bırakmayan "Yalnızca çeviri" modunda kullanılamaz
+  unavailableHere: Read Frog bu sayfada açık değil
+  unavailableHereHint: Sayfa Read Frog yüklenmeden veya güncellenmeden önce açıldıysa yenileyip tekrar deneyin.
+  known: Biliyorum
+  knownDescription: Bilinen olarak işaretle. Ne bu sayfada ne de diğerlerinde bir daha vurgulanmaz.
+  markKnown: Bu kelimeyi biliyorum
+  markedKnown: Bilinen olarak işaretlendi
+  undo: Geri al
+  offline: Şu anda sunucuya ulaşılamıyor. Bağlantı geri geldiğinde tarama kendiliğinden devam eder.
+  empty: Bu sayfada taranacak paragraf yok
+  signInRequired: Zor kelimeleri taramak için giriş yapın
+  restricted: Zor kelimeler beta aşamasında ve henüz hesabınıza açık değil
+  dailyLimit: Bugünkü zor kelime sınırına ulaştınız. Sınır $1 itibarıyla sıfırlanır.
+  unsupportedBrowser: Bu tarayıcı sayfadaki kelimeleri vurgulayamıyor. Zor kelimeleri kullanmak için tarayıcınızı güncelleyin.
+  level:
+    title: $1 okuma seviyeniz nedir?
+    description: En yakın olanı seçin. Başta hangi kelimelerin vurgulanacağını bu belirler.
+    footer: Bildiğiniz kelimeleri işaretledikçe kendiliğinden ayarlanır.
+    later: Şimdi değil
+    unsure: Emin değilim
+    saveFailed: Seviyeniz kaydedilemedi. Daha sonra tekrar deneyin.
+    descriptions:
+      A1: Duyurular, afişler ve kataloglardaki gibi tanıdık adlar, kelimeler ve çok basit cümleler
+      A2: Çok kısa, basit metinler; ilan, menü ve tarifelerde aradığını bulmak; kısa kişisel mektuplar
+      B1: Çoğunlukla gündelik dille yazılmış, günlük yaşam ya da işle ilgili metinler; kişisel mektuplarda olay, duygu ve dilek anlatımları
+      B2: Yazarın belirli bir tutum aldığı güncel sorunlarla ilgili makale ve raporlar; çağdaş edebi düzyazı
+      C1: Üslup farklarını sezerek okunan uzun, karmaşık, olgusal ve edebi metinler; alanınız dışındaki uzmanlık makaleleri ve uzun teknik talimatlar
+      C2: Kullanım kılavuzları, uzmanlık makaleleri ve edebi eserler gibi yapısı ve dili karmaşık soyut metinler dahil, hemen her tür yazılı dil
+      unsure: A2 olarak sayılır. Düşükten başlamak daha iyidir; fazla vurgu bildiğiniz kelimeleri işaretleyerek çabucak düzelir, çok az vurguda ise tıklanacak bir şey kalmaz.

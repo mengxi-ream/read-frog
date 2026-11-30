@@ -13,16 +13,17 @@ import {
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { getReviewUrl } from "@/utils/utils"
 import { useLatestBlogPost } from "./use-latest-blog-post"
 
-const SUPPORT_EMAIL = "contact@readfrog.app"
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
 const GITHUB_REPO_URL = "https://github.com/mengxi-ream/read-frog"
 const WECHAT_QR_URL = `${GITHUB_REPO_URL}/blob/main/assets/wechat-account.jpg`
@@ -30,7 +31,7 @@ const WECHAT_QR_URL = `${GITHUB_REPO_URL}/blob/main/assets/wechat-account.jpg`
 const log = createLogger("popup/more-menu")
 
 function openExternal(url: string) {
-  window.open(url, "_blank", "noopener,noreferrer")
+  void openInNewTab(url)
 }
 
 /** Opens the panel on the page itself, then gets out of its way. */
@@ -61,6 +62,7 @@ export function MoreMenu() {
   const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
   const locale = resolveUiLocale(uiLanguage)
   const latestBlogPost = useLatestBlogPost()
+  const reviewUrl = getReviewUrl("popup")
 
   return (
     <DropdownMenu>
@@ -161,13 +163,12 @@ export function MoreMenu() {
             {i18n.t("popup.more.starGithub")}
           </DropdownMenuItem>
 
-          <DropdownMenuItem
-            onClick={() => openExternal(getReviewUrl("popup"))}
-            className="cursor-pointer"
-          >
-            <Icon icon="tabler:star" className="size-4" strokeWidth={1.6} />
-            {i18n.t("popup.more.rateUs")}
-          </DropdownMenuItem>
+          {reviewUrl && (
+            <DropdownMenuItem onClick={() => openExternal(reviewUrl)} className="cursor-pointer">
+              <Icon icon="tabler:star" className="size-4" strokeWidth={1.6} />
+              {i18n.t("popup.more.rateUs")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

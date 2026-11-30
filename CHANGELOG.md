@@ -1,5 +1,43 @@
 # @read-frog/extension
 
+## 1.63.1
+
+### Patch Changes
+
+- [#2615](https://github.com/mengxi-ream/read-frog/pull/2615) [`e56ed8a`](https://github.com/mengxi-ream/read-frog/commit/e56ed8a504cb71ee52483ef16c735b7bae454fab) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - perf(difficult-words): stop asking the server whether a signed-out reader can use difficult words
+  
+  When the browser has no Read Frog session cookie, the extension now answers "signed out" without sending a request. Opening the popup also uses the saved answer instead of asking the server each time; signing in or out still clears the saved answer.
+
+- [#2619](https://github.com/mengxi-ream/read-frog/pull/2619) [`59d2474`](https://github.com/mengxi-ream/read-frog/commit/59d24740729c04e39bf858fc814be6b5d921df81) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): update Jalapeno Cloud description to GLM-5.3 40% off
+
+- [#2611](https://github.com/mengxi-ream/read-frog/pull/2611) [`189b277`](https://github.com/mengxi-ream/read-frog/commit/189b277b745510ae8db5c15dffcd43f165e82190) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): add Qwen3.7 Max and move off the Gemini 2.5 models Google is retiring
+  
+  Add Qwen3.7 Max on Alibaba. Google stops serving `gemini-2.5-pro` and `gemini-2.5-flash` on 2026-12-01 and DeepSeek has retired `deepseek-v4-flash`, so saved providers that use them move to Gemini 3.8 Flash, Gemini 3.5 Flash-Lite and `deepseek-flash`.
+
+- [#2596](https://github.com/mengxi-ream/read-frog/pull/2596) [`100a559`](https://github.com/mengxi-ream/read-frog/commit/100a5598ac3d7a1f1660892be2d59a1e57cfa58b) Thanks [@taiiiyang](https://github.com/taiiiyang)! - feat(subtitles): translate Prime Video subtitles, on primevideo.com and on Amazon's US, UK, German and Japanese stores, starting from the subtitles in the language spoken and kept in time past the logo card that opens each title, with their own translate-on-open switch
+
+- [#2618](https://github.com/mengxi-ream/read-frog/pull/2618) [`a4ed405`](https://github.com/mengxi-ream/read-frog/commit/a4ed405377818c841cdfba8e8a770fa3ec6ef55d) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): let the subtitle word card take clicks while the video is fullscreen
+  
+  On sites that make the player itself fullscreen, such as X and Bilibili, the card that opens from a subtitle word showed over the video, but Chrome sent clicks on it to the player underneath. The card now moves into the fullscreen player, and back out when fullscreen ends.
+
+- [#2609](https://github.com/mengxi-ream/read-frog/pull/2609) [`566ed6d`](https://github.com/mengxi-ream/read-frog/commit/566ed6d599affc90f5daff7c7dea8c6b6506e4c8) Thanks [@iF2007](https://github.com/iF2007)! - fix(site-rules): translate X Articles in the updated Tailwind web app
+
+## 1.63.0
+
+### Minor Changes
+
+- [#2450](https://github.com/mengxi-ream/read-frog/pull/2450) [`45cc5f1`](https://github.com/mengxi-ream/read-frog/commit/45cc5f1ecc950b7f6abf90f2b79dfa850f102345) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(difficult-words): highlight the words on a page you probably don't know, from the popup, the floating button or a shortcut. Click one to look it up, mark the ones you know so they stay unhighlighted on every page, and set your reading level per language in the new Difficult words settings page.
+
+### Patch Changes
+
+- [#2600](https://github.com/mengxi-ream/read-frog/pull/2600) [`352f433`](https://github.com/mengxi-ream/read-frog/commit/352f4338b8f2eb38f3f600438a93cc802bf772d9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(options): remove the always-on switch from Built-in AI model cards, which could not be turned off
+
+- [#2598](https://github.com/mengxi-ream/read-frog/pull/2598) [`64ec1f8`](https://github.com/mengxi-ream/read-frog/commit/64ec1f838e620d6315a5ac74f59d9f02c5c0d3a9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(context-menu): read aloud the text the menu was opened on, even if the page's selection changed while the menu was open
+
+- [#2602](https://github.com/mengxi-ream/read-frog/pull/2602) [`efb9d51`](https://github.com/mengxi-ream/read-frog/commit/efb9d51a6403d049e43b31a9782365ef97838c41) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): send subtitle batches as numbered cues so Claude Haiku translates every line
+
+- [#2601](https://github.com/mengxi-ream/read-frog/pull/2601) [`e210720`](https://github.com/mengxi-ream/read-frog/commit/e210720ccbe9154b766dc6d1d9629cc5f9ff5a9b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): make the YouTube subtitles switch work after going into or out of Shorts
+
 ## 1.62.1
 
 ### Patch Changes

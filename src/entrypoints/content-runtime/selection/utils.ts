@@ -2,6 +2,7 @@ import { browser } from "#imports"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
+import { readPdfTextLayerSelection } from "./pdf-text-layer"
 
 export interface SelectionRangeSnapshot {
   startContainer: Node
@@ -126,6 +127,16 @@ const PARAGRAPH_DISPLAY_VALUES = new Set([
 
 export function normalizeSelectedText(value: string | null | undefined) {
   return value?.replace(ZERO_WIDTH_CHAR_REGEX, "").trim() ?? ""
+}
+
+// A context menu's selection text and the same selection read here can differ
+// in whitespace, such as line breaks, and in zero-width characters, which the
+// ebook reader strips.
+const COMPARABLE_ZERO_WIDTH_CHAR_REGEX = /[\u200B-\u200D\uFEFF]/g
+
+/** Text to compare two readings of a selection by. */
+export function toComparableSelectionText(text: string) {
+  return text.replace(COMPARABLE_ZERO_WIDTH_CHAR_REGEX, "").replace(WHITESPACE_REGEX, " ").trim()
 }
 
 function normalizeParagraphText(value: string) {
@@ -391,12 +402,15 @@ function readSelection(selection: Selection | null): SelectionSnapshot | null {
   const textControl = readTextControlSelection()
   // A text control's text is in its value, out of the ranges' reach. Where our
   // own reading finds nothing, the browser's text is kept, so a selection whose
-  // string has text always has a snapshot.
+  // string has text always has a snapshot. Text in a pdf.js text layer is read
+  // by where it is on the page, which mends the lines the browser keeps apart.
   const browserText = normalizeSelectedText(selection.toString())
-  const text =
-    !textControl && ranges.some((range) => needsOwnReading(range, browserText))
-      ? readRangesText(ranges) || browserText
-      : browserText
+  const text = textControl
+    ? browserText
+    : readPdfTextLayerSelection(ranges)?.text ||
+      (ranges.some((range) => needsOwnReading(range, browserText))
+        ? readRangesText(ranges) || browserText
+        : browserText)
 
   if (text === "" || ranges.length === 0) {
     return null
@@ -1137,9 +1151,12 @@ function buildContext(selection: SelectionSnapshot | null): ContextSnapshot | nu
     return null
   }
 
+  // A pdf.js text layer has no paragraphs in its DOM, so they are rebuilt from
+  // where its text is on the page.
   const paragraphs = selection.textControl
     ? collectTextControlParagraphs(selection.textControl)
-    : collectParagraphOwners(selection.ranges).map(extractOwnerText).filter(Boolean)
+    : (readPdfTextLayerSelection(selection.ranges)?.paragraphs ??
+      collectParagraphOwners(selection.ranges).map(extractOwnerText).filter(Boolean))
 
   if (paragraphs.length === 0) {
     return {

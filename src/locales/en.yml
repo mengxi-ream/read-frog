@@ -127,7 +127,7 @@ options:
       description: Read the docs and learn how to use Read Frog
     email:
       title: Email us
-      description: Reach the team directly at contact@readfrog.app
+      description: Reach the team directly at support@readfrog.app
     featureRequest:
       title: Feature request
       description: Suggest an idea and vote on what the team builds next
@@ -301,7 +301,7 @@ options:
         anthropic: Claude models known for safety and reasoning excellence
         xai: Elon Musk's AI company offering Grok models with real-time data access
         atlascloud: Unified OpenAI-compatible access to newer DeepSeek, Kimi, Qwen, Doubao, GLM, and other models
-        jalapenocloud: "50~30% off Flash, fixed every week"
+        jalapenocloud: "GLM-5.3 40% off"
         ifapi: GPT, Claude, Gemini and more, from 10% of list price
         siliconflow: High-performance inference platform for Chinese and international models
         tensdaq: Revolutionary bidding AI MaaS platform with market-driven pricing, eliminating high-cost fixed pricing
@@ -429,6 +429,7 @@ options:
         lastSyncTime: Last sync at
         logout: Logout
         logoutSuccess: Logged out from Google account
+        unsupported: Google Drive sync isn't available in this browser yet
         unresolved:
           title: Configuration sync resolution
           description: Local and remote configurations differ. Please choose which version to keep for each field.
@@ -568,6 +569,9 @@ options:
     translationMode:
       title: Translation mode
       description: Switch between bilingual and translation only.
+    difficultWords:
+      title: Scan difficult words
+      description: Highlights the words on the page you probably don't know. Press it again to clear them.
     selectionTranslation:
       title: Selection translation
       description: Translate the text you selected.
@@ -622,6 +626,7 @@ options:
   floatingButton:
     title: Floating Button
     pageDescription: Set which side the floating button sits on, what a click does, and where it stays hidden.
+    pageDescriptionWithoutClickAction: Set which side the floating button sits on and where it stays hidden.
     demoImageAlt: Floating button demo
     display:
       title: Display
@@ -1340,6 +1345,24 @@ options:
           confirm: Confirm
           cancel: Cancel
           description: "All $1 terms will be permanently deleted. This action cannot be undone."
+  difficultWords:
+    title: Difficult words
+    pageDescription: Highlights the words on a page you probably don't know. Click one to look it up, and mark the ones you know so they aren't highlighted again.
+    enable:
+      title: Enable difficult words
+      description: Shows the scan button in the popup and on the floating button, and turns on its shortcut
+    usage:
+      title: Using it
+    lookupAction:
+      title: Clicking a word runs
+      description: The AI action that opens when you click a highlighted word. The built-in Dictionary unless you pick another.
+    levels:
+      title: Your reading level
+      description: Each language has its own. You're asked the first time you scan a page in it, and it adjusts as you mark the words you know.
+      empty: None yet. The first time you scan a page in a language, you'll be asked your level in it.
+      known: You likely know the $1 most common words
+      loginRequired: Sign in to see and change your level in each language
+      loadError: Couldn't load your reading levels. Try again later.
   contextMenu:
     title: Context Menu
     pageDescription: Control the Read Frog entries in the browser's right-click menu.
@@ -1840,6 +1863,8 @@ speak:
   fetchingAudio: Generating audio...
   playingAudio: Playing audio...
   failedToGenerateSpeech: Failed to generate speech
+  failedToPlaySound: Couldn't play the sound
+  playbackBlocked: Safari plays sound only right after a click on the page. Please try again.
   noTextSelected: No text selected
   openaiNotConfigured: OpenAI provider is not configured or enabled
   openaiApiKeyNotConfigured: OpenAI API key is not configured
@@ -2053,3 +2078,39 @@ translationHub:
   translationFailed: Translation Failed
   translationFailedFallback: Translation failed
   retryTranslation: Retry translation
+difficultWords:
+  name: Difficult words
+  scan: Scan words
+  clear: Clear
+  clearCount: Clear $1 difficult words
+  scanTooltip: Highlight the words on this page you probably don't know
+  clearTooltip: Remove the highlights from this page
+  translationOnlyUnavailable: Not available in "Translation only" mode, which leaves no original text on the page
+  unavailableHere: Read Frog isn't on for this page
+  unavailableHereHint: If the page was open before Read Frog was installed or updated, refresh it and try again.
+  known: I know it
+  knownDescription: Mark as known. It won't be highlighted again, on this page or others.
+  markKnown: I know this word
+  markedKnown: Marked as known
+  undo: Undo
+  offline: Can't reach the server right now. Scanning resumes on its own once it's back.
+  empty: There are no paragraphs on this page to scan
+  signInRequired: Sign in to scan for difficult words
+  restricted: Difficult words is in beta and not open to your account yet
+  dailyLimit: You've reached today's difficult-word limit. It resets at $1.
+  unsupportedBrowser: This browser can't highlight words on a page. Update it to use difficult words.
+  level:
+    title: What's your $1 reading level?
+    description: Pick the closest one. It decides which words get highlighted at first.
+    footer: It adjusts as you mark words you know.
+    later: Not now
+    unsure: Not sure
+    saveFailed: Couldn't save your level. Try again later.
+    descriptions:
+      A1: Familiar names, words and very simple sentences, like those on notices, posters and catalogues
+      A2: Very short, simple texts; finding what you need in ads, menus and timetables; short personal letters
+      B1: Texts mostly in everyday language, about daily life or work; descriptions of events, feelings and wishes in personal letters
+      B2: Articles and reports on current issues in which the writer takes a clear stance; contemporary literary prose
+      C1: Long, complex factual and literary texts, telling styles apart; specialised articles and longer technical instructions outside your field
+      C2: Virtually every kind of written language, including abstract texts complex in structure and language, such as manuals, specialised articles and literary works
+      unsure: Counted as A2. Better to start low; too many highlights are quickly fixed by marking words you know, while too few leave nothing to click.
