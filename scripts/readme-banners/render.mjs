@@ -18,14 +18,17 @@ const browser = await launch({
 })
 const page = await browser.newPage()
 page.on("console", (m) => {
-  if (m.type() === "warn" || m.type() === "error") console.warn(`[${LOC}] ${m.text()}`)
+  if (m.type() === "error") console.warn(`[${LOC}] ${m.text()}`)
 })
 await page.setViewport({ width: 1520, height: 900, deviceScaleFactor: 2 })
 await page.goto(`file://${html}`, { waitUntil: "networkidle0" })
-await page.evaluate(async () => {
+// The page fits its text when its fonts are ready; fit again here so the shots never depend on
+// which of the two runs first. __fit starts from the design size, so the result is the same.
+const still = await page.evaluate(async () => {
   await document.fonts.ready
-  window.__fit()
+  return window.__fit()
 })
+for (const text of still) console.warn(`[${LOC}] still overflows at 70%: ${text}`)
 const ids = await page.$$eval("section.stage", (els) => els.map((e) => e.id))
 for (const id of ids) {
   if (only.length > 0 && !only.includes(id)) continue

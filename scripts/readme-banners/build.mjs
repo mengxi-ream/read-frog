@@ -482,22 +482,33 @@ ${b1}${b2}${b3}${b4}${b5}${b6}${b7}${b8}${b9}${b10}${b11}
 <script>
 // Text marked data-fit shrinks until it fits its box, the way PDF translation fits text into the
 // original block. Translations differ in length, so this keeps every language inside the layout.
+// Each run starts again from the design size, so running it twice gives the same result.
+// Returns the texts that still overflow at the smallest size (70%).
 window.__fit = () => {
+  const still = []
   for (const el of document.querySelectorAll("[data-fit]")) {
-    const cs = getComputedStyle(el)
-    let size = parseFloat(cs.fontSize)
-    const ratio = parseFloat(cs.lineHeight) / size
-    const min = size * 0.7
-    const overflows = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
-    while (overflows() && size > min) {
-      size -= 0.25
-      el.style.fontSize = size + "px"
-      if (ratio) el.style.lineHeight = size * ratio + "px"
+    if (!el.dataset.fitSize) {
+      const cs = getComputedStyle(el)
+      el.dataset.fitSize = parseFloat(cs.fontSize)
+      el.dataset.fitLineHeight = parseFloat(cs.lineHeight)
     }
-    if (overflows()) console.warn("still overflows:", el.textContent.trim().slice(0, 60))
+    const design = Number(el.dataset.fitSize)
+    const ratio = Number(el.dataset.fitLineHeight) / design
+    const setSize = (px) => {
+      el.style.fontSize = px + "px"
+      if (ratio) el.style.lineHeight = px * ratio + "px"
+    }
+    const overflows = () => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+    let size = design
+    setSize(size)
+    while (overflows() && size - 0.25 >= design * 0.7) setSize((size -= 0.25))
+    if (overflows()) still.push(el.textContent.trim().slice(0, 60))
   }
+  return still
 }
-document.fonts.ready.then(window.__fit)
+document.fonts.ready.then(() => {
+  for (const text of window.__fit()) console.warn("still overflows:", text)
+})
 </script>
 </body></html>`
 fs.mkdirSync(WORK, { recursive: true })
