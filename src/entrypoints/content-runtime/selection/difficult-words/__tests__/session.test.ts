@@ -16,7 +16,7 @@ interface Toast {
 
 /** What the tests look at of the scanner the session made. */
 interface FakeScanner {
-  showLemma: Mock<(lang: string, lemma: string) => void>
+  showLemma: Mock<(lang: string, lemma: string, events?: VocabEvent[]) => void>
   refreshVisible: Mock<(events: VocabEvent[]) => void>
   retryLevel: Mock<(lang: string) => void>
   noteVersions: Mock<(versions: Array<{ lang: string; v: number }>) => void>
@@ -63,7 +63,12 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     resume = vi.fn<() => void>()
     setHover = vi.fn<(mark: unknown) => void>()
     hideLemma = vi.fn<(lang: string, lemma: string) => void>()
-    showLemma = vi.fn<(lang: string, lemma: string) => void>()
+    // As with no answer since the word was said known: the records are only recorded.
+    showLemma = vi.fn<(lang: string, lemma: string, events?: VocabEvent[]) => void>(
+      (_lang, _lemma, events = []) => {
+        if (events.length > 0) mocks.host!.record(events)
+      },
+    )
     refreshVisible = vi.fn<(events: VocabEvent[]) => void>()
     retryLevel = vi.fn<(lang: string) => void>()
     noteVersions = vi.fn<(versions: Array<{ lang: string; v: number }>) => void>()
@@ -249,11 +254,10 @@ describe("DifficultWordsSession", () => {
     expect(known).toMatchObject({ kind: "known", word: "ubiquitous", lemma: "ubiquitous", hl: 1 })
     undoLast()
 
-    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous")
-    expect(recorded()).toEqual([
-      known,
-      expect.objectContaining({ kind: "undo", lang: "en", target: known!.id }),
-    ])
+    const undo = expect.objectContaining({ kind: "undo", lang: "en", target: known!.id })
+    // The scanner sends it with the paragraphs whose answers came since, if any.
+    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous", [undo])
+    expect(recorded()).toEqual([known, undo])
     expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
   })
 
@@ -391,10 +395,9 @@ describe("DifficultWordsSession", () => {
     const [known] = recorded()
     undoLast()
 
-    expect(recorded()).toEqual([
-      known,
-      expect.objectContaining({ kind: "undo", lang: "en", target: known!.id }),
-    ])
+    const undo = expect.objectContaining({ kind: "undo", lang: "en", target: known!.id })
+    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous", [undo])
+    expect(recorded()).toEqual([known, undo])
     expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
   })
 

@@ -6,6 +6,7 @@ import type {
   VocabLangVersion,
   VocabSeen,
 } from "@read-frog/api-contract"
+import type { Browser } from "#imports"
 import type {
   DifficultWordSeen,
   DifficultWordsAccess,
@@ -21,7 +22,7 @@ import {
 import { GATED_FEATURES } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
-import { readSessionCookies } from "@/utils/auth/safari-session"
+import { digest, readSessionCookies } from "@/utils/auth/safari-session"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
@@ -50,6 +51,8 @@ const log = createLogger("background/difficult-words")
 const OUTBOX_KEY = "local:difficultWordsOutbox" as const
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday" as const
 const ACCESS_CACHE_KEY = "session:difficultWordsAccess" as const
+/** The session the state here was kept for: a digest of its cookies, never their values. */
+const ACCOUNT_KEY = "local:difficultWordsAccount" as const
 /** Every page the content runtime runs in, local files included. */
 const PAGE_URLS = ["http://*/*", "https://*/*", "file:///*"]
 
@@ -532,31 +535,75 @@ async function readCachedAccess(): Promise<DifficultWordsAccess | null> {
 }
 
 /**
- * Whether a request to the API could go out signed in. Without a session
- * cookie for it, the server could only answer that the reader is signed out,
- * so that is the answer, with no request: most readers who ask are signed out.
- * Without host access to the API the cookie can't be read, and the request
- * wouldn't carry it either.
+ * The session cookies a request to the API would carry. Without host access to
+ * the API they can't be read, and the request wouldn't carry them either.
  *
- * Any session cookie the request would carry counts, whatever its prefix: the
- * API names it `<prefix>.session_token`, and staging and preview APIs set their
- * own prefix in place of the default `better-auth`. A cookie of something else
- * that happens to match only means the server is asked.
+ * Any session cookie counts, whatever its prefix: the API names it
+ * `<prefix>.session_token`, and staging and preview APIs set their own prefix
+ * in place of the default `better-auth`. A cookie of something else that
+ * happens to match only means the server is asked.
  *
- * `true` when there is no telling: the cookies can't be read (Firefox with
+ * `null` when there is no telling: the cookies can't be read (Firefox with
  * first-party isolation wants a `firstPartyDomain`). Safari sends the session
  * cookies it can read itself, so they are the answer there; it reads none
  * without access to the site, since reading them would ask the user for it.
  */
-async function mayBeSignedIn(): Promise<boolean> {
-  if (import.meta.env.BROWSER === "safari") return (await readSessionCookies()).length > 0
+async function readApiSessionCookies(): Promise<Browser.cookies.Cookie[] | null> {
+  if (import.meta.env.BROWSER === "safari") return await readSessionCookies()
   try {
     const cookies = await browser.cookies.getAll({ url: env.WXT_API_URL })
-    return cookies.some((cookie) => cookie.name.endsWith(".session_token"))
+    return cookies.filter((cookie) => cookie.name.endsWith(".session_token"))
   } catch (error) {
     log.warn("Could not read the session cookie", { error })
-    return true
+    return null
   }
+}
+
+/**
+ * Whether a request to the API could go out signed in. Without a session
+ * cookie for it, the server could only answer that the reader is signed out,
+ * so that is the answer, with no request: most readers who ask are signed out.
+ * `true` when the cookies can't be read.
+ */
+async function mayBeSignedIn(): Promise<boolean> {
+  const cookies = await readApiSessionCookies()
+  return cookies === null || cookies.length > 0
+}
+
+let lookingAtAccount: Promise<void> = Promise.resolve()
+
+/**
+ * The session cookie changed: what is kept here goes (see
+ * `resetDifficultWordsAccount`) if the session the API sees is not the one it
+ * was kept for. The API sets the cookie again, with the same value, whenever it
+ * extends the session, and nothing else tells that from a sign-in once the
+ * browser or the extension has restarted. So the session the API sees is kept
+ * across restarts, as a digest of its cookies; the first one seen is taken as
+ * the one the state was kept for. A sign-in in a private window changes
+ * nothing: the requests from here carry the cookies of the normal windows.
+ * With no telling, the state goes. One look at a time. Never rejects.
+ */
+export function noteDifficultWordsAccount(): Promise<void> {
+  lookingAtAccount = lookingAtAccount
+    .then(async () => {
+      const cookies = await readApiSessionCookies()
+      if (cookies === null) {
+        await resetDifficultWordsAccount()
+        return
+      }
+      const session = await digest(
+        cookies
+          .map((cookie) => cookie.value)
+          .sort()
+          .join("\n"),
+      )
+      const keptFor = await storage.getItem<string>(ACCOUNT_KEY)
+      if (session === keptFor) return
+      await storage.setItem(ACCOUNT_KEY, session)
+      if (keptFor !== null) await resetDifficultWordsAccount()
+    })
+    .catch((error) => log.error("Failed to reset difficult words for the new account", { error }))
+  return lookingAtAccount
 }
 
 async function checkAccess(): Promise<DifficultWordsAccess> {

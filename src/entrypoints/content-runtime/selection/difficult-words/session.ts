@@ -446,14 +446,19 @@ export class DifficultWordsSession {
   }
 
   /**
-   * Marks a word again after an undone "I know it", where the answers had it.
-   * `judgeAgain`: this session never had the word, its answers came after
-   * the record, so what is on screen is judged again with the undo.
+   * Marks a word again after an undone "I know it", where the answers had it,
+   * and judges again with the undo the paragraphs whose answers came after the
+   * record. `judgeAgain`: this session never had the word, so that is all of
+   * them on screen.
    */
   private takeBack(mark: DifficultWordMark, undo: VocabEvent | null, judgeAgain: boolean) {
+    const events = undo ? [undo] : []
+    if (!judgeAgain) {
+      this.scanner.showLemma(mark.lang, mark.lemma, events)
+      return
+    }
     this.scanner.showLemma(mark.lang, mark.lemma)
-    if (undo && judgeAgain) this.scanner.refreshVisible([undo])
-    else if (undo) void sendMessage("recordDifficultWordEvents", { events: [undo] })
+    if (undo) this.scanner.refreshVisible(events)
   }
 
   // ---- records

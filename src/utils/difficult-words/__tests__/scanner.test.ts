@@ -76,11 +76,14 @@ function $(selector: string) {
 
 type Judge = (
   blocks: VocabJudgeBlock[],
+  events?: VocabEvent[],
 ) => DifficultWordsJudgeResponse | Promise<DifficultWordsJudgeResponse>
 
 function createHost(judge: Judge) {
   return {
-    judge: vi.fn<DifficultWordsScannerHost["judge"]>(async (blocks) => judge(blocks)),
+    judge: vi.fn<DifficultWordsScannerHost["judge"]>(async (blocks, events) =>
+      judge(blocks, events),
+    ),
     record: vi.fn<DifficultWordsScannerHost["record"]>(),
     onNeedsLevel: vi.fn<DifficultWordsScannerHost["onNeedsLevel"]>(),
     onFailure: vi.fn<DifficultWordsScannerHost["onFailure"]>(),
@@ -853,6 +856,62 @@ describe("DifficultWordsScanner", () => {
     card.release()
     await settle()
     expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+  })
+
+  it("sends an undo with the paragraphs whose answers came after the word was said known, on screen too", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">Ubiquitous cats everywhere.</p>`
+    // As the server does: a word known is left out of the answers, until its undo.
+    const known = new Set<string>()
+    const judgeAll = judgeHard(["ubiquitous", "cat", "cats"])
+    const host = createHost(async (blocks, events) => {
+      if (events?.some((record) => record.kind === "undo")) known.delete("ubiquitous")
+      const response = await judgeAll(blocks)
+      if (!response.ok) return response
+      for (const block of response.output.blocks) {
+        if ("hard" in block) block.hard = block.hard.filter((word) => !known.has(word.lemma))
+      }
+      return response
+    })
+    const started = await startScanner(host)
+    scanner = started.scanner
+    started.observer.fire([$("#a")])
+    await flush()
+    onScreen($("#a"))
+    expect(painted().sort()).toEqual(["cat", "ubiquitous", "ubiquitous"])
+    const undoOf = (target: VocabEvent, n: number): VocabEvent => ({
+      id: `0190f5c6-2d0c-7000-8000-00000000001${n}`,
+      lang: "en",
+      kind: "undo",
+      target: target.id,
+      at: "2026-11-03T00:00:01.000Z",
+    })
+
+    // No answer came since: the undo is only recorded.
+    scanner.hideLemma("en", "ubiquitous")
+    scanner.showLemma("en", "ubiquitous", [undoOf(KNOWN, 1)])
+    expect(host.record).toHaveBeenCalledWith([undoOf(KNOWN, 1)])
+    expect(host.judge).toHaveBeenCalledTimes(1)
+    expect(painted().sort()).toEqual(["cat", "ubiquitous", "ubiquitous"])
+
+    // Said known again, and the record reaches the server with what comes near next.
+    scanner.hideLemma("en", "ubiquitous")
+    host.record.mockClear()
+    known.add("ubiquitous")
+    started.observer.fire([$("#b")])
+    await flush()
+    onScreen($("#b"))
+    expect(painted()).toEqual(["cat", "cats"])
+
+    scanner.showLemma("en", "ubiquitous", [undoOf(KNOWN, 2)])
+    await settle()
+
+    expect(host.judge).toHaveBeenCalledTimes(3)
+    expect(host.judge.mock.calls[2]).toEqual([
+      [expect.objectContaining({ id: "b2" })],
+      [undoOf(KNOWN, 2)],
+    ])
+    expect(host.record).not.toHaveBeenCalled()
+    expect(painted().sort()).toEqual(["Ubiquitous", "cat", "cats", "ubiquitous", "ubiquitous"])
   })
 
   it("drops the answer for a paragraph the page removed while it was being judged", async () => {

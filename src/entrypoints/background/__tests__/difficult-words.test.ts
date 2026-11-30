@@ -35,6 +35,7 @@ const {
   DifficultWordsOutbox,
   ThresholdVersions,
   clearDifficultWordsAccessCache,
+  noteDifficultWordsAccount,
   resetDifficultWordsAccount,
   setupDifficultWordsHandlers,
   toDifficultWordsFailure,
@@ -894,6 +895,63 @@ describe("difficult words handlers", () => {
     expect(sendMessageMock).toHaveBeenCalledWith("difficultWordLemmaChanged", change, {
       tabId: 2,
       frameId: 0,
+    })
+  })
+
+  describe("when the session cookie changes", () => {
+    const blocks = [{ id: "b1", text: "The ubiquitous cat." }]
+    const sessionIs = (value: string) =>
+      getCookiesMock.mockResolvedValue([{ ...sessionCookie, value }])
+    /** How many times the pages were told the account changed. */
+    const accountChanges = () =>
+      sendMessageMock.mock.calls.filter(
+        ([type, change]) =>
+          type === "difficultWordsThresholdChanged" &&
+          (change as { kind: string }).kind === "account",
+      ).length
+
+    beforeEach(async () => {
+      vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 1 }] as any)
+      // A record the server hasn't taken yet.
+      judgeMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      await ask("judgeDifficultWords", { blocks, events: [event()] })
+    })
+
+    it("keeps everything while the session is the same: set again as it was, after a restart too", async () => {
+      sessionIs("token-1")
+      await noteDifficultWordsAccount()
+      await noteDifficultWordsAccount()
+      // The browser restarted: what it kept for its session is gone.
+      for (const key of store.keys()) {
+        if (key.startsWith("session:")) store.delete(key)
+      }
+      await noteDifficultWordsAccount()
+
+      expect(getCookiesMock).toHaveBeenLastCalledWith({ url: env.WXT_API_URL })
+      expect(store.get(OUTBOX_KEY)).toHaveLength(1)
+      expect(accountChanges()).toBe(0)
+
+      sessionIs("token-2")
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
+      // Signed out is another session too.
+      getCookiesMock.mockResolvedValue([])
+      await noteDifficultWordsAccount()
+      expect(accountChanges()).toBe(2)
+      // No value is kept, only a digest.
+      expect(JSON.stringify([...store.values()])).not.toContain("token-")
+    })
+
+    it("drops everything when the cookies can't be read", async () => {
+      getCookiesMock.mockRejectedValue(new Error("First-Party Isolation is enabled"))
+      expect(store.get(OUTBOX_KEY)).toHaveLength(1)
+
+      await noteDifficultWordsAccount()
+
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+      expect(accountChanges()).toBe(1)
     })
   })
 })

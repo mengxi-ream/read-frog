@@ -200,8 +200,11 @@ export class DifficultWordsScanner {
   private readonly pending = new Set<ScanBlock>()
   private readonly awaitingLevel = new Map<VocabLang, Set<ScanBlock>>()
   private readonly byLemma = new Map<string, Set<DifficultWordMark>>()
-  /** Words the reader said they know, unmarked here whatever an answer says. */
-  private readonly hidden = new Set<string>()
+  /**
+   * Words the reader said they know, unmarked here whatever an answer says,
+   * with when each was first said known (`performance.now()`).
+   */
+  private readonly hidden = new Map<string, number>()
   /** For each language, the newest threshold version known, and when it was learned (`performance.now()`). */
   private readonly versions = new Map<VocabLang, { v: number; learnedAt: number }>()
   /**
@@ -387,7 +390,7 @@ export class DifficultWordsScanner {
   /** Unmarks a word in every paragraph, and keeps it unmarked. */
   hideLemma(lang: VocabLang, lemma: string) {
     const key = lemmaKey(lang, lemma)
-    this.hidden.add(key)
+    if (!this.hidden.has(key)) this.hidden.set(key, performance.now())
     const marks = this.byLemma.get(key)
     if (!marks) return
     this.byLemma.delete(key)
@@ -399,37 +402,67 @@ export class DifficultWordsScanner {
     this.host.onMarksChange()
   }
 
-  /** Marks a word again where the answers had it: an undone "I know it". */
-  showLemma(lang: VocabLang, lemma: string) {
+  /**
+   * Marks a word again where the answers had it: an undone "I know it".
+   * `events`, the undo, go to the server with the near paragraphs sent since
+   * the word was said known, on screen too: the server leaves a word known
+   * out of its answers, so theirs may lack it. With none, they are only
+   * recorded.
+   */
+  showLemma(lang: VocabLang, lemma: string, events: VocabEvent[] = []) {
     const key = lemmaKey(lang, lemma)
-    if (!this.hidden.delete(key)) return
-    for (const block of this.blocks.values()) {
-      if (block.state !== "judged" || block.lang !== lang || !block.hard) continue
-      if (block.hard.some((word) => word.lemma === lemma)) this.paint(block)
+    const hiddenAt = this.hidden.get(key)
+    if (hiddenAt !== undefined) {
+      this.hidden.delete(key)
+      for (const block of this.blocks.values()) {
+        if (block.state !== "judged" || block.lang !== lang || !block.hard) continue
+        if (block.hard.some((word) => word.lemma === lemma)) this.paint(block)
+      }
+      this.host.onMarksChange()
     }
-    this.host.onMarksChange()
+    if (events.length === 0) return
+    const since = hiddenAt ?? Number.POSITIVE_INFINITY
+    this.sendAgainWith(
+      [...this.near].filter(
+        (block) =>
+          // One on its way for the first time has no language yet.
+          (block.lang ?? lang) === lang && block.sentAt > since && this.canSendAgain(block),
+      ),
+      events,
+    )
   }
 
   /**
    * Sends `events` with the judged paragraphs on screen, so they come back
-   * judged with the records counted. A paragraph already on its way is sent
-   * again with them: the answer it waits for may not count them. One changed
-   * since it went is left to be read again.
+   * judged with the records counted.
    */
   refreshVisible(events: VocabEvent[]) {
-    const visible = [...this.near].filter(
-      (block) =>
-        (block.state === "judged" || (block.state === "sending" && !block.dirty)) &&
-        block.payload &&
-        isOnScreen(block.element),
+    this.sendAgainWith(
+      [...this.near].filter((block) => this.canSendAgain(block) && isOnScreen(block.element)),
+      events,
     )
-    if (this.halted || visible.length === 0) {
+  }
+
+  /**
+   * Judged, or on its way: the answer it waits for may not count the records
+   * it is sent again with. One changed since it went is left to be read again.
+   */
+  private canSendAgain(block: ScanBlock) {
+    return (
+      (block.state === "judged" || (block.state === "sending" && !block.dirty)) &&
+      block.payload !== null
+    )
+  }
+
+  /** Sends `events` with `blocks`; only records them with none to send, or while stopped. */
+  private sendAgainWith(blocks: ScanBlock[], events: VocabEvent[]) {
+    if (this.halted || blocks.length === 0) {
       this.host.record(events)
       return
     }
     const batch: ScanBlock[] = []
     let chars = 0
-    for (const block of visible) {
+    for (const block of blocks) {
       const blockChars = block.payload!.text.length
       if (
         batch.length >= VOCAB_JUDGE_MAX_BLOCKS ||
