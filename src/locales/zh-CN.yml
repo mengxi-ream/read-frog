@@ -630,6 +630,9 @@ options:
     demoImageAlt: 悬浮按钮演示
     display:
       title: 显示
+      visible:
+        title: "显示悬浮按钮"
+        description: "在网页边缘显示悬浮按钮"
       side:
         title: 按钮位置
         description: 选择悬浮按钮停靠在页面的哪一侧
@@ -680,6 +683,9 @@ options:
         providerDescription: 用于生成「猜你想存」的 AI 提供商
     display:
       title: 显示
+      visible:
+        title: "显示工具栏"
+        description: "选中文本时弹出工具栏。关闭后，快捷键和右键菜单仍可使用"
       placement:
         title: 位置
         description: 工具栏出现在选中文本的哪一侧。选定的一侧没有空间时，会改到另一侧显示
@@ -1735,7 +1741,7 @@ hideMenu:
   untilReload: 直到刷新页面
   onSite: 在 $1 上
   onAllSites: 在所有网站上
-  restoreHint: "可在「$1」或「$2」中重新开启。"
+  restoreHint: "可在「$1」中重新显示。"
 action:
   copy: 复制
   copied: 已复制

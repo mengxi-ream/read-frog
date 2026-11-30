@@ -630,6 +630,9 @@ options:
     demoImageAlt: 懸浮按鈕示範
     display:
       title: 顯示
+      visible:
+        title: "顯示懸浮按鈕"
+        description: "在網頁邊緣顯示懸浮按鈕"
       side:
         title: 按鈕位置
         description: 選擇懸浮按鈕停靠在頁面的哪一側
@@ -680,6 +683,9 @@ options:
         providerDescription: 用於產生「猜你想存」的 AI 提供者
     display:
       title: 顯示
+      visible:
+        title: "顯示工具列"
+        description: "選取文字時彈出工具列。關閉後，快捷鍵和右鍵選單仍可使用"
       placement:
         title: 位置
         description: 工具列出現在選取文字的哪一側。選定的一側沒有空間時，會改到另一側顯示
@@ -1735,7 +1741,7 @@ hideMenu:
   untilReload: 直到重新整理頁面
   onSite: 在 $1 上
   onAllSites: 在所有網站上
-  restoreHint: "可在「$1」或「$2」中重新開啟。"
+  restoreHint: "可在「$1」中重新顯示。"
 action:
   copy: 複製
   copied: 已複製

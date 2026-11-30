@@ -66,7 +66,7 @@ export function CloseButton() {
             })
           }}
           onHideOnAllSites={() => {
-            void setSelectionToolbar({ ...selectionToolbar, enabled: false })
+            void setSelectionToolbar({ ...selectionToolbar, visible: false })
           }}
           onItemMouseDown={handleMouseDown}
         />

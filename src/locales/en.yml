@@ -630,6 +630,9 @@ options:
     demoImageAlt: Floating button demo
     display:
       title: Display
+      visible:
+        title: "Show floating button"
+        description: "Show the button at the edge of web pages"
       side:
         title: Button side
         description: Choose which side of the page the floating button is docked to
@@ -680,6 +683,9 @@ options:
         providerDescription: The AI provider that generates the suggestion
     display:
       title: Display
+      visible:
+        title: "Show toolbar"
+        description: "Open the toolbar when you select text. When off, its shortcuts and the context menu still work"
       placement:
         title: Position
         description: Which side of the selected text the toolbar appears on. If the chosen side has no room, it appears on the other side.
@@ -1872,7 +1878,7 @@ hideMenu:
   untilReload: Until I reload this page
   onSite: On $1
   onAllSites: On all sites
-  restoreHint: "Turn it back on in $1 or $2."
+  restoreHint: "Show it again in $1."
 action:
   copy: Copy
   copied: Copied

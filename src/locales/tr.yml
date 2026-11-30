@@ -629,6 +629,9 @@ options:
     demoImageAlt: Yüzen buton demosu
     display:
       title: Görünüm
+      visible:
+        title: "Yüzen butonu göster"
+        description: "Butonu web sayfalarının kenarında gösterir"
       side:
         title: Düğme tarafı
         description: Yüzen düğmenin sayfanın hangi kenarına sabitleneceğini seçin
@@ -679,6 +682,9 @@ options:
         providerDescription: Öneriyi üreten yapay zekâ sağlayıcısı
     display:
       title: Görünüm
+      visible:
+        title: "Araç çubuğunu göster"
+        description: "Metin seçtiğinizde araç çubuğunu açar. Kapalıyken kısayolları ve bağlam menüsü çalışmaya devam eder"
       placement:
         title: Konum
         description: Araç çubuğunun seçili metnin hangi tarafında görüneceğini seçin. Seçilen tarafta yer yoksa diğer tarafta görünür
@@ -1725,7 +1731,7 @@ hideMenu:
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde
   onAllSites: Tüm sitelerde
-  restoreHint: "$1 veya $2 bölümünden yeniden açabilirsiniz."
+  restoreHint: "$1 bölümünden yeniden gösterebilirsiniz."
 action:
   copy: Kopyala
   copied: Kopyalandı

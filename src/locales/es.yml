@@ -630,6 +630,9 @@ options:
     demoImageAlt: Demostración del botón flotante
     display:
       title: Visualización
+      visible:
+        title: "Mostrar botón flotante"
+        description: "Muestra el botón en el borde de las páginas web"
       side:
         title: Lado del botón
         description: Elige en qué lado de la página se fija el botón flotante
@@ -680,6 +683,9 @@ options:
         providerDescription: El proveedor de IA que genera la sugerencia
     display:
       title: Visualización
+      visible:
+        title: "Mostrar barra"
+        description: "Abre la barra al seleccionar texto. Desactivada, sus atajos y el menú contextual siguen funcionando"
       placement:
         title: Posición
         description: Elige en qué lado del texto seleccionado aparece la barra de selección. Si el lado elegido no tiene espacio, aparece en el otro
@@ -1730,7 +1736,7 @@ hideMenu:
   untilReload: Hasta que recargue la página
   onSite: En $1
   onAllSites: En todos los sitios
-  restoreHint: "Se puede volver a activar en $1 o en $2."
+  restoreHint: "Se puede volver a mostrar en $1."
 action:
   copy: Copiar
   copied: Copiado
