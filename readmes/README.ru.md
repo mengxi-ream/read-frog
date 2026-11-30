@@ -53,10 +53,12 @@
   - [🧠 Карточки и интервальное повторение](#-карточки-и-интервальное-повторение)
   - [🔄 Двуязычный режим / Только перевод](#-двуязычный-режим--только-перевод)
   - [✨ Перевод выделенного текста](#-перевод-выделенного-текста)
+  - [📝 Аннотации слов](#-аннотации-слов)
   - [🧠 Перевод с учетом контекста](#-перевод-с-учетом-контекста)
   - [🎬 Перевод субтитров](#-перевод-субтитров)
+  - [📄 Перевод PDF](#-перевод-pdf)
+  - [📚 Перевод EPUB](#-перевод-epub)
   - [🔊 Озвучивание текста (TTS)](#-озвучивание-текста-tts)
-  - [📦 Пакетные запросы](#-пакетные-запросы)
   - [🤖 20+ AI-провайдеров](#-20-ai-провайдеров)
 - [🤝 Участие](#-участие)
 - [📜 Коммерческая лицензия](#-коммерческая-лицензия)
@@ -117,11 +119,15 @@ https://github.com/user-attachments/assets/c000c3e7-40af-4621-8a7f-72a685732c31
 
 Read Frog превращает обычное чтение в интернете в иммерсивный процесс изучения языка.
 
+[![Пользовательские AI-действия][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [Пользовательские AI-действия][docs-custom-actions]
 
 Превращайте выделенный текст в многоразовые AI-инструменты под свой способ чтения и обучения. Настройте промпты и поля структурированного ответа, выберите провайдера, модель и значок, а затем запускайте действие прямо с панели выделения для поиска слов, переписывания, резюмирования, объяснения или собственного сценария.
 
 Начните со встроенных шаблонов **Словарь** и **Улучшение текста** либо создайте действие с нуля. Структурированные результаты можно сопоставить с полями Notebase и сохранить для дальнейшего изучения.
+
+[![Карточки и интервальное повторение][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [Карточки и интервальное повторение][docs-learning]
 
@@ -129,11 +135,15 @@ Read Frog превращает обычное чтение в интернете
 
 Повторяйте доступные карточки онлайн и оценивайте их как **Снова**, **Трудно**, **Хорошо** или **Легко**. Планировщик интервального повторения Read Frog учитывает ответы и показывает каждую карточку снова незадолго до того, как вы можете ее забыть.
 
+[![Двуязычный режим / Только перевод][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [Двуязычный режим / Только перевод][docs-page-translation]
 
 Переключайтесь между двумя режимами отображения перевода. **Двуязычный режим** показывает исходный текст рядом с переводом, что удобно для обучения и сравнения. Режим **только перевод** заменяет исходный текст и делает чтение чище.
 
 Если перевод уже включен, расширение автоматически переведет видимый контент заново при смене режима, без перезагрузки страницы.
+
+[![Перевод выделенного текста][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [Перевод выделенного текста][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Read Frog превращает обычное чтение в интернете
 
 Панель автоматически остается в пределах окна, поддерживает перетаскивание и работает на любых сайтах.
 
-### 🧠 [Перевод с учетом контекста][blog-context-translation]
+[![Аннотации слов][image-feat-annotation]][docs-annotation]
+
+### 📝 [Аннотации слов][docs-annotation]
+
+Выделите слово или фразу и нажмите на перо в панели выделения: Read Frog подчеркнёт его и напишет значение между строк, прямо под словом, не закрывая страницу. Включите **режим аннотаций** сочетанием <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>, и каждое выделенное слово будет аннотировано — так можно разметить целую статью прямо во время чтения. Для аннотаций используется провайдер перевода выделенного текста.
+
+[![Перевод с учетом контекста][image-feat-context]][docs-context-translation]
+
+### 🧠 [Перевод с учетом контекста][docs-context-translation]
 
 Позвольте ИИ понимать полный контекст читаемой страницы. Read Frog извлекает заголовок и краткую Markdown-версию содержимого, чтобы перевод был точнее и лучше соответствовал ситуации.
 
 Технические термины переводятся в рамках предметной области, литературные выражения сохраняют оттенки смысла, а неоднозначные фразы трактуются по окружающему тексту.
 
+[![Перевод субтитров][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [Перевод субтитров][video-subtitles]
 
-Переводите субтитры YouTube, X и Netflix прямо в видеоплеере. Перевод показывается вместе с оригинальной строкой, синхронно с видео. Для видео на YouTube без субтитров ИИ может расшифровать звук и показать результат такими же двуязычными субтитрами (входит в тарифы Pro и Ultra). Выделите любое слово в субтитрах, чтобы узнать его значение и сохранить для повторения.
+Переводите субтитры YouTube, Netflix, X, Bilibili, Prime Video, Udemy и edX прямо в видеоплеере. Перевод показывается вместе с оригинальной строкой, синхронно с видео. Для видео на YouTube без субтитров ИИ может расшифровать звук и показать результат такими же двуязычными субтитрами (входит в тарифы Pro и Ultra). Выделите любое слово в субтитрах, чтобы узнать его значение и сохранить для повторения.
+
+[![Перевод PDF][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [Перевод PDF][web-pdf-translation]
+
+Загрузите PDF на сайт Read Frog, и документ будет переведён целиком: заголовки, колонки, формулы, таблицы и изображения останутся на своих местах. Читайте перевод рядом с оригиналом онлайн, а затем скачайте двуязычный PDF или PDF только с переводом. Бесплатный аккаунт может перевести один PDF; для скачивания и перевода других нужен Pro или Ultra.
+
+[![Перевод EPUB][image-feat-epub]][web-epub-reader]
+
+### 📚 [Перевод EPUB][web-epub-reader]
+
+Открывайте EPUB в онлайн-читалке, ничего не устанавливая. С расширением Read Frog включите перевод страницы, и под каждым абзацем появится его перевод, или выделите слово, чтобы узнать его значение и сохранить для повторения. Место, где вы остановились, сохраняется, поэтому книга откроется там же на любом устройстве.
+
+[![Озвучивание текста (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [Озвучивание текста (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ Read Frog превращает обычное чтение в интернете
 
 Автоопределение языка и сопоставление голосов помогают выбрать подходящий голос. Длинный текст делится по естественным границам предложений, а следующий фрагмент предварительно загружается.
 
-### 📦 [Пакетные запросы][docs-request-control]
-
-Снижайте расходы на API до 70% благодаря интеллектуальному объединению запросов. Read Frog группирует несколько переводов в один API-вызов, уменьшая накладные расходы и использование token без потери качества.
-
-Система включает повторы с экспоненциальной задержкой и автоматический fallback к одиночным запросам, если пакетная обработка не удалась.
+[![20+ AI-провайдеров][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI-провайдеров][docs-providers]
 
@@ -267,12 +297,28 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/ru/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
+[docs-annotation]: https://www.readfrog.app/ru/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru#%D0%BF%D0%B0%D0%BD%D0%B5%D0%BB%D1%8C-%D0%B2%D1%8B%D0%B4%D0%B5%D0%BB%D0%B5%D0%BD%D0%B8%D1%8F
+[docs-context-translation]: https://www.readfrog.app/ru/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru#%D1%83%D0%BC%D0%BD%D1%8B%D0%B9-%D0%BA%D0%BE%D0%BD%D1%82%D0%B5%D0%BA%D1%81%D1%82-%D0%B8%D0%B8
 [docs-custom-actions]: https://www.readfrog.app/ru/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
 [docs-learning]: https://www.readfrog.app/ru/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
 [docs-page-translation]: https://www.readfrog.app/ru/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
 [docs-providers]: https://www.readfrog.app/ru/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
-[docs-request-control]: https://www.readfrog.app/ru/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
 [docs-selection-translation]: https://www.readfrog.app/ru/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
 [docs-tts]: https://www.readfrog.app/ru/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
-[video-subtitles]: https://www.readfrog.app/ru/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
+[video-subtitles]: https://www.readfrog.app/ru/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
+[web-epub-reader]: https://www.readfrog.app/ru/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
+[web-pdf-translation]: https://www.readfrog.app/ru/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ru
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/ru/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/ru/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/ru/bilingual.webp
+[image-feat-selection]: ../assets/readme/ru/selection.webp
+[image-feat-annotation]: ../assets/readme/ru/annotation.webp
+[image-feat-context]: ../assets/readme/ru/context.webp
+[image-feat-subtitles]: ../assets/readme/ru/subtitles.webp
+[image-feat-pdf]: ../assets/readme/ru/pdf.webp
+[image-feat-epub]: ../assets/readme/ru/epub.webp
+[image-feat-tts]: ../assets/readme/ru/tts.webp
+[image-feat-providers]: ../assets/readme/ru/providers.webp

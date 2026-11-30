@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import type { VocabEvent, VocabLang, VocabSeen } from "@read-frog/api-contract"
+import type { VocabEvent, VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { Mock } from "vitest"
 import type { SelectionSession } from "../../selection-toolbar/atoms"
 import type { Config } from "@/types/config/config"
 import type { DifficultWordMark, DifficultWordsScannerHost } from "@/utils/difficult-words/scanner"
+import type { DifficultWordSeen } from "@/utils/difficult-words/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
 import { DifficultWordsSession } from "../session"
@@ -15,9 +16,12 @@ interface Toast {
 
 /** What the tests look at of the scanner the session made. */
 interface FakeScanner {
-  showLemma: Mock<(lang: string, lemma: string) => void>
+  showLemma: Mock<(lang: string, lemma: string, events?: VocabEvent[]) => void>
   refreshVisible: Mock<(events: VocabEvent[]) => void>
   retryLevel: Mock<(lang: string) => void>
+  noteVersions: Mock<(versions: Array<{ lang: string; v: number }>) => void>
+  noteLevel: Mock<(lang: string, v: number) => void>
+  resetAccount: Mock<() => void>
   noteSeen: Mock<(mark: DifficultWordMark) => void>
   markForSelection: Mock<(range: Range, word: string) => DifficultWordMark | null>
   languageAt: Mock<(node: Node) => VocabLang | null>
@@ -26,7 +30,12 @@ interface FakeScanner {
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(() => Promise.resolve()),
-  setLevel: vi.fn<(input: unknown) => Promise<void>>(() => Promise.resolve()),
+  setLevel: vi.fn<(input: { lang: string }) => Promise<unknown>>(async ({ lang }) => ({
+    lang,
+    level: "B1",
+    thresholdRank: 5000,
+    v: 7,
+  })),
   toastAdd: vi.fn<(toast: Toast) => string>(() => "toast"),
   host: null as DifficultWordsScannerHost | null,
   scanner: null as FakeScanner | null,
@@ -54,9 +63,17 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     resume = vi.fn<() => void>()
     setHover = vi.fn<(mark: unknown) => void>()
     hideLemma = vi.fn<(lang: string, lemma: string) => void>()
-    showLemma = vi.fn<(lang: string, lemma: string) => void>()
+    // As with no answer since the word was said known: the records are only recorded.
+    showLemma = vi.fn<(lang: string, lemma: string, events?: VocabEvent[]) => void>(
+      (_lang, _lemma, events = []) => {
+        if (events.length > 0) mocks.host!.record(events)
+      },
+    )
     refreshVisible = vi.fn<(events: VocabEvent[]) => void>()
     retryLevel = vi.fn<(lang: string) => void>()
+    noteVersions = vi.fn<(versions: Array<{ lang: string; v: number }>) => void>()
+    noteLevel = vi.fn<(lang: string, v: number) => void>()
+    resetAccount = vi.fn<() => void>()
     markAt = vi.fn<() => unknown>(() => mocks.markAt)
     currentMark = vi.fn<(mark: DifficultWordMark) => DifficultWordMark | null>((mark) => mark)
     paragraphOf = vi.fn<() => string>(() => "The ubiquitous cat.")
@@ -189,6 +206,11 @@ describe("DifficultWordsSession", () => {
     await session.pickLevel("B1")
     expect(mocks.setLevel).toHaveBeenCalledWith({ lang: "de", level: "B1" })
     expect(mocks.scanner!.retryLevel).toHaveBeenCalledWith("de")
+    // Every tab judges the language again, this one included, through the background.
+    expect(mocks.sendMessage).toHaveBeenCalledWith("broadcastDifficultWordsLevel", {
+      lang: "de",
+      v: 7,
+    })
     expect(session.getView().levelLang).toBe("es")
 
     // A request out while the level was saved: its paragraphs go again, nothing is asked.
@@ -220,7 +242,7 @@ describe("DifficultWordsSession", () => {
     ])
   })
 
-  it("undoes the card's I know it by judging the paragraphs on screen again with the undo", async () => {
+  it("records the card's I know it alone, and its undo, marking the word again where it was", async () => {
     session = createSession()
     const mark = markIn(document.querySelector("#a")!)
     await openCard(mark)
@@ -228,15 +250,69 @@ describe("DifficultWordsSession", () => {
     expect(mocks.scanner!.noteSeen).toHaveBeenCalledWith(mark)
 
     session.markCardKnown()
-    const known = mocks.scanner!.refreshVisible.mock.calls[0]![0][0]!
+    const [known] = recorded()
     expect(known).toMatchObject({ kind: "known", word: "ubiquitous", lemma: "ubiquitous", hl: 1 })
     undoLast()
 
-    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous")
-    expect(mocks.scanner!.refreshVisible).toHaveBeenLastCalledWith([
-      expect.objectContaining({ kind: "undo", lang: "en", target: known.id }),
+    const undo = expect.objectContaining({ kind: "undo", lang: "en", target: known!.id })
+    // The scanner sends it with the paragraphs whose answers came since, if any.
+    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous", [undo])
+    expect(recorded()).toEqual([known, undo])
+    expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
+  })
+
+  it("records a card closed without I know it as opened, judging nothing again", async () => {
+    session = createSession()
+    const mark = markIn(document.querySelector("#a")!)
+    await openCard(mark)
+
+    session.closeCard()
+
+    expect(session.getView().card).toBeNull()
+    expect(recorded()).toEqual([
+      expect.objectContaining({ kind: "open", word: "ubiquitous", lemma: "ubiquitous", hl: 1 }),
     ])
-    expect(recorded()).toEqual([])
+    expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
+  })
+
+  it("hands the scanner a threshold changed by a request, a level or the account", () => {
+    session = createSession()
+    const scanner = mocks.scanner!
+
+    session.applyThresholdChange({ kind: "versions", versions: [{ lang: "en", v: 3 }] })
+    expect(scanner.noteVersions).toHaveBeenCalledWith([{ lang: "en", v: 3 }])
+    session.applyThresholdChange({ kind: "level", lang: "fr", v: 2 })
+    expect(scanner.noteLevel).toHaveBeenCalledWith("fr", 2)
+    session.applyThresholdChange({ kind: "account" })
+    expect(scanner.resetAccount).toHaveBeenCalledTimes(1)
+  })
+
+  it("takes a level picked in another tab as given here: what waited for it is judged, and it is not asked", async () => {
+    session = createSession()
+    const host = mocks.host!
+    const scanner = mocks.scanner!
+    host.onNeedsLevel(["de", "fr", "es"], performance.now())
+    expect(session.getView().levelLang).toBe("de")
+    const sentBefore = performance.now()
+    await vi.advanceTimersByTimeAsync(10)
+
+    // The language asked now: the picker moves on.
+    session.applyThresholdChange({ kind: "level", lang: "de", v: 4 })
+    expect(scanner.retryLevel).toHaveBeenCalledWith("de")
+    expect(scanner.noteLevel).toHaveBeenCalledWith("de", 4)
+    expect(session.getView().levelLang).toBe("fr")
+
+    // A language waiting its turn: it is not asked later.
+    session.applyThresholdChange({ kind: "level", lang: "es", v: 2 })
+    expect(scanner.retryLevel).toHaveBeenCalledWith("es")
+    session.dismissLevel()
+    expect(session.getView().levelLang).toBeNull()
+
+    // A request out before the level came: its paragraphs go again, nothing is asked.
+    host.onNeedsLevel(["de"], sentBefore)
+    expect(scanner.retryLevel).toHaveBeenCalledTimes(3)
+    expect(session.getView().levelLang).toBeNull()
+    expect(mocks.setLevel).not.toHaveBeenCalled()
   })
 
   it("leaves a click on a word in a control to the control, whether native or by its role", async () => {
@@ -319,10 +395,9 @@ describe("DifficultWordsSession", () => {
     const [known] = recorded()
     undoLast()
 
-    expect(recorded()).toEqual([
-      known,
-      expect.objectContaining({ kind: "undo", lang: "en", target: known!.id }),
-    ])
+    const undo = expect.objectContaining({ kind: "undo", lang: "en", target: known!.id })
+    expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous", [undo])
+    expect(recorded()).toEqual([known, undo])
     expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
   })
 
@@ -415,7 +490,9 @@ describe("DifficultWordsSession", () => {
   it("sends the reader's own language with each request, and the words seen to the background", async () => {
     session = createSession()
     const host = mocks.host!
-    const seen: VocabSeen[] = [{ lang: "en", v: 2, words: ["ubiquitous"] }]
+    const seen: DifficultWordSeen[] = [
+      { lang: "en", v: 2, word: "Ubiquitous", lemma: "ubiquitous" },
+    ]
 
     await host.judge([{ id: "b1", text: "The ubiquitous cat." }])
     host.seen(seen)

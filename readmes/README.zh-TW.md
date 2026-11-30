@@ -53,10 +53,12 @@
   - [🧠 單字卡與間隔重複](#-單字卡與間隔重複)
   - [🔄 雙語 / 僅譯文](#-雙語--僅譯文)
   - [✨ 劃詞翻譯](#-劃詞翻譯)
+  - [📝 劃詞標註](#-劃詞標註)
   - [🧠 上下文感知翻譯](#-上下文感知翻譯)
   - [🎬 字幕翻譯](#-字幕翻譯)
+  - [📄 PDF 翻譯](#-pdf-翻譯)
+  - [📚 EPUB 翻譯](#-epub-翻譯)
   - [🔊 文字轉語音 (TTS)](#-文字轉語音-tts)
-  - [📦 批次請求](#-批次請求)
   - [🤖 20+ AI 服務商](#-20-ai-服務商)
 - [🤝 貢獻](#-貢獻)
 - [📜 商業授權](#-商業授權)
@@ -123,11 +125,15 @@ Read Frog 的願景，是為各種程度的語言學習者提供易用、智慧�
 
 透過 Read Frog 的強大功能，把日常網頁閱讀變成沉浸式語言學習旅程。
 
+[![自訂 AI 指令][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [自訂 AI 指令][docs-custom-actions]
 
 把選取的文字變成符合你閱讀與學習習慣的可重複使用 AI 工具。你可以自訂提示詞和結構化輸出欄位，選擇供應商、模型與圖示，再直接從劃詞工具列執行，用於查詞、改寫、摘要、解釋或任何自訂工作流程。
 
 可以從內建的**字典**和**改善寫作**範本開始，也可以從零建立。結構化結果還能對應並儲存到 Notebase，方便之後學習。
+
+[![單字卡與間隔重複][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [單字卡與間隔重複][docs-learning]
 
@@ -135,11 +141,15 @@ Read Frog 的願景，是為各種程度的語言學習者提供易用、智慧�
 
 在線上複習到期卡片，並選擇**重來**、**困難**、**良好**或**簡單**。Read Frog 的間隔重複排程會根據你的回饋安排下次複習，讓卡片在你即將忘記之前再次出現。
 
+[![雙語 / 僅譯文][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [雙語 / 僅譯文][docs-page-translation]
 
 在兩種翻譯顯示模式間順暢切換。**雙語模式**會同時顯示原文與譯文，適合學習與對照；**僅譯文模式**會直接替換原文，提供更清爽的閱讀體驗。
 
 翻譯啟用時切換模式，擴充功能會自動重新翻譯所有可見內容，讓過渡更平順且不需要重新整理頁面。
+
+[![劃詞翻譯][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [劃詞翻譯][docs-selection-translation]
 
@@ -147,15 +157,39 @@ Read Frog 的願景，是為各種程度的語言學習者提供易用、智慧�
 
 工具列會自動定位在視窗內，支援拖曳互動，並能在各種網站上運作，非常適合閱讀時快速查詢。
 
-### 🧠 [上下文感知翻譯][blog-context-translation]
+[![劃詞標註][image-feat-annotation]][docs-annotation]
+
+### 📝 [劃詞標註][docs-annotation]
+
+選取一個詞或片語，點劃詞工具列裡的筆：Read Frog 會在它下面畫線，把意思寫在行間、緊貼著這個詞，頁面依然好讀。按 <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> 開啟**標註模式**後，選取的每個詞都會自動標註，邊讀邊把整篇文章標完。標註使用劃詞翻譯的服務商。
+
+[![上下文感知翻譯][image-feat-context]][docs-context-translation]
+
+### 🧠 [上下文感知翻譯][docs-context-translation]
 
 讓 AI 理解你正在閱讀內容的完整上下文。啟用後，Read Frog 會擷取頁面標題與精簡的 Markdown 頁面內容，交給 AI 產生更準確、更貼合語境的翻譯。
 
 技術術語會依所屬領域正確翻譯，文學表達能保留細膩語感，歧義片語也會依上下文而不是孤立文字來解讀。
 
+[![字幕翻譯][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [字幕翻譯][video-subtitles]
 
-直接在播放器裡翻譯 YouTube、X 和 Netflix 的影片字幕，譯文與原文字幕一起顯示，跟影片同步。沒有字幕的 YouTube 影片，也可以讓 AI 轉寫音訊，產生同樣的雙語字幕（Pro 和 Ultra 方案包含）。在字幕裡選取任何單字，就能查詢並存下來複習。
+直接在播放器裡翻譯 YouTube、Netflix、X、嗶哩嗶哩、Prime Video、Udemy 和 edX 的影片字幕，譯文與原文字幕一起顯示，跟影片同步。沒有字幕的 YouTube 影片，也可以讓 AI 轉寫音訊，產生同樣的雙語字幕（Pro 和 Ultra 方案包含）。在字幕裡選取任何單字，就能查詢並存下來複習。
+
+[![PDF 翻譯][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [PDF 翻譯][web-pdf-translation]
+
+在 Read Frog 網站上傳 PDF，整份文件都會被翻譯，標題、分欄、公式、表格和圖片留在原位。可以在線上左右對照閱讀，再下載雙語對照或僅譯文的 PDF。免費帳號可以翻譯一份 PDF；下載和翻譯更多需要 Pro 或 Ultra。
+
+[![EPUB 翻譯][image-feat-epub]][web-epub-reader]
+
+### 📚 [EPUB 翻譯][web-epub-reader]
+
+在線上閱讀器裡開啟 EPUB，不需要安裝任何軟體。裝上 Read Frog 擴充功能後開啟網頁翻譯，每段下方都會顯示譯文；也可以選取單字查詢，並存下來複習。閱讀進度會儲存，換一台裝置也能從上次的位置接著讀。
+
+[![文字轉語音 (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [文字轉語音 (TTS)][docs-tts]
 
@@ -163,11 +197,7 @@ Read Frog 的願景，是為各種程度的語言學習者提供易用、智慧�
 
 自動語言偵測與依語言對應語音，能為每種語言選擇最合適的聲音。智慧句子切分能自然處理長文本並預先載入下一段，適合發音練習與聽力學習。
 
-### 📦 [批次請求][docs-request-control]
-
-透過智慧批次處理，最多可節省 70% API 成本。Read Frog 會把多個翻譯請求合併為一次 API 呼叫，在維持品質的同時降低開銷與 token 使用量。
-
-系統包含指數退避重試機制，並在批次失敗時自動退回單次請求，所有流程都會在背景透明處理。
+[![20+ AI 服務商][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI 服務商][docs-providers]
 
@@ -285,12 +315,28 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/zh-TW/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
+[docs-annotation]: https://www.readfrog.app/zh-TW/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW#%E9%81%B8%E5%8F%96%E5%B7%A5%E5%85%B7%E5%88%97
+[docs-context-translation]: https://www.readfrog.app/zh-TW/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW#ai-%E6%99%BA%E6%85%A7%E4%B8%8A%E4%B8%8B%E6%96%87
 [docs-custom-actions]: https://www.readfrog.app/zh-TW/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [docs-learning]: https://www.readfrog.app/zh-TW/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [docs-page-translation]: https://www.readfrog.app/zh-TW/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [docs-providers]: https://www.readfrog.app/zh-TW/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
-[docs-request-control]: https://www.readfrog.app/zh-TW/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [docs-selection-translation]: https://www.readfrog.app/zh-TW/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [docs-tts]: https://www.readfrog.app/zh-TW/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
 [video-subtitles]: https://www.readfrog.app/zh-TW/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
+[web-epub-reader]: https://www.readfrog.app/zh-TW/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
+[web-pdf-translation]: https://www.readfrog.app/zh-TW/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=zh-TW
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/zh-TW/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/zh-TW/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/zh-TW/bilingual.webp
+[image-feat-selection]: ../assets/readme/zh-TW/selection.webp
+[image-feat-annotation]: ../assets/readme/zh-TW/annotation.webp
+[image-feat-context]: ../assets/readme/zh-TW/context.webp
+[image-feat-subtitles]: ../assets/readme/zh-TW/subtitles.webp
+[image-feat-pdf]: ../assets/readme/zh-TW/pdf.webp
+[image-feat-epub]: ../assets/readme/zh-TW/epub.webp
+[image-feat-tts]: ../assets/readme/zh-TW/tts.webp
+[image-feat-providers]: ../assets/readme/zh-TW/providers.webp

@@ -1,0 +1,3 @@
+# Its own small workspace, so installing here leaves the extension's dependencies alone.
+allowBuilds:
+  esbuild: true

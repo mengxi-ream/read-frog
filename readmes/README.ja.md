@@ -53,10 +53,12 @@ AI で言語を学べるブラウザ拡張機能で、Immersive Translate のオ
   - [🧠 フラッシュカードと間隔反復](#-フラッシュカードと間隔反復)
   - [🔄 バイリンガル / 翻訳のみ](#-バイリンガル--翻訳のみ)
   - [✨ 選択テキスト翻訳](#-選択テキスト翻訳)
+  - [📝 単語注釈](#-単語注釈)
   - [🧠 文脈対応翻訳](#-文脈対応翻訳)
   - [🎬 字幕翻訳](#-字幕翻訳)
+  - [📄 PDF 翻訳](#-pdf-翻訳)
+  - [📚 EPUB 翻訳](#-epub-翻訳)
   - [🔊 テキスト読み上げ (TTS)](#-テキスト読み上げ-tts)
-  - [📦 バッチリクエスト](#-バッチリクエスト)
   - [🤖 20+ AI プロバイダー](#-20-ai-プロバイダー)
 - [🤝 コントリビュート](#-コントリビュート)
 - [📜 商用ライセンス付与](#-商用ライセンス付与)
@@ -117,11 +119,15 @@ Read Frog のビジョンは、あらゆるレベルの言語学習者に、使�
 
 Read Frog の機能で、毎日の Web 読書を没入型の言語学習体験に変えられます。
 
+[![カスタムAIアクション][image-feat-custom-actions]][docs-custom-actions]
+
 ### 🪄 [カスタムAIアクション][docs-custom-actions]
 
 選択したテキストを、自分の読み方や学び方に合った再利用可能な AI ツールへ変えられます。プロンプトと構造化出力フィールドを定義し、プロバイダー、モデル、アイコンを選んで、辞書検索、書き換え、要約、解説などの独自ワークフローを選択ツールバーから直接実行できます。
 
 組み込みの**辞書**や**文章改善**テンプレートから始めることも、ゼロから作成することもできます。構造化された結果は Notebase にマッピングして保存し、後で学習に利用できます。
+
+[![フラッシュカードと間隔反復][image-feat-flashcards]][docs-learning]
 
 ### 🧠 [フラッシュカードと間隔反復][docs-learning]
 
@@ -129,11 +135,15 @@ Read Frog の機能で、毎日の Web 読書を没入型の言語学習体験�
 
 期限が来たカードをオンラインで復習し、**もう一度**、**難しい**、**良い**、**簡単**で評価します。Read Frog の間隔反復スケジューラーが評価をもとに、忘れそうになる直前の最適なタイミングでカードを再表示します。
 
+[![バイリンガル / 翻訳のみ][image-feat-bilingual]][docs-page-translation]
+
 ### 🔄 [バイリンガル / 翻訳のみ][docs-page-translation]
 
 2 つの翻訳表示モードをスムーズに切り替えられます。**バイリンガルモード**は原文と翻訳を並べて表示し、学習や比較に適しています。**翻訳のみモード**は原文を置き換え、よりすっきり読めます。
 
 翻訳中にモードを切り替えると、表示中の内容を自動で再翻訳するため、ページを更新せずに自然に切り替えられます。
+
+[![選択テキスト翻訳][image-feat-selection]][docs-selection-translation]
 
 ### ✨ [選択テキスト翻訳][docs-selection-translation]
 
@@ -141,15 +151,39 @@ Web ページ上の任意のテキストを選択すると、便利なツール�
 
 ツールバーは画面内に収まるよう自動配置され、ドラッグ操作にも対応し、あらゆるサイトで利用できます。
 
-### 🧠 [文脈対応翻訳][blog-context-translation]
+[![単語注釈][image-feat-annotation]][docs-annotation]
+
+### 📝 [単語注釈][docs-annotation]
+
+単語やフレーズを選択して選択ツールバーのペンをクリックすると、Read Frog が下線を引き、その意味を行間、単語のすぐ下に書き込みます。ページは読みやすいままです。<kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd> で**注釈モード**をオンにすると、選択した単語がすべて注釈されるので、読みながら記事全体に書き込めます。注釈には選択テキスト翻訳のプロバイダーが使われます。
+
+[![文脈対応翻訳][image-feat-context]][docs-context-translation]
+
+### 🧠 [文脈対応翻訳][docs-context-translation]
 
 読んでいる内容の文脈を AI に理解させます。有効にすると、Read Frog はページタイトルと簡潔な Markdown 版の本文を抽出し、より正確で文脈に合った翻訳のために AI へ渡します。
 
 専門用語は分野に応じて正しく訳され、文学的表現はニュアンスを保ち、曖昧な表現も周囲の文脈に基づいて解釈されます。
 
+[![字幕翻訳][image-feat-subtitles]][video-subtitles]
+
 ### 🎬 [字幕翻訳][video-subtitles]
 
-YouTube・X・Netflix の字幕を動画プレイヤー内で直接翻訳できます。訳文は原文の字幕と一緒に、動画に合わせて表示されます。字幕のない YouTube 動画でも、AI が音声を文字起こしして同じ二言語字幕を表示できます（Pro・Ultra プランに含まれます）。字幕の単語を選択すれば、その場で意味を調べて復習用に保存できます。
+YouTube・Netflix・X・Bilibili・Prime Video・Udemy・edX の字幕を動画プレイヤー内で直接翻訳できます。訳文は原文の字幕と一緒に、動画に合わせて表示されます。字幕のない YouTube 動画でも、AI が音声を文字起こしして同じ二言語字幕を表示できます（Pro・Ultra プランに含まれます）。字幕の単語を選択すれば、その場で意味を調べて復習用に保存できます。
+
+[![PDF 翻訳][image-feat-pdf]][web-pdf-translation]
+
+### 📄 [PDF 翻訳][web-pdf-translation]
+
+Read Frog のサイトに PDF をアップロードすると、文書全体が翻訳されます。見出し、段組み、数式、表、画像は元の位置のままです。オンラインで対訳を読み、対訳版または訳文のみの PDF をダウンロードできます。無料アカウントでは PDF を 1 つ翻訳でき、ダウンロードや追加の翻訳には Pro または Ultra が必要です。
+
+[![EPUB 翻訳][image-feat-epub]][web-epub-reader]
+
+### 📚 [EPUB 翻訳][web-epub-reader]
+
+EPUB をオンラインリーダーで開けます。インストールは不要です。Read Frog 拡張機能を入れてページ翻訳をオンにすると各段落の下に訳文が表示され、単語を選択すれば意味を調べて復習用に保存できます。読んでいた位置は保存されるので、どのデバイスでも続きから読めます。
+
+[![テキスト読み上げ (TTS)][image-feat-tts]][docs-tts]
 
 ### 🔊 [テキスト読み上げ (TTS)][docs-tts]
 
@@ -157,11 +191,7 @@ YouTube・X・Netflix の字幕を動画プレイヤー内で直接翻訳でき�
 
 自動言語検出と言語別の音声マッピングにより、各言語に適した音声を選べます。長文は自然な区切りで分割し、次の部分を先読みするため、発音練習やリスニング学習に適しています。
 
-### 📦 [バッチリクエスト][docs-request-control]
-
-複数の翻訳リクエストをまとめて 1 回の API 呼び出しにすることで、API コストを最大 70% 削減できます。翻訳品質を保ちながらオーバーヘッドと token 使用量を減らします。
-
-指数バックオフ付きの再試行と、バッチ処理失敗時の個別リクエストへの自動フォールバックも備えています。
+[![20+ AI プロバイダー][image-feat-providers]][docs-providers]
 
 ### 🤖 [20+ AI プロバイダー][docs-providers]
 
@@ -267,12 +297,28 @@ Made with [contrib.rocks](https://contrib.rocks).
 
 <!-- Feature links -->
 
-[blog-context-translation]: https://www.readfrog.app/ja/blog/smart-context-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
+[docs-annotation]: https://www.readfrog.app/ja/docs/entry-points?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja#%E9%81%B8%E6%8A%9E%E3%83%84%E3%83%BC%E3%83%AB%E3%83%90%E3%83%BC
+[docs-context-translation]: https://www.readfrog.app/ja/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja#ai-%E3%82%B9%E3%83%9E%E3%83%BC%E3%83%88%E3%82%B3%E3%83%B3%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88
 [docs-custom-actions]: https://www.readfrog.app/ja/docs/custom-actions?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
 [docs-learning]: https://www.readfrog.app/ja/docs/learning?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
 [docs-page-translation]: https://www.readfrog.app/ja/docs/page-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
 [docs-providers]: https://www.readfrog.app/ja/docs/providers/overview?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
-[docs-request-control]: https://www.readfrog.app/ja/docs/request-control?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
 [docs-selection-translation]: https://www.readfrog.app/ja/docs/selection-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
 [docs-tts]: https://www.readfrog.app/ja/docs/tts?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
-[video-subtitles]: https://www.readfrog.app/ja/docs/video-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
+[video-subtitles]: https://www.readfrog.app/ja/features/youtube-subtitles?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
+[web-epub-reader]: https://www.readfrog.app/ja/epub-reader?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
+[web-pdf-translation]: https://www.readfrog.app/ja/pdf-translation?utm_source=github&utm_medium=readme&utm_campaign=read-frog&utm_content=ja
+
+<!-- Feature images -->
+
+[image-feat-custom-actions]: ../assets/readme/ja/custom-actions.webp
+[image-feat-flashcards]: ../assets/readme/ja/flashcards.webp
+[image-feat-bilingual]: ../assets/readme/ja/bilingual.webp
+[image-feat-selection]: ../assets/readme/ja/selection.webp
+[image-feat-annotation]: ../assets/readme/ja/annotation.webp
+[image-feat-context]: ../assets/readme/ja/context.webp
+[image-feat-subtitles]: ../assets/readme/ja/subtitles.webp
+[image-feat-pdf]: ../assets/readme/ja/pdf.webp
+[image-feat-epub]: ../assets/readme/ja/epub.webp
+[image-feat-tts]: ../assets/readme/ja/tts.webp
+[image-feat-providers]: ../assets/readme/ja/providers.webp

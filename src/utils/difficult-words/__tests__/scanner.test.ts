@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { VocabEvent, VocabJudgeBlock, VocabJudgeOutput } from "@read-frog/api-contract"
 import type { DifficultWordsScannerHost } from "../scanner"
-import type { DifficultWordsJudgeResponse } from "../types"
+import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "../types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
@@ -76,11 +76,14 @@ function $(selector: string) {
 
 type Judge = (
   blocks: VocabJudgeBlock[],
+  events?: VocabEvent[],
 ) => DifficultWordsJudgeResponse | Promise<DifficultWordsJudgeResponse>
 
 function createHost(judge: Judge) {
   return {
-    judge: vi.fn<DifficultWordsScannerHost["judge"]>(async (blocks) => judge(blocks)),
+    judge: vi.fn<DifficultWordsScannerHost["judge"]>(async (blocks, events) =>
+      judge(blocks, events),
+    ),
     record: vi.fn<DifficultWordsScannerHost["record"]>(),
     onNeedsLevel: vi.fn<DifficultWordsScannerHost["onNeedsLevel"]>(),
     onFailure: vi.fn<DifficultWordsScannerHost["onFailure"]>(),
@@ -419,6 +422,319 @@ describe("DifficultWordsScanner", () => {
     expect(host.judge).toHaveBeenCalledTimes(3)
   })
 
+  describe("a newer threshold", () => {
+    /** #a on screen and #b off it, both near and judged under version 1; #c far below. */
+    async function judgedNear() {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p><p id="c">${PARAGRAPH}</p>`
+      const version = { now: 1 }
+      const host = createHost(judgeHard(["ubiquitous"], () => version.now))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      expect(sentIds(host, 0)).toEqual(["b1", "b2"])
+      onScreen($("#a"))
+      offScreen($("#b"))
+      return { host, observer: started.observer, version }
+    }
+
+    /** Whether the page is hidden, as a tab in the background is. */
+    function setHidden(hidden: boolean) {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(hidden ? "hidden" : "visible")
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+
+    it("found by another tab judges again the stale paragraphs near but off screen, and leaves those on screen until they come near again", async () => {
+      const { host, observer, version } = await judgedNear()
+
+      version.now = 2
+      scanner!.noteVersions([{ lang: "en", v: 2 }])
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(sentIds(host, 1)).toEqual(["b2"])
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous", "ubiquitous", "ubiquitous"])
+
+      // The reader scrolls #a away and back: judged with the new threshold then.
+      observer.fire([$("#a")], false)
+      observer.fire([$("#a")])
+      await flush()
+      expect(sentIds(host, 2)).toEqual(["b1"])
+
+      // Far below when the threshold moved, #c is judged as it comes near, as ever.
+      observer.fire([$("#c")])
+      await flush()
+      expect(sentIds(host, 3)).toEqual(["b3"])
+      expect(host.judge).toHaveBeenCalledTimes(4)
+    })
+
+    it("found by this page's own request leaves the paragraphs on screen as they are too", async () => {
+      const { host, observer, version } = await judgedNear()
+
+      version.now = 2
+      observer.fire([$("#c")])
+      await flush()
+      await settle()
+
+      expect(sentIds(host, 1)).toEqual(["b3"])
+      expect(sentIds(host, 2)).toEqual(["b2"])
+      expect(host.judge).toHaveBeenCalledTimes(3)
+    })
+
+    it("from another tab is ignored when not newer", async () => {
+      const { host } = await judgedNear()
+
+      scanner!.noteVersions([{ lang: "en", v: 1 }])
+      scanner!.noteVersions([{ lang: "fr", v: 5 }])
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(1)
+    })
+
+    it("judges again a paragraph whose answer came back with an older one, on screen too", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const slow = hold()
+      const host = createHost(async (blocks) => {
+        if (host.judge.mock.calls.length === 1) {
+          await slow.held
+          return judgeHard(["ubiquitous"], 1)(blocks)
+        }
+        return judgeHard(["ubiquitous"], 2)(blocks)
+      })
+      const started = await startScanner(host)
+      scanner = started.scanner
+      onScreen($("#a"))
+      started.observer.fire([$("#a")])
+      await flush()
+
+      // Another tab's request moved the threshold while this one was out.
+      scanner.noteVersions([{ lang: "en", v: 2 }])
+      slow.release()
+      await settle()
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(sentIds(host, 1)).toEqual(["b1"])
+    })
+
+    it("from a level the reader picked judges again the paragraphs on screen too", async () => {
+      const { host, version } = await judgedNear()
+
+      version.now = 2
+      scanner!.noteLevel("en", 2)
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(sentIds(host, 1)).toEqual(["b1", "b2"])
+    })
+
+    it("from a level an answer already gave judges again what is older, on screen too", async () => {
+      const { host, version } = await judgedNear()
+
+      version.now = 2
+      scanner!.noteVersions([{ lang: "en", v: 2 }])
+      await settle()
+      expect(sentIds(host, 1)).toEqual(["b2"])
+
+      scanner!.noteLevel("en", 2)
+      await settle()
+      expect(sentIds(host, 2)).toEqual(["b1"])
+      expect(host.judge).toHaveBeenCalledTimes(3)
+    })
+
+    it("waits for a hidden page to show before anything is judged again", async () => {
+      const { host, version } = await judgedNear()
+      setHidden(true)
+
+      version.now = 3
+      scanner!.noteVersions([{ lang: "en", v: 2 }])
+      scanner!.noteVersions([{ lang: "en", v: 3 }])
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(host.judge).toHaveBeenCalledTimes(1)
+
+      setHidden(false)
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(sentIds(host, 1)).toEqual(["b2"])
+    })
+
+    it("from a level waits for a hidden page to show, then judges the paragraphs on screen too", async () => {
+      const { host, version } = await judgedNear()
+      setHidden(true)
+
+      version.now = 2
+      scanner!.noteLevel("en", 2)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(host.judge).toHaveBeenCalledTimes(1)
+
+      setHidden(false)
+      await settle()
+      expect(sentIds(host, 1)).toEqual(["b1", "b2"])
+    })
+  })
+
+  describe("another account", () => {
+    it("takes every mark and version away, and judges afresh what is near, on screen too", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p><p id="c">${PARAGRAPH}</p>`
+      let version = 40
+      const host = createHost(judgeHard(["ubiquitous"], () => version))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      onScreen($("#a"))
+      scanner.hideLemma("en", "mat")
+      expect(painted()).toHaveLength(4)
+
+      version = 1
+      scanner.resetAccount()
+      expect(painted()).toEqual([])
+      expect(scanner.count).toBe(0)
+      await settle()
+
+      expect(sentIds(host, 1)).toEqual(["b1", "b2"])
+      expect(painted()).toHaveLength(4)
+      // Numbered from 1, the new account's threshold leaves nothing stale.
+      started.observer.fire([$("#c")])
+      await flush()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(sentIds(host, 2)).toEqual(["b3"])
+      expect(host.judge).toHaveBeenCalledTimes(3)
+    })
+
+    it("drops an answer the old account's request brings after", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const old = hold()
+      const host = createHost(async (blocks) => {
+        if (host.judge.mock.calls.length === 1) {
+          await old.held
+          return judgeHard(["ubiquitous"], 40)(blocks)
+        }
+        return judgeHard(["cat"], 1)(blocks)
+      })
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+
+      scanner.resetAccount()
+      old.release()
+      await settle()
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["cat"])
+    })
+
+    it("judges afresh past a daily limit or a rate limit the old account ran into", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const later = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString()
+      let failure: DifficultWordsFailure | null = { kind: "dailyLimit", resetAt: later }
+      const host = createHost((blocks) =>
+        failure ? { ok: false, failure } : judgeHard(["ubiquitous"])(blocks),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      expect(host.onFailure).toHaveBeenCalledTimes(1)
+
+      // Out of words for the day, hours from the reset: the new account is not.
+      failure = null
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+
+      // A rate limit's wait, minutes long, holds nothing back either.
+      failure = {
+        kind: "rateLimited",
+        resetAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      }
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(3)
+      failure = null
+      scanner.resetAccount()
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(4)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("drops the failure and the level asked for in the old account's answer", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p>`
+      const first = hold()
+      const second = hold()
+      const host = createHost(async (blocks) => {
+        const call = host.judge.mock.calls.length
+        if (call === 1) {
+          await first.held
+          return { ok: false, failure: { kind: "dailyLimit", resetAt: null } }
+        }
+        if (call === 2) {
+          await second.held
+          return answer([{ id: blocks[0]!.id, skip: "level" }], ["de"])
+        }
+        return judgeHard(["ubiquitous"])(blocks)
+      })
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      started.observer.fire([$("#b")])
+      await flush()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+
+      scanner.resetAccount()
+      first.release()
+      second.release()
+      await settle()
+      await settle()
+
+      expect(host.onFailure).not.toHaveBeenCalled()
+      expect(host.onNeedsLevel).not.toHaveBeenCalled()
+      expect(sentIds(host, 2)).toEqual(["b1", "b2"])
+      expect(painted()).toHaveLength(4)
+    })
+
+    it("on a hidden page waits for it to show before judging afresh", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const host = createHost(judgeHard(["ubiquitous"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+
+      scanner.resetAccount()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(painted()).toEqual([])
+      expect(host.judge).toHaveBeenCalledTimes(1)
+
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible")
+      document.dispatchEvent(new Event("visibilitychange"))
+      await settle()
+      expect(host.judge).toHaveBeenCalledTimes(2)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
+    it("counts the words seen afresh", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const host = createHost(judgeHard(["ubiquitous"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+      onScreen($("#a"))
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(host.seen).toHaveBeenCalledTimes(1)
+
+      scanner.resetAccount()
+      await settle()
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(host.seen).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it("takes a lower threshold from a newer answer, as after switching accounts, and judges again only what the old one judged", async () => {
     document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">${PARAGRAPH}</p>`
     let version = 7
@@ -540,6 +856,110 @@ describe("DifficultWordsScanner", () => {
     card.release()
     await settle()
     expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+  })
+
+  it("sends an undo with the paragraphs whose answers came after the word was said known, on screen too", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">Ubiquitous cats everywhere.</p>`
+    // As the server does: a word known is left out of the answers, until its undo.
+    const known = new Set<string>()
+    const judgeAll = judgeHard(["ubiquitous", "cat", "cats"])
+    const host = createHost(async (blocks, events) => {
+      if (events?.some((record) => record.kind === "undo")) known.delete("ubiquitous")
+      const response = await judgeAll(blocks)
+      if (!response.ok) return response
+      for (const block of response.output.blocks) {
+        if ("hard" in block) block.hard = block.hard.filter((word) => !known.has(word.lemma))
+      }
+      return response
+    })
+    const started = await startScanner(host)
+    scanner = started.scanner
+    started.observer.fire([$("#a")])
+    await flush()
+    onScreen($("#a"))
+    expect(painted().sort()).toEqual(["cat", "ubiquitous", "ubiquitous"])
+    const undoOf = (target: VocabEvent, n: number): VocabEvent => ({
+      id: `0190f5c6-2d0c-7000-8000-00000000001${n}`,
+      lang: "en",
+      kind: "undo",
+      target: target.id,
+      at: "2026-11-03T00:00:01.000Z",
+    })
+
+    // No answer came since: the undo is only recorded.
+    scanner.hideLemma("en", "ubiquitous")
+    scanner.showLemma("en", "ubiquitous", [undoOf(KNOWN, 1)])
+    expect(host.record).toHaveBeenCalledWith([undoOf(KNOWN, 1)])
+    expect(host.judge).toHaveBeenCalledTimes(1)
+    expect(painted().sort()).toEqual(["cat", "ubiquitous", "ubiquitous"])
+
+    // Said known again, and the record reaches the server with what comes near next.
+    scanner.hideLemma("en", "ubiquitous")
+    host.record.mockClear()
+    known.add("ubiquitous")
+    started.observer.fire([$("#b")])
+    await flush()
+    onScreen($("#b"))
+    expect(painted()).toEqual(["cat", "cats"])
+
+    scanner.showLemma("en", "ubiquitous", [undoOf(KNOWN, 2)])
+    await settle()
+
+    expect(host.judge).toHaveBeenCalledTimes(3)
+    expect(host.judge.mock.calls[2]).toEqual([
+      [expect.objectContaining({ id: "b2" })],
+      [undoOf(KNOWN, 2)],
+    ])
+    expect(host.record).not.toHaveBeenCalled()
+    expect(painted().sort()).toEqual(["Ubiquitous", "cat", "cats", "ubiquitous", "ubiquitous"])
+  })
+
+  it("sends an undo with the paragraphs nearest the screen first, and the rest once it is counted", async () => {
+    const above = Array.from({ length: 25 }, (_, i) => `<p>Ubiquitous note ${i}.</p>`).join("")
+    document.body.innerHTML = `${above}<p id="c">Ubiquitous on screen.</p>`
+    // As the server does: a word known is left out of the answers, until its undo.
+    const known = new Set(["ubiquitous"])
+    const judgeAll = judgeHard(["ubiquitous"])
+    const host = createHost(async (blocks, events) => {
+      if (events?.some((record) => record.kind === "undo")) known.delete("ubiquitous")
+      const response = await judgeAll(blocks)
+      if (!response.ok) return response
+      for (const block of response.output.blocks) {
+        if ("hard" in block) block.hard = block.hard.filter((word) => !known.has(word.lemma))
+      }
+      return response
+    })
+    const started = await startScanner(host)
+    scanner = started.scanner
+    const paragraphs = [...document.querySelectorAll("p")]
+    for (const paragraph of paragraphs) offScreen(paragraph)
+    onScreen($("#c"))
+    // Said known before any of them was judged.
+    scanner.hideLemma("en", "ubiquitous")
+    started.observer.fire(paragraphs)
+    await flush()
+    expect(host.judge).toHaveBeenCalledTimes(2)
+    expect(painted()).toEqual([])
+    const undo: VocabEvent = {
+      id: "0190f5c6-2d0c-7000-8000-000000000021",
+      lang: "en",
+      kind: "undo",
+      target: KNOWN.id,
+      at: "2026-11-03T00:00:01.000Z",
+    }
+
+    scanner.showLemma("en", "ubiquitous", [undo])
+    await settle()
+
+    // One request holds 20: the one on screen goes first, though last on the page.
+    expect(host.judge.mock.calls[2]![1]).toEqual([undo])
+    expect(sentIds(host, 2)).toHaveLength(20)
+    expect(sentIds(host, 2)[0]).toBe("b26")
+    await settle()
+    expect(host.judge).toHaveBeenCalledTimes(4)
+    expect(host.judge.mock.calls[3]![1]).toBeUndefined()
+    expect(sentIds(host, 3).sort()).toEqual(["b20", "b21", "b22", "b23", "b24", "b25"])
+    expect(painted()).toHaveLength(26)
   })
 
   it("drops the answer for a paragraph the page removed while it was being judged", async () => {
@@ -891,7 +1311,9 @@ describe("DifficultWordsScanner", () => {
       onScreen($("#a"))
       await vi.advanceTimersByTimeAsync(500)
       expect(host.seen).toHaveBeenCalledTimes(1)
-      expect(host.seen).toHaveBeenCalledWith([{ lang: "en", v: 1, words: ["ubiquitous"] }])
+      expect(host.seen).toHaveBeenCalledWith([
+        { lang: "en", v: 1, word: "ubiquitous", lemma: "ubiquitous" },
+      ])
 
       // The same lemma in another paragraph, and marking switched off and on again.
       onScreen($("#b"))
@@ -923,7 +1345,7 @@ describe("DifficultWordsScanner", () => {
       expect(host.seen).toHaveBeenCalledTimes(1)
     })
 
-    it("sends the words seen together, as on the page, by language and the version that marked them", async () => {
+    it("sends the words seen together, as on the page, with their lemma and the version that marked them", async () => {
       document.body.innerHTML =
         "<p id='a'>Ubiquitous cats sat on the mat.</p><p id='b'>Le chat omniprésent dort.</p>"
       const host = createHost((blocks) =>
@@ -951,8 +1373,9 @@ describe("DifficultWordsScanner", () => {
 
       expect(host.seen).toHaveBeenCalledTimes(1)
       expect(host.seen).toHaveBeenCalledWith([
-        { lang: "en", v: 1, words: ["Ubiquitous", "mat"] },
-        { lang: "fr", v: 3, words: ["omniprésent"] },
+        { lang: "en", v: 1, word: "Ubiquitous", lemma: "ubiquitous" },
+        { lang: "en", v: 1, word: "mat", lemma: "mat" },
+        { lang: "fr", v: 3, word: "omniprésent", lemma: "omniprésent" },
       ])
     })
 
@@ -972,9 +1395,11 @@ describe("DifficultWordsScanner", () => {
       scanner.noteSeen(mark!)
       scanner.noteSeen(mark!)
       expect(host.seen).toHaveBeenCalledTimes(1)
-      expect(host.seen).toHaveBeenCalledWith([{ lang: "en", v: 1, words: ["ubiquitous"] }])
+      expect(host.seen).toHaveBeenCalledWith([
+        { lang: "en", v: 1, word: "ubiquitous", lemma: "ubiquitous" },
+      ])
 
-      // Another page: counted again.
+      // Another page: reported again, for the background to keep to once a day.
       history.replaceState(null, "", "/another-page")
       scanner.noteSeen(mark!)
       expect(host.seen).toHaveBeenCalledTimes(2)

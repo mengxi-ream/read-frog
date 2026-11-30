@@ -156,6 +156,12 @@ function DifficultWordsRuntime() {
     },
   )
 
+  const applyThresholdChange = useEffectEvent(
+    (change: Parameters<DifficultWordsSession["applyThresholdChange"]>[0]) => {
+      sessionRef.current?.applyThresholdChange(change)
+    },
+  )
+
   useEffect(() => {
     const uninstall = difficultWordsTab.install((enabled, surface) => {
       void setEnabled(enabled, surface)
@@ -168,6 +174,9 @@ function DifficultWordsRuntime() {
       }),
       onMessage("difficultWordLemmaChanged", (message) => {
         applyLemmaChange(message.data)
+      }),
+      onMessage("difficultWordsThresholdChanged", (message) => {
+        applyThresholdChange(message.data)
       }),
     ]
     const unsubscribeLookups = onSelectionLookup((lookup) => {

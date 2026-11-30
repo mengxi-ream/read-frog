@@ -21,6 +21,7 @@ import {
   getVocabLanguageName,
 } from "@/utils/difficult-words/levels"
 import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
 import { orpc } from "@/utils/orpc/client"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
@@ -51,6 +52,8 @@ export function LevelsSection() {
   const setLevel = useMutation(
     orpc.vocab.setLevel.mutationOptions({
       onSuccess: (profile) => {
+        // The pages open judge the language again with it.
+        void sendMessage("broadcastDifficultWordsLevel", { lang: profile.lang, v: profile.v })
         queryClient.setQueryData(orpc.vocab.profiles.queryKey(), (previous) =>
           previous
             ? {

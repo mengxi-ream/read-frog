@@ -1,4 +1,4 @@
-import type { VocabJudgeOutput, VocabLang } from "@read-frog/api-contract"
+import type { VocabJudgeOutput, VocabLang, VocabLangVersion } from "@read-frog/api-contract"
 import { VOCAB_LANGS } from "@read-frog/api-contract"
 
 /** Why a `vocab.judge` request did not go through, as the page acts on it. */
@@ -35,6 +35,24 @@ export interface DifficultWordLemmaChange {
   lang: VocabLang
   lemma: string
   known: boolean
+}
+
+/** What makes the marks in every tab out of date, for each to judge again. */
+export type DifficultWordsThresholdChange =
+  /** Newer thresholds, as an answer gave them: the stale paragraphs off screen are judged again. */
+  | { kind: "versions"; versions: VocabLangVersion[] }
+  /** The reader picked a level: the language's paragraphs on screen are judged again too. */
+  | { kind: "level"; lang: VocabLang; v: number }
+  /** The account changed: every mark and version goes, and all is judged afresh. */
+  | { kind: "account" }
+
+/** A marked word the reader saw, with the lemma it was marked under and the version that marked it. */
+export interface DifficultWordSeen {
+  lang: VocabLang
+  v: number
+  /** As on the page: what the server is sent. */
+  word: string
+  lemma: string
 }
 
 const VOCAB_LANG_SET: ReadonlySet<string> = new Set(VOCAB_LANGS)
