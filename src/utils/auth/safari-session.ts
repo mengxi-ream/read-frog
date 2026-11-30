@@ -119,7 +119,8 @@ function keyOf(cookie: Browser.cookies.Cookie): string {
   return `${cookie.storeId};${cookie.name};${cookie.domain};${cookie.path}`
 }
 
-async function digest(value: string): Promise<string> {
+/** A SHA-256 digest of `value`, in hex. */
+export async function digest(value: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
