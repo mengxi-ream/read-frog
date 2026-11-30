@@ -5,6 +5,7 @@ interface SlateEditor {
   children: SlateNode[]
   selection: { anchor: SlatePoint; focus: SlatePoint } | null
   apply: (op: Record<string, unknown>) => void
+  deleteFragment: () => void
   insertText: (text: string) => void
 }
 
@@ -87,6 +88,12 @@ export function replaceSlate(element: Element, text: string): boolean {
       focus: { path: endPath, offset: (endNode as SlateText).text.length },
     },
   })
+  // An editor decides itself what a "\n" in inserted text becomes, but only
+  // within one block: across a selection spanning several lines, Discord joins
+  // the translation's lines with spaces. Clearing that selection first leaves the
+  // caret in one line. A one-line selection is replaced directly, so undo stays a
+  // single step there.
+  if (editor.children.length > 1) editor.deleteFragment()
   editor.insertText(text)
   return true
 }
