@@ -135,14 +135,17 @@ export const UDEMY_INACTIVE_CONTROLS_SELECTOR = `[class*='--user-inactive--']:ha
 export const UDEMY_NATIVE_SUBTITLES_SELECTOR = "[id$='-captions-display-container']"
 
 // Bilibili specific
-export const BILIBILI_PLAYER_SELECTOR = ".bpx-player-container"
+// The recommendations play muted previews in bpx players of their own; a selector the whole page
+// is searched with leaves those out, or it can find a preview before the video being watched.
+const OUTSIDE_BILIBILI_PREVIEWS = ":not(.v-recommend-inline-player *)"
+export const BILIBILI_PLAYER_SELECTOR = `.bpx-player-container${OUTSIDE_BILIBILI_PREVIEWS}`
 // The video and its controls, without the danmaku bar the player container also holds below them.
-export const BILIBILI_VIDEO_AREA_SELECTOR = ".bpx-player-video-area"
+export const BILIBILI_VIDEO_AREA_SELECTOR = `.bpx-player-video-area${OUTSIDE_BILIBILI_PREVIEWS}`
 export const BILIBILI_CONTROLS_SELECTOR = ".bpx-player-control-wrap"
-export const BILIBILI_CONTROLS_BAR_SELECTOR = ".bpx-player-control-bottom-right"
+export const BILIBILI_CONTROLS_BAR_SELECTOR = `.bpx-player-control-bottom-right${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own buttons, which sit at the top of a taller controls row.
 export const BILIBILI_CONTROL_BUTTON_HEIGHT = 22
-export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = ".bpx-player-subtitle-wrap"
+export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = `.bpx-player-subtitle-wrap${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own signed request; an unsigned one answers with another video's subtitles.
 export const BILIBILI_PLAYER_INFO_URL_PATTERN =
   /^(?:https:)?\/\/api\.bilibili\.com\/x\/player\/wbi\/v2\?/
