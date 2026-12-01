@@ -36,7 +36,7 @@ function videoInPlayer(player: string): string {
 
 function createYoutubeAiSubtitlesContext(videoSelector: string) {
   // YouTube's claim is never checked against the transcript, so an ad's length here is harmless.
-  return () =>
+  return async () =>
     resolveAiSubtitlesContext({
       url: location.href,
       video: document.querySelector<HTMLVideoElement>(videoSelector),

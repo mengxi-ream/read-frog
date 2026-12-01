@@ -169,26 +169,38 @@ export const UDEMY_INACTIVE_CONTROLS_SELECTOR = `[class*='--user-inactive--']:ha
 export const UDEMY_NATIVE_SUBTITLES_SELECTOR = "[id$='-captions-display-container']"
 
 // Bilibili specific
-export const BILIBILI_PLAYER_SELECTOR = ".bpx-player-container"
+// The recommendations play muted previews in bpx players of their own; a selector the whole page
+// is searched with leaves those out, or it can find a preview before the video being watched.
+const OUTSIDE_BILIBILI_PREVIEWS = ":not(.v-recommend-inline-player *)"
+export const BILIBILI_PLAYER_SELECTOR = `.bpx-player-container${OUTSIDE_BILIBILI_PREVIEWS}`
 // The video and its controls, without the danmaku bar the player container also holds below them.
-export const BILIBILI_VIDEO_AREA_SELECTOR = ".bpx-player-video-area"
+export const BILIBILI_VIDEO_AREA_SELECTOR = `.bpx-player-video-area${OUTSIDE_BILIBILI_PREVIEWS}`
 export const BILIBILI_CONTROLS_SELECTOR = ".bpx-player-control-wrap"
-export const BILIBILI_CONTROLS_BAR_SELECTOR = ".bpx-player-control-bottom-right"
+export const BILIBILI_CONTROLS_BAR_SELECTOR = `.bpx-player-control-bottom-right${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own buttons, which sit at the top of a taller controls row.
 export const BILIBILI_CONTROL_BUTTON_HEIGHT = 22
-export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = ".bpx-player-subtitle-wrap"
+export const BILIBILI_NATIVE_SUBTITLES_SELECTOR = `.bpx-player-subtitle-wrap${OUTSIDE_BILIBILI_PREVIEWS}`
 // The player's own signed request; an unsigned one answers with another video's subtitles.
 export const BILIBILI_PLAYER_INFO_URL_PATTERN =
   /^(?:https:)?\/\/api\.bilibili\.com\/x\/player\/wbi\/v2\?/
 export const BILIBILI_SUBTITLES_REQUEST_TYPE = "READ_FROG_BILIBILI_SUBTITLES"
 export const BILIBILI_SUBTITLES_RESPONSE_TYPE = "READ_FROG_BILIBILI_SUBTITLES_DONE"
+export const BILIBILI_PLAYING_PART_REQUEST_TYPE = "READ_FROG_BILIBILI_PLAYING_PART"
+export const BILIBILI_PLAYING_PART_RESPONSE_TYPE = "READ_FROG_BILIBILI_PLAYING_PART_DONE"
 // The page script waits this long for the player to reach the part and report its subtitle list.
 export const BILIBILI_PAGE_WAIT_TIMEOUT_MS = 5000
 // A page script injected after the player asked repeats the player's request once, within this.
 export const BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS = 3000
-// Outwaits the page's wait and its one repeated request, with room for a throttled background tab.
+// Room for the page script's answer to arrive in a throttled background tab.
+const BILIBILI_THROTTLED_TAB_MARGIN_MS = 2000
+// Outwaits the page's wait and its one repeated request.
 export const BILIBILI_POST_MESSAGE_TIMEOUT_MS =
-  BILIBILI_PAGE_WAIT_TIMEOUT_MS + BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS + 2000
+  BILIBILI_PAGE_WAIT_TIMEOUT_MS +
+  BILIBILI_PLAYER_INFO_REFETCH_TIMEOUT_MS +
+  BILIBILI_THROTTLED_TAB_MARGIN_MS
+// Outwaits the page's wait for the player to reach the part.
+export const BILIBILI_PLAYING_PART_TIMEOUT_MS =
+  BILIBILI_PAGE_WAIT_TIMEOUT_MS + BILIBILI_THROTTLED_TAB_MARGIN_MS
 export const BILIBILI_PAGE_POLL_INTERVAL_MS = 100
 
 // YouTube player wait constants
