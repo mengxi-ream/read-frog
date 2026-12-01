@@ -50,8 +50,22 @@ function getParentNodeAcrossShadow(node: Node) {
   return root instanceof ShadowRoot ? root.host : null
 }
 
-function isActiveModalDialog(node: Node): node is HTMLDialogElement {
-  if (!(node instanceof HTMLDialogElement) || !node.open || !node.isConnected) {
+// A modal here is whatever CSS `:modal` matches: a dialog opened with
+// `showModal()`, or the element in fullscreen. Either one sits in the top layer
+// and hides the page outside it, the toolbar's host at the end of body included,
+// so the host goes inside.
+function isActiveModalDialog(node: Node): node is HTMLElement {
+  if (!(node instanceof HTMLElement) || !node.isConnected) {
+    return false
+  }
+
+  if (node instanceof HTMLDialogElement && !node.open) {
+    return false
+  }
+
+  // A page in fullscreen as a whole (YouTube makes <html> fullscreen) already
+  // holds body, where the host is.
+  if (node.contains(node.ownerDocument.body)) {
     return false
   }
 
@@ -76,7 +90,7 @@ function findNearestModalDialog(node: Node) {
   return null
 }
 
-function collectMutationObserverTargets(dialog: HTMLDialogElement) {
+function collectMutationObserverTargets(dialog: HTMLElement) {
   const targets = new Set<Node>([dialog.ownerDocument.documentElement])
   let current: Node = dialog
 
@@ -107,7 +121,7 @@ export function findSelectionModalDialog(ranges: SelectionRangeSnapshot[]) {
     return null
   }
 
-  let resolvedDialog: HTMLDialogElement | null = null
+  let resolvedDialog: HTMLElement | null = null
 
   for (const boundaryNode of boundaryNodes) {
     const dialog = findNearestModalDialog(boundaryNode)
@@ -178,7 +192,7 @@ export function createModalDialogHostController(host: HTMLElement): ModalDialogH
   const view = ownerDocument.defaultView
   const originalParent = host.parentNode
   const originalNextSibling = host.nextSibling
-  let activeDialog: HTMLDialogElement | null = null
+  let activeDialog: HTMLElement | null = null
   let slot: HTMLElement | null = null
   let mutationObserver: MutationObserver | null = null
   let resizeObserver: ResizeObserver | null = null
@@ -210,6 +224,7 @@ export function createModalDialogHostController(host: HTMLElement): ModalDialogH
 
     const visualViewport = view.visualViewport
     activeDialog.removeEventListener("close", restore)
+    ownerDocument.removeEventListener("fullscreenchange", handlePlacementChange)
     activeDialog.removeEventListener("scroll", handlePlacementChange, true)
     view.removeEventListener("scroll", handlePlacementChange)
     view.removeEventListener("resize", handlePlacementChange)
@@ -297,6 +312,8 @@ export function createModalDialogHostController(host: HTMLElement): ModalDialogH
 
     const visualViewport = view.visualViewport
     activeDialog.addEventListener("close", restore)
+    // Leaving fullscreen changes no attribute the observer below watches.
+    ownerDocument.addEventListener("fullscreenchange", handlePlacementChange)
     activeDialog.addEventListener("scroll", handlePlacementChange, {
       capture: true,
       passive: true,
