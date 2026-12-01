@@ -1,5 +1,29 @@
 # @read-frog/extension
 
+## 1.64.0
+
+### Minor Changes
+
+- [#2633](https://github.com/mengxi-ream/read-frog/pull/2633) [`febf172`](https://github.com/mengxi-ream/read-frog/commit/febf17210bd8337cb1f20147ca7588a8967a5185) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(pdf): add an "Open in Read Frog" button over Chrome's and Edge's own PDF viewer. It hands the PDF to Read Frog's PDF reader in the same tab, where the selection toolbar works; the file stays in the browser. Hovering it says what the reader offers: translate, Dictionary, Sentence Analysis and read aloud on selected text. The × hides the button until the page reloads. A new PDF page in the options replaces the sidebar link: it opens PDF translation and the PDF reader, and has the switch for this button
+
+- [#2623](https://github.com/mengxi-ream/read-frog/pull/2623) [`0da1109`](https://github.com/mengxi-ream/read-frog/commit/0da1109d68c0ddb77ac184f8d19ad2cf4c8d7da3) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(selection): read text selected in PDF readers built on pdf.js, such as Read Frog's PDF translation page, by line and paragraph: a word broken across two lines is joined back, and the selection toolbar's actions get the whole paragraph around the selection as context instead of one line
+
+### Patch Changes
+
+- [#2567](https://github.com/mengxi-ream/read-frog/pull/2567) [`1a22aea`](https://github.com/mengxi-ream/read-frog/commit/1a22aeaed29eee95e0de6959b4907e83a7efc342) Thanks [@taiiiyang](https://github.com/taiiiyang)! - feat(subtitles): request AI subtitles on Bilibili videos. The extension waits for the player to reach the part the page names and sends that part's cid, so each part, including on an av link, gets its own transcript. An AI track that fails to reload during playback, such as when the subscription has ended, now returns to the site's subtitles instead of asking the server again every second. On YouTube, X and Bilibili, a failed AI request now turns Read Frog's subtitles off, brings back the site's own, and says why in a toast by the AI subtitles button, or in the page corner when that button is hidden
+
+- [#2624](https://github.com/mengxi-ream/read-frog/pull/2624) [`aa3d078`](https://github.com/mengxi-ream/read-frog/commit/aa3d0782e1225edc21f9ce559b1107d32a31319a) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(difficult-words): update the marks below the screen in every tab as soon as the threshold moves, keep the ones on screen until they scroll away, and update all marks when the level or account changes
+
+- [#2630](https://github.com/mengxi-ream/read-frog/pull/2630) [`0a9f3b3`](https://github.com/mengxi-ream/read-frog/commit/0a9f3b3ed01c431d604680532859f3463a27e5bc) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(selection-toolbar): add "Show toolbar" and "Show floating button" switches to their options pages. Turned off, the control no longer appears on web pages, but the feature stays on: the selection toolbar's shortcuts and the context menu still work. Hiding either one on all sites from its × menu now turns this switch off instead of turning the feature off in simple mode, so all three × choices only hide the control, and the menu points to the control's options page to show it again
+
+- [#2629](https://github.com/mengxi-ream/read-frog/pull/2629) [`95a062e`](https://github.com/mengxi-ream/read-frog/commit/95a062e817c5fdddb2b114699650db0cc146781a) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(input-translation): read blank lines in rich editors as one, so a model that keeps every line break no longer adds extra blank lines
+
+- [#2626](https://github.com/mengxi-ream/read-frog/pull/2626) [`357364d`](https://github.com/mengxi-ream/read-frog/commit/357364d92ae4f23824cf9469162ac1af79eee087) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(input-translation): keep line breaks when translated text replaces multi-line input in Discord, and in ChatGPT and other ProseMirror editors on Firefox
+
+- [#2616](https://github.com/mengxi-ream/read-frog/pull/2616) [`6be51a6`](https://github.com/mengxi-ream/read-frog/commit/6be51a63d512833a196b012807a933539a7583ae) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(popup): stop the store review card from coming back after "Write a review"
+
+- [#2621](https://github.com/mengxi-ream/read-frog/pull/2621) [`af3b7f8`](https://github.com/mengxi-ream/read-frog/commit/af3b7f8c22694bfd7a0031414757027e4870b2c9) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix: send support emails to support@readfrog.app
+
 ## 1.63.1
 
 ### Patch Changes
