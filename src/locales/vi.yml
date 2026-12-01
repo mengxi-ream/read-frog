@@ -629,6 +629,9 @@ options:
     demoImageAlt: Demo nút nổi
     display:
       title: Hiển thị
+      visible:
+        title: "Hiển thị nút nổi"
+        description: "Hiển thị nút ở cạnh trang web"
       side:
         title: Vị trí nút
         description: Chọn cạnh của trang để ghim nút nổi
@@ -679,6 +682,9 @@ options:
         providerDescription: Nhà cung cấp AI tạo ra gợi ý
     display:
       title: Hiển thị
+      visible:
+        title: "Hiển thị thanh công cụ"
+        description: "Mở thanh công cụ khi bạn chọn văn bản. Khi tắt, phím tắt và menu ngữ cảnh vẫn hoạt động"
       placement:
         title: Vị trí
         description: Chọn thanh công cụ hiện ở phía nào của văn bản đã chọn. Nếu phía đã chọn không đủ chỗ, thanh sẽ hiện ở phía còn lại
@@ -1725,7 +1731,7 @@ hideMenu:
   untilReload: Cho đến khi tải lại trang
   onSite: Trên $1
   onAllSites: Trên mọi trang web
-  restoreHint: "Có thể bật lại trong $1 hoặc $2."
+  restoreHint: "Có thể hiển thị lại trong $1."
 action:
   copy: Sao chép
   copied: Đã sao chép

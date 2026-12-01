@@ -253,7 +253,11 @@ export function SelectionToolbar() {
   const { selectionToolbar } = config
   const placement = selectionToolbar.placement
   const isHiddenUntilReload = useAtomValue(isSelectionToolbarHiddenUntilReloadAtom)
-  const isHiddenOnPage =
+  // Hidden from its × menu or its options page: the toolbar stops opening, and
+  // its keys and the context menu still work. Simple mode's switch is what turns
+  // all of them off.
+  const isHidden =
+    !selectionToolbar.visible ||
     isHiddenUntilReload ||
     selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
       urlMatchesPattern(window.location.href, pattern),
@@ -266,7 +270,7 @@ export function SelectionToolbar() {
   const hasAnyPinnedItem = shownItems.some((item) => item.pinned)
   const hasMoreMenu = hasSelectionToolbarMoreMenu(config)
   const isSelectionToolbarVisible =
-    isSelectionToolbarOpen && selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem
+    isSelectionToolbarOpen && selectionToolbar.enabled && !isHidden && hasAnyShownItem
   const reveal = useAnnotateReveal(tooltipRef, isSelectionToolbarVisible)
   // In annotation mode a selection is annotated where it is made; the toolbar
   // never opens for it. Selections in text controls have nothing to annotate.
@@ -708,7 +712,7 @@ export function SelectionToolbar() {
       )}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >
-      {selectionToolbar.enabled && !isHiddenOnPage && hasAnyShownItem && (
+      {selectionToolbar.enabled && !isHidden && hasAnyShownItem && (
         <div
           ref={tooltipRef}
           inert={!isSelectionToolbarVisible}

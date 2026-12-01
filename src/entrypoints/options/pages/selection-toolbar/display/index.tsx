@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { usePatternList } from "@/hooks/use-pattern-list"
 import { selectionToolbarPlacementSchema } from "@/types/config/selection-toolbar"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -22,7 +23,11 @@ import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 import { PatternsTable } from "../../../components/patterns-table"
 
-/** Where the toolbar shows, how it looks there, and the sites it stays off entirely. */
+/**
+ * Whether the toolbar opens on a selection, where it shows, how it looks there, and the sites it
+ * stays hidden on. Hidden, its keys and the context menu still work: simple mode is where the
+ * toolbar is turned off.
+ */
 export function DisplaySection() {
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
   const { disabledSelectionToolbarPatterns } = selectionToolbar
@@ -42,6 +47,19 @@ export function DisplaySection() {
       id="selection-toolbar-display"
       title={i18n.t("options.selectionToolbar.display.title")}
     >
+      <ConfigItem
+        id="selection-toolbar-visible"
+        title={i18n.t("options.selectionToolbar.display.visible.title")}
+        description={i18n.t("options.selectionToolbar.display.visible.description")}
+      >
+        <Switch
+          aria-label={i18n.t("options.selectionToolbar.display.visible.title")}
+          checked={selectionToolbar.visible}
+          onCheckedChange={(visible) => {
+            void setSelectionToolbar({ visible })
+          }}
+        />
+      </ConfigItem>
       <ConfigItem
         id="selection-toolbar-placement"
         title={i18n.t("options.selectionToolbar.display.placement.title")}

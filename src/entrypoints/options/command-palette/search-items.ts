@@ -426,6 +426,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
 
   // Floating Button page
   {
+    sectionId: "floating-button-visible",
+    route: "/floating-button",
+    titleKey: "options.floatingButton.display.visible.title",
+    descriptionKey: "options.floatingButton.display.visible.description",
+    pageKey: "options.floatingButton.title",
+  },
+  {
     sectionId: "floating-button-side",
     route: "/floating-button",
     titleKey: "options.floatingButton.display.side.title",
@@ -470,6 +477,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
     route: "/selection-toolbar",
     titleKey: "options.selectionToolbar.annotation.title",
     descriptionKey: "options.selectionToolbar.annotation.enable.description",
+    pageKey: "options.selectionToolbar.title",
+  },
+  {
+    sectionId: "selection-toolbar-visible",
+    route: "/selection-toolbar",
+    titleKey: "options.selectionToolbar.display.visible.title",
+    descriptionKey: "options.selectionToolbar.display.visible.description",
     pageKey: "options.selectionToolbar.title",
   },
   {

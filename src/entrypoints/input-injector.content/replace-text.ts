@@ -19,5 +19,14 @@ export function replaceText(text: string): boolean {
 function replaceFallback(element: HTMLElement, text: string): boolean {
   element.focus()
   document.execCommand("selectAll")
-  return document.execCommand("insertText", false, text)
+  // One paragraph per line, made the way Enter makes it. Firefox inserts a "\n"
+  // inside insertText as a raw line feed, which ProseMirror (ChatGPT) reads back
+  // as a space; Chrome already splits insertText into paragraphs like this.
+  return text
+    .split(/\r\n|\r|\n/)
+    .every(
+      (line, index) =>
+        (index === 0 || document.execCommand("insertParagraph")) &&
+        (line === "" || document.execCommand("insertText", false, line)),
+    )
 }

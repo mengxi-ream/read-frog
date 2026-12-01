@@ -629,6 +629,9 @@ options:
     demoImageAlt: フローティングボタンデモ
     display:
       title: 表示
+      visible:
+        title: "フローティングボタンを表示"
+        description: "ウェブページの端にフローティングボタンを表示します"
       side:
         title: ボタンの位置
         description: フローティングボタンをページのどちら側に固定するかを選択します
@@ -679,6 +682,9 @@ options:
         providerDescription: 保存候補を生成する AI プロバイダー
     display:
       title: 表示
+      visible:
+        title: "ツールバーを表示"
+        description: "テキストを選択したときにツールバーを表示します。オフにしてもショートカットとコンテキストメニューは使えます"
       placement:
         title: 位置
         description: 選択したテキストのどちら側にツールバーを表示するかを選びます。選んだ側に空きがない場合は反対側に表示します
@@ -1725,7 +1731,7 @@ hideMenu:
   untilReload: ページを再読み込みするまで
   onSite: $1 で
   onAllSites: すべてのサイトで
-  restoreHint: "「$1」または「$2」からいつでも再表示できます。"
+  restoreHint: "「$1」からいつでも再表示できます。"
 action:
   copy: コピー
   copied: コピー済み

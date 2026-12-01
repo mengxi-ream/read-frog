@@ -78,6 +78,7 @@ vi.mock("@/utils/atoms/config", async (importOriginal) => {
     ...actual.configAtom.init,
     selectionToolbar: {
       enabled: true,
+      visible: true,
       disabledSelectionToolbarPatterns: [],
       opacity: 100,
       features: {
@@ -311,6 +312,24 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     await store.set(configFieldsAtomMap.selectionToolbar, {
       ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
       disabledSelectionToolbarPatterns: [window.location.hostname],
+    })
+    render(
+      <div>
+        <SelectionToolbar />
+        <div data-testid="test-element">{MOCK_SELECTED_TEXT}</div>
+      </div>,
+    )
+
+    await triggerMouseUpWithSelection(screen.getByTestId("test-element"))
+
+    expect(getOverlayRoot()).toHaveClass("h-0", "w-0")
+    expect(getOverlayRoot()).not.toHaveClass("inset-0")
+  })
+
+  it("keeps the overlay root collapsed when the toolbar is hidden on all sites", async () => {
+    await store.set(configFieldsAtomMap.selectionToolbar, {
+      ...DEFAULT_SELECTION_TOOLBAR_CONFIG,
+      visible: false,
     })
     render(
       <div>

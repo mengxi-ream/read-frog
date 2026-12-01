@@ -29,7 +29,7 @@ afterEach(() => {
   fakeBrowser.reset()
 })
 
-/** The test setup's `t` returns the bare key; this spells out the two places in the hint. */
+/** The test setup's `t` returns the bare key; this spells out the place in the hint. */
 function spellOutRestoreHint() {
   const spy = vi
     .spyOn(i18n, "t")
@@ -67,17 +67,16 @@ async function choose(key: Parameters<typeof i18n.t>[0]) {
 }
 
 describe("selection toolbar close menu", () => {
-  it("names what it hides and both places to turn it back on", async () => {
+  it("names what it hides and where to show it again", async () => {
     spellOutRestoreHint()
     await renderCloseButton()
     await openMenu()
 
     expect(screen.getByText(i18n.t("options.selectionToolbar.closeMenu.title"))).toBeInTheDocument()
     expect(screen.getAllByRole("menuitem")).toHaveLength(3)
-    // On one site: the toolbar's page, which lists the sites. On all sites: simple mode, which
-    // switches it back on, as the toolbar's page is gone while it is off.
+    // Every choice only hides it, and the toolbar's page undoes each: its switch, its sites.
     expect(screen.getByText(/^hideMenu\.restoreHint/)).toHaveTextContent(
-      "hideMenu.restoreHint: popup.options → options.selectionToolbar.title | popup.options → options.simpleMode.title",
+      "hideMenu.restoreHint: popup.options → options.selectionToolbar.title",
     )
     // The site choice carries the host it would add.
     expect(screen.getByRole("menuitem", { name: /hideMenu\.onSite/ })).toHaveAttribute(
@@ -121,11 +120,13 @@ describe("selection toolbar close menu", () => {
     )
   })
 
-  it("turns the toolbar off on all sites", async () => {
+  it("hides the toolbar on all sites and leaves it on", async () => {
     const store = await renderCloseButton()
 
     await choose("hideMenu.onAllSites")
 
-    await waitFor(() => expect(store.get(configFieldsAtomMap.selectionToolbar).enabled).toBe(false))
+    await waitFor(() => expect(store.get(configFieldsAtomMap.selectionToolbar).visible).toBe(false))
+    // Its keys and the context menu stay: only simple mode turns the toolbar off.
+    expect(store.get(configFieldsAtomMap.selectionToolbar).enabled).toBe(true)
   })
 })

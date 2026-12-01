@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { usePatternList } from "@/hooks/use-pattern-list"
 import { floatingButtonSideSchema } from "@/types/config/floating-button"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -16,7 +17,10 @@ import { ConfigItem } from "../../../components/config-item"
 import { ConfigSection } from "../../../components/config-section"
 import { PatternsTable } from "../../../components/patterns-table"
 
-/** Where the button shows up — which edge it docks to, and the sites it stays off entirely. */
+/**
+ * Whether the button shows, which edge it docks to, and the sites it stays hidden on. Simple
+ * mode is where the feature is turned off.
+ */
 export function DisplaySection() {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
   const { disabledFloatingButtonPatterns } = floatingButton
@@ -48,6 +52,19 @@ export function DisplaySection() {
       id="floating-button-display"
       title={i18n.t("options.floatingButton.display.title")}
     >
+      <ConfigItem
+        id="floating-button-visible"
+        title={i18n.t("options.floatingButton.display.visible.title")}
+        description={i18n.t("options.floatingButton.display.visible.description")}
+      >
+        <Switch
+          aria-label={i18n.t("options.floatingButton.display.visible.title")}
+          checked={floatingButton.visible}
+          onCheckedChange={(visible) => {
+            void setFloatingButton({ ...floatingButton, visible })
+          }}
+        />
+      </ConfigItem>
       <ConfigItem
         id="floating-button-side"
         title={i18n.t("options.floatingButton.display.side.title")}
