@@ -22,6 +22,12 @@ import {
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 const FAILURE_TOAST_ID = "pdf-viewer-button-failure"
 const FAILURE_TOAST_TIMEOUT_MS = 10_000
+/**
+ * Once the reader page commits, this page and its timers are gone. A tab still
+ * here this long after the click had its move stopped (Stop or Esc while the
+ * reader loaded), so the button works again.
+ */
+export const OPENING_FALLBACK_MS = 10_000
 
 /**
  * Below the viewer's own toolbar, 16px clear of it: Chrome's is 56px tall,
@@ -92,6 +98,7 @@ export default function PdfViewerButton() {
     if (result.ok) {
       // Stays "Opening…" while the tab moves on.
       openInReader(result.handoffId)
+      setTimeout(() => setIsOpening(false), OPENING_FALLBACK_MS)
       return
     }
     setIsOpening(false)

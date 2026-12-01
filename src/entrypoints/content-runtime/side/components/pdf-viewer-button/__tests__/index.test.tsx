@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
-import PdfViewerButton from ".."
+import PdfViewerButton, { OPENING_FALLBACK_MS } from ".."
 import { handOffThisPdf, openInReader } from "../hand-off"
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -54,6 +54,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   Reflect.deleteProperty(document, "contentType")
   vi.restoreAllMocks()
   vi.mocked(handOffThisPdf).mockReset()
@@ -101,6 +102,27 @@ describe("PdfViewerButton", () => {
 
     await act(async () => finish({ ok: true, handoffId: "handoff-1" }))
     expect(openInReader).toHaveBeenCalledWith("handoff-1")
+  })
+
+  it("works again when the tab never got to the reader", async () => {
+    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: true, handoffId: "handoff-1" })
+    renderButton()
+    vi.useFakeTimers({ toFake: ["setTimeout"] })
+
+    await act(async () => fireEvent.click(openButton()))
+    expect(openInReader).toHaveBeenCalledWith("handoff-1")
+
+    // The user stopped the move to the reader, so this page is still here.
+    await act(async () => vi.advanceTimersByTime(OPENING_FALLBACK_MS - 1))
+    expect(screen.getByRole("button", { name: "pdfViewerButton.opening" })).toBeInTheDocument()
+    await act(async () => vi.advanceTimersByTime(1))
+    expect(openButton()).not.toHaveAttribute("aria-busy", "true")
+    expect(screen.getByRole("button", { name: "pdfViewerButton.hide" })).toBeInTheDocument()
+
+    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: true, handoffId: "handoff-2" })
+    await act(async () => fireEvent.click(openButton()))
+    expect(handOffThisPdf).toHaveBeenCalledTimes(2)
+    expect(openInReader).toHaveBeenLastCalledWith("handoff-2")
   })
 
   it("keeps the user on the PDF with a way to open it by hand when it can't be handed off", async () => {
