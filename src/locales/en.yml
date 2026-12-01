@@ -112,9 +112,22 @@ options:
     features: Features
     translation: Translation
     product: Product
+  pdf:
+    title: "PDF"
+    pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
+    demoImageAlt: 'The browser''s own PDF viewer, with the "Open in Read Frog" button at its top right'
+    open: "Open"
+    translate:
+      title: "Translate PDF"
+      description: "Translate a whole PDF with formulas, tables and images kept in place, then read it side by side online."
+    read:
+      title: "Read PDF"
+      description: "Open a PDF from your computer in Read Frog's PDF reader, where selecting text translates it. The PDF stays in your browser and is never uploaded."
+      viewerButton:
+        title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
+        description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
   tools:
     translationHub: Translation Hub
-    pdfTranslation: PDF translation
   product:
     roadmap: Roadmap
   helpAndCommunity:
@@ -1874,6 +1887,13 @@ speak:
   noTextSelected: No text selected
   openaiNotConfigured: OpenAI provider is not configured or enabled
   openaiApiKeyNotConfigured: OpenAI API key is not configured
+pdfViewerButton:
+  open: "Open in Read Frog"
+  opening: "Opening…"
+  hide: "Hide on this page"
+  openReader: "Open the PDF reader"
+  failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
+  tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
 hideMenu:
   untilReload: Until I reload this page
   onSite: On $1

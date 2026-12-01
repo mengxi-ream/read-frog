@@ -112,9 +112,22 @@ options:
     features: Функции
     translation: Перевод
     product: Продукт
+  pdf:
+    title: "PDF"
+    pageDescription: "Переводите PDF или читайте их с инструментами Read Frog на сайте Read Frog."
+    demoImageAlt: "Встроенный PDF-просмотрщик браузера с кнопкой «Открыть в Read Frog» справа вверху"
+    open: "Открыть"
+    translate:
+      title: "Перевести PDF"
+      description: "PDF переводится целиком, формулы, таблицы и изображения остаются на месте; читайте онлайн рядом с оригиналом."
+    read:
+      title: "Читать PDF"
+      description: "Откройте PDF с компьютера в PDF-читалке Read Frog: выделенный текст переводится. PDF остаётся в браузере и никуда не загружается."
+      viewerButton:
+        title: "Показывать «Открыть в Read Frog» во встроенном PDF-просмотрщике браузера"
+        description: "Расширение не работает во встроенном PDF-просмотрщике браузера. Эта кнопка открывает тот же PDF в PDF-читалке Read Frog."
   tools:
     translationHub: Центр переводов
-    pdfTranslation: Перевод PDF
   product:
     roadmap: Дорожная карта
   helpAndCommunity:
@@ -1727,6 +1740,13 @@ speak:
   noTextSelected: Текст не выделен
   openaiNotConfigured: Провайдер OpenAI не настроен или не включён
   openaiApiKeyNotConfigured: API-ключ OpenAI не настроен
+pdfViewerButton:
+  open: "Открыть в Read Frog"
+  opening: "Открываем…"
+  hide: "Скрыть на этой странице"
+  openReader: "Открыть PDF-читалку"
+  failed: "Здесь этот PDF прочитать не удалось. Скачайте его и откройте в PDF-читалке."
+  tooLarge: "Этот PDF больше 100 МБ. Скачайте его и откройте в PDF-читалке."
 hideMenu:
   untilReload: До перезагрузки страницы
   onSite: На $1

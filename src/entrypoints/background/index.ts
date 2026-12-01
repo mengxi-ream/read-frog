@@ -38,6 +38,7 @@ import { initMockData } from "./mock-data"
 import { newUserGuide } from "./new-user-guide"
 import { setupNotebasePendingSaveProcessor } from "./notebase-pending-save"
 import { setupPageTranslationHandlers } from "./page-translation"
+import { setupPdfReaderHandoff } from "./pdf-reader-handoff"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
 import { setupSidePanelMessageHandler } from "./side-panel"
@@ -177,6 +178,7 @@ export default defineBackground({
     // Setup on-demand iframe injection after page translation is enabled.
     setupIframeInjection()
     setupSelectionToolbarHiddenUntilReload()
+    setupPdfReaderHandoff()
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The

@@ -112,9 +112,22 @@ options:
     features: Funciones
     translation: Traducción
     product: Producto
+  pdf:
+    title: "PDF"
+    pageDescription: "Traduce PDF, o léelos con las herramientas de Read Frog, en el sitio web de Read Frog."
+    demoImageAlt: "El visor de PDF del navegador, con el botón «Abrir en Read Frog» arriba a la derecha"
+    open: "Abrir"
+    translate:
+      title: "Traducir PDF"
+      description: "Traduce un PDF entero con las fórmulas, tablas e imágenes en su sitio, y léelo en línea junto al original."
+    read:
+      title: "Leer PDF"
+      description: "Abre un PDF de tu ordenador en el lector de PDF de Read Frog, donde al seleccionar texto se traduce. El PDF se queda en tu navegador y nunca se sube."
+      viewerButton:
+        title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
+        description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
   tools:
     translationHub: Centro de traducción
-    pdfTranslation: Traducción de PDF
   product:
     roadmap: Hoja de ruta
   helpAndCommunity:
@@ -1732,6 +1745,13 @@ speak:
   noTextSelected: No hay texto seleccionado
   openaiNotConfigured: El proveedor OpenAI no está configurado o activado
   openaiApiKeyNotConfigured: La clave API de OpenAI no está configurada
+pdfViewerButton:
+  open: "Abrir en Read Frog"
+  opening: "Abriendo…"
+  hide: "Ocultar en esta página"
+  openReader: "Abrir el lector de PDF"
+  failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
+  tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
 hideMenu:
   untilReload: Hasta que recargue la página
   onSite: En $1

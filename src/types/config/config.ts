@@ -149,6 +149,16 @@ const difficultWordsSchema = z
   })
   .default(() => ({ enabled: true, lookupActionId: BUILT_IN_DICTIONARY_ACTION_ID }))
 
+// PDFs. `.default()` lets a config stored before v136 parse in UI contexts that
+// load ahead of the background migration.
+const pdfSchema = z
+  .object({
+    // Whether the browser's own PDF viewer shows the "Open in Read Frog" button,
+    // which hands the PDF to the website's PDF reader.
+    viewerButton: z.boolean(),
+  })
+  .default({ viewerButton: true })
+
 // side content schema
 const sideContentSchema = z.object({
   width: z.number().min(MIN_SIDE_CONTENT_WIDTH),
@@ -261,6 +271,7 @@ export const configSchema = z
     glossary: glossaryConfigSchema,
     builtInAi: builtInAiConfigSchema,
     difficultWords: difficultWordsSchema,
+    pdf: pdfSchema,
   })
   .superRefine((data, ctx) => {
     for (const featureKey of FEATURE_KEYS) {

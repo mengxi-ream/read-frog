@@ -112,9 +112,22 @@ options:
     features: 機能
     translation: 翻訳
     product: 製品
+  pdf:
+    title: "PDF"
+    pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
+    demoImageAlt: "ブラウザ内蔵の PDF ビューアー。右上に「Read Frog で開く」ボタンがあります"
+    open: "開く"
+    translate:
+      title: "PDF を翻訳"
+      description: "数式・表・画像をそのままに PDF 全体を翻訳し、オンラインで原文と並べて読めます。"
+    read:
+      title: "PDF を読む"
+      description: "パソコンの PDF を Read Frog の PDF リーダーで開くと、テキストを選択して翻訳できます。PDF はブラウザ内にだけ保存され、アップロードされません。"
+      viewerButton:
+        title: "ブラウザ内蔵の PDF ビューアーに「Read Frog で開く」ボタンを表示"
+        description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   tools:
     translationHub: 翻訳ハブ
-    pdfTranslation: PDF 翻訳
   product:
     roadmap: ロードマップ
   helpAndCommunity:
@@ -1727,6 +1740,13 @@ speak:
   noTextSelected: テキストが選択されていません
   openaiNotConfigured: OpenAIプロバイダーが設定されていないか有効になっていません
   openaiApiKeyNotConfigured: OpenAI APIキーが設定されていません
+pdfViewerButton:
+  open: "Read Frog で開く"
+  opening: "開いています…"
+  hide: "このページで非表示"
+  openReader: "PDF リーダーを開く"
+  failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
+  tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
 hideMenu:
   untilReload: ページを再読み込みするまで
   onSite: $1 で

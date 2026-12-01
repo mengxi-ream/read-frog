@@ -39,6 +39,7 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
+import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
 import { defineExtensionMessaging } from "@webext-core/messaging"
@@ -271,6 +272,21 @@ interface ProtocolMap {
   // "signed out" entry cached while the permission was missing would outlive
   // the grant. Awaiting it before refetching keeps the two ordered.
   invalidateAuthCache: () => Promise<void>
+  // PDF handoff from the browser's own PDF viewer to the website's reader
+  // (background/pdf-reader-handoff.ts). Bytes travel as base64 chunks: Chrome
+  // messages are JSON only. The PDF's tab uploads it...
+  beginPdfReaderHandoff: (data: { fileName: string; size: number }) => { handoffId: string }
+  appendPdfReaderHandoff: (data: { handoffId: string; base64: string }) => void
+  finishPdfReaderHandoff: (data: { handoffId: string }) => void
+  // ...or, for a local file, has the background read it.
+  handOffLocalPdf: () => Promise<
+    { ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }
+  >
+  // The reader's page, in that same tab, collects it once.
+  claimPdfReaderHandoff: (data: {
+    handoffId: string
+  }) => { ok: true; fileName: string; size: number } | { ok: false }
+  readPdfReaderHandoff: (data: { handoffId: string; offset: number }) => { base64: string }
   // edge tts
   edgeTtsSynthesize: (data: EdgeTTSSynthesizeRequest) => Promise<EdgeTTSSynthesizeWireResponse>
   edgeTtsListVoices: () => Promise<EdgeTTSVoice[]>

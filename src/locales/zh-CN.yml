@@ -112,9 +112,22 @@ options:
     features: 功能
     translation: 翻译
     product: 产品
+  pdf:
+    title: "PDF"
+    pageDescription: "在陪读蛙网站上翻译 PDF，或用陪读蛙的工具阅读 PDF。"
+    demoImageAlt: "浏览器自带的 PDF 阅读器，右上角有「在陪读蛙打开」按钮"
+    open: "打开"
+    translate:
+      title: "翻译 PDF"
+      description: "整份翻译，公式、表格和图片留在原位，在线左右对照阅读。"
+    read:
+      title: "阅读 PDF"
+      description: "在陪读蛙 PDF 阅读器里打开电脑上的 PDF，选中文字就能翻译。PDF 只保存在你的浏览器里，不会上传。"
+      viewerButton:
+        title: "在浏览器自带的 PDF 阅读器里显示「在陪读蛙打开」按钮"
+        description: "扩展无法在浏览器自带的 PDF 阅读器里工作。点这个按钮，会在陪读蛙 PDF 阅读器里打开同一份 PDF。"
   tools:
     translationHub: 翻译中心
-    pdfTranslation: PDF 翻译
   product:
     roadmap: 路线图
   helpAndCommunity:
@@ -1737,6 +1750,13 @@ speak:
   noTextSelected: 未选择文本
   openaiNotConfigured: OpenAI 提供商未配置或未启用
   openaiApiKeyNotConfigured: OpenAI API Key 未配置
+pdfViewerButton:
+  open: "在陪读蛙打开"
+  opening: "正在打开…"
+  hide: "在此页隐藏"
+  openReader: "打开 PDF 阅读器"
+  failed: "无法在这里读取这个 PDF。请先下载，再到 PDF 阅读器里打开。"
+  tooLarge: "这个 PDF 超过 100 MB。请先下载，再到 PDF 阅读器里打开。"
 hideMenu:
   untilReload: 直到刷新页面
   onSite: 在 $1 上

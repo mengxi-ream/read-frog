@@ -112,9 +112,22 @@ options:
     features: Tính năng
     translation: Dịch
     product: Sản phẩm
+  pdf:
+    title: "PDF"
+    pageDescription: "Dịch PDF, hoặc đọc PDF bằng các công cụ của Read Frog, trên trang web Read Frog."
+    demoImageAlt: 'Trình xem PDF có sẵn của trình duyệt, với nút "Mở trong Read Frog" ở góc trên bên phải'
+    open: "Mở"
+    translate:
+      title: "Dịch PDF"
+      description: "Dịch toàn bộ PDF, giữ nguyên công thức, bảng và hình ảnh, rồi đọc song song với bản gốc ngay trên web."
+    read:
+      title: "Đọc PDF"
+      description: "Mở PDF trên máy tính trong trình đọc PDF của Read Frog, chọn văn bản là được dịch. PDF chỉ lưu trong trình duyệt của bạn và không bao giờ được tải lên."
+      viewerButton:
+        title: 'Hiện nút "Mở trong Read Frog" trong trình xem PDF của trình duyệt'
+        description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
   tools:
     translationHub: Trung tâm Dịch thuật
-    pdfTranslation: Dịch PDF
   product:
     roadmap: Lộ trình
   helpAndCommunity:
@@ -1727,6 +1740,13 @@ speak:
   noTextSelected: Không có văn bản nào được chọn
   openaiNotConfigured: Nhà cung cấp OpenAI chưa được cấu hình hoặc chưa được bật
   openaiApiKeyNotConfigured: API key OpenAI chưa được cấu hình
+pdfViewerButton:
+  open: "Mở trong Read Frog"
+  opening: "Đang mở…"
+  hide: "Ẩn trên trang này"
+  openReader: "Mở trình đọc PDF"
+  failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
+  tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
 hideMenu:
   untilReload: Cho đến khi tải lại trang
   onSite: Trên $1

@@ -112,9 +112,22 @@ options:
     features: 功能
     translation: 翻譯
     product: 產品
+  pdf:
+    title: "PDF"
+    pageDescription: "在陪讀蛙網站上翻譯 PDF，或用陪讀蛙的工具閱讀 PDF。"
+    demoImageAlt: "瀏覽器內建的 PDF 閱讀器，右上角有「在陪讀蛙開啟」按鈕"
+    open: "開啟"
+    translate:
+      title: "翻譯 PDF"
+      description: "整份翻譯，公式、表格和圖片留在原位，線上左右對照閱讀。"
+    read:
+      title: "閱讀 PDF"
+      description: "在陪讀蛙 PDF 閱讀器裡開啟電腦上的 PDF，選取文字就能翻譯。PDF 只保存在你的瀏覽器裡，不會上傳。"
+      viewerButton:
+        title: "在瀏覽器內建的 PDF 閱讀器裡顯示「在陪讀蛙開啟」按鈕"
+        description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
   tools:
     translationHub: 翻譯中心
-    pdfTranslation: PDF 翻譯
   product:
     roadmap: 產品路線圖
   helpAndCommunity:
@@ -1737,6 +1750,13 @@ speak:
   noTextSelected: 未選取文字
   openaiNotConfigured: 尚未設定或啟用 OpenAI 提供者
   openaiApiKeyNotConfigured: 尚未設定 OpenAI API 金鑰
+pdfViewerButton:
+  open: "在陪讀蛙開啟"
+  opening: "正在開啟…"
+  hide: "在此頁隱藏"
+  openReader: "開啟 PDF 閱讀器"
+  failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
+  tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
 hideMenu:
   untilReload: 直到重新整理頁面
   onSite: 在 $1 上
