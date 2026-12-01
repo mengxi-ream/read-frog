@@ -9,6 +9,7 @@ import Glossary from "./tables/glossary"
 import GlossarySyncSnapshot from "./tables/glossary-sync-snapshot"
 import GlossaryTerm from "./tables/glossary-term"
 import LogRecordEntry from "./tables/log-record"
+import PdfReaderHandoff from "./tables/pdf-reader-handoff"
 import TranslationCache from "./tables/translation-cache"
 import { moveGlossaryTermsToTags } from "./upgrades/v7-glossary-term-tags"
 
@@ -28,6 +29,8 @@ export default class AppDB extends Dexie {
   glossarySyncSnapshot!: EntityTable<GlossarySyncSnapshot, "id">
 
   logRecord!: EntityTable<LogRecordEntry, "id">
+
+  pdfReaderHandoff!: EntityTable<PdfReaderHandoff, "id">
 
   constructor() {
     super(`${upperCamelCase(APP_NAME)}DB`)
@@ -233,6 +236,44 @@ export default class AppDB extends Dexie {
       logRecord: `
         ++id`,
     })
+    // v9 adds the PDFs handed from the browser's own PDF viewer to the website's
+    // reader (entrypoints/background/pdf-reader-handoff.ts). Expired ones are
+    // found by `createdAt`.
+    this.version(9).stores({
+      translationCache: `
+        key,
+        translation,
+        createdAt`,
+      batchRequestRecord: `
+        key,
+        createdAt,
+        originalRequestCount,
+        provider,
+        model`,
+      articleSummaryCache: `
+        key,
+        createdAt`,
+      aiSegmentationCache: `
+        key,
+        createdAt`,
+      glossary: `
+        id,
+        enabled,
+        createdAt`,
+      glossaryTerm: `
+        id,
+        glossaryId,
+        &[glossaryId+targetLang+matchKey],
+        enabled,
+        updatedAt`,
+      glossarySyncSnapshot: `
+        id`,
+      logRecord: `
+        ++id`,
+      pdfReaderHandoff: `
+        id,
+        createdAt`,
+    })
     this.translationCache.mapToClass(TranslationCache)
     this.batchRequestRecord.mapToClass(BatchRequestRecord)
     this.articleSummaryCache.mapToClass(ArticleSummaryCache)
@@ -241,5 +282,6 @@ export default class AppDB extends Dexie {
     this.glossaryTerm.mapToClass(GlossaryTerm)
     this.glossarySyncSnapshot.mapToClass(GlossarySyncSnapshot)
     this.logRecord.mapToClass(LogRecordEntry)
+    this.pdfReaderHandoff.mapToClass(PdfReaderHandoff)
   }
 }

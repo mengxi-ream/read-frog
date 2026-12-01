@@ -23,6 +23,7 @@ export const ROUTE_DEFS = [
   { path: "/selection-toolbar", feature: "selectionToolbar" },
   { path: "/context-menu", feature: "contextMenu" },
   { path: "/input-translation", feature: "inputTranslation" },
+  { path: "/pdf" },
   { path: "/tts" },
   { path: "/difficult-words" },
   // Advanced is a sidebar GROUP with no page of its own; this path only exists

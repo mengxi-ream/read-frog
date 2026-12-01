@@ -22,8 +22,9 @@ export interface SearchItem {
   /**
    * Found only while its section is shown. difficultWords: while the feature is open to the
    * account (in testing, its page is hidden too). sidePanel: in browsers with a side panel.
+   * pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel"
+  gate?: "difficultWords" | "sidePanel" | "pdfViewerButton"
 }
 
 type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pageKey"> & {
@@ -422,6 +423,30 @@ export const SEARCH_ITEMS: SearchItem[] = [
     titleKey: "options.siteRules.builtIn.title",
     descriptionKey: "options.siteRules.builtIn.description",
     pageKey: "options.translation.title",
+  },
+
+  // PDF page
+  {
+    sectionId: "pdf-translate",
+    route: "/pdf",
+    titleKey: "options.pdf.translate.title",
+    descriptionKey: "options.pdf.translate.description",
+    pageKey: "options.pdf.title",
+  },
+  {
+    sectionId: "pdf-read",
+    route: "/pdf",
+    titleKey: "options.pdf.read.title",
+    descriptionKey: "options.pdf.read.description",
+    pageKey: "options.pdf.title",
+  },
+  {
+    sectionId: "pdf-viewer-button",
+    route: "/pdf",
+    gate: "pdfViewerButton",
+    titleKey: "options.pdf.read.viewerButton.title",
+    descriptionKey: "options.pdf.read.viewerButton.description",
+    pageKey: "options.pdf.title",
   },
 
   // Floating Button page

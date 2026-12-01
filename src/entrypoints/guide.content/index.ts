@@ -2,6 +2,7 @@ import type { Config } from "@/types/config/config"
 import { kebabCase } from "case-anything"
 import { defineContentScript, storage } from "#imports"
 import { env } from "@/env"
+import { base64ToBytes } from "@/utils/base64"
 import { getLocalConfig } from "@/utils/config/storage"
 import { APP_NAME, EXTENSION_VERSION } from "@/utils/constants/app"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
@@ -17,6 +18,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { setupContentScriptLogging } from "@/utils/logging/setup"
 import { onMessage, sendMessage } from "@/utils/message"
 import { createExtensionStatusResponse } from "./extension-status"
+import { answerPdfReaderHandoffRequest, parsePdfReaderHandoffRequest } from "./pdf-reader-handoff"
 
 const log = createLogger("guide.content")
 
@@ -39,6 +41,21 @@ export default defineContentScript({
       const extensionStatusResponse = createExtensionStatusResponse(e, window, EXTENSION_VERSION)
       if (extensionStatusResponse) {
         window.postMessage(extensionStatusResponse, window.location.origin)
+        return
+      }
+
+      // The PDF reader asking for the PDF its tab brought from the browser's own viewer.
+      const pdfHandoffRequest = parsePdfReaderHandoffRequest(e, window)
+      if (pdfHandoffRequest) {
+        const { message, transfer } = await answerPdfReaderHandoffRequest(pdfHandoffRequest, {
+          claim: (handoffId) => sendMessage("claimPdfReaderHandoff", { handoffId }),
+          read: async (handoffId, offset) =>
+            base64ToBytes(
+              (await sendMessage("readPdfReaderHandoff", { handoffId, offset })).base64,
+            ),
+        })
+        log.info("Answered a PDF reader handoff", { type: message.type })
+        window.postMessage(message, window.location.origin, transfer)
         return
       }
 

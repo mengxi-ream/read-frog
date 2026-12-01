@@ -22,7 +22,6 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/base-ui/sidebar"
-import { env } from "@/env"
 import { configAtom } from "@/utils/atoms/config"
 import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { isFeatureOn, isShown } from "@/utils/features"
@@ -123,24 +122,24 @@ export function FeaturesNav() {
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   )}
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton
-                      render={
-                        <a
-                          href={`${env.WXT_WEBSITE_URL}/pdf-translation`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                      }
-                    >
-                      <span className="truncate">{i18n.t("options.tools.pdfTranslation")}</span>
-                      <NewBadge size="sm" className="ml-auto" />
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
                 </SidebarMenuSub>
               </CollapsibleContent>
             </SidebarMenuItem>
           </CollapsibleNavGroup>
+
+          {/* Translating and reading PDFs, both on the website, so it sits apart from the
+              translation group. */}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<Link to="/pdf" />}
+              isActive={pathname === "/pdf"}
+              tooltip={i18n.t("options.pdf.title")}
+            >
+              <Icon icon="tabler:file-type-pdf" />
+              <span>{i18n.t("options.pdf.title")}</span>
+              <NewBadge size="sm" className="ml-auto" />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
 
           {isDifficultWordsOpen && (
             <SidebarMenuItem>

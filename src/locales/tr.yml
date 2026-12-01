@@ -112,9 +112,22 @@ options:
     features: Özellikler
     translation: Çeviri
     product: Ürün
+  pdf:
+    title: "PDF"
+    pageDescription: "PDF'leri Read Frog web sitesinde çevirin ya da Read Frog araçlarıyla okuyun."
+    demoImageAlt: 'Tarayıcının kendi PDF görüntüleyicisi, sağ üstte "Read Frog''da aç" düğmesiyle'
+    open: "Aç"
+    translate:
+      title: "PDF çevir"
+      description: "Formülleri, tabloları ve görselleri yerinde tutarak PDF'nin tamamını çevirin, ardından çevrimiçi olarak orijinalle yan yana okuyun."
+    read:
+      title: "PDF oku"
+      description: "Bilgisayarınızdaki bir PDF'yi Read Frog PDF okuyucuda açın; seçtiğiniz metin çevrilir. PDF tarayıcınızda kalır, hiçbir yere yüklenmez."
+      viewerButton:
+        title: 'Tarayıcının PDF görüntüleyicisinde "Read Frog''da aç" düğmesini göster'
+        description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
   tools:
     translationHub: Çeviri Merkezi
-    pdfTranslation: PDF çevirisi
   product:
     roadmap: Yol Haritası
   helpAndCommunity:
@@ -1727,6 +1740,14 @@ speak:
   noTextSelected: Metin seçilmedi
   openaiNotConfigured: OpenAI sağlayıcısı yapılandırılmadı veya etkinleştirilmedi
   openaiApiKeyNotConfigured: OpenAI API anahtarı yapılandırılmadı
+pdfViewerButton:
+  open: "Read Frog'da aç"
+  opening: "Açılıyor…"
+  hide: "Bu sayfada gizle"
+  openReader: "PDF okuyucuyu aç"
+  readerHint: "Read Frog PDF okuyucuda metin seçerek çevirebilir, Sözlük'te arayabilir, Cümle Analizi yapabilir ya da sesli okutabilirsiniz."
+  failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
+  tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
 hideMenu:
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde

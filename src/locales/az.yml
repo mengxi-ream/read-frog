@@ -112,9 +112,22 @@ options:
     features: Funksiyalar
     translation: Tərcümə
     product: Məhsul
+  pdf:
+    title: "PDF"
+    pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
+    demoImageAlt: 'Brauzerin öz PDF baxıcısı, sağ yuxarıda "Read Frog-da aç" düyməsi ilə'
+    open: "Aç"
+    translate:
+      title: "PDF tərcümə et"
+      description: "Düsturları, cədvəlləri və şəkilləri yerində saxlayaraq bütöv PDF-i tərcümə edin, sonra onlayn olaraq orijinalla yanaşı oxuyun."
+    read:
+      title: "PDF oxu"
+      description: "Kompüterinizdəki PDF-i Read Frog PDF oxuyucusunda açın; seçdiyiniz mətn tərcümə olunur. PDF brauzerinizdə qalır və heç vaxt yüklənmir."
+      viewerButton:
+        title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
+        description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
   tools:
     translationHub: Tərcümə mərkəzi
-    pdfTranslation: PDF tərcüməsi
   product:
     roadmap: İnkişaf planı
   helpAndCommunity:
@@ -1732,6 +1745,14 @@ speak:
   noTextSelected: Mətn seçilməyib
   openaiNotConfigured: OpenAI provayderi tənzimlənməyib və ya aktiv deyil
   openaiApiKeyNotConfigured: OpenAI API açarı təyin edilməyib
+pdfViewerButton:
+  open: "Read Frog-da aç"
+  opening: "Açılır…"
+  hide: "Bu səhifədə gizlət"
+  openReader: "PDF oxuyucunu aç"
+  readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
+  failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
+  tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
 hideMenu:
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında
