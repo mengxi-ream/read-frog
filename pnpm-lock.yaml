@@ -312,11 +312,11 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.38.0
-        version: 0.38.0(@opentelemetry/api@1.9.1)
+        specifier: 0.38.1
+        version: 0.38.1(@opentelemetry/api@1.9.1)
       '@read-frog/definitions':
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.22.1
+        version: 0.22.1
       '@read-frog/layout-engine':
         specifier: 0.8.0
         version: 0.8.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.0)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
@@ -2209,11 +2209,11 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.38.0':
-    resolution: {integrity: sha512-8PiLtP3trbalYLiaYrZYsaFbxRqPPiGluHmZ0HjyWQu+4Pk5EURfXJx5hsSsh0v3JGq5vWwXRylr/Dtf47lXzw==}
+  '@read-frog/api-contract@0.38.1':
+    resolution: {integrity: sha512-qf828JWnVdEF/kptka0km5i2eZL+6ecf4dg0m2yjIoTRqr7BHU9yXYVU/3uLRm/3/vkon/zQF2Jd+RqaLjbZWA==}
 
-  '@read-frog/definitions@0.22.0':
-    resolution: {integrity: sha512-6ubFo9PvfwGU2aFEF5eDM8/mRs8t0rwmoP0v+/NhkVsuv3YU/4CYNWB8XmqyUpREKtQBig6pYuzxiUmTeAJQCw==}
+  '@read-frog/definitions@0.22.1':
+    resolution: {integrity: sha512-m8s+wW6pAyqvSsGRRhznSXaygIjNqqo5cHnjf34+FHKsQFA6S9jOwLJt5G/K2LHNUJLBvQFfnje1trS7xndQrg==}
 
   '@read-frog/layout-engine@0.8.0':
     resolution: {integrity: sha512-WHwMTMZyCZvmKqaSSMvcICJyTh29Wi9HvcK1jYOZHG35QBDCETbkjb0zGSgUnVolJoaPpEp87gvkwHcODMrssg==}
@@ -6184,14 +6184,14 @@ packages:
     resolution: {integrity: sha512-tz1LW/5IZpThK8c7ZpdTSH/n56eAj+ThirLieErtKxYC3EKCIiB4sKdRUehAgH+fQmvIKqMfP3gqTLBdLpy9zw==}
     engines: {node: '>=18.13.0'}
 
-  temporal-polyfill@1.0.7:
-    resolution: {integrity: sha512-/qHG5yJUCFRAYrlo/4zgFsV7p+cSnGJjtpd3c3sKB3ayuIln3U0nthfKa9MoMl0nY7NAjrru5/w0BMjcAxg9MA==}
+  temporal-polyfill@1.0.9:
+    resolution: {integrity: sha512-DPZZyb4Q8fwVUtWCN0Ugj4ZEHC0BfNHJxqRkNKpCSC9A0m7KowVRBz6mq8SjVvafMG+f7y8uioOICCNmj+j84Q==}
 
   temporal-spec@1.0.1:
     resolution: {integrity: sha512-wxVoanmDeavXie1vu2JaQ3WIc3JZnWAOYFBsJyATaVsXsycKYUflGsyBmrRSnoCpZJpwPyr38VpgSUlQ8CbFxg==}
 
-  temporal-utils@1.0.4:
-    resolution: {integrity: sha512-4mAcgbWlaxe+gn23gk8g0iHxCVGVOhKzSCfF5HM3lfvH8BdT+/pBmH/R/E4CrIse+koUgs8ThkPzCLnui6Fi8w==}
+  temporal-utils@1.0.5:
+    resolution: {integrity: sha512-8gRTzLbYDO3e4riWZ+wbKQ70Q8A5j8EI7fpSPgni151f/dDg26mPwfin1d/xk0TssDGuPE3hNfUwWsZf9DZi3A==}
 
   thread-stream@4.2.0:
     resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
@@ -8382,17 +8382,17 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.38.0(@opentelemetry/api@1.9.1)':
+  '@read-frog/api-contract@0.38.1(@opentelemetry/api@1.9.1)':
     dependencies:
       '@orpc/contract': 1.16.6(@opentelemetry/api@1.9.1)
-      '@read-frog/definitions': 0.22.0
+      '@read-frog/definitions': 0.22.1
       zod: 4.6.7
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@read-frog/definitions@0.22.0':
+  '@read-frog/definitions@0.22.1':
     dependencies:
-      temporal-polyfill: 1.0.7
+      temporal-polyfill: 1.0.9
       zod: 4.6.7
 
   '@read-frog/layout-engine@0.8.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.0)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)':
@@ -12314,14 +12314,14 @@ snapshots:
 
   temml@0.14.0: {}
 
-  temporal-polyfill@1.0.7:
+  temporal-polyfill@1.0.9:
     dependencies:
       temporal-spec: 1.0.1
-      temporal-utils: 1.0.4
+      temporal-utils: 1.0.5
 
   temporal-spec@1.0.1: {}
 
-  temporal-utils@1.0.4: {}
+  temporal-utils@1.0.5: {}
 
   thread-stream@4.2.0:
     dependencies:
