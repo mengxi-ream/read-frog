@@ -479,7 +479,8 @@ export function SelectionToolbar() {
         if (selectionSnapshot) {
           if (annotateInMode(selectionSnapshot)) return
           preserveSelectionStateRef.current = false
-          // Enter a native modal's top layer before React measures or shows the toolbar.
+          // Enter a native modal's top layer (a modal dialog, or the element in
+          // fullscreen) before React measures or shows the toolbar.
           placeHostForSelection(selectionSnapshot.ranges)
           setSelectionState({
             selection: selectionSnapshot,

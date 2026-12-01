@@ -23,23 +23,35 @@ function createRange(
   }
 }
 
-function createActiveDialog() {
-  const dialog = document.createElement("dialog")
+// jsdom matches neither a modal dialog nor an element in fullscreen as `:modal`.
+function mockModal(element: HTMLElement) {
   let active = true
-  const matches = dialog.matches.bind(dialog)
+  const matches = element.matches.bind(element)
 
-  dialog.open = true
-  document.body.append(dialog)
-  vi.spyOn(dialog, "matches").mockImplementation((selector) =>
+  vi.spyOn(element, "matches").mockImplementation((selector) =>
     selector === ":modal" ? active : matches(selector),
   )
 
   return {
-    dialog,
     setActive: (value: boolean) => {
       active = value
     },
   }
+}
+
+function createActiveDialog() {
+  const dialog = document.createElement("dialog")
+  dialog.open = true
+  document.body.append(dialog)
+
+  return { dialog, ...mockModal(dialog) }
+}
+
+function createFullscreenElement() {
+  const element = document.createElement("div")
+  document.body.append(element)
+
+  return { element, ...mockModal(element) }
 }
 
 describe("modal dialog host placement", () => {
@@ -143,6 +155,26 @@ describe("modal dialog host placement", () => {
     expect(findSelectionModalDialog([createRange(modalText)])).toBeNull()
   })
 
+  it("finds the element in fullscreen that holds the selection", () => {
+    const { element } = createFullscreenElement()
+    const selectedText = document.createTextNode("Selected in fullscreen")
+    element.append(selectedText)
+
+    expect(findSelectionModalDialog([createRange(selectedText)])).toBe(element)
+  })
+
+  it("leaves the host in body when the whole page is in fullscreen", () => {
+    mockModal(document.documentElement)
+    const pageText = document.createTextNode("Page")
+    document.body.append(pageText)
+    const { dialog } = createActiveDialog()
+    const modalText = document.createTextNode("Modal")
+    dialog.append(modalText)
+
+    expect(findSelectionModalDialog([createRange(pageText)])).toBeNull()
+    expect(findSelectionModalDialog([createRange(modalText)])).toBe(dialog)
+  })
+
   it("creates an out-of-flow, zero-sized, non-translatable slot", () => {
     const slot = createModalDialogHostSlot(document)
 
@@ -229,6 +261,7 @@ describe("modal dialog host placement", () => {
     expect(animationFrameCallbacks.size).toBe(0)
     window.dispatchEvent(new Event("resize"))
     dialog.dispatchEvent(new Event("scroll"))
+    document.dispatchEvent(new Event("fullscreenchange"))
     expect(animationFrameCallbacks.size).toBe(0)
   })
 
@@ -365,6 +398,26 @@ describe("modal dialog host placement", () => {
     dialog.removeAttribute("open")
     await flushMutationSync()
     expect(host.parentNode).toBe(document.body)
+  })
+
+  it("moves the host into the element in fullscreen and back to body when fullscreen ends", () => {
+    const host = document.createElement("read-frog-selection")
+    const marker = document.createElement("div")
+    document.body.append(host, marker)
+    const { element, setActive } = createFullscreenElement()
+    const selectedText = document.createTextNode("Selected")
+    element.append(selectedText)
+    const controller = trackController(host)
+
+    expect(controller.placeForRanges([createRange(selectedText)])).toBe(true)
+    expect(host.parentElement?.parentElement).toBe(element)
+
+    setActive(false)
+    document.dispatchEvent(new Event("fullscreenchange"))
+    flushAnimationFrames()
+
+    expect(host.parentNode).toBe(document.body)
+    expect(host.nextSibling).toBe(marker)
   })
 
   it("falls back to a replacement body when the original body is removed", async () => {
