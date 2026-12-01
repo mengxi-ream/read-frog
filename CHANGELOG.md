@@ -1,5 +1,13 @@
 # @read-frog/extension
 
+## 1.64.1
+
+### Patch Changes
+
+- [#2638](https://github.com/mengxi-ream/read-frog/pull/2638) [`5cf43eb`](https://github.com/mengxi-ream/read-frog/commit/5cf43ebdc6099bec12788beae04008fa9c2e5335) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(notebase): a note saved in Read Frog's PDF reader on readfrog.app now says it came from that PDF, by its file name. It used to link to the reader's own page, which opens the PDF only in the browser that has it
+
+- [#2636](https://github.com/mengxi-ream/read-frog/pull/2636) [`701f43f`](https://github.com/mengxi-ream/read-frog/commit/701f43fe8a9a0b54ecf8d4682b2bd2374d563fdd) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(selection-toolbar): show the selection toolbar when the selected text is in an element in fullscreen, such as the PDF translation preview on readfrog.app. The toolbar opened behind the fullscreen element, so nothing appeared
+
 ## 1.64.0
 
 ### Minor Changes
