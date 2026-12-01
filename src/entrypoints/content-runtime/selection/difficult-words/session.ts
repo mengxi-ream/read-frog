@@ -27,7 +27,7 @@ import { uuidv7 } from "@/utils/difficult-words/uuid"
 import { logInUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { getWebPageNoteOrigin } from "@/utils/note-origin"
+import { getPageNoteOrigin } from "@/utils/note-origin"
 import { orpcClient } from "@/utils/orpc/client"
 import { toLiveRange } from "../utils"
 
@@ -680,7 +680,7 @@ export class DifficultWordsSession {
           ],
         },
         contextSnapshot: { text: this.scanner.paragraphOf(mark), paragraphs: [] },
-        noteOrigin: getWebPageNoteOrigin(),
+        noteOrigin: getPageNoteOrigin(),
       }
       if (this.options.annotate(session)) this.record(mark, "open")
       return
@@ -708,7 +708,7 @@ export class DifficultWordsSession {
       surface: ANALYTICS_SURFACE.DIFFICULT_WORDS,
       sessionKey: this.nextCardKey,
       rerunNonce: 0,
-      noteOrigin: getWebPageNoteOrigin(),
+      noteOrigin: getPageNoteOrigin(),
     })
     const rect = lastLineRect(mark.range)
     this.setView({
