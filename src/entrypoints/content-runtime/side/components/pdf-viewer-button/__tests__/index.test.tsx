@@ -29,6 +29,10 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   },
 }))
 
+vi.mock("../../../main", () => ({
+  shadowWrapper: document.body,
+}))
+
 vi.mock("../hand-off", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hand-off")>()),
   handOffThisPdf: vi.fn<(...args: any[]) => any>(),
@@ -47,6 +51,8 @@ function renderButton(viewerButton = true) {
 }
 
 const openButton = () => screen.getByRole("button", { name: "pdfViewerButton.open" })
+const openHint = () =>
+  document.querySelector<HTMLElement>('[data-slot="tooltip-content"][data-open]')
 
 beforeEach(() => {
   // What Chrome and Edge give the top frame of their PDF viewer.
@@ -80,6 +86,21 @@ describe("PdfViewerButton", () => {
     expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
   })
 
+  it("says what the reader offers below the button, right-aligned, on focus", async () => {
+    renderButton()
+
+    fireEvent.focus(openButton())
+    await waitFor(() => {
+      expect(openHint()).toHaveTextContent("pdfViewerButton.readerHint")
+      expect(openHint()).toHaveAttribute("data-side", "bottom")
+      expect(openHint()).toHaveAttribute("data-align", "end")
+      expect(openHint()).toHaveClass("pointer-events-none")
+    })
+
+    fireEvent.blur(openButton())
+    await waitFor(() => expect(openHint()).toBeNull())
+  })
+
   it("hides until reload from its ×", () => {
     renderButton()
     fireEvent.click(screen.getByRole("button", { name: "pdfViewerButton.hide" }))
@@ -96,9 +117,12 @@ describe("PdfViewerButton", () => {
     expect(busy).toHaveAttribute("aria-busy", "true")
     expect(screen.queryByRole("button", { name: "pdfViewerButton.hide" })).toBeNull()
 
-    // A second click while it is opening does nothing.
+    // A second click while it is opening does nothing, and it shows no hint.
     fireEvent.click(busy)
     expect(handOffThisPdf).toHaveBeenCalledTimes(1)
+    fireEvent.focus(busy)
+    await act(async () => {})
+    expect(openHint()).toBeNull()
 
     await act(async () => finish({ ok: true, handoffId: "handoff-1" }))
     expect(openInReader).toHaveBeenCalledWith("handoff-1")

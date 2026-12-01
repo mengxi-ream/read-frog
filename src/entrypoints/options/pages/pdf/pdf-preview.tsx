@@ -32,7 +32,7 @@ function PaperLines({ widths }: { widths: number[] }) {
 
 /**
  * The browser's own PDF viewer, its dark toolbar over a paper, with the "Open in Read Frog"
- * button below the toolbar at the top right and the pointer on it, so its × shows.
+ * button below the toolbar at the top right and the pointer on it, so its × and its hint show.
  */
 export function PdfPreview() {
   return (
@@ -66,6 +66,10 @@ export function PdfPreview() {
                 <IconX className={PDF_VIEWER_BUTTON_CLOSE_ICON_CLASS_NAME} />
               </span>
               <PreviewPointer className="top-5 left-[46%]" />
+              {/* The hint the button shows on hover, as the Tooltip draws it. */}
+              <span className="absolute top-full right-0 mt-2 w-max max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background">
+                {i18n.t("pdfViewerButton.readerHint")}
+              </span>
             </div>
           </div>
         </PreviewBrowserWindow>

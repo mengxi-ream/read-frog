@@ -1745,6 +1745,7 @@ pdfViewerButton:
   opening: "開いています…"
   hide: "このページで非表示"
   openReader: "PDF リーダーを開く"
+  readerHint: "Read Frog の PDF リーダーでは、テキストを選択すると翻訳、辞書、構文解析、読み上げが使えます。"
   failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
   tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
 hideMenu:

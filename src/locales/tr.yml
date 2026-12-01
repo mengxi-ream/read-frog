@@ -1745,6 +1745,7 @@ pdfViewerButton:
   opening: "Açılıyor…"
   hide: "Bu sayfada gizle"
   openReader: "PDF okuyucuyu aç"
+  readerHint: "Read Frog PDF okuyucuda metin seçerek çevirebilir, Sözlük'te arayabilir, Cümle Analizi yapabilir ya da sesli okutabilirsiniz."
   failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
   tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
 hideMenu:

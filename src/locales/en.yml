@@ -1892,6 +1892,7 @@ pdfViewerButton:
   opening: "Opening…"
   hide: "Hide on this page"
   openReader: "Open the PDF reader"
+  readerHint: "In Read Frog's PDF reader, select text to translate it, look it up in the Dictionary, run Sentence Analysis or read it aloud."
   failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
   tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
 hideMenu:

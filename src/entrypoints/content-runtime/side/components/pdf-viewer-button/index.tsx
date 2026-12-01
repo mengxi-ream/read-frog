@@ -6,11 +6,13 @@ import { useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { env } from "@/env"
 import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { configAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { shadowWrapper } from "../../main"
 import { handOffThisPdf, isBrowserPdfViewer, openInReader } from "./hand-off"
 import {
   PDF_VIEWER_BUTTON_CLASS_NAME,
@@ -108,31 +110,51 @@ export default function PdfViewerButton() {
   return (
     <div
       data-testid="pdf-viewer-button"
-      className="group fixed right-6 z-2147483647 print:hidden"
+      // While it opens, the pointer passes through the button to here, so it
+      // shows no hover or press and keeps the busy cursor.
+      className={cn(
+        "group fixed right-6 z-2147483647 print:hidden",
+        isOpening && "cursor-progress",
+      )}
       style={{ top: getPdfViewerButtonTop(navigator.userAgent) }}
     >
-      <button
-        ref={buttonRef}
-        type="button"
-        aria-busy={isOpening}
-        className={cn(
-          PDF_VIEWER_BUTTON_CLASS_NAME,
-          "cursor-pointer transition-[background-color,box-shadow,translate] duration-150 outline-none",
-          "hover:bg-(--rf-lemon-400) focus-visible:ring-3 focus-visible:ring-(--rf-lemon-600)/50",
-          isOpening
-            ? "cursor-progress"
-            : "active:translate-y-px active:bg-(--rf-lemon-500) active:shadow-(--pdf-button-press)",
-        )}
-        style={PDF_VIEWER_BUTTON_STYLE}
-        onClick={() => void handleClick()}
-      >
-        {isOpening ? (
-          <IconLoader2 aria-hidden className="size-5 animate-spin" strokeWidth={2.2} />
-        ) : (
-          <img src={readFrogLogoUrl} alt="" className="size-5 rounded-full" />
-        )}
-        {i18n.t(isOpening ? "pdfViewerButton.opening" : "pdfViewerButton.open")}
-      </button>
+      {/* What the reader offers, under the button on hover or focus; not while it opens. */}
+      <Tooltip disabled={isOpening}>
+        <TooltipTrigger
+          ref={buttonRef}
+          render={
+            <button
+              type="button"
+              aria-busy={isOpening}
+              className={cn(
+                PDF_VIEWER_BUTTON_CLASS_NAME,
+                isOpening ? "pointer-events-none" : "cursor-pointer",
+              )}
+              style={PDF_VIEWER_BUTTON_STYLE}
+              onClick={() => void handleClick()}
+            />
+          }
+        >
+          {isOpening ? (
+            <IconLoader2 aria-hidden className="size-5 animate-spin" strokeWidth={2.2} />
+          ) : (
+            <img src={readFrogLogoUrl} alt="" className="size-5 rounded-full" />
+          )}
+          {i18n.t(isOpening ? "pdfViewerButton.opening" : "pdfViewerButton.open")}
+        </TooltipTrigger>
+        <TooltipContent
+          container={shadowWrapper ?? document.body}
+          side="bottom"
+          align="end"
+          sideOffset={8}
+          // Sized by its text, up to the tooltip's max width: near the right
+          // edge the positioner would otherwise shrink to the space left of it.
+          className="notranslate pointer-events-none w-max"
+          positionerClassName="pointer-events-none w-max"
+        >
+          {i18n.t("pdfViewerButton.readerHint")}
+        </TooltipContent>
+      </Tooltip>
       {!isOpening && (
         <button
           type="button"

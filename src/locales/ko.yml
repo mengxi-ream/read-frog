@@ -1745,6 +1745,7 @@ pdfViewerButton:
   opening: "여는 중…"
   hide: "이 페이지에서 숨기기"
   openReader: "PDF 리더 열기"
+  readerHint: "Read Frog PDF 리더에서는 텍스트를 선택해 번역, 사전, 문장 구조 분석, 읽기를 사용할 수 있습니다."
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
 hideMenu:

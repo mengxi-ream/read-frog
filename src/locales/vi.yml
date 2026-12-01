@@ -1745,6 +1745,7 @@ pdfViewerButton:
   opening: "Đang mở…"
   hide: "Ẩn trên trang này"
   openReader: "Mở trình đọc PDF"
+  readerHint: "Trong trình đọc PDF của Read Frog, chọn văn bản để dịch, tra Từ điển, Phân tích câu hoặc đọc thành tiếng."
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
   tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
 hideMenu:

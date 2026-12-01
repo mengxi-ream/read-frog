@@ -1750,6 +1750,7 @@ pdfViewerButton:
   opening: "Abriendo…"
   hide: "Ocultar en esta página"
   openReader: "Abrir el lector de PDF"
+  readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
 hideMenu:

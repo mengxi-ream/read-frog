@@ -1755,6 +1755,7 @@ pdfViewerButton:
   opening: "正在打开…"
   hide: "在此页隐藏"
   openReader: "打开 PDF 阅读器"
+  readerHint: "在陪读蛙 PDF 阅读器里，选中文字就能翻译、查词典、做长难句分析、朗读。"
   failed: "无法在这里读取这个 PDF。请先下载，再到 PDF 阅读器里打开。"
   tooLarge: "这个 PDF 超过 100 MB。请先下载，再到 PDF 阅读器里打开。"
 hideMenu:

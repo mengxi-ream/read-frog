@@ -1750,6 +1750,7 @@ pdfViewerButton:
   opening: "Açılır…"
   hide: "Bu səhifədə gizlət"
   openReader: "PDF oxuyucunu aç"
+  readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
 hideMenu:
