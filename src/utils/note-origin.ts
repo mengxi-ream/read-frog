@@ -1,10 +1,17 @@
 import type { EbookBridgeSelectionPayload, NoteOriginInput } from "@read-frog/definitions"
-import { noteOriginInputSchema, toNoteOriginUrl } from "@read-frog/definitions"
+import {
+  noteOriginInputSchema,
+  PDF_READER_TITLE_ATTRIBUTE,
+  toNoteOriginUrl,
+} from "@read-frog/definitions"
+import { env } from "@/env"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 
 interface NoteOriginPage {
   href: string
   title: string
+  /** The open PDF's file name, when the page is Read Frog's PDF reader. */
+  pdfTitle?: string
 }
 
 /**
@@ -13,25 +20,54 @@ interface NoteOriginPage {
  * test without a DOM).
  */
 function readCurrentPage(): NoteOriginPage {
+  const href = globalThis.location?.href ?? ""
+  if (typeof document === "undefined") {
+    return { href, title: "" }
+  }
+
+  const pdfTitle = readPdfReaderTitle()
   return {
-    href: globalThis.location?.href ?? "",
-    title: typeof document === "undefined" ? "" : getSourceDocumentTitle(),
+    href,
+    title: getSourceDocumentTitle(),
+    ...(pdfTitle === null ? {} : { pdfTitle }),
   }
 }
 
-function getPageTitle(page: NoteOriginPage) {
-  const title = page.title.trim()
-  return title ? { title } : {}
+/**
+ * The file name the website's PDF reader sets on the page while a PDF is open.
+ * Read on Read Frog's own site only: any other site could set the attribute.
+ */
+function readPdfReaderTitle(): string | null {
+  if (!env.WXT_OFFICIAL_SITE_ORIGINS.includes(globalThis.location?.origin ?? "")) {
+    return null
+  }
+
+  return (
+    document
+      .querySelector(`[${PDF_READER_TITLE_ATTRIBUTE}]`)
+      ?.getAttribute(PDF_READER_TITLE_ATTRIBUTE) ?? null
+  )
+}
+
+function getTitle(title: string) {
+  const trimmed = title.trim()
+  return trimmed ? { title: trimmed } : {}
 }
 
 /**
  * The page a selection was made on, read when the selection is made: a save can
  * finish later in the background, where `location` is no longer the page.
+ * A PDF open in Read Frog's PDF reader is recorded as that PDF, by its file
+ * name, since the reader's URL opens it only in the browser that keeps it.
  * Null for pages a note cannot link back to (extension pages, file://, about:).
  */
-export function getWebPageNoteOrigin(page = readCurrentPage()): NoteOriginInput | null {
+export function getPageNoteOrigin(page = readCurrentPage()): NoteOriginInput | null {
+  if (page.pdfTitle !== undefined) {
+    return { kind: "pdf", ...getTitle(page.pdfTitle) }
+  }
+
   const url = toNoteOriginUrl(page.href)
-  return url ? { kind: "webpage", url, ...getPageTitle(page) } : null
+  return url ? { kind: "webpage", url, ...getTitle(page.title) } : null
 }
 
 /**
@@ -82,7 +118,7 @@ export function getVideoNoteOrigin(
   return {
     kind: "video",
     url,
-    ...(videoPageUrl ? {} : getPageTitle(page)),
+    ...(videoPageUrl ? {} : getTitle(page.title)),
     ...(isVideoSeconds(seconds) ? { seconds } : {}),
   }
 }

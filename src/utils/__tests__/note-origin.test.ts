@@ -1,22 +1,33 @@
 // @vitest-environment jsdom
+import { PDF_READER_TITLE_ATTRIBUTE } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   clearAppliedDocumentTitleTranslation,
   setAppliedDocumentTitleTranslation,
 } from "@/utils/content/document-title"
-import { getEbookNoteOrigin, getVideoNoteOrigin, getWebPageNoteOrigin } from "../note-origin"
+import { getEbookNoteOrigin, getPageNoteOrigin, getVideoNoteOrigin } from "../note-origin"
+
+const mockOfficialOrigins = vi.hoisted(() => ({ value: [] as string[] }))
+
+vi.mock("@/env", () => ({
+  env: {
+    get WXT_OFFICIAL_SITE_ORIGINS() {
+      return mockOfficialOrigins.value
+    },
+  },
+}))
 
 const EBOOK_ID = "33333333-3333-4333-8333-333333333333"
 
-describe("getWebPageNoteOrigin", () => {
+describe("getPageNoteOrigin", () => {
   it("records an http(s) page with its trimmed title", () => {
     expect(
-      getWebPageNoteOrigin({ href: "https://example.com/a?b=1#c", title: "  An article \n" }),
+      getPageNoteOrigin({ href: "https://example.com/a?b=1#c", title: "  An article \n" }),
     ).toEqual({ kind: "webpage", url: "https://example.com/a?b=1#c", title: "An article" })
   })
 
   it("leaves out an empty title", () => {
-    expect(getWebPageNoteOrigin({ href: "https://example.com/", title: "   " })).toEqual({
+    expect(getPageNoteOrigin({ href: "https://example.com/", title: "   " })).toEqual({
       kind: "webpage",
       url: "https://example.com/",
     })
@@ -24,12 +35,12 @@ describe("getWebPageNoteOrigin", () => {
 
   it("records readfrog.app pages such as the guide like any other page", () => {
     expect(
-      getWebPageNoteOrigin({ href: "https://readfrog.app/guide/step-1", title: "Guide" }),
+      getPageNoteOrigin({ href: "https://readfrog.app/guide/step-1", title: "Guide" }),
     ).toEqual({ kind: "webpage", url: "https://readfrog.app/guide/step-1", title: "Guide" })
   })
 
   it("strips credential query parameters", () => {
-    const origin = getWebPageNoteOrigin({
+    const origin = getPageNoteOrigin({
       href: "https://example.com/doc?token=secret&page=2",
       title: "Doc",
     })
@@ -44,7 +55,7 @@ describe("getWebPageNoteOrigin", () => {
     "about:blank",
     "",
   ])("gives no origin for %s", (href) => {
-    expect(getWebPageNoteOrigin({ href, title: "Page" })).toBeNull()
+    expect(getPageNoteOrigin({ href, title: "Page" })).toBeNull()
   })
 })
 
@@ -133,7 +144,7 @@ describe("in a Firefox content script", () => {
 
   it("records the page, without its credential query parameters", () => {
     expect(
-      getWebPageNoteOrigin({ href: "https://example.com/a?token=secret&page=2", title: "A" }),
+      getPageNoteOrigin({ href: "https://example.com/a?token=secret&page=2", title: "A" }),
     ).toEqual({ kind: "webpage", url: "https://example.com/a?page=2", title: "A" })
   })
 
@@ -157,7 +168,7 @@ describe("the current page's title", () => {
     document.title = "青蛙的生活"
     setAppliedDocumentTitleTranslation("The life of frogs", "青蛙的生活")
 
-    expect(getWebPageNoteOrigin()).toMatchObject({ title: "The life of frogs" })
+    expect(getPageNoteOrigin()).toMatchObject({ title: "The life of frogs" })
     expect(getVideoNoteOrigin()).toMatchObject({ title: "The life of frogs" })
   })
 
@@ -165,6 +176,68 @@ describe("the current page's title", () => {
     setAppliedDocumentTitleTranslation("The life of frogs", "青蛙的生活")
     document.title = "A newer title"
 
-    expect(getWebPageNoteOrigin()).toMatchObject({ title: "A newer title" })
+    expect(getPageNoteOrigin()).toMatchObject({ title: "A newer title" })
+  })
+})
+
+describe("in Read Frog's PDF reader", () => {
+  const PDF_NAME = "Attention Is All You Need.pdf"
+  let reader: HTMLElement
+
+  beforeEach(() => {
+    // jsdom's page stands in for the website's reader page.
+    mockOfficialOrigins.value = [window.location.origin]
+    document.title = "PDF Reader - Read Frog"
+    reader = document.createElement("div")
+    document.body.append(reader)
+  })
+
+  afterEach(() => {
+    reader.remove()
+    document.title = ""
+    mockOfficialOrigins.value = []
+  })
+
+  it("records the open PDF by its trimmed file name", () => {
+    reader.setAttribute(PDF_READER_TITLE_ATTRIBUTE, `  ${PDF_NAME} \n`)
+
+    expect(getPageNoteOrigin()).toEqual({ kind: "pdf", title: PDF_NAME })
+  })
+
+  it("records a PDF without a title when its name is blank", () => {
+    reader.setAttribute(PDF_READER_TITLE_ATTRIBUTE, "   ")
+
+    expect(getPageNoteOrigin()).toEqual({ kind: "pdf" })
+  })
+
+  it("records the page itself while no PDF is open", () => {
+    expect(getPageNoteOrigin()).toEqual({
+      kind: "webpage",
+      url: window.location.href,
+      title: "PDF Reader - Read Frog",
+    })
+  })
+
+  it("ignores the attribute on a site that is not Read Frog's", () => {
+    mockOfficialOrigins.value = ["https://www.readfrog.app"]
+    reader.setAttribute(PDF_READER_TITLE_ATTRIBUTE, PDF_NAME)
+
+    expect(getPageNoteOrigin()).toEqual({
+      kind: "webpage",
+      url: window.location.href,
+      title: "PDF Reader - Read Frog",
+    })
+  })
+
+  it("leaves book and video origins as they were", () => {
+    reader.setAttribute(PDF_READER_TITLE_ATTRIBUTE, PDF_NAME)
+
+    expect(getEbookNoteOrigin({ ebookId: EBOOK_ID })).toEqual({ kind: "ebook", ebookId: EBOOK_ID })
+    expect(getVideoNoteOrigin({ seconds: 4 })).toEqual({
+      kind: "video",
+      url: window.location.href,
+      title: "PDF Reader - Read Frog",
+      seconds: 4,
+    })
   })
 })

@@ -18,7 +18,7 @@ import { classifyResolvedProvider, UNKNOWN_FEATURE_PROVIDER } from "@/utils/anal
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { onMessage } from "@/utils/message"
-import { getWebPageNoteOrigin } from "@/utils/note-origin"
+import { getPageNoteOrigin } from "@/utils/note-origin"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
@@ -174,7 +174,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
                   text: "",
                   paragraphs: [],
                 },
-                noteOrigin: getWebPageNoteOrigin(),
+                noteOrigin: getPageNoteOrigin(),
               }
             : null),
       })

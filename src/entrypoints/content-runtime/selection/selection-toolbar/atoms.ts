@@ -14,7 +14,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
-import { getWebPageNoteOrigin } from "@/utils/note-origin"
+import { getPageNoteOrigin } from "@/utils/note-origin"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { buildContextSnapshot } from "../utils"
 
@@ -58,7 +58,7 @@ export function createSelectionSession(
     createdAt: Date.now(),
     selectionSnapshot: selection,
     contextSnapshot: nextContext,
-    noteOrigin: noteOrigin === undefined ? getWebPageNoteOrigin() : noteOrigin,
+    noteOrigin: noteOrigin === undefined ? getPageNoteOrigin() : noteOrigin,
   }
 }
 
