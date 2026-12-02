@@ -1,5 +1,4 @@
 import type { SubtitlePromptContext } from "@/types/content"
-import { normalizeLanguageConfig } from "@/utils/config/languages"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { cleanText } from "@/utils/content/utils"
 import { db } from "@/utils/db/dexie/db"
@@ -44,7 +43,7 @@ export function setupSubtitlesTranslationHandlers(): void {
     const {
       data: {
         text,
-        langConfig: sentLangConfig,
+        langConfig,
         providerRef,
         scheduleAt,
         hash,
@@ -55,7 +54,6 @@ export function setupSubtitlesTranslationHandlers(): void {
         glossaryRevision,
       },
     } = message
-    const langConfig = normalizeLanguageConfig(sentLangConfig)
 
     if (hash) {
       const cached = await db.translationCache.get(hash)
@@ -114,13 +112,12 @@ export function setupSubtitlesTranslationHandlers(): void {
   })
 
   onMessage("translateSubtitleWithMachine", async (message) => {
-    const { text, langConfig: sentLangConfig, hash } = message.data
+    const { text, langConfig, hash } = message.data
     const cached = await db.translationCache.get(hash)
     if (cached) {
       return cached.translation
     }
 
-    const langConfig = normalizeLanguageConfig(sentLangConfig)
     const result = await machineQueue.enqueue(
       (signal) =>
         executeTranslate(

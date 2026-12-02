@@ -3,7 +3,6 @@ import type TranslationCache from "@/utils/db/dexie/tables/translation-cache"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
 import { browser } from "#imports"
 import { isLLMProviderConfig } from "@/types/config/provider"
-import { normalizeLanguageConfig } from "@/utils/config/languages"
 import { isNoTranslationSentinel } from "@/utils/constants/prompt"
 import { cleanText } from "@/utils/content/utils"
 import { db } from "@/utils/db/dexie/db"
@@ -83,7 +82,7 @@ export function setupPageTranslationHandlers(): void {
     const {
       data: {
         text,
-        langConfig: sentLangConfig,
+        langConfig,
         providerRef,
         scheduleAt,
         hash,
@@ -99,7 +98,6 @@ export function setupPageTranslationHandlers(): void {
         glossaryRevision,
       },
     } = message
-    const langConfig = normalizeLanguageConfig(sentLangConfig)
     const scope = buildTranslationScopeKey(message.sender, sessionId)
 
     const validateHtmlAttributeMarkers =
