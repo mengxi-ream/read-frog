@@ -2,6 +2,7 @@
 import type { VocabEvent, VocabJudgeBlock, VocabJudgeOutput } from "@read-frog/api-contract"
 import type { DifficultWordsScannerHost } from "../scanner"
 import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "../types"
+import { VOCAB_JUDGE_MAX_TEXT_LENGTH } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
@@ -250,6 +251,21 @@ describe("DifficultWordsScanner", () => {
     expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
     expect(scanner.count).toBe(1)
     expect(host.onMarksChange).toHaveBeenCalled()
+  })
+
+  it("cuts a long paragraph to the limit without splitting an emoji", async () => {
+    const before = "a".repeat(VOCAB_JUDGE_MAX_TEXT_LENGTH - 1)
+    document.body.innerHTML = `<p id="a">${before}😀 tail</p>`
+    const host = createHost(judgeHard([]))
+    const started = await startScanner(host)
+    scanner = started.scanner
+
+    started.observer.fire([$("#a")])
+    await flush()
+
+    expect(host.judge.mock.calls[0]![0]).toEqual([
+      { id: "b1", text: before, group: expect.any(String) },
+    ])
   })
 
   it("says so when the page has nothing to read", async () => {

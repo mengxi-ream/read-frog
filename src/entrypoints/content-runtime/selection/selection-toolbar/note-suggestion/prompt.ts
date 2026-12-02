@@ -6,6 +6,7 @@ import {
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { NOTE_SUGGESTION_MAX_NOTES } from "@/utils/note-suggestion/types"
+import { truncateText } from "@/utils/truncate-text"
 
 // Bound page-derived text and user-authored prompts so one suggestion cannot
 // consume an unbounded amount of the user's provider quota. The fixed
@@ -22,7 +23,7 @@ const NOTE_SUGGESTION_MAX_FIELD_DESCRIPTION_CHARS = 300
 
 function truncateForPrompt(text: string, maxChars: number): string {
   const trimmed = text.trim()
-  return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars)}…` : trimmed
+  return trimmed.length > maxChars ? `${truncateText(trimmed, maxChars)}…` : trimmed
 }
 
 function capActionFieldDescriptions(

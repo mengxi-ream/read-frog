@@ -1,4 +1,5 @@
 import { PDF_READER_HANDOFF_MAX_BYTES } from "@read-frog/definitions"
+import { truncateText } from "@/utils/truncate-text"
 
 /**
  * How much of a handed-off PDF one extension message carries, as base64. Chrome
@@ -120,7 +121,7 @@ export function getPdfFileName(contentDisposition: string | null, url: string): 
 
   const stem = withExtension.slice(0, -PDF_EXTENSION.length)
   const extension = withExtension.slice(-PDF_EXTENSION.length)
-  return truncateCodePoints(stem, MAX_FILE_NAME_LENGTH - extension.length) + extension
+  return truncateText(stem, MAX_FILE_NAME_LENGTH - extension.length) + extension
 }
 
 function readContentDispositionFileName(header: string | null): string | undefined {
@@ -189,13 +190,4 @@ function cleanFileName(name: string | undefined): string | undefined {
     ?.replace(/[\u0000-\u001F\u007F]/g, "")
     .trim()
   return cleaned && cleaned !== "." && cleaned !== ".." ? cleaned : undefined
-}
-
-function truncateCodePoints(text: string, maxLength: number): string {
-  let result = ""
-  for (const char of text) {
-    if (result.length + char.length > maxLength) break
-    result += char
-  }
-  return result
 }

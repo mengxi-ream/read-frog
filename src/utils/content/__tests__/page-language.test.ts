@@ -140,6 +140,15 @@ describe("detectPageLanguageLightweight", () => {
     )
   })
 
+  it("drops an emoji the body sample would split in half", async () => {
+    const before = "a".repeat(PAGE_LANGUAGE_TEXT_SAMPLE_LIMIT - 1)
+    document.body.innerHTML = `<p>${before}😀 more text</p>`
+
+    await detectPageLanguageLightweight()
+
+    expect(mockDetectLanguageWithSource).toHaveBeenCalledWith(before, { enableLLM: false })
+  })
+
   it("does not clone the document or read computed styles during initial detection", async () => {
     document.body.textContent = "English body text. ".repeat(20)
     const cloneSpy = vi.spyOn(document, "cloneNode")

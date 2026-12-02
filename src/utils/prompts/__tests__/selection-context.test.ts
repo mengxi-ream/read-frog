@@ -40,6 +40,13 @@ describe("toSelectionPromptContext", () => {
 
     expect(context?.passage).toHaveLength(SELECTION_CONTEXT_CHAR_LIMIT)
   })
+
+  it("drops an emoji the cut would split in half", () => {
+    const before = "x".repeat(SELECTION_CONTEXT_CHAR_LIMIT - 1)
+    const context = toSelectionPromptContext([`${before}😀 and more`], "x")
+
+    expect(context?.passage).toBe(before)
+  })
 })
 
 describe("appendSelectionContextToSystemPrompt", () => {
