@@ -504,6 +504,12 @@ export async function translateSubtitles(
     throw resolution.error
   }
   const providerRef = announceSubtitlesProviderResolution(resolution)
+  // Any other refusal, such as a model the status says can't run now, is told in the toast,
+  // which can offer another model, and thrown all the same: blanked, the cues would pass as
+  // translated, and nothing short of a reload would ask for them again.
+  if (resolution.status === "hostedUnavailable") {
+    throw resolution.error
+  }
   if (!providerRef) {
     return fragments.map((f) => ({ ...f, translation: "" }))
   }
