@@ -1,5 +1,6 @@
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
 import { getSelectionToolbarCustomActionTokenCellText } from "@/utils/constants/custom-action"
+import { truncateText } from "@/utils/truncate-text"
 
 export interface SelectionToolbarCustomActionPromptTokens {
   selection: string
@@ -105,5 +106,5 @@ export function truncateContextTextForCustomAction(
   contextText: string,
   limit = CUSTOM_ACTION_CONTEXT_CHAR_LIMIT,
 ) {
-  return contextText.slice(0, limit)
+  return truncateText(contextText, limit)
 }

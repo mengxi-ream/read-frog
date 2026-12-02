@@ -16,6 +16,7 @@ import {
   VOCAB_WORD_MAX_LENGTH,
 } from "@read-frog/api-contract"
 import { toneForColor } from "@/utils/annotate/layer"
+import { truncateText } from "@/utils/truncate-text"
 import {
   BlockDiscovery,
   BlockResolver,
@@ -720,7 +721,7 @@ export class DifficultWordsScanner {
     block.read = read
     block.payload = null
 
-    const text = read.text.slice(0, VOCAB_JUDGE_MAX_TEXT_LENGTH)
+    const text = truncateText(read.text, VOCAB_JUDGE_MAX_TEXT_LENGTH)
     if (!/\p{L}/u.test(text)) return this.markEmpty(block)
     const payload: VocabJudgeBlock = { id: block.id, text }
     const hint = getLanguageHint(block.element)

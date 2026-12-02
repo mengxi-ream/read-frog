@@ -241,6 +241,17 @@ describe("getOrCreateWebPageContext", () => {
     expect(result?.webContent).toBe(longContent.slice(0, 2000))
   })
 
+  it("drops an emoji the content limit would split in half", async () => {
+    const { getOrCreateWebPageContext } = await loadModule()
+
+    const longContent = `${"x".repeat(1999)}😀${"y".repeat(100)}`
+    mockCreateMarkdownContent.mockReturnValueOnce(longContent)
+
+    const result = await getOrCreateWebPageContext()
+
+    expect(result?.webContent).toBe("x".repeat(1999))
+  })
+
   it("falls back to body text when Defuddle parsing fails", async () => {
     mockParse.mockImplementationOnce(() => {
       throw new Error("parse failed")

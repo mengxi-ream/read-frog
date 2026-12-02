@@ -1,3 +1,5 @@
+import { truncateText } from "@/utils/truncate-text"
+
 export const MAX_TEXT_LENGTH = 3000
 
 const ZERO_WIDTH_CHARS_RE = /[\u200B-\u200D\uFEFF]/g
@@ -12,5 +14,5 @@ export function cleanText(textContent: string, maxLength: number = MAX_TEXT_LENG
     .replace(WHITESPACE_RUN_RE, " ")
     .trim()
 
-  return cleaned.length <= maxLength ? cleaned : cleaned.slice(0, maxLength)
+  return truncateText(cleaned, maxLength)
 }

@@ -166,6 +166,16 @@ describe("buildNoteSuggestionPrompts", () => {
     expect(combined).not.toContain("w".repeat(2_001))
   })
 
+  it("drops an emoji the cut would split in half", () => {
+    const { systemPrompt } = buildNoteSuggestionPrompts({
+      ...input,
+      selection: `${"s".repeat(1_499)}😀 tail`,
+    })
+
+    expect(systemPrompt).toContain(`selection=${"s".repeat(1_499)}…;`)
+    expect(systemPrompt.isWellFormed()).toBe(true)
+  })
+
   it("caps each output field description without dropping the field", () => {
     const { prompt } = buildNoteSuggestionPrompts({
       ...input,

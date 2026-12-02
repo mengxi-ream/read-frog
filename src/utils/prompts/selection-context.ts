@@ -9,6 +9,8 @@
  * untouched.
  */
 
+import { truncateText } from "@/utils/truncate-text"
+
 /**
  * The same cap as a custom action's `{{paragraphs}}`: enough for the
  * paragraph the word is in and its neighbours, not a page.
@@ -35,12 +37,13 @@ export function toSelectionPromptContext(
   paragraphs: readonly string[] | null | undefined,
   input: string,
 ): SelectionPromptContext | undefined {
-  const passage = (paragraphs ?? [])
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "")
-    .join("\n\n")
-    .slice(0, SELECTION_CONTEXT_CHAR_LIMIT)
-    .trim()
+  const passage = truncateText(
+    (paragraphs ?? [])
+      .map((paragraph) => paragraph.trim())
+      .filter((paragraph) => paragraph !== "")
+      .join("\n\n"),
+    SELECTION_CONTEXT_CHAR_LIMIT,
+  ).trim()
   if (passage === "") return undefined
   const fragment = collapseWhitespace(input)
   const flatPassage = collapseWhitespace(passage)

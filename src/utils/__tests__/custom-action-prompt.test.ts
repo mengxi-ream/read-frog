@@ -138,4 +138,9 @@ describe("truncateContextTextForCustomAction", () => {
   it("keeps only the leading characters for custom action context tokens", () => {
     expect(truncateContextTextForCustomAction("abcdefghij", 4)).toBe("abcd")
   })
+
+  it("drops an emoji the limit would split in half", () => {
+    expect(truncateContextTextForCustomAction("abc😀d", 4)).toBe("abc")
+    expect(truncateContextTextForCustomAction("abc😀d", 5)).toBe("abc😀")
+  })
 })
