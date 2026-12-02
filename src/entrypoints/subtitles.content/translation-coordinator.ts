@@ -9,6 +9,7 @@ import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   FAILED_BATCH_RETRY_MS,
   MACHINE_PLACEHOLDER_LEAD_MS,
+  PLAY_RETRY_SETTLE_MS,
   SEEK_SETTLE_MS,
   TRANSLATE_LOOK_AHEAD_MS,
 } from "@/utils/constants/subtitles"
@@ -16,6 +17,7 @@ import { DEFAULT_BATCH_CONFIG } from "@/utils/constants/translate"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { createLogger } from "@/utils/logging/logger"
+import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
 import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
 import {
@@ -66,12 +68,16 @@ function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): Subt
 }
 
 /**
- * Every batch after would fail the same way: Built-in AI refused, or the error is one no
- * retry gets past — an access denial, a wrong key, an empty balance, no permission, a
- * wrong model (`isPermanentRequestError`).
+ * Every batch after would fail the same way: Built-in AI refused, or its status says the
+ * model can't run now, or the error is one no retry gets past — an access denial, a wrong
+ * key, an empty balance, no permission, a wrong model (`isPermanentRequestError`).
  */
 function failsEveryBatch(error: unknown): boolean {
-  return getBuiltInAiRefusalKind(error) !== null || isPermanentRequestError(error)
+  return (
+    getBuiltInAiRefusalKind(error) !== null ||
+    error instanceof HostedAiProviderUnavailableError ||
+    isPermanentRequestError(error)
+  )
 }
 
 function errorMessage(error: unknown): string {
@@ -105,6 +111,8 @@ export class TranslationCoordinator {
   private listenersAttached = false
   /** Pending while a seek settles: see `handleSeeking`. */
   private seekSettleTimer: ReturnType<typeof setTimeout> | undefined
+  /** Pending after a play, until the video has played on: see `handlePlay`. */
+  private playRetryTimer: ReturnType<typeof setTimeout> | undefined
 
   private getFragments: () => SubtitlesFragment[]
   private getVideoElement: () => HTMLVideoElement | null
@@ -224,6 +232,7 @@ export class TranslationCoordinator {
     if (this.segmentationPipeline) {
       video.addEventListener("seeked", this.handleSeek)
     }
+    video.addEventListener("play", this.handlePlay)
     globalThis.document?.addEventListener("visibilitychange", this.handleVisibilityChange)
     this.listenersAttached = true
   }
@@ -231,6 +240,8 @@ export class TranslationCoordinator {
   private detachVideoListeners() {
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = undefined
+    clearTimeout(this.playRetryTimer)
+    this.playRetryTimer = undefined
     if (!this.listenersAttached) return
     const video = this.getVideoElement()
     if (video) {
@@ -238,6 +249,7 @@ export class TranslationCoordinator {
       video.removeEventListener("seeking", this.handleSeeking)
       video.removeEventListener("seeked", this.handleTranslationTick)
       video.removeEventListener("seeked", this.handleSeek)
+      video.removeEventListener("play", this.handlePlay)
     }
     globalThis.document?.removeEventListener("visibilitychange", this.handleVisibilityChange)
     this.listenersAttached = false
@@ -252,6 +264,30 @@ export class TranslationCoordinator {
     if (this.held && document.visibilityState === "visible") {
       this.retryFailed()
     }
+  }
+
+  /**
+   * Playing on after a pause is the other cue to try again: a reader who paused over the
+   * error, with the captions gone under it, gets them back without turning subtitles off and
+   * on. Only once the video has played on for `PLAY_RETRY_SETTLE_MS`, so play and pause in
+   * quick succession send once at most. Still failing the same way, the cues hold again, and
+   * nothing more is sent until the next play.
+   */
+  private handlePlay = () => {
+    if (!this.hasFailed()) return
+    clearTimeout(this.playRetryTimer)
+    this.playRetryTimer = setTimeout(() => {
+      this.playRetryTimer = undefined
+      const video = this.getVideoElement()
+      // Paused again, or a batch came back meanwhile and sent what had failed.
+      if (!video || video.paused || !this.hasFailed()) return
+      this.retryFailed()
+    }, PLAY_RETRY_SETTLE_MS)
+  }
+
+  /** Stopped, nothing has: a play on a video it no longer follows leaves its cues alone. */
+  private hasFailed(): boolean {
+    return this.active && (this.held || this.failedCues.size > 0)
   }
 
   clearFailed() {

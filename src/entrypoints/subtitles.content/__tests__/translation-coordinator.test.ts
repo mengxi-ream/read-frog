@@ -4,7 +4,12 @@ import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
-import { FAILED_BATCH_RETRY_MS, SEEK_SETTLE_MS } from "@/utils/constants/subtitles"
+import {
+  FAILED_BATCH_RETRY_MS,
+  PLAY_RETRY_SETTLE_MS,
+  SEEK_SETTLE_MS,
+} from "@/utils/constants/subtitles"
+import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
 import { TranslationCoordinator } from "../translation-coordinator"
 
 describe("translation coordinator loading state", () => {
@@ -543,6 +548,7 @@ function relayedStatusError(statusCode: number, message: string) {
 function createVideo() {
   return {
     currentTime: 0,
+    paused: false,
     addEventListener: vi.fn<(...args: any[]) => any>(),
     removeEventListener: vi.fn<(...args: any[]) => any>(),
   }
@@ -559,6 +565,7 @@ function videoListeners(video: ReturnType<typeof createVideo>) {
     onSeeking: listener("seeking"),
     onSeeked: listener("seeked"),
     onTimeupdate: listener("timeupdate"),
+    onPlay: listener("play"),
   }
 }
 
@@ -1220,6 +1227,185 @@ describe("translation coordinator through an outage", () => {
     video.currentTime = 8
     coordinator.requestTick()
     expect(getState()).toBe("idle")
+  })
+})
+
+/** The server turning down a model that can't run right now, as the background relays it. */
+function modelUnavailableError() {
+  return new Error("GPT-6.2 Sol can't run right now. Try Claude Haiku 5.5 instead.", {
+    cause: Object.assign(new Error("x"), {
+      code: "HOSTED_AI_MODEL_UNAVAILABLE",
+      kind: "access-denied",
+    }),
+  })
+}
+
+/** Built-in AI's status saying the same before anything is sent (`available: false`). */
+function statusModelUnavailableError() {
+  return new HostedAiProviderUnavailableError(
+    { kind: "system", id: "read-frog-ai:gpt-6.2-sol", name: "GPT-6.2 Sol", model: "gpt-6.2-sol" },
+    "GPT-6.2 Sol can't run right now. Try Claude Haiku 5.5 instead.",
+  )
+}
+
+function translateAll(batch: SubtitlesFragment[]) {
+  return Promise.resolve(batch.map((f) => ({ ...f, translation: `t:${f.text}` })))
+}
+
+describe("translation coordinator when the video plays on", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ["the server says", modelUnavailableError],
+    ["Built-in AI's status says", statusModelUnavailableError],
+  ])(
+    "tries the cues held as %s the model can't run again once the video plays on",
+    async (_, error) => {
+      vi.useFakeTimers({ now: 0 })
+      const { coordinator, video, translateSpy, onTranslated, onBuiltInAiRefused, getState } =
+        await setup({ trackState: true })
+      translateSpy.mockRejectedValue(error())
+
+      coordinator.start()
+      await vi.advanceTimersByTimeAsync(0)
+      // Held: the error stands in for the captions, and the cues are not taken as translated.
+      expect(getState()).toBe("error")
+      expect(onTranslated).not.toHaveBeenCalled()
+      expect(onBuiltInAiRefused).not.toHaveBeenCalled()
+      const held = sentBatches(translateSpy)
+
+      // Paused over the error: nothing more goes out, however long.
+      video.paused = true
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(translateSpy).toHaveBeenCalledTimes(held.length)
+
+      // The model is back, and the reader plays on.
+      translateSpy.mockImplementation(translateAll)
+      video.paused = false
+      videoListeners(video).onPlay()
+      await vi.advanceTimersByTimeAsync(PLAY_RETRY_SETTLE_MS - 1)
+      expect(translateSpy).toHaveBeenCalledTimes(held.length)
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(sentBatches(translateSpy).slice(held.length)).toEqual(held)
+      expect(onTranslated).toHaveBeenCalledWith([
+        expect.objectContaining({ start: 0, translation: "t:line 0" }),
+        expect.objectContaining({ start: 2000, translation: "t:line 1" }),
+      ])
+      expect(getState()).toBe("idle")
+    },
+  )
+
+  it("holds again when the retry fails the same way, and sends nothing until the next play", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy, onStateChange, getState } = await setup({
+      trackState: true,
+    })
+    translateSpy.mockRejectedValue(modelUnavailableError())
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const window = translateSpy.mock.calls.length
+
+    videoListeners(video).onPlay()
+    await vi.advanceTimersByTimeAsync(PLAY_RETRY_SETTLE_MS)
+    // Sent once more, the window failed again: the error is back, not retried in a loop.
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+    expect(getState()).toBe("error")
+    expect(onStateChange.mock.calls.filter(([state]) => state === "error")).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+
+    // Each play after is another try.
+    videoListeners(video).onPlay()
+    await vi.advanceTimersByTimeAsync(PLAY_RETRY_SETTLE_MS)
+    expect(translateSpy).toHaveBeenCalledTimes(3 * window)
+    expect(getState()).toBe("error")
+  })
+
+  it("sends once for play and pause in quick succession, and nothing if it ends paused", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy } = await setup()
+    translateSpy.mockRejectedValue(modelUnavailableError())
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const window = translateSpy.mock.calls.length
+    const { onPlay } = videoListeners(video)
+
+    async function flutter(times: number) {
+      for (let i = 0; i < times; i += 1) {
+        video.paused = false
+        onPlay()
+        await vi.advanceTimersByTimeAsync(150)
+        video.paused = true
+        await vi.advanceTimersByTimeAsync(150)
+      }
+    }
+
+    await flutter(5)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(translateSpy).toHaveBeenCalledTimes(window)
+
+    await flutter(5)
+    video.paused = false
+    onPlay()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+  })
+
+  it("sends a failed cue again as the video plays on, without waiting out its 10 s", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy, onTranslated, getState } = await setup({
+      trackState: true,
+    })
+    translateSpy.mockRejectedValue(new Error("Failed to fetch"))
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(getState()).toBe("error")
+    const window = translateSpy.mock.calls.length
+
+    translateSpy.mockImplementation(translateAll)
+    videoListeners(video).onPlay()
+    await vi.advanceTimersByTimeAsync(PLAY_RETRY_SETTLE_MS)
+
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+    expect(onTranslated).toHaveBeenCalledWith([
+      expect.objectContaining({ start: 0, translation: "t:line 0" }),
+      expect.objectContaining({ start: 2000, translation: "t:line 1" }),
+    ])
+    expect(getState()).toBe("idle")
+  })
+
+  it("sends nothing on play when nothing has failed", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy } = await setup()
+    translateSpy.mockImplementation(translateAll)
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const sent = translateSpy.mock.calls.length
+
+    videoListeners(video).onPlay()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(translateSpy).toHaveBeenCalledTimes(sent)
+  })
+
+  it("forgets a play once stopped", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy } = await setup()
+    translateSpy.mockRejectedValue(modelUnavailableError())
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const sent = translateSpy.mock.calls.length
+    const { onPlay } = videoListeners(video)
+
+    onPlay()
+    coordinator.stop()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(translateSpy).toHaveBeenCalledTimes(sent)
+    expect(video.removeEventListener).toHaveBeenCalledWith("play", onPlay)
   })
 })
 

@@ -47,24 +47,26 @@ describe("subtitles provider ref resolution under a hosted denial", () => {
     })
   })
 
-  it("tells the user why the cues came back untranslated instead of blanking silently", async () => {
-    serializeProviderRefMock.mockRejectedValue(
-      new HostedAiProviderUnavailableError(BUILT_IN_PROVIDER, "Weekly credit used up"),
+  it("tells the user why, and throws rather than passing the cues as translated", async () => {
+    const denial = new HostedAiProviderUnavailableError(
+      BUILT_IN_PROVIDER,
+      "GPT-6 Luna can't run right now. Try Claude Haiku 5.5 instead.",
     )
+    serializeProviderRefMock.mockRejectedValue(denial)
     const { translateSubtitles } = await import("../translator")
 
     const fragments = [
       { text: "hello", start: 0, end: 1_000 },
       { text: "world", start: 1_000, end: 2_000 },
     ]
-    const result = await translateSubtitles(fragments, { videoTitle: "V" } as never)
+    const translating = translateSubtitles(fragments, { videoTitle: "V" } as never)
 
-    // The degradation itself is deliberate — it must not throw into the
-    // player's render path — but it is no longer silent.
-    expect(result.map((f) => f.translation)).toEqual(["", ""])
+    // Blank lines would count as translated, and nothing but a reload would ask for them
+    // again once the model is back: the coordinator holds them to retry instead.
+    await expect(translating).rejects.toBe(denial)
     expect(sendMessageMock).not.toHaveBeenCalled()
     expect(toastAddMock).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "error", title: "Weekly credit used up" }),
+      expect.objectContaining({ type: "error", title: denial.message }),
     )
   })
 
@@ -79,7 +81,7 @@ describe("subtitles provider ref resolution under a hosted denial", () => {
     for (let batch = 0; batch < 3; batch++) {
       await translateSubtitles([{ text: "x", start: batch, end: batch + 1 }], {
         videoTitle: "V",
-      } as never)
+      } as never).catch(() => {})
     }
 
     const ids = toastAddMock.mock.calls.map((call) => (call[0] as { id?: string }).id)
