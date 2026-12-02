@@ -1407,6 +1407,49 @@ describe("translation coordinator when the video plays on", () => {
     expect(translateSpy).toHaveBeenCalledTimes(sent)
     expect(video.removeEventListener).toHaveBeenCalledWith("play", onPlay)
   })
+
+  it("sends nothing more for a play the 10 s retry beat to it, failing again at once", async () => {
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy } = await setup()
+    // Fails at once, as a local server that refuses the connection does.
+    translateSpy.mockRejectedValue(new Error("Failed to fetch"))
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const window = translateSpy.mock.calls.length
+
+    // Played on just before the failed cues' 10 s are up.
+    await vi.advanceTimersByTimeAsync(FAILED_BATCH_RETRY_MS - 300)
+    videoListeners(video).onPlay()
+    await vi.advanceTimersByTimeAsync(300)
+    // They went again at the end of their 10 s, and failed again.
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+
+    // The play sends nothing on top: the next try is another 10 s on.
+    await vi.advanceTimersByTimeAsync(FAILED_BATCH_RETRY_MS - 1)
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(translateSpy).toHaveBeenCalledTimes(3 * window)
+  })
+
+  it("sends nothing more for a play a return to the tab beat to it", async () => {
+    const page = Object.assign(new EventTarget(), { visibilityState: "visible" })
+    vi.stubGlobal("document", page)
+    vi.useFakeTimers({ now: 0 })
+    const { coordinator, video, translateSpy } = await setup()
+    translateSpy.mockRejectedValue(modelUnavailableError())
+    coordinator.start()
+    await vi.advanceTimersByTimeAsync(0)
+    const window = translateSpy.mock.calls.length
+
+    // Back to the tab as the video plays on: the held cues go once, and hold again.
+    videoListeners(video).onPlay()
+    page.dispatchEvent(new Event("visibilitychange"))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(translateSpy).toHaveBeenCalledTimes(2 * window)
+  })
 })
 
 describe("translation coordinator sending", () => {

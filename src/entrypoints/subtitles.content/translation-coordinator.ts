@@ -240,8 +240,7 @@ export class TranslationCoordinator {
   private detachVideoListeners() {
     clearTimeout(this.seekSettleTimer)
     this.seekSettleTimer = undefined
-    clearTimeout(this.playRetryTimer)
-    this.playRetryTimer = undefined
+    this.cancelPlayRetry()
     if (!this.listenersAttached) return
     const video = this.getVideoElement()
     if (video) {
@@ -270,19 +269,26 @@ export class TranslationCoordinator {
    * Playing on after a pause is the other cue to try again: a reader who paused over the
    * error, with the captions gone under it, gets them back without turning subtitles off and
    * on. Only once the video has played on for `PLAY_RETRY_SETTLE_MS`, so play and pause in
-   * quick succession send once at most. Still failing the same way, the cues hold again, and
-   * nothing more is sent until the next play.
+   * quick succession send once at most. A batch sent meanwhile, such as the failed cues going
+   * again at the end of their 10 s or on a return to the tab, makes it moot
+   * (`sendNearbyBatches`). Still failing the same way, the cues hold again, and nothing more
+   * is sent until the next play.
    */
   private handlePlay = () => {
     if (!this.hasFailed()) return
-    clearTimeout(this.playRetryTimer)
+    this.cancelPlayRetry()
     this.playRetryTimer = setTimeout(() => {
       this.playRetryTimer = undefined
       const video = this.getVideoElement()
-      // Paused again, or a batch came back meanwhile and sent what had failed.
+      // Paused again, or a batch that came back meanwhile sent what had failed.
       if (!video || video.paused || !this.hasFailed()) return
       this.retryFailed()
     }, PLAY_RETRY_SETTLE_MS)
+  }
+
+  private cancelPlayRetry() {
+    clearTimeout(this.playRetryTimer)
+    this.playRetryTimer = undefined
   }
 
   /** Stopped, nothing has: a play on a video it no longer follows leaves its cues alone. */
@@ -387,7 +393,9 @@ export class TranslationCoordinator {
    * queue paces them: once a seek settles the new place is asked for at once, whatever the
    * old one still waits on. The window decides when to request, not how much — a batch takes
    * the cues after the window too, as topping up only the cues that just scrolled into it
-   * sent one line per request during playback. A failed cue waits out its 10 s first.
+   * sent one line per request during playback. A failed cue waits out its 10 s first. A
+   * batch going out answers what a play's pending retry would ask, so that retry is dropped:
+   * failing again at once, the cues would otherwise go a second time a moment later.
    */
   private sendNearbyBatches(
     currentTimeMs: number,
@@ -406,6 +414,7 @@ export class TranslationCoordinator {
     while (pending.length > 0 && pending[0]!.start <= windowEndMs) {
       const batch = takeBatch(pending, this.batchLimits)
       pending.splice(0, batch.length)
+      this.cancelPlayRetry()
       void this.translateBatch(batch)
     }
   }
