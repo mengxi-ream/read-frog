@@ -36,6 +36,10 @@ export const FAILED_BATCH_RETRY_MS = 10_000
 // again: a held seek key, a seek every 30–90 ms, then sends once, for where it lands, instead
 // of a look-ahead window for every place it passes. Only time tells it from separate seeks.
 export const SEEK_SETTLE_MS = 200
+// What failed goes again once the video has played on this long after a pause: play and pause
+// in quick succession, or a drag along the progress bar, send once at most, and only if the
+// video ends up playing.
+export const PLAY_RETRY_SETTLE_MS = 500
 
 // DOM IDs
 export const READ_FROG_SUBTITLES_UI_HOST_ID = "read-frog-subtitles-ui-host"
