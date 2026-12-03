@@ -104,40 +104,53 @@ describe("isTextShownAt", () => {
     return { block, word, header, overlay, layerHost, body, html }
   }
 
+  // Whether the extension's overlays are drawn over the layer is the
+  // layer's to find out; here it is given.
+  const drawnOver = () => true
+  const drawnUnder = () => false
+
   it("shows text nothing covers", () => {
     const { block, word, layerHost, body, html } = setup()
     stack(word, block, body, html)
-    expect(isTextShownAt(block, layerHost, 10, 10)).toBe(true)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
   })
 
   it("hides text the page paints over", () => {
     const { block, header, layerHost, body, html } = setup()
     stack(header, body, html)
-    expect(isTextShownAt(block, layerHost, 10, 10)).toBe(false)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(false)
   })
 
-  it("looks through the extension's own overlays, which are drawn over the glosses", () => {
+  it("looks through the extension's own overlays where they are drawn over the glosses", () => {
     const { block, word, overlay, layerHost, body, html } = setup()
     stack(overlay, word, block, body, html)
-    expect(isTextShownAt(block, layerHost, 10, 10)).toBe(true)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
+  })
+
+  // A <body> with a stacking context of its own keeps the overlays under the
+  // layer: a gloss shown there would be drawn over the popover's text.
+  it("hides text under an overlay the glosses would be drawn over", () => {
+    const { block, word, overlay, layerHost, body, html } = setup()
+    stack(overlay, word, block, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnUnder)).toBe(false)
   })
 
   it("still hides text the page covers under an overlay", () => {
     const { block, header, overlay, layerHost, body, html } = setup()
     stack(overlay, header, body, html)
-    expect(isTextShownAt(block, layerHost, 10, 10)).toBe(false)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(false)
   })
 
   it("looks through the layer itself", () => {
     const { block, layerHost, body, html } = setup()
     stack(layerHost, block, body, html)
-    expect(isTextShownAt(block, layerHost, 10, 10)).toBe(true)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
   })
 
   it("counts a point off the viewport as shown", () => {
     const { block, layerHost } = setup()
     stack()
-    expect(isTextShownAt(block, layerHost, -10, -10)).toBe(true)
+    expect(isTextShownAt(block, layerHost, -10, -10, drawnOver)).toBe(true)
   })
 })
 
@@ -191,47 +204,26 @@ describe("AnnotationLayer", () => {
     expect(host?.style.getPropertyValue("z-index")).toBe(String(ANNOTATION_LAYER_Z_INDEX))
   })
 
-  // In one stacking context with the overlays, whatever <body> does: from
-  // <html>, a <body> that makes its own stacking context would sit wholly
-  // under the layer, the popover with it.
-  it("mounts in <body>, beside the extension's overlays", () => {
-    expect(mountLayer()?.parentElement).toBe(document.body)
-  })
-
-  it("waits under <html> while <body> does not render, as the overlays do", () => {
-    document.body.style.display = "none"
+  // Outside <body>: an editor in a frame whose <body> is editable saves
+  // what is in it, and a positioned <body> that clips its overflow would cut
+  // the glosses off.
+  it("mounts under <html>, outside the page's <body>", () => {
     expect(mountLayer()?.parentElement).toBe(document.documentElement)
   })
 
-  // An editor in a frame whose <body> is editable (TinyMCE, CKEditor 4)
-  // saves whatever is in <body>: the layer would go out with the post.
-  it("stays out of a <body> the user edits", () => {
-    // jsdom does not work out isContentEditable; a browser does, for a
-    // contenteditable <body> and for designMode alike.
-    Object.defineProperty(document.body, "isContentEditable", {
-      configurable: true,
-      value: true,
-    })
-    try {
-      expect(mountLayer()?.parentElement).toBe(document.documentElement)
-    } finally {
-      Reflect.deleteProperty(document.body, "isContentEditable")
-    }
-  })
-
-  // Inside <body>, a `zoom: 1.5` or `transform: scale(1.5)` there magnifies
-  // the layer too: offsets measured on screen and written as they are would
-  // land half as far again from the host as the word is.
-  describe("on a page that zooms <body>", () => {
+  describe("laid out", () => {
     afterEach(() => {
       Reflect.deleteProperty(Range.prototype, "getClientRects")
       Reflect.deleteProperty(document, "elementsFromPoint")
       vi.restoreAllMocks()
     })
 
-    it("writes the offsets from the word in the layer's own px", () => {
-      // jsdom has no layout. The host is at (10, 20) on screen; the probe,
-      // 100px a side, measures 150. "hello" is 60 wide, its line ends at 80.
+    /**
+     * jsdom has no layout. The host is at (10, 20) on screen; its probe,
+     * 100px a side, measures `100 * scale`. "hello" is 60 wide, its line
+     * ends at 80; its meaning is 30 wide. What is at a point is `atPoint`.
+     */
+    function layOut(scale: number, atPoint: (block: Element, host: Element) => Element[]) {
       const word = rect(40, 50, 60, 30)
       Object.defineProperty(Range.prototype, "getClientRects", {
         configurable: true,
@@ -241,19 +233,26 @@ describe("AnnotationLayer", () => {
       const block = document.querySelector("p")!
       Object.defineProperty(document, "elementsFromPoint", {
         configurable: true,
-        value: () => [block],
+        value: () => atPoint(block, host),
       })
       const root = host.shadowRoot!
       vi.spyOn(host, "getBoundingClientRect").mockReturnValue(rect(10, 20, 0, 0))
       vi.spyOn(root.querySelector(".probe")!, "getBoundingClientRect").mockReturnValue(
-        rect(10, -130, 150, 150),
+        rect(10, 20 - 100 * scale, 100 * scale, 100 * scale),
       )
       vi.spyOn(block, "getBoundingClientRect").mockReturnValue(rect(10, 20, 600, 100))
       vi.spyOn(root.querySelector(".t")!, "getBoundingClientRect").mockReturnValue(
         rect(0, 0, 30, 20),
       )
-
       layer!.relayout()
+      return root
+    }
+
+    // A `zoom: 1.5` or `transform: scale(1.5)` on <html> magnifies the layer
+    // too: offsets measured on screen and written as they are would land
+    // half as far again from the host as the word is.
+    it("writes the offsets from the word in the layer's own px", () => {
+      const root = layOut(1.5, (block) => [block])
 
       // 30 and 60 px on screen from the host: 20 and 40 of the layer's own.
       const underline = root.querySelector<HTMLElement>(".u")!
@@ -265,6 +264,34 @@ describe("AnnotationLayer", () => {
       expect(gloss.style.transform).toBe(
         `translate(20px, ${40 + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1}px)`,
       )
+    })
+
+    // The selection popover covers "hello". The layer's hit probe, while it
+    // is on, comes up under the popover where the popover is drawn over the
+    // layer, and over it where a <body> with a stacking context of its own
+    // keeps the popover under the layer.
+    function covered(layerOnTop: boolean) {
+      const overlay = document.createElement("read-frog-selection")
+      overlay.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+      document.body.append(overlay)
+      return layOut(1, (block, host) => {
+        if (!host.shadowRoot!.querySelector(".hit")!.classList.contains("on")) {
+          return [overlay, block]
+        }
+        return layerOnTop ? [host, overlay, block] : [overlay, host, block]
+      })
+    }
+
+    it("leaves a covered gloss to the popover drawn over it", () => {
+      const root = covered(false)
+      expect(root.querySelector<HTMLElement>(".g")!.style.display).toBe("")
+      expect(root.querySelector(".hit")!.classList.contains("on")).toBe(false)
+    })
+
+    it("hides a covered gloss that would be drawn over the popover", () => {
+      const root = covered(true)
+      expect(root.querySelector<HTMLElement>(".g")!.style.display).toBe("none")
+      expect(root.querySelector(".hit")!.classList.contains("on")).toBe(false)
     })
   })
 })

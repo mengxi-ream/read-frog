@@ -23,6 +23,8 @@ export const GLOSS_FONT_PX = 11
 export const GLOSS_LINE_PX = 13
 /** The side of the layer's scale probe, in the layer's own px. */
 export const SCALE_PROBE_PX = 100
+/** The side of the layer's hit probe, in the layer's own px. */
+export const HIT_PROBE_PX = 4
 
 /** The ladder's rungs, in tenths of the font size: 1.4 to 4.0. */
 export const LEADING_LADDER_MIN = 14
@@ -77,10 +79,6 @@ export const LAYER_CSS = `
   width: 0;
   height: 0;
   pointer-events: none;
-  /* The layer sits in <body>: a select-all or a drag to the page's end must
-     not pick the glosses up with the page's text. */
-  user-select: none;
-  -webkit-user-select: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
 }
 /* A box of known size, never drawn: its client rect tells how much a zoom or
@@ -94,6 +92,21 @@ export const LAYER_CSS = `
   height: ${SCALE_PROBE_PX}px;
   visibility: hidden;
   pointer-events: none;
+}
+/* Never drawn, and hit-testable only for the length of one hit test (see
+   layer.ts), which tells whether an overlay is drawn over the layer. */
+.hit {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: ${HIT_PROBE_PX}px;
+  height: ${HIT_PROBE_PX}px;
+  opacity: 0;
+  pointer-events: auto;
+}
+.hit.on {
+  display: block;
 }
 .a {
   position: absolute;
