@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   BLOCK_ATTRIBUTE,
   NOTRANSLATE_CLASS,
+  OVERLAY_HOST_ATTRIBUTE,
   PARAGRAPH_ATTRIBUTE,
   WALKED_ATTRIBUTE,
 } from "@/utils/constants/dom-labels"
@@ -53,6 +54,14 @@ describe("insertShadowRootUIWrapperInto", () => {
     expect(wrapper.parentElement).toBe(container)
     expect(wrapper.classList).toContain(NOTRANSLATE_CLASS)
     expect(wrapper.classList).toContain("z-[2147483647]")
+  })
+
+  it("marks the shadow host as one of the extension's overlays", () => {
+    const { container, shadowHost } = createOverlayShadowRoot()
+
+    insertShadowRootUIWrapperInto(container, shadowHost)
+
+    expect(shadowHost.hasAttribute(OVERLAY_HOST_ATTRIBUTE)).toBe(true)
   })
 
   it("prevents page translation from walking the extension shadow tree", () => {

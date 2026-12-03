@@ -1,9 +1,10 @@
 import type { AnnotationRecord } from "./types"
-import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
+import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
 import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, LAYER_CSS, UNDERLINE_OFFSET_PX } from "./styles"
 
-// The glosses, drawn in a shadow root of their own on top of the page and
-// placed from the ranges' client rects. Nothing is inserted into the page's
+// The glosses, drawn in a shadow root of their own on top of the page (under
+// the extension's own overlays) and placed from the ranges' client rects. Nothing is inserted into the page's
 // own text, so a page that re-renders its paragraphs cannot throw them out.
 //
 // Positions are taken relative to the layer's host, which sits at the
@@ -102,14 +103,19 @@ export function mergeLineRects(rects: ArrayLike<DOMRect>): LineRect[] {
 
 /**
  * Whether the page shows the text at a viewport point: not scrolled out of a
- * container that clips it, not under something painted over it (a fixed
- * header, a modal). The layer is above everything, so it hides what the page
- * hides. A point off the viewport cannot be tested and counts as shown.
+ * container that clips it, not under something the page paints over it (a
+ * fixed header, a modal). The layer is above the page, so it hides what the
+ * page hides. It looks through the extension's own overlays: they are above
+ * the layer and cover the glosses by themselves, and nothing relays out when
+ * a popover moves, so a gloss hidden for one would stay hidden after it left.
+ * A point off the viewport cannot be tested and counts as shown.
  */
-function isTextShownAt(block: Element, host: Element, x: number, y: number): boolean {
+export function isTextShownAt(block: Element, host: Element, x: number, y: number): boolean {
   const root = block.getRootNode() as Document | ShadowRoot
-  const hit = root.elementFromPoint(x, y)
-  return hit === null || hit === host || block.contains(hit) || hit.contains(block)
+  const hit = root
+    .elementsFromPoint(x, y)
+    .find((element) => element !== host && !element.hasAttribute(OVERLAY_HOST_ATTRIBUTE))
+  return hit === undefined || block.contains(hit) || hit.contains(block)
 }
 
 /**
@@ -509,7 +515,7 @@ export class AnnotationLayer {
         width: 0 !important;
         height: 0 !important;
         overflow: visible !important;
-        z-index: 2147483646 !important;
+        z-index: ${ANNOTATION_LAYER_Z_INDEX} !important;
         pointer-events: none !important;
       `
       // Open, unlike the translation preview's ring: the page cannot style

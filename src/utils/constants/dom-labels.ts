@@ -32,6 +32,10 @@ export const INLINE_ATOM_CLASS = "read-frog-inline-atom"
 
 export const REACT_SHADOW_HOST_CLASS = "read-frog-react-shadow-host"
 
+// On the shadow hosts of the extension's overlay UIs: the selection toolbar
+// with its popovers, and the floating button. Hit tests return these hosts.
+export const OVERLAY_HOST_ATTRIBUTE = "data-read-frog-overlay-host"
+
 export const SPINNER_CLASS = "read-frog-spinner"
 
 export const TRANSLATION_ERROR_CONTAINER_CLASS = "read-frog-translation-error-container"
