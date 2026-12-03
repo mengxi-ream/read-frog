@@ -36,11 +36,13 @@ describe("matchSiteIntro", () => {
     ["scholar.google.com", "paper"],
     ["scholar.google.co.jp", "paper"],
     ["z-library.sk", "ebook"],
+    ["www.z-library.sk", "ebook"],
     ["z-lib.gs", "ebook"],
     ["singlelogin.re", "ebook"],
     ["1lib.sk", "ebook"],
     ["annas-archive.org", "ebook"],
     ["libgen.is", "ebook"],
+    ["www.libgen.is", "ebook"],
     ["www.gutenberg.org", "ebook"],
     ["standardebooks.org", "ebook"],
     ["openlibrary.org", "ebook"],
@@ -65,6 +67,13 @@ describe("matchSiteIntro", () => {
   it.each([
     // The compression library, which "zlib" would have matched.
     "zlib.net",
+    // A shadow library's name inside a longer label: a document site, and look-alikes.
+    "1library.net",
+    "libgenomics.org",
+    "jazz-lib.com",
+    "x1lib.com",
+    // A subdomain of some other site that happens to have the name.
+    "singlelogin.example.com",
     // The Internet Archive's archive of web pages, not its books.
     "web.archive.org",
     // Book reviews, no books.

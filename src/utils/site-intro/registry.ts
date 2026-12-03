@@ -85,12 +85,15 @@ const isAcademicSite = (hostname: string) =>
   // Google Scholar lives on a domain per country: scholar.google.com, scholar.google.co.jp...
   /^scholar\.google\.[a-z.]+$/.test(hostname)
 
-// Shadow libraries move between domains all the time, so they match by name. Not "zlib":
-// that matches zlib.net, the compression library's site.
-const SHADOW_LIBRARY_NAME = /z-lib|zlibrary|1lib|singlelogin|annas-archive|libgen/
+// Shadow libraries move between domains all the time, so they match by name: the whole label
+// right before the top-level domain, as in z-library.sk or www.libgen.is. Not "zlib", which is
+// zlib.net, the compression library's site. Not a name inside a longer label, as in 1library.net,
+// or a subdomain of some other site, as in singlelogin.example.com.
+const SHADOW_LIBRARY_HOST =
+  /(?:^|\.)(?:z-lib|z-library|zlibrary|1lib|singlelogin|annas-archive|libgen)\.[^.]+$/
 
 const isEbookSite = (hostname: string) =>
-  SHADOW_LIBRARY_NAME.test(hostname) ||
+  SHADOW_LIBRARY_HOST.test(hostname) ||
   domains("gutenberg.org", "standardebooks.org", "openlibrary.org")(hostname) ||
   // The Internet Archive's own site lends books; web.archive.org is its archive of web pages.
   hosts("archive.org", "www.archive.org")(hostname)
