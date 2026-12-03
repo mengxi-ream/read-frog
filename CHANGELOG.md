@@ -1,5 +1,17 @@
 # @read-frog/extension
 
+## 1.64.2
+
+### Patch Changes
+
+- [#2642](https://github.com/mengxi-ream/read-frog/pull/2642) [`30d59e4`](https://github.com/mengxi-ream/read-frog/commit/30d59e47596655bdd14c648b932006c7a21d645d) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(ai): text cut to fit a prompt no longer splits an emoji at the cut. Half an emoji made Anthropic models reject the request as invalid JSON, so note suggestions, selection translation and page translation could fail on pages with emoji
+
+- [#2644](https://github.com/mengxi-ream/read-frog/pull/2644) [`8365323`](https://github.com/mengxi-ream/read-frog/commit/83653231b74895836bddbb66259b73008d789d72) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - refactor(languages): stop reading the ISO 639-3 language codes that builds before v1.59.0 sent. The website's guide sets the target language by its BCP 47 tag, and the background takes page, subtitle, glossary and usage messages only with tags. Stored settings and glossaries from before v1.59.0 still read as before
+
+- [#2645](https://github.com/mengxi-ream/read-frog/pull/2645) [`89d623a`](https://github.com/mengxi-ream/read-frog/commit/89d623ae03ee16ca7ca3506e03059bcef81aaadb) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): the Usage page shows how many browsers your account is signed in on, out of the 8 allowed. Clicking the count lists them, the current one first, with when each was last active and signed in, and lets you sign out any other browser or all of them at once
+
+- [#2641](https://github.com/mengxi-ream/read-frog/pull/2641) [`90ce182`](https://github.com/mengxi-ream/read-frog/commit/90ce182cb6972402a4b5e49dc1b4a6cbbffc0be0) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): try held subtitle translations again when the video plays on after a pause. After an error such as a Built-in AI model that couldn't run, the error message stayed over the player and every subtitle line stayed hidden, even once the model was back, until subtitles were turned off and on or the page was reloaded. A model that Built-in AI's status reported unavailable also left its lines untranslated for good; those lines are now tried again too
+
 ## 1.64.1
 
 ### Patch Changes
