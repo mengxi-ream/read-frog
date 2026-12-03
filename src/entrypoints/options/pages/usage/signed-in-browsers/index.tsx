@@ -21,7 +21,7 @@ import {
   signOutOtherBrowsers,
   signOutSignedInBrowser,
 } from "@/utils/auth/signed-in-browsers"
-import { getUiLocale, i18n } from "@/utils/i18n"
+import { i18n } from "@/utils/i18n"
 import { daysSinceLastActive, sortSessions, summarizeUserAgent } from "./browser-sessions"
 import { formatDaysAgo, formatSignInDate } from "./format"
 
@@ -181,7 +181,7 @@ function SessionRow({
     formatDaysAgo(daysSinceLastActive(session.updatedAt, now, isCurrent)),
   ])
   const signedIn = i18n.t("options.usage.signedInBrowsers.signedInOn", [
-    formatSignInDate(session.createdAt, getUiLocale()),
+    formatSignInDate(session.createdAt),
   ])
 
   return (

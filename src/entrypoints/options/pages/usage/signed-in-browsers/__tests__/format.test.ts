@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SUPPORTED_UI_LOCALES } from "@/utils/i18n/locales"
 import { formatDaysAgo, formatSignInDate } from "../format"
 
@@ -39,15 +39,38 @@ describe.each(SUPPORTED_UI_LOCALES)("signed-in browser dates in %s", (locale) =>
     expect(new Set(days).size).toBe(3)
     expect(days.every(Boolean)).toBe(true)
   })
+})
 
-  // Digits are all that Chromium writes right for a UI language it has no
-  // date data for; a month name there comes out as "M11".
-  it("writes the sign-in date in digits only", () => {
-    const date = formatSignInDate(new Date(2026, 10, 8, 12), locale)
+describe("sign-in date", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
-    expect(date).toMatch(/^[\d\s./-]+$/)
-    expect(date).toMatch(/2026/)
-    expect(date).toMatch(/11/)
+  /** Intl as in a browser whose own language is `locale`. */
+  function useBrowserLocale(locale: string) {
+    const DateTimeFormat = Intl.DateTimeFormat
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
+      return new DateTimeFormat(locales ?? locale, options)
+    })
+  }
+
+  // The UI's "en" stands for every English reader, so the browser gives the
+  // order: 8 November reads as 11 August to anyone who writes the day first.
+  it.each([
+    ["en-US", "11/8/2026"],
+    ["en-GB", "08/11/2026"],
+    ["de", "8.11.2026"],
+    ["ja", "2026/11/8"],
+  ])("follows the order of a browser in %s", (locale, written) => {
+    useBrowserLocale(locale)
+
+    expect(formatSignInDate(new Date(2026, 10, 8, 12))).toBe(written)
+  })
+
+  // Digits are all Chromium writes right for a language it has no date data
+  // for; a month name there comes out as "M11".
+  it("writes the date in digits only", () => {
+    expect(formatSignInDate(new Date(2026, 10, 8, 12))).toMatch(/^[\d\s./-]+$/)
   })
 })
 

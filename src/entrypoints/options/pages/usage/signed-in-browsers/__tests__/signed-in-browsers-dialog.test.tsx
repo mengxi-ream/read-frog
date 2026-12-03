@@ -28,7 +28,6 @@ vi.mock("@/utils/i18n", () => ({
     t: (key: string, values?: Array<string | number>) =>
       values?.length ? `${key}:${values.join(",")}` : key,
   },
-  getUiLocale: () => "en",
 }))
 
 const T = "options.usage.signedInBrowsers"

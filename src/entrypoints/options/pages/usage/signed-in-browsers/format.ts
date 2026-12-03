@@ -12,12 +12,13 @@ export function formatDaysAgo(days: number): string {
 }
 
 /**
- * "11/8/2026", "2026/11/8": the date in digits only, in the UI language's
- * order, which the browser writes right even without that language's month
- * names (ICU's root locale gives "2026-11-08").
+ * "8/11/2026" in a British browser, "11/8/2026" in an American one: the date
+ * in digits only, in the browser's own order, like the extension's other
+ * dates. The UI language can't give the order: "en" also stands for every
+ * English reader and every language without a UI of its own.
  */
-export function formatSignInDate(date: Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+export function formatSignInDate(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
     year: "numeric",
     month: "numeric",
     day: "numeric",
