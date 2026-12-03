@@ -69,6 +69,9 @@ export function SignedInBrowsersButton() {
   const hasOthers = sessions?.some((listed) => listed.id !== currentId) ?? false
   const count = sessions ? `${sessions.length}/${MAX_SIGNED_IN_SESSIONS}` : undefined
   const title = i18n.t("options.usage.signedInBrowsers.title")
+  // The count is the button's only visible text, so its name carries it too:
+  // a screen reader hears it, and voice control can say what is shown.
+  const buttonLabel = count ? `${title} ${count}` : title
 
   return (
     <Dialog
@@ -87,7 +90,12 @@ export function SignedInBrowsersButton() {
           render={
             <DialogTrigger
               render={
-                <Button variant="outline" size="sm" className="tabular-nums" aria-label={title} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="tabular-nums"
+                  aria-label={buttonLabel}
+                />
               }
             />
           }

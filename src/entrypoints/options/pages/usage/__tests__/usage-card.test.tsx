@@ -56,6 +56,8 @@ vi.mock("@/utils/auth/signed-in-browsers", () => ({
 }))
 
 const SIGNED_IN_BROWSERS = "options.usage.signedInBrowsers.title"
+/** The signed-in browsers button, by the name it has whether or not the count has loaded. */
+const SIGNED_IN_BROWSERS_NAME = /^options\.usage\.signedInBrowsers\.title( \d+\/8)?$/
 
 function browser(id: string): SignedInBrowser {
   const at = new Date("2026-12-01T10:00:00.000Z")
@@ -121,7 +123,7 @@ describe("UsageCard", () => {
     expect(screen.getByText("options.usage.guest")).toBeInTheDocument()
     expect(screen.getByText("options.usage.footer.logIn")).toBeInTheDocument()
     expect(screen.queryByText("options.usage.manageSubscription")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS_NAME })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "account.login" }))
     expect(account.value.logIn).toHaveBeenCalledTimes(1)
@@ -169,9 +171,9 @@ describe("UsageCard", () => {
 
     expect(screen.getByText("reader@example.com")).toBeInTheDocument()
     // The signed-in browsers don't depend on the plan.
-    expect(
-      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
-    ).toEqual([SIGNED_IN_BROWSERS])
+    const buttons = screen.getAllByRole("button")
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveAccessibleName(SIGNED_IN_BROWSERS_NAME)
   })
 
   it.each(["free", "pro", "ultra", undefined])(
@@ -181,8 +183,10 @@ describe("UsageCard", () => {
 
       render(<UsageCard />)
 
-      const button = screen.getByRole("button", { name: SIGNED_IN_BROWSERS })
+      const button = screen.getByRole("button", { name: SIGNED_IN_BROWSERS_NAME })
       await vi.waitFor(() => expect(button).toHaveTextContent("3/8"))
+      // The visible count is in the button's name too (WCAG 2.5.3, Label in Name).
+      expect(button).toHaveAccessibleName(`${SIGNED_IN_BROWSERS} 3/8`)
       // A subscriber still has Manage subscription beside it.
       expect(
         screen.queryByRole("button", { name: "options.usage.manageSubscription" }) !== null,

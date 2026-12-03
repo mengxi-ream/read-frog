@@ -32,6 +32,8 @@ vi.mock("@/utils/i18n", () => ({
 }))
 
 const T = "options.usage.signedInBrowsers"
+/** The header button, by the name it has whether or not the count has loaded. */
+const BUTTON_NAME = /^options\.usage\.signedInBrowsers\.title( \d+\/8)?$/
 const MAC_CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
 const IPHONE_SAFARI =
@@ -63,7 +65,7 @@ function renderButton() {
 }
 
 async function openDialog() {
-  const button = screen.getByRole("button", { name: `${T}.title` })
+  const button = screen.getByRole("button", { name: BUTTON_NAME })
   await vi.waitFor(() => expect(button).toHaveTextContent(/\d\/8/))
   fireEvent.click(button)
   return await screen.findByRole("dialog")
@@ -136,9 +138,7 @@ describe("SignedInBrowsersButton", () => {
     expect(api.signOut).toHaveBeenCalledWith("phone", expect.anything())
     expect(within(dialog).getByText("3/8")).toBeInTheDocument()
     // Behind the open dialog, so out of the accessibility tree for now.
-    expect(screen.getByRole("button", { name: `${T}.title`, hidden: true })).toHaveTextContent(
-      "3/8",
-    )
+    expect(screen.getByRole("button", { name: BUTTON_NAME, hidden: true })).toHaveTextContent("3/8")
   })
 
   it("signs out every other browser, leaving only this one", async () => {
@@ -157,16 +157,14 @@ describe("SignedInBrowsersButton", () => {
       within(dialog).queryByRole("button", { name: `${T}.signOutOthers` }),
     ).not.toBeInTheDocument()
     // Behind the open dialog, so out of the accessibility tree for now.
-    expect(screen.getByRole("button", { name: `${T}.title`, hidden: true })).toHaveTextContent(
-      "1/8",
-    )
+    expect(screen.getByRole("button", { name: BUTTON_NAME, hidden: true })).toHaveTextContent("1/8")
   })
 
   it("says so when the list can't load", async () => {
     api.list.mockRejectedValue(new Error("offline"))
     renderButton()
 
-    fireEvent.click(screen.getByRole("button", { name: `${T}.title` }))
+    fireEvent.click(screen.getByRole("button", { name: BUTTON_NAME }))
     const dialog = await screen.findByRole("dialog")
 
     expect(await within(dialog).findByText(`${T}.loadError`)).toBeInTheDocument()
