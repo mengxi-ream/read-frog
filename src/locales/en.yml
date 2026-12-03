@@ -788,6 +788,8 @@ options:
         outputSchema: Output schema
         addField: Add field
         fieldName: Field name
+        fieldSource: "Source"
+        fieldSourceModel: "Written by AI"
         fieldType: Field type
         fieldDescription: Description
         fieldDescriptionPlaceholder: Describe what this field should contain...

@@ -1,11 +1,13 @@
 import type {
   SelectionToolbarCustomAction,
   SelectionToolbarCustomActionOutputField,
+  SelectionToolbarCustomActionOutputType,
 } from "@/types/config/selection-toolbar"
 import { Icon } from "@iconify/react"
 import { LAYOUT_RESERVED_FIELD_NAMES } from "@read-frog/layout-engine/contract"
 import { renameLayoutFieldRefs } from "@read-frog/layout-engine/editor"
 import { useForm } from "@tanstack/react-form"
+import { useSelector } from "@tanstack/react-store"
 import { useEffect, useState } from "react"
 import { fieldContext as FieldContext } from "@/components/form/form-context"
 import { InputField } from "@/components/form/input-field"
@@ -32,8 +34,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/base-ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/base-ui/field"
 import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/base-ui/field"
+import {
+  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -44,6 +53,7 @@ import { toastManager } from "@/components/ui/base-ui/toast"
 import { selectionToolbarCustomActionOutputTypeSchema } from "@/types/config/selection-toolbar"
 import {
   createOutputSchemaField,
+  createSelectionOutputField,
   getModelOutputFields,
   getNextOutputFieldName,
   getOutputSchemaFieldNameError,
@@ -60,6 +70,8 @@ import { withForm } from "./form"
 type CustomActionFormKey =
   | "fieldName"
   | "fieldNamePlaceholder"
+  | "fieldSource"
+  | "fieldSourceModel"
   | "fieldType"
   | "fieldDescription"
   | "fieldDescriptionPlaceholder"
@@ -80,6 +92,44 @@ function t(key: CustomActionFormKey) {
   return i18n.t(`options.selectionToolbar.customActions.form.${key}`)
 }
 
+// Where a field's value comes from, as the dialog's Source picks it: the model,
+// or the text the reader selected (the schema's `source`). Kept apart from the
+// field type, which tells the model what to write.
+const OUTPUT_FIELD_SOURCES = ["model", "selection"] as const
+type OutputFieldSource = (typeof OUTPUT_FIELD_SOURCES)[number]
+
+function getOutputFieldSourceLabel(source: OutputFieldSource) {
+  return source === "selection" ? t("selectionField") : t("fieldSourceModel")
+}
+
+interface FieldDialogValues {
+  name: string
+  source: OutputFieldSource
+  type: SelectionToolbarCustomActionOutputType
+  description: string
+}
+
+function toFieldDialogValues(field: SelectionToolbarCustomActionOutputField): FieldDialogValues {
+  return {
+    name: field.name,
+    source: isSelectionOutputField(field) ? "selection" : "model",
+    type: field.type,
+    description: field.description,
+  }
+}
+
+function fromFieldDialogValues(
+  id: string,
+  { name, source, type, description }: FieldDialogValues,
+): SelectionToolbarCustomActionOutputField {
+  const normalizedName = normalizeOutputSchemaFieldName(name)
+  // A selection field is always text, and the model never reads its
+  // description, so it keeps none.
+  return source === "selection"
+    ? createSelectionOutputField(normalizedName, id)
+    : createOutputSchemaField(normalizedName, type, description, id)
+}
+
 function FieldDialog({
   field: outputField,
   existingFields,
@@ -96,15 +146,20 @@ function FieldDialog({
   onSave: (updated: SelectionToolbarCustomActionOutputField) => void
 }) {
   const form = useForm({
-    defaultValues: outputField,
+    defaultValues: toFieldDialogValues(outputField),
     onSubmit: ({ value }) => {
-      onSave({
-        ...value,
-        name: normalizeOutputSchemaFieldName(value.name),
-      })
+      onSave(fromFieldDialogValues(outputField.id, value))
       onOpenChange(false)
     },
   })
+
+  const holdsSelection = useSelector(form.store, (state) => state.values.source === "selection")
+
+  // The model has to write something, so, as with deleting, the last field it
+  // writes can't become a selection field.
+  const isOnlyModelField =
+    !isSelectionOutputField(outputField) &&
+    getModelOutputFields(existingFields).every((field) => field.id === outputField.id)
 
   const validateNameField = (value: string) => {
     const errorType = getOutputSchemaFieldNameError(value, existingFields, outputField.id)
@@ -129,7 +184,7 @@ function FieldDialog({
 
   useEffect(() => {
     if (open) {
-      form.reset(outputField)
+      form.reset(toFieldDialogValues(outputField))
     }
   }, [form, open, outputField])
 
@@ -161,9 +216,45 @@ function FieldDialog({
                 </FieldContext>
               )}
             </form.Field>
-            {/* A selection field is always text, and the model never reads its
-                description: only its name is the user's to set. */}
-            {!isSelectionOutputField(outputField) && (
+            <form.Field name="source">
+              {(sourceField) => (
+                <Field>
+                  <FieldTitle>{t("fieldSource")}</FieldTitle>
+                  <Select
+                    items={OUTPUT_FIELD_SOURCES.map((option) => ({
+                      value: option,
+                      label: getOutputFieldSourceLabel(option),
+                    }))}
+                    value={sourceField.state.value}
+                    onValueChange={(value) => {
+                      const picked = OUTPUT_FIELD_SOURCES.find((option) => option === value)
+                      if (picked) sourceField.handleChange(picked)
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {OUTPUT_FIELD_SOURCES.map((option) => (
+                          <SelectItem
+                            key={option}
+                            value={option}
+                            disabled={option === "selection" && isOnlyModelField}
+                          >
+                            {getOutputFieldSourceLabel(option)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {holdsSelection && (
+                    <FieldDescription>{t("selectionFieldDescription")}</FieldDescription>
+                  )}
+                </Field>
+              )}
+            </form.Field>
+            {!holdsSelection && (
               <form.Field name="type">
                 {(typeField) => (
                   <FieldContext value={typeField}>
@@ -191,7 +282,7 @@ function FieldDialog({
                 )}
               </form.Field>
             )}
-            {!isSelectionOutputField(outputField) && (
+            {!holdsSelection && (
               <form.Field name="description">
                 {(descriptionField) => (
                   <FieldContext value={descriptionField}>

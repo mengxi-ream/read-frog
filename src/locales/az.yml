@@ -783,6 +783,8 @@ options:
         outputSchema: Nəticə sxemi
         addField: Sahə əlavə et
         fieldName: Sahənin adı
+        fieldSource: "Mənbə"
+        fieldSourceModel: "Süni intellekt yazır"
         fieldType: Sahənin növü
         fieldDescription: Təsvir
         fieldDescriptionPlaceholder: Bu sahədə nəyin olacağını təsvir edin...
