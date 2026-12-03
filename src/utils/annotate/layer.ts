@@ -497,6 +497,9 @@ export class AnnotationLayer {
   // `isolation`, a z-index); from <html> it would be drawn over all of <body>.
   // A native modal dialog is in the top layer, above any z-index: while text
   // in one is annotated, the layer is drawn from inside that dialog.
+  // Never inside text the user edits, though: an editor in a frame whose
+  // <body> is editable (TinyMCE, CKEditor 4, designMode) would save the
+  // layer with the post. It waits under <html> then, outside what they save.
   private placeHost(host: HTMLElement): HTMLDialogElement | null {
     let dialog: HTMLDialogElement | null = null
     for (const { record } of this.entries.values()) {
@@ -506,8 +509,11 @@ export class AnnotationLayer {
         break
       }
     }
-    const parent =
+    let parent: HTMLElement =
       dialog ?? (document.body && isBodyRendered() ? document.body : document.documentElement)
+    if (parent !== document.documentElement && parent.isContentEditable) {
+      parent = document.documentElement
+    }
     if (host.parentNode !== parent) parent.append(host)
     return dialog
   }

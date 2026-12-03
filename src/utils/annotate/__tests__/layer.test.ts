@@ -203,6 +203,22 @@ describe("AnnotationLayer", () => {
     expect(mountLayer()?.parentElement).toBe(document.documentElement)
   })
 
+  // An editor in a frame whose <body> is editable (TinyMCE, CKEditor 4)
+  // saves whatever is in <body>: the layer would go out with the post.
+  it("stays out of a <body> the user edits", () => {
+    // jsdom does not work out isContentEditable; a browser does, for a
+    // contenteditable <body> and for designMode alike.
+    Object.defineProperty(document.body, "isContentEditable", {
+      configurable: true,
+      value: true,
+    })
+    try {
+      expect(mountLayer()?.parentElement).toBe(document.documentElement)
+    } finally {
+      Reflect.deleteProperty(document.body, "isContentEditable")
+    }
+  })
+
   // Inside <body>, a `zoom: 1.5` or `transform: scale(1.5)` there magnifies
   // the layer too: offsets measured on screen and written as they are would
   // land half as far again from the host as the word is.
