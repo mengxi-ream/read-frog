@@ -7,7 +7,7 @@
     "start": "node run.mjs"
   },
   "dependencies": {
-    "esbuild": "0.25.12",
-    "puppeteer-core": "24.10.0"
+    "esbuild": "0.28.2",
+    "puppeteer-core": "26.0.0"
   }
 }
