@@ -2,7 +2,13 @@ import type { AnnotationRecord } from "./types"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
 import { isBodyRendered } from "@/utils/shadow-root"
-import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, LAYER_CSS, UNDERLINE_OFFSET_PX } from "./styles"
+import {
+  ANNOTATION_HOST_ATTRIBUTE,
+  GLOSS_GAP_PX,
+  LAYER_CSS,
+  SCALE_PROBE_PX,
+  UNDERLINE_OFFSET_PX,
+} from "./styles"
 
 // The glosses, drawn in a shadow root of their own on top of the page (under
 // the extension's own overlays) and placed from the ranges' client rects.
@@ -11,11 +17,16 @@ import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, LAYER_CSS, UNDERLINE_OFFSET_PX
 //
 // Positions are taken relative to the layer's host, measured at every
 // relayout, so where its containing block puts it does not matter; it
-// scrolls with the document. Any scroll still relays out — sticky
-// and fixed text does not move with the host, and text can scroll under a
-// fixed header — as do resizes and reflows anywhere on the page, and every
-// relayout reads all rects first and writes all transforms after —
-// interleaving the two is a layout thrash per annotation.
+// scrolls with the document. They are written in the layer's own px: a
+// `zoom` or a `transform: scale()` on <body> or <html> magnifies the layer
+// with the page, so the offsets measured on screen are divided by it, and
+// the glosses grow with the text they sit under.
+//
+// Any scroll still relays out — sticky and fixed text does not move with the
+// host, and text can scroll under a fixed header — as do resizes and reflows
+// anywhere on the page, and every relayout reads all rects first and writes
+// all transforms after — interleaving the two is a layout thrash per
+// annotation.
 
 export interface LineRect {
   left: number
@@ -166,6 +177,7 @@ export function allocateGlossWidths(
 export class AnnotationLayer {
   private host: HTMLElement | null = null
   private container: HTMLElement | null = null
+  private probe: HTMLElement | null = null
   private readonly entries = new Map<string, LayerEntry>()
   private frame: number | null = null
   private listeners: AbortController | null = null
@@ -228,6 +240,9 @@ export class AnnotationLayer {
 
     // Read everything first.
     const hostRect = host.getBoundingClientRect()
+    const probeRect = this.probe?.getBoundingClientRect()
+    const scaleX = probeRect && probeRect.width > 0 ? probeRect.width / SCALE_PROBE_PX : 1
+    const scaleY = probeRect && probeRect.height > 0 ? probeRect.height / SCALE_PROBE_PX : 1
     const blockRects = new Map<Element, DOMRect>()
     const frames: Frame[] = []
     for (const entry of this.entries.values()) {
@@ -309,7 +324,9 @@ export class AnnotationLayer {
       })
     }
 
-    // Then write everything.
+    // Then write everything, from the viewport into the layer's own px.
+    const toX = (viewportX: number) => (viewportX - hostRect.left) / scaleX
+    const toY = (viewportY: number) => (viewportY - hostRect.top) / scaleY
     for (const frame of frames) {
       const { entry, lines, anchor, blockRect } = frame
       entry.hitLines = lines
@@ -322,8 +339,8 @@ export class AnnotationLayer {
       while (entry.lines.length > lines.length) entry.lines.pop()!.remove()
       lines.forEach((line, index) => {
         const element = entry.lines[index]!
-        element.style.width = `${line.right - line.left}px`
-        element.style.transform = `translate(${line.left - hostRect.left}px, ${line.bottom - hostRect.top + UNDERLINE_OFFSET_PX - 1}px)`
+        element.style.width = `${(line.right - line.left) / scaleX}px`
+        element.style.transform = `translate(${toX(line.left)}px, ${toY(line.bottom) + UNDERLINE_OFFSET_PX - 1}px)`
       })
 
       if (!anchor) {
@@ -332,18 +349,20 @@ export class AnnotationLayer {
         continue
       }
 
-      const glossY = anchor.bottom - hostRect.top + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1
-      let removeX = anchor.right - hostRect.left + 2
-      let removeY = anchor.bottom - hostRect.top + UNDERLINE_OFFSET_PX - 8
+      const glossY = toY(anchor.bottom) + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1
+      let removeX = toX(anchor.right) + 2
+      let removeY = toY(anchor.bottom) + UNDERLINE_OFFSET_PX - 8
       if (entry.gloss) {
+        // Widths stay in viewport px until written, as the text's natural
+        // width and the word's were measured.
         const width = Math.max(0, frame.width)
         const left = Math.max(
           blockRect.left,
           Math.min(frame.center - width / 2, blockRect.right - width),
         )
         entry.gloss.style.display = ""
-        entry.gloss.style.width = `${width}px`
-        entry.gloss.style.transform = `translate(${left - hostRect.left}px, ${glossY}px)`
+        entry.gloss.style.width = `${width / scaleX}px`
+        entry.gloss.style.transform = `translate(${toX(left)}px, ${glossY}px)`
         entry.gloss.classList.toggle(
           "clip",
           entry.record.status !== "loading" && width + 0.5 < frame.natural,
@@ -354,7 +373,7 @@ export class AnnotationLayer {
         // the box's left edge and fills it; the skeleton fills it too.
         const textWidth = entry.record.status === "loading" ? width : Math.min(frame.natural, width)
         const textLeft = left + Math.max(0, (width - textWidth) / 2)
-        removeX = textLeft - hostRect.left + textWidth + 2
+        removeX = toX(textLeft + textWidth) + 2
         removeY = glossY - 0.5
       }
       entry.remove.style.display = ""
@@ -533,11 +552,14 @@ export class AnnotationLayer {
       const root = host.attachShadow({ mode: "open" })
       const style = document.createElement("style")
       style.textContent = LAYER_CSS
+      const probe = document.createElement("div")
+      probe.className = "probe"
       const container = document.createElement("div")
       container.className = this.options.underlineInLayer ? "layer fallback" : "layer"
-      root.append(style, container)
+      root.append(style, probe, container)
       this.host = host
       this.container = container
+      this.probe = probe
     }
     if (!this.host.isConnected) this.placeHost(this.host)
     this.listen()

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import {
   ANNOTATION_LAYER_Z_INDEX,
@@ -12,7 +12,7 @@ import {
   mergeLineRects,
   toneForColor,
 } from "../layer"
-import { ANNOTATION_HOST_ATTRIBUTE } from "../styles"
+import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, UNDERLINE_OFFSET_PX } from "../styles"
 
 function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect
@@ -201,5 +201,54 @@ describe("AnnotationLayer", () => {
   it("waits under <html> while <body> does not render, as the overlays do", () => {
     document.body.style.display = "none"
     expect(mountLayer()?.parentElement).toBe(document.documentElement)
+  })
+
+  // Inside <body>, a `zoom: 1.5` or `transform: scale(1.5)` there magnifies
+  // the layer too: offsets measured on screen and written as they are would
+  // land half as far again from the host as the word is.
+  describe("on a page that zooms <body>", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, "getClientRects")
+      Reflect.deleteProperty(document, "elementsFromPoint")
+      vi.restoreAllMocks()
+    })
+
+    it("writes the offsets from the word in the layer's own px", () => {
+      // jsdom has no layout. The host is at (10, 20) on screen; the probe,
+      // 100px a side, measures 150. "hello" is 60 wide, its line ends at 80.
+      const word = rect(40, 50, 60, 30)
+      Object.defineProperty(Range.prototype, "getClientRects", {
+        configurable: true,
+        value: () => [word],
+      })
+      const host = mountLayer()!
+      const block = document.querySelector("p")!
+      Object.defineProperty(document, "elementsFromPoint", {
+        configurable: true,
+        value: () => [block],
+      })
+      const root = host.shadowRoot!
+      vi.spyOn(host, "getBoundingClientRect").mockReturnValue(rect(10, 20, 0, 0))
+      vi.spyOn(root.querySelector(".probe")!, "getBoundingClientRect").mockReturnValue(
+        rect(10, -130, 150, 150),
+      )
+      vi.spyOn(block, "getBoundingClientRect").mockReturnValue(rect(10, 20, 600, 100))
+      vi.spyOn(root.querySelector(".t")!, "getBoundingClientRect").mockReturnValue(
+        rect(0, 0, 30, 20),
+      )
+
+      layer!.relayout()
+
+      // 30 and 60 px on screen from the host: 20 and 40 of the layer's own.
+      const underline = root.querySelector<HTMLElement>(".u")!
+      expect(underline.style.width).toBe("40px")
+      expect(underline.style.transform).toBe(`translate(20px, ${40 + UNDERLINE_OFFSET_PX - 1}px)`)
+      // The meaning is narrower than the word, so the gloss is the word's width.
+      const gloss = root.querySelector<HTMLElement>(".g")!
+      expect(gloss.style.width).toBe("40px")
+      expect(gloss.style.transform).toBe(
+        `translate(20px, ${40 + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1}px)`,
+      )
+    })
   })
 })

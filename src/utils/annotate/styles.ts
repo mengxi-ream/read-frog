@@ -21,6 +21,8 @@ export const UNDERLINE_OFFSET_PX = 3
 export const GLOSS_GAP_PX = 1
 export const GLOSS_FONT_PX = 11
 export const GLOSS_LINE_PX = 13
+/** The side of the layer's scale probe, in the layer's own px. */
+export const SCALE_PROBE_PX = 100
 
 /** The ladder's rungs, in tenths of the font size: 1.4 to 4.0. */
 export const LEADING_LADDER_MIN = 14
@@ -80,6 +82,18 @@ export const LAYER_CSS = `
   user-select: none;
   -webkit-user-select: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+}
+/* A box of known size, never drawn: its client rect tells how much a zoom or
+   a scale on an ancestor magnifies the layer (see layer.ts). Above the host,
+   where it cannot make the page scroll further. */
+.probe {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: ${SCALE_PROBE_PX}px;
+  height: ${SCALE_PROBE_PX}px;
+  visibility: hidden;
+  pointer-events: none;
 }
 .a {
   position: absolute;
