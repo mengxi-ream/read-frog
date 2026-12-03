@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react"
+import type { SignedInBrowser } from "@/utils/auth/signed-in-browsers"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render as renderDom, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { UsageCard } from "@/entrypoints/options/pages/usage/usage-card"
 
@@ -36,7 +38,34 @@ vi.mock("@/utils/error-action", () => ({
 
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
+  getUiLocale: () => "en",
 }))
+
+const browsers = vi.hoisted(() => ({ value: [] as SignedInBrowser[] }))
+
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { id: "user-1" }, session: { id: "current" } } }),
+  },
+}))
+
+vi.mock("@/utils/auth/signed-in-browsers", () => ({
+  listSignedInBrowsers: async () => browsers.value,
+  signOutSignedInBrowser: async () => {},
+  signOutOtherBrowsers: async () => {},
+}))
+
+const SIGNED_IN_BROWSERS = "options.usage.signedInBrowsers.title"
+
+function browser(id: string): SignedInBrowser {
+  const at = new Date("2026-12-01T10:00:00.000Z")
+  return { id, userAgent: null, createdAt: at, updatedAt: at }
+}
+
+function render(ui: React.ReactElement) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return renderDom(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+}
 
 function setAccount(overrides: Record<string, unknown>) {
   account.value = {
@@ -57,6 +86,7 @@ describe("UsageCard", () => {
   beforeEach(() => {
     openSpy.mockReset().mockReturnValue(null)
     features.subtitlesOn = true
+    browsers.value = [browser("current"), browser("phone"), browser("laptop")]
   })
 
   afterEach(() => {
@@ -91,6 +121,7 @@ describe("UsageCard", () => {
     expect(screen.getByText("options.usage.guest")).toBeInTheDocument()
     expect(screen.getByText("options.usage.footer.logIn")).toBeInTheDocument()
     expect(screen.queryByText("options.usage.manageSubscription")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: SIGNED_IN_BROWSERS })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "account.login" }))
     expect(account.value.logIn).toHaveBeenCalledTimes(1)
@@ -137,8 +168,27 @@ describe("UsageCard", () => {
     render(<UsageCard />)
 
     expect(screen.getByText("reader@example.com")).toBeInTheDocument()
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    // The signed-in browsers don't depend on the plan.
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+    ).toEqual([SIGNED_IN_BROWSERS])
   })
+
+  it.each(["free", "pro", "ultra", undefined])(
+    "counts the browsers a %s account is signed in on, out of the limit",
+    async (plan) => {
+      setAccount({ plan })
+
+      render(<UsageCard />)
+
+      const button = screen.getByRole("button", { name: SIGNED_IN_BROWSERS })
+      await vi.waitFor(() => expect(button).toHaveTextContent("3/8"))
+      // A subscriber still has Manage subscription beside it.
+      expect(
+        screen.queryByRole("button", { name: "options.usage.manageSubscription" }) !== null,
+      ).toBe(plan === "pro" || plan === "ultra")
+    },
+  )
 
   it("holds the header in skeletons while the session loads", () => {
     setAccount({ state: ACCOUNT_STATE.LOADING, user: undefined, isPending: true })

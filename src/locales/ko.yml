@@ -174,6 +174,17 @@ options:
       logIn: 로그인하면 매주 무료 AI 할당량을 드려요
       upgrade: Pro로 업그레이드하고 AI 자막과 더 많은 내장 AI 할당량을 받으세요
       upgradeAction: 업그레이드
+    signedInBrowsers:
+      title: 로그인된 브라우저
+      description: "한 계정은 최대 $1개의 브라우저에서 동시에 로그인할 수 있습니다. 초과하면 가장 먼저 로그인한 브라우저가 자동으로 로그아웃됩니다."
+      current: 현재
+      lastActive: "최근 활동: $1"
+      signedInOn: "$1 로그인"
+      signOut: 로그아웃
+      signOutLabel: "$1 로그아웃"
+      signOutOthers: 다른 브라우저 로그아웃
+      unknownBrowser: 알 수 없는 브라우저
+      loadError: 로그인된 브라우저를 불러오지 못했습니다.
   apiProviders:
     title: API 제공업체
     pageDescription: Read Frog의 내장 모델을 사용하거나 타사 AI 서비스를 연결하고, 각 기능에 사용할 항목을 선택하세요.

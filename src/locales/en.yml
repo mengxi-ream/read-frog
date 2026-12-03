@@ -174,6 +174,17 @@ options:
       logIn: Log in to get free AI quota every week
       upgrade: Upgrade to Pro to unlock AI subtitles and more Built-in AI quota
       upgradeAction: Upgrade
+    signedInBrowsers:
+      title: Signed-in browsers
+      description: "An account can be signed in on up to $1 browsers at once. Signing in on one more signs out the one that signed in first."
+      current: Current
+      lastActive: "Active $1"
+      signedInOn: "Signed in $1"
+      signOut: Sign out
+      signOutLabel: "Sign out of $1"
+      signOutOthers: Sign out other browsers
+      unknownBrowser: Unknown browser
+      loadError: Couldn't load your signed-in browsers.
   apiProviders:
     title: API Providers
     pageDescription: Use Read Frog's built-in models or connect third-party AI services, then choose which one runs each feature.

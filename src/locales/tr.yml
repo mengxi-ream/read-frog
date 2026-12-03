@@ -174,6 +174,17 @@ options:
       logIn: Giriş yap, her hafta ücretsiz yapay zekâ kotası kazan
       upgrade: Yapay zekâ altyazılarının kilidini açmak ve daha fazla yerleşik AI kotası için Pro'ya geç
       upgradeAction: Yükselt
+    signedInBrowsers:
+      title: Oturum açık tarayıcılar
+      description: "Bir hesapla aynı anda en fazla $1 tarayıcıda oturum açılabilir. Bir tane daha açılırsa, ilk oturum açılan tarayıcının oturumu kapatılır."
+      current: Geçerli
+      lastActive: "Son etkinlik: $1"
+      signedInOn: "Oturum açılışı: $1"
+      signOut: Oturumu kapat
+      signOutLabel: "$1 oturumunu kapat"
+      signOutOthers: Diğer tarayıcılardaki oturumları kapat
+      unknownBrowser: Bilinmeyen tarayıcı
+      loadError: Oturum açık tarayıcılar yüklenemedi.
   apiProviders:
     title: API Sağlayıcıları
     pageDescription: Read Frog'un yerleşik modellerini kullanın veya üçüncü taraf yapay zekâ servislerini bağlayın, ardından her özellik için hangisinin kullanılacağını seçin.

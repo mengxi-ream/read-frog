@@ -174,6 +174,17 @@ options:
       logIn: Daxil olun və hər həftə pulsuz süni intellekt kvotası alın
       upgrade: Süni intellekt subtitrlərini açmaq və daha çox daxili süni intellekt kvotası üçün Pro-ya keçin
       upgradeAction: Təkmilləşdir
+    signedInBrowsers:
+      title: Daxil olunmuş brauzerlər
+      description: "Bir hesabla eyni anda ən çoxu $1 brauzerdə daxil olmaq olar. Daha birində daxil olduqda, ilk daxil olunmuş brauzerdən avtomatik çıxış edilir."
+      current: Cari
+      lastActive: "Son fəaliyyət: $1"
+      signedInOn: "Daxil olub: $1"
+      signOut: Çıxış et
+      signOutLabel: "Çıxış et: $1"
+      signOutOthers: Digər brauzerlərdən çıxış et
+      unknownBrowser: Naməlum brauzer
+      loadError: Daxil olunmuş brauzerləri yükləmək mümkün olmadı.
   apiProviders:
     title: API provayderləri
     pageDescription: Read Frog-un daxili modellərindən istifadə edin və ya üçüncü tərəf süni intellekt xidmətlərini qoşun, sonra hər funksiyanı hansı seçimin icra edəcəyini təyin edin.

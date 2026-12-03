@@ -174,6 +174,17 @@ options:
       logIn: Đăng nhập để nhận hạn mức AI miễn phí mỗi tuần
       upgrade: Nâng cấp lên Pro để mở khóa phụ đề AI và thêm hạn mức AI tích hợp
       upgradeAction: Nâng cấp
+    signedInBrowsers:
+      title: Trình duyệt đang đăng nhập
+      description: "Mỗi tài khoản có thể đăng nhập cùng lúc trên tối đa $1 trình duyệt. Khi đăng nhập thêm, trình duyệt đăng nhập sớm nhất sẽ tự động bị đăng xuất."
+      current: Hiện tại
+      lastActive: "Hoạt động $1"
+      signedInOn: "Đăng nhập $1"
+      signOut: Đăng xuất
+      signOutLabel: "Đăng xuất $1"
+      signOutOthers: Đăng xuất các trình duyệt khác
+      unknownBrowser: Trình duyệt không xác định
+      loadError: Không tải được danh sách trình duyệt.
   apiProviders:
     title: Nhà cung cấp API
     pageDescription: Dùng các mô hình tích hợp của Read Frog hoặc kết nối dịch vụ AI bên thứ ba, rồi chọn dịch vụ cho từng tính năng.
