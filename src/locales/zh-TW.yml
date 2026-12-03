@@ -179,6 +179,9 @@ options:
       description: "一個帳號最多同時在 $1 個瀏覽器登入，超過後最早登入的會自動登出。"
       current: 目前
       lastActive: "$1活躍"
+      today: "今天"
+      yesterday: "昨天"
+      daysAgo: "$1天前"
       signedInOn: "$1登入"
       signOut: 登出
       signOutLabel: "登出 $1"

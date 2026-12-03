@@ -179,6 +179,9 @@ options:
       description: "한 계정은 최대 $1개의 브라우저에서 동시에 로그인할 수 있습니다. 초과하면 가장 먼저 로그인한 브라우저가 자동으로 로그아웃됩니다."
       current: 현재
       lastActive: "최근 활동: $1"
+      today: "오늘"
+      yesterday: "어제"
+      daysAgo: "$1일 전"
       signedInOn: "$1 로그인"
       signOut: 로그아웃
       signOutLabel: "$1 로그아웃"

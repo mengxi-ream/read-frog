@@ -179,6 +179,9 @@ options:
       description: "Una cuenta puede tener la sesión iniciada en hasta $1 navegadores a la vez. Al iniciarla en uno más, se cierra la del navegador que la inició primero."
       current: Actual
       lastActive: "Activo $1"
+      today: "hoy"
+      yesterday: "ayer"
+      daysAgo: "hace $1 días"
       signedInOn: "Sesión iniciada el $1"
       signOut: Cerrar sesión
       signOutLabel: "Cerrar sesión en $1"

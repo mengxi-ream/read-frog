@@ -179,6 +179,9 @@ options:
       description: "Mỗi tài khoản có thể đăng nhập cùng lúc trên tối đa $1 trình duyệt. Khi đăng nhập thêm, trình duyệt đăng nhập sớm nhất sẽ tự động bị đăng xuất."
       current: Hiện tại
       lastActive: "Hoạt động $1"
+      today: "hôm nay"
+      yesterday: "hôm qua"
+      daysAgo: "$1 ngày trước"
       signedInOn: "Đăng nhập $1"
       signOut: Đăng xuất
       signOutLabel: "Đăng xuất $1"

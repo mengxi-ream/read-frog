@@ -113,7 +113,9 @@ describe("SignedInBrowsersButton", () => {
     expect(within(current!).getByText(`${T}.current`)).toBeInTheDocument()
     expect(within(current!).queryByRole("button")).not.toBeInTheDocument()
     // The current browser is in use now, whatever its record says.
-    expect(within(current!).getByText(/lastActive:today/)).toBeInTheDocument()
+    expect(
+      within(current!).getByText(/lastActive:options\.usage\.signedInBrowsers\.today /),
+    ).toBeInTheDocument()
     for (const row of others) {
       expect(within(row).queryByText(`${T}.current`)).not.toBeInTheDocument()
       expect(within(row).getByRole("button", { name: /signOutLabel:/ })).toHaveTextContent(

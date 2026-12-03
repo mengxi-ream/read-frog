@@ -179,6 +179,9 @@ options:
       description: "1 つのアカウントで同時にログインできるブラウザは $1 個までです。それを超えると、最初にログインしたブラウザが自動的にログアウトされます。"
       current: 使用中
       lastActive: "最終利用：$1"
+      today: "今日"
+      yesterday: "昨日"
+      daysAgo: "$1日前"
       signedInOn: "$1にログイン"
       signOut: ログアウト
       signOutLabel: "$1 からログアウト"

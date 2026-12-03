@@ -179,6 +179,9 @@ options:
       description: "An account can be signed in on up to $1 browsers at once. Signing in on one more signs out the one that signed in first."
       current: Current
       lastActive: "Active $1"
+      today: "today"
+      yesterday: "yesterday"
+      daysAgo: "$1 days ago"
       signedInOn: "Signed in $1"
       signOut: Sign out
       signOutLabel: "Sign out of $1"

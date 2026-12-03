@@ -179,6 +179,9 @@ options:
       description: "一个账号最多同时在 $1 个浏览器登录，超出后最早登录的会自动退出。"
       current: 当前
       lastActive: "$1活跃"
+      today: "今天"
+      yesterday: "昨天"
+      daysAgo: "$1天前"
       signedInOn: "$1登录"
       signOut: 退出
       signOutLabel: "退出 $1"

@@ -179,6 +179,9 @@ options:
       description: "Bir hesabla eyni anda ən çoxu $1 brauzerdə daxil olmaq olar. Daha birində daxil olduqda, ilk daxil olunmuş brauzerdən avtomatik çıxış edilir."
       current: Cari
       lastActive: "Son fəaliyyət: $1"
+      today: "bu gün"
+      yesterday: "dünən"
+      daysAgo: "$1 gün öncə"
       signedInOn: "Daxil olub: $1"
       signOut: Çıxış et
       signOutLabel: "Çıxış et: $1"

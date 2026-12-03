@@ -23,6 +23,7 @@ import {
 } from "@/utils/auth/signed-in-browsers"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { daysSinceLastActive, sortSessions, summarizeUserAgent } from "./browser-sessions"
+import { formatDaysAgo, formatSignInDate } from "./format"
 
 const SIGNED_IN_BROWSERS_QUERY_KEY = ["auth", "signedInBrowsers"] as const
 
@@ -176,12 +177,11 @@ function SessionRow({
   const { label, mobile } = summarizeUserAgent(session.userAgent)
   const name = label ?? i18n.t("options.usage.signedInBrowsers.unknownBrowser")
   const DeviceIcon = mobile ? IconDeviceMobile : IconDeviceDesktop
-  const locale = getUiLocale()
   const lastActive = i18n.t("options.usage.signedInBrowsers.lastActive", [
-    formatDaysAgo(daysSinceLastActive(session.updatedAt, now, isCurrent), locale),
+    formatDaysAgo(daysSinceLastActive(session.updatedAt, now, isCurrent)),
   ])
   const signedIn = i18n.t("options.usage.signedInBrowsers.signedInOn", [
-    formatSignInDate(session.createdAt, now, locale),
+    formatSignInDate(session.createdAt, getUiLocale()),
   ])
 
   return (
@@ -231,20 +231,4 @@ function SessionRowSkeleton() {
       </div>
     </li>
   )
-}
-
-/** "today", "yesterday", "3 days ago", in the UI language. */
-function formatDaysAgo(days: number, locale: string): string {
-  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
-}
-
-/** "Nov 8", or "Nov 8, 2025" for a sign-in in another year, in the browser's own zone. */
-function formatSignInDate(date: Date, now: Date, locale: string): string {
-  const sameYear = date.getFullYear() === now.getFullYear()
-  return new Intl.DateTimeFormat(
-    locale,
-    sameYear
-      ? { month: "short", day: "numeric" }
-      : { year: "numeric", month: "short", day: "numeric" },
-  ).format(date)
 }

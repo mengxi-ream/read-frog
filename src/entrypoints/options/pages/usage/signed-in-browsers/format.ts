@@ -1,0 +1,25 @@
+import { i18n } from "@/utils/i18n"
+
+// The words come from the extension's own locale files, not the browser's date
+// data: Chromium has none for some UI languages, Azerbaijani among them, and
+// there falls back to ICU's root locale, which writes "-2 d" and "M11 8".
+
+/** "today", "yesterday", "3 days ago", in the UI language. */
+export function formatDaysAgo(days: number): string {
+  if (days === 0) return i18n.t("options.usage.signedInBrowsers.today")
+  if (days === 1) return i18n.t("options.usage.signedInBrowsers.yesterday")
+  return i18n.t("options.usage.signedInBrowsers.daysAgo", [days])
+}
+
+/**
+ * "11/8/2026", "2026/11/8": the date in digits only, in the UI language's
+ * order, which the browser writes right even without that language's month
+ * names (ICU's root locale gives "2026-11-08").
+ */
+export function formatSignInDate(date: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).format(date)
+}

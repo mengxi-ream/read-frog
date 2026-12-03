@@ -179,6 +179,9 @@ options:
       description: "Bir hesapla aynı anda en fazla $1 tarayıcıda oturum açılabilir. Bir tane daha açılırsa, ilk oturum açılan tarayıcının oturumu kapatılır."
       current: Geçerli
       lastActive: "Son etkinlik: $1"
+      today: "bugün"
+      yesterday: "dün"
+      daysAgo: "$1 gün önce"
       signedInOn: "Oturum açılışı: $1"
       signOut: Oturumu kapat
       signOutLabel: "$1 oturumunu kapat"
