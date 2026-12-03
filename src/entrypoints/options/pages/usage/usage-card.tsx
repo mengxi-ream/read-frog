@@ -24,6 +24,7 @@ import { billingUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { AiSubtitlesUsage } from "./ai-subtitles-usage"
 import { BuiltInAiUsage } from "./built-in-ai-usage"
+import { SignedInBrowsersButton } from "./signed-in-browsers"
 
 type Account = ReturnType<typeof useUserAccountMenu>
 
@@ -99,11 +100,14 @@ function AccountHeader({ account }: { account: Account }) {
           )}
         </div>
       </div>
-      {isPaid && (
-        <CardAction className="self-center">
-          <Button variant="outline" size="sm" onClick={() => openInNewTab(billingUrl())}>
-            {i18n.t("options.usage.manageSubscription")}
-          </Button>
+      {account.state === ACCOUNT_STATE.AUTHED && (
+        <CardAction className="flex items-center gap-2 self-center">
+          <SignedInBrowsersButton />
+          {isPaid && (
+            <Button variant="outline" size="sm" onClick={() => openInNewTab(billingUrl())}>
+              {i18n.t("options.usage.manageSubscription")}
+            </Button>
+          )}
         </CardAction>
       )}
     </CardHeader>

@@ -174,6 +174,20 @@ options:
       logIn: 登录后每周送免费 AI 额度
       upgrade: 升级 Pro 解锁 AI 字幕和更多内置 AI 额度
       upgradeAction: 升级会员
+    signedInBrowsers:
+      title: 已登录的浏览器
+      description: "一个账号最多同时在 $1 个浏览器登录，超出后最早登录的会自动退出。"
+      current: 当前
+      lastActive: "$1活跃"
+      today: "今天"
+      yesterday: "昨天"
+      daysAgo: "$1天前"
+      signedInOn: "$1登录"
+      signOut: 退出
+      signOutLabel: "退出 $1"
+      signOutOthers: 退出其他浏览器
+      unknownBrowser: 未知浏览器
+      loadError: 无法加载已登录的浏览器。
   apiProviders:
     title: API 提供商
     pageDescription: 使用 Read Frog 内置模型或接入第三方 AI 服务，并为每项功能指定使用哪一个。
