@@ -107,7 +107,7 @@ export function SignedInBrowsersButton() {
               </span>
             )}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-pretty">
             {i18n.t("options.usage.signedInBrowsers.description", [MAX_SIGNED_IN_SESSIONS])}
           </DialogDescription>
         </DialogHeader>
