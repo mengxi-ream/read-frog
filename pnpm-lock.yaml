@@ -312,11 +312,11 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.38.3
-        version: 0.38.3(@opentelemetry/api@1.9.1)
+        specifier: 0.39.0
+        version: 0.39.0(@opentelemetry/api@1.9.1)
       '@read-frog/definitions':
-        specifier: 0.24.0
-        version: 0.24.0
+        specifier: 0.25.0
+        version: 0.25.0
       '@read-frog/layout-engine':
         specifier: 0.8.0
         version: 0.8.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.0)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
@@ -2209,11 +2209,11 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.38.3':
-    resolution: {integrity: sha512-eGZc5ioS2XssVNnw5B7U4n/hnpN8zjMjX7cFrG5Y9jl4hnUEgOL+f3FRDxozlK1DVPQ5rpqr0k+0n7iJBt3H8Q==}
+  '@read-frog/api-contract@0.39.0':
+    resolution: {integrity: sha512-kvbkzqZhM81y+UiktwVy85x9ws1PdL8jbR8NVxeQeDAeMx4C1Gfq3roPhcjIbhmlR85FctP7tyPIf4XTjQ13qQ==}
 
-  '@read-frog/definitions@0.24.0':
-    resolution: {integrity: sha512-cS2sfXTeZ4l6a4DEMfQnyoaTBURH8IxCA2XvvQkYYUCgIXzBRecgqslkPDkQqWRALVasPLrwfPCSlq7y4k+uDg==}
+  '@read-frog/definitions@0.25.0':
+    resolution: {integrity: sha512-aGDlZaoC9isTjpYEG2iQ+2KBOB1WlUV+ZkyvCVYbuAAhIrWTChTnsMpSY/4FSqKZRTRBCSa3jXPSPlnYcCtXZA==}
 
   '@read-frog/layout-engine@0.8.0':
     resolution: {integrity: sha512-WHwMTMZyCZvmKqaSSMvcICJyTh29Wi9HvcK1jYOZHG35QBDCETbkjb0zGSgUnVolJoaPpEp87gvkwHcODMrssg==}
@@ -8382,15 +8382,15 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.38.3(@opentelemetry/api@1.9.1)':
+  '@read-frog/api-contract@0.39.0(@opentelemetry/api@1.9.1)':
     dependencies:
       '@orpc/contract': 1.16.6(@opentelemetry/api@1.9.1)
-      '@read-frog/definitions': 0.24.0
+      '@read-frog/definitions': 0.25.0
       zod: 4.6.7
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@read-frog/definitions@0.24.0':
+  '@read-frog/definitions@0.25.0':
     dependencies:
       temporal-polyfill: 1.0.9
       zod: 4.6.7
