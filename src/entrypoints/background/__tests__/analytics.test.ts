@@ -346,29 +346,33 @@ describe("background analytics", () => {
     })
   })
 
-  it("reads the ISO 639-3 codes an older content script reports as tags", async () => {
-    storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
+  it("takes languages only as tags, not as the ISO 639-3 codes builds before tags reported", async () => {
+    storageGetItemMock.mockImplementation(async (key) =>
+      key.endsWith("analyticsInstallId") ? "install-123" : true,
+    )
 
     const { captureFeatureUsedEventInBackground } = createAnalytics()
-    await captureFeatureUsedEventInBackground({
+    const pageEvent = {
       feature: "page_translation",
       surface: "popup",
       outcome: "success",
       latency_ms: 100,
       ...PAGE_EVENT_FIELDS,
+    }
+    await captureFeatureUsedEventInBackground({
+      ...pageEvent,
       target_language: "zh-Hans",
       source_language: "jpn",
     } as unknown as FeatureUsedEventProperties)
+    await captureFeatureUsedEventInBackground({
+      ...pageEvent,
+      target_language: "cmn",
+    } as unknown as FeatureUsedEventProperties)
 
-    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", {
-      feature: "page_translation",
-      surface: "popup",
-      outcome: "success",
-      latency_ms: 100,
-      ...PAGE_EVENT_FIELDS,
-      target_language: "zh-Hans",
-      source_language: "ja",
-    })
+    // The source is left out, and an event without a target is dropped.
+    const { source_language: _source, ...withoutSource } = pageEvent
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(1)
+    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", withoutSource)
   })
 
   it("drops properties that the reported feature does not define", async () => {

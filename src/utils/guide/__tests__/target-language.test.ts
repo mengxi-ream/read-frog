@@ -2,42 +2,35 @@ import { describe, expect, it } from "vitest"
 import { getGuideTargetLanguageAnswer, resolveGuideTargetLanguage } from "../target-language"
 
 describe("resolveGuideTargetLanguage", () => {
-  it("takes the language tag a newer guide page sends", () => {
-    expect(resolveGuideTargetLanguage({ languageTag: "pt-PT", langCodeISO6393: "por" })).toBe(
-      "pt-PT",
-    )
+  it("takes the language tag the guide page sends", () => {
+    expect(resolveGuideTargetLanguage({ languageTag: "pt-PT" })).toBe("pt-PT")
     expect(resolveGuideTargetLanguage({ languageTag: "zh-Hant" })).toBe("zh-Hant")
   })
 
-  it("resolves the ISO 639-3 code an older guide page sends", () => {
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: "cmn" })).toBe("zh-Hans")
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: "eng" })).toBe("en")
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: "por" })).toBe("pt-BR")
+  it("no longer reads the ISO 639-3 code guide pages from before tags sent", () => {
+    expect(resolveGuideTargetLanguage({ langCodeISO6393: "cmn" })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: "pt", langCodeISO6393: "por" })).toBeNull()
   })
 
-  it("falls back to the ISO 639-3 code when the tag is not listed", () => {
-    expect(resolveGuideTargetLanguage({ languageTag: "pt", langCodeISO6393: "por" })).toBe("pt-BR")
-  })
-
-  it("returns null when the code is missing", () => {
+  it("returns null when the tag is missing", () => {
     expect(resolveGuideTargetLanguage({})).toBeNull()
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: undefined })).toBeNull()
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: null })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: undefined })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: null })).toBeNull()
   })
 
-  it("returns null for invalid codes and non-object payloads", () => {
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: "zz" })).toBeNull()
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: "english" })).toBeNull()
-    expect(resolveGuideTargetLanguage({ langCodeISO6393: 42 })).toBeNull()
+  it("returns null for unlisted tags and non-object payloads", () => {
+    expect(resolveGuideTargetLanguage({ languageTag: "zz" })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: "eng" })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: "english" })).toBeNull()
+    expect(resolveGuideTargetLanguage({ languageTag: 42 })).toBeNull()
     expect(resolveGuideTargetLanguage(null)).toBeNull()
     expect(resolveGuideTargetLanguage(undefined)).toBeNull()
-    expect(resolveGuideTargetLanguage("cmn")).toBeNull()
+    expect(resolveGuideTargetLanguage("en")).toBeNull()
   })
 })
 
 describe("getGuideTargetLanguageAnswer", () => {
-  it("answers with the tag, under the field that says this build reads tags", () => {
-    // The guide offers European Portuguese only to an answer with `languageTag`.
+  it("answers with the tag", () => {
     expect(getGuideTargetLanguageAnswer("pt-PT")).toEqual({
       targetLanguage: "pt-PT",
       languageTag: "pt-PT",
