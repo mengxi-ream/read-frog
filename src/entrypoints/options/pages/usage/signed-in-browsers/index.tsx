@@ -106,7 +106,8 @@ export function SignedInBrowsersButton() {
         </TooltipTrigger>
         <TooltipContent>{title}</TooltipContent>
       </Tooltip>
-      <DialogContent className="sm:max-w-md">
+      {/* Eight rows or more in a wordy language outgrow a laptop window. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-baseline gap-2">
             {title}
