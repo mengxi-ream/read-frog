@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest"
-import { allocateGlossWidths, mergeLineRects, toneForColor } from "../layer"
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import {
+  ANNOTATION_LAYER_Z_INDEX,
+  SELECTION_CONTENT_OVERLAY_LAYERS,
+} from "@/utils/constants/selection-overlay-layers"
+import {
+  allocateGlossWidths,
+  AnnotationLayer,
+  isTextShownAt,
+  mergeLineRects,
+  toneForColor,
+} from "../layer"
+import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, UNDERLINE_OFFSET_PX } from "../styles"
 
 function rect(left: number, top: number, width: number, height: number) {
   return { left, top, width, height, right: left + width, bottom: top + height } as DOMRect
@@ -60,5 +73,225 @@ describe("allocateGlossWidths", () => {
     expect(widths[1]).toBe(80)
     expect(widths[0]).toBe(30)
     expect(widths[2]).toBe(30)
+  })
+})
+
+describe("isTextShownAt", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, "elementsFromPoint")
+    document.body.innerHTML = ""
+  })
+
+  /** jsdom has no layout: what is at the point is given, topmost first. */
+  function stack(...elements: Element[]) {
+    Object.defineProperty(document, "elementsFromPoint", {
+      configurable: true,
+      value: () => elements,
+    })
+  }
+
+  function setup() {
+    const block = document.createElement("p")
+    const word = document.createElement("b")
+    word.textContent = "Immersive Translate"
+    block.append("An alternative to ", word)
+    const header = document.createElement("header")
+    const overlay = document.createElement("read-frog-selection")
+    overlay.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+    const layerHost = document.createElement("div")
+    document.body.append(header, block, overlay, layerHost)
+    const { body, documentElement: html } = document
+    return { block, word, header, overlay, layerHost, body, html }
+  }
+
+  // Whether the extension's overlays are drawn over the layer is the
+  // layer's to find out; here it is given.
+  const drawnOver = () => true
+  const drawnUnder = () => false
+
+  it("shows text nothing covers", () => {
+    const { block, word, layerHost, body, html } = setup()
+    stack(word, block, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
+  })
+
+  it("hides text the page paints over", () => {
+    const { block, header, layerHost, body, html } = setup()
+    stack(header, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(false)
+  })
+
+  it("looks through the extension's own overlays where they are drawn over the glosses", () => {
+    const { block, word, overlay, layerHost, body, html } = setup()
+    stack(overlay, word, block, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
+  })
+
+  // A <body> with a stacking context of its own keeps the overlays under the
+  // layer: a gloss shown there would be drawn over the popover's text.
+  it("hides text under an overlay the glosses would be drawn over", () => {
+    const { block, word, overlay, layerHost, body, html } = setup()
+    stack(overlay, word, block, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnUnder)).toBe(false)
+  })
+
+  it("still hides text the page covers under an overlay", () => {
+    const { block, header, overlay, layerHost, body, html } = setup()
+    stack(overlay, header, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(false)
+  })
+
+  it("looks through the layer itself", () => {
+    const { block, layerHost, body, html } = setup()
+    stack(layerHost, block, body, html)
+    expect(isTextShownAt(block, layerHost, 10, 10, drawnOver)).toBe(true)
+  })
+
+  it("counts a point off the viewport as shown", () => {
+    const { block, layerHost } = setup()
+    stack()
+    expect(isTextShownAt(block, layerHost, -10, -10, drawnOver)).toBe(true)
+  })
+})
+
+describe("AnnotationLayer", () => {
+  let layer: AnnotationLayer | null = null
+
+  afterEach(() => {
+    layer?.dispose()
+    layer = null
+    document.body.innerHTML = ""
+    document.body.removeAttribute("style")
+  })
+
+  /** Annotates "hello" in a new paragraph and returns the layer's host. */
+  function mountLayer() {
+    const block = document.createElement("p")
+    block.textContent = "hello world"
+    document.body.append(block)
+    const range = document.createRange()
+    range.setStart(block.firstChild!, 0)
+    range.setEnd(block.firstChild!, 5)
+    layer = new AnnotationLayer({
+      underlineInLayer: false,
+      removeLabel: "Remove",
+      onRemove: () => {},
+    })
+    layer.set(
+      {
+        id: "a",
+        block,
+        start: 0,
+        end: 5,
+        surface: "hello",
+        sourceId: "manual",
+        status: "ready",
+        gloss: "你好",
+        glossFits: true,
+        createdAt: 0,
+      },
+      range,
+    )
+    return document.querySelector<HTMLElement>(`[${ANNOTATION_HOST_ATTRIBUTE}]`)
+  }
+
+  it("draws the glosses under every layer of the selection UI, the popover included", () => {
+    for (const overlay of Object.values(SELECTION_CONTENT_OVERLAY_LAYERS)) {
+      expect(ANNOTATION_LAYER_Z_INDEX).toBeLessThan(Number(overlay.replace(/^z-/, "")))
+    }
+
+    const host = mountLayer()
+    expect(host?.style.getPropertyValue("z-index")).toBe(String(ANNOTATION_LAYER_Z_INDEX))
+  })
+
+  // Outside <body>: an editor in a frame whose <body> is editable saves
+  // what is in it, and a positioned <body> that clips its overflow would cut
+  // the glosses off.
+  it("mounts under <html>, outside the page's <body>", () => {
+    expect(mountLayer()?.parentElement).toBe(document.documentElement)
+  })
+
+  describe("laid out", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, "getClientRects")
+      Reflect.deleteProperty(document, "elementsFromPoint")
+      vi.restoreAllMocks()
+    })
+
+    /**
+     * jsdom has no layout. The host is at (10, 20) on screen; its probe,
+     * 100px a side, measures `100 * scale`. "hello" is 60 wide, its line
+     * ends at 80; its meaning is 30 wide. What is at a point is `atPoint`.
+     */
+    function layOut(scale: number, atPoint: (block: Element, host: Element) => Element[]) {
+      const word = rect(40, 50, 60, 30)
+      Object.defineProperty(Range.prototype, "getClientRects", {
+        configurable: true,
+        value: () => [word],
+      })
+      const host = mountLayer()!
+      const block = document.querySelector("p")!
+      Object.defineProperty(document, "elementsFromPoint", {
+        configurable: true,
+        value: () => atPoint(block, host),
+      })
+      const root = host.shadowRoot!
+      vi.spyOn(host, "getBoundingClientRect").mockReturnValue(rect(10, 20, 0, 0))
+      vi.spyOn(root.querySelector(".probe")!, "getBoundingClientRect").mockReturnValue(
+        rect(10, 20 - 100 * scale, 100 * scale, 100 * scale),
+      )
+      vi.spyOn(block, "getBoundingClientRect").mockReturnValue(rect(10, 20, 600, 100))
+      vi.spyOn(root.querySelector(".t")!, "getBoundingClientRect").mockReturnValue(
+        rect(0, 0, 30, 20),
+      )
+      layer!.relayout()
+      return root
+    }
+
+    // A `zoom: 1.5` or `transform: scale(1.5)` on <html> magnifies the layer
+    // too: offsets measured on screen and written as they are would land
+    // half as far again from the host as the word is.
+    it("writes the offsets from the word in the layer's own px", () => {
+      const root = layOut(1.5, (block) => [block])
+
+      // 30 and 60 px on screen from the host: 20 and 40 of the layer's own.
+      const underline = root.querySelector<HTMLElement>(".u")!
+      expect(underline.style.width).toBe("40px")
+      expect(underline.style.transform).toBe(`translate(20px, ${40 + UNDERLINE_OFFSET_PX - 1}px)`)
+      // The meaning is narrower than the word, so the gloss is the word's width.
+      const gloss = root.querySelector<HTMLElement>(".g")!
+      expect(gloss.style.width).toBe("40px")
+      expect(gloss.style.transform).toBe(
+        `translate(20px, ${40 + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1}px)`,
+      )
+    })
+
+    // The selection popover covers "hello". The layer's hit probe, while it
+    // is on, comes up under the popover where the popover is drawn over the
+    // layer, and over it where a <body> with a stacking context of its own
+    // keeps the popover under the layer.
+    function covered(layerOnTop: boolean) {
+      const overlay = document.createElement("read-frog-selection")
+      overlay.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+      document.body.append(overlay)
+      return layOut(1, (block, host) => {
+        if (!host.shadowRoot!.querySelector(".hit")!.classList.contains("on")) {
+          return [overlay, block]
+        }
+        return layerOnTop ? [host, overlay, block] : [overlay, host, block]
+      })
+    }
+
+    it("leaves a covered gloss to the popover drawn over it", () => {
+      const root = covered(false)
+      expect(root.querySelector<HTMLElement>(".g")!.style.display).toBe("")
+      expect(root.querySelector(".hit")!.classList.contains("on")).toBe(false)
+    })
+
+    it("hides a covered gloss that would be drawn over the popover", () => {
+      const root = covered(true)
+      expect(root.querySelector<HTMLElement>(".g")!.style.display).toBe("none")
+      expect(root.querySelector(".hit")!.classList.contains("on")).toBe(false)
+    })
   })
 })

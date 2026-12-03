@@ -1,17 +1,32 @@
 import type { AnnotationRecord } from "./types"
-import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
-import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, LAYER_CSS, UNDERLINE_OFFSET_PX } from "./styles"
+import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
+import {
+  ANNOTATION_HOST_ATTRIBUTE,
+  GLOSS_GAP_PX,
+  HIT_PROBE_PX,
+  LAYER_CSS,
+  SCALE_PROBE_PX,
+  UNDERLINE_OFFSET_PX,
+} from "./styles"
 
-// The glosses, drawn in a shadow root of their own on top of the page and
-// placed from the ranges' client rects. Nothing is inserted into the page's
-// own text, so a page that re-renders its paragraphs cannot throw them out.
+// The glosses, drawn in a shadow root of their own on top of the page (under
+// the extension's own overlays) and placed from the ranges' client rects.
+// Nothing is inserted into the page's own text, so a page that re-renders its
+// paragraphs cannot throw them out.
 //
-// Positions are taken relative to the layer's host, which sits at the
-// document's origin and scrolls with it. Any scroll still relays out — sticky
-// and fixed text does not move with the host, and text can scroll under a
-// fixed header — as do resizes and reflows anywhere on the page, and every
-// relayout reads all rects first and writes all transforms after —
-// interleaving the two is a layout thrash per annotation.
+// Positions are taken relative to the layer's host, measured at every
+// relayout, so where its containing block puts it does not matter; it
+// scrolls with the document. They are written in the layer's own px: a
+// `zoom` or a `transform: scale()` on <html> magnifies the layer with the
+// page, so the offsets measured on screen are divided by it, and the glosses
+// grow with the text they sit under.
+//
+// Any scroll still relays out — sticky and fixed text does not move with the
+// host, and text can scroll under a fixed header — as do resizes and reflows
+// anywhere on the page, and every relayout reads all rects first and writes
+// all transforms after — interleaving the two is a layout thrash per
+// annotation.
 
 export interface LineRect {
   left: number
@@ -102,14 +117,32 @@ export function mergeLineRects(rects: ArrayLike<DOMRect>): LineRect[] {
 
 /**
  * Whether the page shows the text at a viewport point: not scrolled out of a
- * container that clips it, not under something painted over it (a fixed
- * header, a modal). The layer is above everything, so it hides what the page
- * hides. A point off the viewport cannot be tested and counts as shown.
+ * container that clips it, not under something the page paints over it (a
+ * fixed header, a modal). The layer is above the page, so it hides what the
+ * page hides. It looks through the extension's own overlays (the selection
+ * popover, the toolbar) where they are drawn over the layer: they cover the
+ * glosses by themselves then, and nothing relays out when a popover moves,
+ * so a gloss hidden for one would stay hidden after it left. Where the layer
+ * is drawn over an overlay instead, the overlay hides the text as the page's
+ * own content does: no gloss is drawn over the popover's text.
+ * A point off the viewport cannot be tested and counts as shown.
  */
-function isTextShownAt(block: Element, host: Element, x: number, y: number): boolean {
+export function isTextShownAt(
+  block: Element,
+  host: Element,
+  x: number,
+  y: number,
+  isDrawnOverLayer: (overlay: Element) => boolean,
+): boolean {
   const root = block.getRootNode() as Document | ShadowRoot
-  const hit = root.elementFromPoint(x, y)
-  return hit === null || hit === host || block.contains(hit) || hit.contains(block)
+  const hit = root
+    .elementsFromPoint(x, y)
+    .find(
+      (element) =>
+        element !== host &&
+        !(element.hasAttribute(OVERLAY_HOST_ATTRIBUTE) && isDrawnOverLayer(element)),
+    )
+  return hit === undefined || block.contains(hit) || hit.contains(block)
 }
 
 /**
@@ -156,6 +189,8 @@ export function allocateGlossWidths(
 export class AnnotationLayer {
   private host: HTMLElement | null = null
   private container: HTMLElement | null = null
+  private probe: HTMLElement | null = null
+  private hitProbe: HTMLElement | null = null
   private readonly entries = new Map<string, LayerEntry>()
   private frame: number | null = null
   private listeners: AbortController | null = null
@@ -218,6 +253,22 @@ export class AnnotationLayer {
 
     // Read everything first.
     const hostRect = host.getBoundingClientRect()
+    const probeRect = this.probe?.getBoundingClientRect()
+    const scaleX = probeRect && probeRect.width > 0 ? probeRect.width / SCALE_PROBE_PX : 1
+    const scaleY = probeRect && probeRect.height > 0 ? probeRect.height / SCALE_PROBE_PX : 1
+    // From the viewport into the layer's own px.
+    const toX = (viewportX: number) => (viewportX - hostRect.left) / scaleX
+    const toY = (viewportY: number) => (viewportY - hostRect.top) / scaleY
+    // Whether each overlay met is drawn over the layer: tested once a relayout.
+    const overlayOrder = new Map<Element, boolean>()
+    const isDrawnOverLayer = (overlay: Element, x: number, y: number) => {
+      let drawnOver = overlayOrder.get(overlay)
+      if (drawnOver === undefined) {
+        drawnOver = this.isDrawnOverLayer(host, overlay, x, y, toX(x), toY(y))
+        overlayOrder.set(overlay, drawnOver)
+      }
+      return drawnOver
+    }
     const blockRects = new Map<Element, DOMRect>()
     const frames: Frame[] = []
     for (const entry of this.entries.values()) {
@@ -252,17 +303,13 @@ export class AnnotationLayer {
       for (const line of lines) {
         if (!anchor || line.right - line.left > anchor.right - anchor.left) anchor = line
       }
-      if (
-        anchor &&
-        !isTextShownAt(
-          block,
-          host,
-          (anchor.left + anchor.right) / 2,
-          (anchor.top + anchor.bottom) / 2,
-        )
-      ) {
-        lines = []
-        anchor = null
+      if (anchor) {
+        const x = (anchor.left + anchor.right) / 2
+        const y = (anchor.top + anchor.bottom) / 2
+        if (!isTextShownAt(block, host, x, y, (overlay) => isDrawnOverLayer(overlay, x, y))) {
+          lines = []
+          anchor = null
+        }
       }
       const natural = entry.text ? entry.text.getBoundingClientRect().width : 0
       frames.push({
@@ -312,8 +359,8 @@ export class AnnotationLayer {
       while (entry.lines.length > lines.length) entry.lines.pop()!.remove()
       lines.forEach((line, index) => {
         const element = entry.lines[index]!
-        element.style.width = `${line.right - line.left}px`
-        element.style.transform = `translate(${line.left - hostRect.left}px, ${line.bottom - hostRect.top + UNDERLINE_OFFSET_PX - 1}px)`
+        element.style.width = `${(line.right - line.left) / scaleX}px`
+        element.style.transform = `translate(${toX(line.left)}px, ${toY(line.bottom) + UNDERLINE_OFFSET_PX - 1}px)`
       })
 
       if (!anchor) {
@@ -322,18 +369,20 @@ export class AnnotationLayer {
         continue
       }
 
-      const glossY = anchor.bottom - hostRect.top + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1
-      let removeX = anchor.right - hostRect.left + 2
-      let removeY = anchor.bottom - hostRect.top + UNDERLINE_OFFSET_PX - 8
+      const glossY = toY(anchor.bottom) + UNDERLINE_OFFSET_PX + GLOSS_GAP_PX + 1
+      let removeX = toX(anchor.right) + 2
+      let removeY = toY(anchor.bottom) + UNDERLINE_OFFSET_PX - 8
       if (entry.gloss) {
+        // Widths stay in viewport px until written, as the text's natural
+        // width and the word's were measured.
         const width = Math.max(0, frame.width)
         const left = Math.max(
           blockRect.left,
           Math.min(frame.center - width / 2, blockRect.right - width),
         )
         entry.gloss.style.display = ""
-        entry.gloss.style.width = `${width}px`
-        entry.gloss.style.transform = `translate(${left - hostRect.left}px, ${glossY}px)`
+        entry.gloss.style.width = `${width / scaleX}px`
+        entry.gloss.style.transform = `translate(${toX(left)}px, ${glossY}px)`
         entry.gloss.classList.toggle(
           "clip",
           entry.record.status !== "loading" && width + 0.5 < frame.natural,
@@ -344,7 +393,7 @@ export class AnnotationLayer {
         // the box's left edge and fills it; the skeleton fills it too.
         const textWidth = entry.record.status === "loading" ? width : Math.min(frame.natural, width)
         const textLeft = left + Math.max(0, (width - textWidth) / 2)
-        removeX = textLeft - hostRect.left + textWidth + 2
+        removeX = toX(textLeft + textWidth) + 2
         removeY = glossY - 0.5
       }
       entry.remove.style.display = ""
@@ -461,6 +510,34 @@ export class AnnotationLayer {
     }
   }
 
+  /**
+   * Whether an overlay is drawn over the layer, tested at a viewport point
+   * the overlay covers (`localX`, `localY` in the layer's own px). It usually
+   * is: its z-index is above the layer's. But on a page whose <body> makes a
+   * stacking context of its own (a transform, `isolation`, a z-index), the
+   * overlays in <body> are drawn at <body>'s level, under the layer in
+   * <html>. Painting order is not exposed, so a point of the layer is made
+   * hit-testable there for the length of one hit test, and the two hosts'
+   * order in the result is it.
+   */
+  private isDrawnOverLayer(
+    host: HTMLElement,
+    overlay: Element,
+    x: number,
+    y: number,
+    localX: number,
+    localY: number,
+  ): boolean {
+    const probe = this.hitProbe
+    if (!probe) return true
+    probe.style.transform = `translate(${localX - HIT_PROBE_PX / 2}px, ${localY - HIT_PROBE_PX / 2}px)`
+    probe.classList.add("on")
+    const stack = document.elementsFromPoint(x, y)
+    probe.classList.remove("on")
+    const layerAt = stack.indexOf(host)
+    return layerAt === -1 || stack.indexOf(overlay) < layerAt
+  }
+
   // A native modal dialog is in the top layer, above any z-index: while text
   // in one is annotated, the layer is drawn from inside that dialog.
   private placeHost(host: HTMLElement): HTMLDialogElement | null {
@@ -509,7 +586,7 @@ export class AnnotationLayer {
         width: 0 !important;
         height: 0 !important;
         overflow: visible !important;
-        z-index: 2147483646 !important;
+        z-index: ${ANNOTATION_LAYER_Z_INDEX} !important;
         pointer-events: none !important;
       `
       // Open, unlike the translation preview's ring: the page cannot style
@@ -517,11 +594,17 @@ export class AnnotationLayer {
       const root = host.attachShadow({ mode: "open" })
       const style = document.createElement("style")
       style.textContent = LAYER_CSS
+      const probe = document.createElement("div")
+      probe.className = "probe"
+      const hitProbe = document.createElement("div")
+      hitProbe.className = "hit"
       const container = document.createElement("div")
       container.className = this.options.underlineInLayer ? "layer fallback" : "layer"
-      root.append(style, container)
+      root.append(style, probe, hitProbe, container)
       this.host = host
       this.container = container
+      this.probe = probe
+      this.hitProbe = hitProbe
     }
     if (!this.host.isConnected) document.documentElement.append(this.host)
     this.listen()
