@@ -49,7 +49,7 @@ const browser = await launch({
     "--font-render-hinting=none",
   ],
 })
-const id = await browser.installExtension(EXT)
+const { id } = await browser.installExtension(EXT)
 const swTarget = await browser.waitForTarget(
   (t) => t.type() === TargetType.SERVICE_WORKER && t.url().includes(id),
 )
