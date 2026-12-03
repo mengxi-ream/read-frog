@@ -582,6 +582,9 @@ options:
       beta:
         title: Beta experience
         description: Turn on experimental features that may still be unstable
+      siteIntros:
+        title: "Feature tips on websites"
+        description: "On ChatGPT, Claude, and paper, ebook and dictionary sites, a card says what Read Frog can do there. One a week at most."
       analytics:
         title: Help improve user experience
         tooltip: When enabled, Read Frog sends anonymous product usage signals so we can catch bugs, verify feature reliability, improve performance and UX polish, and prioritize future work.
@@ -1911,6 +1914,29 @@ pdfViewerButton:
   readerHint: "In Read Frog's PDF reader, select text to translate it, look it up in the Dictionary, run Sentence Analysis or read it aloud."
   failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
   tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
+siteIntro:
+  close: "Close"
+  neverShow: "Hide tips"
+  mcpChatgpt:
+    title: "Let ChatGPT work with your words"
+    description: "Once connected, ChatGPT can quiz you and turn your words into cards."
+    action: "Connect"
+  mcpClaude:
+    title: "Let Claude work with your words"
+    description: "Once connected, Claude can quiz you and turn your words into cards."
+    action: "Connect"
+  paper:
+    title: "Translate the whole paper"
+    description: "Formulas, tables and figures stay in place, next to the original."
+    action: "Translate PDF"
+  ebook:
+    title: "Read this book in two languages"
+    description: "Open the EPUB in Read Frog, every paragraph beside its translation."
+    action: "Open reader"
+  dictionary:
+    title: "Keep the words you look up"
+    description: "Look words up right on the page, save them with their sentence, and review before you forget."
+    action: "About Notebase"
 hideMenu:
   untilReload: Until I reload this page
   onSite: On $1

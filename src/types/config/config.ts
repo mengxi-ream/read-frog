@@ -159,6 +159,14 @@ const pdfSchema = z
   })
   .default({ viewerButton: true })
 
+// Cards on certain websites that say what Read Frog can do there. `.default()` lets a config
+// stored before v137 parse in UI contexts that load ahead of the background migration.
+const siteIntrosSchema = z
+  .object({
+    enabled: z.boolean(),
+  })
+  .default({ enabled: true })
+
 // side content schema
 const sideContentSchema = z.object({
   width: z.number().min(MIN_SIDE_CONTENT_WIDTH),
@@ -272,6 +280,7 @@ export const configSchema = z
     builtInAi: builtInAiConfigSchema,
     difficultWords: difficultWordsSchema,
     pdf: pdfSchema,
+    siteIntros: siteIntrosSchema,
   })
   .superRefine((data, ctx) => {
     for (const featureKey of FEATURE_KEYS) {

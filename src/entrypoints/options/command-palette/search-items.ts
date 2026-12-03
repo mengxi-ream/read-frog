@@ -4,6 +4,7 @@ import {
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
   SIMPLE_MODE_SECTION_ID,
+  SITE_INTROS_SECTION_ID,
 } from "@/utils/navigation"
 
 type I18nKey = keyof GeneratedI18nStructure
@@ -145,6 +146,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
     route: "/preference",
     titleKey: "options.preference.userExperience.beta.title",
     descriptionKey: "options.preference.userExperience.beta.description",
+    pageKey: "options.preference.title",
+  },
+  {
+    sectionId: SITE_INTROS_SECTION_ID,
+    route: "/preference",
+    titleKey: "options.preference.userExperience.siteIntros.title",
+    descriptionKey: "options.preference.userExperience.siteIntros.description",
     pageKey: "options.preference.title",
   },
   {

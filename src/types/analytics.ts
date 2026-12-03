@@ -1,6 +1,7 @@
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@/types/config/provider"
 import type { TranslationMode } from "@/types/config/translate"
+import type { SiteIntroId } from "@/utils/site-intro/registry"
 
 export const ANALYTICS_FEATURE = {
   PAGE_TRANSLATION: "page_translation",
@@ -218,3 +219,27 @@ export interface BuiltInAiPromptActionEventProperties extends BuiltInAiPromptSho
 export type BuiltInAiPromptEvent =
   | { event: "built_in_ai_prompt_shown"; properties: BuiltInAiPromptShownEventProperties }
   | { event: "built_in_ai_prompt_action"; properties: BuiltInAiPromptActionEventProperties }
+
+/** What someone did with a site intro card: its button, its ×, or "Hide tips". */
+export const SITE_INTRO_ACTIONS = ["open", "close", "never"] as const
+
+export type SiteIntroAction = (typeof SITE_INTRO_ACTIONS)[number]
+
+export interface SiteIntroEventProperties {
+  intro_id: SiteIntroId
+  /** Which showing of this intro the card is, 1 or 2: whether a second one is worth it. */
+  show_count: number
+}
+
+/**
+ * A site intro card's events, built in the background, which owns the intro's record and
+ * adds the sender tab's `site_domain`. A card stays until someone closes it, so dismissed
+ * has no timeout.
+ */
+export type SiteIntroEvent =
+  | { event: "site_intro_shown"; properties: SiteIntroEventProperties }
+  | { event: "site_intro_clicked"; properties: SiteIntroEventProperties }
+  | {
+      event: "site_intro_dismissed"
+      properties: SiteIntroEventProperties & { method: Exclude<SiteIntroAction, "open"> }
+    }

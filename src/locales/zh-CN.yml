@@ -582,6 +582,9 @@ options:
       beta:
         title: Beta 体验
         description: 开启可能还不稳定的实验性功能
+      siteIntros:
+        title: "在网站上介绍功能"
+        description: "在 ChatGPT、Claude 和论文、电子书、词典网站上，用一张卡片介绍陪读蛙在那里能做什么。每周最多一张。"
       analytics:
         title: 帮助改进用户体验
         tooltip: 开启后，Read Frog 会发送匿名的产品使用信号，用于发现 bug、验证功能是否稳定、优化性能与交互细节，并帮助我们决定接下来优先投入的方向。
@@ -1774,6 +1777,29 @@ pdfViewerButton:
   readerHint: "在陪读蛙 PDF 阅读器里，选中文字就能翻译、查词典、做长难句分析、朗读。"
   failed: "无法在这里读取这个 PDF。请先下载，再到 PDF 阅读器里打开。"
   tooLarge: "这个 PDF 超过 100 MB。请先下载，再到 PDF 阅读器里打开。"
+siteIntro:
+  close: "关闭"
+  neverShow: "不再提示"
+  mcpChatgpt:
+    title: "让 ChatGPT 帮你管生词本"
+    description: "连接陪读蛙后，ChatGPT 能读写你的笔记库：整理生词、出题、做成闪卡。"
+    action: "在 ChatGPT 中连接"
+  mcpClaude:
+    title: "让 Claude 帮你管生词本"
+    description: "连接陪读蛙后，Claude 能读写你的笔记库：整理生词、出题、做成闪卡。"
+    action: "在 Claude 中连接"
+  paper:
+    title: "论文 PDF，可以整份翻译"
+    description: "公式、表格和图片都留在原位，译文和原文左右对照着读。"
+    action: "翻译 PDF"
+  ebook:
+    title: "下载的电子书，可以双语读"
+    description: "在陪读蛙阅读器里打开 EPUB，逐段对照翻译，选中就能查词。"
+    action: "打开 EPUB 阅读器"
+  dictionary:
+    title: "查过的词，连同原句存下来"
+    description: "在网页上选中就能查词并存进笔记库，FSRS 在你快忘的时候提醒复习。"
+    action: "了解笔记库"
 hideMenu:
   untilReload: 直到刷新页面
   onSite: 在 $1 上

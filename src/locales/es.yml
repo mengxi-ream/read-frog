@@ -582,6 +582,9 @@ options:
       beta:
         title: Experiencia beta
         description: Activa funciones experimentales que todavía pueden ser inestables
+      siteIntros:
+        title: "Presentar funciones en sitios web"
+        description: "En ChatGPT, Claude y sitios de artículos, libros electrónicos y diccionarios, una tarjeta cuenta lo que Read Frog puede hacer ahí. Como mucho una por semana."
       analytics:
         title: Ayuda a mejorar la experiencia de usuario
         tooltip: Cuando está activado, Read Frog envía señales anónimas de uso del producto para que podamos detectar errores, verificar la fiabilidad de las funciones, mejorar el rendimiento y el acabado de la UX, y priorizar trabajos futuros.
@@ -1769,6 +1772,29 @@ pdfViewerButton:
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
+siteIntro:
+  close: "Cerrar"
+  neverShow: "Ocultar"
+  mcpChatgpt:
+    title: "Deja que ChatGPT trabaje con tus palabras"
+    description: "Una vez conectado, ChatGPT puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  mcpClaude:
+    title: "Deja que Claude trabaje con tus palabras"
+    description: "Una vez conectado, Claude puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  paper:
+    title: "Traduce el artículo completo"
+    description: "Fórmulas, tablas y figuras se quedan en su sitio, junto al original."
+    action: "Traducir PDF"
+  ebook:
+    title: "Lee este libro en dos idiomas"
+    description: "Abre el EPUB en Read Frog, cada párrafo junto a su traducción."
+    action: "Abrir lector"
+  dictionary:
+    title: "Guarda las palabras que buscas"
+    description: "Búscalas en la misma página, guárdalas con su frase y repásalas antes de olvidarlas."
+    action: "Sobre Notebase"
 hideMenu:
   untilReload: Hasta que recargue la página
   onSite: En $1

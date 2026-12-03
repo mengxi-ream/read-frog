@@ -164,6 +164,15 @@ export function buildSimpleModeRowRoute(id: FeatureId): `/${string}` {
   return `${SIMPLE_MODE_PATH}?${params.toString()}`
 }
 
+/** The id of the Preference page's switch for the cards that introduce features on websites. */
+export const SITE_INTROS_SECTION_ID = "site-intros"
+
+/** Route to that switch: where a card's "Hide tips" takes someone to turn the cards off. */
+export function buildSiteIntrosSettingRoute(): `/${string}` {
+  const params = new URLSearchParams({ [SECTION_QUERY_PARAM]: SITE_INTROS_SECTION_ID })
+  return `/preference?${params.toString()}`
+}
+
 function parseCustomActionEditorTab(value: string | null): CustomActionEditorTab | null {
   const tab = value?.trim()
   return CUSTOM_ACTION_EDITOR_TABS.find((item) => item === tab) ?? null

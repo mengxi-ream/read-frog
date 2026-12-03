@@ -1,3 +1,4 @@
+import type { Config } from "@/types/config/config"
 import type {
   SelectionToolbarCustomAction,
   SelectionToolbarCustomActionNotebaseAccount,
@@ -5,6 +6,14 @@ import type {
   SelectionToolbarCustomActionOutputField,
 } from "@/types/config/selection-toolbar"
 import { selectionToolbarCustomActionNotebaseAccountSchema } from "@/types/config/selection-toolbar"
+
+/** Whether any toolbar action, built in or custom, saves to a notebase: someone set that up. */
+export function hasNotebaseConnection(selectionToolbar: Config["selectionToolbar"]): boolean {
+  return (
+    Object.values(selectionToolbar.builtInActions).some((state) => !!state.notebaseConnection) ||
+    selectionToolbar.customActions.some((action) => !!action.notebaseConnection)
+  )
+}
 
 export type NotebaseConnectionOwnershipKind = "owned" | "notebase_unavailable" | "foreign_account"
 

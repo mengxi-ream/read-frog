@@ -582,6 +582,9 @@ options:
       beta:
         title: Beta imkanları
         description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
+      siteIntros:
+        title: "Saytlarda funksiyaların təqdimatı"
+        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
       analytics:
         title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
         tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
@@ -1769,6 +1772,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+siteIntro:
+  close: "Bağla"
+  neverShow: "Gizlət"
+  mcpChatgpt:
+    title: "ChatGPT sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra ChatGPT sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  mcpClaude:
+    title: "Claude sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra Claude sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  paper:
+    title: "Məqaləni tam tərcümə edin"
+    description: "Düsturlar, cədvəllər və şəkillər yerində, orijinalın yanında qalır."
+    action: "PDF-i tərcümə et"
+  ebook:
+    title: "Bu kitabı iki dildə oxuyun"
+    description: "EPUB-u Read Frog-da açın; hər abzas tərcüməsinin yanında."
+    action: "Oxuyucunu aç"
+  dictionary:
+    title: "Axtardığınız sözləri saxlayın"
+    description: "Sözləri elə səhifədə axtarın, cümləsi ilə birlikdə saxlayın və unutmazdan əvvəl təkrarlayın."
+    action: "Notebase haqqında"
 hideMenu:
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında

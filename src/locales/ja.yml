@@ -581,6 +581,9 @@ options:
       beta:
         title: Beta 体験
         description: まだ不安定な可能性がある実験的機能を有効にします
+      siteIntros:
+        title: "サイトでの機能紹介"
+        description: "ChatGPT、Claude、論文・電子書籍・辞書サイトで、Read Frog がそこでできることをカードで紹介します。表示は週 1 枚まで。"
       analytics:
         title: ユーザー体験の改善に協力する
         tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
@@ -1764,6 +1767,29 @@ pdfViewerButton:
   readerHint: "Read Frog の PDF リーダーでは、テキストを選択すると翻訳、辞書、構文解析、読み上げが使えます。"
   failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
   tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
+siteIntro:
+  close: "閉じる"
+  neverShow: "非表示"
+  mcpChatgpt:
+    title: "単語帳を ChatGPT に任せよう"
+    description: "連携すると、ChatGPT が Notebase を読み書きし、単語の整理や問題作り、フラッシュカード作りまでしてくれます。"
+    action: "ChatGPT で連携"
+  mcpClaude:
+    title: "単語帳を Claude に任せよう"
+    description: "連携すると、Claude が Notebase を読み書きし、単語の整理や問題作り、フラッシュカード作りまでしてくれます。"
+    action: "Claude で連携"
+  paper:
+    title: "論文の PDF をまるごと翻訳"
+    description: "数式・表・図は元の位置のまま。訳文と原文を左右に並べて読めます。"
+    action: "PDF を翻訳"
+  ebook:
+    title: "ダウンロードした本を対訳で読む"
+    description: "Read Frog のリーダーで EPUB を開くと、段落ごとに訳文が並び、選択するだけで単語を調べられます。"
+    action: "リーダーを開く"
+  dictionary:
+    title: "調べた単語を、例文ごと保存"
+    description: "ページ上で選択するだけで単語を調べて Notebase に保存。忘れかけた頃に FSRS が復習を知らせます。"
+    action: "Notebase について"
 hideMenu:
   untilReload: ページを再読み込みするまで
   onSite: $1 で
