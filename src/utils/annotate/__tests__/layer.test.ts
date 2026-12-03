@@ -142,22 +142,24 @@ describe("isTextShownAt", () => {
 })
 
 describe("AnnotationLayer", () => {
+  let layer: AnnotationLayer | null = null
+
   afterEach(() => {
+    layer?.dispose()
+    layer = null
     document.body.innerHTML = ""
+    document.body.removeAttribute("style")
   })
 
-  it("draws the glosses under every layer of the selection UI, the popover included", () => {
-    for (const layer of Object.values(SELECTION_CONTENT_OVERLAY_LAYERS)) {
-      expect(ANNOTATION_LAYER_Z_INDEX).toBeLessThan(Number(layer.replace(/^z-/, "")))
-    }
-
+  /** Annotates "hello" in a new paragraph and returns the layer's host. */
+  function mountLayer() {
     const block = document.createElement("p")
     block.textContent = "hello world"
     document.body.append(block)
     const range = document.createRange()
     range.setStart(block.firstChild!, 0)
     range.setEnd(block.firstChild!, 5)
-    const layer = new AnnotationLayer({
+    layer = new AnnotationLayer({
       underlineInLayer: false,
       removeLabel: "Remove",
       onRemove: () => {},
@@ -177,9 +179,27 @@ describe("AnnotationLayer", () => {
       },
       range,
     )
+    return document.querySelector<HTMLElement>(`[${ANNOTATION_HOST_ATTRIBUTE}]`)
+  }
 
-    const host = document.querySelector<HTMLElement>(`[${ANNOTATION_HOST_ATTRIBUTE}]`)
+  it("draws the glosses under every layer of the selection UI, the popover included", () => {
+    for (const overlay of Object.values(SELECTION_CONTENT_OVERLAY_LAYERS)) {
+      expect(ANNOTATION_LAYER_Z_INDEX).toBeLessThan(Number(overlay.replace(/^z-/, "")))
+    }
+
+    const host = mountLayer()
     expect(host?.style.getPropertyValue("z-index")).toBe(String(ANNOTATION_LAYER_Z_INDEX))
-    layer.dispose()
+  })
+
+  // In one stacking context with the overlays, whatever <body> does: from
+  // <html>, a <body> that makes its own stacking context would sit wholly
+  // under the layer, the popover with it.
+  it("mounts in <body>, beside the extension's overlays", () => {
+    expect(mountLayer()?.parentElement).toBe(document.body)
+  })
+
+  it("waits under <html> while <body> does not render, as the overlays do", () => {
+    document.body.style.display = "none"
+    expect(mountLayer()?.parentElement).toBe(document.documentElement)
   })
 })

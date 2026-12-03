@@ -75,6 +75,10 @@ export const LAYER_CSS = `
   width: 0;
   height: 0;
   pointer-events: none;
+  /* The layer sits in <body>: a select-all or a drag to the page's end must
+     not pick the glosses up with the page's text. */
+  user-select: none;
+  -webkit-user-select: none;
   font: ${GLOSS_FONT_PX}px/${GLOSS_LINE_PX}px system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
 }
 .a {

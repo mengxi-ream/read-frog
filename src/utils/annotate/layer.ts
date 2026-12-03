@@ -1,14 +1,17 @@
 import type { AnnotationRecord } from "./types"
 import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
 import { ANNOTATION_LAYER_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
+import { isBodyRendered } from "@/utils/shadow-root"
 import { ANNOTATION_HOST_ATTRIBUTE, GLOSS_GAP_PX, LAYER_CSS, UNDERLINE_OFFSET_PX } from "./styles"
 
 // The glosses, drawn in a shadow root of their own on top of the page (under
-// the extension's own overlays) and placed from the ranges' client rects. Nothing is inserted into the page's
-// own text, so a page that re-renders its paragraphs cannot throw them out.
+// the extension's own overlays) and placed from the ranges' client rects.
+// Nothing is inserted into the page's own text, so a page that re-renders its
+// paragraphs cannot throw them out.
 //
-// Positions are taken relative to the layer's host, which sits at the
-// document's origin and scrolls with it. Any scroll still relays out — sticky
+// Positions are taken relative to the layer's host, measured at every
+// relayout, so where its containing block puts it does not matter; it
+// scrolls with the document. Any scroll still relays out — sticky
 // and fixed text does not move with the host, and text can scroll under a
 // fixed header — as do resizes and reflows anywhere on the page, and every
 // relayout reads all rects first and writes all transforms after —
@@ -105,9 +108,10 @@ export function mergeLineRects(rects: ArrayLike<DOMRect>): LineRect[] {
  * Whether the page shows the text at a viewport point: not scrolled out of a
  * container that clips it, not under something the page paints over it (a
  * fixed header, a modal). The layer is above the page, so it hides what the
- * page hides. It looks through the extension's own overlays: they are above
- * the layer and cover the glosses by themselves, and nothing relays out when
- * a popover moves, so a gloss hidden for one would stay hidden after it left.
+ * page hides. It looks through the extension's own overlays: they share the
+ * layer's parent and sit above it (see placeHost), so they cover the glosses
+ * by themselves, and nothing relays out when a popover moves, so a gloss
+ * hidden for one would stay hidden after it left.
  * A point off the viewport cannot be tested and counts as shown.
  */
 export function isTextShownAt(block: Element, host: Element, x: number, y: number): boolean {
@@ -467,6 +471,11 @@ export class AnnotationLayer {
     }
   }
 
+  // The layer goes where the extension's overlays go (keepShadowHostRendered):
+  // <body>, or <html> while <body> does not render. Sharing their parent puts
+  // it in their stacking context, so z-index alone keeps it under them, even
+  // on a page whose <body> makes a stacking context of its own (a transform,
+  // `isolation`, a z-index); from <html> it would be drawn over all of <body>.
   // A native modal dialog is in the top layer, above any z-index: while text
   // in one is annotated, the layer is drawn from inside that dialog.
   private placeHost(host: HTMLElement): HTMLDialogElement | null {
@@ -478,7 +487,8 @@ export class AnnotationLayer {
         break
       }
     }
-    const parent = dialog ?? document.documentElement
+    const parent =
+      dialog ?? (document.body && isBodyRendered() ? document.body : document.documentElement)
     if (host.parentNode !== parent) parent.append(host)
     return dialog
   }
@@ -529,7 +539,7 @@ export class AnnotationLayer {
       this.host = host
       this.container = container
     }
-    if (!this.host.isConnected) document.documentElement.append(this.host)
+    if (!this.host.isConnected) this.placeHost(this.host)
     this.listen()
     return this.container!
   }
