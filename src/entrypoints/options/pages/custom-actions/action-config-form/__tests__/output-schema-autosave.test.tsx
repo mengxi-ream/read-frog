@@ -115,6 +115,31 @@ async function renameMeaning(to: string) {
   )
 }
 
+const FORM = "options.selectionToolbar.customActions.form"
+
+function openFieldEditor(name: string) {
+  const row = screen.getByText(name, { selector: "span.font-medium" }).parentElement!
+  fireEvent.click(within(row).getAllByRole("button")[0]!)
+  return screen.findByRole("dialog")
+}
+
+// Source is the dialog's first select; Field type follows it only for a field the model writes.
+async function openSourceOptions(dialog: HTMLElement) {
+  fireEvent.click(within(dialog).getAllByRole("combobox")[0]!)
+  return screen.findAllByRole("option")
+}
+
+// Base UI's Select takes a mouse click on an option only after the pointer went down on it.
+function chooseOption(name: string) {
+  const option = screen.getByRole("option", { name })
+  fireEvent.pointerDown(option, { pointerType: "mouse" })
+  fireEvent.click(option)
+}
+
+function saveFieldDialog(dialog: HTMLElement) {
+  fireEvent.click(within(dialog).getByRole("button", { name: `${FORM}.editFieldDialog.save` }))
+}
+
 async function getPersistedAction(): Promise<SelectionToolbarCustomAction> {
   const stored = await fakeBrowser.storage.local.get(CONFIG_STORAGE_KEY)
   return configSchema.parse(stored[CONFIG_STORAGE_KEY]).selectionToolbar.customActions[0]!
@@ -244,5 +269,96 @@ describe("output schema autosave", () => {
       expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
     )
     expect((await getPersistedAction()).layout).toBe(action.layout)
+  })
+  it("adds a field that holds the selected text", async () => {
+    const action = createAction()
+    await setup(action)
+
+    fireEvent.click(screen.getByRole("button", { name: `${FORM}.addField` }))
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.change(within(dialog).getAllByRole("textbox")[0]!, { target: { value: "Sentence" } })
+    expect(within(dialog).getByText(`${FORM}.fieldType`)).toBeInTheDocument()
+    const options = await openSourceOptions(dialog)
+    expect(options.map((option) => option.textContent)).toEqual([
+      `${FORM}.fieldSourceModel`,
+      `${FORM}.selectionField`,
+    ])
+    chooseOption(`${FORM}.selectionField`)
+
+    // It is always text, and the model never reads it: no type or description to set.
+    await waitFor(() =>
+      expect(within(dialog).queryByText(`${FORM}.fieldDescription`)).not.toBeInTheDocument(),
+    )
+    expect(within(dialog).queryByText(`${FORM}.fieldType`)).not.toBeInTheDocument()
+    expect(within(dialog).getByText(`${FORM}.selectionFieldDescription`)).toBeInTheDocument()
+    saveFieldDialog(dialog)
+
+    await waitFor(async () =>
+      expect((await getPersistedAction()).outputSchema).toEqual([
+        ...action.outputSchema,
+        {
+          id: expect.any(String),
+          name: "Sentence",
+          type: "string",
+          description: "",
+          source: "selection",
+        },
+      ]),
+    )
+  })
+
+  it("turns a selection field into one the model writes", async () => {
+    const action = createAction()
+    action.outputSchema.unshift({
+      id: "sentence",
+      name: "sentence",
+      type: "string",
+      description: "",
+      source: "selection",
+    })
+    await setup(action)
+
+    const dialog = await openFieldEditor("sentence")
+    expect(within(dialog).queryByText(`${FORM}.fieldType`)).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(`${FORM}.fieldDescription`)).not.toBeInTheDocument()
+    await openSourceOptions(dialog)
+    chooseOption(`${FORM}.fieldSourceModel`)
+    expect(await within(dialog).findByText(`${FORM}.fieldType`)).toBeInTheDocument()
+    const description = await within(dialog).findByPlaceholderText(
+      `${FORM}.fieldDescriptionPlaceholder`,
+    )
+    fireEvent.change(description, { target: { value: "The sentence, corrected" } })
+    saveFieldDialog(dialog)
+
+    await waitFor(async () =>
+      expect((await getPersistedAction()).outputSchema[0]).toEqual({
+        id: "sentence",
+        name: "sentence",
+        type: "string",
+        description: "The sentence, corrected",
+      }),
+    )
+  })
+
+  it("keeps the only field the model writes from becoming a selection field", async () => {
+    const action = createAction()
+    action.outputSchema[1] = {
+      ...action.outputSchema[1]!,
+      description: "",
+      source: "selection",
+    }
+    await setup(action)
+
+    const dialog = await openFieldEditor("meaning")
+    await openSourceOptions(dialog)
+
+    expect(screen.getByRole("option", { name: `${FORM}.selectionField` })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
+    expect(screen.getByRole("option", { name: `${FORM}.fieldSourceModel` })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
   })
 })

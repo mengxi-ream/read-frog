@@ -782,6 +782,8 @@ options:
         outputSchema: Схема вывода
         addField: Добавить поле
         fieldName: Имя поля
+        fieldSource: "Источник"
+        fieldSourceModel: "Пишет ИИ"
         fieldType: Тип поля
         fieldDescription: Описание
         fieldDescriptionPlaceholder: Опишите, что должно содержать это поле...
