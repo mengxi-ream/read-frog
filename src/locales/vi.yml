@@ -581,9 +581,6 @@ options:
       beta:
         title: Trải nghiệm Beta
         description: Bật các tính năng thử nghiệm có thể chưa ổn định
-      siteIntros:
-        title: "Giới thiệu tính năng trên trang web"
-        description: "Trên ChatGPT, Claude và các trang bài báo, sách điện tử, từ điển, một thẻ cho biết Read Frog làm được gì ở đó. Tối đa một thẻ mỗi tuần."
       analytics:
         title: Giúp cải thiện trải nghiệm người dùng
         tooltip: Khi bật, Read Frog sẽ gửi các tín hiệu sử dụng ẩn danh để phát hiện lỗi, xác minh tính ổn định của tính năng, tối ưu hiệu năng và độ tinh chỉnh UX, đồng thời giúp chúng tôi ưu tiên những gì cần xây tiếp theo.
@@ -1628,7 +1625,13 @@ options:
     title: "Chế độ đơn giản"
     pageDescription: "Tính năng đã tắt sẽ như chưa từng được cài: không xuất hiện trên trang web và phím tắt không còn tác dụng. Cài đặt của nó vẫn được giữ, nên bật lại thì mọi thứ vẫn như cũ."
     drawerDescription: "Tính năng đã tắt sẽ không xuất hiện ở đâu cả. Cài đặt vẫn được giữ"
+    tips:
+      title: "Gợi ý"
+      siteIntros:
+        title: "Giới thiệu tính năng trên trang web"
+        description: "Trên ChatGPT, Claude và các trang bài báo, sách điện tử, từ điển, một thẻ cho biết Read Frog làm được gì ở đó. Tối đa một thẻ mỗi tuần."
     features:
+      title: "Tính năng"
       customActions:
         title: "Hành động AI tùy chỉnh"
         description: "Các hành động AI trên thanh công cụ chọn và menu chuột phải, gồm cả Từ điển và Phân tích câu có sẵn"

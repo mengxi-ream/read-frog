@@ -581,9 +581,6 @@ options:
       beta:
         title: Beta 体験
         description: まだ不安定な可能性がある実験的機能を有効にします
-      siteIntros:
-        title: "サイトでの機能紹介"
-        description: "ChatGPT、Claude、論文・電子書籍・辞書サイトで、Read Frog がそこでできることをカードで紹介します。表示は週 1 枚まで。"
       analytics:
         title: ユーザー体験の改善に協力する
         tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
@@ -1628,7 +1625,13 @@ options:
     title: "シンプルモード"
     pageDescription: "オフにした機能は、インストールしていないのと同じになります。ウェブページに表示されず、ショートカットも反応しません。設定は保持されるので、オンに戻せば元どおりに使えます。"
     drawerDescription: "オフにした機能はどこにも表示されなくなります。設定は保持されます"
+    tips:
+      title: "ヒント"
+      siteIntros:
+        title: "サイトでの機能紹介"
+        description: "ChatGPT、Claude、論文・電子書籍・辞書サイトで、Read Frog がそこでできることをカードで紹介します。表示は週 1 枚まで。"
     features:
+      title: "機能"
       customActions:
         title: "カスタム AI アクション"
         description: "選択ツールバーと右クリックメニューの AI アクション。組み込みの「辞書」「構文解析」も含みます"

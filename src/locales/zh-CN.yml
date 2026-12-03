@@ -582,9 +582,6 @@ options:
       beta:
         title: Beta 体验
         description: 开启可能还不稳定的实验性功能
-      siteIntros:
-        title: "在网站上介绍功能"
-        description: "在 ChatGPT、Claude 和论文、电子书、词典网站上，用一张卡片介绍陪读蛙在那里能做什么。每周最多一张。"
       analytics:
         title: 帮助改进用户体验
         tooltip: 开启后，Read Frog 会发送匿名的产品使用信号，用于发现 bug、验证功能是否稳定、优化性能与交互细节，并帮助我们决定接下来优先投入的方向。
@@ -1638,7 +1635,13 @@ options:
     title: "简洁模式"
     pageDescription: "关掉的功能就像没装：网页上不出现，快捷键也不响应。它的设置会保留，重新打开后一切照旧。"
     drawerDescription: "关掉的功能不会出现在任何地方，设置会保留"
+    tips:
+      title: "提示"
+      siteIntros:
+        title: "在网站上介绍功能"
+        description: "在 ChatGPT、Claude 和论文、电子书、词典网站上，用一张卡片介绍陪读蛙在那里能做什么。每周最多一张。"
     features:
+      title: "功能"
       customActions:
         title: "自定义 AI 指令"
         description: "选择工具栏和右键菜单里的 AI 指令，包括内置的词典、长难句分析"

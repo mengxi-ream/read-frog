@@ -582,9 +582,6 @@ options:
       beta:
         title: Experiencia beta
         description: Activa funciones experimentales que todavía pueden ser inestables
-      siteIntros:
-        title: "Presentar funciones en sitios web"
-        description: "En ChatGPT, Claude y sitios de artículos, libros electrónicos y diccionarios, una tarjeta cuenta lo que Read Frog puede hacer ahí. Como mucho una por semana."
       analytics:
         title: Ayuda a mejorar la experiencia de usuario
         tooltip: Cuando está activado, Read Frog envía señales anónimas de uso del producto para que podamos detectar errores, verificar la fiabilidad de las funciones, mejorar el rendimiento y el acabado de la UX, y priorizar trabajos futuros.
@@ -1633,7 +1630,13 @@ options:
     title: "Modo simple"
     pageDescription: "Una función que desactivas es como si no estuviera instalada: deja de aparecer en las páginas web y sus atajos no hacen nada. Su configuración se conserva, así que al volver a activarla todo queda como estaba."
     drawerDescription: "Las funciones que desactives desaparecen en todas partes. Su configuración se conserva"
+    tips:
+      title: "Consejos"
+      siteIntros:
+        title: "Presentar funciones en sitios web"
+        description: "En ChatGPT, Claude y sitios de artículos, libros electrónicos y diccionarios, una tarjeta cuenta lo que Read Frog puede hacer ahí. Como mucho una por semana."
     features:
+      title: "Funciones"
       customActions:
         title: "Acciones AI personalizadas"
         description: "Las acciones AI de la barra de selección y del menú contextual, incluidos el Diccionario y el Análisis de oraciones integrados"

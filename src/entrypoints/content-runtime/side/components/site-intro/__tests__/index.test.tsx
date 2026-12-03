@@ -204,7 +204,7 @@ describe("SiteIntro", () => {
     fireEvent.click(screen.getByRole("button", { name: "siteIntro.neverShow" }))
 
     expect(vi.mocked(sendMessage).mock.calls).toEqual([
-      ["openOptionsPage", { route: "/preference?section=site-intros" }],
+      ["openOptionsPage", { route: "/advanced/simple-mode?section=site-intros" }],
       ["reportSiteIntroAction", { introId: "paper", action: "never" }],
     ])
     expect(card()).toBeNull()

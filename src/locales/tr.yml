@@ -581,9 +581,6 @@ options:
       beta:
         title: Beta deneyimi
         description: Henüz kararsız olabilecek deneysel özellikleri açın
-      siteIntros:
-        title: "Web sitelerinde özellik tanıtımı"
-        description: "ChatGPT, Claude ve makale, e-kitap ve sözlük sitelerinde bir kart, Read Frog'un orada neler yapabildiğini anlatır. Haftada en fazla bir tane."
       analytics:
         title: Kullanıcı deneyimini geliştirmemize yardımcı ol
         tooltip: Açık olduğunda Read Frog, hataları yakalamak, özelliklerin güvenilir çalıştığını doğrulamak, performansı ve UX ayrıntılarını iyileştirmek ve sıradaki önceliklerimizi belirlemek için anonim kullanım sinyalleri gönderir.
@@ -1628,7 +1625,13 @@ options:
     title: "Sade mod"
     pageDescription: "Kapattığınız bir özellik hiç yüklenmemiş gibi olur: web sayfalarında görünmez ve kısayolları çalışmaz. Ayarları korunur; yeniden açtığınızda her şey eskisi gibi olur."
     drawerDescription: "Kapattığınız özellikler hiçbir yerde görünmez. Ayarları korunur"
+    tips:
+      title: "İpuçları"
+      siteIntros:
+        title: "Web sitelerinde özellik tanıtımı"
+        description: "ChatGPT, Claude ve makale, e-kitap ve sözlük sitelerinde bir kart, Read Frog'un orada neler yapabildiğini anlatır. Haftada en fazla bir tane."
     features:
+      title: "Özellikler"
       customActions:
         title: "Özel AI Eylemleri"
         description: "Seçim araç çubuğundaki ve sağ tık menüsündeki AI eylemleri; yerleşik Sözlük ve Cümle Analizi dahil"

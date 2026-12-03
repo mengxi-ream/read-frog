@@ -37,12 +37,20 @@ type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pa
 export const SEARCH_ITEMS: SearchItem[] = [
   // Advanced page
   {
-    // The page's list of switches, under the description that says what turning a feature off
+    // The page's Features section, under the description that says what turning a feature off
     // does. Not its first row: the row a link names lights up as the one it pointed at.
     sectionId: SIMPLE_MODE_SECTION_ID,
     route: "/advanced/simple-mode",
     titleKey: "options.simpleMode.title",
     descriptionKey: "options.simpleMode.pageDescription",
+    pageKey: "options.simpleMode.title",
+  },
+  {
+    // In the page's Tips section, after the features.
+    sectionId: SITE_INTROS_SECTION_ID,
+    route: "/advanced/simple-mode",
+    titleKey: "options.simpleMode.tips.siteIntros.title",
+    descriptionKey: "options.simpleMode.tips.siteIntros.description",
     pageKey: "options.simpleMode.title",
   },
   {
@@ -146,13 +154,6 @@ export const SEARCH_ITEMS: SearchItem[] = [
     route: "/preference",
     titleKey: "options.preference.userExperience.beta.title",
     descriptionKey: "options.preference.userExperience.beta.description",
-    pageKey: "options.preference.title",
-  },
-  {
-    sectionId: SITE_INTROS_SECTION_ID,
-    route: "/preference",
-    titleKey: "options.preference.userExperience.siteIntros.title",
-    descriptionKey: "options.preference.userExperience.siteIntros.description",
     pageKey: "options.preference.title",
   },
   {

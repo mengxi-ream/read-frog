@@ -581,9 +581,6 @@ options:
       beta:
         title: Beta 체험
         description: 아직 불안정할 수 있는 실험적 기능을 켭니다
-      siteIntros:
-        title: "웹사이트에서 기능 소개"
-        description: "ChatGPT, Claude와 논문·전자책·사전 사이트에서 Read Frog로 할 수 있는 일을 카드로 알려 줍니다. 일주일에 한 장까지."
       analytics:
         title: 사용자 경험 개선에 기여
         tooltip: 켜면 Read Frog가 익명 사용 신호를 전송하여 버그를 찾아내고, 기능 안정성을 검증하고, 성능과 UX 디테일을 개선하며, 앞으로 무엇을 우선적으로 만들지 결정하는 데 활용합니다.
@@ -1628,7 +1625,13 @@ options:
     title: "심플 모드"
     pageDescription: "끈 기능은 설치하지 않은 것처럼 됩니다. 웹 페이지에 나타나지 않고, 단축키도 반응하지 않습니다. 설정은 그대로 남아 있어 다시 켜면 이전과 똑같이 돌아옵니다."
     drawerDescription: "끈 기능은 어디에도 나타나지 않습니다. 설정은 유지됩니다"
+    tips:
+      title: "팁"
+      siteIntros:
+        title: "웹사이트에서 기능 소개"
+        description: "ChatGPT, Claude와 논문·전자책·사전 사이트에서 Read Frog로 할 수 있는 일을 카드로 알려 줍니다. 일주일에 한 장까지."
     features:
+      title: "기능"
       customActions:
         title: "커스텀 AI 액션"
         description: "선택 툴바와 우클릭 메뉴의 AI 액션. 기본 제공되는 사전과 문장 구조 분석도 포함됩니다"

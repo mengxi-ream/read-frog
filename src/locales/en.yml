@@ -582,9 +582,6 @@ options:
       beta:
         title: Beta experience
         description: Turn on experimental features that may still be unstable
-      siteIntros:
-        title: "Feature tips on websites"
-        description: "On ChatGPT, Claude, and paper, ebook and dictionary sites, a card says what Read Frog can do there. One a week at most."
       analytics:
         title: Help improve user experience
         tooltip: When enabled, Read Frog sends anonymous product usage signals so we can catch bugs, verify feature reliability, improve performance and UX polish, and prioritize future work.
@@ -1775,7 +1772,13 @@ options:
     title: "Simple mode"
     pageDescription: "A feature you turn off is as if it weren't installed: it no longer shows on web pages, and its shortcuts do nothing. Its settings are kept, so turning it back on brings everything back as it was."
     drawerDescription: "Features you turn off disappear everywhere. Their settings are kept"
+    tips:
+      title: "Tips"
+      siteIntros:
+        title: "Feature tips on websites"
+        description: "On ChatGPT, Claude, and paper, ebook and dictionary sites, a card says what Read Frog can do there. One a week at most."
     features:
+      title: "Features"
       customActions:
         title: "Custom AI Actions"
         description: "AI actions in the selection toolbar and the context menu, including the built-in Dictionary and Sentence Analysis"

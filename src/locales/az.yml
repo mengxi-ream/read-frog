@@ -582,9 +582,6 @@ options:
       beta:
         title: Beta imkanları
         description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
-      siteIntros:
-        title: "Saytlarda funksiyaların təqdimatı"
-        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
       analytics:
         title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
         tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
@@ -1633,7 +1630,13 @@ options:
     title: "Sadə rejim"
     pageDescription: "Söndürdüyünüz funksiya sanki quraşdırılmayıb: veb səhifələrdə görünmür və qısayolları işləmir. Ayarları saxlanılır, ona görə də yenidən yandıranda hər şey əvvəlki kimi olur."
     drawerDescription: "Söndürdüyünüz funksiyalar heç yerdə görünmür. Ayarları saxlanılır"
+    tips:
+      title: "Məsləhətlər"
+      siteIntros:
+        title: "Saytlarda funksiyaların təqdimatı"
+        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
     features:
+      title: "Funksiyalar"
       customActions:
         title: "Fərdi süni intellekt əməliyyatları"
         description: "Seçim alətlər panelində və sağ klik menyusunda olan süni intellekt əməliyyatları, daxili Lüğət və Cümlə təhlili də daxil olmaqla"
