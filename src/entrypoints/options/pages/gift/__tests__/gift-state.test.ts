@@ -35,6 +35,9 @@ const eligible = (
   invites: [],
   showDialog: false,
   showDot: false,
+  opensAt: new Date("2026-10-14T00:00:00Z"),
+  closesAt: new Date("2027-10-14T00:00:00Z"),
+  nextSlotsAt: new Date("2027-10-14T00:00:00Z"),
   ...overrides,
 })
 

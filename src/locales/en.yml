@@ -1831,7 +1831,7 @@ options:
     createInviteError: "Couldn't make the invite link"
     slotsLeft: "$1 of $2 left to gift"
     slotsUsedUp: "All $1 gifted this year"
-    renews: "$2 more after you renew on $1"
+    nextSlots: "Next year's slots open on $1"
     dialog:
       title: "Gift friends a month of Pro"
       description: "As a yearly member, you can gift $1 friends this year."

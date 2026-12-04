@@ -195,12 +195,6 @@ function useAccountPlanQuery(userId: string | undefined) {
   )
 }
 
-/** The signed-in account's billing status, from the same cached lookup as its plan. */
-export function useBillingStatus() {
-  const { data } = authClient.useSession()
-  return useAccountPlanQuery(data?.user?.id)
-}
-
 /**
  * The plan for decisions that must not act on a guess: `undefined` while the
  * session or billing is still loading, `null` once it is settled that there is

@@ -1684,7 +1684,7 @@ options:
     createInviteError: "Davet bağlantısı oluşturulamadı"
     slotsLeft: "$2 hakkın $1 tanesi kaldı"
     slotsUsedUp: "Bu yılın $1 hakkının hepsi hediye edildi"
-    renews: "$1 yenilemesinden sonra yine $2"
+    nextSlots: "Gelecek yılın hakları $1 tarihinde açılır"
     dialog:
       title: "Arkadaşlarına bir ay Pro hediye et"
       description: "Yıllık üye olarak bu yıl $1 arkadaşına hediye edebilirsin."

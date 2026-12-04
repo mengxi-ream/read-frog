@@ -1689,7 +1689,7 @@ options:
     createInviteError: "Dəvət linki yaradılmadı"
     slotsLeft: "$2 yerdən $1 qalıb"
     slotsUsedUp: "Bu ilin $1 yerinin hamısı hədiyyə edilib"
-    renews: "$1 yeniləməsindən sonra yenə $2"
+    nextSlots: "Gələn ilin yerləri $1 tarixində açılır"
     dialog:
       title: "Dostlarına bir ay Pro hədiyyə et"
       description: "İllik üzv kimi bu il $1 dostuna hədiyyə edə bilərsən."

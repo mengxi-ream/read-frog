@@ -1694,7 +1694,7 @@ options:
     createInviteError: "没能生成邀请链接"
     slotsLeft: "还能送 $1 个，共 $2 个"
     slotsUsedUp: "今年的 $1 个都送出去了"
-    renews: "$1续费后重新给 $2 个"
+    nextSlots: "$1起开放新一年的名额"
     dialog:
       title: "送朋友一个月 Pro"
       description: "你是年付会员，今年能送 $1 位朋友。"

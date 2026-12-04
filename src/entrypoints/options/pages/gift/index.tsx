@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Navigate } from "react-router"
 import { Button } from "@/components/ui/base-ui/button"
-import { useBillingStatus } from "@/components/user-account-menu/shared"
 import { env } from "@/env"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { orpc } from "@/utils/orpc/client"
@@ -130,7 +129,6 @@ function HowFriendsClaim() {
 
 function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
   const queryClient = useQueryClient()
-  const billing = useBillingStatus().data
   const [freshInviteId, setFreshInviteId] = useState<string>()
   const visitedRef = useRef(false)
 
@@ -170,11 +168,8 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
 
   const slotsLeft = getGiftSlotsLeft(status)
   const cells = buildGiftAlbumCells(status.slots, status.invites)
-  const renewsAt =
-    billing?.interval === "year" && billing.cancelAt === null ? billing.currentPeriodEnd : null
-  const yearLabel = renewsAt
-    ? `${renewsAt.getFullYear() - 1}–${String(renewsAt.getFullYear()).slice(2)}`
-    : null
+  // The slots' year, as the album's page heading: "2026–27".
+  const yearLabel = `${status.opensAt.getFullYear()}–${String(status.closesAt.getFullYear()).slice(2)}`
   const stampCount = i18n.t("options.gift.album.count", [status.slots])
 
   const create = () => {
@@ -192,7 +187,7 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
         <GiftAlbum
           cells={cells}
           size="lg"
-          headEnd={yearLabel ? `${yearLabel} · ${stampCount}` : stampCount}
+          headEnd={`${yearLabel} · ${stampCount}`}
           freshInviteId={freshInviteId}
           onCreateInvite={create}
           isCreating={createInvite.isPending}
@@ -205,9 +200,11 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
                 ? i18n.t("options.gift.slotsLeft", [slotsLeft, status.slots])
                 : i18n.t("options.gift.slotsUsedUp", [status.slots])}
             </div>
-            {renewsAt && (
+            {/* No count: a plan switch at renewal can change next year's, and the status
+                only knows this year's. */}
+            {status.nextSlotsAt && (
               <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
-                {i18n.t("options.gift.renews", [formatFullDate(renewsAt), status.slots])}
+                {i18n.t("options.gift.nextSlots", [formatFullDate(status.nextSlotsAt)])}
               </div>
             )}
           </div>
@@ -241,8 +238,9 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
 }
 
 /**
- * Gift friends a month of Pro. Only a yearly member whose payment is at least 14 days old can,
- * and for anyone else the page is not there: the address lands on the settings home instead.
+ * Gift friends a month of Pro. Only a yearly member can, once their payment is past the refund
+ * window (`GIFT_SLOTS_WAIT_DAYS`); for anyone else the page is not there, and the address lands on
+ * the settings home instead.
  */
 export function GiftPage() {
   const { status, isPending } = useGiftStatus()

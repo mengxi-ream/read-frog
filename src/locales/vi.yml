@@ -1684,7 +1684,7 @@ options:
     createInviteError: "Không tạo được liên kết mời"
     slotsLeft: "Còn $1 trên $2"
     slotsUsedUp: "Đã tặng hết $1 suất năm nay"
-    renews: "Thêm $2 suất sau khi gia hạn ngày $1"
+    nextSlots: "Suất của năm sau mở từ ngày $1"
     dialog:
       title: "Tặng bạn bè một tháng Pro"
       description: "Là thành viên năm, năm nay bạn có thể tặng $1 người bạn."

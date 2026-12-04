@@ -1684,7 +1684,7 @@ options:
     createInviteError: "초대 링크를 만들지 못했습니다"
     slotsLeft: "$2명 중 $1명 남음"
     slotsUsedUp: "올해 $1명 모두 선물했어요"
-    renews: "$1 갱신 후 다시 $2명"
+    nextSlots: "$1부터 내년 몫이 열려요"
     dialog:
       title: "친구에게 Pro 1개월 선물"
       description: "연간 회원이라 올해 친구 $1명에게 선물할 수 있어요."

@@ -1684,7 +1684,7 @@ options:
     createInviteError: "招待リンクを作成できませんでした"
     slotsLeft: "残り $1 / $2 人"
     slotsUsedUp: "今年の $1 人分はすべて贈りました"
-    renews: "$1 の更新後にまた $2 人分"
+    nextSlots: "来年分の枠は $1 から"
     dialog:
       title: "友だちに Pro を 1 か月贈る"
       description: "年払い会員のあなたは、今年 $1 人の友だちに贈れます。"

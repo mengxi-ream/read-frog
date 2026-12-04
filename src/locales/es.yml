@@ -1689,7 +1689,7 @@ options:
     createInviteError: "No se pudo crear el enlace de invitación"
     slotsLeft: "Te quedan $1 de $2"
     slotsUsedUp: "Ya regalaste los $1 de este año"
-    renews: "$2 más al renovar el $1"
+    nextSlots: "Los cupos del próximo año se abren el $1"
     dialog:
       title: "Regala un mes de Pro"
       description: "Como miembro anual, este año puedes regalarlo a $1 amigos."
