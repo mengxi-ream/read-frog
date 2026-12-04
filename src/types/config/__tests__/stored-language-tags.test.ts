@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest"
 import { testSeries } from "@/utils/config/__tests__/example/v121"
 import { migrate } from "@/utils/config/migration-scripts/v121-to-v122"
+import { migrate as moveOffDroppedModels } from "@/utils/config/migration-scripts/v132-to-v133"
 import { configSchema } from "../config"
+
+// The v121 fixtures use gemini-2.5-pro and deepseek-v4-flash, which v132-to-v133 moves off and
+// the model lists dropped in v138. Model ids are not what this file tests, so every fixture
+// starts on the models v132-to-v133 writes.
+function fixture(id: string) {
+  return moveOffDroppedModels(structuredClone(testSeries[id]!.config))
+}
 
 // A UI context can read storage before the background's v121 → v122 migration
 // runs. A config that fails to parse there reads as DEFAULT_CONFIG, and the
 // next setting the user changes saves that over the whole config.
 describe("configSchema on a config from before language tags", () => {
-  it.each(Object.entries(testSeries))("reads %s as the migration writes it", (_, { config }) => {
+  it.each(Object.keys(testSeries))("reads %s as the migration writes it", (id) => {
+    const config = fixture(id)
     const parsed = configSchema.safeParse(config)
 
     expect(parsed.error).toBeUndefined()
@@ -15,7 +24,7 @@ describe("configSchema on a config from before language tags", () => {
   })
 
   it("reads every field that holds a language", () => {
-    const config = structuredClone(testSeries["complex-config-from-v020"]!.config)
+    const config = fixture("complex-config-from-v020")
     config.translationHub = { ...config.translationHub, sourceCode: "spa", targetCode: "por" }
     config.inputTranslation = { ...config.inputTranslation, fromLang: "jpn", toLang: "cmn-Hant" }
     config.pageTranslation.page = {
@@ -35,7 +44,7 @@ describe("configSchema on a config from before language tags", () => {
   })
 
   it("still rejects a language that is neither a tag nor a known code", () => {
-    const config = structuredClone(testSeries["complex-config-from-v020"]!.config)
+    const config = fixture("complex-config-from-v020")
     config.language = { ...config.language, targetCode: "xx-Unknown" }
 
     expect(configSchema.safeParse(config).success).toBe(false)
