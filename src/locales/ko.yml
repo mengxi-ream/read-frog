@@ -782,6 +782,8 @@ options:
         outputSchema: 출력 스키마
         addField: 필드 추가
         fieldName: 필드 이름
+        fieldSource: "출처"
+        fieldSourceModel: "AI 생성"
         fieldType: 필드 유형
         fieldDescription: 설명
         fieldDescriptionPlaceholder: 이 필드에 포함할 내용을 설명하세요...

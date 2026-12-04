@@ -782,6 +782,8 @@ options:
         outputSchema: Çıkış şeması
         addField: Alan ekle
         fieldName: Alan adı
+        fieldSource: "Kaynak"
+        fieldSourceModel: "Yapay zekâ yazar"
         fieldType: Alan türü
         fieldDescription: Açıklama
         fieldDescriptionPlaceholder: Bu alanın ne içermesi gerektiğini açıklayın...

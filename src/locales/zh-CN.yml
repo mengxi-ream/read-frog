@@ -788,6 +788,8 @@ options:
         outputSchema: 输出 Schema
         addField: 添加字段
         fieldName: 字段名
+        fieldSource: "来源"
+        fieldSourceModel: "AI 生成"
         fieldType: 字段类型
         fieldDescription: 描述
         fieldDescriptionPlaceholder: 描述此字段应包含的内容...

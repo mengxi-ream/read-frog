@@ -782,6 +782,8 @@ options:
         outputSchema: Schema đầu ra
         addField: Thêm trường
         fieldName: Tên trường
+        fieldSource: "Nguồn"
+        fieldSourceModel: "Do AI viết"
         fieldType: Loại trường
         fieldDescription: Mô tả
         fieldDescriptionPlaceholder: Mô tả nội dung mà trường này nên chứa...

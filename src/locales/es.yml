@@ -783,6 +783,8 @@ options:
         outputSchema: Esquema de salida
         addField: Añadir campo
         fieldName: Nombre del campo
+        fieldSource: "Origen"
+        fieldSourceModel: "Escrito por la IA"
         fieldType: Tipo de campo
         fieldDescription: Descripción
         fieldDescriptionPlaceholder: Describe qué debe contener este campo...

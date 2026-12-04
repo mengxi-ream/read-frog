@@ -782,6 +782,8 @@ options:
         outputSchema: 出力スキーマ
         addField: フィールドを追加
         fieldName: フィールド名
+        fieldSource: "ソース"
+        fieldSourceModel: "AI が生成"
         fieldType: フィールド型
         fieldDescription: 説明
         fieldDescriptionPlaceholder: このフィールドに含めるべき内容を説明してください...
