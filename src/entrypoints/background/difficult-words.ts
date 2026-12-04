@@ -201,7 +201,9 @@ export class DifficultWordsOutbox {
    * its `hl` becomes the version that marked it then.
    */
   private withSeenVersion(event: VocabEvent): VocabEvent {
-    if (event.kind === "undo" || event.hl === undefined || event.lemma === undefined) return event
+    // An answer to a spot-check is counted in no bin.
+    if (event.kind === "undo" || event.kind === "answer") return event
+    if (event.hl === undefined || event.lemma === undefined) return event
     const seenV = this.today().get(lemmaKey(event.lang, event.lemma))
     return seenV === undefined || seenV === event.hl ? event : { ...event, hl: seenV }
   }
