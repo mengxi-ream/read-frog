@@ -6,8 +6,8 @@
   --gift-stamp-ground: oklch(91% 0.055 135);
   --gift-stamp-ink: oklch(42% 0.09 145);
   --gift-postmark-ink: oklch(30% 0.02 260 / 0.72);
-  --gift-ghost: color-mix(in oklab, var(--rf-foreground) 24%, transparent);
-  --gift-ghost-strong: color-mix(in oklab, var(--rf-foreground) 50%, transparent);
+  --gift-ghost: color-mix(in oklab, var(--rf-foreground) 16%, transparent);
+  --gift-ghost-strong: color-mix(in oklab, var(--rf-foreground) 26%, transparent);
 }
 .dark .rf-gift {
   --gift-paper: oklch(24% 0.008 80);
@@ -154,10 +154,12 @@ button.rf-gift-cell:focus-visible {
   width: 62%;
   translate: -50% -50%;
 }
+/* Kept clear of the perforation: the margin grows with the stamp, like the type does. */
 .rf-gift-stamp-value,
 .rf-gift-stamp-caption {
+  --edge: max(4px, calc(var(--sw) * 0.09));
   position: absolute;
-  bottom: 3px;
+  bottom: var(--edge);
   font-size: max(6.5px, calc(var(--sw) * 0.115));
   font-weight: 700;
   line-height: 1;
@@ -165,10 +167,10 @@ button.rf-gift-cell:focus-visible {
   white-space: nowrap;
 }
 .rf-gift-stamp-value {
-  left: 3px;
+  left: var(--edge);
 }
 .rf-gift-stamp-caption {
-  right: 3px;
+  right: var(--edge);
   letter-spacing: 0.06em;
 }
 .rf-gift-album[data-size="sm"] .rf-gift-stamp-value,
