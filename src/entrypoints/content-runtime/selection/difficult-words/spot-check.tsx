@@ -7,8 +7,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { useUserSettled } from "@/hooks/use-user-settled"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
-  SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
+  UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
@@ -88,9 +88,10 @@ export function SpotCheck({
       aria-labelledby={titleId}
       className={cn(
         NOTRANSLATE_CLASS,
-        SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
         "pointer-events-auto fixed top-4 right-4 w-[min(20rem,calc(100vw-2rem))] animate-in shadow-md duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none print:hidden",
       )}
+      // It came up on its own: a word card the reader opens draws over it.
+      style={{ zIndex: UNASKED_CARD_Z_INDEX }}
       onKeyDown={handleKeyDown}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >

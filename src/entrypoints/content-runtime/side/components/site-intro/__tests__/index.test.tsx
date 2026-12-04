@@ -10,7 +10,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   ANNOTATION_LAYER_Z_INDEX,
   SELECTION_CONTENT_OVERLAY_LAYERS,
-  SITE_INTRO_CARD_Z_INDEX,
+  UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
@@ -278,11 +278,11 @@ describe("SiteIntro", () => {
   it("sits under every selection layer, so it never covers a popover the reader opened", async () => {
     await showCard()
 
-    expect(card()?.style.zIndex).toBe(String(SITE_INTRO_CARD_Z_INDEX))
+    expect(card()?.style.zIndex).toBe(String(UNASKED_CARD_Z_INDEX))
     for (const layer of Object.values(SELECTION_CONTENT_OVERLAY_LAYERS)) {
-      expect(SITE_INTRO_CARD_Z_INDEX).toBeLessThan(Number(layer.replace(/^z-/, "")))
+      expect(UNASKED_CARD_Z_INDEX).toBeLessThan(Number(layer.replace(/^z-/, "")))
     }
     // And over the annotation glosses, which belong to the page's text.
-    expect(ANNOTATION_LAYER_Z_INDEX).toBeLessThan(SITE_INTRO_CARD_Z_INDEX)
+    expect(ANNOTATION_LAYER_Z_INDEX).toBeLessThan(UNASKED_CARD_Z_INDEX)
   })
 })

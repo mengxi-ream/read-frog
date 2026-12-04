@@ -187,10 +187,20 @@ function viewportDistance(element: Element) {
     : window.innerHeight * 2 - rect.bottom
 }
 
-/** Sorts `blocks` by `viewportDistance`, and returns them. */
-function nearestFirst(blocks: ScanBlock[]) {
-  const distances = new Map(blocks.map((block) => [block, viewportDistance(block.element)]))
+/** Sorts `blocks` by `distance`, `viewportDistance` unless given, and returns them. */
+function nearestFirst(blocks: ScanBlock[], distance = viewportDistance) {
+  const distances = new Map(blocks.map((block) => [block, distance(block.element)]))
   return blocks.sort((a, b) => distances.get(a)! - distances.get(b)!)
+}
+
+/**
+ * `viewportDistance` for a judged paragraph, which may have been hidden since,
+ * as a closed tab panel or a single-page app's previous view kept in the page
+ * is: with no box, it measures as on screen, so it goes last instead.
+ */
+function shownDistance(element: Element) {
+  const rect = element.getBoundingClientRect()
+  return rect.width === 0 && rect.height === 0 ? Number.MAX_VALUE : viewportDistance(element)
 }
 
 function isOnScreen(target: Element | Range) {
@@ -386,16 +396,16 @@ export class DifficultWordsScanner {
 
   /**
    * The words the answers picked to ask the reader about, each once with its
-   * sentence, those nearest what is on screen first. Without the ones the
-   * reader said they know since, and those whose paragraph changed or left
-   * the page.
+   * sentence, those nearest what is on screen first and those of a paragraph
+   * hidden since last. Without the ones the reader said they know since, and
+   * those whose paragraph changed or left the page.
    */
   asks(): DifficultWordAsk[] {
     const picked = [...this.blocks.values()].filter(
       (block) => block.state === "judged" && block.ask !== null && block.element.isConnected,
     )
     const words = new Map<string, DifficultWordAsk>()
-    for (const block of nearestFirst(picked)) {
+    for (const block of nearestFirst(picked, shownDistance)) {
       const text = block.payload?.text
       const lang = block.lang
       if (text === undefined || lang === null) continue

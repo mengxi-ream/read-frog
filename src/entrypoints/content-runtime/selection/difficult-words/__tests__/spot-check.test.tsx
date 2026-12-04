@@ -3,6 +3,10 @@ import type { SpotCheckView } from "../session"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SETTLE_VISIBLE_MS } from "@/hooks/use-user-settled"
+import {
+  SELECTION_CONTENT_OVERLAY_LAYERS,
+  UNASKED_CARD_Z_INDEX,
+} from "@/utils/constants/selection-overlay-layers"
 import { SpotCheck, SpotCheckStart } from "../spot-check"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
@@ -62,6 +66,16 @@ describe("SpotCheck", () => {
     fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.dismiss" }))
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     expect(onDismiss).toHaveBeenCalledTimes(2)
+  })
+
+  it("draws under a word card the reader opened, as a card that came up on its own", () => {
+    renderQuestion()
+
+    const card = screen.getByRole("dialog")
+    const popover = Number(SELECTION_CONTENT_OVERLAY_LAYERS.popover.replace(/^z-/, ""))
+    expect(card.style.zIndex).toBe(String(UNASKED_CARD_Z_INDEX))
+    expect(UNASKED_CARD_Z_INDEX).toBeLessThan(popover)
+    expect(card.className).not.toContain(SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay)
   })
 
   it("closes with Escape pressed on the page, which keeps the focus, unless something there used it", () => {

@@ -1508,6 +1508,20 @@ describe("DifficultWordsScanner", () => {
       ])
     })
 
+    it("puts the words of a paragraph hidden since it was judged last, after those on screen", async () => {
+      // A tab panel closed, or a single-page app's previous view kept in the page: no box.
+      document.body.innerHTML = `<p id="old" hidden>${FAR}</p><p id="near">${NEAR}</p>`
+      onScreen($("#near"))
+      const host = createHost(judgeAsking(["dwindle", "tentative"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+
+      started.observer.fire([$("#old"), $("#near")])
+      await flush()
+
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "dwindle"])
+    })
+
     it("says nothing of an answer that picks none", async () => {
       document.body.innerHTML = `<p id="a">${NEAR}</p>`
       const host = createHost(judgeHard(["tentative"]))
