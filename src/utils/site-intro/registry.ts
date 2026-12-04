@@ -1,4 +1,5 @@
 import type { Config } from "@/types/config/config"
+import type { FeatureTag } from "@/utils/features"
 import { env } from "@/env"
 import { hasNotebaseConnection } from "@/utils/notebase/connection"
 
@@ -21,6 +22,11 @@ export interface SiteIntro {
   href: string
   /** Whether the button leaves for another site, which its arrow says. */
   external: boolean
+  /**
+   * The Simple mode features the card is about (utils/features.ts). It shows only while they are
+   * on: nothing of a feature that is off shows on web pages, its card included.
+   */
+  feature?: FeatureTag
   /** Whether someone already does what the card would tell them about. */
   isKnown?: (config: Config) => boolean
 }
@@ -146,6 +152,8 @@ const SITE_INTRO_ENTRIES: readonly SiteIntroEntry[] = [
       copy: "dictionary",
       href: websiteLink("/docs/notebase/save-from-extension", "dictionary"),
       external: true,
+      // Looking words up on the page and saving them is the built-in Dictionary, a custom AI action.
+      feature: "customActions",
       // The card is about saving words to a notebase, which they have set up already.
       isKnown: (config) => hasNotebaseConnection(config.selectionToolbar),
     },

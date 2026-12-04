@@ -174,6 +174,11 @@ describe("SiteIntro", () => {
     ["the cards are turned off", { ...DEFAULT_CONFIG, siteIntros: { enabled: false } }, PAPER],
     ["the site gets no card", DEFAULT_CONFIG, undefined],
     ["they already do what the card is about", DEFAULT_CONFIG, { ...PAPER, isKnown: () => true }],
+    [
+      "the feature the card is about is off in Simple mode",
+      { ...DEFAULT_CONFIG, customActions: { enabled: false } },
+      { ...PAPER, feature: "customActions" as const },
+    ],
   ])("asks for nothing when %s", async (_, config, intro) => {
     vi.mocked(matchSiteIntro).mockReturnValue(intro)
     renderIntro(config)
@@ -246,6 +251,15 @@ describe("SiteIntro", () => {
     const { store } = await showCard()
 
     act(() => store.set(configAtom, { ...DEFAULT_CONFIG, siteIntros: { enabled: false } }))
+
+    expect(card()).toBeNull()
+  })
+
+  it("goes at once when the feature it is about is turned off in Simple mode while it shows", async () => {
+    vi.mocked(matchSiteIntro).mockReturnValue({ ...PAPER, feature: "customActions" })
+    const { store } = await showCard()
+
+    act(() => store.set(configAtom, { ...DEFAULT_CONFIG, customActions: { enabled: false } }))
 
     expect(card()).toBeNull()
   })

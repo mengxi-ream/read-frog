@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { isShown } from "@/utils/features"
 import { matchSiteIntro } from "../registry"
 
 const copyFor = (hostname: string) => matchSiteIntro(hostname)?.copy
@@ -113,6 +114,19 @@ describe("matchSiteIntro", () => {
     expect(paper.searchParams.get("from")).toBe("site_intro_paper")
     expect(ebook.pathname).toBe("/epub-reader")
     expect(ebook.searchParams.get("from")).toBe("site_intro_ebook")
+  })
+
+  it("ties the dictionary card to Custom AI Actions, whose built-in Dictionary it is about", () => {
+    const customActionsOff: Config = { ...DEFAULT_CONFIG, customActions: { enabled: false } }
+    const shows = (hostname: string, config: Config) =>
+      isShown(config, matchSiteIntro(hostname)!.feature)
+
+    expect(shows("dictionary.cambridge.org", DEFAULT_CONFIG)).toBe(true)
+    expect(shows("dictionary.cambridge.org", customActionsOff)).toBe(false)
+    // The others are about the website and the MCP server, which no Simple mode switch turns off.
+    for (const hostname of ["chatgpt.com", "claude.ai", "arxiv.org", "annas-archive.org"]) {
+      expect(shows(hostname, customActionsOff)).toBe(true)
+    }
   })
 
   it("skips the dictionary card for someone who already saves to a notebase", () => {
