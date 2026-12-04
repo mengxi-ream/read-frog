@@ -2036,6 +2036,13 @@ difficultWords:
   restricted: 難詞掃描還在 Beta 測試，暫未對你的帳號開放
   dailyLimit: 今天的難詞掃描額度用完了，$1 恢復
   unsupportedBrowser: 目前的瀏覽器無法在頁面上標出單字，請更新瀏覽器後再使用難詞掃描
+  spotCheck:
+    title: 認識這個詞嗎？
+    known: 認識
+    unknown: 不認識
+    note: 回答此題，下次難詞會標得更準
+    dismiss: 不答了
+    progress: 第 $1 個，共 $2 個
   level:
     title: 你的$1閱讀程度大概是？
     description: 選最接近的一項，用來決定一開始標出哪些詞

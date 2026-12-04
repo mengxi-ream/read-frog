@@ -2026,6 +2026,13 @@ difficultWords:
   restricted: 難しい単語はベータ版で、まだお使いのアカウントでは利用できません
   dailyLimit: 今日の難しい単語の上限に達しました。$1 にリセットされます。
   unsupportedBrowser: このブラウザはページ上の単語をハイライトできません。難しい単語を使うにはブラウザを更新してください。
+  spotCheck:
+    title: この単語を知っていますか？
+    known: 知っている
+    unknown: 知らない
+    note: 回答すると、次回から難しい単語がより正確にハイライトされます。
+    dismiss: あとで
+    progress: $2問中$1問目
   level:
     title: $1の読解レベルはどのくらいですか？
     description: いちばん近いものを選んでください。最初にどの単語をハイライトするかが決まります。

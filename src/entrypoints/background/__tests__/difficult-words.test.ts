@@ -722,6 +722,44 @@ describe("difficult words handlers", () => {
       })
     })
 
+    it("has the server pick words to ask about only when the page may still ask", async () => {
+      judgeMock.mockResolvedValue(output)
+
+      await ask("judgeDifficultWords", { own: "zh-Hans", blocks, ask: true })
+      await ask("judgeDifficultWords", { own: "zh-Hans", blocks, ask: false })
+
+      expect(judgeMock.mock.calls[0]![0]).toEqual({ own: "zh-Hans", blocks, ask: true })
+      expect(judgeMock.mock.calls[1]![0]).toEqual({ own: "zh-Hans", blocks })
+    })
+
+    it("carries an answer to a spot-check as it is, whatever its word was seen under today", async () => {
+      judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
+        ...output,
+        acked: input.events?.map((entry) => entry.id) ?? [],
+      }))
+      const { id, lang, at } = event()
+      const answer: VocabEvent = {
+        id,
+        lang,
+        kind: "answer",
+        word: "ubiquitous",
+        lemma: "ubiquitous",
+        known: false,
+        p: 0.25,
+        at,
+      }
+
+      await ask("recordDifficultWordsSeen", { seen: saw("en", ["ubiquitous"], 2) })
+      await ask("judgeDifficultWords", { blocks, events: [answer] })
+
+      expect(judgeMock.mock.calls[0]![0]).toEqual({
+        events: [answer],
+        seen: [{ lang: "en", v: 2, words: ["ubiquitous"] }],
+        blocks,
+      })
+      expect(store.get(OUTBOX_KEY)).toEqual([])
+    })
+
     it("does not carry records made before the account changed, nor count again only the words seen since", async () => {
       vi.spyOn(browser.tabs, "query").mockResolvedValue([] as any)
       const before = event("ubiquitous")
