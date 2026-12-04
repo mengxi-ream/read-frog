@@ -21,3 +21,6 @@ allowBuilds:
 overrides:
   # @modyfi/vite-plugin-yaml@1.1.1 (latest) pins js-yaml 4.1.0, which has open advisories fixed in 4.3.2.
   "@modyfi/vite-plugin-yaml>js-yaml": ^4.3.2
+  # multimatch@8.0.0 (latest, from web-ext 10.9) wants minimatch ^10.2.2, but every 10.x has
+  # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, fixed only in 11.0.8. multimatch only calls minimatch.match().
+  "multimatch>minimatch": ^11.0.10
