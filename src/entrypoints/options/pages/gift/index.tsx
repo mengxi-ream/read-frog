@@ -9,7 +9,12 @@ import { i18n } from "@/utils/i18n"
 import { orpc } from "@/utils/orpc/client"
 import { PageLayout } from "../../components/page-layout"
 import { GiftAlbum, GiftStampGlyph } from "./gift-album"
-import { buildGiftAlbumCells, formatGiftYearLabel, getGiftSlotsLeft } from "./gift-state"
+import {
+  buildGiftAlbumCells,
+  formatGiftYearLabel,
+  getGiftSlotsLeft,
+  getGiftSlotsShown,
+} from "./gift-state"
 import { useGiftStatus } from "./use-gift-status"
 
 type EligibleGiftStatus = Extract<
@@ -174,9 +179,10 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
   }, [status.showDot])
 
   const slotsLeft = getGiftSlotsLeft(status)
+  const slotsShown = getGiftSlotsShown(status)
   const cells = buildGiftAlbumCells(status.slots, status.invites)
   const yearLabel = formatGiftYearLabel(status)
-  const stampCount = i18n.t("options.gift.album.count", [status.slots])
+  const stampCount = i18n.t("options.gift.album.count", [slotsShown])
 
   const create = () => {
     if (!createInvite.isPending && slotsLeft > 0) {
@@ -203,8 +209,8 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
           <div>
             <div className="text-sm leading-5 font-medium" data-testid="gift-slots-summary">
               {slotsLeft > 0
-                ? i18n.t("options.gift.slotsLeft", [slotsLeft, status.slots])
-                : i18n.t("options.gift.slotsUsedUp", [status.slots])}
+                ? i18n.t("options.gift.slotsLeft", [slotsLeft, slotsShown])
+                : i18n.t("options.gift.slotsUsedUp", [slotsShown])}
             </div>
             {/* No count: a plan switch at renewal can change next year's, and the status
                 only knows this year's. */}

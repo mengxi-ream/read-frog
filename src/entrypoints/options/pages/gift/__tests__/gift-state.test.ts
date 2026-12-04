@@ -4,6 +4,7 @@ import {
   buildGiftAlbumCells,
   formatGiftYearLabel,
   getGiftSlotsLeft,
+  getGiftSlotsShown,
   giftDialogHoldsWhatsNew,
 } from "../gift-state"
 
@@ -77,9 +78,15 @@ describe("buildGiftAlbumCells", () => {
     expect(getGiftSlotsLeft({ slots: 2, invites: [pending, paid] })).toBe(0)
   })
 
-  it("still shows every link when there are more than the slots", () => {
+  it("still shows and counts every link when there are more than the slots", () => {
+    // An Ultra member who switched to Pro at renewal, before the new year's slots open.
     expect(buildGiftAlbumCells(2, [pending, trialing, paid])).toHaveLength(3)
     expect(getGiftSlotsLeft({ slots: 2, invites: [pending, trialing, paid] })).toBe(0)
+    expect(getGiftSlotsShown({ slots: 2, invites: [pending, trialing, paid] })).toBe(3)
+  })
+
+  it("counts the plan's slots while some are still free", () => {
+    expect(getGiftSlotsShown({ slots: 5, invites: [pending] })).toBe(5)
   })
 })
 

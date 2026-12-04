@@ -26,6 +26,15 @@ export function buildGiftAlbumCells(
   return cells
 }
 
+/**
+ * The slots the page counts: this plan's, or more when the window holds more links than
+ * that. An Ultra member who switches to Pro at renewal keeps last year's links until the
+ * new year's slots open, so the album shows up to five stamps against Pro's two.
+ */
+export function getGiftSlotsShown(status: { slots: number; invites: readonly GiftInvite[] }) {
+  return Math.max(status.slots, status.invites.length)
+}
+
 /** Slots this year still has; a link that expired unclaimed already left `invites`. */
 export function getGiftSlotsLeft(status: { slots: number; invites: readonly GiftInvite[] }) {
   return Math.max(0, status.slots - status.invites.length)
