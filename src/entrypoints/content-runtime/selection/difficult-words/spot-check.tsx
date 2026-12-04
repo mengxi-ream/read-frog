@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react"
+import type { KeyboardEvent, MouseEvent } from "react"
 import type { SpotCheckView } from "./session"
 import { IconX } from "@tabler/icons-react"
 import { useEffect, useEffectEvent, useId } from "react"
@@ -73,6 +73,13 @@ export function SpotCheck({
     return () => window.removeEventListener("keydown", handleWindowKeyDown)
   }, [])
 
+  // Nor does a mouse press on a button give it the focus, as Chrome would: the
+  // same buttons answer the next question, which a Space or Enter meant for the
+  // page would then answer. A reader who tabs to them still answers by key.
+  function keepFocus(event: MouseEvent) {
+    event.preventDefault()
+  }
+
   // One pressed in the card goes no further: the page has no part in it.
   function handleKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") {
@@ -114,6 +121,7 @@ export function SpotCheck({
             size="icon-sm"
             aria-label={i18n.t("difficultWords.spotCheck.dismiss")}
             title={i18n.t("difficultWords.spotCheck.dismiss")}
+            onMouseDown={keepFocus}
             onClick={onDismiss}
           >
             <IconX />
@@ -134,10 +142,10 @@ export function SpotCheck({
         </div>
       </CardContent>
       <CardContent className="grid grid-cols-2 gap-2">
-        <Button variant="outline" onClick={() => onAnswer(true)}>
+        <Button variant="outline" onMouseDown={keepFocus} onClick={() => onAnswer(true)}>
           {i18n.t("difficultWords.spotCheck.known")}
         </Button>
-        <Button variant="outline" onClick={() => onAnswer(false)}>
+        <Button variant="outline" onMouseDown={keepFocus} onClick={() => onAnswer(false)}>
           {i18n.t("difficultWords.spotCheck.unknown")}
         </Button>
       </CardContent>

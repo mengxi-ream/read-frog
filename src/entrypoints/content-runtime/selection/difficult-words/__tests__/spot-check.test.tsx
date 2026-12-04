@@ -68,6 +68,24 @@ describe("SpotCheck", () => {
     expect(onDismiss).toHaveBeenCalledTimes(2)
   })
 
+  it("takes no focus on a mouse press, so a key meant for the page answers nothing, and still answers the click", () => {
+    const { onAnswer, onDismiss } = renderQuestion()
+
+    for (const name of [
+      "difficultWords.spotCheck.known",
+      "difficultWords.spotCheck.unknown",
+      "difficultWords.spotCheck.dismiss",
+    ]) {
+      // A press the card cancels keeps the focus where it was: on the page.
+      expect(fireEvent.mouseDown(screen.getByRole("button", { name }))).toBe(false)
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.known" }))
+    fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.dismiss" }))
+    expect(onAnswer).toHaveBeenCalledWith(true)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
   it("draws under a word card the reader opened, as a card that came up on its own", () => {
     renderQuestion()
 
