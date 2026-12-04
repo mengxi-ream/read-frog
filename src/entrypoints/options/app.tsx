@@ -68,6 +68,7 @@ const SimpleModePage = lazy(() =>
 function AdvancedRedirect() {
   return <Navigate to="/advanced/glossary" replace />
 }
+const GiftPage = lazy(() => import("./pages/gift").then((module) => ({ default: module.GiftPage })))
 const HelpAndCommunityPage = lazy(() =>
   import("./pages/help-and-community").then((module) => ({ default: module.HelpAndCommunityPage })),
 )
@@ -160,6 +161,7 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/difficult-words": DifficultWordsPage,
   "/advanced": AdvancedRedirect,
   "/help-and-community": HelpAndCommunityPage,
+  "/gift": GiftPage,
   "/advanced/glossary": GlossaryPage,
   "/advanced/glossary/:glossaryId": GlossaryEditorPage,
   "/advanced/simple-mode": SimpleModePage,

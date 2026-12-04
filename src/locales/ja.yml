@@ -128,8 +128,6 @@ options:
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   tools:
     translationHub: 翻訳ハブ
-  product:
-    roadmap: ロードマップ
   helpAndCommunity:
     title: ヘルプとコミュニティ
     pageDescription: Read Frog の使い方を学び、チームに相談したり、コミュニティで他のユーザーと交流したりできます。
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: 機能リクエスト
       description: アイデアを提案し、次に開発する機能に投票できます
+    roadmap:
+      title: ロードマップ
+      description: チームがいま取り組んでいることと、次に予定していることを確認できます
     bugReport:
       title: 不具合を報告
       description: サポートチケットを作成し、解決までの状況を追えます
@@ -1676,6 +1677,54 @@ options:
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
+  gift:
+    title: "友だちに Pro を贈る"
+    pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
+    createInvite: "招待リンクを作成"
+    createInviteError: "招待リンクを作成できませんでした"
+    loadError: "ギフト枠を読み込めませんでした。しばらくしてからもう一度お試しください。"
+    slotsLeft: "残り $1 / $2 人"
+    slotsUsedUp: "今年の $1 人分はすべて贈りました"
+    nextSlots: "来年分の枠は $1 から"
+    dialog:
+      title: "友だちに Pro を 1 か月贈る"
+      description: "年払い会員のあなたは、今年 $1 人の友だちに贈れます。"
+      friendLabel: "友だち"
+      friendValue: "Pro を 1 か月無料でお試し"
+      friendNote: "受け取るときにカードを登録"
+      youLabel: "あなた"
+      youValue: "1,000 万トークン"
+      youNote: "友だちがお試し後に支払ったら"
+      later: "あとで"
+      go: "友だちに贈る"
+    album:
+      title: "Read Frog 切手帳"
+      count: "$1 枚"
+      stampValue: "1 か月"
+      slot:
+        next: "友だちに贈る"
+        empty: "空き"
+        pending: "受け取り待ち"
+        trialing: "お試し中"
+        paid: "+1,000 万"
+        canceled: "キャンセル"
+    sent:
+      title: "贈ったもの"
+      pendingTitle: "友だちの受け取り待ち"
+      pendingExpires: "$1 まで有効"
+      trialing: "お試し中 · $1 まで"
+      trialingNoDate: "お試し中"
+      paid: "支払い済み · 1,000 万トークンを受け取りました"
+      canceled: "お試し中にキャンセル · 枠は戻りません"
+      friendDeleted: "削除されたアカウント"
+      copy: "リンクをコピー"
+      copied: "コピーしました"
+    how:
+      title: "友だちの受け取り方"
+      step1: "送られたリンクを開き、Read Frog にログイン"
+      step2: "カードを登録して、Pro の 1 か月無料お試しを開始"
+      step3: "期限前にキャンセルすれば請求なし。支払うとあなたに 1,000 万トークン"
+      eligibility: "Pro や Ultra を契約したことのないアカウントのみ"
   whatsNew:
     title: 新機能
     postType:

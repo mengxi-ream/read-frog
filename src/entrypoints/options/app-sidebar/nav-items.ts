@@ -30,6 +30,8 @@ export const ROUTE_DEFS = [
   // so links made before that change still land somewhere.
   { path: "/advanced" },
   { path: "/help-and-community" },
+  // Only a yearly member who can gift friends sees it; the page sends anyone else home.
+  { path: "/gift" },
 
   // Detail pages drilled into from a `ConfigNavItem`. They own no sidebar entry — the
   // sidebar lists its links itself — but route exactly like any other page.

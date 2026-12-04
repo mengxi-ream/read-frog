@@ -128,8 +128,6 @@ options:
         description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
   tools:
     translationHub: Translation Hub
-  product:
-    roadmap: Roadmap
   helpAndCommunity:
     title: Help & Community
     pageDescription: Learn how to use Read Frog, get help from the team, or join other users in the community.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: Feature request
       description: Suggest an idea and vote on what the team builds next
+    roadmap:
+      title: Roadmap
+      description: See what the team is building now and what comes next
     bugReport:
       title: Report a bug
       description: Open a support ticket and follow it until it is fixed
@@ -1823,6 +1824,54 @@ options:
       glossary:
         title: "Glossary"
         description: "Translate the words you care about the way you decided"
+  gift:
+    title: "Gift Pro"
+    pageDescription: "Gift friends a month of Pro to try. When a friend pays after the trial, you get 10 million tokens."
+    createInvite: "Make invite link"
+    createInviteError: "Couldn't make the invite link"
+    loadError: "Couldn't load your gift slots. Try again later."
+    slotsLeft: "$1 of $2 left to gift"
+    slotsUsedUp: "All $1 gifted this year"
+    nextSlots: "Next year's slots open on $1"
+    dialog:
+      title: "Gift friends a month of Pro"
+      description: "As a yearly member, you can gift $1 friends this year."
+      friendLabel: "Friend"
+      friendValue: "A free month of Pro"
+      friendNote: "Adds a card to claim it"
+      youLabel: "You"
+      youValue: "10 million tokens"
+      youNote: "Once your friend pays after the trial"
+      later: "Not now"
+      go: "Gift friends"
+    album:
+      title: "Read Frog stamp album"
+      count: "$1 stamps"
+      stampValue: "1 month"
+      slot:
+        next: "Gift a friend"
+        empty: "Empty"
+        pending: "Waiting"
+        trialing: "On trial"
+        paid: "+10M"
+        canceled: "Canceled"
+    sent:
+      title: "Sent"
+      pendingTitle: "Waiting for your friend"
+      pendingExpires: "Open until $1"
+      trialing: "On trial · ends $1"
+      trialingNoDate: "On trial"
+      paid: "Paid · you got 10 million tokens"
+      canceled: "Canceled in the trial · the slot stays used"
+      friendDeleted: "Deleted account"
+      copy: "Copy link"
+      copied: "Copied"
+    how:
+      title: "How friends claim it"
+      step1: "Open the link you sent and log in to Read Frog"
+      step2: "Add a card to start a free month of Pro"
+      step3: "Cancel before it ends to pay nothing; once they pay, you get 10 million tokens"
+      eligibility: "Only for accounts that never had Pro or Ultra"
   whatsNew:
     title: What's New
     postType:
