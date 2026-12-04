@@ -1,7 +1,7 @@
 import type { VocabLang, VocabLevel } from "@read-frog/api-contract"
 import { VOCAB_LEVELS } from "@read-frog/api-contract"
 import { IconX } from "@tabler/icons-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
 import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
@@ -14,6 +14,7 @@ import {
 } from "@/utils/difficult-words/levels"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { CORNER_SWAP_MS } from "./corner"
 
 /**
  * Asks the reader's reading level in a language the first time its words are
@@ -33,6 +34,13 @@ export function LevelPicker({
 }) {
   const [saving, setSaving] = useState<VocabLevel | null>(null)
   const languageName = getVocabLanguageName(lang)
+  // It may come up where the spot-check's card was, the instant that went: a
+  // press in its first moments is no choice (`CORNER_SWAP_MS`).
+  const shownAt = useRef(Number.POSITIVE_INFINITY)
+  useEffect(() => {
+    shownAt.current = performance.now()
+  }, [])
+  const isFresh = () => performance.now() - shownAt.current < CORNER_SWAP_MS
 
   return (
     <div
@@ -59,7 +67,9 @@ export function LevelPicker({
           aria-label={i18n.t("difficultWords.level.later")}
           title={i18n.t("difficultWords.level.later")}
           className="-mt-1 -mr-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          onClick={onDismiss}
+          onClick={() => {
+            if (!isFresh()) onDismiss()
+          }}
         >
           <IconX className="size-4" />
         </button>
@@ -76,6 +86,7 @@ export function LevelPicker({
                 saving !== null && saving !== level && "opacity-50",
               )}
               onClick={() => {
+                if (isFresh()) return
                 setSaving(level)
                 onPick(level).catch(() => setSaving(null))
               }}

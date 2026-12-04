@@ -2080,6 +2080,13 @@ difficultWords:
   restricted: Palabras difíciles está en beta y aún no está disponible para tu cuenta
   dailyLimit: Has alcanzado el límite de hoy de palabras difíciles. Se restablece a las $1.
   unsupportedBrowser: Este navegador no puede resaltar palabras en una página. Actualízalo para usar Palabras difíciles.
+  spotCheck:
+    title: ¿Conoces esta palabra?
+    known: La conozco
+    unknown: No la conozco
+    note: Responde y la próxima vez las palabras difíciles se resaltarán con más precisión.
+    dismiss: Ahora no
+    progress: Pregunta $1 de $2
   level:
     title: ¿Cuál es tu nivel de lectura en $1?
     description: Elige el más cercano. Decide qué palabras se resaltan al principio.

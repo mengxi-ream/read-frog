@@ -2085,6 +2085,13 @@ difficultWords:
   restricted: 难词扫描还在内测，暂未对你的账号开放
   dailyLimit: 今天的难词扫描额度用完了，$1 恢复
   unsupportedBrowser: 当前浏览器无法在页面上标出单词，请更新浏览器后再使用难词扫描
+  spotCheck:
+    title: 认识这个词吗？
+    known: 认识
+    unknown: 不认识
+    note: 回答此题，下次难词会标得更准
+    dismiss: 不答了
+    progress: 第 $1 个，共 $2 个
   level:
     title: 你的$1阅读水平大概是？
     description: 选最接近的一项，用来决定一开始标出哪些词

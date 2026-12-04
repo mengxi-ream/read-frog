@@ -2075,6 +2075,13 @@ difficultWords:
   restricted: Zor kelimeler beta aşamasında ve henüz hesabınıza açık değil
   dailyLimit: Bugünkü zor kelime sınırına ulaştınız. Sınır $1 itibarıyla sıfırlanır.
   unsupportedBrowser: Bu tarayıcı sayfadaki kelimeleri vurgulayamıyor. Zor kelimeleri kullanmak için tarayıcınızı güncelleyin.
+  spotCheck:
+    title: Bu kelimeyi biliyor musunuz?
+    known: Biliyorum
+    unknown: Bilmiyorum
+    note: Yanıtlarsanız zor kelimeler bir dahaki sefere daha doğru vurgulanır.
+    dismiss: Şimdi değil
+    progress: Soru $1/$2
   level:
     title: $1 okuma seviyeniz nedir?
     description: En yakın olanı seçin. Başta hangi kelimelerin vurgulanacağını bu belirler.

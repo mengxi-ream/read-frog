@@ -6,7 +6,7 @@ import { useId } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Button } from "@/components/ui/base-ui/button"
-import { SITE_INTRO_CARD_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
+import { UNASKED_CARD_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildSiteIntrosSettingRoute } from "@/utils/navigation"
@@ -105,7 +105,7 @@ export function SiteIntroCard({ intro, onDone }: { intro: SiteIntro; onDone: () 
       aria-labelledby={titleId}
       data-testid="site-intro"
       className="rf-intro-enter fixed print:hidden"
-      style={{ top: CARD_TOP, right: CARD_RIGHT, zIndex: SITE_INTRO_CARD_Z_INDEX }}
+      style={{ top: CARD_TOP, right: CARD_RIGHT, zIndex: UNASKED_CARD_Z_INDEX }}
       onKeyDown={handleKeyDown}
     >
       <style>{INTRO_ART_CSS}</style>

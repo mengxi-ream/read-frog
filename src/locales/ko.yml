@@ -2075,6 +2075,13 @@ difficultWords:
   restricted: 어려운 단어는 베타 기능이며 아직 회원님의 계정에는 열려 있지 않습니다
   dailyLimit: 오늘의 어려운 단어 한도에 도달했습니다. $1에 초기화됩니다.
   unsupportedBrowser: 이 브라우저는 페이지의 단어를 강조 표시할 수 없습니다. 어려운 단어를 사용하려면 브라우저를 업데이트하세요.
+  spotCheck:
+    title: 이 단어를 아시나요?
+    known: 알아요
+    unknown: 몰라요
+    note: 이 질문에 답하면 다음부터 어려운 단어가 더 정확하게 표시됩니다.
+    dismiss: 나중에
+    progress: 질문 $1/$2
   level:
     title: $1 읽기 수준이 어느 정도인가요?
     description: 가장 가까운 것을 고르세요. 처음에 어떤 단어를 강조 표시할지 정합니다.

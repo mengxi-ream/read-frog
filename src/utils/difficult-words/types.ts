@@ -55,6 +55,23 @@ export interface DifficultWordSeen {
   lemma: string
 }
 
+/**
+ * A word the server picked to ask the reader whether they know (a
+ * spot-check), with the sentence it is in.
+ */
+export interface DifficultWordAsk {
+  lang: VocabLang
+  /** As on the page. */
+  word: string
+  /** The lemma it was picked under. */
+  lemma: string
+  /** The chance it was picked, which its answer carries back. */
+  p: number
+  /** Its sentence, up to the word and from it on. */
+  before: string
+  after: string
+}
+
 const VOCAB_LANG_SET: ReadonlySet<string> = new Set(VOCAB_LANGS)
 
 export function isVocabLang(value: unknown): value is VocabLang {

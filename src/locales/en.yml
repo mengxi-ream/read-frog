@@ -2222,6 +2222,13 @@ difficultWords:
   restricted: Difficult words is in beta and not open to your account yet
   dailyLimit: You've reached today's difficult-word limit. It resets at $1.
   unsupportedBrowser: This browser can't highlight words on a page. Update it to use difficult words.
+  spotCheck:
+    title: Do you know this word?
+    known: I know it
+    unknown: I don't know it
+    note: Answer this to get difficult words highlighted more accurately next time.
+    dismiss: Not now
+    progress: Question $1 of $2
   level:
     title: What's your $1 reading level?
     description: Pick the closest one. It decides which words get highlighted at first.
