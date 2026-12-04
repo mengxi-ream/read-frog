@@ -3,7 +3,7 @@ import { MAX_CHARS_CJK, MAX_WORDS } from "@/utils/constants/subtitles"
 const WHITESPACE_PATTERN = /\s+/
 
 /** Scripts that put no space between words: their subtitle text joins with "". */
-const LANGUAGES_WRITTEN_WITHOUT_SPACES = ["zh", "ja", "th", "lo", "km", "my"]
+const LANGUAGES_WRITTEN_WITHOUT_SPACES = ["zh", "yue", "ja", "th", "lo", "km", "my"]
 
 /**
  * Cue length is counted in characters for these, in words for the rest.

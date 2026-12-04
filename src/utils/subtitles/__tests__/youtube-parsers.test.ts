@@ -90,6 +90,51 @@ const SPANISH_ASR_EVENTS: YoutubeTimedText[] = [
   { tStartMs: 18950, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
 ]
 
+// Cantonese auto-captions are coded "yue" and carry one character per seg.
+const CANTONESE_ASR_EVENTS: YoutubeTimedText[] = [
+  {
+    tStartMs: 3800,
+    dDurationMs: 8200,
+    wWinId: 1,
+    segs: [
+      { utf8: "國" },
+      { utf8: "加", tOffsetMs: 200 },
+      { utf8: "州", tOffsetMs: 400 },
+      { utf8: "有", tOffsetMs: 700 },
+      { utf8: "個", tOffsetMs: 800 },
+      { utf8: "快", tOffsetMs: 1100 },
+      { utf8: "速", tOffsetMs: 1300 },
+      { utf8: "約", tOffsetMs: 1600 },
+      { utf8: "會", tOffsetMs: 1700 },
+      { utf8: "研", tOffsetMs: 1900 },
+      { utf8: "究，", tOffsetMs: 2100 },
+      { utf8: "一", tOffsetMs: 2700 },
+      { utf8: "男", tOffsetMs: 2800 },
+      { utf8: "一", tOffsetMs: 3100 },
+      { utf8: "女", tOffsetMs: 3200 },
+      { utf8: "坐", tOffsetMs: 3400 },
+      { utf8: "底，", tOffsetMs: 3600 },
+    ],
+  },
+  { tStartMs: 7890, dDurationMs: 4110, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  {
+    tStartMs: 7900,
+    dDurationMs: 7700,
+    wWinId: 1,
+    segs: [
+      { utf8: "鐘" },
+      { utf8: "聲", tOffsetMs: 200 },
+      { utf8: "一", tOffsetMs: 500 },
+      { utf8: "響", tOffsetMs: 600 },
+      { utf8: "就", tOffsetMs: 900 },
+      { utf8: "開", tOffsetMs: 1100 },
+      { utf8: "始", tOffsetMs: 1300 },
+      { utf8: "傾。", tOffsetMs: 1500 },
+    ],
+  },
+  { tStartMs: 11990, dDurationMs: 3610, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+]
+
 describe("youTube Subtitle Parsers", () => {
   describe("format Detection", () => {
     it("should detect karaoke format (multiple wpWinPosId at same timestamp)", () => {
@@ -669,6 +714,14 @@ describe("youTube Subtitle Parsers", () => {
       ])
     })
 
+    it("should not add space across events for Cantonese", () => {
+      const result = parseScrollingAsrSubtitles(CANTONESE_ASR_EVENTS, "yue")
+
+      expect(result.map((f) => f.text)).toEqual([
+        "國加州有個快速約會研究，一男一女坐底，鐘聲一響就開始傾。",
+      ])
+    })
+
     it("should not add space for languages written without spaces", () => {
       const events: YoutubeTimedText[] = [
         { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "です" }] },
@@ -1028,6 +1081,14 @@ describe("youTube Subtitle Parsers", () => {
       const result = optimizeSubtitles(fragments, "en")
 
       expect(result).toHaveLength(2)
+    })
+
+    it("should join Cantonese word-level fragments without spaces", () => {
+      const result = optimizeSubtitles(parseStandardSubtitles(CANTONESE_ASR_EVENTS), "yue")
+
+      expect(result.map((f) => f.text)).toEqual([
+        "國加州有個快速約會研究，一男一女坐底，鐘聲一響就開始傾。",
+      ])
     })
 
     it("should keep spaces between Korean words when joining word-level fragments", () => {
