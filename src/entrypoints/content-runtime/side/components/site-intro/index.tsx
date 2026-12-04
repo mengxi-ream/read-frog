@@ -27,6 +27,9 @@ export default function SiteIntro() {
   )
   const [stage, setStage] = useState<Stage>("waiting")
   const enabled = config.siteIntros.enabled
+  // The cards don't follow the Simple mode feature switches, on purpose: the dictionary card
+  // shows with Custom AI Actions off too. Tips have a switch of their own, in Simple mode › Tips,
+  // which is what turns them off. MengXi's decision.
   const wanted = !!intro && enabled && !intro.isKnown?.(config)
   const settled = useUserSettled(wanted && stage === "waiting", isOverIntroCard)
 
