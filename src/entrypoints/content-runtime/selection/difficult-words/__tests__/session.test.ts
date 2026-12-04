@@ -228,6 +228,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
   document.body.replaceChildren()
+  // jsdom has no Navigation API: only a test that gives the page one has it.
+  Reflect.deleteProperty(window, "navigation")
 })
 
 describe("DifficultWordsSession", () => {
@@ -667,7 +669,7 @@ describe("DifficultWordsSession", () => {
       expect(session.getView().spotCheckWaiting).toBe(false)
 
       // Another page, as a single-page app moves to: it has a spot-check of its own.
-      history.replaceState(null, "", `/page-${page}/next`)
+      history.pushState(null, "", `/page-${page}/next`)
       await mocks.host!.judge(BLOCKS)
       pick("ledger")
       expect(asked()).toEqual([true])
@@ -681,19 +683,52 @@ describe("DifficultWordsSession", () => {
       session.dismissSpotCheck()
 
       // Further down the same page.
-      history.replaceState(null, "", `/page-${page}#further-down`)
+      history.pushState(null, "", `/page-${page}#further-down`)
       pick("ledger")
       expect(session.getView().spotCheckWaiting).toBe(false)
 
       // Another page of a single-page app, then back to the first.
-      history.replaceState(null, "", `/page-${page}/other`)
+      history.pushState(null, "", `/page-${page}/other`)
       pick("ledger")
       expect(session.getView().spotCheckWaiting).toBe(true)
       session.startSpotCheck()
       session.dismissSpotCheck()
-      history.replaceState(null, "", `/page-${page}`)
+      history.pushState(null, "", `/page-${page}`)
       pick("almanac")
       expect(session.getView().spotCheckWaiting).toBe(false)
+    })
+
+    it("knows a page that rewrites its address as the reader scrolls by its entry in the tab's history", async () => {
+      // The Navigation API as the browser keeps it: rewriting the address in place keeps the
+      // entry, and moving to a fragment or to another page makes a new one.
+      const navigation = { currentEntry: { key: `first-${page}` } }
+      Object.defineProperty(window, "navigation", { configurable: true, value: navigation })
+      session = createSession()
+      pick("tentative")
+      session.startSpotCheck()
+      session.dismissSpotCheck()
+
+      // A forum putting the post the reader is at in its address, an endless list its page.
+      history.replaceState(null, "", `/page-${page}/7`)
+      await mocks.host!.judge(BLOCKS)
+      pick("tentative", "ledger")
+      history.replaceState(null, "", `/page-${page}/7?page=2`)
+      await mocks.host!.judge(BLOCKS)
+      pick("tentative", "ledger")
+      expect(asked()).toEqual([false, false])
+      expect(session.getView().spotCheckWaiting).toBe(false)
+
+      // Then down to a fragment of it, by a link: a new entry, at an address the page had.
+      navigation.currentEntry = { key: `second-${page}` }
+      history.pushState(null, "", `/page-${page}/7?page=2#reply`)
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(false)
+
+      // Another page of a single-page app has a spot-check of its own.
+      navigation.currentEntry = { key: `third-${page}` }
+      history.pushState(null, "", `/page-${page}/other`)
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(true)
     })
 
     it("stops waiting when the reader settles on a page already asked, and waits afresh on the next page with words", () => {
@@ -704,15 +739,15 @@ describe("DifficultWordsSession", () => {
 
       // Words picked on another page of a single-page app wait for the reader to settle,
       // who goes back to the first page before then and settles there.
-      history.replaceState(null, "", `/page-${page}/other`)
+      history.pushState(null, "", `/page-${page}/other`)
       pick("ledger")
       expect(session.getView().spotCheckWaiting).toBe(true)
-      history.replaceState(null, "", `/page-${page}`)
+      history.pushState(null, "", `/page-${page}`)
       session.startSpotCheck()
       expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
 
       // The wait starts again, so the next page's words are asked once the reader settles there.
-      history.replaceState(null, "", `/page-${page}/third`)
+      history.pushState(null, "", `/page-${page}/third`)
       pick("almanac")
       expect(session.getView().spotCheckWaiting).toBe(true)
       session.startSpotCheck()

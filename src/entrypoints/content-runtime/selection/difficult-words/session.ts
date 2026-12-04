@@ -167,14 +167,38 @@ function wordKey(lang: VocabLang, word: string) {
   return `${lang}\u0000${word.toLowerCase()}`
 }
 
-// The pages whose spot-check is over, kept apart from any one session: marking
-// switched off and on again does not ask a page twice, nor does coming back
-// to it in a single-page app.
+// The pages whose spot-check is over, by every one of their `pageKeys`, kept
+// apart from any one session: marking switched off and on again does not ask
+// a page twice, nor does coming back to it in a single-page app.
 const spotCheckedPages = new Set<string>()
 
-/** The page the reader is on: its address without the fragment, which only says where on it they are. */
-function currentPage() {
-  return location.href.split("#", 1)[0]!
+/**
+ * What the page the reader is on is known by. Its address without the
+ * fragment, which only says where on it they are. And, where the browser has
+ * the Navigation API, its entry in the tab's history: a page that rewrites its
+ * address in place as the reader scrolls (`history.replaceState`), as forums
+ * and endless lists do, keeps its entry, and another page of a single-page app
+ * (`pushState`) has one of its own.
+ */
+function pageKeys(): string[] {
+  const { navigation } = window as Window & {
+    navigation?: { currentEntry: { key: string } | null }
+  }
+  const address = location.href.split("#", 1)[0]!
+  const entry = navigation?.currentEntry?.key
+  return entry ? [address, `entry:${entry}`] : [address]
+}
+
+/**
+ * Whether the page the reader is on was asked, by any of its keys. Then it is
+ * known by all of them: a page that rewrote its address, then moved to a
+ * fragment of it, a new entry, is still the page asked.
+ */
+function isPageAsked() {
+  const keys = pageKeys()
+  if (!keys.some((key) => spotCheckedPages.has(key))) return false
+  for (const key of keys) spotCheckedPages.add(key)
+  return true
 }
 
 /**
@@ -217,9 +241,13 @@ export class DifficultWordsSession {
   private showCheckTimer: ReturnType<typeof setTimeout> | null = null
   private hideCheckTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
-  /** The page's spot-check while it is asked: its words, the one up now and since when, and the page. */
-  private spotCheck: { words: DifficultWordAsk[]; at: number; since: number; page: string } | null =
-    null
+  /** The page's spot-check while it is asked: its words, the one up now and since when, and the page's keys. */
+  private spotCheck: {
+    words: DifficultWordAsk[]
+    at: number
+    since: number
+    pageKeys: string[]
+  } | null = null
   private spotCheckTimer: ReturnType<typeof setTimeout> | null = null
   /**
    * The words the reader did something with here, by `wordKey` of the word as
@@ -306,7 +334,7 @@ export class DifficultWordsSession {
       if (timer) clearTimeout(timer)
     }
     // Marking switched off under a question is the question left alone.
-    if (this.spotCheck) spotCheckedPages.add(this.spotCheck.page)
+    for (const key of this.spotCheck?.pageKeys ?? []) spotCheckedPages.add(key)
     this.spotCheck = null
     this.hoveredBlock?.removeAttribute(DIFFICULT_WORD_HOVER_ATTRIBUTE)
     this.hoveredBlock = null
@@ -418,7 +446,7 @@ export class DifficultWordsSession {
       this.setView({ spotCheckWaiting: false })
       return
     }
-    this.spotCheck = { words, at: 0, since: 0, page: currentPage() }
+    this.spotCheck = { words, at: 0, since: 0, pageKeys: pageKeys() }
     this.showSpotCheck()
   }
 
@@ -593,7 +621,7 @@ export class DifficultWordsSession {
    * spot-check starts, and never once it is over.
    */
   private wantsAsks() {
-    return this.spotCheck === null && !spotCheckedPages.has(currentPage())
+    return this.spotCheck === null && !isPageAsked()
   }
 
   private isAskable({ lang, word, lemma }: DifficultWordAsk) {
@@ -654,7 +682,7 @@ export class DifficultWordsSession {
     const check = this.spotCheck
     if (!check) return
     this.clearTimer("spotCheckTimer")
-    spotCheckedPages.add(check.page)
+    for (const key of check.pageKeys) spotCheckedPages.add(key)
     this.spotCheck = null
     this.setView({ spotCheck: null })
     // A language's level waited for the corner the card had.
