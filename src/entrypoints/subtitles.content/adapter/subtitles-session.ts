@@ -17,6 +17,7 @@ import {
   getSubtitlesPassLimits,
   shouldUseMachinePlaceholder,
 } from "@/utils/subtitles/processor/translator"
+import { getWordSeparator } from "@/utils/subtitles/utils"
 import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../atoms"
 import { SegmentationPipeline } from "../segmentation-pipeline"
 import { TranslationCoordinator } from "../translation-coordinator"
@@ -149,7 +150,9 @@ export class SubtitlesSession {
     const videoContext: SubtitlesVideoContext = {
       videoTitle: getSourceDocumentTitle(),
       videoDescription: getDocumentDescription(document),
-      subtitlesTextContent: this.sessionSubtitles.map((f) => f.text).join(""),
+      subtitlesTextContent: this.sessionSubtitles
+        .map((f) => f.text)
+        .join(getWordSeparator(this.getFetcher().getSourceLanguage())),
     }
 
     if (useAiSegmentation) {

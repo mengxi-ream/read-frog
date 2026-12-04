@@ -1,6 +1,11 @@
 import type { SubtitlesFragment } from "../types"
 import { PAUSE_TIMEOUT_MS, SENTENCE_END_PATTERN } from "@/utils/constants/subtitles"
-import { getMaxLength, getTextLength, isCJKLanguage } from "@/utils/subtitles/utils"
+import {
+  getMaxLength,
+  getTextLength,
+  getWordSeparator,
+  isCJKLanguage,
+} from "@/utils/subtitles/utils"
 
 const QUALITY_LENGTH_THRESHOLD = 250
 const QUALITY_PERCENTAGE_THRESHOLD = 0.2
@@ -91,7 +96,7 @@ function processSubtitles(
   const buffer: BufferSegment[] = []
   let bufferLength = 0
   const isCJK = isCJKLanguage(language)
-  const separator = isCJK ? "" : " "
+  const separator = getWordSeparator(language)
   const maxLength = getMaxLength(isCJK)
 
   const flushBuffer = () => {
@@ -178,7 +183,7 @@ function rebalanceToTargetRange(
   }
 
   const isCJK = isCJKLanguage(language)
-  const separator = isCJK ? "" : " "
+  const separator = getWordSeparator(language)
   const { min, max } = getTargetBounds(isCJK)
 
   const result: SubtitlesFragment[] = []

@@ -4,8 +4,91 @@ import { detectFormat } from "../fetchers/youtube/format-detector"
 import { parseAnimatedSubtitles } from "../fetchers/youtube/parser/animated-parser"
 import { parseKaraokeSubtitles } from "../fetchers/youtube/parser/karaoke-parser"
 import { parseScrollingAsrSubtitles } from "../fetchers/youtube/parser/scrolling-asr-parser"
+import { parseStandardSubtitles } from "../fetchers/youtube/parser/standard-parser"
 import { parseStylizedKaraokeSubtitles } from "../fetchers/youtube/parser/stylized-karaoke-parser"
 import { optimizeSubtitles } from "../processor/optimizer"
+
+// Excerpts of real YouTube auto-captions (json3). Every seg after an event's
+// first starts with a space; the first never does, though it starts a new word.
+const KOREAN_ASR_EVENTS: YoutubeTimedText[] = [
+  {
+    tStartMs: 600,
+    dDurationMs: 3599,
+    wWinId: 1,
+    segs: [
+      { utf8: "아," },
+      { utf8: " 여러분", tOffsetMs: 400 },
+      { utf8: " 오늘", tOffsetMs: 1199 },
+      { utf8: " 평택", tOffsetMs: 1400 },
+      { utf8: " 가기로", tOffsetMs: 1699 },
+      { utf8: " 해", tOffsetMs: 1999 },
+    ],
+  },
+  { tStartMs: 2690, dDurationMs: 1509, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  {
+    tStartMs: 2700,
+    dDurationMs: 4100,
+    wWinId: 1,
+    segs: [
+      { utf8: "가지고" },
+      { utf8: " 지금", tOffsetMs: 700 },
+      { utf8: " 빨리", tOffsetMs: 800 },
+      { utf8: " 화장을", tOffsetMs: 1099 },
+      { utf8: " 해", tOffsetMs: 1399 },
+    ],
+  },
+  { tStartMs: 4189, dDurationMs: 2611, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  { tStartMs: 4199, dDurationMs: 2601, wWinId: 1, segs: [{ utf8: "주겠습니다." }] },
+  { tStartMs: 7990, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  {
+    tStartMs: 8000,
+    dDurationMs: 2899,
+    wWinId: 1,
+    segs: [
+      { utf8: "아," },
+      { utf8: " 힘들어.", tOffsetMs: 300 },
+      { utf8: " 제가", tOffsetMs: 1000 },
+      { utf8: " 아침부터", tOffsetMs: 1199 },
+      { utf8: " 진짜", tOffsetMs: 1600 },
+    ],
+  },
+  { tStartMs: 9990, dDurationMs: 909, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  {
+    tStartMs: 10000,
+    dDurationMs: 3755,
+    wWinId: 1,
+    segs: [{ utf8: "일찍" }, { utf8: " 일어났거든요.", tOffsetMs: 199 }],
+  },
+]
+
+const SPANISH_ASR_EVENTS: YoutubeTimedText[] = [
+  {
+    tStartMs: 11640,
+    dDurationMs: 4960,
+    wWinId: 1,
+    segs: [
+      { utf8: "¿Cómo" },
+      { utf8: " estáis?", tOffsetMs: 200 },
+      { utf8: " Digo", tOffsetMs: 1160 },
+      { utf8: " las", tOffsetMs: 1400 },
+      { utf8: " palabras", tOffsetMs: 1560 },
+      { utf8: " para", tOffsetMs: 2240 },
+    ],
+  },
+  { tStartMs: 14070, dDurationMs: 2530, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+  {
+    tStartMs: 14080,
+    dDurationMs: 4880,
+    wWinId: 1,
+    segs: [
+      { utf8: "poderme" },
+      { utf8: " expresar", tOffsetMs: 400 },
+      { utf8: " al", tOffsetMs: 920 },
+      { utf8: " mundo.", tOffsetMs: 1080 },
+    ],
+  },
+  { tStartMs: 18950, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
+]
 
 describe("youTube Subtitle Parsers", () => {
   describe("format Detection", () => {
@@ -458,7 +541,7 @@ describe("youTube Subtitle Parsers", () => {
         },
         { tStartMs: 75870, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
       ]
-      const result = parseScrollingAsrSubtitles(events)
+      const result = parseScrollingAsrSubtitles(events, "ja")
 
       // Text accumulates across events, outputs at separator after sentence end
       expect(result).toHaveLength(1)
@@ -477,7 +560,7 @@ describe("youTube Subtitle Parsers", () => {
           segs: [{ utf8: "文章" }, { utf8: "。", tOffsetMs: 500 }],
         },
       ]
-      const result = parseScrollingAsrSubtitles(events)
+      const result = parseScrollingAsrSubtitles(events, "ja")
 
       expect(result).toHaveLength(1)
       expect(result[0]!.text).toBe("テスト文章。")
@@ -564,7 +647,29 @@ describe("youTube Subtitle Parsers", () => {
       expect(result[0]!.text).toBe("being honest.")
     })
 
-    it("should not add space for non-English languages", () => {
+    it("should add space across events for Korean, which puts spaces between words", () => {
+      const result = parseScrollingAsrSubtitles(KOREAN_ASR_EVENTS, "ko")
+
+      expect(result.map((f) => f.text)).toEqual([
+        "아,",
+        "여러분 오늘 평택 가기로 해 가지고 지금 빨리 화장을",
+        "해 주겠습니다.",
+        "아,",
+        "힘들어.",
+        "제가 아침부터 진짜 일찍 일어났거든요.",
+      ])
+    })
+
+    it("should add space across events for every spaced language, not only English", () => {
+      const result = parseScrollingAsrSubtitles(SPANISH_ASR_EVENTS, "es")
+
+      expect(result.map((f) => f.text)).toEqual([
+        "¿Cómo estáis?",
+        "Digo las palabras para poderme expresar al mundo.",
+      ])
+    })
+
+    it("should not add space for languages written without spaces", () => {
       const events: YoutubeTimedText[] = [
         { tStartMs: 1000, dDurationMs: 2000, wWinId: 1, segs: [{ utf8: "です" }] },
         { tStartMs: 3000, dDurationMs: 500, wWinId: 1, aAppend: 1, segs: [{ utf8: "\n" }] },
@@ -923,6 +1028,18 @@ describe("youTube Subtitle Parsers", () => {
       const result = optimizeSubtitles(fragments, "en")
 
       expect(result).toHaveLength(2)
+    })
+
+    it("should keep spaces between Korean words when joining word-level fragments", () => {
+      // With AI segmentation on, YouTube ASR arrives one word per fragment.
+      const result = optimizeSubtitles(parseStandardSubtitles(KOREAN_ASR_EVENTS), "ko")
+
+      expect(result.map((f) => f.text)).toEqual([
+        "아,",
+        "여러분 오늘 평택 가기로 해 가지고 지금 빨리 화장을 해 주겠습니다.",
+        "아, 힘들어.",
+        "제가 아침부터 진짜 일찍 일어났거든요.",
+      ])
     })
 
     it("should handle CJK languages (no space separator)", () => {

@@ -1,7 +1,12 @@
 import type { SubtitlesFragment } from "../../../types"
 import type { YoutubeTimedText } from "../types"
 import { SENTENCE_END_PATTERN } from "@/utils/constants/subtitles"
-import { getMaxLength, getTextLength, isCJKLanguage } from "@/utils/subtitles/utils"
+import {
+  getMaxLength,
+  getTextLength,
+  getWordSeparator,
+  isCJKLanguage,
+} from "@/utils/subtitles/utils"
 
 const ESTIMATED_WORD_DURATION_MS = 200
 
@@ -44,7 +49,7 @@ export function parseScrollingAsrSubtitles(
   lang?: string,
 ): SubtitlesFragment[] {
   const result: SubtitlesFragment[] = []
-  const isSpaceSeparated = lang?.startsWith("en") || false
+  const wordSeparator = getWordSeparator(lang)
   const isCJK = isCJKLanguage(lang)
   const maxLength = getMaxLength(isCJK)
 
@@ -101,12 +106,10 @@ export function parseScrollingAsrSubtitles(
         isFirstSeg = false
       }
 
-      // For space-separated languages (English), add space when merging across events
-      if (isSpaceSeparated && currentText && text && i === 0) {
-        const needsSpace = !currentText.endsWith(" ") && !text.startsWith(" ")
-        if (needsSpace) {
-          currentText += " "
-        }
+      // An event's first seg carries no leading space even when it starts a new
+      // word (later segs do), so supply the language's separator across events.
+      if (currentText && text && i === 0 && !currentText.endsWith(" ") && !text.startsWith(" ")) {
+        currentText += wordSeparator
       }
 
       currentText += text
