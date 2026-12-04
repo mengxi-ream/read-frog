@@ -97,6 +97,9 @@ function processSubtitles(
   let bufferLength = 0
   const isCJK = isCJKLanguage(language)
   const separator = getWordSeparator(language)
+  // A join counts like the text it shows: a space is one character where length
+  // is counted in characters (Korean), and no word where it is counted in words.
+  const joinLength = getTextLength(separator, isCJK)
   const maxLength = getMaxLength(isCJK)
 
   const flushBuffer = () => {
@@ -125,7 +128,7 @@ function processSubtitles(
     if (lastSegment) {
       const isEndOfSentence = SENTENCE_END_PATTERN.test(lastSegment.text)
       const isTimeout = frag!.start - lastSegment.end > PAUSE_TIMEOUT_MS
-      const wouldExceedLimit = bufferLength + fragLength > maxLength
+      const wouldExceedLimit = bufferLength + joinLength + fragLength > maxLength
 
       const startsWithSign = STARTS_WITH_SIGN_PATTERN.test(frag!.text)
       const startsWithPauseWord =
@@ -142,8 +145,8 @@ function processSubtitles(
       }
     }
 
+    bufferLength += (buffer.length > 0 ? joinLength : 0) + fragLength
     buffer.push({ text, start: frag!.start, end: frag!.end })
-    bufferLength += fragLength
   }
 
   flushBuffer()
@@ -184,6 +187,7 @@ function rebalanceToTargetRange(
 
   const isCJK = isCJKLanguage(language)
   const separator = getWordSeparator(language)
+  const joinLength = getTextLength(separator, isCJK)
   const { min, max } = getTargetBounds(isCJK)
 
   const result: SubtitlesFragment[] = []
@@ -195,7 +199,7 @@ function rebalanceToTargetRange(
     while (currentLength < min && i + 1 < fragments.length) {
       const next = fragments[i + 1]!
       const nextLength = getTextLength(next.text, isCJK)
-      const combinedLength = currentLength + nextLength
+      const combinedLength = currentLength + joinLength + nextLength
 
       if (combinedLength > max || shouldKeepBoundary(current, next)) {
         break
@@ -218,7 +222,7 @@ function rebalanceToTargetRange(
 
     const previous = result[i - 1]!
     const previousLength = getTextLength(previous.text, isCJK)
-    const combinedLength = previousLength + currentLength
+    const combinedLength = previousLength + joinLength + currentLength
 
     if (combinedLength > max || shouldKeepBoundary(previous, current)) {
       continue

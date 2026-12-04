@@ -1,5 +1,6 @@
 import type { YoutubeTimedText } from "../fetchers/youtube/types"
 import { describe, expect, it } from "vitest"
+import { MAX_CHARS_CJK } from "@/utils/constants/subtitles"
 import { detectFormat } from "../fetchers/youtube/format-detector"
 import { parseAnimatedSubtitles } from "../fetchers/youtube/parser/animated-parser"
 import { parseKaraokeSubtitles } from "../fetchers/youtube/parser/karaoke-parser"
@@ -1097,10 +1098,13 @@ describe("youTube Subtitle Parsers", () => {
 
       expect(result.map((f) => f.text)).toEqual([
         "아,",
-        "여러분 오늘 평택 가기로 해 가지고 지금 빨리 화장을 해 주겠습니다.",
+        "여러분 오늘 평택 가기로 해 가지고 지금 빨리 화장을",
+        "해 주겠습니다.",
         "아, 힘들어.",
         "제가 아침부터 진짜 일찍 일어났거든요.",
       ])
+      // The spaces it adds count toward the character limit, as they do in the ASR parser.
+      expect(Math.max(...result.map((f) => f.text.length))).toBeLessThanOrEqual(MAX_CHARS_CJK)
     })
 
     it("should handle CJK languages (no space separator)", () => {
