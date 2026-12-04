@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { configAtom } from "@/utils/atoms/config"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
+import { isBrowserPdfViewer } from "../pdf-viewer-button/hand-off"
 import { isOverIntroCard, SiteIntroCard } from "./card"
 import { useUserSettled } from "./use-user-settled"
 
@@ -19,8 +20,11 @@ type Stage = "waiting" | "shown" | "done"
 export default function SiteIntro() {
   const config = useAtomValue(configAtom)
   // The side UI mounts once per page load. A single-page app's navigation keeps the site,
-  // which is all the intro goes by.
-  const [intro] = useState(() => matchSiteIntro(window.location.hostname))
+  // which is all the intro goes by. A PDF in the browser's own viewer gets no card: the PDF
+  // button (../pdf-viewer-button) sits in the card's corner and opens this PDF in Read Frog.
+  const [intro] = useState(() =>
+    isBrowserPdfViewer() ? undefined : matchSiteIntro(window.location.hostname),
+  )
   const [stage, setStage] = useState<Stage>("waiting")
   const enabled = config.siteIntros.enabled
   const wanted = !!intro && enabled && !intro.isKnown?.(config)

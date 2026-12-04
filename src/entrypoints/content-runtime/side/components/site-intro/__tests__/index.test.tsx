@@ -78,6 +78,7 @@ afterEach(() => {
   vi.mocked(sendMessage).mockReset()
   window.getSelection()?.removeAllRanges()
   document.body.innerHTML = ""
+  Reflect.deleteProperty(document, "contentType")
 })
 
 describe("SiteIntro", () => {
@@ -180,6 +181,18 @@ describe("SiteIntro", () => {
     await wait(SETTLE_VISIBLE_MS * 2)
 
     expect(claims()).toHaveLength(0)
+  })
+
+  it("asks for nothing on a PDF in the browser's own viewer, where the PDF button has the corner", async () => {
+    // What Chrome and Edge give the top frame of their PDF viewer, on arxiv.org/pdf/... too.
+    Object.defineProperty(document, "contentType", { configurable: true, value: "application/pdf" })
+    renderIntro()
+    fireEvent.scroll(window)
+    fireEvent.pointerDown(document.body)
+    await wait(SETTLE_VISIBLE_MS * 2)
+
+    expect(claims()).toHaveLength(0)
+    expect(card()).toBeNull()
   })
 
   async function showCard() {
