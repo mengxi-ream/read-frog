@@ -37,17 +37,24 @@ export function useUserSettled(
     const onKeyDown = () => {
       lastKeyAt = Date.now()
     }
-    const onPointerMove = (event: PointerEvent) => {
+    // A pointer that hasn't moved since these listeners came sends no pointermove: a wheel or
+    // trackpad scroll and a click are what say where it is.
+    const onPointerAt = (event: MouseEvent) => {
       pointer = { x: event.clientX, y: event.clientY }
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      onInteract()
+      onPointerAt(event)
     }
 
     // Capture: a scroll inside the page's own scroll box doesn't bubble, and a page may
     // stop a click or key from reaching the window.
     const options = { capture: true, passive: true } as const
     window.addEventListener("scroll", onInteract, options)
-    window.addEventListener("pointerdown", onInteract, options)
+    window.addEventListener("pointerdown", onPointerDown, options)
     window.addEventListener("keydown", onKeyDown, options)
-    window.addEventListener("pointermove", onPointerMove, options)
+    window.addEventListener("pointermove", onPointerAt, options)
+    window.addEventListener("wheel", onPointerAt, options)
 
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") {
@@ -69,9 +76,10 @@ export function useUserSettled(
     return () => {
       clearInterval(timer)
       window.removeEventListener("scroll", onInteract, options)
-      window.removeEventListener("pointerdown", onInteract, options)
+      window.removeEventListener("pointerdown", onPointerDown, options)
       window.removeEventListener("keydown", onKeyDown, options)
-      window.removeEventListener("pointermove", onPointerMove, options)
+      window.removeEventListener("pointermove", onPointerAt, options)
+      window.removeEventListener("wheel", onPointerAt, options)
     }
   }, [active, settled, isAvoided])
 

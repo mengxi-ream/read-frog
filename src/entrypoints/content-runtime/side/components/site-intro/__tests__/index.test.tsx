@@ -160,6 +160,31 @@ describe("SiteIntro", () => {
     expect(claims()).toHaveLength(1)
   })
 
+  // A pointer that hasn't moved since the page loaded sends no pointermove.
+  it.each([
+    [
+      "a wheel or trackpad scroll",
+      (x: number, y: number) => fireEvent.wheel(window, { clientX: x, clientY: y }),
+    ],
+    [
+      "a click",
+      (x: number, y: number) => fireEvent.pointerDown(document.body, { clientX: x, clientY: y }),
+    ],
+  ])(
+    "learns where a still pointer is from %s, and holds off while it's where the card would show",
+    async (_, at) => {
+      renderIntro()
+      fireEvent.scroll(window)
+      at(1100, 120)
+      await wait(SETTLE_VISIBLE_MS * 2)
+      expect(claims()).toHaveLength(0)
+
+      at(400, 500)
+      await wait(500)
+      expect(claims()).toHaveLength(1)
+    },
+  )
+
   it("asks once per page, and shows nothing when turned down", async () => {
     claimGranted = false
     renderIntro()
