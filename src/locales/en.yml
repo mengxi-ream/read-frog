@@ -1829,6 +1829,7 @@ options:
     pageDescription: "Gift friends a month of Pro to try. When a friend pays after the trial, you get 10 million tokens."
     createInvite: "Make invite link"
     createInviteError: "Couldn't make the invite link"
+    loadError: "Couldn't load your gift slots. Try again later."
     slotsLeft: "$1 of $2 left to gift"
     slotsUsedUp: "All $1 gifted this year"
     nextSlots: "Next year's slots open on $1"

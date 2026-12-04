@@ -1,6 +1,11 @@
 import type { GiftInvite, GiftStatus } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
-import { buildGiftAlbumCells, getGiftSlotsLeft, giftDialogHoldsWhatsNew } from "../gift-state"
+import {
+  buildGiftAlbumCells,
+  formatGiftYearLabel,
+  getGiftSlotsLeft,
+  giftDialogHoldsWhatsNew,
+} from "../gift-state"
 
 const claimed = { friend: "z***@gmail.com", claimedAt: new Date("2026-11-01T00:00:00Z") }
 
@@ -107,5 +112,23 @@ describe("giftDialogHoldsWhatsNew", () => {
         false,
       )
     }
+  })
+})
+
+describe("formatGiftYearLabel", () => {
+  // Local noon, so the year is the same in every time zone the tests run in.
+  const at = (date: string) => new Date(`${date}T12:00:00`)
+
+  it("spans the two years a year of slots covers", () => {
+    expect(formatGiftYearLabel({ opensAt: at("2026-10-14"), closesAt: at("2027-10-14") })).toBe(
+      "2026–27",
+    )
+  })
+
+  it("names one year when the slots close within the year they opened", () => {
+    // Paid on Dec 20, slots open Jan 3, and the subscription is set to end on Dec 20.
+    expect(formatGiftYearLabel({ opensAt: at("2027-01-03"), closesAt: at("2027-12-20") })).toBe(
+      "2027",
+    )
   })
 })

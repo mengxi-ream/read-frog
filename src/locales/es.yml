@@ -1687,7 +1687,8 @@ options:
     pageDescription: "Regala a tus amigos un mes de Pro de prueba. Cuando un amigo paga tras la prueba, recibes 10 millones de tokens."
     createInvite: "Crear enlace de invitación"
     createInviteError: "No se pudo crear el enlace de invitación"
-    slotsLeft: "Te quedan $1 de $2"
+    loadError: "No se pudieron cargar tus regalos. Inténtalo más tarde."
+    slotsLeft: "Disponibles: $1 de $2"
     slotsUsedUp: "Ya regalaste los $1 de este año"
     nextSlots: "Los cupos del próximo año se abren el $1"
     dialog:

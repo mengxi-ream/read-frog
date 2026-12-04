@@ -1682,6 +1682,7 @@ options:
     pageDescription: "Tặng bạn bè một tháng dùng thử Pro. Khi bạn bè thanh toán sau thời gian dùng thử, bạn nhận 10 triệu token."
     createInvite: "Tạo liên kết mời"
     createInviteError: "Không tạo được liên kết mời"
+    loadError: "Không tải được suất tặng của bạn. Hãy thử lại sau."
     slotsLeft: "Còn $1 trên $2"
     slotsUsedUp: "Đã tặng hết $1 suất năm nay"
     nextSlots: "Suất của năm sau mở từ ngày $1"

@@ -84,13 +84,18 @@ button.rf-gift-cell:focus-visible {
   outline-offset: 4px;
   border-radius: 8px;
 }
+/* At most a column and a gap wide, so neighbours never meet; a long label (Russian
+   "Пробный период" beside Ultra's five narrow columns) wraps to a second line instead. */
 .rf-gift-cell-label {
   display: block;
+  width: max-content;
+  max-width: calc(var(--sw) + var(--gap) - 6px);
   font-size: 12px;
   line-height: 16px;
   color: var(--rf-muted-foreground);
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 .rf-gift-cell-label[data-strong] {
   color: var(--rf-foreground);

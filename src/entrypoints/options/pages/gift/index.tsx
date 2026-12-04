@@ -5,11 +5,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { Navigate } from "react-router"
 import { Button } from "@/components/ui/base-ui/button"
 import { env } from "@/env"
-import { getUiLocale, i18n } from "@/utils/i18n"
+import { i18n } from "@/utils/i18n"
 import { orpc } from "@/utils/orpc/client"
 import { PageLayout } from "../../components/page-layout"
 import { GiftAlbum, GiftStampGlyph } from "./gift-album"
-import { buildGiftAlbumCells, getGiftSlotsLeft } from "./gift-state"
+import { buildGiftAlbumCells, formatGiftYearLabel, getGiftSlotsLeft } from "./gift-state"
 import { useGiftStatus } from "./use-gift-status"
 
 type EligibleGiftStatus = Extract<
@@ -17,12 +17,19 @@ type EligibleGiftStatus = Extract<
   { eligible: true }
 >
 
+// Digits only, in the browser's own order, like the extension's other dates
+// (see `formatSignInDate`): Chromium has no date words for some UI languages,
+// Azerbaijani among them, and falls back to ICU's root locale ("M12 4").
 function formatMonthDay(date: Date) {
-  return new Intl.DateTimeFormat(getUiLocale(), { month: "long", day: "numeric" }).format(date)
+  return new Intl.DateTimeFormat(undefined, { month: "numeric", day: "numeric" }).format(date)
 }
 
 function formatFullDate(date: Date) {
-  return new Intl.DateTimeFormat(getUiLocale(), { dateStyle: "long" }).format(date)
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).format(date)
 }
 
 export function buildGiftInviteUrl(code: string) {
@@ -168,8 +175,7 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
 
   const slotsLeft = getGiftSlotsLeft(status)
   const cells = buildGiftAlbumCells(status.slots, status.invites)
-  // The slots' year, as the album's page heading: "2026–27".
-  const yearLabel = `${status.opensAt.getFullYear()}–${String(status.closesAt.getFullYear()).slice(2)}`
+  const yearLabel = formatGiftYearLabel(status)
   const stampCount = i18n.t("options.gift.album.count", [status.slots])
 
   const create = () => {
@@ -243,10 +249,23 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
  * the settings home instead.
  */
 export function GiftPage() {
-  const { status, isPending } = useGiftStatus()
+  const { status, isPending, isError } = useGiftStatus()
 
   if (isPending) {
     return null
+  }
+  // A failed request says nothing about eligibility, so it must not send a member home.
+  if (isError) {
+    return (
+      <PageLayout
+        title={i18n.t("options.gift.title")}
+        description={i18n.t("options.gift.pageDescription")}
+      >
+        <p className="text-sm text-muted-foreground" data-testid="gift-load-error">
+          {i18n.t("options.gift.loadError")}
+        </p>
+      </PageLayout>
+    )
   }
   if (status?.eligible !== true) {
     return <Navigate to="/" replace />

@@ -32,6 +32,19 @@ export function getGiftSlotsLeft(status: { slots: number; invites: readonly Gift
 }
 
 /**
+ * The slots' year, as the album's page heading: "2026–27", or "2027" when they end within the
+ * year they opened, as they do for a member who set the subscription to end soon after a
+ * late-December payment.
+ */
+export function formatGiftYearLabel({ opensAt, closesAt }: { opensAt: Date; closesAt: Date }) {
+  const opensYear = opensAt.getFullYear()
+  const closesYear = closesAt.getFullYear()
+  return opensYear === closesYear
+    ? String(opensYear)
+    : `${opensYear}–${String(closesYear).slice(2)}`
+}
+
+/**
  * Set when the gift dialog opens. It stays set for the rest of the page load, after the
  * server has recorded the dialog and stopped asking for it, so What's New knows to wait
  * for the next visit.

@@ -1692,6 +1692,7 @@ options:
     pageDescription: "送朋友一個月 Pro 試用。朋友試用期過後付款，你得到 1000 萬 token。"
     createInvite: "產生邀請連結"
     createInviteError: "沒能產生邀請連結"
+    loadError: "無法讀取送朋友的名額，請稍後再試"
     slotsLeft: "還能送 $1 個，共 $2 個"
     slotsUsedUp: "今年的 $1 個都送出去了"
     nextSlots: "$1起開放新一年的名額"

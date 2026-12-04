@@ -10,6 +10,8 @@ export interface GiftStatusResult {
   status: GiftStatus | undefined
   /** True until it is settled whether there is a status to go on. */
   isPending: boolean
+  /** The request failed and there is no earlier status to fall back on. */
+  isError: boolean
 }
 
 /**
@@ -34,6 +36,7 @@ export function useGiftStatus(): GiftStatusResult {
     status: userId === undefined ? undefined : query.data,
     // A disabled query stays pending forever, so a guest is settled as soon as the session is.
     isPending: isSessionPending || (userId !== undefined && query.isPending),
+    isError: userId !== undefined && query.isError && query.data === undefined,
   }
 }
 

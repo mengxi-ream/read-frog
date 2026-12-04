@@ -1682,6 +1682,7 @@ options:
     pageDescription: "Arkadaşlarına bir aylık Pro denemesi hediye et. Arkadaşın denemeden sonra ödediğinde 10 milyon token kazanırsın."
     createInvite: "Davet bağlantısı oluştur"
     createInviteError: "Davet bağlantısı oluşturulamadı"
+    loadError: "Hediye hakların yüklenemedi. Daha sonra tekrar dene."
     slotsLeft: "$2 hakkın $1 tanesi kaldı"
     slotsUsedUp: "Bu yılın $1 hakkının hepsi hediye edildi"
     nextSlots: "Gelecek yılın hakları $1 tarihinde açılır"

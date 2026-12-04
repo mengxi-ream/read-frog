@@ -1682,6 +1682,7 @@ options:
     pageDescription: "친구에게 Pro 1개월 체험을 선물하세요. 친구가 체험 후 결제하면 1,000만 토큰을 받아요."
     createInvite: "초대 링크 만들기"
     createInviteError: "초대 링크를 만들지 못했습니다"
+    loadError: "선물 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
     slotsLeft: "$2명 중 $1명 남음"
     slotsUsedUp: "올해 $1명 모두 선물했어요"
     nextSlots: "$1부터 내년 몫이 열려요"

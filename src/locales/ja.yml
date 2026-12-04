@@ -1682,6 +1682,7 @@ options:
     pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
     createInvite: "招待リンクを作成"
     createInviteError: "招待リンクを作成できませんでした"
+    loadError: "ギフト枠を読み込めませんでした。しばらくしてからもう一度お試しください。"
     slotsLeft: "残り $1 / $2 人"
     slotsUsedUp: "今年の $1 人分はすべて贈りました"
     nextSlots: "来年分の枠は $1 から"

@@ -1687,6 +1687,7 @@ options:
     pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
     createInvite: "Dəvət linki yarat"
     createInviteError: "Dəvət linki yaradılmadı"
+    loadError: "Hədiyyə yerləriniz yüklənmədi. Bir az sonra yenidən cəhd edin."
     slotsLeft: "$2 yerdən $1 qalıb"
     slotsUsedUp: "Bu ilin $1 yerinin hamısı hədiyyə edilib"
     nextSlots: "Gələn ilin yerləri $1 tarixində açılır"

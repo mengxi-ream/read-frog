@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { useSetAtom } from "jotai"
+import { useAtom } from "jotai"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { Button } from "@/components/ui/base-ui/button"
@@ -35,8 +35,9 @@ export function GiftDialog() {
   const { status } = useGiftStatus()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const setOpenedThisLoad = useSetAtom(giftDialogOpenedThisLoadAtom)
-  const openedRef = useRef(false)
+  // Lives above this component, so a remount (the locale boundary re-keys the app when the
+  // UI language changes) does not open it again while the cached status still asks for it.
+  const [openedThisLoad, setOpenedThisLoad] = useAtom(giftDialogOpenedThisLoadAtom)
   const popupRef = useRef<HTMLDivElement>(null)
   const markShown = useMutation(
     orpc.gift.markDialogShown.mutationOptions({ meta: { suppressToast: true } }),
@@ -45,10 +46,9 @@ export function GiftDialog() {
   const shouldOpen = status?.eligible === true && status.showDialog
 
   const openDialog = useEffectEvent(() => {
-    if (openedRef.current) {
+    if (openedThisLoad) {
       return
     }
-    openedRef.current = true
     setOpenedThisLoad(true)
     setOpen(true)
     markShown.mutate({})
