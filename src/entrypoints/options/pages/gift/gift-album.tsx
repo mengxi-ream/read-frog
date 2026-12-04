@@ -37,9 +37,18 @@ function StampFace({ children }: { children?: ReactNode }) {
   )
 }
 
-/** The postmark's date: the day the friend claimed the link, as month.day. */
-export function formatPostmarkDate(date: Date): string {
-  return `${date.getMonth() + 1}.${String(date.getDate()).padStart(2, "0")}`
+/**
+ * The postmark's date: the day the friend claimed the link, as "11.01" or "01.11". Only the
+ * order comes from the browser's locale, like the page's other dates; the form stays two
+ * digits each, so it fits the ring ("11. 1." in Korean would not).
+ */
+export function formatPostmarkDate(date: Date, locale?: string): string {
+  const parts = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric" })
+    .formatToParts(date)
+    .map((part) => part.type)
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return parts.indexOf("day") < parts.indexOf("month") ? `${day}.${month}` : `${month}.${day}`
 }
 
 /** A round date cancel in the stamp's top-right corner; the viewBox is the 4:5 stamp. */
@@ -61,8 +70,10 @@ function Stamp({ rotation = 0 }: { rotation?: number }) {
   return (
     <span className="rf-gift-stamp-wrap" style={{ "--rot": `${rotation}deg` } as CSSProperties}>
       <StampFace>
-        <span className="rf-gift-stamp-value">{i18n.t("options.gift.album.stampValue")}</span>
-        <span className="rf-gift-stamp-caption">PRO</span>
+        <span className="rf-gift-stamp-text">
+          <span>{i18n.t("options.gift.album.stampValue")}</span>
+          <span className="rf-gift-stamp-caption">PRO</span>
+        </span>
       </StampFace>
     </span>
   )

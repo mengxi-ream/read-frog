@@ -159,27 +159,29 @@ button.rf-gift-cell:focus-visible {
   width: 62%;
   translate: -50% -50%;
 }
-/* Kept clear of the perforation: the margin grows with the stamp, like the type does. */
-.rf-gift-stamp-value,
-.rf-gift-stamp-caption {
+/* Kept clear of the perforation: the margin grows with the stamp, like the type does. The
+   value and the caption share one row with a gap, so a long value ("1 месяц") never runs
+   into "PRO". */
+.rf-gift-stamp-text {
   --edge: max(4px, calc(var(--sw) * 0.09));
   position: absolute;
+  right: var(--edge);
   bottom: var(--edge);
-  font-size: max(6.5px, calc(var(--sw) * 0.115));
+  left: var(--edge);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35em;
+  font-size: max(6px, calc(var(--sw) * 0.1));
   font-weight: 700;
   line-height: 1;
   color: var(--gift-stamp-ink);
   white-space: nowrap;
 }
-.rf-gift-stamp-value {
-  left: var(--edge);
-}
 .rf-gift-stamp-caption {
-  right: var(--edge);
   letter-spacing: 0.06em;
 }
-.rf-gift-album[data-size="sm"] .rf-gift-stamp-value,
-.rf-gift-album[data-size="sm"] .rf-gift-stamp-caption {
+.rf-gift-album[data-size="sm"] .rf-gift-stamp-text {
   display: none;
 }
 .rf-gift-album[data-size="sm"] .rf-gift-stamp-face img {
