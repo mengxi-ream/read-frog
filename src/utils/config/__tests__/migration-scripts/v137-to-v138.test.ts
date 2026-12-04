@@ -117,6 +117,105 @@ describe("v137-to-v138 migration", () => {
     })
   })
 
+  describe("saved provider options", () => {
+    function withOptions(base: ReturnType<typeof provider>, providerOptions: unknown) {
+      return { ...base, providerOptions }
+    }
+
+    // "Apply recommended" saves the old model's recommendation, which the replacement may
+    // reject (gpt-6.x has no "minimal"), so the replacement's own recommendation takes over.
+    it.each([
+      ["openai", "gpt-5-mini", { reasoningEffort: "minimal" }],
+      ["openai", "gpt-5-pro", { reasoningEffort: "high" }],
+      [
+        "google",
+        "gemini-2.5-flash",
+        { thinkingConfig: { thinkingBudget: 0, includeThoughts: false } },
+      ],
+      [
+        "togetherai",
+        "moonshotai/Kimi-K2.6",
+        { thinking: { type: "disabled" }, reasoningHistory: "disabled" },
+      ],
+      [
+        "togetherai",
+        "MiniMaxAI/MiniMax-M2.7",
+        { reasoningHistory: "disabled", thinking: { type: "disabled" } },
+      ],
+      ["alibaba", "qwen3-max", { enableThinking: false }],
+    ] as const)("drops the recommendation saved for %s %s", (type, removed, options) => {
+      const migrated = migrate({ providersConfig: [withOptions(provider(type, removed), options)] })
+
+      expect(migrated.providersConfig[0]).not.toHaveProperty("providerOptions")
+      expect(migrated.providersConfig[0].model.model).not.toBe(removed)
+    })
+
+    it("drops it on the custom-model path too", () => {
+      const migrated = migrate({
+        providersConfig: [
+          withOptions(provider("openai", "gpt-6-luna", true, "GPT-5-nano"), {
+            reasoningEffort: "minimal",
+          }),
+        ],
+      })
+
+      expect(migrated.providersConfig[0]).toEqual(provider("openai", "gpt-6-luna"))
+    })
+
+    it("keeps options the user changed", () => {
+      const typed = [
+        withOptions(provider("openai", "gpt-5-mini"), { reasoningEffort: "low" }),
+        withOptions(provider("openai", "gpt-5"), {
+          reasoningEffort: "minimal",
+          textVerbosity: "low",
+        }),
+        withOptions(provider("togetherai", "moonshotai/Kimi-K2.6"), {
+          thinking: { type: "enabled" },
+        }),
+        withOptions(provider("openai", "gpt-5-nano"), {}),
+      ]
+
+      const migrated = migrate({ providersConfig: typed })
+
+      migrated.providersConfig.forEach((moved: any, index: number) => {
+        expect(moved.providerOptions).toEqual(typed[index]!.providerOptions)
+        expect(moved.model.model).not.toBe(typed[index]!.model.model)
+      })
+    })
+
+    it("keeps options for a removed model that had no recommendation", () => {
+      const migrated = migrate({
+        providersConfig: [
+          withOptions(provider("alibaba", "deepseek-v3"), { enableThinking: false }),
+        ],
+      })
+
+      expect(migrated.providersConfig[0].providerOptions).toEqual({ enableThinking: false })
+    })
+
+    // With a custom model the user typed, requests went to that model, not the removed one,
+    // so its options are the user's even when they happen to match.
+    it("keeps options when the request target is a custom model the user typed", () => {
+      const migrated = migrate({
+        providersConfig: [
+          withOptions(provider("openai", "gpt-5-mini", true, "my-gpt-proxy"), {
+            reasoningEffort: "minimal",
+          }),
+        ],
+      })
+
+      expect(migrated.providersConfig[0].model.model).toBe("gpt-6.1-terra")
+      expect(migrated.providersConfig[0].providerOptions).toEqual({ reasoningEffort: "minimal" })
+    })
+
+    it("leaves options alone on providers that do not move", () => {
+      const kept = withOptions(provider("openai", "gpt-5.4-mini"), { reasoningEffort: "minimal" })
+      const config = { providersConfig: [kept] }
+
+      expect(migrate(config)).toBe(config)
+    })
+  })
+
   it("leaves providers on models that are still listed untouched", () => {
     const kept = [
       provider("openai", "gpt-5.1"),

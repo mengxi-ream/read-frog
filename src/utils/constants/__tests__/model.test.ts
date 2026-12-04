@@ -515,11 +515,12 @@ describe("getProviderOptions", () => {
         "gpt-6.2-sol",
         "gpt-6.2-astra",
       ])
-      expect(LLM_PROVIDER_MODELS.google.slice(0, 4)).toEqual([
+      expect(LLM_PROVIDER_MODELS.google.slice(0, 5)).toEqual([
         "gemini-3.5-flash-lite",
         "gemini-4-neon",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
+        "gemini-4-argon",
       ])
       expect(LLM_PROVIDER_MODELS.anthropic).toContain("claude-fable-5-2")
       expect(LLM_PROVIDER_MODELS.bedrock).toEqual(
@@ -595,8 +596,9 @@ describe("getProviderOptions", () => {
       })
     })
 
-    it("should only list the chat models Together AI still serves", () => {
-      expect(LLM_PROVIDER_MODELS.togetherai).toEqual([
+    it("should list Together AI's current chat models right after its default", () => {
+      // The ids v137-to-v138 moves off stay listed after these for one more release.
+      expect(LLM_PROVIDER_MODELS.togetherai.slice(0, 7)).toEqual([
         "Qwen/Qwen3.5-9B",
         "deepseek-ai/DeepSeek-V4.1-Flash",
         "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -604,7 +606,6 @@ describe("getProviderOptions", () => {
         "moonshotai/Kimi-K3",
         "MiniMaxAI/MiniMax-M3.1-Flash",
         "zai-org/GLM-5.2",
-        "Qwen/Qwen3.7-Max",
       ])
       for (const model of [
         "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -614,6 +615,24 @@ describe("getProviderOptions", () => {
           togetherai: { thinking: { type: "disabled" } },
         })
       }
+    })
+
+    it("should lower Kimi K3's reasoning effort on hosts that prefix the id", () => {
+      for (const [model, provider] of [
+        ["kimi-k3", "moonshotai"],
+        ["kimi-k3.1-pro-highspeed", "moonshotai"],
+        ["Kimi-K3", "jalapenocloud"],
+        ["moonshotai/Kimi-K3", "togetherai"],
+      ] as const) {
+        expect(getProviderOptions(model, provider)).toEqual({
+          [provider]: { reasoningEffort: "low" },
+        })
+      }
+      expect(getRecommendedProviderOptionsMatch("moonshotai/Kimi-K2.6")?.options).toEqual({
+        thinking: { type: "disabled" },
+        reasoningHistory: "disabled",
+      })
+      expect(getRecommendedProviderOptionsMatch("my-kimi-k3-proxy")).toBeUndefined()
     })
 
     it("should only list the models GroqCloud, Cerebras and Kimi still serve", () => {
@@ -675,57 +694,12 @@ describe("getProviderOptions", () => {
       }
     })
 
-    it("should not list the models v137-to-v138 moves off", () => {
+    it("should not list the models v132-to-v133 moved off once that migration shipped", () => {
+      // v137-to-v138 moves anyone who picked them again. The ids v137-to-v138 moves off for
+      // the first time stay listed for one more release.
       const removed: Partial<Record<keyof typeof LLM_PROVIDER_MODELS, string[]>> = {
-        openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro"],
-        google: ["gemini-4-argon", "gemini-2.5-pro", "gemini-2.5-flash"],
+        google: ["gemini-2.5-pro", "gemini-2.5-flash"],
         deepseek: ["deepseek-v4-flash"],
-        alibaba: [
-          "qwen3-max",
-          "qwen-turbo",
-          "qwq-plus",
-          "qwen3-coder-plus",
-          "deepseek-v4-flash",
-          "deepseek-v3.2",
-          "deepseek-v3.1",
-          "deepseek-v3",
-          "deepseek-r1",
-        ],
-        bedrock: [
-          "anthropic.claude-sonnet-4-20250514-v1:0",
-          "us.anthropic.claude-sonnet-4-20250514-v1:0",
-          "anthropic.claude-3-haiku-20240307-v1:0",
-          "us.anthropic.claude-3-haiku-20240307-v1:0",
-          "meta.llama3-1-405b-instruct-v1:0",
-          "meta.llama3-2-1b-instruct-v1:0",
-          "meta.llama3-2-3b-instruct-v1:0",
-          "meta.llama3-2-11b-instruct-v1:0",
-          "meta.llama3-2-90b-instruct-v1:0",
-          "us.meta.llama3-2-1b-instruct-v1:0",
-          "us.meta.llama3-2-3b-instruct-v1:0",
-          "us.meta.llama3-2-11b-instruct-v1:0",
-          "us.meta.llama3-2-90b-instruct-v1:0",
-          "cohere.command-r-v1:0",
-          "cohere.command-r-plus-v1:0",
-        ],
-        togetherai: [
-          "openai/gpt-oss-120b",
-          "openai/gpt-oss-20b",
-          "moonshotai/Kimi-K2.6",
-          "zai-org/GLM-5.1",
-          "deepseek-ai/DeepSeek-V4-Pro",
-          "deepseek-ai/DeepSeek-V3",
-          "MiniMaxAI/MiniMax-M2.7",
-          "Qwen/Qwen3.5-397B-A17B",
-          "Qwen/Qwen2.5-72B-Instruct-Turbo",
-          "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-          "meta-llama/Meta-Llama-3.3-70B-Instruct-Turbo",
-          "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
-          "mistralai/Mixtral-8x22B-Instruct-v0.1",
-          "mistralai/Mistral-7B-Instruct-v0.3",
-          "databricks/dbrx-instruct",
-          "google/gemma-2b-it",
-        ],
       }
 
       for (const [provider, models] of Object.entries(removed)) {

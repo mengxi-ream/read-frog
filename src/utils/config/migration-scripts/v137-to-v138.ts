@@ -30,6 +30,14 @@
  *   family it serves, and otherwise to Qwen3.5 9B, the provider default.
  *   https://docs.together.ai/docs/deprecations
  *
+ * A moved provider drops its saved `providerOptions` when they equal what
+ * the app recommended for the removed model, which is what "apply
+ * recommended" saves. Those options were picked for the old model and the
+ * replacement may reject them (gpt-6.x has no `reasoningEffort: "minimal"`;
+ * Kimi K3 and MiniMax M3.1 Flash reject the K2 thinking options), so the
+ * replacement's own recommendation applies instead. Options that differ from
+ * that recommendation in any way were set by the user and are kept.
+ *
  * Two shapes are moved, as in v132-to-v133:
  * - Custom-model mode is on and `customModel` is a removed id. Ticking "enter
  *   custom model" copies the selected id into `customModel`, and requests go
@@ -111,19 +119,66 @@ const REPLACEMENTS: Record<string, Readonly<Record<string, string>>> = {
   },
 }
 
+// What the app recommended for each removed model when this migration was
+// written (LLM_MODEL_OPTIONS, matched by model name). Removed models with no
+// recommendation are left out.
+const RECOMMENDED_OPTIONS: Readonly<Record<string, unknown>> = {
+  "gpt-5": { reasoningEffort: "minimal" },
+  "gpt-5-mini": { reasoningEffort: "minimal" },
+  "gpt-5-nano": { reasoningEffort: "minimal" },
+  "gpt-5-pro": { reasoningEffort: "high" },
+  "gemini-4-argon": { thinkingConfig: { thinkingLevel: "low", includeThoughts: false } },
+  "gemini-2.5-pro": { thinkingConfig: { thinkingBudget: 0, includeThoughts: false } },
+  "gemini-2.5-flash": { thinkingConfig: { thinkingBudget: 0, includeThoughts: false } },
+  "deepseek-v4-flash": { thinking: { type: "disabled" } },
+  "qwen3-max": { enableThinking: false },
+  "qwen-turbo": { enableThinking: false },
+  "qwen3-coder-plus": { enableThinking: false },
+  "openai/gpt-oss-120b": { reasoningEffort: "low" },
+  "openai/gpt-oss-20b": { reasoningEffort: "low" },
+  "moonshotai/Kimi-K2.6": { thinking: { type: "disabled" }, reasoningHistory: "disabled" },
+  "zai-org/GLM-5.1": { thinking: { type: "disabled" } },
+  "deepseek-ai/DeepSeek-V4-Pro": { thinking: { type: "disabled" } },
+  "MiniMaxAI/MiniMax-M2.7": { thinking: { type: "disabled" }, reasoningHistory: "disabled" },
+  "Qwen/Qwen3.5-397B-A17B": { reasoningEffort: "none" },
+  "Qwen/Qwen2.5-72B-Instruct-Turbo": { enableThinking: false },
+}
+
 function isObject(value: unknown): value is Record<string, any> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
-function replacementFor(replacements: Readonly<Record<string, string>>, id: string) {
-  return Object.hasOwn(replacements, id) ? replacements[id] : undefined
+// Structural equality for JSON values, ignoring key order.
+function isSameJson(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => isSameJson(item, b[index]))
+    )
+  }
+  if (!isObject(a) || !isObject(b)) {
+    return false
+  }
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && isSameJson(a[key], b[key]))
+  )
 }
 
-// `customModel` is free text, so match it the way a user may have typed it.
-function customModelReplacement(
-  replacements: Readonly<Record<string, string>>,
-  value: unknown,
-): string | undefined {
+// The removed id a listed `model.model` names, matched exactly.
+function removedListedModel(replacements: Readonly<Record<string, string>>, value: unknown) {
+  return typeof value === "string" && Object.hasOwn(replacements, value) ? value : undefined
+}
+
+// The removed id a custom model names. `customModel` is free text, so match it the way a
+// user may have typed it.
+function removedCustomModel(replacements: Readonly<Record<string, string>>, value: unknown) {
   if (typeof value !== "string") {
     return undefined
   }
@@ -131,8 +186,30 @@ function customModelReplacement(
   if (id === "") {
     return undefined
   }
-  const removed = Object.keys(replacements).find((model) => model.toLowerCase() === id)
-  return removed === undefined ? undefined : replacements[removed]
+  return Object.keys(replacements).find((model) => model.toLowerCase() === id)
+}
+
+// Rewrites the model. When requests went to the removed model, also drops saved
+// providerOptions that equal its recommendation; when they go to a custom model the user
+// typed, its options are the user's and stay.
+function withModel(
+  provider: Record<string, any>,
+  removed: string,
+  model: Record<string, any>,
+  requestsWentToRemoved: boolean,
+) {
+  const moved: Record<string, any> = { ...provider, model }
+  const recommended = Object.hasOwn(RECOMMENDED_OPTIONS, removed)
+    ? RECOMMENDED_OPTIONS[removed]
+    : undefined
+  if (
+    requestsWentToRemoved &&
+    recommended !== undefined &&
+    isSameJson(provider.providerOptions, recommended)
+  ) {
+    delete moved.providerOptions
+  }
+  return moved
 }
 
 function migrateProvider(provider: unknown): unknown {
@@ -149,19 +226,25 @@ function migrateProvider(provider: unknown): unknown {
   const model = provider.model
 
   if (model.isCustomModel === true) {
-    const replacement = customModelReplacement(replacements, model.customModel)
-    if (replacement !== undefined) {
-      return {
-        ...provider,
-        model: { ...model, model: replacement, isCustomModel: false, customModel: null },
-      }
+    const removed = removedCustomModel(replacements, model.customModel)
+    if (removed !== undefined) {
+      return withModel(
+        provider,
+        removed,
+        { ...model, model: replacements[removed], isCustomModel: false, customModel: null },
+        true,
+      )
     }
   }
 
-  const replacement =
-    typeof model.model === "string" ? replacementFor(replacements, model.model) : undefined
-  if (replacement !== undefined) {
-    return { ...provider, model: { ...model, model: replacement } }
+  const removed = removedListedModel(replacements, model.model)
+  if (removed !== undefined) {
+    return withModel(
+      provider,
+      removed,
+      { ...model, model: replacements[removed] },
+      model.isCustomModel !== true,
+    )
   }
 
   return provider
