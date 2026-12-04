@@ -31,6 +31,7 @@ import { sendMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
 import { orpcClient } from "@/utils/orpc/client"
 import { toLiveRange } from "../utils"
+import { CORNER_SWAP_MS } from "./corner"
 
 /** How long the pointer rests on a word before its ✓ shows, and stays after leaving. */
 const CHECK_DELAY_MS = 300
@@ -43,12 +44,6 @@ const UNDO_MS = 5_000
 const SPOT_CHECK_AT_MOST = 3
 /** A question left alone this long is not going to be answered: the card goes. */
 const SPOT_CHECK_IDLE_MS = 30_000
-/**
- * A press this soon after a word came up was not an answer to it: the second
- * press of a double-click on the answer to the word before, where the pointer
- * still is.
- */
-const SPOT_CHECK_SWAP_MS = 500
 /** Where a click goes to the page as it would without the marks: on a control, native or by its role. */
 const PASS_THROUGH_SELECTOR = [
   "a",
@@ -431,12 +426,12 @@ export class DifficultWordsSession {
    * The reader said whether they know the word asked. Known, it is unmarked
    * from now on with an Undo, as "I know it" on a marked word does; not
    * known, the answer is only recorded. The next word is asked, if there is
-   * one. A press that comes as the word does is no answer (`SPOT_CHECK_SWAP_MS`).
+   * one. A press that comes as the word does is no answer (`CORNER_SWAP_MS`).
    */
   answerSpotCheck = (known: boolean) => {
     const check = this.spotCheck
     const word = check?.words[check.at]
-    if (!check || !word || performance.now() - check.since < SPOT_CHECK_SWAP_MS) return
+    if (!check || !word || performance.now() - check.since < CORNER_SWAP_MS) return
     const { lang, lemma } = word
     const event: VocabEvent = {
       id: uuidv7(),
