@@ -145,8 +145,25 @@ describe("initializeConfig", () => {
     expect(isFreshInstall).toBe(false)
   })
 
-  it("reports recovery from an unparseable config as a fresh install so the provider probe reruns", async () => {
+  it("repairs an object that holds no config part by part, which is not a fresh install", async () => {
     getItemMock.mockResolvedValueOnce({ not: "a config" })
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 123,
+    })
+
+    const { initializeConfig } = await import("../init")
+    const { isFreshInstall } = await initializeConfig()
+
+    expect(isFreshInstall).toBe(false)
+    expect(setItemMock).toHaveBeenCalledWith(
+      "local:config",
+      expect.objectContaining({ language: DEFAULT_CONFIG.language }),
+    )
+  })
+
+  it("replaces a stored value that is not an object with a fresh install", async () => {
+    getItemMock.mockResolvedValueOnce("not a config")
     getMetaMock.mockResolvedValueOnce({
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 123,

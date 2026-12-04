@@ -11,13 +11,17 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { INPUT_REPLACE_REQUEST_TYPE } from "@/utils/constants/input-injector"
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
+import { toastProviderNeedsReselect } from "@/utils/host/translate/translate-text"
 import { translateTextForInput } from "@/utils/host/translate/translate-variants"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { HostedAiProviderUnavailableError } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { readEditableText } from "./editable-text"
 
 const log = createLogger("selection/input-translation")
@@ -210,6 +214,18 @@ export function useInputTranslation() {
         return
       }
 
+      // A provider deleted or turned off (here, or on a synced device) asks
+      // for a new choice, as page translation does.
+      const provider = resolveProviderRefForCapability(
+        "inputTranslation",
+        providersConfig,
+        inputTranslationConfig.providerId,
+      )
+      if (!isUsableProviderRef(provider)) {
+        toastProviderNeedsReselect(provider)
+        return
+      }
+
       // Determine fromLang and toLang, possibly swapped if cycle is enabled
       let fromLang = inputTranslationConfig.fromLang
       let toLang = inputTranslationConfig.toLang
@@ -242,13 +258,7 @@ export function useInputTranslation() {
 
       try {
         // Capability-resolved so Built-in AI is not reported as unknown.
-        providerAnalytics = classifyResolvedProvider(
-          resolveProviderRefForCapability(
-            "inputTranslation",
-            providersConfig,
-            inputTranslationConfig.providerId,
-          ),
-        )
+        providerAnalytics = classifyResolvedProvider(provider)
         const translatedText = await translateTextForInput(text, fromLang, toLang, (resolved) => {
           targetLanguage = resolved
         })

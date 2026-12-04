@@ -733,6 +733,7 @@ options:
       customActionFailed: 自定义操作失败
       customActionFailedFallback: 自定义操作请求失败
       actionUnavailable: 所选操作不可用
+      actionInvalid: 这个指令的设置有冲突，暂时无法运行。请在设置页打开它修改。
       missingSelection: 没有可用的选中文本
       providerDisabled: 所选提供商已被禁用
       providerUnavailable: 所选提供商不可用
@@ -1689,7 +1690,6 @@ options:
     title: 好评支持
   configMigration:
     versionTooNew: 导入的配置版本较新，请升级 Read Frog 到最新版本
-    validationError: 配置验证失败
 side:
   sourceLang: 来源语言
   targetLang: 目标语言
@@ -1719,6 +1719,10 @@ noAPIKeyConfig:
     firstOnThe: 在
     optionsPage: 选项
     page: 页
+configReference:
+  reselect: 请重新选择
+  reselectProvider: 请在设置页为它重新选择一个提供商。
+  actionNeedsFix: 需要修改
 languageDetection:
   llmFailed: LLM 语言检测失败，已回退到基础检测
 translation:

@@ -3,7 +3,10 @@ import { deepmergeCustom } from "deepmerge-ts"
 import { dequal } from "dequal"
 import { atom } from "jotai"
 import { selectAtom } from "jotai/utils"
+import { z } from "zod"
 import { configSchema } from "@/types/config/config"
+import { parseConfig } from "../config/repair"
+import { backUpStoredConfigBeforeRepairWrite } from "../config/storage"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "../constants/config"
 import { storageAdapter } from "./storage-adapter"
 
@@ -29,6 +32,19 @@ let writeVersion = 0
 let pendingWrites = 0
 const refreshListeners = new Set<() => void>()
 
+/**
+ * The stored config, each part that fails the schema repaired on its own
+ * (`parseConfig`): the adapter's own schema check would replace the whole
+ * config with the defaults. Defaults when nothing is stored.
+ */
+async function readConfig() {
+  const raw = await storageAdapter.get<unknown>(CONFIG_STORAGE_KEY, null, z.unknown())
+  if (raw === null || raw === undefined) {
+    return { raw, config: DEFAULT_CONFIG, repairs: [] }
+  }
+  return { raw, ...parseConfig(raw) }
+}
+
 function applyUpdate(current: Config, update: ConfigUpdate): Config {
   return typeof update === "function"
     ? mergeUpdaterResult(current, update(current))
@@ -44,7 +60,11 @@ export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate)
   const task = writeQueue.then(async () => {
     let stored: Config | undefined
     try {
-      stored = await storageAdapter.get(CONFIG_STORAGE_KEY, DEFAULT_CONFIG, configSchema)
+      const read = await readConfig()
+      stored = read.config
+      // This write makes the repairs of a stored config that needed them stick,
+      // so the original is kept first.
+      await backUpStoredConfigBeforeRepairWrite(read.raw, read.repairs, "writeConfigAtom")
       const next = applyUpdate(stored, update)
       await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema)
       await storageAdapter.setMeta(CONFIG_STORAGE_KEY, { lastModifiedAt: Date.now() })
@@ -81,7 +101,7 @@ configAtom.onMount = (setAtom) => {
         requested = false
         const readGeneration = generation
         const readVersion = writeVersion
-        const value = await storageAdapter.get(CONFIG_STORAGE_KEY, DEFAULT_CONFIG, configSchema)
+        const value = (await readConfig()).config
         if (!active) return
         if (readGeneration !== generation || readVersion !== writeVersion || pendingWrites > 0) {
           requested = true

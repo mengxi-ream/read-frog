@@ -732,6 +732,7 @@ options:
       customActionFailed: Hành động tuỳ chỉnh thất bại
       customActionFailedFallback: Yêu cầu hành động tuỳ chỉnh thất bại
       actionUnavailable: Hành động đã chọn không khả dụng
+      actionInvalid: Cài đặt của hành động này mâu thuẫn nên không thể chạy. Hãy mở nó trên trang tùy chọn để sửa.
       missingSelection: Không có văn bản được chọn
       providerDisabled: Nhà cung cấp đã chọn bị tắt
       providerUnavailable: Nhà cung cấp đã chọn không khả dụng
@@ -1679,7 +1680,6 @@ options:
     title: Đánh giá chúng tôi
   configMigration:
     versionTooNew: Phiên bản cấu hình đã nhập mới hơn, vui lòng nâng cấp Read Frog lên phiên bản mới nhất
-    validationError: Xác thực cấu hình thất bại
 side:
   sourceLang: Ngôn ngữ nguồn
   targetLang: Ngôn ngữ đích
@@ -1709,6 +1709,10 @@ noAPIKeyConfig:
     firstOnThe: trước trên trang
     optionsPage: tùy chọn
     page: ""
+configReference:
+  reselect: Hãy chọn lại
+  reselectProvider: Hãy chọn lại nhà cung cấp trên trang tùy chọn.
+  actionNeedsFix: Cần sửa
 languageDetection:
   llmFailed: Phát hiện ngôn ngữ LLM thất bại, đã chuyển về phát hiện cơ bản
 translation:

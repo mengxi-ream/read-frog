@@ -733,6 +733,7 @@ options:
       customActionFailed: Fərdi əməliyyat alınmadı
       customActionFailedFallback: Fərdi əməliyyat sorğusu alınmadı
       actionUnavailable: Seçilmiş əməliyyat əlçatan deyil
+      actionInvalid: Bu əməliyyatın ayarları bir-biri ilə ziddiyyət təşkil edir, ona görə işə salına bilmir. Düzəltmək üçün seçimlər səhifəsində açın.
       missingSelection: Seçilmiş mətn yoxdur
       providerDisabled: Seçilmiş provayder deaktivdir
       providerUnavailable: Seçilmiş provayder əlçatan deyil
@@ -1684,7 +1685,6 @@ options:
     title: Bizi qiymətləndir
   configMigration:
     versionTooNew: İdxal edilən konfiqurasiyanın versiyası daha yenidir, Read Frog genişlənməsini son versiyaya yeniləyin
-    validationError: Konfiqurasiyanın yoxlanması alınmadı
 side:
   sourceLang: Mənbə dili
   targetLang: Hədəf dili
@@ -1714,6 +1714,10 @@ noAPIKeyConfig:
     firstOnThe: təyin etmək üçün
     optionsPage: parametrlər
     page: səhifəsinə keçin
+configReference:
+  reselect: Yenidən seçin
+  reselectProvider: Seçimlər səhifəsində yenidən bir provayder seçin.
+  actionNeedsFix: Düzəldilməlidir
 languageDetection:
   llmFailed: LLM ilə dilin aşkarlanması alınmadı, əsas aşkarlama üsuluna qayıdıldı
 translation:

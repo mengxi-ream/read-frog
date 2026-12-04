@@ -26,6 +26,7 @@ import {
   isAbortError,
 } from "@/components/ui/selection-popover/inline-error"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
@@ -153,6 +154,15 @@ export function buildCustomActionExecutionPlan(
   if (!action) {
     return {
       error: createSelectionToolbarPrecheckError("customAction", "actionUnavailable"),
+      executionContext: null,
+    }
+  }
+
+  // An action whose parts disagree (two output fields of one name, say) is
+  // kept as it is, but cannot run until it is fixed.
+  if (!isCustomActionConsistent(action)) {
+    return {
+      error: createSelectionToolbarPrecheckError("customAction", "actionInvalid"),
       executionContext: null,
     }
   }

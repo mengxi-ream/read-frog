@@ -733,6 +733,7 @@ options:
       customActionFailed: Falló la acción personalizada
       customActionFailedFallback: Falló la solicitud de acción personalizada
       actionUnavailable: La acción seleccionada no está disponible
+      actionInvalid: La configuración de esta acción tiene un conflicto y no puede ejecutarse. Ábrela en la página de opciones para corregirla.
       missingSelection: No hay texto seleccionado disponible
       providerDisabled: El proveedor seleccionado está desactivado
       providerUnavailable: El proveedor seleccionado no está disponible
@@ -1684,7 +1685,6 @@ options:
     title: Calificarnos
   configMigration:
     versionTooNew: La versión de configuración importada es más reciente; actualiza Read Frog a la última versión
-    validationError: Error de validación de configuración
 side:
   sourceLang: Idioma de origen
   targetLang: Idioma de destino
@@ -1714,6 +1714,10 @@ noAPIKeyConfig:
     firstOnThe: primero en la
     optionsPage: opciones
     page: página
+configReference:
+  reselect: Vuelve a elegir
+  reselectProvider: Elige de nuevo un proveedor en la página de opciones.
+  actionNeedsFix: Requiere corrección
 languageDetection:
   llmFailed: Falló la detección de idioma LLM; se recurrió a la detección básica
 translation:

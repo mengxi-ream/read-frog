@@ -733,6 +733,7 @@ options:
       customActionFailed: 自訂操作失敗
       customActionFailedFallback: 自訂操作請求失敗
       actionUnavailable: 所選操作無法使用
+      actionInvalid: 這個指令的設定有衝突，暫時無法執行。請在設定頁開啟它修改。
       missingSelection: 沒有可用的選取文字
       providerDisabled: 所選提供者已被停用
       providerUnavailable: 所選提供者無法使用
@@ -1689,7 +1690,6 @@ options:
     title: 給予好評
   configMigration:
     versionTooNew: 匯入的設定版本較新，請將陪讀蛙升級到最新版本
-    validationError: 設定驗證失敗
 side:
   sourceLang: 來源語言
   targetLang: 目標語言
@@ -1719,6 +1719,10 @@ noAPIKeyConfig:
     firstOnThe: 在
     optionsPage: 選項
     page: 頁
+configReference:
+  reselect: 請重新選擇
+  reselectProvider: 請在設定頁為它重新選擇一個提供商。
+  actionNeedsFix: 需要修改
 languageDetection:
   llmFailed: LLM 語言偵測失敗，已改用基礎偵測
 translation:

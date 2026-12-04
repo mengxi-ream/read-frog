@@ -732,6 +732,7 @@ options:
       customActionFailed: 사용자 지정 작업 실패
       customActionFailedFallback: 사용자 지정 작업 요청에 실패했습니다
       actionUnavailable: 선택한 작업을 사용할 수 없습니다
+      actionInvalid: 이 작업의 설정이 서로 맞지 않아 실행할 수 없습니다. 설정 페이지에서 열어 수정하세요.
       missingSelection: 선택된 텍스트가 없습니다
       providerDisabled: 선택한 제공업체가 비활성화되었습니다
       providerUnavailable: 선택한 제공업체를 사용할 수 없습니다
@@ -1679,7 +1680,6 @@ options:
     title: 리뷰 남기기
   configMigration:
     versionTooNew: 가져온 설정 버전이 최신이므로 Read Frog를 최신 버전으로 업그레이드해 주세요
-    validationError: 설정 검증 실패
 side:
   sourceLang: 원본 언어
   targetLang: 대상 언어
@@ -1709,6 +1709,10 @@ noAPIKeyConfig:
     firstOnThe: 먼저
     optionsPage: 옵션
     page: 페이지에서
+configReference:
+  reselect: 다시 선택하세요
+  reselectProvider: 설정 페이지에서 제공자를 다시 선택하세요.
+  actionNeedsFix: 수정 필요
 languageDetection:
   llmFailed: LLM 언어 감지 실패, 기본 감지로 대체되었습니다
 translation:

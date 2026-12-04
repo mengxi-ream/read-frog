@@ -732,6 +732,7 @@ options:
       customActionFailed: Не удалось выполнить пользовательское действие
       customActionFailedFallback: Запрос пользовательского действия не удался
       actionUnavailable: Выбранное действие недоступно
+      actionInvalid: Настройки этого действия противоречат друг другу, поэтому его нельзя запустить. Откройте его на странице настроек и исправьте.
       missingSelection: Нет выделенного текста
       providerDisabled: Выбранный провайдер отключен
       providerUnavailable: Выбранный провайдер недоступен
@@ -1679,7 +1680,6 @@ options:
     title: Оцените нас
   configMigration:
     versionTooNew: Версия импортированной конфигурации новее, пожалуйста, обновите Read Frog до последней версии
-    validationError: Ошибка валидации конфигурации
 side:
   sourceLang: Исходный язык
   targetLang: Целевой язык
@@ -1709,6 +1709,10 @@ noAPIKeyConfig:
     firstOnThe: сначала на странице
     optionsPage: настроек
     page: ""
+configReference:
+  reselect: Выберите заново
+  reselectProvider: Выберите провайдера заново на странице настроек.
+  actionNeedsFix: Нужно исправить
 languageDetection:
   llmFailed: Определение языка через LLM не удалось, выполнен откат к базовому определению
 translation:

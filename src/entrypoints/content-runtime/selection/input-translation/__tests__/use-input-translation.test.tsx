@@ -17,6 +17,7 @@ const {
   toastAddMock,
   sendMessageMock,
   getUpgradePlanMock,
+  resolvedProvider,
 } = vi.hoisted(() => ({
   translate:
     vi.fn<
@@ -41,6 +42,7 @@ const {
   toastAddMock: vi.fn<(...args: any[]) => any>(),
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
   getUpgradePlanMock: vi.fn<() => Promise<"free" | "pro" | null>>(),
+  resolvedProvider: { value: {} } as { value: unknown },
 }))
 
 vi.mock("jotai", () => ({ useAtomValue: (atom: object) => (atom === inputAtom ? config : []) }))
@@ -64,8 +66,9 @@ vi.mock("@/utils/analytics-provider", () => ({
   UNKNOWN_FEATURE_PROVIDER: { provider: "unknown", backend_kind: "unknown" },
   classifyResolvedProvider: () => ({ provider: "openai", backend_kind: "llm" }),
 }))
-vi.mock("@/utils/providers/provider-registry", () => ({
-  resolveProviderRefForCapability: () => ({}),
+vi.mock("@/utils/providers/provider-registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/providers/provider-registry")>()),
+  resolveProviderRefForCapability: () => resolvedProvider.value,
 }))
 
 function textarea(shadowDepth = 0) {
@@ -109,6 +112,7 @@ describe("input translation across editors", () => {
   beforeEach(() => {
     translate.mockReset().mockResolvedValue("Hello")
     trackFeatureUsedMock.mockReset()
+    resolvedProvider.value = {}
     config.enableCycle = false
     sessionStorage.clear()
     Object.defineProperty(document, "execCommand", {
@@ -136,6 +140,34 @@ describe("input translation across editors", () => {
       space(element)
     })
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+  })
+
+  it("asks for a new provider, sending nothing, when the chosen one is turned off or gone", async () => {
+    // The config schema does not check the reference: a provider deleted or
+    // turned off here, or on a synced device, is found where it is used.
+    for (const [provider, title] of [
+      [{ kind: "local", config: { enabled: false } }, "providerDisabled"],
+      [null, "providerUnavailable"],
+    ] as const) {
+      resolvedProvider.value = provider
+      toastAddMock.mockClear()
+      const element = textarea()
+      renderHook(useInputTranslation)
+      await act(async () => {
+        space(element)
+        space(element)
+        space(element)
+      })
+
+      expect(toastAddMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: `options.selectionToolbar.errors.${title}`,
+          description: "configReference.reselectProvider",
+        }),
+      )
+      cleanup()
+    }
+    expect(translate).not.toHaveBeenCalled()
   })
 
   it("reports the resolved target after cycling the input direction", async () => {

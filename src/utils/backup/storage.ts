@@ -63,15 +63,22 @@ export async function isSameAsLatestBackup(
 /**
  * Add a new backup to storage
  * Automatically removes oldest backup if limit is exceeded
- * Skips backup if config is identical to the latest backup
+ *
+ * `schemaVersion` is the version `config` was written in. A config kept as it
+ * was found (one about to be repaired, say) can be an older one, or not pass
+ * the schema at all; restoring it migrates and repairs it like any other.
  */
-export async function addBackup(config: Config, extensionVersion: string): Promise<void> {
+export async function addBackup(
+  config: Config,
+  extensionVersion: string,
+  schemaVersion: number = CONFIG_SCHEMA_VERSION,
+): Promise<void> {
   try {
     const timestamp = Date.now()
     const backupId = generateBackupId(timestamp)
 
     const backup: ConfigBackup = {
-      schemaVersion: CONFIG_SCHEMA_VERSION,
+      schemaVersion,
       config,
     }
 

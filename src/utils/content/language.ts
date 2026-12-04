@@ -19,7 +19,10 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { cleanText } from "./utils"
 
 const log = createLogger("content/language")
@@ -171,7 +174,9 @@ export async function detectLanguageWithLLM(
         globalConfig.providersConfig,
         ldProviderId,
       )
-      if (!resolved) {
+      // Missing, turned off, or unable to detect: detection falls back to the
+      // basic one.
+      if (!isUsableProviderRef(resolved)) {
         log.info("Provider cannot run language detection", { providerId: ldProviderId })
         return null
       }

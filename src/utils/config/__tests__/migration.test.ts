@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
+import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { ConfigVersionTooNewError } from "../errors"
-import { buildMigrationRegistry, migrateConfig } from "../migration"
+import { buildMigrationRegistry, migrateConfig, migrateConfigWithRepairs } from "../migration"
 
 const migration = (value: unknown) => value
 
@@ -81,5 +81,28 @@ describe("migrateConfig", () => {
     const config = {}
 
     await expect(migrateConfig(config, futureVersion)).rejects.toThrow(ConfigVersionTooNewError)
+  })
+
+  // Import, Google Drive and backups all come through here: a newer config is
+  // refused, never repaired or reset, because this version cannot know what
+  // its newer parts mean.
+  it("refuses a config from a newer version even when it would parse", async () => {
+    await expect(
+      migrateConfigWithRepairs(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION + 1),
+    ).rejects.toThrow(ConfigVersionTooNewError)
+  })
+
+  it("repairs the part of a config that fails instead of refusing all of it", async () => {
+    const config = { ...structuredClone(DEFAULT_CONFIG), floatingButton: "on" }
+
+    const { config: migrated, repairs } = await migrateConfigWithRepairs(
+      config,
+      CONFIG_SCHEMA_VERSION,
+    )
+
+    expect(migrated).toEqual(
+      await migrateConfig(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION),
+    )
+    expect(repairs).toMatchObject([{ path: "floatingButton", kind: "default" }])
   })
 })

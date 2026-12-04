@@ -732,6 +732,7 @@ options:
       customActionFailed: カスタムアクションに失敗しました
       customActionFailedFallback: カスタムアクションのリクエストに失敗しました
       actionUnavailable: 選択したアクションは利用できません
+      actionInvalid: このアクションの設定に矛盾があるため実行できません。設定ページで開いて修正してください。
       missingSelection: 選択されたテキストがありません
       providerDisabled: 選択したプロバイダーは無効です
       providerUnavailable: 選択したプロバイダーは利用できません
@@ -1679,7 +1680,6 @@ options:
     title: レビューを書く
   configMigration:
     versionTooNew: インポートされた設定のバージョンが新しいため、Read Frogを最新バージョンにアップグレードしてください
-    validationError: 設定の検証に失敗しました
 side:
   sourceLang: ソース言語
   targetLang: 翻訳言語
@@ -1709,6 +1709,10 @@ noAPIKeyConfig:
     firstOnThe: する必要があります（
     optionsPage: オプションページ
     page: ）
+configReference:
+  reselect: もう一度選択してください
+  reselectProvider: 設定ページでプロバイダーを選び直してください。
+  actionNeedsFix: 要修正
 languageDetection:
   llmFailed: LLM言語検出に失敗しました。基本検出にフォールバックしました
 translation:

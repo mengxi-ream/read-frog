@@ -733,6 +733,7 @@ options:
       customActionFailed: Custom action failed
       customActionFailedFallback: Custom action request failed
       actionUnavailable: Selected action is unavailable
+      actionInvalid: This action's settings conflict, so it can't run. Open it on the options page to fix them.
       missingSelection: No selected text available
       providerDisabled: Selected provider is disabled
       providerUnavailable: Selected provider is unavailable
@@ -1826,7 +1827,6 @@ options:
     title: Rate Us
   configMigration:
     versionTooNew: The imported config version is newer, please upgrade Read Frog to the latest version
-    validationError: Config validation failed
 side:
   sourceLang: Source Language
   targetLang: Target Language
@@ -1856,6 +1856,10 @@ noAPIKeyConfig:
     firstOnThe: first on the
     optionsPage: options
     page: page
+configReference:
+  reselect: Choose again
+  reselectProvider: Choose a provider for it again on the options page.
+  actionNeedsFix: Needs fixing
 languageDetection:
   llmFailed: LLM language detection failed, fell back to basic detection
 translation:

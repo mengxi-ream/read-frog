@@ -7,8 +7,10 @@ import { useLocation } from "react-router"
 import { requestEditorNavigationAtom } from "@/components/form/autosave-navigation"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { SortableList } from "@/components/sortable-list"
+import { Badge } from "@/components/ui/base-ui/badge"
 import { Button } from "@/components/ui/base-ui/button"
 import { Dialog, DialogTrigger } from "@/components/ui/base-ui/dialog"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   BUILT_IN_DICTIONARY_ACTION_ID,
@@ -186,6 +188,23 @@ function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction })
   )
 }
 
+/**
+ * An action whose parts disagree (see `isCustomActionConsistent`) is kept, but
+ * cannot run: its card says so until it is fixed in the editor.
+ */
+function ActionNeedsFixBadge({ action }: { action: SelectionToolbarCustomAction }) {
+  if (isCustomActionConsistent(action)) {
+    return null
+  }
+  return (
+    <div className="absolute -top-2 right-2 flex items-center justify-center">
+      <Badge variant="destructive" size="sm">
+        {i18n.t("configReference.actionNeedsFix")}
+      </Badge>
+    </div>
+  )
+}
+
 function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) {
   const setSelectionToolbarConfig = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const [selectedCustomActionId, setSelectedCustomActionId] = useAtom(selectedCustomActionIdAtom)
@@ -196,6 +215,9 @@ function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) 
       className={action.enabled === false ? "opacity-70" : undefined}
       onClick={() => setSelectedCustomActionId(action.id)}
     >
+      <EntityListItem.Badges>
+        <ActionNeedsFixBadge action={action} />
+      </EntityListItem.Badges>
       <EntityListItem.Content>
         <EntityListItem.Identity>
           <div className="size-4">

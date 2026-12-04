@@ -22,7 +22,10 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
 import { getProviderCacheIdentity, serializeProviderRef } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { TranslationCancelledError } from "@/utils/request/cancellation"
 import { Sha256Hex } from "../../hash"
 import { sendMessage } from "../../message"
@@ -467,6 +470,22 @@ function toDisplayedResult(result: string, diagnosis: ParagraphDiagnosis | undef
   return result
 }
 
+/**
+ * Asks for a new provider for a feature whose chosen one is gone or turned off
+ * (see `isUsableProviderRef`), with the same words the selection toolbar uses.
+ */
+export function toastProviderNeedsReselect(provider: ResolvedProviderRef | null | undefined) {
+  toastManager.add({
+    type: "error",
+    title: i18n.t(
+      provider
+        ? "options.selectionToolbar.errors.providerDisabled"
+        : "options.selectionToolbar.errors.providerUnavailable",
+    ),
+    description: i18n.t("configReference.reselectProvider"),
+  })
+}
+
 export function validateTranslationConfigAndToast(
   config: Pick<Config, "providersConfig" | "pageTranslation" | "language">,
 ): boolean {
@@ -476,7 +495,9 @@ export function validateTranslationConfigAndToast(
     providersConfig,
     translateConfig.providerId,
   )
-  if (!provider) {
+  if (!isUsableProviderRef(provider)) {
+    toastProviderNeedsReselect(provider)
+    log.info("Page translation not started: the provider is missing or turned off")
     return false
   }
 

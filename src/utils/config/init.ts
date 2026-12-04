@@ -1,7 +1,6 @@
 import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { storage } from "#imports"
-import { configSchema } from "@/types/config/config"
 import { isAPIProviderConfig } from "@/types/config/provider"
 import { initI18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -12,14 +11,17 @@ import {
   DEFAULT_CONFIG,
 } from "../constants/config"
 import { runMigration } from "./migration"
+import { parseConfig } from "./repair"
+import { backUpConfigBeforeRepairWrite } from "./storage"
 
 const log = createLogger("config/init")
 
 export interface InitializeConfigResult {
   /**
-   * The config was created from defaults in this run — either no stored value existed, or the
-   * stored value failed validation and was rebuilt. Callers use it to run one-time setup that
-   * only makes sense on untouched defaults (see the background's `onInstalled`).
+   * The config was created from defaults in this run: no config was stored (or what was stored
+   * was not a config at all). A stored config that fails validation in parts is repaired part by
+   * part and is not fresh. Callers use it to run one-time setup that only makes sense on
+   * untouched defaults (see the background's `onInstalled`).
    */
   isFreshInstall: boolean
 }
@@ -30,16 +32,36 @@ export interface InitializeConfigResult {
  */
 export async function initializeConfig(): Promise<InitializeConfigResult> {
   const [storedConfig, configMeta] = await Promise.all([
-    storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`),
+    storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`),
     storage.getMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`),
   ])
+  const storedSchemaVersion = configMeta?.schemaVersion ?? 1
 
   let config: Config
   let currentVersion: number
   let didConfigChange = false
   let isFreshInstall = false
 
-  if (!storedConfig) {
+  const isStoredConfigObject =
+    typeof storedConfig === "object" && storedConfig !== null && !Array.isArray(storedConfig)
+  if (storedConfig !== null && storedConfig !== undefined && !isStoredConfigObject) {
+    // Not a config at all: nothing in it to keep but the value itself.
+    try {
+      await backUpConfigBeforeRepairWrite(
+        storedConfig,
+        storedSchemaVersion,
+        [{ path: "", kind: "default", message: "The stored config is not an object" }],
+        "initializeConfig",
+      )
+    } catch (error) {
+      log.error("Could not back up the stored value before replacing it; leaving it as stored", {
+        error,
+      })
+      return { isFreshInstall: false }
+    }
+  }
+
+  if (!isStoredConfigObject) {
     // Initialize locale before building defaults used by this browser context.
     await initI18n(DEFAULT_CONFIG.uiLanguage)
     config = buildFreshDefaultConfig()
@@ -47,8 +69,8 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     didConfigChange = true
     isFreshInstall = true
   } else {
-    config = storedConfig
-    currentVersion = configMeta?.schemaVersion ?? 1
+    config = storedConfig as Config
+    currentVersion = storedSchemaVersion
   }
 
   while (currentVersion < CONFIG_SCHEMA_VERSION) {
@@ -63,20 +85,30 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     }
   }
 
-  const parsedConfig = configSchema.safeParse(config)
-  if (parsedConfig.success) {
-    // Stored as every reader gets it: defaults filled in, the selection
-    // toolbar's order and pins in step with its actions.
-    config = parsedConfig.data
-  } else {
-    log.warn("Config is invalid, using default config")
-    await initI18n(DEFAULT_CONFIG.uiLanguage)
-    config = buildFreshDefaultConfig()
-    currentVersion = CONFIG_SCHEMA_VERSION
-    didConfigChange = true
-    // The rebuilt config is untouched defaults, so recovered users get the
-    // same one-time provider selection a genuine fresh install does.
-    isFreshInstall = true
+  // Stored as every reader gets it: defaults filled in, the selection
+  // toolbar's order and pins in step with its actions, and each part that
+  // fails validation repaired on its own (never the whole config replaced).
+  const { config: parsedConfig, repairs } = parseConfig(config)
+  config = parsedConfig
+  if (repairs.length > 0) {
+    try {
+      // The stored value as found, before any migration, so restoring it
+      // brings back exactly what was there.
+      await backUpConfigBeforeRepairWrite(
+        storedConfig,
+        storedSchemaVersion,
+        repairs,
+        "initializeConfig",
+      )
+      didConfigChange = true
+    } catch (error) {
+      // Without a copy of the original, leave it stored as it is: readers
+      // repair it the same way in memory, and the next start tries again.
+      log.error("Could not back up the config before repairing it; leaving it as stored", {
+        error,
+      })
+      return { isFreshInstall }
+    }
   }
 
   if (import.meta.env.DEV) {

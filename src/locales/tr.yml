@@ -732,6 +732,7 @@ options:
       customActionFailed: Özel eylem başarısız oldu
       customActionFailedFallback: Özel eylem isteği başarısız oldu
       actionUnavailable: Seçilen eylem kullanılamıyor
+      actionInvalid: Bu eylemin ayarları birbiriyle çelişiyor, bu yüzden çalıştırılamıyor. Düzeltmek için seçenekler sayfasında açın.
       missingSelection: Seçili metin yok
       providerDisabled: Seçilen sağlayıcı devre dışı
       providerUnavailable: Seçilen sağlayıcı kullanılamıyor
@@ -1679,7 +1680,6 @@ options:
     title: Bizi Değerlendirin
   configMigration:
     versionTooNew: İçe aktarılan yapılandırma sürümü daha yeni, lütfen Read Frog'u en son sürüme yükseltin
-    validationError: Yapılandırma doğrulaması başarısız
 side:
   sourceLang: Kaynak Dil
   targetLang: Hedef Dil
@@ -1709,6 +1709,10 @@ noAPIKeyConfig:
     firstOnThe: ""
     optionsPage: seçenekler
     page: sayfasında
+configReference:
+  reselect: Yeniden seçin
+  reselectProvider: Seçenekler sayfasında yeniden bir sağlayıcı seçin.
+  actionNeedsFix: Düzeltilmeli
 languageDetection:
   llmFailed: LLM dil algılama başarısız oldu, temel algılamaya geri dönüldü
 translation:
