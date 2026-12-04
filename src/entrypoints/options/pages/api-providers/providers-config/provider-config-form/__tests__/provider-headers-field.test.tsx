@@ -50,7 +50,7 @@ const baseProviderConfig: APIProviderConfig = {
   enabled: true,
   provider: "openai",
   model: {
-    model: "gpt-5-mini",
+    model: "gpt-5.4-mini",
     isCustomModel: false,
     customModel: null,
   },

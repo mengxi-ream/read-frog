@@ -1,11 +1,13 @@
 import type { JSONValue } from "ai"
 
-// Reviewed against provider catalogs, provider deprecation pages and AI SDK docs on 2026-11-27.
+// Reviewed against provider catalogs, provider deprecation pages and AI SDK docs on 2026-12-04.
 // Persisted provider configs validate against these enums: only drop an ID together with a
-// config migration that moves saved configs off it (the latest is v132-to-v133).
+// config migration that moves saved configs off it (the latest is v137-to-v138).
 export const LLM_PROVIDER_MODELS = {
   // Shut down by OpenAI and moved off in v128-to-v129: gpt-4.1-nano and the gpt-5*-chat-latest
-  // and gpt-5*-codex ids. https://developers.openai.com/api/docs/deprecations
+  // and gpt-5*-codex ids. gpt-5, gpt-5-mini, gpt-5-nano and gpt-5-pro shut down on 2026-12-11;
+  // v137-to-v138 moves them to the replacements OpenAI names.
+  // https://developers.openai.com/api/docs/deprecations
   openai: [
     "gpt-6-luna",
     "gpt-6.2-sol",
@@ -26,10 +28,6 @@ export const LLM_PROVIDER_MODELS = {
     "gpt-5.2-pro",
     "gpt-5.2",
     "gpt-5.1",
-    "gpt-5-pro",
-    "gpt-5",
-    "gpt-5-mini",
-    "gpt-5-nano",
     "gpt-4.1",
     "gpt-4.1-mini",
     "gpt-4o",
@@ -67,26 +65,23 @@ export const LLM_PROVIDER_MODELS = {
   ],
   // deepseek-chat and deepseek-reasoner were retired on 2026-07-24; v119-to-v120 moves them off.
   // deepseek-flash is DeepSeek's alias for whichever V4.x Flash release is current (V4.1 Flash
-  // 1017 as of 2026-11-27). V4 Flash is retired and the deepseek-v4-flash name only temporarily
-  // routes to V4.1 Flash, so v128-to-v129 and v132-to-v133 move configs to deepseek-flash.
-  // deepseek-v4-flash stays listed for one more release: a UI context that reads storage before
-  // the background has run v132-to-v133 must still parse those configs (an unparseable config
-  // reads as the defaults and the next save overwrites it). Drop it in the next update.
-  // https://api-docs.deepseek.com/updates (reviewed 2026-11-27)
-  deepseek: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"],
+  // 1017 as of 2026-12-04). V4 Flash is retired and the deepseek-v4-flash name only temporarily
+  // routes to V4.1 Flash. v128-to-v129 and v132-to-v133 moved configs to deepseek-flash while the
+  // id stayed listed one more release; it is dropped now and v137-to-v138 moves anyone who picked
+  // it again. https://api-docs.deepseek.com/updates (reviewed 2026-12-04)
+  deepseek: ["deepseek-flash", "deepseek-v4-pro"],
   // Shut down by Google and moved off in v128-to-v129: gemini-3-pro-preview,
-  // gemini-3.1-flash-lite-preview, gemini-2.0-flash and the two image previews. Google stops
-  // serving gemini-2.5-pro and gemini-2.5-flash on 2026-12-01 and routes them to gemini-3.8-flash
-  // and gemini-3.5-flash-lite; v132-to-v133 moves saved configs there. Both ids stay listed for
-  // one more release for the same reason as deepseek-v4-flash above; drop them in the next
-  // update. gemini-2.5-flash-lite is not deprecated.
+  // gemini-3.1-flash-lite-preview, gemini-2.0-flash and the two image previews. gemini-2.5-pro
+  // and gemini-2.5-flash shut down on 2026-12-01 (v132-to-v133 moved configs while they stayed
+  // listed one more release) and gemini-4-argon shuts down on 2026-12-15; Google routes them to
+  // gemini-3.8-flash, gemini-3.5-flash-lite and gemini-4-carbon, and v137-to-v138 moves saved
+  // configs there. gemini-2.5-flash-lite is not deprecated.
   // https://ai.google.dev/gemini-api/docs/deprecations
   google: [
     "gemini-3.5-flash-lite",
     "gemini-4-neon",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
-    "gemini-4-argon",
     "gemini-3.8-flash",
     "gemini-3.7-flash",
     "gemini-3.1-flash-lite",
@@ -97,15 +92,13 @@ export const LLM_PROVIDER_MODELS = {
     "gemini-3.5-flash",
     "gemini-3.1-pro-preview",
     "gemini-3-flash-preview",
-    "gemini-2.5-pro",
-    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-flash-lite-preview-06-17",
   ],
   anthropic: [
     // https://platform.claude.com/docs/en/models/overview (reviewed 2026-11-21)
-    // claude-opus-4-0, claude-sonnet-4-0 and claude-opus-4-1 are retired and claude-sonnet-4-5
-    // retires on 2026-11-30; v128-to-v129 moves them off.
+    // claude-opus-4-0, claude-sonnet-4-0, claude-opus-4-1 and (on 2026-11-30) claude-sonnet-4-5
+    // are retired; v128-to-v129 moves them off.
     // https://platform.claude.com/docs/en/about-claude/model-deprecations
     "claude-haiku-5-5",
     "claude-sonnet-5-5",
@@ -196,6 +189,10 @@ export const LLM_PROVIDER_MODELS = {
     "grok-4.20-0309-non-reasoning",
     "grok-4.20-0309-reasoning",
   ],
+  // Bedrock: Claude Sonnet 4, Claude 3 Haiku, Llama 3.1 405B, the Llama 3.2 models and Cohere
+  // Command R / R+ have reached end of life in every region Bedrock lists for them;
+  // v137-to-v138 moves them off (the us. profiles too).
+  // https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html
   bedrock: [
     "us.anthropic.claude-haiku-5-5",
     "us.anthropic.claude-sonnet-5-5",
@@ -214,7 +211,6 @@ export const LLM_PROVIDER_MODELS = {
     "us.amazon.nova-lite-v1:0",
     "us.amazon.nova-micro-v1:0",
     "anthropic.claude-haiku-4-5-20251001-v1:0",
-    "anthropic.claude-sonnet-4-20250514-v1:0",
     "anthropic.claude-sonnet-4-5-20250929-v1:0",
     "anthropic.claude-opus-4-20250514-v1:0",
     "anthropic.claude-opus-4-1-20250805-v1:0",
@@ -222,8 +218,6 @@ export const LLM_PROVIDER_MODELS = {
     "anthropic.claude-3-5-sonnet-20240620-v1:0",
     "anthropic.claude-3-opus-20240229-v1:0",
     "anthropic.claude-3-sonnet-20240229-v1:0",
-    "anthropic.claude-3-haiku-20240307-v1:0",
-    "us.anthropic.claude-sonnet-4-20250514-v1:0",
     "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
     "us.anthropic.claude-opus-4-20250514-v1:0",
     "us.anthropic.claude-opus-4-1-20250805-v1:0",
@@ -231,28 +225,16 @@ export const LLM_PROVIDER_MODELS = {
     "us.anthropic.claude-3-5-sonnet-20240620-v1:0",
     "us.anthropic.claude-3-sonnet-20240229-v1:0",
     "us.anthropic.claude-3-opus-20240229-v1:0",
-    "us.anthropic.claude-3-haiku-20240307-v1:0",
     "anthropic.claude-v2",
     "anthropic.claude-v2:1",
     "anthropic.claude-instant-v1",
     "cohere.command-text-v14",
     "cohere.command-light-text-v14",
-    "cohere.command-r-v1:0",
-    "cohere.command-r-plus-v1:0",
     "us.deepseek.r1-v1:0",
     "meta.llama3-8b-instruct-v1:0",
     "meta.llama3-70b-instruct-v1:0",
     "meta.llama3-1-8b-instruct-v1:0",
     "meta.llama3-1-70b-instruct-v1:0",
-    "meta.llama3-1-405b-instruct-v1:0",
-    "meta.llama3-2-1b-instruct-v1:0",
-    "meta.llama3-2-3b-instruct-v1:0",
-    "meta.llama3-2-11b-instruct-v1:0",
-    "meta.llama3-2-90b-instruct-v1:0",
-    "us.meta.llama3-2-1b-instruct-v1:0",
-    "us.meta.llama3-2-3b-instruct-v1:0",
-    "us.meta.llama3-2-11b-instruct-v1:0",
-    "us.meta.llama3-2-90b-instruct-v1:0",
     "us.meta.llama3-1-8b-instruct-v1:0",
     "us.meta.llama3-1-70b-instruct-v1:0",
     "us.meta.llama3-3-70b-instruct-v1:0",
@@ -329,25 +311,20 @@ export const LLM_PROVIDER_MODELS = {
     "ministral-3b-latest",
     "ministral-8b-latest",
   ],
+  // Together AI's serverless chat models (https://docs.together.ai/docs/serverless-models,
+  // reviewed 2026-12-04) that @ai-sdk/togetherai also knows. Everything listed before 2026-12-04
+  // except Qwen3.5 9B and Qwen3.7 Max has been removed from serverless inference (gpt-oss-120b on
+  // 2026-12-09) or is no longer in that table; v137-to-v138 moves it off.
+  // https://docs.together.ai/docs/deprecations
   togetherai: [
     "Qwen/Qwen3.5-9B",
-    "Qwen/Qwen3.5-397B-A17B",
+    "deepseek-ai/DeepSeek-V4.1-Flash",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "zai-org/GLM-5.3-Flash",
+    "moonshotai/Kimi-K3",
+    "MiniMaxAI/MiniMax-M3.1-Flash",
+    "zai-org/GLM-5.2",
     "Qwen/Qwen3.7-Max",
-    "moonshotai/Kimi-K2.6",
-    "deepseek-ai/DeepSeek-V4-Pro",
-    "MiniMaxAI/MiniMax-M2.7",
-    "zai-org/GLM-5.1",
-    "openai/gpt-oss-20b",
-    "openai/gpt-oss-120b",
-    "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    "deepseek-ai/DeepSeek-V3",
-    "meta-llama/Meta-Llama-3.3-70B-Instruct-Turbo",
-    "Qwen/Qwen2.5-72B-Instruct-Turbo",
-    "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
-    "mistralai/Mixtral-8x22B-Instruct-v0.1",
-    "mistralai/Mistral-7B-Instruct-v0.3",
-    "databricks/dbrx-instruct",
-    "google/gemma-2b-it",
   ],
   cohere: [
     "command-a-plus-05-2026",
@@ -418,30 +395,26 @@ export const LLM_PROVIDER_MODELS = {
     "MiniMax-M2",
     "MiniMax-M2-Stable",
   ],
+  // Model Studio, Beijing region (our default dashscope.aliyuncs.com endpoint). qwen-turbo,
+  // qwq-plus, qwen3-max, qwen3-coder-plus and DeepSeek V3, V3.1, V3.2, R1 and V4 Flash went
+  // offline in every region on 2026-10-10; v137-to-v138 moves them off.
+  // https://help.aliyun.com/zh/model-studio/model-depreciation (reviewed 2026-12-04)
   alibaba: [
     "qwen3.8-flash",
+    "qwen4-max",
     "qwen3.8-max",
     "qwen3.7-max",
     "qwen3.7-flash",
     "qwen3.7-plus",
     "deepseek-v4.1-flash",
     "deepseek-v4.1-flash-1017",
-    "deepseek-v4-flash",
     "deepseek-v4-pro",
     "kimi-k2.6",
     "glm-5.2",
-    "qwen3-max",
     "qwen3.5-plus",
     "qwen3.5-flash",
     "qwen-plus",
     "qwen-flash",
-    "qwen-turbo",
-    "qwq-plus",
-    "qwen3-coder-plus",
-    "deepseek-v3.2",
-    "deepseek-v3.1",
-    "deepseek-r1",
-    "deepseek-v3",
     "kimi-k2.5",
     "MiniMax-M2.5",
     "glm-5",

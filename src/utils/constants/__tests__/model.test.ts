@@ -515,12 +515,11 @@ describe("getProviderOptions", () => {
         "gpt-6.2-sol",
         "gpt-6.2-astra",
       ])
-      expect(LLM_PROVIDER_MODELS.google.slice(0, 5)).toEqual([
+      expect(LLM_PROVIDER_MODELS.google.slice(0, 4)).toEqual([
         "gemini-3.5-flash-lite",
         "gemini-4-neon",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
-        "gemini-4-argon",
       ])
       expect(LLM_PROVIDER_MODELS.anthropic).toContain("claude-fable-5-2")
       expect(LLM_PROVIDER_MODELS.bedrock).toEqual(
@@ -558,19 +557,13 @@ describe("getProviderOptions", () => {
     })
 
     it("should list DeepSeek V4.1 Flash on the hosts that serve it", () => {
-      // deepseek-v4-flash stays listed one more release: v128-to-v129 and v132-to-v133 move
-      // configs off it, but a UI context can still read a config the background has not migrated.
-      expect(LLM_PROVIDER_MODELS.deepseek).toEqual([
-        "deepseek-flash",
-        "deepseek-v4-flash",
-        "deepseek-v4-pro",
-      ])
+      expect(LLM_PROVIDER_MODELS.deepseek).toEqual(["deepseek-flash", "deepseek-v4-pro"])
       expect(LLM_PROVIDER_MODELS.atlascloud.slice(0, 3)).toEqual([
         "deepseek-ai/deepseek-v4-flash",
         "deepseek-ai/deepseek-v4.1-flash",
         "deepseek-ai/deepseek-v4.1-flash-1017",
       ])
-      for (const provider of ["deepinfra", "huggingface"] as const) {
+      for (const provider of ["deepinfra", "huggingface", "togetherai"] as const) {
         expect(LLM_PROVIDER_MODELS[provider]).toEqual(
           expect.arrayContaining([
             "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -592,6 +585,35 @@ describe("getProviderOptions", () => {
     it("should list Qwen3.7 Max on Alibaba and turn its thinking off", () => {
       expect(LLM_PROVIDER_MODELS.alibaba).toContain("qwen3.7-max")
       expect(getProviderOptions("qwen3.7-max", "alibaba").alibaba?.enableThinking).toBe(false)
+    })
+
+    it("should list Qwen4 Max right after Alibaba's default and turn its thinking off", () => {
+      // Qwen4 Max is a hybrid model that thinks unless enable_thinking is false.
+      expect(LLM_PROVIDER_MODELS.alibaba.slice(0, 2)).toEqual(["qwen3.8-flash", "qwen4-max"])
+      expect(getProviderOptions("qwen4-max", "alibaba")).toEqual({
+        alibaba: { enableThinking: false },
+      })
+    })
+
+    it("should only list the chat models Together AI still serves", () => {
+      expect(LLM_PROVIDER_MODELS.togetherai).toEqual([
+        "Qwen/Qwen3.5-9B",
+        "deepseek-ai/DeepSeek-V4.1-Flash",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "zai-org/GLM-5.3-Flash",
+        "moonshotai/Kimi-K3",
+        "MiniMaxAI/MiniMax-M3.1-Flash",
+        "zai-org/GLM-5.2",
+        "Qwen/Qwen3.7-Max",
+      ])
+      for (const model of [
+        "deepseek-ai/DeepSeek-V4.1-Flash",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      ]) {
+        expect(getProviderOptions(model, "togetherai")).toEqual({
+          togetherai: { thinking: { type: "disabled" } },
+        })
+      }
     })
 
     it("should only list the models GroqCloud, Cerebras and Kimi still serve", () => {
@@ -642,6 +664,67 @@ describe("getProviderOptions", () => {
           "open-mistral-7b",
           "open-mixtral-8x7b",
           "open-mixtral-8x22b",
+        ],
+      }
+
+      for (const [provider, models] of Object.entries(removed)) {
+        const listed: readonly string[] = LLM_PROVIDER_MODELS[provider as keyof typeof removed]
+        for (const model of models) {
+          expect(listed).not.toContain(model)
+        }
+      }
+    })
+
+    it("should not list the models v137-to-v138 moves off", () => {
+      const removed: Partial<Record<keyof typeof LLM_PROVIDER_MODELS, string[]>> = {
+        openai: ["gpt-5", "gpt-5-mini", "gpt-5-nano", "gpt-5-pro"],
+        google: ["gemini-4-argon", "gemini-2.5-pro", "gemini-2.5-flash"],
+        deepseek: ["deepseek-v4-flash"],
+        alibaba: [
+          "qwen3-max",
+          "qwen-turbo",
+          "qwq-plus",
+          "qwen3-coder-plus",
+          "deepseek-v4-flash",
+          "deepseek-v3.2",
+          "deepseek-v3.1",
+          "deepseek-v3",
+          "deepseek-r1",
+        ],
+        bedrock: [
+          "anthropic.claude-sonnet-4-20250514-v1:0",
+          "us.anthropic.claude-sonnet-4-20250514-v1:0",
+          "anthropic.claude-3-haiku-20240307-v1:0",
+          "us.anthropic.claude-3-haiku-20240307-v1:0",
+          "meta.llama3-1-405b-instruct-v1:0",
+          "meta.llama3-2-1b-instruct-v1:0",
+          "meta.llama3-2-3b-instruct-v1:0",
+          "meta.llama3-2-11b-instruct-v1:0",
+          "meta.llama3-2-90b-instruct-v1:0",
+          "us.meta.llama3-2-1b-instruct-v1:0",
+          "us.meta.llama3-2-3b-instruct-v1:0",
+          "us.meta.llama3-2-11b-instruct-v1:0",
+          "us.meta.llama3-2-90b-instruct-v1:0",
+          "cohere.command-r-v1:0",
+          "cohere.command-r-plus-v1:0",
+        ],
+        togetherai: [
+          "openai/gpt-oss-120b",
+          "openai/gpt-oss-20b",
+          "moonshotai/Kimi-K2.6",
+          "zai-org/GLM-5.1",
+          "deepseek-ai/DeepSeek-V4-Pro",
+          "deepseek-ai/DeepSeek-V3",
+          "MiniMaxAI/MiniMax-M2.7",
+          "Qwen/Qwen3.5-397B-A17B",
+          "Qwen/Qwen2.5-72B-Instruct-Turbo",
+          "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+          "meta-llama/Meta-Llama-3.3-70B-Instruct-Turbo",
+          "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+          "mistralai/Mixtral-8x22B-Instruct-v0.1",
+          "mistralai/Mistral-7B-Instruct-v0.3",
+          "databricks/dbrx-instruct",
+          "google/gemma-2b-it",
         ],
       }
 
