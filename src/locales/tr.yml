@@ -73,6 +73,19 @@ popup:
     joinWechat: WeChat Grubuna Katıl
     starGithub: Github'da Yıldız Ver
     rateUs: Bizi Değerlendirin
+configSync:
+  massDelete:
+    title: "Başka bir cihaz $1 eşitlenen öğeyi sildi"
+    description: "Bu cihazda da silinsin mi? Önce ayarlarınızın yedeği alınır."
+    delete: "Burada da sil"
+    keep: "Bu cihazda tut"
+  accountSwitched: "Bu hesabın ayarlarına geçildi. Önceki ayarlarınız yapılandırma yedeklerinde."
+  firstSync:
+    title: "Bulut eşitleme açık"
+    description: "Yapay zekâ eylemleri ve API sağlayıcıları, oturum açtığınız tarayıcılar arasında aynı kalır. API anahtarları bu cihazda kalır ve asla yüklenmez. Ayarlardaki Bulut eşitleme bölümünden kapatabilirsiniz."
+  dismiss: "Anladım"
+  locked: "Güncellemeden sonra kullanılabilir"
+  lockedDescription: "Uzantının daha yeni bir sürümüyle oluşturuldu. Kullanmak ya da düzenlemek için uzantıyı güncelleyin."
 errorRecovery:
   title: Bir sorun oluştu
   description: Kurtarma modu etkin. Geçerli ayarlarınızı yedek olarak dışa aktarabilir, ardından ayarları sıfırlayıp tekrar deneyebilirsiniz.
@@ -438,6 +451,31 @@ options:
         urlPattern: URL Deseni
     config:
       title: Yapılandırma
+      cloudSync:
+        title: "Bulut eşitleme"
+        description: "Yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
+        signInHint: "Oturum açınca kullanılabilir."
+        signIn: "Oturum aç"
+        upgradeTooltip: "Bulut eşitleme Pro ve üstü planlarla gelir"
+        lastSync: "Son eşitleme: $1"
+        never: "Henüz eşitlenmedi"
+        syncNow: "Şimdi eşitle"
+        syncing: "Eşitleniyor..."
+        result:
+          synced: "Eşitlendi"
+          failed: "Eşitleme başarısız oldu. Kendiliğinden yeniden denenecek."
+          signedOut: "Eşitlemek için oturum açın."
+          subscription: "Bulut eşitleme Pro ve üstü planlarla gelir."
+          rateLimited: "Çok sık eşitleniyor. Biraz sonra yeniden denenecek."
+          outdated: "Bu sürüm artık eşitleyemiyor. Uzantıyı güncelleyin."
+        status:
+          retry: "Eşitleme başarısız oldu. Sonraki deneme: $1"
+          rateLimited: "Şimdilik duraklatıldı. Sonraki eşitleme: $1"
+          outdated: "Uzantının bu sürümü artık eşitleyemiyor. Eşitlemeye devam etmek için güncelleyin."
+          signedOut: "Oturum kapandı. Eşitlemeye devam etmek için yeniden oturum açın."
+          limit: "Eşitlenen içerik sınırına ulaştı, bu yüzden bir kısmı eşitlenmedi."
+          tooLarge: "Bazı öğeler eşitlemek için çok büyük."
+          locked: "$1 öğe uzantının daha yeni bir sürümünü gerektiriyor."
       googleDrive:
         title: Google Drive bulut senkronizasyonu
         description: Uzak daha yeniyse indirir, yerel daha yeniyse yükler. Sözlükleriniz kendi dosyasında taşınır ve tümüyle değiştirilmek yerine terim terim birleştirilir.
@@ -571,6 +609,7 @@ options:
         title: Yapılandırmayı Sıfırla
         description: Tüm ayarları varsayılan değerlere sıfırla. Sözlükleriniz etkilenmez.
         dialog:
+          syncNote: "Bulut eşitleme açık, bu yüzden bu sıfırlama diğer cihazlarınıza da gider."
           title: Yapılandırmayı sıfırla
           trigger: Yapılandırmayı sıfırla
           confirm: Onayla
@@ -733,6 +772,7 @@ options:
       customActionFailedFallback: Özel eylem isteği başarısız oldu
       actionUnavailable: Seçilen eylem kullanılamıyor
       actionInvalid: Bu eylemin ayarları birbiriyle çelişiyor, bu yüzden çalıştırılamıyor. Düzeltmek için seçenekler sayfasında açın.
+      actionNeedsUpdate: "Uzantının daha yeni bir sürümüyle oluşturuldu. Kullanmak ya da düzenlemek için uzantıyı güncelleyin."
       missingSelection: Seçili metin yok
       providerDisabled: Seçilen sağlayıcı devre dışı
       providerUnavailable: Seçilen sağlayıcı kullanılamıyor

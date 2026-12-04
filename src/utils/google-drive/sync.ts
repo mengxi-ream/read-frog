@@ -2,6 +2,7 @@ import type { UnresolvedConfigs } from "../atoms/google-drive-sync"
 import type { Config } from "@/types/config/config"
 import { dequal } from "dequal"
 import { configSchema } from "@/types/config/config"
+import { isConfigSyncActive, keepCloudSyncedParts } from "@/utils/config-sync/drive"
 import { createLogger } from "@/utils/logging/logger"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "../config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "../config/sync"
@@ -47,7 +48,13 @@ export async function syncMergedConfig(mergedConfig: Config, email: string): Pro
       throw new Error("Merged config is invalid for syncing")
     }
 
-    const validatedConfig = validatedConfigResult.data
+    let validatedConfig = validatedConfigResult.data
+    // The dialog can stay open while cloud sync brings changes in: what it
+    // keeps in step goes in as it is here now, not as it was when it opened.
+    if (await isConfigSyncActive()) {
+      const { value: localNow } = await getLocalConfigAndMeta()
+      validatedConfig = keepCloudSyncedParts(validatedConfig, localNow)
+    }
 
     // Save to local storage
     await setLocalConfigAndMeta(validatedConfig, {
@@ -87,10 +94,19 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
 
     const now = Date.now()
 
+    // Where cloud sync is on, what it keeps in step stays as it is here: Drive
+    // brings the other settings and the API keys only.
+    const keepSynced = await isConfigSyncActive(localConfigValueAndMeta.value)
+    const fromDrive = (config: Config): Config =>
+      keepSynced ? keepCloudSyncedParts(config, localConfigValueAndMeta.value) : config
+
     if (email !== lastSyncedConfigValueAndMeta?.meta.email) {
       if (remoteConfigValueAndMeta) {
         log.info("Remote config found, saving remote config")
-        await setLocalConfigAndMeta(remoteConfigValueAndMeta.value, remoteConfigValueAndMeta.meta)
+        await setLocalConfigAndMeta(
+          fromDrive(remoteConfigValueAndMeta.value),
+          remoteConfigValueAndMeta.meta,
+        )
         await setLastSyncConfigAndMeta(remoteConfigValueAndMeta.value, {
           ...remoteConfigValueAndMeta.meta,
           email,
@@ -121,7 +137,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
 
       const sameLocalAndRemote = dequal(
         localConfigValueAndMeta.value,
-        remoteConfigValueAndMeta.value,
+        fromDrive(remoteConfigValueAndMeta.value),
       )
 
       if (sameLocalAndRemote) {
@@ -148,9 +164,9 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
       return {
         status: "unresolved",
         data: {
-          base: lastSyncedConfigValueAndMeta.value,
+          base: fromDrive(lastSyncedConfigValueAndMeta.value),
           local: localConfigValueAndMeta.value,
-          remote: remoteConfigValueAndMeta.value,
+          remote: fromDrive(remoteConfigValueAndMeta.value),
         },
       }
     } else if (localChangedSinceSync) {
@@ -164,7 +180,10 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
       return { status: "success", action: "uploaded" }
     } else if (remoteChangedSinceSync) {
       log.info("Remote config is newer, downloading remote config")
-      await setLocalConfigAndMeta(remoteConfigValueAndMeta.value, remoteConfigValueAndMeta.meta)
+      await setLocalConfigAndMeta(
+        fromDrive(remoteConfigValueAndMeta.value),
+        remoteConfigValueAndMeta.meta,
+      )
       await setLastSyncConfigAndMeta(remoteConfigValueAndMeta.value, {
         ...remoteConfigValueAndMeta.meta,
         email,

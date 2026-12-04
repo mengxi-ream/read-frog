@@ -73,6 +73,19 @@ popup:
     joinWechat: Join WeChat Group
     starGithub: Star on Github
     rateUs: Rate Us
+configSync:
+  massDelete:
+    title: "Another device deleted $1 synced items"
+    description: "Delete them on this device too? Your settings are backed up first."
+    delete: "Delete here too"
+    keep: "Keep them on this device"
+  accountSwitched: "Switched to this account's settings. Your previous settings are in the config backups."
+  firstSync:
+    title: "Cloud sync is on"
+    description: "AI actions and API providers now stay in step across the browsers you're signed in on. API keys stay on this device and are never uploaded. You can turn it off under Cloud sync in the settings."
+  dismiss: "Got it"
+  locked: "Available after update"
+  lockedDescription: "Made with a newer version of the extension. Update it to use or edit this."
 errorRecovery:
   title: Something went wrong
   description: Recovery mode is active. You can export your current settings as a backup, then reset settings and try again.
@@ -439,6 +452,31 @@ options:
         urlPattern: URL Pattern
     config:
       title: Config
+      cloudSync:
+        title: "Cloud sync"
+        description: "Keeps your AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+        signInHint: "Available once you sign in."
+        signIn: "Sign in"
+        upgradeTooltip: "Cloud sync comes with Pro or higher"
+        lastSync: "Last synced: $1"
+        never: "Not synced yet"
+        syncNow: "Sync now"
+        syncing: "Syncing..."
+        result:
+          synced: "Synced"
+          failed: "Sync failed. It will try again on its own."
+          signedOut: "Sign in to sync."
+          subscription: "Cloud sync comes with Pro or higher."
+          rateLimited: "Syncing too often. It will go again a little later."
+          outdated: "This version can no longer sync. Update the extension."
+        status:
+          retry: "Sync failed. Next try: $1"
+          rateLimited: "Paused for now. Next sync: $1"
+          outdated: "This version of the extension can no longer sync. Update it to keep syncing."
+          signedOut: "Signed out. Sign in again to keep syncing."
+          limit: "The synced content has reached its limit, so some of it was not synced."
+          tooLarge: "Some items are too large to sync."
+          locked: "$1 items need a newer version of the extension."
       googleDrive:
         title: Google Drive cloud sync
         description: Downloads config when remote is newer, uploads config when local is newer. Your glossaries travel in a file of their own, merged term by term rather than replaced.
@@ -572,6 +610,7 @@ options:
         title: Reset config
         description: Reset all config to default value. Your glossaries are not affected.
         dialog:
+          syncNote: "Cloud sync is on, so this reset also goes to your other devices."
           title: Reset config
           trigger: Reset config
           confirm: Confirm
@@ -734,6 +773,7 @@ options:
       customActionFailedFallback: Custom action request failed
       actionUnavailable: Selected action is unavailable
       actionInvalid: This action's settings conflict, so it can't run. Open it on the options page to fix them.
+      actionNeedsUpdate: "Made with a newer version of the extension. Update it to use or edit this."
       missingSelection: No selected text available
       providerDisabled: Selected provider is disabled
       providerUnavailable: Selected provider is unavailable

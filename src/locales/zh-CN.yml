@@ -73,6 +73,19 @@ popup:
     joinWechat: 加入微信群
     starGithub: Github 加星
     rateUs: 好评支持
+configSync:
+  massDelete:
+    title: "另一台设备删掉了 $1 条同步的内容"
+    description: "要在这台设备上也删掉吗？删之前会先存一份配置备份。"
+    delete: "这里也删掉"
+    keep: "保留这台设备上的"
+  accountSwitched: "已换成这个账号的设置，之前的设置在配置备份里。"
+  firstSync:
+    title: "云端同步已开启"
+    description: "AI 指令和 API 提供商会在你登录的浏览器之间保持一致。API key 只留在这台设备上，不会上传。可以在设置页的「云端同步」里关掉。"
+  dismiss: "知道了"
+  locked: "更新后可用"
+  lockedDescription: "这一条是新版本的插件建的，更新插件后才能使用和修改。"
 errorRecovery:
   title: 应用发生异常
   description: 已进入恢复模式。你可以先导出当前设置作为备份，再重置设置后重试。
@@ -439,6 +452,31 @@ options:
         urlPattern: URL 模式
     config:
       title: 配置
+      cloudSync:
+        title: "云端同步"
+        description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+        signInHint: "登录后可用。"
+        signIn: "登录"
+        upgradeTooltip: "云端同步需要 Pro 或更高的套餐"
+        lastSync: "上次同步：$1"
+        never: "还没有同步过"
+        syncNow: "立即同步"
+        syncing: "同步中..."
+        result:
+          synced: "已同步"
+          failed: "同步失败，稍后会自动重试。"
+          signedOut: "登录后才能同步。"
+          subscription: "云端同步需要 Pro 或更高的套餐。"
+          rateLimited: "同步太频繁，稍后会再试。"
+          outdated: "这个版本已不能同步，请更新插件。"
+        status:
+          retry: "同步出错，下次重试：$1"
+          rateLimited: "暂停一会儿，下次同步：$1"
+          outdated: "这个版本的插件已不能同步，更新插件后继续。"
+          signedOut: "登录已失效，重新登录后继续同步。"
+          limit: "同步的内容已达上限，有些内容没有同步。"
+          tooLarge: "有内容太大，没有同步。"
+          locked: "有 $1 条内容需要更新插件后才能使用。"
       googleDrive:
         title: Google Drive 云端同步
         description: 远端配置较新时下载，本地配置较新时上传；术语库走单独一个文件，按条合并而不是整份覆盖。
@@ -572,6 +610,7 @@ options:
         title: 恢复默认配置
         description: 将所有配置重置为默认，术语库不受影响
         dialog:
+          syncNote: "云端同步开着，这次恢复也会同步到你的其他设备。"
           title: 恢复默认配置
           trigger: 重置配置
           confirm: 确认
@@ -734,6 +773,7 @@ options:
       customActionFailedFallback: 自定义操作请求失败
       actionUnavailable: 所选操作不可用
       actionInvalid: 这个指令的设置有冲突，暂时无法运行。请在设置页打开它修改。
+      actionNeedsUpdate: "这一条是新版本的插件建的，更新插件后才能使用和修改。"
       missingSelection: 没有可用的选中文本
       providerDisabled: 所选提供商已被禁用
       providerUnavailable: 所选提供商不可用

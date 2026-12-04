@@ -1,0 +1,285 @@
+import type {
+  ConfigSyncDeletedRecord,
+  ConfigSyncPullInput,
+  ConfigSyncPullOutput,
+  ConfigSyncPushInput,
+  ConfigSyncPushOutput,
+  ConfigSyncRecord,
+  ConfigSyncRejection,
+} from "@read-frog/api-contract"
+import type { ConfigSyncTransport } from "../engine"
+import {
+  CONFIG_SYNC_MAX_RECORDS,
+  CONFIG_SYNC_RECORD_MAX_BYTES,
+  configSyncJsonBytes,
+  configSyncPullInputSchema,
+  configSyncPushInputSchema,
+} from "@read-frog/api-contract"
+import { ConfigSyncRequestError } from "../errors"
+
+// The server of the protocol (4.2 of the task, and the contract's comments),
+// in memory: one account's dataset of one app. Its own bugs would hide the
+// engine's, so it is written from the protocol, not from the engine.
+
+interface StoredRecord {
+  kind: string
+  id: string
+  data: Record<string, unknown>
+  fieldTimes: Record<string, string>
+  minFormat: number
+  rev: number
+  deletedAt?: string
+  /** A deleted record whose data passed the retention and was cleared. */
+  purged?: boolean
+}
+
+function keyOf(kind: string, id: string) {
+  return `${kind}/${id}`
+}
+
+let datasetCounter = 0
+
+function newDatasetId(): string {
+  datasetCounter += 1
+  return `00000000-0000-4000-8000-${String(datasetCounter).padStart(12, "0")}`
+}
+
+export type FakeServerFailure =
+  | "subscription"
+  | "rate_limited"
+  | "outdated"
+  | "signed_out"
+  | "failed"
+
+export class FakeConfigSyncServer {
+  datasetId = newDatasetId()
+  rev = 0
+  readonly records = new Map<string, StoredRecord>()
+  readonly requests: Array<{ op: "pull" | "push"; input: unknown }> = []
+  /** Records the dataset keeps at most, deleted markers included. */
+  maxRecords = CONFIG_SYNC_MAX_RECORDS
+  /** The next requests fail like this, one each. */
+  readonly failures: FakeServerFailure[] = []
+  /** A push the server takes but whose answer never reaches the device. */
+  loseNextPushResponse = false
+
+  constructor(private readonly now: () => number) {}
+
+  get pushCount() {
+    return this.requests.filter((request) => request.op === "push").length
+  }
+
+  get pullCount() {
+    return this.requests.filter((request) => request.op === "pull").length
+  }
+
+  private fail() {
+    const failure = this.failures.shift()
+    if (!failure) return
+    throw new ConfigSyncRequestError(
+      failure,
+      failure === "rate_limited" ? { resetAt: this.now() + 30_000 } : {},
+    )
+  }
+
+  /** The cloud's data is reset: another dataset, from revision 0, with nothing in it. */
+  resetDataset() {
+    this.datasetId = newDatasetId()
+    this.rev = 0
+    this.records.clear()
+  }
+
+  /** A deleted record's data passes the retention. */
+  purge(kind: string, id: string) {
+    const record = this.records.get(keyOf(kind, id))
+    if (record?.deletedAt) {
+      record.purged = true
+      record.data = {}
+      record.fieldTimes = {}
+    }
+  }
+
+  record(kind: string, id: string): StoredRecord | undefined {
+    return this.records.get(keyOf(kind, id))
+  }
+
+  /** Puts a record in as a device of another build would. */
+  seed(record: Omit<StoredRecord, "rev">) {
+    this.rev += 1
+    this.records.set(keyOf(record.kind, record.id), { ...structuredClone(record), rev: this.rev })
+  }
+
+  private toRecord(record: StoredRecord): ConfigSyncRecord {
+    return structuredClone({
+      kind: record.kind,
+      id: record.id,
+      data: record.data,
+      fieldTimes: record.fieldTimes,
+      minFormat: record.minFormat,
+      rev: record.rev,
+    }) as ConfigSyncRecord
+  }
+
+  private toDeleted(record: StoredRecord): ConfigSyncDeletedRecord {
+    return { kind: record.kind, id: record.id, rev: record.rev, deletedAt: record.deletedAt! }
+  }
+
+  pull(rawInput: ConfigSyncPullInput): ConfigSyncPullOutput {
+    const input = configSyncPullInputSchema.parse(rawInput)
+    this.requests.push({ op: "pull", input: structuredClone(input) })
+    this.fail()
+    if (input.datasetId === this.datasetId && input.knownRev === this.rev) {
+      return { unchanged: true, datasetId: this.datasetId, rev: this.rev }
+    }
+    const all = [...this.records.values()]
+    return {
+      unchanged: false,
+      datasetId: this.datasetId,
+      rev: this.rev,
+      records: all.filter((record) => !record.deletedAt).map((record) => this.toRecord(record)),
+      deleted: all.filter((record) => record.deletedAt).map((record) => this.toDeleted(record)),
+    }
+  }
+
+  push(rawInput: ConfigSyncPushInput): ConfigSyncPushOutput {
+    const input = configSyncPushInputSchema.parse(rawInput)
+    this.requests.push({ op: "push", input: structuredClone(input) })
+    this.fail()
+    if (input.datasetId !== undefined && input.datasetId !== this.datasetId) {
+      throw new ConfigSyncRequestError("dataset_changed")
+    }
+    const previousRev = this.rev
+    const nextRev = this.rev + 1
+    const now = this.now()
+    let changed = false
+    const rejected: ConfigSyncRejection[] = []
+    const touched = new Set<string>()
+    const reject = (kind: string, id: string, reason: ConfigSyncRejection["reason"]) =>
+      rejected.push({ kind, id, reason })
+
+    for (const change of input.changes) {
+      const key = keyOf(change.kind, change.id)
+      touched.add(key)
+      const existing = this.records.get(key)
+
+      if (change.op === "delete") {
+        if (!existing) {
+          if (this.records.size >= this.maxRecords) {
+            reject(change.kind, change.id, "limit")
+            continue
+          }
+          this.records.set(key, {
+            kind: change.kind,
+            id: change.id,
+            data: {},
+            fieldTimes: {},
+            minFormat: 1,
+            rev: nextRev,
+            deletedAt: new Date(now).toISOString(),
+          })
+          changed = true
+          continue
+        }
+        if (existing.deletedAt) continue
+        if (input.format < existing.minFormat) {
+          reject(change.kind, change.id, "locked")
+          continue
+        }
+        if (existing.rev > (change.baseRev ?? 0)) {
+          reject(change.kind, change.id, "modified")
+          continue
+        }
+        existing.deletedAt = new Date(now).toISOString()
+        existing.rev = nextRev
+        changed = true
+        continue
+      }
+
+      // A patch.
+      if (!existing) {
+        if (change.baseRev !== undefined) {
+          reject(change.kind, change.id, "gone")
+          continue
+        }
+        if (this.records.size >= this.maxRecords) {
+          reject(change.kind, change.id, "limit")
+          continue
+        }
+      } else {
+        if (input.format < existing.minFormat) {
+          reject(change.kind, change.id, "locked")
+          continue
+        }
+        if (existing.deletedAt && existing.purged && change.baseRev !== undefined) {
+          reject(change.kind, change.id, "gone")
+          continue
+        }
+      }
+
+      const record: StoredRecord = existing
+        ? structuredClone(existing)
+        : { kind: change.kind, id: change.id, data: {}, fieldTimes: {}, minFormat: 1, rev: nextRev }
+      let recordChanged = !existing
+      if (record.deletedAt) {
+        // Brought back, then merged.
+        delete record.deletedAt
+        delete record.purged
+        recordChanged = true
+      }
+      for (const [field, fieldChange] of Object.entries(change.fields)) {
+        const editedAt = Math.min(Date.parse(fieldChange.editedAt), now)
+        const current = record.fieldTimes[field]
+        if (current !== undefined && !(editedAt > Date.parse(current))) continue
+        record.fieldTimes[field] = new Date(editedAt).toISOString()
+        if ("unset" in fieldChange) {
+          delete record.data[field]
+        } else {
+          record.data[field] = structuredClone(fieldChange.value)
+          record.minFormat = Math.max(record.minFormat, fieldChange.minFormat ?? 1)
+        }
+        recordChanged = true
+      }
+      if (configSyncJsonBytes(record.data) > CONFIG_SYNC_RECORD_MAX_BYTES) {
+        reject(change.kind, change.id, "too_large")
+        continue
+      }
+      if (!recordChanged) continue
+      record.rev = nextRev
+      this.records.set(key, record)
+      changed = true
+    }
+
+    if (changed) this.rev = nextRev
+    const records: ConfigSyncRecord[] = []
+    const deleted: ConfigSyncDeletedRecord[] = []
+    for (const key of touched) {
+      const record = this.records.get(key)
+      if (!record) continue
+      if (record.deletedAt) {
+        deleted.push(this.toDeleted(record))
+      } else {
+        records.push(this.toRecord(record))
+      }
+    }
+    const response = {
+      datasetId: this.datasetId,
+      previousRev,
+      rev: this.rev,
+      records,
+      deleted,
+      rejected,
+    }
+    if (this.loseNextPushResponse) {
+      this.loseNextPushResponse = false
+      throw new ConfigSyncRequestError("failed")
+    }
+    return response
+  }
+
+  transport(): ConfigSyncTransport {
+    return {
+      pull: async (input) => this.pull(structuredClone(input)),
+      push: async (input) => this.push(structuredClone(input)),
+    }
+  }
+}

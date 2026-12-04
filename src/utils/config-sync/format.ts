@@ -1,0 +1,522 @@
+import type { Config } from "@/types/config/config"
+import type { ProviderConfig } from "@/types/config/provider"
+import type {
+  SelectionToolbarBuiltInActionState,
+  SelectionToolbarCustomAction,
+  SelectionToolbarCustomActionNotebaseAccount,
+  SelectionToolbarCustomActionNotebaseConnection,
+} from "@/types/config/selection-toolbar"
+import { dequal } from "dequal"
+import { providerConfigItemSchema, providerConfigSchemaList } from "@/types/config/provider"
+import {
+  selectionToolbarBuiltInActionStateSchema,
+  selectionToolbarCustomActionSchema,
+} from "@/types/config/selection-toolbar"
+import {
+  BUILT_IN_ACTION_DEFAULT_SHORTCUTS,
+  BUILT_IN_ACTION_KEYS,
+  isBuiltInActionId,
+} from "@/utils/constants/custom-action"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import { DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/constants/providers"
+import { defaultProviderDescriptions } from "./default-descriptions"
+
+// The sync format, version 1 (`CONFIG_SYNC_FORMAT`). It is defined here, by
+// the extension, and only grows: a kind, a field or a way of writing a value
+// is never changed or taken away, since devices of every older version read
+// what this one writes. How the local config stores a setting can change
+// freely; only the conversion below (local ↔ sync) follows it.
+//
+// A record is one item of a list the user keeps: an AI action, a built-in
+// action, an API provider. It is known by its id and holds top-level fields,
+// which the cloud merges one by one. What stays on this device is never in a
+// record: API keys and request headers, an action's sample data, the account
+// a Notebase connection was made with.
+
+export type SyncJson = null | boolean | number | string | SyncJson[] | { [key: string]: SyncJson }
+
+/** A record's fields as the sync format writes them. A field with no value is left out. */
+export type SyncFields = Record<string, SyncJson>
+
+/** What landing a record needs from this device. */
+export interface LandingContext {
+  /** The signed-in account: a Notebase connection made on another device is made with it here. */
+  account: SelectionToolbarCustomActionNotebaseAccount | null
+  /** API keys and headers of providers sync took away, by provider id (see `ConfigSyncState.keyStash`). */
+  keyStash: Record<string, ProviderKeys>
+}
+
+export interface ProviderKeys {
+  apiKey?: string
+  headers?: Record<string, unknown>
+}
+
+export interface RecordWriteResult {
+  config: Config
+  /** Ids whose fields this build cannot store: they are left as they were. */
+  rejected: string[]
+  /** Keys of the providers this write removed, to keep for when they come back. */
+  removedKeys: Record<string, ProviderKeys>
+  /** Stashed keys this write gave back to providers that came back. */
+  restoredKeys: string[]
+}
+
+export interface RecordKind {
+  readonly kind: string
+  /** Every record of this kind on this device, by id, in the sync format. */
+  read: (config: Config) => Map<string, SyncFields>
+  /** The fields this build knows in a record holding `fields`. Any other field is left alone. */
+  knownFields: (fields: SyncFields) => readonly string[]
+  /**
+   * A record every device starts with: a built-in action, a default provider.
+   * Only what the user changed from the defaults is synced, and it lands on
+   * this build's defaults.
+   */
+  isFixed: (id: string) => boolean
+  /** The records every device starts with. */
+  fixedIds: () => readonly string[]
+  /** For a fixed record: whether `value` (undefined: no value) is a default of this build. */
+  isDefault: (id: string, field: string, value: SyncJson | undefined) => boolean
+  /** For a fixed record: this build's default for the field (undefined: no value). */
+  defaultValue: (id: string, field: string) => SyncJson | undefined
+  /** For a fixed record: all of it as this build starts it. */
+  defaultFields: (id: string) => SyncFields
+  /** Whether the record can leave the config. A built-in action cannot: it goes back to its defaults. */
+  canRemove: (id: string) => boolean
+  /** Writes records into the config: their new fields, or null to remove them. */
+  write: (
+    config: Config,
+    records: ReadonlyMap<string, SyncFields | null>,
+    context: LandingContext,
+  ) => RecordWriteResult
+  /** A name to show for the record, when it has one. */
+  label: (fields: SyncFields) => string | undefined
+}
+
+/** Drops fields with no value and copies the rest, so a record never shares objects with the config. */
+function toSyncFields(source: Record<string, unknown>, fields: readonly string[]): SyncFields {
+  const result: SyncFields = {}
+  for (const field of fields) {
+    const value = source[field]
+    if (value !== undefined) {
+      result[field] = structuredClone(value) as SyncJson
+    }
+  }
+  return result
+}
+
+/* ──────────────────────────────
+  Notebase connection
+  ────────────────────────────── */
+
+// The account a connection was made with stays on the device that made it.
+// Another device makes the same connection with its own signed-in account.
+function connectionToSync(connection: SelectionToolbarCustomActionNotebaseConnection): SyncJson {
+  const { connectedAccount: _account, ...rest } = connection
+  return structuredClone(rest) as SyncJson
+}
+
+function connectionFromSync(
+  value: SyncJson | undefined,
+  existing: SelectionToolbarCustomActionNotebaseConnection | undefined,
+  account: SelectionToolbarCustomActionNotebaseAccount | null,
+): Record<string, unknown> | undefined | null {
+  if (value === undefined) return undefined
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
+  const notebaseId = (value as Record<string, unknown>).notebaseId
+  const connectedAccount =
+    existing && existing.notebaseId === notebaseId ? existing.connectedAccount : account
+  if (!connectedAccount) return null
+  return { ...structuredClone(value), connectedAccount }
+}
+
+/* ──────────────────────────────
+  AI actions
+  ────────────────────────────── */
+
+const AI_ACTION_FIELDS = [
+  "name",
+  "icon",
+  "systemPrompt",
+  "prompt",
+  "outputSchema",
+  "layout",
+  "enabled",
+  "providerId",
+  "notebaseConnection",
+  "shortcut",
+] as const
+
+function aiActionToSync(action: SelectionToolbarCustomAction): SyncFields {
+  const fields = toSyncFields(action, AI_ACTION_FIELDS)
+  if (action.notebaseConnection) {
+    fields.notebaseConnection = connectionToSync(action.notebaseConnection)
+  }
+  return fields
+}
+
+const aiActionKind: RecordKind = {
+  kind: "ai_action",
+  read: (config) =>
+    new Map(
+      config.selectionToolbar.customActions.map((action) => [action.id, aiActionToSync(action)]),
+    ),
+  knownFields: () => AI_ACTION_FIELDS,
+  isFixed: () => false,
+  fixedIds: () => [],
+  isDefault: () => false,
+  defaultValue: () => undefined,
+  defaultFields: () => ({}),
+  canRemove: () => true,
+  label: (fields) => (typeof fields.name === "string" ? fields.name : undefined),
+  write: (config, records, context) => {
+    const rejected: string[] = []
+    const existingById = new Map(
+      config.selectionToolbar.customActions.map((action) => [action.id, action]),
+    )
+    const built = new Map<string, SelectionToolbarCustomAction | null>()
+    for (const [id, fields] of records) {
+      if (fields === null) {
+        built.set(id, null)
+        continue
+      }
+      const existing = existingById.get(id)
+      const connection = connectionFromSync(
+        fields.notebaseConnection,
+        existing?.notebaseConnection,
+        context.account,
+      )
+      const parsed = isBuiltInActionId(id)
+        ? null
+        : selectionToolbarCustomActionSchema.safeParse({
+            ...structuredClone(fields),
+            id,
+            notebaseConnection: connection ?? undefined,
+            // Stays on this device: the preview makes one when there is none.
+            sampleData: existing?.sampleData,
+          })
+      if (connection === null || !parsed?.success) {
+        rejected.push(id)
+        continue
+      }
+      built.set(id, parsed.data)
+    }
+
+    const customActions: SelectionToolbarCustomAction[] = []
+    for (const action of config.selectionToolbar.customActions) {
+      if (!built.has(action.id)) {
+        customActions.push(action)
+        continue
+      }
+      const next = built.get(action.id)
+      if (next) customActions.push(next)
+      built.delete(action.id)
+    }
+    for (const next of built.values()) {
+      if (next) customActions.push(next)
+    }
+
+    return {
+      config: { ...config, selectionToolbar: { ...config.selectionToolbar, customActions } },
+      rejected,
+      removedKeys: {},
+      restoredKeys: [],
+    }
+  },
+}
+
+/* ──────────────────────────────
+  Built-in actions
+  ────────────────────────────── */
+
+const BUILT_IN_ACTION_FIELDS = ["enabled", "providerId", "notebaseConnection", "shortcut"] as const
+
+type BuiltInActionsKey = keyof Config["selectionToolbar"]["builtInActions"]
+
+const BUILT_IN_ACTION_IDS = Object.keys(
+  BUILT_IN_ACTION_KEYS,
+) as (keyof typeof BUILT_IN_ACTION_KEYS)[]
+
+function builtInActionToSync(state: SelectionToolbarBuiltInActionState): SyncFields {
+  const fields = toSyncFields(state, BUILT_IN_ACTION_FIELDS)
+  if (state.notebaseConnection) {
+    fields.notebaseConnection = connectionToSync(state.notebaseConnection)
+  }
+  return fields
+}
+
+const builtInActionKind: RecordKind = {
+  kind: "builtin_action",
+  read: (config) =>
+    new Map(
+      BUILT_IN_ACTION_IDS.map((id) => [
+        id,
+        builtInActionToSync(config.selectionToolbar.builtInActions[BUILT_IN_ACTION_KEYS[id]]),
+      ]),
+    ),
+  knownFields: () => BUILT_IN_ACTION_FIELDS,
+  isFixed: () => true,
+  fixedIds: () => BUILT_IN_ACTION_IDS,
+  isDefault: (id, field, value) => {
+    switch (field) {
+      case "enabled":
+        return value === true
+      case "providerId":
+        return value === DEFAULT_BUILT_IN_AI_PROVIDER_ID
+      case "shortcut":
+        // No key of its own means the action's default key.
+        return (
+          value === undefined ||
+          value === BUILT_IN_ACTION_DEFAULT_SHORTCUTS[id as keyof typeof BUILT_IN_ACTION_KEYS]
+        )
+      default:
+        return value === undefined
+    }
+  },
+  defaultValue: (_id, field) => {
+    switch (field) {
+      case "enabled":
+        return true
+      case "providerId":
+        return DEFAULT_BUILT_IN_AI_PROVIDER_ID
+      default:
+        return undefined
+    }
+  },
+  defaultFields: () => ({ enabled: true, providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID }),
+  canRemove: () => false,
+  label: () => undefined,
+  write: (config, records, context) => {
+    const rejected: string[] = []
+    const builtInActions = { ...config.selectionToolbar.builtInActions }
+    for (const [id, fields] of records) {
+      if (!isBuiltInActionId(id)) {
+        rejected.push(id)
+        continue
+      }
+      const key: BuiltInActionsKey = BUILT_IN_ACTION_KEYS[id]
+      const existing = builtInActions[key]
+      // A built-in action stays: one deleted elsewhere goes back to its defaults.
+      const source = fields ?? builtInActionKind.defaultFields(id)
+      const connection = connectionFromSync(
+        source.notebaseConnection,
+        existing.notebaseConnection,
+        context.account,
+      )
+      const parsed = selectionToolbarBuiltInActionStateSchema.safeParse({
+        ...structuredClone(source),
+        notebaseConnection: connection ?? undefined,
+      })
+      if (connection === null || !parsed.success) {
+        rejected.push(id)
+        continue
+      }
+      builtInActions[key] = parsed.data
+    }
+    return {
+      config: { ...config, selectionToolbar: { ...config.selectionToolbar, builtInActions } },
+      rejected,
+      removedKeys: {},
+      restoredKeys: [],
+    }
+  },
+}
+
+/* ──────────────────────────────
+  API providers
+  ────────────────────────────── */
+
+const PROVIDER_LOCAL_FIELDS = new Set(["id", "apiKey", "headers"])
+const PROVIDER_BASE_FIELDS = ["name", "description", "enabled", "provider"] as const
+
+const PROVIDER_FIELDS_BY_TYPE: ReadonlyMap<string, readonly string[]> = new Map(
+  providerConfigSchemaList.map((schema) => [
+    schema.shape.provider.value as string,
+    Object.keys(schema.shape).filter((field) => !PROVIDER_LOCAL_FIELDS.has(field)),
+  ]),
+)
+
+/**
+ * The default providers every device starts with, by id. Kept as a list of its
+ * own because the format only grows: an id stays here even after it leaves
+ * the defaults of a newer build.
+ */
+const FIXED_PROVIDERS: ReadonlyMap<string, ProviderConfig> = new Map(
+  DEFAULT_PROVIDER_CONFIG_LIST.map((provider) => [provider.id, provider]),
+)
+
+function providerToSync(provider: ProviderConfig): SyncFields {
+  return toSyncFields(
+    provider,
+    Object.keys(provider).filter((field) => !PROVIDER_LOCAL_FIELDS.has(field)),
+  )
+}
+
+const providerKind: RecordKind = {
+  kind: "provider",
+  read: (config) =>
+    new Map(config.providersConfig.map((provider) => [provider.id, providerToSync(provider)])),
+  knownFields: (fields) =>
+    PROVIDER_FIELDS_BY_TYPE.get(fields.provider as string) ?? PROVIDER_BASE_FIELDS,
+  isFixed: (id) => FIXED_PROVIDERS.has(id),
+  fixedIds: () => [...FIXED_PROVIDERS.keys()],
+  isDefault: (id, field, value) => {
+    const defaults = FIXED_PROVIDERS.get(id) as Record<string, unknown> | undefined
+    if (!defaults) return false
+    if (field === "description" && typeof value === "string") {
+      return defaultProviderDescriptions(defaults.provider as string).has(value)
+    }
+    return dequal(value, defaults[field])
+  },
+  defaultValue: (id, field) => {
+    const defaults = FIXED_PROVIDERS.get(id) as Record<string, unknown> | undefined
+    const value = defaults?.[field]
+    return value === undefined ? undefined : (structuredClone(value) as SyncJson)
+  },
+  defaultFields: (id) => {
+    const defaults = FIXED_PROVIDERS.get(id)
+    return defaults ? providerToSync(defaults) : {}
+  },
+  canRemove: () => true,
+  label: (fields) => (typeof fields.name === "string" ? fields.name : undefined),
+  write: (config, records, context) => {
+    const rejected: string[] = []
+    const removedKeys: Record<string, ProviderKeys> = {}
+    const restoredKeys: string[] = []
+    const existingById = new Map(config.providersConfig.map((provider) => [provider.id, provider]))
+    const built = new Map<string, ProviderConfig | null>()
+
+    for (const [id, fields] of records) {
+      const existing = existingById.get(id)
+      if (fields === null) {
+        if (existing) {
+          const keys = providerKeysOf(existing)
+          if (keys) removedKeys[id] = keys
+        }
+        built.set(id, null)
+        continue
+      }
+      // Keys stay on the device: the ones it has, or the ones kept from when
+      // sync took the provider away.
+      const stashed = existing ? undefined : context.keyStash[id]
+      const keys = existing ? providerKeysOf(existing) : stashed
+      const parsed = providerConfigItemSchema.safeParse({
+        ...structuredClone(fields),
+        id,
+        ...(keys?.apiKey !== undefined && { apiKey: keys.apiKey }),
+        ...(keys?.headers !== undefined && { headers: keys.headers }),
+      })
+      if (!parsed.success) {
+        rejected.push(id)
+        continue
+      }
+      if (stashed) restoredKeys.push(id)
+      built.set(id, parsed.data)
+    }
+
+    const providersConfig: ProviderConfig[] = []
+    for (const provider of config.providersConfig) {
+      if (!built.has(provider.id)) {
+        providersConfig.push(provider)
+        continue
+      }
+      const next = built.get(provider.id)
+      if (next) providersConfig.push(next)
+      built.delete(provider.id)
+    }
+    for (const next of built.values()) {
+      if (next) providersConfig.push(next)
+    }
+
+    return { config: { ...config, providersConfig }, rejected, removedKeys, restoredKeys }
+  },
+}
+
+function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
+  const { apiKey, headers } = provider as { apiKey?: string; headers?: Record<string, unknown> }
+  if (apiKey === undefined && headers === undefined) return undefined
+  return {
+    ...(apiKey !== undefined && { apiKey }),
+    ...(headers !== undefined && { headers: structuredClone(headers) }),
+  }
+}
+
+/**
+ * The kinds of record this build syncs. A new kind needs only an entry here:
+ * the engine reads, compares, pushes and lands every kind the same way.
+ */
+export const RECORD_KINDS: readonly RecordKind[] = [aiActionKind, builtInActionKind, providerKind]
+
+export function getRecordKind(kind: string): RecordKind | undefined {
+  return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)
+}
+
+export type RecordKey = string
+
+export function recordKey(kind: string, id: string): RecordKey {
+  return `${kind}/${id}`
+}
+
+export function parseRecordKey(key: RecordKey): { kind: string; id: string } {
+  const slash = key.indexOf("/")
+  return { kind: key.slice(0, slash), id: key.slice(slash + 1) }
+}
+
+/** Every record on this device, in the sync format, by key. */
+export function readLocalRecords(config: Config): Map<RecordKey, SyncFields> {
+  const records = new Map<RecordKey, SyncFields>()
+  for (const recordKind of RECORD_KINDS) {
+    for (const [id, fields] of recordKind.read(config)) {
+      records.set(recordKey(recordKind.kind, id), fields)
+    }
+  }
+  return records
+}
+
+/**
+ * The fields a record has a value of its own for: all of them for a record
+ * the user made, only the ones that differ from the defaults for a fixed one.
+ * This is what the cloud keeps of it.
+ *
+ * In a fixed record, `null` is a field the user left without a value where
+ * the default has one (a default provider's reasoning level taken away, say).
+ * No field of a fixed record holds `null` in the config itself.
+ */
+export function syncedValues(recordKind: RecordKind, id: string, fields: SyncFields): SyncFields {
+  if (!recordKind.isFixed(id)) return fields
+  const values: SyncFields = {}
+  for (const field of recordKind.knownFields(fields)) {
+    const value = fields[field]
+    if (!recordKind.isDefault(id, field, value)) values[field] = value === undefined ? null : value
+  }
+  return values
+}
+
+/**
+ * A fixed record's fields as the config holds them, from what the cloud keeps
+ * of it: each field it has no value for is this device's default, or what the
+ * device has when that is a default too (a description installed in another
+ * language, say).
+ */
+export function fixedRecordFields(
+  recordKind: RecordKind,
+  id: string,
+  values: SyncFields,
+  local: SyncFields | undefined,
+): SyncFields {
+  const fields: SyncFields = {}
+  const start = local ?? recordKind.defaultFields(id)
+  const known = recordKind.knownFields({ ...start, ...values })
+  for (const field of known) {
+    let value: SyncJson | undefined
+    if (Object.hasOwn(values, field)) {
+      value = values[field] === null ? undefined : values[field]
+    } else if (recordKind.isDefault(id, field, start[field])) {
+      value = start[field]
+    } else {
+      value = recordKind.defaultValue(id, field)
+    }
+    if (value !== undefined) fields[field] = value
+  }
+  return fields
+}

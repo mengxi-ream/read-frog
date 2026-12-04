@@ -32,6 +32,8 @@ import type {
   TTSPlaybackStartResponse,
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
+import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
+import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
@@ -258,6 +260,16 @@ interface ProtocolMap {
   difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void
   getDifficultWordsState: () => DifficultWordsTabState
   setDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  // cloud sync of the config. The background does all of it; the popup and the
+  // options page pass the plan they just read, when they have one.
+  configSyncOpened: (data: { plan?: ConfigSyncPlan | null }) => void
+  configSyncNow: (data: { plan?: ConfigSyncPlan | null }) => ConfigSyncRequestOutcome
+  configSyncSetEnabled: (data: { enabled: boolean }) => ConfigSyncRequestOutcome | null
+  configSyncResolveMassDelete: (data: { choice: "delete" | "keep" }) => void
+  configSyncDismissNotice: (data: { notice: "firstSync" | "accountSwitched" }) => void
+  // The recovery page's reset: this browser starts over, as on a fresh
+  // install, and sends nothing to the cloud for it.
+  resetConfigForReinstall: (data: { config: Config }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
   // local log — the background owns it; every other context hands it its

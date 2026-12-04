@@ -1,0 +1,58 @@
+import type { ConfigSyncStorage } from "./engine"
+import type { ConfigSyncState } from "./state"
+import type { Config } from "@/types/config/config"
+import { storage } from "#imports"
+import { configSchema } from "@/types/config/config"
+import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
+import { readStoredConfig, setLocalConfig } from "@/utils/config/storage"
+import { EXTENSION_VERSION } from "@/utils/constants/app"
+import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
+import { CONFIG_SYNC_STATE_STORAGE_KEY } from "./constants"
+import { expectConfigWrite } from "./own-writes"
+import { readConfigSyncState } from "./state"
+
+export { CONFIG_SYNC_LOCKED_ITEM } from "./locked"
+
+export const CONFIG_SYNC_STATE_ITEM = `local:${CONFIG_SYNC_STATE_STORAGE_KEY}` as const
+
+export async function readStoredConfigSyncState(): Promise<ConfigSyncState> {
+  return readConfigSyncState(await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM))
+}
+
+/** Whether this browser ever kept a sync state: only a browser that had Beta on did. */
+export async function hasStoredConfigSyncState(): Promise<boolean> {
+  return (await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM)) !== null
+}
+
+/** Keeps the config in the backups, unless the newest backup is the same. */
+export async function backUpConfig(config: Config): Promise<void> {
+  if (await isSameAsLatestBackup(config, CONFIG_SCHEMA_VERSION)) return
+  await addBackup(config, EXTENSION_VERSION, CONFIG_SCHEMA_VERSION)
+}
+
+/**
+ * Writes a config that is not a change the user made, through the normal
+ * checked write, announced first so the change tracker skips it.
+ */
+export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
+  const parsed = configSchema.parse(config)
+  expectConfigWrite(parsed)
+  await setLocalConfig(parsed)
+}
+
+/** The sync engine's storage in the background: the browser's local storage. */
+export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
+  return {
+    readState: readStoredConfigSyncState,
+    writeState: async (state) => {
+      await storage.setItem(CONFIG_SYNC_STATE_ITEM, state)
+    },
+    readConfig: async () => {
+      const stored = await readStoredConfig()
+      if (!stored) throw new Error("No config is stored")
+      return { config: stored.config, lastModifiedAt: stored.lastModifiedAt ?? 0 }
+    },
+    writeConfig: writeConfigAsOwnWrite,
+    backupConfig: backUpConfig,
+  }
+}

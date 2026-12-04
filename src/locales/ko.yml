@@ -73,6 +73,19 @@ popup:
     joinWechat: WeChat 그룹 참여
     starGithub: Github에서 스타
     rateUs: 리뷰 남기기
+configSync:
+  massDelete:
+    title: "다른 기기에서 동기화된 항목 $1개를 삭제했습니다"
+    description: "이 기기에서도 삭제할까요? 삭제하기 전에 설정 백업을 먼저 저장합니다."
+    delete: "여기서도 삭제"
+    keep: "이 기기에는 유지"
+  accountSwitched: "이 계정의 설정으로 전환했습니다. 이전 설정은 설정 백업에 있습니다."
+  firstSync:
+    title: "클라우드 동기화가 켜졌습니다"
+    description: "AI 작업과 API 제공자가 로그인한 브라우저 사이에서 같게 유지됩니다. API 키는 이 기기에만 남고 업로드되지 않습니다. 설정 페이지의 '클라우드 동기화'에서 끌 수 있습니다."
+  dismiss: "확인"
+  locked: "업데이트 후 사용 가능"
+  lockedDescription: "새 버전의 확장 프로그램에서 만든 항목입니다. 사용하거나 수정하려면 확장 프로그램을 업데이트하세요."
 errorRecovery:
   title: 문제가 발생했습니다
   description: 복구 모드가 활성화되었습니다. 현재 설정을 백업으로 내보낸 뒤 설정을 초기화하고 다시 시도하세요.
@@ -438,6 +451,31 @@ options:
         urlPattern: URL 패턴
     config:
       title: 설정
+      cloudSync:
+        title: "클라우드 동기화"
+        description: "로그인한 브라우저 사이에서 AI 작업과 API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+        signInHint: "로그인하면 사용할 수 있습니다."
+        signIn: "로그인"
+        upgradeTooltip: "클라우드 동기화는 Pro 이상 요금제에서 사용할 수 있습니다"
+        lastSync: "마지막 동기화: $1"
+        never: "아직 동기화하지 않았습니다"
+        syncNow: "지금 동기화"
+        syncing: "동기화 중..."
+        result:
+          synced: "동기화했습니다"
+          failed: "동기화에 실패했습니다. 잠시 후 자동으로 다시 시도합니다."
+          signedOut: "동기화하려면 로그인하세요."
+          subscription: "클라우드 동기화는 Pro 이상 요금제에서 사용할 수 있습니다."
+          rateLimited: "동기화가 너무 잦습니다. 잠시 후 다시 시도합니다."
+          outdated: "이 버전은 더 이상 동기화할 수 없습니다. 확장 프로그램을 업데이트하세요."
+        status:
+          retry: "동기화 오류. 다음 시도: $1"
+          rateLimited: "잠시 멈춤. 다음 동기화: $1"
+          outdated: "이 버전의 확장 프로그램은 더 이상 동기화할 수 없습니다. 업데이트하면 계속 동기화합니다."
+          signedOut: "로그아웃되었습니다. 다시 로그인하면 계속 동기화합니다."
+          limit: "동기화할 수 있는 내용이 한도에 도달해 일부는 동기화되지 않았습니다."
+          tooLarge: "너무 커서 동기화할 수 없는 항목이 있습니다."
+          locked: "항목 $1개는 새 버전의 확장 프로그램이 필요합니다."
       googleDrive:
         title: Google Drive 클라우드 동기화
         description: 원격이 최신이면 다운로드, 로컬이 최신이면 업로드. 용어집은 별도 파일로 오가며, 통째로 덮어쓰지 않고 항목별로 병합됩니다.
@@ -571,6 +609,7 @@ options:
         title: 기본 설정 복원
         description: 모든 설정을 기본값으로 되돌립니다. 용어집은 영향을 받지 않습니다
         dialog:
+          syncNote: "클라우드 동기화가 켜져 있어 이 초기화는 다른 기기에도 동기화됩니다."
           title: 기본 설정 복원
           trigger: 설정 초기화
           confirm: 확인
@@ -733,6 +772,7 @@ options:
       customActionFailedFallback: 사용자 지정 작업 요청에 실패했습니다
       actionUnavailable: 선택한 작업을 사용할 수 없습니다
       actionInvalid: 이 작업의 설정이 서로 맞지 않아 실행할 수 없습니다. 설정 페이지에서 열어 수정하세요.
+      actionNeedsUpdate: "새 버전의 확장 프로그램에서 만든 항목입니다. 사용하거나 수정하려면 확장 프로그램을 업데이트하세요."
       missingSelection: 선택된 텍스트가 없습니다
       providerDisabled: 선택한 제공업체가 비활성화되었습니다
       providerUnavailable: 선택한 제공업체를 사용할 수 없습니다

@@ -1,14 +1,17 @@
+import type { Config } from "@/types/config/config"
 import type {
   ConfigMeta,
   ConfigValueAndMeta,
   LastSyncedConfigMeta,
   LastSyncedConfigValueAndMeta,
 } from "@/types/config/meta"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { isConfigSyncActive } from "@/utils/config-sync/drive"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
+import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { getGoogleUserInfo, GoogleAccountChangedError, getValidAccessToken } from "../auth"
 import { getRemoteConfigAndMetaWithUserEmail, setRemoteConfigAndMeta } from "../storage"
 import { syncConfig, syncMergedConfig } from "../sync"
@@ -27,6 +30,12 @@ vi.mock("@/utils/config/sync", () => ({
 vi.mock("../storage", () => ({
   getRemoteConfigAndMetaWithUserEmail: vi.fn<(...args: any[]) => any>(),
   setRemoteConfigAndMeta: vi.fn<(...args: any[]) => any>(),
+}))
+
+// Cloud sync is off unless a test turns it on; what it keeps local stays real.
+vi.mock("@/utils/config-sync/drive", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/config-sync/drive")>()),
+  isConfigSyncActive: vi.fn<(...args: any[]) => Promise<boolean>>(async () => false),
 }))
 
 // `GoogleAccountChangedError` stays real — the tests assert on the class.
@@ -506,5 +515,193 @@ describe("syncMergedConfig — bound to the account the sync was started for", (
       expect.anything(),
       expect.objectContaining({ email: "a@test.com" }),
     )
+  })
+})
+
+describe("syncConfig — where cloud sync is on in this browser", () => {
+  // Cloud sync keeps the AI actions and the providers in step by itself. A
+  // Drive file, often older, must not put its versions of them back here,
+  // where they would look like changes the user just made and go up to the
+  // cloud. Drive still brings every other setting, and the API keys.
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(isConfigSyncActive).mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
+  })
+
+  const OPENAI_ID = DEFAULT_PROVIDER_CONFIG.openai.id
+
+  function configWith(edit: (config: Config) => void): Config {
+    // A deep copy: the fresh defaults share their nested objects.
+    const config = structuredClone(buildFreshDefaultConfig())
+    edit(config)
+    return config
+  }
+
+  function openai(config: Config) {
+    return config.providersConfig.find((provider) => provider.id === OPENAI_ID) as Record<
+      string,
+      unknown
+    >
+  }
+
+  function setOpenai(config: Config, fields: Record<string, unknown>) {
+    Object.assign(openai(config), fields)
+  }
+
+  function sameAccount(lastModifiedAt: number) {
+    return createLastSyncedConfigValueAndMeta(createTestConfig(), {
+      email: "a@test.com",
+      lastModifiedAt,
+    })
+  }
+
+  // Here: the user's own action and provider name, which cloud sync brought.
+  const local = configWith((config) => {
+    config.sideContent.width = 400
+    config.selectionToolbar.builtInActions.dictionary.enabled = false
+    setOpenai(config, { name: "My OpenAI", apiKey: "local-key" })
+  })
+  // In Drive: an older copy of them, another width, and a new key.
+  const remote = configWith((config) => {
+    config.sideContent.width = 600
+    setOpenai(config, { name: "OpenAI", apiKey: "drive-key", headers: { "X-Org": "drive" } })
+  })
+
+  it("a download keeps what cloud sync keeps in step, and takes the rest and the keys", async () => {
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: local,
+      meta: { schemaVersion: 1, lastModifiedAt: 1000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000))
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta: { schemaVersion: 1, lastModifiedAt: 2000 } },
+      email: "a@test.com",
+    })
+
+    const result = await syncConfig()
+
+    expect(result).toEqual({ status: "success", action: "downloaded" })
+    const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+    expect(written.sideContent.width).toBe(600)
+    expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+    expect(openai(written)).toMatchObject({
+      name: "My OpenAI",
+      apiKey: "drive-key",
+      headers: { "X-Org": "drive" },
+    })
+  })
+
+  it("a first download into this browser keeps them too", async () => {
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: local,
+      meta: { schemaVersion: 1, lastModifiedAt: 1000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta: { schemaVersion: 1, lastModifiedAt: 2000 } },
+      email: "a@test.com",
+    })
+
+    await syncConfig()
+
+    const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+    expect(openai(written)).toMatchObject({ name: "My OpenAI", apiKey: "drive-key" })
+    expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+  })
+
+  it("changes on both sides that differ only in those parts are no conflict", async () => {
+    const remoteSameElsewhere = configWith((config) => {
+      config.sideContent.width = 400
+      setOpenai(config, { name: "OpenAI", apiKey: "local-key" })
+    })
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: local,
+      meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000))
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: {
+        value: remoteSameElsewhere,
+        meta: { schemaVersion: 1, lastModifiedAt: 2500 },
+      },
+      email: "a@test.com",
+    })
+
+    const result = await syncConfig()
+
+    expect(result).toEqual({ status: "success", action: "same-changes" })
+  })
+
+  it("the conflict dialog does not list them", async () => {
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: local,
+      meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue({
+      value: buildFreshDefaultConfig(),
+      meta: { schemaVersion: 1, lastModifiedAt: 1000, lastSyncedAt: 1000, email: "a@test.com" },
+    })
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta: { schemaVersion: 1, lastModifiedAt: 2500 } },
+      email: "a@test.com",
+    })
+
+    const result = await syncConfig()
+
+    expect(result.status).toBe("unresolved")
+    const { base, remote: shown } = (result as Extract<typeof result, { status: "unresolved" }>)
+      .data
+    for (const config of [base, shown]) {
+      expect(config.selectionToolbar.builtInActions).toEqual(local.selectionToolbar.builtInActions)
+      expect(openai(config).name).toBe("My OpenAI")
+    }
+    expect(shown.sideContent.width).toBe(600)
+    expect(openai(shown).apiKey).toBe("drive-key")
+  })
+
+  it("a conflict resolved later keeps what cloud sync brought in meanwhile", async () => {
+    vi.mocked(getValidAccessToken).mockResolvedValue("token")
+    vi.mocked(getGoogleUserInfo).mockResolvedValue({
+      id: "1",
+      email: "a@test.com",
+      verified_email: true,
+    })
+    // Cloud sync changed the provider while the dialog was open.
+    const now = configWith((config) => setOpenai(config, { name: "Renamed elsewhere" }))
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: now,
+      meta: { schemaVersion: 1, lastModifiedAt: 3000 },
+    })
+    const merged = configWith((config) => {
+      config.sideContent.width = 600
+      setOpenai(config, { name: "My OpenAI", apiKey: "chosen-key" })
+    })
+
+    await syncMergedConfig(merged, "a@test.com")
+
+    const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+    expect(written.sideContent.width).toBe(600)
+    expect(openai(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "chosen-key" })
+  })
+
+  it("is off, and Drive brings everything, while cloud sync is not on", async () => {
+    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: local,
+      meta: { schemaVersion: 1, lastModifiedAt: 1000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000))
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta: { schemaVersion: 1, lastModifiedAt: 2000 } },
+      email: "a@test.com",
+    })
+
+    await syncConfig()
+
+    expect(setLocalConfigAndMeta).toHaveBeenCalledWith(remote, expect.any(Object))
   })
 })

@@ -2,6 +2,7 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { isAPIProviderConfig } from "@/types/config/provider"
+import { expectConfigWrite } from "@/utils/config-sync/own-writes"
 import { initI18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import {
@@ -125,6 +126,8 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     configMeta?.schemaVersion !== currentVersion || configMeta?.lastModifiedAt === undefined
 
   if (didConfigChange) {
+    // Not a change the user made: cloud sync must not send it as one.
+    expectConfigWrite(config)
     await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, config)
   }
 

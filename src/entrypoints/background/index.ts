@@ -19,6 +19,7 @@ import { initializeActionIcons, registerActionIconListeners } from "./browser-ac
 import { claimBuiltInAiAutoPrompt } from "./built-in-ai-auto-prompt"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
+import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
 import { initializeContextMenu, registerContextMenuListeners } from "./context-menu"
 import {
   cleanupAllAiSegmentationCache,
@@ -89,6 +90,8 @@ export default defineBackground({
       if (details.reason === "update") {
         log.info("Extension updated, clearing blog cache")
         await SessionCacheGroupRegistry.removeCacheGroup("blog-fetch")
+        // A new version may read what an older one could not: one cloud sync.
+        syncConfigAfterUpdate()
       }
     })
 
@@ -164,6 +167,8 @@ export default defineBackground({
     // Register context menu listeners synchronously
     // This ensures listeners are registered before Chrome completes initialization
     registerContextMenuListeners(() => backgroundReady)
+    // Synchronously too; it syncs nothing before the config is initialized.
+    setupConfigSync(() => backgroundReady)
 
     proxyFetch()
     setupHostedAiStatusHandler()

@@ -6,7 +6,6 @@ import type {
   VocabLangVersion,
   VocabSeen,
 } from "@read-frog/api-contract"
-import type { Browser } from "#imports"
 import type {
   DifficultWordSeen,
   DifficultWordsAccess,
@@ -21,8 +20,7 @@ import {
 } from "@read-frog/api-contract"
 import { GATED_FEATURES } from "@read-frog/definitions"
 import { browser, storage } from "#imports"
-import { env } from "@/env"
-import { digest, readSessionCookies } from "@/utils/auth/safari-session"
+import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
@@ -534,42 +532,6 @@ async function readCachedAccess(): Promise<DifficultWordsAccess | null> {
   }
 }
 
-/**
- * The session cookies a request to the API would carry. Without host access to
- * the API they can't be read, and the request wouldn't carry them either.
- *
- * Any session cookie counts, whatever its prefix: the API names it
- * `<prefix>.session_token`, and staging and preview APIs set their own prefix
- * in place of the default `better-auth`. A cookie of something else that
- * happens to match only means the server is asked.
- *
- * `null` when there is no telling: the cookies can't be read (Firefox with
- * first-party isolation wants a `firstPartyDomain`). Safari sends the session
- * cookies it can read itself, so they are the answer there; it reads none
- * without access to the site, since reading them would ask the user for it.
- */
-async function readApiSessionCookies(): Promise<Browser.cookies.Cookie[] | null> {
-  if (import.meta.env.BROWSER === "safari") return await readSessionCookies()
-  try {
-    const cookies = await browser.cookies.getAll({ url: env.WXT_API_URL })
-    return cookies.filter((cookie) => cookie.name.endsWith(".session_token"))
-  } catch (error) {
-    log.warn("Could not read the session cookie", { error })
-    return null
-  }
-}
-
-/**
- * Whether a request to the API could go out signed in. Without a session
- * cookie for it, the server could only answer that the reader is signed out,
- * so that is the answer, with no request: most readers who ask are signed out.
- * `true` when the cookies can't be read.
- */
-async function mayBeSignedIn(): Promise<boolean> {
-  const cookies = await readApiSessionCookies()
-  return cookies === null || cookies.length > 0
-}
-
 let lookingAtAccount: Promise<void> = Promise.resolve()
 
 /** Runs `look` once the looks at the account before it are done. Never rejects. */
@@ -578,18 +540,6 @@ function lookAtAccount(look: () => Promise<void>): Promise<void> {
     .then(look)
     .catch((error) => log.error("Failed to look at the account", { error }))
   return lookingAtAccount
-}
-
-/** The session the API sees, as a digest of its cookies; `null` when they can't be read. */
-async function readSession(): Promise<string | null> {
-  const cookies = await readApiSessionCookies()
-  if (cookies === null) return null
-  return await digest(
-    cookies
-      .map((cookie) => cookie.value)
-      .sort()
-      .join("\n"),
-  )
 }
 
 /**
@@ -604,7 +554,7 @@ async function readSession(): Promise<string | null> {
  */
 export function noteDifficultWordsAccount(): Promise<void> {
   return lookAtAccount(async () => {
-    const session = await readSession()
+    const session = await readApiSession()
     if (session === null) {
       await resetDifficultWordsAccount()
       return
@@ -624,7 +574,7 @@ export function noteDifficultWordsAccount(): Promise<void> {
 function keepFirstSession(): Promise<void> {
   return lookAtAccount(async () => {
     if ((await storage.getItem<string>(ACCOUNT_KEY)) !== null) return
-    const session = await readSession()
+    const session = await readApiSession()
     if (session !== null) await storage.setItem(ACCOUNT_KEY, session)
   })
 }

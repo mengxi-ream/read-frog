@@ -19,6 +19,7 @@ import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import {
@@ -57,6 +58,7 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const setConfig = useSetAtom(writeConfigAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   const trackedFailureKeyRef = useRef<string | null>(null)
   const open = request !== null
   const actionId = request?.actionId ?? null
@@ -90,15 +92,16 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   )
 
   const webPageContext = useCustomActionWebPageContext(open, request?.sessionKey ?? 0)
+  const needsUpdate = !!action && isLockedAction(lockedRecords, action.id)
   const { executionContext, error: precheckError } = useMemo(
     () =>
       buildCustomActionExecutionPlan(
-        { language, action, provider },
+        { language, action, provider, needsUpdate },
         cleanSelection,
         request?.contextText ?? "",
         webPageContext,
       ),
-    [action, cleanSelection, language, provider, request?.contextText, webPageContext],
+    [action, cleanSelection, language, provider, needsUpdate, request?.contextText, webPageContext],
   )
   const execution = useCustomActionExecution({
     bodyRef,

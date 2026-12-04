@@ -1,0 +1,20 @@
+import { Badge } from "@/components/ui/base-ui/badge"
+import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
+
+/**
+ * "Available after update": a record a newer version made or changed on
+ * another device. It can be neither run nor edited here until an update.
+ */
+export function ConfigSyncLockedBadge({ className }: { className?: string }) {
+  return (
+    <Badge
+      variant="secondary"
+      size="sm"
+      className={cn("absolute -top-2 right-2", className)}
+      title={i18n.t("configSync.lockedDescription")}
+    >
+      {i18n.t("configSync.locked")}
+    </Badge>
+  )
+}

@@ -11,6 +11,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router"
 import { SponsorBadge } from "@/components/badges/sponsor-badge"
+import { ConfigSyncLockedBadge } from "@/components/config-sync/locked-badge"
 import { ModelIcon } from "@/components/llm-providers/model-icon"
 import { ModelUnavailableIcon } from "@/components/llm-providers/model-unavailable-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
@@ -26,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui
 import { isAPIProvider, isAPIProviderConfig } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
+import { configSyncLockedAtom, isLockedProvider } from "@/utils/config-sync/locked"
 import { getAPIProvidersConfig, getProviderConfigById } from "@/utils/config/helpers"
 import {
   FEATURE_KEYS,
@@ -138,8 +140,12 @@ function useRequestedProvider() {
 
 export function ProvidersConfig() {
   const selectedProviderId = useAtomValue(selectedProviderIdAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   useRequestedProvider()
-  const editor = isBuiltInAiProviderId(selectedProviderId) ? (
+  // Made or changed by a newer version on another device: not editable here.
+  const editor = isLockedProvider(lockedRecords, selectedProviderId) ? (
+    <EntityEditor.Empty>{i18n.t("configSync.lockedDescription")}</EntityEditor.Empty>
+  ) : isBuiltInAiProviderId(selectedProviderId) ? (
     <BuiltInProviderPanel key={selectedProviderId} providerId={selectedProviderId} />
   ) : (
     <ProviderConfigForm key={selectedProviderId} />
@@ -302,6 +308,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
   const assignments = useProviderAssignments(id)
   const sponsor = API_PROVIDER_ITEMS[provider].sponsor
   const switchRef = useRef<HTMLButtonElement>(null)
+  const locked = isLockedProvider(useAtomValue(configSyncLockedAtom), id)
 
   const handleProviderEnabledChange = (checked: boolean) => {
     if (!checked && enabled && assignments.length > 0) {
@@ -339,7 +346,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
               className="absolute -top-2 left-2 text-[10px]"
             />
           )}
-          <FeatureCountBadge assignments={assignments} />
+          {locked ? <ConfigSyncLockedBadge /> : <FeatureCountBadge assignments={assignments} />}
         </>
       </EntityListItem.Badges>
       <EntityListItem.Content>
@@ -352,6 +359,7 @@ function ProviderCard({ providerConfig }: { providerConfig: APIProviderConfig })
         <EntityListItem.Toggle
           ref={switchRef}
           aria-label={name}
+          disabled={locked}
           checked={enabled}
           onCheckedChange={handleProviderEnabledChange}
         />

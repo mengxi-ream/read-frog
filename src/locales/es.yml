@@ -73,6 +73,19 @@ popup:
     joinWechat: Unirse al grupo de WeChat
     starGithub: Marcar con estrella en GitHub
     rateUs: Calificarnos
+configSync:
+  massDelete:
+    title: "Otro dispositivo eliminó $1 elementos sincronizados"
+    description: "¿Eliminarlos también en este dispositivo? Antes se guarda una copia de seguridad de tu configuración."
+    delete: "Eliminar aquí también"
+    keep: "Conservarlos en este dispositivo"
+  accountSwitched: "Se cambió a la configuración de esta cuenta. Tu configuración anterior está en las copias de seguridad."
+  firstSync:
+    title: "La sincronización en la nube está activada"
+    description: "Las acciones de IA y los proveedores de API se mantienen iguales en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben. Puedes desactivarla en Sincronización en la nube, en la configuración."
+  dismiss: "Entendido"
+  locked: "Disponible tras actualizar"
+  lockedDescription: "Creado con una versión más reciente de la extensión. Actualízala para usarlo o editarlo."
 errorRecovery:
   title: Algo salió mal
   description: El modo de recuperación está activo. Puedes exportar tu configuración actual como copia de seguridad y luego restablecer la configuración e intentarlo de nuevo.
@@ -439,6 +452,31 @@ options:
         urlPattern: Patrón de URL
     config:
       title: Configuración
+      cloudSync:
+        title: "Sincronización en la nube"
+        description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+        signInHint: "Disponible al iniciar sesión."
+        signIn: "Iniciar sesión"
+        upgradeTooltip: "La sincronización en la nube viene con Pro o superior"
+        lastSync: "Última sincronización: $1"
+        never: "Aún no se ha sincronizado"
+        syncNow: "Sincronizar ahora"
+        syncing: "Sincronizando..."
+        result:
+          synced: "Sincronizado"
+          failed: "La sincronización falló. Se volverá a intentar sola."
+          signedOut: "Inicia sesión para sincronizar."
+          subscription: "La sincronización en la nube viene con Pro o superior."
+          rateLimited: "Demasiadas sincronizaciones. Se volverá a intentar un poco más tarde."
+          outdated: "Esta versión ya no puede sincronizar. Actualiza la extensión."
+        status:
+          retry: "La sincronización falló. Próximo intento: $1"
+          rateLimited: "En pausa por ahora. Próxima sincronización: $1"
+          outdated: "Esta versión de la extensión ya no puede sincronizar. Actualízala para seguir sincronizando."
+          signedOut: "Sesión cerrada. Vuelve a iniciar sesión para seguir sincronizando."
+          limit: "El contenido sincronizado llegó a su límite, así que parte no se sincronizó."
+          tooLarge: "Algunos elementos son demasiado grandes para sincronizarse."
+          locked: "$1 elementos necesitan una versión más reciente de la extensión."
       googleDrive:
         title: Sincronización cloud con Google Drive
         description: Descarga la configuración cuando la remota es más reciente, sube la configuración cuando la local es más reciente. Tus glosarios viajan en un archivo propio y se fusionan término a término en vez de reemplazarse.
@@ -572,6 +610,7 @@ options:
         title: Restablecer configuración
         description: Restablecer toda la configuración a sus valores por defecto. Tus glosarios no se ven afectados.
         dialog:
+          syncNote: "La sincronización en la nube está activada, así que este restablecimiento también llega a tus otros dispositivos."
           title: Restablecer configuración
           trigger: Restablecer configuración
           confirm: Confirmar
@@ -734,6 +773,7 @@ options:
       customActionFailedFallback: Falló la solicitud de acción personalizada
       actionUnavailable: La acción seleccionada no está disponible
       actionInvalid: La configuración de esta acción tiene un conflicto y no puede ejecutarse. Ábrela en la página de opciones para corregirla.
+      actionNeedsUpdate: "Creado con una versión más reciente de la extensión. Actualízala para usarlo o editarlo."
       missingSelection: No hay texto seleccionado disponible
       providerDisabled: El proveedor seleccionado está desactivado
       providerUnavailable: El proveedor seleccionado no está disponible

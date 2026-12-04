@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useMemo, useState } from "react"
 import { useLocation } from "react-router"
+import { ConfigSyncLockedBadge } from "@/components/config-sync/locked-badge"
 import { requestEditorNavigationAtom } from "@/components/form/autosave-navigation"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { SortableList } from "@/components/sortable-list"
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/base-ui/button"
 import { Dialog, DialogTrigger } from "@/components/ui/base-ui/dialog"
 import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import {
   BUILT_IN_DICTIONARY_ACTION_ID,
   BUILT_IN_IMPROVE_WRITING_ACTION_ID,
@@ -150,6 +152,7 @@ export function CustomActionCardList() {
 function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction }) {
   const setSelectionToolbarConfig = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const [selectedCustomActionId, setSelectedCustomActionId] = useAtom(selectedCustomActionIdAtom)
+  const locked = isLockedAction(useAtomValue(configSyncLockedAtom), action.id)
 
   return (
     <EntityListItem.Root
@@ -168,6 +171,7 @@ function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction })
         {action.id === BUILT_IN_IMPROVE_WRITING_ACTION_ID && (
           <RecentChangeBadge kind="new" date="2026-09-27" />
         )}
+        {locked && <ConfigSyncLockedBadge />}
       </EntityListItem.Badges>
       <EntityListItem.Content>
         <EntityListItem.Identity>
@@ -176,6 +180,7 @@ function BuiltInActionCard({ action }: { action: SelectionToolbarCustomAction })
         </EntityListItem.Identity>
         <EntityListItem.Toggle
           aria-label={action.name}
+          disabled={locked}
           checked={action.enabled !== false}
           onCheckedChange={(enabled) => {
             void setSelectionToolbarConfig((current) =>
@@ -208,6 +213,7 @@ function ActionNeedsFixBadge({ action }: { action: SelectionToolbarCustomAction 
 function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) {
   const setSelectionToolbarConfig = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const [selectedCustomActionId, setSelectedCustomActionId] = useAtom(selectedCustomActionIdAtom)
+  const locked = isLockedAction(useAtomValue(configSyncLockedAtom), action.id)
 
   return (
     <EntityListItem.Root
@@ -216,7 +222,7 @@ function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) 
       onClick={() => setSelectedCustomActionId(action.id)}
     >
       <EntityListItem.Badges>
-        <ActionNeedsFixBadge action={action} />
+        {locked ? <ConfigSyncLockedBadge /> : <ActionNeedsFixBadge action={action} />}
       </EntityListItem.Badges>
       <EntityListItem.Content>
         <EntityListItem.Identity>
@@ -227,6 +233,7 @@ function CustomActionCard({ action }: { action: SelectionToolbarCustomAction }) 
         </EntityListItem.Identity>
         <EntityListItem.Toggle
           aria-label={action.name}
+          disabled={locked}
           checked={action.enabled !== false}
           onCheckedChange={(enabled) => {
             void setSelectionToolbarConfig((current) =>

@@ -17,6 +17,8 @@ export interface SelectionToolbarCustomActionRequestSlice {
   language: Config["language"]
   action: SelectionToolbarCustomAction | null
   provider: CustomActionProviderRef | null
+  /** Made or changed by a newer version on another device: it cannot run here until an update. */
+  needsUpdate?: boolean
 }
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { useEffect, useRef, useState } from "react"
@@ -154,6 +156,13 @@ export function buildCustomActionExecutionPlan(
   if (!action) {
     return {
       error: createSelectionToolbarPrecheckError("customAction", "actionUnavailable"),
+      executionContext: null,
+    }
+  }
+
+  if (customActionRequest.needsUpdate) {
+    return {
+      error: createSelectionToolbarPrecheckError("customAction", "actionNeedsUpdate"),
       executionContext: null,
     }
   }

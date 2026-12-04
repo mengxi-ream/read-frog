@@ -11,6 +11,7 @@ const {
   getCachedMock,
   clearDifficultWordsAccessCacheMock,
   noteDifficultWordsAccountMock,
+  noteConfigSyncSessionChangeMock,
   fetchWithSessionTokenMock,
   onSessionCookiesChangeMock,
 } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const {
   getCachedMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   clearDifficultWordsAccessCacheMock: vi.fn<() => Promise<void>>(async () => {}),
   noteDifficultWordsAccountMock: vi.fn<() => Promise<void>>(async () => {}),
+  noteConfigSyncSessionChangeMock: vi.fn<() => void>(),
   fetchWithSessionTokenMock: vi.fn<typeof fetch>(async () => new Response("from the API")),
   onSessionCookiesChangeMock: vi.fn<(listener: () => void) => void>(),
 }))
@@ -33,6 +35,10 @@ vi.mock("@/utils/auth/safari-session", () => ({
 vi.mock("../difficult-words", () => ({
   clearDifficultWordsAccessCache: clearDifficultWordsAccessCacheMock,
   noteDifficultWordsAccount: noteDifficultWordsAccountMock,
+}))
+
+vi.mock("../config-sync", () => ({
+  noteConfigSyncSessionChange: noteConfigSyncSessionChangeMock,
 }))
 
 vi.mock("../hosted-ai-status", () => ({
@@ -89,6 +95,8 @@ describe("proxyFetch auth cookie listener", () => {
     expect(clearAuthCacheMock).toHaveBeenCalledOnce()
     // Which resets them only if the session is another one.
     expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
+    // And cloud sync syncs at once if it is.
+    expect(noteConfigSyncSessionChangeMock).toHaveBeenCalledOnce()
   })
 
   // Safari calls the listener with no argument at all.
@@ -138,6 +146,7 @@ describe("proxyFetch in Safari", () => {
       expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce()
       expect(clearDifficultWordsAccessCacheMock).toHaveBeenCalledOnce()
       expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
+      expect(noteConfigSyncSessionChangeMock).toHaveBeenCalledOnce()
     })
   })
 
