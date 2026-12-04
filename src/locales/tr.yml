@@ -128,8 +128,6 @@ options:
         description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
   tools:
     translationHub: Çeviri Merkezi
-  product:
-    roadmap: Yol Haritası
   helpAndCommunity:
     title: Yardım ve topluluk
     pageDescription: Read Frog'u nasıl kullanacağınızı öğrenin, ekipten yardım alın ya da toplulukta diğer kullanıcılara katılın.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: Özellik önerisi
       description: Bir fikir önerin ve ekibin sırada ne geliştireceğini oylayın
+    roadmap:
+      title: Yol Haritası
+      description: Ekibin şu an neler geliştirdiğini ve sırada ne olduğunu görün
     bugReport:
       title: Hata bildir
       description: Destek talebi açın ve çözülene kadar takip edin

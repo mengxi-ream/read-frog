@@ -128,8 +128,6 @@ options:
         description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
   tools:
     translationHub: 翻譯中心
-  product:
-    roadmap: 產品路線圖
   helpAndCommunity:
     title: 說明與社群
     pageDescription: 了解怎麼使用陪讀蛙、向團隊尋求協助，或加入社群和其他使用者交流。
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: 功能建議
       description: 提出想法，並為團隊接下來要做的功能投票
+    roadmap:
+      title: 產品路線圖
+      description: 看看團隊正在做什麼、接下來要做什麼
     bugReport:
       title: 回報問題
       description: 建立支援工單，並追蹤到問題解決為止

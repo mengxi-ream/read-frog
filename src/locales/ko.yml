@@ -128,8 +128,6 @@ options:
         description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
   tools:
     translationHub: 번역 허브
-  product:
-    roadmap: 로드맵
   helpAndCommunity:
     title: 도움말 및 커뮤니티
     pageDescription: Read Frog 사용법을 익히고, 팀에 도움을 요청하거나, 커뮤니티에서 다른 사용자와 교류하세요.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: 기능 제안
       description: 아이디어를 제안하고 다음에 개발할 기능에 투표하세요
+    roadmap:
+      title: 로드맵
+      description: 팀이 지금 만들고 있는 기능과 다음 계획을 확인하세요
     bugReport:
       title: 버그 신고
       description: 지원 티켓을 열고 해결될 때까지 진행 상황을 확인하세요

@@ -128,8 +128,6 @@ options:
         description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
   tools:
     translationHub: Centro de traducción
-  product:
-    roadmap: Hoja de ruta
   helpAndCommunity:
     title: Ayuda y comunidad
     pageDescription: Aprende a usar Read Frog, pide ayuda al equipo o únete a otros usuarios en la comunidad.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: Sugerir una función
       description: Propón una idea y vota lo que el equipo construirá a continuación
+    roadmap:
+      title: Hoja de ruta
+      description: Mira en qué trabaja el equipo ahora y qué viene después
     bugReport:
       title: Informar de un fallo
       description: Abre un ticket de soporte y síguelo hasta que se resuelva

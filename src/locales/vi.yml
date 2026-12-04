@@ -128,8 +128,6 @@ options:
         description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
   tools:
     translationHub: Trung tâm Dịch thuật
-  product:
-    roadmap: Lộ trình
   helpAndCommunity:
     title: Trợ giúp và cộng đồng
     pageDescription: Tìm hiểu cách dùng Read Frog, nhờ nhóm hỗ trợ, hoặc tham gia cộng đồng cùng những người dùng khác.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: Đề xuất tính năng
       description: Đề xuất ý tưởng và bình chọn cho tính năng nhóm sẽ làm tiếp theo
+    roadmap:
+      title: Lộ trình
+      description: Xem nhóm đang làm gì và sắp làm gì tiếp theo
     bugReport:
       title: Báo lỗi
       description: Mở phiếu hỗ trợ và theo dõi cho đến khi được khắc phục

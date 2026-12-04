@@ -128,8 +128,6 @@ options:
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   tools:
     translationHub: 翻訳ハブ
-  product:
-    roadmap: ロードマップ
   helpAndCommunity:
     title: ヘルプとコミュニティ
     pageDescription: Read Frog の使い方を学び、チームに相談したり、コミュニティで他のユーザーと交流したりできます。
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: 機能リクエスト
       description: アイデアを提案し、次に開発する機能に投票できます
+    roadmap:
+      title: ロードマップ
+      description: チームがいま取り組んでいることと、次に予定していることを確認できます
     bugReport:
       title: 不具合を報告
       description: サポートチケットを作成し、解決までの状況を追えます

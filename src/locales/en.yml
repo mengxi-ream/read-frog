@@ -128,8 +128,6 @@ options:
         description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
   tools:
     translationHub: Translation Hub
-  product:
-    roadmap: Roadmap
   helpAndCommunity:
     title: Help & Community
     pageDescription: Learn how to use Read Frog, get help from the team, or join other users in the community.
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: Feature request
       description: Suggest an idea and vote on what the team builds next
+    roadmap:
+      title: Roadmap
+      description: See what the team is building now and what comes next
     bugReport:
       title: Report a bug
       description: Open a support ticket and follow it until it is fixed
