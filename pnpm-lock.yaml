@@ -320,7 +320,7 @@ importers:
         version: 0.26.0
       '@read-frog/layout-engine':
         specifier: 0.9.0
-        version: 0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
+        version: 0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
       '@remixicon/react':
         specifier: ^4.9.0
         version: 4.9.0(react@19.3.1)
@@ -424,8 +424,8 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
       liquidjs:
-        specifier: ~10.30.1
-        version: 10.30.1
+        specifier: ~10.31.0
+        version: 10.31.0
       lucide-react:
         specifier: ^1.87.0
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
@@ -4542,8 +4542,8 @@ packages:
     engines: {node: '>=22.22.1'}
     hasBin: true
 
-  liquidjs@10.30.1:
-    resolution: {integrity: sha512-P1Iz14WUHZdfbOYwHOIhtl/iAWIOYk1ks5l9rPZlDM6vZo+6BLeYIuWHAPkIz+U8Mm8HKZKITIrjX7DQJO2fqA==}
+  liquidjs@10.31.0:
+    resolution: {integrity: sha512-6yfvjC3XjxwKDeT/nrHXNlz2bO62RM+bHtbadf4f3o1nGkCQbBfWKh8rg1WIPfc59Te4BJOpY337GvmfaizeHA==}
     engines: {node: '>=16'}
     hasBin: true
 
@@ -7911,9 +7911,9 @@ snapshots:
       temporal-polyfill: 1.0.9
       zod: 4.6.7
 
-  '@read-frog/layout-engine@0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)':
+  '@read-frog/layout-engine@0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)':
     dependencies:
-      liquidjs: 10.30.1
+      liquidjs: 10.31.0
     optionalDependencies:
       '@codemirror/lang-liquid': 6.3.4
       '@codemirror/lint': 6.9.8
@@ -10004,7 +10004,7 @@ snapshots:
     optionalDependencies:
       yaml: 2.9.1
 
-  liquidjs@10.30.1:
+  liquidjs@10.31.0:
     dependencies:
       commander: 10.0.1
 
