@@ -45,6 +45,9 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 // The answers say the latest version of the reader's threshold in each
 // language they touched. A newer one goes to every tab, for the pages to
 // judge again what it makes stale.
+//
+// The reader's answers to spot-checks, the words a page asks them about, are
+// records like the rest, and go the same way.
 
 const log = createLogger("background/difficult-words")
 
@@ -694,7 +697,7 @@ export function setupDifficultWordsHandlers() {
   })
 
   onMessage("judgeDifficultWords", async (message) => {
-    const { own, blocks, events: newEvents } = message.data
+    const { own, blocks, events: newEvents, ask } = message.data
     if (newEvents?.length) {
       await outbox.add(newEvents)
       await outbox.afterTargets(newEvents)
@@ -707,6 +710,7 @@ export function setupDifficultWordsHandlers() {
         ...(events.length > 0 ? { events } : {}),
         ...(seen.length > 0 ? { seen } : {}),
         blocks,
+        ...(ask ? { ask: true } : {}),
       })
       outbox.settle(events, { acked: output.acked })
       outbox.settleSeen(true)
