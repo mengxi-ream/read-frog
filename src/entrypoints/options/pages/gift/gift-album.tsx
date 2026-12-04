@@ -58,7 +58,16 @@ function Postmark({ date }: { date: Date }) {
       <g transform="rotate(-10 49 14)">
         <circle cx="49" cy="14" r="11.5" />
         <circle cx="49" cy="14" r="8.8" strokeDasharray="1.3 1.9" />
-        <text x="49" y="16.2" textAnchor="middle" data-testid="gift-postmark-date">
+        {/* A fixed width keeps every "11.01" inside the dashed inner ring (r 8.2 inside its
+            stroke), whatever the monospace font the platform picks. */}
+        <text
+          x="49"
+          y="15.9"
+          textAnchor="middle"
+          textLength="14"
+          lengthAdjust="spacingAndGlyphs"
+          data-testid="gift-postmark-date"
+        >
           {formatPostmarkDate(date)}
         </text>
       </g>

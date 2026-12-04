@@ -203,7 +203,7 @@ button.rf-gift-cell:focus-visible {
 }
 .rf-gift-postmark text {
   fill: var(--gift-postmark-ink);
-  font: 700 6.2px var(--rf-font-mono);
+  font: 700 5.4px var(--rf-font-mono);
 }
 .rf-gift-lemon {
   position: absolute;
