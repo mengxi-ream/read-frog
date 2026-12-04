@@ -298,7 +298,7 @@ Hello world.
 This is a sentence.
 
 ## Rules (in priority order — an earlier rule always wins over a later one)
-1. **Length limit** - A cue may hold at most ${MAX_WORDS} words, or at most ${MAX_CHARS_CJK} characters for Chinese, Japanese, Korean and other languages written without spaces. This limit beats every rule below it:
+1. **Length limit** - A cue may hold at most ${MAX_WORDS} words, or at most ${MAX_CHARS_CJK} characters for Chinese, Japanese, Korean, Thai, Lao, Khmer and Burmese. This limit beats every rule below it:
    - Never merge fragments into a cue that would exceed the limit, even if that leaves a clause incomplete.
    - If one complete sentence exceeds the limit, split it at the most natural clause boundary (a comma, a conjunction, a pause) so both halves stay as balanced as possible.
    - If a single input fragment already exceeds the limit on its own, output it unchanged as its own cue with its own "s" and "e". Do not attach any other fragment to it — you cannot split inside a fragment because it has no inner timestamps.

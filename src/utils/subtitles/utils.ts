@@ -2,9 +2,27 @@ import { MAX_CHARS_CJK, MAX_WORDS } from "@/utils/constants/subtitles"
 
 const WHITESPACE_PATTERN = /\s+/
 
-export function isCJKLanguage(lang?: string): boolean {
+/** Scripts that put no space between words: their subtitle text joins with "". */
+const LANGUAGES_WRITTEN_WITHOUT_SPACES = ["zh", "yue", "ja", "th", "lo", "km", "my"]
+
+/**
+ * Cue length is counted in characters for these, in words for the rest.
+ * Korean counts in characters too, but it does put spaces between words.
+ */
+const LANGUAGES_COUNTED_IN_CHARACTERS = [...LANGUAGES_WRITTEN_WITHOUT_SPACES, "ko"]
+
+function matchesLanguage(lang: string | undefined, languages: string[]): boolean {
   if (!lang) return false
-  return ["zh", "ja", "ko", "th", "lo", "km", "my"].some((l) => lang.startsWith(l))
+  return languages.some((l) => lang.startsWith(l))
+}
+
+export function isCJKLanguage(lang?: string): boolean {
+  return matchesLanguage(lang, LANGUAGES_COUNTED_IN_CHARACTERS)
+}
+
+/** What goes between two pieces of subtitle text when they are joined. */
+export function getWordSeparator(lang?: string): "" | " " {
+  return matchesLanguage(lang, LANGUAGES_WRITTEN_WITHOUT_SPACES) ? "" : " "
 }
 
 export function getTextLength(text: string, isCJK: boolean): number {
