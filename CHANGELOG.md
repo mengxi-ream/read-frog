@@ -1,5 +1,29 @@
 # @read-frog/extension
 
+## 1.65.0
+
+### Minor Changes
+
+- [#2656](https://github.com/mengxi-ream/read-frog/pull/2656) [`553a33a`](https://github.com/mengxi-ream/read-frog/commit/553a33a55de67b96f6407ebb2f1ca8d0801d00d3) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(gift): a yearly member can gift friends a month of Pro from Settings, once their yearly payment is past the refund window. A one-time dialog introduces it (recorded on the server the moment it opens, so no other browser shows it again, and What's New waits for the next visit), a "Gift Pro" sidebar entry carries a dot until the page is opened, and the page is a stamp album with a slot per friend: a stamp for a link waiting to be claimed, a postmark with the claim date for a trial, a lemon once the friend paid and you got 10 million tokens, and a grey stamp for a trial canceled. Members who can't gift see none of it
+
+- [#2654](https://github.com/mengxi-ream/read-frog/pull/2654) [`db9d26f`](https://github.com/mengxi-ream/read-frog/commit/db9d26ff8731af9e418ca8affad5dc80ada6c22f) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(site-intro): introduce a feature on the sites where it helps, in a card at the top right under the site's own top bar: the MCP server on ChatGPT and Claude, PDF translation on paper sites such as arXiv, the EPUB reader on ebook sites, and saving words to a notebase on dictionary sites (skipped once an action already saves to one). The card waits until the page has been on screen for 10 seconds and someone has scrolled or clicked, and holds off while they type, select text or watch in fullscreen. Each feature is introduced at most twice and never again once its button was clicked, with a week between any two cards. "Hide tips" opens the new "Feature tips on websites" switch on the Simple mode page, in a Tips section under the feature switches
+
+### Patch Changes
+
+- [#2649](https://github.com/mengxi-ream/read-frog/pull/2649) [`2c8f51a`](https://github.com/mengxi-ream/read-frog/commit/2c8f51a357b3e7164324ca4797c87b7af4a8f693) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(annotation): draw annotation meanings under the selection popover. They were drawn over the popover's own text, and a meaning the popover covered when the page changed stayed hidden after the popover moved away, until the page changed again
+
+- [#2655](https://github.com/mengxi-ream/read-frog/pull/2655) [`fe0d988`](https://github.com/mengxi-ream/read-frog/commit/fe0d9885c6d05cb4a477fb6437b91fce92106112) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(difficult-words): ask the reader whether they know a word, so that the right words get marked. With difficult words on, a card at the top right shows one of the page's words in its sentence and asks "Do you know this word?", then the next, up to three a page. "I know it" stops the word being marked, with Undo, and either answer adjusts which words are marked from then on. The card waits until the reader has settled into the page, leaves after 30 seconds without an answer, and ✕ or Esc ends it for that page. No new words are picked once six have been answered in a language within 24 hours
+
+- [#2659](https://github.com/mengxi-ream/read-frog/pull/2659) [`dd3c814`](https://github.com/mengxi-ream/read-frog/commit/dd3c81431bdd0ee04938407927081310a2945dd7) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): keep the spaces between words in Korean subtitles. With AI smart segmentation on, YouTube auto-captions in Korean lost every space, because Korean was joined like Chinese and Japanese. With it off, Korean, Spanish, French, German and every other spaced language except English lost the space where two caption lines met
+
+- [#2658](https://github.com/mengxi-ream/read-frog/pull/2658) [`421022c`](https://github.com/mengxi-ream/read-frog/commit/421022c19ad9cd3571f95e8307952aa65202e371) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): add Qwen4 Max and Together AI's current models, and move off retired ones
+  
+  Add Qwen4 Max on Alibaba, and DeepSeek V4.1 Flash, GLM-5.3 Flash, GLM-5.2, Kimi K3 and MiniMax M3.1 Flash on Together AI. Saved providers that use a model its provider has shut down, or shuts down this month, move to a replacement: OpenAI GPT-5, GPT-5 mini, GPT-5 nano and GPT-5 Pro (December 11), Gemini 4 Argon (December 15), Gemini 2.5 Pro and Flash, DeepSeek V4 Flash, and the retired Alibaba, Amazon Bedrock and Together AI models.
+
+- [#2653](https://github.com/mengxi-ream/read-frog/pull/2653) [`a606486`](https://github.com/mengxi-ream/read-frog/commit/a6064861b97176ff99d5ac3230152291c3d55995) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(custom-actions): add a Source setting so any output field can hold the selected text. Until now only the Sentence Analysis and Improve Writing presets had such a field, and one deleted could not be added back
+
+- [#2656](https://github.com/mengxi-ream/read-frog/pull/2656) [`553a33a`](https://github.com/mengxi-ream/read-frog/commit/553a33a55de67b96f6407ebb2f1ca8d0801d00d3) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): move the roadmap from the sidebar to the Help & Community page
+
 ## 1.64.2
 
 ### Patch Changes
