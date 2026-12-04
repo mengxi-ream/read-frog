@@ -188,7 +188,7 @@ function GiftPageContent({ status }: { status: EligibleGiftStatus }) {
       title={i18n.t("options.gift.title")}
       description={i18n.t("options.gift.pageDescription")}
     >
-      <div className="flex max-w-[600px] min-w-0 flex-col gap-5" data-testid="gift-page">
+      <div className="flex min-w-0 flex-col gap-5" data-testid="gift-page">
         <GiftAlbum
           cells={cells}
           size="lg"
