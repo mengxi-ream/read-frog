@@ -1676,6 +1676,53 @@ options:
       glossary:
         title: "Bảng thuật ngữ"
         description: "Dịch những từ quan trọng với bạn theo cách bạn đã chọn"
+  gift:
+    title: "Tặng Pro"
+    pageDescription: "Tặng bạn bè một tháng dùng thử Pro. Khi bạn bè thanh toán sau thời gian dùng thử, bạn nhận 10 triệu token."
+    createInvite: "Tạo liên kết mời"
+    createInviteError: "Không tạo được liên kết mời"
+    slotsLeft: "Còn $1 trên $2"
+    slotsUsedUp: "Đã tặng hết $1 suất năm nay"
+    renews: "Thêm $2 suất sau khi gia hạn ngày $1"
+    dialog:
+      title: "Tặng bạn bè một tháng Pro"
+      description: "Là thành viên năm, năm nay bạn có thể tặng $1 người bạn."
+      friendLabel: "Bạn bè"
+      friendValue: "Dùng thử Pro miễn phí 1 tháng"
+      friendNote: "Thêm một thẻ khi nhận"
+      youLabel: "Bạn"
+      youValue: "10 triệu token"
+      youNote: "Khi bạn bè thanh toán sau dùng thử"
+      later: "Để sau"
+      go: "Tặng bạn bè"
+    album:
+      title: "Album tem Read Frog"
+      count: "$1 tem"
+      stampValue: "1 tháng"
+      slot:
+        next: "Tặng bạn bè"
+        empty: "Trống"
+        pending: "Chờ nhận"
+        trialing: "Đang dùng thử"
+        paid: "+10 triệu"
+        canceled: "Đã hủy"
+    sent:
+      title: "Đã gửi"
+      pendingTitle: "Đang chờ bạn bè nhận"
+      pendingExpires: "Hiệu lực đến $1"
+      trialing: "Đang dùng thử · hết hạn $1"
+      trialingNoDate: "Đang dùng thử"
+      paid: "Đã thanh toán · bạn nhận 10 triệu token"
+      canceled: "Đã hủy trong thời gian dùng thử · không hoàn lại suất"
+      friendDeleted: "Tài khoản đã xóa"
+      copy: "Sao chép liên kết"
+      copied: "Đã sao chép"
+    how:
+      title: "Bạn bè nhận thế nào"
+      step1: "Mở liên kết bạn gửi và đăng nhập Read Frog"
+      step2: "Thêm một thẻ để bắt đầu một tháng dùng thử Pro miễn phí"
+      step3: "Hủy trước khi hết hạn thì không mất phí; khi thanh toán, bạn nhận 10 triệu token"
+      eligibility: "Chỉ dành cho tài khoản chưa từng đăng ký Pro hoặc Ultra"
   whatsNew:
     title: Có gì mới
     postType:

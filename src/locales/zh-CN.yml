@@ -1686,6 +1686,53 @@ options:
       glossary:
         title: "术语库"
         description: "让你在意的词按你定的译法翻译"
+  gift:
+    title: "送朋友 Pro"
+    pageDescription: "送朋友一个月 Pro 试用。朋友试用期过后付款，你得到 1000 万 token。"
+    createInvite: "生成邀请链接"
+    createInviteError: "没能生成邀请链接"
+    slotsLeft: "还能送 $1 个，共 $2 个"
+    slotsUsedUp: "今年的 $1 个都送出去了"
+    renews: "$1续费后重新给 $2 个"
+    dialog:
+      title: "送朋友一个月 Pro"
+      description: "你是年付会员，今年能送 $1 位朋友。"
+      friendLabel: "朋友"
+      friendValue: "免费用 1 个月 Pro 试用"
+      friendNote: "领取时绑一张卡"
+      youLabel: "你"
+      youValue: "1000 万 token"
+      youNote: "朋友试用期过后付款后"
+      later: "以后再说"
+      go: "去送朋友"
+    album:
+      title: "陪读蛙集邮册"
+      count: "$1 枚"
+      stampValue: "1 个月"
+      slot:
+        next: "送给朋友"
+        empty: "空位"
+        pending: "等领取"
+        trialing: "试用中"
+        paid: "+1000 万"
+        canceled: "取消了"
+    sent:
+      title: "已送出"
+      pendingTitle: "等朋友领取"
+      pendingExpires: "$1前有效"
+      trialing: "试用中 · $1到期"
+      trialingNoDate: "试用中"
+      paid: "已付款 · 你得到了 1000 万 token"
+      canceled: "试用期取消了 · 名额不退回"
+      friendDeleted: "已注销的账号"
+      copy: "复制链接"
+      copied: "已复制"
+    how:
+      title: "朋友怎么领"
+      step1: "打开你发的链接，登录陪读蛙"
+      step2: "绑一张卡，开始一个月免费 Pro 试用"
+      step3: "到期前取消不扣钱，到期付款则赠送你 1000 万 token 额度"
+      eligibility: "只限没订阅过 Pro 或 Ultra 的账号"
   whatsNew:
     title: 最近更新
     postType:

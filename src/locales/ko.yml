@@ -1676,6 +1676,53 @@ options:
       glossary:
         title: "용어집"
         description: "중요한 단어를 정해 둔 번역으로 옮깁니다"
+  gift:
+    title: "친구에게 Pro 선물"
+    pageDescription: "친구에게 Pro 1개월 체험을 선물하세요. 친구가 체험 후 결제하면 1,000만 토큰을 받아요."
+    createInvite: "초대 링크 만들기"
+    createInviteError: "초대 링크를 만들지 못했습니다"
+    slotsLeft: "$2명 중 $1명 남음"
+    slotsUsedUp: "올해 $1명 모두 선물했어요"
+    renews: "$1 갱신 후 다시 $2명"
+    dialog:
+      title: "친구에게 Pro 1개월 선물"
+      description: "연간 회원이라 올해 친구 $1명에게 선물할 수 있어요."
+      friendLabel: "친구"
+      friendValue: "Pro 1개월 무료 체험"
+      friendNote: "받을 때 카드 등록"
+      youLabel: "나"
+      youValue: "1,000만 토큰"
+      youNote: "친구가 체험 후 결제하면"
+      later: "나중에"
+      go: "친구에게 선물하기"
+    album:
+      title: "Read Frog 우표첩"
+      count: "$1장"
+      stampValue: "1개월"
+      slot:
+        next: "친구에게 선물"
+        empty: "빈칸"
+        pending: "받기 대기"
+        trialing: "체험 중"
+        paid: "+1,000만"
+        canceled: "취소됨"
+    sent:
+      title: "보낸 선물"
+      pendingTitle: "친구가 받기를 기다리는 중"
+      pendingExpires: "$1까지 유효"
+      trialing: "체험 중 · $1 종료"
+      trialingNoDate: "체험 중"
+      paid: "결제됨 · 1,000만 토큰을 받았어요"
+      canceled: "체험 중 취소 · 자리는 돌아오지 않아요"
+      friendDeleted: "삭제된 계정"
+      copy: "링크 복사"
+      copied: "복사됨"
+    how:
+      title: "친구가 받는 방법"
+      step1: "보낸 링크를 열고 Read Frog에 로그인"
+      step2: "카드를 등록하고 Pro 1개월 무료 체험 시작"
+      step3: "끝나기 전에 취소하면 결제되지 않고, 결제하면 1,000만 토큰을 받아요"
+      eligibility: "Pro나 Ultra를 구독한 적 없는 계정만"
   whatsNew:
     title: 새로운 기능
     postType:

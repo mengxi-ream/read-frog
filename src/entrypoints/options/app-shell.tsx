@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { SidebarInset } from "@/components/ui/base-ui/sidebar"
 import { AppSidebar } from "./app-sidebar"
 import { NarrowTopBar } from "./narrow-top-bar"
+import { GiftDialog } from "./pages/gift/gift-dialog"
 
 /**
  * The chrome around every options route: the sidebar, the narrow-width bar that reaches back into
@@ -16,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <NarrowTopBar />
         {children}
       </SidebarInset>
+      <GiftDialog />
     </>
   )
 }

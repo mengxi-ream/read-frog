@@ -1676,6 +1676,53 @@ options:
       glossary:
         title: "Terim sözlüğü"
         description: "Sizin için önemli sözcükleri belirlediğiniz şekilde çevirir"
+  gift:
+    title: "Pro hediye et"
+    pageDescription: "Arkadaşlarına bir aylık Pro denemesi hediye et. Arkadaşın denemeden sonra ödediğinde 10 milyon token kazanırsın."
+    createInvite: "Davet bağlantısı oluştur"
+    createInviteError: "Davet bağlantısı oluşturulamadı"
+    slotsLeft: "$2 hakkın $1 tanesi kaldı"
+    slotsUsedUp: "Bu yılın $1 hakkının hepsi hediye edildi"
+    renews: "$1 yenilemesinden sonra yine $2"
+    dialog:
+      title: "Arkadaşlarına bir ay Pro hediye et"
+      description: "Yıllık üye olarak bu yıl $1 arkadaşına hediye edebilirsin."
+      friendLabel: "Arkadaş"
+      friendValue: "Bir ay ücretsiz Pro"
+      friendNote: "Alırken bir kart ekler"
+      youLabel: "Sen"
+      youValue: "10 milyon token"
+      youNote: "Arkadaşın denemeden sonra ödeyince"
+      later: "Şimdi değil"
+      go: "Hediye et"
+    album:
+      title: "Read Frog pul albümü"
+      count: "$1 pul"
+      stampValue: "1 ay"
+      slot:
+        next: "Hediye et"
+        empty: "Boş"
+        pending: "Bekliyor"
+        trialing: "Denemede"
+        paid: "+10 milyon"
+        canceled: "İptal edildi"
+    sent:
+      title: "Gönderilenler"
+      pendingTitle: "Arkadaşın bekleniyor"
+      pendingExpires: "$1 tarihine kadar geçerli"
+      trialing: "Denemede · $1 bitiyor"
+      trialingNoDate: "Denemede"
+      paid: "Ödendi · 10 milyon token kazandın"
+      canceled: "Denemede iptal edildi · hak geri gelmez"
+      friendDeleted: "Silinmiş hesap"
+      copy: "Bağlantıyı kopyala"
+      copied: "Kopyalandı"
+    how:
+      title: "Arkadaşların nasıl alır"
+      step1: "Gönderdiğin bağlantıyı açar ve Read Frog'a giriş yapar"
+      step2: "Bir kart ekleyip bir aylık ücretsiz Pro denemesini başlatır"
+      step3: "Bitmeden iptal ederse ödemez; öderse sen 10 milyon token kazanırsın"
+      eligibility: "Yalnızca hiç Pro ya da Ultra almamış hesaplar"
   whatsNew:
     title: Yenilikler
     postType:

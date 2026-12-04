@@ -1681,6 +1681,53 @@ options:
       glossary:
         title: "Terminlər lüğəti"
         description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
+  gift:
+    title: "Pro hədiyyə et"
+    pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
+    createInvite: "Dəvət linki yarat"
+    createInviteError: "Dəvət linki yaradılmadı"
+    slotsLeft: "$2 yerdən $1 qalıb"
+    slotsUsedUp: "Bu ilin $1 yerinin hamısı hədiyyə edilib"
+    renews: "$1 yeniləməsindən sonra yenə $2"
+    dialog:
+      title: "Dostlarına bir ay Pro hədiyyə et"
+      description: "İllik üzv kimi bu il $1 dostuna hədiyyə edə bilərsən."
+      friendLabel: "Dost"
+      friendValue: "Bir ay pulsuz Pro"
+      friendNote: "Alarkən kart əlavə edir"
+      youLabel: "Sən"
+      youValue: "10 milyon token"
+      youNote: "Dostun sınaqdan sonra ödəyəndə"
+      later: "İndi yox"
+      go: "Hədiyyə et"
+    album:
+      title: "Read Frog marka albomu"
+      count: "$1 marka"
+      stampValue: "1 ay"
+      slot:
+        next: "Hədiyyə et"
+        empty: "Boş"
+        pending: "Gözləyir"
+        trialing: "Sınaqda"
+        paid: "+10 milyon"
+        canceled: "Ləğv edilib"
+    sent:
+      title: "Göndərilənlər"
+      pendingTitle: "Dostun gözlənilir"
+      pendingExpires: "$1 tarixinədək etibarlıdır"
+      trialing: "Sınaqda · $1 bitir"
+      trialingNoDate: "Sınaqda"
+      paid: "Ödənilib · 10 milyon token aldın"
+      canceled: "Sınaqda ləğv edilib · yer geri qayıtmır"
+      friendDeleted: "Silinmiş hesab"
+      copy: "Linki kopyala"
+      copied: "Kopyalandı"
+    how:
+      title: "Dostlar necə alır"
+      step1: "Göndərdiyin linki açıb Read Frog-a daxil olur"
+      step2: "Kart əlavə edib bir aylıq pulsuz Pro sınağına başlayır"
+      step3: "Bitməmiş ləğv etsə ödəmir; ödəsə, sən 10 milyon token alırsan"
+      eligibility: "Yalnız heç vaxt Pro və ya Ultra almamış hesablar"
   whatsNew:
     title: Yeniliklər
     postType:
