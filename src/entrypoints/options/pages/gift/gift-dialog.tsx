@@ -17,7 +17,7 @@ import { useGiftStatus } from "./use-gift-status"
 
 function Fact({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="grid grid-cols-[32px_1fr] gap-2 text-[13px] leading-normal">
+    <div className="col-span-2 grid grid-cols-subgrid text-[13px] leading-normal">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium text-foreground">
         {value}
@@ -89,7 +89,9 @@ export function GiftDialog() {
             {i18n.t("options.gift.dialog.description", [status.slots])}
           </DialogDescription>
         </div>
-        <dl className="mx-5 mt-4 grid gap-3 rounded-[10px] bg-muted/65 px-4 py-3">
+        {/* One label column for both rows, as wide as the longer label: "Arkadaş" and
+            "友だち" don't fit a fixed width. */}
+        <dl className="mx-5 mt-4 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-3 rounded-[10px] bg-muted/65 px-4 py-3">
           <Fact
             label={i18n.t("options.gift.dialog.friendLabel")}
             value={i18n.t("options.gift.dialog.friendValue")}
