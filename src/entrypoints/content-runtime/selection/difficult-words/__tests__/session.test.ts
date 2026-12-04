@@ -5,7 +5,7 @@ import type { Mock } from "vitest"
 import type { SelectionSession } from "../../selection-toolbar/atoms"
 import type { Config } from "@/types/config/config"
 import type { DifficultWordMark, DifficultWordsScannerHost } from "@/utils/difficult-words/scanner"
-import type { DifficultWordSeen } from "@/utils/difficult-words/types"
+import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-words/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
 import { DifficultWordsSession } from "../session"
@@ -16,6 +16,7 @@ interface Toast {
 
 /** What the tests look at of the scanner the session made. */
 interface FakeScanner {
+  hideLemma: Mock<(lang: string, lemma: string) => void>
   showLemma: Mock<(lang: string, lemma: string, events?: VocabEvent[]) => void>
   refreshVisible: Mock<(events: VocabEvent[]) => void>
   retryLevel: Mock<(lang: string) => void>
@@ -40,6 +41,8 @@ const mocks = vi.hoisted(() => ({
   host: null as DifficultWordsScannerHost | null,
   scanner: null as FakeScanner | null,
   markAt: null as unknown,
+  /** The words the server picked to ask about, as the scanner has them. */
+  asks: [] as DifficultWordAsk[],
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -80,6 +83,7 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     languageAt = vi.fn<(node: Node) => VocabLang | null>(() => null)
     noteSeen = vi.fn<(mark: DifficultWordMark) => void>()
     markForSelection = vi.fn<(range: Range, word: string) => DifficultWordMark | null>(() => null)
+    asks = vi.fn<() => DifficultWordAsk[]>(() => mocks.asks)
 
     constructor(host: DifficultWordsScannerHost) {
       mocks.host = host
@@ -168,10 +172,44 @@ function undoLast() {
   toast.actionProps!.onClick()
 }
 
+/** A word the server picked to ask about, its own lemma. */
+function askOf(word: string, p = 0.25): DifficultWordAsk {
+  return { lang: "en", word, lemma: word, p, before: "A ", after: " thing." }
+}
+
+/** The server picked `words` to ask about, as an answer just said. */
+function pick(...words: string[]) {
+  mocks.asks = words.map((word) => askOf(word))
+  mocks.host!.onAsks()
+}
+
+/** The reader answers the word that is up, having read it: not the instant it came. */
+async function reply(known: boolean) {
+  await vi.advanceTimersByTimeAsync(500)
+  session!.answerSpotCheck(known)
+}
+
+/** Whether each request sent since the last look asked the server to pick words. */
+function asked(): boolean[] {
+  const calls = mocks.sendMessage.mock.calls.filter(([type]) => type === "judgeDifficultWords")
+  mocks.sendMessage.mockClear()
+  return calls.map(([, data]) => (data as { ask: boolean }).ask)
+}
+
+/** Shows the page or hides it, as switching tabs does. */
+function setVisibility(state: DocumentVisibilityState) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state)
+  document.dispatchEvent(new Event("visibilitychange"))
+}
+
 let session: DifficultWordsSession | null = null
+let page = 0
 
 beforeEach(() => {
   targetCode = "zh-Hans"
+  // A page of its own for each test: a page's spot-check is over for good.
+  page += 1
+  history.replaceState(null, "", `/page-${page}`)
   vi.useFakeTimers()
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
     setTimeout(() => callback(performance.now()), 16),
@@ -184,6 +222,8 @@ afterEach(() => {
   session?.dispose()
   session = null
   mocks.markAt = null
+  mocks.asks = []
+  vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -487,6 +527,289 @@ describe("DifficultWordsSession", () => {
     expect(other).not.toHaveProperty("hl")
   })
 
+  describe("the spot-check", () => {
+    const BLOCKS = [{ id: "b1", text: "The ubiquitous cat." }]
+
+    it("waits for the reader to settle, then asks the words picked one at a time, three at most", async () => {
+      session = createSession()
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+
+      pick("tentative", "dwindle", "ledger", "almanac")
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: true })
+
+      session.startSpotCheck()
+      expect(session.getView()).toMatchObject({
+        spotCheck: { word: askOf("tentative"), number: 1, total: 3 },
+        spotCheckWaiting: false,
+      })
+
+      await reply(false)
+      expect(session.getView().spotCheck).toEqual({ word: askOf("dwindle"), number: 2, total: 3 })
+      await reply(true)
+      expect(session.getView().spotCheck).toEqual({ word: askOf("ledger"), number: 3, total: 3 })
+      await reply(false)
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+    })
+
+    it("takes a press right after a word came up as the second of a double-click, not an answer", async () => {
+      session = createSession()
+      pick("tentative", "dwindle")
+      session.startSpotCheck()
+      await vi.advanceTimersByTimeAsync(2_000)
+
+      session.answerSpotCheck(true)
+      await vi.advanceTimersByTimeAsync(499)
+      session.answerSpotCheck(true)
+
+      expect(recorded()).toEqual([expect.objectContaining({ kind: "answer", lemma: "tentative" })])
+      expect(session.getView().spotCheck).toMatchObject({ word: askOf("dwindle"), number: 2 })
+
+      await vi.advanceTimersByTimeAsync(1)
+      session.answerSpotCheck(false)
+
+      expect(recorded()).toEqual([
+        expect.objectContaining({ lemma: "tentative", known: true }),
+        expect.objectContaining({ lemma: "dwindle", known: false }),
+      ])
+      expect(session.getView().spotCheck).toBeNull()
+    })
+
+    it("asks as many as were picked when they are fewer than three", () => {
+      session = createSession()
+      pick("tentative")
+
+      session.startSpotCheck()
+
+      expect(session.getView().spotCheck).toMatchObject({ number: 1, total: 1 })
+    })
+
+    it("records an answer with the chance the word was picked, and only that for one not known", async () => {
+      session = createSession()
+      pick("tentative")
+      session.startSpotCheck()
+
+      await reply(false)
+
+      expect(recorded()).toEqual([
+        {
+          id: expect.any(String),
+          lang: "en",
+          kind: "answer",
+          word: "tentative",
+          lemma: "tentative",
+          known: false,
+          p: 0.25,
+          at: expect.any(String),
+        },
+      ])
+      expect(mocks.scanner!.hideLemma).not.toHaveBeenCalled()
+      expect(mocks.toastAdd).not.toHaveBeenCalled()
+      expect(mocks.sendMessage).not.toHaveBeenCalledWith(
+        "broadcastDifficultWordLemma",
+        expect.anything(),
+      )
+    })
+
+    it("unmarks a word answered known in every tab, and takes the answer back with its Undo", async () => {
+      session = createSession()
+      pick("tentative", "dwindle")
+      session.startSpotCheck()
+
+      await reply(true)
+
+      const [answer] = recorded()
+      expect(answer).toMatchObject({ kind: "answer", lemma: "tentative", known: true, p: 0.25 })
+      expect(mocks.scanner!.hideLemma).toHaveBeenCalledWith("en", "tentative")
+      expect(mocks.sendMessage).toHaveBeenCalledWith("broadcastDifficultWordLemma", {
+        lang: "en",
+        lemma: "tentative",
+        known: true,
+      })
+
+      undoLast()
+
+      const undo = expect.objectContaining({ kind: "undo", lang: "en", target: answer!.id })
+      expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "tentative", [undo])
+      expect(recorded()).toEqual([answer, undo])
+      expect(mocks.sendMessage).toHaveBeenCalledWith("broadcastDifficultWordLemma", {
+        lang: "en",
+        lemma: "tentative",
+        known: false,
+      })
+      // The next question stays up: only the answer was taken back.
+      expect(session.getView().spotCheck).toMatchObject({ word: askOf("dwindle"), number: 2 })
+    })
+
+    it("is over once closed: the page asks no more, even with marking switched off and on", async () => {
+      session = createSession()
+      await mocks.host!.judge(BLOCKS)
+      expect(asked()).toEqual([true])
+      pick("tentative", "dwindle")
+      session.startSpotCheck()
+      // Enough words to ask about: no more are picked.
+      await mocks.host!.judge(BLOCKS)
+      expect(asked()).toEqual([false])
+
+      session.dismissSpotCheck()
+
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+      expect(recorded()).toEqual([])
+      await mocks.host!.judge(BLOCKS)
+      pick("ledger")
+      session.startSpotCheck()
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+
+      session.dispose()
+      session = createSession()
+      await mocks.host!.judge(BLOCKS)
+      pick("ledger")
+      expect(asked()).toEqual([false, false])
+      expect(session.getView().spotCheckWaiting).toBe(false)
+
+      // Another page, as a single-page app moves to: it has a spot-check of its own.
+      history.replaceState(null, "", `/page-${page}/next`)
+      await mocks.host!.judge(BLOCKS)
+      pick("ledger")
+      expect(asked()).toEqual([true])
+      expect(session.getView().spotCheckWaiting).toBe(true)
+    })
+
+    it("asks a page once, wherever on it the reader is and however often they come back to it", () => {
+      session = createSession()
+      pick("tentative")
+      session.startSpotCheck()
+      session.dismissSpotCheck()
+
+      // Further down the same page.
+      history.replaceState(null, "", `/page-${page}#further-down`)
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(false)
+
+      // Another page of a single-page app, then back to the first.
+      history.replaceState(null, "", `/page-${page}/other`)
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(true)
+      session.startSpotCheck()
+      session.dismissSpotCheck()
+      history.replaceState(null, "", `/page-${page}`)
+      pick("almanac")
+      expect(session.getView().spotCheckWaiting).toBe(false)
+    })
+
+    it("is over for the page when marking is switched off under a question", () => {
+      session = createSession()
+      pick("tentative")
+      session.startSpotCheck()
+
+      session.dispose()
+      session = createSession()
+      pick("tentative")
+
+      expect(session.getView().spotCheckWaiting).toBe(false)
+    })
+
+    it("lets a question go after 30 seconds left alone, counted afresh for each one and only while the page shows", async () => {
+      session = createSession()
+      pick("tentative", "dwindle")
+      session.startSpotCheck()
+
+      await vi.advanceTimersByTimeAsync(29_000)
+      session.answerSpotCheck(false)
+      await vi.advanceTimersByTimeAsync(29_000)
+      expect(session.getView().spotCheck).toMatchObject({ number: 2 })
+
+      setVisibility("hidden")
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(session.getView().spotCheck).toMatchObject({ number: 2 })
+
+      setVisibility("visible")
+      await vi.advanceTimersByTimeAsync(29_999)
+      expect(session.getView().spotCheck).toMatchObject({ number: 2 })
+      await vi.advanceTimersByTimeAsync(1)
+      expect(session.getView().spotCheck).toBeNull()
+
+      // Left alone, the page asks no more.
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(false)
+    })
+
+    it("does not ask about a word the reader looked up, opened or said known here", async () => {
+      session = createSession()
+      const block = document.querySelector("#a")!
+      mocks.scanner!.languageAt.mockReturnValue("en")
+      // Looked up as "Tentative", not marked; "ubiquitous" opened; "dwindle" said known in another tab.
+      session.onSelectionLookup(selectionOf(block, 4, "Tentative"))
+      await openCard(markIn(block))
+      session.applyLemmaChange({ lang: "en", lemma: "dwindle", known: true })
+
+      pick("tentative", "ubiquitous", "dwindle", "ledger")
+      session.startSpotCheck()
+
+      expect(session.getView().spotCheck).toMatchObject({
+        word: askOf("ledger"),
+        number: 1,
+        total: 1,
+      })
+    })
+
+    it("starts none when every word picked is one the reader did something with", async () => {
+      session = createSession()
+      pick("ubiquitous")
+      expect(session.getView().spotCheckWaiting).toBe(true)
+      await openCard(markIn(document.querySelector("#a")!))
+
+      session.startSpotCheck()
+
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+      // The page may still ask, of words picked later.
+      await mocks.host!.judge(BLOCKS)
+      expect(asked()).toEqual([true])
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(true)
+    })
+
+    it("moves on from a question about a word the reader says they know by its ✓ instead", async () => {
+      session = createSession()
+      const mark = markIn(document.querySelector("#a")!)
+      pick("ubiquitous", "ledger", "dwindle")
+      session.startSpotCheck()
+      expect(session.getView().spotCheck).toMatchObject({ word: askOf("ubiquitous") })
+
+      await hover(mark)
+      await vi.advanceTimersByTimeAsync(300)
+      session.markCheckKnown()
+
+      expect(session.getView().spotCheck).toMatchObject({ word: askOf("ledger"), number: 2 })
+      expect(recorded()).toEqual([expect.objectContaining({ kind: "known", lemma: "ubiquitous" })])
+
+      // One still to come is passed over, and with none left the spot-check is over.
+      session.applyLemmaChange({ lang: "en", lemma: "dwindle", known: true })
+      await reply(false)
+      expect(session.getView().spotCheck).toBeNull()
+    })
+
+    it("shares its corner with the level picker: neither shows while the other is up", () => {
+      session = createSession()
+      const host = mocks.host!
+
+      // The picker first: words wait until it is closed.
+      host.onNeedsLevel(["fr"], performance.now())
+      pick("tentative", "dwindle")
+      expect(session.getView()).toMatchObject({ levelLang: "fr", spotCheckWaiting: false })
+      session.startSpotCheck()
+      expect(session.getView().spotCheck).toBeNull()
+      session.dismissLevel()
+      expect(session.getView()).toMatchObject({ levelLang: null, spotCheckWaiting: true })
+
+      // A question first: the picker waits until the spot-check is over.
+      session.startSpotCheck()
+      host.onNeedsLevel(["de"], performance.now())
+      expect(session.getView()).toMatchObject({ levelLang: null, spotCheck: { number: 1 } })
+      session.dismissSpotCheck()
+      expect(session.getView()).toMatchObject({ levelLang: "de", spotCheck: null })
+    })
+  })
+
   it("sends the reader's own language with each request, and the words seen to the background", async () => {
     session = createSession()
     const host = mocks.host!
@@ -501,6 +824,7 @@ describe("DifficultWordsSession", () => {
       own: "zh-Hans",
       blocks: [{ id: "b1", text: "The ubiquitous cat." }],
       events: undefined,
+      ask: true,
     })
     expect(mocks.sendMessage).toHaveBeenCalledWith("recordDifficultWordsSeen", { seen })
   })

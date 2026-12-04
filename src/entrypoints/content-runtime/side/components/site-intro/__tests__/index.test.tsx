@@ -4,6 +4,7 @@ import type { SiteIntro as SiteIntroEntry } from "@/utils/site-intro/registry"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SETTLE_VISIBLE_MS, TYPING_PAUSE_MS } from "@/hooks/use-user-settled"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
@@ -14,7 +15,6 @@ import {
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
 import SiteIntro from ".."
-import { SETTLE_VISIBLE_MS, TYPING_PAUSE_MS } from "../use-user-settled"
 
 vi.mock("#imports", () => ({
   browser: { runtime: { getURL: (path = "") => `chrome-extension://test-extension${path}` } },

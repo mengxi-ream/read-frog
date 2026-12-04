@@ -2024,6 +2024,13 @@ difficultWords:
   restricted: Çətin sözlər beta mərhələsindədir və hələ hesabınız üçün açıq deyil
   dailyLimit: "Bugünkü çətin söz limitinə çatdınız. Yenilənmə vaxtı: $1."
   unsupportedBrowser: Bu brauzer səhifədəki sözləri işarələyə bilmir. Çətin sözlərdən istifadə etmək üçün brauzeri yeniləyin.
+  spotCheck:
+    title: Bu sözü bilirsinizmi?
+    known: Bilirəm
+    unknown: Bilmirəm
+    note: Cavab versəniz, növbəti dəfə çətin sözlər daha dəqiq işarələnəcək.
+    dismiss: İndi yox
+    progress: Sual $1/$2
   level:
     title: "$1: oxu səviyyəniz necədir?"
     description: Ən yaxın olanı seçin. Əvvəlcə hansı sözlərin işarələnəcəyini bu müəyyən edir.

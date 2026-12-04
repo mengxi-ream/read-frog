@@ -1,0 +1,134 @@
+import type { KeyboardEvent } from "react"
+import type { SpotCheckView } from "./session"
+import { IconX } from "@tabler/icons-react"
+import { useEffect, useEffectEvent, useId } from "react"
+import { Button } from "@/components/ui/base-ui/button"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/base-ui/card"
+import { useUserSettled } from "@/hooks/use-user-settled"
+import { NOTRANSLATE_CLASS } from "@/utils/constants/dom-labels"
+import {
+  SELECTION_CONTENT_OVERLAY_LAYERS,
+  SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
+} from "@/utils/constants/selection-overlay-layers"
+import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
+
+// The top right corner, where the level picker shows too.
+const CARD_EDGE = 16
+const CARD_WIDTH = 320
+/** How far down the card can reach: a sentence that wraps to four lines. */
+const CARD_MAX_HEIGHT = 260
+/** Room around the card the pointer must also stay out of. */
+const POINTER_MARGIN = 24
+
+/** Whether a pointer at (x, y) is where the card would show, or close to it. */
+function isOverSpotCheck(x: number, y: number): boolean {
+  return (
+    x >= window.innerWidth - CARD_EDGE - CARD_WIDTH - POINTER_MARGIN &&
+    y <= CARD_EDGE + CARD_MAX_HEIGHT + POINTER_MARGIN
+  )
+}
+
+/**
+ * Mounted while words wait to be asked about: calls `onSettled` once the
+ * reader has settled on the page (`useUserSettled`). A card that came up
+ * under the pointer could be answered by a press meant for the page.
+ */
+export function SpotCheckStart({ onSettled }: { onSettled: () => void }) {
+  const settled = useUserSettled(true, isOverSpotCheck)
+  const start = useEffectEvent(onSettled)
+  useEffect(() => {
+    if (settled) start()
+  }, [settled])
+  return null
+}
+
+/**
+ * Asks the reader whether they know a word the server picked: the word, the
+ * sentence it is in, and the two answers, neither one made to look like the
+ * right one. A page asks a few in a row, in this one card.
+ */
+export function SpotCheck({
+  check,
+  onAnswer,
+  onDismiss,
+}: {
+  check: SpotCheckView
+  onAnswer: (known: boolean) => void
+  onDismiss: () => void
+}) {
+  const titleId = useId()
+  const { word, number, total } = check
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.stopPropagation()
+      onDismiss()
+    }
+  }
+
+  return (
+    <Card
+      size="sm"
+      role="dialog"
+      aria-labelledby={titleId}
+      className={cn(
+        NOTRANSLATE_CLASS,
+        SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
+        "pointer-events-auto fixed top-4 right-4 w-[min(20rem,calc(100vw-2rem))] animate-in shadow-md duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none print:hidden",
+      )}
+      onKeyDown={handleKeyDown}
+      {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
+    >
+      <CardHeader>
+        <CardTitle id={titleId}>{i18n.t("difficultWords.spotCheck.title")}</CardTitle>
+        <CardAction className="-my-1 -mr-1 flex items-center gap-1.5">
+          {total > 1 && (
+            <span
+              aria-label={i18n.t("difficultWords.spotCheck.progress", [
+                String(number),
+                String(total),
+              ])}
+              className="text-xs leading-none text-muted-foreground tabular-nums"
+            >
+              {number}/{total}
+            </span>
+          )}
+          <Button
+            variant="ghost-secondary"
+            size="icon-sm"
+            aria-label={i18n.t("difficultWords.spotCheck.dismiss")}
+            title={i18n.t("difficultWords.spotCheck.dismiss")}
+            onClick={onDismiss}
+          >
+            <IconX />
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent lang={word.lang} aria-live="polite">
+        {/* Keyed by the question, so each word fades in as the one before it is answered. */}
+        <div key={number} className="animate-in duration-150 fade-in-0 motion-reduce:animate-none">
+          <p className="text-lg leading-snug font-semibold tracking-[-0.01em] wrap-anywhere">
+            {word.word}
+          </p>
+          <p className="mt-1 wrap-anywhere text-muted-foreground">
+            {word.before}
+            <span className="font-medium text-foreground">{word.word}</span>
+            {word.after}
+          </p>
+        </div>
+      </CardContent>
+      <CardContent className="grid grid-cols-2 gap-2">
+        <Button variant="outline" onClick={() => onAnswer(true)}>
+          {i18n.t("difficultWords.spotCheck.known")}
+        </Button>
+        <Button variant="outline" onClick={() => onAnswer(false)}>
+          {i18n.t("difficultWords.spotCheck.unknown")}
+        </Button>
+      </CardContent>
+      <CardContent>
+        <p className="text-xs text-muted-foreground">{i18n.t("difficultWords.spotCheck.note")}</p>
+      </CardContent>
+    </Card>
+  )
+}

@@ -12,6 +12,7 @@ import type { SelectionPopoverPosition } from "@/components/ui/selection-popover
 import type { Config } from "@/types/config/config"
 import type { DifficultWordMark } from "@/utils/difficult-words/scanner"
 import type {
+  DifficultWordAsk,
   DifficultWordLemmaChange,
   DifficultWordsFailure,
   DifficultWordsThresholdChange,
@@ -38,6 +39,16 @@ const OPEN_DELAY_MS = 300
 /** Further than this between press and release, the click was a drag. */
 const CLICK_SLOP_PX = 4
 const UNDO_MS = 5_000
+/** How many words a page asks the reader about at most, one after another. */
+const SPOT_CHECK_AT_MOST = 3
+/** A question left alone this long is not going to be answered: the card goes. */
+const SPOT_CHECK_IDLE_MS = 30_000
+/**
+ * A press this soon after a word came up was not an answer to it: the second
+ * press of a double-click on the answer to the word before, where the pointer
+ * still is.
+ */
+const SPOT_CHECK_SWAP_MS = 500
 /** Where a click goes to the page as it would without the marks: on a control, native or by its role. */
 const PASS_THROUGH_SELECTOR = [
   "a",
@@ -75,12 +86,24 @@ export interface DifficultWordCardView {
   key: number
 }
 
+/** A word the reader is being asked whether they know. */
+export interface SpotCheckView {
+  word: DifficultWordAsk
+  /** Which of the page's questions it is, from 1, and how many there are. */
+  number: number
+  total: number
+}
+
 export interface DifficultWordsView {
   card: DifficultWordCardView | null
   /** The ✓ over the word the pointer rests on, at its last line. */
   check: { mark: DifficultWordMark; rect: { right: number; top: number } } | null
   /** The language whose level is being asked. */
   levelLang: VocabLang | null
+  /** The spot-check's question now. */
+  spotCheck: SpotCheckView | null
+  /** Words wait to be asked about: the UI starts once the reader has settled on the page. */
+  spotCheckWaiting: boolean
 }
 
 export interface DifficultWordsSessionOptions {
@@ -145,16 +168,44 @@ function isRecordable(word: string) {
   return word.length > 0 && word.length <= VOCAB_WORD_MAX_LENGTH
 }
 
+function wordKey(lang: VocabLang, word: string) {
+  return `${lang}\u0000${word.toLowerCase()}`
+}
+
+// The pages whose spot-check is over, kept apart from any one session: marking
+// switched off and on again does not ask a page twice, nor does coming back
+// to it in a single-page app.
+const spotCheckedPages = new Set<string>()
+
+/** The page the reader is on: its address without the fragment, which only says where on it they are. */
+function currentPage() {
+  return location.href.split("#", 1)[0]!
+}
+
 /**
  * One page's marking while it is on: the scanner, the pointer over the marks,
  * a marked word's card and ✓, the level asked for a new language, and what
  * the reader does with the words, recorded for the server.
+ *
+ * It also runs the page's spot-check. What the reader does with marked words
+ * is their own choice of words, which says little about the ones they pass
+ * over; so the server picks a few words of the page, marked or not, and the
+ * page asks the reader whether they know them: one at a time, the next as
+ * each is answered, three at most. Closed or left alone, it is over, and the
+ * page asks no more.
  */
 export class DifficultWordsSession {
   /** The session marking this page now: an Undo outlives the session it was offered in. */
   private static live: DifficultWordsSession | null = null
 
-  private view: DifficultWordsView = { card: null, check: null, levelLang: null }
+  private view: DifficultWordsView = {
+    card: null,
+    check: null,
+    levelLang: null,
+    spotCheck: null,
+    spotCheckWaiting: false,
+  }
+
   private readonly listeners = new Set<() => void>()
   private readonly scanner: DifficultWordsScanner
   private readonly dismissedLevels = new Set<VocabLang>()
@@ -171,6 +222,16 @@ export class DifficultWordsSession {
   private showCheckTimer: ReturnType<typeof setTimeout> | null = null
   private hideCheckTimer: ReturnType<typeof setTimeout> | null = null
   private openTimer: ReturnType<typeof setTimeout> | null = null
+  /** The page's spot-check while it is asked: its words, the one up now and since when, and the page. */
+  private spotCheck: { words: DifficultWordAsk[]; at: number; since: number; page: string } | null =
+    null
+  private spotCheckTimer: ReturnType<typeof setTimeout> | null = null
+  /**
+   * The words the reader did something with here, by `wordKey` of the word as
+   * on the page and of its lemma: one just looked up or said known is not
+   * asked about.
+   */
+  private readonly touched = new Set<string>()
   private down: { x: number; y: number } | null = null
   private nextCardKey = 0
   /** Halted for want of an account: looked at again when the reader is back. */
@@ -186,6 +247,7 @@ export class DifficultWordsSession {
           own: this.options.getConfig().language.targetCode,
           blocks,
           events,
+          ask: this.wantsAsks(),
         }),
       record: (events) => {
         void sendMessage("recordDifficultWordEvents", { events })
@@ -204,6 +266,7 @@ export class DifficultWordsSession {
           title: i18n.t("difficultWords.empty"),
         })
       },
+      onAsks: () => this.updateSpotCheckWaiting(),
     })
   }
 
@@ -239,9 +302,17 @@ export class DifficultWordsSession {
     window.removeEventListener("scroll", this.onScroll, true)
     document.removeEventListener("visibilitychange", this.onVisibilityChange)
     if (this.frame) cancelAnimationFrame(this.frame)
-    for (const timer of [this.showCheckTimer, this.hideCheckTimer, this.openTimer]) {
+    for (const timer of [
+      this.showCheckTimer,
+      this.hideCheckTimer,
+      this.openTimer,
+      this.spotCheckTimer,
+    ]) {
       if (timer) clearTimeout(timer)
     }
+    // Marking switched off under a question is the question left alone.
+    if (this.spotCheck) spotCheckedPages.add(this.spotCheck.page)
+    this.spotCheck = null
     this.hoveredBlock?.removeAttribute(DIFFICULT_WORD_HOVER_ATTRIBUTE)
     this.hoveredBlock = null
     const card = this.view.card
@@ -338,10 +409,62 @@ export class DifficultWordsSession {
     this.askNextLevel()
   }
 
+  /** The reader has settled on the page: the words waiting are asked about, the first one now. */
+  startSpotCheck = () => {
+    if (this.disposed || !this.wantsAsks() || this.view.levelLang) return
+    const words = this.askable().slice(0, SPOT_CHECK_AT_MOST)
+    if (words.length === 0) {
+      this.setView({ spotCheckWaiting: false })
+      return
+    }
+    this.spotCheck = { words, at: 0, since: 0, page: currentPage() }
+    this.showSpotCheck()
+  }
+
+  /**
+   * The reader said whether they know the word asked. Known, it is unmarked
+   * from now on with an Undo, as "I know it" on a marked word does; not
+   * known, the answer is only recorded. The next word is asked, if there is
+   * one. A press that comes as the word does is no answer (`SPOT_CHECK_SWAP_MS`).
+   */
+  answerSpotCheck = (known: boolean) => {
+    const check = this.spotCheck
+    const word = check?.words[check.at]
+    if (!check || !word || performance.now() - check.since < SPOT_CHECK_SWAP_MS) return
+    const { lang, lemma } = word
+    const event: VocabEvent = {
+      id: uuidv7(),
+      lang,
+      kind: "answer",
+      word: word.word,
+      lemma,
+      known,
+      p: word.p,
+      at: new Date().toISOString(),
+    }
+    if (known) {
+      this.hideLemma(lang, lemma)
+      void sendMessage("broadcastDifficultWordLemma", { lang, lemma, known: true })
+    }
+    void sendMessage("recordDifficultWordEvents", { events: [event] })
+    if (known) this.offerUndo(word, event)
+    // Answered, it is not asked again: on to the next one.
+    this.touch(lang, word.word, lemma)
+  }
+
+  /** The reader closed the question. */
+  dismissSpotCheck = () => {
+    this.endSpotCheck()
+  }
+
   /** Another tab unmarked a word, or brought it back. */
   applyLemmaChange(change: DifficultWordLemmaChange) {
-    if (change.known) this.hideLemma(change.lang, change.lemma)
-    else this.scanner.showLemma(change.lang, change.lemma)
+    if (change.known) {
+      this.hideLemma(change.lang, change.lemma)
+      this.touch(change.lang, change.lemma)
+    } else {
+      this.scanner.showLemma(change.lang, change.lemma)
+    }
   }
 
   /** The reader's threshold changed, as a request, a level or the account did. */
@@ -413,7 +536,12 @@ export class DifficultWordsSession {
       known: true,
     })
     if (event) void sendMessage("recordDifficultWordEvents", { events: [event] })
+    this.offerUndo(mark, event)
+  }
 
+  /** Offers to take back a word just said known, with the record that said so. */
+  private offerUndo(word: { lang: VocabLang; lemma: string }, event: VocabEvent | null) {
+    const { lang, lemma } = word
     const toastId = toastManager.add({
       title: i18n.t("difficultWords.markedKnown"),
       timeout: UNDO_MS,
@@ -421,11 +549,7 @@ export class DifficultWordsSession {
         children: i18n.t("difficultWords.undo"),
         onClick: () => {
           toastManager.close(toastId)
-          void sendMessage("broadcastDifficultWordLemma", {
-            lang: mark.lang,
-            lemma: mark.lemma,
-            known: false,
-          })
+          void sendMessage("broadcastDifficultWordLemma", { lang, lemma, known: false })
           const undo: VocabEvent | null = event && {
             id: uuidv7(),
             lang: event.lang,
@@ -439,7 +563,7 @@ export class DifficultWordsSession {
             if (undo) void sendMessage("recordDifficultWordEvents", { events: [undo] })
             return
           }
-          live.takeBack(mark, undo, live !== this)
+          live.takeBack(lang, lemma, undo, live !== this)
         },
       },
     })
@@ -451,14 +575,89 @@ export class DifficultWordsSession {
    * record. `judgeAgain`: this session never had the word, so that is all of
    * them on screen.
    */
-  private takeBack(mark: DifficultWordMark, undo: VocabEvent | null, judgeAgain: boolean) {
+  private takeBack(lang: VocabLang, lemma: string, undo: VocabEvent | null, judgeAgain: boolean) {
     const events = undo ? [undo] : []
     if (!judgeAgain) {
-      this.scanner.showLemma(mark.lang, mark.lemma, events)
+      this.scanner.showLemma(lang, lemma, events)
       return
     }
-    this.scanner.showLemma(mark.lang, mark.lemma)
+    this.scanner.showLemma(lang, lemma)
     if (undo) this.scanner.refreshVisible(events)
+  }
+
+  // ---- the spot-check
+
+  /**
+   * Whether the server is to pick words to ask about: until this page's
+   * spot-check starts, and never once it is over.
+   */
+  private wantsAsks() {
+    return this.spotCheck === null && !spotCheckedPages.has(currentPage())
+  }
+
+  private isAskable({ lang, word, lemma }: DifficultWordAsk) {
+    return !this.touched.has(wordKey(lang, word)) && !this.touched.has(wordKey(lang, lemma))
+  }
+
+  /**
+   * The reader did something with a word, given as on the page, as its lemma
+   * or both: it is not asked about, and a question about it gives way to the
+   * next one.
+   */
+  private touch(lang: VocabLang, ...words: string[]) {
+    for (const word of words) this.touched.add(wordKey(lang, word))
+    const check = this.spotCheck
+    if (!check || this.isAskable(check.words[check.at]!)) return
+    do {
+      check.at += 1
+    } while (check.at < check.words.length && !this.isAskable(check.words[check.at]!))
+    if (check.at < check.words.length) this.showSpotCheck()
+    else this.endSpotCheck()
+  }
+
+  /** The words picked that can be asked about now. */
+  private askable() {
+    return this.scanner.asks().filter((word) => this.isAskable(word))
+  }
+
+  /** Whether words wait to be asked about, as an answer, a level asked or one given may change. */
+  private updateSpotCheckWaiting() {
+    const waiting =
+      !this.disposed && this.wantsAsks() && !this.view.levelLang && this.askable().length > 0
+    if (waiting !== this.view.spotCheckWaiting) this.setView({ spotCheckWaiting: waiting })
+  }
+
+  private showSpotCheck() {
+    const check = this.spotCheck!
+    const { words, at } = check
+    check.since = performance.now()
+    this.setView({
+      spotCheck: { word: words[at]!, number: at + 1, total: words.length },
+      spotCheckWaiting: false,
+    })
+    this.restartSpotCheckTimer()
+  }
+
+  /** Counts a question's time from now, and only while the reader can see it. */
+  private restartSpotCheckTimer() {
+    this.clearTimer("spotCheckTimer")
+    if (document.visibilityState !== "visible") return
+    this.spotCheckTimer = setTimeout(() => {
+      this.spotCheckTimer = null
+      this.endSpotCheck()
+    }, SPOT_CHECK_IDLE_MS)
+  }
+
+  /** Answered through, closed or left alone: the page's spot-check is over, and it asks no more. */
+  private endSpotCheck() {
+    const check = this.spotCheck
+    if (!check) return
+    this.clearTimer("spotCheckTimer")
+    spotCheckedPages.add(check.page)
+    this.spotCheck = null
+    this.setView({ spotCheck: null })
+    // A language's level waited for the corner the card had.
+    if (this.levelQueue.length > 0) this.askNextLevel()
   }
 
   // ---- records
@@ -469,6 +668,7 @@ export class DifficultWordsSession {
    * server stores it under that lemma and counts it with the words seen.
    */
   private event(word: RecordedWord, kind: VocabWordEventKind): VocabEvent | null {
+    this.touch(word.lang, word.word, ...("lemma" in word ? [word.lemma] : []))
     if (!isRecordable(word.word)) return null
     return {
       id: uuidv7(),
@@ -500,12 +700,16 @@ export class DifficultWordsSession {
       if (this.dismissedLevels.has(lang) || this.view.levelLang === lang) continue
       if (!this.levelQueue.includes(lang)) this.levelQueue.push(lang)
     }
-    if (!this.view.levelLang && this.levelQueue.length > 0) this.askNextLevel()
+    // The picker shows where a spot-check's question does: it waits for one to be over.
+    if (!this.view.levelLang && !this.view.spotCheck && this.levelQueue.length > 0) {
+      this.askNextLevel()
+    }
   }
 
   /** Asks the next language waiting, or closes the picker. */
   private askNextLevel() {
     this.setView({ levelLang: this.levelQueue.shift() ?? null })
+    this.updateSpotCheckWaiting()
   }
 
   private showFailure(failure: DifficultWordsFailure) {
@@ -544,6 +748,7 @@ export class DifficultWordsSession {
   // The sign-in notice opens another tab: coming back from it, marking
   // carries on if the reader signed in there.
   private onVisibilityChange = () => {
+    if (this.view.spotCheck) this.restartSpotCheckTimer()
     if (!this.signedOut || document.visibilityState !== "visible") return
     void sendMessage("getDifficultWordsAccess", undefined)
       .then((access) => {
@@ -663,6 +868,8 @@ export class DifficultWordsSession {
     this.clearTimer("showCheckTimer")
     if (this.view.check) this.setView({ check: null })
     this.scanner.noteSeen(mark)
+    // Its card says what it means: asked about after, the answer would be the card's.
+    this.touch(mark.lang, mark.word, mark.lemma)
 
     if (this.options.isAnnotationMode()) {
       const session: SelectionSession = {
@@ -718,7 +925,7 @@ export class DifficultWordsSession {
 
   // ---- state
 
-  private clearTimer(name: "showCheckTimer" | "hideCheckTimer" | "openTimer") {
+  private clearTimer(name: "showCheckTimer" | "hideCheckTimer" | "openTimer" | "spotCheckTimer") {
     const timer = this[name]
     if (timer) clearTimeout(timer)
     this[name] = null

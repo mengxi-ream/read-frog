@@ -249,10 +249,12 @@ interface ProtocolMap {
   getDifficultWordsAccess: (data?: { fresh?: boolean }) => DifficultWordsAccess
   // `events` are queued first, so the blocks are judged with them counted. An
   // undo among them waits for the request carrying the record it takes back.
+  // `ask`: the page may still ask the reader about words, so the server picks some.
   judgeDifficultWords: (data: {
     own?: LanguageTag
     blocks: VocabJudgeBlock[]
     events?: VocabEvent[]
+    ask?: boolean
   }) => DifficultWordsJudgeResponse
   recordDifficultWordEvents: (data: { events: VocabEvent[] }) => void
   // Marked words the reader saw: each lemma goes once a UTC day, with the next request.

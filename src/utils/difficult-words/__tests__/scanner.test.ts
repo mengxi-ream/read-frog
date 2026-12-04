@@ -2,7 +2,7 @@
 import type { VocabEvent, VocabJudgeBlock, VocabJudgeOutput } from "@read-frog/api-contract"
 import type { DifficultWordsScannerHost } from "../scanner"
 import type { DifficultWordsFailure, DifficultWordsJudgeResponse } from "../types"
-import { VOCAB_JUDGE_MAX_TEXT_LENGTH } from "@read-frog/api-contract"
+import { VOCAB_JUDGE_MAX_TEXT_LENGTH, VOCAB_WORD_MAX_LENGTH } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
@@ -92,6 +92,7 @@ function createHost(judge: Judge) {
     onMarksChange: vi.fn<DifficultWordsScannerHost["onMarksChange"]>(),
     seen: vi.fn<DifficultWordsScannerHost["seen"]>(),
     onEmpty: vi.fn<DifficultWordsScannerHost["onEmpty"]>(),
+    onAsks: vi.fn<DifficultWordsScannerHost["onAsks"]>(),
   } satisfies DifficultWordsScannerHost
 }
 
@@ -121,6 +122,20 @@ function judgeHard(hard: string[], v: number | (() => number) = 1): Judge {
         lang: "en",
         v: typeof v === "function" ? v() : v,
         hard: findWords(block.text, hard),
+      })),
+    )
+}
+
+/** Judges every block as English, marking none and picking the words of `asked` to ask about. */
+function judgeAsking(asked: string[], p = 0.5): Judge {
+  return (blocks) =>
+    answer(
+      blocks.map((block) => ({
+        id: block.id,
+        lang: "en",
+        v: 1,
+        hard: [],
+        ask: findWords(block.text, asked).map((word) => ({ ...word, p })),
       })),
     )
 }
@@ -1445,6 +1460,133 @@ describe("DifficultWordsScanner", () => {
 
     scanner.hideLemma("en", "ubiquitous")
     expect(scanner.currentMark(mark)).toBeNull()
+  })
+
+  describe("the words picked to ask about", () => {
+    const FAR = "Supplies began to dwindle. Nobody had kept a ledger of the coal."
+    const NEAR = "The crews reached a tentative agreement, and the ledger was closed."
+
+    it("keeps the ones an answer picks, each once with its sentence, the nearest first", async () => {
+      document.body.innerHTML = `<p id="far">${FAR}</p><p id="near">${NEAR}</p>`
+      offScreen($("#far"))
+      onScreen($("#near"))
+      const host = createHost(judgeAsking(["dwindle", "ledger", "tentative"], 0.25))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      expect(scanner.asks()).toEqual([])
+
+      started.observer.fire([$("#far"), $("#near")])
+      await flush()
+
+      expect(host.onAsks).toHaveBeenCalledTimes(1)
+      expect(scanner.asks()).toEqual([
+        {
+          lang: "en",
+          word: "tentative",
+          lemma: "tentative",
+          p: 0.25,
+          before: "The crews reached a ",
+          after: " agreement, and the ledger was closed.",
+        },
+        // Picked in both paragraphs: asked once, where it is nearest.
+        {
+          lang: "en",
+          word: "ledger",
+          lemma: "ledger",
+          p: 0.25,
+          before: "The crews reached a tentative agreement, and the ",
+          after: " was closed.",
+        },
+        {
+          lang: "en",
+          word: "dwindle",
+          lemma: "dwindle",
+          p: 0.25,
+          before: "Supplies began to ",
+          after: ".",
+        },
+      ])
+    })
+
+    it("says nothing of an answer that picks none", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p>`
+      const host = createHost(judgeHard(["tentative"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+
+      started.observer.fire([$("#a")])
+      await flush()
+
+      expect(host.onAsks).not.toHaveBeenCalled()
+      expect(scanner.asks()).toEqual([])
+    })
+
+    it("leaves out a word said known since, and brings it back when that is undone", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p>`
+      const host = createHost(judgeAsking(["tentative", "ledger"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+
+      scanner.hideLemma("en", "tentative")
+      expect(scanner.asks().map((word) => word.word)).toEqual(["ledger"])
+
+      scanner.showLemma("en", "tentative")
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "ledger"])
+    })
+
+    it("drops the ones of a paragraph that changed, left the page, or was judged again without any", async () => {
+      document.body.innerHTML = `<p id="a">${NEAR}</p><p id="b">${FAR}</p>`
+      let asking = true
+      const host = createHost((blocks) =>
+        asking ? judgeAsking(["tentative", "dwindle"])(blocks) : judgeHard([])(blocks),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative", "dwindle"])
+
+      // The page no longer asks: an answer comes without words to ask about.
+      asking = false
+      $("#a").textContent = "The crews reached an agreement at last."
+      $("#b").remove()
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(scanner.asks()).toEqual([])
+    })
+
+    it("leaves out a word too long for its answer to be recorded, and one not where the answer says", async () => {
+      const long = "a".repeat(VOCAB_WORD_MAX_LENGTH + 1)
+      document.body.innerHTML = `<p id="a">A ${long} and a tentative plan.</p>`
+      const host = createHost((blocks) =>
+        answer(
+          blocks.map((block) => ({
+            id: block.id,
+            lang: "en" as const,
+            v: 1,
+            hard: [],
+            ask: [
+              { w: long, lemma: long, at: [2], p: 0.5 },
+              { w: "plan", lemma: "plan", at: [3], p: 0.5 },
+              {
+                w: "tentative",
+                lemma: "tentative",
+                at: [0, block.text.indexOf("tentative")],
+                p: 0.5,
+              },
+            ],
+          })),
+        ),
+      )
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a")])
+      await flush()
+
+      expect(scanner.asks().map((word) => word.word)).toEqual(["tentative"])
+    })
   })
 
   it("does not send a paragraph that went out of range before it was sent", async () => {
