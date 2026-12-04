@@ -1,11 +1,11 @@
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
+import { useUserSettled } from "@/hooks/use-user-settled"
 import { configAtom } from "@/utils/atoms/config"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
 import { isBrowserPdfViewer } from "../pdf-viewer-button/hand-off"
 import { isOverIntroCard, SiteIntroCard } from "./card"
-import { useUserSettled } from "./use-user-settled"
 
 type Stage = "waiting" | "shown" | "done"
 

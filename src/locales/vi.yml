@@ -2026,6 +2026,13 @@ difficultWords:
   restricted: Từ khó đang trong giai đoạn beta và chưa mở cho tài khoản của bạn
   dailyLimit: Bạn đã dùng hết hạn mức từ khó hôm nay. Hạn mức được đặt lại lúc $1.
   unsupportedBrowser: Trình duyệt này không tô sáng được từ trên trang. Hãy cập nhật trình duyệt để dùng Từ khó.
+  spotCheck:
+    title: Bạn có biết từ này không?
+    known: Đã biết
+    unknown: Chưa biết
+    note: Hãy trả lời, lần sau từ khó sẽ được tô sáng chính xác hơn.
+    dismiss: Để sau
+    progress: Câu hỏi $1/$2
   level:
     title: Trình độ đọc $1 của bạn thế nào?
     description: Chọn mức gần nhất. Mức này quyết định những từ nào được tô sáng lúc đầu.
