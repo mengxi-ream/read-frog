@@ -409,10 +409,16 @@ export class DifficultWordsSession {
     this.askNextLevel()
   }
 
-  /** The reader has settled on the page: the words waiting are asked about, the first one now. */
+  /**
+   * The reader has settled on the page: the words waiting are asked about, the
+   * first one now. With none to ask here, as on a page already asked that a
+   * single-page app came back to, the wait is over: words picked later start
+   * it again, to settle on afresh.
+   */
   startSpotCheck = () => {
-    if (this.disposed || !this.wantsAsks() || this.view.levelLang) return
-    const words = this.askable().slice(0, SPOT_CHECK_AT_MOST)
+    if (this.disposed) return
+    const words =
+      this.wantsAsks() && !this.view.levelLang ? this.askable().slice(0, SPOT_CHECK_AT_MOST) : []
     if (words.length === 0) {
       this.setView({ spotCheckWaiting: false })
       return

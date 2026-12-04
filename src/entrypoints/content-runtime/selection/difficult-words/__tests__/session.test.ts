@@ -696,6 +696,29 @@ describe("DifficultWordsSession", () => {
       expect(session.getView().spotCheckWaiting).toBe(false)
     })
 
+    it("stops waiting when the reader settles on a page already asked, and waits afresh on the next page with words", () => {
+      session = createSession()
+      pick("tentative")
+      session.startSpotCheck()
+      session.dismissSpotCheck()
+
+      // Words picked on another page of a single-page app wait for the reader to settle,
+      // who goes back to the first page before then and settles there.
+      history.replaceState(null, "", `/page-${page}/other`)
+      pick("ledger")
+      expect(session.getView().spotCheckWaiting).toBe(true)
+      history.replaceState(null, "", `/page-${page}`)
+      session.startSpotCheck()
+      expect(session.getView()).toMatchObject({ spotCheck: null, spotCheckWaiting: false })
+
+      // The wait starts again, so the next page's words are asked once the reader settles there.
+      history.replaceState(null, "", `/page-${page}/third`)
+      pick("almanac")
+      expect(session.getView().spotCheckWaiting).toBe(true)
+      session.startSpotCheck()
+      expect(session.getView().spotCheck).toMatchObject({ word: askOf("almanac"), number: 1 })
+    })
+
     it("is over for the page when marking is switched off under a question", () => {
       session = createSession()
       pick("tentative")

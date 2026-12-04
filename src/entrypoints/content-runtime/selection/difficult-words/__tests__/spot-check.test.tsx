@@ -63,6 +63,23 @@ describe("SpotCheck", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
     expect(onDismiss).toHaveBeenCalledTimes(2)
   })
+
+  it("closes with Escape pressed on the page, which keeps the focus, unless something there used it", () => {
+    const { onDismiss } = renderQuestion()
+
+    // A menu of the page closing on it, as base-ui's do.
+    const useEscape = (event: KeyboardEvent) => event.preventDefault()
+    document.addEventListener("keydown", useEscape)
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    document.removeEventListener("keydown", useEscape)
+    // An input method taking it to cancel what is being composed.
+    fireEvent.keyDown(document.body, { key: "Escape", isComposing: true })
+    fireEvent.keyDown(document.body, { key: "Enter" })
+    expect(onDismiss).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe("SpotCheckStart", () => {

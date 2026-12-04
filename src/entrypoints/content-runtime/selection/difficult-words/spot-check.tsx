@@ -59,7 +59,21 @@ export function SpotCheck({
 }) {
   const titleId = useId()
   const { word, number, total } = check
+  const dismiss = useEffectEvent(onDismiss)
 
+  // The card takes no focus, so a key pressed on the page never passes through
+  // it: Esc is heard on the window, unless the page used it already, as a menu
+  // closing on it does, or an input method took it.
+  useEffect(() => {
+    const handleWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return
+      dismiss()
+    }
+    window.addEventListener("keydown", handleWindowKeyDown)
+    return () => window.removeEventListener("keydown", handleWindowKeyDown)
+  }, [])
+
+  // One pressed in the card goes no further: the page has no part in it.
   function handleKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") {
       event.stopPropagation()
