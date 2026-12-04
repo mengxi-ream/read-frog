@@ -1632,7 +1632,13 @@ options:
     title: "Sadə rejim"
     pageDescription: "Söndürdüyünüz funksiya sanki quraşdırılmayıb: veb səhifələrdə görünmür və qısayolları işləmir. Ayarları saxlanılır, ona görə də yenidən yandıranda hər şey əvvəlki kimi olur."
     drawerDescription: "Söndürdüyünüz funksiyalar heç yerdə görünmür. Ayarları saxlanılır"
+    tips:
+      title: "Məsləhətlər"
+      siteIntros:
+        title: "Saytlarda funksiyaların təqdimatı"
+        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
     features:
+      title: "Funksiyalar"
       customActions:
         title: "Fərdi süni intellekt əməliyyatları"
         description: "Seçim alətlər panelində və sağ klik menyusunda olan süni intellekt əməliyyatları, daxili Lüğət və Cümlə təhlili də daxil olmaqla"
@@ -1771,6 +1777,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+siteIntro:
+  close: "Bağla"
+  neverShow: "Gizlət"
+  mcpChatgpt:
+    title: "ChatGPT sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra ChatGPT sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  mcpClaude:
+    title: "Claude sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra Claude sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  paper:
+    title: "Məqaləni tam tərcümə edin"
+    description: "Düsturlar, cədvəllər və şəkillər yerində, orijinalın yanında qalır."
+    action: "PDF-i tərcümə et"
+  ebook:
+    title: "Bu kitabı iki dildə oxuyun"
+    description: "EPUB-u Read Frog-da açın; hər abzas tərcüməsinin yanında."
+    action: "Oxuyucunu aç"
+  dictionary:
+    title: "Axtardığınız sözləri saxlayın"
+    description: "Sözləri elə səhifədə axtarın, cümləsi ilə birlikdə saxlayın və unutmazdan əvvəl təkrarlayın."
+    action: "Notebase haqqında"
 hideMenu:
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında

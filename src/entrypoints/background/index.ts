@@ -42,6 +42,7 @@ import { setupPdfReaderHandoff } from "./pdf-reader-handoff"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
 import { setupSidePanelMessageHandler } from "./side-panel"
+import { setupSiteIntroHandlers } from "./site-intro"
 import { setUpSiteRulesUpdate } from "./site-rules-update"
 import { setupSubtitlesTranslationHandlers } from "./subtitles-translation"
 import { translationMessage } from "./translation-signal"
@@ -179,6 +180,7 @@ export default defineBackground({
     setupIframeInjection()
     setupSelectionToolbarHiddenUntilReload()
     setupPdfReaderHandoff()
+    setupSiteIntroHandlers()
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The

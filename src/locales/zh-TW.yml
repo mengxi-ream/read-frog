@@ -1637,7 +1637,13 @@ options:
     title: "簡潔模式"
     pageDescription: "關掉的功能就像沒裝：網頁上不出現，快速鍵也不回應。它的設定會保留，重新開啟後一切照舊。"
     drawerDescription: "關掉的功能不會出現在任何地方，設定會保留"
+    tips:
+      title: "提示"
+      siteIntros:
+        title: "在網站上介紹功能"
+        description: "在 ChatGPT、Claude 和論文、電子書、字典網站上，用一張卡片介紹陪讀蛙在那裡能做什麼。每週最多一張。"
     features:
+      title: "功能"
       customActions:
         title: "自訂 AI 指令"
         description: "選取工具列和右鍵選單裡的 AI 指令，包括內建的字典、長難句分析"
@@ -1776,6 +1782,29 @@ pdfViewerButton:
   readerHint: "在陪讀蛙 PDF 閱讀器裡，選取文字就能翻譯、查字典、做長難句分析、朗讀。"
   failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
   tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
+siteIntro:
+  close: "關閉"
+  neverShow: "不再提示"
+  mcpChatgpt:
+    title: "讓 ChatGPT 幫你管生詞本"
+    description: "連線陪讀蛙後，ChatGPT 能讀寫你的筆記庫：整理生詞、出題、做成閃卡。"
+    action: "在 ChatGPT 中連線"
+  mcpClaude:
+    title: "讓 Claude 幫你管生詞本"
+    description: "連線陪讀蛙後，Claude 能讀寫你的筆記庫：整理生詞、出題、做成閃卡。"
+    action: "在 Claude 中連線"
+  paper:
+    title: "論文 PDF，可以整份翻譯"
+    description: "公式、表格和圖片都留在原位，譯文和原文左右對照著讀。"
+    action: "翻譯 PDF"
+  ebook:
+    title: "下載的電子書，可以雙語讀"
+    description: "在陪讀蛙閱讀器裡開啟 EPUB，逐段對照翻譯，選取就能查詞。"
+    action: "開啟 EPUB 閱讀器"
+  dictionary:
+    title: "查過的詞，連同原句存下來"
+    description: "在網頁上選取就能查詞並存進筆記庫，FSRS 在你快忘的時候提醒複習。"
+    action: "了解筆記庫"
 hideMenu:
   untilReload: 直到重新整理頁面
   onSite: 在 $1 上

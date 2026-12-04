@@ -13,6 +13,7 @@ import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  SiteIntroAction,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -42,6 +43,7 @@ import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
+import type { SiteIntroId } from "@/utils/site-intro/registry"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
 interface ProtocolMap {
@@ -67,6 +69,11 @@ interface ProtocolMap {
   // Automatic page translation may ask to upgrade in a dialog once a browser session; the
   // first ask gets true. Kept in the background: content scripts can't read session storage.
   claimBuiltInAiAutoPrompt: () => boolean
+  // Site intro cards (background/site-intro.ts). A card asks right before it would show and
+  // shows only on true: the background keeps every intro's record, across tabs.
+  claimSiteIntro: (data: { introId: SiteIntroId }) => boolean
+  // What someone did with the card. Its button ends the intro for good.
+  reportSiteIntroAction: (data: { introId: SiteIntroId; action: SiteIntroAction }) => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left

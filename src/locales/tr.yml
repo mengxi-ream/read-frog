@@ -1627,7 +1627,13 @@ options:
     title: "Sade mod"
     pageDescription: "Kapattığınız bir özellik hiç yüklenmemiş gibi olur: web sayfalarında görünmez ve kısayolları çalışmaz. Ayarları korunur; yeniden açtığınızda her şey eskisi gibi olur."
     drawerDescription: "Kapattığınız özellikler hiçbir yerde görünmez. Ayarları korunur"
+    tips:
+      title: "İpuçları"
+      siteIntros:
+        title: "Web sitelerinde özellik tanıtımı"
+        description: "ChatGPT, Claude ve makale, e-kitap ve sözlük sitelerinde bir kart, Read Frog'un orada neler yapabildiğini anlatır. Haftada en fazla bir tane."
     features:
+      title: "Özellikler"
       customActions:
         title: "Özel AI Eylemleri"
         description: "Seçim araç çubuğundaki ve sağ tık menüsündeki AI eylemleri; yerleşik Sözlük ve Cümle Analizi dahil"
@@ -1766,6 +1772,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF okuyucuda metin seçerek çevirebilir, Sözlük'te arayabilir, Cümle Analizi yapabilir ya da sesli okutabilirsiniz."
   failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
   tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
+siteIntro:
+  close: "Kapat"
+  neverShow: "Gizle"
+  mcpChatgpt:
+    title: "ChatGPT kelimelerinizle çalışsın"
+    description: "Bağlandıktan sonra ChatGPT sizi sınayabilir ve kelimelerinizi kartlara dönüştürebilir."
+    action: "Bağlan"
+  mcpClaude:
+    title: "Claude kelimelerinizle çalışsın"
+    description: "Bağlandıktan sonra Claude sizi sınayabilir ve kelimelerinizi kartlara dönüştürebilir."
+    action: "Bağlan"
+  paper:
+    title: "Makalenin tamamını çevirin"
+    description: "Formüller, tablolar ve şekiller yerinde kalır, orijinalin yanında."
+    action: "PDF'yi çevir"
+  ebook:
+    title: "Bu kitabı iki dilde okuyun"
+    description: "EPUB'u Read Frog'da açın; her paragraf çevirisinin yanında."
+    action: "Okuyucuyu aç"
+  dictionary:
+    title: "Baktığınız kelimeleri saklayın"
+    description: "Kelimelere sayfada bakın, cümlesiyle birlikte kaydedin ve unutmadan önce tekrar edin."
+    action: "Notebase hakkında"
 hideMenu:
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde

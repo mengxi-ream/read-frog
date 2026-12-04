@@ -1627,7 +1627,13 @@ options:
     title: "Chế độ đơn giản"
     pageDescription: "Tính năng đã tắt sẽ như chưa từng được cài: không xuất hiện trên trang web và phím tắt không còn tác dụng. Cài đặt của nó vẫn được giữ, nên bật lại thì mọi thứ vẫn như cũ."
     drawerDescription: "Tính năng đã tắt sẽ không xuất hiện ở đâu cả. Cài đặt vẫn được giữ"
+    tips:
+      title: "Gợi ý"
+      siteIntros:
+        title: "Giới thiệu tính năng trên trang web"
+        description: "Trên ChatGPT, Claude và các trang bài báo, sách điện tử, từ điển, một thẻ cho biết Read Frog làm được gì ở đó. Tối đa một thẻ mỗi tuần."
     features:
+      title: "Tính năng"
       customActions:
         title: "Hành động AI tùy chỉnh"
         description: "Các hành động AI trên thanh công cụ chọn và menu chuột phải, gồm cả Từ điển và Phân tích câu có sẵn"
@@ -1766,6 +1772,29 @@ pdfViewerButton:
   readerHint: "Trong trình đọc PDF của Read Frog, chọn văn bản để dịch, tra Từ điển, Phân tích câu hoặc đọc thành tiếng."
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
   tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
+siteIntro:
+  close: "Đóng"
+  neverShow: "Ẩn gợi ý"
+  mcpChatgpt:
+    title: "Để ChatGPT làm việc với từ vựng của bạn"
+    description: "Sau khi kết nối, ChatGPT có thể kiểm tra bạn và biến từ vựng thành thẻ ghi nhớ."
+    action: "Kết nối"
+  mcpClaude:
+    title: "Để Claude làm việc với từ vựng của bạn"
+    description: "Sau khi kết nối, Claude có thể kiểm tra bạn và biến từ vựng thành thẻ ghi nhớ."
+    action: "Kết nối"
+  paper:
+    title: "Dịch toàn bộ bài báo"
+    description: "Công thức, bảng và hình giữ nguyên vị trí, bên cạnh bản gốc."
+    action: "Dịch PDF"
+  ebook:
+    title: "Đọc cuốn sách này bằng hai ngôn ngữ"
+    description: "Mở EPUB trong Read Frog, mỗi đoạn nằm cạnh bản dịch."
+    action: "Mở trình đọc"
+  dictionary:
+    title: "Lưu lại những từ bạn đã tra"
+    description: "Tra từ ngay trên trang, lưu kèm câu chứa nó và ôn lại trước khi quên."
+    action: "Về Notebase"
 hideMenu:
   untilReload: Cho đến khi tải lại trang
   onSite: Trên $1

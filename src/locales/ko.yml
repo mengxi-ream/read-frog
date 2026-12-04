@@ -1627,7 +1627,13 @@ options:
     title: "심플 모드"
     pageDescription: "끈 기능은 설치하지 않은 것처럼 됩니다. 웹 페이지에 나타나지 않고, 단축키도 반응하지 않습니다. 설정은 그대로 남아 있어 다시 켜면 이전과 똑같이 돌아옵니다."
     drawerDescription: "끈 기능은 어디에도 나타나지 않습니다. 설정은 유지됩니다"
+    tips:
+      title: "팁"
+      siteIntros:
+        title: "웹사이트에서 기능 소개"
+        description: "ChatGPT, Claude와 논문·전자책·사전 사이트에서 Read Frog로 할 수 있는 일을 카드로 알려 줍니다. 일주일에 한 장까지."
     features:
+      title: "기능"
       customActions:
         title: "커스텀 AI 액션"
         description: "선택 툴바와 우클릭 메뉴의 AI 액션. 기본 제공되는 사전과 문장 구조 분석도 포함됩니다"
@@ -1766,6 +1772,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF 리더에서는 텍스트를 선택해 번역, 사전, 문장 구조 분석, 읽기를 사용할 수 있습니다."
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
+siteIntro:
+  close: "닫기"
+  neverShow: "팁 숨기기"
+  mcpChatgpt:
+    title: "ChatGPT에게 단어장을 맡기세요"
+    description: "연결하면 ChatGPT가 Notebase를 읽고 써서 단어 정리, 퀴즈, 플래시카드 만들기까지 해 줍니다."
+    action: "ChatGPT에서 연결"
+  mcpClaude:
+    title: "Claude에게 단어장을 맡기세요"
+    description: "연결하면 Claude가 Notebase를 읽고 써서 단어 정리, 퀴즈, 플래시카드 만들기까지 해 줍니다."
+    action: "Claude에서 연결"
+  paper:
+    title: "논문 PDF를 통째로 번역"
+    description: "수식, 표, 그림은 제자리에 두고 번역문과 원문을 나란히 읽을 수 있습니다."
+    action: "PDF 번역"
+  ebook:
+    title: "내려받은 전자책을 두 언어로"
+    description: "Read Frog 리더에서 EPUB을 열면 문단마다 번역이 나란히 나오고, 선택만 하면 단어를 찾을 수 있습니다."
+    action: "EPUB 리더 열기"
+  dictionary:
+    title: "찾아본 단어를 문장째 저장"
+    description: "페이지에서 선택만 하면 단어를 찾아 Notebase에 저장하고, 잊을 때쯤 FSRS가 복습을 알려 줍니다."
+    action: "Notebase 알아보기"
 hideMenu:
   untilReload: 페이지를 새로고침할 때까지
   onSite: $1에서

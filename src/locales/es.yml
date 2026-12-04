@@ -1632,7 +1632,13 @@ options:
     title: "Modo simple"
     pageDescription: "Una función que desactivas es como si no estuviera instalada: deja de aparecer en las páginas web y sus atajos no hacen nada. Su configuración se conserva, así que al volver a activarla todo queda como estaba."
     drawerDescription: "Las funciones que desactives desaparecen en todas partes. Su configuración se conserva"
+    tips:
+      title: "Consejos"
+      siteIntros:
+        title: "Presentar funciones en sitios web"
+        description: "En ChatGPT, Claude y sitios de artículos, libros electrónicos y diccionarios, una tarjeta cuenta lo que Read Frog puede hacer ahí. Como mucho una por semana."
     features:
+      title: "Funciones"
       customActions:
         title: "Acciones AI personalizadas"
         description: "Las acciones AI de la barra de selección y del menú contextual, incluidos el Diccionario y el Análisis de oraciones integrados"
@@ -1771,6 +1777,29 @@ pdfViewerButton:
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
+siteIntro:
+  close: "Cerrar"
+  neverShow: "Ocultar"
+  mcpChatgpt:
+    title: "Deja que ChatGPT trabaje con tus palabras"
+    description: "Una vez conectado, ChatGPT puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  mcpClaude:
+    title: "Deja que Claude trabaje con tus palabras"
+    description: "Una vez conectado, Claude puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  paper:
+    title: "Traduce el artículo completo"
+    description: "Fórmulas, tablas y figuras se quedan en su sitio, junto al original."
+    action: "Traducir PDF"
+  ebook:
+    title: "Lee este libro en dos idiomas"
+    description: "Abre el EPUB en Read Frog, cada párrafo junto a su traducción."
+    action: "Abrir lector"
+  dictionary:
+    title: "Guarda las palabras que buscas"
+    description: "Búscalas en la misma página, guárdalas con su frase y repásalas antes de olvidarlas."
+    action: "Sobre Notebase"
 hideMenu:
   untilReload: Hasta que recargue la página
   onSite: En $1

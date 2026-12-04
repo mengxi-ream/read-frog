@@ -6,6 +6,7 @@ import type {
   BuiltInAiPromptEvent,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
+  SiteIntroEvent,
   SurfaceByFeature,
 } from "@/types/analytics"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
@@ -847,13 +848,42 @@ export function createBackgroundAnalytics(
     }
   }
 
+  /**
+   * A site intro card's events. Like the Built-in AI prompt's, every one counts: a card
+   * shows at most twice per feature, so there is nothing to throttle. Off with the rest of
+   * analytics; the card's rules don't depend on it (background/site-intro.ts).
+   */
+  async function captureSiteIntroEventInBackground(
+    input: SiteIntroEvent,
+    tab?: FeatureUsedEventTab,
+  ): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    const siteDomain = getAnalyticsSiteDomain(tab?.url)
+    try {
+      const client = await getPostHogClient()
+      client?.capture(input.event, {
+        ...input.properties,
+        ...(siteDomain ? { site_domain: siteDomain } : {}),
+      })
+    } catch (error) {
+      runtime.warn(`Failed to capture ${input.event} in background`, { error })
+    }
+  }
+
   return {
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
+    captureSiteIntroEventInBackground,
   }
 }
 
 const backgroundAnalytics = createBackgroundAnalytics()
 
-export const { captureFeatureUsedEventInBackground, captureBuiltInAiPromptEventInBackground } =
-  backgroundAnalytics
+export const {
+  captureFeatureUsedEventInBackground,
+  captureBuiltInAiPromptEventInBackground,
+  captureSiteIntroEventInBackground,
+} = backgroundAnalytics
