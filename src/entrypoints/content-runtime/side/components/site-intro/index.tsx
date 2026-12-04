@@ -1,7 +1,6 @@
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { configAtom } from "@/utils/atoms/config"
-import { isShown } from "@/utils/features"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
 import { isBrowserPdfViewer } from "../pdf-viewer-button/hand-off"
@@ -28,9 +27,7 @@ export default function SiteIntro() {
   )
   const [stage, setStage] = useState<Stage>("waiting")
   const enabled = config.siteIntros.enabled
-  // A feature that is off in Simple mode shows nothing on web pages, its card included.
-  const featureOn = isShown(config, intro?.feature)
-  const wanted = !!intro && enabled && featureOn && !intro.isKnown?.(config)
+  const wanted = !!intro && enabled && !intro.isKnown?.(config)
   const settled = useUserSettled(wanted && stage === "waiting", isOverIntroCard)
 
   useEffect(() => {
@@ -42,8 +39,8 @@ export default function SiteIntro() {
       .catch(() => setStage("done"))
   }, [settled, intro])
 
-  // The cards or the card's feature turned off in the options page while it is up: it goes at once.
-  if (stage !== "shown" || !intro || !enabled || !featureOn) {
+  // Turned off in the options page while the card is up: it goes at once.
+  if (stage !== "shown" || !intro || !enabled) {
     return null
   }
   return <SiteIntroCard intro={intro} onDone={() => setStage("done")} />
