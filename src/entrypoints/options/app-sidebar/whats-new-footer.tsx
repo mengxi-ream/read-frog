@@ -25,6 +25,7 @@ import {
 } from "@/utils/blog"
 import { i18n } from "@/utils/i18n"
 import { version } from "../../../../package.json"
+import { useGiftDialogHoldsWhatsNew } from "../pages/gift/use-gift-status"
 
 export function WhatsNewFooter() {
   const queryClient = useQueryClient()
@@ -32,6 +33,7 @@ export function WhatsNewFooter() {
   const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
   const blogLocale = getBlogLocaleFromUILanguage(uiLanguage)
   const plan = useResolvedAccountPlan()
+  const giftDialogHolds = useGiftDialogHoldsWhatsNew()
 
   const { data: lastViewedDate, isFetched: isLastViewedDateFetched } = useQuery({
     queryKey: ["last-viewed-blog-date"],
@@ -80,10 +82,13 @@ export function WhatsNewFooter() {
   const holdsPromotionBack =
     latestBlogPost?.type === "promotion" &&
     (plan === undefined || plan === "pro" || plan === "ultra")
+  // The gift dialog opens once ever; when it does, What's New waits for the next visit
+  // rather than stacking on it, and it holds off until the gift status says.
   const shouldAutoOpenPopover =
     isLastViewedDateFetched &&
     isLatestBlogPostFetched &&
     !holdsPromotionBack &&
+    !giftDialogHolds &&
     hasNewBlogPost(lastViewedDate ?? null, latestBlogPostDate)
 
   useEffect(() => {

@@ -128,8 +128,6 @@ options:
         description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
   tools:
     translationHub: 翻譯中心
-  product:
-    roadmap: 產品路線圖
   helpAndCommunity:
     title: 說明與社群
     pageDescription: 了解怎麼使用陪讀蛙、向團隊尋求協助，或加入社群和其他使用者交流。
@@ -144,6 +142,9 @@ options:
     featureRequest:
       title: 功能建議
       description: 提出想法，並為團隊接下來要做的功能投票
+    roadmap:
+      title: 產品路線圖
+      description: 看看團隊正在做什麼、接下來要做什麼
     bugReport:
       title: 回報問題
       description: 建立支援工單，並追蹤到問題解決為止
@@ -1686,6 +1687,54 @@ options:
       glossary:
         title: "術語庫"
         description: "讓你在意的詞語按你定的譯法翻譯"
+  gift:
+    title: "送朋友 Pro"
+    pageDescription: "送朋友一個月 Pro 試用。朋友試用期過後付款，你得到 1000 萬 token。"
+    createInvite: "產生邀請連結"
+    createInviteError: "沒能產生邀請連結"
+    loadError: "無法讀取送朋友的名額，請稍後再試"
+    slotsLeft: "還能送 $1 個，共 $2 個"
+    slotsUsedUp: "今年的 $1 個都送出去了"
+    nextSlots: "$1起開放新一年的名額"
+    dialog:
+      title: "送朋友一個月 Pro"
+      description: "你是年付會員，今年能送 $1 位朋友。"
+      friendLabel: "朋友"
+      friendValue: "免費用 1 個月 Pro 試用"
+      friendNote: "領取時綁一張卡"
+      youLabel: "你"
+      youValue: "1000 萬 token"
+      youNote: "朋友試用期過後付款後"
+      later: "以後再說"
+      go: "去送朋友"
+    album:
+      title: "陪讀蛙集郵冊"
+      count: "$1 枚"
+      stampValue: "1 個月"
+      slot:
+        next: "送給朋友"
+        empty: "空位"
+        pending: "等領取"
+        trialing: "試用中"
+        paid: "+1000 萬"
+        canceled: "取消了"
+    sent:
+      title: "已送出"
+      pendingTitle: "等朋友領取"
+      pendingExpires: "$1前有效"
+      trialing: "試用中 · $1到期"
+      trialingNoDate: "試用中"
+      paid: "已付款 · 你得到了 1000 萬 token"
+      canceled: "試用期取消了 · 名額不退回"
+      friendDeleted: "已註銷的帳號"
+      copy: "複製連結"
+      copied: "已複製"
+    how:
+      title: "朋友怎麼領"
+      step1: "打開你發的連結，登入陪讀蛙"
+      step2: "綁一張卡，開始一個月免費 Pro 試用"
+      step3: "到期前取消不扣錢，到期付款則贈送你 1000 萬 token 額度"
+      eligibility: "只限沒訂閱過 Pro 或 Ultra 的帳號"
   whatsNew:
     title: 最近更新
     postType:

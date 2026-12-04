@@ -1,0 +1,355 @@
+/* The gift stamp album and its small stamps. The stamps keep the same paper and ink in both
+   themes, like real stamps; only the album page under them darkens. */
+.rf-gift {
+  --gift-paper: oklch(98.3% 0.008 85);
+  --gift-stamp-paper: oklch(97.5% 0.008 90);
+  --gift-stamp-ground: oklch(91% 0.055 135);
+  --gift-stamp-ink: oklch(42% 0.09 145);
+  --gift-postmark-ink: oklch(30% 0.02 260 / 0.72);
+  --gift-ghost: color-mix(in oklab, var(--rf-foreground) 16%, transparent);
+  --gift-ghost-strong: color-mix(in oklab, var(--rf-foreground) 26%, transparent);
+}
+.dark .rf-gift {
+  --gift-paper: oklch(24% 0.008 80);
+}
+
+/* ---------- album ---------- */
+.rf-gift-album {
+  --gap: 16px;
+  --sw: min(66px, calc((100cqi - 32px - (var(--n) - 1) * var(--gap)) / var(--n)));
+  position: relative;
+  display: flex;
+  height: 208px;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--gift-paper);
+  padding: 14px 16px 12px;
+  container-type: inline-size;
+  user-select: none;
+}
+.rf-gift-album[data-few] {
+  --gap: 44px;
+  --sw: 80px;
+}
+.rf-gift-album[data-size="sm"] {
+  --gap: 12px;
+  --sw: min(44px, calc((100cqi - 28px - (var(--n) - 1) * var(--gap)) / var(--n)));
+  height: 148px;
+  border-radius: 0;
+  padding: 12px 14px 10px;
+}
+.rf-gift-album[data-size="sm"][data-few] {
+  --gap: 36px;
+  --sw: 58px;
+}
+.rf-gift-album-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--rf-muted-foreground);
+}
+.rf-gift-album-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--n), var(--sw));
+  align-content: center;
+  justify-content: center;
+  column-gap: var(--gap);
+}
+.rf-gift-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+button.rf-gift-cell {
+  cursor: pointer;
+}
+button.rf-gift-cell:disabled {
+  cursor: default;
+}
+button.rf-gift-cell:focus-visible {
+  outline: 2px solid var(--rf-accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+/* At most a column and a gap wide, so neighbours never meet; a long label (Russian
+   "Пробный период" beside Ultra's five narrow columns) wraps to a second line instead. */
+.rf-gift-cell-label {
+  display: block;
+  width: max-content;
+  max-width: calc(var(--sw) + var(--gap) - 6px);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--rf-muted-foreground);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.rf-gift-cell-label[data-strong] {
+  color: var(--rf-foreground);
+  font-weight: 500;
+}
+.rf-gift-slot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+}
+/* the strip of the album page each stamp is tucked under */
+.rf-gift-slot::after {
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--gap) / -2);
+  bottom: -4px;
+  left: calc(var(--gap) / -2);
+  height: 40%;
+  background: color-mix(in oklab, var(--rf-foreground) 5%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--rf-foreground) 9%, transparent);
+  content: "";
+  pointer-events: none;
+}
+.rf-gift-cell[data-kind="empty"] .rf-gift-slot,
+.rf-gift-cell[data-kind="next"] .rf-gift-slot {
+  border-radius: 2px;
+  outline: 1.5px dashed var(--gift-ghost);
+  outline-offset: -1.5px;
+}
+.rf-gift-cell[data-kind="next"] .rf-gift-slot {
+  outline-color: var(--gift-ghost-strong);
+}
+
+/* ---------- stamp ---------- */
+.rf-gift-stamp-wrap {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.18));
+  rotate: var(--rot, 0deg);
+}
+.rf-gift-stamp {
+  --r: 2.4px;
+  position: absolute;
+  inset: 0;
+  background: var(--gift-stamp-paper);
+  mask:
+    radial-gradient(var(--r), #0000 98%, #000) round calc(-1.5 * var(--r)) calc(-1.5 * var(--r)) /
+      calc(3 * var(--r)) calc(3 * var(--r)),
+    linear-gradient(#000 0 0) no-repeat 50% / calc(100% - 3 * var(--r)) calc(100% - 3 * var(--r));
+}
+.rf-gift-stamp-face {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  background: var(--gift-stamp-ground);
+}
+.rf-gift-stamp-face img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 62%;
+  translate: -50% -50%;
+}
+/* Kept clear of the perforation: the margin grows with the stamp, like the type does. The
+   value and the caption share one row with a gap, so a long value ("1 месяц") never runs
+   into "PRO". */
+.rf-gift-stamp-text {
+  --edge: max(4px, calc(var(--sw) * 0.09));
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  left: var(--edge);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35em;
+  font-size: max(6px, calc(var(--sw) * 0.1));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gift-stamp-ink);
+  white-space: nowrap;
+}
+.rf-gift-stamp-caption {
+  letter-spacing: 0.06em;
+}
+.rf-gift-album[data-size="sm"] .rf-gift-stamp-text {
+  display: none;
+}
+.rf-gift-album[data-size="sm"] .rf-gift-stamp-face img {
+  width: 74%;
+}
+.rf-gift-postmark {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.rf-gift-postmark circle {
+  fill: none;
+  stroke: var(--gift-postmark-ink);
+  stroke-width: 1.2;
+}
+.rf-gift-postmark text {
+  fill: var(--gift-postmark-ink);
+  font: 700 5.4px var(--rf-font-mono);
+}
+.rf-gift-lemon {
+  position: absolute;
+  z-index: 5;
+  top: -8%;
+  left: -13%;
+  width: 28%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+  rotate: -28deg;
+}
+.rf-gift-lemon svg,
+.rf-gift-mini-lemon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rf-gift-lemon-body {
+  fill: var(--rf-lemon-450);
+  stroke: var(--rf-lemon-600);
+  stroke-width: 1.2;
+}
+.rf-gift-cell[data-state="canceled"] .rf-gift-stamp-wrap {
+  filter: grayscale(1);
+  opacity: 0.38;
+}
+.rf-gift-cell[data-fresh] .rf-gift-stamp-wrap {
+  animation: rf-gift-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+/* The next stamp hovers over its slot: it bobs up and down while its shadow stays on the slot,
+   growing softer as the stamp rises. */
+.rf-gift-cell[data-kind="next"] .rf-gift-stamp-wrap {
+  animation: rf-gift-hover 2.6s ease-in-out infinite;
+  opacity: 0.5;
+  rotate: -7deg;
+}
+.rf-gift-plus {
+  position: absolute;
+  z-index: 5;
+  right: -9px;
+  bottom: -9px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--rf-primary);
+  color: var(--rf-primary-foreground);
+  transition: scale 0.15s;
+}
+.rf-gift-plus svg {
+  width: 13px;
+  height: 13px;
+}
+button.rf-gift-cell:hover .rf-gift-plus {
+  scale: 1.12;
+}
+@keyframes rf-gift-pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes rf-gift-hover {
+  0%,
+  100% {
+    filter: drop-shadow(0 8px 3px rgb(0 0 0 / 0.24));
+    translate: 0 -7px;
+  }
+  50% {
+    filter: drop-shadow(0 12px 5px rgb(0 0 0 / 0.12));
+    translate: 0 -11px;
+  }
+}
+
+/* ---------- small stamps, in the lists ---------- */
+.rf-gift-glyph {
+  position: relative;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--rf-muted);
+}
+.rf-gift-mini {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.15));
+}
+.rf-gift-mini .rf-gift-stamp {
+  --r: 1.2px;
+}
+.rf-gift-mini .rf-gift-stamp-face {
+  inset: 2.6px;
+}
+.rf-gift-mini .rf-gift-stamp-face img {
+  position: static;
+  width: 100%;
+  translate: none;
+}
+.rf-gift-mini[data-state="canceled"] {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.rf-gift-mini-postmark {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gift-stamp-paper);
+  box-shadow:
+    0 0 0 1px var(--gift-postmark-ink),
+    inset 0 0 0 2px var(--gift-stamp-paper),
+    inset 0 0 0 2.8px var(--gift-postmark-ink);
+  opacity: 0.95;
+}
+.rf-gift-mini-lemon {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  width: 9px;
+  rotate: 24deg;
+}
+.rf-gift-row[data-fresh] {
+  animation: rf-gift-row-in 0.35s ease-out both;
+}
+@keyframes rf-gift-row-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-gift *,
+  .rf-gift-row {
+    animation: none !important;
+  }
+}

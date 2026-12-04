@@ -6,6 +6,7 @@ import {
   IconFileExport,
   IconMail,
   IconMessageCircle,
+  IconRoute,
 } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import wechatAccountImage from "@/assets/wechat-account.jpg"
@@ -126,7 +127,7 @@ export function HelpAndCommunityPage() {
           </FluidCard>
 
           <FluidCard
-            // The portal's own root is the feedback board; `roadmap` keeps its sidebar entry.
+            // The portal's own root is the feedback board.
             href={buildFeaturebasePortalUrl({ destination: "feedback", locale })}
             external
             label={i18n.t("options.helpAndCommunity.featureRequest.title")}
@@ -143,6 +144,28 @@ export function HelpAndCommunityPage() {
           </FluidCard>
 
           <FluidCard
+            href={buildFeaturebasePortalUrl({ destination: "roadmap", locale })}
+            external
+            label={i18n.t("options.helpAndCommunity.roadmap.title")}
+          >
+            <FluidCardHeader>
+              <FluidCardMedia icon={IconRoute} />
+              <FluidCardTitle>{i18n.t("options.helpAndCommunity.roadmap.title")}</FluidCardTitle>
+              <FluidCardDescription>
+                {i18n.t("options.helpAndCommunity.roadmap.description")}
+              </FluidCardDescription>
+            </FluidCardHeader>
+          </FluidCard>
+        </FluidCardGroup>
+      </ConfigSection>
+
+      <ConfigSection
+        title={i18n.t("options.helpAndCommunity.troubleshooting.title")}
+        titleClassName="border-b-0"
+      >
+        {/* A bug report sits beside the export: the export is what the report wants attached. */}
+        <FluidCardGroup columns={2}>
+          <FluidCard
             href={buildFeaturebasePortalUrl({ destination: "tickets", locale })}
             external
             label={i18n.t("options.helpAndCommunity.bugReport.title")}
@@ -155,14 +178,7 @@ export function HelpAndCommunityPage() {
               </FluidCardDescription>
             </FluidCardHeader>
           </FluidCard>
-        </FluidCardGroup>
-      </ConfigSection>
 
-      <ConfigSection
-        title={i18n.t("options.helpAndCommunity.troubleshooting.title")}
-        titleClassName="border-b-0"
-      >
-        <FluidCardGroup columns={1}>
           <FluidCard
             onClick={() => exportDiagnostics.mutate()}
             disabled={exportDiagnostics.isPending}

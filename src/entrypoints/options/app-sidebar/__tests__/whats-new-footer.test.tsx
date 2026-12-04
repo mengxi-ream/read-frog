@@ -12,6 +12,7 @@ const getLastViewedBlogDateMock = vi.fn<(...args: any[]) => any>()
 const getLatestBlogDateMock = vi.fn<(...args: any[]) => any>()
 const saveLastViewedBlogDateMock = vi.fn<(...args: any[]) => any>()
 const useResolvedAccountPlanMock = vi.fn<() => Plan | null | undefined>(() => null)
+const useGiftDialogHoldsWhatsNewMock = vi.fn<() => boolean>(() => false)
 
 vi.mock("#imports", () => ({
   i18n: {
@@ -124,6 +125,10 @@ vi.mock("@/components/user-account-menu/shared", () => ({
   useResolvedAccountPlan: () => useResolvedAccountPlanMock(),
 }))
 
+vi.mock("../../pages/gift/use-gift-status", () => ({
+  useGiftDialogHoldsWhatsNew: () => useGiftDialogHoldsWhatsNewMock(),
+}))
+
 vi.mock("@/utils/blog", async () => {
   return {
     buildBilibiliEmbedUrl: vi.fn<(...args: any[]) => any>(() => null),
@@ -198,6 +203,7 @@ const promotionPost = { ...latestBlogPost, type: "promotion" }
 afterEach(() => {
   vi.clearAllMocks()
   useResolvedAccountPlanMock.mockReturnValue(null)
+  useGiftDialogHoldsWhatsNewMock.mockReturnValue(false)
 })
 
 describe("whatsNewFooter", () => {
@@ -362,6 +368,28 @@ describe("whatsNewFooter", () => {
     saveLastViewedBlogDateMock.mockResolvedValue(undefined)
 
     renderWhatsNewFooter()
+
+    expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
+  })
+
+  it("stays shut while the gift dialog holds it, and opens once it lets go", async () => {
+    useGiftDialogHoldsWhatsNewMock.mockReturnValue(true)
+    getLatestBlogDateMock.mockResolvedValue({ ...latestBlogPost, type: "update" })
+    getLastViewedBlogDateMock.mockResolvedValue(null)
+    saveLastViewedBlogDateMock.mockResolvedValue(undefined)
+
+    const { rerender } = renderWhatsNewFooter()
+
+    await screen.findByRole("button", { name: "options.whatsNew.title" })
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(screen.queryByTestId("whats-new-popover-content")).not.toBeInTheDocument()
+    // Left unread, so the next visit still opens it.
+    expect(saveLastViewedBlogDateMock).not.toHaveBeenCalled()
+
+    useGiftDialogHoldsWhatsNewMock.mockReturnValue(false)
+    rerender()
 
     expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
   })
