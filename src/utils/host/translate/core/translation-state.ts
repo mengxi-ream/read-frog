@@ -1,4 +1,8 @@
-import { MARK_ATTRIBUTES } from "../../../constants/dom-labels"
+import {
+  MARK_ATTRIBUTES,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+} from "../../../constants/dom-labels"
 import { isTranslatedWrapperNode } from "../../dom/filter"
 
 export interface TextSplitRecord {
@@ -92,7 +96,9 @@ export interface TranslationOnlySwapAttributeItem {
 
 export interface TranslationOnlySwapRecord {
   walkId: string
-  // The run's top-level nodes at swap time. Staleness is judged per record
+  // The run's top-level nodes: those the swap was made over, or, once the site
+  // has replaced one, the anchor's text and element children as
+  // adoptReplacedSwapNodes took them. Staleness is judged per record
   // against exactly these nodes — NEVER against an anchor-wide text aggregate,
   // which would couple the record to unrelated nested content (a descendant
   // anchor registering/unregistering, a sibling run's fallback displacement)
@@ -321,6 +327,81 @@ export function wasNodeRemovedByExtension(node: Node): boolean {
  */
 export function collectSourceTextExcludingWrappers(layoutSource: HTMLElement): string {
   return collectHostText(layoutSource, EMPTY_WRAPPER_SET)
+}
+
+/** Whether a swapped text node still holds what the swap wrote: `restoreSwapRecord`'s test. */
+export function holdsSwappedText(item: TranslationOnlySwapItem): boolean {
+  return item.node.data.trim() === item.translatedValue.trim()
+}
+
+/**
+ * The host text of `layoutSource` as a retranslation finds it: a text node still holding a
+ * translationOnly swap reads as its original, as the restore before the request puts it
+ * back (`restoreSwapRecord`). Read as it stands, a swapped anchor gives our last
+ * translation, which an LLM words differently each time.
+ */
+export function collectSourceTextBeforeSwaps(layoutSource: HTMLElement): string {
+  const originals = new Map<Node, string>()
+  let text = ""
+  const collect = (node: Node): void => {
+    for (const record of translationOnlyAnchorStates.get(node as HTMLElement)?.swaps ?? []) {
+      for (const item of record.items) {
+        if (holdsSwappedText(item)) originals.set(item.node, item.originalValue)
+      }
+    }
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        text += originals.get(child) ?? (child as Text).data
+      } else if (!isTranslatedWrapperNode(child)) {
+        collect(child)
+      }
+    }
+  }
+  collect(layoutSource)
+  return text
+}
+
+/**
+ * Whether `layoutSource` still shows a translation that finished: a bilingual wrapper with
+ * the content it was given, a virtual group whose wrappers are all in place, or swaps whose
+ * nodes still hold our text. A swapped node the site rewrote or replaced counts only if we
+ * had left its value as it was, as with a live price inside a translated sentence: then
+ * nothing of ours went with it.
+ */
+export function showsFinishedTranslation(layoutSource: HTMLElement): boolean {
+  const bilingual = bilingualTranslationsBySource.get(layoutSource)
+  if (bilingual) {
+    return (
+      bilingual.wrapper !== null &&
+      bilingual.wrapper.isConnected &&
+      bilingual.wrapperTextContent !== null &&
+      bilingual.wrapper.textContent === bilingual.wrapperTextContent
+    )
+  }
+  const group = virtualParagraphGroupsBySource.get(layoutSource)
+  if (group) {
+    return (
+      group.status === "active" &&
+      group.wrappers.size > 0 &&
+      [...group.wrappers].every(
+        (wrapper) =>
+          wrapper.isConnected &&
+          !wrapper.querySelector(`.${SPINNER_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`),
+      )
+    )
+  }
+  const anchor = translationOnlyAnchorStates.get(layoutSource)
+  return (
+    anchor !== undefined &&
+    anchor.swaps.length > 0 &&
+    anchor.swaps.every((record) =>
+      record.items.every(
+        (item) =>
+          item.translatedValue === item.originalValue ||
+          (item.node.isConnected && holdsSwappedText(item)),
+      ),
+    )
+  )
 }
 
 export function registerBilingualTranslationState(state: BilingualTranslationState): void {
