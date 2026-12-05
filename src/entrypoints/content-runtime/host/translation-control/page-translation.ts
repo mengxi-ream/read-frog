@@ -53,11 +53,15 @@ import {
   getBilingualTranslationStateForWrapper,
   getTranslationOnlyAnchorState,
   getVirtualParagraphGroupForSource,
+  showsFinishedTranslation,
   wasCharacterDataChangeExtensionDriven,
   wasNodeRemovedByExtension,
 } from "@/utils/host/translate/core/translation-state"
 import { canSplitParagraphIntoDescendants } from "@/utils/host/translate/dom/paragraph-segmentation"
-import { removeTranslatedWrapperWithRestore } from "@/utils/host/translate/dom/translation-cleanup"
+import {
+  disposeVirtualParagraphGroup,
+  removeTranslatedWrapperWithRestore,
+} from "@/utils/host/translate/dom/translation-cleanup"
 import {
   removeAllTranslatedWrapperNodes,
   translateNodes,
@@ -144,6 +148,7 @@ interface RetranslatedText {
   text: string
   /** Passes for which only its numbers had changed. */
   numberOnlyPasses: number
+  sentAt: number
 }
 
 /** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
@@ -343,13 +348,20 @@ export class PageTranslationManager implements IPageTranslationManager {
   private static readonly MAX_PASSES_PER_WINDOW = 6
   /**
    * Retranslations a source gets for changes to its numbers alone, not counting its first
-   * retranslation, which has no earlier text to compare with: a source whose numbers alone
-   * keep changing is translated again 1 + this many times. A price ticker, a clock or a
-   * counter changes them for as long as the page is open, each new number misses the
-   * cache, and the window above refills every 10 s: without this, such a source costs a
-   * request every couple of seconds until the tab closes.
+   * retranslation, which has no earlier text to compare with. After that it keeps the
+   * translation it shows, with the numbers it had; see UNSHOWN_NUMBER_ONLY_RETRY_MS for one
+   * that shows none. A price ticker, a clock or a counter changes its numbers for as long as
+   * the page is open, each new number misses the cache, and the window above refills every
+   * 10 s: without this, such a source costs a request every couple of seconds until the tab
+   * closes.
    */
   private static readonly MAX_NUMBER_ONLY_PASSES = 3
+  /**
+   * Past MAX_NUMBER_ONLY_PASSES, a source that shows no translation is translated again
+   * at most this often: its last pass was overtaken by a newer number, or failed, or the
+   * site took the translation out and `restoreWipedTranslation` can't put it back.
+   */
+  private static readonly UNSHOWN_NUMBER_ONLY_RETRY_MS = 60_000
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
   private static readonly DEFAULT_INTERSECTION_OPTIONS: SimpleIntersectionOptions = {
     root: null,
@@ -384,8 +396,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Sources left as they are at the number cap after their last pass was overtaken by a
    * newer number and dropped, which unregisters its translation: nothing marks them stale
-   * any more, so the mutation handler looks for them itself, and a change to their words
-   * still translates them.
+   * any more, so the mutation handler looks for them itself (`findHeldSource`), and a change
+   * to their words still translates them.
    */
   private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
   /**
@@ -770,7 +782,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Log in and Upgrade both open the website in another tab, and nothing tells this one
    * when the reader is done there: coming back is the cue to send what the refusal held, as
-   * subtitles do. Still refused, the first refusal holds them again.
+   * subtitles do. Every held source goes at once; still refused, each shows the inline
+   * error, and the first refusal holds later changes again.
    */
   private async sendSourcesHeldByRefusal(sessionVersion: number): Promise<void> {
     if (!this.builtInAiRefused) return
@@ -793,7 +806,7 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   /**
    * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
-   * back. A paragraph's bilingual translation comes down meanwhile once its words change: a
+   * back. A bilingual translation comes down meanwhile once the words under it change: a
    * list or a table that reuses its rows would otherwise show one row's translation under
    * another's text. One whose numbers alone changed stays, as at the number cap. In
    * translationOnly, the site's new text has already replaced ours where it wrote.
@@ -803,11 +816,16 @@ export class PageTranslationManager implements IPageTranslationManager {
       if (!held.isConnected) this.sourcesHeldByRefusal.delete(held)
     }
     this.sourcesHeldByRefusal.add(source)
-    const state = getBilingualTranslationStateForSource(source)
-    if (!state?.wrapper) return
     const text = collectSourceTextExcludingWrappers(source)
-    if (text !== state.sourceTextContent && !changedOnlyInNumbers(state.sourceTextContent, text)) {
+    const wordsChangedSince = (translated: string) =>
+      text !== translated && !changedOnlyInNumbers(translated, text)
+    const state = getBilingualTranslationStateForSource(source)
+    if (state?.wrapper && wordsChangedSince(state.sourceTextContent)) {
       removeTranslatedWrapperWithRestore(state.wrapper)
+    }
+    const group = getVirtualParagraphGroupForSource(source)
+    if (group && wordsChangedSince(group.sourceTextContent)) {
+      disposeVirtualParagraphGroup(group)
     }
   }
 
@@ -1526,7 +1544,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Mutations the extension itself causes (wrapper/spinner/error-UI churn) must
    * not re-enter the staleness/traversal pipeline, or every translation becomes
    * fuel for the next retranslation (#1831). Site-driven removals of our
-   * wrappers stay classified as host mutations so they retranslate once.
+   * wrappers stay classified as host mutations so they retranslate once, or,
+   * past the number cap, go back in (`restoreWipedTranslation`).
    */
   private isSelfInflictedRecord(record: MutationRecord): boolean {
     // Wrapper classes/styles are set before insertion and data-read-frog-*
@@ -1699,8 +1718,8 @@ export class PageTranslationManager implements IPageTranslationManager {
       // In-place-swapped anchors must also recover after host edits.
       const staleAnchor = findStaleTranslationOnlyAnchor(record.target)
       if (staleAnchor) staleTranslatedSources.add(staleAnchor)
-      const cappedSource = this.findUnwatchedNumberCappedSource(record.target)
-      if (cappedSource) staleTranslatedSources.add(cappedSource)
+      const heldSource = this.findHeldSource(record.target)
+      if (heldSource) staleTranslatedSources.add(heldSource)
     }
     staleTranslatedSources.forEach((source) => {
       const nextVersion = (this.translatedSourceMutationVersions.get(source) ?? 0) + 1
@@ -1757,7 +1776,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         // the current/stale duality that makes this safe. Shadow text is
         // invisible to collectHostText, so isolated trees inside the addition
         // are still discovered and scanned.
-        if (findEnclosingBilingualLayoutSource(rec.target)) {
+        if (findEnclosingBilingualLayoutSource(rec.target) || this.findHeldSource(rec.target)) {
           rec.addedNodes.forEach((node) => {
             if (isHTMLElement(node)) {
               this.observeIsolatedDescendantsMutations(node, config, { scanIsolatedTrees: true })
@@ -1841,8 +1860,9 @@ export class PageTranslationManager implements IPageTranslationManager {
         if (
           numbersOnly &&
           retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES &&
-          // An error from the last pass would otherwise stay until the words change.
-          !source.querySelector(`.${TRANSLATION_ERROR_CONTAINER_CLASS}`)
+          (showsFinishedTranslation(source) ||
+            this.restoreWipedTranslation(source) ||
+            Date.now() - retranslated.sentAt < PageTranslationManager.UNSHOWN_NUMBER_ONLY_RETRY_MS)
         ) {
           // Only its numbers keep changing: leave it as it is.
           if (!hasRegisteredTranslation(source)) {
@@ -1860,6 +1880,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         this.retranslatedTexts.set(source, {
           text,
           numberOnlyPasses: (retranslated?.numberOnlyPasses ?? 0) + (numbersOnly ? 1 : 0),
+          sentAt: Date.now(),
         })
         passes += 1
         handledVersion = mutationVersions.get(source) ?? 0
@@ -1905,10 +1926,47 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
   }
 
-  private findUnwatchedNumberCappedSource(node: Node): HTMLElement | undefined {
+  /**
+   * React and Vue set textContent on an element whose only child is a string, which takes
+   * our wrapper out with the old text on every update, and carryTranslationsAcrossRewrite
+   * can't bring it back once the numbers differ. At the number cap the finished
+   * translation goes back in instead, with the numbers it had. A wrapper holding React UI
+   * stays out, as carry leaves it: its root was unmounted when the site removed it.
+   */
+  private restoreWipedTranslation(source: HTMLElement): boolean {
+    const state = getBilingualTranslationStateForSource(source)
+    const wrapper = state?.wrapper
+    if (
+      !wrapper ||
+      wrapper.isConnected ||
+      state.wrapperTextContent === null ||
+      wrapper.textContent !== state.wrapperTextContent ||
+      wrapper.querySelector(
+        `.${SPINNER_CLASS}, .${REACT_SHADOW_HOST_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`,
+      )
+    ) {
+      return false
+    }
+    source.append(wrapper)
+    return true
+  }
+
+  /**
+   * A source this manager holds back: left at the number cap after its last pass was
+   * dropped, or held while Built-in AI refuses, perhaps after its translation came down.
+   * With no translation of it registered, nothing in translation-state knows it, so the
+   * mutation handler asks here, both to mark it stale and to keep additions inside it from
+   * being walked as units of their own (#2185).
+   */
+  private findHeldSource(node: Node): HTMLElement | undefined {
     let current = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
     while (current) {
-      if (this.unwatchedNumberCappedSources.has(current)) return current
+      if (
+        this.unwatchedNumberCappedSources.has(current) ||
+        this.sourcesHeldByRefusal.has(current)
+      ) {
+        return current
+      }
       current = current.parentElement
     }
     return undefined

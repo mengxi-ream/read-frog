@@ -6,6 +6,7 @@ import { GIANT_SPLIT_STRANDED_TEXT_MAX_UNITS } from "@/utils/constants/translate
 import {
   collectSourceTextExcludingWrappers,
   collectTranslationOnlyRunText,
+  getBilingualTranslationStateForSource,
   getTranslationOnlyAnchorState,
   isVirtualParagraphGroupCurrent,
   markExtensionDrivenCharacterData,
@@ -2436,6 +2437,7 @@ describe("pageTranslationManager mutation re-walk", () => {
       const wrapper = document.createElement("span")
       wrapper.className = "notranslate read-frog-translated-content-wrapper"
       wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+      wrapper.textContent = "比特币以 97,123.45 美元交易"
       ticker.append(wrapper)
       // Snapshot never matches, so every change marks the source stale.
       const state: BilingualTranslationState = {
@@ -2444,7 +2446,7 @@ describe("pageTranslationManager mutation re-walk", () => {
         status: "active",
         walkId: "walk-id",
         wrapper,
-        wrapperTextContent: null,
+        wrapperTextContent: wrapper.textContent,
       }
       registerBilingualTranslationState(state)
       await flushWithFakeTimers()
@@ -2471,14 +2473,17 @@ describe("pageTranslationManager mutation re-walk", () => {
       }
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
 
-      // unless the last pass left an error,
-      const error = document.createElement("div")
-      error.className = "read-frog-translation-error-container"
-      wrapper.append(error)
-      await change(price, "98,765.43")
+      // A source that shows no finished translation, here after a failed pass, goes
+      // again, but no more than once a minute,
+      state.wrapperTextContent = null
+      for (const value of ["98,765.43", "98,765.44"]) {
+        await change(price, value)
+      }
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+      await change(price, "98,765.45")
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
-      error.remove()
-      await change(price, "98,765.44")
+      state.wrapperTextContent = wrapper.textContent
+      await change(price, "98,765.46")
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
 
       // while new words still retranslate it.
@@ -2557,6 +2562,11 @@ describe("pageTranslationManager mutation re-walk", () => {
         })
       }
       swap()
+      // An earlier pass failed and left its error wrapper, which later swaps leave in place.
+      const leftover = document.createElement("span")
+      leftover.className = "notranslate read-frog-translated-content-wrapper"
+      leftover.innerHTML = `<div class="read-frog-translation-error-container"></div>`
+      ticker.append(leftover)
       await flushWithFakeTimers()
       mockTranslateNodes.mockReset().mockImplementation(async () => swap())
 
@@ -2629,14 +2639,26 @@ describe("pageTranslationManager mutation re-walk", () => {
       mockTranslateNodesBilingualMode.mockClear()
 
       // The last pass the cap allows is overtaken by a newer price, and its response
-      // drops the wrapper and the state, as a stale response does.
+      // drops the wrapper and the state, as a stale response does. Later passes land.
       mockTranslateNodesBilingualMode.mockImplementation(async () => {
-        if (mockTranslateNodesBilingualMode.mock.calls.length !== 4) return
-        price.data = "98,111.11"
-        await flushWithFakeTimers(2)
-        markExtensionDrivenNodeRemoval(wrapper)
-        wrapper.remove()
-        unregisterBilingualTranslationState(state)
+        const call = mockTranslateNodesBilingualMode.mock.calls.length
+        if (call === 4) {
+          price.data = "98,111.11"
+          await flushWithFakeTimers(2)
+          markExtensionDrivenNodeRemoval(wrapper)
+          wrapper.remove()
+          unregisterBilingualTranslationState(state)
+        } else if (call > 4) {
+          const landed = wrapper.cloneNode() as HTMLElement
+          landed.textContent = `译 ${call}`
+          ticker.append(landed)
+          registerBilingualTranslationState({
+            ...state,
+            sourceTextContent: collectSourceTextExcludingWrappers(ticker),
+            wrapper: landed,
+            wrapperTextContent: landed.textContent,
+          })
+        }
       })
 
       const change = async (node: Text, data: string) => {
@@ -2651,13 +2673,106 @@ describe("pageTranslationManager mutation re-walk", () => {
       }
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
 
-      await change(price, "97,555.55")
+      // It shows no translation, so it goes again, but no more than once a minute,
+      for (const value of ["97,555.55", "97,555.56", "97,555.57", "97,555.58", "97,555.59"]) {
+        await change(price, value)
+      }
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+      await change(price, "97,555.60")
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
+      expect(ticker.textContent).toContain("译 5")
 
-      await change(words, "Bitcoin falls to ")
+      // and keeps that translation while only its numbers change.
+      await change(price, "97,555.61")
+      await vi.advanceTimersByTimeAsync(60_000)
+      await change(price, "97,555.62")
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
 
+      await change(words, "Bitcoin falls to ")
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(6)
+
       manager.stop()
+      unregisterBilingualTranslationState(getBilingualTranslationStateForSource(ticker)!)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("puts back the translation a textContent rewrite takes out at the number cap", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+
+    try {
+      document.body.innerHTML = `<p id="status">Updated 11 minutes ago</p>`
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const status = document.getElementById("status") as HTMLElement
+      // Each pass swaps in a finished wrapper for the text it was sent, as the real one does.
+      const translate = () => {
+        const previous = getBilingualTranslationStateForSource(status)
+        if (previous) {
+          unregisterBilingualTranslationState(previous)
+          if (previous.wrapper?.isConnected) {
+            markExtensionDrivenNodeRemoval(previous.wrapper)
+            previous.wrapper.remove()
+          }
+        }
+        const text = collectSourceTextExcludingWrappers(status)
+        const wrapper = document.createElement("span")
+        wrapper.className = "notranslate read-frog-translated-content-wrapper"
+        wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+        wrapper.textContent = `译:${text}`
+        status.append(wrapper)
+        registerBilingualTranslationState({
+          layoutSource: status,
+          sourceTextContent: text,
+          status: "active",
+          walkId: "walk-id",
+          wrapper,
+          wrapperTextContent: wrapper.textContent,
+        })
+      }
+      translate()
+      await flushWithFakeTimers()
+      mockTranslateNodesBilingualMode.mockReset().mockImplementation(async () => translate())
+
+      // React and Vue set textContent on an element whose only child is a string, which
+      // takes our wrapper out on every update.
+      const rerender = async (text: string) => {
+        status.textContent = text
+        await flushWithFakeTimers()
+        await vi.advanceTimersByTimeAsync(11_000)
+        await flushWithFakeTimers()
+      }
+
+      for (const minutes of [12, 13, 14, 15]) {
+        await rerender(`Updated ${minutes} minutes ago`)
+      }
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+      expect(status.textContent).toBe("Updated 15 minutes ago译:Updated 15 minutes ago")
+
+      // Past the cap, well over a minute of rewrites puts back the last translation.
+      for (const minutes of [16, 17, 18, 19, 20, 21, 22, 23]) {
+        await rerender(`Updated ${minutes} minutes ago`)
+        expect(status.textContent).toBe(`Updated ${minutes} minutes ago译:Updated 15 minutes ago`)
+      }
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+
+      await rerender("Posted 23 minutes ago")
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
+      expect(status.textContent).toBe("Posted 23 minutes ago译:Posted 23 minutes ago")
+
+      manager.stop()
+      unregisterBilingualTranslationState(getBilingualTranslationStateForSource(status)!)
     } finally {
       vi.useRealTimers()
     }
@@ -2774,6 +2889,124 @@ describe("pageTranslationManager mutation re-walk", () => {
     } finally {
       visibilityState.mockRestore()
       vi.useRealTimers()
+    }
+  })
+
+  it("takes down a virtual group's translations once its words change while Built-in AI refuses", async () => {
+    document.body.innerHTML = `<div id="post"><span>First paragraph</span><span>Second paragraph</span></div>`
+
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+
+    const post = document.getElementById("post") as HTMLElement
+    const group: VirtualParagraphGroup = {
+      id: "virtual-group",
+      walkId: "walk-id",
+      status: "active",
+      layoutSource: post,
+      wrappers: new Set(),
+      splitRecords: [],
+      sourceSnapshots: [...post.childNodes].map((node) => ({
+        source: node as Text | HTMLElement,
+        parent: post,
+        value: node.textContent ?? "",
+      })),
+      sourceTextContent: post.textContent ?? "",
+      wrapperPlacements: new Map(),
+    }
+    for (const span of [...post.children]) {
+      const wrapper = document.createElement("span")
+      wrapper.className = "notranslate read-frog-translated-content-wrapper"
+      wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+      wrapper.textContent = "译文"
+      span.after(wrapper)
+      group.wrappers.add(wrapper)
+    }
+    registerVirtualParagraphGroup(group)
+    markVirtualParagraphGroupInserted(group)
+    await flushDomUpdates()
+    mockTranslateNodesBilingualMode.mockClear()
+
+    try {
+      reportPageTranslationRequestFailed(
+        Object.assign(new Error("x"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+      )
+      ;(post.firstElementChild!.firstChild as Text).data = "Completely different words"
+      await flushDomUpdates()
+
+      expect(mockTranslateNodesBilingualMode).not.toHaveBeenCalled()
+      expect(post.querySelectorAll(".read-frog-translated-content-wrapper")).toHaveLength(0)
+      expect(group.status).toBe("disposed")
+    } finally {
+      unregisterVirtualParagraphGroup(group)
+      manager.stop()
+    }
+  })
+
+  it("does not walk an addition inside a paragraph a refusal holds as its own unit (#2185)", async () => {
+    document.body.innerHTML = `<p id="row">Alice: hello</p>`
+
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+
+    const observer = intersectionObservers[0]!
+    const row = document.getElementById("row") as HTMLElement
+    const wrapper = document.createElement("span")
+    wrapper.className = "notranslate read-frog-translated-content-wrapper"
+    wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+    wrapper.append("译文")
+    row.append(wrapper)
+    const state: BilingualTranslationState = {
+      layoutSource: row,
+      sourceTextContent: "Alice: hello",
+      status: "active",
+      walkId: "walk-id",
+      wrapper,
+      wrapperTextContent: "译文",
+    }
+    registerBilingualTranslationState(state)
+    await flushDomUpdates()
+    observer.observe.mockClear()
+    mockWalkAndLabelElement.mockClear()
+    mockTranslateNodesBilingualMode.mockClear()
+    const visibilityState = vi.spyOn(document, "visibilityState", "get")
+
+    try {
+      reportPageTranslationRequestFailed(
+        Object.assign(new Error("x"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+      )
+      ;(row.firstChild as Text).data = "Bob: goodbye"
+      await flushDomUpdates()
+      expect(wrapper.isConnected).toBe(false)
+
+      const inserted = document.createElement("span")
+      inserted.textContent = " and see you soon"
+      row.append(inserted)
+      await flushDomUpdates()
+
+      expect(observer.observe).not.toHaveBeenCalledWith(inserted)
+      expect(mockWalkAndLabelElement.mock.calls.some(([element]) => element === inserted)).toBe(
+        false,
+      )
+      expect(mockTranslateNodesBilingualMode).not.toHaveBeenCalled()
+
+      // Back in the tab, the row goes as one unit.
+      visibilityState.mockReturnValue("hidden")
+      document.dispatchEvent(new Event("visibilitychange"))
+      visibilityState.mockReturnValue("visible")
+      document.dispatchEvent(new Event("visibilitychange"))
+      await flushDomUpdates()
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledExactlyOnceWith(
+        [row],
+        "walk-id",
+        DEFAULT_CONFIG,
+      )
+    } finally {
+      visibilityState.mockRestore()
+      unregisterBilingualTranslationState(state)
+      manager.stop()
     }
   })
 

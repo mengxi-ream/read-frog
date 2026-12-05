@@ -1,4 +1,8 @@
-import { MARK_ATTRIBUTES } from "../../../constants/dom-labels"
+import {
+  MARK_ATTRIBUTES,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+} from "../../../constants/dom-labels"
 import { isTranslatedWrapperNode } from "../../dom/filter"
 
 export interface TextSplitRecord {
@@ -350,6 +354,51 @@ export function collectSourceTextBeforeSwaps(layoutSource: HTMLElement): string 
   }
   collect(layoutSource)
   return text
+}
+
+/**
+ * Whether `layoutSource` still shows a translation that finished: a bilingual wrapper with
+ * the content it was given, a virtual group whose wrappers are all in place, or swaps whose
+ * nodes still hold our text. A swapped node the site rewrote counts only if we had left its
+ * value as it was, as with a live price inside a translated sentence.
+ */
+export function showsFinishedTranslation(layoutSource: HTMLElement): boolean {
+  const bilingual = bilingualTranslationsBySource.get(layoutSource)
+  if (bilingual) {
+    return (
+      bilingual.wrapper !== null &&
+      bilingual.wrapper.isConnected &&
+      bilingual.wrapperTextContent !== null &&
+      bilingual.wrapper.textContent === bilingual.wrapperTextContent
+    )
+  }
+  const group = virtualParagraphGroupsBySource.get(layoutSource)
+  if (group) {
+    return (
+      group.status === "active" &&
+      group.wrappers.size > 0 &&
+      [...group.wrappers].every(
+        (wrapper) =>
+          wrapper.isConnected &&
+          !wrapper.querySelector(`.${SPINNER_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`),
+      )
+    )
+  }
+  const anchor = translationOnlyAnchorStates.get(layoutSource)
+  return (
+    anchor !== undefined &&
+    anchor.swaps.length > 0 &&
+    anchor.swaps.every(
+      (record) =>
+        record.runNodes.every((node) => node.isConnected) &&
+        record.items.every(
+          (item) =>
+            item.node.isConnected &&
+            (item.node.data.trim() === item.translatedValue.trim() ||
+              item.translatedValue === item.originalValue),
+        ),
+    )
+  )
 }
 
 export function registerBilingualTranslationState(state: BilingualTranslationState): void {
