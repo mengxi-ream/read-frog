@@ -1,5 +1,15 @@
 # @read-frog/extension
 
+## 1.65.1
+
+### Patch Changes
+
+- [#2666](https://github.com/mengxi-ream/read-frog/pull/2666) [`65dc9db`](https://github.com/mengxi-ream/read-frog/commit/65dc9db8ab6c5616d82ee2383af5229c7cc9e83b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(page-translation): translate the comments under Bilibili videos, including ones that load later. The comment list sits in shadow roots and shows a spinner first; page translation watched the spinner instead of the shadow root, so it never saw the comments that replaced it. Text in a shadow root is also no longer translated twice when its paragraph wraps it in an inline element
+
+- [#2667](https://github.com/mengxi-ream/read-frog/pull/2667) [`ee449ba`](https://github.com/mengxi-ream/read-frog/commit/ee449baf7b3c86585a11d7b83e33a4962004bd85) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): the video subtitle settings show Prime Video's app icon instead of its wordmark, which was too small to read
+
+- [#2664](https://github.com/mengxi-ream/read-frog/pull/2664) [`49e48f8`](https://github.com/mengxi-ream/read-frog/commit/49e48f86897f816513304b9f47587f0f24097615) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(site-rules): apply the Xiaohongshu rule on www.rednote.com, where xiaohongshu.com sends visitors outside China, so author names there stay untranslated
+
 ## 1.65.0
 
 ### Minor Changes
