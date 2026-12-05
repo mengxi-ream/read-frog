@@ -1475,6 +1475,8 @@ options:
       title: Ses
       selectPlaceholder: Bir ses seçin
       noVoicesFound: Ses bulunamadı
+      readFrog:
+        title: Read Frog sesini kullan
       language:
         title: Dil sesi
         description: Bir dil seçin, ardından o dili okuyacak sesi belirleyin. Sıfırlamak, Read Frog'un o dil için seçtiği sesi geri getirir.
@@ -1810,6 +1812,9 @@ speak:
   failedToGenerateSpeech: Konuşma oluşturulamadı
   failedToPlaySound: Ses çalınamadı
   playbackBlocked: Safari yalnızca sayfaya tıkladıktan hemen sonra ses çalar. Lütfen yeniden deneyin.
+  useReadFrogVoice: Read Frog sesine geç
+  readFrogVoiceDailyLimit: Read Frog sesi için bugünkü sınıra ulaştınız. Daha sonra yeniden deneyin veya Metinden Konuşmaya ayarlarından kapatın.
+  readFrogVoiceUnavailable: Read Frog sesi şu anda kullanılamıyor. Yeniden deneyin veya Metinden Konuşmaya ayarlarından kapatın.
   noTextSelected: Metin seçilmedi
   openaiNotConfigured: OpenAI sağlayıcısı yapılandırılmadı veya etkinleştirilmedi
   openaiApiKeyNotConfigured: OpenAI API anahtarı yapılandırılmadı

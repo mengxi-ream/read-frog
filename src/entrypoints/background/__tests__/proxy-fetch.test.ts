@@ -11,6 +11,7 @@ const {
   getCachedMock,
   clearDifficultWordsAccessCacheMock,
   noteDifficultWordsAccountMock,
+  clearTTSPlanCacheMock,
   fetchWithSessionTokenMock,
   onSessionCookiesChangeMock,
 } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const {
   getCachedMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   clearDifficultWordsAccessCacheMock: vi.fn<() => Promise<void>>(async () => {}),
   noteDifficultWordsAccountMock: vi.fn<() => Promise<void>>(async () => {}),
+  clearTTSPlanCacheMock: vi.fn<() => void>(),
   fetchWithSessionTokenMock: vi.fn<typeof fetch>(async () => new Response("from the API")),
   onSessionCookiesChangeMock: vi.fn<(listener: () => void) => void>(),
 }))
@@ -37,6 +39,10 @@ vi.mock("../difficult-words", () => ({
 
 vi.mock("../hosted-ai-status", () => ({
   clearHostedAiStatusCache: clearHostedAiStatusCacheMock,
+}))
+
+vi.mock("../tts-synthesize", () => ({
+  clearTTSPlanCache: clearTTSPlanCacheMock,
 }))
 
 vi.mock("@/utils/session-cache/session-cache-group-registry", () => ({
@@ -87,6 +93,7 @@ describe("proxyFetch auth cookie listener", () => {
 
     await vi.waitFor(() => expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce())
     expect(clearAuthCacheMock).toHaveBeenCalledOnce()
+    expect(clearTTSPlanCacheMock).toHaveBeenCalledOnce()
     // Which resets them only if the session is another one.
     expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
   })
@@ -137,6 +144,7 @@ describe("proxyFetch in Safari", () => {
       expect(clearAuthCacheMock).toHaveBeenCalledOnce()
       expect(clearHostedAiStatusCacheMock).toHaveBeenCalledOnce()
       expect(clearDifficultWordsAccessCacheMock).toHaveBeenCalledOnce()
+      expect(clearTTSPlanCacheMock).toHaveBeenCalledOnce()
       expect(noteDifficultWordsAccountMock).toHaveBeenCalledOnce()
     })
   })

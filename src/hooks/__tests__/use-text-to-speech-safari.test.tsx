@@ -98,7 +98,7 @@ function wrapper({ children }: { children: ReactNode }) {
 /** Synthesizes each chunk as audio whose bytes are the chunk's own text. */
 function synthesizeChunksAsTheirText() {
   sendMessageMock.mockImplementation(async (type, data) =>
-    type === "edgeTtsSynthesize"
+    type === "ttsSynthesize"
       ? { ok: true, audioBase64: btoa(data.text), contentType: "audio/mpeg" }
       : undefined,
   )
@@ -155,7 +155,7 @@ describe("useTextToSpeech in Safari", () => {
     // A running context keeps the Mac awake, even when it is silent.
     expect(FakeAudioContext.instance!.state).toBe("suspended")
     expect(sendMessageMock).toHaveBeenCalledWith(
-      "edgeTtsSynthesize",
+      "ttsSynthesize",
       expect.objectContaining({ text: "Hello" }),
     )
     expect(playbackMessages()).toEqual([])

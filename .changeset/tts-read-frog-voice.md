@@ -1,0 +1,5 @@
+---
+"@read-frog/extension": patch
+---
+
+feat(tts): Pro and Ultra accounts can read aloud with the Read Frog voice, Read Frog's own speech service, from a switch in the Text to Speech settings. When Edge TTS fails for them, including `[CIRCUIT_OPEN]`, the error toast offers the Read Frog voice and reads the text again in it. It reads in the voice picked for Edge TTS when the service has it, and otherwise in the account's multilingual voice; for now it reads at the speed saved in the website's speech settings. Free and signed-out readers keep Edge TTS and see the same errors as before

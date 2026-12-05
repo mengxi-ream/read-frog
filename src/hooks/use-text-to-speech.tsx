@@ -9,8 +9,9 @@ import type {
   TTSPlaybackStartResponse,
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
+import type { TTSSynthesizeFailure } from "@/types/tts-synthesize"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useAtomValue } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { useRef, useState } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -47,6 +48,16 @@ interface SynthesizedAudioChunk {
 }
 
 const TTS_ERROR_TOAST_ID = "tts-synthesize-error"
+
+class TTSSynthesizeError extends Error {
+  readonly canSwitchToReadFrogVoice: boolean
+
+  constructor(failure: TTSSynthesizeFailure) {
+    super(`[${failure.error.code}] ${failure.error.message}`)
+    this.name = "TTSSynthesizeError"
+    this.canSwitchToReadFrogVoice = failure.canSwitchToReadFrogVoice === true
+  }
+}
 
 // Safari plays in the document that asked, through one player that every
 // reader in the document shares: its extension background cannot play audio,
@@ -145,6 +156,14 @@ function getTTSFriendlyErrorDescription(error: Error): string | undefined {
     return "Edge TTS is temporarily unavailable. Please check your network and retry."
   }
 
+  if (error.message.includes("[READ_FROG_SPEECH_DAILY_LIMIT_REACHED]")) {
+    return i18n.t("speak.readFrogVoiceDailyLimit")
+  }
+
+  if (error.message.includes("[READ_FROG_SPEECH_FAILED]")) {
+    return i18n.t("speak.readFrogVoiceUnavailable")
+  }
+
   if (error.message.includes("message channel closed")) {
     return "Audio playback was interrupted. Please try again."
   }
@@ -165,21 +184,22 @@ function getTTSErrorTitle(error: Error): string {
   return i18n.t("speak.failedToGenerateSpeech")
 }
 
-async function synthesizeEdgeTTSAudioChunk(
+async function synthesizeAudioChunk(
   chunk: string,
   voice: string,
   ttsConfig: TTSConfig,
 ): Promise<SynthesizedAudioChunk> {
-  const response = await sendMessage("edgeTtsSynthesize", {
+  const response = await sendMessage("ttsSynthesize", {
     text: chunk,
     voice,
     rate: toSignedValue(ttsConfig.rate, "%"),
     pitch: toSignedValue(ttsConfig.pitch, "Hz"),
     volume: toSignedValue(ttsConfig.volume, "%"),
+    useReadFrogVoice: ttsConfig.useReadFrogVoice,
   })
 
   if (!response.ok) {
-    throw new Error(`[${response.error.code}] ${response.error.message}`)
+    throw new TTSSynthesizeError(response)
   }
 
   if (!response.audioBase64) {
@@ -197,6 +217,7 @@ export function useTextToSpeech(
 ) {
   const queryClient = useQueryClient()
   const languageDetection = useAtomValue(configFieldsAtomMap.languageDetection)
+  const setTTSConfig = useSetAtom(configFieldsAtomMap.tts)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentChunk, setCurrentChunk] = useState(0)
   const [totalChunks, setTotalChunks] = useState(0)
@@ -260,6 +281,24 @@ export function useTextToSpeech(
           title: getTTSErrorTitle(error),
           id: TTS_ERROR_TOAST_ID,
           description: getTTSFriendlyErrorDescription(error),
+          ...(error instanceof TTSSynthesizeError &&
+            error.canSwitchToReadFrogVoice && {
+              actionProps: {
+                children: i18n.t("speak.useReadFrogVoice"),
+                onClick: () => {
+                  toastManager.close(TTS_ERROR_TOAST_ID)
+                  void setTTSConfig({ useReadFrogVoice: true })
+                  // Read the same text again in the voice just turned on.
+                  documentPlayback?.prepare()
+                  playMutation
+                    .mutateAsync({
+                      ...variables,
+                      ttsConfig: { ...variables.ttsConfig, useReadFrogVoice: true },
+                    })
+                    .catch(() => {})
+                },
+              },
+            }),
         })
       }
       setIsPlaying(false)
@@ -308,9 +347,10 @@ export function useTextToSpeech(
             rate: ttsConfig.rate,
             pitch: ttsConfig.pitch,
             volume: ttsConfig.volume,
+            useReadFrogVoice: ttsConfig.useReadFrogVoice,
           },
         ],
-        queryFn: () => synthesizeEdgeTTSAudioChunk(chunk, selectedVoice, ttsConfig),
+        queryFn: () => synthesizeAudioChunk(chunk, selectedVoice, ttsConfig),
         staleTime: Number.POSITIVE_INFINITY,
         gcTime: 1000 * 60 * 10,
         meta: {

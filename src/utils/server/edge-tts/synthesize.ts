@@ -20,7 +20,7 @@ async function wait(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function concatArrayBuffers(chunks: ArrayBuffer[]): ArrayBuffer {
+export function concatArrayBuffers(chunks: ArrayBuffer[]): ArrayBuffer {
   const totalLength = chunks.reduce((acc, chunk) => acc + chunk.byteLength, 0)
   const result = new Uint8Array(totalLength)
   let offset = 0

@@ -49,8 +49,6 @@ export interface EdgeTTSSynthesizeWireSuccess {
   contentType: string
 }
 
-export type EdgeTTSSynthesizeWireResponse = EdgeTTSSynthesizeWireSuccess | EdgeTTSSynthesizeFailure
-
 export interface EdgeTTSHealthStatus {
   provider: "edge-tts"
   available: boolean

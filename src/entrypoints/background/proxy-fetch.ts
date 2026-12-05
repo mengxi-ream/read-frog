@@ -11,6 +11,7 @@ import { onMessage } from "@/utils/message"
 import { SessionCacheGroupRegistry } from "../../utils/session-cache/session-cache-group-registry"
 import { clearDifficultWordsAccessCache, noteDifficultWordsAccount } from "./difficult-words"
 import { clearHostedAiStatusCache } from "./hosted-ai-status"
+import { clearTTSPlanCache } from "./tts-synthesize"
 
 const log = createLogger("background/proxy-fetch")
 
@@ -37,6 +38,7 @@ export function proxyFetch() {
     // carries no identity to check itself against, so it rides this hook rather
     // than keying on a user id — reading one in the background costs a
     // get-session round trip, the very traffic this listener exists to avoid.
+    clearTTSPlanCache()
     await Promise.all([
       sessionCache.clear(),
       clearHostedAiStatusCache(),

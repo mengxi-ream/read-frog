@@ -1480,6 +1480,8 @@ options:
       title: Voz
       selectPlaceholder: Selecciona una voz
       noVoicesFound: No se encontraron voces
+      readFrog:
+        title: Usar la voz de Read Frog
       language:
         title: Voz por idioma
         description: Elige un idioma y luego la voz que lo lee en voz alta. Restablecer devuelve la voz que Read Frog elige para ese idioma.
@@ -1815,6 +1817,9 @@ speak:
   failedToGenerateSpeech: No se pudo generar voz
   failedToPlaySound: No se pudo reproducir el sonido
   playbackBlocked: Safari solo reproduce sonido justo después de hacer clic en la página. Inténtalo de nuevo.
+  useReadFrogVoice: Usar la voz de Read Frog
+  readFrogVoiceDailyLimit: Has alcanzado el límite de hoy de la voz de Read Frog. Inténtalo más tarde o desactívala en los ajustes de Texto a voz.
+  readFrogVoiceUnavailable: La voz de Read Frog no está disponible ahora. Inténtalo de nuevo o desactívala en los ajustes de Texto a voz.
   noTextSelected: No hay texto seleccionado
   openaiNotConfigured: El proveedor OpenAI no está configurado o activado
   openaiApiKeyNotConfigured: La clave API de OpenAI no está configurada

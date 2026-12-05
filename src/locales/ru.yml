@@ -1475,6 +1475,8 @@ options:
       title: Голос
       selectPlaceholder: Выберите голос
       noVoicesFound: Голоса не найдены
+      readFrog:
+        title: Использовать голос Read Frog
       language:
         title: Голос для языка
         description: Выберите язык, а затем голос, которым он будет читаться. Сброс вернёт голос, который Read Frog подбирает для этого языка.
@@ -1810,6 +1812,9 @@ speak:
   failedToGenerateSpeech: Не удалось сгенерировать речь
   failedToPlaySound: Не удалось воспроизвести звук
   playbackBlocked: Safari воспроизводит звук только сразу после щелчка на странице. Попробуйте ещё раз.
+  useReadFrogVoice: Перейти на голос Read Frog
+  readFrogVoiceDailyLimit: Дневной лимит голоса Read Frog исчерпан. Попробуйте позже или отключите его в настройках «Синтез речи».
+  readFrogVoiceUnavailable: Голос Read Frog сейчас недоступен. Попробуйте ещё раз или отключите его в настройках «Синтез речи».
   noTextSelected: Текст не выделен
   openaiNotConfigured: Провайдер OpenAI не настроен или не включён
   openaiApiKeyNotConfigured: API-ключ OpenAI не настроен

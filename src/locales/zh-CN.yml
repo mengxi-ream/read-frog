@@ -1485,6 +1485,8 @@ options:
       title: 语音
       selectPlaceholder: 请选择一个声音
       noVoicesFound: 未找到语音
+      readFrog:
+        title: 使用 Read Frog 语音
       language:
         title: 语言语音
         description: 先选择一种语言，再挑选朗读它时使用的语音。重置会换回陪读蛙为该语言选定的语音。
@@ -1820,6 +1822,9 @@ speak:
   failedToGenerateSpeech: 语音生成失败
   failedToPlaySound: 无法播放声音
   playbackBlocked: Safari 只在点击页面后的片刻内允许播放声音，请再试一次。
+  useReadFrogVoice: 改用 Read Frog 语音
+  readFrogVoiceDailyLimit: Read Frog 语音今天的朗读次数已用完。请稍后再试，或在「文本转语音」设置里关闭它。
+  readFrogVoiceUnavailable: Read Frog 语音暂时不可用。请重试，或在「文本转语音」设置里关闭它。
   noTextSelected: 未选择文本
   openaiNotConfigured: OpenAI 提供商未配置或未启用
   openaiApiKeyNotConfigured: OpenAI API Key 未配置
