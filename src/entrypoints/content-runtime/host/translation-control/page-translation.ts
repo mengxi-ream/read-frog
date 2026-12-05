@@ -174,6 +174,26 @@ function containsAcrossShadow(container: Element, element: Element): boolean {
 }
 
 /**
+ * A shadow root's records by the top-level element they happened in; `null`
+ * holds the records on the root itself and on nodes no longer in it.
+ */
+function groupByTopLevelChild(
+  root: ShadowRoot,
+  records: MutationRecord[],
+): Map<HTMLElement | null, MutationRecord[]> {
+  const groups = new Map<HTMLElement | null, MutationRecord[]>()
+  for (const record of records) {
+    let node: Node | null = record.target
+    while (node && node.parentNode !== root) node = node.parentNode
+    const child = node && isHTMLElement(node) ? node : null
+    const group = groups.get(child)
+    if (group) group.push(record)
+    else groups.set(child, [record])
+  }
+  return groups
+}
+
+/**
  * Whether `element` is box-less because it, or an ancestor below its nearest
  * rendered one, is `display: none`: a closed menu a site rule opened to the
  * walk (`walkHiddenSelectors`), where it gets a box of its own once the site
@@ -1378,7 +1398,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * A shadow tree is observed from its ShadowRoot, not from its top-level
    * children: components swap those children when they finish loading
    * (Bilibili's comment list replaces its spinner, #2663), and an observer on
-   * the old children never sees the new ones.
+   * the old children never sees the new ones. Its records are still handled
+   * per top-level child, so the shadow gate can check that child.
    */
   private observeMutations(container: HTMLElement | ShadowRoot, config?: Config): void {
     // Dynamic pages re-add the same subtrees repeatedly; without dedup every
@@ -1386,7 +1407,13 @@ export class PageTranslationManager implements IPageTranslationManager {
     if (!this.observedMutationRoots.has(container)) {
       this.observedMutationRoots.add(container)
       const mutationObserver = new MutationObserver((records) => {
-        void this.handleMutationRecords(records, container)
+        if (!(container instanceof ShadowRoot)) {
+          void this.handleMutationRecords(records, container)
+          return
+        }
+        for (const [topLevelChild, childRecords] of groupByTopLevelChild(container, records)) {
+          void this.handleMutationRecords(childRecords, topLevelChild ?? container)
+        }
       })
 
       mutationObserver.observe(container, {
@@ -1523,6 +1550,10 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
     if (shadowWalkRoots.length === 0) return {}
 
+    // The top-level shadow child holding these records can also be blocked,
+    // independently of the enclosing shadow hosts. Its host's state can hide or
+    // show it with no mutation on it (`:host([expanded])` CSS).
+    if (isHTMLElement(observationRoot)) shadowWalkRoots.push(observationRoot)
     const config = await getLocalConfig()
     if (!config) {
       log.error("Global config is not initialized")

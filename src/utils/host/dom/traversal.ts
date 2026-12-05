@@ -133,7 +133,8 @@ function* walkNode(
     // Snapshot the live HTMLCollection: the chunked driver yields between
     // elements, and a page mutation during a pause could otherwise shift the
     // collection and skip an unvisited sibling (which no mutation record would
-    // repair, since observers do not pierce the shadow boundary).
+    // repair: a record names only the nodes added or removed, and only added
+    // nodes are walked again).
     for (const child of [...element.shadowRoot.children]) {
       if (!isHTMLElement(child)) continue
       if (isWalkBlockedElement(child, config)) {

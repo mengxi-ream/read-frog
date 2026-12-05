@@ -2456,6 +2456,82 @@ describe("pageTranslationManager mutation re-walk", () => {
     manager.stop()
   })
 
+  /**
+   * A shadow host whose top-level `#panel` its own state hides, the way
+   * `:host([expanded])` or `:host(.collapsed)` CSS does: nothing on the panel
+   * changes when it is shown or hidden.
+   */
+  function mountHostStatePanel(isHidden: (host: HTMLElement) => boolean) {
+    const host = document.createElement("div")
+    const shadowRoot = host.attachShadow({ mode: "open" })
+    shadowRoot.innerHTML = `<div id="panel"><p id="existing">Existing reply</p></div>`
+    document.body.append(host)
+    const isBlocked = (element: HTMLElement) =>
+      isBlockedForTraversal(element) || (element.id === "panel" && isHidden(host))
+    mockIsDontWalkIntoAndDontTranslateAsChildElement.mockImplementation(isBlocked)
+    mockHasNoWalkAncestor.mockImplementation((element: HTMLElement) => {
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (isBlocked(parent)) return true
+      }
+      return false
+    })
+    return {
+      host,
+      panel: shadowRoot.getElementById("panel") as HTMLElement,
+      existing: shadowRoot.getElementById("existing") as HTMLElement,
+    }
+  }
+
+  it("walks a top-level shadow child its host's state revealed once content changes in it", async () => {
+    const { host, panel, existing } = mountHostStatePanel(
+      (panelHost) => !panelHost.hasAttribute("expanded"),
+    )
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+    const observer = intersectionObservers[0]!
+
+    try {
+      expect(observer.observe).not.toHaveBeenCalledWith(existing)
+      // Not an observed attribute, so revealing the panel itself is unseen.
+      host.setAttribute("expanded", "")
+      const reply = document.createElement("p")
+      reply.textContent = "New reply"
+      panel.append(reply)
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(existing)
+      expect(observer.observe).toHaveBeenCalledWith(reply)
+    } finally {
+      manager.stop()
+    }
+  })
+
+  it("translates what was added to a top-level shadow child while its host's state hid it", async () => {
+    const { host, panel } = mountHostStatePanel((panelHost) =>
+      panelHost.classList.contains("collapsed"),
+    )
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+    const observer = intersectionObservers[0]!
+
+    try {
+      host.classList.add("collapsed")
+      await flushDomUpdates()
+      const reply = document.createElement("p")
+      reply.textContent = "Reply added while collapsed"
+      panel.append(reply)
+      await flushDomUpdates()
+      expect(observer.observe).not.toHaveBeenCalledWith(reply)
+
+      host.classList.remove("collapsed")
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(reply)
+    } finally {
+      manager.stop()
+    }
+  })
+
   it("walks what a shadow root renders in place of the children it had when walked (#2663)", async () => {
     // Bilibili's <bili-comments> renders a spinner first, then swaps its
     // shadow root's children for the comment list once the comments load.
