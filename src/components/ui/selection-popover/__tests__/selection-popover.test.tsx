@@ -691,6 +691,32 @@ describe("selectionPopover", () => {
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
+  it("stays open when the press lands on a toast", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    // Toasts render in the content UI's open shadow root, outside the popover.
+    const host = document.createElement("div")
+    document.body.append(host)
+    const toast = document.createElement("li")
+    toast.setAttribute("data-slot", "toast")
+    const button = document.createElement("button")
+    toast.append(button)
+    host.attachShadow({ mode: "open" }).append(toast)
+
+    act(() => {
+      button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))
+    })
+
+    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
+    host.remove()
+  })
+
   it("keeps the popover open when pointer dismissal is disabled", async () => {
     render(
       <SelectionPopover.Root onOpenChange={onOpenChangeSpy} disablePointerDismissal>

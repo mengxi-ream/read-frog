@@ -93,6 +93,15 @@ export function useSelectionPopoverOverlayProps() {
   }
 }
 
+// A toast sits outside the popover, but what it offers can belong to the
+// popover: the read-aloud toast's "Use Read Frog voice" reads the popover's
+// text again, and the popover's speak button is what stops it.
+function isPressOnToast(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.getAttribute("data-slot") === "toast")
+}
+
 function SelectionPopoverRoot({
   anchor: anchorProp,
   children,
@@ -294,6 +303,13 @@ function SelectionPopoverRoot({
       <DialogPrimitive.Root
         open={open}
         onOpenChange={(nextOpen, eventDetails) => {
+          if (
+            !nextOpen &&
+            eventDetails.reason === "outside-press" &&
+            isPressOnToast(eventDetails.event)
+          ) {
+            return
+          }
           onOpenChangeRequest?.(nextOpen, eventDetails)
           if (eventDetails.isCanceled) {
             return

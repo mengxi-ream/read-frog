@@ -8,20 +8,30 @@ import {
 import { EDGE_TTS_CIRCUIT_FAILURE_THRESHOLD } from "@/utils/server/edge-tts/constants"
 import { clearEdgeTTSTokenCache } from "@/utils/server/edge-tts/endpoint"
 
-const billingStatusMock = vi.fn<() => Promise<{ plan: string }>>()
+const billingStatusMock = vi.fn<(signal?: AbortSignal) => Promise<{ plan: string }>>()
 const speechSynthesizeMock =
-  vi.fn<(input: { text: string; voice?: string }) => Promise<{ url: string; expiresAt: Date }>>()
+  vi.fn<
+    (input: {
+      text: string
+      voice?: string
+      rate?: number
+    }) => Promise<{ url: string; expiresAt: Date }>
+  >()
 
 vi.mock("@/utils/orpc/background-client", () => ({
   backgroundOrpcClient: {
-    billing: { status: () => billingStatusMock() },
+    billing: {
+      status: (_input: unknown, options?: { signal?: AbortSignal }) =>
+        billingStatusMock(options?.signal),
+    },
     speech: {
-      synthesize: (input: { text: string; voice?: string }) => speechSynthesizeMock(input),
+      synthesize: (input: { text: string; voice?: string; rate?: number }) =>
+        speechSynthesizeMock(input),
     },
   },
 }))
 
-const { clearTTSPlanCache, synthesizeReadAloud } = await import("../tts-synthesize")
+const { clearTTSPlanCache, synthesizeReadAloud, toSpeechRate } = await import("../tts-synthesize")
 
 const EDGE_AUDIO = new Uint8Array([1, 2, 3])
 const VOICE = "en-US-AndrewMultilingualNeural"
@@ -203,24 +213,76 @@ describe("synthesizeReadAloud", () => {
       expect(speechSynthesizeMock).not.toHaveBeenCalled()
     })
 
-    it("asks for the plan once while a paid answer is fresh", async () => {
-      billingStatusMock.mockResolvedValue({ plan: "pro" })
+    for (const plan of ["pro", "free"]) {
+      it(`asks for a ${plan} plan once while the answer is fresh`, async () => {
+        billingStatusMock.mockResolvedValue({ plan })
 
-      await read({ useReadFrogVoice: true, text: "One." })
-      await read({ useReadFrogVoice: true, text: "Two." })
+        await read({ useReadFrogVoice: true, text: "One." })
+        await read({ useReadFrogVoice: true, text: "Two." })
 
-      expect(billingStatusMock).toHaveBeenCalledOnce()
-    })
+        expect(billingStatusMock).toHaveBeenCalledOnce()
+      })
+    }
 
-    it("asks a free account again, so an upgrade counts at once", async () => {
+    it("asks again once the answer is a minute old, so an upgrade counts", async () => {
+      const start = Date.now()
+      const now = vi.spyOn(Date, "now").mockReturnValue(start)
       billingStatusMock
         .mockResolvedValueOnce({ plan: "free" })
         .mockResolvedValueOnce({ plan: "pro" })
 
       await read({ useReadFrogVoice: true, text: "One." })
+      now.mockReturnValue(start + 60_001)
       await read({ useReadFrogVoice: true, text: "Two." })
 
       expect(speechSynthesizeMock).toHaveBeenCalledExactlyOnceWith({ text: "Two.", voice: VOICE })
+      now.mockRestore()
+    })
+
+    it("reads with Edge TTS when the plan can't be read within 3 seconds", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      try {
+        billingStatusMock.mockImplementation(
+          (signal) =>
+            new Promise((_resolve, reject) => {
+              signal?.addEventListener("abort", () => reject(new Error("aborted")))
+            }),
+        )
+
+        const reading = read({ useReadFrogVoice: true })
+        await vi.advanceTimersByTimeAsync(3_000)
+        const response = await reading
+
+        expect(response.ok && bytes(response.audio)).toEqual([1, 2, 3])
+        expect(speechSynthesizeMock).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it("reads at the extension's speed, within the speech API's range", async () => {
+      billingStatusMock.mockResolvedValue({ plan: "pro" })
+
+      await read({ useReadFrogVoice: true, text: "Fast.", rate: "+20%" })
+      await read({ useReadFrogVoice: true, text: "Slow.", rate: "-80%" })
+
+      expect(speechSynthesizeMock.mock.calls.map(([input]) => input)).toEqual([
+        { text: "Fast.", voice: VOICE, rate: 20 },
+        { text: "Slow.", voice: VOICE, rate: -50 },
+      ])
+    })
+
+    it("splits CJK text by characters, at the end of a sentence", async () => {
+      billingStatusMock.mockResolvedValue({ plan: "pro" })
+      // 594 characters, 1782 UTF-8 bytes: one chunk of the toolbar's reading.
+      const text = "人工智能技术正在改变我们阅读外语文章的方式。".repeat(27)
+
+      await read({ useReadFrogVoice: true, text })
+
+      const pieces = speechSynthesizeMock.mock.calls.map(([input]) => input.text)
+      expect(pieces).toHaveLength(2)
+      expect(pieces[0]!.endsWith("。")).toBe(true)
+      expect(pieces.join("")).toBe(text)
     })
 
     it("splits text longer than the speech API takes and joins the audio in order", async () => {
@@ -272,5 +334,20 @@ describe("synthesizeReadAloud", () => {
       expect(response).toMatchObject({ ok: false, error: { code: "READ_FROG_SPEECH_FAILED" } })
       expect(microsoftRequests).toBe(0)
     })
+  })
+})
+
+describe("toSpeechRate", () => {
+  it("clamps the extension's -100..100 to the speech API's -50..100", () => {
+    expect(toSpeechRate("+0%")).toBe(0)
+    expect(toSpeechRate("+35%")).toBe(35)
+    expect(toSpeechRate("+100%")).toBe(100)
+    expect(toSpeechRate("-50%")).toBe(-50)
+    expect(toSpeechRate("-100%")).toBe(-50)
+  })
+
+  it("gives none for a speed it can't read", () => {
+    expect(toSpeechRate(undefined)).toBeUndefined()
+    expect(toSpeechRate("fast")).toBeUndefined()
   })
 })

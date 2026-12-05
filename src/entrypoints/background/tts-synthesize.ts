@@ -1,12 +1,17 @@
 import type { EdgeTTSErrorCode } from "@/types/edge-tts"
 import type { TTSSynthesizeRequest, TTSSynthesizeResponse } from "@/types/tts-synthesize"
 import type { EdgeTTSRequestParams } from "@/utils/server/edge-tts/types"
-import { SPEECH_TEXT_MAX_LENGTH, speechVoiceNameSchema } from "@read-frog/api-contract"
+import {
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+  SPEECH_TEXT_MAX_LENGTH,
+  speechVoiceNameSchema,
+} from "@read-frog/api-contract"
 import { createLogger } from "@/utils/logging/logger"
 import { isORPCPublicAppError } from "@/utils/notebase/errors"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { synthesizeEdgeTTS } from "@/utils/server/edge-tts/api"
-import { splitTextByUtf8Bytes } from "@/utils/server/edge-tts/chunk"
+import { splitTextByLength } from "@/utils/server/edge-tts/chunk"
 import { concatArrayBuffers } from "@/utils/server/edge-tts/synthesize"
 
 const log = createLogger("background/tts-synthesize")
@@ -18,51 +23,82 @@ const TEXT_ERROR_CODES: ReadonlySet<EdgeTTSErrorCode> = new Set(["INVALID_TEXT",
 const SPEECH_AUDIO_CONTENT_TYPE = "audio/mpeg"
 
 /**
- * Only a paid answer is kept: a free or signed-out one is asked again next
- * time, so an upgrade or a sign-in counts at once. The speech API checks the
- * session itself, so a kept answer that went stale costs nothing.
+ * How long a plan answer is kept, paid or not, besides being dropped on every
+ * session cookie change (proxy-fetch). A kept answer that went stale sends at
+ * most this long of reads the wrong way: to Edge TTS just after an upgrade, or
+ * to the speech API, which refuses them, after a session ended without a
+ * cookie change.
  */
-const PAID_PLAN_TTL_MS = 60_000
+const PLAN_TTL_MS = 60_000
 
-let paidPlanReadAt: number | null = null
-let paidPlanInflight: Promise<boolean> | null = null
+/**
+ * The plan is read before Edge TTS on every read with the switch on, and after
+ * every Edge TTS failure, and the background's oRPC client has no timeout of
+ * its own: an API that hangs must not hold read-aloud with it.
+ */
+const PLAN_READ_TIMEOUT_MS = 3_000
+
+let cachedPlan: { paid: boolean; readAt: number } | null = null
+let planInflight: Promise<boolean> | null = null
 
 async function readIsPaidPlan(): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PLAN_READ_TIMEOUT_MS)
   try {
-    const { plan } = await backgroundOrpcClient.billing.status()
+    const { plan } = await backgroundOrpcClient.billing.status(undefined, {
+      signal: controller.signal,
+    })
     return plan === "pro" || plan === "ultra"
   } catch (error) {
     // Signed out answers 401; either way there is no plan to go on.
     log.debug("Could not read the plan", { error })
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }
 
 function isOnPaidPlan(): Promise<boolean> {
-  if (paidPlanReadAt !== null && Date.now() - paidPlanReadAt < PAID_PLAN_TTL_MS) {
-    return Promise.resolve(true)
+  if (cachedPlan && Date.now() - cachedPlan.readAt < PLAN_TTL_MS) {
+    return Promise.resolve(cachedPlan.paid)
   }
-  paidPlanInflight ??= readIsPaidPlan()
+  planInflight ??= readIsPaidPlan()
     .then((paid) => {
-      if (paid) paidPlanReadAt = Date.now()
+      cachedPlan = { paid, readAt: Date.now() }
       return paid
     })
     .finally(() => {
-      paidPlanInflight = null
+      planInflight = null
     })
-  return paidPlanInflight
+  return planInflight
 }
 
 /** Forgets the plan read so far: the session changed, so it may be another account's. */
 export function clearTTSPlanCache(): void {
-  paidPlanReadAt = null
-  paidPlanInflight = null
+  cachedPlan = null
+  planInflight = null
 }
 
-async function synthesizePiece(text: string, voice: string | undefined): Promise<ArrayBuffer> {
+/**
+ * The extension's speed (`"+20%"`, from -100 to 100) as the speech API takes
+ * it: a whole percent within its narrower range. None when it can't be read,
+ * and the API then reads at the speed saved on the website.
+ */
+export function toSpeechRate(rate: string | undefined): number | undefined {
+  const percent = Number.parseInt(rate ?? "", 10)
+  if (Number.isNaN(percent)) return undefined
+  return Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, percent))
+}
+
+async function synthesizePiece(
+  text: string,
+  voice: string | undefined,
+  rate: number | undefined,
+): Promise<ArrayBuffer> {
   const { url } = await backgroundOrpcClient.speech.synthesize({
     text,
     ...(voice !== undefined && { voice }),
+    ...(rate !== undefined && { rate }),
   })
   const response = await fetch(url)
   if (!response.ok) {
@@ -73,21 +109,23 @@ async function synthesizePiece(text: string, voice: string | undefined): Promise
 
 /**
  * The text read aloud by Read Frog's own speech service (Azure, whose voices
- * Edge TTS also reads in). The voice is passed by name: one the service's
- * region lacks, or a model voice (`en-US-Harper:MAI-Voice-2`) it does not
- * offer, reads in the account's multilingual voice instead, which works out
- * the language from the text. It reads at the speed saved in the account's
- * speech settings on the website: the API takes no rate, pitch or volume.
+ * Edge TTS also reads in), at the extension's speed; it takes no pitch or
+ * volume. The voice is passed by name, and the service reads in the account's
+ * multilingual voice, which works out the language from the text, when it has
+ * no voice by that name: one its region lacks, or a model voice it does not
+ * offer (`en-US-Ava:DragonHDLatestNeural`). A model voice whose name the API's
+ * pattern refuses (`en-US-Harper:MAI-Voice-2`) is left out of the request, with
+ * the same result.
  */
 async function synthesizeWithReadFrogSpeech(
   params: EdgeTTSRequestParams,
 ): Promise<TTSSynthesizeResponse> {
   // A name outside the API's pattern would fail the whole request.
   const voice = speechVoiceNameSchema.safeParse(params.voice).data
+  const rate = toSpeechRate(params.rate)
   try {
-    // The API counts UTF-16 code units, which never outnumber UTF-8 bytes.
-    const pieces = splitTextByUtf8Bytes(params.text, SPEECH_TEXT_MAX_LENGTH)
-    const audio = await Promise.all(pieces.map((text) => synthesizePiece(text, voice)))
+    const pieces = splitTextByLength(params.text, SPEECH_TEXT_MAX_LENGTH)
+    const audio = await Promise.all(pieces.map((text) => synthesizePiece(text, voice, rate)))
     return { ok: true, audio: concatArrayBuffers(audio), contentType: SPEECH_AUDIO_CONTENT_TYPE }
   } catch (error) {
     log.warn("Read Frog speech failed", { error })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { splitTextByUtf8Bytes } from "../chunk"
+import { splitTextByLength, splitTextByUtf8Bytes } from "../chunk"
 
 function getUtf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length
@@ -40,5 +40,34 @@ describe("splitTextByUtf8Bytes", () => {
     const text = "a ".repeat(200)
 
     expect(() => splitTextByUtf8Bytes(text, 5, 2)).toThrowError(/max 2 chunks/i)
+  })
+})
+
+describe("splitTextByLength", () => {
+  // Three UTF-8 bytes a character: split by bytes, 500 would cut every ~166 characters.
+  const sentence = "人工智能技术正在改变我们阅读外语文章的方式。"
+
+  it("fills each chunk up to the length limit with CJK text", () => {
+    const text = sentence.repeat(27)
+
+    const chunks = splitTextByLength(text, 500)
+
+    expect(chunks.length).toBe(2)
+    expect(chunks.every((chunk) => chunk.length <= 500)).toBe(true)
+    expect(chunks.join("")).toBe(text)
+  })
+
+  it("cuts at the end of a sentence rather than inside a word", () => {
+    const chunks = splitTextByLength(sentence.repeat(27), 500)
+
+    expect(chunks.slice(0, -1).every((chunk) => chunk.endsWith("。"))).toBe(true)
+  })
+
+  it("keeps surrogate pairs intact", () => {
+    const text = "🙂🙂🙂"
+
+    const chunks = splitTextByLength(text, 3)
+
+    expect(chunks).toEqual(["🙂", "🙂", "🙂"])
   })
 })

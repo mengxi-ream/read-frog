@@ -10,11 +10,11 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 
 // Text-to-speech for the `[data-speak]` triggers of one rendered layout,
-// through the extension's Edge TTS. One useTextToSpeech instance serves every
-// trigger of the layout, so starting a trigger stops the previous one. A
-// trigger whose language the layout names (`data-speak-lang`, or a `lang`
-// around it) reads in that language's voice; any other text's language is
-// detected, as it is for a selection.
+// through the extension's read-aloud (Edge TTS, or the Read Frog voice). One
+// useTextToSpeech instance serves every trigger of the layout, so starting a
+// trigger stops the previous one. A trigger whose language the layout names
+// (`data-speak-lang`, or a `lang` around it) reads in that language's voice;
+// any other text's language is detected, as it is for a selection.
 
 interface LatestTTS {
   play: ReturnType<typeof useTextToSpeech>["play"]

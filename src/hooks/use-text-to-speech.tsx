@@ -12,7 +12,7 @@ import type {
 import type { TTSSynthesizeFailure } from "@/types/tts-synthesize"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
@@ -40,6 +40,8 @@ interface PlayAudioParams {
   // A run nobody pressed for (a layout reading a field as the answer arrives)
   // fails without a toast; pressing the trigger tries again and reports it.
   quiet?: boolean
+  // Started by the toast's "Use Read Frog voice", not by whoever owns the hook.
+  replay?: boolean
 }
 
 interface SynthesizedAudioChunk {
@@ -223,6 +225,7 @@ export function useTextToSpeech(
   const [totalChunks, setTotalChunks] = useState(0)
   const shouldStopRef = useRef(false)
   const activeRequestIdRef = useRef<string | null>(null)
+  const replayRequestIdRef = useRef<string | null>(null)
 
   const stop = () => {
     shouldStopRef.current = true
@@ -238,16 +241,31 @@ export function useTextToSpeech(
     setTotalChunks(0)
   }
 
+  // A replay ends with the component that owns the hook: nobody pressed for it
+  // there, so once that component is gone nothing on screen could stop it. A
+  // run its owner started plays on, as before.
+  useEffect(
+    () => () => {
+      const requestId = activeRequestIdRef.current
+      if (requestId === null || requestId !== replayRequestIdRef.current) return
+      shouldStopRef.current = true
+      activeRequestIdRef.current = null
+      stopPlayback({ requestId })
+    },
+    [],
+  )
+
   const playMutation = useMutation<void, Error, PlayAudioParams>({
     meta: {
       suppressToast: true,
     },
-    mutationFn: async ({ text, ttsConfig, analyticsContext, forcedVoice }) => {
+    mutationFn: async ({ text, ttsConfig, analyticsContext, forcedVoice, replay }) => {
       stop()
       shouldStopRef.current = false
 
       const requestId = getRandomUUID()
       activeRequestIdRef.current = requestId
+      replayRequestIdRef.current = replay ? requestId : null
       // A newer play() resets shouldStopRef, so a run still awaiting a fetch
       // must also check that it is still the active request; otherwise it
       // would resume, start its audio over the newer one and flip its state.
@@ -294,6 +312,7 @@ export function useTextToSpeech(
                     .mutateAsync({
                       ...variables,
                       ttsConfig: { ...variables.ttsConfig, useReadFrogVoice: true },
+                      replay: true,
                     })
                     .catch(() => {})
                 },

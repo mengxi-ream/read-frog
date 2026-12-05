@@ -138,6 +138,55 @@ describe("useTextToSpeech and the Read Frog voice", () => {
     ])
   })
 
+  // The toast's owner (a popover, a layout card) can close while the replay
+  // plays; with it goes the only control that could stop it.
+  it("stops the replay when the component that owns it unmounts", async () => {
+    const started: string[] = []
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type === "ttsPlaybackStart") {
+        started.push(data.requestId)
+        // Still playing when the owner unmounts.
+        return new Promise(() => {})
+      }
+      if (type !== "ttsSynthesize") return { ok: true }
+      return data.useReadFrogVoice
+        ? { ok: true, audioBase64: "AAA", contentType: "audio/mpeg" }
+        : { ...EDGE_FAILURE, canSwitchToReadFrogVoice: true }
+    })
+    const { result, unmount } = renderHook(() => useTextToSpeech(), { wrapper })
+    await act(async () => {
+      await result.current.play("Hello", ttsConfig).catch(() => {})
+    })
+    act(() => addToastMock.mock.calls[0]![0].actionProps!.onClick())
+    await waitFor(() => expect(started).toHaveLength(1))
+
+    unmount()
+
+    expect(sendMessageMock).toHaveBeenCalledWith("ttsPlaybackStop", { requestId: started[0] })
+  })
+
+  it("lets a run its owner started play on after it unmounts, as before", async () => {
+    const started: string[] = []
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type === "ttsPlaybackStart") {
+        started.push(data.requestId)
+        return new Promise(() => {})
+      }
+      return type === "ttsSynthesize"
+        ? { ok: true, audioBase64: "AAA", contentType: "audio/mpeg" }
+        : { ok: true }
+    })
+    const { result, unmount } = renderHook(() => useTextToSpeech(), { wrapper })
+    act(() => {
+      void result.current.play("Hello", ttsConfig)
+    })
+    await waitFor(() => expect(started).toHaveLength(1))
+
+    unmount()
+
+    expect(sendMessageMock).not.toHaveBeenCalledWith("ttsPlaybackStop", expect.anything())
+  })
+
   it("explains a Read Frog voice failure in words", async () => {
     sendMessageMock.mockImplementation(async (type) =>
       type === "ttsSynthesize"
