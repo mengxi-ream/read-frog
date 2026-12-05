@@ -211,14 +211,19 @@ const b5 = stage(
 )
 
 /* ========== 6. Subtitles ========== */
+const primeVideoIcon = `data:image/png;base64,${fs.readFileSync(path.join(REPO, "src/assets/icons/prime-video.png")).toString("base64")}`
 const platforms = [
-  ["youtube", "YouTube", "#FF0033", X.subAuto],
-  ["netflix", "Netflix", "#E50914", X.subAuto],
-  ["x", "X", "#EDEEF0", X.subManual],
-  ["bilibili", "Bilibili", "#00AEEC", X.subAuto],
-  ["primevideo", "Prime Video", "#1A98FF", X.subManual],
-  ["udemy", "Udemy", "#A435F0", X.subManual],
-  ["edx", "edX", "#EDEEF0", X.subManual],
+  [brand("youtube", { s: 19, c: "#FF0033" }), "YouTube", X.subAuto],
+  [brand("netflix", { s: 19, c: "#E50914" }), "Netflix", X.subAuto],
+  [brand("x", { s: 19, c: "#EDEEF0" }), "X", X.subManual],
+  [brand("bilibili", { s: 19, c: "#00AEEC" }), "Bilibili", X.subAuto],
+  [
+    `<img src="${primeVideoIcon}" width="20" height="20" style="display:block;border-radius:22%">`,
+    "Prime Video",
+    X.subManual,
+  ],
+  [brand("udemy", { s: 19, c: "#A435F0" }), "Udemy", X.subManual],
+  [brand("edx", { s: 26, c: "#EDEEF0" }), "edX", X.subManual],
 ]
 const b6 = stage(
   "subtitles",
@@ -247,10 +252,10 @@ const b6 = stage(
       ${platforms
         .map(
           (
-            [icon, name, color, mode],
+            [icon, name, mode],
             i,
           ) => `<div class="row" style="height:50px;padding:0 14px;border-radius:10px;${i === 0 ? "background:rgba(255,255,255,.05)" : ""}">
-          <span style="width:38px;display:grid;place-items:center">${brand(icon, { s: icon === "primevideo" ? 38 : icon === "edx" ? 26 : 19, c: color })}</span>
+          <span style="width:38px;display:grid;place-items:center">${icon}</span>
           <span style="font-size:16px;color:var(--t1)">${name}</span>
           <span class="ml row" style="gap:6px;font-size:14px;color:var(--t2)">${mode}${ui("chevron-down", { s: 14, c: "var(--t4)" })}</span></div>`,
         )
