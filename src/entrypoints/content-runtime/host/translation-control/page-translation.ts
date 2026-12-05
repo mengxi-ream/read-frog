@@ -435,7 +435,10 @@ export class PageTranslationManager implements IPageTranslationManager {
    * to their words still translates them.
    */
   private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
-  /** Source text when `restoreWipedTranslation` last put a source's translation back. */
+  /**
+   * Source text when `restoreWipedTranslation` last put a source's translation back, since
+   * its last pass.
+   */
   private restoredTexts = new WeakMap<HTMLElement, string>()
   /** Where the site took each bilingual wrapper out from; see `restoreWipedTranslation`. */
   private wipedWrapperPlacements = new WeakMap<HTMLElement, { parent: Node; before: Node | null }>()
@@ -853,9 +856,10 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
    * back. A translation comes down meanwhile once the words under it change: a list or a
    * table that reuses its rows would otherwise show one row's translation under another's
-   * text. In translationOnly, swapped nodes the site didn't rewrite or replace go back to
-   * their originals, as before a retranslation. One whose numbers alone changed keeps its
-   * translation, put back as at the number cap (`restoreWipedTranslation`).
+   * text. In translationOnly, swapped nodes the site didn't rewrite go back to their
+   * originals, as before a retranslation, also when it replaced one we wrote. One whose
+   * numbers alone changed keeps its translation, put back as at the number cap
+   * (`restoreWipedTranslation`).
    */
   private holdForRefusal(source: HTMLElement): void {
     for (const held of this.sourcesHeldByRefusal) {
@@ -876,11 +880,12 @@ export class PageTranslationManager implements IPageTranslationManager {
     const anchor = getTranslationOnlyAnchorState(source)
     if (
       anchor &&
-      // A replaced node's original is no longer in the text either reading walks.
-      (anchor.swaps.some(
-        (record) =>
-          record.runNodes.some((node) => !node.isConnected) ||
-          record.items.some((item) => !item.node.isConnected),
+      // A replaced node we wrote takes its original out of the text both readings walk. One
+      // we left as it was, such as a re-mounted price or icon, takes nothing of ours with it.
+      (anchor.swaps.some((record) =>
+        record.items.some(
+          (item) => !item.node.isConnected && item.translatedValue !== item.originalValue,
+        ),
       ) ||
         wordsChangedSince(collectSwappedSourceText(source)))
     ) {
@@ -1950,6 +1955,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           numberOnlyPasses: (retranslated?.numberOnlyPasses ?? 0) + (numbersOnly ? 1 : 0),
           sentAt: Date.now(),
         })
+        this.restoredTexts.delete(source)
         passes += 1
         handledVersion = mutationVersions.get(source) ?? 0
         if (config.pageTranslation.mode === "translationOnly") {
@@ -2001,13 +2007,36 @@ export class PageTranslationManager implements IPageTranslationManager {
    * the number cap, and while Built-in AI refuses, the finished translation goes back
    * instead of a request. Only once per new source text: a site that strips foreign nodes
    * whenever they appear would otherwise fight this forever, where a framework's rewrite
-   * always brings new text.
+   * always brings new text. When it doesn't go back, `takeDownMixedSwaps` keeps a
+   * translationOnly run from showing part of it beside the site's new text.
    */
   private restoreWipedTranslation(source: HTMLElement, text: string): boolean {
-    if (text === this.restoredTexts.get(source)) return false
-    const restored = this.restoreWipedWrapper(source) || this.restoreRewrittenSwaps(source)
+    const restored =
+      text !== this.restoredTexts.get(source) &&
+      (this.restoreWipedWrapper(source) || this.restoreRewrittenSwaps(source))
     if (restored) this.restoredTexts.set(source, text)
+    else this.takeDownMixedSwaps(source)
     return restored
+  }
+
+  /**
+   * A translationOnly run keeps its whole translation in its first text node and empties
+   * the others, so a value the site writes into an emptied node reads as part of our old
+   * sentence. Once the site has written over any node we changed, the nodes still holding
+   * ours go back to their originals, and the run reads as the site wrote it.
+   */
+  private takeDownMixedSwaps(source: HTMLElement): void {
+    const items = (getTranslationOnlyAnchorState(source)?.swaps ?? []).flatMap(
+      (record) => record.items,
+    )
+    const ours = items.filter(
+      (item) => item.node.isConnected && item.translatedValue !== item.originalValue,
+    )
+    const showsOurs = (item: TranslationOnlySwapItem) =>
+      item.node.data.trim() === item.translatedValue.trim()
+    if (ours.some(showsOurs) && !ours.every(showsOurs)) {
+      restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
+    }
   }
 
   /**
@@ -2042,9 +2071,10 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Puts our translation back into the swapped nodes the site rewrote with new numbers
    * alone, with the site's numbers in it: translationOnly shows no original beside it, so
    * old numbers would read as current. Each number that changed must appear in the
-   * translation once, as the site wrote it; otherwise the site's text stays and the source
-   * counts as showing none. The site's values become the rewritten nodes' originals, so a
-   * restore or the next retranslation reads the current source.
+   * translation once, as the site wrote it, and nowhere else in the source unchanged;
+   * otherwise it returns false and the source counts as showing none. The site's values
+   * become the rewritten nodes' originals, so a restore or the next retranslation reads the
+   * current source.
    */
   private restoreRewrittenSwaps(source: HTMLElement): boolean {
     const anchor = getTranslationOnlyAnchorState(source)
@@ -2060,10 +2090,13 @@ export class PageTranslationManager implements IPageTranslationManager {
       rewritten.length === 0 ||
       anchor.swaps.some((record) => record.runNodes.some((node) => !node.isConnected)) ||
       items.some((item) => !item.node.isConnected) ||
-      !rewritten.every(
-        (item) =>
-          changedOnlyInNumbers(item.originalValue, item.node.data) &&
-          pairNumbers(item.originalValue, item.node.data, pairs),
+      !items.every((item) =>
+        rewritten.includes(item)
+          ? changedOnlyInNumbers(item.originalValue, item.node.data) &&
+            pairNumbers(item.originalValue, item.node.data, pairs)
+          : // A number that stays as it was elsewhere conflicts with one that changed, so the
+            // translation's copy of it is never taken for the changed one.
+            !showsOurs(item) || pairNumbers(item.originalValue, item.originalValue, pairs),
       ) ||
       rewritten.some((item) => replaceNumbers(item.originalValue, pairs) !== item.node.data)
     ) {
