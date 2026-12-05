@@ -211,6 +211,42 @@ function hasRegisteredTranslation(source: HTMLElement): boolean {
   )
 }
 
+/** What `text` says besides its numbers, whatever their length. */
+function wordsOf(text: string): string {
+  return text.replace(NUMBER, "").trim()
+}
+
+/**
+ * Whether the swaps of a translationOnly `source` cover all it says now: each text node in
+ * a swap's run, or directly in the source, holds its swap or the words its swap found
+ * there, and one no swap took has no words. Words the site has added since, to a node the
+ * swap left as it was (a price in an element of its own) or in a text node of their own,
+ * have no translation, and the number cap alone never asks for one: it compares with the
+ * text last sent, which had those words whether or not that pass landed. An element the
+ * site adds is not looked into: it is walked as a unit of its own, except in a source held
+ * back (`findHeldSource`), where it is missed. In a container cut into blank-line units
+ * only the runs count: the units left as they were are text directly in it too, and a pass
+ * over one starts over (`maybeTranslateVirtualUnitRuns`), so no swap there is older than
+ * the text last sent. A source without swaps, as in bilingual mode, has nothing to check.
+ */
+function swapsCoverText(source: HTMLElement): boolean {
+  const anchor = getTranslationOnlyAnchorState(source)
+  if (!anchor) return true
+  const items = new Map<Node, TranslationOnlySwapItem>(
+    anchor.swaps.flatMap((record) => record.items.map((item) => [item.node, item] as const)),
+  )
+  const runNodes = new Set<Node>(anchor.swaps.flatMap((record) => record.runNodes))
+  const ownNodes = [...source.childNodes].filter(
+    (node) => runNodes.has(node) || (isTextNode(node) && anchor.virtualGeneration === undefined),
+  )
+  return collectSourceTextNodes(ownNodes, (node) => items.has(node)).every((node) => {
+    const item = items.get(node)
+    return (
+      (item && holdsSwappedText(item)) || wordsOf(item?.originalValue ?? "") === wordsOf(node.data)
+    )
+  })
+}
+
 /**
  * Whether IntersectionObserver can see `element` at all. A `display: contents`
  * element generates no box: its rect is 0×0 and the observer reports it once
@@ -391,7 +427,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Retranslations a source gets for changes to its numbers alone, not counting its first
    * retranslation, which has no earlier text to compare with. After that it keeps the
    * translation it shows, and puts it back when the site's rewrite takes it out
-   * (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that shows none.
+   * (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that shows none,
+   * or not all of one.
    * A price ticker, a clock or a counter changes its numbers for as long as the page is
    * open, each new number misses the cache, and the window above refills every 10 s:
    * without this, such a source costs a request every couple of seconds until the tab
@@ -399,10 +436,13 @@ export class PageTranslationManager implements IPageTranslationManager {
    */
   private static readonly MAX_NUMBER_ONLY_PASSES = 3
   /**
-   * Past MAX_NUMBER_ONLY_PASSES, a source that shows no translation is translated again
-   * this long after its last pass, on its next change or on a timer if it stops changing
-   * (`scheduleUnshownRetry`): its last pass was overtaken by a newer number, or failed, or
-   * the site took the translation out and `restoreWipedTranslation` can't put it back.
+   * Past MAX_NUMBER_ONLY_PASSES, a source that doesn't show a translation of all it says
+   * is translated again this long after its last pass, on its next change or on a timer if
+   * it stops changing (`scheduleUnshownRetry`). It shows none when its last pass was
+   * overtaken by a newer number or failed, when a refusal hold took the translation down,
+   * or when the site took it out and `restoreWipedTranslation` can't put it back. In
+   * translationOnly it can show one that lacks words the site added, when the pass for them
+   * was lost the same way and the swap from before is still there (`swapsCoverText`).
    */
   private static readonly UNSHOWN_NUMBER_ONLY_RETRY_MS = 60_000
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
@@ -437,10 +477,11 @@ export class PageTranslationManager implements IPageTranslationManager {
   private retranslationBudgets = new WeakMap<HTMLElement, RetranslationBudget>()
   private retranslatedTexts = new WeakMap<HTMLElement, RetranslatedText>()
   /**
-   * Sources left as they are at the number cap after their last pass was overtaken by a
-   * newer number and dropped, which unregisters its translation: nothing marks them stale
-   * any more, so the mutation handler looks for them itself (`findHeldSource`), and a change
-   * to their words still translates them.
+   * Sources left as they are at the number cap while no translation of them is registered,
+   * as after a pass that a newer number overtook and that was dropped, or a refusal hold
+   * that took the translation down: nothing marks them stale any more, so the mutation
+   * handler looks for them itself (`findHeldSource`), and a change to their words still
+   * translates them.
    */
   private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
   /**
@@ -451,9 +492,9 @@ export class PageTranslationManager implements IPageTranslationManager {
   /** Where the site took each bilingual wrapper out from; see `restoreWipedTranslation`. */
   private wipedWrapperPlacements = new WeakMap<HTMLElement, { parent: Node; before: Node | null }>()
   /**
-   * Armed past the number cap while a source shows no translation, so it is translated
-   * again even if the site stops changing it; see UNSHOWN_NUMBER_ONLY_RETRY_MS. Strong so
-   * stop() can clear them; an entry goes when its timer fires.
+   * Armed past the number cap while a source doesn't show its whole translation, so it is
+   * translated again even if the site stops changing it; see UNSHOWN_NUMBER_ONLY_RETRY_MS.
+   * Strong so stop() can clear them; an entry goes when its timer fires.
    */
   private unshownRetryTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
   /**
@@ -1923,7 +1964,8 @@ export class PageTranslationManager implements IPageTranslationManager {
         ) {
           this.adoptReplacedSwapNodes(source)
           const shown =
-            showsFinishedTranslation(source) || this.restoreWipedTranslation(source, text)
+            (showsFinishedTranslation(source) || this.restoreWipedTranslation(source, text)) &&
+            swapsCoverText(source)
           const wait = shown ? 0 : this.unshownRetryWait(retranslated)
           if (shown || wait > 0) {
             // Only its numbers keep changing: leave it as it is.
@@ -2225,7 +2267,9 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   private async retryUnshownSource(source: HTMLElement, sessionVersion: number): Promise<void> {
-    if (!source.isConnected || showsFinishedTranslation(source)) return
+    if (!source.isConnected || (showsFinishedTranslation(source) && swapsCoverText(source))) {
+      return
+    }
     const retranslated = this.retranslatedTexts.get(source)
     const wait = retranslated ? this.unshownRetryWait(retranslated) : 0
     if (wait > 0) {

@@ -3250,6 +3250,109 @@ describe("pageTranslationManager mutation re-walk", () => {
     }
   })
 
+  it("sends a capped source again on a timer when its swap lacks words the site has added", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+    })
+
+    document.body.innerHTML = `<p id="ticker">Bitcoin trades at <span>97,123.45</span> dollars</p>`
+    const ticker = document.getElementById("ticker") as HTMLElement
+    const words = ticker.firstChild as Text
+    const price = ticker.querySelector("span")!.firstChild as Text
+    const unit = ticker.lastChild as Text
+    const manager = new PageTranslationManager()
+
+    try {
+      await manager.start()
+      await flushWithFakeTimers()
+
+      // What a pass does before its request: the nodes that hold the swap go back.
+      const restore = () => {
+        for (const record of getTranslationOnlyAnchorState(ticker)?.swaps ?? []) {
+          for (const item of record.items) {
+            if (item.node.data !== item.translatedValue) continue
+            markExtensionDrivenCharacterData(item.node, item.originalValue)
+            item.node.data = item.originalValue
+          }
+        }
+      }
+      // The translation keeps the price as the site wrote it, in its own element.
+      const swap = () => {
+        restore()
+        const items = [
+          { node: words, originalValue: words.data, translatedValue: "比特币交易价格为" },
+          { node: price, originalValue: price.data, translatedValue: price.data },
+          { node: unit, originalValue: unit.data, translatedValue: " 美元" },
+        ]
+        for (const item of items) {
+          markExtensionDrivenCharacterData(item.node, item.translatedValue)
+          item.node.data = item.translatedValue
+        }
+        const runNodes = [words, price.parentElement!, unit]
+        registerTranslationOnlyAnchorState({
+          anchor: ticker,
+          attributeAdjustments: [],
+          swaps: [
+            {
+              walkId: "walk-id",
+              runNodes,
+              expectedRunText: collectTranslationOnlyRunText(runNodes),
+              items,
+              attributeItems: [],
+            },
+          ],
+        })
+      }
+      swap()
+      await flushWithFakeTimers()
+      mockTranslateNodes.mockReset().mockImplementation(async () => swap())
+
+      const setPrice = async (data: string) => {
+        price.data = data
+        await flushWithFakeTimers()
+        await vi.advanceTimersByTimeAsync(11_000)
+        await flushWithFakeTimers()
+      }
+      for (const value of ["97,201.10", "96,850.42", "97,004.77", "98,000.00"]) {
+        await setPrice(value)
+      }
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(4)
+
+      // The pass for the new words is lost after it put the originals back: the swap from
+      // before stays registered.
+      mockTranslateNodes.mockImplementationOnce(async () => restore())
+      await setPrice("98,000.01 (record high)")
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(5)
+
+      // Only the price differs from the text that pass sent, so the cap leaves the source
+      // alone, with the swap back around the words it doesn't have.
+      await setPrice("99,999.99 (record high)")
+      expect(ticker.textContent).toBe("比特币交易价格为99,999.99 (record high) 美元")
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(5)
+
+      // It goes again a minute after that pass, though the price has stopped changing.
+      await vi.advanceTimersByTimeAsync(37_000)
+      await flushWithFakeTimers()
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(5)
+      await vi.advanceTimersByTimeAsync(1_000)
+      await flushWithFakeTimers()
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(6)
+    } finally {
+      manager.stop()
+      unregisterTranslationOnlyAnchorState(ticker)
+      vi.useRealTimers()
+    }
+  })
+
   it("puts a capped swap back for the same text only as often as the retranslation budget allows", async () => {
     vi.useFakeTimers()
     const flushWithFakeTimers = async (rounds = 4) => {
