@@ -74,11 +74,6 @@ popup:
     starGithub: 在 GitHub 加星
     rateUs: 給予好評
 configSync:
-  massDelete:
-    title: "另一台裝置刪除了 $1 筆同步的內容"
-    description: "要在這台裝置上也刪除嗎？刪除前會先存一份設定備份。"
-    delete: "這裡也刪除"
-    keep: "保留這台裝置上的"
   accountSwitched: "已換成這個帳號的設定，之前的設定在設定備份裡。"
   firstSync:
     title: "雲端同步已開啟"

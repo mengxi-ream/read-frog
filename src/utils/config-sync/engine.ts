@@ -15,12 +15,11 @@ import {
   applyPull,
   applyPushResponse,
   baseKeys,
-  confirmMassDelete,
   DEFAULT_FORMAT_CONTEXT,
-  keepMassDeleted,
   landRecords,
   preparePushChanges,
   reconcile,
+  removesRecords,
   resetDataset,
   resetForReinstall,
   splitIntoPushes,
@@ -50,7 +49,11 @@ export interface ConfigSyncStorage {
   readConfig: () => Promise<LocalConfig>
   /** Writes a config the sync landed. The change tracker must not take it for one the user made. */
   writeConfig: (config: Config) => Promise<void>
-  /** Keeps the config in the backups, before sync replaces what the user had. */
+  /**
+   * Keeps the config in the backups, before sync replaces or deletes what the
+   * user had. Skips a config the same as the newest backup, so a landing done
+   * again keeps no second copy.
+   */
   backupConfig: (config: Config) => Promise<void>
 }
 
@@ -86,7 +89,8 @@ const MAX_LANDING_ATTEMPTS = 3
  * A step that lands keeps the new base first, marked as landing, and only
  * then writes the config. A sync cut off in between lands the base again when
  * it next starts, so a value the cloud sent never sits in the config with an
- * older base, where it would pass for a change the user made.
+ * older base, where it would pass for a change the user made. A landing that
+ * takes records out of the config keeps the config in the backups first.
  */
 export class ConfigSyncEngine {
   private queue: Promise<unknown> = Promise.resolve()
@@ -130,10 +134,11 @@ export class ConfigSyncEngine {
 
   /**
    * Writes what `compute` makes of the config, when it changes anything. The
-   * state goes first, marked as landing; then, if the config is still the one
-   * read, the config. A config the user changed meanwhile has the change noted
-   * and the landing worked out again on it, so the change is not written over.
-   * `compute` runs at least once, even when it changes nothing.
+   * state goes first, marked as landing; then, when records leave the config,
+   * a backup of it; then, if the config is still the one read, the config. A
+   * config the user changed meanwhile has the change noted and the landing
+   * worked out again on it, so the change is not written over. `compute` runs
+   * at least once, even when it changes nothing.
    */
   private async land(
     state: ConfigSyncState,
@@ -146,6 +151,11 @@ export class ConfigSyncEngine {
       if (dequal(next, current.config)) return
       state.landing = true
       await this.deps.storage.writeState(state)
+      // Deleted elsewhere: what this device had stays in the backups. Done
+      // again when the landing is, which keeps no second copy.
+      if (removesRecords(current.config, next, this.context)) {
+        await this.deps.storage.backupConfig(current.config)
+      }
       const latest = await this.deps.storage.readConfig()
       if (
         latest.lastModifiedAt === current.lastModifiedAt &&
@@ -175,7 +185,6 @@ export class ConfigSyncEngine {
         config,
         baseKeys(state),
         this.landingContext(state, account),
-        { guardMassDelete: true, now: this.deps.now() },
         this.context,
       ),
     )
@@ -199,14 +208,7 @@ export class ConfigSyncEngine {
     const toLand = reconcile(state, local.config, local.lastModifiedAt, this.context)
     if (toLand.length > 0) {
       await this.land(state, local, (config) =>
-        landRecords(
-          state,
-          config,
-          toLand,
-          this.landingContext(state, account),
-          { guardMassDelete: false, now: this.deps.now() },
-          this.context,
-        ),
+        landRecords(state, config, toLand, this.landingContext(state, account), this.context),
       )
       local = await this.deps.storage.readConfig()
     }
@@ -388,7 +390,6 @@ export class ConfigSyncEngine {
           config,
           outcome.landed,
           this.landingContext(state, account),
-          { guardMassDelete: false, now: this.deps.now() },
           this.context,
         ),
       )
@@ -412,7 +413,6 @@ export class ConfigSyncEngine {
             config,
             baseKeys(state),
             this.landingContext(state, account),
-            { guardMassDelete: true, now: this.deps.now() },
             this.context,
           ),
         )
@@ -433,31 +433,6 @@ export class ConfigSyncEngine {
       resetForReinstall(state)
       await this.deps.storage.writeState(state)
       await this.deps.storage.writeConfig(defaults)
-    })
-  }
-
-  /** The user's answer to a held mass delete. Deleting keeps the config in the backups first. */
-  resolveMassDelete(choice: "delete" | "keep", account: ConfigSyncAccount | null): Promise<void> {
-    return this.step(async (state) => {
-      if (!state.massDelete) return
-      const local = await this.readForChange(state, account)
-      if (choice === "keep") {
-        keepMassDeleted(state, local.config, this.deps.now(), this.context)
-        return
-      }
-      await this.deps.storage.backupConfig(local.config)
-      const held = structuredClone(state.massDelete)
-      await this.land(state, local, (config) => {
-        state.massDelete = structuredClone(held)
-        return confirmMassDelete(
-          state,
-          config,
-          this.landingContext(state, account),
-          this.deps.now(),
-          this.context,
-        )
-      })
-      state.massDelete = null
     })
   }
 }

@@ -74,11 +74,6 @@ popup:
     starGithub: Github 加星
     rateUs: 好评支持
 configSync:
-  massDelete:
-    title: "另一台设备删掉了 $1 条同步的内容"
-    description: "要在这台设备上也删掉吗？删之前会先存一份配置备份。"
-    delete: "这里也删掉"
-    keep: "保留这台设备上的"
   accountSwitched: "已换成这个账号的设置，之前的设置在配置备份里。"
   firstSync:
     title: "云端同步已开启"

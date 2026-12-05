@@ -441,16 +441,6 @@ export class ConfigSyncService {
     return await this.request("enabled")
   }
 
-  async resolveMassDelete(choice: "delete" | "keep"): Promise<void> {
-    const { session } = await this.engine.readState()
-    await this.engine.resolveMassDelete(
-      choice,
-      session ? { userId: session.userId, account: session.account } : null,
-    )
-    if (choice === "keep") await this.schedulePush()
-    await this.publishLocked(await this.engine.readState())
-  }
-
   async dismissNotice(notice: "firstSync" | "accountSwitched"): Promise<void> {
     await this.engine.update((state) => {
       if (notice === "firstSync") {

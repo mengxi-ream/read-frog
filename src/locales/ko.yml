@@ -74,11 +74,6 @@ popup:
     starGithub: Github에서 스타
     rateUs: 리뷰 남기기
 configSync:
-  massDelete:
-    title: "다른 기기에서 동기화된 항목 $1개를 삭제했습니다"
-    description: "이 기기에서도 삭제할까요? 삭제하기 전에 설정 백업을 먼저 저장합니다."
-    delete: "여기서도 삭제"
-    keep: "이 기기에는 유지"
   accountSwitched: "이 계정의 설정으로 전환했습니다. 이전 설정은 설정 백업에 있습니다."
   firstSync:
     title: "클라우드 동기화가 켜졌습니다"

@@ -4,6 +4,7 @@ import type { ConfigSyncState } from "../state"
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { dequal } from "dequal"
 import { configSchema } from "@/types/config/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
@@ -134,7 +135,9 @@ export class Device {
         this.config = configSchema.parse(structuredClone(config))
         this.lastModifiedAt = this.cloud.clock.now()
       },
+      // As the browser's: a config the same as the newest backup is not kept again.
       backupConfig: async (config) => {
+        if (this.backups.length > 0 && dequal(this.backups.at(-1), config)) return
         this.backups.push(structuredClone(config))
       },
     }

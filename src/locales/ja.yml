@@ -74,11 +74,6 @@ popup:
     starGithub: Githubでスター
     rateUs: レビューを書く
 configSync:
-  massDelete:
-    title: "別のデバイスで同期中の項目が $1 件削除されました"
-    description: "このデバイスでも削除しますか？削除の前に設定のバックアップを保存します。"
-    delete: "ここでも削除"
-    keep: "このデバイスでは残す"
   accountSwitched: "このアカウントの設定に切り替えました。以前の設定は設定のバックアップにあります。"
   firstSync:
     title: "クラウド同期がオンになりました"

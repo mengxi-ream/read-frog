@@ -74,11 +74,6 @@ popup:
     starGithub: Github saytında ulduz ver
     rateUs: Bizi qiymətləndir
 configSync:
-  massDelete:
-    title: "Başqa cihaz $1 sinxronlaşdırılan elementi sildi"
-    description: "Onlar bu cihazda da silinsin? Əvvəlcə ayarlarınızın ehtiyat nüsxəsi saxlanılır."
-    delete: "Burada da sil"
-    keep: "Bu cihazda saxla"
   accountSwitched: "Bu hesabın ayarlarına keçildi. Əvvəlki ayarlarınız konfiqurasiya ehtiyat nüsxələrindədir."
   firstSync:
     title: "Bulud sinxronizasiyası aktivdir"

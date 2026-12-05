@@ -33,12 +33,6 @@ export const CONFIG_SYNC_RETRY_MAX_MS = 60 * 60_000
 export const CONFIG_SYNC_PLAN_RECHECK_MS = 24 * 60 * 60_000
 
 /**
- * A pull that would delete this many of this device's records, or more, waits
- * for the user to confirm instead.
- */
-export const CONFIG_SYNC_MASS_DELETE_THRESHOLD = 5
-
-/**
  * Push rounds in one sync: a `gone` answer makes a record go again as one the
  * cloud does not have, and a big change set goes in several pushes.
  */

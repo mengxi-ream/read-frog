@@ -74,11 +74,6 @@ popup:
     starGithub: Marcar con estrella en GitHub
     rateUs: Calificarnos
 configSync:
-  massDelete:
-    title: "Otro dispositivo eliminó $1 elementos sincronizados"
-    description: "¿Eliminarlos también en este dispositivo? Antes se guarda una copia de seguridad de tu configuración."
-    delete: "Eliminar aquí también"
-    keep: "Conservarlos en este dispositivo"
   accountSwitched: "Se cambió a la configuración de esta cuenta. Tu configuración anterior está en las copias de seguridad."
   firstSync:
     title: "La sincronización en la nube está activada"

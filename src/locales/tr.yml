@@ -74,11 +74,6 @@ popup:
     starGithub: Github'da Yıldız Ver
     rateUs: Bizi Değerlendirin
 configSync:
-  massDelete:
-    title: "Başka bir cihaz $1 eşitlenen öğeyi sildi"
-    description: "Bu cihazda da silinsin mi? Önce ayarlarınızın yedeği alınır."
-    delete: "Burada da sil"
-    keep: "Bu cihazda tut"
   accountSwitched: "Bu hesabın ayarlarına geçildi. Önceki ayarlarınız yapılandırma yedeklerinde."
   firstSync:
     title: "Bulut eşitleme açık"

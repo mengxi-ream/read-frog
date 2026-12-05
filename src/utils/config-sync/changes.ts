@@ -18,7 +18,7 @@ import {
   configSyncJsonBytes,
 } from "@read-frog/api-contract"
 import { dequal } from "dequal"
-import { CONFIG_SYNC_FORMAT, CONFIG_SYNC_MASS_DELETE_THRESHOLD } from "./constants"
+import { CONFIG_SYNC_FORMAT } from "./constants"
 import {
   fixedRecordFields,
   parseRecordKey,
@@ -83,16 +83,6 @@ export function isLockedRecord(
     (!!base && !isTombstone(base) && base.minFormat > context.format) ||
     state.unlandable[key] === true
   )
-}
-
-function isHeld(state: ConfigSyncState, key: RecordKey): boolean {
-  return !!state.massDelete?.keys.includes(key)
-}
-
-function release(state: ConfigSyncState, key: RecordKey) {
-  if (!state.massDelete) return
-  const keys = state.massDelete.keys.filter((held) => held !== key)
-  state.massDelete = keys.length > 0 ? { ...state.massDelete, keys } : null
 }
 
 function pendingOf(state: ConfigSyncState, key: RecordKey): PendingRecord {
@@ -183,8 +173,6 @@ export function trackConfigChange(
         tracked = true
         // Changed since the cloud refused it: worth another try.
         delete state.parked[key]
-        // Changed while held from a mass delete: the user keeps it.
-        release(state, key)
         tidyPending(state, key)
       }
       continue
@@ -209,14 +197,12 @@ export function trackConfigChange(
       // device that has not synced yet: it has nothing to bring back.
       if (recordKind.isFixed(id) && state.accountId !== null) pending.restoredAt = now
       delete state.parked[key]
-      release(state, key)
       tidyPending(state, key)
       continue
     }
 
     if (old) {
       tracked = true
-      release(state, key)
       delete state.parked[key]
       if (!recordKind.canRemove(id)) continue
       // Deleted on this device by the user: what sync kept of its keys goes too.
@@ -271,7 +257,6 @@ export function reconcile(
       delete state.pending[key]
       continue
     }
-    if (isHeld(state, key)) continue
     const { recordKind, id } = known
     const fields = local.get(key)
     const pending = state.pending[key]
@@ -342,9 +327,9 @@ function toIso(time: number): string {
 
 /**
  * The changes to push, one per record: each noted field with its time, or the
- * delete. Locked records, ones the cloud refused until they change again, and
- * ones held from a mass delete are left out. A record too big for the cloud
- * is not sent: it is parked as the cloud would have refused it.
+ * delete. Locked records and ones the cloud refused until they change again
+ * are left out. A record too big for the cloud is not sent: it is parked as
+ * the cloud would have refused it.
  */
 export function preparePushChanges(
   state: ConfigSyncState,
@@ -357,7 +342,7 @@ export function preparePushChanges(
   for (const key of Object.keys(state.pending).sort()) {
     const known = kindOf(context, key)
     if (!known) continue
-    if (isLockedRecord(state, key, context) || state.parked[key] || isHeld(state, key)) continue
+    if (isLockedRecord(state, key, context) || state.parked[key]) continue
     const { recordKind, kind, id } = known
     const pending = state.pending[key]!
     const entry = state.base[key]
@@ -507,7 +492,6 @@ export function resetDataset(
   }
   state.base = {}
   state.unlandable = {}
-  state.massDelete = null
   state.datasetId = null
   state.knownRev = null
 }
@@ -667,12 +651,6 @@ export function applyPull(
   Landing
   ────────────────────────────── */
 
-export interface LandingOptions {
-  /** Hold a mass delete for the user to confirm, rather than deleting. */
-  guardMassDelete: boolean
-  now: number
-}
-
 /**
  * Lands what the base says in the config, for the records named. A field the
  * user changed here that the cloud has not confirmed keeps its value (it goes
@@ -689,12 +667,10 @@ export function landRecords(
   config: Config,
   keys: Iterable<RecordKey>,
   landingContext: LandingContext,
-  options: LandingOptions,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): Config {
   const local = readLocal(context, config)
   const writes = new Map<RecordKind, Map<string, SyncFields | null>>()
-  const deletions: RecordKey[] = []
   const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) => {
     if (!writes.has(recordKind)) writes.set(recordKind, new Map())
     writes.get(recordKind)!.set(id, fields)
@@ -720,13 +696,12 @@ export function landRecords(
         delete state.base[key]
         continue
       }
-      if (isHeld(state, key)) continue
       if (!recordKind.canRemove(id)) {
         const defaults = fixedRecordFields(recordKind, id, {}, current)
         if (!dequal(defaults, current)) write(recordKind, id, defaults)
         continue
       }
-      deletions.push(key)
+      write(recordKind, id, null)
       continue
     }
 
@@ -769,18 +744,6 @@ export function landRecords(
     if (!dequal(fields, current)) write(recordKind, id, fields)
   }
 
-  if (options.guardMassDelete && deletions.length >= CONFIG_SYNC_MASS_DELETE_THRESHOLD) {
-    state.massDelete = {
-      keys: [...new Set([...(state.massDelete?.keys ?? []), ...deletions])],
-      at: state.massDelete?.at ?? options.now,
-    }
-  } else {
-    for (const key of deletions) {
-      const known = kindOf(context, key)!
-      write(known.recordKind, known.id, null)
-    }
-  }
-
   let landed = config
   for (const [recordKind, records] of writes) {
     const result = recordKind.write(landed, records, landingContext)
@@ -808,8 +771,22 @@ export function baseKeys(state: ConfigSyncState): RecordKey[] {
   return Object.keys(state.base)
 }
 
+/**
+ * Whether going from `previous` to `next` takes records out of the config
+ * whole: an action or a provider gone. A built-in action put back to its
+ * defaults is not taken out.
+ */
+export function removesRecords(
+  previous: Config,
+  next: Config,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): boolean {
+  const after = readLocal(context, next)
+  return [...readLocal(context, previous).keys()].some((key) => !after.has(key))
+}
+
 /* ──────────────────────────────
-  Accounts, resets, mass deletes
+  Accounts and resets
   ────────────────────────────── */
 
 /**
@@ -859,7 +836,6 @@ function forgetCloud(state: ConfigSyncState) {
   state.pending = {}
   state.parked = {}
   state.unlandable = {}
-  state.massDelete = null
   state.landing = false
 }
 
@@ -878,42 +854,4 @@ export function resetForReinstall(state: ConfigSyncState): void {
   state.pushDueAt = null
   state.lastError = null
   state.notices.accountSwitchedAt = null
-}
-
-/** The user confirmed a held mass delete: the records go here too. The caller backs up first. */
-export function confirmMassDelete(
-  state: ConfigSyncState,
-  config: Config,
-  landingContext: LandingContext,
-  now: number,
-  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
-): Config {
-  const keys = state.massDelete?.keys ?? []
-  state.massDelete = null
-  return landRecords(state, config, keys, landingContext, { guardMassDelete: false, now }, context)
-}
-
-/**
- * The user keeps the records a pull would delete: they count as changed just
- * now, so they go whole and the cloud brings them back.
- */
-export function keepMassDeleted(
-  state: ConfigSyncState,
-  config: Config,
-  now: number,
-  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
-): void {
-  const local = readLocal(context, config)
-  for (const key of state.massDelete?.keys ?? []) {
-    const known = kindOf(context, key)
-    const fields = local.get(key)
-    if (!known || !fields) continue
-    if (isTombstone(state.base[key])) delete state.base[key]
-    const values = syncedValues(known.recordKind, known.id, fields)
-    const pending = pendingOf(state, key)
-    for (const field of Object.keys(values)) pending.fields[field] = now
-    if (known.recordKind.isFixed(known.id)) pending.restoredAt = now
-    tidyPending(state, key)
-  }
-  state.massDelete = null
 }

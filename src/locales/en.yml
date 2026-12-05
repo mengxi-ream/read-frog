@@ -74,11 +74,6 @@ popup:
     starGithub: Star on Github
     rateUs: Rate Us
 configSync:
-  massDelete:
-    title: "Another device deleted $1 synced items"
-    description: "Delete them on this device too? Your settings are backed up first."
-    delete: "Delete here too"
-    keep: "Keep them on this device"
   accountSwitched: "Switched to this account's settings. Your previous settings are in the config backups."
   firstSync:
     title: "Cloud sync is on"

@@ -74,11 +74,6 @@ popup:
     starGithub: Đánh dấu sao trên Github
     rateUs: Đánh giá chúng tôi
 configSync:
-  massDelete:
-    title: "Một thiết bị khác đã xóa $1 mục được đồng bộ"
-    description: "Xóa chúng trên thiết bị này luôn? Cài đặt của bạn sẽ được sao lưu trước."
-    delete: "Xóa ở đây luôn"
-    keep: "Giữ lại trên thiết bị này"
   accountSwitched: "Đã chuyển sang cài đặt của tài khoản này. Cài đặt trước đó nằm trong các bản sao lưu cấu hình."
   firstSync:
     title: "Đồng bộ đám mây đã bật"

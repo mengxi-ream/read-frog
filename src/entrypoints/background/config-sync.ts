@@ -146,11 +146,6 @@ export function setupConfigSync(backgroundReady: () => Promise<unknown>): void {
   onMessage("configSyncSetEnabled", (message) =>
     whenReady("the switch", (current) => current.setEnabled(message.data.enabled)),
   )
-  onMessage("configSyncResolveMassDelete", (message) =>
-    whenReady("resolving a mass delete", (current) =>
-      current.resolveMassDelete(message.data.choice),
-    ),
-  )
   onMessage("configSyncDismissNotice", (message) =>
     whenReady("dismissing a notice", (current) => current.dismissNotice(message.data.notice)),
   )

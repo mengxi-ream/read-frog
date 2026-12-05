@@ -1,7 +1,8 @@
 import type { SyncFormatContext } from "../changes"
 import { beforeEach, describe, expect, it } from "vitest"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
-import { CONFIG_SYNC_FORMAT, CONFIG_SYNC_MASS_DELETE_THRESHOLD } from "../constants"
+import { CONFIG_SYNC_FORMAT } from "../constants"
 import {
   compatibleProvider,
   customAction,
@@ -627,15 +628,30 @@ describe("crashes and migrations", () => {
   })
 })
 
-describe("mass deletes", () => {
-  async function setUp() {
+describe("deletes from elsewhere", () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  function actionIds(config: Device["config"]) {
+    return config.selectionToolbar.customActions.map((action) => action.id).sort()
+  }
+
+  function deleteActions(device: Device, ids: string[]) {
+    return device.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => !ids.includes(action.id),
+      )
+    })
+  }
+
+  it("lands a pulled delete at once, keeping what the device had in the backups first", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)
-    for (let index = 0; index < CONFIG_SYNC_MASS_DELETE_THRESHOLD + 1; index++) {
-      await withAction(a, `x${index}`)
-    }
+    const made = ["x0", "x1", "x2", "x3", "x4", "x5"]
+    for (const id of made) await withAction(a, id)
     await withAction(a, "kept")
     await settle(a, b)
+    expect(b.backups).toHaveLength(0)
+
     await a.edit((config) => {
       config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
         (action) => action.id === "kept",
@@ -644,32 +660,117 @@ describe("mass deletes", () => {
     })
     await a.sync()
     await b.sync()
-    return { a, b }
-  }
 
-  it("holds a pull's mass delete for the user, landing the rest", async () => {
-    const { b } = await setUp()
-    expect(b.actions()).toHaveLength(CONFIG_SYNC_MASS_DELETE_THRESHOLD + 2)
-    expect(b.state.massDelete?.keys).toHaveLength(CONFIG_SYNC_MASS_DELETE_THRESHOLD + 1)
+    expect(actionIds(b.config)).toEqual(["kept"])
     expect(findAction(b.config, "kept")!.name).toBe("Kept, renamed")
+    expect(b.backups).toHaveLength(1)
+    expect(actionIds(b.backups[0]!)).toEqual(["kept", ...made])
   })
 
-  it("deletes them when the user says so, keeping a backup first", async () => {
-    const { b } = await setUp()
-    await b.engine.resolveMassDelete("delete", b.account)
-    expect(b.actions().map((action) => action.id)).toEqual(["kept"])
-    expect(b.backups.at(-1)!.selectionToolbar.customActions).toHaveLength(
-      CONFIG_SYNC_MASS_DELETE_THRESHOLD + 2,
+  it("follows deletes made one at a time while it was off", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    for (const id of ["x0", "x1", "x2", "x3", "x4", "x5"]) await withAction(a, id)
+    await settle(a, b)
+
+    // B is off; on A, one action goes each day, synced each time.
+    for (const id of ["x0", "x1", "x2", "x3", "x4"]) {
+      clock.advance(DAY)
+      await deleteActions(a, [id])
+      await a.sync()
+    }
+    clock.advance(DAY)
+    await b.sync()
+
+    expect(actionIds(b.config)).toEqual(["x5"])
+    expect(actionIds(a.config)).toEqual(["x5"])
+    expect(actionIds(b.backups.at(-1)!)).toHaveLength(6)
+  })
+
+  it("brings deleted records back everywhere, each device's key too, when one writes back its config from before", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      for (const id of ["p", "q", "r"]) config.selectionToolbar.customActions.push(customAction(id))
+      config.providersConfig.push(compatibleProvider("gateway", "Gateway", "sk-on-a"))
+    })
+    await settle(a, b)
+    // Each device has its own key: keys never sync.
+    b.writeUnnoted((config) => {
+      findProvider(config, "gateway")!.apiKey = "sk-on-b"
+    })
+    const before = structuredClone(a.config)
+
+    clock.advance(60_000)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "gateway")
+    })
+    await settle(a, b)
+    expect(actionIds(b.config)).toEqual([])
+    expect(findProvider(b.config, "gateway")).toBeUndefined()
+    expect(b.state.keyStash.gateway?.apiKey).toBe("sk-on-b")
+    expect(findProvider(b.backups.at(-1)!, "gateway")?.apiKey).toBe("sk-on-b")
+
+    // A puts back the config it had, as restoring a backup does.
+    clock.advance(60_000)
+    await a.edit(() => structuredClone(before))
+    await settle(a, b)
+
+    for (const device of [a, b]) {
+      expect(actionIds(device.config)).toEqual(["p", "q", "r"])
+    }
+    expect(findProvider(a.config, "gateway")?.apiKey).toBe("sk-on-a")
+    expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+    expect(b.state.keyStash).toEqual({})
+  })
+
+  it("keeps one backup when a landing that deletes is cut short and done again", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x")
+    await withAction(a, "y")
+    await settle(a, b)
+    await deleteActions(a, ["x"])
+    await a.sync()
+
+    b.killAtNextLanding = true
+    await b.sync()
+    // Stopped before the config was written, and after the backup was.
+    expect(b.state.landing).toBe(true)
+    expect(actionIds(b.config)).toEqual(["x", "y"])
+    expect(b.backups).toHaveLength(1)
+
+    b.restart()
+    expect((await b.sync()).status).toBe("synced")
+    expect(actionIds(b.config)).toEqual(["y"])
+    expect(b.backups).toHaveLength(1)
+    expect(actionIds(b.backups[0]!)).toEqual(["x", "y"])
+  })
+
+  it("keeps no backup when a delete only puts a built-in action back to its defaults", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+    })
+    await settle(a, b)
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+
+    // A device of another build deletes the record in the cloud.
+    b.server().seed({
+      kind: "builtin_action",
+      id: BUILT_IN_DICTIONARY_ACTION_ID,
+      data: {},
+      fieldTimes: {},
+      minFormat: 1,
+      deletedAt: new Date(clock.now()).toISOString(),
+    })
+    await b.sync()
+
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(
+      defaultConfig().selectionToolbar.builtInActions.dictionary.enabled,
     )
-    expect(b.state.massDelete).toBeNull()
-  })
-
-  it("brings them back everywhere when the user keeps them", async () => {
-    const { a, b } = await setUp()
-    await b.engine.resolveMassDelete("keep", b.account)
-    await settle(b, a)
-    expect(a.actions()).toHaveLength(CONFIG_SYNC_MASS_DELETE_THRESHOLD + 2)
-    expect(b.actions()).toHaveLength(CONFIG_SYNC_MASS_DELETE_THRESHOLD + 2)
-    expect(b.state.massDelete).toBeNull()
+    expect(b.backups).toHaveLength(0)
   })
 })

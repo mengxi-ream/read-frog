@@ -79,8 +79,6 @@ export interface ConfigSyncState {
   keyStash: Record<string, ProviderKeys>
   /** Set from writing a new base until the config it lands in is written. */
   landing: boolean
-  /** Records a pull would delete, held for the user to confirm. */
-  massDelete: { keys: RecordKey[]; at: number } | null
   lastSyncAt: number | null
   failures: number
   nextRetryAt: number | null
@@ -112,7 +110,6 @@ export function createConfigSyncState(): ConfigSyncState {
     unlandable: {},
     keyStash: {},
     landing: false,
-    massDelete: null,
     lastSyncAt: null,
     failures: 0,
     nextRetryAt: null,
@@ -180,10 +177,6 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     )
     .catch({}),
   landing: z.boolean().catch(false),
-  massDelete: z
-    .object({ keys: z.array(z.string()), at: z.number() })
-    .nullable()
-    .catch(null),
   lastSyncAt: nullableNumber,
   failures: z.number().catch(0),
   nextRetryAt: nullableNumber,
