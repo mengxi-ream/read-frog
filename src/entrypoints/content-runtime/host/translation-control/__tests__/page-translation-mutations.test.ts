@@ -2607,7 +2607,7 @@ describe("pageTranslationManager mutation re-walk", () => {
     }
   })
 
-  it("puts back a translationOnly translation the site rewrites with new numbers at the cap", async () => {
+  it("puts the site's new numbers into a translationOnly translation at the cap", async () => {
     vi.useFakeTimers()
     const flushWithFakeTimers = async (rounds = 4) => {
       for (let i = 0; i < rounds; i++) {
@@ -2689,11 +2689,11 @@ describe("pageTranslationManager mutation re-walk", () => {
       expect(mockTranslateNodes).toHaveBeenCalledTimes(4)
       expect(ticker.textContent).toBe("比特币交易价格为98,000.00美元")
 
-      // Past the cap, each new price goes back out of the emptied node, leaving the last
-      // translation, rather than a stale sentence with the live price after it.
+      // Past the cap, each new price moves out of the emptied node into the last
+      // translation, rather than sitting after it, and nothing goes to the provider.
       for (const value of ["97,555.55", "96,001.02", "99,999.99", "99,129.29", "98,765.43"]) {
         await changePrice(value)
-        expect(ticker.textContent).toBe("比特币交易价格为98,000.00美元")
+        expect(ticker.textContent).toBe(`比特币交易价格为${value}美元`)
       }
       await vi.advanceTimersByTimeAsync(120_000)
       await flushWithFakeTimers()
@@ -2707,6 +2707,152 @@ describe("pageTranslationManager mutation re-walk", () => {
 
       manager.stop()
       unregisterTranslationOnlyAnchorState(ticker)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("puts the live number into a translationOnly translation while Built-in AI refuses", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+    })
+
+    try {
+      // React's `Bitcoin trades at {price} dollars`: the whole translation in the first
+      // text node, the others emptied.
+      document.body.innerHTML = `<p id="ticker"></p>`
+      const ticker = document.getElementById("ticker") as HTMLElement
+      const words = document.createTextNode("Bitcoin trades at ")
+      const price = document.createTextNode("97,123.45")
+      const unit = document.createTextNode(" dollars")
+      ticker.append(words, price, unit)
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const items = [
+        {
+          node: words,
+          originalValue: words.data,
+          translatedValue: "比特币交易价格为97,123.45美元",
+        },
+        { node: price, originalValue: price.data, translatedValue: "" },
+        { node: unit, originalValue: unit.data, translatedValue: "" },
+      ]
+      for (const item of items) {
+        markExtensionDrivenCharacterData(item.node, item.translatedValue)
+        item.node.data = item.translatedValue
+      }
+      const runNodes = [words, price, unit]
+      registerTranslationOnlyAnchorState({
+        anchor: ticker,
+        attributeAdjustments: [],
+        swaps: [
+          {
+            walkId: "walk-id",
+            runNodes,
+            expectedRunText: collectTranslationOnlyRunText(runNodes),
+            items,
+            attributeItems: [],
+          },
+        ],
+      })
+      await flushWithFakeTimers()
+      mockTranslateNodes.mockReset().mockResolvedValue(undefined)
+
+      reportPageTranslationRequestFailed(
+        Object.assign(new Error("x"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+      )
+      for (const value of ["92,105.05", "93,206.16"]) {
+        price.data = value
+        await flushWithFakeTimers()
+        await vi.advanceTimersByTimeAsync(11_000)
+        await flushWithFakeTimers()
+        expect(ticker.textContent).toBe(`比特币交易价格为${value}美元`)
+      }
+      expect(mockTranslateNodes).not.toHaveBeenCalled()
+
+      manager.stop()
+      unregisterTranslationOnlyAnchorState(ticker)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("puts back the originals beside a node the site replaces while Built-in AI refuses", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+    })
+
+    try {
+      document.body.innerHTML = `<p id="row"></p>`
+      const row = document.getElementById("row") as HTMLElement
+      const name = document.createTextNode("Alice")
+      const said = document.createTextNode(" said: ")
+      const message = document.createTextNode("the meeting moved to Friday")
+      row.append(name, said, message)
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const items = [
+        { node: name, originalValue: name.data, translatedValue: "爱丽丝说：会议改到周五" },
+        { node: said, originalValue: said.data, translatedValue: "" },
+        { node: message, originalValue: message.data, translatedValue: "" },
+      ]
+      for (const item of items) {
+        markExtensionDrivenCharacterData(item.node, item.translatedValue)
+        item.node.data = item.translatedValue
+      }
+      const runNodes = [name, said, message]
+      registerTranslationOnlyAnchorState({
+        anchor: row,
+        attributeAdjustments: [],
+        swaps: [
+          {
+            walkId: "walk-id",
+            runNodes,
+            expectedRunText: collectTranslationOnlyRunText(runNodes),
+            items,
+            attributeItems: [],
+          },
+        ],
+      })
+      await flushWithFakeTimers()
+      mockTranslateNodes.mockReset().mockResolvedValue(undefined)
+
+      reportPageTranslationRequestFailed(
+        Object.assign(new Error("x"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+      )
+      // React swaps the message slot for a new node rather than rewriting it.
+      row.replaceChild(document.createTextNode("lunch is ready in the kitchen"), message)
+      await flushWithFakeTimers()
+
+      expect(mockTranslateNodes).not.toHaveBeenCalled()
+      expect(row.textContent).toBe("Alice said: lunch is ready in the kitchen")
+
+      manager.stop()
+      unregisterTranslationOnlyAnchorState(row)
     } finally {
       vi.useRealTimers()
     }
@@ -2777,6 +2923,97 @@ describe("pageTranslationManager mutation re-walk", () => {
 
       manager.stop()
       unregisterTranslationOnlyAnchorState(row)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    {
+      name: "puts the new number into a single-node translationOnly translation at the cap",
+      translate: (text: string) => `${text.match(/\d+/)![0]}分钟前更新`,
+      shown: (minutes: number) => `${minutes}分钟前更新`,
+      callsPastCap: 4,
+    },
+    {
+      name: "leaves the site's text when the translation doesn't show the number as written",
+      translate: () => "十几分钟前更新",
+      shown: (minutes: number) => `Updated ${minutes} minutes ago`,
+      // The source shows no translation, so it goes again a minute after its last pass.
+      callsPastCap: 5,
+    },
+  ])("$name", async ({ translate, shown, callsPastCap }) => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+    })
+
+    try {
+      // React keeps a lone string child as one text node and sets its nodeValue.
+      document.body.innerHTML = `<p id="clock">Updated 19 minutes ago</p>`
+      const clock = document.getElementById("clock") as HTMLElement
+      const text = clock.firstChild as Text
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const swap = () => {
+        for (const record of getTranslationOnlyAnchorState(clock)?.swaps ?? []) {
+          for (const item of record.items) {
+            if (item.node.data !== item.translatedValue) continue
+            markExtensionDrivenCharacterData(item.node, item.originalValue)
+            item.node.data = item.originalValue
+          }
+        }
+        const item = { node: text, originalValue: text.data, translatedValue: translate(text.data) }
+        markExtensionDrivenCharacterData(text, item.translatedValue)
+        text.data = item.translatedValue
+        registerTranslationOnlyAnchorState({
+          anchor: clock,
+          attributeAdjustments: [],
+          swaps: [
+            {
+              walkId: "walk-id",
+              runNodes: [text],
+              expectedRunText: collectTranslationOnlyRunText([text]),
+              items: [item],
+              attributeItems: [],
+            },
+          ],
+        })
+      }
+      swap()
+      await flushWithFakeTimers()
+      mockTranslateNodes.mockReset().mockImplementation(async () => swap())
+
+      const tick = async (minutes: number) => {
+        text.data = `Updated ${minutes} minutes ago`
+        await flushWithFakeTimers()
+        await vi.advanceTimersByTimeAsync(11_000)
+        await flushWithFakeTimers()
+      }
+
+      for (const minutes of [20, 21, 22, 23]) await tick(minutes)
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(4)
+
+      for (const minutes of [24, 25, 26, 27]) {
+        await tick(minutes)
+        expect(clock.textContent).toBe(shown(minutes))
+      }
+      await tick(28)
+      expect(mockTranslateNodes).toHaveBeenCalledTimes(callsPastCap)
+
+      manager.stop()
+      unregisterTranslationOnlyAnchorState(clock)
     } finally {
       vi.useRealTimers()
     }

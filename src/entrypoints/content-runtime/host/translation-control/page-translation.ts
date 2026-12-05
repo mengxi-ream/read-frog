@@ -2,6 +2,7 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { BuiltInAiRefusalPromptOptions } from "@/utils/content-runtime/built-in-ai-prompt"
+import type { TranslationOnlySwapItem } from "@/utils/host/translate/core/translation-state"
 import debounce from "debounce"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -152,18 +153,45 @@ interface RetranslatedText {
   /** Passes for which only its numbers had changed. */
   numberOnlyPasses: number
   sentAt: number
-  /** Source text when `restoreWipedTranslation` last put the translation back. */
-  restoredText?: string
 }
 
 /** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
 const NUMBER_CHARACTERS = /[\p{Nd}+\-\u2212]/gu
+/** A number as a page writes it, such as -5, 97,123.45 or 12:05:33. */
+const NUMBER = /[+\-\u2212]?\p{Nd}+(?:[.,:]\p{Nd}+)*/gu
 
 function changedOnlyInNumbers(before: string, after: string): boolean {
   return (
     before !== after &&
     before.replace(NUMBER_CHARACTERS, "0") === after.replace(NUMBER_CHARACTERS, "0")
   )
+}
+
+/**
+ * Adds to `pairs` each number of `before` with the one in its place in `after`. False when
+ * they don't line up, or a number already paired would get another.
+ */
+function pairNumbers(before: string, after: string, pairs: Map<string, string>): boolean {
+  const old = before.match(NUMBER) ?? []
+  const next = after.match(NUMBER) ?? []
+  if (old.length !== next.length) return false
+  return old.every((number, index) => {
+    const paired = pairs.get(number)
+    pairs.set(number, next[index]!)
+    return paired === undefined || paired === next[index]
+  })
+}
+
+function replaceNumbers(
+  text: string,
+  pairs: ReadonlyMap<string, string>,
+  replaced?: Map<string, number>,
+): string {
+  return text.replace(NUMBER, (number) => {
+    const next = pairs.get(number) ?? number
+    if (next !== number) replaced?.set(number, (replaced.get(number) ?? 0) + 1)
+    return next
+  })
 }
 
 /** Whether a translation of `source` is registered, so a change to it marks it stale. */
@@ -354,11 +382,11 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Retranslations a source gets for changes to its numbers alone, not counting its first
    * retranslation, which has no earlier text to compare with. After that it keeps the
-   * translation it shows, with the numbers it had, and puts it back when the site's rewrite
-   * takes it out (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that
-   * shows none. A price ticker, a clock or a counter changes its numbers for as long as
-   * the page is open, each new number misses the cache, and the window above refills every
-   * 10 s: without this, such a source costs a request every couple of seconds until the tab
+   * translation it shows, and puts it back when the site's rewrite takes it out
+   * (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that shows none.
+   * A price ticker, a clock or a counter changes its numbers for as long as the page is
+   * open, each new number misses the cache, and the window above refills every 10 s:
+   * without this, such a source costs a request every couple of seconds until the tab
    * closes.
    */
   private static readonly MAX_NUMBER_ONLY_PASSES = 3
@@ -407,6 +435,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * to their words still translates them.
    */
   private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
+  /** Source text when `restoreWipedTranslation` last put a source's translation back. */
+  private restoredTexts = new WeakMap<HTMLElement, string>()
   /** Where the site took each bilingual wrapper out from; see `restoreWipedTranslation`. */
   private wipedWrapperPlacements = new WeakMap<HTMLElement, { parent: Node; before: Node | null }>()
   /**
@@ -823,9 +853,9 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
    * back. A translation comes down meanwhile once the words under it change: a list or a
    * table that reuses its rows would otherwise show one row's translation under another's
-   * text. In translationOnly, swapped nodes the site didn't rewrite go back to their
-   * originals, as before a retranslation. One whose numbers alone changed stays, as at the
-   * number cap.
+   * text. In translationOnly, swapped nodes the site didn't rewrite or replace go back to
+   * their originals, as before a retranslation. One whose numbers alone changed keeps its
+   * translation, put back as at the number cap (`restoreWipedTranslation`).
    */
   private holdForRefusal(source: HTMLElement): void {
     for (const held of this.sourcesHeldByRefusal) {
@@ -843,12 +873,20 @@ export class PageTranslationManager implements IPageTranslationManager {
     if (group && wordsChangedSince(group.sourceTextContent)) {
       disposeVirtualParagraphGroup(group)
     }
+    const anchor = getTranslationOnlyAnchorState(source)
     if (
-      getTranslationOnlyAnchorState(source) &&
-      wordsChangedSince(collectSwappedSourceText(source))
+      anchor &&
+      // A replaced node's original is no longer in the text either reading walks.
+      (anchor.swaps.some(
+        (record) =>
+          record.runNodes.some((node) => !node.isConnected) ||
+          record.items.some((item) => !item.node.isConnected),
+      ) ||
+        wordsChangedSince(collectSwappedSourceText(source)))
     ) {
       restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
     }
+    this.restoreWipedTranslation(source, text)
   }
 
   setTitleTranslationEnabled(enabled: boolean): void {
@@ -939,6 +977,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     this.retranslatedTexts = new WeakMap()
     this.unwatchedNumberCappedSources = new WeakSet()
     this.wipedWrapperPlacements = new WeakMap()
+    this.restoredTexts = new WeakMap()
     this.unshownRetryTimers.forEach((timer) => clearTimeout(timer))
     this.unshownRetryTimers.clear()
     this.builtInAiRefused = false
@@ -1888,8 +1927,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES
         ) {
           const shown =
-            showsFinishedTranslation(source) ||
-            this.restoreWipedTranslation(source, text, retranslated)
+            showsFinishedTranslation(source) || this.restoreWipedTranslation(source, text)
           const wait = shown ? 0 : this.unshownRetryWait(retranslated)
           if (shown || wait > 0) {
             // Only its numbers keep changing: leave it as it is.
@@ -1960,24 +1998,22 @@ export class PageTranslationManager implements IPageTranslationManager {
    * React and Vue rewrite a string child on every update, with textContent or nodeValue,
    * which takes out our bilingual wrapper or our swapped translation with the old text;
    * carryTranslationsAcrossRewrite can't bring a wrapper back once the numbers differ. At
-   * the number cap the finished translation goes back instead, with the numbers it had.
-   * Only once per new source text: a site that strips foreign nodes whenever they appear
-   * would otherwise fight this forever, where a framework's rewrite always brings new text.
+   * the number cap, and while Built-in AI refuses, the finished translation goes back
+   * instead of a request. Only once per new source text: a site that strips foreign nodes
+   * whenever they appear would otherwise fight this forever, where a framework's rewrite
+   * always brings new text.
    */
-  private restoreWipedTranslation(
-    source: HTMLElement,
-    text: string,
-    retranslated: RetranslatedText,
-  ): boolean {
-    if (text === retranslated.restoredText) return false
+  private restoreWipedTranslation(source: HTMLElement, text: string): boolean {
+    if (text === this.restoredTexts.get(source)) return false
     const restored = this.restoreWipedWrapper(source) || this.restoreRewrittenSwaps(source)
-    if (restored) retranslated.restoredText = text
+    if (restored) this.restoredTexts.set(source, text)
     return restored
   }
 
   /**
-   * Back where the site took it out from, inside the element it rewrote. A wrapper holding
-   * React UI stays out, as carry leaves it: its root was unmounted when the site removed it.
+   * Back where the site took it out from, inside the element it rewrote, with the numbers
+   * it had: the original beside it shows the current ones. A wrapper holding React UI stays
+   * out, as carry leaves it: its root was unmounted when the site removed it.
    */
   private restoreWipedWrapper(source: HTMLElement): boolean {
     const state = getBilingualTranslationStateForSource(source)
@@ -2003,34 +2039,47 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Writes our translation back into each swapped node the site rewrote with new numbers
-   * alone, and takes the site's value as that node's original, so a restore or the next
-   * retranslation reads the current source.
+   * Puts our translation back into the swapped nodes the site rewrote with new numbers
+   * alone, with the site's numbers in it: translationOnly shows no original beside it, so
+   * old numbers would read as current. Each number that changed must appear in the
+   * translation once, as the site wrote it; otherwise the site's text stays and the source
+   * counts as showing none. The site's values become the rewritten nodes' originals, so a
+   * restore or the next retranslation reads the current source.
    */
   private restoreRewrittenSwaps(source: HTMLElement): boolean {
     const anchor = getTranslationOnlyAnchorState(source)
     if (!anchor) return false
-    const rewritten = anchor.swaps
-      .flatMap((record) => record.items)
-      .filter(
-        (item) =>
-          item.node.data.trim() !== item.translatedValue.trim() &&
-          item.translatedValue !== item.originalValue,
-      )
+    const items = anchor.swaps.flatMap((record) => record.items)
+    const showsOurs = (item: TranslationOnlySwapItem) =>
+      item.node.data.trim() === item.translatedValue.trim()
+    const rewritten = items.filter(
+      (item) => !showsOurs(item) && item.translatedValue !== item.originalValue,
+    )
+    const pairs = new Map<string, string>()
     if (
       rewritten.length === 0 ||
       anchor.swaps.some((record) => record.runNodes.some((node) => !node.isConnected)) ||
-      rewritten.some(
+      items.some((item) => !item.node.isConnected) ||
+      !rewritten.every(
         (item) =>
-          !item.node.isConnected || !changedOnlyInNumbers(item.originalValue, item.node.data),
-      )
+          changedOnlyInNumbers(item.originalValue, item.node.data) &&
+          pairNumbers(item.originalValue, item.node.data, pairs),
+      ) ||
+      rewritten.some((item) => replaceNumbers(item.originalValue, pairs) !== item.node.data)
     ) {
       return false
     }
-    for (const item of rewritten) {
-      item.originalValue = item.node.data
-      markExtensionDrivenCharacterData(item.node, item.translatedValue)
-      item.node.data = item.translatedValue
+    const replaced = new Map<string, number>()
+    const updates = items
+      .filter((item) => showsOurs(item) || rewritten.includes(item))
+      .map((item) => ({ item, translation: replaceNumbers(item.translatedValue, pairs, replaced) }))
+    if ([...pairs].some(([old, next]) => old !== next && replaced.get(old) !== 1)) return false
+    for (const { item, translation } of updates) {
+      if (rewritten.includes(item)) item.originalValue = item.node.data
+      item.translatedValue = translation
+      if (item.node.data === translation) continue
+      markExtensionDrivenCharacterData(item.node, translation)
+      item.node.data = translation
     }
     anchor.swaps.forEach(refreshTranslationOnlySwapRecordExpectedText)
     return true
