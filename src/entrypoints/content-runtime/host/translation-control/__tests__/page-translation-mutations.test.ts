@@ -16,6 +16,7 @@ import {
   type BilingualTranslationState,
   type VirtualParagraphGroup,
 } from "@/utils/host/translate/core/translation-state"
+import { reportPageTranslationRequestFailed } from "@/utils/host/translate/translation-session"
 import { PageTranslationManager } from "../page-translation"
 
 const {
@@ -27,6 +28,7 @@ const {
   mockHasNoWalkAncestor,
   mockIsDontWalkIntoAndDontTranslateAsChildElement,
   mockIsDontWalkIntoButTranslateAsChildElement,
+  mockPromptForBuiltInAiRefusal,
   mockRemoveAllTranslatedWrapperNodes,
   mockSendMessage,
   mockTranslateTextForPageTitle,
@@ -36,6 +38,7 @@ const {
   mockWalkAndLabelElement,
   mockWalkAndLabelElementChunked,
 } = vi.hoisted(() => ({
+  mockPromptForBuiltInAiRefusal: vi.fn<(...args: any[]) => any>(),
   mockGetDetectedCodeFromStorage: vi.fn<(...args: any[]) => any>(),
   mockGetRandomUUID: vi.fn<(...args: any[]) => any>(),
   mockGetLocalConfig: vi.fn<(...args: any[]) => any>(),
@@ -60,6 +63,11 @@ vi.mock("@/utils/config/languages", () => ({
 
 vi.mock("@/utils/config/storage", () => ({
   getLocalConfig: mockGetLocalConfig,
+}))
+
+vi.mock("@/utils/content-runtime/built-in-ai-prompt", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/content-runtime/built-in-ai-prompt")>()),
+  promptForBuiltInAiRefusal: mockPromptForBuiltInAiRefusal,
 }))
 
 vi.mock("@/utils/crypto-polyfill", () => ({
@@ -307,6 +315,7 @@ describe("pageTranslationManager mutation re-walk", () => {
     mockTranslateNodesBilingualMode.mockReset().mockResolvedValue(undefined)
     mockValidateTranslationConfigAndToast.mockReturnValue(true)
     mockSendMessage.mockResolvedValue(undefined)
+    mockPromptForBuiltInAiRefusal.mockResolvedValue(true)
   })
 
   it("observes pre-existing reader content mounted beside the body", async () => {
@@ -2343,7 +2352,8 @@ describe("pageTranslationManager mutation re-walk", () => {
       wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
       tweet.append(wrapper)
       // Snapshot never matches, so every mutation marks the source stale —
-      // the pathological ticker page.
+      // the pathological ticker page. Its words change, so only the budget
+      // holds it back.
       const state: BilingualTranslationState = {
         layoutSource: tweet,
         sourceTextContent: "never matches",
@@ -2359,7 +2369,7 @@ describe("pageTranslationManager mutation re-walk", () => {
       let churn = 0
       mockTranslateNodesBilingualMode.mockImplementation(async () => {
         churn += 1
-        source.data = `Ticker ${churn}`
+        source.data = `Ticker ${String.fromCharCode(96 + churn)}`
         // Let the observer deliver the mutation before this pass resolves so
         // the do/while sees a bumped version every time.
         await flushWithFakeTimers(2)
@@ -2388,6 +2398,144 @@ describe("pageTranslationManager mutation re-walk", () => {
       await vi.advanceTimersByTimeAsync(30_000)
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(6)
 
+      unregisterBilingualTranslationState(state)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("stops following a source once only its numbers keep changing", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+
+    try {
+      document.body.innerHTML = `
+        <p id="ticker">Bitcoin trades at <span id="price">97,123.45</span> dollars</p>
+      `
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const ticker = document.getElementById("ticker") as HTMLElement
+      const words = ticker.firstChild as Text
+      const price = document.getElementById("price")!.firstChild as Text
+      const wrapper = document.createElement("span")
+      wrapper.className = "notranslate read-frog-translated-content-wrapper"
+      wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+      ticker.append(wrapper)
+      // Snapshot never matches, so every change marks the source stale.
+      const state: BilingualTranslationState = {
+        layoutSource: ticker,
+        sourceTextContent: "never matches",
+        status: "active",
+        walkId: "walk-id",
+        wrapper,
+        wrapperTextContent: null,
+      }
+      registerBilingualTranslationState(state)
+      await flushWithFakeTimers()
+      mockTranslateNodesBilingualMode.mockClear()
+
+      // A window apart, so the per-window budget never holds a pass back.
+      const change = async (node: Text, data: string) => {
+        node.data = data
+        await flushWithFakeTimers()
+        await vi.advanceTimersByTimeAsync(11_000)
+        await flushWithFakeTimers()
+      }
+
+      // The first change, then three that touch only its numbers, a sign included…
+      for (const value of ["97,201.10", "96,850.42", "-1,004.77", "98,000.00"]) {
+        await change(price, value)
+      }
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+
+      // …after which new numbers alone leave it as it is,
+      for (const value of ["97,555.55", "96,001.02", "99,999.99"]) {
+        await change(price, value)
+      }
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(4)
+
+      // while new words still retranslate it.
+      await change(words, "Bitcoin falls to ")
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(5)
+
+      manager.stop()
+      unregisterBilingualTranslationState(state)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("stops retranslating once Built-in AI refuses the session, until the next session", async () => {
+    vi.useFakeTimers()
+    const flushWithFakeTimers = async (rounds = 4) => {
+      for (let i = 0; i < rounds; i++) {
+        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
+        await Promise.resolve()
+      }
+    }
+
+    try {
+      document.body.innerHTML = `
+        <p id="headline"><span id="source">Markets open higher</span></p>
+      `
+
+      const manager = new PageTranslationManager()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      const headline = document.getElementById("headline") as HTMLElement
+      const source = document.getElementById("source")!.firstChild as Text
+      const wrapper = document.createElement("span")
+      wrapper.className = "notranslate read-frog-translated-content-wrapper"
+      wrapper.setAttribute("data-read-frog-translation-mode", "bilingual")
+      headline.append(wrapper)
+      const state: BilingualTranslationState = {
+        layoutSource: headline,
+        sourceTextContent: "never matches",
+        status: "active",
+        walkId: "walk-id",
+        wrapper,
+        wrapperTextContent: null,
+      }
+      registerBilingualTranslationState(state)
+      await flushWithFakeTimers()
+      mockTranslateNodesBilingualMode.mockClear()
+
+      source.data = "Markets turn lower"
+      await flushWithFakeTimers()
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(1)
+
+      // The credit runs out: the next paragraph's request is refused.
+      reportPageTranslationRequestFailed(
+        Object.assign(new Error("x"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
+      )
+      expect(mockPromptForBuiltInAiRefusal).toHaveBeenCalledOnce()
+
+      source.data = "Markets close flat"
+      await flushWithFakeTimers()
+      await vi.advanceTimersByTimeAsync(30_000)
+      await flushWithFakeTimers()
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(1)
+
+      manager.stop()
+      await manager.start()
+      await flushWithFakeTimers()
+
+      source.data = "Markets reopen"
+      await flushWithFakeTimers()
+      expect(mockTranslateNodesBilingualMode).toHaveBeenCalledTimes(2)
+
+      manager.stop()
       unregisterBilingualTranslationState(state)
     } finally {
       vi.useRealTimers()

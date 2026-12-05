@@ -43,6 +43,7 @@ import {
 } from "@/utils/host/dom/traversal"
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
+  collectSourceTextExcludingWrappers,
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
@@ -131,6 +132,22 @@ function getPagePromptOptions(
 interface RetranslationBudget {
   windowStart: number
   passes: number
+}
+
+interface RetranslatedText {
+  text: string
+  /** Passes for which only its numbers had changed. */
+  numberOnlyPasses: number
+}
+
+/** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
+const NUMBER_CHARACTERS = /[\p{Nd}+\-\u2212]/gu
+
+function changedOnlyInNumbers(before: string, after: string): boolean {
+  return (
+    before !== after &&
+    before.replace(NUMBER_CHARACTERS, "0") === after.replace(NUMBER_CHARACTERS, "0")
+  )
 }
 
 /**
@@ -309,6 +326,14 @@ export class PageTranslationManager implements IPageTranslationManager {
   /** Rolling budget: at most MAX_PASSES_PER_WINDOW passes per source per window. */
   private static readonly RETRANSLATE_WINDOW_MS = 10_000
   private static readonly MAX_PASSES_PER_WINDOW = 6
+  /**
+   * Passes a source gets for changes to its numbers alone. A price ticker, a clock or a
+   * counter changes them for as long as the page is open, each new number misses the
+   * cache, and the window above refills every 10 s: without this, such a source costs a
+   * request every couple of seconds until the tab closes, and is refused just as often
+   * once the credit runs out.
+   */
+  private static readonly MAX_NUMBER_ONLY_PASSES = 3
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
   private static readonly DEFAULT_INTERSECTION_OPTIONS: SimpleIntersectionOptions = {
     root: null,
@@ -339,6 +364,12 @@ export class PageTranslationManager implements IPageTranslationManager {
   // on every pass, so a detached source is dropped at the next mutation batch.
   private blockedStaleSources = new Set<HTMLElement>()
   private retranslationBudgets = new WeakMap<HTMLElement, RetranslationBudget>()
+  private retranslatedTexts = new WeakMap<HTMLElement, RetranslatedText>()
+  /**
+   * Built-in AI refused a paragraph of this session: the credit ran out or the account is
+   * signed out. Every retranslation would be refused the same way.
+   */
+  private builtInAiRefused = false
   private retranslateRetries = new WeakMap<HTMLElement, DebouncedRetry>()
   // Strong and enumerable so stop() can cancel in-flight retries; entries are
   // removed when a retry fires, so the set only holds armed timers.
@@ -356,8 +387,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   // The "translate tab title" switch: read when a session starts, then kept
   // current by setTitleTranslationEnabled.
   private titleTranslationEnabled = true
-  /** Stops this session listening for its pool running dry; see `listenForSpentPool`. */
-  private stopListeningForSpentPool: (() => void) | null = null
+  /** Stops this session listening for Built-in AI refusals; see `listenForRefusals`. */
+  private stopListeningForRefusals: (() => void) | null = null
 
   constructor(
     intersectionOptions: SimpleIntersectionOptions = {},
@@ -539,9 +570,7 @@ export class PageTranslationManager implements IPageTranslationManager {
 
       beginPageTranslationSession()
       setPageTranslationSessionProviderRef(availability.providerRef, reasoningChoice)
-      if (window === window.top) {
-        this.listenForSpentPool(sessionVersion, analyticsContext)
-      }
+      this.listenForRefusals(sessionVersion, analyticsContext)
 
       try {
         await sendMessage("setAndNotifyPageTranslationStateChangedByManager", {
@@ -658,20 +687,30 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Asks to upgrade, once a session, when Built-in AI's pool runs dry partway down a page;
-   * see getPagePromptOptions for how an automatic session asks. Each paragraph after that
+   * Once Built-in AI refuses a paragraph partway down a page, translated paragraphs that
+   * change keep what they show: on a page whose text keeps changing, every retranslation
+   * would be refused again, several times a second until the tab closed. New paragraphs
+   * still ask, so they translate again once the credit is back.
+   *
+   * The top frame also asks to upgrade, once a session, when the pool runs dry; see
+   * getPagePromptOptions for how an automatic session asks. Each paragraph after that
    * shows its own inline error, but a page of them doesn't say what to do. The session
    * answers for every spent-pool failure in its frame, hover translation's included, so
    * nothing else asks again. Switching to machine translation starts the page over: the
    * session's provider is fixed when it starts. Ultra keeps to the inline errors.
    */
-  private listenForSpentPool(
+  private listenForRefusals(
     sessionVersion: number,
     analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
   ): void {
     let asked = false
-    this.stopListeningForSpentPool = onPageTranslationRequestFailed((error) => {
-      if (getBuiltInAiRefusalKind(error) !== "upgrade") {
+    this.stopListeningForRefusals = onPageTranslationRequestFailed((error) => {
+      const refusal = getBuiltInAiRefusalKind(error)
+      if (refusal === null) {
+        return
+      }
+      this.builtInAiRefused = true
+      if (refusal !== "upgrade" || window !== window.top) {
         return
       }
       claimPageTranslationRequestFailure(error)
@@ -754,8 +793,8 @@ export class PageTranslationManager implements IPageTranslationManager {
     // without this, a long page keeps burning network/CPU/quota for minutes
     // after the user cancels (#1881). Fire-and-forget: the synchronous DOM
     // cleanup below finishes long before any rejection lands.
-    this.stopListeningForSpentPool?.()
-    this.stopListeningForSpentPool = null
+    this.stopListeningForRefusals?.()
+    this.stopListeningForRefusals = null
     const endedSessionId = endPageTranslationSession()
     if (endedSessionId) {
       void sendMessage("cancelPageTranslationRequests", { sessionId: endedSessionId }).catch(
@@ -776,6 +815,8 @@ export class PageTranslationManager implements IPageTranslationManager {
     this.pendingRetranslateRetries.clear()
     this.retranslateRetries = new WeakMap()
     this.retranslationBudgets = new WeakMap()
+    this.retranslatedTexts = new WeakMap()
+    this.builtInAiRefused = false
     this.stopDocumentTitleTracking()
 
     if (this.intersectionObserver) {
@@ -1690,7 +1731,8 @@ export class PageTranslationManager implements IPageTranslationManager {
       this.translationSessionVersion !== sessionVersion ||
       !walkId ||
       !source.isConnected ||
-      refreshingSources.has(source)
+      refreshingSources.has(source) ||
+      this.builtInAiRefused
     ) {
       return
     }
@@ -1704,11 +1746,27 @@ export class PageTranslationManager implements IPageTranslationManager {
           this.blockedStaleSources.add(source)
           return
         }
+        const text = collectSourceTextExcludingWrappers(source)
+        const retranslated = this.retranslatedTexts.get(source)
+        const numbersOnly =
+          retranslated !== undefined && changedOnlyInNumbers(retranslated.text, text)
+        if (
+          numbersOnly &&
+          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES
+        ) {
+          // Only its numbers keep changing: leave it as it is.
+          handledVersion = mutationVersions.get(source) ?? 0
+          return
+        }
         if (!this.consumeRetranslationBudget(source)) {
           // Budget exhausted: converge later instead of looping now (#1831).
           this.scheduleRetranslateRetry(source, sessionVersion)
           return
         }
+        this.retranslatedTexts.set(source, {
+          text,
+          numberOnlyPasses: (retranslated?.numberOnlyPasses ?? 0) + (numbersOnly ? 1 : 0),
+        })
         passes += 1
         handledVersion = mutationVersions.get(source) ?? 0
         if (config.pageTranslation.mode === "translationOnly") {
@@ -1723,6 +1781,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           await translateNodesBilingualMode([source], walkId, config)
         }
       } while (
+        !this.builtInAiRefused &&
         this.isPageTranslating &&
         this.translationSessionVersion === sessionVersion &&
         this.walkId === walkId &&
@@ -1731,6 +1790,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         passes < PageTranslationManager.MAX_REFRESH_PASSES
       )
       if (
+        !this.builtInAiRefused &&
         this.isPageTranslating &&
         this.translationSessionVersion === sessionVersion &&
         this.walkId === walkId &&
