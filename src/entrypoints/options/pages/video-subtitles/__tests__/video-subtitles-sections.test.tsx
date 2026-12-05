@@ -97,14 +97,15 @@ describe("video subtitles page sections", () => {
 
   it("greys out the logo of each platform that is off, and only those", () => {
     testState.videoSubtitles!.platforms.netflix = "off"
+    testState.videoSubtitles!.platforms.primevideo = "off"
     testState.videoSubtitles!.platforms.youtube = "auto"
     renderInRouter(<PreferenceSection />)
 
     const logos = screen
       .getByRole("link", { name: /preference\.enable\.title/ })
-      .querySelectorAll("svg")
+      .querySelectorAll("svg, img")
     expect(logos).toHaveLength(subtitlesPlatformSchema.options.length)
-    expect([...logos].filter((logo) => logo.classList.contains("grayscale"))).toHaveLength(1)
+    expect([...logos].filter((logo) => logo.classList.contains("grayscale"))).toHaveLength(2)
   })
 
   it("writes each switch on its own, leaving the other alone", () => {
