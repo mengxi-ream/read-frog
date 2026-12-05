@@ -93,13 +93,24 @@ export function useSelectionPopoverOverlayProps() {
   }
 }
 
+const TOAST_SELECTOR = '[data-slot="toast"]'
+
 // A toast sits outside the popover, but what it offers can belong to the
 // popover: the read-aloud toast's "Use Read Frog voice" reads the popover's
-// text again, and the popover's speak button is what stops it.
-function isPressOnToast(event: Event): boolean {
-  return event
-    .composedPath()
-    .some((node) => node instanceof Element && node.getAttribute("data-slot") === "toast")
+// text again, and the popover's speak button is what stops it. Pressing a
+// toast's button first moves focus into it, which Chrome reports as focus
+// leaving the popover before the press itself arrives.
+function isMoveToToast({ reason, event }: DialogPrimitive.Root.ChangeEventDetails): boolean {
+  if (reason === "outside-press") {
+    return event
+      .composedPath()
+      .some((node) => node instanceof Element && node.matches(TOAST_SELECTOR))
+  }
+  if (reason === "focus-out" && event instanceof FocusEvent) {
+    const next = event.relatedTarget
+    return next instanceof Element && next.closest(TOAST_SELECTOR) !== null
+  }
+  return false
 }
 
 function SelectionPopoverRoot({
@@ -303,11 +314,7 @@ function SelectionPopoverRoot({
       <DialogPrimitive.Root
         open={open}
         onOpenChange={(nextOpen, eventDetails) => {
-          if (
-            !nextOpen &&
-            eventDetails.reason === "outside-press" &&
-            isPressOnToast(eventDetails.event)
-          ) {
+          if (!nextOpen && isMoveToToast(eventDetails)) {
             return
           }
           onOpenChangeRequest?.(nextOpen, eventDetails)

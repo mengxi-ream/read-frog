@@ -138,6 +138,27 @@ describe("useTextToSpeech and the Read Frog voice", () => {
     ])
   })
 
+  it("turns the voice on without reading again where the caller asks so", async () => {
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type !== "ttsSynthesize") return { ok: true }
+      return data.useReadFrogVoice
+        ? { ok: true, audioBase64: "AAA", contentType: "audio/mpeg" }
+        : { ...EDGE_FAILURE, canSwitchToReadFrogVoice: true }
+    })
+    const { result } = renderHook(() => useTextToSpeech(), { wrapper })
+    await act(async () => {
+      await result.current.play("Hello", ttsConfig, { readAgainOnSwitch: false }).catch(() => {})
+    })
+
+    act(() => addToastMock.mock.calls[0]![0].actionProps!.onClick())
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(ttsWrites).toEqual([{ useReadFrogVoice: true }])
+    expect(synthesizeCalls()).toHaveLength(1)
+  })
+
   // The toast's owner (a popover, a layout card) can close while the replay
   // plays; with it goes the only control that could stop it.
   it("stops the replay when the component that owns it unmounts", async () => {

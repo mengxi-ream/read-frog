@@ -68,6 +68,9 @@ export function useExtensionSpeakAdapter(
         return playText(text, config, {
           ...(language && { forcedVoice: selectTTSVoice(config, language) }),
           quiet: isAutoplay,
+          // The layout shows a trigger's state only for runs it starts here:
+          // after the switch to the Read Frog voice, the trigger reads again.
+          readAgainOnSwitch: false,
         }).finally(() => {
           signal.removeEventListener("abort", forget)
           forget()

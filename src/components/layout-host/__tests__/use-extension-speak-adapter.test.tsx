@@ -9,6 +9,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 interface PlayOptions {
   forcedVoice?: string
   quiet?: boolean
+  readAgainOnSwitch?: boolean
 }
 
 const playMock = vi.fn<(text: string, config: TTSConfig, options?: PlayOptions) => Promise<void>>(
@@ -53,21 +54,32 @@ describe("useExtensionSpeakAdapter", () => {
     expect(await play("hola", { lang: "es-ES" })).toEqual({
       forcedVoice: languageVoices.es,
       quiet: false,
+      readAgainOnSwitch: false,
     })
     // Chinese goes by region: Taiwan reads in the Traditional Mandarin voice.
     expect((await play("你好", { lang: "zh-TW" }))?.forcedVoice).toBe(languageVoices["zh-Hant"])
   })
 
   it("leaves the voice to language detection when the layout names no language it knows", async () => {
-    expect(await play("hello")).toEqual({ quiet: false })
-    expect(await play("hello", { lang: "not a language" })).toEqual({ quiet: false })
+    expect(await play("hello")).toEqual({ quiet: false, readAgainOnSwitch: false })
+    expect(await play("hello", { lang: "not a language" })).toEqual({
+      quiet: false,
+      readAgainOnSwitch: false,
+    })
   })
 
   it("plays a run nobody pressed for quietly, so a failure shows no toast", async () => {
     expect(await play("hola", { lang: "es", autoplay: true })).toEqual({
       forcedVoice: languageVoices.es,
       quiet: true,
+      readAgainOnSwitch: false,
     })
+  })
+
+  // A run the toast starts would play while its trigger shows idle: the layout
+  // tracks only the runs it starts, so the trigger reads again after the switch.
+  it("asks the toast's Read Frog voice switch not to read the text again", async () => {
+    expect((await play("hello"))?.readAgainOnSwitch).toBe(false)
   })
 
   it("asks the layout to read its marked trigger only where the host turns autoplay on", () => {

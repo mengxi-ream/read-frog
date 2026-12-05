@@ -11,8 +11,9 @@ function measureBytes(text: string): number {
   return new TextEncoder().encode(text).length
 }
 
-// UTF-16 code units, which is what a JavaScript string's `length` and zod's
-// `.max()` count.
+// UTF-16 code units, what a JavaScript string's `length` counts. zod's string
+// `.max()`, which bounds the speech API's text, counts code points, which never
+// outnumber them: a piece that fits here fits there.
 function measureCodeUnits(text: string): number {
   return text.length
 }

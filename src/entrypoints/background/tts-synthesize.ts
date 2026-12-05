@@ -8,7 +8,7 @@ import {
   speechVoiceNameSchema,
 } from "@read-frog/api-contract"
 import { createLogger } from "@/utils/logging/logger"
-import { isORPCPublicAppError } from "@/utils/notebase/errors"
+import { isORPCPublicAppError, isORPCUnauthorizedError } from "@/utils/notebase/errors"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { synthesizeEdgeTTS } from "@/utils/server/edge-tts/api"
 import { splitTextByLength } from "@/utils/server/edge-tts/chunk"
@@ -23,13 +23,20 @@ const TEXT_ERROR_CODES: ReadonlySet<EdgeTTSErrorCode> = new Set(["INVALID_TEXT",
 const SPEECH_AUDIO_CONTENT_TYPE = "audio/mpeg"
 
 /**
- * How long a plan answer is kept, paid or not, besides being dropped on every
- * session cookie change (proxy-fetch). A kept answer that went stale sends at
- * most this long of reads the wrong way: to Edge TTS just after an upgrade, or
- * to the speech API, which refuses them, after a session ended without a
- * cookie change.
+ * How long a plan answer is kept, paid or not (a 401 answers "signed out"),
+ * besides being dropped on every session cookie change (proxy-fetch). A kept
+ * answer that went stale sends at most this long of reads the wrong way: to
+ * Edge TTS just after an upgrade, or to the speech API, which refuses them,
+ * after a session ended without a cookie change.
  */
 const PLAN_TTL_MS = 60_000
+
+/**
+ * How long a lookup that failed (timed out, network, server error) is kept: it
+ * says nothing about the plan, so a paid account is back on its voice soon,
+ * while an API that hangs costs one wait every few seconds, not every read.
+ */
+const FAILED_PLAN_LOOKUP_TTL_MS = 10_000
 
 /**
  * The plan is read before Edge TTS on every read with the switch on, and after
@@ -38,33 +45,33 @@ const PLAN_TTL_MS = 60_000
  */
 const PLAN_READ_TIMEOUT_MS = 3_000
 
-let cachedPlan: { paid: boolean; readAt: number } | null = null
+let cachedPlan: { paid: boolean; expiresAt: number } | null = null
 let planInflight: Promise<boolean> | null = null
 
-async function readIsPaidPlan(): Promise<boolean> {
+async function readPlan(): Promise<{ paid: boolean; ttl: number }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PLAN_READ_TIMEOUT_MS)
   try {
     const { plan } = await backgroundOrpcClient.billing.status(undefined, {
       signal: controller.signal,
     })
-    return plan === "pro" || plan === "ultra"
+    return { paid: plan === "pro" || plan === "ultra", ttl: PLAN_TTL_MS }
   } catch (error) {
-    // Signed out answers 401; either way there is no plan to go on.
+    if (isORPCUnauthorizedError(error)) return { paid: false, ttl: PLAN_TTL_MS }
     log.debug("Could not read the plan", { error })
-    return false
+    return { paid: false, ttl: FAILED_PLAN_LOOKUP_TTL_MS }
   } finally {
     clearTimeout(timer)
   }
 }
 
 function isOnPaidPlan(): Promise<boolean> {
-  if (cachedPlan && Date.now() - cachedPlan.readAt < PLAN_TTL_MS) {
+  if (cachedPlan && Date.now() < cachedPlan.expiresAt) {
     return Promise.resolve(cachedPlan.paid)
   }
-  planInflight ??= readIsPaidPlan()
-    .then((paid) => {
-      cachedPlan = { paid, readAt: Date.now() }
+  planInflight ??= readPlan()
+    .then(({ paid, ttl }) => {
+      cachedPlan = { paid, expiresAt: Date.now() + ttl }
       return paid
     })
     .finally(() => {

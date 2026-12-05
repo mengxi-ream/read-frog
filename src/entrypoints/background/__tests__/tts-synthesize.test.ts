@@ -260,6 +260,39 @@ describe("synthesizeReadAloud", () => {
       }
     })
 
+    it("asks again soon after a lookup that failed, which says nothing of the plan", async () => {
+      const start = Date.now()
+      const now = vi.spyOn(Date, "now").mockReturnValue(start)
+      billingStatusMock
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({ plan: "pro" })
+
+      const first = await read({ useReadFrogVoice: true, text: "One." })
+      now.mockReturnValue(start + 5_000)
+      await read({ useReadFrogVoice: true, text: "Two." })
+      now.mockReturnValue(start + 10_001)
+      await read({ useReadFrogVoice: true, text: "Three." })
+
+      // Edge TTS for the first ten seconds, then the voice the plan pays for.
+      expect(first.ok && bytes(first.audio)).toEqual([1, 2, 3])
+      expect(billingStatusMock).toHaveBeenCalledTimes(2)
+      expect(speechSynthesizeMock).toHaveBeenCalledExactlyOnceWith({ text: "Three.", voice: VOICE })
+      now.mockRestore()
+    })
+
+    it("keeps a signed-out answer for the minute", async () => {
+      const start = Date.now()
+      const now = vi.spyOn(Date, "now").mockReturnValue(start)
+      billingStatusMock.mockRejectedValue(new ORPCError("UNAUTHORIZED", { status: 401 }))
+
+      await read({ useReadFrogVoice: true, text: "One." })
+      now.mockReturnValue(start + 30_000)
+      await read({ useReadFrogVoice: true, text: "Two." })
+
+      expect(billingStatusMock).toHaveBeenCalledOnce()
+      now.mockRestore()
+    })
+
     it("reads at the extension's speed, within the speech API's range", async () => {
       billingStatusMock.mockResolvedValue({ plan: "pro" })
 

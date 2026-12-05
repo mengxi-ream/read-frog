@@ -42,6 +42,8 @@ interface PlayAudioParams {
   quiet?: boolean
   // Started by the toast's "Use Read Frog voice", not by whoever owns the hook.
   replay?: boolean
+  // Whether that button also reads the text again; see `play`.
+  readAgainOnSwitch?: boolean
 }
 
 interface SynthesizedAudioChunk {
@@ -306,6 +308,7 @@ export function useTextToSpeech(
                 onClick: () => {
                   toastManager.close(TTS_ERROR_TOAST_ID)
                   void setTTSConfig({ useReadFrogVoice: true })
+                  if (variables.readAgainOnSwitch === false) return
                   // Read the same text again in the voice just turned on.
                   documentPlayback?.prepare()
                   playMutation
@@ -446,6 +449,10 @@ export function useTextToSpeech(
       forcedVoice?: string
       surface?: SurfaceByFeature["text_to_speech"]
       quiet?: boolean
+      // False where the caller shows only the runs it starts itself: the
+      // failure toast's "Use Read Frog voice" then turns the voice on without
+      // reading the text again, and the caller's own control reads it.
+      readAgainOnSwitch?: boolean
     },
   ) => {
     // Inside the click, before anything is awaited: Safari starts audio only then.
@@ -455,6 +462,7 @@ export function useTextToSpeech(
       ttsConfig,
       forcedVoice: options?.forcedVoice,
       quiet: options?.quiet,
+      readAgainOnSwitch: options?.readAgainOnSwitch,
       analyticsContext: {
         ...createFeatureUsageContext(ANALYTICS_FEATURE.TEXT_TO_SPEECH, options?.surface ?? surface),
         ...EDGE_TTS_FEATURE_PROVIDER,
