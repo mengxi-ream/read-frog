@@ -182,6 +182,11 @@ export function useUserAccountMenu() {
  * a different sign-in would keep showing the previous account's plan until the
  * entry went stale. Suffixing leaves `orpc.billing.key()` invalidation
  * prefix-matching intact.
+ *
+ * Read again whenever the page comes back into view, fresh or not: someone who
+ * pays on the website returns to a page that is still open, and it would keep
+ * showing Free, its upgrade badges and the features they lock, for up to the
+ * five minutes of `staleTime`.
  */
 function useAccountPlanQuery(userId: string | undefined) {
   return useQuery(
@@ -190,6 +195,7 @@ function useAccountPlanQuery(userId: string | undefined) {
       enabled: userId !== undefined,
       retry: false,
       staleTime: 5 * 60_000,
+      refetchOnWindowFocus: "always",
       meta: { suppressToast: true },
     }),
   )
