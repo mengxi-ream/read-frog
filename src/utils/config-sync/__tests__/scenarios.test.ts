@@ -981,3 +981,101 @@ describe("records made again", () => {
     }
   })
 })
+
+describe("a parked record and later changes from elsewhere", () => {
+  const TOO_LARGE = "x".repeat(300_000)
+  const SHORT = "You are a dictionary."
+
+  async function setUp() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "explain", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  function setPrompt(device: Device, prompt: string) {
+    return device.edit((config) => {
+      findAction(config, "explain")!.systemPrompt = prompt
+    })
+  }
+
+  it("takes a later change from elsewhere over a parked one, and parks it no more", async () => {
+    const { a, b } = await setUp()
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    clock.advance(60_000)
+    await setPrompt(a, SHORT)
+    await a.sync()
+    const cloudBefore = structuredClone(b.server().record("ai_action", "explain"))
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(SHORT)
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.server().record("ai_action", "explain")).toEqual(cloudBefore)
+  })
+
+  it("pushes what is left of a parked record once a later change from elsewhere brings it under the limit", async () => {
+    const { a, b } = await setUp()
+    await b.edit((config) => {
+      const action = findAction(config, "explain")!
+      action.systemPrompt = TOO_LARGE
+      action.name = "Explain, named on B"
+    })
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    clock.advance(60_000)
+    await setPrompt(a, SHORT)
+    await a.sync()
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(SHORT)
+    expect(findAction(b.config, "explain")!.name).toBe("Explain, named on B")
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    await a.sync()
+    expect(findAction(a.config, "explain")!.name).toBe("Explain, named on B")
+    expect(findAction(a.config, "explain")!.systemPrompt).toBe(SHORT)
+  })
+
+  it("parks no record that has nothing left to push", async () => {
+    const { b } = await setUp()
+    const before = findAction(b.config, "explain")!.systemPrompt
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    // Undone where nothing notes it (with Beta off for a while, say).
+    b.writeUnnoted(
+      (config) => {
+        findAction(config, "explain")!.systemPrompt = before
+      },
+      { touch: true },
+    )
+    await b.sync()
+
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+  })
+
+  it("keeps a parked change made after the one from elsewhere, parked", async () => {
+    const { a, b } = await setUp()
+    await setPrompt(a, SHORT)
+    await a.sync()
+    clock.advance(60_000)
+    // B has not pulled A's change.
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(TOO_LARGE)
+    expect(b.state.pending["ai_action/explain"]?.fields.systemPrompt).toBeDefined()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+    expect(b.server().record("ai_action", "explain")!.data.systemPrompt).toBe(SHORT)
+  })
+})

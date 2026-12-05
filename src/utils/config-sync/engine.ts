@@ -316,16 +316,19 @@ export class ConfigSyncEngine {
       if (!pullNeeded) return
       const outcome = await this.pull(account)
       pullNeeded = outcome === "reset"
-      if (!pullNeeded && !(await this.hasChangesToPush())) return
+      if (!pullNeeded && !(await this.hasChangesToPush(account))) return
     }
   }
 
-  private hasChangesToPush(): Promise<boolean> {
+  /**
+   * Gets the next push ready, and says whether it has anything. What that
+   * finds is kept: a record the cloud's values unparked and that is still too
+   * large is parked again now, not at the next sync.
+   */
+  private hasChangesToPush(account: ConfigSyncAccount): Promise<boolean> {
     return this.step(async (state) => {
-      const draft = structuredClone(state)
-      const local = await this.deps.storage.readConfig()
-      reconcile(draft, local.config, local.lastModifiedAt, this.context)
-      return preparePushChanges(draft, local.config, this.deps.now(), this.context).length > 0
+      const local = await this.readForChange(state, account)
+      return preparePushChanges(state, local.config, this.deps.now(), this.context).length > 0
     })
   }
 

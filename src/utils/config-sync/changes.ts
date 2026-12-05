@@ -101,6 +101,8 @@ function tidyPending(state: ConfigSyncState, key: RecordKey) {
   ) {
     delete state.pending[key]
   }
+  // A record with nothing left to push is parked for nothing.
+  if (!state.pending[key]) delete state.parked[key]
 }
 
 function hasChanges(pending: PendingRecord | undefined): boolean {
@@ -727,12 +729,14 @@ export function applyPull(
 /**
  * Lands what the base says in the config, for the records named. A field the
  * user changed here that the cloud has not confirmed keeps its value (it goes
- * in the next push, and the cloud decides). A record the cloud has that the
- * config does not is added, unless the user deleted it here. A record the
- * cloud deleted is deleted, unless the user changed it here: then it stays,
- * and the next push brings it back in the cloud (merged into what it held
- * when the deletion came on top of the changes, which dropped its base; made
- * from the push alone when the user made it again after the deletion landed).
+ * in the next push, and the cloud decides), unless the cloud already has a
+ * change of the field no earlier: then the change has lost, and the cloud's
+ * value lands. A record the cloud has that the config does not is added,
+ * unless the user deleted it here. A record the cloud deleted is deleted,
+ * unless the user changed it here: then it stays, and the next push brings it
+ * back in the cloud (merged into what it held when the deletion came on top
+ * of the changes, which dropped its base; made from the push alone when the
+ * user made it again after the deletion landed).
  *
  * Landing again lands nothing new, so a landing cut short is simply landed
  * again. A record this build cannot store is left as it was and locked.
@@ -801,10 +805,22 @@ export function landRecords(
       continue
     }
 
+    // A change no later than the cloud's time for its field has lost there
+    // already, as the cloud keeps the change it has for a time: the cloud's
+    // value lands. (A parked record would never push it to find out.) Not in
+    // a record brought back whole that has not gone yet: a field it no longer
+    // noted would take the time of the restore again at the push.
+    if (pending && pending.restoredAt === undefined) {
+      for (const [field, time] of Object.entries(pending.fields)) {
+        if (time <= baseFieldTime(state, key, field)) delete pending.fields[field]
+      }
+      tidyPending(state, key)
+    }
+    const kept = state.pending[key]
     const localValues = syncedValues(recordKind, id, current)
     const values: SyncFields = {}
     for (const field of recordKind.knownFields({ ...current, ...data })) {
-      if (pending?.fields[field] !== undefined) {
+      if (kept?.fields[field] !== undefined) {
         if (Object.hasOwn(localValues, field)) values[field] = localValues[field]!
       } else if (Object.hasOwn(data, field)) {
         values[field] = data[field]!
@@ -813,7 +829,12 @@ export function landRecords(
     const fields = recordKind.isFixed(id)
       ? fixedRecordFields(recordKind, id, values, current)
       : values
-    if (!dequal(fields, current)) write(recordKind, id, fields)
+    if (!dequal(fields, current)) {
+      write(recordKind, id, fields)
+      // The cloud changed a parked record: what is left of its changes is
+      // looked at again at the next push, as when the user changes it here.
+      delete state.parked[key]
+    }
   }
 
   let landed = config
