@@ -600,6 +600,14 @@ describe("built-in site rules", () => {
     document.body.innerHTML = ""
   })
 
+  it("applies the Xiaohongshu rule on rednote.com, where overseas visitors land (issue #2662)", () => {
+    for (const url of ["https://www.xiaohongshu.com/explore", "https://www.rednote.com/explore"]) {
+      const resolved = resolveSiteRule(url, BUILT_IN_SITE_RULES, [], [])
+
+      expect(resolved.matchedRuleIds).toContain("xiaohongshu.com")
+    }
+  })
+
   it("does not restrict Steam app pages to an obsolete iframe include (issue #1923)", () => {
     const resolved = resolveSiteRule(
       "https://store.steampowered.com/app/2453660/Hoop_Land/",
