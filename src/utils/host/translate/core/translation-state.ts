@@ -334,14 +334,30 @@ export function collectSourceTextExcludingWrappers(layoutSource: HTMLElement): s
  * translation, which an LLM words differently each time.
  */
 export function collectSourceTextBeforeSwaps(layoutSource: HTMLElement): string {
+  return collectTextReadingSwapsAsOriginals(
+    layoutSource,
+    (item) => item.node.data.trim() === item.translatedValue.trim(),
+  )
+}
+
+/**
+ * The host text `layoutSource`'s translationOnly swaps were made from: every swapped text
+ * node reads as its original, whatever the site has written there since.
+ */
+export function collectSwappedSourceText(layoutSource: HTMLElement): string {
+  return collectTextReadingSwapsAsOriginals(layoutSource, () => true)
+}
+
+function collectTextReadingSwapsAsOriginals(
+  layoutSource: HTMLElement,
+  readsAsOriginal: (item: TranslationOnlySwapItem) => boolean,
+): string {
   const originals = new Map<Node, string>()
   let text = ""
   const collect = (node: Node): void => {
     for (const record of translationOnlyAnchorStates.get(node as HTMLElement)?.swaps ?? []) {
       for (const item of record.items) {
-        if (item.node.data.trim() === item.translatedValue.trim()) {
-          originals.set(item.node, item.originalValue)
-        }
+        if (readsAsOriginal(item)) originals.set(item.node, item.originalValue)
       }
     }
     for (const child of node.childNodes) {

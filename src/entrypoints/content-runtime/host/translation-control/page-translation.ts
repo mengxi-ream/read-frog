@@ -45,7 +45,7 @@ import {
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
   collectSourceTextBeforeSwaps,
-  collectSourceTextExcludingWrappers,
+  collectSwappedSourceText,
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
@@ -53,6 +53,8 @@ import {
   getBilingualTranslationStateForWrapper,
   getTranslationOnlyAnchorState,
   getVirtualParagraphGroupForSource,
+  markExtensionDrivenCharacterData,
+  refreshTranslationOnlySwapRecordExpectedText,
   showsFinishedTranslation,
   wasCharacterDataChangeExtensionDriven,
   wasNodeRemovedByExtension,
@@ -61,6 +63,7 @@ import { canSplitParagraphIntoDescendants } from "@/utils/host/translate/dom/par
 import {
   disposeVirtualParagraphGroup,
   removeTranslatedWrapperWithRestore,
+  restoreTranslationOnlySwapsForAnchor,
 } from "@/utils/host/translate/dom/translation-cleanup"
 import {
   removeAllTranslatedWrapperNodes,
@@ -149,6 +152,8 @@ interface RetranslatedText {
   /** Passes for which only its numbers had changed. */
   numberOnlyPasses: number
   sentAt: number
+  /** Source text when `restoreWipedTranslation` last put the translation back. */
+  restoredText?: string
 }
 
 /** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
@@ -349,8 +354,9 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Retranslations a source gets for changes to its numbers alone, not counting its first
    * retranslation, which has no earlier text to compare with. After that it keeps the
-   * translation it shows, with the numbers it had; see UNSHOWN_NUMBER_ONLY_RETRY_MS for one
-   * that shows none. A price ticker, a clock or a counter changes its numbers for as long as
+   * translation it shows, with the numbers it had, and puts it back when the site's rewrite
+   * takes it out (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that
+   * shows none. A price ticker, a clock or a counter changes its numbers for as long as
    * the page is open, each new number misses the cache, and the window above refills every
    * 10 s: without this, such a source costs a request every couple of seconds until the tab
    * closes.
@@ -358,8 +364,9 @@ export class PageTranslationManager implements IPageTranslationManager {
   private static readonly MAX_NUMBER_ONLY_PASSES = 3
   /**
    * Past MAX_NUMBER_ONLY_PASSES, a source that shows no translation is translated again
-   * at most this often: its last pass was overtaken by a newer number, or failed, or the
-   * site took the translation out and `restoreWipedTranslation` can't put it back.
+   * this long after its last pass, on its next change or on a timer if it stops changing
+   * (`scheduleUnshownRetry`): its last pass was overtaken by a newer number, or failed, or
+   * the site took the translation out and `restoreWipedTranslation` can't put it back.
    */
   private static readonly UNSHOWN_NUMBER_ONLY_RETRY_MS = 60_000
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
@@ -400,6 +407,14 @@ export class PageTranslationManager implements IPageTranslationManager {
    * to their words still translates them.
    */
   private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
+  /** Where the site took each bilingual wrapper out from; see `restoreWipedTranslation`. */
+  private wipedWrapperPlacements = new WeakMap<HTMLElement, { parent: Node; before: Node | null }>()
+  /**
+   * Armed past the number cap while a source shows no translation, so it is translated
+   * again even if the site stops changing it; see UNSHOWN_NUMBER_ONLY_RETRY_MS. Strong so
+   * stop() can clear them; an entry goes when its timer fires.
+   */
+  private unshownRetryTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
   /**
    * Built-in AI refused a paragraph of this session: the credit ran out or the account is
    * signed out. Every retranslation would be refused the same way, until the reader comes
@@ -806,17 +821,18 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   /**
    * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
-   * back. A bilingual translation comes down meanwhile once the words under it change: a
-   * list or a table that reuses its rows would otherwise show one row's translation under
-   * another's text. One whose numbers alone changed stays, as at the number cap. In
-   * translationOnly, the site's new text has already replaced ours where it wrote.
+   * back. A translation comes down meanwhile once the words under it change: a list or a
+   * table that reuses its rows would otherwise show one row's translation under another's
+   * text. In translationOnly, swapped nodes the site didn't rewrite go back to their
+   * originals, as before a retranslation. One whose numbers alone changed stays, as at the
+   * number cap.
    */
   private holdForRefusal(source: HTMLElement): void {
     for (const held of this.sourcesHeldByRefusal) {
       if (!held.isConnected) this.sourcesHeldByRefusal.delete(held)
     }
     this.sourcesHeldByRefusal.add(source)
-    const text = collectSourceTextExcludingWrappers(source)
+    const text = collectSourceTextBeforeSwaps(source)
     const wordsChangedSince = (translated: string) =>
       text !== translated && !changedOnlyInNumbers(translated, text)
     const state = getBilingualTranslationStateForSource(source)
@@ -826,6 +842,12 @@ export class PageTranslationManager implements IPageTranslationManager {
     const group = getVirtualParagraphGroupForSource(source)
     if (group && wordsChangedSince(group.sourceTextContent)) {
       disposeVirtualParagraphGroup(group)
+    }
+    if (
+      getTranslationOnlyAnchorState(source) &&
+      wordsChangedSince(collectSwappedSourceText(source))
+    ) {
+      restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
     }
   }
 
@@ -916,6 +938,9 @@ export class PageTranslationManager implements IPageTranslationManager {
     this.retranslationBudgets = new WeakMap()
     this.retranslatedTexts = new WeakMap()
     this.unwatchedNumberCappedSources = new WeakSet()
+    this.wipedWrapperPlacements = new WeakMap()
+    this.unshownRetryTimers.forEach((timer) => clearTimeout(timer))
+    this.unshownRetryTimers.clear()
     this.builtInAiRefused = false
     this.sourcesHeldByRefusal.clear()
     this.stopDocumentTitleTracking()
@@ -1697,6 +1722,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           carryTranslationsAcrossRewrite(record, this.walkId)
         }
         this.cleanupDetachedTranslationArtifacts(record.removedNodes)
+        this.noteWipedWrappers(record)
       }
       if (!this.isSelfInflictedRecord(record)) hostRecords.push(record)
     }
@@ -1859,17 +1885,21 @@ export class PageTranslationManager implements IPageTranslationManager {
           retranslated !== undefined && changedOnlyInNumbers(retranslated.text, text)
         if (
           numbersOnly &&
-          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES &&
-          (showsFinishedTranslation(source) ||
-            this.restoreWipedTranslation(source) ||
-            Date.now() - retranslated.sentAt < PageTranslationManager.UNSHOWN_NUMBER_ONLY_RETRY_MS)
+          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES
         ) {
-          // Only its numbers keep changing: leave it as it is.
-          if (!hasRegisteredTranslation(source)) {
-            this.unwatchedNumberCappedSources.add(source)
+          const shown =
+            showsFinishedTranslation(source) ||
+            this.restoreWipedTranslation(source, text, retranslated)
+          const wait = shown ? 0 : this.unshownRetryWait(retranslated)
+          if (shown || wait > 0) {
+            // Only its numbers keep changing: leave it as it is.
+            if (!shown) this.scheduleUnshownRetry(source, sessionVersion, wait)
+            if (!hasRegisteredTranslation(source)) {
+              this.unwatchedNumberCappedSources.add(source)
+            }
+            handledVersion = mutationVersions.get(source) ?? 0
+            return
           }
-          handledVersion = mutationVersions.get(source) ?? 0
-          return
         }
         this.unwatchedNumberCappedSources.delete(source)
         if (!this.consumeRetranslationBudget(source)) {
@@ -1927,28 +1957,124 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * React and Vue set textContent on an element whose only child is a string, which takes
-   * our wrapper out with the old text on every update, and carryTranslationsAcrossRewrite
-   * can't bring it back once the numbers differ. At the number cap the finished
-   * translation goes back in instead, with the numbers it had. A wrapper holding React UI
-   * stays out, as carry leaves it: its root was unmounted when the site removed it.
+   * React and Vue rewrite a string child on every update, with textContent or nodeValue,
+   * which takes out our bilingual wrapper or our swapped translation with the old text;
+   * carryTranslationsAcrossRewrite can't bring a wrapper back once the numbers differ. At
+   * the number cap the finished translation goes back instead, with the numbers it had.
+   * Only once per new source text: a site that strips foreign nodes whenever they appear
+   * would otherwise fight this forever, where a framework's rewrite always brings new text.
    */
-  private restoreWipedTranslation(source: HTMLElement): boolean {
+  private restoreWipedTranslation(
+    source: HTMLElement,
+    text: string,
+    retranslated: RetranslatedText,
+  ): boolean {
+    if (text === retranslated.restoredText) return false
+    const restored = this.restoreWipedWrapper(source) || this.restoreRewrittenSwaps(source)
+    if (restored) retranslated.restoredText = text
+    return restored
+  }
+
+  /**
+   * Back where the site took it out from, inside the element it rewrote. A wrapper holding
+   * React UI stays out, as carry leaves it: its root was unmounted when the site removed it.
+   */
+  private restoreWipedWrapper(source: HTMLElement): boolean {
     const state = getBilingualTranslationStateForSource(source)
     const wrapper = state?.wrapper
+    const placement = wrapper ? this.wipedWrapperPlacements.get(wrapper) : undefined
     if (
       !wrapper ||
+      !placement ||
       wrapper.isConnected ||
       state.wrapperTextContent === null ||
       wrapper.textContent !== state.wrapperTextContent ||
       wrapper.querySelector(
         `.${SPINNER_CLASS}, .${REACT_SHADOW_HOST_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`,
+      ) ||
+      !placement.parent.isConnected ||
+      !source.contains(placement.parent)
+    ) {
+      return false
+    }
+    const { parent, before } = placement
+    parent.insertBefore(wrapper, before?.parentNode === parent ? before : null)
+    return true
+  }
+
+  /**
+   * Writes our translation back into each swapped node the site rewrote with new numbers
+   * alone, and takes the site's value as that node's original, so a restore or the next
+   * retranslation reads the current source.
+   */
+  private restoreRewrittenSwaps(source: HTMLElement): boolean {
+    const anchor = getTranslationOnlyAnchorState(source)
+    if (!anchor) return false
+    const rewritten = anchor.swaps
+      .flatMap((record) => record.items)
+      .filter(
+        (item) =>
+          item.node.data.trim() !== item.translatedValue.trim() &&
+          item.translatedValue !== item.originalValue,
+      )
+    if (
+      rewritten.length === 0 ||
+      anchor.swaps.some((record) => record.runNodes.some((node) => !node.isConnected)) ||
+      rewritten.some(
+        (item) =>
+          !item.node.isConnected || !changedOnlyInNumbers(item.originalValue, item.node.data),
       )
     ) {
       return false
     }
-    source.append(wrapper)
+    for (const item of rewritten) {
+      item.originalValue = item.node.data
+      markExtensionDrivenCharacterData(item.node, item.translatedValue)
+      item.node.data = item.translatedValue
+    }
+    anchor.swaps.forEach(refreshTranslationOnlySwapRecordExpectedText)
     return true
+  }
+
+  private noteWipedWrappers(record: MutationRecord): void {
+    for (const node of record.removedNodes) {
+      if (
+        isHTMLElement(node) &&
+        node.classList.contains(CONTENT_WRAPPER_CLASS) &&
+        !wasNodeRemovedByExtension(node)
+      ) {
+        this.wipedWrapperPlacements.set(node, { parent: record.target, before: record.nextSibling })
+      }
+    }
+  }
+
+  private unshownRetryWait(retranslated: RetranslatedText): number {
+    return retranslated.sentAt + PageTranslationManager.UNSHOWN_NUMBER_ONLY_RETRY_MS - Date.now()
+  }
+
+  private scheduleUnshownRetry(source: HTMLElement, sessionVersion: number, wait: number): void {
+    if (this.unshownRetryTimers.has(source)) return
+    const timer = setTimeout(() => {
+      this.unshownRetryTimers.delete(source)
+      void this.retryUnshownSource(source, sessionVersion)
+    }, wait)
+    this.unshownRetryTimers.set(source, timer)
+  }
+
+  private async retryUnshownSource(source: HTMLElement, sessionVersion: number): Promise<void> {
+    if (!source.isConnected || showsFinishedTranslation(source)) return
+    const retranslated = this.retranslatedTexts.get(source)
+    const wait = retranslated ? this.unshownRetryWait(retranslated) : 0
+    if (wait > 0) {
+      // A change sent it again meanwhile.
+      this.scheduleUnshownRetry(source, sessionVersion, wait)
+      return
+    }
+    const config = await getLocalConfig()
+    if (!config || !this.isPageTranslating || this.translationSessionVersion !== sessionVersion) {
+      return
+    }
+    await this.retranslateChangedSource(source, config, sessionVersion)
   }
 
   /**
