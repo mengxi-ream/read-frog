@@ -323,6 +323,35 @@ export function collectSourceTextExcludingWrappers(layoutSource: HTMLElement): s
   return collectHostText(layoutSource, EMPTY_WRAPPER_SET)
 }
 
+/**
+ * The host text of `layoutSource` as a retranslation finds it: a text node still holding a
+ * translationOnly swap reads as its original, as the restore before the request puts it
+ * back (`restoreSwapRecord`). Read as it stands, a swapped anchor gives our last
+ * translation, which an LLM words differently each time.
+ */
+export function collectSourceTextBeforeSwaps(layoutSource: HTMLElement): string {
+  const originals = new Map<Node, string>()
+  let text = ""
+  const collect = (node: Node): void => {
+    for (const record of translationOnlyAnchorStates.get(node as HTMLElement)?.swaps ?? []) {
+      for (const item of record.items) {
+        if (item.node.data.trim() === item.translatedValue.trim()) {
+          originals.set(item.node, item.originalValue)
+        }
+      }
+    }
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        text += originals.get(child) ?? (child as Text).data
+      } else if (!isTranslatedWrapperNode(child)) {
+        collect(child)
+      }
+    }
+  }
+  collect(layoutSource)
+  return text
+}
+
 export function registerBilingualTranslationState(state: BilingualTranslationState): void {
   bilingualTranslationsBySource.set(state.layoutSource, state)
   if (state.wrapper) bilingualTranslationsByWrapper.set(state.wrapper, state)

@@ -13,6 +13,7 @@ import {
   CONTENT_WRAPPER_CLASS,
   REACT_SHADOW_HOST_CLASS,
   SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
 } from "@/utils/constants/dom-labels"
 import { MICROSOFT_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
@@ -43,15 +44,20 @@ import {
 } from "@/utils/host/dom/traversal"
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
+  collectSourceTextBeforeSwaps,
   collectSourceTextExcludingWrappers,
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
+  getBilingualTranslationStateForSource,
   getBilingualTranslationStateForWrapper,
+  getTranslationOnlyAnchorState,
+  getVirtualParagraphGroupForSource,
   wasCharacterDataChangeExtensionDriven,
   wasNodeRemovedByExtension,
 } from "@/utils/host/translate/core/translation-state"
 import { canSplitParagraphIntoDescendants } from "@/utils/host/translate/dom/paragraph-segmentation"
+import { removeTranslatedWrapperWithRestore } from "@/utils/host/translate/dom/translation-cleanup"
 import {
   removeAllTranslatedWrapperNodes,
   translateNodes,
@@ -147,6 +153,15 @@ function changedOnlyInNumbers(before: string, after: string): boolean {
   return (
     before !== after &&
     before.replace(NUMBER_CHARACTERS, "0") === after.replace(NUMBER_CHARACTERS, "0")
+  )
+}
+
+/** Whether a translation of `source` is registered, so a change to it marks it stale. */
+function hasRegisteredTranslation(source: HTMLElement): boolean {
+  return Boolean(
+    getBilingualTranslationStateForSource(source) ??
+    getVirtualParagraphGroupForSource(source) ??
+    getTranslationOnlyAnchorState(source),
   )
 }
 
@@ -327,11 +342,12 @@ export class PageTranslationManager implements IPageTranslationManager {
   private static readonly RETRANSLATE_WINDOW_MS = 10_000
   private static readonly MAX_PASSES_PER_WINDOW = 6
   /**
-   * Passes a source gets for changes to its numbers alone. A price ticker, a clock or a
+   * Retranslations a source gets for changes to its numbers alone, not counting its first
+   * retranslation, which has no earlier text to compare with: a source whose numbers alone
+   * keep changing is translated again 1 + this many times. A price ticker, a clock or a
    * counter changes them for as long as the page is open, each new number misses the
    * cache, and the window above refills every 10 s: without this, such a source costs a
-   * request every couple of seconds until the tab closes, and is refused just as often
-   * once the credit runs out.
+   * request every couple of seconds until the tab closes.
    */
   private static readonly MAX_NUMBER_ONLY_PASSES = 3
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
@@ -366,10 +382,20 @@ export class PageTranslationManager implements IPageTranslationManager {
   private retranslationBudgets = new WeakMap<HTMLElement, RetranslationBudget>()
   private retranslatedTexts = new WeakMap<HTMLElement, RetranslatedText>()
   /**
+   * Sources left as they are at the number cap after their last pass was overtaken by a
+   * newer number and dropped, which unregisters its translation: nothing marks them stale
+   * any more, so the mutation handler looks for them itself, and a change to their words
+   * still translates them.
+   */
+  private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
+  /**
    * Built-in AI refused a paragraph of this session: the credit ran out or the account is
-   * signed out. Every retranslation would be refused the same way.
+   * signed out. Every retranslation would be refused the same way, until the reader comes
+   * back to the tab (`sendSourcesHeldByRefusal`).
    */
   private builtInAiRefused = false
+  /** Sources that changed while Built-in AI refused; see `holdForRefusal`. */
+  private sourcesHeldByRefusal = new Set<HTMLElement>()
   private retranslateRetries = new WeakMap<HTMLElement, DebouncedRetry>()
   // Strong and enumerable so stop() can cancel in-flight retries; entries are
   // removed when a retry fires, so the set only holds armed timers.
@@ -688,9 +714,10 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   /**
    * Once Built-in AI refuses a paragraph partway down a page, translated paragraphs that
-   * change keep what they show: on a page whose text keeps changing, every retranslation
-   * would be refused again, several times a second until the tab closed. New paragraphs
-   * still ask, so they translate again once the credit is back.
+   * change are held (`holdForRefusal`) rather than sent: on a page whose text keeps
+   * changing, every retranslation would be refused again, several times a second until the
+   * tab closed. New paragraphs still ask, so they translate again once the credit is back,
+   * and the held ones go when the reader comes back to the tab.
    *
    * The top frame also asks to upgrade, once a session, when the pool runs dry; see
    * getPagePromptOptions for how an automatic session asks. Each paragraph after that
@@ -704,7 +731,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
   ): void {
     let asked = false
-    this.stopListeningForRefusals = onPageTranslationRequestFailed((error) => {
+    const stopListeningForFailures = onPageTranslationRequestFailed((error) => {
       const refusal = getBuiltInAiRefusalKind(error)
       if (refusal === null) {
         return
@@ -728,6 +755,60 @@ export class PageTranslationManager implements IPageTranslationManager {
         isCurrent: () => this.translationSessionVersion === sessionVersion,
       })
     })
+    const sendOnReturn = () => {
+      if (document.visibilityState === "visible") {
+        void this.sendSourcesHeldByRefusal(sessionVersion)
+      }
+    }
+    document.addEventListener("visibilitychange", sendOnReturn)
+    this.stopListeningForRefusals = () => {
+      stopListeningForFailures()
+      document.removeEventListener("visibilitychange", sendOnReturn)
+    }
+  }
+
+  /**
+   * Log in and Upgrade both open the website in another tab, and nothing tells this one
+   * when the reader is done there: coming back is the cue to send what the refusal held, as
+   * subtitles do. Still refused, the first refusal holds them again.
+   */
+  private async sendSourcesHeldByRefusal(sessionVersion: number): Promise<void> {
+    if (!this.builtInAiRefused) return
+    const config = await getLocalConfig()
+    if (
+      !config ||
+      !this.builtInAiRefused ||
+      !this.isPageTranslating ||
+      this.translationSessionVersion !== sessionVersion
+    ) {
+      return
+    }
+    this.builtInAiRefused = false
+    const held = [...this.sourcesHeldByRefusal]
+    this.sourcesHeldByRefusal.clear()
+    await Promise.all(
+      held.map((source) => this.retranslateChangedSource(source, config, sessionVersion)),
+    )
+  }
+
+  /**
+   * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
+   * back. A paragraph's bilingual translation comes down meanwhile once its words change: a
+   * list or a table that reuses its rows would otherwise show one row's translation under
+   * another's text. One whose numbers alone changed stays, as at the number cap. In
+   * translationOnly, the site's new text has already replaced ours where it wrote.
+   */
+  private holdForRefusal(source: HTMLElement): void {
+    for (const held of this.sourcesHeldByRefusal) {
+      if (!held.isConnected) this.sourcesHeldByRefusal.delete(held)
+    }
+    this.sourcesHeldByRefusal.add(source)
+    const state = getBilingualTranslationStateForSource(source)
+    if (!state?.wrapper) return
+    const text = collectSourceTextExcludingWrappers(source)
+    if (text !== state.sourceTextContent && !changedOnlyInNumbers(state.sourceTextContent, text)) {
+      removeTranslatedWrapperWithRestore(state.wrapper)
+    }
   }
 
   setTitleTranslationEnabled(enabled: boolean): void {
@@ -816,7 +897,9 @@ export class PageTranslationManager implements IPageTranslationManager {
     this.retranslateRetries = new WeakMap()
     this.retranslationBudgets = new WeakMap()
     this.retranslatedTexts = new WeakMap()
+    this.unwatchedNumberCappedSources = new WeakSet()
     this.builtInAiRefused = false
+    this.sourcesHeldByRefusal.clear()
     this.stopDocumentTitleTracking()
 
     if (this.intersectionObserver) {
@@ -1616,6 +1699,8 @@ export class PageTranslationManager implements IPageTranslationManager {
       // In-place-swapped anchors must also recover after host edits.
       const staleAnchor = findStaleTranslationOnlyAnchor(record.target)
       if (staleAnchor) staleTranslatedSources.add(staleAnchor)
+      const cappedSource = this.findUnwatchedNumberCappedSource(record.target)
+      if (cappedSource) staleTranslatedSources.add(cappedSource)
     }
     staleTranslatedSources.forEach((source) => {
       const nextVersion = (this.translatedSourceMutationVersions.get(source) ?? 0) + 1
@@ -1731,9 +1816,12 @@ export class PageTranslationManager implements IPageTranslationManager {
       this.translationSessionVersion !== sessionVersion ||
       !walkId ||
       !source.isConnected ||
-      refreshingSources.has(source) ||
-      this.builtInAiRefused
+      refreshingSources.has(source)
     ) {
+      return
+    }
+    if (this.builtInAiRefused) {
+      this.holdForRefusal(source)
       return
     }
 
@@ -1746,18 +1834,24 @@ export class PageTranslationManager implements IPageTranslationManager {
           this.blockedStaleSources.add(source)
           return
         }
-        const text = collectSourceTextExcludingWrappers(source)
+        const text = collectSourceTextBeforeSwaps(source)
         const retranslated = this.retranslatedTexts.get(source)
         const numbersOnly =
           retranslated !== undefined && changedOnlyInNumbers(retranslated.text, text)
         if (
           numbersOnly &&
-          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES
+          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES &&
+          // An error from the last pass would otherwise stay until the words change.
+          !source.querySelector(`.${TRANSLATION_ERROR_CONTAINER_CLASS}`)
         ) {
           // Only its numbers keep changing: leave it as it is.
+          if (!hasRegisteredTranslation(source)) {
+            this.unwatchedNumberCappedSources.add(source)
+          }
           handledVersion = mutationVersions.get(source) ?? 0
           return
         }
+        this.unwatchedNumberCappedSources.delete(source)
         if (!this.consumeRetranslationBudget(source)) {
           // Budget exhausted: converge later instead of looping now (#1831).
           this.scheduleRetranslateRetry(source, sessionVersion)
@@ -1790,15 +1884,18 @@ export class PageTranslationManager implements IPageTranslationManager {
         passes < PageTranslationManager.MAX_REFRESH_PASSES
       )
       if (
-        !this.builtInAiRefused &&
         this.isPageTranslating &&
         this.translationSessionVersion === sessionVersion &&
         this.walkId === walkId &&
         source.isConnected &&
         (mutationVersions.get(source) ?? 0) !== handledVersion
       ) {
-        // Still dirty after the pass cap — defer the follow-up.
-        this.scheduleRetranslateRetry(source, sessionVersion)
+        if (this.builtInAiRefused) {
+          this.holdForRefusal(source)
+        } else {
+          // Still dirty after the pass cap — defer the follow-up.
+          this.scheduleRetranslateRetry(source, sessionVersion)
+        }
       }
     } finally {
       refreshingSources.delete(source)
@@ -1806,6 +1903,15 @@ export class PageTranslationManager implements IPageTranslationManager {
         mutationVersions.delete(source)
       }
     }
+  }
+
+  private findUnwatchedNumberCappedSource(node: Node): HTMLElement | undefined {
+    let current = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
+    while (current) {
+      if (this.unwatchedNumberCappedSources.has(current)) return current
+      current = current.parentElement
+    }
+    return undefined
   }
 
   private consumeRetranslationBudget(source: HTMLElement): boolean {
