@@ -167,6 +167,16 @@ interface RetranslatedText {
 const NUMBER_CHARACTERS = /[\p{Nd}+\-\u2212]/gu
 /** A number as a page writes it, such as -5, 97,123.45 or 12:05:33. */
 const NUMBER = /[+\-\u2212]?\p{Nd}+(?:[.,:]\p{Nd}+)*/gu
+/**
+ * NUMBER_CHARACTERS in a row, of any length, with the marks that join them. Two texts that
+ * `changedOnlyInNumbers` takes for the same have these in the same places, so they read the
+ * same without them (`wordsOf`). A sign that stands apart from its digits, as in +$1.23,
+ * is one, though it is no NUMBER.
+ */
+const NUMBER_RUN = new RegExp(
+  `${NUMBER_CHARACTERS.source}+(?:[.,:]${NUMBER_CHARACTERS.source}+)*`,
+  "gu",
+)
 
 function changedOnlyInNumbers(before: string, after: string): boolean {
   return (
@@ -213,7 +223,15 @@ function hasRegisteredTranslation(source: HTMLElement): boolean {
 
 /** What `text` says besides its numbers, whatever their length. */
 function wordsOf(text: string): string {
-  return text.replace(NUMBER, "").trim()
+  return text.replace(NUMBER_RUN, "").trim()
+}
+
+/** Whether `node` stands in an element inside `source` that has a swap of its own. */
+function isInSwappedUnit(node: Node, source: HTMLElement): boolean {
+  for (let unit = node.parentElement; unit && unit !== source; unit = unit.parentElement) {
+    if (getTranslationOnlyAnchorState(unit)) return true
+  }
+  return false
 }
 
 /**
@@ -223,11 +241,13 @@ function wordsOf(text: string): string {
  * swap left as it was (a price in an element of its own) or in a text node of their own,
  * have no translation, and the number cap alone never asks for one: it compares with the
  * text last sent, which had those words whether or not that pass landed. An element the
- * site adds is not looked into: it is walked as a unit of its own, except in a source held
- * back (`findHeldSource`), where it is missed. In a container cut into blank-line units
- * only the runs count: the units left as they were are text directly in it too, and a pass
- * over one starts over (`maybeTranslateVirtualUnitRuns`), so no swap there is older than
- * the text last sent. A source without swaps, as in bilingual mode, has nothing to check.
+ * site adds is walked as a unit of its own, so its text is not this source's to cover:
+ * directly in the source it is in no run, and inside a run it is passed over once it has
+ * its swap. In a source held back (`findHeldSource`) it is not walked, and one directly in
+ * the source is missed. In a container cut into blank-line units only the runs count: the
+ * units left as they were are text directly in it too, and a pass over one starts over
+ * (`maybeTranslateVirtualUnitRuns`), so no swap there is older than the text last sent. A
+ * source without swaps, as in bilingual mode, has nothing to check.
  */
 function swapsCoverText(source: HTMLElement): boolean {
   const anchor = getTranslationOnlyAnchorState(source)
@@ -241,9 +261,9 @@ function swapsCoverText(source: HTMLElement): boolean {
   )
   return collectSourceTextNodes(ownNodes, (node) => items.has(node)).every((node) => {
     const item = items.get(node)
-    return (
-      (item && holdsSwappedText(item)) || wordsOf(item?.originalValue ?? "") === wordsOf(node.data)
-    )
+    return item
+      ? holdsSwappedText(item) || wordsOf(item.originalValue) === wordsOf(node.data)
+      : wordsOf(node.data) === "" || isInSwappedUnit(node, source)
   })
 }
 
@@ -500,11 +520,19 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Built-in AI refused a paragraph of this session: the credit ran out or the account is
    * signed out. Every retranslation would be refused the same way, until the reader comes
-   * back to the tab (`sendSourcesHeldByRefusal`).
+   * back to the tab (`sendSourcesHeldByRefusal`) or picks another provider
+   * (`pageProviderId`).
    */
   private builtInAiRefused = false
   /** Sources that changed while Built-in AI refused; see `holdForRefusal`. */
   private sourcesHeldByRefusal = new Set<HTMLElement>()
+  /**
+   * The page translation provider as this session last saw it, at its start and at each
+   * changed source. Each request reads the provider anew, so the reader can pick another
+   * partway down a page, in the popup for one, and a refusal says nothing about that one:
+   * a changed source that finds another provider ends the hold.
+   */
+  private pageProviderId: string | null = null
   private retranslateRetries = new WeakMap<HTMLElement, DebouncedRetry>()
   // Strong and enumerable so stop() can cancel in-flight retries; entries are
   // removed when a retry fires, so the set only holds armed timers.
@@ -705,6 +733,7 @@ export class PageTranslationManager implements IPageTranslationManager {
 
       beginPageTranslationSession()
       setPageTranslationSessionProviderRef(availability.providerRef, reasoningChoice)
+      this.pageProviderId = getPageTranslationProviderId(config)
       this.listenForRefusals(sessionVersion, analyticsContext)
 
       try {
@@ -826,14 +855,16 @@ export class PageTranslationManager implements IPageTranslationManager {
    * change are held (`holdForRefusal`) rather than sent: on a page whose text keeps
    * changing, every retranslation would be refused again, several times a second until the
    * tab closed. New paragraphs still ask, so they translate again once the credit is back,
-   * and the held ones go when the reader comes back to the tab.
+   * and the held ones go when the reader comes back to the tab or has picked another
+   * provider (`pageProviderId`).
    *
    * The top frame also asks to upgrade, once a session, when the pool runs dry; see
    * getPagePromptOptions for how an automatic session asks. Each paragraph after that
    * shows its own inline error, but a page of them doesn't say what to do. The session
    * answers for every spent-pool failure in its frame, hover translation's included, so
-   * nothing else asks again. Switching to machine translation starts the page over: the
-   * session's provider is fixed when it starts. Ultra keeps to the inline errors.
+   * nothing else asks again. Switching to machine translation from that prompt starts the
+   * page over, so the paragraphs that showed an error are translated too. Ultra keeps to
+   * the inline errors.
    */
   private listenForRefusals(
     sessionVersion: number,
@@ -879,10 +910,7 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Log in and Upgrade both open the website in another tab, and nothing tells this one
    * when the reader is done there: coming back is the cue to send what the refusal held, as
-   * subtitles do. Every held source is tried at once; still refused, each shows the inline
-   * error, and the first refusal holds later changes again. One past the number cap keeps
-   * to the cap: its translation goes back without a request if it can, and otherwise it
-   * waits for its retry (UNSHOWN_NUMBER_ONLY_RETRY_MS).
+   * subtitles do.
    */
   private async sendSourcesHeldByRefusal(sessionVersion: number): Promise<void> {
     if (!this.builtInAiRefused) return
@@ -895,6 +923,16 @@ export class PageTranslationManager implements IPageTranslationManager {
     ) {
       return
     }
+    await this.endRefusalHold(config, sessionVersion)
+  }
+
+  /**
+   * Every held source is tried at once; still refused, each shows the inline error, and the
+   * first refusal holds later changes again. One past the number cap keeps to the cap: its
+   * translation goes back if it can, with no request when the source then shows all it
+   * says translated, and otherwise its retry sends it (UNSHOWN_NUMBER_ONLY_RETRY_MS).
+   */
+  private async endRefusalHold(config: Config, sessionVersion: number): Promise<void> {
     this.builtInAiRefused = false
     const held = [...this.sourcesHeldByRefusal]
     this.sourcesHeldByRefusal.clear()
@@ -904,12 +942,12 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
-   * back, and takes its translation down meanwhile: a list or a table that reuses its rows
-   * would otherwise show one row's translation under another's text. Any change does it, a
-   * live number included: one rule, at the cost of the translation a ticker could have
-   * kept. In translationOnly, the swapped nodes that still hold our text go back to their
-   * originals, as before a retranslation's request.
+   * Keeps a source that changed while Built-in AI refuses, to send when the hold ends
+   * (`endRefusalHold`), and takes its translation down meanwhile: a list or a table that
+   * reuses its rows would otherwise show one row's translation under another's text. Any
+   * change does it, a live number included: one rule, at the cost of the translation a
+   * ticker could have kept. In translationOnly, the swapped nodes that still hold our text
+   * go back to their originals, as before a retranslation's request.
    */
   private holdForRefusal(source: HTMLElement): void {
     for (const held of this.sourcesHeldByRefusal) {
@@ -1940,9 +1978,17 @@ export class PageTranslationManager implements IPageTranslationManager {
     ) {
       return
     }
+    const providerId = getPageTranslationProviderId(config)
+    const providerChanged = providerId !== this.pageProviderId
+    this.pageProviderId = providerId
     if (this.builtInAiRefused) {
-      this.holdForRefusal(source)
-      return
+      if (!providerChanged) {
+        this.holdForRefusal(source)
+        return
+      }
+      // The refusal was the other provider's. This source goes on below.
+      this.sourcesHeldByRefusal.delete(source)
+      void this.endRefusalHold(config, sessionVersion)
     }
 
     refreshingSources.add(source)
@@ -2037,15 +2083,15 @@ export class PageTranslationManager implements IPageTranslationManager {
    * React and Vue rewrite a string child on every update, with textContent or nodeValue,
    * which takes out our bilingual wrapper or our swapped translation with the old text;
    * carryTranslationsAcrossRewrite can't bring a wrapper back once the numbers differ. At
-   * the number cap the finished translation goes back instead of a request. A wrapper goes
-   * back once per new source text: a site that strips
-   * foreign nodes whenever they appear would otherwise fight this forever, where a
-   * framework's rewrite always brings new text, and carry already moves a wrapper across a
-   * rewrite of the same text. A swap for the same text again counts against the
-   * retranslation budget: a page that sets the same text on a timer gets its translation
-   * back each time, and one that undoes our write is held to the rate of the passes this
-   * stands in for. When it doesn't go back, `takeDownRewrittenGaps` keeps a translationOnly
-   * gap from showing part of it beside the site's new text.
+   * the number cap the finished translation goes back, and no request is made if the source
+   * then shows all it says translated (`swapsCoverText`). A wrapper goes back once per new
+   * source text: a site that strips foreign nodes whenever they appear would otherwise
+   * fight this forever, where a framework's rewrite always brings new text, and carry
+   * already moves a wrapper across a rewrite of the same text. A swap for the same text
+   * again counts against the retranslation budget: a page that sets the same text on a
+   * timer gets its translation back each time, and one that undoes our write is held to the
+   * rate of the passes this stands in for. When it doesn't go back, `takeDownRewrittenGaps`
+   * keeps a translationOnly swap from showing part of it beside the site's new text.
    */
   private restoreWipedTranslation(source: HTMLElement, text: string): boolean {
     const again = text === this.restoredTexts.get(source)
@@ -2063,30 +2109,35 @@ export class PageTranslationManager implements IPageTranslationManager {
    * to their originals, and it reads as the site wrote it. Everything else keeps its
    * translation: a gap the site didn't write into, such as the text around a price in an
    * element of its own, and another swap whose text nodes stand beside this one's, such as
-   * the paragraph before a blank line.
+   * the paragraph before a blank line. When a node the swap wrote is gone and the swap has
+   * taken no new one for it (`adoptReplacedSwapNodes`), nothing says which gap it stood in,
+   * and the whole swap goes back: what is left of it would show the old number with the
+   * live one after it, or the number alone with its sentence blanked.
    */
   private takeDownRewrittenGaps(source: HTMLElement): void {
     for (const record of getTranslationOnlyAnchorState(source)?.swaps ?? []) {
-      const swapped = new Map<Node, TranslationOnlySwapItem>(
-        record.items.map((item) => [item.node, item]),
+      const written = record.items.filter((item) => item.translatedValue !== item.originalValue)
+      const gaps = new Set<Node>(
+        written.some((item) => !item.node.isConnected)
+          ? record.items.map((item) => item.node)
+          : written
+              .filter((item) => !holdsSwappedText(item))
+              .flatMap((item) => collectGapTextNodes(item.node)),
       )
       let restored = false
       for (const item of record.items) {
+        const { node, originalValue } = item
         if (
-          !item.node.isConnected ||
-          item.translatedValue === item.originalValue ||
-          holdsSwappedText(item)
+          !gaps.has(node) ||
+          !node.isConnected ||
+          !holdsSwappedText(item) ||
+          node.data === originalValue
         ) {
           continue
         }
-        for (const node of collectGapTextNodes(item.node)) {
-          const neighbor = swapped.get(node)
-          if (!neighbor || !holdsSwappedText(neighbor) || node.data === neighbor.originalValue)
-            continue
-          markExtensionDrivenCharacterData(node, neighbor.originalValue)
-          node.data = neighbor.originalValue
-          restored = true
-        }
+        markExtensionDrivenCharacterData(node, originalValue)
+        node.data = originalValue
+        restored = true
       }
       if (restored) refreshTranslationOnlySwapRecordExpectedText(record)
     }
@@ -2285,11 +2336,10 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * A source this manager holds back: left at the number cap after its last pass was
-   * dropped, or held while Built-in AI refuses, its translation taken down. With no
-   * translation of it registered, nothing in translation-state knows it, so the
-   * mutation handler asks here, both to mark it stale and to keep additions inside it from
-   * being walked as units of their own (#2185).
+   * A source in `unwatchedNumberCappedSources` or `sourcesHeldByRefusal` (see each).
+   * translation-state may know nothing of it, with its translation dropped or taken down,
+   * so the mutation handler asks here, both to mark it stale and to keep additions inside
+   * it from being walked as units of their own (#2185).
    */
   private findHeldSource(node: Node): HTMLElement | undefined {
     let current = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
