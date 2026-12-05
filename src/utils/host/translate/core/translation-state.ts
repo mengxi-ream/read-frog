@@ -375,8 +375,9 @@ function collectTextReadingSwapsAsOriginals(
 /**
  * Whether `layoutSource` still shows a translation that finished: a bilingual wrapper with
  * the content it was given, a virtual group whose wrappers are all in place, or swaps whose
- * nodes still hold our text. A swapped node the site rewrote counts only if we had left its
- * value as it was, as with a live price inside a translated sentence.
+ * nodes still hold our text. A swapped node the site rewrote or replaced counts only if we
+ * had left its value as it was, as with a live price inside a translated sentence: then
+ * nothing of ours went with it.
  */
 export function showsFinishedTranslation(layoutSource: HTMLElement): boolean {
   const bilingual = bilingualTranslationsBySource.get(layoutSource)
@@ -404,15 +405,12 @@ export function showsFinishedTranslation(layoutSource: HTMLElement): boolean {
   return (
     anchor !== undefined &&
     anchor.swaps.length > 0 &&
-    anchor.swaps.every(
-      (record) =>
-        record.runNodes.every((node) => node.isConnected) &&
-        record.items.every(
-          (item) =>
-            item.node.isConnected &&
-            (item.node.data.trim() === item.translatedValue.trim() ||
-              item.translatedValue === item.originalValue),
-        ),
+    anchor.swaps.every((record) =>
+      record.items.every(
+        (item) =>
+          item.translatedValue === item.originalValue ||
+          (item.node.isConnected && item.node.data.trim() === item.translatedValue.trim()),
+      ),
     )
   )
 }

@@ -3,7 +3,8 @@
 
 import type { TransNode } from "@/types/dom"
 import { describe, expect, it } from "vitest"
-import { planInPlaceTextSwap } from "../dom/translation-text-swap"
+import { CONTENT_WRAPPER_CLASS } from "@/utils/constants/dom-labels"
+import { collectGapTextNodes, planInPlaceTextSwap } from "../dom/translation-text-swap"
 
 function buildRun(html: string): { container: HTMLElement; run: TransNode[] } {
   const container = document.createElement("div")
@@ -129,5 +130,49 @@ describe("planInPlaceTextSwap", () => {
     const plan = planInPlaceTextSwap(run, '<a href="/x">链接</a> 尾部', document)
     expect(plan).not.toBeNull()
     expect(plan!.attributePairs).toEqual([])
+  })
+})
+
+describe("collectGapTextNodes", () => {
+  it("returns the text nodes the planner gives one translation, and stops at elements", () => {
+    const container = document.createElement("div")
+    const lead = document.createTextNode("Bitcoin trades at ")
+    const price = document.createTextNode("97,123.45")
+    const unit = document.createTextNode(" dollars")
+    const bold = document.createElement("b")
+    bold.textContent = "now"
+    const tail = document.createTextNode(" and rising")
+    container.append(lead, price, document.createComment("react"), unit, bold, tail)
+
+    expect(collectGapTextNodes(price)).toEqual([lead, price, unit])
+    expect(collectGapTextNodes(bold.firstChild as Text)).toEqual([bold.firstChild])
+    expect(collectGapTextNodes(tail)).toEqual([tail])
+
+    // The same cut as the plan's: the first node of the gap carries its translation and
+    // the others are blanked.
+    const plan = planInPlaceTextSwap(
+      [...container.childNodes] as TransNode[],
+      "比特币交易价格为97,123.45美元<b>现在</b>并在上涨",
+      document,
+    )
+    const valueFor = (node: Node) => plan!.pairs.find((pair) => pair.node === node)?.translatedValue
+    expect(collectGapTextNodes(price).map(valueFor)).toEqual([
+      "比特币交易价格为97,123.45美元",
+      "",
+      "",
+    ])
+    expect(valueFor(tail)).toBe("并在上涨")
+  })
+
+  it("looks past our own wrappers, as the planner does", () => {
+    const container = document.createElement("div")
+    const lead = document.createTextNode("lead ")
+    const wrapper = document.createElement("span")
+    wrapper.className = CONTENT_WRAPPER_CLASS
+    wrapper.textContent = "译文"
+    const tail = document.createTextNode("tail")
+    container.append(lead, wrapper, tail)
+
+    expect(collectGapTextNodes(tail)).toEqual([lead, tail])
   })
 })
