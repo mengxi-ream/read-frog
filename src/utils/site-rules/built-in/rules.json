@@ -2479,7 +2479,8 @@
     "excludeSelectors.add": [
       ".bpx-player-subtitle-panel-text",
       ".bili-video-card__info--author, .bili-video-card__info--date",
-      "#pictures,#note,#info,#footer,#expander-footer,.playinfo,.upname,#bilibili-player"
+      "#pictures,#note,#info,#footer,#expander-footer,.playinfo,.upname,#bilibili-player",
+      "#content > i#top"
     ]
   },
   {
