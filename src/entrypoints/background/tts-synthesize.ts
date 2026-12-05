@@ -2,9 +2,13 @@ import type { EdgeTTSErrorCode } from "@/types/edge-tts"
 import type { TTSSynthesizeRequest, TTSSynthesizeResponse } from "@/types/tts-synthesize"
 import type { EdgeTTSRequestParams } from "@/utils/server/edge-tts/types"
 import {
+  SPEECH_PITCH_MAX,
+  SPEECH_PITCH_MIN,
   SPEECH_RATE_MAX,
   SPEECH_RATE_MIN,
   SPEECH_TEXT_MAX_LENGTH,
+  SPEECH_VOLUME_MAX,
+  SPEECH_VOLUME_MIN,
   speechVoiceNameSchema,
 } from "@read-frog/api-contract"
 import { createLogger } from "@/utils/logging/logger"
@@ -86,26 +90,49 @@ export function clearTTSPlanCache(): void {
   planInflight = null
 }
 
+interface SpeechProsody {
+  rate?: number
+  pitch?: number
+  volume?: number
+}
+
+function toWholeNumberWithin(value: string | undefined, min: number, max: number) {
+  const number = Number.parseInt(value ?? "", 10)
+  if (Number.isNaN(number)) return undefined
+  return Math.min(max, Math.max(min, number))
+}
+
 /**
- * The extension's speed (`"+20%"`, from -100 to 100) as the speech API takes
- * it: a whole percent within its narrower range. None when it can't be read,
- * and the API then reads at the speed saved on the website.
+ * The extension's speed, pitch and volume (`"+20%"`, `"-10Hz"`, each from -100
+ * to 100) as the speech API takes them: whole numbers within its ranges, of
+ * which only the speed's is narrower (-50 to 100). One that can't be read is
+ * left out, and the API then reads at the speed saved on the website, or the
+ * voice's own pitch and volume.
  */
-export function toSpeechRate(rate: string | undefined): number | undefined {
-  const percent = Number.parseInt(rate ?? "", 10)
-  if (Number.isNaN(percent)) return undefined
-  return Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, percent))
+export function toSpeechProsody({
+  rate,
+  pitch,
+  volume,
+}: Pick<EdgeTTSRequestParams, "rate" | "pitch" | "volume">): SpeechProsody {
+  const prosody: SpeechProsody = {
+    rate: toWholeNumberWithin(rate, SPEECH_RATE_MIN, SPEECH_RATE_MAX),
+    pitch: toWholeNumberWithin(pitch, SPEECH_PITCH_MIN, SPEECH_PITCH_MAX),
+    volume: toWholeNumberWithin(volume, SPEECH_VOLUME_MIN, SPEECH_VOLUME_MAX),
+  }
+  return Object.fromEntries(
+    Object.entries(prosody).filter(([, value]) => value !== undefined),
+  ) as SpeechProsody
 }
 
 async function synthesizePiece(
   text: string,
   voice: string | undefined,
-  rate: number | undefined,
+  prosody: SpeechProsody,
 ): Promise<ArrayBuffer> {
   const { url } = await backgroundOrpcClient.speech.synthesize({
     text,
     ...(voice !== undefined && { voice }),
-    ...(rate !== undefined && { rate }),
+    ...prosody,
   })
   const response = await fetch(url)
   if (!response.ok) {
@@ -116,8 +143,8 @@ async function synthesizePiece(
 
 /**
  * The text read aloud by Read Frog's own speech service (Azure, whose voices
- * Edge TTS also reads in), at the extension's speed; it takes no pitch or
- * volume. The voice is passed by name, and the service reads in the account's
+ * Edge TTS also reads in), at the extension's speed, pitch and volume. The
+ * voice is passed by name, and the service reads in the account's
  * multilingual voice, which works out the language from the text, when it has
  * no voice by that name: one its region lacks, or a model voice it does not
  * offer (`en-US-Ava:DragonHDLatestNeural`). A model voice whose name the API's
@@ -129,10 +156,10 @@ async function synthesizeWithReadFrogSpeech(
 ): Promise<TTSSynthesizeResponse> {
   // A name outside the API's pattern would fail the whole request.
   const voice = speechVoiceNameSchema.safeParse(params.voice).data
-  const rate = toSpeechRate(params.rate)
+  const prosody = toSpeechProsody(params)
   try {
     const pieces = splitTextByLength(params.text, SPEECH_TEXT_MAX_LENGTH)
-    const audio = await Promise.all(pieces.map((text) => synthesizePiece(text, voice, rate)))
+    const audio = await Promise.all(pieces.map((text) => synthesizePiece(text, voice, prosody)))
     return { ok: true, audio: concatArrayBuffers(audio), contentType: SPEECH_AUDIO_CONTENT_TYPE }
   } catch (error) {
     log.warn("Read Frog speech failed", { error })

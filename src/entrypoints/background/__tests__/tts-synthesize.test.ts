@@ -15,6 +15,8 @@ const speechSynthesizeMock =
       text: string
       voice?: string
       rate?: number
+      pitch?: number
+      volume?: number
     }) => Promise<{ url: string; expiresAt: Date }>
   >()
 
@@ -31,7 +33,8 @@ vi.mock("@/utils/orpc/background-client", () => ({
   },
 }))
 
-const { clearTTSPlanCache, synthesizeReadAloud, toSpeechRate } = await import("../tts-synthesize")
+const { clearTTSPlanCache, synthesizeReadAloud, toSpeechProsody } =
+  await import("../tts-synthesize")
 
 const EDGE_AUDIO = new Uint8Array([1, 2, 3])
 const VOICE = "en-US-AndrewMultilingualNeural"
@@ -305,6 +308,26 @@ describe("synthesizeReadAloud", () => {
       ])
     })
 
+    it("reads at the extension's pitch and volume", async () => {
+      billingStatusMock.mockResolvedValue({ plan: "pro" })
+
+      await read({
+        useReadFrogVoice: true,
+        text: "Hello.",
+        rate: "+0%",
+        pitch: "-20Hz",
+        volume: "+40%",
+      })
+
+      expect(speechSynthesizeMock).toHaveBeenCalledExactlyOnceWith({
+        text: "Hello.",
+        voice: VOICE,
+        rate: 0,
+        pitch: -20,
+        volume: 40,
+      })
+    })
+
     it("splits CJK text by characters, at the end of a sentence", async () => {
       billingStatusMock.mockResolvedValue({ plan: "pro" })
       // 594 characters, 1782 UTF-8 bytes: one chunk of the toolbar's reading.
@@ -370,17 +393,32 @@ describe("synthesizeReadAloud", () => {
   })
 })
 
-describe("toSpeechRate", () => {
-  it("clamps the extension's -100..100 to the speech API's -50..100", () => {
-    expect(toSpeechRate("+0%")).toBe(0)
-    expect(toSpeechRate("+35%")).toBe(35)
-    expect(toSpeechRate("+100%")).toBe(100)
-    expect(toSpeechRate("-50%")).toBe(-50)
-    expect(toSpeechRate("-100%")).toBe(-50)
+describe("toSpeechProsody", () => {
+  const rateOf = (rate: string) => toSpeechProsody({ rate }).rate
+
+  it("clamps the extension's speed, -100..100, to the speech API's -50..100", () => {
+    expect(rateOf("+0%")).toBe(0)
+    expect(rateOf("+35%")).toBe(35)
+    expect(rateOf("+100%")).toBe(100)
+    expect(rateOf("-50%")).toBe(-50)
+    expect(rateOf("-100%")).toBe(-50)
   })
 
-  it("gives none for a speed it can't read", () => {
-    expect(toSpeechRate(undefined)).toBeUndefined()
-    expect(toSpeechRate("fast")).toBeUndefined()
+  it("passes pitch and volume across their whole -100..100 range", () => {
+    expect(toSpeechProsody({ pitch: "-100Hz", volume: "+100%" })).toEqual({
+      pitch: -100,
+      volume: 100,
+    })
+    expect(toSpeechProsody({ pitch: "+100Hz", volume: "-100%" })).toEqual({
+      pitch: 100,
+      volume: -100,
+    })
+  })
+
+  it("leaves out a value it can't read, for the API's default", () => {
+    expect(toSpeechProsody({})).toEqual({})
+    expect(toSpeechProsody({ rate: "fast", pitch: "high", volume: "+10%" })).toEqual({
+      volume: 10,
+    })
   })
 })
