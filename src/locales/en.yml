@@ -380,7 +380,7 @@ options:
         noteSuggestion: Suggests words worth saving to your Notebase after a selection translation.
     languageDetection:
       title: Language detection
-      description: Affects auto-translate language detection and Speaking voice selection accuracy.
+      description: Used for Speaking voice selection and Translation Hub detection. Web page auto-translation uses local language detection and language-based skip rules.
       mode:
         basic: Basic
         llm: LLM

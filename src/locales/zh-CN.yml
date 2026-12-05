@@ -380,7 +380,7 @@ options:
         noteSuggestion: 划词翻译后，推荐值得存入笔记库的词条。
     languageDetection:
       title: 语言检测
-      description: 影响自动翻译语言检测和朗读语音选择的准确性。
+      description: 用于朗读语音选择和翻译中心检测。网页自动翻译使用本地语言检测和基于语言的自动跳过规则。
       mode:
         basic: 基础
         llm: LLM
