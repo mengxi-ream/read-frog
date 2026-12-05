@@ -1988,8 +1988,8 @@ describe("pageTranslationManager mutation re-walk", () => {
 
       let mutationContainer = shadowContainer
       if (blockedTarget === "nested dynamic shadow host") {
-        // The still-blocked top-level shadow child has its own observer so it
-        // can detect unblocking. Adding a host beneath it must retain the gate.
+        // The top-level shadow child is still blocked. Adding a host beneath
+        // it must retain the gate.
         const addedHost = document.createElement("span")
         mutationContainer = document.createElement("div")
         addedHost.attachShadow({ mode: "open" }).append(mutationContainer)
@@ -3930,6 +3930,137 @@ describe("pageTranslationManager mutation re-walk", () => {
     manager.stop()
   })
 
+  /**
+   * A shadow host whose top-level `#panel` its own state hides, the way
+   * `:host([expanded])` or `:host(.collapsed)` CSS does: nothing on the panel
+   * changes when it is shown or hidden.
+   */
+  function mountHostStatePanel(isHidden: (host: HTMLElement) => boolean) {
+    const host = document.createElement("div")
+    const shadowRoot = host.attachShadow({ mode: "open" })
+    shadowRoot.innerHTML = `<div id="panel"><p id="existing">Existing reply</p></div>`
+    document.body.append(host)
+    const isBlocked = (element: HTMLElement) =>
+      isBlockedForTraversal(element) || (element.id === "panel" && isHidden(host))
+    mockIsDontWalkIntoAndDontTranslateAsChildElement.mockImplementation(isBlocked)
+    mockHasNoWalkAncestor.mockImplementation((element: HTMLElement) => {
+      for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+        if (isBlocked(parent)) return true
+      }
+      return false
+    })
+    return {
+      host,
+      panel: shadowRoot.getElementById("panel") as HTMLElement,
+      existing: shadowRoot.getElementById("existing") as HTMLElement,
+    }
+  }
+
+  it("walks a top-level shadow child its host's state revealed once content changes in it", async () => {
+    const { host, panel, existing } = mountHostStatePanel(
+      (panelHost) => !panelHost.hasAttribute("expanded"),
+    )
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+    const observer = intersectionObservers[0]!
+
+    try {
+      expect(observer.observe).not.toHaveBeenCalledWith(existing)
+      // Not an observed attribute, so revealing the panel itself is unseen.
+      host.setAttribute("expanded", "")
+      const reply = document.createElement("p")
+      reply.textContent = "New reply"
+      panel.append(reply)
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(existing)
+      expect(observer.observe).toHaveBeenCalledWith(reply)
+    } finally {
+      manager.stop()
+    }
+  })
+
+  it("translates what was added to a top-level shadow child while its host's state hid it", async () => {
+    const { host, panel } = mountHostStatePanel((panelHost) =>
+      panelHost.classList.contains("collapsed"),
+    )
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+    const observer = intersectionObservers[0]!
+
+    try {
+      host.classList.add("collapsed")
+      await flushDomUpdates()
+      const reply = document.createElement("p")
+      reply.textContent = "Reply added while collapsed"
+      panel.append(reply)
+      await flushDomUpdates()
+      expect(observer.observe).not.toHaveBeenCalledWith(reply)
+
+      host.classList.remove("collapsed")
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(reply)
+    } finally {
+      manager.stop()
+    }
+  })
+
+  it("walks what a shadow root renders in place of the children it had when walked (#2663)", async () => {
+    // Bilibili's <bili-comments> renders a spinner first, then swaps its
+    // shadow root's children for the comment list once the comments load.
+    const host = document.createElement("div")
+    const shadowRoot = host.attachShadow({ mode: "open" })
+    const spinner = document.createElement("div")
+    spinner.id = "spinner"
+    shadowRoot.append(spinner)
+    document.body.append(host)
+
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+    const observer = intersectionObservers[0]!
+
+    try {
+      const contents = document.createElement("div")
+      contents.innerHTML = `<p id="first-comment">First comment</p>`
+      shadowRoot.replaceChildren(contents)
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(shadowRoot.getElementById("first-comment"))
+
+      const laterComment = document.createElement("p")
+      laterComment.textContent = "Comment loaded on scroll"
+      contents.append(laterComment)
+      await flushDomUpdates()
+      expect(observer.observe).toHaveBeenCalledWith(laterComment)
+    } finally {
+      manager.stop()
+    }
+  })
+
+  it("observes a paragraph inside a shadow root as one unit, not also its inline children", async () => {
+    // Bilibili's <bili-rich-text>: the comment's text sits in a span inside
+    // the paragraph. Both get the paragraph label; only the outer one is a unit.
+    const host = document.createElement("div")
+    host.attachShadow({
+      mode: "open",
+    }).innerHTML = `<p id="comment"><span id="comment-text">Shadow comment</span></p>`
+    document.body.append(host)
+
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+
+    try {
+      const shadowRoot = host.shadowRoot!
+      const observer = intersectionObservers[0]!
+      expect(observer.observe).toHaveBeenCalledWith(shadowRoot.getElementById("comment"))
+      expect(observer.observe).not.toHaveBeenCalledWith(shadowRoot.getElementById("comment-text"))
+    } finally {
+      manager.stop()
+    }
+  })
+
   it("splits a pure-container giant into its descendant paragraphs (#1881)", async () => {
     // docs.docker.com regression shape: one flat container labeled as a
     // paragraph spanning the whole document, with real paragraphs nested
@@ -3973,6 +4104,34 @@ describe("pageTranslationManager mutation re-walk", () => {
     expect(observed).toContain(unsplittable)
 
     manager.stop()
+  })
+
+  it("splits a giant into the paragraphs of a shadow root inside it, not also their inline children", async () => {
+    const giant = document.createElement("p")
+    const inner = document.createElement("p")
+    inner.textContent = "Nested paragraph"
+    const host = document.createElement("div")
+    host.attachShadow({
+      mode: "open",
+    }).innerHTML = `<p id="comment"><span id="comment-text">Shadow comment</span></p>`
+    giant.append(inner, host)
+    document.body.append(giant)
+    giant.getBoundingClientRect = () => ({ height: 200_000 }) as DOMRect
+
+    const manager = new PageTranslationManager()
+    await manager.start()
+    await flushDomUpdates()
+
+    try {
+      const shadowRoot = host.shadowRoot!
+      const observed = intersectionObservers[0]!.observe.mock.calls.map((call) => call[0])
+      expect(observed).not.toContain(giant)
+      expect(observed).toContain(inner)
+      expect(observed).toContain(shadowRoot.getElementById("comment"))
+      expect(observed).not.toContain(shadowRoot.getElementById("comment-text"))
+    } finally {
+      manager.stop()
+    }
   })
 
   it("refuses to split a giant that owns prose beside block children", async () => {
