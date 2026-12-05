@@ -174,8 +174,9 @@ function containsAcrossShadow(container: Element, element: Element): boolean {
 }
 
 /**
- * A shadow root's records by the top-level element they happened in; `null`
- * holds the records on the root itself and on nodes no longer in it.
+ * A shadow root's records by the top-level element they happened in. `null`
+ * holds the records with no top-level element to gate on: those on the root
+ * itself, on its top-level text and comment nodes, and on nodes no longer in it.
  */
 function groupByTopLevelChild(
   root: ShadowRoot,
