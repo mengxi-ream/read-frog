@@ -97,8 +97,12 @@ export class Device {
   account: ConfigSyncAccount | null
   /** The background is stopped right after the next landing kept its state. */
   killAtNextLanding = false
+  /** Runs while the next pull is on its way, before the cloud answers it. */
+  duringNextPull: (() => Promise<void>) | null = null
   engine: ConfigSyncEngine
   readonly clientVersion: string
+  /** How far this browser's clock is from the cloud's: below 0, it runs behind. */
+  readonly clockOffset: number
 
   constructor(
     readonly name: string,
@@ -108,14 +112,19 @@ export class Device {
       userId?: string | null
       context?: SyncFormatContext
       clientVersion?: string
+      clockOffset?: number
     } = {},
   ) {
+    this.clockOffset = options.clockOffset ?? 0
     this.config = configSchema.parse(structuredClone(options.config ?? defaultConfig()))
-    this.lastModifiedAt = cloud.clock.now()
+    this.lastModifiedAt = this.now()
     this.account = options.userId === null ? null : accountOf(options.userId ?? "alice")
     this.clientVersion = options.clientVersion ?? "1.70.0"
     this.engine = this.createEngine(options.context)
   }
+
+  /** This browser's clock. */
+  readonly now = () => this.cloud.clock.now() + this.clockOffset
 
   private storage(): ConfigSyncStorage {
     return {
@@ -133,7 +142,7 @@ export class Device {
           throw new Killed("The background was stopped")
         }
         this.config = configSchema.parse(structuredClone(config))
-        this.lastModifiedAt = this.cloud.clock.now()
+        this.lastModifiedAt = this.now()
       },
       // As the browser's: a config the same as the newest backup is not kept again.
       backupConfig: async (config) => {
@@ -147,10 +156,15 @@ export class Device {
     return new ConfigSyncEngine({
       storage: this.storage(),
       transport: {
-        pull: async (input) => this.server().transport().pull(input),
+        pull: async (input) => {
+          const during = this.duringNextPull
+          this.duringNextPull = null
+          await during?.()
+          return this.server().transport().pull(input)
+        },
         push: async (input) => this.server().transport().push(input),
       },
-      now: this.cloud.clock.now,
+      now: this.now,
       clientVersion: this.clientVersion,
       context,
     })
@@ -177,7 +191,7 @@ export class Device {
     const result = change(draft) ?? draft
     this.config = configSchema.parse(result)
     this.cloud.clock.advance(1_000)
-    this.lastModifiedAt = this.cloud.clock.now()
+    this.lastModifiedAt = this.now()
     await this.engine.track(previous, structuredClone(this.config))
   }
 
@@ -187,7 +201,7 @@ export class Device {
     this.config = configSchema.parse(change(draft) ?? draft)
     if (options.touch) {
       this.cloud.clock.advance(1_000)
-      this.lastModifiedAt = this.cloud.clock.now()
+      this.lastModifiedAt = this.now()
     }
   }
 

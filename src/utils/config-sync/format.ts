@@ -93,13 +93,29 @@ export interface RecordKind {
   label: (fields: SyncFields) => string | undefined
 }
 
+/**
+ * A copy of a value as the cloud keeps it: an object leaves out a key whose
+ * value is undefined, as the request that pushes it does. Otherwise the value
+ * here never equals the one the cloud sends back, and goes out at every sync.
+ * Anything else stays as it is, for the check before a push to judge.
+ */
+function toSyncJson(value: unknown): SyncJson {
+  if (Array.isArray(value)) return value.map((item) => toSyncJson(item))
+  if (typeof value !== "object" || value === null) return value as SyncJson
+  const result: Record<string, SyncJson> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (item !== undefined) result[key] = toSyncJson(item)
+  }
+  return result
+}
+
 /** Drops fields with no value and copies the rest, so a record never shares objects with the config. */
 function toSyncFields(source: Record<string, unknown>, fields: readonly string[]): SyncFields {
   const result: SyncFields = {}
   for (const field of fields) {
     const value = source[field]
     if (value !== undefined) {
-      result[field] = structuredClone(value) as SyncJson
+      result[field] = toSyncJson(value)
     }
   }
   return result
@@ -113,7 +129,7 @@ function toSyncFields(source: Record<string, unknown>, fields: readonly string[]
 // Another device makes the same connection with its own signed-in account.
 function connectionToSync(connection: SelectionToolbarCustomActionNotebaseConnection): SyncJson {
   const { connectedAccount: _account, ...rest } = connection
-  return structuredClone(rest) as SyncJson
+  return toSyncJson(rest)
 }
 
 function connectionFromSync(
@@ -371,7 +387,7 @@ const providerKind: RecordKind = {
   defaultValue: (id, field) => {
     const defaults = FIXED_PROVIDERS.get(id) as Record<string, unknown> | undefined
     const value = defaults?.[field]
-    return value === undefined ? undefined : (structuredClone(value) as SyncJson)
+    return value === undefined ? undefined : toSyncJson(value)
   },
   defaultFields: (id) => {
     const defaults = FIXED_PROVIDERS.get(id)

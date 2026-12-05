@@ -22,7 +22,11 @@ export type BaseEntry = BaseRecord | BaseTombstone
 
 /** What the user changed in a record on this device that the cloud has not confirmed yet. */
 export interface PendingRecord {
-  /** Each field the user changed since the base, with when (ms since epoch). */
+  /**
+   * Each field the user changed since the base, with the time its push gives
+   * (ms since epoch): when the user changed it, or just past the base's time
+   * for the field, or past the time noted before, whichever is latest.
+   */
   fields: Record<string, number>
   /** When the user deleted the record. */
   deletedAt?: number
@@ -66,7 +70,8 @@ export interface ConfigSyncState {
   pending: Record<RecordKey, PendingRecord>
   /**
    * Changes the cloud refused for a reason a retry cannot fix (`too_large`,
-   * `limit`, one this build does not know): not pushed again until the record
+   * `limit`, one this build does not know), or would refuse as it reads them
+   * (`invalid`, found before the push): not pushed again until the record
    * changes again.
    */
   parked: Record<RecordKey, { reason: string; at: number }>

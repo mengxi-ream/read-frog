@@ -68,7 +68,9 @@ function statusLines(state: ConfigSyncState, now: number): string[] {
   }
   const parked = Object.values(state.parked)
   if (parked.some((entry) => entry.reason === "limit")) lines.push(i18n.t(`${PREFIX}.status.limit`))
-  if (parked.some((entry) => entry.reason === "too_large")) {
+  // A change the cloud would not read (a value nested too deep, say) is left
+  // out like one too large.
+  if (parked.some((entry) => entry.reason === "too_large" || entry.reason === "invalid")) {
     lines.push(i18n.t(`${PREFIX}.status.tooLarge`))
   }
   const keys = new Set([...Object.keys(state.base), ...Object.keys(state.unlandable)])

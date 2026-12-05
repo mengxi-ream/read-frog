@@ -15,6 +15,7 @@ import {
   CONFIG_SYNC_MAX_FIELDS,
   CONFIG_SYNC_PUSH_MAX_BYTES,
   CONFIG_SYNC_RECORD_MAX_BYTES,
+  configSyncChangeSchema,
   configSyncJsonBytes,
 } from "@read-frog/api-contract"
 import { dequal } from "dequal"
@@ -106,6 +107,30 @@ function hasChanges(pending: PendingRecord | undefined): boolean {
   return !!pending && (Object.keys(pending.fields).length > 0 || pending.restoredAt !== undefined)
 }
 
+/** When the base says a field last changed, in ms; none for a field it has no time of. */
+function baseFieldTime(state: ConfigSyncState, key: RecordKey, field: string): number {
+  const base = state.base[key]
+  if (!base || isTombstone(base)) return Number.NEGATIVE_INFINITY
+  const time = Date.parse(base.fieldTimes[field] ?? "")
+  return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY
+}
+
+/**
+ * Notes that the user changed a field at `time`, the time its push gives. It
+ * is made later than the base's time for the field, as the user changed the
+ * value they were shown and a clock running behind must not lose the change
+ * to it. And later than a time noted before, which may have gone out with no
+ * answer yet: the cloud keeps the first change it gets for one time.
+ */
+function noteChange(state: ConfigSyncState, key: RecordKey, field: string, time: number) {
+  const pending = pendingOf(state, key)
+  pending.fields[field] = Math.max(
+    time,
+    (pending.fields[field] ?? Number.NEGATIVE_INFINITY) + 1,
+    baseFieldTime(state, key, field) + 1,
+  )
+}
+
 /** What the cloud keeps of a record, as this build reads it: empty with no base. */
 function baseValues(
   state: ConfigSyncState,
@@ -162,11 +187,10 @@ export function trackConfigChange(
       for (const field of fields) {
         if (dequal(oldValues[field], values[field])) continue
         changed = true
-        const pending = pendingOf(state, key)
         if (dequal(values[field], target[field])) {
-          delete pending.fields[field]
+          delete pendingOf(state, key).fields[field]
         } else {
-          pending.fields[field] = now
+          noteChange(state, key, field, now)
         }
       }
       if (changed) {
@@ -189,7 +213,7 @@ export function trackConfigChange(
         if (dequal(values[field], target[field])) {
           delete pending.fields[field]
         } else {
-          pending.fields[field] = now
+          noteChange(state, key, field, now)
         }
       }
       // A record every device starts with came back (a reset to the defaults,
@@ -274,14 +298,10 @@ export function reconcile(
       tidyPending(state, key)
     }
 
-    const base = state.base[key]
-    if (isTombstone(base)) {
-      // Deleted in the cloud. Landing deletes it here unless the user changed
-      // it here, in which case it goes whole and the cloud brings it back.
-      if (!hasChanges(state.pending[key])) continue
-      delete state.base[key]
-    }
-
+    // A base that is a deletion has no values: a record of the user's here
+    // was made again after the deletion landed, and goes whole, with the
+    // marker as its base. (A deletion that came while the record had changes
+    // dropped its base as it came.)
     const values = syncedValues(recordKind, id, fields)
     const target = baseValues(state, key, context)
     const migrated = baseValues(state, key, context, { asMigrated: true })
@@ -295,7 +315,7 @@ export function reconcile(
         if (migratedHere) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
-          pendingOf(state, key).fields[field] = lastModifiedAt
+          noteChange(state, key, field, lastModifiedAt)
         }
       } else if (!differs && time !== undefined) {
         delete state.pending[key]!.fields[field]
@@ -326,10 +346,26 @@ function toIso(time: number): string {
 }
 
 /**
+ * A change the cloud would refuse as it reads it (a value nested too deep, an
+ * id too long, say) would fail the whole push it went in, and every push
+ * after: it is parked instead, until the record changes again.
+ */
+function parkIfInvalid(
+  state: ConfigSyncState,
+  key: RecordKey,
+  change: ConfigSyncChange,
+  now: number,
+) {
+  if (configSyncChangeSchema.safeParse(change).success) return false
+  state.parked[key] = { reason: "invalid", at: now }
+  return true
+}
+
+/**
  * The changes to push, one per record: each noted field with its time, or the
  * delete. Locked records and ones the cloud refused until they change again
- * are left out. A record too big for the cloud is not sent: it is parked as
- * the cloud would have refused it.
+ * are left out. A record too big for the cloud, or a change it would not
+ * read, is not sent: it is parked as the cloud would have refused it.
  */
 export function preparePushChanges(
   state: ConfigSyncState,
@@ -347,11 +383,15 @@ export function preparePushChanges(
     const pending = state.pending[key]!
     const entry = state.base[key]
     const base = entry && !isTombstone(entry) ? entry : undefined
-    const baseRev = base ? { baseRev: base.rev } : {}
+    // The record's rev in the base: of the record as the cloud last sent it,
+    // or of the marker, for a record made again after its deletion landed
+    // here, which the cloud then makes from this change alone.
+    const baseRev = entry ? { baseRev: entry.rev } : {}
 
     if (pending.deletedAt !== undefined) {
       if (local.has(key) || !recordKind.canRemove(id)) continue
       const change: ConfigSyncChange = { op: "delete", kind, id, ...baseRev }
+      if (parkIfInvalid(state, key, change, now)) continue
       prepared.push({
         key,
         change,
@@ -372,7 +412,10 @@ export function preparePushChanges(
     const changes: Record<string, ConfigSyncFieldChange> = {}
     const fieldTimes: Record<string, number> = {}
     for (const name of names) {
-      const time = pending.fields[name] ?? pending.restoredAt!
+      // A field that goes with the whole record brought back takes its time
+      // now, by the same rules, and keeps it: sent again, it is the same change.
+      if (pending.fields[name] === undefined) noteChange(state, key, name, pending.restoredAt!)
+      const time = pending.fields[name]!
       if (Object.hasOwn(values, name)) {
         changes[name] = { value: values[name]!, editedAt: toIso(time) }
       } else if (base || recordKind.isFixed(id)) {
@@ -395,6 +438,7 @@ export function preparePushChanges(
       continue
     }
     const change: ConfigSyncChange = { op: "patch", kind, id, ...baseRev, fields: changes }
+    if (parkIfInvalid(state, key, change, now)) continue
     prepared.push({
       key,
       change,
@@ -447,17 +491,18 @@ function toTombstone(record: Pick<ConfigSyncDeletedRecord, "rev" | "deletedAt">)
 }
 
 /**
- * Drops a record's base. The fields the device has as the cloud had them keep
- * the cloud's times, so the record goes whole, as one the cloud does not have,
- * with the times its values were really changed at.
+ * Drops a record's base. The fields the device has as the cloud had them (in
+ * `base`, the one dropped unless another is named) keep the cloud's times, so
+ * the record goes whole, as one the cloud does not have, with the times its
+ * values were really changed at.
  */
 function dropBase(
   state: ConfigSyncState,
   key: RecordKey,
   fields: SyncFields | undefined,
   context: SyncFormatContext,
+  base: BaseEntry | undefined = state.base[key],
 ) {
-  const base = state.base[key]
   delete state.base[key]
   delete state.unlandable[key]
   const known = kindOf(context, key)
@@ -473,6 +518,28 @@ function dropBase(
     ) {
       pendingOf(state, key).fields[field] = changedAt
     }
+  }
+}
+
+/**
+ * A deletion that has just come, while the record has changes of the user's
+ * the cloud has not seen: the user changed what they had, not knowing of it.
+ * The base goes, so the record goes whole without one and merges into what
+ * it held, as a device that had not heard of the deletion would push it: what
+ * the user left as it was keeps the times of the base it had, and loses to a
+ * later change made elsewhere before the deletion. (A record the user makes
+ * again after its deletion landed here keeps the marker as its base instead.)
+ */
+function dropDeletionUnderChanges(
+  state: ConfigSyncState,
+  key: RecordKey,
+  previous: BaseEntry | undefined,
+  fields: SyncFields | undefined,
+  context: SyncFormatContext,
+) {
+  const entry = state.base[key]
+  if (isTombstone(entry) && !dequal(entry, previous) && hasChanges(state.pending[key])) {
+    dropBase(state, key, fields, context, previous)
   }
 }
 
@@ -572,22 +639,23 @@ export function applyPushResponse(
           // again until the record changes.
           state.parked[key] = { reason: rejection.reason, at: now }
       }
-      continue
+    } else if (pending) {
+      for (const [field, time] of Object.entries(change.fieldTimes)) {
+        // Confirmed: the cloud took it, or kept a later change from elsewhere.
+        // A change made here since the push was built stays.
+        if (pending.fields[field] === time) delete pending.fields[field]
+      }
+      if (change.deletedAt !== undefined && pending.deletedAt === change.deletedAt) {
+        delete pending.deletedAt
+      }
+      if (change.restoredAt !== undefined && pending.restoredAt === change.restoredAt) {
+        delete pending.restoredAt
+      }
+      tidyPending(state, key)
     }
-
-    if (!pending) continue
-    for (const [field, time] of Object.entries(change.fieldTimes)) {
-      // Confirmed: the cloud took it, or kept a later change from elsewhere.
-      // A change made here since the push was built stays.
-      if (pending.fields[field] === time) delete pending.fields[field]
-    }
-    if (change.deletedAt !== undefined && pending.deletedAt === change.deletedAt) {
-      delete pending.deletedAt
-    }
-    if (change.restoredAt !== undefined && pending.restoredAt === change.restoredAt) {
-      delete pending.restoredAt
-    }
-    tidyPending(state, key)
+    // A record patched here can come back deleted, when nothing in the patch
+    // was later than what it held.
+    dropDeletionUnderChanges(state, key, previousBase, local.get(key), context)
   }
 
   state.datasetId = response.datasetId
@@ -641,7 +709,12 @@ export function applyPull(
     // Looked at again when it lands.
     if (!dequal(base[key], state.base[key])) delete state.unlandable[key]
   }
+  const previous = state.base
   state.base = base
+  const local = readLocal(context, config)
+  for (const key of Object.keys(base)) {
+    dropDeletionUnderChanges(state, key, previous[key], local.get(key), context)
+  }
   state.datasetId = response.datasetId
   state.knownRev = response.rev
   return "changed"
@@ -657,7 +730,9 @@ export function applyPull(
  * in the next push, and the cloud decides). A record the cloud has that the
  * config does not is added, unless the user deleted it here. A record the
  * cloud deleted is deleted, unless the user changed it here: then it stays,
- * its base goes, and the next push brings it back in the cloud.
+ * and the next push brings it back in the cloud (merged into what it held
+ * when the deletion came on top of the changes, which dropped its base; made
+ * from the push alone when the user made it again after the deletion landed).
  *
  * Landing again lands nothing new, so a landing cut short is simply landed
  * again. A record this build cannot store is left as it was and locked.
@@ -692,10 +767,7 @@ export function landRecords(
         }
         continue
       }
-      if (hasChanges(pending)) {
-        delete state.base[key]
-        continue
-      }
+      if (hasChanges(pending)) continue
       if (!recordKind.canRemove(id)) {
         const defaults = fixedRecordFields(recordKind, id, {}, current)
         if (!dequal(defaults, current)) write(recordKind, id, defaults)

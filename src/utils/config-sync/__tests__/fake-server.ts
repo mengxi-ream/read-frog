@@ -9,6 +9,7 @@ import type {
 } from "@read-frog/api-contract"
 import type { ConfigSyncTransport } from "../engine"
 import {
+  CONFIG_SYNC_MAX_FIELDS,
   CONFIG_SYNC_MAX_RECORDS,
   CONFIG_SYNC_RECORD_MAX_BYTES,
   configSyncJsonBytes,
@@ -210,40 +211,69 @@ export class FakeConfigSyncServer {
           reject(change.kind, change.id, "locked")
           continue
         }
-        if (existing.deletedAt && existing.purged && change.baseRev !== undefined) {
+        if (
+          existing.deletedAt &&
+          existing.purged &&
+          change.baseRev !== undefined &&
+          change.baseRev !== existing.rev
+        ) {
           reject(change.kind, change.id, "gone")
           continue
         }
       }
 
-      const record: StoredRecord = existing
-        ? structuredClone(existing)
-        : { kind: change.kind, id: change.id, data: {}, fieldTimes: {}, minFormat: 1, rev: nextRev }
-      let recordChanged = !existing
-      if (record.deletedAt) {
-        // Brought back, then merged.
-        delete record.deletedAt
-        delete record.purged
-        recordChanged = true
-      }
+      // A device that took the deletion, and whose user made the record
+      // again, names the marker's rev: the record is made from the patch
+      // alone. A field the deleted record held that the patch leaves out goes
+      // back to no value, and keeps the time it had.
+      const remade = !!existing?.deletedAt && change.baseRev === existing.rev
+      const record: StoredRecord =
+        existing && !remade
+          ? structuredClone(existing)
+          : {
+              kind: change.kind,
+              id: change.id,
+              data: {},
+              fieldTimes: { ...existing?.fieldTimes },
+              minFormat: 1,
+              rev: nextRev,
+            }
+      let taken = false
       for (const [field, fieldChange] of Object.entries(change.fields)) {
         const editedAt = Math.min(Date.parse(fieldChange.editedAt), now)
         const current = record.fieldTimes[field]
-        if (current !== undefined && !(editedAt > Date.parse(current))) continue
-        record.fieldTimes[field] = new Date(editedAt).toISOString()
+        if (remade) {
+          // Taken whatever its time; a later time the deleted record had stays.
+          const time = current === undefined ? editedAt : Math.max(editedAt, Date.parse(current))
+          record.fieldTimes[field] = new Date(time).toISOString()
+        } else {
+          // The later change wins; of two at one time, the one that came first.
+          if (current !== undefined && !(editedAt > Date.parse(current))) continue
+          record.fieldTimes[field] = new Date(editedAt).toISOString()
+        }
         if ("unset" in fieldChange) {
           delete record.data[field]
         } else {
           record.data[field] = structuredClone(fieldChange.value)
           record.minFormat = Math.max(record.minFormat, fieldChange.minFormat ?? 1)
         }
-        recordChanged = true
+        taken = true
       }
-      if (configSyncJsonBytes(record.data) > CONFIG_SYNC_RECORD_MAX_BYTES) {
+      if (record.deletedAt) {
+        // From a device that had not taken the deletion: merged into what the
+        // record held, and back only when something in the patch was later.
+        if (!taken) continue
+        delete record.deletedAt
+        delete record.purged
+      }
+      if (
+        configSyncJsonBytes(record.data) > CONFIG_SYNC_RECORD_MAX_BYTES ||
+        Object.keys(record.fieldTimes).length > CONFIG_SYNC_MAX_FIELDS
+      ) {
         reject(change.kind, change.id, "too_large")
         continue
       }
-      if (!recordChanged) continue
+      if (existing && !taken) continue
       record.rev = nextRev
       this.records.set(key, record)
       changed = true
