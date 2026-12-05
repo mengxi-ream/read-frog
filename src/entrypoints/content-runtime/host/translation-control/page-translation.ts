@@ -161,6 +161,18 @@ function parentElementAcrossShadow(element: Element): Element | null {
   return element.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
 }
 
+/** `container.contains(element)`, counting the shadow trees under `container`. */
+function containsAcrossShadow(container: Element, element: Element): boolean {
+  for (
+    let current: Element | null = element;
+    current;
+    current = parentElementAcrossShadow(current)
+  ) {
+    if (current === container) return true
+  }
+  return false
+}
+
 /**
  * Whether `element` is box-less because it, or an ancestor below its nearest
  * rendered one, is `display: none`: a closed menu a site rule opened to the
@@ -1030,7 +1042,7 @@ export class PageTranslationManager implements IPageTranslationManager {
       // keep it if either:
       //  • no paragraph ancestor at all, or
       //  • the ancestor is *not* inside container
-      return !ancestor || !container.contains(ancestor)
+      return !ancestor || !containsAcrossShadow(container, ancestor)
     })
     topLevelParagraphs.forEach((el) => this.observeParagraphUnit(el, walkId, config, 0))
   }
@@ -1076,7 +1088,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         const ancestor = paragraph.parentElement?.closest("[data-read-frog-paragraph]")
         // Keep only paragraphs whose nearest paragraph ancestor is the giant
         // itself (or that have none inside it, e.g. across shadow roots).
-        return !ancestor || ancestor === element || !element.contains(ancestor)
+        return !ancestor || ancestor === element || !containsAcrossShadow(element, ancestor)
       },
     )
     if (innerTopLevelParagraphs.length === 0) {
@@ -1361,9 +1373,14 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Start observing mutations for a container and all its shadow roots
+   * Start observing mutations for a container and all its shadow roots.
+   *
+   * A shadow tree is observed from its ShadowRoot, not from its top-level
+   * children: components swap those children when they finish loading
+   * (Bilibili's comment list replaces its spinner, #2663), and an observer on
+   * the old children never sees the new ones.
    */
-  private observeMutations(container: HTMLElement, config?: Config): void {
+  private observeMutations(container: HTMLElement | ShadowRoot, config?: Config): void {
     // Dynamic pages re-add the same subtrees repeatedly; without dedup every
     // re-added shadow host gained a duplicate subtree observer (#1831).
     if (!this.observedMutationRoots.has(container)) {
@@ -1382,7 +1399,13 @@ export class PageTranslationManager implements IPageTranslationManager {
 
       this.mutationObservers.push(mutationObserver)
     }
-    this.observeIsolatedDescendantsMutations(container, config)
+    if (container instanceof ShadowRoot) {
+      for (const child of container.children) {
+        if (isHTMLElement(child)) this.observeIsolatedDescendantsMutations(child, config)
+      }
+    } else {
+      this.observeIsolatedDescendantsMutations(container, config)
+    }
   }
 
   private static readonly SELF_NODE_CLASSES = [
@@ -1487,7 +1510,7 @@ export class PageTranslationManager implements IPageTranslationManager {
    * once a later batch observes the reveal.
    */
   private async resolveShadowObservationGate(
-    observationRoot: HTMLElement,
+    observationRoot: HTMLElement | ShadowRoot,
     hostRecords: MutationRecord[],
     staleTranslatedSources: Set<HTMLElement>,
     sessionVersion: number,
@@ -1500,9 +1523,6 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
     if (shadowWalkRoots.length === 0) return {}
 
-    // The observed top-level shadow child and its light-DOM ancestors can
-    // also be blocked, independently of the enclosing shadow hosts.
-    shadowWalkRoots.push(observationRoot)
     const config = await getLocalConfig()
     if (!config) {
       log.error("Global config is not initialized")
@@ -1542,7 +1562,7 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   private async handleMutationRecords(
     records: MutationRecord[],
-    observationRoot: HTMLElement,
+    observationRoot: HTMLElement | ShadowRoot,
   ): Promise<void> {
     const sessionVersion = this.translationSessionVersion
     const hostRecords: MutationRecord[] = []
@@ -1819,15 +1839,13 @@ export class PageTranslationManager implements IPageTranslationManager {
       }
 
       if (current.shadowRoot) {
-        for (const child of current.shadowRoot.children) {
-          if (isHTMLElement(child)) {
-            this.observeMutations(child, config)
-            // Only the current-source shortcut needs a separate isolated walk.
-            // The walker already crosses nested shadow roots, so recursive
-            // observer registration above must not scan those subtrees again.
-            if (config && options.scanIsolatedTrees && walkable) {
-              void this.observeTopLevelParagraphs(child, config)
-            }
+        this.observeMutations(current.shadowRoot, config)
+        // Only the current-source shortcut needs a separate isolated walk.
+        // The walker already crosses nested shadow roots, so recursive
+        // observer registration above must not scan those subtrees again.
+        if (config && options.scanIsolatedTrees && walkable) {
+          for (const child of current.shadowRoot.children) {
+            if (isHTMLElement(child)) void this.observeTopLevelParagraphs(child, config)
           }
         }
       }
