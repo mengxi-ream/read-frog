@@ -3411,7 +3411,7 @@
   },
   {
     "id": "xiaohongshu.com",
-    "matches": "www.xiaohongshu.com",
+    "matches": ["www.xiaohongshu.com", "www.rednote.com"],
     "injectedCss": "a.title { -webkit-line-clamp:3; }",
     "excludeSelectors.add": [
       ".author-wrapper",
