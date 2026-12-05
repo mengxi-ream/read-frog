@@ -612,6 +612,58 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
       }
     })
 
+    for (const { name, build } of [
+      {
+        name: "a text node the site rewrites in place",
+        build: (ticker: HTMLElement) => {
+          ticker.textContent = "Bitcoin's 24-hour change is +$1.23 today"
+          const text = ticker.firstChild as Text
+          return (value: string) => {
+            text.nodeValue = `Bitcoin's 24-hour change is ${value} today`
+          }
+        },
+      },
+      {
+        // React renders `…change is {change} today` as three text nodes side by side.
+        name: "a text node of its own beside the words",
+        build: (ticker: HTMLElement) => {
+          const change = document.createTextNode("+$1.23")
+          ticker.append("Bitcoin's 24-hour change is ", change, " today")
+          return (value: string) => {
+            change.data = value
+          }
+        },
+      },
+    ]) {
+      it(`writes a flipped sign that stands apart from its number into the translation, in ${name}`, async () => {
+        mockTranslateTextForPage.mockImplementation(async (source: string) =>
+          source
+            .replace("Bitcoin's 24-hour change is ", "比特币24小时涨跌为")
+            .replace(" today", "（今日）"),
+        )
+        document.body.innerHTML = `<p id="ticker"></p>`
+        const ticker = document.getElementById("ticker")!
+        const setChange = build(ticker)
+        const manager = await startTranslated(() =>
+          expect(ticker.textContent).toBe("比特币24小时涨跌为+$1.23（今日）"),
+        )
+        try {
+          await changeUpToTheCap(setChange, ["+$1.31", "+$1.07", "+$2.10", "+$1.99"])
+
+          // The cap takes the sign for part of the number, so the write-back has to as well:
+          // the figure is in text the swap wrote. The hyphen of 24-hour is no sign.
+          for (const value of ["-$0.87", "+$0.10", "-$0.20"]) {
+            setChange(value)
+            await settle()
+            expect(ticker.textContent).toBe(`比特币24小时涨跌为${value}（今日）`)
+          }
+          expect(mockTranslateTextForPage).toHaveBeenCalledTimes(5)
+        } finally {
+          manager.stop()
+        }
+      })
+    }
+
     it("sends nothing more for a price that grew a digit, though the pass for it was lost", async () => {
       mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at <span id="price">97,123.45</span> dollars</p>`

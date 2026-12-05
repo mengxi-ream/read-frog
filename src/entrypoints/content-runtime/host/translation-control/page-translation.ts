@@ -166,13 +166,20 @@ interface RetranslatedText {
 
 /** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
 const NUMBER_CHARACTERS = /[\p{Nd}+\-\u2212]/gu
-/** A number as a page writes it, such as -5, 97,123.45 or 12:05:33. */
-const NUMBER = /[+\-\u2212]?\p{Nd}+(?:[.,:]\p{Nd}+)*/gu
+/**
+ * A number as a page writes it, such as -5, 97,123.45 or 12:05:33, and the sign of a number
+ * that stands apart from its digits, with a currency mark or a space between, as in
+ * +$1.23. The cap takes that sign for part of the number (NUMBER_CHARACTERS), so a flip of
+ * it has to pair off as the digits do, or the new figure can't be written into the
+ * translation (`restoreRewrittenSwaps`). The cap takes every other sign for one too, the
+ * hyphen of 24-hour included, but those are left out here: a sign that flips would then
+ * pair with them as well, and nothing could be written.
+ */
+const NUMBER = /[+\-\u2212]?\p{Nd}+(?:[.,:]\p{Nd}+)*|[+\-\u2212](?=[\s\p{Sc}]*\p{Nd})/gu
 /**
  * NUMBER_CHARACTERS in a row, of any length, with the marks that join them. Two texts that
  * `changedOnlyInNumbers` takes for the same have these in the same places, so they read the
- * same without them (`wordsOf`). A sign that stands apart from its digits, as in +$1.23,
- * is one, though it is no NUMBER.
+ * same without them (`wordsOf`). Every sign is in one, a hyphen between words too.
  */
 const NUMBER_RUN = new RegExp(
   `${NUMBER_CHARACTERS.source}+(?:[.,:]${NUMBER_CHARACTERS.source}+)*`,
@@ -242,9 +249,10 @@ function isInSwappedUnit(node: Node, source: HTMLElement): boolean {
  * the observer reports that one, the paragraph's swap may have its text, taken in at the
  * number cap (`adoptReplacedSwapNodes`) or by a pass that landed first. Translating it then
  * would undo that swap, since a run's translation starts by putting back every swap it
- * touches, and translate at most this element: a price alone is no prose, so nothing is
- * sent at all. The paragraph would stay in the source language, with nothing to mark it
- * stale.
+ * touches, and translate at most this element. A bare number is not sent at all
+ * (`isNumericContent`); a price with a currency mark, a percentage or a clock is, by
+ * itself, each time the site re-creates it. Either way the paragraph would stay in the
+ * source language, with nothing to mark it stale.
  */
 function isCoveredByEnclosingSwap(unit: HTMLElement): boolean {
   let texts: Text[] | undefined
