@@ -8,8 +8,9 @@
  * records built by hand. What the reader then sees also depends on how the
  * REAL planner spreads a translation over the site's text nodes, and on which
  * nodes a framework rewrites or replaces. So this file runs the real traversal,
- * walker and translationOnly swap. Only the provider call, decoration and
- * messaging are mocked.
+ * walker and translationOnly swap. Mocked: the provider call, the config and
+ * page context it reads, the small-paragraph and target-language filters,
+ * decoration and messaging.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -90,18 +91,21 @@ function settle(): Promise<void> {
 }
 
 /** German writes 97,123.45 as 97.123,45, so the site's number is never in it as written. */
-function toGerman(html: string): string {
-  return html
-    .replace("Bitcoin trades at ", "Bitcoin wird bei ")
-    .replace(" dollars", " Dollar gehandelt")
-    .replace("Ethereum is steady", "Ethereum ist stabil")
-    .replace(/\d[\d.,]*\d/, (number) =>
-      number.replace(/[.,]/g, (mark) => (mark === "," ? "." : ",")),
-    )
+function toGermanNumber(number: string): string {
+  return number.replace(/[.,]/g, (mark) => (mark === "," ? "." : ","))
 }
 
-function toChinesePrice(text: string): string {
-  return `比特币交易价格为${text.match(/\d[\d.,]*\d/)![0]}美元`
+function toGerman(html: string): string {
+  return html
+    .replace("Intro paragraph text here.", "Einleitungsabsatz steht hier.")
+    .replace("Bitcoin trades at ", "Bitcoin wird bei ")
+    .replace(" dollars", " Dollar gehandelt")
+    .replace(/\d[\d.,]*\d/, toGermanNumber)
+}
+
+/** Chinese keeps the number as the site wrote it, and the element around it if it has one. */
+function toChinese(html: string): string {
+  return html.replace("Bitcoin trades at ", "比特币交易价格为").replace(" dollars", "美元")
 }
 
 const PRICES_TO_THE_CAP = ["97,201.10", "96,850.42", "97,004.77", "98,000.00"]
@@ -150,7 +154,7 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
 
   describe("past the number cap", () => {
     it("writes the new number into the translation when the site rewrites its text node in place", async () => {
-      mockTranslateTextForPage.mockImplementation(async (text: string) => toChinesePrice(text))
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`
       const ticker = document.getElementById("ticker")!
       const text = ticker.firstChild as Text
@@ -232,8 +236,39 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
       }
     })
 
+    it("keeps the paragraph before a blank line when the one after it can't take the new number", async () => {
+      mockTranslateTextForPage.mockImplementation(async (html: string) => toGerman(html))
+      // React renders {intro}{"\n\n"}Bitcoin trades at {price} dollars as text nodes side by
+      // side, and pre-wrap makes the blank line a paragraph break: two units, one swap each,
+      // with no element between their text nodes.
+      document.body.innerHTML = `<div id="box" style="white-space: pre-wrap"></div>`
+      const box = document.getElementById("box")!
+      const price = document.createTextNode("97,123.45")
+      box.append("Intro paragraph text here.", "\n\n", "Bitcoin trades at ", price, " dollars")
+      const shows = (second: string) => () =>
+        expect(box.textContent).toBe(`Einleitungsabsatz steht hier.\n\n${second}`)
+      const manager = await startTranslated(shows("Bitcoin wird bei 97.123,45 Dollar gehandelt"))
+      try {
+        for (const value of PRICES_TO_THE_CAP) {
+          price.data = value
+          await vi.waitFor(shows(`Bitcoin wird bei ${toGermanNumber(value)} Dollar gehandelt`))
+          await settle()
+        }
+        const sent = mockTranslateTextForPage.mock.calls.length
+
+        for (const value of PRICES_PAST_THE_CAP) {
+          price.data = value
+          await settle()
+          shows(`Bitcoin trades at ${value} dollars`)()
+        }
+        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(sent)
+      } finally {
+        manager.stop()
+      }
+    })
+
     it("puts the translation into the text node the site sets with textContent, with the new number", async () => {
-      mockTranslateTextForPage.mockImplementation(async (text: string) => toChinesePrice(text))
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`
       const ticker = document.getElementById("ticker")!
       const manager = await startTranslated(() =>
@@ -269,9 +304,7 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
     })
 
     it("puts the translation into a paragraph the site rewrites whole with innerHTML", async () => {
-      mockTranslateTextForPage.mockImplementation(async (html: string) =>
-        html.replace("Bitcoin trades at ", "比特币交易价格为").replace(" dollars", "美元"),
-      )
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at <b>97,123.45</b> dollars</p>`
       const ticker = document.getElementById("ticker")!
       const manager = await startTranslated(() =>
@@ -297,7 +330,7 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
     })
 
     it("puts the translation back when a timer sets the same text again", async () => {
-      mockTranslateTextForPage.mockImplementation(async (text: string) => toChinesePrice(text))
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`
       const ticker = document.getElementById("ticker")!
       const manager = await startTranslated(() =>
@@ -322,7 +355,7 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
     })
 
     it("puts the new number into the translation when the site replaces the blanked number node", async () => {
-      mockTranslateTextForPage.mockImplementation(async (text: string) => toChinesePrice(text))
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       // React renders `Bitcoin trades at {price} dollars` as three adjacent text nodes; the
       // swap puts the translation in the first and blanks the other two.
       document.body.innerHTML = `<p id="ticker"></p>`
@@ -357,52 +390,90 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
   })
 
   describe("while Built-in AI refuses", () => {
+    /** Signed out: the hold starts, and no upgrade prompt opens. */
     function refuse(): void {
       reportPageTranslationRequestFailed(Object.assign(new Error("x"), { code: "UNAUTHORIZED" }))
     }
 
-    it("keeps the text around a price it can't write in, and the run the site didn't touch", async () => {
-      mockTranslateTextForPage.mockImplementation(async (html: string) => toGerman(html))
-      document.body.innerHTML = `<div id="board">Bitcoin trades at <span id="price">97,123.45</span> dollars<p>…</p>Ethereum is steady</div>`
-      const board = document.getElementById("board")!
-      const price = document.getElementById("price")!.firstChild as Text
-      const manager = await startTranslated(() =>
-        expect(board.textContent).toBe(
-          "Bitcoin wird bei 97.123,45 Dollar gehandelt…Ethereum ist stabil",
-        ),
-      )
-      try {
-        const sent = mockTranslateTextForPage.mock.calls.length
-        refuse()
-        for (const value of PRICES_PAST_THE_CAP) {
-          price.data = value
-          await settle()
-          expect(board.textContent).toBe(
-            `Bitcoin wird bei ${value} Dollar gehandelt…Ethereum ist stabil`,
-          )
-        }
-        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(sent)
-      } finally {
-        manager.stop()
-      }
-    })
+    for (const { name, html, change } of [
+      {
+        name: "the site rewrites the price in its own element",
+        html: `<p id="ticker">Bitcoin trades at <span id="price">97,123.45</span> dollars</p>`,
+        change: (ticker: HTMLElement, value: string) => {
+          ;(ticker.querySelector("#price")!.firstChild as Text).data = value
+        },
+      },
+      {
+        name: "the site sets the paragraph's text with textContent",
+        html: `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`,
+        change: (ticker: HTMLElement, value: string) => {
+          ticker.textContent = `Bitcoin trades at ${value} dollars`
+        },
+      },
+    ]) {
+      it(`shows the site's text when ${name}, and sends the paragraph once the reader is back`, async () => {
+        // The translation shows the price as the site wrote it, so past the number cap the
+        // new price would be written into it. A refusal takes it down all the same.
+        mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
+        document.body.innerHTML = html
+        const ticker = document.getElementById("ticker")!
+        const visibilityState = vi.spyOn(document, "visibilityState", "get")
+        const manager = await startTranslated(() =>
+          expect(ticker.textContent).toBe("比特币交易价格为97,123.45美元"),
+        )
+        try {
+          refuse()
+          for (const value of PRICES_PAST_THE_CAP) {
+            change(ticker, value)
+            await settle()
+            expect(ticker.textContent).toBe(`Bitcoin trades at ${value} dollars`)
+          }
+          expect(mockTranslateTextForPage).toHaveBeenCalledOnce()
 
-    it("puts the translation into the text node the site sets with textContent, with the new number", async () => {
-      mockTranslateTextForPage.mockImplementation(async (text: string) => toChinesePrice(text))
+          for (const state of ["hidden", "visible"] as const) {
+            visibilityState.mockReturnValue(state)
+            document.dispatchEvent(new Event("visibilitychange"))
+          }
+          await vi.waitFor(() => expect(ticker.textContent).toBe("比特币交易价格为96,001.02美元"))
+          await settle()
+          expect(mockTranslateTextForPage).toHaveBeenCalledTimes(2)
+        } finally {
+          visibilityState.mockRestore()
+          manager.stop()
+        }
+      })
+    }
+
+    it("puts a capped translation back without a request once the reader is back", async () => {
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`
       const ticker = document.getElementById("ticker")!
+      const text = ticker.firstChild as Text
+      const visibilityState = vi.spyOn(document, "visibilityState", "get")
       const manager = await startTranslated(() =>
         expect(ticker.textContent).toBe("比特币交易价格为97,123.45美元"),
       )
       try {
-        refuse()
-        for (const value of PRICES_PAST_THE_CAP) {
-          ticker.textContent = `Bitcoin trades at ${value} dollars`
-          await settle()
-          expect(ticker.textContent).toBe(`比特币交易价格为${value}美元`)
+        const rerender = (value: string) => {
+          text.nodeValue = `Bitcoin trades at ${value} dollars`
         }
-        expect(mockTranslateTextForPage).toHaveBeenCalledOnce()
+        await changeUpToTheCap(rerender, PRICES_TO_THE_CAP)
+
+        refuse()
+        rerender("97,555.55")
+        await settle()
+        expect(ticker.textContent).toBe("Bitcoin trades at 97,555.55 dollars")
+
+        // The swap is still there to take the new number, as it does past the cap.
+        for (const state of ["hidden", "visible"] as const) {
+          visibilityState.mockReturnValue(state)
+          document.dispatchEvent(new Event("visibilitychange"))
+        }
+        await vi.waitFor(() => expect(ticker.textContent).toBe("比特币交易价格为97,555.55美元"))
+        await settle()
+        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(5)
       } finally {
+        visibilityState.mockRestore()
         manager.stop()
       }
     })

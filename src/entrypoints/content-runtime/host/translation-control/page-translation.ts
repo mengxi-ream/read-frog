@@ -50,7 +50,6 @@ import {
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
   collectSourceTextBeforeSwaps,
-  collectSwappedSourceText,
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
@@ -58,6 +57,7 @@ import {
   getBilingualTranslationStateForWrapper,
   getTranslationOnlyAnchorState,
   getVirtualParagraphGroupForSource,
+  holdsSwappedText,
   markExtensionDrivenCharacterData,
   refreshTranslationOnlySwapRecordExpectedText,
   showsFinishedTranslation,
@@ -838,8 +838,10 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Log in and Upgrade both open the website in another tab, and nothing tells this one
    * when the reader is done there: coming back is the cue to send what the refusal held, as
-   * subtitles do. Every held source goes at once; still refused, each shows the inline
-   * error, and the first refusal holds later changes again.
+   * subtitles do. Every held source is tried at once; still refused, each shows the inline
+   * error, and the first refusal holds later changes again. One past the number cap keeps
+   * to the cap: its translation goes back without a request if it can, and otherwise it
+   * waits for its retry (UNSHOWN_NUMBER_ONLY_RETRY_MS).
    */
   private async sendSourcesHeldByRefusal(sessionVersion: number): Promise<void> {
     if (!this.builtInAiRefused) return
@@ -862,54 +864,24 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   /**
    * Keeps a source that changed while Built-in AI refuses, to send when the reader comes
-   * back. A translation comes down meanwhile once the words under it change: a list or a
-   * table that reuses its rows would otherwise show one row's translation under another's
-   * text. In translationOnly, swapped nodes the site didn't rewrite go back to their
-   * originals, as before a retranslation, also when it replaced one we wrote. One whose
-   * numbers alone changed keeps its translation if it can go back as at the number cap
-   * (`restoreWipedTranslation`); in translationOnly, the stretch of text the site wrote into
-   * otherwise reads as the site wrote it (`takeDownRewrittenGaps`).
+   * back, and takes its translation down meanwhile: a list or a table that reuses its rows
+   * would otherwise show one row's translation under another's text. Any change does it, a
+   * live number included: one rule, at the cost of the translation a ticker could have
+   * kept. In translationOnly, the swapped nodes that still hold our text go back to their
+   * originals, as before a retranslation's request.
    */
   private holdForRefusal(source: HTMLElement): void {
     for (const held of this.sourcesHeldByRefusal) {
       if (!held.isConnected) this.sourcesHeldByRefusal.delete(held)
     }
     this.sourcesHeldByRefusal.add(source)
-    const text = collectSourceTextBeforeSwaps(source)
-    const wordsChangedSince = (translated: string) =>
-      text !== translated && !changedOnlyInNumbers(translated, text)
-    let takenDown = false
-    const state = getBilingualTranslationStateForSource(source)
-    if (state?.wrapper && wordsChangedSince(state.sourceTextContent)) {
-      removeTranslatedWrapperWithRestore(state.wrapper)
-      takenDown = true
-    }
+    const wrapper = getBilingualTranslationStateForSource(source)?.wrapper
+    if (wrapper) removeTranslatedWrapperWithRestore(wrapper)
     const group = getVirtualParagraphGroupForSource(source)
-    if (group && wordsChangedSince(group.sourceTextContent)) {
-      disposeVirtualParagraphGroup(group)
-      takenDown = true
+    if (group) disposeVirtualParagraphGroup(group)
+    if (getTranslationOnlyAnchorState(source)) {
+      restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
     }
-    const anchor = getTranslationOnlyAnchorState(source)
-    if (anchor) {
-      this.adoptReplacedSwapNodes(source)
-      if (
-        // A replaced node we wrote takes its original out of the text both readings walk.
-        // One we left as it was, such as a re-mounted price or icon, takes nothing of ours
-        // with it.
-        anchor.swaps.some((record) =>
-          record.items.some(
-            (item) => !item.node.isConnected && item.translatedValue !== item.originalValue,
-          ),
-        ) ||
-        wordsChangedSince(collectSwappedSourceText(source))
-      ) {
-        restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
-        takenDown = true
-      }
-    }
-    // The nodes just put back to their originals read as ones the site set to the text we
-    // translated, which the restore would swap again.
-    if (!takenDown) this.restoreWipedTranslation(source, text)
   }
 
   setTitleTranslationEnabled(enabled: boolean): void {
@@ -2023,8 +1995,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * React and Vue rewrite a string child on every update, with textContent or nodeValue,
    * which takes out our bilingual wrapper or our swapped translation with the old text;
    * carryTranslationsAcrossRewrite can't bring a wrapper back once the numbers differ. At
-   * the number cap, and while Built-in AI refuses, the finished translation goes back
-   * instead of a request. A wrapper goes back once per new source text: a site that strips
+   * the number cap the finished translation goes back instead of a request. A wrapper goes
+   * back once per new source text: a site that strips
    * foreign nodes whenever they appear would otherwise fight this forever, where a
    * framework's rewrite always brings new text, and carry already moves a wrapper across a
    * rewrite of the same text. A swap for the same text again counts against the
@@ -2045,37 +2017,37 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * A translationOnly swap puts the translation of a gap (`collectGapTextNodes`) whole into
    * the gap's first text node and blanks the others, so a value the site writes into one of
-   * them reads as part of our old sentence. The gap's other nodes go back to their
-   * originals, and it reads as the site wrote it. Gaps the site didn't write into, such as
-   * the text around a price in an element of its own, keep their translation.
+   * them reads as part of our old sentence. The same swap's other nodes in that gap go back
+   * to their originals, and it reads as the site wrote it. Everything else keeps its
+   * translation: a gap the site didn't write into, such as the text around a price in an
+   * element of its own, and another swap whose text nodes stand beside this one's, such as
+   * the paragraph before a blank line.
    */
   private takeDownRewrittenGaps(source: HTMLElement): void {
-    const swapped = new Map<Node, [TranslationOnlySwapItem, TranslationOnlySwapRecord]>()
     for (const record of getTranslationOnlyAnchorState(source)?.swaps ?? []) {
-      for (const item of record.items) swapped.set(item.node, [item, record])
-    }
-    const showsOurs = (item: TranslationOnlySwapItem) =>
-      item.node.data.trim() === item.translatedValue.trim()
-    const restored = new Set<TranslationOnlySwapRecord>()
-    for (const [item] of swapped.values()) {
-      if (
-        !item.node.isConnected ||
-        item.translatedValue === item.originalValue ||
-        showsOurs(item)
-      ) {
-        continue
-      }
-      for (const node of collectGapTextNodes(item.node)) {
-        const [neighbor, record] = swapped.get(node) ?? []
-        if (!neighbor || !record || !showsOurs(neighbor) || node.data === neighbor.originalValue) {
+      const swapped = new Map<Node, TranslationOnlySwapItem>(
+        record.items.map((item) => [item.node, item]),
+      )
+      let restored = false
+      for (const item of record.items) {
+        if (
+          !item.node.isConnected ||
+          item.translatedValue === item.originalValue ||
+          holdsSwappedText(item)
+        ) {
           continue
         }
-        markExtensionDrivenCharacterData(node, neighbor.originalValue)
-        node.data = neighbor.originalValue
-        restored.add(record)
+        for (const node of collectGapTextNodes(item.node)) {
+          const neighbor = swapped.get(node)
+          if (!neighbor || !holdsSwappedText(neighbor) || node.data === neighbor.originalValue)
+            continue
+          markExtensionDrivenCharacterData(node, neighbor.originalValue)
+          node.data = neighbor.originalValue
+          restored = true
+        }
       }
+      if (restored) refreshTranslationOnlySwapRecordExpectedText(record)
     }
-    restored.forEach(refreshTranslationOnlySwapRecordExpectedText)
   }
 
   /**
@@ -2120,8 +2092,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * Where a swap's run is now. Its own top-level nodes say, while they are all in place.
    * Once the site replaced one, the source's children are the only lead, and only when this
-   * swap is the one it holds. They can be more than the run, a block child for one: then
-   * the caller's pairing fails, and nothing is taken.
+   * swap is the one it holds. They can be more than the run, a block child with text for
+   * one: then the caller's pairing fails, and nothing is taken.
    */
   private findRunNodes(
     record: TranslationOnlySwapRecord,
@@ -2187,10 +2159,8 @@ export class PageTranslationManager implements IPageTranslationManager {
       return false
     }
     const items = swapped.filter((item) => item.node.isConnected)
-    const showsOurs = (item: TranslationOnlySwapItem) =>
-      item.node.data.trim() === item.translatedValue.trim()
     const rewritten = items.filter(
-      (item) => !showsOurs(item) && item.translatedValue !== item.originalValue,
+      (item) => !holdsSwappedText(item) && item.translatedValue !== item.originalValue,
     )
     const pairs = new Map<string, string>()
     if (
@@ -2202,7 +2172,7 @@ export class PageTranslationManager implements IPageTranslationManager {
             pairNumbers(item.originalValue, item.node.data, pairs)
           : // A number that stays as it was elsewhere conflicts with one that changed, so the
             // translation's copy of it is never taken for the changed one.
-            !showsOurs(item) || pairNumbers(item.originalValue, item.originalValue, pairs),
+            !holdsSwappedText(item) || pairNumbers(item.originalValue, item.originalValue, pairs),
       ) ||
       rewritten.some((item) => replaceNumbers(item.originalValue, pairs) !== item.node.data)
     ) {
@@ -2210,7 +2180,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
     const replaced = new Map<string, number>()
     const updates = items
-      .filter((item) => showsOurs(item) || rewritten.includes(item))
+      .filter((item) => holdsSwappedText(item) || rewritten.includes(item))
       .map((item) => ({ item, translation: replaceNumbers(item.translatedValue, pairs, replaced) }))
     if (
       [...pairs].some(([old, next]) => old !== next && replaced.get(old) !== 1) ||
@@ -2272,8 +2242,8 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   /**
    * A source this manager holds back: left at the number cap after its last pass was
-   * dropped, or held while Built-in AI refuses, perhaps after its translation came down.
-   * With no translation of it registered, nothing in translation-state knows it, so the
+   * dropped, or held while Built-in AI refuses, its translation taken down. With no
+   * translation of it registered, nothing in translation-state knows it, so the
    * mutation handler asks here, both to mark it stale and to keep additions inside it from
    * being walked as units of their own (#2185).
    */

@@ -61,9 +61,10 @@ function isGapBoundary(node: Node): node is HTMLElement {
 }
 
 /**
- * The text nodes of `node`'s gap, as partitionLevel cuts it: `node` and its text siblings
- * up to the nearest element on each side. alignGap gives one gap one translation, whole in
- * its first node with the others blanked.
+ * `node` and its text siblings up to the nearest element on each side: the nodes
+ * partitionLevel puts in one gap, where they belong to one run. alignGap gives a run's gap
+ * one translation, whole in its first node with the others blanked. The siblings can also
+ * belong to another run, cut off at a blank line, so a caller keeps to its own run's nodes.
  */
 export function collectGapTextNodes(node: Text): Text[] {
   const gap: Text[] = [node]
