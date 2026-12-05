@@ -1480,6 +1480,8 @@ options:
       title: Səs
       selectPlaceholder: Səs seçin
       noVoicesFound: Səs tapılmadı
+      readFrog:
+        title: Read Frog səsindən istifadə et
       language:
         title: Dil üçün səs
         description: Əvvəl dili, sonra onu səsləndirəcək səsi seçin. Sıfırlama Read Frog genişlənməsinin həmin dil üçün seçdiyi səsi bərpa edir.
@@ -1815,6 +1817,9 @@ speak:
   failedToGenerateSpeech: Nitq yaratmaq mümkün olmadı
   failedToPlaySound: Səsi səsləndirmək mümkün olmadı
   playbackBlocked: Safari səsi yalnız səhifəyə klik etdikdən dərhal sonra səsləndirir. Yenidən cəhd edin.
+  useReadFrogVoice: Read Frog səsinə keç
+  readFrogVoiceDailyLimit: Read Frog səsi üçün bugünkü limitə çatdınız. Sonra yenidən cəhd edin və ya Mətnin səsləndirilməsi ayarlarında onu söndürün.
+  readFrogVoiceUnavailable: Read Frog səsi hazırda əlçatan deyil. Yenidən cəhd edin və ya Mətnin səsləndirilməsi ayarlarında onu söndürün.
   noTextSelected: Mətn seçilməyib
   openaiNotConfigured: OpenAI provayderi tənzimlənməyib və ya aktiv deyil
   openaiApiKeyNotConfigured: OpenAI API açarı təyin edilməyib

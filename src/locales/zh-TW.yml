@@ -1485,6 +1485,8 @@ options:
       title: 語音
       selectPlaceholder: 請選擇一個語音
       noVoicesFound: 找不到語音
+      readFrog:
+        title: 使用 Read Frog 語音
       language:
         title: 語言語音
         description: 先選擇一種語言，再挑選朗讀它時使用的語音。重設會換回陪讀蛙為該語言選定的語音。
@@ -1820,6 +1822,9 @@ speak:
   failedToGenerateSpeech: 語音產生失敗
   failedToPlaySound: 無法播放聲音
   playbackBlocked: Safari 只在點擊頁面後的片刻內允許播放聲音，請再試一次。
+  useReadFrogVoice: 改用 Read Frog 語音
+  readFrogVoiceDailyLimit: Read Frog 語音今天的朗讀次數已用完。請稍後再試，或在「文字轉語音」設定中關閉它。
+  readFrogVoiceUnavailable: Read Frog 語音暫時無法使用。請重試，或在「文字轉語音」設定中關閉它。
   noTextSelected: 未選取文字
   openaiNotConfigured: 尚未設定或啟用 OpenAI 提供者
   openaiApiKeyNotConfigured: 尚未設定 OpenAI API 金鑰

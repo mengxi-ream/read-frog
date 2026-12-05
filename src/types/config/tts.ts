@@ -3272,6 +3272,11 @@ export const ttsConfigSchema = z.object({
   rate: ttsRateSchema,
   pitch: ttsPitchSchema,
   volume: ttsVolumeSchema,
+  // Read aloud with Read Frog's own speech service instead of Edge TTS. Takes
+  // effect only for a Pro or Ultra account; any other reads with Edge TTS.
+  // `.default()` lets a config stored before v139 parse in UI contexts that
+  // load ahead of the background migration.
+  useReadFrogVoice: z.boolean().default(false),
 })
 
 export type TTSConfig = z.infer<typeof ttsConfigSchema>

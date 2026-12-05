@@ -1475,6 +1475,8 @@ options:
       title: ボイス
       selectPlaceholder: ボイスを選択
       noVoicesFound: ボイスが見つかりません
+      readFrog:
+        title: Read Frog の音声を使う
       language:
         title: 言語別ボイス
         description: 言語を選び、その言語を読み上げるボイスを指定します。リセットすると Read Frog がその言語に選ぶボイスに戻ります。
@@ -1810,6 +1812,9 @@ speak:
   failedToGenerateSpeech: 音声生成に失敗しました
   failedToPlaySound: 音声を再生できませんでした
   playbackBlocked: Safari では、ページをクリックした直後しか音声を再生できません。もう一度お試しください。
+  useReadFrogVoice: Read Frog の音声に切り替える
+  readFrogVoiceDailyLimit: Read Frog の音声は本日の上限に達しました。しばらくしてからもう一度試すか、「テキスト読み上げ」の設定でオフにしてください。
+  readFrogVoiceUnavailable: Read Frog の音声は現在利用できません。もう一度試すか、「テキスト読み上げ」の設定でオフにしてください。
   noTextSelected: テキストが選択されていません
   openaiNotConfigured: OpenAIプロバイダーが設定されていないか有効になっていません
   openaiApiKeyNotConfigured: OpenAI APIキーが設定されていません

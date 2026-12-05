@@ -677,6 +677,12 @@ export const SEARCH_ITEMS: SearchItem[] = [
 
   // Text to Speech page
   {
+    sectionId: "tts-read-frog-voice",
+    route: "/tts",
+    titleKey: "options.tts.voice.readFrog.title",
+    pageKey: "options.tts.title",
+  },
+  {
     sectionId: "language-voice",
     route: "/tts",
     titleKey: "options.tts.voice.language.title",
