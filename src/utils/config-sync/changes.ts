@@ -413,13 +413,20 @@ export function preparePushChanges(
         : Object.keys(pending.fields)
     const changes: Record<string, ConfigSyncFieldChange> = {}
     const fieldTimes: Record<string, number> = {}
+    // A value marked for a format above this build's own is a mistake in the
+    // marking, which would fail the whole push.
+    let markedPastFormat = false
     for (const name of names) {
       // A field that goes with the whole record brought back takes its time
       // now, by the same rules, and keeps it: sent again, it is the same change.
       if (pending.fields[name] === undefined) noteChange(state, key, name, pending.restoredAt!)
       const time = pending.fields[name]!
       if (Object.hasOwn(values, name)) {
-        changes[name] = { value: values[name]!, editedAt: toIso(time) }
+        const value = values[name]!
+        // A value older formats would misread says which format reads it.
+        const minFormat = recordKind.minFormatOf?.(name, value) ?? 1
+        if (minFormat > context.format) markedPastFormat = true
+        changes[name] = { value, editedAt: toIso(time), ...(minFormat > 1 && { minFormat }) }
       } else if (base || recordKind.isFixed(id)) {
         changes[name] = { unset: true, editedAt: toIso(time) }
       } else {
@@ -431,6 +438,10 @@ export function preparePushChanges(
     }
     tidyPending(state, key)
     if (Object.keys(changes).length === 0) continue
+    if (markedPastFormat) {
+      state.parked[key] = { reason: "invalid", at: now }
+      continue
+    }
 
     if (
       Object.keys(changes).length > CONFIG_SYNC_MAX_FIELDS ||

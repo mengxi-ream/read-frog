@@ -788,7 +788,7 @@ function pushedChanges(device: Device, kind: string, id: string, since = 0) {
                 kind: string
                 id: string
                 baseRev?: number
-                fields?: Record<string, { editedAt: string }>
+                fields?: Record<string, { editedAt: string; minFormat?: number }>
               }>
             }
           ).changes.filter((change) => change.kind === kind && change.id === id)
@@ -1077,5 +1077,137 @@ describe("a parked record and later changes from elsewhere", () => {
     expect(b.state.pending["ai_action/explain"]?.fields.systemPrompt).toBeDefined()
     expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
     expect(b.server().record("ai_action", "explain")!.data.systemPrompt).toBe(SHORT)
+  })
+})
+
+describe("fields whose value needs a newer format", () => {
+  const AUDIO_LAYOUT = "{{ fields.word }} {% audio fields.word %}"
+  const OLD_LAYOUT = "{{ fields.word }}"
+  /** Marks an AI action's layout that uses the `{% audio %}` tag as needing format 2. */
+  const markAudio = (kinds: SyncFormatContext["kinds"]) =>
+    kinds.map((kind) =>
+      kind.kind === "ai_action"
+        ? {
+            ...kind,
+            minFormatOf: (field: string, value: unknown) =>
+              field === "layout" && typeof value === "string" && value.includes("{% audio") ? 2 : 1,
+          }
+        : kind,
+    )
+  /** A build of format 2, whose layouts may use a tag older builds render wrong. */
+  const FORMAT_2: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    format: 2,
+    kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds),
+  }
+
+  async function setUp() {
+    const newer = new Device("Newer", cloud, { context: FORMAT_2 })
+    const older = new Device("Older", cloud)
+    await withAction(newer, "x", "Explain")
+    await settle(newer, older)
+    return { newer, older }
+  }
+
+  function setLayout(device: Device, layout: string) {
+    return device.edit((config) => {
+      findAction(config, "x")!.layout = layout
+    })
+  }
+
+  function markedFields(change: ReturnType<typeof pushedChanges>[number]) {
+    return Object.entries(change.fields ?? {})
+      .filter(([, field]) => field.minFormat !== undefined)
+      .map(([name, field]) => `${name}:${field.minFormat}`)
+  }
+
+  it("marks a value only a newer format reads, and an older device locks the record", async () => {
+    const { newer, older } = await setUp()
+    const since = newer.server().requests.length
+    await setLayout(newer, AUDIO_LAYOUT)
+    await withAction(newer, "plain", "Plain")
+    await newer.sync()
+
+    expect(markedFields(pushedChanges(newer, "ai_action", "x", since).at(-1)!)).toEqual([
+      "layout:2",
+    ])
+    expect(markedFields(pushedChanges(newer, "ai_action", "plain", since).at(-1)!)).toEqual([])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    expect(findAction(older.config, "x")!.layout).not.toBe(AUDIO_LAYOUT)
+    expect(findAction(older.config, "plain")).toBeDefined()
+    const olderSince = older.server().requests.length
+    await older.edit((config) => {
+      findAction(config, "x")!.name = "Edited on the older device"
+    })
+    await older.sync()
+    expect(pushedKeys(older, olderSince)).toEqual([])
+  })
+
+  it("unlocks the record once the field is put back to a value older devices read", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+
+    const since = newer.server().requests.length
+    await setLayout(newer, OLD_LAYOUT)
+    await newer.sync()
+    expect(markedFields(pushedChanges(newer, "ai_action", "x", since).at(-1)!)).toEqual([])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(1)
+
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(false)
+    expect(findAction(older.config, "x")!.layout).toBe(OLD_LAYOUT)
+  })
+
+  it("keeps the record locked when another of its fields changes", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    await newer.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on the newer device"
+    })
+    await newer.sync()
+
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    expect(findAction(older.config, "x")!.name).toBe("Explain")
+  })
+
+  it("marks the value again when the record goes whole", async () => {
+    const { newer } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    newer.server().resetDataset()
+
+    const since = newer.server().requests.length
+    await newer.sync()
+    const change = pushedChanges(newer, "ai_action", "x", since).at(-1)!
+    expect(change.baseRev).toBeUndefined()
+    expect(markedFields(change)).toEqual(["layout:2"])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+  })
+
+  it("parks a record whose value is marked past this build's own format", async () => {
+    // A build of format 1 whose code marks a value 2 by mistake.
+    const device = new Device("D", cloud, {
+      context: { ...DEFAULT_FORMAT_CONTEXT, kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds) },
+    })
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("x", "Explain", { layout: AUDIO_LAYOUT }),
+        customAction("fine", "Fine"),
+      )
+    })
+
+    expect((await device.sync()).status).toBe("synced")
+    expect(device.state.parked["ai_action/x"]?.reason).toBe("invalid")
+    expect(device.server().record("ai_action", "x")).toBeUndefined()
+    expect(device.server().record("ai_action", "fine")).toBeDefined()
   })
 })

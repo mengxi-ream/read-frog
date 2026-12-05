@@ -28,6 +28,8 @@ interface StoredRecord {
   data: Record<string, unknown>
   fieldTimes: Record<string, string>
   minFormat: number
+  /** The format each field's value needs, where a push said it needs more than 1. */
+  fieldMinFormats?: Record<string, number>
   rev: number
   deletedAt?: string
   /** A deleted record whose data passed the retention and was cleared. */
@@ -236,8 +238,10 @@ export class FakeConfigSyncServer {
               data: {},
               fieldTimes: { ...existing?.fieldTimes },
               minFormat: 1,
+              fieldMinFormats: {},
               rev: nextRev,
             }
+      const marks = { ...record.fieldMinFormats }
       let taken = false
       for (const [field, fieldChange] of Object.entries(change.fields)) {
         const editedAt = Math.min(Date.parse(fieldChange.editedAt), now)
@@ -251,14 +255,23 @@ export class FakeConfigSyncServer {
           if (current !== undefined && !(editedAt > Date.parse(current))) continue
           record.fieldTimes[field] = new Date(editedAt).toISOString()
         }
+        // The format a value needs goes by field: a value that says nothing,
+        // or no value, takes the field's mark away.
         if ("unset" in fieldChange) {
           delete record.data[field]
+          delete marks[field]
         } else {
           record.data[field] = structuredClone(fieldChange.value)
-          record.minFormat = Math.max(record.minFormat, fieldChange.minFormat ?? 1)
+          if ((fieldChange.minFormat ?? 1) > 1) {
+            marks[field] = fieldChange.minFormat!
+          } else {
+            delete marks[field]
+          }
         }
         taken = true
       }
+      record.fieldMinFormats = marks
+      if (taken) record.minFormat = Math.max(1, ...Object.values(marks))
       if (record.deletedAt) {
         // From a device that had not taken the deletion: merged into what the
         // record held, and back only when something in the patch was later.

@@ -57,6 +57,18 @@ goes up.
 - Does it decide from API keys, or anything else only this device has?
   Then it should not be a migration.
 - A new kind of value that older builds would misread (not just a new field,
-  which older builds keep as it is) needs `CONFIG_SYNC_FORMAT` raised in
-  `src/utils/config-sync/constants.ts`, so older builds lock those records
-  ("Available after update") instead of misreading them.
+  which older builds keep as it is) needs two things together:
+  `CONFIG_SYNC_FORMAT` raised in `src/utils/config-sync/constants.ts`, and
+  the record kind's `minFormatOf` (`RecordKind` in
+  `src/utils/config-sync/format.ts`) returning the new format for such a
+  value. A push then marks the field with `minFormat`, and older builds lock
+  the record ("Available after update") instead of misreading it. Raising the
+  constant alone changes nothing for older builds: they land the value as
+  before, and misread it.
+  - The mark goes by field, from the value at each push. A field put back to
+    a value older builds read goes without it, and the record unlocks for
+    them by itself.
+  - For example, a new Liquid tag `{% audio %}` in an AI action's `layout`
+    passes an older build's check (any string does) but renders wrong there.
+    Raise `CONFIG_SYNC_FORMAT` to 2, and have the AI action kind's
+    `minFormatOf` return 2 for a `layout` that uses the tag.

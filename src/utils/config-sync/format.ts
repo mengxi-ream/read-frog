@@ -68,6 +68,15 @@ export interface RecordKind {
   /** The fields this build knows in a record holding `fields`. Any other field is left alone. */
   knownFields: (fields: SyncFields) => readonly string[]
   /**
+   * The lowest sync format that reads this value of the field right, for a
+   * value an older format would misread (left out, or 1: any format reads
+   * it). It goes with the value as its `minFormat`, so older builds lock the
+   * record instead of misreading it (see `CONFIG_SYNC_FORMAT`). Worked out
+   * from the value at every push, so a record pushed whole carries it too,
+   * and a field put back to a value older builds read unlocks the record.
+   */
+  minFormatOf?: (field: string, value: SyncJson) => number
+  /**
    * A record every device starts with: a built-in action, a default provider.
    * Only what the user changed from the defaults is synced, and it lands on
    * this build's defaults.
