@@ -186,6 +186,30 @@ describe("useTextToSpeech and the Read Frog voice", () => {
     expect(sendMessageMock).toHaveBeenCalledWith("ttsPlaybackStop", { requestId: started[0] })
   })
 
+  // The popover closed with Escape or its X before the toast was pressed.
+  it("turns the voice on without reading again once the owner is gone", async () => {
+    sendMessageMock.mockImplementation(async (type, data) => {
+      if (type !== "ttsSynthesize") return { ok: true }
+      return data.useReadFrogVoice
+        ? { ok: true, audioBase64: "AAA", contentType: "audio/mpeg" }
+        : { ...EDGE_FAILURE, canSwitchToReadFrogVoice: true }
+    })
+    const { result, unmount } = renderHook(() => useTextToSpeech(), { wrapper })
+    await act(async () => {
+      await result.current.play("Hello", ttsConfig).catch(() => {})
+    })
+    const action = addToastMock.mock.calls[0]![0].actionProps!
+
+    unmount()
+    act(() => action.onClick())
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(ttsWrites).toEqual([{ useReadFrogVoice: true }])
+    expect(synthesizeCalls()).toHaveLength(1)
+  })
+
   it("lets a run its owner started play on after it unmounts, as before", async () => {
     const started: string[] = []
     sendMessageMock.mockImplementation(async (type, data) => {

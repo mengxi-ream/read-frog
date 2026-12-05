@@ -228,6 +228,7 @@ export function useTextToSpeech(
   const shouldStopRef = useRef(false)
   const activeRequestIdRef = useRef<string | null>(null)
   const replayRequestIdRef = useRef<string | null>(null)
+  const ownerMountedRef = useRef(false)
 
   const stop = () => {
     shouldStopRef.current = true
@@ -243,19 +244,22 @@ export function useTextToSpeech(
     setTotalChunks(0)
   }
 
-  // A replay ends with the component that owns the hook: nobody pressed for it
-  // there, so once that component is gone nothing on screen could stop it. A
-  // run its owner started plays on, as before.
-  useEffect(
-    () => () => {
+  // A replay plays only while the component that owns the hook is there:
+  // nobody pressed for it there, so once that component is gone nothing on
+  // screen could stop it. The toast can outlive it (a popover closed with
+  // Escape), so a press after that starts no replay, and one already playing
+  // stops. A run its owner started plays on, as before.
+  useEffect(() => {
+    ownerMountedRef.current = true
+    return () => {
+      ownerMountedRef.current = false
       const requestId = activeRequestIdRef.current
       if (requestId === null || requestId !== replayRequestIdRef.current) return
       shouldStopRef.current = true
       activeRequestIdRef.current = null
       stopPlayback({ requestId })
-    },
-    [],
-  )
+    }
+  }, [])
 
   const playMutation = useMutation<void, Error, PlayAudioParams>({
     meta: {
@@ -301,6 +305,10 @@ export function useTextToSpeech(
           title: getTTSErrorTitle(error),
           id: TTS_ERROR_TOAST_ID,
           description: getTTSFriendlyErrorDescription(error),
+          // Set even when there is no button: Base UI merges a toast added
+          // under an id still on screen into it, and an earlier error's
+          // "Use Read Frog voice" would stay on this one.
+          actionProps: undefined,
           ...(error instanceof TTSSynthesizeError &&
             error.canSwitchToReadFrogVoice && {
               actionProps: {
@@ -308,7 +316,7 @@ export function useTextToSpeech(
                 onClick: () => {
                   toastManager.close(TTS_ERROR_TOAST_ID)
                   void setTTSConfig({ useReadFrogVoice: true })
-                  if (variables.readAgainOnSwitch === false) return
+                  if (variables.readAgainOnSwitch === false || !ownerMountedRef.current) return
                   // Read the same text again in the voice just turned on.
                   documentPlayback?.prepare()
                   playMutation
