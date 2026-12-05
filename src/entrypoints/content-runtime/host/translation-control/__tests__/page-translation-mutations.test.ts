@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { GIANT_SPLIT_STRANDED_TEXT_MAX_UNITS } from "@/utils/constants/translate"
 import {
   collectSourceTextExcludingWrappers,
@@ -129,6 +130,23 @@ vi.mock("@/utils/host/translate/webpage-context", () => ({
 vi.mock("@/utils/message", () => ({
   sendMessage: mockSendMessage,
 }))
+
+// So a session can start on Built-in AI without its status.
+vi.mock("@/utils/providers/provider-ref", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/providers/provider-ref")>()),
+  checkProviderAvailability: vi.fn<(...args: any[]) => any>(async (provider: unknown) => ({
+    available: true,
+    providerRef: { kind: "local", config: provider },
+  })),
+}))
+
+/** A refusal holds changed paragraphs only while the page is on Built-in AI. */
+function onBuiltInAi(config: typeof DEFAULT_CONFIG = DEFAULT_CONFIG): typeof DEFAULT_CONFIG {
+  return {
+    ...config,
+    pageTranslation: { ...config.pageTranslation, providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID },
+  }
+}
 
 const intersectionObservers: MockIntersectionObserver[] = []
 
@@ -2809,10 +2827,12 @@ describe("pageTranslationManager mutation re-walk", () => {
           await Promise.resolve()
         }
       }
-      mockGetLocalConfig.mockResolvedValue({
-        ...DEFAULT_CONFIG,
-        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
-      })
+      mockGetLocalConfig.mockResolvedValue(
+        onBuiltInAi({
+          ...DEFAULT_CONFIG,
+          pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, mode: "translationOnly" },
+        }),
+      )
       document.body.innerHTML = `<p id="anchor"></p>`
       const anchor = document.getElementById("anchor") as HTMLElement
       const { runNodes, textNodes, translations, change } = build(anchor)
@@ -3673,6 +3693,7 @@ describe("pageTranslationManager mutation re-walk", () => {
       await flushWithFakeTimers()
       return wrapper
     }
+    mockGetLocalConfig.mockResolvedValue(onBuiltInAi())
     const manager = new PageTranslationManager()
 
     try {
@@ -3730,6 +3751,7 @@ describe("pageTranslationManager mutation re-walk", () => {
   it("takes down a virtual group's translations once it changes while Built-in AI refuses", async () => {
     document.body.innerHTML = `<div id="post"><span>First paragraph</span><span>Second paragraph</span></div>`
 
+    mockGetLocalConfig.mockResolvedValue(onBuiltInAi())
     const manager = new PageTranslationManager()
     await manager.start()
     await flushDomUpdates()
@@ -3782,6 +3804,7 @@ describe("pageTranslationManager mutation re-walk", () => {
   it("does not walk an addition inside a paragraph a refusal holds as its own unit (#2185)", async () => {
     document.body.innerHTML = `<p id="row">Alice: hello</p>`
 
+    mockGetLocalConfig.mockResolvedValue(onBuiltInAi())
     const manager = new PageTranslationManager()
     await manager.start()
     await flushDomUpdates()
@@ -3836,7 +3859,7 @@ describe("pageTranslationManager mutation re-walk", () => {
       expect(mockTranslateNodesBilingualMode).toHaveBeenCalledExactlyOnceWith(
         [row],
         "walk-id",
-        DEFAULT_CONFIG,
+        onBuiltInAi(),
       )
     } finally {
       visibilityState.mockRestore()

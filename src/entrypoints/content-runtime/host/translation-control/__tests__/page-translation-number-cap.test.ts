@@ -10,10 +10,15 @@
  * nodes a framework rewrites or replaces. So this file runs the real traversal,
  * walker and translationOnly swap. Mocked: the provider call, the config and
  * page context it reads, the small-paragraph and target-language filters,
- * decoration and messaging.
+ * decoration and messaging, and Built-in AI's availability check, so a session
+ * can start on it.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  getBuiltInAiProviderId,
+} from "@/utils/constants/provider-ids"
 import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import { reportPageTranslationRequestFailed } from "@/utils/host/translate/translation-session"
 import { PageTranslationManager } from "../page-translation"
@@ -55,35 +60,48 @@ vi.mock("@/utils/host/translate/webpage-context", () => ({
   getOrCreateWebPageContext: mockGetOrCreateWebPageContext,
 }))
 vi.mock("@/utils/message", () => ({ sendMessage: mockSendMessage }))
+vi.mock("@/utils/providers/provider-ref", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/providers/provider-ref")>()),
+  checkProviderAvailability: vi.fn<(...args: any[]) => any>(async (provider: unknown) => ({
+    available: true,
+    providerRef: { kind: "local", config: provider },
+  })),
+}))
 
-const observedTargets = new Set<Element>()
-const intersectionObservers: MockIntersectionObserver[] = []
+/** How long the observer mock takes to report an element; a swap lands within a frame. */
+let reportDelayMs = 0
 
+/**
+ * Reports every element as in view, a moment after it is observed. A browser reports an
+ * element within a frame of observing it, and that goes for one the site adds later too: a
+ * mock that waits to be told would leave every such element unreported.
+ */
 class MockIntersectionObserver {
-  constructor(readonly callback: IntersectionObserverCallback) {
-    intersectionObservers.push(this)
-  }
+  private readonly targets = new Set<Element>()
+  private reporting = false
+
+  constructor(private readonly callback: IntersectionObserverCallback) {}
 
   observe(target: Element): void {
-    observedTargets.add(target)
+    this.targets.add(target)
+    if (this.reporting) return
+    this.reporting = true
+    setTimeout(() => {
+      this.reporting = false
+      const entries = [...this.targets].map(
+        (observed) => ({ isIntersecting: true, target: observed }) as IntersectionObserverEntry,
+      )
+      if (entries.length > 0) this.callback(entries, this as unknown as IntersectionObserver)
+    }, reportDelayMs)
   }
 
   unobserve(target: Element): void {
-    observedTargets.delete(target)
+    this.targets.delete(target)
   }
 
   disconnect(): void {
-    observedTargets.clear()
+    this.targets.clear()
   }
-}
-
-/** Brings every observed unit into view at once. */
-function intersectAll(): void {
-  const observer = intersectionObservers.at(-1)!
-  const entries = [...observedTargets].map(
-    (target) => ({ isIntersecting: true, target }) as IntersectionObserverEntry,
-  )
-  observer.callback(entries, observer as unknown as IntersectionObserver)
 }
 
 /** Long enough for a mutation to reach the provider, had the manager sent it. */
@@ -120,7 +138,6 @@ const PRICES_PAST_THE_CAP = ["97,555.55", "96,001.02"]
 async function startTranslated(shown: () => void): Promise<PageTranslationManager> {
   const manager = new PageTranslationManager()
   await manager.start()
-  intersectAll()
   await vi.waitFor(shown)
   return manager
 }
@@ -143,8 +160,7 @@ async function changeUpToTheCap(change: (value: string) => void, values: string[
 describe("number-only changes in translationOnly (real pipeline)", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    observedTargets.clear()
-    intersectionObservers.length = 0
+    reportDelayMs = 0
     document.body.innerHTML = ""
     vi.stubGlobal("IntersectionObserver", MockIntersectionObserver)
 
@@ -335,6 +351,43 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
       }
     })
 
+    for (const { order, delayMs } of [
+      { order: "before the paragraph's pass lands", delayMs: 0 },
+      // A translation from the cache lands in the same frame.
+      { order: "after the paragraph's pass has landed", delayMs: 40 },
+    ]) {
+      it(`keeps the translation when the site puts a new element in place of the price, reported ${order}`, async () => {
+        mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
+        document.body.innerHTML = `<p id="ticker">Bitcoin trades at <span>97,123.45</span> dollars</p>`
+        const ticker = document.getElementById("ticker")!
+        const manager = await startTranslated(() =>
+          expect(ticker.textContent).toBe("比特币交易价格为97,123.45美元"),
+        )
+        try {
+          // React re-mounts <span key={price}>, often to restart a flash animation. The new
+          // span is observed as a unit of its own, and by the time it is reported the
+          // paragraph's swap can have its text: from that pass, or taken in at the cap.
+          reportDelayMs = delayMs
+          const remount = (value: string) => {
+            const next = document.createElement("span")
+            next.textContent = value
+            ticker.querySelector("span")!.replaceWith(next)
+          }
+          await changeUpToTheCap(remount, PRICES_TO_THE_CAP)
+          expect(ticker.textContent).toBe("比特币交易价格为98,000.00美元")
+
+          for (const value of PRICES_PAST_THE_CAP) {
+            remount(value)
+            await settle()
+            expect(ticker.textContent).toBe(`比特币交易价格为${value}美元`)
+          }
+          expect(mockTranslateTextForPage).toHaveBeenCalledTimes(5)
+        } finally {
+          manager.stop()
+        }
+      })
+    }
+
     it("puts the translation back when a timer sets the same text again", async () => {
       mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
       document.body.innerHTML = `<p id="ticker">Bitcoin trades at 97,123.45 dollars</p>`
@@ -504,9 +557,8 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
         const word = document.createElement("em")
         word.textContent = " today"
         priceElement.append(word)
-        await vi.waitFor(() => expect(mockTranslateTextForPage).toHaveBeenCalledTimes(6))
-        intersectAll()
         await vi.waitFor(() => expect(word.textContent).toBe(" 今日"))
+        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(7)
         answer()
         await settle()
 
@@ -701,6 +753,19 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
   })
 
   describe("while Built-in AI refuses", () => {
+    const builtInAiConfig = {
+      ...DEFAULT_CONFIG,
+      pageTranslation: {
+        ...DEFAULT_CONFIG.pageTranslation,
+        mode: "translationOnly",
+        providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      },
+    }
+
+    beforeEach(() => {
+      mockGetLocalConfig.mockResolvedValue(builtInAiConfig)
+    })
+
     /** Signed out: the hold starts, and no upgrade prompt opens. */
     function refuse(): void {
       reportPageTranslationRequestFailed(Object.assign(new Error("x"), { code: "UNAUTHORIZED" }))
@@ -789,39 +854,76 @@ describe("number-only changes in translationOnly (real pipeline)", () => {
       }
     })
 
-    it("sends held paragraphs again once the reader has picked another provider", async () => {
-      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
-      document.body.innerHTML = `<p id="first">Bitcoin trades at <span>97,123.45</span> dollars</p><p id="second">Bitcoin trades at <span>1,234.56</span> dollars</p>`
-      const first = document.getElementById("first")!
-      const second = document.getElementById("second")!
-      const price = (paragraph: HTMLElement) => paragraph.querySelector("span")!.firstChild as Text
-      const manager = await startTranslated(() => {
-        expect(first.textContent).toBe("比特币交易价格为97,123.45美元")
-        expect(second.textContent).toBe("比特币交易价格为1,234.56美元")
+    for (const { name, providerId } of [
+      { name: "a machine translator", providerId: GOOGLE_TRANSLATE_PROVIDER_ID },
+      { name: "another Built-in AI model", providerId: getBuiltInAiProviderId("another-model") },
+    ]) {
+      it(`sends held paragraphs again once the reader has picked ${name}`, async () => {
+        mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
+        document.body.innerHTML = `<p id="first">Bitcoin trades at <span>97,123.45</span> dollars</p><p id="second">Bitcoin trades at <span>1,234.56</span> dollars</p>`
+        const first = document.getElementById("first")!
+        const second = document.getElementById("second")!
+        const price = (paragraph: HTMLElement) =>
+          paragraph.querySelector("span")!.firstChild as Text
+        const manager = await startTranslated(() => {
+          expect(first.textContent).toBe("比特币交易价格为97,123.45美元")
+          expect(second.textContent).toBe("比特币交易价格为1,234.56美元")
+        })
+        try {
+          refuse()
+          price(first).data = "97,555.55"
+          await settle()
+          expect(first.textContent).toBe("Bitcoin trades at 97,555.55 dollars")
+          expect(mockTranslateTextForPage).toHaveBeenCalledTimes(2)
+
+          // The popup's provider picker writes the config, and nothing tells the page. The
+          // next paragraph to change finds the other provider, and the held one goes with it.
+          mockGetLocalConfig.mockResolvedValue({
+            ...builtInAiConfig,
+            pageTranslation: { ...builtInAiConfig.pageTranslation, providerId },
+          })
+          price(second).data = "1,300.00"
+          await vi.waitFor(() => {
+            expect(first.textContent).toBe("比特币交易价格为97,555.55美元")
+            expect(second.textContent).toBe("比特币交易价格为1,300.00美元")
+          })
+          expect(mockTranslateTextForPage).toHaveBeenCalledTimes(4)
+        } finally {
+          manager.stop()
+        }
       })
+    }
+
+    it("holds nothing on a machine translator when a Built-in AI request from before the switch is refused", async () => {
+      mockTranslateTextForPage.mockImplementation(async (source: string) => toChinese(source))
+      document.body.innerHTML = `<p id="ticker">Bitcoin trades at <span id="price">97,123.45</span> dollars</p>`
+      const ticker = document.getElementById("ticker")!
+      const price = document.getElementById("price")!.firstChild as Text
+      const manager = await startTranslated(() =>
+        expect(ticker.textContent).toBe("比特币交易价格为97,123.45美元"),
+      )
       try {
         refuse()
-        price(first).data = "97,555.55"
-        await settle()
-        expect(first.textContent).toBe("Bitcoin trades at 97,555.55 dollars")
-        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(2)
-
-        // The popup's provider picker writes the config, and nothing tells the page. The
-        // next paragraph to change finds the other provider, and the held one goes with it.
-        const config = await mockGetLocalConfig()
         mockGetLocalConfig.mockResolvedValue({
-          ...config,
-          pageTranslation: { ...config.pageTranslation, providerId: GOOGLE_TRANSLATE_PROVIDER_ID },
+          ...builtInAiConfig,
+          pageTranslation: {
+            ...builtInAiConfig.pageTranslation,
+            providerId: GOOGLE_TRANSLATE_PROVIDER_ID,
+          },
         })
-        price(second).data = "1,300.00"
-        await vi.waitFor(() => {
-          expect(first.textContent).toBe("比特币交易价格为97,555.55美元")
-          expect(second.textContent).toBe("比特币交易价格为1,300.00美元")
-        })
-        expect(mockTranslateTextForPage).toHaveBeenCalledTimes(4)
+        price.data = "97,555.55"
+        await vi.waitFor(() => expect(mockTranslateTextForPage).toHaveBeenCalledTimes(2))
+        await settle()
 
-        price(first).data = "96,001.02"
-        await vi.waitFor(() => expect(first.textContent).toBe("比特币交易价格为96,001.02美元"))
+        // A request made before the switch is still Built-in AI's, and its refusal comes
+        // now. The queue also hands that refusal to the requests waiting behind it.
+        for (const [index, value] of ["96,001.02", "96,001.03"].entries()) {
+          refuse()
+          price.data = value
+          await vi.waitFor(() => expect(mockTranslateTextForPage).toHaveBeenCalledTimes(3 + index))
+          await settle()
+          expect(ticker.textContent).toBe(`比特币交易价格为${value}美元`)
+        }
       } finally {
         manager.stop()
       }

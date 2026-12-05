@@ -19,6 +19,7 @@ import {
   SPINNER_CLASS,
   TRANSLATION_ERROR_CONTAINER_CLASS,
 } from "@/utils/constants/dom-labels"
+import { isBuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import { MICROSOFT_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   GIANT_PARAGRAPH_MAX_SPLIT_DEPTH,
@@ -230,6 +231,29 @@ function wordsOf(text: string): string {
 function isInSwappedUnit(node: Node, source: HTMLElement): boolean {
   for (let unit = node.parentElement; unit && unit !== source; unit = unit.parentElement) {
     if (getTranslationOnlyAnchorState(unit)) return true
+  }
+  return false
+}
+
+/**
+ * Whether the swap of an element around `unit` has taken all of `unit`'s text. An element
+ * the site adds is walked and observed as a unit of its own, and so is one it puts in place
+ * of another: a keyed re-mount of the price, or innerHTML written with markup. By the time
+ * the observer reports that one, the paragraph's swap may have its text, taken in at the
+ * number cap (`adoptReplacedSwapNodes`) or by a pass that landed first. Translating it then
+ * would undo that swap, since a run's translation starts by putting back every swap it
+ * touches, and translate at most this element: a price alone is no prose, so nothing is
+ * sent at all. The paragraph would stay in the source language, with nothing to mark it
+ * stale.
+ */
+function isCoveredByEnclosingSwap(unit: HTMLElement): boolean {
+  let texts: Text[] | undefined
+  for (let parent = unit.parentElement; parent; parent = parent.parentElement) {
+    const swaps = getTranslationOnlyAnchorState(parent)?.swaps
+    if (!swaps?.length) continue
+    texts ??= collectSourceTextNodes([unit])
+    const taken = new Set<Node>(swaps.flatMap((record) => record.items.map((item) => item.node)))
+    if (texts.length > 0 && texts.every((text) => taken.has(text))) return true
   }
   return false
 }
@@ -519,9 +543,9 @@ export class PageTranslationManager implements IPageTranslationManager {
   private unshownRetryTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
   /**
    * Built-in AI refused a paragraph of this session: the credit ran out or the account is
-   * signed out. Every retranslation would be refused the same way, until the reader comes
-   * back to the tab (`sendSourcesHeldByRefusal`) or picks another provider
-   * (`pageProviderId`).
+   * signed out. Every retranslation on that provider would be refused the same way, until
+   * the reader comes back to the tab (`sendSourcesHeldByRefusal`) or the page is on another
+   * provider (`pageProviderId`, `isRefusedOn`).
    */
   private builtInAiRefused = false
   /** Sources that changed while Built-in AI refused; see `holdForRefusal`. */
@@ -529,8 +553,10 @@ export class PageTranslationManager implements IPageTranslationManager {
   /**
    * The page translation provider as this session last saw it, at its start and at each
    * changed source. Each request reads the provider anew, so the reader can pick another
-   * partway down a page, in the popup for one, and a refusal says nothing about that one:
-   * a changed source that finds another provider ends the hold.
+   * partway down a page, in the popup for one. A refusal is taken for this provider's, and
+   * a changed source that finds another one ends the hold. If the reader moved to a
+   * Built-in AI model that refused before any source changed, the first one to change ends
+   * the hold for nothing, is refused, and starts it again.
    */
   private pageProviderId: string | null = null
   private retranslateRetries = new WeakMap<HTMLElement, DebouncedRetry>()
@@ -930,7 +956,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Every held source is tried at once; still refused, each shows the inline error, and the
    * first refusal holds later changes again. One past the number cap keeps to the cap: its
    * translation goes back if it can, with no request when the source then shows all it
-   * says translated, and otherwise its retry sends it (UNSHOWN_NUMBER_ONLY_RETRY_MS).
+   * says translated, and otherwise it is sent when its retry is due
+   * (UNSHOWN_NUMBER_ONLY_RETRY_MS), which is at once if that time has passed.
    */
   private async endRefusalHold(config: Config, sessionVersion: number): Promise<void> {
     this.builtInAiRefused = false
@@ -939,6 +966,17 @@ export class PageTranslationManager implements IPageTranslationManager {
     await Promise.all(
       held.map((source) => this.retranslateChangedSource(source, config, sessionVersion)),
     )
+  }
+
+  /**
+   * Whether the refusal holds retranslation on `providerId`. Nothing on a refusal says
+   * which provider made it, and one can come after the reader has moved to another: from a
+   * request that was already under way, or passed to the other provider's waiting requests
+   * when the queue fails its backlog (`failCurrentBacklog`). Only Built-in AI refuses this
+   * way, so on any other provider it holds nothing.
+   */
+  private isRefusedOn(providerId: string): boolean {
+    return this.builtInAiRefused && isBuiltInAiProviderId(providerId)
   }
 
   /**
@@ -1526,6 +1564,7 @@ export class PageTranslationManager implements IPageTranslationManager {
       const pacer = createWorkPacer()
       const isWalkCurrent = () => this.walkId === walkId
       for (const unit of units) {
+        if (isCoveredByEnclosingSwap(unit)) continue
         void translateWalkedElement(unit, walkId, currentConfig, false, pacer, isWalkCurrent)
       }
     })()
@@ -1979,14 +2018,15 @@ export class PageTranslationManager implements IPageTranslationManager {
       return
     }
     const providerId = getPageTranslationProviderId(config)
-    const providerChanged = providerId !== this.pageProviderId
+    const sameProvider = providerId === this.pageProviderId
     this.pageProviderId = providerId
     if (this.builtInAiRefused) {
-      if (!providerChanged) {
+      if (sameProvider && this.isRefusedOn(providerId)) {
         this.holdForRefusal(source)
         return
       }
-      // The refusal was the other provider's. This source goes on below.
+      // Not the provider this session took the refusal for, or none that refuses this way:
+      // the hold ends, and this source goes on below.
       this.sourcesHeldByRefusal.delete(source)
       void this.endRefusalHold(config, sessionVersion)
     }
@@ -2049,7 +2089,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           await translateNodesBilingualMode([source], walkId, config)
         }
       } while (
-        !this.builtInAiRefused &&
+        !this.isRefusedOn(providerId) &&
         this.isPageTranslating &&
         this.translationSessionVersion === sessionVersion &&
         this.walkId === walkId &&
@@ -2064,7 +2104,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         source.isConnected &&
         (mutationVersions.get(source) ?? 0) !== handledVersion
       ) {
-        if (this.builtInAiRefused) {
+        if (this.isRefusedOn(providerId)) {
           this.holdForRefusal(source)
         } else {
           // Still dirty after the pass cap — defer the follow-up.

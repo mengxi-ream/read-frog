@@ -96,8 +96,9 @@ export interface TranslationOnlySwapAttributeItem {
 
 export interface TranslationOnlySwapRecord {
   walkId: string
-  // The run's top-level nodes: the ones the swap wrote, or the ones the site has
-  // put in their place since (adoptReplacedSwapNodes). Staleness is judged per record
+  // The run's top-level nodes: those the swap was made over, or, once the site
+  // has replaced one, the anchor's text and element children as
+  // adoptReplacedSwapNodes took them. Staleness is judged per record
   // against exactly these nodes — NEVER against an anchor-wide text aggregate,
   // which would couple the record to unrelated nested content (a descendant
   // anchor registering/unregistering, a sibling run's fallback displacement)
