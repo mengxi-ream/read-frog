@@ -1,6 +1,9 @@
 import type { SyncFormatContext } from "../changes"
+import type { RecordKind, SyncFields } from "../format"
+import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it } from "vitest"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
 import {
@@ -254,6 +257,33 @@ describe("devices that never synced", () => {
     expect(findProvider(b.config, "openai-default")!.apiKey).toBeUndefined()
     expect(findProvider(b.config, "gateway-b")!.apiKey).toBe("sk-gateway")
     expect(findProvider(a.config, "gateway-b")!.apiKey).toBeUndefined()
+  })
+
+  it("keeps what it had in the backups before the first merge takes the cloud's later values", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    b.writeUnnoted(
+      (config) => {
+        findProvider(config, "openai-default")!.name = "OpenAI on B"
+      },
+      { touch: true },
+    )
+    const before = structuredClone(b.config)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.name = "OpenAI on A"
+    })
+    await a.sync()
+
+    await b.sync()
+    expect(findProvider(b.config, "openai-default")!.name).toBe("OpenAI on A")
+    expect(b.backups).toEqual([before])
+
+    // Only the first connection keeps one.
+    await b.edit((config) => {
+      findProvider(config, "openai-default")!.name = "OpenAI, later on B"
+    })
+    await b.sync()
+    expect(b.backups).toHaveLength(1)
   })
 })
 
@@ -650,7 +680,8 @@ describe("deletes from elsewhere", () => {
     for (const id of made) await withAction(a, id)
     await withAction(a, "kept")
     await settle(a, b)
-    expect(b.backups).toHaveLength(0)
+    // One from before B first connected.
+    const backupsBefore = b.backups.length
 
     await a.edit((config) => {
       config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
@@ -663,8 +694,8 @@ describe("deletes from elsewhere", () => {
 
     expect(actionIds(b.config)).toEqual(["kept"])
     expect(findAction(b.config, "kept")!.name).toBe("Kept, renamed")
-    expect(b.backups).toHaveLength(1)
-    expect(actionIds(b.backups[0]!)).toEqual(["kept", ...made])
+    expect(b.backups).toHaveLength(backupsBefore + 1)
+    expect(actionIds(b.backups.at(-1)!)).toEqual(["kept", ...made])
   })
 
   it("follows deletes made one at a time while it was off", async () => {
@@ -733,19 +764,20 @@ describe("deletes from elsewhere", () => {
     await settle(a, b)
     await deleteActions(a, ["x"])
     await a.sync()
+    const backupsBefore = b.backups.length
 
     b.killAtNextLanding = true
     await b.sync()
     // Stopped before the config was written, and after the backup was.
     expect(b.state.landing).toBe(true)
     expect(actionIds(b.config)).toEqual(["x", "y"])
-    expect(b.backups).toHaveLength(1)
+    expect(b.backups).toHaveLength(backupsBefore + 1)
 
     b.restart()
     expect((await b.sync()).status).toBe("synced")
     expect(actionIds(b.config)).toEqual(["y"])
-    expect(b.backups).toHaveLength(1)
-    expect(actionIds(b.backups[0]!)).toEqual(["x", "y"])
+    expect(b.backups).toHaveLength(backupsBefore + 1)
+    expect(actionIds(b.backups.at(-1)!)).toEqual(["x", "y"])
   })
 
   it("keeps no backup when a delete only puts a built-in action back to its defaults", async () => {
@@ -756,6 +788,7 @@ describe("deletes from elsewhere", () => {
     })
     await settle(a, b)
     expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+    const backupsBefore = b.backups.length
 
     // A device of another build deletes the record in the cloud.
     b.server().seed({
@@ -771,7 +804,7 @@ describe("deletes from elsewhere", () => {
     expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(
       defaultConfig().selectionToolbar.builtInActions.dictionary.enabled,
     )
-    expect(b.backups).toHaveLength(0)
+    expect(b.backups).toHaveLength(backupsBefore)
   })
 })
 
@@ -1209,5 +1242,258 @@ describe("fields whose value needs a newer format", () => {
     expect(device.state.parked["ai_action/x"]?.reason).toBe("invalid")
     expect(device.server().record("ai_action", "x")).toBeUndefined()
     expect(device.server().record("ai_action", "fine")).toBeDefined()
+  })
+})
+
+describe("updates", () => {
+  // An AI action's `layout` plays a field a build adds: the build before it
+  // neither reads nor writes it, as a build from before a field would not.
+  const LAYOUT_DEFAULT = "{{ fields.answer }}"
+  const PICKED_ELSEWHERE = "<i>{{ fields.answer }}</i>"
+  const actionKind = DEFAULT_FORMAT_CONTEXT.kinds.find((kind) => kind.kind === "ai_action")!
+
+  function withActionKind(recordKind: RecordKind): SyncFormatContext {
+    return {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+        kind.kind === "ai_action" ? recordKind : kind,
+      ),
+    }
+  }
+
+  function dropLayout(fields: SyncFields): SyncFields {
+    const { layout: _layout, ...rest } = fields
+    return rest
+  }
+
+  /** A build from before the field. */
+  const BEFORE = withActionKind({
+    ...actionKind,
+    read: (config) =>
+      new Map([...actionKind.read(config)].map(([id, fields]) => [id, dropLayout(fields)])),
+    knownFields: (fields) => actionKind.knownFields(fields).filter((field) => field !== "layout"),
+    write: (config, records, context) =>
+      actionKind.write(
+        config,
+        new Map([...records].map(([id, fields]) => [id, fields && dropLayout(fields)])),
+        context,
+      ),
+  })
+
+  function layoutsDefaulted(config: Config, layout: string): Config {
+    const customActions = config.selectionToolbar.customActions.map((action) => ({
+      ...action,
+      layout: action.layout ?? layout,
+    }))
+    return { ...config, selectionToolbar: { ...config.selectionToolbar, customActions } }
+  }
+
+  /**
+   * The build that adds the field. Given a default, its schema gives it to an
+   * action without one: the build reads that there, and landing such a record
+   * writes it. Without, the field is optional and has none.
+   */
+  function adding(schemaDefault?: string): SyncFormatContext {
+    if (schemaDefault === undefined) return DEFAULT_FORMAT_CONTEXT
+    return withActionKind({
+      ...actionKind,
+      read: (config) => actionKind.read(layoutsDefaulted(config, schemaDefault)),
+      missingValue: (id, field, fields) =>
+        field === "layout" ? schemaDefault : actionKind.missingValue?.(id, field, fields),
+      write: (config, records, context) => {
+        const result = actionKind.write(config, records, context)
+        return { ...result, config: layoutsDefaulted(result.config, schemaDefault) }
+      },
+    })
+  }
+
+  /** The update's migration, giving every action the default. Nothing notes it. */
+  function migrateToDefault(device: Device) {
+    device.writeUnnoted((config) => layoutsDefaulted(config, LAYOUT_DEFAULT))
+  }
+
+  async function makeAction(device: Device, id: string, layout?: string) {
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction(id, `Action ${id}`, { layout }))
+    })
+  }
+
+  function pushedFields(device: Device, id: string, since: number): string[] {
+    return pushedChanges(device, "ai_action", id, since).flatMap((change) =>
+      Object.keys(change.fields ?? {}),
+    )
+  }
+
+  it("pushes nothing for the default a migration wrote, and pushes a value the user picks", async () => {
+    const a = new Device("A", cloud, { context: BEFORE })
+    const b = new Device("B", cloud, { context: BEFORE })
+    await makeAction(a, "x")
+    await settle(a, b)
+
+    migrateToDefault(b)
+    b.restart(adding(LAYOUT_DEFAULT))
+    const since = b.server().requests.length
+    await b.sync()
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.server().record("ai_action", "x")!.data).not.toHaveProperty("layout")
+    expect(findAction(b.config, "x")!.layout).toBe(LAYOUT_DEFAULT)
+
+    // A device of the build before changes another field. It lands here, and
+    // the default still goes nowhere, at this sync or a later one.
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    // The server's requests are of every device of the account: B's from here.
+    const fromB = b.server().requests.length
+    await b.sync()
+    await b.sync()
+    expect(findAction(b.config, "x")!.name).toBe("Renamed on A")
+    expect(findAction(b.config, "x")!.layout).toBe(LAYOUT_DEFAULT)
+    expect(pushedKeys(b, fromB)).toEqual([])
+    expect(b.server().record("ai_action", "x")!.data).not.toHaveProperty("layout")
+
+    // A layout the user picks goes as any change does.
+    await b.edit((config) => {
+      findAction(config, "x")!.layout = "<b>{{ fields.answer }}</b>"
+    })
+    await b.sync()
+    expect(pushedKeys(b, fromB)).toEqual(["ai_action/x"])
+    expect(pushedFields(b, "x", fromB)).toEqual(["layout"])
+    expect(b.server().record("ai_action", "x")!.data.layout).toBe("<b>{{ fields.answer }}</b>")
+  })
+
+  for (const variant of [
+    { migration: "writes no value", schemaDefault: undefined },
+    { migration: "writes the default", schemaDefault: LAYOUT_DEFAULT },
+  ]) {
+    it(`takes the cloud's value of the field the build before landed, when the migration ${variant.migration}`, async () => {
+      const newer = new Device("Newer", cloud, { context: adding(variant.schemaDefault) })
+      const b = new Device("B", cloud, { context: BEFORE })
+      await makeAction(newer, "x", PICKED_ELSEWHERE)
+      await settle(newer, b)
+      expect(findAction(b.config, "x")!.layout).toBeUndefined()
+      const record = structuredClone(b.server().record("ai_action", "x")!)
+
+      // B's user changes another setting after the layout was picked, so the
+      // config's last change is later than the cloud's for the layout.
+      await b.edit((config) => {
+        config.selectionToolbar.visible = false
+      })
+      await b.sync()
+
+      if (variant.schemaDefault !== undefined) migrateToDefault(b)
+      b.restart(adding(variant.schemaDefault))
+      const since = b.server().requests.length
+      await b.sync()
+
+      expect(pushedKeys(b, since)).toEqual([])
+      expect(findAction(b.config, "x")!.layout).toBe(PICKED_ELSEWHERE)
+      expect(b.server().record("ai_action", "x")).toEqual(record)
+      expect(b.state.pending).toEqual({})
+    })
+  }
+
+  it("takes the cloud's records of a kind the build before did not sync", async () => {
+    const withoutBuiltIns: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.filter((kind) => kind.kind !== "builtin_action"),
+    }
+    const newer = new Device("Newer", cloud)
+    const b = new Device("B", cloud, { context: withoutBuiltIns })
+    await newer.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+    })
+    await settle(newer, b)
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(true)
+    const record = structuredClone(
+      b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)!,
+    )
+
+    await b.edit((config) => {
+      config.selectionToolbar.visible = false
+    })
+    await b.sync()
+
+    b.restart()
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+    expect(b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)).toEqual(record)
+  })
+
+  it("pushes no unset when a conversion makes a built-in action's value the default", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.providerId = "retired-provider"
+    })
+    await settle(a, b)
+
+    // B updates to a build where that provider became the default one: its
+    // migration moves the action there, and it reads the cloud's id so.
+    const upgraded: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [
+        {
+          kind: "builtin_action",
+          field: "providerId",
+          convert: (value) =>
+            value === "retired-provider" ? DEFAULT_BUILT_IN_AI_PROVIDER_ID : value,
+        },
+      ],
+    }
+    b.writeUnnoted((config) => {
+      config.selectionToolbar.builtInActions.dictionary.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
+    })
+    b.restart(upgraded)
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(
+      b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)!.data.providerId,
+    ).toBe("retired-provider")
+    expect(b.config.selectionToolbar.builtInActions.dictionary.providerId).toBe(
+      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+    )
+  })
+
+  it("still pushes what the user changed in other fields before the update, while nothing noted it", async () => {
+    const newer = new Device("Newer", cloud, { context: adding(LAYOUT_DEFAULT) })
+    const b = new Device("B", cloud, { context: BEFORE })
+    await makeAction(newer, "x", PICKED_ELSEWHERE)
+    await makeAction(b, "y")
+    await settle(newer, b)
+
+    // With Beta off on B, its user renames both.
+    b.writeUnnoted(
+      (config) => {
+        findAction(config, "x")!.name = "X, renamed with Beta off"
+        findAction(config, "y")!.name = "Y, renamed with Beta off"
+      },
+      { touch: true },
+    )
+
+    // B updates, and Beta goes back on: what changed meanwhile is counted.
+    migrateToDefault(b)
+    b.restart(adding(LAYOUT_DEFAULT))
+    const since = b.server().requests.length
+    await b.engine.reconcile()
+    await b.sync()
+
+    expect(pushedKeys(b, since).sort()).toEqual(["ai_action/x", "ai_action/y"])
+    expect(pushedFields(b, "x", since)).toEqual(["name"])
+    expect(pushedFields(b, "y", since)).toEqual(["name"])
+    const x = b.server().record("ai_action", "x")!
+    expect(x.data.name).toBe("X, renamed with Beta off")
+    expect(x.data.layout).toBe(PICKED_ELSEWHERE)
+    expect(findAction(b.config, "x")!.name).toBe("X, renamed with Beta off")
+    expect(findAction(b.config, "x")!.layout).toBe(PICKED_ELSEWHERE)
+    const y = b.server().record("ai_action", "y")!
+    expect(y.data.name).toBe("Y, renamed with Beta off")
+    expect(y.data).not.toHaveProperty("layout")
   })
 })

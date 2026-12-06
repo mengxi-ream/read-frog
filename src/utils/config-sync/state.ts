@@ -99,6 +99,15 @@ export interface ConfigSyncState {
     /** When this device took the settings of another account, until dismissed. */
     accountSwitchedAt: number | null
   }
+  /**
+   * The fields each kind's records had to the build that last counted the
+   * changes (by kind, then by the name of a set of fields: a provider's
+   * type, or ""). A field the build counting now knows and that one did not
+   * may hold, in the base, a value this device could not keep: it lands from
+   * the cloud rather than counting as a change. Empty in a state from before.
+   * Kept through resets: it is of the build, not of the cloud.
+   */
+  knownFields: Record<string, Record<string, string[]>>
 }
 
 export function createConfigSyncState(): ConfigSyncState {
@@ -123,6 +132,7 @@ export function createConfigSyncState(): ConfigSyncState {
     planCheckedAt: null,
     session: null,
     notices: { accountSwitchedAt: null },
+    knownFields: {},
   }
 }
 
@@ -204,6 +214,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     .nullable()
     .catch(null),
   notices: z.object({ accountSwitchedAt: nullableNumber }).catch({ accountSwitchedAt: null }),
+  knownFields: z.record(z.string(), z.record(z.string(), z.array(z.string()))).catch({}),
 })
 
 export function readConfigSyncState(raw: unknown): ConfigSyncState {

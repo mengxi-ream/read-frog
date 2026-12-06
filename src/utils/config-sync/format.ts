@@ -68,6 +68,21 @@ export interface RecordKind {
   /** The fields this build knows in a record holding `fields`. Any other field is left alone. */
   knownFields: (fields: SyncFields) => readonly string[]
   /**
+   * Every set of fields `knownFields` can give, by name, when it depends on
+   * the record (providers: one per provider type). Left out: one set, named
+   * "", of `knownFields({})`.
+   */
+  fieldSets?: () => Readonly<Record<string, readonly string[]>>
+  /** The name of the set (see `fieldSets`) of a record holding `fields`. Left out: "". */
+  fieldSetOf?: (fields: SyncFields) => string
+  /**
+   * For a record the user made: what this build makes of a field the record,
+   * holding `fields`, lacks. That is what landing it would write, a default
+   * the schema gives a missing field, or undefined for no value. Left out:
+   * undefined.
+   */
+  missingValue?: (id: string, field: string, fields: SyncFields) => SyncJson | undefined
+  /**
    * The lowest sync format that reads this value of the field right, for a
    * value an older format would misread (left out, or 1: any format reads
    * it). It goes with the value as its `minFormat`, so older builds lock the
@@ -187,6 +202,13 @@ const aiActionKind: RecordKind = {
       config.selectionToolbar.customActions.map((action) => [action.id, aiActionToSync(action)]),
     ),
   knownFields: () => AI_ACTION_FIELDS,
+  missingValue: (id, field, fields) => {
+    // The account of a connection is added as it lands, and no default of
+    // another field hangs on the connection: it is left out of the check.
+    const { notebaseConnection: _connection, ...rest } = fields
+    const parsed = selectionToolbarCustomActionSchema.safeParse({ ...structuredClone(rest), id })
+    return parsed.success ? toSyncFields(parsed.data, [field])[field] : undefined
+  },
   isFixed: () => false,
   fixedIds: () => [],
   isDefault: () => false,
@@ -383,6 +405,13 @@ const providerKind: RecordKind = {
     new Map(config.providersConfig.map((provider) => [provider.id, providerToSync(provider)])),
   knownFields: (fields) =>
     PROVIDER_FIELDS_BY_TYPE.get(fields.provider as string) ?? PROVIDER_BASE_FIELDS,
+  fieldSets: () => ({ "": PROVIDER_BASE_FIELDS, ...Object.fromEntries(PROVIDER_FIELDS_BY_TYPE) }),
+  fieldSetOf: (fields) =>
+    PROVIDER_FIELDS_BY_TYPE.has(fields.provider as string) ? (fields.provider as string) : "",
+  missingValue: (id, field, fields) => {
+    const parsed = providerConfigItemSchema.safeParse({ ...structuredClone(fields), id })
+    return parsed.success ? toSyncFields(parsed.data, [field])[field] : undefined
+  },
   isFixed: (id) => FIXED_PROVIDERS.has(id),
   fixedIds: () => [...FIXED_PROVIDERS.keys()],
   isDefault: (id, field, value) => {

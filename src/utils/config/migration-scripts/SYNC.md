@@ -24,11 +24,26 @@ goes up.
 
    - Leave out `releasedAt` for a change of form, where the old value means
      the same whenever it was written (a field renamed, a unit changed).
-   - Set `releasedAt` to the release time of the build with the migration
-     when the migration replaces a choice. A value last changed before then
-     was there when the migration ran and is converted; one changed later is
-     the user's own choice, made on a build that knew the new values, and is
-     kept.
+   - Set `releasedAt` when the migration replaces a choice. A value last
+     changed before then was there when the migration ran and is converted;
+     one changed later is the user's own choice, made on a build that knew
+     the new values, and is kept.
+     - Use the time you write the migration (the day its PR is merged is
+       fine). It must be a moment already past, never a planned release
+       date.
+     - Too early costs little: a few values changed on old builds in between
+       stay as they were, unconverted.
+     - Too late overrides values users chose on the new build.
+   - `convert(value, record)` gets the old value and the record as the cloud
+     has it (`{ id, data, fieldTimes }`, every field as written). A
+     conversion may go by the record's id, by a field that never changes once
+     the record is made (a provider's `provider` type), and by the old value.
+     Not by another field that can change: another device can change that
+     field and leave this one alone, and the same value would then read two
+     ways.
+   - A conversion may give a built-in action or a default provider its
+     default value. Nothing special is needed: on both sides, only what
+     differs from the defaults is compared, so it is no change either.
 
 2. **Never touch the fields' change times.** The sync state keeps when each
    synced field was last changed; a migration only rewrites the config. The
@@ -44,6 +59,31 @@ goes up.
    more migrations of that kind. Decide at run time instead, where the
    device's own state belongs.
 
+## Adding a field to a synced record
+
+Give the field a default in the schema, or leave it optional with no
+default. Nothing else is needed: no read conversion, no new sync format.
+Older builds keep a field they do not know as it is.
+
+The sync engine makes sure of two things:
+
+- **The update writes nothing of the field to the cloud.** A record the cloud
+  has without the field reads, on the new build, as the schema's default, the
+  same as what the device has.
+- **A value others set before the update survives it.** A device of a newer
+  build may have set the field already, and the cloud keeps that value; the
+  old build here could not. At the first sync after the update, a field the
+  build before did not know takes the cloud's value instead of counting as a
+  change. (The sync state keeps which fields each kind of record had to the
+  build that last synced.)
+
+**Do not let the migration work out a value for each record from its other
+fields.** On a record the cloud has, the field takes the cloud's value at the
+first sync after the update (the schema's default, when the cloud's record
+has none), and the worked-out value is gone. Devices that sync would end up
+with other values than those that do not. When the value has to depend on
+other fields, work it out at run time, from a field left with no value.
+
 ## Checklist
 
 - Does the migration change anything under `selectionToolbar.customActions`,
@@ -56,6 +96,9 @@ goes up.
     changed").
 - Does it decide from API keys, or anything else only this device has?
   Then it should not be a migration.
+- Does it add a field to a synced record? Give the field a schema default,
+  and do not work out a value for each record (see "Adding a field to a
+  synced record").
 - A new kind of value that older builds would misread (not just a new field,
   which older builds keep as it is) needs two things together:
   `CONFIG_SYNC_FORMAT` raised in `src/utils/config-sync/constants.ts`, and

@@ -271,6 +271,9 @@ export class ConfigSyncEngine {
       }
       if (state.accountId === account.userId) return
       if (state.accountId === null) {
+        // The first merge takes the cloud's later values over what this
+        // device had: what it had stays in the backups.
+        await this.deps.storage.backupConfig(local.config)
         state.accountId = account.userId
         return
       }

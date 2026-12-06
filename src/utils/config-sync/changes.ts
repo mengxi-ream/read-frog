@@ -133,7 +133,12 @@ function noteChange(state: ConfigSyncState, key: RecordKey, field: string, time:
   )
 }
 
-/** What the cloud keeps of a record, as this build reads it: empty with no base. */
+/**
+ * What the cloud keeps of a record, as this build reads it: empty with no
+ * base. Of a fixed record, only what differs from this build's defaults, as on
+ * the device's side: a value a conversion makes the default is no value of the
+ * user's.
+ */
 function baseValues(
   state: ConfigSyncState,
   key: RecordKey,
@@ -142,10 +147,63 @@ function baseValues(
 ): Record<string, SyncJson> {
   const base = state.base[key]
   if (!base || isTombstone(base)) return {}
-  return readRecordData(
-    { kind: parseRecordKey(key).kind, data: base.data, fieldTimes: base.fieldTimes },
+  const { kind, id } = parseRecordKey(key)
+  const data = readRecordData(
+    { kind, id, data: base.data, fieldTimes: base.fieldTimes },
     context.conversions,
     options,
+  )
+  const recordKind = kindOf(context, key)?.recordKind
+  if (!recordKind?.isFixed(id)) return data
+  return Object.fromEntries(
+    Object.entries(data).filter(([field, value]) => !recordKind.isDefault(id, field, value)),
+  )
+}
+
+function hasLiveBase(state: ConfigSyncState, key: RecordKey): boolean {
+  const base = state.base[key]
+  return !!base && !isTombstone(base)
+}
+
+/**
+ * Whether the device's value of a field (in `values`, of a record holding
+ * `fields`) is the cloud's (`target`). Against a record the cloud has, a field
+ * one side lacks reads as what this build makes of a record without it, the
+ * value landing that record would write: a field added with a default in the
+ * schema is no difference. A fixed record compares as it is, as both sides
+ * keep only what differs from the defaults; so does a record the cloud does
+ * not have, which goes whole.
+ */
+function sameAsBase(
+  recordKind: RecordKind,
+  id: string,
+  field: string,
+  values: SyncFields,
+  fields: SyncFields,
+  target: Record<string, SyncJson>,
+  hasBase: boolean,
+): boolean {
+  const here = Object.hasOwn(values, field)
+  const there = Object.hasOwn(target, field)
+  if (!hasBase || recordKind.isFixed(id) || here === there) {
+    return dequal(values[field], target[field])
+  }
+  const missing = recordKind.missingValue?.(id, field, here ? target : fields)
+  return dequal(here ? values[field] : missing, there ? target[field] : missing)
+}
+
+/** The sets of fields each kind's records have to this build (see `ConfigSyncState.knownFields`). */
+function knownFieldSets(context: SyncFormatContext): Record<string, Record<string, string[]>> {
+  return Object.fromEntries(
+    context.kinds.map((kind) => [
+      kind.kind,
+      Object.fromEntries(
+        Object.entries(kind.fieldSets?.() ?? { "": kind.knownFields({}) }).map(([name, fields]) => [
+          name,
+          [...fields],
+        ]),
+      ),
+    ]),
   )
 }
 
@@ -184,12 +242,13 @@ export function trackConfigChange(
       const oldValues = syncedValues(recordKind, id, old)
       const values = syncedValues(recordKind, id, current)
       const target = baseValues(state, key, context)
+      const hasBase = hasLiveBase(state, key)
       let changed = false
       const fields = new Set([...recordKind.knownFields(old), ...recordKind.knownFields(current)])
       for (const field of fields) {
         if (dequal(oldValues[field], values[field])) continue
         changed = true
-        if (dequal(values[field], target[field])) {
+        if (sameAsBase(recordKind, id, field, values, current, target, hasBase)) {
           delete pendingOf(state, key).fields[field]
         } else {
           noteChange(state, key, field, now)
@@ -211,8 +270,9 @@ export function trackConfigChange(
       delete pending.deletedAt
       const values = syncedValues(recordKind, id, current)
       const target = baseValues(state, key, context)
+      const hasBase = hasLiveBase(state, key)
       for (const field of recordKind.knownFields(current)) {
-        if (dequal(values[field], target[field])) {
+        if (sameAsBase(recordKind, id, field, values, current, target, hasBase)) {
           delete pending.fields[field]
         } else {
           noteChange(state, key, field, now)
@@ -273,6 +333,14 @@ export function reconcile(
 ): RecordKey[] {
   const local = readLocal(context, config)
   const toLand: RecordKey[] = []
+  // The fields each kind had to the build that counted last. A field new to
+  // this one may hold a value a device of a newer build set, that the older
+  // one here could not keep: the cloud's value lands, rather than this
+  // device pushing its own (none, or a migration's default) over it. Every
+  // field of a kind the build before did not have is new. With no record of
+  // the build before (a state from before there was one), nothing is.
+  const knownBefore = state.knownFields
+  const countedBefore = Object.keys(knownBefore).length > 0
   for (const key of new Set([...local.keys(), ...Object.keys(state.pending)])) {
     const known = kindOf(context, key)
     if (!known) {
@@ -307,14 +375,18 @@ export function reconcile(
     const values = syncedValues(recordKind, id, fields)
     const target = baseValues(state, key, context)
     const migrated = baseValues(state, key, context, { asMigrated: true })
+    const hasBase = hasLiveBase(state, key)
+    const setBefore =
+      knownBefore[recordKind.kind]?.[recordKind.fieldSetOf?.({ ...target, ...fields }) ?? ""]
+    const newHere = (field: string) => hasBase && countedBefore && !setBefore?.includes(field)
     for (const field of recordKind.knownFields({ ...target, ...fields })) {
-      const differs = !dequal(values[field], target[field])
+      const differs = !sameAsBase(recordKind, id, field, values, fields, target, hasBase)
       const time = state.pending[key]?.fields[field]
       // What a migration of this build made of the cloud's value is no change
       // of the user's: the value the user chose comes back when it lands.
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
-        if (migratedHere) {
+        if (migratedHere || newHere(field)) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
           noteChange(state, key, field, lastModifiedAt)
@@ -325,6 +397,7 @@ export function reconcile(
     }
     tidyPending(state, key)
   }
+  state.knownFields = knownFieldSets(context)
   return toLand
 }
 
@@ -798,7 +871,7 @@ export function landRecords(
       continue
     }
     const data = readRecordData(
-      { kind: known.kind, data: base.data, fieldTimes: base.fieldTimes },
+      { kind: known.kind, id, data: base.data, fieldTimes: base.fieldTimes },
       context.conversions,
     )
 
