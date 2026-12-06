@@ -427,6 +427,31 @@ function ControlledPinHarness({ onPinnedChange }: { onPinnedChange: (pinned: boo
   )
 }
 
+// A popover that stays open while its content remounts at a new anchor for each
+// new word, as a difficult word's card does.
+function RemountingContentHarness() {
+  const [word, setWord] = React.useState({ key: 1, anchor: { x: 120, y: 140 } })
+
+  return (
+    <>
+      <button type="button" onClick={() => setWord({ key: 2, anchor: { x: 700, y: 520 } })}>
+        Next word
+      </button>
+      <SelectionPopover.Root open anchor={word.anchor}>
+        <SelectionPopover.Content key={word.key}>
+          <SelectionPopover.Header className="border-b">
+            <SelectionPopover.Title>Word card</SelectionPopover.Title>
+            <SelectionPopover.Pin />
+          </SelectionPopover.Header>
+          <SelectionPopover.Body>
+            <div>{`Card for word ${word.key}`}</div>
+          </SelectionPopover.Body>
+        </SelectionPopover.Content>
+      </SelectionPopover.Root>
+    </>
+  )
+}
+
 function ActionsPopoverHarness({
   actionsRef,
   onReuseRequest,
@@ -1074,13 +1099,18 @@ describe("selectionPopover", () => {
     expect(document.activeElement).not.toBe(trigger)
   })
 
-  it("closes a pinned popover when another popover opens", () => {
+  it("opens the next popover in a pinned popover's place, pinned, and closes the pinned one", () => {
     const { firstOnOpenChange, secondOnOpenChange, firstTrigger, secondTrigger } =
       renderTwoPopovers()
 
     fireEvent.click(firstTrigger)
     flushRaf()
     fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
 
     fireEvent.click(secondTrigger)
     flushRaf()
@@ -1089,6 +1119,188 @@ describe("selectionPopover", () => {
     expect(secondOnOpenChange).toHaveBeenLastCalledWith(true)
     expect(screen.queryByText("First content")).not.toBeInTheDocument()
     expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 600, y: 300, width: 500, height: "auto" })
+    expectLatestPosition({ x: 600, y: 300 })
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+  })
+
+  it("hands the pin to a popover whose owner controls it", () => {
+    const onPinnedChange = vi.fn<(pinned: boolean) => void>()
+    render(
+      <>
+        <SelectionPopover.Root>
+          <SelectionPopover.Trigger>Open first popover</SelectionPopover.Trigger>
+          <SelectionPopover.Content>
+            <SelectionPopover.Header>
+              <SelectionPopover.Title>First Popover</SelectionPopover.Title>
+              <SelectionPopover.Pin />
+            </SelectionPopover.Header>
+          </SelectionPopover.Content>
+        </SelectionPopover.Root>
+        <ControlledPinHarness onPinnedChange={onPinnedChange} />
+      </>,
+    )
+    const firstTrigger = screen.getByRole("button", { name: "Open first popover" })
+    const secondTrigger = screen.getByRole("button", { name: "Open popover" })
+    vi.spyOn(firstTrigger, "getBoundingClientRect").mockReturnValue(buildTriggerRect())
+    vi.spyOn(secondTrigger, "getBoundingClientRect").mockReturnValue(
+      buildTriggerRect({ left: 320, top: 240 }),
+    )
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.queryByText("First Popover")).not.toBeInTheDocument()
+    expect(onPinnedChange).toHaveBeenLastCalledWith(true)
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    expectLatestPosition({ x: 120, y: 140 })
+  })
+
+  it("hands a resized pinned popover's size to the next popover", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    const element = screen.getByTestId("mock-rnd")
+    mockRect(element, { left: 100, top: 80, width: 680, height: 480 })
+    act(() => {
+      latestRndProps?.onResizeStop?.(
+        new MouseEvent("mouseup"),
+        "bottomRight",
+        element,
+        { width: 180, height: 180 },
+        { x: 100, y: 80 },
+      )
+    })
+    flushRaf()
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 100, y: 80, width: 680, height: 480 })
+    expectLatestPosition({ x: 100, y: 80 })
+  })
+
+  it("hands the bottom edge a pinned popover holds to the next popover", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 120, top: 620, width: 500, height: 280 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 120, y: 620 })
+    })
+    flushRaf()
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+    expectLatestPosition({ x: 120, y: 620 })
+
+    // Taller content grows it upward, as it would the pinned popover.
+    mockRect(screen.getByTestId("mock-rnd"), { left: 120, top: 620, width: 500, height: 360 })
+    triggerResizeObserver()
+
+    expectLatestPosition({ x: 120, y: 540 })
+  })
+
+  it("opens the next popover at its own anchor once the pinned one is unpinned", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    fireEvent.click(screen.getByRole("button", { name: "Unpin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expectLatestPosition({ x: 320, y: 240 })
+    expect(screen.getByRole("button", { name: "Pin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    )
+  })
+
+  it("opens the next popover at its own anchor once the pinned one is closed", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(screen.getByTestId("mock-rnd"), { left: 600, top: 300, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 600, y: 300 })
+    })
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expectLatestPosition({ x: 320, y: 240 })
+    expect(screen.getByRole("button", { name: "Pin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    )
+  })
+
+  it("keeps a pinned popover where it is when its content remounts for new content", () => {
+    render(<RemountingContentHarness />)
+    flushRaf()
+
+    const firstElement = screen.getByTestId("mock-rnd")
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    mockRect(firstElement, { left: 640, top: 200, width: 500, height: 260 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 640, y: 200 })
+    })
+    flushRaf()
+
+    fireEvent.click(screen.getByRole("button", { name: "Next word" }))
+    flushRaf()
+
+    expect(screen.getByText("Card for word 2")).toBeInTheDocument()
+    expect(screen.getByTestId("mock-rnd")).not.toBe(firstElement)
+    expectLatestPosition({ x: 640, y: 200 })
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+  })
+
+  it("opens content remounted for new content at its new anchor while unpinned", () => {
+    render(<RemountingContentHarness />)
+    flushRaf()
+
+    const firstElement = screen.getByTestId("mock-rnd")
+    expectLatestPosition({ x: 120, y: 140 })
+
+    fireEvent.click(screen.getByRole("button", { name: "Next word" }))
+    flushRaf()
+
+    expect(screen.getByText("Card for word 2")).toBeInTheDocument()
+    expect(screen.getByTestId("mock-rnd")).not.toBe(firstElement)
+    expectLatestPosition({ x: 700, y: 520 })
   })
 
   it("restarts the same popover session when clicking the same trigger again while unpinned", () => {
