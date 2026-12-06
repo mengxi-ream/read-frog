@@ -1193,6 +1193,36 @@ describe("selectionPopover", () => {
     expectLatestPosition({ x: 100, y: 80 })
   })
 
+  it("hands over a pinned popover's place in layout pixels on a page that scales it", () => {
+    const { firstTrigger, secondTrigger } = renderTwoPopovers()
+
+    fireEvent.click(firstTrigger)
+    flushRaf()
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+    const element = screen.getByTestId("mock-rnd")
+    mockRect(element, { left: 400, top: 200, width: 500, height: 220 })
+    act(() => {
+      latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 400, y: 200 })
+    })
+    flushRaf()
+
+    // The page zooms <html> by 1.25: on screen the window is larger and further
+    // from the corner than the position and size it is laid out with.
+    Object.defineProperty(element, "getBoundingClientRect", {
+      configurable: true,
+      value: () => buildTriggerRect({ left: 500, top: 250, width: 625, height: 275 }),
+    })
+    Object.defineProperty(element, "offsetWidth", { configurable: true, get: () => 500 })
+    Object.defineProperty(element, "offsetHeight", { configurable: true, get: () => 220 })
+
+    fireEvent.click(secondTrigger)
+    flushRaf()
+
+    expect(screen.getByText("Second content")).toBeInTheDocument()
+    expect(latestRndProps?.default).toMatchObject({ x: 400, y: 200, width: 500, height: "auto" })
+    expect(latestRndProps?.position).toEqual({ x: 400, y: 200 })
+  })
+
   it("hands the bottom edge a pinned popover holds to the next popover", () => {
     const { firstTrigger, secondTrigger } = renderTwoPopovers()
 

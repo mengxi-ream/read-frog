@@ -24,6 +24,7 @@ interface LayoutMemory {
 /**
  * Where a window on screen is, and the layout it keeps to as the viewport and
  * its content change: what a pinned window hands the next one to open there.
+ * `rect` is in the units Rnd lays the window out in, not on-screen pixels.
  */
 export interface SelectionPopoverPlace {
   rect: Position & Size
@@ -227,6 +228,8 @@ export function useSelectionPopoverLayout({
   })
   const suppressResizeObserverRef = useRef(false)
   const isDraggingRef = useRef(false)
+  /** The position the window was last laid out at, as given to Rnd. */
+  const shownPositionRef = useRef<Position | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [isDragging, setDragging] = useReducer((_state: boolean, next: boolean) => next, false)
 
@@ -290,19 +293,23 @@ export function useSelectionPopoverLayout({
     preferredLayoutRef.current.vertical = createTopVerticalLayoutMemory(popoverRect.rect.top)
   }, [])
 
+  // Read in the units Rnd lays the window out in: the position given to it and
+  // the element's offset size, as a resize is measured. On-screen sizes are
+  // larger on a page that scales <html> or <body>, and handed on as layout
+  // sizes they would grow the window by that scale at every handoff.
   const readPlace = useCallback((): SelectionPopoverPlace | null => {
-    const popoverRect = getPopoverRect(rndRef)
-    if (!popoverRect) {
+    const element = rndRef.current?.getSelfElement()
+    const shownPosition = shownPositionRef.current
+    if (!element || !shownPosition) {
       return null
     }
 
-    const { left, top, width, height } = popoverRect.rect
     const { x, vertical, manualSize } = preferredLayoutRef.current
     return {
-      rect: { x: left, y: top, width, height },
+      rect: { ...shownPosition, width: element.offsetWidth, height: element.offsetHeight },
       layout: {
-        x: x ?? left,
-        vertical: vertical ?? createTopVerticalLayoutMemory(top),
+        x: x ?? shownPosition.x,
+        vertical: vertical ?? createTopVerticalLayoutMemory(shownPosition.y),
         manualSize,
       },
     }
@@ -645,11 +652,16 @@ export function useSelectionPopoverLayout({
   const initialPosition = startPlace
     ? { x: startPlace.rect.x, y: startPlace.rect.y }
     : getInitialPosition(anchor)
+  const shownPosition = position ?? initialPosition
+
+  useLayoutEffect(() => {
+    shownPositionRef.current = shownPosition
+  })
 
   return {
     rndRef,
     isDragging,
-    position: position ?? initialPosition,
+    position: shownPosition,
     defaultLayout: startPlace
       ? {
           ...initialPosition,
