@@ -63,6 +63,10 @@ vi.mock("../side/components/pdf-viewer-button", () => ({
   default: () => null,
 }))
 
+vi.mock("../side/components/site-intro", () => ({
+  default: () => null,
+}))
+
 // Each UI mounts into a wrapper inside its shadow root, which ThemeProvider
 // gives the theme class.
 function createThemedWrapper(theme: "light" | "dark" = "light") {

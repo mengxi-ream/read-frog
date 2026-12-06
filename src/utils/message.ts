@@ -13,6 +13,7 @@ import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  SiteIntroAction,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -44,6 +45,7 @@ import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
+import type { SiteIntroId } from "@/utils/site-intro/registry"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
 interface ProtocolMap {
@@ -69,6 +71,11 @@ interface ProtocolMap {
   // Automatic page translation may ask to upgrade in a dialog once a browser session; the
   // first ask gets true. Kept in the background: content scripts can't read session storage.
   claimBuiltInAiAutoPrompt: () => boolean
+  // Site intro cards (background/site-intro.ts). A card asks right before it would show and
+  // shows only on true: the background keeps every intro's record, across tabs.
+  claimSiteIntro: (data: { introId: SiteIntroId }) => boolean
+  // What someone did with the card. Its button ends the intro for good.
+  reportSiteIntroAction: (data: { introId: SiteIntroId; action: SiteIntroAction }) => void
   // glossary — the terms live in IndexedDB, which a content script cannot open,
   // so it asks the background once per page and compiles a matcher locally.
   // `url` says which page is asking; glossaries scoped to other sites are left
@@ -244,10 +251,12 @@ interface ProtocolMap {
   getDifficultWordsAccess: (data?: { fresh?: boolean }) => DifficultWordsAccess
   // `events` are queued first, so the blocks are judged with them counted. An
   // undo among them waits for the request carrying the record it takes back.
+  // `ask`: the page may still ask the reader about words, so the server picks some.
   judgeDifficultWords: (data: {
     own?: LanguageTag
     blocks: VocabJudgeBlock[]
     events?: VocabEvent[]
+    ask?: boolean
   }) => DifficultWordsJudgeResponse
   recordDifficultWordEvents: (data: { events: VocabEvent[] }) => void
   // Marked words the reader saw: each lemma goes once a UTC day, with the next request.

@@ -133,8 +133,6 @@ options:
         description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
   tools:
     translationHub: 번역 허브
-  product:
-    roadmap: 로드맵
   helpAndCommunity:
     title: 도움말 및 커뮤니티
     pageDescription: Read Frog 사용법을 익히고, 팀에 도움을 요청하거나, 커뮤니티에서 다른 사용자와 교류하세요.
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: 기능 제안
       description: 아이디어를 제안하고 다음에 개발할 기능에 투표하세요
+    roadmap:
+      title: 로드맵
+      description: 팀이 지금 만들고 있는 기능과 다음 계획을 확인하세요
     bugReport:
       title: 버그 신고
       description: 지원 티켓을 열고 해결될 때까지 진행 상황을 확인하세요
@@ -1660,7 +1661,13 @@ options:
     title: "심플 모드"
     pageDescription: "끈 기능은 설치하지 않은 것처럼 됩니다. 웹 페이지에 나타나지 않고, 단축키도 반응하지 않습니다. 설정은 그대로 남아 있어 다시 켜면 이전과 똑같이 돌아옵니다."
     drawerDescription: "끈 기능은 어디에도 나타나지 않습니다. 설정은 유지됩니다"
+    tips:
+      title: "팁"
+      siteIntros:
+        title: "웹사이트에서 기능 소개"
+        description: "ChatGPT, Claude와 논문·전자책·사전 사이트에서 Read Frog로 할 수 있는 일을 카드로 알려 줍니다. 일주일에 한 장까지."
     features:
+      title: "기능"
       customActions:
         title: "커스텀 AI 액션"
         description: "선택 툴바와 우클릭 메뉴의 AI 액션. 기본 제공되는 사전과 문장 구조 분석도 포함됩니다"
@@ -1703,6 +1710,54 @@ options:
       glossary:
         title: "용어집"
         description: "중요한 단어를 정해 둔 번역으로 옮깁니다"
+  gift:
+    title: "친구에게 Pro 선물"
+    pageDescription: "친구에게 Pro 1개월 체험을 선물하세요. 친구가 체험 후 결제하면 1,000만 토큰을 받아요."
+    createInvite: "초대 링크 만들기"
+    createInviteError: "초대 링크를 만들지 못했습니다"
+    loadError: "선물 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
+    slotsLeft: "$2명 중 $1명 남음"
+    slotsUsedUp: "올해 $1명 모두 선물했어요"
+    nextSlots: "$1부터 내년 몫이 열려요"
+    dialog:
+      title: "친구에게 Pro 1개월 선물"
+      description: "연간 회원이라 올해 친구 $1명에게 선물할 수 있어요."
+      friendLabel: "친구"
+      friendValue: "Pro 1개월 무료 체험"
+      friendNote: "받을 때 카드 등록"
+      youLabel: "나"
+      youValue: "1,000만 토큰"
+      youNote: "친구가 체험 후 결제하면"
+      later: "나중에"
+      go: "친구에게 선물하기"
+    album:
+      title: "Read Frog 우표첩"
+      count: "$1장"
+      stampValue: "1개월"
+      slot:
+        next: "친구에게 선물"
+        empty: "빈칸"
+        pending: "받기 대기"
+        trialing: "체험 중"
+        paid: "+1,000만"
+        canceled: "취소됨"
+    sent:
+      title: "보낸 선물"
+      pendingTitle: "친구가 받기를 기다리는 중"
+      pendingExpires: "$1까지 유효"
+      trialing: "체험 중 · $1 종료"
+      trialingNoDate: "체험 중"
+      paid: "결제됨 · 1,000만 토큰을 받았어요"
+      canceled: "체험 중 취소 · 자리는 돌아오지 않아요"
+      friendDeleted: "삭제된 계정"
+      copy: "링크 복사"
+      copied: "복사됨"
+    how:
+      title: "친구가 받는 방법"
+      step1: "보낸 링크를 열고 Read Frog에 로그인"
+      step2: "카드를 등록하고 Pro 1개월 무료 체험 시작"
+      step3: "끝나기 전에 취소하면 결제되지 않고, 결제하면 1,000만 토큰을 받아요"
+      eligibility: "Pro나 Ultra를 구독한 적 없는 계정만"
   whatsNew:
     title: 새로운 기능
     postType:
@@ -1802,6 +1857,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF 리더에서는 텍스트를 선택해 번역, 사전, 문장 구조 분석, 읽기를 사용할 수 있습니다."
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
+siteIntro:
+  close: "닫기"
+  neverShow: "팁 숨기기"
+  mcpChatgpt:
+    title: "ChatGPT에게 단어장을 맡기세요"
+    description: "연결하면 ChatGPT가 Notebase를 읽고 써서 단어 정리, 퀴즈, 플래시카드 만들기까지 해 줍니다."
+    action: "ChatGPT에서 연결"
+  mcpClaude:
+    title: "Claude에게 단어장을 맡기세요"
+    description: "연결하면 Claude가 Notebase를 읽고 써서 단어 정리, 퀴즈, 플래시카드 만들기까지 해 줍니다."
+    action: "Claude에서 연결"
+  paper:
+    title: "논문 PDF를 통째로 번역"
+    description: "수식, 표, 그림은 제자리에 두고 번역문과 원문을 나란히 읽을 수 있습니다."
+    action: "PDF 번역"
+  ebook:
+    title: "내려받은 전자책을 두 언어로"
+    description: "Read Frog 리더에서 EPUB을 열면 문단마다 번역이 나란히 나오고, 선택만 하면 단어를 찾을 수 있습니다."
+    action: "EPUB 리더 열기"
+  dictionary:
+    title: "찾아본 단어를 문장째 저장"
+    description: "페이지에서 선택만 하면 단어를 찾아 Notebase에 저장하고, 잊을 때쯤 FSRS가 복습을 알려 줍니다."
+    action: "Notebase 알아보기"
 hideMenu:
   untilReload: 페이지를 새로고침할 때까지
   onSite: $1에서
@@ -2033,6 +2111,13 @@ difficultWords:
   restricted: 어려운 단어는 베타 기능이며 아직 회원님의 계정에는 열려 있지 않습니다
   dailyLimit: 오늘의 어려운 단어 한도에 도달했습니다. $1에 초기화됩니다.
   unsupportedBrowser: 이 브라우저는 페이지의 단어를 강조 표시할 수 없습니다. 어려운 단어를 사용하려면 브라우저를 업데이트하세요.
+  spotCheck:
+    title: 이 단어를 아시나요?
+    known: 알아요
+    unknown: 몰라요
+    note: 이 질문에 답하면 다음부터 어려운 단어가 더 정확하게 표시됩니다.
+    dismiss: 나중에
+    progress: 질문 $1/$2
   level:
     title: $1 읽기 수준이 어느 정도인가요?
     description: 가장 가까운 것을 고르세요. 처음에 어떤 단어를 강조 표시할지 정합니다.

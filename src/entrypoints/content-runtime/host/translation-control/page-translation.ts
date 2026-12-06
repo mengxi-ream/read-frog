@@ -2,6 +2,10 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
 import type { BuiltInAiRefusalPromptOptions } from "@/utils/content-runtime/built-in-ai-prompt"
+import type {
+  TranslationOnlySwapItem,
+  TranslationOnlySwapRecord,
+} from "@/utils/host/translate/core/translation-state"
 import debounce from "debounce"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -13,7 +17,9 @@ import {
   CONTENT_WRAPPER_CLASS,
   REACT_SHADOW_HOST_CLASS,
   SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
 } from "@/utils/constants/dom-labels"
+import { isBuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import { MICROSOFT_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   GIANT_PARAGRAPH_MAX_SPLIT_DEPTH,
@@ -32,6 +38,7 @@ import { isGuideStepUrl } from "@/utils/guide/guide-url"
 import {
   hasNoWalkAncestor,
   isHTMLElement,
+  isTextNode,
   isWalkBlockedElement as isWalkBlockedElementFilter,
 } from "@/utils/host/dom/filter"
 import { deepQueryAllSelector, deepQueryTopLevelSelector } from "@/utils/host/dom/find"
@@ -43,14 +50,31 @@ import {
 } from "@/utils/host/dom/traversal"
 import { carryTranslationsAcrossRewrite } from "@/utils/host/translate/core/translation-carry"
 import {
+  collectSourceTextBeforeSwaps,
   findEnclosingBilingualLayoutSource,
   findStaleBilingualLayoutSource,
   findStaleTranslationOnlyAnchor,
+  getBilingualTranslationStateForSource,
   getBilingualTranslationStateForWrapper,
+  getTranslationOnlyAnchorState,
+  getVirtualParagraphGroupForSource,
+  holdsSwappedText,
+  markExtensionDrivenCharacterData,
+  refreshTranslationOnlySwapRecordExpectedText,
+  showsFinishedTranslation,
   wasCharacterDataChangeExtensionDriven,
   wasNodeRemovedByExtension,
 } from "@/utils/host/translate/core/translation-state"
 import { canSplitParagraphIntoDescendants } from "@/utils/host/translate/dom/paragraph-segmentation"
+import {
+  disposeVirtualParagraphGroup,
+  removeTranslatedWrapperWithRestore,
+  restoreTranslationOnlySwapsForAnchor,
+} from "@/utils/host/translate/dom/translation-cleanup"
+import {
+  collectGapTextNodes,
+  collectSourceTextNodes,
+} from "@/utils/host/translate/dom/translation-text-swap"
 import {
   removeAllTranslatedWrapperNodes,
   translateNodes,
@@ -133,6 +157,148 @@ interface RetranslationBudget {
   passes: number
 }
 
+interface RetranslatedText {
+  text: string
+  /** Passes for which only its numbers had changed. */
+  numberOnlyPasses: number
+  sentAt: number
+}
+
+/** Digits and the signs in front of them: all that a live price, clock or counter rewrites. */
+const NUMBER_CHARACTERS = /[\p{Nd}+\-\u2212]/gu
+/**
+ * A number as a page writes it, such as -5, 97,123.45 or 12:05:33, and the sign of a number
+ * that stands apart from its digits, with a currency mark or a space between, as in
+ * +$1.23. The cap takes that sign for part of the number (NUMBER_CHARACTERS), so a flip of
+ * it has to pair off as the digits do, or the new figure can't be written into the
+ * translation (`restoreRewrittenSwaps`). The cap takes every other sign for one too, the
+ * hyphen of 24-hour included, but those are left out here: a sign that flips would then
+ * pair with them as well, and nothing could be written.
+ */
+const NUMBER = /[+\-\u2212]?\p{Nd}+(?:[.,:]\p{Nd}+)*|[+\-\u2212](?=[\s\p{Sc}]*\p{Nd})/gu
+/**
+ * NUMBER_CHARACTERS in a row, of any length, with the marks that join them. Two texts that
+ * `changedOnlyInNumbers` takes for the same have these in the same places, so they read the
+ * same without them (`wordsOf`). Every sign is in one, a hyphen between words too.
+ */
+const NUMBER_RUN = new RegExp(
+  `${NUMBER_CHARACTERS.source}+(?:[.,:]${NUMBER_CHARACTERS.source}+)*`,
+  "gu",
+)
+
+function changedOnlyInNumbers(before: string, after: string): boolean {
+  return (
+    before !== after &&
+    before.replace(NUMBER_CHARACTERS, "0") === after.replace(NUMBER_CHARACTERS, "0")
+  )
+}
+
+/**
+ * Adds to `pairs` each number of `before` with the one in its place in `after`. False when
+ * they don't line up, or a number already paired would get another.
+ */
+function pairNumbers(before: string, after: string, pairs: Map<string, string>): boolean {
+  const old = before.match(NUMBER) ?? []
+  const next = after.match(NUMBER) ?? []
+  if (old.length !== next.length) return false
+  return old.every((number, index) => {
+    const paired = pairs.get(number)
+    pairs.set(number, next[index]!)
+    return paired === undefined || paired === next[index]
+  })
+}
+
+function replaceNumbers(
+  text: string,
+  pairs: ReadonlyMap<string, string>,
+  replaced?: Map<string, number>,
+): string {
+  return text.replace(NUMBER, (number) => {
+    const next = pairs.get(number) ?? number
+    if (next !== number) replaced?.set(number, (replaced.get(number) ?? 0) + 1)
+    return next
+  })
+}
+
+/** Whether a translation of `source` is registered, so a change to it marks it stale. */
+function hasRegisteredTranslation(source: HTMLElement): boolean {
+  return Boolean(
+    getBilingualTranslationStateForSource(source) ??
+    getVirtualParagraphGroupForSource(source) ??
+    getTranslationOnlyAnchorState(source),
+  )
+}
+
+/** What `text` says besides its numbers, whatever their length. */
+function wordsOf(text: string): string {
+  return text.replace(NUMBER_RUN, "").trim()
+}
+
+/** Whether `node` stands in an element inside `source` that has a swap of its own. */
+function isInSwappedUnit(node: Node, source: HTMLElement): boolean {
+  for (let unit = node.parentElement; unit && unit !== source; unit = unit.parentElement) {
+    if (getTranslationOnlyAnchorState(unit)) return true
+  }
+  return false
+}
+
+/**
+ * Whether the swap of an element around `unit` has taken all of `unit`'s text. An element
+ * the site adds is walked and observed as a unit of its own, and so is one it puts in place
+ * of another: a keyed re-mount of the price, or innerHTML written with markup. By the time
+ * the observer reports that one, the paragraph's swap may have its text, taken in at the
+ * number cap (`adoptReplacedSwapNodes`) or by a pass that landed first. Translating it then
+ * would undo that swap, since a run's translation starts by putting back every swap it
+ * touches, and translate at most this element. A bare number is not sent at all
+ * (`isNumericContent`); a price with a currency mark, a percentage or a clock is, by
+ * itself, each time the site re-creates it. Either way the paragraph would stay in the
+ * source language, with nothing to mark it stale.
+ */
+function isCoveredByEnclosingSwap(unit: HTMLElement): boolean {
+  let texts: Text[] | undefined
+  for (let parent = unit.parentElement; parent; parent = parent.parentElement) {
+    const swaps = getTranslationOnlyAnchorState(parent)?.swaps
+    if (!swaps?.length) continue
+    texts ??= collectSourceTextNodes([unit])
+    const taken = new Set<Node>(swaps.flatMap((record) => record.items.map((item) => item.node)))
+    if (texts.length > 0 && texts.every((text) => taken.has(text))) return true
+  }
+  return false
+}
+
+/**
+ * Whether the swaps of a translationOnly `source` cover all it says now: each text node in
+ * a swap's run, or directly in the source, holds its swap or the words its swap found
+ * there, and one no swap took has no words. Words the site has added since, to a node the
+ * swap left as it was (a price in an element of its own) or in a text node of their own,
+ * have no translation, and the number cap alone never asks for one: it compares with the
+ * text last sent, which had those words whether or not that pass landed. An element the
+ * site adds is walked as a unit of its own, so its text is not this source's to cover:
+ * directly in the source it is in no run, and inside a run it is passed over once it has
+ * its swap. In a source held back (`findHeldSource`) it is not walked, and one directly in
+ * the source is missed. In a container cut into blank-line units only the runs count: the
+ * units left as they were are text directly in it too, and a pass over one starts over
+ * (`maybeTranslateVirtualUnitRuns`), so no swap there is older than the text last sent. A
+ * source without swaps, as in bilingual mode, has nothing to check.
+ */
+function swapsCoverText(source: HTMLElement): boolean {
+  const anchor = getTranslationOnlyAnchorState(source)
+  if (!anchor) return true
+  const items = new Map<Node, TranslationOnlySwapItem>(
+    anchor.swaps.flatMap((record) => record.items.map((item) => [item.node, item] as const)),
+  )
+  const runNodes = new Set<Node>(anchor.swaps.flatMap((record) => record.runNodes))
+  const ownNodes = [...source.childNodes].filter(
+    (node) => runNodes.has(node) || (isTextNode(node) && anchor.virtualGeneration === undefined),
+  )
+  return collectSourceTextNodes(ownNodes, (node) => items.has(node)).every((node) => {
+    const item = items.get(node)
+    return item
+      ? holdsSwappedText(item) || wordsOf(item.originalValue) === wordsOf(node.data)
+      : wordsOf(node.data) === "" || isInSwappedUnit(node, source)
+  })
+}
+
 /**
  * Whether IntersectionObserver can see `element` at all. A `display: contents`
  * element generates no box: its rect is 0×0 and the observer reports it once
@@ -159,6 +325,39 @@ function collectRenderedBoxes(element: Element, boxes: Element[] = []): Element[
 function parentElementAcrossShadow(element: Element): Element | null {
   const root = element.getRootNode()
   return element.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+}
+
+/** `container.contains(element)`, counting the shadow trees under `container`. */
+function containsAcrossShadow(container: Element, element: Element): boolean {
+  for (
+    let current: Element | null = element;
+    current;
+    current = parentElementAcrossShadow(current)
+  ) {
+    if (current === container) return true
+  }
+  return false
+}
+
+/**
+ * A shadow root's records by the top-level element they happened in. `null`
+ * holds the records with no top-level element to gate on: those on the root
+ * itself, on its top-level text and comment nodes, and on nodes no longer in it.
+ */
+function groupByTopLevelChild(
+  root: ShadowRoot,
+  records: MutationRecord[],
+): Map<HTMLElement | null, MutationRecord[]> {
+  const groups = new Map<HTMLElement | null, MutationRecord[]>()
+  for (const record of records) {
+    let node: Node | null = record.target
+    while (node && node.parentNode !== root) node = node.parentNode
+    const child = node && isHTMLElement(node) ? node : null
+    const group = groups.get(child)
+    if (group) group.push(record)
+    else groups.set(child, [record])
+  }
+  return groups
 }
 
 /**
@@ -309,6 +508,28 @@ export class PageTranslationManager implements IPageTranslationManager {
   /** Rolling budget: at most MAX_PASSES_PER_WINDOW passes per source per window. */
   private static readonly RETRANSLATE_WINDOW_MS = 10_000
   private static readonly MAX_PASSES_PER_WINDOW = 6
+  /**
+   * Retranslations a source gets for changes to its numbers alone, not counting its first
+   * retranslation, which has no earlier text to compare with. After that it keeps the
+   * translation it shows, and puts it back when the site's rewrite takes it out
+   * (`restoreWipedTranslation`); see UNSHOWN_NUMBER_ONLY_RETRY_MS for one that shows none,
+   * or not all of one.
+   * A price ticker, a clock or a counter changes its numbers for as long as the page is
+   * open, each new number misses the cache, and the window above refills every 10 s:
+   * without this, such a source costs a request every couple of seconds until the tab
+   * closes.
+   */
+  private static readonly MAX_NUMBER_ONLY_PASSES = 3
+  /**
+   * Past MAX_NUMBER_ONLY_PASSES, a source that doesn't show a translation of all it says
+   * is translated again this long after its last pass, on its next change or on a timer if
+   * it stops changing (`scheduleUnshownRetry`). It shows none when its last pass was
+   * overtaken by a newer number or failed, when a refusal hold took the translation down,
+   * or when the site took it out and `restoreWipedTranslation` can't put it back. In
+   * translationOnly it can show one that lacks words the site added, when the pass for them
+   * was lost the same way and the swap from before is still there (`swapsCoverText`).
+   */
+  private static readonly UNSHOWN_NUMBER_ONLY_RETRY_MS = 60_000
   private static readonly RETRANSLATE_RETRY_DEBOUNCE_MS = 1_000
   private static readonly DEFAULT_INTERSECTION_OPTIONS: SimpleIntersectionOptions = {
     root: null,
@@ -339,6 +560,46 @@ export class PageTranslationManager implements IPageTranslationManager {
   // on every pass, so a detached source is dropped at the next mutation batch.
   private blockedStaleSources = new Set<HTMLElement>()
   private retranslationBudgets = new WeakMap<HTMLElement, RetranslationBudget>()
+  private retranslatedTexts = new WeakMap<HTMLElement, RetranslatedText>()
+  /**
+   * Sources left as they are at the number cap while no translation of them is registered,
+   * as after a pass that a newer number overtook and that was dropped, or a refusal hold
+   * that took the translation down: nothing marks them stale any more, so the mutation
+   * handler looks for them itself (`findHeldSource`), and a change to their words still
+   * translates them.
+   */
+  private unwatchedNumberCappedSources = new WeakSet<HTMLElement>()
+  /**
+   * Source text when `restoreWipedTranslation` last put a source's translation back, since
+   * its last pass.
+   */
+  private restoredTexts = new WeakMap<HTMLElement, string>()
+  /** Where the site took each bilingual wrapper out from; see `restoreWipedTranslation`. */
+  private wipedWrapperPlacements = new WeakMap<HTMLElement, { parent: Node; before: Node | null }>()
+  /**
+   * Armed past the number cap while a source doesn't show its whole translation, so it is
+   * translated again even if the site stops changing it; see UNSHOWN_NUMBER_ONLY_RETRY_MS.
+   * Strong so stop() can clear them; an entry goes when its timer fires.
+   */
+  private unshownRetryTimers = new Map<HTMLElement, ReturnType<typeof setTimeout>>()
+  /**
+   * Built-in AI refused a paragraph of this session: the credit ran out or the account is
+   * signed out. Every retranslation on that provider would be refused the same way, until
+   * the reader comes back to the tab (`sendSourcesHeldByRefusal`) or the page is on another
+   * provider (`pageProviderId`, `isRefusedOn`).
+   */
+  private builtInAiRefused = false
+  /** Sources that changed while Built-in AI refused; see `holdForRefusal`. */
+  private sourcesHeldByRefusal = new Set<HTMLElement>()
+  /**
+   * The page translation provider as this session last saw it, at its start and at each
+   * changed source. Each request reads the provider anew, so the reader can pick another
+   * partway down a page, in the popup for one. A refusal is taken for this provider's, and
+   * a changed source that finds another one ends the hold. If the reader moved to a
+   * Built-in AI model that refused before any source changed, the first one to change ends
+   * the hold for nothing, is refused, and starts it again.
+   */
+  private pageProviderId: string | null = null
   private retranslateRetries = new WeakMap<HTMLElement, DebouncedRetry>()
   // Strong and enumerable so stop() can cancel in-flight retries; entries are
   // removed when a retry fires, so the set only holds armed timers.
@@ -356,8 +617,8 @@ export class PageTranslationManager implements IPageTranslationManager {
   // The "translate tab title" switch: read when a session starts, then kept
   // current by setTitleTranslationEnabled.
   private titleTranslationEnabled = true
-  /** Stops this session listening for its pool running dry; see `listenForSpentPool`. */
-  private stopListeningForSpentPool: (() => void) | null = null
+  /** Stops this session listening for Built-in AI refusals; see `listenForRefusals`. */
+  private stopListeningForRefusals: (() => void) | null = null
 
   constructor(
     intersectionOptions: SimpleIntersectionOptions = {},
@@ -539,9 +800,8 @@ export class PageTranslationManager implements IPageTranslationManager {
 
       beginPageTranslationSession()
       setPageTranslationSessionProviderRef(availability.providerRef, reasoningChoice)
-      if (window === window.top) {
-        this.listenForSpentPool(sessionVersion, analyticsContext)
-      }
+      this.pageProviderId = getPageTranslationProviderId(config)
+      this.listenForRefusals(sessionVersion, analyticsContext)
 
       try {
         await sendMessage("setAndNotifyPageTranslationStateChangedByManager", {
@@ -658,20 +918,33 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Asks to upgrade, once a session, when Built-in AI's pool runs dry partway down a page;
-   * see getPagePromptOptions for how an automatic session asks. Each paragraph after that
+   * Once Built-in AI refuses a paragraph partway down a page, translated paragraphs that
+   * change are held (`holdForRefusal`) rather than sent: on a page whose text keeps
+   * changing, every retranslation would be refused again, several times a second until the
+   * tab closed. New paragraphs still ask, so they translate again once the credit is back,
+   * and the held ones go when the reader comes back to the tab or has picked another
+   * provider (`pageProviderId`).
+   *
+   * The top frame also asks to upgrade, once a session, when the pool runs dry; see
+   * getPagePromptOptions for how an automatic session asks. Each paragraph after that
    * shows its own inline error, but a page of them doesn't say what to do. The session
    * answers for every spent-pool failure in its frame, hover translation's included, so
-   * nothing else asks again. Switching to machine translation starts the page over: the
-   * session's provider is fixed when it starts. Ultra keeps to the inline errors.
+   * nothing else asks again. Switching to machine translation from that prompt starts the
+   * page over, so the paragraphs that showed an error are translated too. Ultra keeps to
+   * the inline errors.
    */
-  private listenForSpentPool(
+  private listenForRefusals(
     sessionVersion: number,
     analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
   ): void {
     let asked = false
-    this.stopListeningForSpentPool = onPageTranslationRequestFailed((error) => {
-      if (getBuiltInAiRefusalKind(error) !== "upgrade") {
+    const stopListeningForFailures = onPageTranslationRequestFailed((error) => {
+      const refusal = getBuiltInAiRefusalKind(error)
+      if (refusal === null) {
+        return
+      }
+      this.builtInAiRefused = true
+      if (refusal !== "upgrade" || window !== window.top) {
         return
       }
       claimPageTranslationRequestFailure(error)
@@ -689,6 +962,84 @@ export class PageTranslationManager implements IPageTranslationManager {
         isCurrent: () => this.translationSessionVersion === sessionVersion,
       })
     })
+    const sendOnReturn = () => {
+      if (document.visibilityState === "visible") {
+        void this.sendSourcesHeldByRefusal(sessionVersion)
+      }
+    }
+    document.addEventListener("visibilitychange", sendOnReturn)
+    this.stopListeningForRefusals = () => {
+      stopListeningForFailures()
+      document.removeEventListener("visibilitychange", sendOnReturn)
+    }
+  }
+
+  /**
+   * Log in and Upgrade both open the website in another tab, and nothing tells this one
+   * when the reader is done there: coming back is the cue to send what the refusal held, as
+   * subtitles do.
+   */
+  private async sendSourcesHeldByRefusal(sessionVersion: number): Promise<void> {
+    if (!this.builtInAiRefused) return
+    const config = await getLocalConfig()
+    if (
+      !config ||
+      !this.builtInAiRefused ||
+      !this.isPageTranslating ||
+      this.translationSessionVersion !== sessionVersion
+    ) {
+      return
+    }
+    await this.endRefusalHold(config, sessionVersion)
+  }
+
+  /**
+   * Every held source is tried at once; still refused, each shows the inline error, and the
+   * first refusal holds later changes again. One past the number cap keeps to the cap: its
+   * translation goes back if it can, with no request when the source then shows all it
+   * says translated, and otherwise it is sent when its retry is due
+   * (UNSHOWN_NUMBER_ONLY_RETRY_MS), which is at once if that time has passed.
+   */
+  private async endRefusalHold(config: Config, sessionVersion: number): Promise<void> {
+    this.builtInAiRefused = false
+    const held = [...this.sourcesHeldByRefusal]
+    this.sourcesHeldByRefusal.clear()
+    await Promise.all(
+      held.map((source) => this.retranslateChangedSource(source, config, sessionVersion)),
+    )
+  }
+
+  /**
+   * Whether the refusal holds retranslation on `providerId`. Nothing on a refusal says
+   * which provider made it, and one can come after the reader has moved to another: from a
+   * request that was already under way, or passed to the other provider's waiting requests
+   * when the queue fails its backlog (`failCurrentBacklog`). Only Built-in AI refuses this
+   * way, so on any other provider it holds nothing.
+   */
+  private isRefusedOn(providerId: string): boolean {
+    return this.builtInAiRefused && isBuiltInAiProviderId(providerId)
+  }
+
+  /**
+   * Keeps a source that changed while Built-in AI refuses, to send when the hold ends
+   * (`endRefusalHold`), and takes its translation down meanwhile: a list or a table that
+   * reuses its rows would otherwise show one row's translation under another's text. Any
+   * change does it, a live number included: one rule, at the cost of the translation a
+   * ticker could have kept. In translationOnly, the swapped nodes that still hold our text
+   * go back to their originals, as before a retranslation's request.
+   */
+  private holdForRefusal(source: HTMLElement): void {
+    for (const held of this.sourcesHeldByRefusal) {
+      if (!held.isConnected) this.sourcesHeldByRefusal.delete(held)
+    }
+    this.sourcesHeldByRefusal.add(source)
+    const wrapper = getBilingualTranslationStateForSource(source)?.wrapper
+    if (wrapper) removeTranslatedWrapperWithRestore(wrapper)
+    const group = getVirtualParagraphGroupForSource(source)
+    if (group) disposeVirtualParagraphGroup(group)
+    if (getTranslationOnlyAnchorState(source)) {
+      restoreTranslationOnlySwapsForAnchor(source, undefined, { keepRecords: true })
+    }
   }
 
   setTitleTranslationEnabled(enabled: boolean): void {
@@ -754,8 +1105,8 @@ export class PageTranslationManager implements IPageTranslationManager {
     // without this, a long page keeps burning network/CPU/quota for minutes
     // after the user cancels (#1881). Fire-and-forget: the synchronous DOM
     // cleanup below finishes long before any rejection lands.
-    this.stopListeningForSpentPool?.()
-    this.stopListeningForSpentPool = null
+    this.stopListeningForRefusals?.()
+    this.stopListeningForRefusals = null
     const endedSessionId = endPageTranslationSession()
     if (endedSessionId) {
       void sendMessage("cancelPageTranslationRequests", { sessionId: endedSessionId }).catch(
@@ -776,6 +1127,14 @@ export class PageTranslationManager implements IPageTranslationManager {
     this.pendingRetranslateRetries.clear()
     this.retranslateRetries = new WeakMap()
     this.retranslationBudgets = new WeakMap()
+    this.retranslatedTexts = new WeakMap()
+    this.unwatchedNumberCappedSources = new WeakSet()
+    this.wipedWrapperPlacements = new WeakMap()
+    this.restoredTexts = new WeakMap()
+    this.unshownRetryTimers.forEach((timer) => clearTimeout(timer))
+    this.unshownRetryTimers.clear()
+    this.builtInAiRefused = false
+    this.sourcesHeldByRefusal.clear()
     this.stopDocumentTitleTracking()
 
     if (this.intersectionObserver) {
@@ -1030,7 +1389,7 @@ export class PageTranslationManager implements IPageTranslationManager {
       // keep it if either:
       //  • no paragraph ancestor at all, or
       //  • the ancestor is *not* inside container
-      return !ancestor || !container.contains(ancestor)
+      return !ancestor || !containsAcrossShadow(container, ancestor)
     })
     topLevelParagraphs.forEach((el) => this.observeParagraphUnit(el, walkId, config, 0))
   }
@@ -1076,7 +1435,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         const ancestor = paragraph.parentElement?.closest("[data-read-frog-paragraph]")
         // Keep only paragraphs whose nearest paragraph ancestor is the giant
         // itself (or that have none inside it, e.g. across shadow roots).
-        return !ancestor || ancestor === element || !element.contains(ancestor)
+        return !ancestor || ancestor === element || !containsAcrossShadow(element, ancestor)
       },
     )
     if (innerTopLevelParagraphs.length === 0) {
@@ -1246,6 +1605,7 @@ export class PageTranslationManager implements IPageTranslationManager {
       const pacer = createWorkPacer()
       const isWalkCurrent = () => this.walkId === walkId
       for (const unit of units) {
+        if (isCoveredByEnclosingSwap(unit)) continue
         void translateWalkedElement(unit, walkId, currentConfig, false, pacer, isWalkCurrent)
       }
     })()
@@ -1361,15 +1721,27 @@ export class PageTranslationManager implements IPageTranslationManager {
   }
 
   /**
-   * Start observing mutations for a container and all its shadow roots
+   * Start observing mutations for a container and all its shadow roots.
+   *
+   * A shadow tree is observed from its ShadowRoot, not from its top-level
+   * children: components swap those children when they finish loading
+   * (Bilibili's comment list replaces its spinner, #2663), and an observer on
+   * the old children never sees the new ones. Its records are still handled
+   * per top-level child, so the shadow gate can check that child.
    */
-  private observeMutations(container: HTMLElement, config?: Config): void {
+  private observeMutations(container: HTMLElement | ShadowRoot, config?: Config): void {
     // Dynamic pages re-add the same subtrees repeatedly; without dedup every
     // re-added shadow host gained a duplicate subtree observer (#1831).
     if (!this.observedMutationRoots.has(container)) {
       this.observedMutationRoots.add(container)
       const mutationObserver = new MutationObserver((records) => {
-        void this.handleMutationRecords(records, container)
+        if (!(container instanceof ShadowRoot)) {
+          void this.handleMutationRecords(records, container)
+          return
+        }
+        for (const [topLevelChild, childRecords] of groupByTopLevelChild(container, records)) {
+          void this.handleMutationRecords(childRecords, topLevelChild ?? container)
+        }
       })
 
       mutationObserver.observe(container, {
@@ -1382,7 +1754,13 @@ export class PageTranslationManager implements IPageTranslationManager {
 
       this.mutationObservers.push(mutationObserver)
     }
-    this.observeIsolatedDescendantsMutations(container, config)
+    if (container instanceof ShadowRoot) {
+      for (const child of container.children) {
+        if (isHTMLElement(child)) this.observeIsolatedDescendantsMutations(child, config)
+      }
+    } else {
+      this.observeIsolatedDescendantsMutations(container, config)
+    }
   }
 
   private static readonly SELF_NODE_CLASSES = [
@@ -1402,7 +1780,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * Mutations the extension itself causes (wrapper/spinner/error-UI churn) must
    * not re-enter the staleness/traversal pipeline, or every translation becomes
    * fuel for the next retranslation (#1831). Site-driven removals of our
-   * wrappers stay classified as host mutations so they retranslate once.
+   * wrappers stay classified as host mutations so they retranslate once, or,
+   * past the number cap, go back in (`restoreWipedTranslation`).
    */
   private isSelfInflictedRecord(record: MutationRecord): boolean {
     // Wrapper classes/styles are set before insertion and data-read-frog-*
@@ -1487,7 +1866,7 @@ export class PageTranslationManager implements IPageTranslationManager {
    * once a later batch observes the reveal.
    */
   private async resolveShadowObservationGate(
-    observationRoot: HTMLElement,
+    observationRoot: HTMLElement | ShadowRoot,
     hostRecords: MutationRecord[],
     staleTranslatedSources: Set<HTMLElement>,
     sessionVersion: number,
@@ -1500,9 +1879,10 @@ export class PageTranslationManager implements IPageTranslationManager {
     }
     if (shadowWalkRoots.length === 0) return {}
 
-    // The observed top-level shadow child and its light-DOM ancestors can
-    // also be blocked, independently of the enclosing shadow hosts.
-    shadowWalkRoots.push(observationRoot)
+    // The top-level shadow child holding these records can also be blocked,
+    // independently of the enclosing shadow hosts. Its host's state can hide or
+    // show it with no mutation on it (`:host([expanded])` CSS).
+    if (isHTMLElement(observationRoot)) shadowWalkRoots.push(observationRoot)
     const config = await getLocalConfig()
     if (!config) {
       log.error("Global config is not initialized")
@@ -1542,7 +1922,7 @@ export class PageTranslationManager implements IPageTranslationManager {
 
   private async handleMutationRecords(
     records: MutationRecord[],
-    observationRoot: HTMLElement,
+    observationRoot: HTMLElement | ShadowRoot,
   ): Promise<void> {
     const sessionVersion = this.translationSessionVersion
     const hostRecords: MutationRecord[] = []
@@ -1554,6 +1934,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           carryTranslationsAcrossRewrite(record, this.walkId)
         }
         this.cleanupDetachedTranslationArtifacts(record.removedNodes)
+        this.noteWipedWrappers(record)
       }
       if (!this.isSelfInflictedRecord(record)) hostRecords.push(record)
     }
@@ -1575,6 +1956,8 @@ export class PageTranslationManager implements IPageTranslationManager {
       // In-place-swapped anchors must also recover after host edits.
       const staleAnchor = findStaleTranslationOnlyAnchor(record.target)
       if (staleAnchor) staleTranslatedSources.add(staleAnchor)
+      const heldSource = this.findHeldSource(record.target)
+      if (heldSource) staleTranslatedSources.add(heldSource)
     }
     staleTranslatedSources.forEach((source) => {
       const nextVersion = (this.translatedSourceMutationVersions.get(source) ?? 0) + 1
@@ -1631,7 +2014,7 @@ export class PageTranslationManager implements IPageTranslationManager {
         // the current/stale duality that makes this safe. Shadow text is
         // invisible to collectHostText, so isolated trees inside the addition
         // are still discovered and scanned.
-        if (findEnclosingBilingualLayoutSource(rec.target)) {
+        if (findEnclosingBilingualLayoutSource(rec.target) || this.findHeldSource(rec.target)) {
           rec.addedNodes.forEach((node) => {
             if (isHTMLElement(node)) {
               this.observeIsolatedDescendantsMutations(node, config, { scanIsolatedTrees: true })
@@ -1694,6 +2077,19 @@ export class PageTranslationManager implements IPageTranslationManager {
     ) {
       return
     }
+    const providerId = getPageTranslationProviderId(config)
+    const sameProvider = providerId === this.pageProviderId
+    this.pageProviderId = providerId
+    if (this.builtInAiRefused) {
+      if (sameProvider && this.isRefusedOn(providerId)) {
+        this.holdForRefusal(source)
+        return
+      }
+      // Not the provider this session took the refusal for, or none that refuses this way:
+      // the hold ends, and this source goes on below.
+      this.sourcesHeldByRefusal.delete(source)
+      void this.endRefusalHold(config, sessionVersion)
+    }
 
     refreshingSources.add(source)
     let handledVersion = 0
@@ -1704,11 +2100,41 @@ export class PageTranslationManager implements IPageTranslationManager {
           this.blockedStaleSources.add(source)
           return
         }
+        const text = collectSourceTextBeforeSwaps(source)
+        const retranslated = this.retranslatedTexts.get(source)
+        const numbersOnly =
+          retranslated !== undefined && changedOnlyInNumbers(retranslated.text, text)
+        if (
+          numbersOnly &&
+          retranslated.numberOnlyPasses >= PageTranslationManager.MAX_NUMBER_ONLY_PASSES
+        ) {
+          this.adoptReplacedSwapNodes(source)
+          const shown =
+            (showsFinishedTranslation(source) || this.restoreWipedTranslation(source, text)) &&
+            swapsCoverText(source)
+          const wait = shown ? 0 : this.unshownRetryWait(retranslated)
+          if (shown || wait > 0) {
+            // Only its numbers keep changing: leave it as it is.
+            if (!shown) this.scheduleUnshownRetry(source, sessionVersion, wait)
+            if (!hasRegisteredTranslation(source)) {
+              this.unwatchedNumberCappedSources.add(source)
+            }
+            handledVersion = mutationVersions.get(source) ?? 0
+            return
+          }
+        }
+        this.unwatchedNumberCappedSources.delete(source)
         if (!this.consumeRetranslationBudget(source)) {
           // Budget exhausted: converge later instead of looping now (#1831).
           this.scheduleRetranslateRetry(source, sessionVersion)
           return
         }
+        this.retranslatedTexts.set(source, {
+          text,
+          numberOnlyPasses: (retranslated?.numberOnlyPasses ?? 0) + (numbersOnly ? 1 : 0),
+          sentAt: Date.now(),
+        })
+        this.restoredTexts.delete(source)
         passes += 1
         handledVersion = mutationVersions.get(source) ?? 0
         if (config.pageTranslation.mode === "translationOnly") {
@@ -1723,6 +2149,7 @@ export class PageTranslationManager implements IPageTranslationManager {
           await translateNodesBilingualMode([source], walkId, config)
         }
       } while (
+        !this.isRefusedOn(providerId) &&
         this.isPageTranslating &&
         this.translationSessionVersion === sessionVersion &&
         this.walkId === walkId &&
@@ -1737,8 +2164,12 @@ export class PageTranslationManager implements IPageTranslationManager {
         source.isConnected &&
         (mutationVersions.get(source) ?? 0) !== handledVersion
       ) {
-        // Still dirty after the pass cap — defer the follow-up.
-        this.scheduleRetranslateRetry(source, sessionVersion)
+        if (this.isRefusedOn(providerId)) {
+          this.holdForRefusal(source)
+        } else {
+          // Still dirty after the pass cap — defer the follow-up.
+          this.scheduleRetranslateRetry(source, sessionVersion)
+        }
       }
     } finally {
       refreshingSources.delete(source)
@@ -1746,6 +2177,282 @@ export class PageTranslationManager implements IPageTranslationManager {
         mutationVersions.delete(source)
       }
     }
+  }
+
+  /**
+   * React and Vue rewrite a string child on every update, with textContent or nodeValue,
+   * which takes out our bilingual wrapper or our swapped translation with the old text;
+   * carryTranslationsAcrossRewrite can't bring a wrapper back once the numbers differ. At
+   * the number cap the finished translation goes back, and no request is made if the source
+   * then shows all it says translated (`swapsCoverText`). A wrapper goes back once per new
+   * source text: a site that strips foreign nodes whenever they appear would otherwise
+   * fight this forever, where a framework's rewrite always brings new text, and carry
+   * already moves a wrapper across a rewrite of the same text. A swap for the same text
+   * again counts against the retranslation budget: a page that sets the same text on a
+   * timer gets its translation back each time, and one that undoes our write is held to the
+   * rate of the passes this stands in for. When it doesn't go back, `takeDownRewrittenGaps`
+   * keeps a translationOnly swap from showing part of it beside the site's new text.
+   */
+  private restoreWipedTranslation(source: HTMLElement, text: string): boolean {
+    const again = text === this.restoredTexts.get(source)
+    const restored =
+      (!again && this.restoreWipedWrapper(source)) || this.restoreRewrittenSwaps(source, again)
+    if (restored) this.restoredTexts.set(source, text)
+    else this.takeDownRewrittenGaps(source)
+    return restored
+  }
+
+  /**
+   * A translationOnly swap puts the translation of a gap (`collectGapTextNodes`) whole into
+   * the gap's first text node and blanks the others, so a value the site writes into one of
+   * them reads as part of our old sentence. The same swap's other nodes in that gap go back
+   * to their originals, and it reads as the site wrote it. Everything else keeps its
+   * translation: a gap the site didn't write into, such as the text around a price in an
+   * element of its own, and another swap whose text nodes stand beside this one's, such as
+   * the paragraph before a blank line. When a node the swap wrote is gone and the swap has
+   * taken no new one for it (`adoptReplacedSwapNodes`), nothing says which gap it stood in,
+   * and the whole swap goes back: what is left of it would show the old number with the
+   * live one after it, or the number alone with its sentence blanked.
+   */
+  private takeDownRewrittenGaps(source: HTMLElement): void {
+    for (const record of getTranslationOnlyAnchorState(source)?.swaps ?? []) {
+      const written = record.items.filter((item) => item.translatedValue !== item.originalValue)
+      const gaps = new Set<Node>(
+        written.some((item) => !item.node.isConnected)
+          ? record.items.map((item) => item.node)
+          : written
+              .filter((item) => !holdsSwappedText(item))
+              .flatMap((item) => collectGapTextNodes(item.node)),
+      )
+      let restored = false
+      for (const item of record.items) {
+        const { node, originalValue } = item
+        if (
+          !gaps.has(node) ||
+          !node.isConnected ||
+          !holdsSwappedText(item) ||
+          node.data === originalValue
+        ) {
+          continue
+        }
+        markExtensionDrivenCharacterData(node, originalValue)
+        node.data = originalValue
+        restored = true
+      }
+      if (restored) refreshTranslationOnlySwapRecordExpectedText(record)
+    }
+  }
+
+  /**
+   * Vue sets textContent on an element whose only child is text, plain scripts do the same
+   * or set innerHTML, and React re-mounts a keyed element: the text nodes a swap wrote are
+   * gone, and new ones hold the site's text. The planner swaps every text node of a run or
+   * none, so a swap's items are its run's text nodes, in order. When the run's text nodes
+   * still pair off with them, each new one reading as its item's original but for numbers,
+   * the items take the new nodes. From there they are nodes the site rewrote, which
+   * `restoreRewrittenSwaps` and `takeDownRewrittenGaps` handle.
+   */
+  private adoptReplacedSwapNodes(source: HTMLElement): void {
+    const swaps = getTranslationOnlyAnchorState(source)?.swaps ?? []
+    for (const record of swaps) {
+      if (record.items.every((item) => item.node.isConnected)) continue
+      const runNodes = this.findRunNodes(record, source, swaps.length === 1)
+      if (!runNodes) continue
+      const swapped = new Set<Node>(record.items.map((item) => item.node))
+      const texts = collectSourceTextNodes(runNodes, (node) => swapped.has(node))
+      if (
+        texts.length !== record.items.length ||
+        !record.items.every((item, index) => {
+          const text = texts[index]!
+          return (
+            text === item.node ||
+            (!item.node.isConnected &&
+              !swapped.has(text) &&
+              (text.data === item.originalValue ||
+                changedOnlyInNumbers(item.originalValue, text.data)))
+          )
+        })
+      ) {
+        continue
+      }
+      record.items.forEach((item, index) => {
+        item.node = texts[index]!
+      })
+      record.runNodes = runNodes
+    }
+  }
+
+  /**
+   * Where a swap's run is now. Its own top-level nodes say, while they are all in place.
+   * Once the site replaced one, the source's children are the only lead, and only when this
+   * swap is the one it holds. They can be more than the run, a block child with text for
+   * one: then the caller's pairing fails, and nothing is taken.
+   */
+  private findRunNodes(
+    record: TranslationOnlySwapRecord,
+    source: HTMLElement,
+    isOnlySwap: boolean,
+  ): ChildNode[] | undefined {
+    if (record.runNodes.every((node) => node.isConnected)) return record.runNodes
+    if (!isOnlySwap) return undefined
+    return [...source.childNodes].filter(
+      (node) =>
+        isTextNode(node) ||
+        (isHTMLElement(node) && !node.classList.contains(CONTENT_WRAPPER_CLASS)),
+    )
+  }
+
+  /**
+   * Back where the site took it out from, inside the element it rewrote, with the numbers
+   * it had: the original beside it shows the current ones. A wrapper holding React UI stays
+   * out, as carry leaves it: its root was unmounted when the site removed it.
+   */
+  private restoreWipedWrapper(source: HTMLElement): boolean {
+    const state = getBilingualTranslationStateForSource(source)
+    const wrapper = state?.wrapper
+    const placement = wrapper ? this.wipedWrapperPlacements.get(wrapper) : undefined
+    if (
+      !wrapper ||
+      !placement ||
+      wrapper.isConnected ||
+      state.wrapperTextContent === null ||
+      wrapper.textContent !== state.wrapperTextContent ||
+      wrapper.querySelector(
+        `.${SPINNER_CLASS}, .${REACT_SHADOW_HOST_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`,
+      ) ||
+      !placement.parent.isConnected ||
+      !source.contains(placement.parent)
+    ) {
+      return false
+    }
+    const { parent, before } = placement
+    parent.insertBefore(wrapper, before?.parentNode === parent ? before : null)
+    return true
+  }
+
+  /**
+   * Puts our translation back into the swapped nodes the site set to the text we translated
+   * or rewrote with new numbers alone, with the site's numbers in it: translationOnly shows
+   * no original beside it, so old numbers would read as current. Each number that changed
+   * must appear in the translation once, as the site wrote it, and nowhere else in the
+   * source unchanged; otherwise it returns false and the source counts as showing none. The
+   * site's values become the rewritten nodes' originals, so a restore or the next
+   * retranslation reads the current source. `again` charges the retranslation budget; see
+   * `restoreWipedTranslation`.
+   */
+  private restoreRewrittenSwaps(source: HTMLElement, again: boolean): boolean {
+    const anchor = getTranslationOnlyAnchorState(source)
+    if (!anchor) return false
+    const swapped = anchor.swaps.flatMap((record) => record.items)
+    // A node we wrote that is gone took part of the translation with it. One we left as it
+    // was took nothing, and has no say here.
+    if (
+      swapped.some((item) => !item.node.isConnected && item.translatedValue !== item.originalValue)
+    ) {
+      return false
+    }
+    const items = swapped.filter((item) => item.node.isConnected)
+    const rewritten = items.filter(
+      (item) => !holdsSwappedText(item) && item.translatedValue !== item.originalValue,
+    )
+    const pairs = new Map<string, string>()
+    if (
+      rewritten.length === 0 ||
+      !items.every((item) =>
+        rewritten.includes(item)
+          ? (item.node.data === item.originalValue ||
+              changedOnlyInNumbers(item.originalValue, item.node.data)) &&
+            pairNumbers(item.originalValue, item.node.data, pairs)
+          : // A number that stays as it was elsewhere conflicts with one that changed, so the
+            // translation's copy of it is never taken for the changed one.
+            !holdsSwappedText(item) || pairNumbers(item.originalValue, item.originalValue, pairs),
+      ) ||
+      rewritten.some((item) => replaceNumbers(item.originalValue, pairs) !== item.node.data)
+    ) {
+      return false
+    }
+    const replaced = new Map<string, number>()
+    const updates = items
+      .filter((item) => holdsSwappedText(item) || rewritten.includes(item))
+      .map((item) => ({ item, translation: replaceNumbers(item.translatedValue, pairs, replaced) }))
+    if (
+      [...pairs].some(([old, next]) => old !== next && replaced.get(old) !== 1) ||
+      (again && !this.consumeRetranslationBudget(source))
+    ) {
+      return false
+    }
+    for (const { item, translation } of updates) {
+      if (rewritten.includes(item)) item.originalValue = item.node.data
+      item.translatedValue = translation
+      if (item.node.data === translation) continue
+      markExtensionDrivenCharacterData(item.node, translation)
+      item.node.data = translation
+    }
+    anchor.swaps.forEach(refreshTranslationOnlySwapRecordExpectedText)
+    return true
+  }
+
+  private noteWipedWrappers(record: MutationRecord): void {
+    for (const node of record.removedNodes) {
+      if (
+        isHTMLElement(node) &&
+        node.classList.contains(CONTENT_WRAPPER_CLASS) &&
+        !wasNodeRemovedByExtension(node)
+      ) {
+        this.wipedWrapperPlacements.set(node, { parent: record.target, before: record.nextSibling })
+      }
+    }
+  }
+
+  private unshownRetryWait(retranslated: RetranslatedText): number {
+    return retranslated.sentAt + PageTranslationManager.UNSHOWN_NUMBER_ONLY_RETRY_MS - Date.now()
+  }
+
+  private scheduleUnshownRetry(source: HTMLElement, sessionVersion: number, wait: number): void {
+    if (this.unshownRetryTimers.has(source)) return
+    const timer = setTimeout(() => {
+      this.unshownRetryTimers.delete(source)
+      void this.retryUnshownSource(source, sessionVersion)
+    }, wait)
+    this.unshownRetryTimers.set(source, timer)
+  }
+
+  private async retryUnshownSource(source: HTMLElement, sessionVersion: number): Promise<void> {
+    if (!source.isConnected || (showsFinishedTranslation(source) && swapsCoverText(source))) {
+      return
+    }
+    const retranslated = this.retranslatedTexts.get(source)
+    const wait = retranslated ? this.unshownRetryWait(retranslated) : 0
+    if (wait > 0) {
+      // A change sent it again meanwhile.
+      this.scheduleUnshownRetry(source, sessionVersion, wait)
+      return
+    }
+    const config = await getLocalConfig()
+    if (!config || !this.isPageTranslating || this.translationSessionVersion !== sessionVersion) {
+      return
+    }
+    await this.retranslateChangedSource(source, config, sessionVersion)
+  }
+
+  /**
+   * A source in `unwatchedNumberCappedSources` or `sourcesHeldByRefusal` (see each).
+   * translation-state may know nothing of it, with its translation dropped or taken down,
+   * so the mutation handler asks here, both to mark it stale and to keep additions inside
+   * it from being walked as units of their own (#2185).
+   */
+  private findHeldSource(node: Node): HTMLElement | undefined {
+    let current = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
+    while (current) {
+      if (
+        this.unwatchedNumberCappedSources.has(current) ||
+        this.sourcesHeldByRefusal.has(current)
+      ) {
+        return current
+      }
+      current = current.parentElement
+    }
+    return undefined
   }
 
   private consumeRetranslationBudget(source: HTMLElement): boolean {
@@ -1819,15 +2526,13 @@ export class PageTranslationManager implements IPageTranslationManager {
       }
 
       if (current.shadowRoot) {
-        for (const child of current.shadowRoot.children) {
-          if (isHTMLElement(child)) {
-            this.observeMutations(child, config)
-            // Only the current-source shortcut needs a separate isolated walk.
-            // The walker already crosses nested shadow roots, so recursive
-            // observer registration above must not scan those subtrees again.
-            if (config && options.scanIsolatedTrees && walkable) {
-              void this.observeTopLevelParagraphs(child, config)
-            }
+        this.observeMutations(current.shadowRoot, config)
+        // Only the current-source shortcut needs a separate isolated walk.
+        // The walker already crosses nested shadow roots, so recursive
+        // observer registration above must not scan those subtrees again.
+        if (config && options.scanIsolatedTrees && walkable) {
+          for (const child of current.shadowRoot.children) {
+            if (isHTMLElement(child)) void this.observeTopLevelParagraphs(child, config)
           }
         }
       }

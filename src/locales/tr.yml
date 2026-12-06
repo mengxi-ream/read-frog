@@ -133,8 +133,6 @@ options:
         description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
   tools:
     translationHub: Çeviri Merkezi
-  product:
-    roadmap: Yol Haritası
   helpAndCommunity:
     title: Yardım ve topluluk
     pageDescription: Read Frog'u nasıl kullanacağınızı öğrenin, ekipten yardım alın ya da toplulukta diğer kullanıcılara katılın.
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: Özellik önerisi
       description: Bir fikir önerin ve ekibin sırada ne geliştireceğini oylayın
+    roadmap:
+      title: Yol Haritası
+      description: Ekibin şu an neler geliştirdiğini ve sırada ne olduğunu görün
     bugReport:
       title: Hata bildir
       description: Destek talebi açın ve çözülene kadar takip edin
@@ -1660,7 +1661,13 @@ options:
     title: "Sade mod"
     pageDescription: "Kapattığınız bir özellik hiç yüklenmemiş gibi olur: web sayfalarında görünmez ve kısayolları çalışmaz. Ayarları korunur; yeniden açtığınızda her şey eskisi gibi olur."
     drawerDescription: "Kapattığınız özellikler hiçbir yerde görünmez. Ayarları korunur"
+    tips:
+      title: "İpuçları"
+      siteIntros:
+        title: "Web sitelerinde özellik tanıtımı"
+        description: "ChatGPT, Claude ve makale, e-kitap ve sözlük sitelerinde bir kart, Read Frog'un orada neler yapabildiğini anlatır. Haftada en fazla bir tane."
     features:
+      title: "Özellikler"
       customActions:
         title: "Özel AI Eylemleri"
         description: "Seçim araç çubuğundaki ve sağ tık menüsündeki AI eylemleri; yerleşik Sözlük ve Cümle Analizi dahil"
@@ -1703,6 +1710,54 @@ options:
       glossary:
         title: "Terim sözlüğü"
         description: "Sizin için önemli sözcükleri belirlediğiniz şekilde çevirir"
+  gift:
+    title: "Pro hediye et"
+    pageDescription: "Arkadaşlarına bir aylık Pro denemesi hediye et. Arkadaşın denemeden sonra ödediğinde 10 milyon token kazanırsın."
+    createInvite: "Davet bağlantısı oluştur"
+    createInviteError: "Davet bağlantısı oluşturulamadı"
+    loadError: "Hediye hakların yüklenemedi. Daha sonra tekrar dene."
+    slotsLeft: "$2 hakkın $1 tanesi kaldı"
+    slotsUsedUp: "Bu yılın $1 hakkının hepsi hediye edildi"
+    nextSlots: "Gelecek yılın hakları $1 tarihinde açılır"
+    dialog:
+      title: "Arkadaşlarına bir ay Pro hediye et"
+      description: "Yıllık üye olarak bu yıl $1 arkadaşına hediye edebilirsin."
+      friendLabel: "Arkadaş"
+      friendValue: "Bir ay ücretsiz Pro"
+      friendNote: "Alırken bir kart ekler"
+      youLabel: "Sen"
+      youValue: "10 milyon token"
+      youNote: "Arkadaşın denemeden sonra ödeyince"
+      later: "Şimdi değil"
+      go: "Hediye et"
+    album:
+      title: "Read Frog pul albümü"
+      count: "$1 pul"
+      stampValue: "1 ay"
+      slot:
+        next: "Hediye et"
+        empty: "Boş"
+        pending: "Bekliyor"
+        trialing: "Denemede"
+        paid: "+10 milyon"
+        canceled: "İptal edildi"
+    sent:
+      title: "Gönderilenler"
+      pendingTitle: "Arkadaşın bekleniyor"
+      pendingExpires: "$1 tarihine kadar geçerli"
+      trialing: "Denemede · $1 bitiyor"
+      trialingNoDate: "Denemede"
+      paid: "Ödendi · 10 milyon token kazandın"
+      canceled: "Denemede iptal edildi · hak geri gelmez"
+      friendDeleted: "Silinmiş hesap"
+      copy: "Bağlantıyı kopyala"
+      copied: "Kopyalandı"
+    how:
+      title: "Arkadaşların nasıl alır"
+      step1: "Gönderdiğin bağlantıyı açar ve Read Frog'a giriş yapar"
+      step2: "Bir kart ekleyip bir aylık ücretsiz Pro denemesini başlatır"
+      step3: "Bitmeden iptal ederse ödemez; öderse sen 10 milyon token kazanırsın"
+      eligibility: "Yalnızca hiç Pro ya da Ultra almamış hesaplar"
   whatsNew:
     title: Yenilikler
     postType:
@@ -1802,6 +1857,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF okuyucuda metin seçerek çevirebilir, Sözlük'te arayabilir, Cümle Analizi yapabilir ya da sesli okutabilirsiniz."
   failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
   tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
+siteIntro:
+  close: "Kapat"
+  neverShow: "Gizle"
+  mcpChatgpt:
+    title: "ChatGPT kelimelerinizle çalışsın"
+    description: "Bağlandıktan sonra ChatGPT sizi sınayabilir ve kelimelerinizi kartlara dönüştürebilir."
+    action: "Bağlan"
+  mcpClaude:
+    title: "Claude kelimelerinizle çalışsın"
+    description: "Bağlandıktan sonra Claude sizi sınayabilir ve kelimelerinizi kartlara dönüştürebilir."
+    action: "Bağlan"
+  paper:
+    title: "Makalenin tamamını çevirin"
+    description: "Formüller, tablolar ve şekiller yerinde kalır, orijinalin yanında."
+    action: "PDF'yi çevir"
+  ebook:
+    title: "Bu kitabı iki dilde okuyun"
+    description: "EPUB'u Read Frog'da açın; her paragraf çevirisinin yanında."
+    action: "Okuyucuyu aç"
+  dictionary:
+    title: "Baktığınız kelimeleri saklayın"
+    description: "Kelimelere sayfada bakın, cümlesiyle birlikte kaydedin ve unutmadan önce tekrar edin."
+    action: "Notebase hakkında"
 hideMenu:
   untilReload: Sayfayı yenileyene kadar
   onSite: $1 sitesinde
@@ -2033,6 +2111,13 @@ difficultWords:
   restricted: Zor kelimeler beta aşamasında ve henüz hesabınıza açık değil
   dailyLimit: Bugünkü zor kelime sınırına ulaştınız. Sınır $1 itibarıyla sıfırlanır.
   unsupportedBrowser: Bu tarayıcı sayfadaki kelimeleri vurgulayamıyor. Zor kelimeleri kullanmak için tarayıcınızı güncelleyin.
+  spotCheck:
+    title: Bu kelimeyi biliyor musunuz?
+    known: Biliyorum
+    unknown: Bilmiyorum
+    note: Yanıtlarsanız zor kelimeler bir dahaki sefere daha doğru vurgulanır.
+    dismiss: Şimdi değil
+    progress: Soru $1/$2
   level:
     title: $1 okuma seviyeniz nedir?
     description: En yakın olanı seçin. Başta hangi kelimelerin vurgulanacağını bu belirler.

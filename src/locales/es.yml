@@ -133,8 +133,6 @@ options:
         description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
   tools:
     translationHub: Centro de traducción
-  product:
-    roadmap: Hoja de ruta
   helpAndCommunity:
     title: Ayuda y comunidad
     pageDescription: Aprende a usar Read Frog, pide ayuda al equipo o únete a otros usuarios en la comunidad.
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: Sugerir una función
       description: Propón una idea y vota lo que el equipo construirá a continuación
+    roadmap:
+      title: Hoja de ruta
+      description: Mira en qué trabaja el equipo ahora y qué viene después
     bugReport:
       title: Informar de un fallo
       description: Abre un ticket de soporte y síguelo hasta que se resuelva
@@ -1665,7 +1666,13 @@ options:
     title: "Modo simple"
     pageDescription: "Una función que desactivas es como si no estuviera instalada: deja de aparecer en las páginas web y sus atajos no hacen nada. Su configuración se conserva, así que al volver a activarla todo queda como estaba."
     drawerDescription: "Las funciones que desactives desaparecen en todas partes. Su configuración se conserva"
+    tips:
+      title: "Consejos"
+      siteIntros:
+        title: "Presentar funciones en sitios web"
+        description: "En ChatGPT, Claude y sitios de artículos, libros electrónicos y diccionarios, una tarjeta cuenta lo que Read Frog puede hacer ahí. Como mucho una por semana."
     features:
+      title: "Funciones"
       customActions:
         title: "Acciones AI personalizadas"
         description: "Las acciones AI de la barra de selección y del menú contextual, incluidos el Diccionario y el Análisis de oraciones integrados"
@@ -1708,6 +1715,54 @@ options:
       glossary:
         title: "Glosario"
         description: "Traduce las palabras que te importan como tú decidiste"
+  gift:
+    title: "Regala Pro"
+    pageDescription: "Regala a tus amigos un mes de Pro de prueba. Cuando un amigo paga tras la prueba, recibes 10 millones de tokens."
+    createInvite: "Crear enlace de invitación"
+    createInviteError: "No se pudo crear el enlace de invitación"
+    loadError: "No se pudieron cargar tus regalos. Inténtalo más tarde."
+    slotsLeft: "Disponibles: $1 de $2"
+    slotsUsedUp: "Ya regalaste los $1 de este año"
+    nextSlots: "Los cupos del próximo año se abren el $1"
+    dialog:
+      title: "Regala un mes de Pro"
+      description: "Como miembro anual, este año puedes regalarlo a $1 amigos."
+      friendLabel: "Amigo"
+      friendValue: "Un mes de Pro gratis"
+      friendNote: "Añade una tarjeta al aceptarlo"
+      youLabel: "Tú"
+      youValue: "10 millones de tokens"
+      youNote: "Cuando tu amigo pague tras la prueba"
+      later: "Ahora no"
+      go: "Regalar"
+    album:
+      title: "Álbum de sellos de Read Frog"
+      count: "$1 sellos"
+      stampValue: "1 mes"
+      slot:
+        next: "Regalar"
+        empty: "Libre"
+        pending: "Pendiente"
+        trialing: "En prueba"
+        paid: "+10 M"
+        canceled: "Cancelado"
+    sent:
+      title: "Enviados"
+      pendingTitle: "Esperando a tu amigo"
+      pendingExpires: "Válido hasta el $1"
+      trialing: "En prueba · termina el $1"
+      trialingNoDate: "En prueba"
+      paid: "Pagado · recibiste 10 millones de tokens"
+      canceled: "Cancelado en la prueba · el cupo no se recupera"
+      friendDeleted: "Cuenta eliminada"
+      copy: "Copiar enlace"
+      copied: "Copiado"
+    how:
+      title: "Cómo lo aceptan tus amigos"
+      step1: "Abre el enlace que le enviaste e inicia sesión en Read Frog"
+      step2: "Añade una tarjeta y empieza un mes de Pro gratis"
+      step3: "Si cancela antes no paga nada; si paga, recibes 10 millones de tokens"
+      eligibility: "Solo cuentas que nunca tuvieron Pro ni Ultra"
   whatsNew:
     title: Novedades
     postType:
@@ -1807,6 +1862,29 @@ pdfViewerButton:
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
+siteIntro:
+  close: "Cerrar"
+  neverShow: "Ocultar"
+  mcpChatgpt:
+    title: "Deja que ChatGPT trabaje con tus palabras"
+    description: "Una vez conectado, ChatGPT puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  mcpClaude:
+    title: "Deja que Claude trabaje con tus palabras"
+    description: "Una vez conectado, Claude puede hacerte preguntas y convertir tus palabras en flashcards."
+    action: "Conectar"
+  paper:
+    title: "Traduce el artículo completo"
+    description: "Fórmulas, tablas y figuras se quedan en su sitio, junto al original."
+    action: "Traducir PDF"
+  ebook:
+    title: "Lee este libro en dos idiomas"
+    description: "Abre el EPUB en Read Frog, cada párrafo junto a su traducción."
+    action: "Abrir lector"
+  dictionary:
+    title: "Guarda las palabras que buscas"
+    description: "Búscalas en la misma página, guárdalas con su frase y repásalas antes de olvidarlas."
+    action: "Sobre Notebase"
 hideMenu:
   untilReload: Hasta que recargue la página
   onSite: En $1
@@ -2038,6 +2116,13 @@ difficultWords:
   restricted: Palabras difíciles está en beta y aún no está disponible para tu cuenta
   dailyLimit: Has alcanzado el límite de hoy de palabras difíciles. Se restablece a las $1.
   unsupportedBrowser: Este navegador no puede resaltar palabras en una página. Actualízalo para usar Palabras difíciles.
+  spotCheck:
+    title: ¿Conoces esta palabra?
+    known: La conozco
+    unknown: No la conozco
+    note: Responde y la próxima vez las palabras difíciles se resaltarán con más precisión.
+    dismiss: Ahora no
+    progress: Pregunta $1 de $2
   level:
     title: ¿Cuál es tu nivel de lectura en $1?
     description: Elige el más cercano. Decide qué palabras se resaltan al principio.

@@ -35,7 +35,7 @@ const OWN_OPENAI: ProviderConfig = {
   name: "OpenAI",
   enabled: true,
   provider: "openai",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+  model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
 }
 
 const SOL_UNAVAILABLE_REASON =

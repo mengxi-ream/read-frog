@@ -133,8 +133,6 @@ options:
         description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
   tools:
     translationHub: Tərcümə mərkəzi
-  product:
-    roadmap: İnkişaf planı
   helpAndCommunity:
     title: Kömək və icma
     pageDescription: Read Frog genişlənməsindən istifadə etməyi öyrənin, komandadan kömək alın və ya icmadakı digər istifadəçilərə qoşulun.
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: Funksiya təklif et
       description: Fikir təklif edin və komandanın növbəti işlərinə səs verin
+    roadmap:
+      title: İnkişaf planı
+      description: Komandanın hazırda nə üzərində işlədiyini və sırada nə olduğunu görün
     bugReport:
       title: Xəta bildir
       description: Dəstək sorğusu açın və problem həll edilənədək onu izləyin
@@ -1665,7 +1666,13 @@ options:
     title: "Sadə rejim"
     pageDescription: "Söndürdüyünüz funksiya sanki quraşdırılmayıb: veb səhifələrdə görünmür və qısayolları işləmir. Ayarları saxlanılır, ona görə də yenidən yandıranda hər şey əvvəlki kimi olur."
     drawerDescription: "Söndürdüyünüz funksiyalar heç yerdə görünmür. Ayarları saxlanılır"
+    tips:
+      title: "Məsləhətlər"
+      siteIntros:
+        title: "Saytlarda funksiyaların təqdimatı"
+        description: "ChatGPT, Claude, məqalə, e-kitab və lüğət saytlarında kart Read Frog-un orada nə edə bildiyini göstərir. Həftədə ən çox bir dəfə."
     features:
+      title: "Funksiyalar"
       customActions:
         title: "Fərdi süni intellekt əməliyyatları"
         description: "Seçim alətlər panelində və sağ klik menyusunda olan süni intellekt əməliyyatları, daxili Lüğət və Cümlə təhlili də daxil olmaqla"
@@ -1708,6 +1715,54 @@ options:
       glossary:
         title: "Terminlər lüğəti"
         description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
+  gift:
+    title: "Pro hədiyyə et"
+    pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
+    createInvite: "Dəvət linki yarat"
+    createInviteError: "Dəvət linki yaradılmadı"
+    loadError: "Hədiyyə yerləriniz yüklənmədi. Bir az sonra yenidən cəhd edin."
+    slotsLeft: "$2 yerdən $1 qalıb"
+    slotsUsedUp: "Bu ilin $1 yerinin hamısı hədiyyə edilib"
+    nextSlots: "Gələn ilin yerləri $1 tarixində açılır"
+    dialog:
+      title: "Dostlarına bir ay Pro hədiyyə et"
+      description: "İllik üzv kimi bu il $1 dostuna hədiyyə edə bilərsən."
+      friendLabel: "Dost"
+      friendValue: "Bir ay pulsuz Pro"
+      friendNote: "Alarkən kart əlavə edir"
+      youLabel: "Sən"
+      youValue: "10 milyon token"
+      youNote: "Dostun sınaqdan sonra ödəyəndə"
+      later: "İndi yox"
+      go: "Hədiyyə et"
+    album:
+      title: "Read Frog marka albomu"
+      count: "$1 marka"
+      stampValue: "1 ay"
+      slot:
+        next: "Hədiyyə et"
+        empty: "Boş"
+        pending: "Gözləyir"
+        trialing: "Sınaqda"
+        paid: "+10 milyon"
+        canceled: "Ləğv edilib"
+    sent:
+      title: "Göndərilənlər"
+      pendingTitle: "Dostun gözlənilir"
+      pendingExpires: "$1 tarixinədək etibarlıdır"
+      trialing: "Sınaqda · $1 bitir"
+      trialingNoDate: "Sınaqda"
+      paid: "Ödənilib · 10 milyon token aldın"
+      canceled: "Sınaqda ləğv edilib · yer geri qayıtmır"
+      friendDeleted: "Silinmiş hesab"
+      copy: "Linki kopyala"
+      copied: "Kopyalandı"
+    how:
+      title: "Dostlar necə alır"
+      step1: "Göndərdiyin linki açıb Read Frog-a daxil olur"
+      step2: "Kart əlavə edib bir aylıq pulsuz Pro sınağına başlayır"
+      step3: "Bitməmiş ləğv etsə ödəmir; ödəsə, sən 10 milyon token alırsan"
+      eligibility: "Yalnız heç vaxt Pro və ya Ultra almamış hesablar"
   whatsNew:
     title: Yeniliklər
     postType:
@@ -1807,6 +1862,29 @@ pdfViewerButton:
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+siteIntro:
+  close: "Bağla"
+  neverShow: "Gizlət"
+  mcpChatgpt:
+    title: "ChatGPT sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra ChatGPT sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  mcpClaude:
+    title: "Claude sözlərinizlə işləsin"
+    description: "Qoşulduqdan sonra Claude sizi yoxlaya və sözlərinizi kartlara çevirə bilər."
+    action: "Qoşul"
+  paper:
+    title: "Məqaləni tam tərcümə edin"
+    description: "Düsturlar, cədvəllər və şəkillər yerində, orijinalın yanında qalır."
+    action: "PDF-i tərcümə et"
+  ebook:
+    title: "Bu kitabı iki dildə oxuyun"
+    description: "EPUB-u Read Frog-da açın; hər abzas tərcüməsinin yanında."
+    action: "Oxuyucunu aç"
+  dictionary:
+    title: "Axtardığınız sözləri saxlayın"
+    description: "Sözləri elə səhifədə axtarın, cümləsi ilə birlikdə saxlayın və unutmazdan əvvəl təkrarlayın."
+    action: "Notebase haqqında"
 hideMenu:
   untilReload: Səhifəni yeniləyənə qədər
   onSite: $1 saytında
@@ -2031,6 +2109,13 @@ difficultWords:
   restricted: Çətin sözlər beta mərhələsindədir və hələ hesabınız üçün açıq deyil
   dailyLimit: "Bugünkü çətin söz limitinə çatdınız. Yenilənmə vaxtı: $1."
   unsupportedBrowser: Bu brauzer səhifədəki sözləri işarələyə bilmir. Çətin sözlərdən istifadə etmək üçün brauzeri yeniləyin.
+  spotCheck:
+    title: Bu sözü bilirsinizmi?
+    known: Bilirəm
+    unknown: Bilmirəm
+    note: Cavab versəniz, növbəti dəfə çətin sözlər daha dəqiq işarələnəcək.
+    dismiss: İndi yox
+    progress: Sual $1/$2
   level:
     title: "$1: oxu səviyyəniz necədir?"
     description: Ən yaxın olanı seçin. Əvvəlcə hansı sözlərin işarələnəcəyini bu müəyyən edir.

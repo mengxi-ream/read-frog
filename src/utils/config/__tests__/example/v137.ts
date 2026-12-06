@@ -5,8 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v136 would
  * silently change what v137 asserts.
  *
- * No delta from v136: v137 only stops the schema from checking references
- * between parts and the uniqueness of names, so every config is as it was.
+ * Delta from v136: every series gains `siteIntros: { enabled: true }`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -533,6 +532,9 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      siteIntros: {
+        enabled: true,
+      },
     },
   },
   "config-with-llm-detection-enabled": {
@@ -1001,6 +1003,9 @@ export const testSeries: TestSeriesObject = {
       },
       pdf: {
         viewerButton: true,
+      },
+      siteIntros: {
+        enabled: true,
       },
     },
   },
@@ -1574,6 +1579,9 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      siteIntros: {
+        enabled: true,
+      },
     },
   },
   "default-dictionary-wording": {
@@ -2041,6 +2049,9 @@ export const testSeries: TestSeriesObject = {
       },
       pdf: {
         viewerButton: true,
+      },
+      siteIntros: {
+        enabled: true,
       },
     },
   },
@@ -2565,6 +2576,9 @@ export const testSeries: TestSeriesObject = {
       },
       pdf: {
         viewerButton: true,
+      },
+      siteIntros: {
+        enabled: true,
       },
     },
   },

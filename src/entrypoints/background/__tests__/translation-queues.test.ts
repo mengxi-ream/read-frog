@@ -92,7 +92,7 @@ const llmProvider: ProviderConfig = {
   provider: "openai",
   enabled: true,
   apiKey: "sk-test",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+  model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
 }
 
 const googleProvider: ProviderConfig = {

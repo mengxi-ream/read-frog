@@ -558,19 +558,13 @@ describe("getProviderOptions", () => {
     })
 
     it("should list DeepSeek V4.1 Flash on the hosts that serve it", () => {
-      // deepseek-v4-flash stays listed one more release: v128-to-v129 and v132-to-v133 move
-      // configs off it, but a UI context can still read a config the background has not migrated.
-      expect(LLM_PROVIDER_MODELS.deepseek).toEqual([
-        "deepseek-flash",
-        "deepseek-v4-flash",
-        "deepseek-v4-pro",
-      ])
+      expect(LLM_PROVIDER_MODELS.deepseek).toEqual(["deepseek-flash", "deepseek-v4-pro"])
       expect(LLM_PROVIDER_MODELS.atlascloud.slice(0, 3)).toEqual([
         "deepseek-ai/deepseek-v4-flash",
         "deepseek-ai/deepseek-v4.1-flash",
         "deepseek-ai/deepseek-v4.1-flash-1017",
       ])
-      for (const provider of ["deepinfra", "huggingface"] as const) {
+      for (const provider of ["deepinfra", "huggingface", "togetherai"] as const) {
         expect(LLM_PROVIDER_MODELS[provider]).toEqual(
           expect.arrayContaining([
             "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -592,6 +586,53 @@ describe("getProviderOptions", () => {
     it("should list Qwen3.7 Max on Alibaba and turn its thinking off", () => {
       expect(LLM_PROVIDER_MODELS.alibaba).toContain("qwen3.7-max")
       expect(getProviderOptions("qwen3.7-max", "alibaba").alibaba?.enableThinking).toBe(false)
+    })
+
+    it("should list Qwen4 Max right after Alibaba's default and turn its thinking off", () => {
+      // Qwen4 Max is a hybrid model that thinks unless enable_thinking is false.
+      expect(LLM_PROVIDER_MODELS.alibaba.slice(0, 2)).toEqual(["qwen3.8-flash", "qwen4-max"])
+      expect(getProviderOptions("qwen4-max", "alibaba")).toEqual({
+        alibaba: { enableThinking: false },
+      })
+    })
+
+    it("should list Together AI's current chat models right after its default", () => {
+      // The ids v137-to-v138 moves off stay listed after these for one more release.
+      expect(LLM_PROVIDER_MODELS.togetherai.slice(0, 7)).toEqual([
+        "Qwen/Qwen3.5-9B",
+        "deepseek-ai/DeepSeek-V4.1-Flash",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "zai-org/GLM-5.3-Flash",
+        "moonshotai/Kimi-K3",
+        "MiniMaxAI/MiniMax-M3.1-Flash",
+        "zai-org/GLM-5.2",
+      ])
+      for (const model of [
+        "deepseek-ai/DeepSeek-V4.1-Flash",
+        "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      ]) {
+        expect(getProviderOptions(model, "togetherai")).toEqual({
+          togetherai: { thinking: { type: "disabled" } },
+        })
+      }
+    })
+
+    it("should lower Kimi K3's reasoning effort on hosts that prefix the id", () => {
+      for (const [model, provider] of [
+        ["kimi-k3", "moonshotai"],
+        ["kimi-k3.1-pro-highspeed", "moonshotai"],
+        ["Kimi-K3", "jalapenocloud"],
+        ["moonshotai/Kimi-K3", "togetherai"],
+      ] as const) {
+        expect(getProviderOptions(model, provider)).toEqual({
+          [provider]: { reasoningEffort: "low" },
+        })
+      }
+      expect(getRecommendedProviderOptionsMatch("moonshotai/Kimi-K2.6")?.options).toEqual({
+        thinking: { type: "disabled" },
+        reasoningHistory: "disabled",
+      })
+      expect(getRecommendedProviderOptionsMatch("my-kimi-k3-proxy")).toBeUndefined()
     })
 
     it("should only list the models GroqCloud, Cerebras and Kimi still serve", () => {
@@ -643,6 +684,22 @@ describe("getProviderOptions", () => {
           "open-mixtral-8x7b",
           "open-mixtral-8x22b",
         ],
+      }
+
+      for (const [provider, models] of Object.entries(removed)) {
+        const listed: readonly string[] = LLM_PROVIDER_MODELS[provider as keyof typeof removed]
+        for (const model of models) {
+          expect(listed).not.toContain(model)
+        }
+      }
+    })
+
+    it("should not list the models v132-to-v133 moved off once that migration shipped", () => {
+      // v137-to-v138 moves anyone who picked them again. The ids v137-to-v138 moves off for
+      // the first time stay listed for one more release.
+      const removed: Partial<Record<keyof typeof LLM_PROVIDER_MODELS, string[]>> = {
+        google: ["gemini-2.5-pro", "gemini-2.5-flash"],
+        deepseek: ["deepseek-v4-flash"],
       }
 
       for (const [provider, models] of Object.entries(removed)) {

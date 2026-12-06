@@ -10,25 +10,36 @@ import { getSimpleModeRowId, SIMPLE_MODE_SECTION_ID } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { getSectionIdFromSearch } from "../../../command-palette/section-scroll"
 import { ConfigItem } from "../../../components/config-item"
+import { ConfigSection } from "../../../components/config-section"
 import { PageLayout } from "../../../components/page-layout"
+import { SiteIntrosItem } from "./site-intros"
 
 /**
- * Every simple mode switch, as the tree they form: a feature's switches sit under it, and under
- * a feature that is off they are greyed out and keep their values. The popup's drawer lists the
- * top level only.
+ * Two sections. Features: every feature's switch, as the tree they form; a feature's switches
+ * sit under it, and under a feature that is off they are greyed out and keep their values.
+ * Tips: the switch for the cards that introduce features on websites. The popup's drawer lists
+ * the top-level features only.
  */
 export function SimpleModePage() {
   return (
     <PageLayout
       title={i18n.t("options.simpleMode.title")}
       description={i18n.t("options.simpleMode.pageDescription")}
+      innerClassName="flex flex-col gap-10"
     >
       {/* What the page's own search result opens at, so that no single row lights up. */}
-      <div id={SIMPLE_MODE_SECTION_ID} className="flex scroll-mt-8 flex-col gap-6">
+      <ConfigSection
+        id={SIMPLE_MODE_SECTION_ID}
+        title={i18n.t("options.simpleMode.features.title")}
+        className="scroll-mt-8"
+      >
         {TOP_LEVEL_FEATURES.map((id) => (
           <FeatureRow key={id} id={id} />
         ))}
-      </div>
+      </ConfigSection>
+      <ConfigSection title={i18n.t("options.simpleMode.tips.title")}>
+        <SiteIntrosItem />
+      </ConfigSection>
     </PageLayout>
   )
 }

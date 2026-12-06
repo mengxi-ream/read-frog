@@ -133,8 +133,6 @@ options:
         description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
   tools:
     translationHub: Trung tâm Dịch thuật
-  product:
-    roadmap: Lộ trình
   helpAndCommunity:
     title: Trợ giúp và cộng đồng
     pageDescription: Tìm hiểu cách dùng Read Frog, nhờ nhóm hỗ trợ, hoặc tham gia cộng đồng cùng những người dùng khác.
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: Đề xuất tính năng
       description: Đề xuất ý tưởng và bình chọn cho tính năng nhóm sẽ làm tiếp theo
+    roadmap:
+      title: Lộ trình
+      description: Xem nhóm đang làm gì và sắp làm gì tiếp theo
     bugReport:
       title: Báo lỗi
       description: Mở phiếu hỗ trợ và theo dõi cho đến khi được khắc phục
@@ -1660,7 +1661,13 @@ options:
     title: "Chế độ đơn giản"
     pageDescription: "Tính năng đã tắt sẽ như chưa từng được cài: không xuất hiện trên trang web và phím tắt không còn tác dụng. Cài đặt của nó vẫn được giữ, nên bật lại thì mọi thứ vẫn như cũ."
     drawerDescription: "Tính năng đã tắt sẽ không xuất hiện ở đâu cả. Cài đặt vẫn được giữ"
+    tips:
+      title: "Gợi ý"
+      siteIntros:
+        title: "Giới thiệu tính năng trên trang web"
+        description: "Trên ChatGPT, Claude và các trang bài báo, sách điện tử, từ điển, một thẻ cho biết Read Frog làm được gì ở đó. Tối đa một thẻ mỗi tuần."
     features:
+      title: "Tính năng"
       customActions:
         title: "Hành động AI tùy chỉnh"
         description: "Các hành động AI trên thanh công cụ chọn và menu chuột phải, gồm cả Từ điển và Phân tích câu có sẵn"
@@ -1703,6 +1710,54 @@ options:
       glossary:
         title: "Bảng thuật ngữ"
         description: "Dịch những từ quan trọng với bạn theo cách bạn đã chọn"
+  gift:
+    title: "Tặng Pro"
+    pageDescription: "Tặng bạn bè một tháng dùng thử Pro. Khi bạn bè thanh toán sau thời gian dùng thử, bạn nhận 10 triệu token."
+    createInvite: "Tạo liên kết mời"
+    createInviteError: "Không tạo được liên kết mời"
+    loadError: "Không tải được suất tặng của bạn. Hãy thử lại sau."
+    slotsLeft: "Còn $1 trên $2"
+    slotsUsedUp: "Đã tặng hết $1 suất năm nay"
+    nextSlots: "Suất của năm sau mở từ ngày $1"
+    dialog:
+      title: "Tặng bạn bè một tháng Pro"
+      description: "Là thành viên năm, năm nay bạn có thể tặng $1 người bạn."
+      friendLabel: "Bạn bè"
+      friendValue: "Dùng thử Pro miễn phí 1 tháng"
+      friendNote: "Thêm một thẻ khi nhận"
+      youLabel: "Bạn"
+      youValue: "10 triệu token"
+      youNote: "Khi bạn bè thanh toán sau dùng thử"
+      later: "Để sau"
+      go: "Tặng bạn bè"
+    album:
+      title: "Album tem Read Frog"
+      count: "$1 tem"
+      stampValue: "1 tháng"
+      slot:
+        next: "Tặng bạn bè"
+        empty: "Trống"
+        pending: "Chờ nhận"
+        trialing: "Đang dùng thử"
+        paid: "+10 triệu"
+        canceled: "Đã hủy"
+    sent:
+      title: "Đã gửi"
+      pendingTitle: "Đang chờ bạn bè nhận"
+      pendingExpires: "Hiệu lực đến $1"
+      trialing: "Đang dùng thử · hết hạn $1"
+      trialingNoDate: "Đang dùng thử"
+      paid: "Đã thanh toán · bạn nhận 10 triệu token"
+      canceled: "Đã hủy trong thời gian dùng thử · không hoàn lại suất"
+      friendDeleted: "Tài khoản đã xóa"
+      copy: "Sao chép liên kết"
+      copied: "Đã sao chép"
+    how:
+      title: "Bạn bè nhận thế nào"
+      step1: "Mở liên kết bạn gửi và đăng nhập Read Frog"
+      step2: "Thêm một thẻ để bắt đầu một tháng dùng thử Pro miễn phí"
+      step3: "Hủy trước khi hết hạn thì không mất phí; khi thanh toán, bạn nhận 10 triệu token"
+      eligibility: "Chỉ dành cho tài khoản chưa từng đăng ký Pro hoặc Ultra"
   whatsNew:
     title: Có gì mới
     postType:
@@ -1802,6 +1857,29 @@ pdfViewerButton:
   readerHint: "Trong trình đọc PDF của Read Frog, chọn văn bản để dịch, tra Từ điển, Phân tích câu hoặc đọc thành tiếng."
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
   tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
+siteIntro:
+  close: "Đóng"
+  neverShow: "Ẩn gợi ý"
+  mcpChatgpt:
+    title: "Để ChatGPT làm việc với từ vựng của bạn"
+    description: "Sau khi kết nối, ChatGPT có thể kiểm tra bạn và biến từ vựng thành thẻ ghi nhớ."
+    action: "Kết nối"
+  mcpClaude:
+    title: "Để Claude làm việc với từ vựng của bạn"
+    description: "Sau khi kết nối, Claude có thể kiểm tra bạn và biến từ vựng thành thẻ ghi nhớ."
+    action: "Kết nối"
+  paper:
+    title: "Dịch toàn bộ bài báo"
+    description: "Công thức, bảng và hình giữ nguyên vị trí, bên cạnh bản gốc."
+    action: "Dịch PDF"
+  ebook:
+    title: "Đọc cuốn sách này bằng hai ngôn ngữ"
+    description: "Mở EPUB trong Read Frog, mỗi đoạn nằm cạnh bản dịch."
+    action: "Mở trình đọc"
+  dictionary:
+    title: "Lưu lại những từ bạn đã tra"
+    description: "Tra từ ngay trên trang, lưu kèm câu chứa nó và ôn lại trước khi quên."
+    action: "Về Notebase"
 hideMenu:
   untilReload: Cho đến khi tải lại trang
   onSite: Trên $1
@@ -2033,6 +2111,13 @@ difficultWords:
   restricted: Từ khó đang trong giai đoạn beta và chưa mở cho tài khoản của bạn
   dailyLimit: Bạn đã dùng hết hạn mức từ khó hôm nay. Hạn mức được đặt lại lúc $1.
   unsupportedBrowser: Trình duyệt này không tô sáng được từ trên trang. Hãy cập nhật trình duyệt để dùng Từ khó.
+  spotCheck:
+    title: Bạn có biết từ này không?
+    known: Đã biết
+    unknown: Chưa biết
+    note: Hãy trả lời, lần sau từ khó sẽ được tô sáng chính xác hơn.
+    dismiss: Để sau
+    progress: Câu hỏi $1/$2
   level:
     title: Trình độ đọc $1 của bạn thế nào?
     description: Chọn mức gần nhất. Mức này quyết định những từ nào được tô sáng lúc đầu.

@@ -1,30 +1,29 @@
 import { describe, expect, it } from "vitest"
-import { configSchema } from "@/types/config/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { migrate } from "../../migration-scripts/v136-to-v137"
 
 describe("v136-to-v137 migration", () => {
-  it("changes nothing: v137 only stops checking references and name uniqueness", () => {
-    const config = { providersConfig: [{ id: "openai-default", name: "OpenAI" }] }
+  it("turns on the cards that introduce features on websites", () => {
+    const oldConfig = { pdf: { viewerButton: true } }
+    const snapshot = structuredClone(oldConfig)
+
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({ pdf: { viewerButton: true }, siteIntros: { enabled: true } })
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
+  })
+
+  it("keeps a value already stored", () => {
+    const config = { siteIntros: { enabled: false } }
     expect(migrate(config)).toBe(config)
   })
 
-  it("leaves a config the v137 schema accepts with a dangling reference and repeated names", () => {
-    const [firstProvider] = DEFAULT_CONFIG.providersConfig
-    if (!firstProvider) {
-      throw new Error("The default config has no provider")
-    }
-    const config = {
-      ...DEFAULT_CONFIG,
-      providersConfig: [
-        ...DEFAULT_CONFIG.providersConfig,
-        { ...firstProvider, id: "copy-of-first" },
-      ],
-      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "no-such-provider" },
-    }
-    const parsed = configSchema.safeParse(migrate(structuredClone(config)))
-    expect(parsed.success).toBe(true)
-    expect(parsed.data?.pageTranslation.providerId).toBe("no-such-provider")
-    expect(parsed.data?.providersConfig.at(-1)?.name).toBe(firstProvider.name)
+  it("replaces a malformed siteIntros section", () => {
+    expect(migrate({ siteIntros: "on" })).toEqual({ siteIntros: { enabled: true } })
+  })
+
+  it("leaves anything but a config alone", () => {
+    expect(migrate(null)).toBeNull()
+    expect(migrate([])).toEqual([])
   })
 })

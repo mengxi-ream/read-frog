@@ -1,4 +1,5 @@
 import type {
+  VocabAskWord,
   VocabEvent,
   VocabJudgeBlock,
   VocabJudgedBlock,
@@ -9,7 +10,12 @@ import type {
 } from "@read-frog/api-contract"
 import type { BlockText } from "./blocks"
 import type { MarkTone } from "./highlights"
-import type { DifficultWordSeen, DifficultWordsFailure, DifficultWordsJudgeResponse } from "./types"
+import type {
+  DifficultWordAsk,
+  DifficultWordSeen,
+  DifficultWordsFailure,
+  DifficultWordsJudgeResponse,
+} from "./types"
 import {
   VOCAB_JUDGE_MAX_BLOCKS,
   VOCAB_JUDGE_MAX_TEXT_LENGTH,
@@ -28,6 +34,7 @@ import {
   readBlockText,
 } from "./blocks"
 import { DifficultWordHighlights } from "./highlights"
+import { sentenceAround } from "./sentence"
 import { ensureDifficultWordsDocumentStyles, removeDifficultWordsDocumentStyles } from "./styles"
 import { isVocabLang } from "./types"
 
@@ -52,6 +59,10 @@ import { isVocabLang } from "./types"
 // passing one over says: a word is seen once it has been on screen for a
 // second in all, or opened, or said known. Each lemma is reported once a
 // page; the background keeps it to once a day.
+//
+// An answer may also pick words to ask the reader whether they know (a
+// spot-check), when the request asked for them: they are kept with their
+// paragraph, for the page to ask.
 
 export interface DifficultWordMark {
   tone: MarkTone
@@ -84,6 +95,8 @@ export interface DifficultWordsScannerHost {
   seen: (words: DifficultWordSeen[]) => void
   /** The whole page was read, and there is nothing on it to judge. */
   onEmpty: () => void
+  /** An answer picked words to ask the reader about: `asks()` has them. */
+  onAsks: () => void
 }
 
 type BlockState = "new" | "sending" | "judged" | "skipped" | "empty"
@@ -103,6 +116,8 @@ interface ScanBlock {
   v: number
   /** The words the answer marked. */
   hard: VocabMarkedWord[] | null
+  /** The words the answer picked to ask the reader about. */
+  ask: VocabAskWord[] | null
   marks: DifficultWordMark[]
   /** When it was last sent, by `performance.now()`. */
   sentAt: number
@@ -172,10 +187,20 @@ function viewportDistance(element: Element) {
     : window.innerHeight * 2 - rect.bottom
 }
 
-/** Sorts `blocks` by `viewportDistance`, and returns them. */
-function nearestFirst(blocks: ScanBlock[]) {
-  const distances = new Map(blocks.map((block) => [block, viewportDistance(block.element)]))
+/** Sorts `blocks` by `distance`, `viewportDistance` unless given, and returns them. */
+function nearestFirst(blocks: ScanBlock[], distance = viewportDistance) {
+  const distances = new Map(blocks.map((block) => [block, distance(block.element)]))
   return blocks.sort((a, b) => distances.get(a)! - distances.get(b)!)
+}
+
+/**
+ * `viewportDistance` for a judged paragraph, which may have been hidden since,
+ * as a closed tab panel or a single-page app's previous view kept in the page
+ * is: with no box, it measures as on screen, so it goes last instead.
+ */
+function shownDistance(element: Element) {
+  const rect = element.getBoundingClientRect()
+  return rect.width === 0 && rect.height === 0 ? Number.MAX_VALUE : viewportDistance(element)
 }
 
 function isOnScreen(target: Element | Range) {
@@ -369,6 +394,35 @@ export class DifficultWordsScanner {
     return (block?.read?.text ?? mark.word).replace(/\s+/g, " ").trim()
   }
 
+  /**
+   * The words the answers picked to ask the reader about, each once with its
+   * sentence, those nearest what is on screen first and those of a paragraph
+   * hidden since last. Without the ones the reader said they know since, and
+   * those whose paragraph changed or left the page.
+   */
+  asks(): DifficultWordAsk[] {
+    const picked = [...this.blocks.values()].filter(
+      (block) => block.state === "judged" && block.ask !== null && block.element.isConnected,
+    )
+    const words = new Map<string, DifficultWordAsk>()
+    for (const block of nearestFirst(picked, shownDistance)) {
+      const text = block.payload?.text
+      const lang = block.lang
+      if (text === undefined || lang === null) continue
+      for (const { w, lemma, at, p } of block.ask!) {
+        const key = lemmaKey(lang, lemma)
+        if (words.has(key) || this.hidden.has(key)) continue
+        // The answer goes back as a record, which takes words up to this long.
+        if (Math.max(w.length, lemma.length) > VOCAB_WORD_MAX_LENGTH) continue
+        const start = at.find((index) => text.startsWith(w, index))
+        if (start === undefined) continue
+        const sentence = sentenceAround(text, start, start + w.length, lang)
+        words.set(key, { lang, word: w, lemma, p, ...sentence })
+      }
+    }
+    return [...words.values()]
+  }
+
   /** Whether `mark` is still painted: the reader may have unmarked its word since. */
   isMarked(mark: DifficultWordMark) {
     return this.byLemma.get(lemmaKey(mark.lang, mark.lemma))?.has(mark) ?? false
@@ -553,6 +607,7 @@ export class DifficultWordsScanner {
       block.seq += 1
       block.dirty = false
       this.clearMarks(block)
+      block.ask = null
       if (block.state === "empty") continue
       block.state = "new"
       block.hard = null
@@ -614,6 +669,7 @@ export class DifficultWordsScanner {
       lang: null,
       v: 0,
       hard: null,
+      ask: null,
       marks: [],
       sentAt: Number.NEGATIVE_INFINITY,
       changeWait: 0,
@@ -735,6 +791,7 @@ export class DifficultWordsScanner {
 
   private markEmpty(block: ScanBlock): null {
     block.state = "empty"
+    block.ask = null
     this.clearMarks(block)
     return null
   }
@@ -790,15 +847,18 @@ export class DifficultWordsScanner {
       this.failing = false
       this.host.onRecovered()
     }
+    let asks = false
     response.output.blocks.forEach((result, index) => {
       const entry = sent[index]
       if (!entry || entry.block.seq !== entry.seq || result.id !== entry.payload.id) return
       this.apply(entry.block, result, sentAt)
+      asks = asks || (entry.block.ask?.length ?? 0) > 0
     })
     if (response.output.needsLevel.length > 0) {
       this.host.onNeedsLevel(response.output.needsLevel, sentAt)
     }
     this.host.onMarksChange()
+    if (asks) this.host.onAsks()
     this.scheduleFlush(0)
   }
 
@@ -879,6 +939,7 @@ export class DifficultWordsScanner {
     if (isSkipped(result)) {
       block.state = "skipped"
       block.hard = null
+      block.ask = null
       block.lang = isVocabLang(result.lang) ? result.lang : null
       this.clearMarks(block)
       if (result.skip === "level" && block.lang) {
@@ -894,6 +955,7 @@ export class DifficultWordsScanner {
       block.lang = result.lang
       block.v = result.v
       block.hard = result.hard
+      block.ask = result.ask ?? null
       this.paint(block)
       this.noteVersion(result.lang, result.v, sentAt)
       // Judged with a threshold already gone: judged again, on screen too, since
@@ -1166,6 +1228,7 @@ export class DifficultWordsScanner {
     block.payload = null
     // The words marked were in the old text: a send that fails leaves none.
     block.hard = null
+    block.ask = null
     // One that keeps changing waits longer each time, as CHANGE_WAIT_MIN_MS says.
     const now = performance.now()
     if (now - block.sentAt >= CHANGE_WAIT_MAX_MS) block.changeWait = 0

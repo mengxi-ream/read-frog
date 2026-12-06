@@ -32,7 +32,7 @@ const providerConfig: LLMProviderConfig = {
   provider: "openai",
   enabled: true,
   apiKey: "sk-test",
-  model: { model: "gpt-5-mini", isCustomModel: false, customModel: null },
+  model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
 }
 
 const promptResolver = vi.fn<(...args: any[]) => any>().mockResolvedValue({
@@ -44,7 +44,7 @@ describe("aiTranslate", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.getModelById.mockResolvedValue("model")
-    mocks.resolveModelId.mockReturnValue("gpt-5-mini")
+    mocks.resolveModelId.mockReturnValue("gpt-5.4-mini")
     mocks.getProviderOptionsWithOverride.mockReturnValue({})
   })
 

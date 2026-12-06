@@ -946,6 +946,45 @@ describe("background analytics", () => {
     expect(posthogCaptureMock).not.toHaveBeenCalled()
   })
 
+  it("records every site intro event with the sender tab's site, unthrottled", async () => {
+    mockEnabledAnalyticsStorage()
+    const { cache } = createMemoryFeatureUsageCache()
+    const { captureSiteIntroEventInBackground } = createAnalytics({ featureUsageCache: cache })
+    const tab = { id: 7, url: "https://arxiv.org/abs/1706.03762?context=cs" }
+
+    const properties = { intro_id: "paper", show_count: 1 } as const
+    await captureSiteIntroEventInBackground({ event: "site_intro_shown", properties }, tab)
+    await captureSiteIntroEventInBackground(
+      { event: "site_intro_dismissed", properties: { ...properties, method: "never" } },
+      tab,
+    )
+    // A tab without an http(s) page adds no site.
+    await captureSiteIntroEventInBackground({ event: "site_intro_clicked", properties })
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["site_intro_shown", { intro_id: "paper", show_count: 1, site_domain: "arxiv.org" }],
+      [
+        "site_intro_dismissed",
+        { intro_id: "paper", show_count: 1, method: "never", site_domain: "arxiv.org" },
+      ],
+      ["site_intro_clicked", { intro_id: "paper", show_count: 1 }],
+    ])
+    expect(cache.getLastReportedDay).not.toHaveBeenCalled()
+  })
+
+  it("does not record site intro events when analytics is disabled", async () => {
+    storageGetItemMock.mockResolvedValue(false)
+
+    const { captureSiteIntroEventInBackground } = createAnalytics()
+    await captureSiteIntroEventInBackground(
+      { event: "site_intro_shown", properties: { intro_id: "mcp", show_count: 2 } },
+      { id: 1, url: "https://chatgpt.com/" },
+    )
+
+    expect(posthogInitMock).not.toHaveBeenCalled()
+    expect(posthogCaptureMock).not.toHaveBeenCalled()
+  })
+
   it("does not write feature cache state when analytics is disabled", async () => {
     storageGetItemMock.mockResolvedValueOnce(false)
     const { cache } = createMemoryFeatureUsageCache()

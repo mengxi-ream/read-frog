@@ -133,8 +133,6 @@ options:
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   tools:
     translationHub: 翻訳ハブ
-  product:
-    roadmap: ロードマップ
   helpAndCommunity:
     title: ヘルプとコミュニティ
     pageDescription: Read Frog の使い方を学び、チームに相談したり、コミュニティで他のユーザーと交流したりできます。
@@ -149,6 +147,9 @@ options:
     featureRequest:
       title: 機能リクエスト
       description: アイデアを提案し、次に開発する機能に投票できます
+    roadmap:
+      title: ロードマップ
+      description: チームがいま取り組んでいることと、次に予定していることを確認できます
     bugReport:
       title: 不具合を報告
       description: サポートチケットを作成し、解決までの状況を追えます
@@ -1660,7 +1661,13 @@ options:
     title: "シンプルモード"
     pageDescription: "オフにした機能は、インストールしていないのと同じになります。ウェブページに表示されず、ショートカットも反応しません。設定は保持されるので、オンに戻せば元どおりに使えます。"
     drawerDescription: "オフにした機能はどこにも表示されなくなります。設定は保持されます"
+    tips:
+      title: "ヒント"
+      siteIntros:
+        title: "サイトでの機能紹介"
+        description: "ChatGPT、Claude、論文・電子書籍・辞書サイトで、Read Frog がそこでできることをカードで紹介します。表示は週 1 枚まで。"
     features:
+      title: "機能"
       customActions:
         title: "カスタム AI アクション"
         description: "選択ツールバーと右クリックメニューの AI アクション。組み込みの「辞書」「構文解析」も含みます"
@@ -1703,6 +1710,54 @@ options:
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
+  gift:
+    title: "友だちに Pro を贈る"
+    pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
+    createInvite: "招待リンクを作成"
+    createInviteError: "招待リンクを作成できませんでした"
+    loadError: "ギフト枠を読み込めませんでした。しばらくしてからもう一度お試しください。"
+    slotsLeft: "残り $1 / $2 人"
+    slotsUsedUp: "今年の $1 人分はすべて贈りました"
+    nextSlots: "来年分の枠は $1 から"
+    dialog:
+      title: "友だちに Pro を 1 か月贈る"
+      description: "年払い会員のあなたは、今年 $1 人の友だちに贈れます。"
+      friendLabel: "友だち"
+      friendValue: "Pro を 1 か月無料でお試し"
+      friendNote: "受け取るときにカードを登録"
+      youLabel: "あなた"
+      youValue: "1,000 万トークン"
+      youNote: "友だちがお試し後に支払ったら"
+      later: "あとで"
+      go: "友だちに贈る"
+    album:
+      title: "Read Frog 切手帳"
+      count: "$1 枚"
+      stampValue: "1 か月"
+      slot:
+        next: "友だちに贈る"
+        empty: "空き"
+        pending: "受け取り待ち"
+        trialing: "お試し中"
+        paid: "+1,000 万"
+        canceled: "キャンセル"
+    sent:
+      title: "贈ったもの"
+      pendingTitle: "友だちの受け取り待ち"
+      pendingExpires: "$1 まで有効"
+      trialing: "お試し中 · $1 まで"
+      trialingNoDate: "お試し中"
+      paid: "支払い済み · 1,000 万トークンを受け取りました"
+      canceled: "お試し中にキャンセル · 枠は戻りません"
+      friendDeleted: "削除されたアカウント"
+      copy: "リンクをコピー"
+      copied: "コピーしました"
+    how:
+      title: "友だちの受け取り方"
+      step1: "送られたリンクを開き、Read Frog にログイン"
+      step2: "カードを登録して、Pro の 1 か月無料お試しを開始"
+      step3: "期限前にキャンセルすれば請求なし。支払うとあなたに 1,000 万トークン"
+      eligibility: "Pro や Ultra を契約したことのないアカウントのみ"
   whatsNew:
     title: 新機能
     postType:
@@ -1802,6 +1857,29 @@ pdfViewerButton:
   readerHint: "Read Frog の PDF リーダーでは、テキストを選択すると翻訳、辞書、構文解析、読み上げが使えます。"
   failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
   tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
+siteIntro:
+  close: "閉じる"
+  neverShow: "非表示"
+  mcpChatgpt:
+    title: "単語帳を ChatGPT に任せよう"
+    description: "連携すると、ChatGPT が Notebase を読み書きし、単語の整理や問題作り、フラッシュカード作りまでしてくれます。"
+    action: "ChatGPT で連携"
+  mcpClaude:
+    title: "単語帳を Claude に任せよう"
+    description: "連携すると、Claude が Notebase を読み書きし、単語の整理や問題作り、フラッシュカード作りまでしてくれます。"
+    action: "Claude で連携"
+  paper:
+    title: "論文の PDF をまるごと翻訳"
+    description: "数式・表・図は元の位置のまま。訳文と原文を左右に並べて読めます。"
+    action: "PDF を翻訳"
+  ebook:
+    title: "ダウンロードした本を対訳で読む"
+    description: "Read Frog のリーダーで EPUB を開くと、段落ごとに訳文が並び、選択するだけで単語を調べられます。"
+    action: "リーダーを開く"
+  dictionary:
+    title: "調べた単語を、例文ごと保存"
+    description: "ページ上で選択するだけで単語を調べて Notebase に保存。忘れかけた頃に FSRS が復習を知らせます。"
+    action: "Notebase について"
 hideMenu:
   untilReload: ページを再読み込みするまで
   onSite: $1 で
@@ -2033,6 +2111,13 @@ difficultWords:
   restricted: 難しい単語はベータ版で、まだお使いのアカウントでは利用できません
   dailyLimit: 今日の難しい単語の上限に達しました。$1 にリセットされます。
   unsupportedBrowser: このブラウザはページ上の単語をハイライトできません。難しい単語を使うにはブラウザを更新してください。
+  spotCheck:
+    title: この単語を知っていますか？
+    known: 知っている
+    unknown: 知らない
+    note: 回答すると、次回から難しい単語がより正確にハイライトされます。
+    dismiss: あとで
+    progress: $2問中$1問目
   level:
     title: $1の読解レベルはどのくらいですか？
     description: いちばん近いものを選んでください。最初にどの単語をハイライトするかが決まります。

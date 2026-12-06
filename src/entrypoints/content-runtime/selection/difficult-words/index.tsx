@@ -30,10 +30,17 @@ import { DifficultWordCard } from "./card"
 import { KnownCheck } from "./known-check"
 import { LevelPicker } from "./level-picker"
 import { DifficultWordsSession, showRestrictedNotice, showSignInRequiredNotice } from "./session"
+import { SpotCheck, SpotCheckStart } from "./spot-check"
 
 const log = createLogger("selection/difficult-words")
 
-const EMPTY_VIEW: DifficultWordsView = { card: null, check: null, levelLang: null }
+const EMPTY_VIEW: DifficultWordsView = {
+  card: null,
+  check: null,
+  levelLang: null,
+  spotCheck: null,
+  spotCheckWaiting: false,
+}
 const subscribeNothing = () => () => {}
 const getEmptyView = () => EMPTY_VIEW
 
@@ -245,6 +252,14 @@ function DifficultWordsRuntime() {
           lang={view.levelLang}
           onPick={session.pickLevel}
           onDismiss={session.dismissLevel}
+        />
+      )}
+      {view.spotCheckWaiting && <SpotCheckStart onSettled={session.startSpotCheck} />}
+      {view.spotCheck && (
+        <SpotCheck
+          check={view.spotCheck}
+          onAnswer={session.answerSpotCheck}
+          onDismiss={session.dismissSpotCheck}
         />
       )}
     </>
