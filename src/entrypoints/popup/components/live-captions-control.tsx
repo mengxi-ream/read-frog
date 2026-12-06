@@ -1,0 +1,68 @@
+import type { LiveCaptionsLocale } from "@/utils/live-captions/protocol"
+import { IconBadgeCc } from "@tabler/icons-react"
+import { useEffect, useState } from "react"
+import { browser } from "#imports"
+import { Button } from "@/components/ui/base-ui/button"
+import { toastManager } from "@/components/ui/base-ui/toast"
+import { i18n } from "@/utils/i18n"
+import { LIVE_CAPTIONS_LOCALES } from "@/utils/live-captions/protocol"
+import { sendMessage } from "@/utils/message"
+
+/**
+ * Starts and stops live captions on the tab the popup opened over. It lives in
+ * the popup because Chrome lets an extension capture a tab only after the
+ * reader invoked it there, and opening the popup is that invocation.
+ */
+export function LiveCaptionsControl() {
+  const [tabId, setTabId] = useState<number | null>(null)
+  const [capturing, setCapturing] = useState(false)
+  const [locale, setLocale] = useState<LiveCaptionsLocale>(LIVE_CAPTIONS_LOCALES[0])
+
+  useEffect(() => {
+    void (async () => {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+      const captures = await sendMessage("liveCaptionsStats")
+      setTabId(tab?.id ?? null)
+      setCapturing(captures.some((capture) => capture.tabId === tab?.id))
+    })()
+  }, [])
+
+  if (tabId === null) return null
+
+  const toggle = async () => {
+    if (capturing) {
+      await sendMessage("liveCaptionsStop", { tabId })
+      setCapturing(false)
+      return
+    }
+    const result = await sendMessage("liveCaptionsStart", { tabId, locale, transcribe: true })
+    if (!result.ok) toastManager.add({ type: "error", title: result.error })
+    setCapturing(result.ok)
+  }
+
+  return (
+    <div className="flex w-full items-center gap-2">
+      <select
+        aria-label={i18n.t("popup.liveCaptions.language")}
+        className="h-8 rounded-md border bg-background px-2 text-sm"
+        value={locale}
+        disabled={capturing}
+        onChange={(event) => setLocale(event.target.value as LiveCaptionsLocale)}
+      >
+        {LIVE_CAPTIONS_LOCALES.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      <Button
+        variant={capturing ? "default" : "outline"}
+        className="min-w-0 flex-1"
+        onClick={() => void toggle()}
+      >
+        <IconBadgeCc />
+        {i18n.t(capturing ? "popup.liveCaptions.stop" : "popup.liveCaptions.start")}
+      </Button>
+    </div>
+  )
+}

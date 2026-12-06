@@ -131,5 +131,7 @@ export function createExtensionClientEnvSchema(isProd: boolean, skipRequiredProd
     WXT_POSTHOG_API_KEY: requiresProductionEnv ? z.string().min(1) : optionalNonEmptyStringSchema,
     WXT_POSTHOG_TEST_UUID: optionalNonEmptyStringSchema,
     WXT_ANALYTICS_DAILY_FEATURE_CACHE_ENABLED: rawBooleanSchema.default(false),
+    // The live transcription socket, when it is not the API's own (a server run on its own port).
+    WXT_LIVE_TRANSCRIPTION_URL: optionalStrictUrlSchema,
   } satisfies Record<string, z.ZodType>
 }

@@ -8,6 +8,7 @@ import { AISmartContext } from "./components/ai-smart-context"
 import { AlwaysTranslate } from "./components/always-translate"
 import { DifficultWordsButton } from "./components/difficult-words-button"
 import LanguageOptionsSelector from "./components/language-options-selector"
+import { LiveCaptionsControl } from "./components/live-captions-control"
 import { MoreMenu } from "./components/more-menu"
 import Hotkey from "./components/node-translation-hotkey-selector"
 import ProvidersField from "./components/providers-field"
@@ -51,6 +52,7 @@ function App() {
             )}
             <DifficultWordsButton />
           </div>
+          <LiveCaptionsControl />
           <SiteControlToggle />
           {pageTranslationOn && (
             <>

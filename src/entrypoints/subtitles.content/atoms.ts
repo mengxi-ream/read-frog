@@ -40,10 +40,21 @@ export const sourceTrackAtom = atom<SubtitlesFragment[]>([])
 export const translatedTrackAtom = atom<SubtitlesFragment[]>([])
 
 /**
- * Display cue: prefer a translated scheduler cue; otherwise fall back to the source track
- * at the current time (used for original / pending bilingual UI).
+ * What a live capture of this tab hears now. It follows the audio as it plays, not the
+ * video's clock, so it has no place on a track; its start and end are wall-clock times.
+ */
+export const liveCaptionAtom = atom<SubtitlesFragment | null>(null)
+
+/**
+ * Display cue: a live caption first; else a translated scheduler cue; otherwise fall back
+ * to the source track at the current time (used for original / pending bilingual UI).
  */
 export const displaySubtitleAtom = atom((get): SubtitlesFragment | null => {
+  const liveCaption = get(liveCaptionAtom)
+  if (liveCaption) {
+    return liveCaption
+  }
+
   if (get(adPlayingAtom) || get(videoLoadingAtom)) {
     return null
   }
@@ -106,7 +117,7 @@ export const subtitlesPositionAtom = atom<SubtitlePosition>({ ...DEFAULT_SUBTITL
 export const subtitlesDisplayAtom = atom((get) => {
   const subtitle = get(displaySubtitleAtom)
   const stateData = get(subtitlesStateAtom)
-  const isVisible = get(subtitlesVisibleAtom)
+  const isVisible = get(subtitlesVisibleAtom) || get(liveCaptionAtom) !== null
   const { style } = get(configFieldsAtomMap.videoSubtitles)
 
   // translationOnly must never fall back to source-only original for "content".

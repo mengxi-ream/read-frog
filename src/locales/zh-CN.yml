@@ -49,6 +49,10 @@ popup:
       translationOnly:
         current: 当前为仅译文
         action: 点击切换为双语对照
+  liveCaptions:
+    language: 语音语言
+    start: 实时字幕
+    stop: 停止实时字幕
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   blog:

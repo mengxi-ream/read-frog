@@ -35,6 +35,12 @@ import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
+import type {
+  LiveCaptionsEvent,
+  LiveCaptionsStartRequest,
+  LiveCaptionsStartResponse,
+  LiveCaptionsStats,
+} from "@/utils/live-captions/protocol"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -302,9 +308,22 @@ interface ProtocolMap {
   ttsPlaybackPrepare: () => Promise<{ ok: true }>
   ttsPlaybackStart: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsPlaybackStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
+  // live captions: the popup starts and stops a tab's capture
+  liveCaptionsStart: (data: LiveCaptionsStartRequest) => LiveCaptionsStartResponse
+  liveCaptionsStop: (data: { tabId: number }) => void
+  liveCaptionsStats: () => LiveCaptionsStats[]
+  // the offscreen document reports through the background, which alone can reach a tab
+  liveCaptionsRelay: (data: { tabId: number; event: LiveCaptionsEvent }) => void
+  // to the tab being captured
+  liveCaptionsEvent: (data: LiveCaptionsEvent) => void
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
+  liveCaptionsOffscreenStart: (
+    data: LiveCaptionsStartRequest & { streamId: string },
+  ) => LiveCaptionsStartResponse
+  liveCaptionsOffscreenStop: (data: { tabId: number }) => void
+  liveCaptionsOffscreenStats: () => LiveCaptionsStats[]
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>()

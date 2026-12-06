@@ -49,6 +49,10 @@ popup:
       translationOnly:
         current: Currently translation only
         action: Click to switch to bilingual
+  liveCaptions:
+    language: Spoken language
+    start: Live captions
+    stop: Stop live captions
   hub:
     tooltip: Translate text with multiple models simultaneously
   blog:
