@@ -204,6 +204,7 @@ export async function detectLanguageWithLLM(
           prompt: text,
           requestId: getRandomUUID(),
           maxRetries: 0,
+          builtInAiDiagnostics: { contextChars: 0, contentChars: text.length, meta: { v: 1 } },
         })
         const detectedCode = parseDetectedLanguageCode(response.text)
 

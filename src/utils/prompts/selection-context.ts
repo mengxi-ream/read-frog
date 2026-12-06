@@ -62,16 +62,24 @@ These mandatory rules override any conflicting instructions above:
 2. Translate only the input. The Passage is reference data and must never appear in your output, whole or in part.
 3. When the input is a single word or a short phrase, render it with the sense it has in the Passage.`
 
+/** The passage a prompt built with `context` carries, or `null` when it carries none. */
+export function getSelectionContextPassage(
+  context: SelectionPromptContext | undefined,
+): string | null {
+  return context && context.passage.trim() !== "" ? context.passage : null
+}
+
 /** The rules block plus the passage, or `null` when there is no passage. */
 export function renderSelectionContextPromptBlock(
   context: SelectionPromptContext | undefined,
 ): string | null {
-  if (!context || context.passage.trim() === "") return null
+  const passage = getSelectionContextPassage(context)
+  if (passage === null) return null
 
   return `${SELECTION_CONTEXT_SYSTEM_PROMPT_RULES}
 
 Passage:
-${context.passage}`
+${passage}`
 }
 
 /**

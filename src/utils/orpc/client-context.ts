@@ -20,7 +20,8 @@ export interface ExtensionORPCClientContext {
 
 export type ExtensionORPCClient = ContractRouterClient<typeof contract, ExtensionORPCClientContext>
 
-async function isAnalyticsEnabled(): Promise<boolean> {
+/** The user's Analytics setting: telemetry sent with Read Frog's own API calls follows it. */
+export async function isAnalyticsEnabled(): Promise<boolean> {
   try {
     const enabled = await storage.getItem<boolean>(`local:${ANALYTICS_ENABLED_STORAGE_KEY}`)
     return typeof enabled === "boolean" ? enabled : DEFAULT_ANALYTICS_ENABLED

@@ -156,6 +156,14 @@ describe("translate prompt tokens", () => {
     expect(result).toEqual({
       systemPrompt: "My custom system prompt",
       prompt: "My custom prompt: Hola",
+      diagnostics: {
+        contextChars: 0,
+        contentChars: 4,
+        customPrompt: true,
+        smartContext: false,
+        glossaryTerms: 0,
+        selectionContext: false,
+      },
     })
   })
 
@@ -457,5 +465,173 @@ describe("no-translation sentinel", () => {
     expect(isNoTranslationSentinel(`text ${NO_TRANSLATION_SENTINEL}`)).toBe(false)
     expect(isNoTranslationSentinel("{{NO_TRANSLATION")).toBe(false)
     expect(isNoTranslationSentinel("")).toBe(false)
+  })
+})
+
+describe("translate prompt diagnostics", () => {
+  const promptConfig = (systemPrompt: string, prompt: string) => ({
+    customPromptsConfig: {
+      promptId: "mine",
+      patterns: [{ id: "mine", name: "Mine", systemPrompt, prompt }],
+    },
+  })
+  const pageContext = {
+    webTitle: "Frogs of the world",
+    webDescription: "A field guide",
+    webContent: "Frogs are amphibians.",
+    webSummary: "A guide to frogs.",
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    mockGetLocalConfig = vi.mocked((await import("@/utils/config/storage")).getLocalConfig)
+  })
+
+  it("counts the default prompt's title and summary as context and the paragraph as content", () => {
+    const result = getTranslatePromptFromConfig(defaultTranslatePromptConfig, "French", "Hola", {
+      context: pageContext,
+    })
+
+    expect(result.diagnostics).toEqual({
+      contextChars: pageContext.webTitle.length + pageContext.webSummary.length,
+      contentChars: 4,
+      customPrompt: false,
+      smartContext: true,
+      glossaryTerms: 0,
+      selectionContext: false,
+    })
+  })
+
+  it("counts every place a custom prompt puts a value", () => {
+    const result = getTranslatePromptFromConfig(
+      promptConfig(
+        "{{targetLanguage}}: {{webTitle}} {{webDescription}} {{webContent}} {{webSummary}}",
+        "{{input}} | {{webTitle}} | {{input}}",
+      ),
+      "French",
+      "Hola",
+      { context: pageContext },
+    )
+
+    const { webTitle, webDescription, webContent, webSummary } = pageContext
+    expect(result.diagnostics).toMatchObject({
+      contextChars:
+        2 * webTitle.length + webDescription.length + webContent.length + webSummary.length,
+      contentChars: 2 * 4,
+      customPrompt: true,
+      smartContext: true,
+    })
+  })
+
+  it("counts the stand-ins for a page's missing title and summary as instructions", () => {
+    const result = getTranslatePromptFromConfig(defaultTranslatePromptConfig, "French", "Hola")
+
+    expect(result.systemPrompt).toContain("No title available")
+    expect(result.diagnostics).toMatchObject({
+      contextChars: 0,
+      contentChars: 4,
+      smartContext: false,
+    })
+  })
+
+  it("reports no smart context for a prompt that leaves the summary out, summary or not", () => {
+    const result = getTranslatePromptFromConfig(
+      promptConfig("Translate into {{targetLanguage}}.", "{{input}}"),
+      "French",
+      "Hola",
+      { context: pageContext },
+    )
+
+    expect(result.diagnostics).toMatchObject({
+      contextChars: 0,
+      contentChars: 4,
+      customPrompt: true,
+      smartContext: false,
+    })
+  })
+
+  it("counts glossary entries, whose block is instruction", () => {
+    const glossaryTerms = [
+      { matchKey: "frog", source: "frog", target: "grenouille", keepOriginal: false },
+      { matchKey: "toad", source: "toad", target: "", keepOriginal: true },
+    ]
+    const result = getTranslatePromptFromConfig(defaultTranslatePromptConfig, "French", "frog", {
+      glossaryTerms,
+    })
+
+    expect(result.systemPrompt).toContain("frog => grenouille")
+    expect(result.diagnostics).toMatchObject({
+      contextChars: 0,
+      contentChars: 4,
+      glossaryTerms: 2,
+    })
+  })
+
+  it("counts a selection's passage as context", () => {
+    const passage = "The frog sat on a lily pad."
+    const result = getTranslatePromptFromConfig(defaultTranslatePromptConfig, "French", "frog", {
+      selectionContext: { passage },
+    })
+
+    expect(result.systemPrompt).toContain(passage)
+    expect(result.diagnostics).toMatchObject({
+      contextChars: passage.length,
+      contentChars: 4,
+      selectionContext: true,
+    })
+  })
+
+  it("keeps the counted parts within the prompt", () => {
+    const result = getTranslatePromptFromConfig(defaultTranslatePromptConfig, "French", "Hola", {
+      isBatch: true,
+      context: pageContext,
+    })
+
+    expect(result.diagnostics.contextChars + result.diagnostics.contentChars).toBeLessThan(
+      result.systemPrompt.length + result.prompt.length,
+    )
+  })
+
+  it("counts a subtitle prompt's video title and summary as context and the cues as content", async () => {
+    mockGetLocalConfig.mockResolvedValue(DEFAULT_CONFIG)
+    const cues = "1. Frogs croak.\n2. Toads hop."
+
+    const result = await getSubtitlesTranslatePrompt("French", cues, {
+      isBatch: true,
+      context: { webTitle: "Frog Facts", webDescription: "A video", videoSummary: "About frogs." },
+      glossaryTerms: [],
+    })
+
+    expect(result.diagnostics).toEqual({
+      contextChars: "Frog Facts".length + "About frogs.".length,
+      contentChars: cues.length,
+      customPrompt: false,
+      smartContext: true,
+      glossaryTerms: 0,
+      selectionContext: false,
+    })
+  })
+
+  it("flags a custom subtitle prompt and leaves out a summary it does not use", async () => {
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      videoSubtitles: {
+        ...DEFAULT_CONFIG.videoSubtitles,
+        customPromptsConfig: promptConfig("Subtitles for {{webTitle}}", "{{input}}")
+          .customPromptsConfig,
+      },
+    })
+
+    const result = await getSubtitlesTranslatePrompt("French", "Frogs croak.", {
+      context: { webTitle: "Frog Facts", videoSummary: "About frogs." },
+      glossaryTerms: [],
+    })
+
+    expect(result.diagnostics).toMatchObject({
+      contextChars: "Frog Facts".length,
+      contentChars: "Frogs croak.".length,
+      customPrompt: true,
+      smartContext: false,
+    })
   })
 })

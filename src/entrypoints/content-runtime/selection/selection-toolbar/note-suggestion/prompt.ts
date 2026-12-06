@@ -1,8 +1,10 @@
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { SelectionToolbarCustomActionPromptTokens } from "@/utils/custom-action-prompt"
+import type { PromptPartChars } from "@/utils/prompts/prompt-parts"
 import { getModelOutputFields } from "@/utils/constants/custom-action"
 import {
   buildStructuredOutputFieldList,
+  countSelectionToolbarCustomActionPromptParts,
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { NOTE_SUGGESTION_MAX_NOTES } from "@/utils/note-suggestion/types"
@@ -150,6 +152,7 @@ ${hardRequirements.map((requirement, index) => `${index + 1}. ${requirement}`).j
 export function buildNoteSuggestionPrompts(input: NoteSuggestionPromptInput): {
   systemPrompt: string
   prompt: string
+  diagnostics: PromptPartChars
 } {
   const tokens: SelectionToolbarCustomActionPromptTokens = {
     selection: truncateForPrompt(input.selection, NOTE_SUGGESTION_MAX_SELECTION_CHARS),
@@ -172,6 +175,14 @@ export function buildNoteSuggestionPrompts(input: NoteSuggestionPromptInput): {
   // writes the rest.
   const outputFields = buildStructuredOutputFieldList(
     getModelOutputFields(action.outputSchema),
+    tokens,
+  )
+  const actionParts = countSelectionToolbarCustomActionPromptParts(
+    [
+      input.action.systemPrompt,
+      input.action.prompt,
+      ...getModelOutputFields(input.action.outputSchema).map((field) => field.description),
+    ],
     tokens,
   )
 
@@ -198,5 +209,15 @@ ${tokens.paragraphs}
 
 ### Web Page Content
 ${tokens.webContent}`,
+    // Source Context above holds the title, selection, paragraphs and page
+    // text, beside whatever the action's own texts put in.
+    diagnostics: {
+      contextChars:
+        actionParts.contextChars +
+        tokens.webTitle.length +
+        tokens.paragraphs.length +
+        tokens.webContent.length,
+      contentChars: actionParts.contentChars + tokens.selection.length,
+    },
   }
 }
