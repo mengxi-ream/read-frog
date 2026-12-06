@@ -1641,7 +1641,8 @@ describe("translation coordinator machine translations", () => {
     coordinator.start()
     expect(machineSpy.mock.calls).toEqual([["line 0"]])
 
-    // An imported or synced config: no feature may use a provider that is off (configSchema).
+    // An imported or synced config that turns Microsoft Translator off, with the
+    // features that used it moved to other providers.
     const google = DEFAULT_PROVIDER_CONFIG["google-translate"].id
     const { selectionToolbar } = DEFAULT_CONFIG
     const microsoftOff = {

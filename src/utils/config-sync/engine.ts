@@ -32,6 +32,7 @@ import {
 } from "./changes"
 import { CONFIG_SYNC_APP, CONFIG_SYNC_MAX_PUSH_ROUNDS } from "./constants"
 import { ConfigChangedDuringSyncError, ConfigSyncRequestError } from "./errors"
+import { providerKeysIn } from "./format"
 import { recordFailure, recordSuccess } from "./scheduler"
 
 /** The two requests to the cloud. They throw `ConfigSyncRequestError`. */
@@ -45,9 +46,10 @@ export interface LocalConfig {
   /** When the config was last written (its meta's `lastModifiedAt`). */
   lastModifiedAt: number
   /**
-   * When the user last changed, from a page, a part sync keeps in step (the
-   * meta's `syncedPartsModifiedAt`): what a change nothing noted is dated to.
-   * Unlike `lastModifiedAt`, turning Beta on does not move it.
+   * When the user last changed a part sync keeps in step, from a page or
+   * through the background (the meta's `syncedPartsModifiedAt`): what a
+   * change nothing noted is dated to. Unlike `lastModifiedAt`, turning Beta
+   * on does not move it.
    */
   changedAt: number
 }
@@ -323,7 +325,12 @@ export class ConfigSyncEngine {
    * user's, against what the landing made. Taken whole for the user's, the
    * values from before would go up and undo the change from elsewhere on
    * every device, or, after a switch, bring the other account's records into
-   * this one. `replaced`, when known, is what the write replaced.
+   * this one. `replaced`, when known, is what the write replaced: the call
+   * comes from the tracker's event for the write. Without it, the write was
+   * read first, and its event, when it comes, is skipped (`track`).
+   *
+   * What stays of the write is noted before the undo is written: should the
+   * undo not be, the change stays noted, and the next landing keeps it.
    */
   private async catchWriteOverLanding(
     state: ConfigSyncState,
@@ -336,18 +343,24 @@ export class ConfigSyncEngine {
     if (replaced && !sameRecords(replaced, landed.after, this.context)) return false
     if (undoWriteOverLanding(written, landed, this.context).size === 0) return false
     this.lastLanding = null
-    this.writeOverLanding = { replaced: landed.after, written }
-    const landingContext = this.landingContext(state, account)
-    await this.land(state, await this.deps.storage.readConfig(), (config) =>
-      writeRecords(
-        state,
-        config,
-        undoWriteOverLanding(config, landed, this.context),
-        landingContext,
-      ),
+    if (!replaced) this.writeOverLanding = { replaced: landed.after, written }
+    const landingContext: LandingContext = {
+      ...this.landingContext(state, account),
+      // A provider written back has the keys it had as the landings left it:
+      // one they took from the stash is no longer in it.
+      keyStash: { ...state.keyStash, ...providerKeysIn(landed.after) },
+    }
+    const undo = (config: Config, into: ConfigSyncState) =>
+      writeRecords(into, config, undoWriteOverLanding(config, landed, this.context), landingContext)
+    trackConfigChange(
+      state,
+      landed.after,
+      undo(written, structuredClone(state)),
+      this.deps.now(),
+      this.context,
+      this.inFlight,
     )
-    const { config } = await this.deps.storage.readConfig()
-    trackConfigChange(state, landed.after, config, this.deps.now(), this.context, this.inFlight)
+    await this.land(state, await this.deps.storage.readConfig(), (config) => undo(config, state))
     return true
   }
 
@@ -397,10 +410,7 @@ export class ConfigSyncEngine {
         this.writeOverLanding = null
         return true
       }
-      if (await this.catchWriteOverLanding(state, next, null, previous)) {
-        this.writeOverLanding = null
-        return true
-      }
+      if (await this.catchWriteOverLanding(state, next, null, previous)) return true
       return trackConfigChange(state, previous, next, this.deps.now(), this.context, this.inFlight)
     })
   }

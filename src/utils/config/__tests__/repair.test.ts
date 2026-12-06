@@ -373,6 +373,51 @@ describe("parseConfig", () => {
       ])
     })
 
+    it("in a list keeps the valid elements when two fail and one is dropped before the other", () => {
+      const raw = userConfig()
+      const rule = (id: string) => ({ id, matches: [`${id}.example`] })
+      // The first has no URL patterns and is dropped; the second loses its bad
+      // ones, which it needs, and goes in the round after, at the first's index.
+      raw.siteRules.userRules = [{ id: "r0" }, { id: "r1", matches: 5 }, rule("r2"), rule("r3")]
+
+      const { config, repairs } = parseConfig(raw)
+
+      const expected = userConfig()
+      expected.siteRules.userRules = [rule("r2"), rule("r3")]
+      expect(config).toEqual(parsed(expected))
+      expect(repairs).toMatchObject([
+        { path: "siteRules.userRules.0", kind: "dropped" },
+        { path: "siteRules.userRules.1.matches", kind: "removed" },
+        { path: "siteRules.userRules.0", kind: "dropped" },
+      ])
+    })
+
+    it("keeps the custom prompts that are valid, and the one chosen, when two before them fail", () => {
+      const raw = userConfig()
+      const prompt = (id: string) => ({
+        id,
+        name: `Prompt ${id}`,
+        systemPrompt: "",
+        prompt: "{{input}}",
+      })
+      raw.pageTranslation.customPromptsConfig = {
+        promptId: "p2",
+        patterns: [
+          { name: "No id", systemPrompt: "", prompt: "" },
+          { ...prompt("p1"), name: 5 },
+          prompt("p2"),
+          prompt("p3"),
+        ],
+      }
+
+      const { config } = parseConfig(raw)
+
+      expect(config.pageTranslation.customPromptsConfig).toEqual({
+        promptId: "p2",
+        patterns: [prompt("p2"), prompt("p3")],
+      })
+    })
+
     it("section that is not an object falls back to its default, alone", () => {
       const raw = userConfig()
       raw.floatingButton = "on"

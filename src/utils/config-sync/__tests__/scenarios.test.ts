@@ -6,6 +6,7 @@ import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
+import { ConfigChangedDuringSyncError } from "../errors"
 import {
   accountOf,
   compatibleProvider,
@@ -16,6 +17,7 @@ import {
   FakeCloud,
   findAction,
   findProvider,
+  Killed,
   settle,
   START,
   syncedView,
@@ -251,14 +253,48 @@ describe("deletes", () => {
     await b.sync()
     expect(findProvider(b.config, "deepseek-default")).toBeUndefined()
 
-    // C renamed it before it heard of the delete.
+    // C changed it before it heard of the delete.
     await c.edit((config) => {
-      findProvider(config, "deepseek-default")!.name = "My DeepSeek"
+      const deepseek = findProvider(config, "deepseek-default")!
+      deepseek.name = "My DeepSeek"
+      deepseek.temperature = 0.3
+      deepseek.reasoning = "high"
     })
     await settle(c, a, b)
 
     for (const device of [a, b, c]) {
-      expect(findProvider(device.config, "deepseek-default")?.name).toBe("My DeepSeek")
+      expect(findProvider(device.config, "deepseek-default")).toMatchObject({
+        name: "My DeepSeek",
+        temperature: 0.3,
+        reasoning: "high",
+      })
+    }
+  })
+
+  // An old install that never had it, or one the user took it out of before
+  // signing in: the cloud keeps only what was changed from the defaults,
+  // which leaves out the provider's type.
+  it("lands a default provider a device lacks with every field changed elsewhere", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    b.writeUnnoted((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "deepseek-default")
+    })
+    await a.edit((config) => {
+      const deepseek = findProvider(config, "deepseek-default")!
+      deepseek.temperature = 0.3
+      deepseek.reasoning = "high"
+    })
+
+    await settle(a, b)
+
+    const record = a.server().record("provider", "deepseek-default")!
+    expect(record.data).toMatchObject({ temperature: 0.3, reasoning: "high" })
+    for (const device of [a, b]) {
+      expect(findProvider(device.config, "deepseek-default")).toMatchObject({
+        temperature: 0.3,
+        reasoning: "high",
+      })
     }
   })
 })
@@ -771,6 +807,183 @@ describe("a page's write over a landing", () => {
       expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
       expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
     }
+  })
+
+  /** A setting saved during every attempt of the device's landings, until stopped: one gives up. */
+  function saveDuringEveryLanding(device: Device) {
+    const save = () => {
+      device.writeUnnoted(
+        (config) => {
+          config.sideContent.width += 10
+        },
+        { touch: true },
+      )
+      device.duringNextLanding = save
+    }
+    device.duringNextLanding = save
+  }
+
+  // Writing back what the page's write undid fails: the page's own change is
+  // noted all the same, and the landing done again keeps it.
+  const undoFailures = [
+    {
+      name: "settings saved during each of its attempts",
+      thrown: ConfigChangedDuringSyncError,
+      arm: saveDuringEveryLanding,
+      after(device: Device) {
+        device.duringNextLanding = null
+      },
+    },
+    {
+      name: "the background stopped",
+      thrown: Killed,
+      arm(device: Device) {
+        device.killAtNextLanding = true
+      },
+      after(device: Device) {
+        device.restart()
+      },
+    },
+  ]
+  for (const failure of undoFailures) {
+    it(`keeps the page's change when writing back what it undid fails (${failure.name})`, async () => {
+      const { a, b } = await twoDevices()
+      await a.edit((config) => {
+        findAction(config, "x")!.name = "Renamed on A"
+      })
+      await a.sync()
+      const before = structuredClone(b.config)
+      await b.sync()
+
+      failure.arm(b)
+      await expect(b.edit(onTheConfigBefore(before, setPrompt))).rejects.toBeInstanceOf(
+        failure.thrown,
+      )
+      failure.after(b)
+      await settle(b, a)
+
+      for (const device of [a, b]) {
+        expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+        expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+      }
+    })
+  }
+
+  it("keeps the page's change when writing back what it undid fails, the write read before the tracker hears of it", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    let landed: Config | undefined
+    let written: Config | undefined
+    b.afterNextLanding = () => {
+      landed = structuredClone(b.config)
+      b.writeUnnoted(onTheConfigBefore(before, setPrompt), { touch: true })
+      written = structuredClone(b.config)
+      saveDuringEveryLanding(b)
+    }
+    expect((await b.sync()).status).toBe("failed")
+    b.duringNextLanding = null
+    await b.engine.track(landed!, written!)
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+      expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+    }
+  })
+
+  describe("that lacks a provider the landing brought back with this device's key", () => {
+    function setWidth(config: Config) {
+      config.sideContent.width = 500
+    }
+
+    async function restoredOnB() {
+      const a = new Device("A", cloud)
+      const b = new Device("B", cloud)
+      await a.edit((config) => {
+        config.providersConfig.push(compatibleProvider("gateway", "Gateway", "sk-on-a"))
+      })
+      await settle(a, b)
+      b.writeUnnoted((config) => {
+        findProvider(config, "gateway")!.apiKey = "sk-on-b"
+      })
+      const kept = structuredClone(a.config)
+      clock.advance(60_000)
+      await a.edit((config) => {
+        config.providersConfig = config.providersConfig.filter((p) => p.id !== "gateway")
+      })
+      await settle(a, b)
+      expect(b.state.keyStash.gateway?.apiKey).toBe("sk-on-b")
+      // A puts back the config it had, as restoring a backup does.
+      clock.advance(60_000)
+      await a.edit(() => structuredClone(kept))
+      await a.sync()
+      // What a page open on B meanwhile read: no gateway.
+      return { a, b, before: structuredClone(b.config) }
+    }
+
+    function expectKeysKept(a: Device, b: Device) {
+      expect(findProvider(a.config, "gateway")?.apiKey).toBe("sk-on-a")
+      expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+      expect(b.config.sideContent.width).toBe(500)
+      expect(b.state.keyStash).toEqual({})
+    }
+
+    it("puts it back with the key", async () => {
+      const { a, b, before } = await restoredOnB()
+      await b.sync()
+      expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+
+      await b.edit(onTheConfigBefore(before, setWidth))
+      await settle(b, a)
+
+      expectKeysKept(a, b)
+    })
+
+    it("puts it back with the key when the write is read before the tracker hears of it", async () => {
+      const { a, b, before } = await restoredOnB()
+      let landed: Config | undefined
+      let written: Config | undefined
+      b.afterNextLanding = () => {
+        landed = structuredClone(b.config)
+        b.writeUnnoted(onTheConfigBefore(before, setWidth), { touch: true })
+        written = structuredClone(b.config)
+      }
+      await b.sync()
+      expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+      await b.engine.track(landed!, written!)
+      await settle(b, a)
+
+      expectKeysKept(a, b)
+    })
+
+    it("puts a default provider a switch brought back with the key", async () => {
+      const device = new Device("D", cloud, { userId: "alice" })
+      const alicesOther = new Device("Alice's laptop", cloud, { userId: "alice" })
+      device.writeUnnoted((config) => {
+        findProvider(config, "openai-default")!.apiKey = "sk-openai-d"
+      })
+      await settle(device, alicesOther)
+      await alicesOther.edit((config) => {
+        config.providersConfig = config.providersConfig.filter((p) => p.id !== "openai-default")
+      })
+      await settle(alicesOther, device)
+      expect(device.state.keyStash["openai-default"]?.apiKey).toBe("sk-openai-d")
+      const before = structuredClone(device.config)
+      device.account = accountOf("bob")
+      await device.sync()
+      expect(findProvider(device.config, "openai-default")?.apiKey).toBe("sk-openai-d")
+
+      await device.edit(onTheConfigBefore(before, setWidth))
+      await settle(device)
+
+      expect(findProvider(device.config, "openai-default")?.apiKey).toBe("sk-openai-d")
+      expect(device.config.sideContent.width).toBe(500)
+      expect(device.state.keyStash).toEqual({})
+    })
   })
 })
 

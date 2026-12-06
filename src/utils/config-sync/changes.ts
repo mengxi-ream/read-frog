@@ -1055,8 +1055,14 @@ export function landRecords(
 
     if (!current) {
       if (pending?.deletedAt !== undefined) continue
+      // The cloud keeps of a fixed record only what differs from the defaults,
+      // which may leave out what tells its fields (a default provider's type):
+      // its fields are read with the defaults under it.
+      const fields = recordKind.knownFields(
+        recordKind.isFixed(id) ? { ...recordKind.defaultFields(id), ...data } : data,
+      )
       const values: SyncFields = {}
-      for (const field of recordKind.knownFields(data)) {
+      for (const field of fields) {
         if (Object.hasOwn(data, field)) values[field] = data[field]!
       }
       write(

@@ -179,12 +179,36 @@ function lastArrayIndexPosition(path: ConfigPath): number {
   return -1
 }
 
+/**
+ * What a setting's repairs are kept track of by: the deepest element of a list
+ * on its path that is an object, which stays the same while indexes move as
+ * the rounds drop elements before it, with the path from there; or, with none,
+ * the config, with the whole path.
+ */
+function settingOwner(
+  draft: Record<string, unknown>,
+  path: ConfigPath,
+): { owner: object; rest: ConfigPath } {
+  let owner: object = draft
+  let start = 0
+  let current: unknown = draft
+  for (const [position, segment] of path.entries()) {
+    current = getAt(current, [segment])
+    if (typeof current !== "object" || current === null) break
+    if (typeof segment === "number") {
+      owner = current
+      start = position + 1
+    }
+  }
+  return { owner, rest: path.slice(start) }
+}
+
 /** What the rounds of one `parseConfig` share. */
 interface RepairState {
   draft: Record<string, unknown>
   repairs: ConfigRepair[]
-  /** Settings already repaired once, by path. */
-  attemptedSettings: Set<string>
+  /** Settings already repaired once, by owner (`settingOwner`): the paths from there. */
+  attemptedSettings: WeakMap<object, Set<string>>
   /** Per record (by object, which stays the same while indexes move): parts already repaired once. */
   attemptedRecordParts: WeakMap<object, Set<string>>
   /** Per record: the repairs made inside it, which go with it if it is dropped. */
@@ -353,14 +377,21 @@ class RepairRound {
     // is one that cannot be repaired where it is.
     let target = path
     while (target.length > 0) {
-      const key = pathKey(target)
-      if (!this.state.attemptedSettings.has(key)) {
-        this.state.attemptedSettings.add(key)
-        if (this.repairSettingAt(target, message)) return
-      }
+      if (this.firstSettingAttempt(target) && this.repairSettingAt(target, message)) return
       if (target.length === 1) return
       target = target.slice(0, -1)
     }
+  }
+
+  /** Whether `target` has not been repaired before, which from now on it has. */
+  private firstSettingAttempt(target: ConfigPath): boolean {
+    const { owner, rest } = settingOwner(this.draft, target)
+    const attempted = this.state.attemptedSettings.get(owner) ?? new Set<string>()
+    this.state.attemptedSettings.set(owner, attempted)
+    const key = pathKey(rest)
+    if (attempted.has(key)) return false
+    attempted.add(key)
+    return true
   }
 
   private repairSettingAt(target: ConfigPath, message: string): boolean {
@@ -454,7 +485,7 @@ export function parseConfig(raw: unknown): ConfigParseResult {
   const state: RepairState = {
     draft,
     repairs,
-    attemptedSettings: new Set(),
+    attemptedSettings: new WeakMap(),
     attemptedRecordParts: new WeakMap(),
     recordRepairs: new WeakMap(),
   }

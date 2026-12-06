@@ -502,6 +502,16 @@ const providerKind: RecordKind = {
   },
 }
 
+/** The API keys and headers of each provider in `config` that has some, by id. */
+export function providerKeysIn(config: Config): Record<string, ProviderKeys> {
+  const keys: Record<string, ProviderKeys> = {}
+  for (const provider of config.providersConfig) {
+    const found = providerKeysOf(provider)
+    if (found) keys[provider.id] = found
+  }
+  return keys
+}
+
 function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
   const { apiKey, headers } = provider as { apiKey?: string; headers?: Record<string, unknown> }
   if (apiKey === undefined && headers === undefined) return undefined

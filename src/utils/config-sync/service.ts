@@ -495,8 +495,14 @@ export class ConfigSyncService {
     this.lastLocked = keys
   }
 
-  /** The switch in the options page. Turning it on syncs at once. */
-  async setEnabled(enabled: boolean): Promise<ConfigSyncRequestOutcome | null> {
+  /**
+   * The switch in the options page. Turning it on syncs at once, with the plan
+   * the page has, when it has one: a paid one ends a stop for the plan.
+   */
+  async setEnabled(
+    enabled: boolean,
+    plan?: ConfigSyncPlan | null,
+  ): Promise<ConfigSyncRequestOutcome | null> {
     await this.engine.update((state) => {
       state.enabled = enabled
     })
@@ -506,7 +512,7 @@ export class ConfigSyncService {
       await this.deps.alarms.clear(CONFIG_SYNC_RETRY_ALARM)
       return null
     }
-    return await this.request("enabled")
+    return await this.request("enabled", plan)
   }
 
   /** The user dismissed a notice: the switch to another account's settings, the one there is. */

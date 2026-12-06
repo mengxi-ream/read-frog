@@ -150,7 +150,9 @@ export function setupConfigSync(backgroundReady: () => Promise<unknown>): void {
   })
   onMessage("configSyncNow", (message) => requestSync("manual", message.data.plan))
   onMessage("configSyncSetEnabled", (message) =>
-    whenReady("the switch", (current) => current.setEnabled(message.data.enabled)),
+    whenReady("the switch", (current) =>
+      current.setEnabled(message.data.enabled, message.data.plan),
+    ),
   )
   onMessage("configSyncDismissNotice", (message) =>
     whenReady("dismissing a notice", (current) => current.dismissNotice(message.data.notice)),

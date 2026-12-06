@@ -157,10 +157,9 @@ describe("v090-to-v091 migration", () => {
     )
   })
 
-  // A retired id anywhere in the provider entry makes `configSchema` reject the whole
-  // config, and `initializeConfig` answers that by rebuilding from defaults — API keys,
-  // custom prompts and site rules included. Run the migration over a real full config
-  // to prove the output still parses.
+  // A retired id anywhere in the provider entry fails `configSchema`, and the repair
+  // (`parseConfig`) puts the kind's default model in its place, losing the user's choice.
+  // Run the migration over a real full config to prove the output parses as it is.
   it.each(RETIRED_TO_LIVE)(
     "keeps a full config schema-valid after migrating retired %s",
     async (retired) => {

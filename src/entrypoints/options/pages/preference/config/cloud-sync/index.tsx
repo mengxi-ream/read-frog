@@ -111,7 +111,9 @@ function CloudSync() {
   }
 
   const setEnabled = async (enabled: boolean) => {
-    const outcome = await sendMessage("configSyncSetEnabled", { enabled }).catch(() => null)
+    const outcome = await sendMessage("configSyncSetEnabled", { enabled, plan: knownPlan }).catch(
+      () => null,
+    )
     if (outcome && outcome.status !== "synced") showOutcome(outcome, state)
   }
 

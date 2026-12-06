@@ -556,6 +556,34 @@ describe("the four conditions", () => {
     expect(setup.device.state.stop).toBeNull()
   })
 
+  it("ends a stop for the plan when the switch goes on with a paid plan the page read", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+
+    // The user paid in another tab, came back to the options page, and turns
+    // the switch off and on.
+    await setup.service.setEnabled(false)
+    expect(await setup.service.setEnabled(true, "pro")).toEqual({ status: "synced" })
+    expect(setup.device.state.stop).toBeNull()
+  })
+
+  it("keeps a stop for the plan when the switch goes on with a free plan the page read", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    const requests = setup.server.requests.length
+
+    await setup.service.setEnabled(false)
+    expect(await setup.service.setEnabled(true, "free")).toEqual({
+      status: "skipped",
+      reason: "free_plan",
+    })
+    expect(setup.server.requests).toHaveLength(requests)
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+  })
+
   it("stops after the server's first refusal on a free plan nobody read", async () => {
     const setup = rig({ plan: "free" })
     setup.server.failures.push("subscription")

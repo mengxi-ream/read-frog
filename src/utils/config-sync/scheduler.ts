@@ -68,7 +68,8 @@ export function retryDelay(failures: number): number {
   )
 }
 
-function isPaid(plan: ConfigSyncPlan | null | undefined): boolean {
+/** Whether `plan` is one that comes with cloud sync: what ends a stop for the plan. */
+export function isPaidConfigSyncPlan(plan: ConfigSyncPlan | null | undefined): boolean {
   return plan === "pro" || plan === "ultra"
 }
 
@@ -95,7 +96,7 @@ function settleStop(
       if (trigger === "signed_in") state.stop = null
       break
     case "subscription":
-      if (isPaid(gate.plan)) {
+      if (isPaidConfigSyncPlan(gate.plan)) {
         state.stop = null
         state.planCheckedAt = null
       }

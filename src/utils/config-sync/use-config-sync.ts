@@ -7,6 +7,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { sendMessage } from "@/utils/message"
 import { CONFIG_SYNC_STATE_ITEM, readStoredConfigSyncState } from "./browser-storage"
 import { isConfigSyncActiveIn } from "./drive"
+import { isPaidConfigSyncPlan } from "./scheduler"
 import { readConfigSyncState } from "./state"
 
 /** The sync state as stored, kept current. Null until it is read. */
@@ -40,17 +41,20 @@ export function useConfigSyncActive(): boolean {
 
 /**
  * Opening the popup or the options page syncs (at most once a minute). Sent
- * once the plan is known, `undefined` while it loads. A paid plan ends a stop
- * for the plan; a free one stops nothing, as it may be a cached one from
- * before the user paid (see `ConfigSyncGate.plan`). Nothing is sent while
- * Beta is off.
+ * once the plan is known, `undefined` while it loads, and again should it turn
+ * paid while the page is open (the user paid in another tab and came back to
+ * it). A paid plan ends a stop for the plan; a free one stops nothing, as it
+ * may be a cached one from before the user paid (see `ConfigSyncGate.plan`).
+ * Nothing is sent while Beta is off.
  */
 export function useConfigSyncOnOpen(plan: ConfigSyncPlan | null | undefined): void {
   const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
-  const sent = useRef(false)
+  const sent = useRef<"nothing" | "unpaid" | "paid">("nothing")
   useEffect(() => {
-    if (sent.current || !betaEnabled || plan === undefined) return
-    sent.current = true
+    if (!betaEnabled || plan === undefined) return
+    const paid = isPaidConfigSyncPlan(plan)
+    if (sent.current === "paid" || (sent.current === "unpaid" && !paid)) return
+    sent.current = paid ? "paid" : "unpaid"
     void sendMessage("configSyncOpened", { plan }).catch(() => {})
   }, [betaEnabled, plan])
 }
