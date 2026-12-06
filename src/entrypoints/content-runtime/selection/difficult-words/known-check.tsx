@@ -37,7 +37,7 @@ export function KnownCheck({
       className={cn(
         NOTRANSLATE_CLASS,
         SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
-        "group/known pointer-events-auto fixed flex cursor-pointer items-center rounded-full border border-border bg-popover text-popover-foreground shadow-md transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/known pointer-events-auto fixed flex cursor-pointer items-center rounded-full border border-(--rf-accent-edge) bg-accent text-accent-foreground shadow-md transition-colors outline-none hover:bg-(--rf-accent-hover) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-(--rf-accent-active)",
       )}
       style={{
         height: SIZE_PX,
