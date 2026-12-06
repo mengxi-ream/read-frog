@@ -90,6 +90,24 @@ has none), and the worked-out value is gone. Devices that sync would end up
 with other values than those that do not. When the value has to depend on
 other fields, work it out at run time, from a field left with no value.
 
+## Changing the default of a synced field
+
+Changing a default in the code alone is not enough. Write a migration too.
+
+- **A built-in action or a default provider** syncs a field only where it
+  differs from this build's default. With a new default and no migration, the
+  old default that every stored config holds differs from it, reads as the
+  user's choice, and goes up from every device that updates. Each device that
+  takes it then keeps it as the user's, and never gets the new default. A
+  migration that moves a stored old default to the new one makes it the
+  default here, and nothing goes up.
+- **A record the user made**, whose field has a schema default: where the
+  cloud's record has no value for the field, it reads as the new default (see
+  "Adding a field to a synced record"), so a stored old default differs from
+  it and goes up. The same migration moves it. As that replaces a value, it
+  also needs a read conversion with `releasedAt`, or the old default the
+  cloud's records hold would read as a change.
+
 ## Moving providers off a removed model
 
 A migration that moves providers off a model the provider shut down (like
@@ -124,6 +142,9 @@ the `model` field only.
 - Does it add a field to a synced record? Give the field a schema default,
   and do not work out a value for each record (see "Adding a field to a
   synced record").
+- Does the change give a synced field a new default? Add the migration that
+  moves the stored old default (see "Changing the default of a synced
+  field").
 - A new kind of value that older builds would misread (not just a new field,
   which older builds keep as it is) needs two things together:
   `CONFIG_SYNC_FORMAT` raised in `src/utils/config-sync/constants.ts`, and
@@ -140,3 +161,16 @@ the `model` field only.
     passes an older build's check (any string does) but renders wrong there.
     Raise `CONFIG_SYNC_FORMAT` to 2, and have the AI action kind's
     `minFormatOf` return 2 for a `layout` that uses the tag.
+
+## Two rules of the contract the engine follows
+
+The contract (`@read-frog/api-contract`, `schemas/config-sync.ts`) says how a
+device must sync. Two of its rules are worth knowing here:
+
+- A record that a full pull has in neither of its lists was lost by the
+  cloud, not deleted: the device drops its base, deletes nothing, and pushes
+  the record whole (`configSyncPullOutputSchema`). A record locked for a newer
+  format keeps its base.
+- A record the device makes again after taking its deletion has the marker's
+  `deletedAt` as the base time of every field, so a change to it always goes
+  with a later time (`editedAt` in `configSyncFieldSetSchema`).

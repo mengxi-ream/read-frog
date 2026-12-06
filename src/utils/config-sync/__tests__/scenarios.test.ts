@@ -44,6 +44,13 @@ function pushedKeys(device: Device, since = 0): string[] {
     )
 }
 
+function actionIdsOf(device: Device): string[] {
+  return device
+    .actions()
+    .map((action) => action.id)
+    .sort()
+}
+
 async function withAction(device: Device, id: string, name = `Action ${id}`) {
   await device.edit((config) => {
     config.selectionToolbar.customActions.push(customAction(id, name))
@@ -542,6 +549,27 @@ describe("the cloud's data", () => {
     expect(a.server().record("ai_action", "x")).toBeDefined()
   })
 
+  it("takes a pull at a lower revision of the same dataset for a reset, deleting nothing here", async () => {
+    const a = new Device("A", cloud)
+    await withAction(a, "x")
+    await a.sync()
+    const server = a.server()
+    const before = server.rev
+    await withAction(a, "y")
+    await a.sync()
+    const backups = a.backups.length
+
+    // The database is restored to before "y" was written.
+    server.restoreTo(before)
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+
+    expect(actionIdsOf(a)).toEqual(["x", "y"])
+    expect(server.record("ai_action", "y")).toBeDefined()
+    expect(pushedChanges(a, "ai_action", "y", since).at(-1)!.baseRev).toBeUndefined()
+    expect(a.backups).toHaveLength(backups)
+  })
+
   it("ends where it would have when a push's answer is lost and the push goes again", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)
@@ -888,6 +916,122 @@ describe("changes the cloud would not read", () => {
   })
 })
 
+describe("records the cloud lost", () => {
+  // A record a full pull has in neither list was lost by the cloud (its
+  // database restored to an earlier time, say), not deleted: a deletion leaves
+  // a marker for good. Here another device takes the revision up first, then
+  // the cloud loses the record, and A's next pull is a full one without it.
+
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await withAction(a, "y", "Translate")
+    await settle(a, b)
+    return { a, b, server: a.server() }
+  }
+
+  async function moveTheRevisionOn(b: Device) {
+    await b.edit((config) => {
+      findAction(config, "y")!.name = "Translate, renamed on B"
+    })
+    await b.sync()
+  }
+
+  it("pushes a record the cloud lost whole again, deleting nothing here", async () => {
+    const { a, b, server } = await twoDevices()
+    const backups = a.backups.length
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(findAction(a.config, "x")!.name).toBe("Explain")
+    expect(findAction(a.config, "y")!.name).toBe("Translate, renamed on B")
+    const pushed = pushedChanges(a, "ai_action", "x", since)
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0]!.baseRev).toBeUndefined()
+    expect(Object.keys(pushed[0]!.fields ?? {})).toEqual(expect.arrayContaining(["name", "prompt"]))
+    expect(server.record("ai_action", "x")!.data.name).toBe("Explain")
+    // No backup: nothing left the config.
+    expect(a.backups).toHaveLength(backups)
+
+    await settle(a, b)
+    expect(findAction(b.config, "x")!.name).toBe("Explain")
+    expect(a.state.pending).toEqual({})
+  })
+
+  it("drops the base of a deleted record whose marker the cloud lost, and pushes nothing", async () => {
+    const { a, b, server } = await twoDevices()
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== "x",
+      )
+    })
+    await settle(a, b)
+    expect(a.state.base["ai_action/x"]).toMatchObject({ deleted: true })
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(a.state.base["ai_action/x"]).toBeUndefined()
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(findAction(a.config, "x")).toBeUndefined()
+    expect(server.record("ai_action", "x")).toBeUndefined()
+  })
+
+  it("keeps a locked record the cloud lost as it is, and pushes nothing of it", async () => {
+    const { a, b, server } = await twoDevices()
+    // A newer build changes "x" in a way this one would misread.
+    const stored = server.record("ai_action", "x")!
+    server.rev += 1
+    Object.assign(stored, {
+      minFormat: CONFIG_SYNC_FORMAT + 1,
+      rev: server.rev,
+      data: { ...stored.data, name: "Needs a newer build" },
+    })
+    await a.sync()
+    expect(isLockedRecord(a.state, "ai_action/x")).toBe(true)
+    const base = structuredClone(a.state.base["ai_action/x"])
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(a.state.base["ai_action/x"]).toEqual(base)
+    expect(isLockedRecord(a.state, "ai_action/x")).toBe(true)
+    expect(findAction(a.config, "x")!.name).toBe("Explain")
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(server.record("ai_action", "x")).toBeUndefined()
+  })
+
+  it("sends a delete made during the pull without a base, which leaves a marker", async () => {
+    const { a, b, server } = await twoDevices()
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    // A's user deletes "x" while the pull that would bring it back is on its way.
+    a.duringNextPull = () =>
+      a.edit((config) => {
+        config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+          (action) => action.id !== "x",
+        )
+      })
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    const sent = pushedChanges(a, "ai_action", "x", since)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ op: "delete" })
+    expect(sent[0]!.baseRev).toBeUndefined()
+    expect(server.record("ai_action", "x")!.deletedAt).toBeDefined()
+
+    await settle(b, a)
+    expect(findAction(b.config, "x")).toBeUndefined()
+    expect(findAction(a.config, "x")).toBeUndefined()
+  })
+})
+
 describe("a clock running behind", () => {
   const HOUR = 60 * 60 * 1000
 
@@ -980,6 +1124,77 @@ describe("records made again", () => {
       expect(findAction(device.config, "x")!.name).toBe("Explain again")
       expect(findAction(device.config, "x")!.layout).toBeUndefined()
     }
+  })
+
+  it("gets a change in after the answer to a record made again was lost, on a clock running behind", async () => {
+    const minute = 60_000
+    const a = new Device("A", cloud)
+    // B's clock runs ten minutes behind the cloud's.
+    const b = new Device("B", cloud, { clockOffset: -10 * minute })
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Named on A"
+    })
+    await a.sync()
+    clock.advance(2 * minute)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await a.sync()
+    await b.sync()
+    expect(findAction(b.config, "x")).toBeUndefined()
+
+    // Two minutes on, B's user makes it again, and the push's answer is lost.
+    clock.advance(2 * minute)
+    await b.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("x", "Made again on B"))
+    })
+    const server = b.server()
+    server.loseNextPushResponse = true
+    expect((await b.sync()).status).toBe("failed")
+    expect(server.record("ai_action", "x")!.data.name).toBe("Made again on B")
+
+    // A minute later they rename it. It goes again, and later than what the
+    // first push left in the cloud: its fields went with times past the
+    // deletion, as no field of the deleted record has a later one.
+    clock.advance(minute)
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on B"
+    })
+    expect((await b.sync()).status).toBe("synced")
+    expect(server.record("ai_action", "x")!.data.name).toBe("Renamed on B")
+    await settle(b, a)
+    expect(findAction(a.config, "x")!.name).toBe("Renamed on B")
+  })
+
+  it("gives a record made again while nothing noted it times past its deletion", async () => {
+    const minute = 60_000
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, { clockOffset: -10 * minute })
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await settle(a, b)
+    const deletedAt = Date.parse(b.server().record("ai_action", "x")!.deletedAt!)
+
+    // With Beta off on B, its user makes it again; the next sync counts it.
+    b.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Made again on B"))
+      },
+      { touch: true },
+    )
+    const since = b.server().requests.length
+    await b.sync()
+
+    const sent = pushedChanges(b, "ai_action", "x", since).at(-1)!
+    const times = Object.values(sent.fields ?? {}).map((field) => Date.parse(field.editedAt))
+    expect(times.length).toBeGreaterThan(0)
+    for (const time of times) expect(time).toBeGreaterThan(deletedAt)
+    expect(b.server().record("ai_action", "x")!.data.name).toBe("Made again on B")
   })
 
   it("merges a record changed before its deletion came into what it held", async () => {

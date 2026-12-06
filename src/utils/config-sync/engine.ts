@@ -411,7 +411,7 @@ export class ConfigSyncEngine {
     const response = await this.deps.transport.pull(input)
     return this.step(async (state) => {
       const local = await this.readForChange(state, account)
-      const outcome = applyPull(state, local.config, response, this.deps.now(), this.context)
+      const outcome = applyPull(state, local.config, response, this.context)
       if (outcome === "changed") {
         await this.land(state, local, (config) =>
           landRecords(

@@ -92,6 +92,27 @@ export class FakeConfigSyncServer {
     this.records.clear()
   }
 
+  /**
+   * The cloud loses a record, or a deleted record's marker, as a restore of
+   * its database to a time before it was written would. The dataset and its
+   * revision stay: devices that push afterwards take the revision up again.
+   */
+  lose(kind: string, id: string) {
+    this.records.delete(keyOf(kind, id))
+  }
+
+  /**
+   * The cloud's database is restored to an earlier time: the same dataset,
+   * back at revision `rev`. A record or marker written after it is gone (this
+   * server keeps no older version of a record to put back).
+   */
+  restoreTo(rev: number) {
+    for (const [key, record] of this.records) {
+      if (record.rev > rev) this.records.delete(key)
+    }
+    this.rev = rev
+  }
+
   /** A deleted record's data passes the retention. */
   purge(kind: string, id: string) {
     const record = this.records.get(keyOf(kind, id))

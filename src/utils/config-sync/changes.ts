@@ -109,11 +109,17 @@ function hasChanges(pending: PendingRecord | undefined): boolean {
   return !!pending && (Object.keys(pending.fields).length > 0 || pending.restoredAt !== undefined)
 }
 
-/** When the base says a field last changed, in ms; none for a field it has no time of. */
+/**
+ * When the base says a field last changed, in ms; none for a field it has no
+ * time of. Of a record made again after its deletion landed here (its base is
+ * the marker), every field's: the marker's `deletedAt`, as no field of the
+ * deleted record has a later time. A change given a time no later than that
+ * would lose to the time the cloud keeps for the field from before.
+ */
 function baseFieldTime(state: ConfigSyncState, key: RecordKey, field: string): number {
   const base = state.base[key]
-  if (!base || isTombstone(base)) return Number.NEGATIVE_INFINITY
-  const time = Date.parse(base.fieldTimes[field] ?? "")
+  if (!base) return Number.NEGATIVE_INFINITY
+  const time = Date.parse(isTombstone(base) ? base.deletedAt : (base.fieldTimes[field] ?? ""))
   return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY
 }
 
@@ -753,16 +759,22 @@ export function applyPushResponse(
 export type PullOutcome = "unchanged" | "changed" | "reset"
 
 /**
- * Takes a pull: every record and deleted record becomes the base. A record the
- * base had that the pull has in neither list was deleted. A pull from a
- * dataset other than the base's, or at a lower revision than the device
+ * Takes a pull: every record and deleted record becomes the base. A pull from
+ * a dataset other than the base's, or at a lower revision than the device
  * knows, means the cloud lost the data the base came from.
+ *
+ * A record the base had that the pull has in neither list was lost by the
+ * cloud, not deleted: a deletion leaves a marker for good. Its base goes, and
+ * the record goes whole again, as one the cloud does not have; nothing is
+ * deleted here. A delete the user made here and that has not gone yet goes
+ * without a base, which leaves a marker in the cloud. A record locked for a
+ * newer format keeps its base: this build cannot tell which of its fields
+ * need that format, and pushed whole, it would be marked for an older one.
  */
 export function applyPull(
   state: ConfigSyncState,
   config: Config,
   response: ConfigSyncPullOutput,
-  now: number,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): PullOutcome {
   if (response.unchanged) {
@@ -786,9 +798,13 @@ export function applyPull(
   for (const record of response.deleted) {
     base[recordKey(record.kind, record.id)] = toTombstone(record)
   }
+  const lost: RecordKey[] = []
   for (const [key, entry] of Object.entries(state.base)) {
-    if (!base[key] && !isTombstone(entry)) {
-      base[key] = toTombstone({ rev: response.rev, deletedAt: toIso(now) })
+    if (base[key] || isTombstone(entry)) continue
+    if (entry.minFormat > context.format) {
+      base[key] = entry
+    } else {
+      lost.push(key)
     }
   }
   for (const key of Object.keys(state.unlandable)) {
@@ -798,6 +814,9 @@ export function applyPull(
   const previous = state.base
   state.base = base
   const local = readLocal(context, config)
+  for (const key of lost) {
+    dropBase(state, key, local.get(key), context, previous[key])
+  }
   for (const key of Object.keys(base)) {
     dropDeletionUnderChanges(state, key, previous[key], local.get(key), context)
   }
