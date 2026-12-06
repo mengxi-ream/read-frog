@@ -1,5 +1,6 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { HotkeyChord } from "@tanstack/hotkeys"
+import type { InputTranslationHotkey } from "@/utils/constants/input-translation"
 import { matchesKeyboardEvent } from "@tanstack/hotkeys"
 import { useAtomValue } from "jotai"
 import { createElement, useCallback, useEffect, useRef } from "react"
@@ -199,7 +200,10 @@ export function useInputTranslation() {
   const isTranslatingRef = useRef(false)
 
   const handleTranslation = useCallback(
-    async (element: HTMLInputElement | HTMLTextAreaElement | HTMLElement) => {
+    async (
+      element: HTMLInputElement | HTMLTextAreaElement | HTMLElement,
+      trigger: InputTranslationHotkey,
+    ) => {
       if (isTranslatingRef.current) return
 
       // Get the text content based on element type
@@ -212,13 +216,16 @@ export function useInputTranslation() {
         return
       }
 
-      // Remove trailing whitespace added by space key presses
       text = text.trim()
 
-      // For input/textarea, trim whitespace immediately (execCommand works reliably).
-      // For contenteditable, skip — we'll do a single replacement after translation
-      // returns, because rich text editors can't be updated reliably from isolated world.
-      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+      // Two of the three spaces reached the field. An input or textarea loses them now
+      // (execCommand works reliably there); a contenteditable gets one replacement after
+      // translation returns, because rich text editors can't be updated reliably from the
+      // isolated world. A custom shortcut typed nothing, so the field stays as it is.
+      if (
+        trigger === "tripleSpace" &&
+        (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+      ) {
         setTextWithUndo(element, text)
       }
 
@@ -339,7 +346,7 @@ export function useInputTranslation() {
         // but translate nothing.
         event.preventDefault()
         event.stopImmediatePropagation()
-        if (!event.repeat) void handleTranslation(field)
+        if (!event.repeat) void handleTranslation(field, "custom")
         return
       }
 
@@ -378,7 +385,7 @@ export function useInputTranslation() {
         if (allWithinThreshold) {
           event.preventDefault()
           spaceTimestampsRef.current = []
-          void handleTranslation(activeElement)
+          void handleTranslation(activeElement, "tripleSpace")
         }
       }
     }

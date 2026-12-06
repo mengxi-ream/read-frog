@@ -106,6 +106,15 @@ function pressShortcut(element: HTMLElement, init: KeyboardEventInit = {}) {
   return notPrevented
 }
 
+/** A fresh `document.execCommand` to assert on: jsdom has none. */
+function stubExecCommand() {
+  const execCommand = vi.fn<(command: string, showUi?: boolean, value?: string) => boolean>(
+    () => true,
+  )
+  Object.defineProperty(document, "execCommand", { configurable: true, value: execCommand })
+  return execCommand
+}
+
 /** A rich editor holding one <p> per line, an empty line held open by a <br>, as in ChatGPT. */
 function reply(text: string) {
   const element = document.createElement("div")
@@ -153,6 +162,23 @@ describe("input translation across editors", () => {
       space(element)
     })
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+  })
+
+  it("takes the typed spaces out of a textarea before translating", async () => {
+    const pending = Promise.withResolvers<string>()
+    translate.mockReturnValueOnce(pending.promise)
+    const execCommand = stubExecCommand()
+    const element = textarea()
+    element.value = "你好  "
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+
+    expect(execCommand).toHaveBeenCalledWith("insertText", false, "你好")
+    await act(async () => pending.resolve("Hello"))
   })
 
   it("leaves the spaces typed in a password field alone", async () => {
@@ -313,6 +339,25 @@ describe("input translation on a custom shortcut", () => {
     expect(pageListener).not.toHaveBeenCalled()
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
     document.removeEventListener("keydown", pageListener, true)
+  })
+
+  it("leaves the field as typed while translating, and after a failure", async () => {
+    const pending = Promise.withResolvers<string>()
+    translate.mockReturnValueOnce(pending.promise)
+    const execCommand = stubExecCommand()
+    const element = textarea()
+    element.value = "  你好\n"
+    renderHook(useInputTranslation)
+    await act(async () => {
+      pressShortcut(element)
+    })
+
+    expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+    expect(execCommand).not.toHaveBeenCalled()
+
+    await act(async () => pending.reject(new Error("offline")))
+    expect(execCommand).not.toHaveBeenCalled()
+    expect(element.value).toBe("  你好\n")
   })
 
   it("no longer listens for three spaces", async () => {

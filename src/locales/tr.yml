@@ -1659,7 +1659,7 @@ options:
         description: "Video oynatıcılara çevrilmiş altyazı düğmesi ekler"
       inputTranslation:
         title: "Giriş Çevirisi"
-        description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez basarak yazdıklarınızı çevirin"
+        description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez ya da belirlediğiniz kısayola basarak yazdıklarınızı çevirin"
       floatingButton:
         title: "Yüzen Buton"
         description: "Read Frog özelliklerine hızlı erişim için web sayfalarında yüzen butonu görüntüle"

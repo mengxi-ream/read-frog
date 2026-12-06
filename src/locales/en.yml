@@ -1806,7 +1806,7 @@ options:
         description: "Add a translated subtitles button to video players"
       inputTranslation:
         title: "Input Translation"
-        description: "Press the space bar three times quickly in any input box to translate what you typed there"
+        description: "Press the space bar three times quickly, or the shortcut you set, in any input box to translate what you typed there"
       floatingButton:
         title: "Floating Button"
         description: "Display the floating button on web pages for quick access to Read Frog features"

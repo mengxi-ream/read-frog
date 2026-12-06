@@ -1664,7 +1664,7 @@ options:
         description: "Video pleyerlərə tərcümə olunmuş subtitr düyməsi əlavə edir"
       inputTranslation:
         title: "Daxil edilən mətnin tərcüməsi"
-        description: "İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə basın"
+        description: "İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə və ya təyin etdiyiniz qısayolu basın"
       floatingButton:
         title: "Üzən düymə"
         description: "Read Frog funksiyalarına sürətli çıxış üçün veb səhifələrdə üzən düyməni göstərin"

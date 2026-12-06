@@ -1659,7 +1659,7 @@ options:
         description: "Thêm nút phụ đề đã dịch vào trình phát video"
       inputTranslation:
         title: "Dịch đầu vào"
-        description: "Nhấn phím cách nhanh ba lần trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ"
+        description: "Nhấn phím cách nhanh ba lần, hoặc phím tắt bạn đã đặt, trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ"
       floatingButton:
         title: "Nút nổi"
         description: "Hiển thị nút nổi trên các trang web để truy cập nhanh các tính năng Read Frog"

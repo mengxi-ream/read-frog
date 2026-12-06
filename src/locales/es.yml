@@ -1664,7 +1664,7 @@ options:
         description: "Añade a los reproductores de video un botón de subtítulos traducidos"
       inputTranslation:
         title: "Traducción de entrada"
-        description: "Pulsa la barra espaciadora tres veces seguidas en cualquier campo de entrada para traducir lo que has escrito"
+        description: "Pulsa la barra espaciadora tres veces seguidas, o el atajo que hayas configurado, en cualquier campo de entrada para traducir lo que has escrito"
       floatingButton:
         title: "Botón flotante"
         description: "Muestra el botón flotante en páginas web para acceder rápidamente a las funciones de Read Frog"

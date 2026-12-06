@@ -1659,7 +1659,7 @@ options:
         description: "동영상 플레이어에 번역 자막 버튼을 추가합니다"
       inputTranslation:
         title: "입력 번역"
-        description: "입력 필드에서 스페이스바를 빠르게 3번 누르면 입력한 내용을 번역합니다"
+        description: "입력 필드에서 스페이스바를 빠르게 3번 누르거나 설정한 단축키를 누르면 입력한 내용을 번역합니다"
       floatingButton:
         title: "플로팅 버튼"
         description: "웹 페이지에 플로팅 버튼을 표시하여 Read Frog 기능에 빠르게 액세스"

@@ -1659,7 +1659,7 @@ options:
         description: "動画プレーヤーに翻訳字幕のボタンを追加します"
       inputTranslation:
         title: "入力翻訳"
-        description: "任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します"
+        description: "任意の入力欄でスペースキーを素早く3回押す（または設定したショートカットを押す）と、入力した内容を翻訳します"
       floatingButton:
         title: "フローティングボタン"
         description: "ウェブページにフローティングボタンを表示し、Read Frog機能に素早くアクセス"

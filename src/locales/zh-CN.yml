@@ -1669,7 +1669,7 @@ options:
         description: "在视频播放器里加上翻译字幕按钮"
       inputTranslation:
         title: "输入翻译"
-        description: "在任意输入框中快速连按 3 次空格键，即可翻译你输入的内容"
+        description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"
       floatingButton:
         title: "悬浮按钮"
         description: "在网页上显示悬浮按钮，快速访问陪读蛙功能"
