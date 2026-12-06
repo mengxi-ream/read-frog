@@ -52,11 +52,12 @@ function stillOpen(prompt: SurveyPrompt | null, now: number) {
 /**
  * The survey to link to, in the reader's language, or null. The server picks it
  * for the account the request's cookies sign in, as a survey can be meant for
- * some members only, so an answer is kept for one language and one account:
- * `userId` is the signed-in user's id, or null when signed out. Asks the server
- * at most once every six hours for the same pair. A failed request is not
- * stored: the last answer for that pair stays in use, and with none the sidebar
- * shows no survey.
+ * some members only. `userId` is the signed-in user's id, or null when signed
+ * out. Only the latest answer is kept, with the language and account it was
+ * for, and it is reused for six hours while both still match. Any other
+ * language or account asks the server again, even one asked about before. A
+ * failed request is not stored: the kept answer stays in use if its language
+ * and account match, and otherwise the sidebar shows no survey.
  */
 export async function getSurveyPrompt(
   locale: BlogLocale,
