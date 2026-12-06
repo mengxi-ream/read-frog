@@ -125,9 +125,10 @@ export function useNoteSuggestion() {
       return
     }
 
-    // The picked action may be gone (deleted here or on a synced device): the
-    // suggestion stays quiet, like its other failures, until the options page
-    // gets a new pick.
+    // The picked action may be gone (deleted here or on a synced device), or
+    // unable to run (its parts disagree): the suggestion stays quiet, like its
+    // other failures, until the action is fixed or another is picked on the
+    // options page.
     const resolvedAction = resolveNoteSuggestionAction(currentConfig.selectionToolbar)
     if (!resolvedAction) {
       return

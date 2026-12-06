@@ -247,7 +247,12 @@ export class ConfigSyncEngine {
       // next start) takes them again.
       const restored = Object.keys(stash).filter((id) => !Object.hasOwn(state.keyStash, id))
       for (const id of restored) state.keyStash[id] = stash[id]!
-      if (dequal(next, current.config)) return
+      if (dequal(next, current.config)) {
+        // The user's change since the try before already made the config
+        // what it lands: nothing is left to land.
+        if (attempt > 1) state.landing = false
+        return
+      }
       state.landing = true
       await this.deps.storage.writeState(state)
       // Deleted elsewhere: what this device had stays in the backups. Done
@@ -479,7 +484,8 @@ export class ConfigSyncEngine {
    * came) simply starts with it: its records merge with the account's, and
    * the first answer binds it to the account (`bindOnAnswer`). One bound to
    * another account takes this account's settings instead, keeping the config
-   * it had in the backups.
+   * it had in the backups; the service lets it only for an account whose plan
+   * syncs (`refuseSwitch`).
    */
   private connect(run: SyncRun): Promise<void> {
     const { account } = run

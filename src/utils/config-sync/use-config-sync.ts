@@ -32,7 +32,10 @@ export function useConfigSyncState(): ConfigSyncState | null {
   return state
 }
 
-/** Whether cloud sync is on in this browser: Beta on, the switch on, signed in, not stopped. */
+/**
+ * Whether cloud sync is on in this browser: Beta on, the switch on, signed in,
+ * not stopped, and answered by the cloud at least once (`isConfigSyncActiveIn`).
+ */
 export function useConfigSyncActive(): boolean {
   const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
   const state = useConfigSyncState()

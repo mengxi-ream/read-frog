@@ -609,6 +609,32 @@ describe("changes made while Beta was off", () => {
     expect(providerName(b)).toBe("Work")
   })
 
+  it("takes one made after a landing the user's own write had already made", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    await a.edit(rename("Work"))
+    await a.sync()
+
+    // As B lands the new name, a page writes the same; the background is
+    // stopped once that step is kept.
+    b.duringNextLanding = () => {
+      b.writeUnnoted(rename("Work"), { touch: true })
+      b.killAtNextStateWrite = true
+    }
+    expect((await b.sync()).status).toBe("failed")
+    expect(b.state.landing).toBe(false)
+
+    b.restart()
+    clock.advance(DAY)
+    b.writeUnnoted(rename("Made with Beta off"), { touch: true })
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Made with Beta off")
+    expect(providerName(b)).toBe("Made with Beta off")
+  })
+
   it("still takes the change made here while Beta was off when it is the later one", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)

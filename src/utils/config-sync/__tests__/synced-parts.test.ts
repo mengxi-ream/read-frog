@@ -236,16 +236,19 @@ describe("whether Google Drive sync leaves those parts alone", () => {
     session: { digest: "d", userId: "alice", account: null },
   }
 
-  it("does while cloud sync is on: Beta, the switch, signed in, not stopped", () => {
+  it("does while cloud sync is on: Beta, the switch, signed in, not stopped, answered", () => {
     expect(isConfigSyncActiveIn(active, true)).toBe(true)
   })
 
   // There Drive brings everything as before: a free plan that turned Beta on
-  // is stopped for good, and must not lose what Drive carries.
-  it("does not while it is off, stopped or signed out, or with Beta off", () => {
+  // is stopped for good, and must not lose what Drive carries; nor must a
+  // browser whose first sync got no answer, none of whose records the cloud
+  // has yet.
+  it("does not while it is off, stopped or signed out, with Beta off, or not answered yet", () => {
     expect(isConfigSyncActiveIn(active, false)).toBe(false)
     expect(isConfigSyncActiveIn({ ...active, enabled: false }, true)).toBe(false)
     expect(isConfigSyncActiveIn({ ...active, session: null }, true)).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, accountId: null }, true)).toBe(false)
     expect(isConfigSyncActiveIn({ ...active, stop: { reason: "subscription", at: 1 } }, true)).toBe(
       false,
     )
@@ -267,6 +270,7 @@ describe("Google Drive sync on a browser whose plan does not sync", () => {
     await storage.setItem(CONFIG_SYNC_STATE_ITEM, {
       ...createConfigSyncState(),
       accountId: "alice",
+      session: { digest: "d", userId: "alice", account: null },
       stop: { reason: "subscription", at: 1 },
     })
 

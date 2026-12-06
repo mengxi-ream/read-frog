@@ -99,6 +99,8 @@ export class Device {
   account: ConfigSyncAccount | null
   /** The background is stopped right after the next landing kept its state. */
   killAtNextLanding = false
+  /** The background is stopped right after it next keeps its state. */
+  killAtNextStateWrite = false
   /** Runs while the next pull is on its way, before the cloud answers it. */
   duringNextPull: (() => Promise<void>) | null = null
   /** Runs while the next push is on its way, before the cloud takes it. */
@@ -148,6 +150,10 @@ export class Device {
       readState: async () => readConfigSyncState(structuredClone(this.storedState)),
       writeState: async (state) => {
         this.storedState = structuredClone(state)
+        if (this.killAtNextStateWrite) {
+          this.killAtNextStateWrite = false
+          throw new Killed("The background was stopped")
+        }
         if (state.landing && this.duringNextLanding) {
           const during = this.duringNextLanding
           this.duringNextLanding = null

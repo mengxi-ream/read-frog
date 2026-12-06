@@ -21,7 +21,7 @@ import {
   CONFIG_SYNC_RETRY_ALARM,
 } from "./constants"
 import { takeExpectedConfigWrite } from "./own-writes"
-import { admitSync, isPlanRecheckDue, recordFailure } from "./scheduler"
+import { admitSync, isPaidConfigSyncPlan, isPlanRecheckDue, recordFailure } from "./scheduler"
 
 /** The part of `browser.alarms` sync uses. */
 export interface ConfigSyncAlarms {
@@ -50,7 +50,10 @@ export interface ConfigSyncServiceDeps {
   probeSession: () => Promise<ConfigSyncSessionProbe>
   /** Asks the server who is signed in. */
   fetchAccount: () => Promise<ConfigSyncAccount | null>
-  /** Asks the server for the plan, for the daily look at a sync stopped for the plan. */
+  /**
+   * Asks the server for the plan, for the daily look at a sync stopped for the
+   * plan, and before a switch to another account (`refuseSwitch`).
+   */
   readPlan: () => Promise<ConfigSyncPlan | null>
   alarms: ConfigSyncAlarms
   /** Keeps the records that need an update where the pages that run them can read them. */
@@ -298,12 +301,43 @@ export class ConfigSyncService {
     }
     if (!resolved) return { status: "skipped", reason: "signed_out" }
     const { account, digest } = resolved
+    const refused = await this.refuseSwitch(account, resets)
+    if (refused) {
+      await this.armRetry(await this.engine.readState())
+      return { status: "failed", kind: refused }
+    }
     const result = await this.engine.sync(account, resets, () =>
       this.accountChanged(account, digest),
     )
     await this.armRetry(await this.engine.readState())
     await this.publishLocked()
     return result.status === "synced" ? result : { status: "failed", kind: result.kind }
+  }
+
+  /**
+   * Why the device may not sync with `account` yet, recorded as a failure of
+   * the run; null when it may. One bound to another account takes this one's
+   * settings in place of its own (`connect`), before any request, and only an
+   * account whose plan syncs has settings to give: the server refuses a free
+   * one's sync just after, the device's own gone for nothing. So the plan is
+   * read from the server first (not a page's, which may be the other
+   * account's). A free one stops the sync for the plan, as the refusal would,
+   * with the device still the other account's; with no plan read (offline,
+   * most likely), the sync is tried again later.
+   */
+  private async refuseSwitch(
+    account: ConfigSyncAccount,
+    resets: number,
+  ): Promise<ConfigSyncFailureKind | null> {
+    const { accountId } = await this.engine.readState()
+    if (accountId === null || accountId === account.userId) return null
+    const plan = await this.readPlan()
+    if (isPaidConfigSyncPlan(plan)) return null
+    const kind = plan === "free" ? "subscription" : "failed"
+    await this.engine.updateSince(resets, (state) =>
+      recordFailure(state, { kind }, this.deps.now(), this.deps.clientVersion),
+    )
+    return kind
   }
 
   /**

@@ -44,7 +44,9 @@ export interface ConfigSyncGate {
    * or the background itself. Only a paid plan is used, to end a stop for the
    * plan. A free one starts nothing: a page's may be the one it read before
    * the user paid, kept in its cache, and would keep sync stopped until
-   * something put it right. A free account stops at the server's refusal.
+   * something put it right. A free account stops at the server's refusal,
+   * or, signed in on a device bound to another account, at the plan the
+   * service reads before switching to it (`refuseSwitch`).
    */
   plan?: ConfigSyncPlan | null
 }
@@ -176,6 +178,9 @@ export function recordFailure(
   clientVersion: string,
 ): void {
   state.lastError = { code: failure.kind, at: now }
+  // No run goes before a pause for a rate limit ends (`admitSync`): one that
+  // failed for another reason came after it, and the pause is over.
+  if (failure.kind !== "rate_limited") state.rateLimitedUntil = null
   switch (failure.kind) {
     case "signed_out":
       // Waits for the sign-in to change, or for the user to ask for a sync

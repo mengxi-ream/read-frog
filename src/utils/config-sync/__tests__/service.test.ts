@@ -398,6 +398,23 @@ describe("failures", () => {
     expect(setup.server.requests).toHaveLength(2)
   })
 
+  it("ends the pause for a rate limit with a run that fails otherwise after it", async () => {
+    const setup = rig()
+    setup.server.failures.push("rate_limited", "failed")
+    await setup.service.request("manual", "pro")
+    const pausedUntil = setup.device.state.rateLimitedUntil!
+    await wait(pausedUntil - clock.now())
+
+    await setup.service.onAlarm(CONFIG_SYNC_RETRY_ALARM)
+
+    expect(setup.server.requests).toHaveLength(2)
+    expect(setup.device.state).toMatchObject({
+      rateLimitedUntil: null,
+      lastError: { code: "failed" },
+      nextRetryAt: clock.now() + 60_000,
+    })
+  })
+
   it("stops for an outdated version until the extension is updated", async () => {
     const setup = rig()
     setup.server.failures.push("outdated")
@@ -714,6 +731,70 @@ describe("another account signing in while a sync is on its way", () => {
 
     expect(await setup.service.request("manual", "pro")).toEqual({ status: "synced" })
     expect(setup.server.record("ai_action", "alice-action")!.data.name).toBe("Renamed")
+  })
+})
+
+describe("a device synced with one account, signed in to another", () => {
+  // Alice's device, with her action, and a rename not pushed yet.
+  async function aliceDevice() {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("alice-action"))
+    })
+    await setup.service.request("manual", "pro")
+    await userEdit(setup, (config) => {
+      findAction(config, "alice-action")!.name = "Renamed here"
+    })
+    return setup
+  }
+
+  function signInAs(setup: ReturnType<typeof rig>, userId: string) {
+    setup.session.digest = `session-${userId}`
+    setup.fetchAccount.mockImplementation(async () => accountOf(userId))
+    setup.device.account = accountOf(userId)
+  }
+
+  it("keeps its settings for a free account, until one whose plan syncs signs in", async () => {
+    const setup = await aliceDevice()
+
+    signInAs(setup, "bob")
+    setup.readPlan.mockResolvedValue("free")
+    expect(await setup.service.request("signed_in")).toEqual({
+      status: "failed",
+      kind: "subscription",
+    })
+    expect(cloud.server("bob").requests).toHaveLength(0)
+    expect(findAction(setup.device.config, "alice-action")!.name).toBe("Renamed here")
+    expect(setup.device.state).toMatchObject({
+      accountId: "alice",
+      stop: { reason: "subscription" },
+      notices: { accountSwitchedAt: null },
+    })
+
+    signInAs(setup, "alice")
+    setup.readPlan.mockResolvedValue("pro")
+    expect(await setup.service.request("signed_in")).toEqual({ status: "synced" })
+    expect(setup.server.record("ai_action", "alice-action")!.data.name).toBe("Renamed here")
+    expect(setup.device.state.notices.accountSwitchedAt).toBeNull()
+  })
+
+  it("keeps its settings when the plan cannot be read, and tries again later", async () => {
+    const setup = await aliceDevice()
+
+    signInAs(setup, "bob")
+    setup.readPlan.mockRejectedValue(new Error("offline"))
+    expect(await setup.service.request("signed_in")).toEqual({ status: "failed", kind: "failed" })
+    expect(cloud.server("bob").requests).toHaveLength(0)
+    expect(findAction(setup.device.config, "alice-action")!.name).toBe("Renamed here")
+    expect(setup.device.state).toMatchObject({ accountId: "alice", stop: null, failures: 1 })
+
+    // Back online, the try again switches to Bob's settings.
+    setup.readPlan.mockResolvedValue("pro")
+    const retry = setup.alarms.alarms.get(CONFIG_SYNC_RETRY_ALARM)!
+    await wait(retry.when! - clock.now())
+    await setup.service.onAlarm(CONFIG_SYNC_RETRY_ALARM)
+    expect(setup.device.state.accountId).toBe("bob")
+    expect(findAction(setup.device.config, "alice-action")).toBeUndefined()
   })
 })
 

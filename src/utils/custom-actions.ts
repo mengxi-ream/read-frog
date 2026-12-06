@@ -104,8 +104,10 @@ function resolveLookupAction(
  * The action the save suggestion runs, or null when the one picked no longer
  * exists (deleted, or dropped on another device and synced) or cannot run
  * (its parts disagree, see `isCustomActionConsistent`). Checked here, where it
- * is used, rather than by the config schema: the suggestion then waits for a
- * new pick, which the options page asks for, and nothing else is affected.
+ * is used, rather than by the config schema: the suggestion then waits until
+ * the action is fixed or another is picked on the options page, which marks a
+ * gone action to be picked again and one that cannot run as needing a fix,
+ * and nothing else is affected.
  */
 export function resolveNoteSuggestionAction(
   selectionToolbar: SelectionToolbarConfig,
