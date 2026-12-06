@@ -82,4 +82,38 @@ describe("runAiSegmentSubtitles result validation", () => {
     expect(result).toBe(parseableVtt)
     expect(cachePutMock).toHaveBeenCalledWith(expect.objectContaining({ result: parseableVtt }))
   })
+
+  it("describes the call by the cues it segments", async () => {
+    generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
+    const twoCues = JSON.stringify([
+      { s: 0, e: 1000, t: "hello" },
+      { s: 1000, e: 2000, t: "world" },
+    ])
+
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+    await runAiSegmentSubtitles({ jsonContent: twoCues, providerRef })
+
+    expect(generateTextForProviderRefMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        hostedFeature: "videoSubtitlesSegmentation",
+        builtInAiDiagnostics: {
+          contextChars: 0,
+          contentChars: twoCues.length,
+          meta: { v: 1, task: "segmentation", cues: 2 },
+        },
+      }),
+    )
+  })
+
+  it("leaves out a cue count it cannot read, and segments all the same", async () => {
+    generateTextForProviderRefMock.mockResolvedValue(parseableVtt)
+
+    const { runAiSegmentSubtitles } = await import("../ai-segmentation")
+    await expect(
+      runAiSegmentSubtitles({ jsonContent: "not a list of cues", providerRef }),
+    ).resolves.toBe(parseableVtt)
+
+    const [payload] = generateTextForProviderRefMock.mock.calls[0]!
+    expect(payload.builtInAiDiagnostics.meta).toEqual({ v: 1, task: "segmentation" })
+  })
 })

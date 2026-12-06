@@ -1,5 +1,8 @@
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
+import type { SelectionToolbarCustomActionToken } from "@/utils/constants/custom-action"
+import type { PromptPartChars, PromptTokenReplacement } from "@/utils/prompts/prompt-parts"
 import { getSelectionToolbarCustomActionTokenCellText } from "@/utils/constants/custom-action"
+import { replacePromptTokens, sumPromptPartChars } from "@/utils/prompts/prompt-parts"
 import { truncateText } from "@/utils/truncate-text"
 
 export interface SelectionToolbarCustomActionPromptTokens {
@@ -11,20 +14,46 @@ export interface SelectionToolbarCustomActionPromptTokens {
   webContent: string
 }
 
+function getPromptTokenReplacements(
+  tokens: SelectionToolbarCustomActionPromptTokens,
+): PromptTokenReplacement[] {
+  const replacement = (
+    token: SelectionToolbarCustomActionToken,
+    part?: PromptTokenReplacement["part"],
+  ): PromptTokenReplacement => ({
+    token: getSelectionToolbarCustomActionTokenCellText(token),
+    value: tokens[token],
+    part,
+  })
+  return [
+    replacement("selection", "content"),
+    replacement("paragraphs", "context"),
+    replacement("targetLanguage"),
+    replacement("webTitle", "context"),
+    replacement("webUrl", "context"),
+    replacement("webContent", "context"),
+  ]
+}
+
 export function replaceSelectionToolbarCustomActionPromptTokens(
   prompt: string,
   tokens: SelectionToolbarCustomActionPromptTokens,
 ) {
-  return prompt
-    .replaceAll(getSelectionToolbarCustomActionTokenCellText("selection"), tokens.selection)
-    .replaceAll(getSelectionToolbarCustomActionTokenCellText("paragraphs"), tokens.paragraphs)
-    .replaceAll(
-      getSelectionToolbarCustomActionTokenCellText("targetLanguage"),
-      tokens.targetLanguage,
-    )
-    .replaceAll(getSelectionToolbarCustomActionTokenCellText("webTitle"), tokens.webTitle)
-    .replaceAll(getSelectionToolbarCustomActionTokenCellText("webUrl"), tokens.webUrl)
-    .replaceAll(getSelectionToolbarCustomActionTokenCellText("webContent"), tokens.webContent)
+  return replacePromptTokens(prompt, getPromptTokenReplacements(tokens)).text
+}
+
+/**
+ * How many characters the tokens fill in across `templates`, the action's texts
+ * a prompt puts them in, as context and as content.
+ */
+export function countSelectionToolbarCustomActionPromptParts(
+  templates: readonly string[],
+  tokens: SelectionToolbarCustomActionPromptTokens,
+): PromptPartChars {
+  const replacements = getPromptTokenReplacements(tokens)
+  return sumPromptPartChars(
+    templates.map((template) => replacePromptTokens(template, replacements)),
+  )
 }
 
 export type StructuredOutputField = Pick<

@@ -17,6 +17,7 @@ import { BATCH_TIMEOUT_PER_CHAR_MS, MAX_BATCH_EXTRA_TIMEOUT_MS } from "@/utils/c
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { Sha256Hex } from "@/utils/hash"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
+import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
@@ -84,6 +85,8 @@ async function executeQueuedTranslation<TContext>(
   promptResolver: PromptResolver<TContext>,
   options: {
     isBatch?: boolean
+    /** How many paragraphs or cues `text` joins; 1 when it is not a batch. */
+    batchSize?: number
     context?: TContext
     textFormat?: import("@/types/config/translate").TranslationTextFormat
     preserveLineBreaks?: boolean
@@ -102,8 +105,9 @@ async function executeQueuedTranslation<TContext>(
   if (!options.hostedRequestId) {
     throw new Error("Hosted page translation requires a stable requestId")
   }
+  const route = requireHostedFeature(hostedFeature)
   const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
-  const { systemPrompt, prompt } = await promptResolver(targetLangName, text, {
+  const { systemPrompt, prompt, diagnostics } = await promptResolver(targetLangName, text, {
     isBatch: options.isBatch,
     context: options.context,
     glossaryTerms: options.glossaryTerms,
@@ -113,8 +117,9 @@ async function executeQueuedTranslation<TContext>(
       providerKind: "system",
       providerId: system.providerId,
       builtInAiReasoning: system.reasoning,
+      builtInAiDiagnostics: getTranslationDiagnostics(route, diagnostics, options.batchSize ?? 1),
       requestId: options.hostedRequestId,
-      hostedFeature: requireHostedFeature(hostedFeature),
+      hostedFeature: route,
       instructions: systemPrompt,
       prompt,
     },
@@ -259,6 +264,7 @@ export async function executeBatchTranslation<TContext>(
     promptResolver,
     {
       isBatch: true,
+      batchSize: dataList.length,
       context,
       signal,
       hostedRequestId,

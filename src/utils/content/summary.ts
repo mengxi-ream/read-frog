@@ -38,7 +38,7 @@ export async function generateArticleSummary(
   }
 
   try {
-    const { systemPrompt, prompt } = getArticleSummaryPrompt(
+    const { systemPrompt, prompt, diagnostics } = getArticleSummaryPrompt(
       cleanText(title, MAX_TITLE_LENGTH),
       preparedText,
     )
@@ -51,6 +51,8 @@ export async function generateArticleSummary(
             hostedFeature: routing.hostedFeature,
             instructions: systemPrompt,
             prompt,
+            // Whichever feature asked for the summary bills it, as its `summary` task.
+            builtInAiDiagnostics: { ...diagnostics, meta: { v: 1, task: "summary" } },
           }
     const summary = await options.generate(payload, { signal: options.signal })
 

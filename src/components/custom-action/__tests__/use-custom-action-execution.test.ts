@@ -347,3 +347,79 @@ describe("useCustomActionExecution", () => {
     )
   })
 })
+
+describe("useCustomActionExecution Built-in AI diagnostics", () => {
+  const promptTokens = {
+    selection: "relic",
+    paragraphs: "An ancient relic.",
+    targetLanguage: "Simplified Chinese",
+    webTitle: "Museum",
+    webUrl: "https://example.com",
+    webContent: "",
+  }
+
+  async function runAction(
+    action: ReturnType<typeof getBuiltInDictionaryAction>,
+    providerId: string,
+  ) {
+    const provider = resolveProviderRefForCapability(
+      "customAction",
+      DEFAULT_CONFIG.providersConfig,
+      providerId,
+    )
+    if (!provider) throw new Error(`${providerId} must resolve`)
+    streamBackgroundStructuredObjectMock.mockResolvedValue({
+      output: {},
+      thinking: { status: "complete", text: "" },
+    })
+
+    const { result } = renderHook(() =>
+      useCustomActionExecution({
+        analyticsSurface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+        bodyRef: { current: null },
+        executionContext: { action, provider, targetCode: "zh-Hans", promptTokens },
+        open: true,
+        popoverSessionKey: 1,
+        rerunNonce: 0,
+      }),
+    )
+    await waitFor(() => expect(result.current.isRunning).toBe(false))
+    return streamBackgroundStructuredObjectMock.mock.calls.at(-1)![0]
+  }
+
+  it("counts where the user's own action puts the page's values and the selection", async () => {
+    const payload = await runAction(
+      {
+        ...getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar),
+        id: "my-glossary-action",
+        systemPrompt: "Explain {{selection}} from {{webTitle}} in {{targetLanguage}}.",
+        prompt: "{{paragraphs}}",
+      },
+      "read-frog-ai:gpt-6-luna",
+    )
+
+    expect(payload.builtInAiDiagnostics).toEqual({
+      contextChars: promptTokens.webTitle.length + promptTokens.paragraphs.length,
+      contentChars: promptTokens.selection.length,
+      meta: { v: 1, builtIn: false },
+    })
+  })
+
+  it("marks one of the extension's own actions as built in", async () => {
+    const payload = await runAction(
+      getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar),
+      "read-frog-ai:gpt-6-luna",
+    )
+
+    expect(payload.builtInAiDiagnostics.meta).toEqual({ v: 1, builtIn: true })
+  })
+
+  it("sends none to the user's own provider", async () => {
+    const payload = await runAction(
+      getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar),
+      "openai-default",
+    )
+
+    expect(payload.builtInAiDiagnostics).toBeUndefined()
+  })
+})

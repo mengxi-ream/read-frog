@@ -24,6 +24,7 @@ import { logInAction, upgradeAction } from "@/utils/error-action"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
+import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { findHostedAiModel } from "@/utils/hosted-ai/models"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
@@ -142,7 +143,7 @@ export function TranslationCard({
 
           let result: string
           if (provider.kind === "system") {
-            const { systemPrompt, prompt } = await promptResolver(
+            const { systemPrompt, prompt, diagnostics } = await promptResolver(
               LANGUAGE_ENGLISH_NAMES[req.targetLanguage],
               preparedText,
             )
@@ -154,6 +155,7 @@ export function TranslationCard({
                 hostedFeature: "pageTranslation",
                 instructions: systemPrompt,
                 prompt,
+                builtInAiDiagnostics: getTranslationDiagnostics("pageTranslation", diagnostics, 1),
               },
               { signal: abortController.signal },
             )
