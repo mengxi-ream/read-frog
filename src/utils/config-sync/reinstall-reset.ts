@@ -37,5 +37,5 @@ export async function resetConfigForReinstall(defaults: Config): Promise<void> {
     resetForReinstall(state)
     await storage.setItem(CONFIG_SYNC_STATE_ITEM, state)
   }
-  await setLocalConfig(defaults)
+  await setLocalConfig(defaults, { ownWrite: true })
 }

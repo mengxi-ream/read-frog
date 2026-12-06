@@ -229,7 +229,12 @@ class RepairRound {
   }
 
   finish() {
-    for (const { arrayPath, indexes } of this.removals.values()) {
+    // A list inside an element of another goes first: its path holds the
+    // element's index from before the outer list drops any.
+    const removals = [...this.removals.values()].sort(
+      (a, b) => b.arrayPath.length - a.arrayPath.length,
+    )
+    for (const { arrayPath, indexes } of removals) {
       const array = getAt(this.draft, arrayPath)
       if (!Array.isArray(array)) continue
       for (const index of [...indexes].sort((a, b) => b - a)) {

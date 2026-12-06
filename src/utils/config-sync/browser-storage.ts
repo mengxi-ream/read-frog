@@ -43,7 +43,7 @@ export async function backUpConfig(config: Config): Promise<void> {
 export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
   const parsed = configSchema.parse(config)
   expectConfigWrite(parsed)
-  await setLocalConfig(parsed)
+  await setLocalConfig(parsed, { ownWrite: true })
 }
 
 /**
@@ -76,7 +76,7 @@ export async function writeConfigFromDrive(
 async function writeLandedConfig(config: Config): Promise<void> {
   const parsed = configSchema.parse(config)
   expectConfigWrite(parsed)
-  await setLocalConfig(parsed, { repairsKept: true })
+  await setLocalConfig(parsed, { repairsKept: true, ownWrite: true })
 }
 
 /** The sync engine's storage in the background: the browser's local storage. */
@@ -97,7 +97,9 @@ export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
       }
     },
     writeConfig: writeLandedConfig,
-    keepRepairedConfig: () => backUpStoredConfigIfRepaired("config-sync"),
+    keepRepairedConfig: async () => {
+      await backUpStoredConfigIfRepaired("config-sync")
+    },
     backupConfig: backUpConfig,
   }
 }

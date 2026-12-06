@@ -317,6 +317,11 @@ function NameField() {
       name="name"
       validators={{
         onChange: ({ value }) => {
+          // Two providers may have one name (sync keeps both of two made
+          // alike on two devices), and every save runs this check: only a
+          // name the user gives this provider here is checked.
+          const stored = providersConfig.find((provider) => provider.id === providerId)
+          if (value === stored?.name) return undefined
           const providerWithSameName = providersConfig.find(
             (provider) => provider.name === value && provider.id !== providerId,
           )

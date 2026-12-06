@@ -4,6 +4,7 @@ import type { ConfigMeta, ConfigValueAndMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { addBackup, isInBackups } from "@/utils/backup/storage"
+import { changesCloudSyncedParts } from "@/utils/config-sync/synced-parts"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION, CONFIG_STORAGE_KEY } from "../constants/config"
@@ -107,12 +108,16 @@ export async function backUpStoredConfigBeforeRepairWrite(
   )
 }
 
-/** Before a write replaces the stored config: keeps the stored one if it needed repairs. */
-export async function backUpStoredConfigIfRepaired(source: string): Promise<void> {
+/**
+ * Before a write replaces the stored config: keeps the stored one if it needed
+ * repairs. Returns it as read.
+ */
+export async function backUpStoredConfigIfRepaired(source: string): Promise<StoredConfig | null> {
   const stored = await readStoredConfig()
   if (stored && stored.repairs.length > 0) {
     await backUpConfigBeforeRepairWrite(stored.raw, stored.schemaVersion, stored.repairs, source)
   }
+  return stored
 }
 
 export async function getLocalConfig() {
@@ -125,20 +130,35 @@ export async function getLocalConfig() {
 }
 
 /**
- * Writes the config. A writer that kept a stored config that needed repairs
- * itself (`backUpStoredConfigIfRepaired`), before checking that the config is
- * still the one it read, says so with `repairsKept`: nothing is read again
- * between that check and the write.
+ * Writes the config, as a change of the user's made through the background (a
+ * Notebase connection made for a note's save, say): one that changes a part
+ * cloud sync keeps in step moves `syncedPartsModifiedAt`, as a page's write
+ * does (`writeConfigAtom`). A write that is no change of the user's (cloud
+ * sync's own landing, the recovery reset) says so with `ownWrite`.
+ *
+ * A writer that kept a stored config that needed repairs itself
+ * (`backUpStoredConfigIfRepaired`), before checking that the config is still
+ * the one it read, says so with `repairsKept`: nothing is read again between
+ * that check and the write.
  */
-export async function setLocalConfig(config: Config, options: { repairsKept?: boolean } = {}) {
+export async function setLocalConfig(
+  config: Config,
+  options: { repairsKept?: boolean; ownWrite?: boolean } = {},
+) {
   const parsedConfig = configSchema.safeParse(config)
   if (!parsedConfig.success) {
     throw new Error("Config is invalid")
   }
-  if (!options.repairsKept) await backUpStoredConfigIfRepaired("setLocalConfig")
+  const stored = options.repairsKept ? null : await backUpStoredConfigIfRepaired("setLocalConfig")
+  const changesSyncedParts =
+    !options.ownWrite &&
+    stored !== null &&
+    changesCloudSyncedParts(stored.config, parsedConfig.data)
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
+  const writtenAt = Date.now()
   await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
-    lastModifiedAt: Date.now(),
+    lastModifiedAt: writtenAt,
+    ...(changesSyncedParts && { syncedPartsModifiedAt: writtenAt }),
   })
 }
 

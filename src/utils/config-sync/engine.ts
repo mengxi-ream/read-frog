@@ -215,8 +215,9 @@ export class ConfigSyncEngine {
    * config the user changed meanwhile has the change noted and the landing
    * worked out again on it, so the change is not written over; but a record
    * deleted meanwhile that the landing changes comes back, as the delete was
-   * made on values the cloud has since changed. `compute` runs at least once,
-   * even when it changes nothing.
+   * made on values the cloud has since changed. A provider's API keys it
+   * takes from the stash leave the stash only once the config is written.
+   * `compute` runs at least once, even when it changes nothing.
    */
   private async land(
     state: ConfigSyncState,
@@ -226,7 +227,14 @@ export class ConfigSyncEngine {
   ): Promise<void> {
     let current = local
     for (let attempt = 1; ; attempt++) {
+      const stash = { ...state.keyStash }
       const next = compute(current.config)
+      // A provider's keys the landing takes from the stash stay there until
+      // the config that holds them is written: a landing worked out again
+      // (after a change of the user's, or cut short and landed again at the
+      // next start) takes them again.
+      const restored = Object.keys(stash).filter((id) => !Object.hasOwn(state.keyStash, id))
+      for (const id of restored) state.keyStash[id] = stash[id]!
       if (dequal(next, current.config)) return
       state.landing = true
       await this.deps.storage.writeState(state)
@@ -242,6 +250,7 @@ export class ConfigSyncEngine {
         dequal(latest.config, current.config)
       ) {
         await this.deps.storage.writeConfig(next)
+        for (const id of restored) delete state.keyStash[id]
         state.landing = false
         const now = this.deps.now()
         const previous = this.lastLanding

@@ -100,7 +100,8 @@ describe("v090-to-v091 migration", () => {
       )
 
       // `model` is validated against the live enum even in custom mode, so the dormant
-      // selector has to become a valid id or the whole config gets thrown away.
+      // selector has to become a valid id, or the repair puts the kind's default model in it
+      // (`parseConfig`).
       expect(migrated.providersConfig[0].model).toEqual({
         model: live,
         isCustomModel: true,

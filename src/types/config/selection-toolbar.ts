@@ -128,7 +128,8 @@ export const selectionToolbarCustomActionSchema = z.object({
   shortcut: shortcutSchema.optional(),
   // HTML + Liquid template for the result. Optional, not defaulted, and never
   // syntax-checked here: a missing or blank layout renders the default field
-  // list, and a template error must not fail the whole config parse.
+  // list, and a template error must not fail the schema, where the repair
+  // would take the layout out of the action (`parseConfig`).
   layout: z.string().max(MAX_CUSTOM_ACTION_LAYOUT_LENGTH).optional(),
   // The layout preview's sample, one value per output field. Every custom
   // action has one (v108 gave one to those from before); a built-in action

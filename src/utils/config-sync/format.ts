@@ -111,7 +111,8 @@ export interface RecordKind {
    * default provider's description). A difference nothing noted is no change
    * of the user's; it goes up only once the change tracker sees the user make
    * it. Until the cloud has a change of it, a landing leaves the device's
-   * value (`fixedRecordFields`). Left out: none.
+   * value, but for a switch to another account, which puts the default
+   * (`fixedRecordFields`). Left out: none.
    */
   notedOnly?: (id: string, field: string) => boolean
   /** Whether the record can leave the config. A built-in action cannot: it goes back to its defaults. */

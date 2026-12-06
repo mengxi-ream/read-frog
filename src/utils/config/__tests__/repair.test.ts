@@ -233,6 +233,44 @@ describe("parseConfig", () => {
       ])
     })
 
+    // An action before it is dropped in the same pass, which moves the
+    // indexes of every action after it.
+    it("loses only its own bad element of a nested list when an action before it is dropped", () => {
+      const connected = (id: string, skippedFieldIds: string[]) => ({
+        ...customAction(id),
+        notebaseConnection: {
+          notebaseId: "words",
+          notebaseNameSnapshot: "Words",
+          connectedAccount: { id: "reader", name: "Reader", email: "reader@example.com" },
+          mappings: [],
+          skippedFieldIds,
+        },
+      })
+      const raw = userConfig()
+      raw.selectionToolbar.customActions = [
+        customAction("a"),
+        customAction(""),
+        customAction("c"),
+        connected("d", ["d1", "", "d3"]),
+        connected("e", ["e1", "e2", "e3"]),
+      ]
+
+      const { config, repairs } = parseConfig(raw)
+
+      const actions = config.selectionToolbar.customActions
+      expect(actions.map((action) => action.id)).toEqual(["a", "c", "d", "e"])
+      expect(actions[2]!.notebaseConnection!.skippedFieldIds).toEqual(["d1", "d3"])
+      expect(actions[3]!.notebaseConnection!.skippedFieldIds).toEqual(["e1", "e2", "e3"])
+      expect(repairs).toMatchObject([
+        { path: "selectionToolbar.customActions.1", kind: "dropped" },
+        {
+          path: "selectionToolbar.customActions.3.notebaseConnection.skippedFieldIds.1",
+          kind: "removed",
+          recordId: "d",
+        },
+      ])
+    })
+
     it("is dropped when it takes a built-in action's id", () => {
       const raw = userConfig()
       raw.selectionToolbar.customActions.push(customAction("default-dictionary", "Mine"))

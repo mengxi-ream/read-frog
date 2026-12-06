@@ -12,8 +12,9 @@ function fixture(id: string) {
 }
 
 // A UI context can read storage before the background's v121 → v122 migration
-// runs. A config that fails to parse there reads as DEFAULT_CONFIG, and the
-// next setting the user changes saves that over the whole config.
+// runs. A language that fails to parse there is repaired to its default
+// (`parseConfig`), which the next setting the user changes saves over the
+// user's choice: a code must read as the tag the migration writes.
 describe("configSchema on a config from before language tags", () => {
   it.each(Object.keys(testSeries))("reads %s as the migration writes it", (id) => {
     const config = fixture(id)

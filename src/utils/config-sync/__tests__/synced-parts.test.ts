@@ -6,6 +6,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { writeConfigAtom } from "@/utils/atoms/config"
+import { setLocalConfig } from "@/utils/config/storage"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { CONFIG_SYNC_STATE_ITEM, writeConfigFromDrive } from "../browser-storage"
 import { sameRecords } from "../changes"
@@ -182,6 +183,49 @@ describe("a page's write of the config", () => {
     const after = await meta()
     expect(after.syncedPartsModifiedAt).toBe(after.lastModifiedAt)
     expect(after.syncedPartsModifiedAt).toBeGreaterThan(1)
+  })
+})
+
+describe("a write the background makes for the user", () => {
+  beforeEach(async () => {
+    fakeBrowser.reset()
+    await storage.setItem("local:config", defaultConfig())
+    await storage.setMeta("local:config", {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 1,
+      syncedPartsModifiedAt: 1,
+    })
+  })
+
+  async function meta() {
+    return await storage.getMeta<ConfigMeta>("local:config")
+  }
+
+  function withAction(config: Config) {
+    config.selectionToolbar.customActions.push(customAction("x"))
+  }
+
+  // A Notebase connection made for a note's save, say, while Beta is off:
+  // counted once Beta is on, it must not pass for an older change.
+  it("moves when what cloud sync keeps last changed, with a change of it", async () => {
+    await setLocalConfig(changed(withAction))
+
+    const after = await meta()
+    expect(after.syncedPartsModifiedAt).toBe(after.lastModifiedAt)
+    expect(after.syncedPartsModifiedAt).toBeGreaterThan(1)
+  })
+
+  it("keeps it through a change of another setting, or a write that is no change of the user's", async () => {
+    await setLocalConfig(
+      changed((config) => {
+        config.sideContent.width = 500
+      }),
+    )
+    expect((await meta()).syncedPartsModifiedAt).toBe(1)
+
+    await setLocalConfig(changed(withAction), { ownWrite: true })
+    expect((await meta()).lastModifiedAt).toBeGreaterThan(1)
+    expect((await meta()).syncedPartsModifiedAt).toBe(1)
   })
 })
 

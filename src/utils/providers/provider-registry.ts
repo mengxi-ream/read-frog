@@ -211,9 +211,9 @@ export function getSystemProviderIdsForCapability(
 /**
  * Whether a stored provider id can serve a capability. Any well-formed Built-in
  * AI id passes, whether or not a model list names it: the list comes from the
- * network, and a config must not stop parsing because the server dropped a
- * model or could not be reached. A model that cannot run fails at run time, and
- * the UI marks it unavailable.
+ * network, and a choice must not be refused or dropped because the server
+ * dropped a model or could not be reached. A model that cannot run fails at
+ * run time, and the UI marks it unavailable.
  */
 export function doesProviderSupportsCapability(
   capability: ProviderCapability,

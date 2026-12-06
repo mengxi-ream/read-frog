@@ -1366,6 +1366,95 @@ describe("deletes from elsewhere", () => {
     expect(b.state.keyStash).toEqual({})
   })
 
+  // The landing that brings the provider back is worked out again, or cut
+  // short and landed again at the next start: the key it took from the stash
+  // is still there for it.
+  const interruptions = [
+    {
+      name: "a setting saved meanwhile",
+      async sync(device: Device) {
+        device.duringNextLanding = () => {
+          device.writeUnnoted(
+            (config) => {
+              config.sideContent.width = 500
+            },
+            { touch: true },
+          )
+        }
+        await device.sync()
+      },
+    },
+    {
+      name: "the background stopped",
+      async sync(device: Device) {
+        device.killAtNextLanding = true
+        await device.sync()
+        device.restart()
+        await device.sync()
+      },
+    },
+  ]
+  for (const interruption of interruptions) {
+    it(`brings a provider back with this device's key through a landing done again (${interruption.name})`, async () => {
+      const a = new Device("A", cloud)
+      const b = new Device("B", cloud)
+      await a.edit((config) => {
+        config.providersConfig.push(compatibleProvider("gateway", "Gateway", "sk-on-a"))
+      })
+      await settle(a, b)
+      b.writeUnnoted((config) => {
+        findProvider(config, "gateway")!.apiKey = "sk-on-b"
+      })
+      const before = structuredClone(a.config)
+      clock.advance(60_000)
+      await a.edit((config) => {
+        config.providersConfig = config.providersConfig.filter((p) => p.id !== "gateway")
+      })
+      await settle(a, b)
+      expect(b.state.keyStash.gateway?.apiKey).toBe("sk-on-b")
+      clock.advance(60_000)
+      await a.edit(() => structuredClone(before))
+      await a.sync()
+
+      await interruption.sync(b)
+      await settle(a, b)
+
+      expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+      expect(b.state.keyStash).toEqual({})
+    })
+  }
+
+  it("brings a default provider back with this device's key through a switch done again", async () => {
+    const device = new Device("D", cloud, { userId: "alice" })
+    const alicesOther = new Device("Alice's laptop", cloud, { userId: "alice" })
+    device.writeUnnoted((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-openai-d"
+    })
+    await settle(device, alicesOther)
+    await alicesOther.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "openai-default")
+    })
+    await settle(alicesOther, device)
+    expect(findProvider(device.config, "openai-default")).toBeUndefined()
+    expect(device.state.keyStash["openai-default"]?.apiKey).toBe("sk-openai-d")
+
+    // The switch to Bob brings every default provider back; a setting saved
+    // meanwhile makes it work the switch out again.
+    device.duringNextLanding = () => {
+      device.writeUnnoted(
+        (config) => {
+          config.sideContent.width = 500
+        },
+        { touch: true },
+      )
+    }
+    device.account = accountOf("bob")
+    await device.sync()
+
+    expect(findProvider(device.config, "openai-default")?.apiKey).toBe("sk-openai-d")
+    expect(device.state.keyStash).toEqual({})
+  })
+
   it("keeps one backup when a landing that deletes is cut short and done again", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)

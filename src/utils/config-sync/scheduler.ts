@@ -23,7 +23,10 @@ export type ConfigSyncTrigger =
   | "interval"
   /** The time a failed sync waits for came. */
   | "retry"
-  /** The account signed in changed. */
+  /**
+   * The account signed in changed; or, while stopped for being signed out, a
+   * trigger of the user's own found the user signed in after all (`runOnce`).
+   */
   | "signed_in"
   /** Beta turned on, or the switch turned on. */
   | "enabled"
