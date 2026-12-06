@@ -40,8 +40,10 @@ export function useConfigSyncActive(): boolean {
 
 /**
  * Opening the popup or the options page syncs (at most once a minute). Sent
- * once the plan is known, `undefined` while it loads, so a free plan stops sync
- * without a request. Nothing is sent while Beta is off.
+ * once the plan is known, `undefined` while it loads. A paid plan ends a stop
+ * for the plan; a free one stops nothing, as it may be a cached one from
+ * before the user paid (see `ConfigSyncGate.plan`). Nothing is sent while
+ * Beta is off.
  */
 export function useConfigSyncOnOpen(plan: ConfigSyncPlan | null | undefined): void {
   const betaEnabled = useAtomValue(configAtom).betaExperience.enabled

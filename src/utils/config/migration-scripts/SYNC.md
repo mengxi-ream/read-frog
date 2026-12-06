@@ -84,6 +84,24 @@ has none), and the worked-out value is gone. Devices that sync would end up
 with other values than those that do not. When the value has to depend on
 other fields, work it out at run time, from a field left with no value.
 
+## Moving providers off a removed model
+
+A migration that moves providers off a model the provider shut down (like
+`v137-to-v138`) registers a read conversion for the `model` field, as any
+replaced value does: the new model goes by the old one and the provider's
+type, which never changes.
+
+The same migration drops the `providerOptions` that "apply recommended" saved
+for the removed model. That part cannot be a read conversion: whether a
+provider's options are dropped depends on its model before the migration,
+another field that can change. So the drop goes up as an unset, from the
+first device that updates.
+
+This is known, and accepted. With no options saved, a request uses the
+recommendation for the model it goes to, so what each device sends hardly
+changes. The test that a device migrating the value pushes nothing covers
+the `model` field only.
+
 ## Checklist
 
 - Does the migration change anything under `selectionToolbar.customActions`,
@@ -93,7 +111,8 @@ other fields, work it out at run time, from a field left with no value.
   - Yes: add the read conversion, with or without `releasedAt`, and a test
     in `src/utils/config-sync/__tests__/scenarios.test.ts` that a device
     migrating the value pushes nothing (see "does not push what a migration
-    changed").
+    changed"). For a model taken off the list, the test covers the `model`
+    field (see "Moving providers off a removed model").
 - Does it decide from API keys, or anything else only this device has?
   Then it should not be a migration.
 - Does it add a field to a synced record? Give the field a schema default,

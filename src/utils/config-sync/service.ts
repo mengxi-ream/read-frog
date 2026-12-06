@@ -207,7 +207,16 @@ export class ConfigSyncService {
       // A sync stopped for the plan looks at the plan of whoever signed in,
       // rather than asking the sync to be refused again.
       const { stop } = await this.engine.readState()
-      if (stop?.reason === "subscription") plan = await this.readPlan()
+      if (stop?.reason === "subscription") {
+        plan = await this.readPlan()
+        // Still free: it stays stopped, and the daily look counts from now.
+        if (plan === "free") {
+          const checkedAt = this.deps.now()
+          await this.engine.update((state) => {
+            state.planCheckedAt = checkedAt
+          })
+        }
+      }
     }
     const now = this.deps.now()
     const decision: ConfigSyncDecision = await this.engine.update((state) => {

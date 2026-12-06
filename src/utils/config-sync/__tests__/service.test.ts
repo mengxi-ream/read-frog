@@ -256,6 +256,28 @@ describe("failures", () => {
     await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
     expect(setup.server.requests).toHaveLength(2)
   })
+
+  it("keeps a free account stopped when it signs in again, and looks a day after that", async () => {
+    const hour = 60 * 60_000
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+
+    await wait(12 * hour)
+    setup.session.digest = "session-2"
+    await setup.service.onSessionChanged()
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    expect(setup.server.requests).toHaveLength(1)
+
+    // A day after the refusal, but not after the sign-in's look: no look yet.
+    await wait(CONFIG_SYNC_PLAN_RECHECK_MS - hour)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    await wait(2 * hour)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(2)
+    expect(setup.server.requests).toHaveLength(1)
+  })
 })
 
 describe("the four conditions", () => {
@@ -303,15 +325,54 @@ describe("the four conditions", () => {
     expect(setup.fetchAccount).not.toHaveBeenCalled()
   })
 
-  it("sends nothing on a free plan the pages read", async () => {
+  it("stops at the server's first refusal on a free plan the pages read, then sends nothing", async () => {
     const setup = rig({ plan: "free" })
-    // The popup or the options page opens, having read the plan.
+    setup.server.failures.push("subscription")
+    // The popup or the options page opens, having read the plan: a page's plan
+    // stops nothing, the server's refusal does.
     expect(await setup.service.request("open", "free")).toEqual({
-      status: "skipped",
-      reason: "free_plan",
+      status: "failed",
+      kind: "subscription",
     })
-    await everyTrigger(setup)
-    expect(setup.server.requests).toHaveLength(0)
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+    await everyTrigger(setup, "free")
+    expect(setup.server.requests).toHaveLength(1)
+  })
+
+  it("keeps syncing when a page reports the free plan it read before the user paid", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("open", "free")
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+
+    // The user pays, and the options page reads the plan as paid.
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+    await setup.service.request("open", "ultra")
+    expect(setup.device.state.stop).toBeNull()
+    // The popup, open since before, mounts again and reports the Free it kept.
+    await setup.service.request("open", "free")
+    expect(setup.device.state.stop).toBeNull()
+
+    const pushes = setup.server.pushCount
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("after-paying"))
+    })
+    await wait(CONFIG_SYNC_PUSH_DELAY_MS)
+    await setup.service.idle()
+    expect(setup.server.pushCount).toBe(pushes + 1)
+  })
+
+  it("ends a stop for the plan when a page reads a paid one", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+    const requests = setup.server.requests.length
+
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+    expect(await setup.service.request("open", "pro")).toEqual({ status: "synced" })
+    expect(setup.server.requests.length).toBeGreaterThan(requests)
+    expect(setup.device.state.stop).toBeNull()
   })
 
   it("stops after the server's first refusal on a free plan nobody read", async () => {

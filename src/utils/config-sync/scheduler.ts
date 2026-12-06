@@ -36,7 +36,13 @@ export type ConfigSyncPlan = "free" | "pro" | "ultra"
 export interface ConfigSyncGate {
   /** `betaExperience.enabled`: during the beta, sync runs only with it on. */
   betaEnabled: boolean
-  /** The plan, when someone just read it (the popup or the options page). */
+  /**
+   * The plan, when someone just read it: a page (the popup, the options page),
+   * or the background itself. Only a paid plan is used, to end a stop for the
+   * plan. A free one starts nothing: a page's may be the one it read before
+   * the user paid, kept in its cache, and would keep sync stopped until
+   * something put it right. A free account stops at the server's refusal.
+   */
   plan?: ConfigSyncPlan | null
 }
 
@@ -66,21 +72,15 @@ function isPaid(plan: ConfigSyncPlan | null | undefined): boolean {
 /**
  * Takes what the trigger tells about a stop: a sign-in change ends a stop for
  * being signed out; a plan read as paid ends one for the plan; a new version
- * ends one for an outdated version. A plan read as free stops sync like the
- * server's refusal would, with no request.
+ * ends one for an outdated version. Nothing here starts a stop, a plan read
+ * as free included (see `ConfigSyncGate.plan`).
  */
 function settleStop(
   state: ConfigSyncState,
   trigger: ConfigSyncTrigger,
   gate: ConfigSyncGate,
-  now: number,
   clientVersion: string,
 ) {
-  if (gate.plan === "free" && state.stop?.reason !== "outdated") {
-    state.stop = { reason: "subscription", at: now }
-    state.planCheckedAt = now
-    return
-  }
   const stop = state.stop
   if (!stop) return
   switch (stop.reason) {
@@ -103,7 +103,7 @@ function settleStop(
 
 /**
  * Whether a sync goes ahead, before anything is sent. Changes the state only
- * to end or start a stop (see `settleStop`).
+ * to end a stop (see `settleStop`).
  */
 export function admitSync(
   state: ConfigSyncState,
@@ -114,7 +114,7 @@ export function admitSync(
 ): ConfigSyncDecision {
   if (!gate.betaEnabled) return { run: false, reason: "beta_off" }
   if (!state.enabled) return { run: false, reason: "switched_off" }
-  settleStop(state, trigger, gate, now, clientVersion)
+  settleStop(state, trigger, gate, clientVersion)
   if (state.stop) {
     return { run: false, reason: state.stop.reason === "subscription" ? "free_plan" : "stopped" }
   }
