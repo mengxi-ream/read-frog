@@ -91,6 +91,12 @@ vi.mock("@/utils/i18n/locale-boundary", () => ({
   LocaleBoundary: ({ children }: { children: unknown }) => children,
 }))
 
+// Cloud sync reads the default provider descriptions straight from the bundled YAML
+// resources, which no test loads (see above). No default description, then.
+vi.mock("@/utils/config-sync/default-descriptions", () => ({
+  defaultProviderDescriptions: () => new Set<string>(),
+}))
+
 // Iconify's <Icon> fetches icon data from api.iconify.design on mount and schedules
 // retry timers when that fetch stalls (common in CI). Those Node timers outlive the
 // test file's jsdom environment and crash React with "window is not defined" as an

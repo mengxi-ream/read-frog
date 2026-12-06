@@ -1,0 +1,2168 @@
+import type { SyncFormatContext } from "../changes"
+import type { RecordKind, SyncFields } from "../format"
+import type { Config } from "@/types/config/config"
+import { beforeEach, describe, expect, it } from "vitest"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
+import { CONFIG_SYNC_FORMAT } from "../constants"
+import {
+  accountOf,
+  compatibleProvider,
+  customAction,
+  defaultConfig,
+  Device,
+  FakeClock,
+  FakeCloud,
+  findAction,
+  findProvider,
+  settle,
+  START,
+  syncedView,
+} from "./harness"
+
+// Scenarios on devices that share one in-memory cloud. Every device runs the
+// real engine on its own storage.
+
+let clock: FakeClock
+let cloud: FakeCloud
+
+beforeEach(() => {
+  clock = new FakeClock()
+  cloud = new FakeCloud(clock)
+})
+
+function pushedKeys(device: Device, since = 0): string[] {
+  return device
+    .server()
+    .requests.slice(since)
+    .flatMap((request) =>
+      request.op === "push"
+        ? (request.input as { changes: Array<{ kind: string; id: string }> }).changes.map(
+            (change) => `${change.kind}/${change.id}`,
+          )
+        : [],
+    )
+}
+
+function actionIdsOf(device: Device): string[] {
+  return device
+    .actions()
+    .map((action) => action.id)
+    .sort()
+}
+
+async function withAction(device: Device, id: string, name = `Action ${id}`) {
+  await device.edit((config) => {
+    config.selectionToolbar.customActions.push(customAction(id, name))
+  })
+}
+
+describe("two devices of one account", () => {
+  it("keeps both changes when each changes another field of one record", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Explain more"
+    })
+    await b.edit((config) => {
+      findAction(config, "x")!.prompt = "Prompt from B"
+    })
+    await settle(a, b)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")).toMatchObject({
+        name: "Explain more",
+        prompt: "Prompt from B",
+      })
+    }
+    expect(syncedView(a.config)).toEqual(syncedView(b.config))
+  })
+
+  it("takes the later change when both change the same field", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Earlier, from B"
+    })
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Later, from A"
+    })
+    // B pushes its older change last: the later one still wins.
+    await a.sync()
+    await b.sync()
+    await settle(a, b)
+
+    expect(findAction(a.config, "x")!.name).toBe("Later, from A")
+    expect(findAction(b.config, "x")!.name).toBe("Later, from A")
+  })
+
+  it("keeps a record one device deleted and the other changed, when the delete goes first", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Changed on B"
+    })
+    await a.sync()
+    await b.sync()
+    await settle(a, b)
+
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    expect(findAction(b.config, "x")!.name).toBe("Changed on B")
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeUndefined()
+  })
+
+  it("keeps a record one device deleted and the other changed, when the change goes first", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Changed on B"
+    })
+    await b.sync()
+    await a.sync()
+    await settle(a, b)
+
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    expect(findAction(b.config, "x")!.name).toBe("Changed on B")
+  })
+
+  async function changedOnB() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Changed on B"
+    })
+    await b.sync()
+    return { a, b }
+  }
+
+  function deleteX(config: Config) {
+    config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+      (action) => action.id !== "x",
+    )
+  }
+
+  async function expectKeptEverywhere(a: Device, b: Device, since: number) {
+    expect(pushedChanges(a, "ai_action", "x", since)).toEqual([])
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    await settle(a, b)
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeUndefined()
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    expect(findAction(b.config, "x")!.name).toBe("Changed on B")
+  }
+
+  it("keeps a record changed elsewhere that the user deleted while the pull bringing the change was on its way", async () => {
+    const { a, b } = await changedOnB()
+
+    a.duringNextPull = () => a.edit(deleteX)
+    const since = a.server().requests.length
+    expect((await a.sync()).status).toBe("synced")
+    await expectKeptEverywhere(a, b, since)
+  })
+
+  it("keeps a record changed elsewhere that the user deleted while its change was landing", async () => {
+    const { a, b } = await changedOnB()
+
+    let noted: Promise<void> | undefined
+    a.duringNextLanding = () => {
+      noted = a.edit(deleteX)
+    }
+    const since = a.server().requests.length
+    expect((await a.sync()).status).toBe("synced")
+    await noted
+    expect(noted).toBeDefined()
+    await expectKeptEverywhere(a, b, since)
+  })
+
+  it("keeps both actions when each device makes one with the same name", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "from-a", "Explain")
+    await withAction(b, "from-b", "Explain")
+    await settle(a, b)
+
+    for (const device of [a, b]) {
+      expect(
+        device
+          .actions()
+          .map((action) => action.id)
+          .sort(),
+      ).toEqual(["from-a", "from-b"])
+      expect(device.actionNames()).toEqual(["Explain", "Explain"])
+    }
+  })
+})
+
+describe("deletes", () => {
+  it("carries a delete to every device", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const c = new Device("C", cloud)
+    await withAction(a, "x")
+    await withAction(a, "y")
+    await settle(a, b, c)
+    expect(c.actions()).toHaveLength(2)
+
+    await b.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== "x",
+      )
+    })
+    await settle(b, c, a)
+
+    for (const device of [a, b, c]) {
+      expect(device.actions().map((action) => action.id)).toEqual(["y"])
+    }
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeDefined()
+  })
+
+  it("deletes a default provider nobody changed everywhere, and a device that changed it brings it back", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const c = new Device("C", cloud)
+    await settle(a, b, c)
+    // Nothing anyone changed: no default record went to the cloud.
+    expect(a.server().records.size).toBe(0)
+
+    await a.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "deepseek-default")
+    })
+    await a.sync()
+    await b.sync()
+    expect(findProvider(b.config, "deepseek-default")).toBeUndefined()
+
+    // C renamed it before it heard of the delete.
+    await c.edit((config) => {
+      findProvider(config, "deepseek-default")!.name = "My DeepSeek"
+    })
+    await settle(c, a, b)
+
+    for (const device of [a, b, c]) {
+      expect(findProvider(device.config, "deepseek-default")?.name).toBe("My DeepSeek")
+    }
+  })
+})
+
+describe("devices that never synced", () => {
+  async function signInInOrder(order: "a-first" | "b-first") {
+    const localCloud = new FakeCloud(new FakeClock())
+    const a = new Device("A", localCloud, { userId: "alice" })
+    const b = new Device("B", localCloud, { userId: "alice" })
+    // Changes made before sync existed: nothing noted them.
+    a.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions.push(customAction("from-a", "Explain"))
+        findProvider(config, "openai-default")!.name = "OpenAI on A"
+        findProvider(config, "openai-default")!.apiKey = "sk-a"
+      },
+      { touch: true },
+    )
+    b.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions.push(customAction("from-b", "Translate"))
+        findProvider(config, "openai-default")!.name = "OpenAI on B"
+        config.providersConfig.push(compatibleProvider("gateway-b", "Gateway", "sk-gateway"))
+      },
+      { touch: true },
+    )
+    const first = order === "a-first" ? a : b
+    const second = order === "a-first" ? b : a
+    await first.sync()
+    await second.sync()
+    await settle(a, b)
+    return { a, b }
+  }
+
+  it("merges two old devices the same whichever signs in first", async () => {
+    const aFirst = await signInInOrder("a-first")
+    const bFirst = await signInInOrder("b-first")
+
+    expect(syncedView(aFirst.a.config)).toEqual(syncedView(aFirst.b.config))
+    expect(syncedView(bFirst.a.config)).toEqual(syncedView(bFirst.b.config))
+    expect(syncedView(aFirst.a.config)).toEqual(syncedView(bFirst.a.config))
+
+    const { a, b } = aFirst
+    expect(
+      a
+        .actions()
+        .map((action) => action.id)
+        .sort(),
+    ).toEqual(["from-a", "from-b"])
+    // B changed the name after A did.
+    expect(findProvider(a.config, "openai-default")!.name).toBe("OpenAI on B")
+    // Keys stay where they were.
+    expect(findProvider(a.config, "openai-default")!.apiKey).toBe("sk-a")
+    expect(findProvider(b.config, "openai-default")!.apiKey).toBeUndefined()
+    expect(findProvider(b.config, "gateway-b")!.apiKey).toBe("sk-gateway")
+    expect(findProvider(a.config, "gateway-b")!.apiKey).toBeUndefined()
+  })
+
+  it("keeps what it had in the backups before the first merge takes the cloud's later values", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    b.writeUnnoted(
+      (config) => {
+        findProvider(config, "openai-default")!.name = "OpenAI on B"
+      },
+      { touch: true },
+    )
+    const before = structuredClone(b.config)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.name = "OpenAI on A"
+    })
+    await a.sync()
+
+    await b.sync()
+    expect(findProvider(b.config, "openai-default")!.name).toBe("OpenAI on A")
+    expect(b.backups).toEqual([before])
+
+    // Only the first connection keeps one.
+    await b.edit((config) => {
+      findProvider(config, "openai-default")!.name = "OpenAI, later on B"
+    })
+    await b.sync()
+    expect(b.backups).toHaveLength(1)
+  })
+})
+
+describe("changes made while their push is on its way", () => {
+  // The push's answer is applied after the change: it must not undo it.
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  function deleteAction(id: string) {
+    return (config: Config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== id,
+      )
+    }
+  }
+
+  it("deletes a record made here whose first push is on its way", async () => {
+    const { a, b } = await twoDevices()
+    await withAction(a, "new", "New")
+
+    a.duringNextPush = () => a.edit(deleteAction("new"))
+    await a.sync()
+    await settle(a, b)
+
+    expect(actionIdsOf(a)).toEqual(["x"])
+    expect(actionIdsOf(b)).toEqual(["x"])
+    expect(a.server().record("ai_action", "new")?.deletedAt).toBeDefined()
+  })
+
+  it("keeps a value put back while the push that changed it is on its way", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Changed"
+    })
+
+    a.duringNextPush = () =>
+      a.edit((config) => {
+        findAction(config, "x")!.name = "Explain"
+      })
+    await a.sync()
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(findAction(device.config, "x")!.name).toBe("Explain")
+  })
+
+  it("keeps a record put back while its delete is on its way", async () => {
+    const { a, b } = await twoDevices()
+    const kept = structuredClone(findAction(a.config, "x")!)
+    await a.edit(deleteAction("x"))
+
+    a.duringNextPush = () =>
+      a.edit((config) => {
+        config.selectionToolbar.customActions.push(structuredClone(kept))
+      })
+    await a.sync()
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(actionIdsOf(device)).toEqual(["x"])
+  })
+})
+
+describe("changes made while Beta was off", () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  function rename(name: string) {
+    return (config: Config) => {
+      findProvider(config, "openai-default")!.name = name
+    }
+  }
+
+  function providerName(device: Device) {
+    return findProvider(device.config, "openai-default")!.name
+  }
+
+  it("lets a later change from elsewhere win over one a device that never synced made long before", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    b.writeUnnoted(rename("Old"), { touch: true })
+    clock.advance(358 * DAY)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(7 * DAY)
+
+    await b.turnBetaOn()
+    await b.sync()
+    await settle(a, b)
+
+    expect(a.server().record("provider", "openai-default")!.data.name).toBe("Work")
+    expect(providerName(a)).toBe("Work")
+    expect(providerName(b)).toBe("Work")
+    expect(findProvider(b.backups[0]!, "openai-default")!.name).toBe("Old")
+  })
+
+  it("lets a later change from elsewhere win over one made here while Beta was off", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    b.writeUnnoted(rename("Made with Beta off"), { touch: true })
+    clock.advance(DAY)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(DAY)
+
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Work")
+    expect(providerName(b)).toBe("Work")
+  })
+
+  it("still takes the change made here while Beta was off when it is the later one", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(DAY)
+    b.writeUnnoted(rename("Made with Beta off"), { touch: true })
+    clock.advance(DAY)
+
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Made with Beta off")
+    expect(providerName(b)).toBe("Made with Beta off")
+  })
+})
+
+describe("a page's write over a landing", () => {
+  // A page read the config before a landing, and writes its own change on
+  // what it read just after: the landing's values from elsewhere go back.
+  function onTheConfigBefore(before: Config, change: (config: Config) => void) {
+    return () => {
+      const written = structuredClone(before)
+      change(written)
+      return written
+    }
+  }
+
+  function setPrompt(config: Config) {
+    findAction(config, "x")!.prompt = "Prompt from the page"
+  }
+
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  it("keeps a record made elsewhere that the landing brought, and the page's change", async () => {
+    const { a, b } = await twoDevices()
+    await withAction(a, "made-on-a", "From A")
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(actionIdsOf(b)).toEqual(["made-on-a", "x"])
+
+    await b.edit(onTheConfigBefore(before, setPrompt))
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(actionIdsOf(device)).toEqual(["made-on-a", "x"])
+      expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+    }
+    expect(a.server().record("ai_action", "made-on-a")!.deletedAt).toBeUndefined()
+  })
+
+  it("keeps a rename made elsewhere that the landing brought, and the page's change", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+
+    await b.edit(
+      onTheConfigBefore(before, (config) => {
+        config.providersConfig.push(compatibleProvider("gateway", "Gateway"))
+      }),
+    )
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+      expect(findProvider(device.config, "gateway")).toBeDefined()
+    }
+  })
+
+  it("keeps the page's own value of a field the landing changed, and the rest of the landing", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await withAction(a, "made-on-a", "From A")
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+
+    await b.edit(
+      onTheConfigBefore(before, (config) => {
+        findAction(config, "x")!.name = "Mine"
+      }),
+    )
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(actionIdsOf(device)).toEqual(["made-on-a", "x"])
+      expect(findAction(device.config, "x")!.name).toBe("Mine")
+    }
+  })
+
+  describe("just after a switch to another account", () => {
+    async function switchedToBob() {
+      const device = new Device("D", cloud, { userId: "alice" })
+      await device.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+        config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+      })
+      await device.sync()
+      const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+      await withAction(bobsOther, "bob-action", "Bob's")
+      await bobsOther.sync()
+      // What a page open meanwhile read: Alice's settings.
+      const before = structuredClone(device.config)
+      device.account = bobsOther.account
+      await device.sync()
+      expect(actionIdsOf(device)).toEqual(["bob-action"])
+      return { device, bobsOther, before }
+    }
+
+    function expectNothingOfAlicesIn(...devices: Device[]) {
+      const bob = cloud.server("bob")
+      expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+      expect(bob.record("provider", "alice-gateway")).toBeUndefined()
+      for (const device of devices) {
+        expect(actionIdsOf(device)).toEqual(["bob-action"])
+        expect(findProvider(device.config, "alice-gateway")).toBeUndefined()
+      }
+    }
+
+    it("brings none of the other account's records back with a page's whole config", async () => {
+      const { device, bobsOther, before } = await switchedToBob()
+
+      await device.edit(
+        onTheConfigBefore(before, (config) => {
+          config.sideContent.width = 500
+        }),
+      )
+      await settle(device, bobsOther)
+
+      expectNothingOfAlicesIn(device, bobsOther)
+      expect(device.config.sideContent.width).toBe(500)
+    })
+
+    it("brings none back with a page's list, and keeps what the user added to it", async () => {
+      const { device, bobsOther, before } = await switchedToBob()
+
+      await device.edit((config) => {
+        config.providersConfig = [
+          ...before.providersConfig,
+          compatibleProvider("added-now", "Added now", "sk-new"),
+        ]
+      })
+      await settle(device, bobsOther)
+
+      expectNothingOfAlicesIn(device, bobsOther)
+      expect(findProvider(bobsOther.config, "added-now")).toBeDefined()
+    })
+  })
+
+  it("keeps them when the write is read before the tracker hears of it", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    let landed: Config | undefined
+    let written: Config | undefined
+    b.afterNextLanding = () => {
+      landed = structuredClone(b.config)
+      b.writeUnnoted(onTheConfigBefore(before, setPrompt), { touch: true })
+      written = structuredClone(b.config)
+    }
+    await b.sync()
+    // The tracker hears of the page's write only now.
+    await b.engine.track(landed!, written!)
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+      expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+    }
+  })
+})
+
+describe("accounts", () => {
+  it("switches to another account and back without mixing them, keeping the keys", async () => {
+    const device = new Device("D", cloud, { userId: "alice" })
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+      config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+      findProvider(config, "openai-default")!.apiKey = "sk-openai"
+      findProvider(config, "openai-default")!.temperature = 0.4
+    })
+    await device.sync()
+
+    const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+    await withAction(bobsOther, "bob-action", "Bob's")
+    await bobsOther.sync()
+
+    device.account = bobsOther.account
+    await device.sync()
+    expect(device.actions().map((action) => action.id)).toEqual(["bob-action"])
+    expect(findProvider(device.config, "alice-gateway")).toBeUndefined()
+    expect(findProvider(device.config, "openai-default")!.temperature).toBeUndefined()
+    expect(findProvider(device.config, "openai-default")!.apiKey).toBe("sk-openai")
+    expect(device.backups.at(-1)!.selectionToolbar.customActions.map((a) => a.id)).toEqual([
+      "alice-action",
+    ])
+    expect(device.state.notices.accountSwitchedAt).not.toBeNull()
+
+    device.account = { ...bobsOther.account!, userId: "alice", account: null }
+    await device.sync()
+    expect(device.actions().map((action) => action.id)).toEqual(["alice-action"])
+    expect(findProvider(device.config, "alice-gateway")!.apiKey).toBe("sk-alice")
+    expect(findProvider(device.config, "openai-default")!.temperature).toBe(0.4)
+    expect(findProvider(device.config, "openai-default")!.apiKey).toBe("sk-openai")
+
+    const alice = cloud.server("alice")
+    const bob = cloud.server("bob")
+    expect(alice.record("ai_action", "bob-action")).toBeUndefined()
+    expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+    expect(bob.record("provider", "alice-gateway")).toBeUndefined()
+    expect(alice.record("ai_action", "alice-action")!.deletedAt).toBeUndefined()
+  })
+
+  it("does a switch cut short again, and sends none of the other account's records", async () => {
+    const device = new Device("D", cloud, { userId: "alice" })
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+      config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+    })
+    await device.sync()
+    const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+    await withAction(bobsOther, "bob-action", "Bob's")
+    await bobsOther.sync()
+
+    device.account = bobsOther.account
+    device.killAtNextLanding = true
+    await device.sync()
+    expect(device.state.switching).toBe(true)
+    expect(actionIdsOf(device)).toEqual(["alice-action"])
+
+    // The background starts again, then syncs.
+    device.restart()
+    await device.engine.recover()
+    expect(actionIdsOf(device)).toEqual([])
+    expect(findProvider(device.config, "alice-gateway")).toBeUndefined()
+    expect(device.state).toMatchObject({ landing: false, switching: false, accountId: "bob" })
+    expect((await device.sync()).status).toBe("synced")
+    await settle(device, bobsOther)
+
+    expect(actionIdsOf(device)).toEqual(["bob-action"])
+    expect(actionIdsOf(bobsOther)).toEqual(["bob-action"])
+    const bob = cloud.server("bob")
+    expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+    expect(bob.record("provider", "alice-gateway")).toBeUndefined()
+  })
+})
+
+describe("resets", () => {
+  it("reconnects after the recovery reset without deleting anything in the cloud", async () => {
+    const device = new Device("D", cloud)
+    const other = new Device("Other", cloud)
+    await withAction(device, "x")
+    await device.edit((config) => {
+      config.providersConfig.push(compatibleProvider("gateway", "Gateway", "sk-gateway"))
+    })
+    await settle(device, other)
+
+    await device.engine.resetForReinstall(defaultConfig())
+    expect(device.actions()).toHaveLength(0)
+    expect(device.backups).toHaveLength(1)
+    expect(device.state.accountId).toBeNull()
+    expect(device.state.enabled).toBe(true)
+
+    const pushesBefore = device.server().pushCount
+    await settle(device, other)
+
+    expect(device.server().pushCount).toBe(pushesBefore)
+    for (const record of device.server().records.values()) {
+      expect(record.deletedAt).toBeUndefined()
+    }
+    expect(device.actions().map((action) => action.id)).toEqual(["x"])
+    expect(findProvider(device.config, "gateway")).toBeDefined()
+    expect(other.actions().map((action) => action.id)).toEqual(["x"])
+  })
+
+  it("lands nothing of a sync the recovery reset came in the middle of", async () => {
+    const device = new Device("D", cloud)
+    const other = new Device("Other", cloud)
+    await withAction(other, "x")
+    await settle(other, device)
+    await other.edit((config) => {
+      findAction(config, "x")!.name = "Renamed elsewhere"
+    })
+    await other.sync()
+
+    // The user resets this browser while its pull is on its way.
+    device.duringNextPull = () => device.engine.resetForReinstall(defaultConfig())
+    expect((await device.sync()).status).toBe("failed")
+
+    expect(device.actions()).toHaveLength(0)
+    expect(device.state).toMatchObject({
+      accountId: null,
+      datasetId: null,
+      knownRev: null,
+      base: {},
+      failures: 0,
+      lastError: null,
+    })
+    // It then connects as on a fresh install, and gets everything back.
+    await settle(device, other)
+    expect(device.actions().map((action) => action.name)).toEqual(["Renamed elsewhere"])
+  })
+})
+
+describe("format versions and unknown values", () => {
+  it("locks a record that needs a newer format: not run, not changed, not pushed", async () => {
+    const device = new Device("D", cloud)
+    await withAction(device, "future")
+    await withAction(device, "today")
+    await device.sync()
+
+    // A newer build changes "future" in a way this one would misread.
+    const server = device.server()
+    const stored = server.record("ai_action", "future")!
+    server.rev += 1
+    Object.assign(stored, {
+      minFormat: CONFIG_SYNC_FORMAT + 1,
+      rev: server.rev,
+      data: { ...stored.data, name: "Needs a newer build", layout2: { blocks: [] } },
+    })
+    server.seed({
+      kind: "ai_action",
+      id: "only-in-cloud",
+      data: { name: "Not here yet" },
+      fieldTimes: { name: new Date(START).toISOString() },
+      minFormat: CONFIG_SYNC_FORMAT + 1,
+    })
+
+    await device.sync()
+    expect(isLockedRecord(device.state, "ai_action/future")).toBe(true)
+    expect(findAction(device.config, "future")!.name).toBe("Action future")
+    expect(findAction(device.config, "only-in-cloud")).toBeUndefined()
+
+    const since = server.requests.length
+    await device.edit((config) => {
+      findAction(config, "future")!.name = "Edited anyway"
+      findAction(config, "today")!.name = "Today, renamed"
+    })
+    await device.sync()
+
+    expect(pushedKeys(device, since)).toEqual(["ai_action/today"])
+    expect(server.record("ai_action", "future")!.data.name).toBe("Needs a newer build")
+    expect(server.record("ai_action", "today")!.data.name).toBe("Today, renamed")
+  })
+
+  it("keeps a field it does not know when an older device changes another one", async () => {
+    const device = new Device("D", cloud)
+    const server = device.server()
+    const action = customAction("x", "From a newer build")
+    const { id: _id, sampleData: _sampleData, ...fields } = action
+    server.seed({
+      kind: "ai_action",
+      id: "x",
+      data: { ...fields, voice: { speed: 1.2 } },
+      fieldTimes: Object.fromEntries(
+        [...Object.keys(fields), "voice"].map((field) => [field, new Date(START).toISOString()]),
+      ),
+      minFormat: 1,
+    })
+    await device.sync()
+    expect(findAction(device.config, "x")).toBeDefined()
+    expect((findAction(device.config, "x") as Record<string, unknown>).voice).toBeUndefined()
+
+    const since = server.requests.length
+    await device.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on an older device"
+    })
+    await device.sync()
+
+    const record = server.record("ai_action", "x")!
+    expect(record.data.voice).toEqual({ speed: 1.2 })
+    expect(record.data.name).toBe("Renamed on an older device")
+    const pushed = server.requests
+      .slice(since)
+      .filter((request) => request.op === "push")
+      .map((request) => JSON.stringify(request.input))
+    expect(pushed.join()).not.toContain("voice")
+  })
+})
+
+describe("the cloud's refusals", () => {
+  it("pushes a record whole again when its base is gone", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await b.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await b.sync()
+    a.server().purge("ai_action", "x")
+    await a.edit((config) => {
+      findAction(config, "x")!.prompt = "Changed after the delete"
+    })
+    await a.sync()
+
+    const record = a.server().record("ai_action", "x")!
+    expect(record.deletedAt).toBeUndefined()
+    expect(record.data).toMatchObject({ name: "Explain", prompt: "Changed after the delete" })
+    await settle(a, b)
+    expect(findAction(b.config, "x")!.prompt).toBe("Changed after the delete")
+  })
+
+  it("brings a record back when its delete lost to a later change", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Changed on B"
+    })
+    await b.sync()
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await a.sync()
+
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeUndefined()
+  })
+
+  it("parks a record the cloud finds too large, and syncs the rest", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await b.edit((config) => {
+      findAction(config, "x")!.systemPrompt = "s".repeat(150 * 1024)
+    })
+    await b.sync()
+    await a.edit((config) => {
+      findAction(config, "x")!.prompt = "p".repeat(150 * 1024)
+      config.selectionToolbar.customActions.push(customAction("y", "Small"))
+    })
+    await a.sync()
+
+    expect(a.state.parked["ai_action/x"]?.reason).toBe("too_large")
+    expect(a.server().record("ai_action", "y")).toBeDefined()
+    expect(a.server().record("ai_action", "x")!.data.prompt).not.toBe("p".repeat(150 * 1024))
+    // Not tried again until it changes.
+    const pushes = a.server().pushCount
+    await a.sync()
+    expect(a.server().pushCount).toBe(pushes)
+  })
+})
+
+describe("the cloud's data", () => {
+  it("pushes everything again when the cloud's data was reset, deleting nothing here", async () => {
+    const a = new Device("A", cloud)
+    await withAction(a, "x")
+    await withAction(a, "y")
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.temperature = 0.3
+    })
+    await a.sync()
+
+    a.server().resetDataset()
+    await a.edit((config) => {
+      findAction(config, "y")!.name = "Changed meanwhile"
+    })
+    await a.sync()
+
+    expect(
+      a
+        .actions()
+        .map((action) => action.id)
+        .sort(),
+    ).toEqual(["x", "y"])
+    const server = a.server()
+    expect(server.record("ai_action", "x")).toBeDefined()
+    expect(server.record("ai_action", "y")!.data.name).toBe("Changed meanwhile")
+    expect(server.record("provider", "openai-default")!.data.temperature).toBe(0.3)
+  })
+
+  it("notices a reset from a pull as well", async () => {
+    const a = new Device("A", cloud)
+    await withAction(a, "x")
+    await a.sync()
+    a.server().resetDataset()
+    await a.sync()
+
+    expect(a.actions().map((action) => action.id)).toEqual(["x"])
+    expect(a.server().record("ai_action", "x")).toBeDefined()
+  })
+
+  it("takes a pull at a lower revision of the same dataset for a reset, deleting nothing here", async () => {
+    const a = new Device("A", cloud)
+    await withAction(a, "x")
+    await a.sync()
+    const server = a.server()
+    const before = server.rev
+    await withAction(a, "y")
+    await a.sync()
+    const backups = a.backups.length
+
+    // The database is restored to before "y" was written.
+    server.restoreTo(before)
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+
+    expect(actionIdsOf(a)).toEqual(["x", "y"])
+    expect(server.record("ai_action", "y")).toBeDefined()
+    expect(pushedChanges(a, "ai_action", "y", since).at(-1)!.baseRev).toBeUndefined()
+    expect(a.backups).toHaveLength(backups)
+  })
+
+  it("ends where it would have when a push's answer is lost and the push goes again", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed"
+    })
+    const server = a.server()
+    server.loseNextPushResponse = true
+    expect((await a.sync()).status).toBe("failed")
+    const revAfterFirst = server.rev
+    const recordAfterFirst = structuredClone(server.record("ai_action", "x"))
+
+    await a.sync()
+    expect(server.rev).toBe(revAfterFirst)
+    expect(server.record("ai_action", "x")).toEqual(recordAfterFirst)
+    await settle(a, b)
+    expect(findAction(b.config, "x")!.name).toBe("Renamed")
+    expect(a.state.pending).toEqual({})
+  })
+})
+
+describe("crashes and migrations", () => {
+  it("lands again after the background is stopped mid-landing, with no change made up", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on B"
+    })
+    await b.sync()
+
+    a.killAtNextLanding = true
+    await a.sync()
+    expect(a.state.landing).toBe(true)
+    expect(findAction(a.config, "x")!.name).toBe("Explain")
+
+    a.restart()
+    const since = a.server().requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(findAction(a.config, "x")!.name).toBe("Renamed on B")
+    expect(a.state.landing).toBe(false)
+    expect(a.state.pending).toEqual({})
+    expect(pushedKeys(a, since)).toEqual([])
+  })
+
+  it("waits for an account to land again a Notebase connection made elsewhere, keeping the user's change", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      findAction(config, "x")!.notebaseConnection = {
+        notebaseId: "notebase-1",
+        notebaseNameSnapshot: "Words",
+        connectedAccount: accountOf("alice").account!,
+        mappings: [],
+      }
+    })
+    await a.sync()
+
+    b.killAtNextLanding = true
+    await b.sync()
+    expect(b.state.landing).toBe(true)
+    await b.edit((config) => {
+      findAction(config, "x")!.prompt = "Changed on B"
+    })
+    // Signed out, the background starts again: no account to make the connection with.
+    const account = b.account
+    b.account = null
+    b.restart()
+    await b.engine.recover()
+    await b.engine.reconcile()
+    expect(b.state.landing).toBe(true)
+    expect(b.state.unlandable).toEqual({})
+    expect(b.state.pending["ai_action/x"]?.fields.prompt).toBeDefined()
+
+    b.account = account
+    expect((await b.sync()).status).toBe("synced")
+    await settle(b, a)
+    expect(findAction(b.config, "x")!.notebaseConnection).toMatchObject({
+      notebaseId: "notebase-1",
+      connectedAccount: accountOf("alice").account,
+    })
+    for (const device of [a, b]) expect(findAction(device.config, "x")!.prompt).toBe("Changed on B")
+  })
+
+  it("does not push what a migration changed", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await a.edit((config) => {
+      findAction(config, "x")!.icon = "old-icon"
+    })
+    await settle(a, b)
+
+    // B updates to a build whose migration renamed the icon, and reads the
+    // cloud's old one the same way.
+    const upgraded: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [
+        { kind: "ai_action", field: "icon", convert: (v) => (v === "old-icon" ? "new-icon" : v) },
+      ],
+    }
+    b.writeUnnoted((config) => {
+      findAction(config, "x")!.icon = "new-icon"
+    })
+    b.restart(upgraded)
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.server().record("ai_action", "x")!.data.icon).toBe("old-icon")
+    expect(findAction(b.config, "x")!.icon).toBe("new-icon")
+  })
+
+  it("takes back a value the user chose after a migration's release, rather than push the migrated one", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    const releasedAt = clock.now()
+    clock.advance(60_000)
+    // On a device already updated, the user picks the old icon again.
+    await a.edit((config) => {
+      findAction(config, "x")!.icon = "old-icon"
+    })
+    await settle(a, b)
+
+    const upgraded: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [
+        {
+          kind: "ai_action",
+          field: "icon",
+          releasedAt,
+          convert: (v) => (v === "old-icon" ? "new-icon" : v),
+        },
+      ],
+    }
+    b.writeUnnoted((config) => {
+      findAction(config, "x")!.icon = "new-icon"
+    })
+    b.restart(upgraded)
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(findAction(b.config, "x")!.icon).toBe("old-icon")
+  })
+})
+
+describe("deletes from elsewhere", () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  function actionIds(config: Device["config"]) {
+    return config.selectionToolbar.customActions.map((action) => action.id).sort()
+  }
+
+  function deleteActions(device: Device, ids: string[]) {
+    return device.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => !ids.includes(action.id),
+      )
+    })
+  }
+
+  it("lands a pulled delete at once, keeping what the device had in the backups first", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const made = ["x0", "x1", "x2", "x3", "x4", "x5"]
+    for (const id of made) await withAction(a, id)
+    await withAction(a, "kept")
+    await settle(a, b)
+    // One from before B first connected.
+    const backupsBefore = b.backups.length
+
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id === "kept",
+      )
+      findAction(config, "kept")!.name = "Kept, renamed"
+    })
+    await a.sync()
+    await b.sync()
+
+    expect(actionIds(b.config)).toEqual(["kept"])
+    expect(findAction(b.config, "kept")!.name).toBe("Kept, renamed")
+    expect(b.backups).toHaveLength(backupsBefore + 1)
+    expect(actionIds(b.backups.at(-1)!)).toEqual(["kept", ...made])
+  })
+
+  it("follows deletes made one at a time while it was off", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    for (const id of ["x0", "x1", "x2", "x3", "x4", "x5"]) await withAction(a, id)
+    await settle(a, b)
+
+    // B is off; on A, one action goes each day, synced each time.
+    for (const id of ["x0", "x1", "x2", "x3", "x4"]) {
+      clock.advance(DAY)
+      await deleteActions(a, [id])
+      await a.sync()
+    }
+    clock.advance(DAY)
+    await b.sync()
+
+    expect(actionIds(b.config)).toEqual(["x5"])
+    expect(actionIds(a.config)).toEqual(["x5"])
+    expect(actionIds(b.backups.at(-1)!)).toHaveLength(6)
+  })
+
+  it("brings deleted records back everywhere, each device's key too, when one writes back its config from before", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      for (const id of ["p", "q", "r"]) config.selectionToolbar.customActions.push(customAction(id))
+      config.providersConfig.push(compatibleProvider("gateway", "Gateway", "sk-on-a"))
+    })
+    await settle(a, b)
+    // Each device has its own key: keys never sync.
+    b.writeUnnoted((config) => {
+      findProvider(config, "gateway")!.apiKey = "sk-on-b"
+    })
+    const before = structuredClone(a.config)
+
+    clock.advance(60_000)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "gateway")
+    })
+    await settle(a, b)
+    expect(actionIds(b.config)).toEqual([])
+    expect(findProvider(b.config, "gateway")).toBeUndefined()
+    expect(b.state.keyStash.gateway?.apiKey).toBe("sk-on-b")
+    expect(findProvider(b.backups.at(-1)!, "gateway")?.apiKey).toBe("sk-on-b")
+
+    // A puts back the config it had, as restoring a backup does.
+    clock.advance(60_000)
+    await a.edit(() => structuredClone(before))
+    await settle(a, b)
+
+    for (const device of [a, b]) {
+      expect(actionIds(device.config)).toEqual(["p", "q", "r"])
+    }
+    expect(findProvider(a.config, "gateway")?.apiKey).toBe("sk-on-a")
+    expect(findProvider(b.config, "gateway")?.apiKey).toBe("sk-on-b")
+    expect(b.state.keyStash).toEqual({})
+  })
+
+  it("keeps one backup when a landing that deletes is cut short and done again", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x")
+    await withAction(a, "y")
+    await settle(a, b)
+    await deleteActions(a, ["x"])
+    await a.sync()
+    const backupsBefore = b.backups.length
+
+    b.killAtNextLanding = true
+    await b.sync()
+    // Stopped before the config was written, and after the backup was.
+    expect(b.state.landing).toBe(true)
+    expect(actionIds(b.config)).toEqual(["x", "y"])
+    expect(b.backups).toHaveLength(backupsBefore + 1)
+
+    b.restart()
+    expect((await b.sync()).status).toBe("synced")
+    expect(actionIds(b.config)).toEqual(["y"])
+    expect(b.backups).toHaveLength(backupsBefore + 1)
+    expect(actionIds(b.backups.at(-1)!)).toEqual(["x", "y"])
+  })
+
+  it("keeps no backup when a delete only puts a built-in action back to its defaults", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+    })
+    await settle(a, b)
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+    const backupsBefore = b.backups.length
+
+    // A device of another build deletes the record in the cloud.
+    b.server().seed({
+      kind: "builtin_action",
+      id: BUILT_IN_DICTIONARY_ACTION_ID,
+      data: {},
+      fieldTimes: {},
+      minFormat: 1,
+      deletedAt: new Date(clock.now()).toISOString(),
+    })
+    await b.sync()
+
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(
+      defaultConfig().selectionToolbar.builtInActions.dictionary.enabled,
+    )
+    expect(b.backups).toHaveLength(backupsBefore)
+  })
+})
+
+/** The changes each push carried for one record, in order, from the request at `since` on. */
+function pushedChanges(device: Device, kind: string, id: string, since = 0) {
+  return device
+    .server()
+    .requests.slice(since)
+    .flatMap((request) =>
+      request.op === "push"
+        ? (
+            request.input as {
+              changes: Array<{
+                kind: string
+                id: string
+                baseRev?: number
+                fields?: Record<string, { editedAt: string; minFormat?: number }>
+              }>
+            }
+          ).changes.filter((change) => change.kind === kind && change.id === id)
+        : [],
+    )
+}
+
+describe("changes the cloud would not read", () => {
+  /** A number inside `depth` arrays, one in another. */
+  function nested(depth: number): unknown {
+    let value: unknown = 1
+    for (let level = 0; level < depth; level++) value = [value]
+    return value
+  }
+
+  it("parks them, pushes the rest, and pushes one once it is put right", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const longId = "x".repeat(129)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("fine", "Fine"),
+        customAction(longId, "Long id"),
+      )
+      config.providersConfig.push(compatibleProvider("deep", "Deep"))
+      // 65 deep: the options object, and 64 arrays in it.
+      findProvider(config, "deep")!.providerOptions = { nested: nested(64) }
+    })
+
+    expect((await a.sync()).status).toBe("synced")
+    expect(a.server().record("ai_action", "fine")).toBeDefined()
+    expect(a.server().record("ai_action", longId)).toBeUndefined()
+    expect(a.server().record("provider", "deep")).toBeUndefined()
+    expect(a.state.parked[`ai_action/${longId}`]?.reason).toBe("invalid")
+    expect(a.state.parked["provider/deep"]?.reason).toBe("invalid")
+    await b.sync()
+    expect(findAction(b.config, "fine")).toBeDefined()
+
+    await a.edit((config) => {
+      findProvider(config, "deep")!.providerOptions = { nested: nested(2) }
+    })
+    await settle(a, b)
+    expect(a.state.parked["provider/deep"]).toBeUndefined()
+    expect(findProvider(b.config, "deep")?.providerOptions).toEqual({ nested: nested(2) })
+    expect(findAction(b.config, longId)).toBeUndefined()
+  })
+
+  it("pushes a value with a key left undefined once, as the cloud keeps it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      config.providersConfig.push(compatibleProvider("gateway", "Gateway"))
+      findProvider(config, "gateway")!.providerOptions = { reasoning: "low", effort: undefined }
+    })
+    expect(Object.keys(findProvider(a.config, "gateway")!.providerOptions!)).toContain("effort")
+
+    await a.sync()
+    expect(a.state.parked).toEqual({})
+    expect(a.server().record("provider", "gateway")!.data.providerOptions).toEqual({
+      reasoning: "low",
+    })
+    const since = a.server().requests.length
+    await a.sync()
+    expect(pushedKeys(a, since)).toEqual([])
+  })
+})
+
+describe("records the cloud lost", () => {
+  // A record a full pull has in neither list was lost by the cloud (its
+  // database restored to an earlier time, say), not deleted: a deletion leaves
+  // a marker for good. Here another device takes the revision up first, then
+  // the cloud loses the record, and A's next pull is a full one without it.
+
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await withAction(a, "y", "Translate")
+    await settle(a, b)
+    return { a, b, server: a.server() }
+  }
+
+  async function moveTheRevisionOn(b: Device) {
+    await b.edit((config) => {
+      findAction(config, "y")!.name = "Translate, renamed on B"
+    })
+    await b.sync()
+  }
+
+  it("pushes a record the cloud lost whole again, deleting nothing here", async () => {
+    const { a, b, server } = await twoDevices()
+    const backups = a.backups.length
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(findAction(a.config, "x")!.name).toBe("Explain")
+    expect(findAction(a.config, "y")!.name).toBe("Translate, renamed on B")
+    const pushed = pushedChanges(a, "ai_action", "x", since)
+    expect(pushed).toHaveLength(1)
+    expect(pushed[0]!.baseRev).toBeUndefined()
+    expect(Object.keys(pushed[0]!.fields ?? {})).toEqual(expect.arrayContaining(["name", "prompt"]))
+    expect(server.record("ai_action", "x")!.data.name).toBe("Explain")
+    // No backup: nothing left the config.
+    expect(a.backups).toHaveLength(backups)
+
+    await settle(a, b)
+    expect(findAction(b.config, "x")!.name).toBe("Explain")
+    expect(a.state.pending).toEqual({})
+  })
+
+  it("drops the base of a deleted record whose marker the cloud lost, and pushes nothing", async () => {
+    const { a, b, server } = await twoDevices()
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== "x",
+      )
+    })
+    await settle(a, b)
+    expect(a.state.base["ai_action/x"]).toMatchObject({ deleted: true })
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(a.state.base["ai_action/x"]).toBeUndefined()
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(findAction(a.config, "x")).toBeUndefined()
+    expect(server.record("ai_action", "x")).toBeUndefined()
+  })
+
+  it("keeps a locked record the cloud lost as it is, and pushes nothing of it", async () => {
+    const { a, b, server } = await twoDevices()
+    // A newer build changes "x" in a way this one would misread.
+    const stored = server.record("ai_action", "x")!
+    server.rev += 1
+    Object.assign(stored, {
+      minFormat: CONFIG_SYNC_FORMAT + 1,
+      rev: server.rev,
+      data: { ...stored.data, name: "Needs a newer build" },
+    })
+    await a.sync()
+    expect(isLockedRecord(a.state, "ai_action/x")).toBe(true)
+    const base = structuredClone(a.state.base["ai_action/x"])
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    expect(a.state.base["ai_action/x"]).toEqual(base)
+    expect(isLockedRecord(a.state, "ai_action/x")).toBe(true)
+    expect(findAction(a.config, "x")!.name).toBe("Explain")
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(server.record("ai_action", "x")).toBeUndefined()
+  })
+
+  it("sends a delete made during the pull without a base, which leaves a marker", async () => {
+    const { a, b, server } = await twoDevices()
+    await moveTheRevisionOn(b)
+    server.lose("ai_action", "x")
+
+    // A's user deletes "x" while the pull that would bring it back is on its way.
+    a.duringNextPull = () =>
+      a.edit((config) => {
+        config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+          (action) => action.id !== "x",
+        )
+      })
+    const since = server.requests.length
+    expect((await a.sync()).status).toBe("synced")
+    const sent = pushedChanges(a, "ai_action", "x", since)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ op: "delete" })
+    expect(sent[0]!.baseRev).toBeUndefined()
+    expect(server.record("ai_action", "x")!.deletedAt).toBeDefined()
+
+    await settle(b, a)
+    expect(findAction(b.config, "x")).toBeUndefined()
+    expect(findAction(a.config, "x")).toBeUndefined()
+  })
+})
+
+describe("a clock running behind", () => {
+  const HOUR = 60 * 60 * 1000
+
+  async function setUp() {
+    const onTime = new Device("On time", cloud)
+    const behind = new Device("Behind", cloud, { clockOffset: -HOUR })
+    await withAction(onTime, "x", "Explain")
+    await settle(onTime, behind)
+    return { onTime, behind }
+  }
+
+  function rename(device: Device, name: string) {
+    return device.edit((config) => {
+      findAction(config, "x")!.name = name
+    })
+  }
+
+  it("still gets a change in, made after the one the device was shown", async () => {
+    const { onTime, behind } = await setUp()
+    await rename(behind, "Renamed behind")
+    await settle(behind, onTime)
+
+    expect(onTime.server().record("ai_action", "x")!.data.name).toBe("Renamed behind")
+    expect(findAction(onTime.config, "x")!.name).toBe("Renamed behind")
+    expect(findAction(behind.config, "x")!.name).toBe("Renamed behind")
+  })
+
+  it("gets the second of two changes in when the first push's answer was lost", async () => {
+    const { onTime, behind } = await setUp()
+    await rename(behind, "First")
+    behind.server().loseNextPushResponse = true
+    expect((await behind.sync()).status).toBe("failed")
+    // The cloud took it; the device never heard.
+    expect(behind.server().record("ai_action", "x")!.data.name).toBe("First")
+
+    await rename(behind, "Second")
+    await settle(behind, onTime)
+
+    expect(findAction(behind.config, "x")!.name).toBe("Second")
+    expect(findAction(onTime.config, "x")!.name).toBe("Second")
+  })
+
+  it("sends a change again with the time it gave the first time", async () => {
+    const { behind } = await setUp()
+    const since = behind.server().requests.length
+    await rename(behind, "Renamed behind")
+    behind.server().loseNextPushResponse = true
+    await behind.sync()
+    clock.advance(60_000)
+    await behind.sync()
+
+    const times = pushedChanges(behind, "ai_action", "x", since).map(
+      (change) => change.fields?.name?.editedAt,
+    )
+    expect(times).toHaveLength(2)
+    expect(times[1]).toBe(times[0])
+  })
+})
+
+describe("records made again", () => {
+  it("makes a record from what the device has, when its user made it again after the deletion landed", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const c = new Device("C", cloud)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("x", "Explain", { layout: "Old layout" }),
+      )
+    })
+    await settle(a, b, c)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await a.sync()
+    await b.sync()
+    expect(findAction(b.config, "x")).toBeUndefined()
+    const marker = b.server().record("ai_action", "x")!
+
+    // An import, say: the same action, without the layout.
+    await b.edit((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("x", "Explain again", { layout: undefined }),
+      )
+    })
+    await settle(b, c, a)
+
+    expect(pushedChanges(b, "ai_action", "x").at(-1)!.baseRev).toBe(marker.rev)
+    expect(b.server().record("ai_action", "x")!.data.layout).toBeUndefined()
+    for (const device of [a, b, c]) {
+      expect(findAction(device.config, "x")!.name).toBe("Explain again")
+      expect(findAction(device.config, "x")!.layout).toBeUndefined()
+    }
+  })
+
+  it("gets a change in after the answer to a record made again was lost, on a clock running behind", async () => {
+    const minute = 60_000
+    const a = new Device("A", cloud)
+    // B's clock runs ten minutes behind the cloud's.
+    const b = new Device("B", cloud, { clockOffset: -10 * minute })
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Named on A"
+    })
+    await a.sync()
+    clock.advance(2 * minute)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await a.sync()
+    await b.sync()
+    expect(findAction(b.config, "x")).toBeUndefined()
+
+    // Two minutes on, B's user makes it again, and the push's answer is lost.
+    clock.advance(2 * minute)
+    await b.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("x", "Made again on B"))
+    })
+    const server = b.server()
+    server.loseNextPushResponse = true
+    expect((await b.sync()).status).toBe("failed")
+    expect(server.record("ai_action", "x")!.data.name).toBe("Made again on B")
+
+    // A minute later they rename it. It goes again, and later than what the
+    // first push left in the cloud: its fields went with times past the
+    // deletion, as no field of the deleted record has a later one.
+    clock.advance(minute)
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on B"
+    })
+    expect((await b.sync()).status).toBe("synced")
+    expect(server.record("ai_action", "x")!.data.name).toBe("Renamed on B")
+    await settle(b, a)
+    expect(findAction(a.config, "x")!.name).toBe("Renamed on B")
+  })
+
+  it("gives a record made again while nothing noted it times past its deletion", async () => {
+    const minute = 60_000
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, { clockOffset: -10 * minute })
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await settle(a, b)
+    const deletedAt = Date.parse(b.server().record("ai_action", "x")!.deletedAt!)
+
+    // With Beta off on B, its user makes it again; the next sync counts it.
+    b.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Made again on B"))
+      },
+      { touch: true },
+    )
+    const since = b.server().requests.length
+    await b.sync()
+
+    const sent = pushedChanges(b, "ai_action", "x", since).at(-1)!
+    const times = Object.values(sent.fields ?? {}).map((field) => Date.parse(field.editedAt))
+    expect(times.length).toBeGreaterThan(0)
+    for (const time of times) expect(time).toBeGreaterThan(deletedAt)
+    expect(b.server().record("ai_action", "x")!.data.name).toBe("Made again on B")
+  })
+
+  it("merges a record changed before its deletion came into what it held", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const c = new Device("C", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b, c)
+    // C gives it a layout B does not hear of; then A deletes it.
+    await c.edit((config) => {
+      findAction(config, "x")!.layout = "From C"
+    })
+    await c.sync()
+    await a.sync()
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = []
+    })
+    await a.sync()
+
+    // B's user renames it while the pull that brings the deletion is on its way.
+    b.duringNextPull = () =>
+      b.edit((config) => {
+        findAction(config, "x")!.name = "Changed on B"
+      })
+    await b.sync()
+    await settle(b, a, c)
+
+    expect(pushedChanges(b, "ai_action", "x").at(-1)!.baseRev).toBeUndefined()
+    for (const device of [a, b, c]) {
+      expect(findAction(device.config, "x")!.name).toBe("Changed on B")
+      expect(findAction(device.config, "x")!.layout).toBe("From C")
+    }
+  })
+})
+
+describe("a parked record and later changes from elsewhere", () => {
+  const TOO_LARGE = "x".repeat(300_000)
+  const SHORT = "You are a dictionary."
+
+  async function setUp() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "explain", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  function setPrompt(device: Device, prompt: string) {
+    return device.edit((config) => {
+      findAction(config, "explain")!.systemPrompt = prompt
+    })
+  }
+
+  it("takes a later change from elsewhere over a parked one, and parks it no more", async () => {
+    const { a, b } = await setUp()
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    clock.advance(60_000)
+    await setPrompt(a, SHORT)
+    await a.sync()
+    const cloudBefore = structuredClone(b.server().record("ai_action", "explain"))
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(SHORT)
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.server().record("ai_action", "explain")).toEqual(cloudBefore)
+  })
+
+  it("pushes what is left of a parked record once a later change from elsewhere brings it under the limit", async () => {
+    const { a, b } = await setUp()
+    await b.edit((config) => {
+      const action = findAction(config, "explain")!
+      action.systemPrompt = TOO_LARGE
+      action.name = "Explain, named on B"
+    })
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    clock.advance(60_000)
+    await setPrompt(a, SHORT)
+    await a.sync()
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(SHORT)
+    expect(findAction(b.config, "explain")!.name).toBe("Explain, named on B")
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    await a.sync()
+    expect(findAction(a.config, "explain")!.name).toBe("Explain, named on B")
+    expect(findAction(a.config, "explain")!.systemPrompt).toBe(SHORT)
+  })
+
+  it("parks no record that has nothing left to push", async () => {
+    const { b } = await setUp()
+    const before = findAction(b.config, "explain")!.systemPrompt
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+
+    // Undone where nothing notes it (with Beta off for a while, say).
+    b.writeUnnoted(
+      (config) => {
+        findAction(config, "explain")!.systemPrompt = before
+      },
+      { touch: true },
+    )
+    await b.sync()
+
+    expect(b.state.pending["ai_action/explain"]).toBeUndefined()
+    expect(b.state.parked["ai_action/explain"]).toBeUndefined()
+  })
+
+  it("keeps a parked change made after the one from elsewhere, parked", async () => {
+    const { a, b } = await setUp()
+    await setPrompt(a, SHORT)
+    await a.sync()
+    clock.advance(60_000)
+    // B has not pulled A's change.
+    await setPrompt(b, TOO_LARGE)
+    await b.sync()
+
+    expect(findAction(b.config, "explain")!.systemPrompt).toBe(TOO_LARGE)
+    expect(b.state.pending["ai_action/explain"]?.fields.systemPrompt).toBeDefined()
+    expect(b.state.parked["ai_action/explain"]?.reason).toBe("too_large")
+    expect(b.server().record("ai_action", "explain")!.data.systemPrompt).toBe(SHORT)
+  })
+})
+
+describe("fields whose value needs a newer format", () => {
+  const AUDIO_LAYOUT = "{{ fields.word }} {% audio fields.word %}"
+  const OLD_LAYOUT = "{{ fields.word }}"
+  /** Marks an AI action's layout that uses the `{% audio %}` tag as needing format 2. */
+  const markAudio = (kinds: SyncFormatContext["kinds"]) =>
+    kinds.map((kind) =>
+      kind.kind === "ai_action"
+        ? {
+            ...kind,
+            minFormatOf: (field: string, value: unknown) =>
+              field === "layout" && typeof value === "string" && value.includes("{% audio") ? 2 : 1,
+          }
+        : kind,
+    )
+  /** A build of format 2, whose layouts may use a tag older builds render wrong. */
+  const FORMAT_2: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    format: 2,
+    kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds),
+  }
+
+  async function setUp() {
+    const newer = new Device("Newer", cloud, { context: FORMAT_2 })
+    const older = new Device("Older", cloud)
+    await withAction(newer, "x", "Explain")
+    await settle(newer, older)
+    return { newer, older }
+  }
+
+  function setLayout(device: Device, layout: string) {
+    return device.edit((config) => {
+      findAction(config, "x")!.layout = layout
+    })
+  }
+
+  function markedFields(change: ReturnType<typeof pushedChanges>[number]) {
+    return Object.entries(change.fields ?? {})
+      .filter(([, field]) => field.minFormat !== undefined)
+      .map(([name, field]) => `${name}:${field.minFormat}`)
+  }
+
+  it("marks a value only a newer format reads, and an older device locks the record", async () => {
+    const { newer, older } = await setUp()
+    const since = newer.server().requests.length
+    await setLayout(newer, AUDIO_LAYOUT)
+    await withAction(newer, "plain", "Plain")
+    await newer.sync()
+
+    expect(markedFields(pushedChanges(newer, "ai_action", "x", since).at(-1)!)).toEqual([
+      "layout:2",
+    ])
+    expect(markedFields(pushedChanges(newer, "ai_action", "plain", since).at(-1)!)).toEqual([])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    expect(findAction(older.config, "x")!.layout).not.toBe(AUDIO_LAYOUT)
+    expect(findAction(older.config, "plain")).toBeDefined()
+    const olderSince = older.server().requests.length
+    await older.edit((config) => {
+      findAction(config, "x")!.name = "Edited on the older device"
+    })
+    await older.sync()
+    expect(pushedKeys(older, olderSince)).toEqual([])
+  })
+
+  it("unlocks the record once the field is put back to a value older devices read", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+
+    const since = newer.server().requests.length
+    await setLayout(newer, OLD_LAYOUT)
+    await newer.sync()
+    expect(markedFields(pushedChanges(newer, "ai_action", "x", since).at(-1)!)).toEqual([])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(1)
+
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(false)
+    expect(findAction(older.config, "x")!.layout).toBe(OLD_LAYOUT)
+  })
+
+  it("keeps the record locked when another of its fields changes", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    await newer.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on the newer device"
+    })
+    await newer.sync()
+
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    expect(findAction(older.config, "x")!.name).toBe("Explain")
+  })
+
+  it("marks the value again when the record goes whole", async () => {
+    const { newer } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    newer.server().resetDataset()
+
+    const since = newer.server().requests.length
+    await newer.sync()
+    const change = pushedChanges(newer, "ai_action", "x", since).at(-1)!
+    expect(change.baseRev).toBeUndefined()
+    expect(markedFields(change)).toEqual(["layout:2"])
+    expect(newer.server().record("ai_action", "x")!.minFormat).toBe(2)
+  })
+
+  it("parks a record whose value is marked past this build's own format", async () => {
+    // A build of format 1 whose code marks a value 2 by mistake.
+    const device = new Device("D", cloud, {
+      context: { ...DEFAULT_FORMAT_CONTEXT, kinds: markAudio(DEFAULT_FORMAT_CONTEXT.kinds) },
+    })
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("x", "Explain", { layout: AUDIO_LAYOUT }),
+        customAction("fine", "Fine"),
+      )
+    })
+
+    expect((await device.sync()).status).toBe("synced")
+    expect(device.state.parked["ai_action/x"]?.reason).toBe("invalid")
+    expect(device.server().record("ai_action", "x")).toBeUndefined()
+    expect(device.server().record("ai_action", "fine")).toBeDefined()
+  })
+})
+
+describe("updates", () => {
+  // An AI action's `layout` plays a field a build adds: the build before it
+  // neither reads nor writes it, as a build from before a field would not.
+  const LAYOUT_DEFAULT = "{{ fields.answer }}"
+  const PICKED_ELSEWHERE = "<i>{{ fields.answer }}</i>"
+  const actionKind = DEFAULT_FORMAT_CONTEXT.kinds.find((kind) => kind.kind === "ai_action")!
+
+  function withActionKind(recordKind: RecordKind): SyncFormatContext {
+    return {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+        kind.kind === "ai_action" ? recordKind : kind,
+      ),
+    }
+  }
+
+  function dropLayout(fields: SyncFields): SyncFields {
+    const { layout: _layout, ...rest } = fields
+    return rest
+  }
+
+  /** A build from before the field. */
+  const BEFORE = withActionKind({
+    ...actionKind,
+    read: (config) =>
+      new Map([...actionKind.read(config)].map(([id, fields]) => [id, dropLayout(fields)])),
+    knownFields: (fields) => actionKind.knownFields(fields).filter((field) => field !== "layout"),
+    write: (config, records, context) =>
+      actionKind.write(
+        config,
+        new Map([...records].map(([id, fields]) => [id, fields && dropLayout(fields)])),
+        context,
+      ),
+  })
+
+  function layoutsDefaulted(config: Config, layout: string): Config {
+    const customActions = config.selectionToolbar.customActions.map((action) => ({
+      ...action,
+      layout: action.layout ?? layout,
+    }))
+    return { ...config, selectionToolbar: { ...config.selectionToolbar, customActions } }
+  }
+
+  /**
+   * The build that adds the field. Given a default, its schema gives it to an
+   * action without one: the build reads that there, and landing such a record
+   * writes it. Without, the field is optional and has none.
+   */
+  function adding(schemaDefault?: string): SyncFormatContext {
+    if (schemaDefault === undefined) return DEFAULT_FORMAT_CONTEXT
+    return withActionKind({
+      ...actionKind,
+      read: (config) => actionKind.read(layoutsDefaulted(config, schemaDefault)),
+      missingValue: (id, field, fields) =>
+        field === "layout" ? schemaDefault : actionKind.missingValue?.(id, field, fields),
+      write: (config, records, context) => {
+        const result = actionKind.write(config, records, context)
+        return { ...result, config: layoutsDefaulted(result.config, schemaDefault) }
+      },
+    })
+  }
+
+  /** The update's migration, giving every action the default. Nothing notes it. */
+  function migrateToDefault(device: Device) {
+    device.writeUnnoted((config) => layoutsDefaulted(config, LAYOUT_DEFAULT))
+  }
+
+  async function makeAction(device: Device, id: string, layout?: string) {
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction(id, `Action ${id}`, { layout }))
+    })
+  }
+
+  function pushedFields(device: Device, id: string, since: number): string[] {
+    return pushedChanges(device, "ai_action", id, since).flatMap((change) =>
+      Object.keys(change.fields ?? {}),
+    )
+  }
+
+  it("pushes nothing for the default a migration wrote, and pushes a value the user picks", async () => {
+    const a = new Device("A", cloud, { context: BEFORE })
+    const b = new Device("B", cloud, { context: BEFORE })
+    await makeAction(a, "x")
+    await settle(a, b)
+
+    migrateToDefault(b)
+    b.restart(adding(LAYOUT_DEFAULT))
+    const since = b.server().requests.length
+    await b.sync()
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.server().record("ai_action", "x")!.data).not.toHaveProperty("layout")
+    expect(findAction(b.config, "x")!.layout).toBe(LAYOUT_DEFAULT)
+
+    // A device of the build before changes another field. It lands here, and
+    // the default still goes nowhere, at this sync or a later one.
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    // The server's requests are of every device of the account: B's from here.
+    const fromB = b.server().requests.length
+    await b.sync()
+    await b.sync()
+    expect(findAction(b.config, "x")!.name).toBe("Renamed on A")
+    expect(findAction(b.config, "x")!.layout).toBe(LAYOUT_DEFAULT)
+    expect(pushedKeys(b, fromB)).toEqual([])
+    expect(b.server().record("ai_action", "x")!.data).not.toHaveProperty("layout")
+
+    // A layout the user picks goes as any change does.
+    await b.edit((config) => {
+      findAction(config, "x")!.layout = "<b>{{ fields.answer }}</b>"
+    })
+    await b.sync()
+    expect(pushedKeys(b, fromB)).toEqual(["ai_action/x"])
+    expect(pushedFields(b, "x", fromB)).toEqual(["layout"])
+    expect(b.server().record("ai_action", "x")!.data.layout).toBe("<b>{{ fields.answer }}</b>")
+  })
+
+  for (const variant of [
+    { migration: "writes no value", schemaDefault: undefined },
+    { migration: "writes the default", schemaDefault: LAYOUT_DEFAULT },
+  ]) {
+    it(`takes the cloud's value of the field the build before landed, when the migration ${variant.migration}`, async () => {
+      const newer = new Device("Newer", cloud, { context: adding(variant.schemaDefault) })
+      const b = new Device("B", cloud, { context: BEFORE })
+      await makeAction(newer, "x", PICKED_ELSEWHERE)
+      await settle(newer, b)
+      expect(findAction(b.config, "x")!.layout).toBeUndefined()
+      const record = structuredClone(b.server().record("ai_action", "x")!)
+
+      // B's user changes another setting after the layout was picked, so the
+      // config's last change is later than the cloud's for the layout.
+      await b.edit((config) => {
+        config.selectionToolbar.visible = false
+      })
+      await b.sync()
+
+      if (variant.schemaDefault !== undefined) migrateToDefault(b)
+      b.restart(adding(variant.schemaDefault))
+      const since = b.server().requests.length
+      await b.sync()
+
+      expect(pushedKeys(b, since)).toEqual([])
+      expect(findAction(b.config, "x")!.layout).toBe(PICKED_ELSEWHERE)
+      expect(b.server().record("ai_action", "x")).toEqual(record)
+      expect(b.state.pending).toEqual({})
+    })
+  }
+
+  it("takes the cloud's records of a kind the build before did not sync", async () => {
+    const withoutBuiltIns: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.filter((kind) => kind.kind !== "builtin_action"),
+    }
+    const newer = new Device("Newer", cloud)
+    const b = new Device("B", cloud, { context: withoutBuiltIns })
+    await newer.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+    })
+    await settle(newer, b)
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(true)
+    const record = structuredClone(
+      b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)!,
+    )
+
+    await b.edit((config) => {
+      config.selectionToolbar.visible = false
+    })
+    await b.sync()
+
+    b.restart()
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.config.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+    expect(b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)).toEqual(record)
+  })
+
+  it("pushes no unset when a conversion makes a built-in action's value the default", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      config.selectionToolbar.builtInActions.dictionary.providerId = "retired-provider"
+    })
+    await settle(a, b)
+
+    // B updates to a build where that provider became the default one: its
+    // migration moves the action there, and it reads the cloud's id so.
+    const upgraded: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [
+        {
+          kind: "builtin_action",
+          field: "providerId",
+          convert: (value) =>
+            value === "retired-provider" ? DEFAULT_BUILT_IN_AI_PROVIDER_ID : value,
+        },
+      ],
+    }
+    b.writeUnnoted((config) => {
+      config.selectionToolbar.builtInActions.dictionary.providerId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
+    })
+    b.restart(upgraded)
+    const since = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(
+      b.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)!.data.providerId,
+    ).toBe("retired-provider")
+    expect(b.config.selectionToolbar.builtInActions.dictionary.providerId).toBe(
+      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+    )
+  })
+
+  it("still pushes what the user changed in other fields before the update, while nothing noted it", async () => {
+    const newer = new Device("Newer", cloud, { context: adding(LAYOUT_DEFAULT) })
+    const b = new Device("B", cloud, { context: BEFORE })
+    await makeAction(newer, "x", PICKED_ELSEWHERE)
+    await makeAction(b, "y")
+    await settle(newer, b)
+
+    // With Beta off on B, its user renames both.
+    b.writeUnnoted(
+      (config) => {
+        findAction(config, "x")!.name = "X, renamed with Beta off"
+        findAction(config, "y")!.name = "Y, renamed with Beta off"
+      },
+      { touch: true },
+    )
+
+    // B updates, and Beta goes back on: what changed meanwhile is counted.
+    migrateToDefault(b)
+    b.restart(adding(LAYOUT_DEFAULT))
+    const since = b.server().requests.length
+    await b.engine.reconcile()
+    await b.sync()
+
+    expect(pushedKeys(b, since).sort()).toEqual(["ai_action/x", "ai_action/y"])
+    expect(pushedFields(b, "x", since)).toEqual(["name"])
+    expect(pushedFields(b, "y", since)).toEqual(["name"])
+    const x = b.server().record("ai_action", "x")!
+    expect(x.data.name).toBe("X, renamed with Beta off")
+    expect(x.data.layout).toBe(PICKED_ELSEWHERE)
+    expect(findAction(b.config, "x")!.name).toBe("X, renamed with Beta off")
+    expect(findAction(b.config, "x")!.layout).toBe(PICKED_ELSEWHERE)
+    const y = b.server().record("ai_action", "y")!
+    expect(y.data.name).toBe("Y, renamed with Beta off")
+    expect(y.data).not.toHaveProperty("layout")
+  })
+})

@@ -125,9 +125,14 @@ export function useNoteSuggestion() {
       return
     }
 
-    const actionSnapshot = structuredClone(
-      resolveNoteSuggestionAction(currentConfig.selectionToolbar),
-    )
+    // The picked action may be gone (deleted here or on a synced device): the
+    // suggestion stays quiet, like its other failures, until the options page
+    // gets a new pick.
+    const resolvedAction = resolveNoteSuggestionAction(currentConfig.selectionToolbar)
+    if (!resolvedAction) {
+      return
+    }
+    const actionSnapshot = structuredClone(resolvedAction)
 
     const abortController = new AbortController()
     abortControllerRef.current = abortController

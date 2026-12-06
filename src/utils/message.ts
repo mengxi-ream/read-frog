@@ -20,6 +20,7 @@ import type {
   BackgroundGenerateTextResponse,
 } from "@/types/background-generate-text"
 import type { Config } from "@/types/config/config"
+import type { ConfigMeta } from "@/types/config/meta"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { EdgeTTSHealthStatus } from "@/types/edge-tts"
 import type { ProviderRequestRouting } from "@/types/hosted-request"
@@ -30,6 +31,8 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
+import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
+import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
@@ -264,6 +267,18 @@ interface ProtocolMap {
   difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void
   getDifficultWordsState: () => DifficultWordsTabState
   setDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  // cloud sync of the config. The background does all of it; the popup and the
+  // options page pass the plan they just read, when they have one.
+  configSyncOpened: (data: { plan?: ConfigSyncPlan | null }) => void
+  configSyncNow: (data: { plan?: ConfigSyncPlan | null }) => ConfigSyncRequestOutcome
+  configSyncSetEnabled: (data: { enabled: boolean }) => ConfigSyncRequestOutcome | null
+  configSyncDismissNotice: (data: { notice: "accountSwitched" }) => void
+  // The recovery page's reset: this browser starts over, as on a fresh
+  // install, and sends nothing to the cloud for it.
+  resetConfigForReinstall: (data: { config: Config }) => void
+  // What Google Drive sync brings: the background writes it, as no change the
+  // user made (`writeConfigFromDrive`).
+  writeConfigFromGoogleDrive: (data: { config: Config; meta: Partial<ConfigMeta> }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
   // local log — the background owns it; every other context hands it its

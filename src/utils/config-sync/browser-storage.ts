@@ -1,0 +1,101 @@
+import type { ConfigSyncStorage } from "./engine"
+import type { ConfigSyncState } from "./state"
+import type { Config } from "@/types/config/config"
+import type { ConfigMeta } from "@/types/config/meta"
+import { storage } from "#imports"
+import { configSchema } from "@/types/config/config"
+import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
+import {
+  backUpStoredConfigIfRepaired,
+  readStoredConfig,
+  setLocalConfig,
+  setLocalConfigAndMeta,
+} from "@/utils/config/storage"
+import { EXTENSION_VERSION } from "@/utils/constants/app"
+import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
+import { CONFIG_SYNC_STATE_STORAGE_KEY } from "./constants"
+import { expectConfigWrite, writeChangesNothing } from "./own-writes"
+import { readConfigSyncState } from "./state"
+
+export { CONFIG_SYNC_LOCKED_ITEM } from "./locked"
+
+export const CONFIG_SYNC_STATE_ITEM = `local:${CONFIG_SYNC_STATE_STORAGE_KEY}` as const
+
+export async function readStoredConfigSyncState(): Promise<ConfigSyncState> {
+  return readConfigSyncState(await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM))
+}
+
+/** Whether this browser ever kept a sync state: only a browser that had Beta on did. */
+export async function hasStoredConfigSyncState(): Promise<boolean> {
+  return (await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM)) !== null
+}
+
+/** Keeps the config in the backups, unless the newest backup is the same. */
+export async function backUpConfig(config: Config): Promise<void> {
+  if (await isSameAsLatestBackup(config, CONFIG_SCHEMA_VERSION)) return
+  await addBackup(config, EXTENSION_VERSION, CONFIG_SCHEMA_VERSION)
+}
+
+/**
+ * Writes a config that is not a change the user made, through the normal
+ * checked write, announced first so the change tracker skips it.
+ */
+export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
+  const parsed = configSchema.parse(config)
+  expectConfigWrite(parsed)
+  await setLocalConfig(parsed)
+}
+
+/**
+ * Writes the config Google Drive sync brought, from a page, as a write that
+ * is not a change the user made. The change tracker skips it, so what it
+ * brings of the parts cloud sync keeps in step is counted only at the next
+ * sync, as a change nothing noted (`reconcile`), dated to when the user last
+ * changed those parts: an older copy in Drive does not pass for a change made
+ * now. Announced only when it changes the stored value, as a write that
+ * changes nothing fires no change to take the announcement back.
+ */
+export async function writeConfigFromDrive(
+  config: Config,
+  meta: Partial<ConfigMeta>,
+): Promise<void> {
+  const parsed = configSchema.parse(config)
+  const stored = await readStoredConfig()
+  if (!writeChangesNothing(parsed, stored?.raw)) expectConfigWrite(parsed)
+  await setLocalConfigAndMeta(parsed, meta)
+}
+
+/**
+ * The engine's write of a config it landed: as `writeConfigAsOwnWrite`, but a
+ * stored config that needed repairs was kept before the engine checked the
+ * config is still the one it read (`keepRepairedConfig`), so nothing is read
+ * between that check and this write.
+ */
+async function writeLandedConfig(config: Config): Promise<void> {
+  const parsed = configSchema.parse(config)
+  expectConfigWrite(parsed)
+  await setLocalConfig(parsed, { repairsKept: true })
+}
+
+/** The sync engine's storage in the background: the browser's local storage. */
+export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
+  return {
+    readState: readStoredConfigSyncState,
+    writeState: async (state) => {
+      await storage.setItem(CONFIG_SYNC_STATE_ITEM, state)
+    },
+    readConfig: async () => {
+      const stored = await readStoredConfig()
+      if (!stored) throw new Error("No config is stored")
+      const lastModifiedAt = stored.lastModifiedAt ?? 0
+      return {
+        config: stored.config,
+        lastModifiedAt,
+        changedAt: stored.syncedPartsModifiedAt ?? lastModifiedAt,
+      }
+    },
+    writeConfig: writeLandedConfig,
+    keepRepairedConfig: () => backUpStoredConfigIfRepaired("config-sync"),
+    backupConfig: backUpConfig,
+  }
+}

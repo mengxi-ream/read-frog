@@ -4,7 +4,7 @@ import type { BatchQueueConfig } from "@/types/config/translate"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { storage } from "#imports"
-import { configSchema } from "@/types/config/config"
+import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   FAILED_BATCH_RETRY_MS,
@@ -208,10 +208,10 @@ export class TranslationCoordinator {
   private watchProviderSettings() {
     if (this.unwatchConfig) return
     this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (next, previous) => {
-      const parsed = configSchema.safeParse(next)
-      if (!parsed.success) return
-      this.applyConfig(parsed.data)
-      if (parsed.data.videoSubtitles.providerId !== previous?.videoSubtitles?.providerId) {
+      if (next === null) return
+      const parsed = parseConfig(next).config
+      this.applyConfig(parsed)
+      if (parsed.videoSubtitles.providerId !== previous?.videoSubtitles?.providerId) {
         this.retryFailed()
       }
     })

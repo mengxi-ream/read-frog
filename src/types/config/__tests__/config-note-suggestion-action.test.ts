@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createDefaultDictionaryAction, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { resolveNoteSuggestionAction } from "@/utils/custom-actions"
 import { configSchema } from "../config"
 
 function createConfigWithCustomSaveAction(enabled: boolean) {
@@ -56,7 +57,7 @@ describe("Note suggestion action config", () => {
     expect(configSchema.safeParse(createConfigWithCustomSaveAction(true).config).success).toBe(true)
   })
 
-  it("rejects a Note suggestion action id that does not exist", () => {
+  it("keeps a Note suggestion action id that does not exist, which finds nothing where it is used", () => {
     const result = configSchema.safeParse({
       ...DEFAULT_CONFIG,
       selectionToolbar: {
@@ -68,15 +69,10 @@ describe("Note suggestion action config", () => {
       },
     })
 
-    expect(result.success).toBe(false)
-    if (result.success) {
-      throw new Error("Expected a missing Note suggestion action to be rejected")
-    }
-    expect(result.error.issues).toContainEqual(
-      expect.objectContaining({
-        message: 'Note suggestion action "missing-action" not found.',
-        path: ["selectionToolbar", "noteSuggestion", "actionId"],
-      }),
-    )
+    // Checked where it is used, not by the schema: a gone action costs only
+    // the suggestion, which waits for a new pick.
+    expect(result.error).toBeUndefined()
+    expect(result.data?.selectionToolbar.noteSuggestion.actionId).toBe("missing-action")
+    expect(resolveNoteSuggestionAction(result.data!.selectionToolbar)).toBeNull()
   })
 })

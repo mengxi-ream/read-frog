@@ -186,8 +186,16 @@ describe("ProviderSelector with Built-in AI models", () => {
     expect(upgrade.parentElement).toHaveClass("overlay-layer")
   })
 
-  it("shows the placeholder when the value is not one of the options", () => {
+  it("asks to choose again when the stored value is not one of the options", () => {
     renderSelector("read-frog-ai:not-offered")
+
+    const trigger = screen.getByRole("combobox")
+    expect(trigger).toHaveTextContent("configReference.reselect")
+    expect(trigger).not.toHaveTextContent("Pick a provider")
+  })
+
+  it("shows the placeholder when nothing is chosen", () => {
+    renderSelector("")
 
     expect(screen.getByRole("combobox")).toHaveTextContent("Pick a provider")
   })

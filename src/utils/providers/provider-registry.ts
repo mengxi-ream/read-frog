@@ -272,6 +272,21 @@ export function getSelectableProvidersForCapability(
 }
 
 /**
+ * Whether a feature can run on the provider it resolved: one that exists and,
+ * for a provider of the user's own, is turned on. The config schema does not
+ * check a feature's choice (a provider deleted or turned off here, or on a
+ * device that synced, leaves it pointing nowhere), so each feature checks it
+ * where it runs and does without it there: page, selection and input
+ * translation ask for a new choice, subtitles stay untranslated, and language
+ * detection falls back to the detection that needs none.
+ */
+export function isUsableProviderRef<T extends ResolvedProviderRef>(
+  provider: T | null | undefined,
+): provider is T {
+  return !!provider && (provider.kind !== "local" || provider.config.enabled)
+}
+
+/**
  * `builtInAiModels` only names a Built-in AI ref: resolution itself never
  * depends on a model list, so a stored model resolves (and runs, or fails with
  * the server's own answer) even while the list is unknown.

@@ -30,7 +30,10 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getRequestErrorMetaChain } from "@/utils/request/retry-policy"
 
 const log = createLogger("subtitles/processor/translator")
@@ -291,7 +294,9 @@ export async function resolveSubtitlesProvider(
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  if (!resolved) {
+  // Missing or turned off: as with none, the lines stay untranslated, and the
+  // summary panel asks for a model.
+  if (!isUsableProviderRef(resolved)) {
     return { status: "none" }
   }
   try {

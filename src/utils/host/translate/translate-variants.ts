@@ -12,7 +12,10 @@ import {
   HostedAiProviderUnavailableError,
   resolvePageTranslationProvider,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getLocalConfig } from "../../config/storage"
 import { shouldSkipAsTargetLanguage } from "./target-language-skip"
 import { prepareTranslationText } from "./text-preparation"
@@ -249,7 +252,7 @@ export async function translateTextForInput(
     config.providersConfig,
     config.inputTranslation.providerId,
   )
-  if (!resolved) {
+  if (!isUsableProviderRef(resolved)) {
     throw new Error(`No input translation provider for id "${config.inputTranslation.providerId}"`)
   }
 

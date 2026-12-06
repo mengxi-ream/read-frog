@@ -7,10 +7,11 @@ import { storedProviderIdSchema } from "./provider-id"
 import { shortcutSchema } from "./shortcut"
 
 // Upper bound (UTF-16 code units) of a custom action's HTML layout. NEVER lower
-// it: an older build that reads a config holding a longer layout fails schema
-// validation, falls back to DEFAULT_CONFIG and overwrites the synced remote
-// copy. Raising it is fine only together with a CONFIG_SCHEMA_VERSION bump, so
-// older builds refuse the newer config instead of choking on it.
+// it: an older build that reads a config holding a longer layout drops that
+// layout as it repairs the config (`parseConfig`), and its next write saves the
+// action without it. Raising it is fine only together with a
+// CONFIG_SCHEMA_VERSION bump, so older builds refuse the newer config instead of
+// choking on it.
 export const MAX_CUSTOM_ACTION_LAYOUT_LENGTH = 32768
 
 // Upper bound (UTF-16 code units) of each text in a custom action's sample
@@ -89,12 +90,12 @@ export const selectionToolbarBuiltInActionStateSchema = z.object({
 
 export const selectionToolbarBuiltInActionsSchema = z.object({
   dictionary: selectionToolbarBuiltInActionStateSchema,
-  // `.default()` is load-bearing: a config stored before v104 still parses in
-  // UI contexts that load ahead of the background migration, instead of
-  // falling back to DEFAULT_CONFIG and writing that over the user's settings.
-  // Such a config predates model choice, so it fills in the model the
-  // migrations move the old tiers to (LEGACY_BUILT_IN_AI_PROVIDER_ID), not the
-  // one new installs start on.
+  // `.default()` is load-bearing: a config stored before v104 parses in UI
+  // contexts that load ahead of the background migration, instead of needing
+  // a repair (`parseConfig`), which would put in DEFAULT_CONFIG's state. Such
+  // a config predates model choice, so it fills in the model the migrations
+  // move the old tiers to (LEGACY_BUILT_IN_AI_PROVIDER_ID), not the one new
+  // installs start on.
   sentenceAnalysis: selectionToolbarBuiltInActionStateSchema.default(() => ({
     enabled: true,
     providerId: LEGACY_BUILT_IN_AI_PROVIDER_ID,
@@ -108,96 +109,132 @@ export const selectionToolbarBuiltInActionsSchema = z.object({
   })),
 })
 
-export const selectionToolbarCustomActionSchema = z
-  .object({
-    id: z.string().nonempty(),
-    name: z.string().nonempty(),
-    enabled: z.boolean().optional(),
-    icon: z.string(),
-    providerId: storedProviderIdSchema,
-    systemPrompt: z.string(),
-    prompt: z.string(),
-    outputSchema: z.array(selectionToolbarCustomActionOutputFieldSchema).min(1),
-    notebaseConnection: selectionToolbarCustomActionNotebaseConnectionSchema.optional(),
-    // Runs the action on the selection. Missing or empty: no key. A custom
-    // action starts with none; a built-in one reads its key from its state.
-    shortcut: shortcutSchema.optional(),
-    // HTML + Liquid template for the result. Optional, not defaulted, and never
-    // syntax-checked here: a missing or blank layout renders the default field
-    // list, and a template error must not fail the whole config parse (which
-    // would replace the user's config with DEFAULT_CONFIG).
-    layout: z.string().max(MAX_CUSTOM_ACTION_LAYOUT_LENGTH).optional(),
-    // The layout preview's sample, one value per output field. Every custom
-    // action has one (v108 gave one to those from before); a built-in action
-    // persists none, so its preview generates it. Bad sample data is dropped
-    // rather than failing the whole config parse, which would replace the
-    // user's config with DEFAULT_CONFIG; the editor then generates a new one.
-    sampleData: selectionToolbarCustomActionSampleDataSchema.optional().catch(undefined),
-  })
-  .superRefine((action, ctx) => {
-    const nameSet = new Set<string>()
-    const outputFieldIds = new Set<string>()
+// An action as config stores it. Only its own shape is checked here. Whether
+// its parts agree with each other is not (`getCustomActionConsistencyIssues`):
+// an action that fails that check is kept with its data, and only it stops
+// running. Nor is whether its provider exists: that is checked where it runs.
+export const selectionToolbarCustomActionSchema = z.object({
+  id: z.string().nonempty(),
+  name: z.string().nonempty(),
+  enabled: z.boolean().optional(),
+  icon: z.string(),
+  providerId: storedProviderIdSchema,
+  systemPrompt: z.string(),
+  prompt: z.string(),
+  outputSchema: z.array(selectionToolbarCustomActionOutputFieldSchema).min(1),
+  notebaseConnection: selectionToolbarCustomActionNotebaseConnectionSchema.optional(),
+  // Runs the action on the selection. Missing or empty: no key. A custom
+  // action starts with none; a built-in one reads its key from its state.
+  shortcut: shortcutSchema.optional(),
+  // HTML + Liquid template for the result. Optional, not defaulted, and never
+  // syntax-checked here: a missing or blank layout renders the default field
+  // list, and a template error must not fail the whole config parse.
+  layout: z.string().max(MAX_CUSTOM_ACTION_LAYOUT_LENGTH).optional(),
+  // The layout preview's sample, one value per output field. Every custom
+  // action has one (v108 gave one to those from before); a built-in action
+  // persists none, so its preview generates it. Bad sample data is dropped
+  // rather than failing the action; the editor then generates a new one.
+  sampleData: selectionToolbarCustomActionSampleDataSchema.optional().catch(undefined),
+})
 
-    action.outputSchema.forEach((field, index) => {
-      if (nameSet.has(field.name)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate output schema name "${field.name}".`,
-          path: ["outputSchema", index, "name"],
-        })
-        return
-      }
-      nameSet.add(field.name)
-      outputFieldIds.add(field.id)
-    })
+type CustomActionConsistencyInput = Pick<
+  z.infer<typeof selectionToolbarCustomActionSchema>,
+  "outputSchema" | "notebaseConnection"
+>
 
-    const connection = action.notebaseConnection
-    if (!connection) {
+export interface CustomActionConsistencyIssue {
+  path: (string | number)[]
+  message: string
+}
+
+/**
+ * Whether an action's parts agree with each other: its output fields have
+ * different names (the model answers by name), and its Notebase mappings each
+ * point at one of its fields, once. An action that fails this cannot run, and
+ * the options page marks it; the rest of the config is not affected.
+ */
+export function getCustomActionConsistencyIssues(
+  action: CustomActionConsistencyInput,
+): CustomActionConsistencyIssue[] {
+  const issues: CustomActionConsistencyIssue[] = []
+  const nameSet = new Set<string>()
+  const outputFieldIds = new Set<string>()
+
+  action.outputSchema.forEach((field, index) => {
+    if (nameSet.has(field.name)) {
+      issues.push({
+        message: `Duplicate output schema name "${field.name}".`,
+        path: ["outputSchema", index, "name"],
+      })
       return
     }
-
-    const mappingIdSet = new Set<string>()
-    const localFieldIdSet = new Set<string>()
-    const notebaseColumnIdSet = new Set<string>()
-
-    connection.mappings.forEach((mapping, index) => {
-      if (mappingIdSet.has(mapping.id)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate notebase mapping id "${mapping.id}".`,
-          path: ["notebaseConnection", "mappings", index, "id"],
-        })
-      }
-      mappingIdSet.add(mapping.id)
-
-      if (!outputFieldIds.has(mapping.localFieldId)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Unknown output field id "${mapping.localFieldId}" in notebase mapping.`,
-          path: ["notebaseConnection", "mappings", index, "localFieldId"],
-        })
-      }
-
-      if (localFieldIdSet.has(mapping.localFieldId)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate local field id "${mapping.localFieldId}" in notebase mappings.`,
-          path: ["notebaseConnection", "mappings", index, "localFieldId"],
-        })
-      }
-      localFieldIdSet.add(mapping.localFieldId)
-
-      if (notebaseColumnIdSet.has(mapping.notebaseColumnId)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate notebase column id "${mapping.notebaseColumnId}" in notebase mappings.`,
-          path: ["notebaseConnection", "mappings", index, "notebaseColumnId"],
-        })
-      }
-      notebaseColumnIdSet.add(mapping.notebaseColumnId)
-    })
+    nameSet.add(field.name)
+    outputFieldIds.add(field.id)
   })
 
+  const connection = action.notebaseConnection
+  if (!connection) {
+    return issues
+  }
+
+  const mappingIdSet = new Set<string>()
+  const localFieldIdSet = new Set<string>()
+  const notebaseColumnIdSet = new Set<string>()
+
+  connection.mappings.forEach((mapping, index) => {
+    if (mappingIdSet.has(mapping.id)) {
+      issues.push({
+        message: `Duplicate notebase mapping id "${mapping.id}".`,
+        path: ["notebaseConnection", "mappings", index, "id"],
+      })
+    }
+    mappingIdSet.add(mapping.id)
+
+    if (!outputFieldIds.has(mapping.localFieldId)) {
+      issues.push({
+        message: `Unknown output field id "${mapping.localFieldId}" in notebase mapping.`,
+        path: ["notebaseConnection", "mappings", index, "localFieldId"],
+      })
+    }
+
+    if (localFieldIdSet.has(mapping.localFieldId)) {
+      issues.push({
+        message: `Duplicate local field id "${mapping.localFieldId}" in notebase mappings.`,
+        path: ["notebaseConnection", "mappings", index, "localFieldId"],
+      })
+    }
+    localFieldIdSet.add(mapping.localFieldId)
+
+    if (notebaseColumnIdSet.has(mapping.notebaseColumnId)) {
+      issues.push({
+        message: `Duplicate notebase column id "${mapping.notebaseColumnId}" in notebase mappings.`,
+        path: ["notebaseConnection", "mappings", index, "notebaseColumnId"],
+      })
+    }
+    notebaseColumnIdSet.add(mapping.notebaseColumnId)
+  })
+
+  return issues
+}
+
+export function isCustomActionConsistent(action: CustomActionConsistencyInput): boolean {
+  return getCustomActionConsistencyIssues(action).length === 0
+}
+
+/**
+ * The action editor's schema: the stored shape plus the consistency checks,
+ * so the form says what is wrong before an action that cannot run is saved.
+ */
+export const selectionToolbarCustomActionEditorSchema =
+  selectionToolbarCustomActionSchema.superRefine((action, ctx) => {
+    for (const issue of getCustomActionConsistencyIssues(action)) {
+      ctx.addIssue({ code: "custom", message: issue.message, path: issue.path })
+    }
+  })
+
+// An action is known by its id: two actions may share a name (each device can
+// add one of the same name, and settings sync keeps both). The options page
+// still steers an action made by hand away from a taken name.
 export const selectionToolbarCustomActionsSchema = z
   .array(selectionToolbarCustomActionSchema)
   .superRefine((actions, ctx) => {
@@ -219,18 +256,6 @@ export const selectionToolbarCustomActionsSchema = z
         })
       }
       idSet.add(action.id)
-    })
-
-    const nameSet = new Set<string>()
-    actions.forEach((action, index) => {
-      if (nameSet.has(action.name)) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Duplicate action name "${action.name}"`,
-          path: [index, "name"],
-        })
-      }
-      nameSet.add(action.name)
     })
   })
 

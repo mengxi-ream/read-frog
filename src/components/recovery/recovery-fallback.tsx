@@ -15,7 +15,9 @@ import {
 import { Button } from "@/components/ui/base-ui/button"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { useExportConfig } from "@/hooks/use-export-config"
-import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { configSchema } from "@/types/config/config"
+import { configAtom } from "@/utils/atoms/config"
+import { resetConfigForReinstall } from "@/utils/config-sync/reinstall-reset"
 import { buildFreshDefaultConfig, CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
 import { Alert, AlertDescription, AlertTitle } from "../ui/base-ui/alert"
@@ -27,7 +29,7 @@ interface RecoveryFallbackProps {
 
 export function RecoveryFallback({ error, onRecovered }: RecoveryFallbackProps) {
   const config = useAtomValue(configAtom)
-  const setConfig = useSetAtom(writeConfigAtom)
+  const setConfig = useSetAtom(configAtom)
   const [isResetting, setIsResetting] = useState(false)
 
   const { mutate: exportConfig, isPending: isExporting } = useExportConfig({
@@ -38,7 +40,13 @@ export function RecoveryFallback({ error, onRecovered }: RecoveryFallbackProps) 
   const handleResetConfig = async () => {
     setIsResetting(true)
     try {
-      await setConfig(buildFreshDefaultConfig())
+      // As a reinstall: this browser only, with a backup first. Cloud sync
+      // connects again later and deletes nothing in the cloud for it.
+      const defaults = configSchema.parse(buildFreshDefaultConfig())
+      await resetConfigForReinstall(defaults)
+      // The page renders again at once: with the defaults, not with the
+      // config that failed, which its storage watcher has not replaced yet.
+      setConfig(defaults)
       toastManager.add({ type: "success", title: i18n.t("errorRecovery.resetSuccess") })
       onRecovered()
     } catch {

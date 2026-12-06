@@ -6,8 +6,8 @@ import { z } from "zod"
  *
  * `reasoning` is the level picked in the model's reasoning control; missing
  * means the model's own default. A plain string rather than the contract's
- * level enum: a level a newer server offers must not make a stored config fail
- * to parse, which would reset every setting. Requests only ever send a level
+ * level enum: a level a newer server offers must not fail the schema, where
+ * the repair would drop it (`parseConfig`). Requests only ever send a level
  * that this client knows and the model takes.
  */
 const builtInAiModelSettingsSchema = z.object({

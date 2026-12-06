@@ -2,7 +2,8 @@ import type { Config } from "@/types/config/config"
 import type { ConfigValueAndMeta } from "@/types/config/meta"
 import { createLogger } from "@/utils/logging/logger"
 import { ConfigVersionTooNewError } from "../config/errors"
-import { migrateConfig } from "../config/migration"
+import { migrateConfigWithRepairs } from "../config/migration"
+import { backUpConfigBeforeRepairWrite } from "../config/storage"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
 import { downloadFile, findFileInAppData, uploadFile } from "./api"
 import { getGoogleUserInfo, getValidAccessToken } from "./auth"
@@ -36,7 +37,19 @@ export async function getRemoteConfigAndMetaWithUserEmail(token?: string): Promi
 
     let migratedConfig: Config
     try {
-      migratedConfig = await migrateConfig(remoteData.value, remoteData.meta.schemaVersion)
+      const migrated = await migrateConfigWithRepairs(
+        remoteData.value,
+        remoteData.meta.schemaVersion,
+      )
+      migratedConfig = migrated.config
+      // The repaired copy is what a sync may write locally; the Drive file as
+      // it was goes into the backups first, once however often it is read.
+      await backUpConfigBeforeRepairWrite(
+        remoteData.value,
+        remoteData.meta.schemaVersion,
+        migrated.repairs,
+        "googleDrive",
+      )
     } catch (error) {
       if (error instanceof ConfigVersionTooNewError) {
         throw error

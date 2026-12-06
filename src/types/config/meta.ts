@@ -6,6 +6,14 @@ import type { Config } from "./config"
 export interface ConfigMetaFields {
   schemaVersion: number
   lastModifiedAt: number
+  /**
+   * When the user last changed, from a page, a part cloud sync keeps in step
+   * (`changesCloudSyncedParts`). Cloud sync dates a change of those it did not
+   * note, made while Beta was off, to this: `lastModifiedAt` moves with every
+   * write, turning Beta on included. Missing in a config from before it;
+   * startup sets it from `lastModifiedAt`.
+   */
+  syncedPartsModifiedAt?: number
 }
 
 export interface ConfigMeta extends ConfigMetaFields, Record<string, unknown> {}

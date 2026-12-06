@@ -73,6 +73,11 @@ popup:
     joinWechat: WeChat qrupuna qoşul
     starGithub: Github saytında ulduz ver
     rateUs: Bizi qiymətləndir
+configSync:
+  accountSwitched: "Bu hesabın ayarlarına keçildi. Əvvəlki ayarlarınız konfiqurasiya ehtiyat nüsxələrindədir."
+  dismiss: "Anladım"
+  locked: "Yeniləmədən sonra əlçatandır"
+  lockedDescription: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. Redaktə etmək üçün genişləndirməni yeniləyin."
 errorRecovery:
   title: Xəta baş verdi
   description: Bərpa rejimi aktivdir. Cari parametrlərin ehtiyat nüsxəsini ixrac edə, sonra parametrləri sıfırlayıb yenidən cəhd edə bilərsiniz.
@@ -440,8 +445,33 @@ options:
         urlPattern: URL şablonu
     config:
       title: Konfiqurasiya
+      cloudSync:
+        title: "Avtomatik bulud sinxronizasiyası"
+        description: "Süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        signInHint: "Daxil olduqdan sonra əlçatandır."
+        signIn: "Daxil ol"
+        upgradeTooltip: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var"
+        lastSync: "Son sinxronizasiya: $1"
+        never: "Hələ sinxronlaşdırılmayıb"
+        syncNow: "İndi sinxronlaşdır"
+        syncing: "Sinxronlaşdırılır..."
+        result:
+          synced: "Sinxronlaşdırıldı"
+          failed: "Sinxronizasiya alınmadı. Özü yenidən cəhd edəcək."
+          signedOut: "Sinxronlaşdırmaq üçün daxil olun."
+          subscription: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var."
+          rateLimited: "Çox tez-tez sinxronlaşdırılır. Bir az sonra yenidən cəhd ediləcək."
+          outdated: "Bu versiya artıq sinxronlaşdıra bilmir. Genişləndirməni yeniləyin."
+        status:
+          retry: "Sinxronizasiya alınmadı. Növbəti cəhd: $1"
+          rateLimited: "Hələlik dayandırılıb. Növbəti sinxronizasiya: $1"
+          outdated: "Genişləndirmənin bu versiyası artıq sinxronlaşdıra bilmir. Davam etmək üçün yeniləyin."
+          signedOut: "Hesabdan çıxılıb. Sinxronizasiyanı davam etdirmək üçün yenidən daxil olun."
+          limit: "Sinxronlaşdırılan məzmun limitə çatdı, buna görə bir hissəsi sinxronlaşdırılmadı."
+          tooLarge: "Bəzi elementlər sinxronlaşdırmaq üçün çox böyükdür."
+          locked: "$1 element genişləndirmənin daha yeni versiyasını tələb edir."
       googleDrive:
-        title: Google Drive ilə bulud sinxronlaşdırması
+        title: Google Drive sinxronlaşdırması
         description: Uzaqdakı konfiqurasiya daha yenidirsə endirir, yerli konfiqurasiya daha yenidirsə yükləyir. Lüğətləriniz ayrıca faylda daşınır və bütövlükdə əvəz olunmaq yerinə termin-termin birləşdirilir.
         sync: Google Drive ilə sinxronlaşdır
         syncing: Sinxronlaşdırılır...
@@ -573,6 +603,7 @@ options:
         title: Konfiqurasiyanın sıfırlanması
         description: Bütün parametrləri ilkin dəyərlərə sıfırla. Lüğətlərinizə toxunulmur.
         dialog:
+          syncNote: "Avtomatik bulud sinxronizasiyası aktivdir, buna görə bu sıfırlama digər cihazlarınıza da gedəcək."
           title: Konfiqurasiyanın sıfırlanması
           trigger: Konfiqurasiyanı sıfırla
           confirm: Təsdiqlə
@@ -742,6 +773,8 @@ options:
       customActionFailed: Fərdi əməliyyat alınmadı
       customActionFailedFallback: Fərdi əməliyyat sorğusu alınmadı
       actionUnavailable: Seçilmiş əməliyyat əlçatan deyil
+      actionInvalid: Bu əməliyyatın ayarları bir-biri ilə ziddiyyət təşkil edir, ona görə işə salına bilmir. Düzəltmək üçün seçimlər səhifəsində açın.
+      actionNeedsUpdate: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. İstifadə etmək və ya redaktə etmək üçün genişləndirməni yeniləyin."
       missingSelection: Seçilmiş mətn yoxdur
       providerDisabled: Seçilmiş provayder deaktivdir
       providerUnavailable: Seçilmiş provayder əlçatan deyil
@@ -1779,6 +1812,10 @@ noAPIKeyConfig:
     firstOnThe: təyin etmək üçün
     optionsPage: parametrlər
     page: səhifəsinə keçin
+configReference:
+  reselect: Yenidən seçin
+  reselectProvider: Seçimlər səhifəsində yenidən bir provayder seçin.
+  actionNeedsFix: Düzəldilməlidir
 languageDetection:
   llmFailed: LLM ilə dilin aşkarlanması alınmadı, əsas aşkarlama üsuluna qayıdıldı
 translation:

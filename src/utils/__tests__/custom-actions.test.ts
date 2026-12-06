@@ -290,13 +290,29 @@ describe("selection toolbar built-in actions", () => {
     expect(resolveNoteSuggestionAction(selectionToolbar)).toBe(customAction)
   })
 
-  it("fails fast when the configured Note suggestion action violates the config invariant", () => {
+  it("resolves nothing when the configured Note suggestion action is gone", () => {
     const selectionToolbar = cloneSelectionToolbar()
     selectionToolbar.noteSuggestion.actionId = "deleted-action"
 
-    expect(() => resolveNoteSuggestionAction(selectionToolbar)).toThrow(
-      'Note suggestion action "deleted-action" is missing from the validated configuration.',
-    )
+    expect(resolveNoteSuggestionAction(selectionToolbar)).toBeNull()
+  })
+
+  it("resolves nothing when the configured Note suggestion action cannot run", () => {
+    const selectionToolbar = cloneSelectionToolbar()
+    const dictionary = getBuiltInDictionaryAction(selectionToolbar)
+    const [firstField] = dictionary.outputSchema
+    if (!firstField) {
+      throw new Error("Dictionary has no output field")
+    }
+    const conflicting = {
+      ...dictionary,
+      id: "custom-conflicting",
+      outputSchema: [firstField, { ...firstField, id: "second-field" }],
+    }
+    selectionToolbar.customActions = [conflicting]
+    selectionToolbar.noteSuggestion.actionId = conflicting.id
+
+    expect(resolveNoteSuggestionAction(selectionToolbar)).toBeNull()
   })
 })
 

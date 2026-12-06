@@ -1,0 +1,574 @@
+import type { ConfigSyncAccount } from "../engine"
+import type { ConfigSyncPlan } from "../scheduler"
+import type { Config } from "@/types/config/config"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  CONFIG_SYNC_DUE_ALARM,
+  CONFIG_SYNC_INTERVAL_ALARM,
+  CONFIG_SYNC_INTERVAL_MINUTES,
+  CONFIG_SYNC_OPEN_MIN_INTERVAL_MS,
+  CONFIG_SYNC_PLAN_RECHECK_MS,
+  CONFIG_SYNC_PUSH_DELAY_MS,
+  CONFIG_SYNC_RETRY_ALARM,
+} from "../constants"
+import { expectConfigWrite } from "../own-writes"
+import { ConfigSyncService } from "../service"
+import { accountOf, customAction, defaultConfig, Device, FakeClock, FakeCloud } from "./harness"
+
+// When the background syncs, on a fake clock: the requests it sends, and the
+// ones it must not.
+
+class FakeAlarms {
+  readonly alarms = new Map<string, { when?: number; periodInMinutes?: number }>()
+  readonly created: Array<{ name: string; when?: number; periodInMinutes?: number }> = []
+  get = vi.fn<(name: string) => Promise<unknown>>(async (name) => this.alarms.get(name))
+  create = vi.fn<
+    (name: string, info: { when?: number; periodInMinutes?: number }) => Promise<void>
+  >(async (name, info) => {
+    this.alarms.set(name, info)
+    this.created.push({ name, ...info })
+  })
+
+  clear = vi.fn<(name: string) => Promise<boolean>>(async (name) => this.alarms.delete(name))
+}
+
+let clock: FakeClock
+let cloud: FakeCloud
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  clock = new FakeClock()
+  cloud = new FakeCloud(clock)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+interface RigOptions {
+  beta?: boolean
+  signedIn?: boolean
+  plan?: ConfigSyncPlan | null
+  device?: Device
+}
+
+function rig(options: RigOptions = {}) {
+  const device = options.device ?? new Device("D", cloud)
+  device.config.betaExperience.enabled = options.beta ?? true
+  const alarms = new FakeAlarms()
+  const session = { signedIn: options.signedIn ?? true, digest: "session-1" }
+  const fetchAccount = vi.fn<() => Promise<ConfigSyncAccount | null>>(async () =>
+    session.signedIn ? accountOf("alice") : null,
+  )
+  const readPlan = vi.fn<() => Promise<ConfigSyncPlan | null>>(async () => options.plan ?? "pro")
+  // Each list of locked records the background kept for the pages.
+  const locked: string[][] = []
+  const make = () =>
+    new ConfigSyncService({
+      engine: device.engine,
+      now: clock.now,
+      clientVersion: device.clientVersion,
+      readBetaEnabled: async () => device.config.betaExperience.enabled,
+      probeSession: async () => ({
+        mayBeSignedIn: session.signedIn,
+        digest: session.signedIn ? session.digest : null,
+      }),
+      fetchAccount,
+      readPlan,
+      alarms,
+      writeLocked: async (keys) => {
+        locked.push([...keys])
+      },
+    })
+  const server = cloud.server("alice")
+  return { device, alarms, session, fetchAccount, readPlan, server, locked, service: make(), make }
+}
+
+async function wait(ms: number) {
+  clock.advance(ms)
+  await vi.advanceTimersByTimeAsync(ms)
+}
+
+/** A change the user makes, as the background's storage watcher reports it. */
+async function userEdit(
+  setup: ReturnType<typeof rig>,
+  change: (config: Config) => void,
+): Promise<void> {
+  const previous = structuredClone(setup.device.config)
+  setup.device.writeUnnoted(change, { touch: true })
+  await setup.service.onConfigChanged(structuredClone(setup.device.config), previous)
+}
+
+describe("pushing changes", () => {
+  it("pushes a run of changes once, 5 seconds after the last", async () => {
+    const setup = rig()
+    for (const id of ["a", "b", "c"]) {
+      await userEdit(setup, (config) => {
+        config.selectionToolbar.customActions.push(customAction(id))
+      })
+      await wait(2_000)
+    }
+    expect(setup.server.requests).toHaveLength(0)
+
+    await wait(CONFIG_SYNC_PUSH_DELAY_MS)
+    await setup.service.idle()
+    expect(setup.server.pushCount).toBe(1)
+    expect(setup.server.records.size).toBe(3)
+    expect(setup.alarms.alarms.has(CONFIG_SYNC_DUE_ALARM)).toBe(false)
+  })
+
+  it("pushes a due change from the alarm when the background stopped before its timer", async () => {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("a"))
+    })
+    // A new background: the timer is gone with the old one.
+    setup.service.dispose()
+    const restarted = setup.make()
+    await restarted.start()
+    await wait(60_000)
+    expect(setup.server.requests).toHaveLength(0)
+
+    await restarted.onAlarm(CONFIG_SYNC_DUE_ALARM)
+    await restarted.idle()
+    expect(setup.server.pushCount).toBe(1)
+  })
+})
+
+describe("the locked records", () => {
+  it("are locked only while sync is on, Beta and the switch", async () => {
+    const setup = rig()
+    await setup.device.engine.update((state) => {
+      state.unlandable["ai_action/x"] = true
+    })
+    await setup.service.start()
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    await userEdit(setup, (config) => {
+      config.betaExperience.enabled = false
+    })
+    expect(setup.locked.at(-1)).toEqual([])
+    await userEdit(setup, (config) => {
+      config.betaExperience.enabled = true
+    })
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    await setup.service.setEnabled(false)
+    expect(setup.locked.at(-1)).toEqual([])
+    await setup.service.setEnabled(true)
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+  })
+
+  it("stay unlocked when Beta goes off while a sync waits for the cloud", async () => {
+    const setup = rig()
+    await setup.device.engine.update((state) => {
+      state.unlandable["ai_action/x"] = true
+    })
+    await setup.service.start()
+
+    setup.device.duringNextPull = () =>
+      userEdit(setup, (config) => {
+        config.betaExperience.enabled = false
+      })
+    await setup.service.request("manual")
+
+    expect(setup.locked.at(-1)).toEqual([])
+  })
+
+  it("are cleared by a background that starts with Beta off", async () => {
+    const setup = rig({ beta: false })
+
+    await setup.service.start()
+
+    expect(setup.locked).toEqual([[]])
+  })
+})
+
+describe("the recovery reset", () => {
+  // It comes while the sync asks the server who is signed in.
+  async function resetWhileAsking(answer: () => ConfigSyncAccount | null) {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("x"))
+    })
+    await setup.service.request("manual")
+    expect(setup.server.records.size).toBe(1)
+    await setup.device.engine.update((state) => {
+      state.session = null
+    })
+    setup.fetchAccount.mockImplementationOnce(async () => {
+      await setup.service.resetForReinstall(defaultConfig())
+      return answer()
+    })
+    return setup
+  }
+
+  it("lands nothing of a sync that was asking who is signed in", async () => {
+    const setup = await resetWhileAsking(() => accountOf("alice"))
+
+    await setup.service.request("manual")
+
+    expect(setup.device.actions()).toHaveLength(0)
+    expect(setup.device.state).toMatchObject({
+      accountId: null,
+      datasetId: null,
+      knownRev: null,
+      base: {},
+      session: null,
+    })
+  })
+
+  it("records no failure of a sync that could not ask", async () => {
+    const setup = await resetWhileAsking(() => {
+      throw new Error("offline")
+    })
+
+    await setup.service.request("manual")
+
+    expect(setup.device.state).toMatchObject({ failures: 0, lastError: null, nextRetryAt: null })
+  })
+})
+
+describe("a stop for being signed out", () => {
+  // The server refused the session once, while the browser is still signed in.
+  async function stoppedOnce() {
+    const setup = rig()
+    setup.server.failures.push("signed_out")
+    expect(await setup.service.request("manual")).toEqual({
+      status: "failed",
+      kind: "signed_out",
+    })
+    expect(setup.device.state.stop?.reason).toBe("signed_out")
+    return setup
+  }
+
+  it("ends when the user asks for a sync and is signed in after all", async () => {
+    const setup = await stoppedOnce()
+
+    expect(await setup.service.request("manual")).toEqual({ status: "synced" })
+    expect(setup.device.state.stop).toBeNull()
+  })
+
+  it("holds when the user is signed out", async () => {
+    const setup = await stoppedOnce()
+    setup.session.signedIn = false
+
+    expect(await setup.service.request("manual")).toEqual({ status: "skipped", reason: "stopped" })
+    expect(setup.device.state.stop?.reason).toBe("signed_out")
+  })
+})
+
+describe("opening the popup or the options page", () => {
+  it("syncs once, and not again within a minute", async () => {
+    const setup = rig()
+    await setup.service.request("open", "pro")
+    expect(setup.server.requests).toHaveLength(1)
+
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS / 2)
+    expect(await setup.service.request("open", "pro")).toEqual({
+      status: "skipped",
+      reason: "recent",
+    })
+    expect(setup.server.requests).toHaveLength(1)
+
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS)
+    await setup.service.request("open", "pro")
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  it("runs exactly once more for triggers that come during a sync", async () => {
+    const setup = rig()
+    const first = setup.service.request("manual", "pro")
+    const second = setup.service.request("manual", "pro")
+    const third = setup.service.request("startup")
+    await Promise.all([first, second, third])
+    // The first sync pulls; the one run after it pulls again.
+    expect(setup.server.pullCount).toBe(2)
+  })
+})
+
+describe("the background starting", () => {
+  it("sends nothing when it starts, whatever is waiting", async () => {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("a"))
+    })
+    setup.service.dispose()
+    for (let restart = 0; restart < 5; restart++) {
+      const service = setup.make()
+      await service.start()
+      await wait(1_000)
+      await service.idle()
+      service.dispose()
+    }
+    expect(setup.server.requests).toHaveLength(0)
+    // The 15-minute alarm is made once, never moved by a restart.
+    expect(
+      setup.alarms.created.filter((alarm) => alarm.name === CONFIG_SYNC_INTERVAL_ALARM),
+    ).toEqual([{ name: CONFIG_SYNC_INTERVAL_ALARM, periodInMinutes: CONFIG_SYNC_INTERVAL_MINUTES }])
+  })
+})
+
+describe("failures", () => {
+  it("waits 1, 2, 4, 8… minutes after failures, an hour at most", async () => {
+    const setup = rig()
+    setup.server.failures.push(...Array.from({ length: 9 }, () => "failed" as const))
+    const waits: number[] = []
+    await setup.service.request("manual", "pro")
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const retry = setup.alarms.alarms.get(CONFIG_SYNC_RETRY_ALARM)!
+      waits.push((retry.when! - clock.now()) / 60_000)
+      // Nothing goes before then.
+      expect(await setup.service.request("interval")).toEqual({
+        status: "skipped",
+        reason: "waiting_retry",
+      })
+      await wait(retry.when! - clock.now())
+      await setup.service.onAlarm(CONFIG_SYNC_RETRY_ALARM)
+    }
+    expect(waits).toEqual([1, 2, 4, 8, 16, 32, 60, 60])
+    expect(setup.server.requests).toHaveLength(9)
+  })
+
+  it("waits for resetAt when rate limited", async () => {
+    const setup = rig()
+    setup.server.failures.push("rate_limited")
+    await setup.service.request("manual", "pro")
+    expect(await setup.service.request("manual", "pro")).toEqual({
+      status: "skipped",
+      reason: "rate_limited",
+    })
+    expect(setup.server.requests).toHaveLength(1)
+    await wait(30_000)
+    await setup.service.onAlarm(CONFIG_SYNC_RETRY_ALARM)
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  it("stops for an outdated version until the extension is updated", async () => {
+    const setup = rig()
+    setup.server.failures.push("outdated")
+    await setup.service.request("manual", "pro")
+    for (const trigger of ["open", "interval", "manual", "signed_in", "startup"] as const) {
+      await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+      await setup.service.request(trigger, "pro")
+    }
+    expect(setup.server.requests).toHaveLength(1)
+
+    const updated = new Device("D", cloud, { clientVersion: "1.71.0" })
+    updated.storedState = setup.device.storedState
+    const after = rig({ device: updated })
+    await after.service.request("startup")
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  it("stops for the plan, and looks at it again once a day", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    expect(setup.server.requests).toHaveLength(1)
+
+    for (let tick = 0; tick < 4 * 23; tick++) {
+      await wait(15 * 60_000)
+      await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    }
+    expect(setup.readPlan).not.toHaveBeenCalled()
+    await wait(CONFIG_SYNC_PLAN_RECHECK_MS)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    expect(setup.server.requests).toHaveLength(1)
+
+    // Upgraded on the website: the next daily look syncs.
+    setup.readPlan.mockResolvedValue("pro")
+    await wait(CONFIG_SYNC_PLAN_RECHECK_MS)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  it("keeps a free account stopped when it signs in again, and looks a day after that", async () => {
+    const hour = 60 * 60_000
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+
+    await wait(12 * hour)
+    setup.session.digest = "session-2"
+    await setup.service.onSessionChanged()
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    expect(setup.server.requests).toHaveLength(1)
+
+    // A day after the refusal, but not after the sign-in's look: no look yet.
+    await wait(CONFIG_SYNC_PLAN_RECHECK_MS - hour)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    await wait(2 * hour)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(2)
+    expect(setup.server.requests).toHaveLength(1)
+  })
+})
+
+describe("the four conditions", () => {
+  async function everyTrigger(setup: ReturnType<typeof rig>, plan?: ConfigSyncPlan) {
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("a"))
+    })
+    await wait(CONFIG_SYNC_PUSH_DELAY_MS)
+    await setup.service.idle()
+    for (const trigger of [
+      "startup",
+      "open",
+      "interval",
+      "retry",
+      "due",
+      "signed_in",
+      "enabled",
+      "manual",
+    ] as const) {
+      await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+      await setup.service.request(trigger, plan)
+    }
+    for (const alarm of [
+      CONFIG_SYNC_INTERVAL_ALARM,
+      CONFIG_SYNC_RETRY_ALARM,
+      CONFIG_SYNC_DUE_ALARM,
+    ]) {
+      await setup.service.onAlarm(alarm)
+    }
+    await setup.service.onSessionChanged()
+    await setup.service.idle()
+  }
+
+  it("sends nothing with Beta off", async () => {
+    const setup = rig({ beta: false })
+    await everyTrigger(setup, "pro")
+    expect(setup.server.requests).toHaveLength(0)
+    expect(setup.fetchAccount).not.toHaveBeenCalled()
+  })
+
+  it("sends nothing signed out", async () => {
+    const setup = rig({ signedIn: false })
+    await everyTrigger(setup, "pro")
+    expect(setup.server.requests).toHaveLength(0)
+    expect(setup.fetchAccount).not.toHaveBeenCalled()
+  })
+
+  it("stops at the server's first refusal on a free plan the pages read, then sends nothing", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    // The popup or the options page opens, having read the plan: a page's plan
+    // stops nothing, the server's refusal does.
+    expect(await setup.service.request("open", "free")).toEqual({
+      status: "failed",
+      kind: "subscription",
+    })
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+    await everyTrigger(setup, "free")
+    expect(setup.server.requests).toHaveLength(1)
+  })
+
+  it("keeps syncing when a page reports the free plan it read before the user paid", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("open", "free")
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+
+    // The user pays, and the options page reads the plan as paid.
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+    await setup.service.request("open", "ultra")
+    expect(setup.device.state.stop).toBeNull()
+    // The popup, open since before, mounts again and reports the Free it kept.
+    await setup.service.request("open", "free")
+    expect(setup.device.state.stop).toBeNull()
+
+    const pushes = setup.server.pushCount
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("after-paying"))
+    })
+    await wait(CONFIG_SYNC_PUSH_DELAY_MS)
+    await setup.service.idle()
+    expect(setup.server.pushCount).toBe(pushes + 1)
+  })
+
+  it("ends a stop for the plan when a page reads a paid one", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    expect(setup.device.state.stop?.reason).toBe("subscription")
+    const requests = setup.server.requests.length
+
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+    expect(await setup.service.request("open", "pro")).toEqual({ status: "synced" })
+    expect(setup.server.requests.length).toBeGreaterThan(requests)
+    expect(setup.device.state.stop).toBeNull()
+  })
+
+  it("stops after the server's first refusal on a free plan nobody read", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await everyTrigger(setup)
+    expect(setup.server.requests).toHaveLength(1)
+  })
+
+  it("sends nothing with the switch off", async () => {
+    const setup = rig()
+    await setup.service.setEnabled(false)
+    await everyTrigger(setup, "pro")
+    expect(setup.server.requests).toHaveLength(0)
+  })
+
+  it("syncs at once when the switch goes back on", async () => {
+    const setup = rig()
+    await setup.service.setEnabled(false)
+    await everyTrigger(setup, "pro")
+    await setup.service.setEnabled(true)
+    expect(setup.server.pushCount).toBe(1)
+  })
+
+  it("asks the server who is signed in only when the session changes", async () => {
+    const setup = rig()
+    await setup.service.request("manual", "pro")
+    await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+    await setup.service.request("open", "pro")
+    await setup.service.onSessionChanged()
+    expect(setup.fetchAccount).toHaveBeenCalledTimes(1)
+
+    setup.session.digest = "session-2"
+    await setup.service.onSessionChanged()
+    expect(setup.fetchAccount).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("noting changes", () => {
+  it("does nothing for a write with Beta off on both sides, before reading the config", async () => {
+    const setup = rig({ beta: false })
+    const track = vi.spyOn(setup.device.engine, "track")
+
+    // Not even a config: only Beta is looked at.
+    await setup.service.onConfigChanged(
+      { betaExperience: { enabled: false }, broken: true },
+      { betaExperience: { enabled: false } },
+    )
+
+    expect(track).not.toHaveBeenCalled()
+    expect(setup.server.requests).toHaveLength(0)
+  })
+
+  it("skips a write it was told is not the user's", async () => {
+    const setup = rig()
+    const track = vi.spyOn(setup.device.engine, "track")
+    const previous = structuredClone(setup.device.config)
+    setup.device.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions.push(customAction("migrated", "Migrated"))
+      },
+      { touch: true },
+    )
+    expectConfigWrite(setup.device.config)
+
+    await setup.service.onConfigChanged(structuredClone(setup.device.config), previous)
+    await wait(10_000)
+
+    expect(track).not.toHaveBeenCalled()
+    expect(setup.server.pushCount).toBe(0)
+  })
+})

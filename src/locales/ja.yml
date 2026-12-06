@@ -73,6 +73,11 @@ popup:
     joinWechat: WeChatグループに参加
     starGithub: Githubでスター
     rateUs: レビューを書く
+configSync:
+  accountSwitched: "このアカウントの設定に切り替えました。以前の設定は設定のバックアップにあります。"
+  dismiss: "了解"
+  locked: "アップデート後に利用可能"
+  lockedDescription: "新しいバージョンの拡張機能で作られた項目です。編集するには拡張機能をアップデートしてください。"
 errorRecovery:
   title: 問題が発生しました
   description: 復旧モードが有効です。現在の設定をバックアップとしてエクスポートし、設定をリセットして再試行してください。
@@ -439,8 +444,33 @@ options:
         urlPattern: URLパターン
     config:
       title: 設定
+      cloudSync:
+        title: "クラウド自動同期"
+        description: "ログインしているブラウザー間で AI アクションと API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
+        signInHint: "ログインすると使えます。"
+        signIn: "ログイン"
+        upgradeTooltip: "クラウド自動同期は Pro 以上のプランで使えます"
+        lastSync: "最終同期：$1"
+        never: "まだ同期していません"
+        syncNow: "今すぐ同期"
+        syncing: "同期中..."
+        result:
+          synced: "同期しました"
+          failed: "同期に失敗しました。しばらくすると自動で再試行します。"
+          signedOut: "同期するにはログインしてください。"
+          subscription: "クラウド自動同期は Pro 以上のプランで使えます。"
+          rateLimited: "同期の回数が多すぎます。少し後でもう一度行います。"
+          outdated: "このバージョンでは同期できなくなりました。拡張機能をアップデートしてください。"
+        status:
+          retry: "同期に失敗しました。次の再試行：$1"
+          rateLimited: "一時停止中。次の同期：$1"
+          outdated: "このバージョンの拡張機能では同期できなくなりました。アップデートすると同期を続けます。"
+          signedOut: "ログアウトされています。もう一度ログインすると同期を続けます。"
+          limit: "同期できる内容の上限に達したため、一部は同期されていません。"
+          tooLarge: "大きすぎて同期できない項目があります。"
+          locked: "$1 件の項目は新しいバージョンの拡張機能が必要です。"
       googleDrive:
-        title: Google Driveクラウド同期
+        title: Google Drive 同期
         description: リモートが新しい場合はダウンロード、ローカルが新しい場合はアップロード。用語集は専用のファイルで同期され、まるごと置き換えではなく用語ごとに統合されます。
         sync: Google Driveに同期
         syncing: 同期中...
@@ -572,6 +602,7 @@ options:
         title: 設定をリセット
         description: すべての設定を既定値に戻します。用語集は影響を受けません
         dialog:
+          syncNote: "クラウド自動同期がオンのため、このリセットはほかのデバイスにも同期されます。"
           title: 設定をリセット
           trigger: 設定をリセット
           confirm: 確認
@@ -741,6 +772,8 @@ options:
       customActionFailed: カスタムアクションに失敗しました
       customActionFailedFallback: カスタムアクションのリクエストに失敗しました
       actionUnavailable: 選択したアクションは利用できません
+      actionInvalid: このアクションの設定に矛盾があるため実行できません。設定ページで開いて修正してください。
+      actionNeedsUpdate: "新しいバージョンの拡張機能で作られた項目です。使ったり編集したりするには拡張機能をアップデートしてください。"
       missingSelection: 選択されたテキストがありません
       providerDisabled: 選択したプロバイダーは無効です
       providerUnavailable: 選択したプロバイダーは利用できません
@@ -1774,6 +1807,10 @@ noAPIKeyConfig:
     firstOnThe: する必要があります（
     optionsPage: オプションページ
     page: ）
+configReference:
+  reselect: もう一度選択してください
+  reselectProvider: 設定ページでプロバイダーを選び直してください。
+  actionNeedsFix: 要修正
 languageDetection:
   llmFailed: LLM言語検出に失敗しました。基本検出にフォールバックしました
 translation:
