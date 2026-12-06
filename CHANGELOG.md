@@ -1,5 +1,21 @@
 # @read-frog/extension
 
+## 1.65.1
+
+### Patch Changes
+
+- [#2666](https://github.com/mengxi-ream/read-frog/pull/2666) [`65dc9db`](https://github.com/mengxi-ream/read-frog/commit/65dc9db8ab6c5616d82ee2383af5229c7cc9e83b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(page-translation): translate the comments under Bilibili videos, including ones that load later. The comment list sits in shadow roots and shows a spinner first; page translation watched the spinner instead of the shadow root, so it never saw the comments that replaced it. Text in a shadow root is also no longer translated twice when its paragraph wraps it in an inline element
+
+- [#2670](https://github.com/mengxi-ream/read-frog/pull/2670) [`a01ea17`](https://github.com/mengxi-ream/read-frog/commit/a01ea179715234c05c2d88bdfa365331911647fd) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(input-translation): input translation can run on a key combination of your own instead of three quick spaces. On the Shortcuts page, the new Input translation row picks "Three spaces" or "Custom shortcut" (Alt+Shift+I to start with), as Hover translation does; the recorded keys are checked against your other shortcuts. Press them in any input box to translate what you typed there. Three spaces typed into a password field are no longer cut to two
+
+- [#2661](https://github.com/mengxi-ream/read-frog/pull/2661) [`c8dea9c`](https://github.com/mengxi-ream/read-frog/commit/c8dea9cb0c9290d7daa382cbf7b4b3f13314a482) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(page-translation): stop translating live prices, clocks and counters over and over. A paragraph whose numbers kept changing was translated again up to 36 times a minute for as long as the page stayed open, using Built-in AI credit each time, and once the credit ran out it was refused just as often. Now it is translated again for its first few number changes, then keeps its last translation, with the new numbers written into it in translation-only mode; a change to its words still translates it again. Once Built-in AI refuses a page, its translated paragraphs stop asking again until you come back to the tab, while new paragraphs still ask; one that changes meanwhile shows its original text. If you pick another translation provider instead, they ask again from their next change.
+
+- [#2667](https://github.com/mengxi-ream/read-frog/pull/2667) [`ee449ba`](https://github.com/mengxi-ream/read-frog/commit/ee449baf7b3c86585a11d7b83e33a4962004bd85) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(subtitles): the video subtitle settings show Prime Video's app icon instead of its wordmark, which was too small to read
+
+- [#2664](https://github.com/mengxi-ream/read-frog/pull/2664) [`49e48f8`](https://github.com/mengxi-ream/read-frog/commit/49e48f86897f816513304b9f47587f0f24097615) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(site-rules): apply the Xiaohongshu rule on www.rednote.com, where xiaohongshu.com sends visitors outside China, so author names there stay untranslated
+
+- [#2668](https://github.com/mengxi-ream/read-frog/pull/2668) [`930d598`](https://github.com/mengxi-ream/read-frog/commit/930d598c50facf5b10b10457855f1169bada18b3) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(tts): Pro and Ultra accounts can read aloud with the Read Frog voice, Read Frog's own speech service, from a switch in the Text to Speech settings. When Edge TTS fails for them, including `[CIRCUIT_OPEN]`, the error toast offers the Read Frog voice and reads the text again in it. It reads in the voice picked for Edge TTS when the service has it, and otherwise in the account's multilingual voice, at the extension's speed (the service goes from -50 to 100 percent), pitch and volume. Free and signed-out readers keep Edge TTS and see the same errors as before. The account's plan is read again whenever an extension page comes back into view, so an upgrade made on the website unlocks the switch and updates the plan badge without reloading the page
+
 ## 1.65.0
 
 ### Minor Changes
