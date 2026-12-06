@@ -59,8 +59,8 @@ vi.mock("../background-stream", () => ({
   generateTextForProviderRef: generateTextForProviderRefMock,
 }))
 
-// Partial: the subtitles prompt builder pulls resolvePromptReplacementValue
-// from this module, and the hosted path runs the real builder.
+// Partial: the subtitles prompt builder pulls its token helpers from this
+// module, and the hosted path runs the real builder.
 vi.mock("@/utils/prompts/translate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/prompts/translate")>()),
   getTranslatePrompt: getTranslatePromptMock,
@@ -1349,6 +1349,126 @@ describe("translation queue helpers", () => {
     )
   })
 
+  describe("Built-in AI diagnostics", () => {
+    const systemProviderRef = {
+      kind: "system" as const,
+      providerId: "read-frog-ai:gpt-6-luna",
+      model: "gpt-6-luna",
+      modelTier: "normal",
+      modelRevision: "normal-r1",
+      reasoning: null,
+    }
+
+    it("describes a page batch by its prompt and the paragraphs it carries", async () => {
+      ensureInitializedConfigMock.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        pageTranslation: {
+          ...DEFAULT_CONFIG.pageTranslation,
+          batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 4 },
+        },
+      })
+      const promptDiagnostics = {
+        contextChars: 25,
+        contentChars: 30,
+        customPrompt: false,
+        smartContext: true,
+        glossaryTerms: 1,
+        selectionContext: false,
+      }
+      getTranslatePromptMock.mockImplementation(async (_targetLangName: string, text: string) => ({
+        systemPrompt: "Translate accurately",
+        prompt: text,
+        diagnostics: promptDiagnostics,
+      }))
+      runStreamTextInBackgroundMock.mockImplementation(async ({ prompt }: { prompt: string }) => ({
+        output: prompt
+          .split(BATCH_SEPARATOR)
+          .map((_, index) => `translated ${index}`)
+          .join(`\n\n${BATCH_SEPARATOR}\n\n`),
+        thinking: { status: "complete", text: "" },
+      }))
+      const { setupPageTranslationHandlers } = await import("../page-translation")
+      setupPageTranslationHandlers()
+
+      const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
+      await Promise.all(
+        ["first", "second", "third"].map((text) =>
+          handler({
+            data: {
+              text,
+              langConfig: DEFAULT_CONFIG.language,
+              providerRef: systemProviderRef,
+              scheduleAt: Date.now(),
+              hash: `diagnostics-${text}`,
+              hostedFeature: "pageTranslation",
+            },
+          }),
+        ),
+      )
+
+      expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(1)
+      expect(runStreamTextInBackgroundMock.mock.calls[0]![0].builtInAiDiagnostics).toEqual({
+        contextChars: 25,
+        contentChars: 30,
+        meta: {
+          v: 1,
+          task: "translate",
+          segments: 3,
+          smartContext: true,
+          customPrompt: false,
+          glossaryTerms: 1,
+        },
+      })
+    })
+
+    it("describes a subtitle batch by the real subtitle prompt and its cues", async () => {
+      ensureInitializedConfigMock.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        videoSubtitles: {
+          ...DEFAULT_CONFIG.videoSubtitles,
+          batchQueueConfig: { maxCharactersPerBatch: 1000, maxItemsPerBatch: 10 },
+        },
+      })
+      runStreamTextInBackgroundMock.mockResolvedValue({
+        output: "[1]\n所以今天\n[2]\n我想给你看",
+        thinking: { status: "complete", text: "" },
+      })
+      const { setupSubtitlesTranslationHandlers } = await import("../subtitles-translation")
+      setupSubtitlesTranslationHandlers()
+
+      const handler = getRegisteredMessageHandler("enqueueSubtitlesTranslateRequest")
+      const cue = (text: string) =>
+        handler({
+          data: {
+            text,
+            langConfig: DEFAULT_CONFIG.language,
+            providerRef: systemProviderRef,
+            scheduleAt: Date.now(),
+            hash: `diagnostics-cue-${text}`,
+            webTitle: "Frog facts",
+            summary: "A video about frogs.",
+            glossaryTerms: [],
+          },
+        })
+      await Promise.all([cue("so today"), cue("I want to show you")])
+
+      expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(1)
+      const payload = runStreamTextInBackgroundMock.mock.calls[0]![0]
+      expect(payload.builtInAiDiagnostics).toEqual({
+        contextChars: "Frog facts".length + "A video about frogs.".length,
+        contentChars: "[1]\nso today\n[2]\nI want to show you".length,
+        meta: {
+          v: 1,
+          task: "translate",
+          cues: 2,
+          smartContext: true,
+          customPrompt: false,
+          glossaryTerms: 0,
+        },
+      })
+    })
+  })
+
   it("bills a hosted request against its explicit route", async () => {
     // Input translation shares the webpage queue; without the per-request
     // route it would bill the page-translation quota it never gated on.
@@ -1745,6 +1865,14 @@ describe("translation queue helpers", () => {
     const promptResolver = async () => ({
       systemPrompt: "Translate accurately",
       prompt: "Source text",
+      diagnostics: {
+        contextChars: 0,
+        contentChars: 11,
+        customPrompt: false,
+        smartContext: false,
+        glossaryTerms: 0,
+        selectionContext: false,
+      },
     })
 
     function glossaryTerm(matchKey: string, target: string): MatchedTerm {

@@ -195,6 +195,8 @@ describe("useNoteSuggestion", () => {
       requestId: expect.any(String),
       instructions: expect.any(String),
       prompt: expect.any(String),
+      // The title, paragraphs and page text are context, the selection content.
+      builtInAiDiagnostics: { contextChars: 6 + 40 + 19, contentChars: 9, meta: { v: 1 } },
     })
     // Hosted envelope contract: the prompts describe the contract's
     // action+notes shape (with the pinned inert action fields).

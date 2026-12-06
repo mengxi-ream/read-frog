@@ -71,7 +71,7 @@ export function DifficultWordCard({
           <CustomActionPanel.Footer onSave={onSave}>
             <Button
               type="button"
-              variant="outline"
+              variant="accent"
               size="sm"
               className={cn("min-w-0", SELECTION_TOOLBAR_FOOTER_COMPACT_CLASSES.button)}
               title={i18n.t("difficultWords.knownDescription")}
