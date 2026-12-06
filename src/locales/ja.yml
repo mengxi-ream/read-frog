@@ -609,6 +609,11 @@ options:
       title: ホバー翻訳
       description: 段落にホバーまたは長押しすると、その段落だけ翻訳します。
       customDescription: 段落にホバーしたままこのキーを押すと、その段落を翻訳します。
+    inputTranslation:
+      title: 入力翻訳
+      description: 入力欄に書いた内容を翻訳します。
+      tripleSpace: スペースを3回
+      customDescription: 入力欄でこのキーを押すと、入力した内容を翻訳します。
     translationHub:
       title: 翻訳ハブ
       description: 翻訳ハブを新しいタブで開きます。
@@ -640,6 +645,9 @@ options:
         title: トリガーしきい値
         description: 連続する押下の間隔として許される長さ（ミリ秒）です。反応しないときは大きく、入力中に誤って動くときは小さくします。
         error: $1 から $2 の間の値を入力してください
+      shortcut:
+        title: ショートカット
+        description: 任意の入力欄で設定したショートカットを押すと、入力した内容を翻訳します。
     languages:
       title: 翻訳言語
       pair:

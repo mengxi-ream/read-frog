@@ -223,6 +223,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
     pageKey: "options.shortcuts.title",
   },
   {
+    sectionId: "input-translation-hotkey",
+    route: "/shortcuts",
+    titleKey: "options.shortcuts.inputTranslation.title",
+    descriptionKey: "options.shortcuts.inputTranslation.description",
+    pageKey: "options.shortcuts.title",
+  },
+  {
     sectionId: "translation-hub-shortcut",
     route: "/shortcuts",
     titleKey: "options.shortcuts.translationHub.title",

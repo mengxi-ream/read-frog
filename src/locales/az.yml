@@ -610,6 +610,11 @@ options:
       title: Kursorla tərcümə
       description: Yalnız bir abzası tərcümə etmək üçün kursoru üzərinə gətirin və ya basıb saxlayın.
       customDescription: Abzası tərcümə etmək üçün kursor onun üzərində olarkən bu düymələri basın.
+    inputTranslation:
+      title: Daxil edilən mətnin tərcüməsi
+      description: Mətn sahəsinə yazdığınızı tərcümə edin.
+      tripleSpace: Üç boşluq
+      customDescription: Yazdığınızı tərcümə etmək üçün mətn sahəsində bu düymələri basın.
     translationHub:
       title: Tərcümə mərkəzi
       description: Tərcümə mərkəzini yeni vərəqdə açın.
@@ -641,6 +646,9 @@ options:
         title: İşə salma həddi
         description: Düyməyə ardıcıl basmalar arasında icazə verilən ən uzun fasilə (millisaniyə ilə). Tərcümə başlamırsa, dəyəri artırın; hələ yazarkən başlayırsa, azaldın.
         error: $1 ilə $2 arasında dəyər daxil edin
+      shortcut:
+        title: Qısayol
+        description: Yazdığınızı tərcümə etmək üçün istənilən mətn sahəsində qısayolunuzu basın.
     languages:
       title: Tərcümə dilləri
       pair:

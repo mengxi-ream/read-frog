@@ -610,6 +610,11 @@ options:
       title: Hover translation
       description: Hover or long-press a paragraph to translate just that one.
       customDescription: Press these keys while hovering over a paragraph to translate it.
+    inputTranslation:
+      title: Input translation
+      description: Translate what you typed in an input box.
+      tripleSpace: Three spaces
+      customDescription: Press these keys in an input box to translate what you typed there.
     translationHub:
       title: Translation Hub
       description: Open the Translation Hub in a new tab.
@@ -641,6 +646,9 @@ options:
         title: Trigger threshold
         description: How long the presses may be apart, in milliseconds. Raise it if the trigger keeps missing, lower it if it fires while you are still typing.
         error: Enter a value between $1 and $2
+      shortcut:
+        title: Shortcut
+        description: Press your shortcut in any input box to translate what you typed there.
     languages:
       title: Translation languages
       pair:

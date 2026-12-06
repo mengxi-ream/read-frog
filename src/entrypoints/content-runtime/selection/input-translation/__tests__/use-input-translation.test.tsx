@@ -34,6 +34,8 @@ const {
     toLang: "eng",
     enableCycle: false,
     providerId: "test",
+    hotkey: "tripleSpace",
+    shortcut: "Alt+Shift+K",
     timeThreshold: 300,
   },
   inputAtom: {},
@@ -89,6 +91,21 @@ function space(element: HTMLElement) {
   fireEvent.keyUp(element, { key: " ", bubbles: true, composed: true })
 }
 
+/** Alt+Shift+K, the way a keyboard sends it; false when something kept it from the page. */
+function pressShortcut(element: HTMLElement, init: KeyboardEventInit = {}) {
+  const notPrevented = fireEvent.keyDown(element, {
+    key: "K",
+    code: "KeyK",
+    altKey: true,
+    shiftKey: true,
+    bubbles: true,
+    composed: true,
+    ...init,
+  })
+  fireEvent.keyUp(element, { key: "K", code: "KeyK", bubbles: true, composed: true })
+  return notPrevented
+}
+
 /** A rich editor holding one <p> per line, an empty line held open by a <br>, as in ChatGPT. */
 function reply(text: string) {
   const element = document.createElement("div")
@@ -136,6 +153,23 @@ describe("input translation across editors", () => {
       space(element)
     })
     expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+  })
+
+  it("leaves the spaces typed in a password field alone", async () => {
+    const element = document.createElement("input")
+    element.type = "password"
+    element.value = "secret"
+    document.body.append(element)
+    element.focus()
+    renderHook(useInputTranslation)
+    const presses: boolean[] = []
+    await act(async () => {
+      for (let i = 0; i < 3; i++) {
+        presses.push(fireEvent.keyDown(element, { key: " ", bubbles: true }))
+      }
+    })
+    expect(presses).toEqual([true, true, true])
+    expect(translate).not.toHaveBeenCalled()
   })
 
   it("reports the resolved target after cycling the input direction", async () => {
@@ -239,6 +273,107 @@ describe("input translation across editors", () => {
     await act(async () => pending.resolve("First reply"))
     expect(post).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(second)
+  })
+})
+
+describe("input translation on a custom shortcut", () => {
+  beforeEach(() => {
+    translate.mockReset().mockResolvedValue("Hello")
+    config.hotkey = "custom"
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: vi.fn<() => boolean>(() => true),
+    })
+    Object.defineProperty(HTMLElement.prototype, "animate", {
+      configurable: true,
+      value: vi.fn<() => void>(),
+    })
+  })
+
+  afterEach(() => {
+    config.hotkey = "tripleSpace"
+    config.shortcut = "Alt+Shift+K"
+    cleanup()
+    document.body.replaceChildren()
+    vi.restoreAllMocks()
+  })
+
+  it("translates on the shortcut, and keeps the key from the page and the field", async () => {
+    const element = textarea(1)
+    const pageListener = vi.fn<() => void>()
+    document.addEventListener("keydown", pageListener, true)
+    renderHook(useInputTranslation)
+
+    let notPrevented = true
+    await act(async () => {
+      notPrevented = pressShortcut(element)
+    })
+
+    expect(notPrevented).toBe(false)
+    expect(pageListener).not.toHaveBeenCalled()
+    expect(translate).toHaveBeenCalledWith("你好", "cmn", "eng", expect.any(Function))
+    document.removeEventListener("keydown", pageListener, true)
+  })
+
+  it("no longer listens for three spaces", async () => {
+    const element = textarea()
+    renderHook(useInputTranslation)
+    await act(async () => {
+      space(element)
+      space(element)
+      space(element)
+    })
+    expect(translate).not.toHaveBeenCalled()
+  })
+
+  it("translates once while the shortcut is held", async () => {
+    const element = textarea()
+    renderHook(useInputTranslation)
+    await act(async () => {
+      pressShortcut(element)
+    })
+    let notPrevented = true
+    await act(async () => {
+      notPrevented = pressShortcut(element, { repeat: true })
+    })
+    expect(notPrevented).toBe(false)
+    expect(translate).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves the keys to the page outside a text field and in a password field", async () => {
+    const password = document.createElement("input")
+    password.type = "password"
+    password.value = "secret"
+    document.body.append(password)
+    renderHook(useInputTranslation)
+
+    let inPassword = false
+    let outside = false
+    await act(async () => {
+      password.focus()
+      inPassword = pressShortcut(password)
+      password.blur()
+      outside = pressShortcut(document.body)
+    })
+
+    expect(inPassword).toBe(true)
+    expect(outside).toBe(true)
+    expect(translate).not.toHaveBeenCalled()
+  })
+
+  it("does nothing while no shortcut is recorded", async () => {
+    config.shortcut = ""
+    const element = textarea()
+    renderHook(useInputTranslation)
+    let notPrevented = false
+    await act(async () => {
+      notPrevented = pressShortcut(element)
+      space(element)
+      space(element)
+      space(element)
+    })
+    expect(notPrevented).toBe(true)
+    expect(translate).not.toHaveBeenCalled()
   })
 })
 

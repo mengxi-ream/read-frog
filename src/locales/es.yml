@@ -610,6 +610,11 @@ options:
       title: Traducción al pasar el cursor
       description: Pasa el cursor o mantén pulsado un párrafo para traducir solo ese.
       customDescription: Pulsa estas teclas con el cursor sobre un párrafo para traducirlo.
+    inputTranslation:
+      title: Traducción de entrada
+      description: Traduce lo que has escrito en un campo de entrada.
+      tripleSpace: Tres espacios
+      customDescription: Pulsa estas teclas en un campo de entrada para traducir lo que has escrito.
     translationHub:
       title: Centro de traducción
       description: Abre el Centro de traducción en una pestaña nueva.
@@ -641,6 +646,9 @@ options:
         title: Umbral de activación
         description: Cuánto pueden separarse las pulsaciones, en milisegundos. Auméntalo si la traducción no llega a activarse; redúcelo si salta mientras escribes.
         error: Introduce un valor entre $1 y $2
+      shortcut:
+        title: Atajo
+        description: Pulsa tu atajo en cualquier campo de entrada para traducir lo que has escrito.
     languages:
       title: Idiomas de traducción
       pair:

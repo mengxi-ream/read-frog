@@ -610,6 +610,11 @@ options:
       title: 滑鼠停留翻譯
       description: 滑鼠停留或長按段落，只翻譯這一段。
       customDescription: 滑鼠停留在段落上時按下這組按鍵，即可翻譯這一段。
+    inputTranslation:
+      title: 輸入翻譯
+      description: 翻譯你在輸入框裡寫的內容。
+      tripleSpace: 連按 3 次空白鍵
+      customDescription: 在輸入欄位中按下這組按鍵，即可翻譯你輸入的內容。
     translationHub:
       title: 翻譯中心
       description: 在新分頁中開啟翻譯中心。
@@ -641,6 +646,9 @@ options:
         title: 觸發門檻值
         description: 相鄰兩次按鍵之間最多可間隔多少毫秒。經常觸發不了就調大，打字時誤觸發就調小。
         error: 請輸入 $1 到 $2 之間的數值
+      shortcut:
+        title: 快速鍵
+        description: 在任何輸入欄位中按下你設定的快速鍵，即可翻譯你輸入的內容。
     languages:
       title: 翻譯語言
       pair:
