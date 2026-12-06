@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react"
 import type { Theme } from "@/types/config/theme"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { PlanBadge } from "@/components/badges/plan-badge"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import {
   Select,
@@ -18,6 +19,7 @@ import {
   getBuiltInAiAlternativeNames,
   getBuiltInAiUnavailability,
   getProviderName,
+  getProviderPlanBadge,
   isProviderSelectorOptionDisabled,
   isSystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
@@ -102,7 +104,7 @@ function getUnavailableReason(
   )
 }
 
-/** One option's row in a provider menu: its icon and name, then why it cannot run or which plan it needs. */
+/** One option's row in a provider menu: its icon and name, then why it cannot run and its plan badge. */
 export function ProviderOptionContent({
   provider,
   providers,
@@ -114,7 +116,7 @@ export function ProviderOptionContent({
   theme: Theme
   tooltipLayer?: TooltipLayer
 }) {
-  const upgradeTo = isSystemProviderSelectorItem(provider) ? provider.upgradeTo : undefined
+  const planBadge = getProviderPlanBadge(provider)
   const unavailableReason = getUnavailableReason(provider, providers)
 
   return (
@@ -124,7 +126,7 @@ export function ProviderOptionContent({
         theme={theme}
         textClassName={cn(unavailableReason && "text-muted-foreground")}
       />
-      {(unavailableReason || upgradeTo) && (
+      {(unavailableReason || planBadge) && (
         <div className="flex shrink-0 items-center gap-1.5">
           {/* Still selectable: picking it is the user's call, and it fails with this reason when it runs. */}
           {unavailableReason && (
@@ -134,13 +136,16 @@ export function ProviderOptionContent({
               tooltipPositionerClassName={tooltipLayer?.positionerClassName}
             />
           )}
-          {upgradeTo && (
-            <UpgradePlanBadge
-              plan={upgradeTo}
-              tooltipContainer={tooltipLayer?.container}
-              tooltipPositionerClassName={tooltipLayer?.positionerClassName}
-            />
-          )}
+          {planBadge &&
+            (planBadge.upgrade ? (
+              <UpgradePlanBadge
+                plan={planBadge.plan}
+                tooltipContainer={tooltipLayer?.container}
+                tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+              />
+            ) : (
+              <PlanBadge plan={planBadge.plan} />
+            ))}
         </div>
       )}
     </div>

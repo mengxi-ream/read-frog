@@ -59,7 +59,11 @@ import { EntityListItem } from "../../../components/entity-list-item"
 import { EntityListRail } from "../../../components/entity-list-rail"
 import AddProviderDialog from "./add-provider-dialog"
 import { highlightedProviderFieldAtom, selectedProviderIdAtom } from "./atoms"
-import { BuiltInModelReasoningField, BuiltInModelUnavailableAlert } from "./built-in-model-fields"
+import {
+  BuiltInModelQuotaWarning,
+  BuiltInModelReasoningField,
+  BuiltInModelUnavailableAlert,
+} from "./built-in-model-fields"
 import { ProviderConfigForm } from "./provider-config-form"
 import { BuiltInProviderEditor, ProviderEditor } from "./provider-editor"
 import { addProvider } from "./utils"
@@ -516,13 +520,16 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
         <EntityEditor.Body className="gap-6">
           <div className="flex flex-col gap-4">
             <ProviderEditor.Identity />
-            <ProviderEditor.Attribution>
-              {i18n.t(
-                isAdvance
-                  ? "options.apiProviders.providers.attribution.builtInAiAdvance"
-                  : "options.apiProviders.providers.attribution.builtInAi",
-              )}
-            </ProviderEditor.Attribution>
+            <div className="flex flex-col gap-1">
+              <ProviderEditor.Attribution>
+                {i18n.t(
+                  isAdvance
+                    ? "options.apiProviders.providers.attribution.builtInAiAdvance"
+                    : "options.apiProviders.providers.attribution.builtInAi",
+                )}
+              </ProviderEditor.Attribution>
+              {isAdvance && <BuiltInModelQuotaWarning />}
+            </div>
             {unavailability && modelId !== null && (
               <BuiltInModelUnavailableAlert
                 name={getBuiltInAiProviderName(providerId, models)}
