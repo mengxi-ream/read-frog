@@ -43,7 +43,7 @@ export async function getRemoteConfigAndMetaWithUserEmail(token?: string): Promi
       )
       migratedConfig = migrated.config
       // The repaired copy is what a sync may write locally; the Drive file as
-      // it was goes into the backups first.
+      // it was goes into the backups first, once however often it is read.
       await backUpConfigBeforeRepairWrite(
         remoteData.value,
         remoteData.meta.schemaVersion,

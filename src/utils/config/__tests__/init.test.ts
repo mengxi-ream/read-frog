@@ -79,6 +79,7 @@ describe("initializeConfig", () => {
     getMetaMock.mockResolvedValueOnce({
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 123,
+      syncedPartsModifiedAt: 100,
     })
 
     const { initializeConfig } = await import("../init")
@@ -201,6 +202,7 @@ describe("initializeConfig", () => {
     expect(setMetaMock).toHaveBeenCalledWith("local:config", {
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 888,
+      syncedPartsModifiedAt: 888,
     })
   })
 
@@ -221,6 +223,7 @@ describe("initializeConfig", () => {
     expect(setMetaMock).toHaveBeenCalledWith("local:config", {
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 888,
+      syncedPartsModifiedAt: 888,
     })
     // Storage fires no change for a value written as it was: expected, it
     // would swallow the user's next write of that value.
@@ -256,6 +259,24 @@ describe("initializeConfig", () => {
       "default-improve-writing",
     ])
     expect(stored.selectionToolbar.unpinned).toEqual(["speak"])
+  })
+
+  // Cloud sync dates a change it did not note to it: for a config from before
+  // it, the last write is the latest the user can have made one.
+  it("takes when the user last changed what cloud sync keeps from the last write, once", async () => {
+    const config = buildStableConfig()
+    getItemMock.mockResolvedValueOnce(config)
+    getMetaMock.mockResolvedValueOnce({ schemaVersion: CONFIG_SCHEMA_VERSION, lastModifiedAt: 555 })
+
+    const { initializeConfig } = await import("../init")
+    await initializeConfig()
+
+    expect(setItemMock).not.toHaveBeenCalled()
+    expect(setMetaMock).toHaveBeenCalledWith("local:config", {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 555,
+      syncedPartsModifiedAt: 555,
+    })
   })
 
   it("only updates meta when config is unchanged but lastModifiedAt is missing", async () => {

@@ -97,11 +97,17 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
       await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, value)
     }
     const isMetaBehind =
-      configMeta?.schemaVersion !== currentVersion || configMeta?.lastModifiedAt === undefined
+      configMeta?.schemaVersion !== currentVersion ||
+      configMeta?.lastModifiedAt === undefined ||
+      configMeta?.syncedPartsModifiedAt === undefined
     if (writesConfig || isMetaBehind) {
+      const lastModifiedAt = configMeta?.lastModifiedAt ?? Date.now()
       await storage.setMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`, {
         schemaVersion: currentVersion,
-        lastModifiedAt: configMeta?.lastModifiedAt ?? Date.now(),
+        lastModifiedAt,
+        // For a config from before it, the last write is the latest the user
+        // can have changed what cloud sync keeps in step.
+        syncedPartsModifiedAt: configMeta?.syncedPartsModifiedAt ?? lastModifiedAt,
       })
     }
   }
@@ -114,8 +120,8 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
   config = parsedConfig
   if (repairs.length > 0) {
     try {
-      // The stored value as found, before any migration, so restoring it
-      // brings back exactly what was there.
+      // The stored value as found, before any migration: the backups keep
+      // exactly what was there.
       await backUpConfigBeforeRepairWrite(
         storedConfig,
         storedSchemaVersion,

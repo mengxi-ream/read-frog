@@ -5,6 +5,7 @@ import { atom } from "jotai"
 import { selectAtom } from "jotai/utils"
 import { z } from "zod"
 import { configSchema } from "@/types/config/config"
+import { changesCloudSyncedParts } from "../config-sync/synced-parts"
 import { parseConfig } from "../config/repair"
 import { backUpStoredConfigBeforeRepairWrite } from "../config/storage"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "../constants/config"
@@ -67,7 +68,12 @@ export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate)
       await backUpStoredConfigBeforeRepairWrite(read.raw, read.repairs, "writeConfigAtom")
       const next = applyUpdate(stored, update)
       await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema)
-      await storageAdapter.setMeta(CONFIG_STORAGE_KEY, { lastModifiedAt: Date.now() })
+      const writtenAt = Date.now()
+      await storageAdapter.setMeta(CONFIG_STORAGE_KEY, {
+        lastModifiedAt: writtenAt,
+        // What cloud sync dates a change it did not note to (`ConfigMetaFields`).
+        ...(changesCloudSyncedParts(stored, next) && { syncedPartsModifiedAt: writtenAt }),
+      })
       if (version === writeVersion && !dequal(get(configAtom), next)) set(configAtom, next)
     } catch (error) {
       if (version === writeVersion && stored) set(configAtom, stored)

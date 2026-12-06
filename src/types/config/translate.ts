@@ -206,8 +206,8 @@ export const translateConfigSchema = z.object({
     shortcut: shortcutSchema.default(DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY),
     // Keep the migration as the durable upgrade path, but also accept pre-v090
     // config in UI contexts that can load before the background migration runs.
-    // Otherwise storageAdapter falls back to the full DEFAULT_CONFIG and a UI
-    // write can persist that fallback over the user's settings.
+    // Otherwise such a config reads as one that needs a repair (`parseConfig`),
+    // which its next write keeps in the backups.
     forceRetranslation: z.boolean().default(false),
   }),
   page: z.object({

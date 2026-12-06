@@ -61,6 +61,8 @@ function rig(options: RigOptions = {}) {
     session.signedIn ? accountOf("alice") : null,
   )
   const readPlan = vi.fn<() => Promise<ConfigSyncPlan | null>>(async () => options.plan ?? "pro")
+  // Each list of locked records the background kept for the pages.
+  const locked: string[][] = []
   const make = () =>
     new ConfigSyncService({
       engine: device.engine,
@@ -74,10 +76,12 @@ function rig(options: RigOptions = {}) {
       fetchAccount,
       readPlan,
       alarms,
-      writeLocked: async () => {},
+      writeLocked: async (keys) => {
+        locked.push([...keys])
+      },
     })
   const server = cloud.server("alice")
-  return { device, alarms, session, fetchAccount, readPlan, server, service: make(), make }
+  return { device, alarms, session, fetchAccount, readPlan, server, locked, service: make(), make }
 }
 
 async function wait(ms: number) {
@@ -128,6 +132,31 @@ describe("pushing changes", () => {
     await restarted.onAlarm(CONFIG_SYNC_DUE_ALARM)
     await restarted.idle()
     expect(setup.server.pushCount).toBe(1)
+  })
+})
+
+describe("the locked records", () => {
+  it("are locked only while sync is on, Beta and the switch", async () => {
+    const setup = rig()
+    await setup.device.engine.update((state) => {
+      state.unlandable["ai_action/x"] = true
+    })
+    await setup.service.start()
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    await userEdit(setup, (config) => {
+      config.betaExperience.enabled = false
+    })
+    expect(setup.locked.at(-1)).toEqual([])
+    await userEdit(setup, (config) => {
+      config.betaExperience.enabled = true
+    })
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    await setup.service.setEnabled(false)
+    expect(setup.locked.at(-1)).toEqual([])
+    await setup.service.setEnabled(true)
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
   })
 })
 

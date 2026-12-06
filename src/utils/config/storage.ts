@@ -3,7 +3,7 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta, ConfigValueAndMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
-import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
+import { addBackup, isInBackups } from "@/utils/backup/storage"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION, CONFIG_STORAGE_KEY } from "../constants/config"
@@ -22,6 +22,8 @@ export interface StoredConfig {
   schemaVersion: number
   /** When it was last written, if known. */
   lastModifiedAt: number | undefined
+  /** When the user last changed a part cloud sync keeps in step, if known (`ConfigMetaFields`). */
+  syncedPartsModifiedAt: number | undefined
 }
 
 /**
@@ -48,6 +50,7 @@ export async function readStoredConfig(): Promise<StoredConfig | null> {
     raw,
     schemaVersion: meta?.schemaVersion ?? CONFIG_SCHEMA_VERSION,
     lastModifiedAt: meta?.lastModifiedAt,
+    syncedPartsModifiedAt: meta?.syncedPartsModifiedAt,
   }
 }
 
@@ -70,10 +73,14 @@ export async function backUpConfigBeforeRepairWrite(
     source,
     repairs: describeConfigRepairs(repairs),
   })
-  // Kept as found, which may not be a valid config of any version: restoring
-  // it repairs it the same way again.
+  // Kept as found, which may not be a valid config of any version. Restoring
+  // it repairs a broken part the same way again; a value that is not a config,
+  // or lacks a whole part of one, is refused (`partsMissing`), and the copy is
+  // there to be read.
   const original = raw as Config
-  if (await isSameAsLatestBackup(original, schemaVersion)) {
+  // Kept once: a value read again and again (a Google Drive file, at every
+  // sync) does not push the other backups out.
+  if (await isInBackups(original, schemaVersion)) {
     return
   }
   await addBackup(original, EXTENSION_VERSION, schemaVersion)

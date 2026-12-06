@@ -23,9 +23,11 @@ import {
   removesRecords,
   resetDataset,
   resetForReinstall,
+  sameRecords,
   splitIntoPushes,
   switchAccount,
   trackConfigChange,
+  writesOverLanding,
 } from "./changes"
 import { CONFIG_SYNC_APP, CONFIG_SYNC_MAX_PUSH_ROUNDS } from "./constants"
 import { ConfigChangedDuringSyncError, ConfigSyncRequestError } from "./errors"
@@ -41,6 +43,12 @@ export interface LocalConfig {
   config: Config
   /** When the config was last written (its meta's `lastModifiedAt`). */
   lastModifiedAt: number
+  /**
+   * When the user last changed, from a page, a part sync keeps in step (the
+   * meta's `syncedPartsModifiedAt`): what a change nothing noted is dated to.
+   * Unlike `lastModifiedAt`, turning Beta on does not move it.
+   */
+  changedAt: number
 }
 
 /** Where the engine keeps things. The background's is browser storage; the tests' is memory. */
@@ -88,6 +96,27 @@ export type ConfigSyncRunResult =
 const MAX_LANDING_ATTEMPTS = 3
 
 /**
+ * How long after a landing a page's write may still be one it made on the
+ * config from before it (see `catchWriteOverLanding`): a page writes within
+ * moments of its read.
+ */
+const WRITE_OVER_LANDING_MS = 2_000
+
+/** One sync, and the recovery resets there had been when it began. */
+interface SyncRun {
+  account: ConfigSyncAccount
+  resets: number
+}
+
+/** A recovery reset came while a sync ran: the state it would change is a new one. */
+class ResetDuringSyncError extends Error {
+  constructor() {
+    super("The recovery reset came while a sync ran")
+    this.name = "ResetDuringSyncError"
+  }
+}
+
+/**
  * Syncs this device's settings with the cloud. Everything it keeps goes
  * through one queue, one step at a time, and no step waits on the network:
  * a change the user makes while a sync waits for the cloud is noted between
@@ -102,6 +131,12 @@ const MAX_LANDING_ATTEMPTS = 3
 export class ConfigSyncEngine {
   private queue: Promise<unknown> = Promise.resolve()
   private readonly context: SyncFormatContext
+  /** Recovery resets so far: a sync that began before one lands none of its answers. */
+  private resets = 0
+  /** The last landing written, while a page may still write over it (`catchWriteOverLanding`). */
+  private lastLanding: { before: Config; after: Config; at: number } | null = null
+  /** A page's write over a landing, noted already, until the tracker brings it (`track`). */
+  private writeOverLanding: { replaced: Config; written: Config } | null = null
 
   constructor(private readonly deps: ConfigSyncEngineDeps) {
     this.context = deps.context ?? DEFAULT_FORMAT_CONTEXT
@@ -127,6 +162,14 @@ export class ConfigSyncEngine {
   /** Changes the state, after every step queued before. */
   update<T>(change: (state: ConfigSyncState) => T): Promise<T> {
     return this.step(change)
+  }
+
+  /** A step of `run`, which a recovery reset since it began stops before it changes anything. */
+  private runStep<T>(run: SyncRun, step: (state: ConfigSyncState) => Promise<T> | T): Promise<T> {
+    return this.step((state) => {
+      if (run.resets !== this.resets) throw new ResetDuringSyncError()
+      return step(state)
+    })
   }
 
   private landingContext(
@@ -174,6 +217,7 @@ export class ConfigSyncEngine {
       ) {
         await this.deps.storage.writeConfig(next)
         state.landing = false
+        this.lastLanding = { before: current.config, after: next, at: this.deps.now() }
         return
       }
       // Left marked as landing: the next sync lands the base again.
@@ -219,6 +263,30 @@ export class ConfigSyncEngine {
   }
 
   /**
+   * A page that read the config before a landing, and wrote its change just
+   * after it, wrote back with the change what the landing had replaced. Only
+   * the change is the user's: it is noted against what the page read, and the
+   * base lands again over the write. Taken for the user's, the values from
+   * before the landing would go up, and undo the change from elsewhere on
+   * every device. `replaced`, when known, is what the write replaced.
+   */
+  private catchWriteOverLanding(
+    state: ConfigSyncState,
+    written: Config,
+    replaced?: Config,
+  ): boolean {
+    const landed = this.lastLanding
+    if (!landed || this.deps.now() - landed.at > WRITE_OVER_LANDING_MS) return false
+    if (replaced && !sameRecords(replaced, landed.after, this.context)) return false
+    if (!writesOverLanding(written, landed.before, landed.after, this.context)) return false
+    this.lastLanding = null
+    this.writeOverLanding = { replaced: landed.after, written }
+    trackConfigChange(state, landed.before, written, this.deps.now(), this.context)
+    state.landing = true
+    return true
+  }
+
+  /**
    * The config, with the state made ready to change it: a landing cut short
    * is finished first, and changes not noted yet (the change tracker runs an
    * event behind the config) are counted against the base they were made on.
@@ -228,6 +296,7 @@ export class ConfigSyncEngine {
     account: ConfigSyncAccount | null,
   ): Promise<LocalConfig> {
     let local = await this.deps.storage.readConfig()
+    this.catchWriteOverLanding(state, local.config)
     if (state.landing) {
       await this.reland(state, local, account)
       // Still landing, with no account to land with: nothing is counted until
@@ -235,7 +304,7 @@ export class ConfigSyncEngine {
       if (state.landing) return local
       local = await this.deps.storage.readConfig()
     }
-    const toLand = reconcile(state, local.config, local.lastModifiedAt, this.context)
+    const toLand = reconcile(state, local.config, local.changedAt, this.context)
     if (toLand.length > 0) {
       await this.land(state, local, (config) =>
         landRecords(state, config, toLand, this.landingContext(state, account), this.context),
@@ -245,11 +314,28 @@ export class ConfigSyncEngine {
     return local
   }
 
-  /** Notes a write of the config the user made: not a migration, not the sync's own landing. */
+  /**
+   * Notes a write of the config the user made: not a migration, not the sync's
+   * own landing. One made over a landing (`catchWriteOverLanding`) is noted on
+   * what it was made on, and says there is something to sync: the landing.
+   */
   track(previous: Config, next: Config): Promise<boolean> {
-    return this.step((state) =>
-      trackConfigChange(state, previous, next, this.deps.now(), this.context),
-    )
+    return this.step((state) => {
+      const caught = this.writeOverLanding
+      if (
+        caught &&
+        sameRecords(previous, caught.replaced, this.context) &&
+        sameRecords(next, caught.written, this.context)
+      ) {
+        this.writeOverLanding = null
+        return true
+      }
+      if (this.catchWriteOverLanding(state, next, previous)) {
+        this.writeOverLanding = null
+        return true
+      }
+      return trackConfigChange(state, previous, next, this.deps.now(), this.context)
+    })
   }
 
   /** Counts the changes made while nothing was noting them (Beta just turned on, say). */
@@ -269,12 +355,15 @@ export class ConfigSyncEngine {
 
   /** One sync: push what changed here, pull what changed elsewhere, land it. */
   async sync(account: ConfigSyncAccount): Promise<ConfigSyncRunResult> {
+    const run: SyncRun = { account, resets: this.resets }
     try {
-      await this.connect(account)
-      await this.exchange(account)
-      await this.step((state) => recordSuccess(state, this.deps.now()))
+      await this.connect(run)
+      await this.exchange(run)
+      await this.runStep(run, (state) => recordSuccess(state, this.deps.now()))
       return { status: "synced" }
     } catch (error) {
+      // A recovery reset came meanwhile: nothing of this sync goes in the new state.
+      if (run.resets !== this.resets) return { status: "failed", kind: "failed" }
       const failure =
         error instanceof ConfigSyncRequestError
           ? error
@@ -292,8 +381,9 @@ export class ConfigSyncEngine {
    * with another account takes this account's settings instead, keeping the
    * config it had in the backups.
    */
-  private connect(account: ConfigSyncAccount): Promise<void> {
-    return this.step(async (state) => {
+  private connect(run: SyncRun): Promise<void> {
+    const { account } = run
+    return this.runStep(run, async (state) => {
       let local = await this.deps.storage.readConfig()
       if (state.landing) {
         await this.reland(state, local, account)
@@ -347,10 +437,10 @@ export class ConfigSyncEngine {
    * cloud's answers leave something to push. A quiet sync is one or two
    * requests; the cap only stops a sync that keeps finding work.
    */
-  private async exchange(account: ConfigSyncAccount): Promise<void> {
+  private async exchange(run: SyncRun): Promise<void> {
     let pullNeeded = true
     for (let round = 0; round < CONFIG_SYNC_MAX_PUSH_ROUNDS; round++) {
-      const pushed = await this.pushAll(account)
+      const pushed = await this.pushAll(run)
       if (pushed.reset) {
         pullNeeded = true
         continue
@@ -358,9 +448,9 @@ export class ConfigSyncEngine {
       if (pushed.sent) pullNeeded = pushed.needsPull
       if (pushed.again) continue
       if (!pullNeeded) return
-      const outcome = await this.pull(account)
+      const outcome = await this.pull(run)
       pullNeeded = outcome === "reset"
-      if (!pullNeeded && !(await this.hasChangesToPush(account))) return
+      if (!pullNeeded && !(await this.hasChangesToPush(run))) return
     }
   }
 
@@ -369,28 +459,28 @@ export class ConfigSyncEngine {
    * finds is kept: a record the cloud's values unparked and that is still too
    * large is parked again now, not at the next sync.
    */
-  private hasChangesToPush(account: ConfigSyncAccount): Promise<boolean> {
-    return this.step(async (state) => {
-      const local = await this.readForChange(state, account)
+  private hasChangesToPush(run: SyncRun): Promise<boolean> {
+    return this.runStep(run, async (state) => {
+      const local = await this.readForChange(state, run.account)
       return preparePushChanges(state, local.config, this.deps.now(), this.context).length > 0
     })
   }
 
   /** Pushes every change there is, in as many pushes as the limits need. */
-  private async pushAll(account: ConfigSyncAccount): Promise<{
+  private async pushAll(run: SyncRun): Promise<{
     sent: boolean
     needsPull: boolean
     again: boolean
     reset: boolean
   }> {
-    const pushes = await this.step(async (state) => {
-      const local = await this.readForChange(state, account)
+    const pushes = await this.runStep(run, async (state) => {
+      const local = await this.readForChange(state, run.account)
       return splitIntoPushes(preparePushChanges(state, local.config, this.deps.now(), this.context))
     })
     let needsPull = false
     let again = false
     for (const changes of pushes) {
-      const shape = await this.step((state) => this.requestShape(state))
+      const shape = await this.runStep(run, (state) => this.requestShape(state))
       let response: ConfigSyncPushOutput
       try {
         response = await this.deps.transport.push({
@@ -401,27 +491,24 @@ export class ConfigSyncEngine {
         if (error instanceof ConfigSyncRequestError && error.kind === "dataset_changed") {
           // The cloud's data was reset: every base goes, nothing is deleted,
           // and the records go again as ones the cloud does not have.
-          await this.step(async (state) => {
-            const local = await this.readForChange(state, account)
+          await this.runStep(run, async (state) => {
+            const local = await this.readForChange(state, run.account)
             resetDataset(state, local.config, this.context)
           })
           return { sent: true, needsPull: true, again: false, reset: true }
         }
         throw error
       }
-      const outcome = await this.applyPush(account, changes, response)
+      const outcome = await this.applyPush(run, changes, response)
       needsPull ||= outcome.needsPull
       again ||= outcome.again
     }
     return { sent: pushes.length > 0, needsPull, again, reset: false }
   }
 
-  private applyPush(
-    account: ConfigSyncAccount,
-    changes: PreparedChange[],
-    response: ConfigSyncPushOutput,
-  ) {
-    return this.step(async (state) => {
+  private applyPush(run: SyncRun, changes: PreparedChange[], response: ConfigSyncPushOutput) {
+    const { account } = run
+    return this.runStep(run, async (state) => {
       const local = await this.readForChange(state, account)
       const outcome = applyPushResponse(
         state,
@@ -444,13 +531,14 @@ export class ConfigSyncEngine {
     })
   }
 
-  private async pull(account: ConfigSyncAccount): Promise<PullOutcome> {
-    const input = await this.step((state) => ({
+  private async pull(run: SyncRun): Promise<PullOutcome> {
+    const { account } = run
+    const input = await this.runStep(run, (state) => ({
       ...this.requestShape(state),
       ...(state.knownRev !== null && { knownRev: state.knownRev }),
     }))
     const response = await this.deps.transport.pull(input)
-    return this.step(async (state) => {
+    return this.runStep(run, async (state) => {
       const local = await this.readForChange(state, account)
       const outcome = applyPull(state, local.config, response, this.context)
       if (outcome === "changed") {
@@ -471,10 +559,15 @@ export class ConfigSyncEngine {
   /**
    * The recovery reset: the config goes back to `defaults` on this device only,
    * and sync starts over as on a fresh install. Nothing is pushed for it, no
-   * delete least of all. The config is kept in the backups first.
+   * delete least of all. The config is kept in the backups first. A sync that
+   * runs meanwhile stops at its next step (`runStep`), so nothing the cloud
+   * answers it lands in the new state.
    */
   resetForReinstall(defaults: Config): Promise<void> {
     return this.step(async (state) => {
+      this.resets++
+      this.lastLanding = null
+      this.writeOverLanding = null
       const { config } = await this.deps.storage.readConfig()
       await this.deps.storage.backupConfig(config)
       await this.deps.storage.keepRepairedConfig()

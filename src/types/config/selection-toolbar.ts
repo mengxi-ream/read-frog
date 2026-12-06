@@ -7,10 +7,11 @@ import { storedProviderIdSchema } from "./provider-id"
 import { shortcutSchema } from "./shortcut"
 
 // Upper bound (UTF-16 code units) of a custom action's HTML layout. NEVER lower
-// it: an older build that reads a config holding a longer layout fails schema
-// validation, falls back to DEFAULT_CONFIG and overwrites the synced remote
-// copy. Raising it is fine only together with a CONFIG_SCHEMA_VERSION bump, so
-// older builds refuse the newer config instead of choking on it.
+// it: an older build that reads a config holding a longer layout drops that
+// layout as it repairs the config (`parseConfig`), and its next write saves the
+// action without it. Raising it is fine only together with a
+// CONFIG_SCHEMA_VERSION bump, so older builds refuse the newer config instead of
+// choking on it.
 export const MAX_CUSTOM_ACTION_LAYOUT_LENGTH = 32768
 
 // Upper bound (UTF-16 code units) of each text in a custom action's sample

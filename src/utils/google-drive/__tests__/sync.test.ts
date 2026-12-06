@@ -6,7 +6,7 @@ import type {
   LastSyncedConfigValueAndMeta,
 } from "@/types/config/meta"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { isConfigSyncActive } from "@/utils/config-sync/drive"
+import { cloudSyncOwnsSyncedParts } from "@/utils/config-sync/drive"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
@@ -32,10 +32,10 @@ vi.mock("../storage", () => ({
   setRemoteConfigAndMeta: vi.fn<(...args: any[]) => any>(),
 }))
 
-// Cloud sync is off unless a test turns it on; what it keeps local stays real.
+// Cloud sync owns nothing unless a test says so; the rest of the module stays real.
 vi.mock("@/utils/config-sync/drive", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/config-sync/drive")>()),
-  isConfigSyncActive: vi.fn<(...args: any[]) => Promise<boolean>>(async () => false),
+  cloudSyncOwnsSyncedParts: vi.fn<(...args: any[]) => Promise<boolean>>(async () => false),
 }))
 
 // `GoogleAccountChangedError` stays real — the tests assert on the class.
@@ -536,11 +536,11 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
   // cloud. Drive still brings every other setting, and the API keys.
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(isConfigSyncActive).mockResolvedValue(true)
+    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(true)
   })
 
   afterEach(() => {
-    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
+    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(false)
   })
 
   const OPENAI_ID = DEFAULT_PROVIDER_CONFIG.openai.id
@@ -757,7 +757,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
   })
 
   it("is off, and Drive brings everything, while cloud sync is not on", async () => {
-    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
+    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(false)
     vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
       value: local,
       meta: { schemaVersion: 1, lastModifiedAt: 1000 },

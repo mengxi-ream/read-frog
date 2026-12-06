@@ -17,9 +17,10 @@ import { MAX_CUSTOM_CSS_LENGTH } from "./translate"
  *
  * This schema is deliberately lenient (structure only): an invalid selector or
  * URL pattern is dropped with a warning at resolve time instead of failing the
- * schema, because a failed config parse falls back to DEFAULT_CONFIG and would
- * destroy the user's entire config (see `getLocalConfig`). Strict validation
- * (size caps, duplicate ids) happens in the options-page editor before save.
+ * schema, because an element of a list that fails it is dropped whole when the
+ * config is read (`parseConfig`): one bad selector would cost the whole rule.
+ * Strict validation (size caps, duplicate ids) happens in the options-page
+ * editor before save.
  */
 export const siteRuleSchema = z.object({
   id: z.string().min(1),

@@ -345,6 +345,162 @@ describe("devices that never synced", () => {
   })
 })
 
+describe("changes made while Beta was off", () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  function rename(name: string) {
+    return (config: Config) => {
+      findProvider(config, "openai-default")!.name = name
+    }
+  }
+
+  function providerName(device: Device) {
+    return findProvider(device.config, "openai-default")!.name
+  }
+
+  it("lets a later change from elsewhere win over one a device that never synced made long before", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    b.writeUnnoted(rename("Old"), { touch: true })
+    clock.advance(358 * DAY)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(7 * DAY)
+
+    await b.turnBetaOn()
+    await b.sync()
+    await settle(a, b)
+
+    expect(a.server().record("provider", "openai-default")!.data.name).toBe("Work")
+    expect(providerName(a)).toBe("Work")
+    expect(providerName(b)).toBe("Work")
+    expect(findProvider(b.backups[0]!, "openai-default")!.name).toBe("Old")
+  })
+
+  it("lets a later change from elsewhere win over one made here while Beta was off", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    b.writeUnnoted(rename("Made with Beta off"), { touch: true })
+    clock.advance(DAY)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(DAY)
+
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Work")
+    expect(providerName(b)).toBe("Work")
+  })
+
+  it("still takes the change made here while Beta was off when it is the later one", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    await a.edit(rename("Work"))
+    await a.sync()
+    clock.advance(DAY)
+    b.writeUnnoted(rename("Made with Beta off"), { touch: true })
+    clock.advance(DAY)
+
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Made with Beta off")
+    expect(providerName(b)).toBe("Made with Beta off")
+  })
+})
+
+describe("a page's write over a landing", () => {
+  // A page read the config before a landing, and writes its own change on
+  // what it read just after: the landing's values from elsewhere go back.
+  function onTheConfigBefore(before: Config, change: (config: Config) => void) {
+    return () => {
+      const written = structuredClone(before)
+      change(written)
+      return written
+    }
+  }
+
+  function setPrompt(config: Config) {
+    findAction(config, "x")!.prompt = "Prompt from the page"
+  }
+
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  it("keeps a record made elsewhere that the landing brought, and the page's change", async () => {
+    const { a, b } = await twoDevices()
+    await withAction(a, "made-on-a", "From A")
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(actionIdsOf(b)).toEqual(["made-on-a", "x"])
+
+    await b.edit(onTheConfigBefore(before, setPrompt))
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(actionIdsOf(device)).toEqual(["made-on-a", "x"])
+      expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+    }
+    expect(a.server().record("ai_action", "made-on-a")!.deletedAt).toBeUndefined()
+  })
+
+  it("keeps a rename made elsewhere that the landing brought, and the page's change", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+
+    await b.edit(
+      onTheConfigBefore(before, (config) => {
+        config.providersConfig.push(compatibleProvider("gateway", "Gateway"))
+      }),
+    )
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+      expect(findProvider(device.config, "gateway")).toBeDefined()
+    }
+  })
+
+  it("keeps them when the write is read before the tracker hears of it", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    let landed: Config | undefined
+    let written: Config | undefined
+    b.afterNextLanding = () => {
+      landed = structuredClone(b.config)
+      b.writeUnnoted(onTheConfigBefore(before, setPrompt), { touch: true })
+      written = structuredClone(b.config)
+    }
+    await b.sync()
+    // The tracker hears of the page's write only now.
+    await b.engine.track(landed!, written!)
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
+      expect(findAction(device.config, "x")!.prompt).toBe("Prompt from the page")
+    }
+  })
+})
+
 describe("accounts", () => {
   it("switches to another account and back without mixing them, keeping the keys", async () => {
     const device = new Device("D", cloud, { userId: "alice" })
@@ -446,6 +602,34 @@ describe("resets", () => {
     expect(device.actions().map((action) => action.id)).toEqual(["x"])
     expect(findProvider(device.config, "gateway")).toBeDefined()
     expect(other.actions().map((action) => action.id)).toEqual(["x"])
+  })
+
+  it("lands nothing of a sync the recovery reset came in the middle of", async () => {
+    const device = new Device("D", cloud)
+    const other = new Device("Other", cloud)
+    await withAction(other, "x")
+    await settle(other, device)
+    await other.edit((config) => {
+      findAction(config, "x")!.name = "Renamed elsewhere"
+    })
+    await other.sync()
+
+    // The user resets this browser while its pull is on its way.
+    device.duringNextPull = () => device.engine.resetForReinstall(defaultConfig())
+    expect((await device.sync()).status).toBe("failed")
+
+    expect(device.actions()).toHaveLength(0)
+    expect(device.state).toMatchObject({
+      accountId: null,
+      datasetId: null,
+      knownRev: null,
+      base: {},
+      failures: 0,
+      lastError: null,
+    })
+    // It then connects as on a fresh install, and gets everything back.
+    await settle(device, other)
+    expect(device.actions().map((action) => action.name)).toEqual(["Renamed elsewhere"])
   })
 })
 

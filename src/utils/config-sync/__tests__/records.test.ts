@@ -134,8 +134,8 @@ describe("the sync format", () => {
     return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)!
   }
 
-  // `keepCloudSyncedParts` (drive.ts) and `locked.ts` name the kinds by hand:
-  // a new kind goes there too, and then in this list.
+  // `synced-parts.ts` and `locked.ts` name the kinds by hand: a new kind goes
+  // there too, and then in this list.
   it("has the kinds Drive sync and the locked records know of", () => {
     expect(RECORD_KINDS.map((recordKind) => recordKind.kind)).toEqual([
       "ai_action",

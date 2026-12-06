@@ -500,9 +500,10 @@ function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
 /**
  * The kinds of record this build syncs. The engine reads, compares, pushes and
  * lands every kind the same way. A new kind needs an entry here, and its
- * parts named in `keepCloudSyncedParts` (drive.ts), which keeps them out of a
- * Google Drive download, and in `locked.ts`, which tells the pages that run
- * or list them which records need a newer build.
+ * parts named in `synced-parts.ts`, which keeps them out of a Google Drive
+ * download and tells when the user last changed them, and in `locked.ts`,
+ * which tells the pages that run or list them which records need a newer
+ * build.
  */
 export const RECORD_KINDS: readonly RecordKind[] = [aiActionKind, builtInActionKind, providerKind]
 

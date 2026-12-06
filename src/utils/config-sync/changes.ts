@@ -71,9 +71,9 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
 /**
  * A record this build must leave alone: the cloud says it needs a newer
  * format, or what the cloud has of it does not fit this build's config. It
- * stays as it is here, cannot be edited, and nothing of it is pushed; an
- * action of it does not run from the selection toolbar. It is shown as
- * needing an update.
+ * stays as it is here, and nothing of it is pushed. While sync is on, the
+ * pages show it as needing an update, and do not edit or run it as
+ * `locked.ts` says.
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -319,8 +319,12 @@ export function trackConfigChange(
  * Brings the noted changes in line with the config as it is, before a push.
  * A field that differs from the cloud's (or, with no base, a fixed record's
  * field that differs from the default) and has no time was changed when
- * nothing was noting: it takes the config's last change, `lastModifiedAt`.
- * This is also how a device that never synced counts what its user changed.
+ * nothing was noting: it takes `changedAt`, when the user last changed a part
+ * sync keeps in step (`LocalConfig.changedAt`). Not the config's last change,
+ * which turning Beta on moves: the change would pass for one made then, and
+ * win over every later change from elsewhere. This is also how a device that
+ * never synced counts what its user changed, so that the first merge keeps
+ * the later of the two values of a field.
  * A field that has a time but is back to the cloud's value drops it. A record
  * the user made that the cloud does not have counts as changed in full.
  *
@@ -336,7 +340,7 @@ export function trackConfigChange(
 export function reconcile(
   state: ConfigSyncState,
   config: Config,
-  lastModifiedAt: number,
+  changedAt: number,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): RecordKey[] {
   const local = readLocal(context, config)
@@ -397,7 +401,7 @@ export function reconcile(
         if (migratedHere || newHere(field)) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
-          noteChange(state, key, field, lastModifiedAt)
+          noteChange(state, key, field, changedAt)
         }
       } else if (!differs && time !== undefined) {
         delete state.pending[key]!.fields[field]
@@ -681,6 +685,49 @@ export function dropDeletesUnderLanding(
     delete pending.deletedAt
     tidyPending(state, key)
   }
+}
+
+/** Whether two configs hold the same records, as sync reads them. */
+export function sameRecords(
+  a: Config,
+  b: Config,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): boolean {
+  return dequal(readLocal(context, a), readLocal(context, b))
+}
+
+/**
+ * Whether `written` is a write made on the config from before a landing
+ * (`before`, which the landing made `after`): every record the landing made
+ * or deleted is back as it was before it, and so is every field it changed.
+ * The write may change other fields besides.
+ */
+export function writesOverLanding(
+  written: Config,
+  before: Config,
+  after: Config,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): boolean {
+  const was = readLocal(context, before)
+  const landed = readLocal(context, after)
+  const now = readLocal(context, written)
+  let changed = false
+  for (const key of new Set([...was.keys(), ...landed.keys()])) {
+    const wasRecord = was.get(key)
+    const landedRecord = landed.get(key)
+    if (dequal(wasRecord, landedRecord)) continue
+    changed = true
+    const nowRecord = now.get(key)
+    if (!wasRecord || !landedRecord || !nowRecord) {
+      if (!dequal(nowRecord, wasRecord)) return false
+      continue
+    }
+    for (const field of new Set([...Object.keys(wasRecord), ...Object.keys(landedRecord)])) {
+      if (dequal(wasRecord[field], landedRecord[field])) continue
+      if (!dequal(nowRecord[field], wasRecord[field])) return false
+    }
+  }
+  return changed
 }
 
 /**

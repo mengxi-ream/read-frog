@@ -409,12 +409,6 @@ function recordIdOf(record: unknown): { recordId?: string } {
 }
 
 /**
- * The stored config as every reader gets it: parsed, with each part that fails
- * its check repaired (see above). Never throws, and never trades a config for
- * the defaults because of a part: only a value that is not a config at all
- * (not an object) reads as the defaults.
- */
-/**
  * What a value lacks of a config, by the repairs `parseConfig` made of it:
  * all of it (`""`) when it is not an object, or each top-level part the
  * schema needs that it does not have. A value that lacks any is not a config
@@ -433,6 +427,12 @@ export function partsMissing(raw: unknown, repairs: readonly ConfigRepair[]): st
     .map((repair) => repair.path)
 }
 
+/**
+ * The stored config as every reader gets it: parsed, with each part that fails
+ * its check repaired (see above). Never throws, and never trades a config for
+ * the defaults because of a part: only a value that is not a config at all
+ * (not an object) reads as the defaults.
+ */
 export function parseConfig(raw: unknown): ConfigParseResult {
   const strict = configSchema.safeParse(raw)
   if (strict.success) {

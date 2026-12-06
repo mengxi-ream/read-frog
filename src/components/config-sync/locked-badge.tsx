@@ -4,8 +4,8 @@ import { cn } from "@/utils/styles/utils"
 
 /**
  * "Available after update": a record a newer version made or changed on
- * another device. It cannot be edited here until an update, and an action of
- * it does not run from the selection toolbar.
+ * another device, while sync is on. It cannot be edited here until an update,
+ * and the action panel does not run an action of it (see `locked.ts`).
  */
 export function ConfigSyncLockedBadge({ className }: { className?: string }) {
   return (

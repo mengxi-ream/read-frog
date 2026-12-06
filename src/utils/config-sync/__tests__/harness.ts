@@ -91,6 +91,8 @@ export function findProvider(config: Config, id: string) {
 export class Device {
   config: Config
   lastModifiedAt: number
+  /** When the user last changed what sync keeps in step (`LocalConfig.changedAt`). */
+  changedAt: number
   storedState: unknown = null
   readonly backups: Config[] = []
   /** The account the browser is signed in to. */
@@ -106,6 +108,11 @@ export class Device {
    * landing holds.
    */
   duringNextLanding: (() => void) | null = null
+  /**
+   * Runs right after the next landing wrote the config, before anything else
+   * reads it: a page's write that lands then, before the tracker hears of it.
+   */
+  afterNextLanding: (() => void) | null = null
   engine: ConfigSyncEngine
   readonly clientVersion: string
   /** How far this browser's clock is from the cloud's: below 0, it runs behind. */
@@ -125,6 +132,7 @@ export class Device {
     this.clockOffset = options.clockOffset ?? 0
     this.config = configSchema.parse(structuredClone(options.config ?? defaultConfig()))
     this.lastModifiedAt = this.now()
+    this.changedAt = this.lastModifiedAt
     this.account = options.userId === null ? null : accountOf(options.userId ?? "alice")
     this.clientVersion = options.clientVersion ?? "1.70.0"
     this.engine = this.createEngine(options.context)
@@ -147,6 +155,7 @@ export class Device {
       readConfig: async () => ({
         config: structuredClone(this.config),
         lastModifiedAt: this.lastModifiedAt,
+        changedAt: this.changedAt,
       }),
       writeConfig: async (config) => {
         if (this.killAtNextLanding) {
@@ -155,6 +164,9 @@ export class Device {
         }
         this.config = configSchema.parse(structuredClone(config))
         this.lastModifiedAt = this.now()
+        const after = this.afterNextLanding
+        this.afterNextLanding = null
+        after?.()
       },
       keepRepairedConfig: async () => {},
       // As the browser's: a config the same as the newest backup is not kept again.
@@ -205,6 +217,7 @@ export class Device {
     this.config = configSchema.parse(result)
     this.cloud.clock.advance(1_000)
     this.lastModifiedAt = this.now()
+    this.changedAt = this.lastModifiedAt
     await this.engine.track(previous, structuredClone(this.config))
   }
 
@@ -215,7 +228,19 @@ export class Device {
     if (options.touch) {
       this.cloud.clock.advance(1_000)
       this.lastModifiedAt = this.now()
+      this.changedAt = this.lastModifiedAt
     }
+  }
+
+  /**
+   * The user turns Beta on: a write of a setting sync does not keep, which
+   * moves the config's last change and not `changedAt`. Then what nothing
+   * noted is counted, as the service does.
+   */
+  async turnBetaOn(): Promise<void> {
+    this.cloud.clock.advance(1_000)
+    this.lastModifiedAt = this.now()
+    await this.engine.reconcile()
   }
 
   async sync(): Promise<ConfigSyncRunResult> {

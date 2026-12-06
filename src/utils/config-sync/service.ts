@@ -149,12 +149,14 @@ export class ConfigSyncService {
     if (!betaAfter) {
       this.cancelPushTimer()
       await this.clearAlarms()
+      await this.publishLocked(null)
       return
     }
     if (!betaBefore) {
       // Counts what changed while nothing was noting it, then connects.
       await this.engine.reconcile()
       await this.ensureIntervalAlarm()
+      await this.publishLocked(await this.engine.readState())
       await this.request("enabled")
       return
     }
@@ -430,8 +432,15 @@ export class ConfigSyncService {
     ])
   }
 
-  private async publishLocked(state: ConfigSyncState) {
-    const keys = lockedKeys(state)
+  /**
+   * Keeps the locked records' keys where the pages read them (`locked.ts`):
+   * while sync is on, Beta and the switch, the ones the state has. With it off
+   * (`state` null, or switched off) the list is empty: nothing of a record goes
+   * up then, and what this browser has of it is this build's own, to run and
+   * edit like any other. It locks again once sync is back on.
+   */
+  private async publishLocked(state: ConfigSyncState | null) {
+    const keys = state?.enabled ? lockedKeys(state) : []
     if (this.lastLocked && dequal(this.lastLocked, keys)) return
     await this.deps.writeLocked(keys)
     this.lastLocked = keys
@@ -439,9 +448,11 @@ export class ConfigSyncService {
 
   /** The switch in the options page. Turning it on syncs at once. */
   async setEnabled(enabled: boolean): Promise<ConfigSyncRequestOutcome | null> {
-    await this.engine.update((state) => {
-      state.enabled = enabled
+    const state = await this.engine.update((draft) => {
+      draft.enabled = enabled
+      return structuredClone(draft)
     })
+    await this.publishLocked(state)
     if (!enabled) {
       await this.cancelPush()
       await this.deps.alarms.clear(CONFIG_SYNC_RETRY_ALARM)

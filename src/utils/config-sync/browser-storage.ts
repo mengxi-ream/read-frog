@@ -66,7 +66,12 @@ export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
     readConfig: async () => {
       const stored = await readStoredConfig()
       if (!stored) throw new Error("No config is stored")
-      return { config: stored.config, lastModifiedAt: stored.lastModifiedAt ?? 0 }
+      const lastModifiedAt = stored.lastModifiedAt ?? 0
+      return {
+        config: stored.config,
+        lastModifiedAt,
+        changedAt: stored.syncedPartsModifiedAt ?? lastModifiedAt,
+      }
     },
     writeConfig: writeLandedConfig,
     keepRepairedConfig: () => backUpStoredConfigIfRepaired("config-sync"),

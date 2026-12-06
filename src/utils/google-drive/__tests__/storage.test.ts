@@ -1,6 +1,7 @@
+import { dequal } from "dequal"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
-import { getAllBackupsWithMetadata } from "@/utils/backup/storage"
+import { addBackup, getAllBackupsWithMetadata } from "@/utils/backup/storage"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { downloadFile, findFileInAppData } from "../api"
@@ -53,6 +54,21 @@ describe("getRemoteConfigAndMetaWithUserEmail", () => {
       expect(email).toBe("a@test.com")
     }
     expect(await getAllBackupsWithMetadata()).toEqual([])
+  })
+
+  it("keeps a Drive file that needs repairs in the backups once, however often it is read", async () => {
+    const remote = { ...structuredClone(DEFAULT_CONFIG), floatingButton: "on" }
+    remoteFile(remote, CONFIG_SCHEMA_VERSION)
+
+    await getRemoteConfigAndMetaWithUserEmail()
+    // A newer backup since does not make it go in again.
+    await addBackup(structuredClone(DEFAULT_CONFIG), "1.0.0")
+    await getRemoteConfigAndMetaWithUserEmail()
+    await getRemoteConfigAndMetaWithUserEmail()
+
+    const backups = await getAllBackupsWithMetadata()
+    expect(backups).toHaveLength(2)
+    expect(backups.filter((backup) => dequal(backup.config, remote))).toHaveLength(1)
   })
 
   it("backs up nothing for a Drive config that is valid", async () => {
