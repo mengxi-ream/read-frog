@@ -11,5 +11,6 @@ export const subtitlesContentScriptMatches = [
   "*://www.bilibili.com/*",
   "*://*.udemy.com/*",
   "*://courses.edx.org/*",
+  "*://www.coursera.org/*",
   ...PRIME_VIDEO_MATCHES,
 ]
