@@ -223,6 +223,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
     pageKey: "options.shortcuts.title",
   },
   {
+    sectionId: "input-translation-hotkey",
+    route: "/shortcuts",
+    titleKey: "options.shortcuts.inputTranslation.title",
+    descriptionKey: "options.shortcuts.inputTranslation.description",
+    pageKey: "options.shortcuts.title",
+  },
+  {
     sectionId: "translation-hub-shortcut",
     route: "/shortcuts",
     titleKey: "options.shortcuts.translationHub.title",
@@ -544,11 +551,12 @@ export const SEARCH_ITEMS: SearchItem[] = [
 
   // Input Translation page
   {
-    // Titled with the section, so "trigger" finds what the three presses are.
+    // Titled with the section, so "trigger" finds what runs input translation: three spaces
+    // or the reader's own shortcut, whichever the section shows.
     sectionId: "input-translation-trigger",
     route: "/input-translation",
     titleKey: "options.inputTranslation.trigger.title",
-    descriptionKey: "options.inputTranslation.trigger.description",
+    descriptionKey: "options.simpleMode.features.inputTranslation.description",
     pageKey: "options.inputTranslation.title",
   },
   {

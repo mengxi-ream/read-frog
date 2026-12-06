@@ -27,6 +27,7 @@ import {
 import { DEFAULT_DIFFICULT_WORDS_SHORTCUT_KEY } from "./difficult-words"
 import { DEFAULT_GLOSSARY_CONFIG } from "./glossary"
 import { DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY } from "./hotkeys"
+import { DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY } from "./input-translation"
 import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
@@ -79,7 +80,7 @@ export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const THEME_STORAGE_KEY = "theme"
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 139
+export const CONFIG_SCHEMA_VERSION = 140
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -301,6 +302,8 @@ export const DEFAULT_CONFIG: Config = {
     fromLang: "targetCode",
     toLang: "sourceCode",
     enableCycle: false,
+    hotkey: "tripleSpace",
+    shortcut: DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
     timeThreshold: 300,
   },
   videoSubtitles: {

@@ -610,6 +610,11 @@ options:
       title: 悬停翻译
       description: 悬停或长按段落，只翻译这一段。
       customDescription: 悬停在段落上时按下这组按键，即可翻译这一段。
+    inputTranslation:
+      title: 输入翻译
+      description: 翻译你在输入框里写的内容。
+      tripleSpace: 连按 3 次空格
+      customDescription: 在输入框中按下这组按键，即可翻译你输入的内容。
     translationHub:
       title: 翻译中心
       description: 在新标签页中打开翻译中心。
@@ -641,6 +646,9 @@ options:
         title: 触发阈值
         description: 相邻两次按键之间最多可以间隔多少毫秒。经常触发不了就调大，打字时误触发就调小。
         error: 请输入 $1 到 $2 之间的数值
+      shortcut:
+        title: 快捷键
+        description: 在任意输入框中按下你设置的快捷键，即可翻译你输入的内容。
     languages:
       title: 翻译语言
       pair:
@@ -1661,7 +1669,7 @@ options:
         description: "在视频播放器里加上翻译字幕按钮"
       inputTranslation:
         title: "输入翻译"
-        description: "在任意输入框中快速连按 3 次空格键，即可翻译你输入的内容"
+        description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"
       floatingButton:
         title: "悬浮按钮"
         description: "在网页上显示悬浮按钮，快速访问陪读蛙功能"

@@ -22,7 +22,7 @@ import { ShortcutTitle } from "./shortcut-title"
 const PRESET_HOTKEYS = HOTKEYS.filter((hotkey) => hotkey !== "custom")
 
 /**
- * The one shortcut picked from a list: a single key held while hovering, or a long press. The
+ * A shortcut picked from a list: a single key held while hovering, or a long press. The
  * last choice records a combination instead, in a row under this one that is the same recorder
  * every other shortcut on the page has. Turning the feature on and off stays on the Translation
  * page; this page only sets keys.

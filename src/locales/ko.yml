@@ -609,6 +609,11 @@ options:
       title: 호버 번역
       description: 단락에 마우스를 올리거나 길게 누르면 그 단락만 번역합니다.
       customDescription: 단락에 마우스를 올린 채 이 키를 누르면 그 단락을 번역합니다.
+    inputTranslation:
+      title: 입력 번역
+      description: 입력창에 쓴 내용을 번역합니다.
+      tripleSpace: 스페이스바 3번
+      customDescription: 입력 필드에서 이 키를 누르면 입력한 내용을 번역합니다.
     translationHub:
       title: 번역 허브
       description: 번역 허브를 새 탭에서 엽니다.
@@ -640,6 +645,9 @@ options:
         title: 트리거 임계값
         description: 연속된 누름 사이에 허용되는 간격(밀리초)입니다. 잘 실행되지 않으면 늘리고, 입력하는 중에 실행되면 줄이세요.
         error: $1에서 $2 사이의 값을 입력하세요
+      shortcut:
+        title: 단축키
+        description: 입력 필드에서 설정한 단축키를 누르면 입력한 내용을 번역합니다.
     languages:
       title: 번역 언어
       pair:
@@ -1651,7 +1659,7 @@ options:
         description: "동영상 플레이어에 번역 자막 버튼을 추가합니다"
       inputTranslation:
         title: "입력 번역"
-        description: "입력 필드에서 스페이스바를 빠르게 3번 누르면 입력한 내용을 번역합니다"
+        description: "입력 필드에서 스페이스바를 빠르게 3번 누르거나 설정한 단축키를 누르면 입력한 내용을 번역합니다"
       floatingButton:
         title: "플로팅 버튼"
         description: "웹 페이지에 플로팅 버튼을 표시하여 Read Frog 기능에 빠르게 액세스"
