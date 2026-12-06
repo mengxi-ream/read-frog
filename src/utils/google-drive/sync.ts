@@ -151,7 +151,19 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
       remoteConfigValueAndMeta.meta.lastModifiedAt >
         lastSyncedConfigValueAndMeta.meta.lastModifiedAt
 
-    if (localChangedSinceSync && remoteChangedSinceSync) {
+    // Where cloud sync is on, a change here only to what it keeps in step (a
+    // landing of changes made elsewhere) cannot conflict with a change in
+    // Drive, which leaves those parts as they are here: Drive's comes down.
+    // With none in Drive, it still goes up.
+    const localChanged =
+      localChangedSinceSync &&
+      !(
+        keepSynced &&
+        remoteChangedSinceSync &&
+        dequal(localConfigValueAndMeta.value, fromDrive(lastSyncedConfigValueAndMeta.value))
+      )
+
+    if (localChanged && remoteChangedSinceSync) {
       log.info("Both local and remote changed since last sync, checking for conflicts")
 
       const sameLocalAndRemote = dequal(
@@ -188,7 +200,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
           remote: fromDrive(remoteConfigValueAndMeta.value),
         },
       }
-    } else if (localChangedSinceSync) {
+    } else if (localChanged) {
       log.info("Local config is newer, uploading local config")
       await setRemoteConfigAndMeta(localConfigValueAndMeta, token)
       await setLastSyncConfigAndMeta(localConfigValueAndMeta.value, {

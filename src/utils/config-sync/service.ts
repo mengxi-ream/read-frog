@@ -57,6 +57,12 @@ export interface ConfigSyncServiceDeps {
   writeLocked: (keys: RecordKey[]) => Promise<void>
 }
 
+/** The account signed in, and the digest of the session cookies it was known by (`ConfigSyncSessionProbe`). */
+interface ResolvedAccount {
+  account: ConfigSyncAccount
+  digest: string | null
+}
+
 export type ConfigSyncRequestOutcome =
   | { status: "synced" }
   | { status: "failed"; kind: ConfigSyncFailureKind }
@@ -279,9 +285,9 @@ export class ConfigSyncService {
       return { status: "skipped", reason: decision.reason }
     }
     await this.cancelPush()
-    let account: ConfigSyncAccount | null
+    let resolved: ResolvedAccount | null
     try {
-      account = await this.resolveAccount(resets)
+      resolved = await this.resolveAccount(resets)
     } catch {
       // Could not ask who is signed in: offline, most likely. Tried again later.
       await this.engine.updateSince(resets, (state) =>
@@ -290,8 +296,11 @@ export class ConfigSyncService {
       await this.armRetry(await this.engine.readState())
       return { status: "failed", kind: "failed" }
     }
-    if (!account) return { status: "skipped", reason: "signed_out" }
-    const result = await this.engine.sync(account, resets)
+    if (!resolved) return { status: "skipped", reason: "signed_out" }
+    const { account, digest } = resolved
+    const result = await this.engine.sync(account, resets, () =>
+      this.accountChanged(account, digest),
+    )
     await this.armRetry(await this.engine.readState())
     await this.publishLocked()
     return result.status === "synced" ? result : { status: "failed", kind: result.kind }
@@ -302,9 +311,7 @@ export class ConfigSyncService {
    * last seen, or else from the server. Null when signed out: then nothing is
    * asked at all.
    */
-  private async resolveAccount(
-    since = this.engine.resetCount(),
-  ): Promise<ConfigSyncAccount | null> {
+  private async resolveAccount(since = this.engine.resetCount()): Promise<ResolvedAccount | null> {
     const probe = await this.deps.probeSession()
     if (!probe.mayBeSignedIn) {
       await this.engine.updateSince(since, (state) => {
@@ -314,7 +321,10 @@ export class ConfigSyncService {
     }
     const { session } = await this.engine.readState()
     if (probe.digest !== null && session?.digest === probe.digest) {
-      return { userId: session.userId, account: session.account }
+      return {
+        account: { userId: session.userId, account: session.account },
+        digest: probe.digest,
+      }
     }
     const account = await this.deps.fetchAccount()
     await this.engine.updateSince(since, (state) => {
@@ -322,7 +332,22 @@ export class ConfigSyncService {
         ? { digest: probe.digest, userId: account.userId, account: account.account }
         : null
     })
-    return account
+    return account ? { account, digest: probe.digest } : null
+  }
+
+  /**
+   * Whether the browser has signed in to another account since `account` was
+   * read, when the session cookies' digest was `digest`. The same cookies are
+   * the same session. With others, or with cookies that cannot be read, the
+   * server is asked, as a new session may be the same account's. Signed out
+   * is no other account: the next request finds it.
+   */
+  private async accountChanged(account: ConfigSyncAccount, digest: string | null) {
+    const probe = await this.deps.probeSession()
+    if (!probe.mayBeSignedIn) return false
+    if (digest !== null && probe.digest === digest) return false
+    const current = await this.deps.fetchAccount()
+    return current !== null && current.userId !== account.userId
   }
 
   /** The session cookies changed. A sign-in syncs at once; a refresh of the same session does nothing. */

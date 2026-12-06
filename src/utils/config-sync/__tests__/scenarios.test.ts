@@ -988,6 +988,58 @@ describe("a page's write over a landing", () => {
 })
 
 describe("accounts", () => {
+  // Signing in as Bob on the website, with no sign-out first: the session
+  // changes while a sync for Alice is on its way, and its requests from then
+  // on go out as Bob.
+  const signInsDuringSync = [
+    {
+      name: "its pull",
+      async arm(device: Device) {
+        device.duringNextPull = async () => {
+          device.account = accountOf("bob")
+        }
+      },
+    },
+    {
+      name: "a push",
+      async arm(device: Device) {
+        await device.edit((config) => {
+          findAction(config, "alice-action")!.name = "Alice's, renamed"
+        })
+        device.duringNextPush = async () => {
+          device.account = accountOf("bob")
+        }
+      },
+    },
+  ]
+  for (const signIn of signInsDuringSync) {
+    it(`sends none of an account's records to one signed in to during ${signIn.name}`, async () => {
+      const device = new Device("D", cloud, { userId: "alice" })
+      await device.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+        config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+      })
+      await device.sync()
+      const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+      await withAction(bobsOther, "bob-action", "Bob's")
+      await bobsOther.sync()
+
+      await signIn.arm(device)
+      expect((await device.sync()).status).toBe("failed")
+      // The sync the sign-in asks for switches to Bob's settings.
+      await settle(device, bobsOther)
+
+      const bob = cloud.server("bob")
+      expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+      expect(bob.record("provider", "alice-gateway")).toBeUndefined()
+      for (const each of [device, bobsOther]) {
+        expect(actionIdsOf(each)).toEqual(["bob-action"])
+        expect(findProvider(each.config, "alice-gateway")).toBeUndefined()
+      }
+      expect(cloud.server("alice").record("ai_action", "alice-action")!.deletedAt).toBeUndefined()
+    })
+  }
+
   it("switches to another account and back without mixing them, keeping the keys", async () => {
     const device = new Device("D", cloud, { userId: "alice" })
     await device.edit((config) => {

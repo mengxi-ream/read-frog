@@ -572,11 +572,11 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     Object.assign(openai(config), fields)
   }
 
-  function sameAccount(lastModifiedAt: number) {
-    return createLastSyncedConfigValueAndMeta(createTestConfig(), {
-      email: "a@test.com",
-      lastModifiedAt,
-    })
+  function sameAccount(lastModifiedAt: number, value = buildFreshDefaultConfig()) {
+    return {
+      value,
+      meta: { schemaVersion: 1, lastModifiedAt, lastSyncedAt: lastModifiedAt, email: "a@test.com" },
+    }
   }
 
   // Here: the user's own action and provider name, which cloud sync brought.
@@ -681,6 +681,60 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     }
     expect(shown.sideContent.width).toBe(600)
     expect(openai(shown).apiKey).toBe("drive-key")
+  })
+
+  describe("after cloud sync landed changes made elsewhere, and nothing else changed here", () => {
+    // Drive's copy as this browser last synced it, and the config since cloud
+    // sync landed a change to an action and a provider.
+    const synced = configWith((config) => {
+      config.sideContent.width = 400
+    })
+    const landed = configWith((config) => {
+      config.sideContent.width = 400
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+      setOpenai(config, { name: "Renamed elsewhere" })
+    })
+
+    it("takes a setting another browser changed in Drive with no conflict", async () => {
+      vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+        value: landed,
+        meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+      })
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000, synced))
+      const changedElsewhere = configWith((config) => {
+        config.sideContent.width = 600
+      })
+      vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+        configValueAndMeta: {
+          value: changedElsewhere,
+          meta: { schemaVersion: 1, lastModifiedAt: 2500 },
+        },
+        email: "a@test.com",
+      })
+
+      expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
+
+      const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+      expect(written.sideContent.width).toBe(600)
+      expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
+      expect(openai(written).name).toBe("Renamed elsewhere")
+      expect(setRemoteConfigAndMeta).not.toHaveBeenCalled()
+    })
+
+    it("still sends it up when Drive has no change", async () => {
+      vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+        value: landed,
+        meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+      })
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000, synced))
+      vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+        configValueAndMeta: { value: synced, meta: { schemaVersion: 1, lastModifiedAt: 1000 } },
+        email: "a@test.com",
+      })
+
+      expect(await syncConfig()).toEqual({ status: "success", action: "uploaded" })
+      expect(vi.mocked(setRemoteConfigAndMeta).mock.calls[0]![0].value).toEqual(landed)
+    })
   })
 
   it("a conflict resolved later keeps what cloud sync brought in meanwhile", async () => {

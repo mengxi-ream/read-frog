@@ -251,9 +251,15 @@ export class Device {
   }
 
   async sync(): Promise<ConfigSyncRunResult> {
-    if (!this.account) throw new Error(`${this.name} is signed out`)
+    const account = this.account
+    if (!account) throw new Error(`${this.name} is signed out`)
     this.cloud.clock.advance(1_000)
-    return await this.engine.sync(this.account)
+    // As the background tells: another account signed in since the sync began.
+    return await this.engine.sync(
+      account,
+      undefined,
+      async () => this.account !== null && this.account.userId !== account.userId,
+    )
   }
 
   actions() {

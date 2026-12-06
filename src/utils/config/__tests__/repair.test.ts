@@ -418,6 +418,65 @@ describe("parseConfig", () => {
       })
     })
 
+    it("in a list loses only an element with several parts that fail", () => {
+      const raw = userConfig()
+      const rule = (id: string) => ({ id, matches: [`${id}.example`] })
+      // Half written: no id, no URL patterns.
+      raw.siteRules.userRules = [{ description: "half-written" }, rule("r1"), rule("r2")]
+
+      const { config, repairs } = parseConfig(raw)
+
+      const expected = userConfig()
+      expected.siteRules.userRules = [rule("r1"), rule("r2")]
+      expect(config).toEqual(parsed(expected))
+      expect(repairs).toMatchObject([{ path: "siteRules.userRules.0", kind: "dropped" }])
+    })
+
+    it("keeps the other custom prompts, and the one chosen, when one lacks several parts", () => {
+      const raw = userConfig()
+      const prompt = (id: string) => ({
+        id,
+        name: `Prompt ${id}`,
+        systemPrompt: "",
+        prompt: "{{input}}",
+      })
+      raw.pageTranslation.customPromptsConfig = {
+        promptId: "p2",
+        patterns: [{ id: "p1", name: "x" }, prompt("p2"), prompt("p3")],
+      }
+
+      const { config } = parseConfig(raw)
+
+      expect(config.pageTranslation.customPromptsConfig).toEqual({
+        promptId: "p2",
+        patterns: [prompt("p2"), prompt("p3")],
+      })
+    })
+
+    it("keeps the rest of the section when two custom prompts fail, one in several parts", () => {
+      const raw = userConfig()
+      const prompt = (id: string) => ({
+        id,
+        name: `Prompt ${id}`,
+        systemPrompt: "",
+        prompt: "{{input}}",
+      })
+      raw.pageTranslation.enabled = false
+      raw.pageTranslation.providerId = OPENAI_ID
+      raw.pageTranslation.customPromptsConfig = {
+        promptId: "p3",
+        patterns: [{ name: "x" }, { ...prompt("p2"), name: 5 }, prompt("p3")],
+      }
+
+      const { config } = parseConfig(raw)
+
+      expect(config.pageTranslation).toMatchObject({
+        enabled: false,
+        providerId: OPENAI_ID,
+        customPromptsConfig: { promptId: "p3", patterns: [prompt("p3")] },
+      })
+    })
+
     it("section that is not an object falls back to its default, alone", () => {
       const raw = userConfig()
       raw.floatingButton = "on"

@@ -109,6 +109,8 @@ const WRITE_OVER_LANDING_MS = 2_000
 interface SyncRun {
   account: ConfigSyncAccount
   resets: number
+  /** Whether the browser has signed in to another account since the sync began (`sync`). */
+  accountChanged: () => Promise<boolean>
 }
 
 /** A recovery reset came while a sync ran: the state it would change is a new one. */
@@ -116,6 +118,14 @@ class ResetDuringSyncError extends Error {
   constructor() {
     super("The recovery reset came while a sync ran")
     this.name = "ResetDuringSyncError"
+  }
+}
+
+/** The browser signed in to another account while a sync ran: its requests go out as that one. */
+class AccountChangedDuringSyncError extends Error {
+  constructor() {
+    super("The browser signed in to another account while a sync ran")
+    this.name = "AccountChangedDuringSyncError"
   }
 }
 
@@ -433,9 +443,15 @@ export class ConfigSyncEngine {
   /**
    * One sync: push what changed here, pull what changed elsewhere, land it.
    * `since` is the reset count its run began with (`resetCount`).
+   * `accountChanged` tells whether the browser has signed in to another
+   * account since `account` was read (`ensureSameAccount`).
    */
-  async sync(account: ConfigSyncAccount, since = this.resets): Promise<ConfigSyncRunResult> {
-    const run: SyncRun = { account, resets: since }
+  async sync(
+    account: ConfigSyncAccount,
+    since = this.resets,
+    accountChanged: () => Promise<boolean> = async () => false,
+  ): Promise<ConfigSyncRunResult> {
+    const run: SyncRun = { account, resets: since, accountChanged }
     try {
       await this.connect(run)
       await this.exchange(run)
@@ -508,6 +524,17 @@ export class ConfigSyncEngine {
     state.switching = false
   }
 
+  /**
+   * Stops the run once the browser has signed in to another account: its
+   * requests now go out as that account, and the cloud answers for it. That
+   * account's dataset would pass for this one's, reset, and every record here
+   * would go up to it, as would a push with no dataset. The sync the sign-in
+   * asks for switches to that account instead.
+   */
+  private async ensureSameAccount(run: SyncRun): Promise<void> {
+    if (await run.accountChanged()) throw new AccountChangedDuringSyncError()
+  }
+
   private requestShape(state: ConfigSyncState) {
     return {
       app: CONFIG_SYNC_APP,
@@ -574,6 +601,9 @@ export class ConfigSyncEngine {
     try {
       for (const changes of pushes) {
         const shape = await this.runStep(run, (state) => this.requestShape(state))
+        // With no dataset, the cloud takes the push into whichever account
+        // it goes out as.
+        if (shape.datasetId === undefined) await this.ensureSameAccount(run)
         let response: ConfigSyncPushOutput
         try {
           response = await this.deps.transport.push({
@@ -584,8 +614,10 @@ export class ConfigSyncEngine {
           if (error instanceof ConfigSyncRequestError && error.kind === "dataset_changed") {
             // The cloud's data was reset: every base goes, nothing is deleted,
             // and the records go again as ones the cloud does not have. No
-            // push carries them any more.
+            // push carries them any more. Unless the push went out as
+            // another account.
             this.inFlight = new Set()
+            await this.ensureSameAccount(run)
             await this.runStep(run, async (state) => {
               const local = await this.readForChange(state, run.account)
               resetDataset(state, local.config, this.context)
@@ -639,6 +671,9 @@ export class ConfigSyncEngine {
       ...(state.knownRev !== null && { knownRev: state.knownRev }),
     }))
     const response = await this.deps.transport.pull(input)
+    // Another dataset: the cloud's data was reset, or this is the first pull;
+    // or the pull went out as another account.
+    if (response.datasetId !== input.datasetId) await this.ensureSameAccount(run)
     return this.runStep(run, async (state) => {
       const local = await this.readForChange(state, account)
       const outcome = applyPull(state, local.config, response, this.context)

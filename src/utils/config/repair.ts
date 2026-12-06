@@ -19,9 +19,9 @@ import { DEFAULT_PROVIDER_CONFIG, DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/c
  * - An element of any other list is dropped.
  * - A key a strict object does not know is removed.
  *
- * A part repaired once and still failing is repaired one level up, until the
- * config parses. Callers that write the result back keep the original first
- * (see `backUpConfigBeforeRepairWrite`).
+ * A part repaired once and still failing at the next check is repaired one
+ * level up, until the config parses. Callers that write the result back keep
+ * the original first (see `backUpConfigBeforeRepairWrite`).
  */
 
 export type ConfigPath = (string | number)[]
@@ -218,8 +218,13 @@ interface RepairState {
 class RepairRound {
   /** Array elements to drop once every issue of the round has been read. */
   private readonly removals = new Map<string, { arrayPath: ConfigPath; indexes: Set<number> }>()
-  /** Records this round drops, by path (indexes move only in `finish`): their other issues need no repair. */
-  private readonly droppedRecords = new Set<string>()
+  /**
+   * What this round repaired, by path (indexes move only in `finish`): a part
+   * set to its default or removed, a record or a list element dropped. Another
+   * issue of the round at or under one was about the value before, which is
+   * gone: the next round's check finds what still fails.
+   */
+  private readonly repaired = new Set<string>()
   changed = false
 
   constructor(private readonly state: RepairState) {}
@@ -234,7 +239,7 @@ class RepairRound {
 
   repair(issue: core.$ZodIssue) {
     const path = toConfigPath(issue.path)
-    if (path.length === 0) {
+    if (path.length === 0 || this.isRepaired(path)) {
       return
     }
 
@@ -250,6 +255,14 @@ class RepairRound {
     }
 
     this.repairSetting(path, issue.message)
+  }
+
+  /** Whether `path`, or a part it is in, was repaired this round. */
+  private isRepaired(path: ConfigPath): boolean {
+    for (let length = 1; length <= path.length; length++) {
+      if (this.repaired.has(pathKey(path.slice(0, length)))) return true
+    }
+    return false
   }
 
   finish() {
@@ -272,12 +285,12 @@ class RepairRound {
     const target = getAt(this.draft, path)
     if (!isPlainObject(target)) return
     const location = locateRecord(path)
-    if (location && this.droppedRecords.has(pathKey(location.recordPath))) return
     const record = location ? getAt(this.draft, location.recordPath) : undefined
     for (const key of keys) {
       if (!Object.hasOwn(target, key)) continue
       delete target[key]
       this.changed = true
+      this.repaired.add(pathKey([...path, key]))
       const repair: ConfigRepair = {
         path: formatPath([...path, key]),
         kind: "removed",
@@ -295,7 +308,6 @@ class RepairRound {
     message: string,
   ) {
     const { collection, recordPath, rest } = location
-    if (this.droppedRecords.has(pathKey(recordPath))) return
     const record = getAt(this.draft, recordPath)
     // A record is known by its identity parts, so one with a bad one, or that
     // is not a record at all, cannot be fixed part by part.
@@ -327,6 +339,7 @@ class RepairRound {
     if (template !== undefined && !reachesIntoList && hasPath(template, rest)) {
       setAt(record, rest, structuredClone(getAt(template, rest)))
       this.changed = true
+      this.repaired.add(pathKey(path))
       this.addRecordRepair(record, { path: formatPath(path), kind: "default", message, recordId })
       return
     }
@@ -355,7 +368,6 @@ class RepairRound {
     message: string,
   ) {
     this.removeElement([...collection.path], index)
-    this.droppedRecords.add(pathKey(recordPath))
     // The repairs made inside it go with it: the record is what was repaired.
     if (isPlainObject(record)) {
       for (const repair of this.state.recordRepairs.get(record) ?? []) {
@@ -399,6 +411,7 @@ class RepairRound {
     if (listPosition === -1 && hasPath(DEFAULT_CONFIG, target)) {
       setAt(this.draft, target, structuredClone(getAt(DEFAULT_CONFIG, target)))
       this.changed = true
+      this.repaired.add(pathKey(target))
       this.repairs.push({ path: formatPath(target), kind: "default", message })
       return true
     }
@@ -427,12 +440,14 @@ class RepairRound {
     if (isPlainObject(parent) && typeof last === "string" && Object.hasOwn(parent, last)) {
       delete parent[last]
       this.changed = true
+      this.repaired.add(pathKey(path))
       return true
     }
     return false
   }
 
   private removeElement(arrayPath: ConfigPath, index: number) {
+    this.repaired.add(pathKey([...arrayPath, index]))
     const key = pathKey(arrayPath)
     const entry = this.removals.get(key) ?? { arrayPath, indexes: new Set<number>() }
     entry.indexes.add(index)

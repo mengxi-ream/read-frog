@@ -620,6 +620,77 @@ describe("the four conditions", () => {
   })
 })
 
+describe("another account signing in while a sync is on its way", () => {
+  // Signing in as Bob on the website with no sign-out first: the session
+  // cookies change, and the sync's requests from then on go out as Bob.
+  function signInAsBob(setup: ReturnType<typeof rig>) {
+    setup.session.digest = "session-bob"
+    setup.fetchAccount.mockImplementation(async () => accountOf("bob"))
+    setup.device.account = accountOf("bob")
+  }
+
+  const moments = [
+    {
+      name: "the pull",
+      async arm(setup: ReturnType<typeof rig>) {
+        setup.device.duringNextPull = async () => signInAsBob(setup)
+      },
+    },
+    {
+      name: "a push",
+      async arm(setup: ReturnType<typeof rig>) {
+        await userEdit(setup, (config) => {
+          findAction(config, "alice-action")!.name = "Renamed"
+        })
+        setup.device.duringNextPush = async () => signInAsBob(setup)
+      },
+    },
+  ]
+  for (const moment of moments) {
+    it(`sends nothing of the first account to it, signed in during ${moment.name}`, async () => {
+      const setup = rig()
+      await userEdit(setup, (config) => {
+        config.selectionToolbar.customActions.push(customAction("alice-action"))
+      })
+      await setup.service.request("manual", "pro")
+      expect(setup.server.record("ai_action", "alice-action")).toBeDefined()
+
+      await moment.arm(setup)
+      expect(await setup.service.request("manual", "pro")).toEqual({
+        status: "failed",
+        kind: "failed",
+      })
+      const bob = cloud.server("bob")
+      expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+
+      // The sync the sign-in asks for switches to Bob's settings.
+      expect(await setup.service.request("signed_in")).toEqual({ status: "synced" })
+      expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+      expect(findAction(setup.device.config, "alice-action")).toBeUndefined()
+    })
+  }
+
+  it("goes on when the session changes for the same account", async () => {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("alice-action"))
+    })
+    await setup.service.request("manual", "pro")
+
+    // The cloud's data was reset, and the session renewed as the push goes.
+    setup.server.resetDataset()
+    await userEdit(setup, (config) => {
+      findAction(config, "alice-action")!.name = "Renamed"
+    })
+    setup.device.duringNextPush = async () => {
+      setup.session.digest = "session-renewed"
+    }
+
+    expect(await setup.service.request("manual", "pro")).toEqual({ status: "synced" })
+    expect(setup.server.record("ai_action", "alice-action")!.data.name).toBe("Renamed")
+  })
+})
+
 describe("noting changes", () => {
   it("does nothing for a write with Beta off on both sides, before reading the config", async () => {
     const setup = rig({ beta: false })
