@@ -31,7 +31,11 @@ export interface AnimatedIconDef<Part extends string = string> {
   pose: (t: number) => Partial<Record<Part, PartPose>>
 }
 
-/** Part names come from `parts` only, so a pose naming a part that isn't there fails to compile. */
+/**
+ * Part names come from the keys of `parts` alone: `NoInfer` keeps a pose that moves only some
+ * parts from narrowing them. A pose that also names a part that isn't there still compiles, since
+ * TypeScript allows extra keys in a returned object; __tests__/defs.test.ts catches it.
+ */
 export function defineAnimatedIcon<Part extends string>(def: {
   parts: Record<Part, readonly string[]>
   duration: number

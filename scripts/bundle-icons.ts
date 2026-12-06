@@ -48,10 +48,28 @@ export function collectIconNames(): string[] {
 interface IconSet {
   prefix: string
   icons: Record<string, unknown>
-  aliases?: Record<string, unknown>
+  aliases?: Record<string, { parent: string }>
   width?: number
   height?: number
   not_found?: string[]
+}
+
+/**
+ * The names a bundle serves, as the code writes them. Asked for an alias, the API also sends the
+ * icon it points at; that icon counts only when the code names it too.
+ */
+export function bundledNames(
+  sets: readonly Omit<IconSet, "not_found">[],
+  named: ReadonlySet<string>,
+) {
+  return sets
+    .flatMap((set) => {
+      const parents = new Set(Object.values(set.aliases ?? {}).map((alias) => alias.parent))
+      return [...Object.keys(set.icons), ...Object.keys(set.aliases ?? {})]
+        .map((name) => `${set.prefix}:${name}`)
+        .filter((name) => !parents.has(name.slice(set.prefix.length + 1)) || named.has(name))
+    })
+    .sort()
 }
 
 async function fetchJson<T>(url: string): Promise<T> {

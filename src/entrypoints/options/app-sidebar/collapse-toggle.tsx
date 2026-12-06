@@ -24,7 +24,10 @@ export function CollapseToggle() {
         {/* One chevron turned round, rather than two swapped, so the turn can be seen. */}
         <AnimatedIcon
           icon={chevronLeft}
-          className={cn("transition-transform duration-600 ease-spring", !open && "rotate-180")}
+          className={cn(
+            "transition-transform duration-600 ease-spring motion-reduce:transition-none",
+            !open && "rotate-180",
+          )}
         />
       </Button>
     </div>

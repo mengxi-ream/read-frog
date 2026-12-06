@@ -165,7 +165,7 @@ export function GiftAlbum({
                 {cell.kind === "next" && <Stamp />}
                 {cell.kind === "next" && onCreateInvite && (
                   <span className="rf-gift-plus">
-                    <IconPlus stroke={2.6} />
+                    <IconPlus />
                   </span>
                 )}
               </span>

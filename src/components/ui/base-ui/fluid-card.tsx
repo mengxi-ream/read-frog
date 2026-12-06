@@ -45,10 +45,7 @@ const STRETCHED_TARGET =
  */
 const { exit: fastExit, ...fastEnter } = spring.fast
 
-/**
- * Any icon component that takes a `className`. Sized and weighted through Tailwind like
- * the rest of base-ui, so tabler / lucide / remix icons are interchangeable in these slots.
- */
+/** Any icon component that takes a `className`, sized through Tailwind like the rest of base-ui. */
 type FluidCardIcon = React.ComponentType<{ className?: string }>
 
 type FluidCardOrientation = "card" | "inline"

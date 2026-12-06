@@ -96,7 +96,7 @@ export function FeaturesNav() {
                     feature the other two are variations of. */}
                 <AnimatedIcon icon={translate} />
                 <span>{i18n.t("options.sidebar.translation")}</span>
-                <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90" />
+                <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90 motion-reduce:transition-none" />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <SidebarMenuSub>
@@ -175,7 +175,7 @@ export function FeaturesNav() {
                 >
                   <AnimatedIcon icon={layersIntersect} />
                   <span>{i18n.t("options.overlayTools.title")}</span>
-                  <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90" />
+                  <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90 motion-reduce:transition-none" />
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <SidebarMenuSub>
@@ -255,7 +255,7 @@ export function FeaturesNav() {
               >
                 <AnimatedIcon icon={flask} />
                 <span>{i18n.t("options.advanced.title")}</span>
-                <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90" />
+                <IconChevronRight className="ml-auto transition-transform duration-600 ease-spring group-data-open/collapsible:rotate-90 motion-reduce:transition-none" />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <SidebarMenuSub>
