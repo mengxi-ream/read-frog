@@ -212,6 +212,7 @@ options:
         removed: "$1 không còn được cung cấp"
       unavailableDescription: "Trong lúc mô hình này không chạy được, các tính năng dùng nó sẽ báo lỗi. Để tiếp tục, hãy chuyển chúng sang $1."
       unavailableDescriptionNoAlternatives: "Trong lúc mô hình này không chạy được, các tính năng dùng nó sẽ báo lỗi. Để tiếp tục, hãy chuyển chúng sang nhà cung cấp khác."
+      advanceQuotaWarning: "Tiêu hao hạn mức nhiều hơn hẳn các mô hình tiêu chuẩn."
     builtInAiUsage:
       title: Hạn mức AI tích hợp
       remaining: "Còn lại $1%"
@@ -317,7 +318,7 @@ options:
         customResponses: Tùy chỉnh Responses
       attribution:
         builtInAi: Mô hình tiêu chuẩn do Read Frog lưu trữ. Miễn phí sau khi đăng nhập, theo hạn mức tuần.
-        builtInAiAdvance: Mô hình nâng cao do Read Frog lưu trữ, dành riêng cho thành viên Ultra. Tiêu hao hạn mức nhanh hơn các mô hình tiêu chuẩn.
+        builtInAiAdvance: Mô hình nâng cao do Read Frog lưu trữ, dành riêng cho thành viên Ultra.
       description:
         openai: API chính thức của OpenAI cho các mô hình GPT
         azure: Mô hình OpenAI lưu trữ trên Azure qua các bản triển khai của bạn

@@ -95,6 +95,25 @@ export function BuiltInModelReasoningField({ model }: { model: HostedAiModel }) 
 }
 
 /**
+ * Warns on an advanced model's panel that it uses far more quota than a
+ * standard model. Its own line in the warning colour, since a clause at the
+ * end of the attribution was easy to read past.
+ */
+export function BuiltInModelQuotaWarning() {
+  return (
+    <p
+      data-slot="built-in-model-quota-warning"
+      className="flex items-start gap-1.5 text-sm leading-6 text-warning"
+    >
+      <IconAlertTriangle aria-hidden className="mt-1 size-4 shrink-0" />
+      <span className="min-w-0">
+        {i18n.t("options.apiProviders.builtInModel.advanceQuotaWarning")}
+      </span>
+    </p>
+  )
+}
+
+/**
  * Says at the top of a model's panel that it cannot run, why, and which models
  * to switch its features to. Nothing switches by itself: the user picks.
  */

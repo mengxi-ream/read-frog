@@ -352,6 +352,9 @@ describe("ProvidersConfig", () => {
     expect(
       screen.getByText("options.apiProviders.providers.attribution.builtInAi"),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText("options.apiProviders.builtInModel.advanceQuotaWarning"),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
     expect(screen.queryByText("options.apiProviders.form.duplicate")).not.toBeInTheDocument()
     expect(screen.queryByText("options.apiProviders.form.delete")).not.toBeInTheDocument()
@@ -452,6 +455,35 @@ describe("ProvidersConfig", () => {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
     expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
+  })
+
+  it("warns in the warning colour that an advanced model uses far more quota, whatever the plan", () => {
+    testState.selectedProviderId = SOL_PROVIDER_ID
+    hostedAiState.value = { status: makeUltraAccessStatus(true), isPending: false, isError: false }
+
+    renderProvidersConfig()
+
+    const warning = screen
+      .getByText("options.apiProviders.builtInModel.advanceQuotaWarning")
+      .closest("p")
+    expect(warning).toHaveClass("text-warning")
+    // Its own line, right under the attribution.
+    expect(warning?.previousElementSibling).toHaveTextContent(
+      "options.apiProviders.providers.attribution.builtInAiAdvance",
+    )
+  })
+
+  it("shows no quota warning on a standard model's panel", () => {
+    testState.selectedProviderId = LUNA_PROVIDER_ID
+
+    renderProvidersConfig()
+
+    expect(
+      screen.getByText("options.apiProviders.providers.attribution.builtInAi"),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("options.apiProviders.builtInModel.advanceQuotaWarning"),
+    ).not.toBeInTheDocument()
   })
 
   it("keeps Ultra assignment rows interactive while the plan status is unknown", () => {

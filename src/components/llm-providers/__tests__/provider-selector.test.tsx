@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ProviderConfig } from "@/types/config/provider"
+import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
@@ -41,12 +42,19 @@ const OWN_OPENAI: ProviderConfig = {
 const SOL_UNAVAILABLE_REASON =
   "hostedAi.unavailable.temporary:GPT-6.2 Sol|Claude Haiku 5.5 or GPT-6 Luna or DeepSeek V4.1 Flash"
 
-/** The menu as a free account sees it, with GPT-6.2 Sol out of service. */
-function getProviders(): ProviderSelectorOption[] {
+/**
+ * The menu with GPT-6.2 Sol out of service, for an account that lacks the plan
+ * `upgradeTo` names per tier (the server's `upgradeTo`). By default a free
+ * account on a feature any account can run: only the advanced tier needs Ultra.
+ */
+function getProviders(
+  upgradeTo: Partial<Record<HostedAiModelTier, HostedAiUpgradePlan>> = { advance: "ultra" },
+): ProviderSelectorOption[] {
   const models = sanitizeHostedAiModels(testHostedAiModels({ "gpt-6.2-sol": { available: false } }))
-  const builtIn = getBuiltInAiSelectorItems(models).map((item) =>
-    item.tier === "advance" ? { ...item, upgradeTo: "ultra" as const } : item,
-  )
+  const builtIn = getBuiltInAiSelectorItems(models).map((item) => {
+    const plan = item.tier === undefined ? undefined : upgradeTo[item.tier]
+    return plan ? { ...item, upgradeTo: plan } : item
+  })
   return [...builtIn, OWN_OPENAI]
 }
 
@@ -54,11 +62,12 @@ function renderSelector(
   value: string,
   onChange = vi.fn<(id: string) => void>(),
   selectContentProps?: { positionerClassName: string },
+  providers = getProviders(),
 ) {
   render(
     <TooltipProvider>
       <ProviderSelector
-        providers={getProviders()}
+        providers={providers}
         value={value}
         onChange={onChange}
         placeholder="Pick a provider"
@@ -184,6 +193,61 @@ describe("ProviderSelector with Built-in AI models", () => {
       "hostedAi.planBadge.ultra",
     )
     expect(upgrade.parentElement).toHaveClass("overlay-layer")
+  })
+
+  it("leads a free account from an advanced model's Ultra badge to pricing", async () => {
+    renderSelector(LUNA_PROVIDER_ID)
+
+    const sonnet = findOption(await openMenu(), "Claude Sonnet 5.5")
+
+    expect(within(sonnet).getByText("Ultra").tagName).toBe("BUTTON")
+  })
+
+  it("keeps the Ultra badge on advanced models for an Ultra account, as a plain mark", async () => {
+    renderSelector(LUNA_PROVIDER_ID, undefined, undefined, getProviders({}))
+
+    const options = await openMenu()
+
+    // Advanced models use far more quota, so they stay marked once the
+    // account can run them; nothing else gains a badge.
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Claude Haiku 5.5",
+      "GPT-6 Luna",
+      "DeepSeek V4.1 Flash",
+      "GPT-6.2 SolUltra",
+      "Claude Sonnet 5.5Ultra",
+      "OpenAI",
+    ])
+    // Not the upgrade badge: no button, so no click through to pricing.
+    for (const name of ["GPT-6.2 Sol", "Claude Sonnet 5.5"]) {
+      const badge = within(findOption(options, name)).getByText("Ultra")
+      expect(badge.closest("button")).toBeNull()
+    }
+  })
+
+  it("shows the Pro badge only to an account without Pro", async () => {
+    // A feature that needs Pro on the standard tier, as a free account sees it.
+    renderSelector(
+      LUNA_PROVIDER_ID,
+      undefined,
+      undefined,
+      getProviders({ normal: "pro", advance: "ultra" }),
+    )
+
+    const luna = findOption(await openMenu(), "GPT-6 Luna")
+    expect(luna).toHaveTextContent(/^GPT-6 LunaPro$/)
+    expect(within(luna).getByText("Pro").tagName).toBe("BUTTON")
+  })
+
+  it("shows no Pro badge to a Pro account", async () => {
+    // The same feature for a Pro account: only the advanced tier needs a plan.
+    renderSelector(LUNA_PROVIDER_ID, undefined, undefined, getProviders({ advance: "ultra" }))
+
+    const options = await openMenu()
+
+    expect(findOption(options, "GPT-6 Luna")).toHaveTextContent(/^GPT-6 Luna$/)
+    expect(screen.queryByText("Pro")).not.toBeInTheDocument()
+    expect(findOption(options, "Claude Sonnet 5.5")).toHaveTextContent(/^Claude Sonnet 5\.5Ultra$/)
   })
 
   it("shows the placeholder when the value is not one of the options", () => {

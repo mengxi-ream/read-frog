@@ -212,6 +212,7 @@ options:
         removed: "$1 已不再提供"
       unavailableDescription: "它无法运行期间，用它的功能会报错。如需继续使用，请把这些功能改用 $1。"
       unavailableDescriptionNoAlternatives: "它无法运行期间，用它的功能会报错。如需继续使用，请把这些功能改用其他提供商。"
+      advanceQuotaWarning: "高级模型会大幅增加额度消耗。"
     builtInAiUsage:
       title: 内置 AI 额度
       remaining: "剩余 $1%"
@@ -318,7 +319,7 @@ options:
         customResponses: 自定义 Responses
       attribution:
         builtInAi: 由 Read Frog 托管的标准模型，登录后即可免费使用，消耗每周额度。
-        builtInAiAdvance: 由 Read Frog 托管的高级模型，Ultra 会员专属，额度消耗比标准模型更快。
+        builtInAiAdvance: 由 Read Frog 托管的高级模型，Ultra 会员专属。
       description:
         openai: OpenAI 官方 API，提供 GPT 系列模型
         azure: 通过 Azure 部署使用 OpenAI 模型
