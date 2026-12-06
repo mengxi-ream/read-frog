@@ -44,6 +44,12 @@ goes up.
    - A conversion may give a built-in action or a default provider its
      default value. Nothing special is needed: on both sides, only what
      differs from the defaults is compared, so it is no change either.
+   - **A conversion stays once it is registered. Never remove one.** The
+     cloud's old value goes away only when someone changes the field, or the
+     record is pushed whole. A field nobody touches again can keep its old
+     value in the cloud for years, and any device that reads it then still
+     needs the conversion. So a migration being long past is no reason to
+     drop its conversion: `READ_CONVERSIONS` only grows, a few lines each.
 
 2. **Never touch the fields' change times.** The sync state keeps when each
    synced field was last changed; a migration only rewrites the config. The

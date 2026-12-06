@@ -38,7 +38,13 @@ export interface ConvertedRecord {
   fieldTimes: Readonly<Record<string, string>>
 }
 
-/** Empty: the sync format starts here, so nothing is written in an older way yet. */
+/**
+ * Empty: the sync format starts here, so nothing is written in an older way
+ * yet. A conversion added here stays for good, however old its migration: a
+ * value written the old way stays in the cloud until someone changes that
+ * field or the record goes up whole, which may be never, and every device
+ * that reads it needs the conversion.
+ */
 export const READ_CONVERSIONS: readonly ReadConversion[] = []
 
 interface ConvertibleRecord extends ConvertedRecord {
