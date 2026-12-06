@@ -64,6 +64,7 @@
   --radius-4xl: calc(var(--rf-radius) * 2.6);
   /* Additional theme variables */
   --color-link: var(--rf-link);
+  --color-sidebar-selected: var(--rf-sidebar-selected);
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
@@ -374,6 +375,9 @@
   --rf-sidebar-ring: var(--rf-neutral-400);
 
   /* Extension-only tokens */
+  /* The selected item in a rail of icons (the side panel's tools). `sidebar-accent` is too
+     faint behind an icon alone; this is one step darker. */
+  --rf-sidebar-selected: var(--rf-neutral-200);
   /* shadow-md's two drops as a property, for a surface that stacks them under a button's bevel:
      the bevel and a shadow-* class both write --tw-shadow, so only one of the two can win. */
   --rf-elevation-floating:
@@ -458,6 +462,7 @@
   --rf-sidebar-ring: var(--rf-neutral-500);
 
   /* Extension-only tokens */
+  --rf-sidebar-selected: var(--rf-neutral-800);
   /* Declared again so it resolves against this block's ink and strength. */
   --rf-elevation-floating:
     0 5px 8px 0 rgb(var(--rf-elevation-ink) / calc(0.027 * var(--rf-elevation-strength))),

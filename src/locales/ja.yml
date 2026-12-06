@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
   firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
   firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "ツール"
+    chat: "チャット"
+    translate: "翻訳"
+    review: "復習"
+  close: "閉じる"
+  settings: "設定"
+  openFullPage: "フルページで開く"
+  followSelection: "ページで選択したテキストを翻訳"
+  comingSoon: "近日公開"
+  chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
+  tooNarrow:
+    title: "パネルの幅が狭すぎます"
+    description: "端をドラッグして幅を広げてください。"
 popup:
   theme: テーマ
   autoLang: 自動検出

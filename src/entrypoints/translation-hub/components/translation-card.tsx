@@ -3,16 +3,22 @@ import { Icon } from "@iconify/react"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { useMutation } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useEffectEvent, useRef } from "react"
+import { use, useEffect, useEffectEvent, useRef } from "react"
 import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { ModelIcon } from "@/components/llm-providers/model-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import ProviderIcon from "@/components/provider-icon"
 import { useTheme } from "@/components/providers/theme-provider"
 import { Button } from "@/components/ui/base-ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/base-ui/dropdown-menu"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
 import { selectTTSVoice, useTextToSpeech } from "@/hooks/use-text-to-speech"
-import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
+import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytics"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
@@ -37,6 +43,7 @@ import {
   translateRequestAtom,
   translationCardExpandedStateAtom,
 } from "../atoms"
+import { TranslationHubSurfaceContext } from "../surface"
 
 /**
  * The button a card's error leads with when Built-in AI refused it: log in for a guest,
@@ -79,7 +86,8 @@ export function TranslationCard({
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const [selectedProviderIds, setSelectedProviderIds] = useAtom(selectedProviderIdsAtom)
   const setExpandedById = useSetAtom(translationCardExpandedStateAtom)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(ANALYTICS_SURFACE.TRANSLATION_HUB)
+  const surface = use(TranslationHubSurfaceContext)
+  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
 
   const { models: builtInAiModels } = useBuiltInAiModels()
   const provider = resolveProviderRefForCapability(
@@ -109,10 +117,7 @@ export function TranslationCard({
 
       return await trackFeatureAttempt(
         {
-          ...createFeatureUsageContext(
-            ANALYTICS_FEATURE.TRANSLATION_HUB,
-            ANALYTICS_SURFACE.TRANSLATION_HUB,
-          ),
+          ...createFeatureUsageContext(ANALYTICS_FEATURE.TRANSLATION_HUB, surface),
           ...classifyResolvedProvider(provider),
           char_count: req.inputText.length,
           target_language: req.targetLanguage,
@@ -255,116 +260,100 @@ export function TranslationCard({
     }
   }
 
+  const canRetry = !mutation.isPending && Boolean(request?.inputText.trim())
+
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      {/* The header is the card's label: a tinted strip that names the provider and folds
+          the card. Retry and remove sit in its menu, so a narrow card has room for a long
+          name. */}
       <div
         className={cn(
-          "flex items-center justify-between px-3 py-2",
+          "flex h-9 items-center gap-1 bg-muted/60 pr-1 pl-2",
           hasContent && isExpanded && "border-b",
         )}
       >
-        <div className="flex items-center space-x-2">
+        <button
+          type="button"
+          onClick={() => onExpandedChange(!isExpanded)}
+          disabled={!hasContent}
+          aria-expanded={hasContent ? isExpanded : undefined}
+          title={
+            hasContent
+              ? i18n.t(isExpanded ? "translationHub.collapseCard" : "translationHub.expandCard")
+              : undefined
+          }
+          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
+        >
+          <Icon
+            icon="tabler:chevron-down"
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+              !isExpanded && "-rotate-90",
+              !hasContent && "invisible",
+            )}
+          />
           {provider?.kind === "system" ? (
             <ModelIcon
               vendor={findHostedAiModel(builtInAiModels, provider.model)?.vendor}
               name={provider.name}
               theme={theme}
+              textClassName="truncate text-[13px] font-medium"
             />
           ) : providerLogo ? (
-            <ProviderIcon logo={providerLogo} name={provider.name} size="sm" />
+            <ProviderIcon
+              logo={providerLogo}
+              name={provider.name}
+              size="sm"
+              textClassName="truncate text-[13px] font-medium"
+            />
           ) : (
             <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
               ?
             </div>
           )}
-        </div>
-        <div className="flex items-center space-x-1">
-          {mutation.isPending && (
-            <Icon icon="tabler:loader-2" className="h-4 w-4 animate-spin text-muted-foreground" />
-          )}
-          {!mutation.isPending && hasContent && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={requestTranslation}
-              className="h-7 w-7"
-              title={i18n.t("translationHub.retryTranslation")}
-            >
-              <Icon icon="tabler:refresh" className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {mutation.data && !mutation.isPending && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleSpeak}
-              className="h-7 w-7"
-              title={i18n.t(speechAction)}
-              aria-label={i18n.t(speechAction)}
-            >
-              <Icon
-                icon={
-                  isFetching
-                    ? "tabler:loader-2"
-                    : isPlaying
-                      ? "tabler:player-stop-filled"
-                      : "tabler:volume"
-                }
-                className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
+        </button>
+        {mutation.isPending && (
+          <Icon
+            icon="tabler:loader-2"
+            className="mr-1.5 size-3.5 shrink-0 animate-spin text-muted-foreground"
+          />
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost-secondary"
+                size="icon-sm"
+                className="shrink-0"
+                title={i18n.t("action.moreActions")}
+                aria-label={i18n.t("action.moreActions")}
               />
-            </Button>
-          )}
-          {mutation.data && !mutation.isPending && (
-            <Button
-              ref={copyButtonRef}
-              variant="ghost"
-              size="icon"
-              onClick={handleCopy}
-              className="h-7 w-7"
-              title={i18n.t("translationHub.copyTranslation")}
-            >
-              <Icon icon="tabler:copy" className="h-3.5 w-3.5" />
-            </Button>
-          )}
-          {hasContent && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => onExpandedChange(!isExpanded)}
-              className="h-7 w-7"
-              title={i18n.t(
-                isExpanded ? "translationHub.collapseCard" : "translationHub.expandCard",
-              )}
-              aria-label={i18n.t(
-                isExpanded ? "translationHub.collapseCard" : "translationHub.expandCard",
-              )}
-              aria-expanded={isExpanded}
-            >
-              <Icon
-                icon={isExpanded ? "tabler:chevron-up" : "tabler:chevron-down"}
-                className="h-3.5 w-3.5"
-              />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleRemove}
-            className="h-7 w-7"
-            title={i18n.t("translationHub.deleteCard")}
+            }
           >
-            <Icon icon="tabler:x" className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+            <Icon icon="tabler:dots" className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-40">
+            <DropdownMenuItem onClick={requestTranslation} disabled={!canRetry}>
+              <Icon icon="tabler:refresh" />
+              {i18n.t("translationHub.retryTranslation")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleRemove}>
+              <Icon icon="tabler:x" />
+              {i18n.t("translationHub.deleteCard")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {hasContent && isExpanded && (
-        <div className="p-3">
+        <div className="px-3 pt-2.5 pb-3">
           {mutation.isError ? (
             <div>
-              <div className="mb-1 flex items-center space-x-2 text-destructive">
-                <Icon icon="tabler:alert-circle" className="h-4 w-4" />
-                <span className="text-sm font-medium">
+              <div className="mb-1 flex items-center gap-1.5 text-destructive">
+                <Icon icon="tabler:alert-circle" className="size-4" />
+                <span className="text-[13px] font-medium">
                   {i18n.t("translationHub.translationFailed")}
                 </span>
               </div>
@@ -386,12 +375,48 @@ export function TranslationCard({
               )}
             </div>
           ) : (
-            <div
-              key={mutation.data}
-              className="animate-in text-base leading-relaxed whitespace-pre-wrap duration-300 fade-in"
-            >
-              {mutation.data}
-            </div>
+            <>
+              <p
+                key={mutation.data}
+                className="animate-in text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap duration-300 fade-in"
+              >
+                {mutation.data}
+              </p>
+              {/* Actions on the text sit under it, as in the selection popover. They wait for
+                  a retry to finish, so they never act on text about to be replaced. */}
+              {!mutation.isPending && (
+                <div className="mt-1 -mb-1.5 -ml-1.5 flex items-center gap-0.5">
+                  <Button
+                    ref={copyButtonRef}
+                    variant="ghost-secondary"
+                    size="icon-sm"
+                    onClick={handleCopy}
+                    title={i18n.t("translationHub.copyTranslation")}
+                    aria-label={i18n.t("translationHub.copyTranslation")}
+                  >
+                    <Icon icon="tabler:copy" className="size-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost-secondary"
+                    size="icon-sm"
+                    onClick={handleSpeak}
+                    title={i18n.t(speechAction)}
+                    aria-label={i18n.t(speechAction)}
+                  >
+                    <Icon
+                      icon={
+                        isFetching
+                          ? "tabler:loader-2"
+                          : isPlaying
+                            ? "tabler:player-stop-filled"
+                            : "tabler:volume"
+                      }
+                      className={cn("size-3.5", isFetching && "animate-spin")}
+                    />
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
