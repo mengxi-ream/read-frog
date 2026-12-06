@@ -18,9 +18,9 @@ import {
 } from "@read-frog/api-contract"
 import { ConfigSyncRequestError } from "../errors"
 
-// The server of the protocol (4.2 of the task, and the contract's comments),
-// in memory: one account's dataset of one app. Its own bugs would hide the
-// engine's, so it is written from the protocol, not from the engine.
+// The server of the protocol (the contract's comments), in memory: one
+// account's dataset of one app. Its own bugs would hide the engine's, so it is
+// written from the protocol, not from the engine.
 
 interface StoredRecord {
   kind: string

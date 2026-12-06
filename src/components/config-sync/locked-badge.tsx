@@ -4,7 +4,8 @@ import { cn } from "@/utils/styles/utils"
 
 /**
  * "Available after update": a record a newer version made or changed on
- * another device. It can be neither run nor edited here until an update.
+ * another device. It cannot be edited here until an update, and an action of
+ * it does not run from the selection toolbar.
  */
 export function ConfigSyncLockedBadge({ className }: { className?: string }) {
   return (

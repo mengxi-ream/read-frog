@@ -7,6 +7,7 @@ import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
 import {
+  accountOf,
   compatibleProvider,
   customAction,
   defaultConfig,
@@ -20,8 +21,8 @@ import {
   syncedView,
 } from "./harness"
 
-// Each scenario of the task's test list (五), on devices that share one
-// in-memory cloud. Every device runs the real engine on its own storage.
+// Scenarios on devices that share one in-memory cloud. Every device runs the
+// real engine on its own storage.
 
 let clock: FakeClock
 let cloud: FakeCloud
@@ -141,6 +142,56 @@ describe("two devices of one account", () => {
 
     expect(findAction(a.config, "x")!.name).toBe("Changed on B")
     expect(findAction(b.config, "x")!.name).toBe("Changed on B")
+  })
+
+  async function changedOnB() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await b.edit((config) => {
+      findAction(config, "x")!.name = "Changed on B"
+    })
+    await b.sync()
+    return { a, b }
+  }
+
+  function deleteX(config: Config) {
+    config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+      (action) => action.id !== "x",
+    )
+  }
+
+  async function expectKeptEverywhere(a: Device, b: Device, since: number) {
+    expect(pushedChanges(a, "ai_action", "x", since)).toEqual([])
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    await settle(a, b)
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeUndefined()
+    expect(findAction(a.config, "x")!.name).toBe("Changed on B")
+    expect(findAction(b.config, "x")!.name).toBe("Changed on B")
+  }
+
+  it("keeps a record changed elsewhere that the user deleted while the pull bringing the change was on its way", async () => {
+    const { a, b } = await changedOnB()
+
+    a.duringNextPull = () => a.edit(deleteX)
+    const since = a.server().requests.length
+    expect((await a.sync()).status).toBe("synced")
+    await expectKeptEverywhere(a, b, since)
+  })
+
+  it("keeps a record changed elsewhere that the user deleted while its change was landing", async () => {
+    const { a, b } = await changedOnB()
+
+    let noted: Promise<void> | undefined
+    a.duringNextLanding = () => {
+      noted = a.edit(deleteX)
+    }
+    const since = a.server().requests.length
+    expect((await a.sync()).status).toBe("synced")
+    await noted
+    expect(noted).toBeDefined()
+    await expectKeptEverywhere(a, b, since)
   })
 
   it("keeps both actions when each device makes one with the same name", async () => {
@@ -333,6 +384,39 @@ describe("accounts", () => {
     expect(bob.record("ai_action", "alice-action")).toBeUndefined()
     expect(bob.record("provider", "alice-gateway")).toBeUndefined()
     expect(alice.record("ai_action", "alice-action")!.deletedAt).toBeUndefined()
+  })
+
+  it("does a switch cut short again, and sends none of the other account's records", async () => {
+    const device = new Device("D", cloud, { userId: "alice" })
+    await device.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+      config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+    })
+    await device.sync()
+    const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+    await withAction(bobsOther, "bob-action", "Bob's")
+    await bobsOther.sync()
+
+    device.account = bobsOther.account
+    device.killAtNextLanding = true
+    await device.sync()
+    expect(device.state.switching).toBe(true)
+    expect(actionIdsOf(device)).toEqual(["alice-action"])
+
+    // The background starts again, then syncs.
+    device.restart()
+    await device.engine.recover()
+    expect(actionIdsOf(device)).toEqual([])
+    expect(findProvider(device.config, "alice-gateway")).toBeUndefined()
+    expect(device.state).toMatchObject({ landing: false, switching: false, accountId: "bob" })
+    expect((await device.sync()).status).toBe("synced")
+    await settle(device, bobsOther)
+
+    expect(actionIdsOf(device)).toEqual(["bob-action"])
+    expect(actionIdsOf(bobsOther)).toEqual(["bob-action"])
+    const bob = cloud.server("bob")
+    expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+    expect(bob.record("provider", "alice-gateway")).toBeUndefined()
   })
 })
 
@@ -618,6 +702,47 @@ describe("crashes and migrations", () => {
     expect(a.state.landing).toBe(false)
     expect(a.state.pending).toEqual({})
     expect(pushedKeys(a, since)).toEqual([])
+  })
+
+  it("waits for an account to land again a Notebase connection made elsewhere, keeping the user's change", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      findAction(config, "x")!.notebaseConnection = {
+        notebaseId: "notebase-1",
+        notebaseNameSnapshot: "Words",
+        connectedAccount: accountOf("alice").account!,
+        mappings: [],
+      }
+    })
+    await a.sync()
+
+    b.killAtNextLanding = true
+    await b.sync()
+    expect(b.state.landing).toBe(true)
+    await b.edit((config) => {
+      findAction(config, "x")!.prompt = "Changed on B"
+    })
+    // Signed out, the background starts again: no account to make the connection with.
+    const account = b.account
+    b.account = null
+    b.restart()
+    await b.engine.recover()
+    await b.engine.reconcile()
+    expect(b.state.landing).toBe(true)
+    expect(b.state.unlandable).toEqual({})
+    expect(b.state.pending["ai_action/x"]?.fields.prompt).toBeDefined()
+
+    b.account = account
+    expect((await b.sync()).status).toBe("synced")
+    await settle(b, a)
+    expect(findAction(b.config, "x")!.notebaseConnection).toMatchObject({
+      notebaseId: "notebase-1",
+      connectedAccount: accountOf("alice").account,
+    })
+    for (const device of [a, b]) expect(findAction(device.config, "x")!.prompt).toBe("Changed on B")
   })
 
   it("does not push what a migration changed", async () => {

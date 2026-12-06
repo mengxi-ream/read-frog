@@ -4,7 +4,11 @@ import type { Config } from "@/types/config/config"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
-import { readStoredConfig, setLocalConfig } from "@/utils/config/storage"
+import {
+  backUpStoredConfigIfRepaired,
+  readStoredConfig,
+  setLocalConfig,
+} from "@/utils/config/storage"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { CONFIG_SYNC_STATE_STORAGE_KEY } from "./constants"
@@ -40,6 +44,18 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
   await setLocalConfig(parsed)
 }
 
+/**
+ * The engine's write of a config it landed: as `writeConfigAsOwnWrite`, but a
+ * stored config that needed repairs was kept before the engine checked the
+ * config is still the one it read (`keepRepairedConfig`), so nothing is read
+ * between that check and this write.
+ */
+async function writeLandedConfig(config: Config): Promise<void> {
+  const parsed = configSchema.parse(config)
+  expectConfigWrite(parsed)
+  await setLocalConfig(parsed, { repairsKept: true })
+}
+
 /** The sync engine's storage in the background: the browser's local storage. */
 export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
   return {
@@ -52,7 +68,8 @@ export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
       if (!stored) throw new Error("No config is stored")
       return { config: stored.config, lastModifiedAt: stored.lastModifiedAt ?? 0 }
     },
-    writeConfig: writeConfigAsOwnWrite,
+    writeConfig: writeLandedConfig,
+    keepRepairedConfig: () => backUpStoredConfigIfRepaired("config-sync"),
     backupConfig: backUpConfig,
   }
 }

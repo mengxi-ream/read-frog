@@ -424,8 +424,18 @@ describe("syncConfig", () => {
   })
 
   describe("4. Error Handling", () => {
+    // The local config is read once Drive's copy is here.
+    function downloadNothing() {
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
+      vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+        configValueAndMeta: null,
+        email: "a@test.com",
+      })
+    }
+
     it("should return error status when getLocalConfigAndMeta throws", async () => {
       const testError = new Error("Local storage error")
+      downloadNothing()
       vi.mocked(getLocalConfigAndMeta).mockRejectedValue(testError)
 
       const result = await syncConfig()
@@ -447,6 +457,7 @@ describe("syncConfig", () => {
     })
 
     it("should wrap non-Error objects in Error", async () => {
+      downloadNothing()
       vi.mocked(getLocalConfigAndMeta).mockRejectedValue("string error")
 
       const result = await syncConfig()
@@ -686,6 +697,63 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
     expect(written.sideContent.width).toBe(600)
     expect(openai(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "chosen-key" })
+  })
+
+  describe("with a change cloud sync landed while Drive's copy was on its way", () => {
+    // Cloud sync renames the provider, here, as the download runs.
+    const landed = configWith((config) => {
+      config.sideContent.width = 400
+      config.selectionToolbar.builtInActions.dictionary.enabled = false
+      setOpenai(config, { name: "Renamed elsewhere", apiKey: "local-key" })
+    })
+
+    function landDuringDownload(remoteValue: Config, landedAt: number) {
+      vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+        value: local,
+        meta: { schemaVersion: 1, lastModifiedAt: 1000 },
+      })
+      vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockImplementation(async () => {
+        vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+          value: landed,
+          meta: { schemaVersion: 1, lastModifiedAt: landedAt },
+        })
+        return {
+          configValueAndMeta: {
+            value: remoteValue,
+            meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+          },
+          email: "a@test.com",
+        }
+      })
+    }
+
+    it("a first download keeps it", async () => {
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
+      landDuringDownload(remote, 1500)
+
+      expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
+
+      const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+      expect(written.sideContent.width).toBe(600)
+      expect(openai(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "drive-key" })
+    })
+
+    it("the same changes on both sides keep it", async () => {
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000))
+      landDuringDownload(
+        configWith((config) => {
+          config.sideContent.width = 400
+          setOpenai(config, { name: "OpenAI", apiKey: "local-key" })
+        }),
+        2500,
+      )
+
+      expect(await syncConfig()).toEqual({ status: "success", action: "same-changes" })
+
+      const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
+      expect(openai(written).name).toBe("Renamed elsewhere")
+      expect(vi.mocked(setRemoteConfigAndMeta).mock.calls[0]![0].value).toEqual(written)
+    })
   })
 
   it("is off, and Drive brings everything, while cloud sync is not on", async () => {

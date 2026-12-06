@@ -4,9 +4,10 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 
 // The records that need a newer build ("Available after update"): made or
 // changed by a newer version on another device. They are left as they are
-// here, and can be neither run nor edited. The background keeps their record
-// keys under their own storage key, so the pages that run or list them read a
-// short list, never the sync state.
+// here and cannot be edited, and an action of them does not run from the
+// selection toolbar. The background keeps their record keys under their own
+// storage key, so the pages that run or list them read a short list, never
+// the sync state.
 
 export const CONFIG_SYNC_LOCKED_ITEM = `local:${CONFIG_SYNC_LOCKED_STORAGE_KEY}` as const
 

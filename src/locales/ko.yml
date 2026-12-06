@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "이 계정의 설정으로 전환했습니다. 이전 설정은 설정 백업에 있습니다."
   dismiss: "확인"
   locked: "업데이트 후 사용 가능"
-  lockedDescription: "새 버전의 확장 프로그램에서 만든 항목입니다. 사용하거나 수정하려면 확장 프로그램을 업데이트하세요."
+  lockedDescription: "새 버전의 확장 프로그램에서 만든 항목입니다. 수정하려면 확장 프로그램을 업데이트하세요."
 errorRecovery:
   title: 문제가 발생했습니다
   description: 복구 모드가 활성화되었습니다. 현재 설정을 백업으로 내보낸 뒤 설정을 초기화하고 다시 시도하세요.
@@ -1777,6 +1777,7 @@ options:
     title: 리뷰 남기기
   configMigration:
     versionTooNew: 가져온 설정 버전이 최신이므로 Read Frog를 최신 버전으로 업그레이드해 주세요
+    validationError: 설정 검증 실패
 side:
   sourceLang: 원본 언어
   targetLang: 대상 언어

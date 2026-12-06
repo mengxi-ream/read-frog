@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "已换成这个账号的设置，之前的设置在配置备份里。"
   dismiss: "知道了"
   locked: "更新后可用"
-  lockedDescription: "这一条是新版本的插件建的，更新插件后才能使用和修改。"
+  lockedDescription: "这一条是新版本的插件建的，更新插件后才能修改。"
 errorRecovery:
   title: 应用发生异常
   description: 已进入恢复模式。你可以先导出当前设置作为备份，再重置设置后重试。
@@ -1787,6 +1787,7 @@ options:
     title: 好评支持
   configMigration:
     versionTooNew: 导入的配置版本较新，请升级 Read Frog 到最新版本
+    validationError: 配置验证失败
 side:
   sourceLang: 来源语言
   targetLang: 目标语言

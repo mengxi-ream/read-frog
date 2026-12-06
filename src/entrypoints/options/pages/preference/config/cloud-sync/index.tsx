@@ -93,7 +93,7 @@ function CloudSync() {
   const plan = useResolvedAccountPlan()
   const state = useConfigSyncState()
   const [syncing, setSyncing] = useState(false)
-  // When the page opened: what "until" and "next try" are compared with.
+  // When the page opened: a rate limit that ended before it is not shown.
   const [openedAt] = useState(Date.now)
 
   const signedIn = account.state === ACCOUNT_STATE.AUTHED

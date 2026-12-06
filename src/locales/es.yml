@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "Se cambió a la configuración de esta cuenta. Tu configuración anterior está en las copias de seguridad."
   dismiss: "Entendido"
   locked: "Disponible tras actualizar"
-  lockedDescription: "Creado con una versión más reciente de la extensión. Actualízala para usarlo o editarlo."
+  lockedDescription: "Creado con una versión más reciente de la extensión. Actualízala para editarlo."
 errorRecovery:
   title: Algo salió mal
   description: El modo de recuperación está activo. Puedes exportar tu configuración actual como copia de seguridad y luego restablecer la configuración e intentarlo de nuevo.
@@ -1782,6 +1782,7 @@ options:
     title: Calificarnos
   configMigration:
     versionTooNew: La versión de configuración importada es más reciente; actualiza Read Frog a la última versión
+    validationError: Error de validación de configuración
 side:
   sourceLang: Idioma de origen
   targetLang: Idioma de destino

@@ -384,9 +384,11 @@ const PROVIDER_FIELDS_BY_TYPE: ReadonlyMap<string, readonly string[]> = new Map(
 )
 
 /**
- * The default providers every device starts with, by id. Kept as a list of its
- * own because the format only grows: an id stays here even after it leaves
- * the defaults of a newer build.
+ * The default providers every device starts with, by id, taken from the
+ * defaults. The cloud keeps each as only the fields the user changed from
+ * these defaults, so the format only grows: an id has to stay here, with its
+ * defaults, even once it leaves the defaults of a newer build. A test holds
+ * the list.
  */
 const FIXED_PROVIDERS: ReadonlyMap<string, ProviderConfig> = new Map(
   DEFAULT_PROVIDER_CONFIG_LIST.map((provider) => [provider.id, provider]),
@@ -496,8 +498,11 @@ function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
 }
 
 /**
- * The kinds of record this build syncs. A new kind needs only an entry here:
- * the engine reads, compares, pushes and lands every kind the same way.
+ * The kinds of record this build syncs. The engine reads, compares, pushes and
+ * lands every kind the same way. A new kind needs an entry here, and its
+ * parts named in `keepCloudSyncedParts` (drive.ts), which keeps them out of a
+ * Google Drive download, and in `locked.ts`, which tells the pages that run
+ * or list them which records need a newer build.
  */
 export const RECORD_KINDS: readonly RecordKind[] = [aiActionKind, builtInActionKind, providerKind]
 

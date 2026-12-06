@@ -8,7 +8,7 @@ import { resetConfigForReinstall } from "../reinstall-reset"
 import { createConfigSyncState } from "../state"
 import { customAction } from "./harness"
 
-// The recovery page's reset, done as a reinstall (4.6): this browser only,
+// The recovery page's reset, done as a reinstall: this browser only,
 // with a backup first, and a sync state that forgets the cloud and the
 // account but keeps the switch.
 

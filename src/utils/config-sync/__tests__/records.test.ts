@@ -2,8 +2,12 @@ import type { Config } from "@/types/config/config"
 import type { TestSeriesObject } from "@/utils/config/__tests__/example/types"
 import { beforeEach, describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
+import {
+  selectionToolbarBuiltInActionStateSchema,
+  selectionToolbarCustomActionSchema,
+} from "@/types/config/selection-toolbar"
 import { LATEST_SCHEMA_VERSION, migrateConfig } from "@/utils/config/migration"
-import { recordKey } from "../format"
+import { RECORD_KINDS, recordKey } from "../format"
 import { isLockedAction, isLockedProvider } from "../locked"
 import {
   accountOf,
@@ -122,6 +126,52 @@ describe("the locked records' keys", () => {
     expect(isLockedProvider(locked, "p1")).toBe(true)
     expect(isLockedAction(locked, "p1")).toBe(false)
     expect(isLockedProvider(locked, "a1")).toBe(false)
+  })
+})
+
+describe("the sync format", () => {
+  function kindOf(kind: string) {
+    return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)!
+  }
+
+  // `keepCloudSyncedParts` (drive.ts) and `locked.ts` name the kinds by hand:
+  // a new kind goes there too, and then in this list.
+  it("has the kinds Drive sync and the locked records know of", () => {
+    expect(RECORD_KINDS.map((recordKind) => recordKind.kind)).toEqual([
+      "ai_action",
+      "builtin_action",
+      "provider",
+    ])
+  })
+
+  // The actions' synced fields are listed by hand: a field left out never
+  // syncs, and a landing from the cloud drops it on this device.
+  it("syncs every field of an action but its id and its preview's sample", () => {
+    expect([...kindOf("ai_action").knownFields({})].sort()).toEqual(
+      Object.keys(selectionToolbarCustomActionSchema.shape)
+        .filter((field) => field !== "id" && field !== "sampleData")
+        .sort(),
+    )
+    expect([...kindOf("builtin_action").knownFields({})].sort()).toEqual(
+      Object.keys(selectionToolbarBuiltInActionStateSchema.shape).sort(),
+    )
+  })
+
+  // The cloud keeps a default provider as only the fields the user changed
+  // from its defaults. Were one to leave the defaults, devices updated to that
+  // build would push it whole, and new ones could not land it: its id and its
+  // defaults have to stay in the sync format.
+  it("keeps every default provider the cloud may hold a record of", () => {
+    expect(kindOf("provider").fixedIds()).toEqual(
+      expect.arrayContaining([
+        "google-translate-default",
+        "microsoft-translate-default",
+        "openai-default",
+        "jalapenocloud-default",
+        "ifapi-default",
+        "deepseek-default",
+      ]),
+    )
   })
 })
 

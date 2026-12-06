@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "Đã chuyển sang cài đặt của tài khoản này. Cài đặt trước đó nằm trong các bản sao lưu cấu hình."
   dismiss: "Đã hiểu"
   locked: "Dùng được sau khi cập nhật"
-  lockedDescription: "Được tạo bằng phiên bản tiện ích mới hơn. Hãy cập nhật tiện ích để dùng hoặc chỉnh sửa."
+  lockedDescription: "Được tạo bằng phiên bản tiện ích mới hơn. Hãy cập nhật tiện ích để chỉnh sửa."
 errorRecovery:
   title: Đã xảy ra sự cố
   description: Chế độ khôi phục đang hoạt động. Bạn có thể xuất cài đặt hiện tại để sao lưu, sau đó đặt lại cài đặt và thử lại.
@@ -1777,6 +1777,7 @@ options:
     title: Đánh giá chúng tôi
   configMigration:
     versionTooNew: Phiên bản cấu hình đã nhập mới hơn, vui lòng nâng cấp Read Frog lên phiên bản mới nhất
+    validationError: Xác thực cấu hình thất bại
 side:
   sourceLang: Ngôn ngữ nguồn
   targetLang: Ngôn ngữ đích

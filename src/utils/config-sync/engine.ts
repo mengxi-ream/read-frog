@@ -16,6 +16,7 @@ import {
   applyPushResponse,
   baseKeys,
   DEFAULT_FORMAT_CONTEXT,
+  dropDeletesUnderLanding,
   landRecords,
   preparePushChanges,
   reconcile,
@@ -49,6 +50,12 @@ export interface ConfigSyncStorage {
   readConfig: () => Promise<LocalConfig>
   /** Writes a config the sync landed. The change tracker must not take it for one the user made. */
   writeConfig: (config: Config) => Promise<void>
+  /**
+   * Keeps the stored config in the backups if it needed repairs, which a write
+   * makes stick. Done before the check that the config is still the one read,
+   * so that `writeConfig`, right after the check, reads nothing first.
+   */
+  keepRepairedConfig: () => Promise<void>
   /**
    * Keeps the config in the backups, before sync replaces or deletes what the
    * user had. Skips a config the same as the newest backup, so a landing done
@@ -135,10 +142,13 @@ export class ConfigSyncEngine {
   /**
    * Writes what `compute` makes of the config, when it changes anything. The
    * state goes first, marked as landing; then, when records leave the config,
-   * a backup of it; then, if the config is still the one read, the config. A
+   * a backup of it, and of a stored config that needed repairs; then, if the
+   * config is still the one read, the config, with nothing in between. A
    * config the user changed meanwhile has the change noted and the landing
-   * worked out again on it, so the change is not written over. `compute` runs
-   * at least once, even when it changes nothing.
+   * worked out again on it, so the change is not written over; but a record
+   * deleted meanwhile that the landing changes comes back, as the delete was
+   * made on values the cloud has since changed. `compute` runs at least once,
+   * even when it changes nothing.
    */
   private async land(
     state: ConfigSyncState,
@@ -156,6 +166,7 @@ export class ConfigSyncEngine {
       if (removesRecords(current.config, next, this.context)) {
         await this.deps.storage.backupConfig(current.config)
       }
+      await this.deps.storage.keepRepairedConfig()
       const latest = await this.deps.storage.readConfig()
       if (
         latest.lastModifiedAt === current.lastModifiedAt &&
@@ -168,17 +179,33 @@ export class ConfigSyncEngine {
       // Left marked as landing: the next sync lands the base again.
       if (attempt >= MAX_LANDING_ATTEMPTS) throw new ConfigChangedDuringSyncError()
       trackConfigChange(state, current.config, latest.config, this.deps.now(), this.context)
+      dropDeletesUnderLanding(state, current.config, next, this.context)
       current = latest
     }
   }
 
-  /** Lands the whole base again after a landing was cut short. Sends nothing, notes nothing. */
+  /**
+   * Finishes a landing cut short. Sends nothing, notes nothing.
+   *
+   * A switch to another account is done again, as the config may still hold
+   * the old account's records. Otherwise the whole base lands again, with the
+   * account: a Notebase connection made on another device is made with it
+   * here. With none known (signed out since), the landing waits for a sync
+   * that has one, rather than refuse such a record and drop its changes.
+   */
   private async reland(
     state: ConfigSyncState,
     local: LocalConfig,
     account: ConfigSyncAccount | null,
   ): Promise<void> {
     if (!state.landing) return
+    if (state.switching && state.accountId !== null) {
+      await this.deps.storage.backupConfig(local.config)
+      await this.switchTo(state, local, state.accountId, account)
+      state.landing = false
+      return
+    }
+    if (account === null && state.session === null) return
     await this.land(state, local, (config) =>
       landRecords(
         state,
@@ -203,6 +230,9 @@ export class ConfigSyncEngine {
     let local = await this.deps.storage.readConfig()
     if (state.landing) {
       await this.reland(state, local, account)
+      // Still landing, with no account to land with: nothing is counted until
+      // it lands, or the base's values the config lacks would pass for changes.
+      if (state.landing) return local
       local = await this.deps.storage.readConfig()
     }
     const toLand = reconcile(state, local.config, local.lastModifiedAt, this.context)
@@ -278,17 +308,28 @@ export class ConfigSyncEngine {
         return
       }
       await this.deps.storage.backupConfig(local.config)
-      await this.land(state, local, (config) =>
-        switchAccount(
-          state,
-          config,
-          account.userId,
-          this.landingContext(state, account),
-          this.deps.now(),
-          this.context,
-        ),
-      )
+      await this.switchTo(state, local, account.userId, account)
     })
+  }
+
+  /** Takes the account's settings instead of the config's (`switchAccount`), and writes them. */
+  private async switchTo(
+    state: ConfigSyncState,
+    local: LocalConfig,
+    accountId: string,
+    account: ConfigSyncAccount | null,
+  ): Promise<void> {
+    await this.land(state, local, (config) =>
+      switchAccount(
+        state,
+        config,
+        accountId,
+        this.landingContext(state, account),
+        this.deps.now(),
+        this.context,
+      ),
+    )
+    state.switching = false
   }
 
   private requestShape(state: ConfigSyncState) {
@@ -436,6 +477,7 @@ export class ConfigSyncEngine {
     return this.step(async (state) => {
       const { config } = await this.deps.storage.readConfig()
       await this.deps.storage.backupConfig(config)
+      await this.deps.storage.keepRepairedConfig()
       resetForReinstall(state)
       await this.deps.storage.writeState(state)
       await this.deps.storage.writeConfig(defaults)

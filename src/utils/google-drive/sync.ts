@@ -87,10 +87,12 @@ export async function syncMergedConfig(mergedConfig: Config, email: string): Pro
 
 export async function syncConfig(token?: string): Promise<SyncResult> {
   try {
-    const localConfigValueAndMeta = await getLocalConfigAndMeta()
     const lastSyncedConfigValueAndMeta = await getLastSyncedConfigAndMeta()
     const { configValueAndMeta: remoteConfigValueAndMeta, email } =
       await getRemoteConfigAndMetaWithUserEmail(token)
+    // Read once Drive's copy is here: what is written below goes over the
+    // config as it is now, with what cloud sync landed meanwhile.
+    const localConfigValueAndMeta = await getLocalConfigAndMeta()
 
     const now = Date.now()
 

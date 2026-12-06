@@ -27,8 +27,10 @@ export class ConfigSyncRequestError extends Error {
 }
 
 /**
- * The config changed while a sync was about to land in it: the step starts
- * over on the new config, so the change is never written over.
+ * The config kept changing while a sync was landing in it: each change was
+ * noted and the landing worked out again on it, until the landing gave up.
+ * The sync fails, and waits as after any failure; the landing, left marked,
+ * is done again at the next sync.
  */
 export class ConfigChangedDuringSyncError extends Error {
   constructor() {

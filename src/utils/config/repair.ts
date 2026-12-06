@@ -49,8 +49,9 @@ interface RecordCollection {
   /** The parts that make a record what it is: one that fails drops the record. */
   identity: readonly string[]
   /**
-   * The values a record's parts fall back to. A record without one is
-   * dropped when a part of it fails.
+   * The values a record's parts fall back to. A part that fails with none to
+   * fall back to is removed when it can be left out; otherwise the record is
+   * dropped.
    */
   getTemplate?: (record: Record<string, unknown>) => unknown
 }
@@ -413,6 +414,25 @@ function recordIdOf(record: unknown): { recordId?: string } {
  * the defaults because of a part: only a value that is not a config at all
  * (not an object) reads as the defaults.
  */
+/**
+ * What a value lacks of a config, by the repairs `parseConfig` made of it:
+ * all of it (`""`) when it is not an object, or each top-level part the
+ * schema needs that it does not have. A value that lacks any is not a config
+ * but a piece of one (an empty file, a snippet): read as one, the parts it
+ * lacks are the defaults, and replace what the user has in them. A part it
+ * has that fails is a broken part, and is repaired.
+ */
+export function partsMissing(raw: unknown, repairs: readonly ConfigRepair[]): string[] {
+  return repairs
+    .filter(
+      (repair) =>
+        repair.kind === "default" &&
+        (repair.path === "" ||
+          (!repair.path.includes(".") && isPlainObject(raw) && !Object.hasOwn(raw, repair.path))),
+    )
+    .map((repair) => repair.path)
+}
+
 export function parseConfig(raw: unknown): ConfigParseResult {
   const strict = configSchema.safeParse(raw)
   if (strict.success) {

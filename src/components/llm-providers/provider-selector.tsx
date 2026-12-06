@@ -210,8 +210,8 @@ export default function ProviderSelector({
   const { theme } = useTheme()
   const currentProvider = providers.find((p) => p.id === value)
   // A stored choice none of the options match: the provider was deleted or
-  // turned off, here or on a synced device. The feature asks for a new choice
-  // when it runs, and the trigger says so here.
+  // turned off, here or on a synced device. The feature does without it when
+  // it runs (`isUsableProviderRef`), and the trigger asks for a new choice.
   const needsReselect = value !== "" && currentProvider === undefined
   const providerGroups = getProviderSelectorGroups(providers)
 

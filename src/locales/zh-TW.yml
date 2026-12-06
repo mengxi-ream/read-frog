@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "已換成這個帳號的設定，之前的設定在設定備份裡。"
   dismiss: "知道了"
   locked: "更新後可用"
-  lockedDescription: "這一筆是新版本的擴充功能建立的，更新擴充功能後才能使用和修改。"
+  lockedDescription: "這一筆是新版本的擴充功能建立的，更新擴充功能後才能修改。"
 errorRecovery:
   title: 應用程式發生異常
   description: 已進入復原模式。可先匯出目前設定作為備份，重設設定後再重試。
@@ -1787,6 +1787,7 @@ options:
     title: 給予好評
   configMigration:
     versionTooNew: 匯入的設定版本較新，請將陪讀蛙升級到最新版本
+    validationError: 設定驗證失敗
 side:
   sourceLang: 來源語言
   targetLang: 目標語言

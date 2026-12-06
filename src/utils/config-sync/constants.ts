@@ -33,8 +33,11 @@ export const CONFIG_SYNC_RETRY_MAX_MS = 60 * 60_000
 export const CONFIG_SYNC_PLAN_RECHECK_MS = 24 * 60 * 60_000
 
 /**
- * Push rounds in one sync: a `gone` answer makes a record go again as one the
- * cloud does not have, and a big change set goes in several pushes.
+ * Push rounds in one sync. A round sends every change there is, in as many
+ * pushes as the limits need; another round goes when the answers leave
+ * something to push (a `gone` record goes again whole, a reset dataset takes
+ * every record again, a pull or the user brought more). The cap only stops a
+ * sync that keeps finding work.
  */
 export const CONFIG_SYNC_MAX_PUSH_ROUNDS = 8
 

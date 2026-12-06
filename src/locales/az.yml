@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "Bu hesabın ayarlarına keçildi. Əvvəlki ayarlarınız konfiqurasiya ehtiyat nüsxələrindədir."
   dismiss: "Anladım"
   locked: "Yeniləmədən sonra əlçatandır"
-  lockedDescription: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. İstifadə etmək və ya redaktə etmək üçün genişləndirməni yeniləyin."
+  lockedDescription: "Genişləndirmənin daha yeni versiyası ilə yaradılıb. Redaktə etmək üçün genişləndirməni yeniləyin."
 errorRecovery:
   title: Xəta baş verdi
   description: Bərpa rejimi aktivdir. Cari parametrlərin ehtiyat nüsxəsini ixrac edə, sonra parametrləri sıfırlayıb yenidən cəhd edə bilərsiniz.
@@ -1782,6 +1782,7 @@ options:
     title: Bizi qiymətləndir
   configMigration:
     versionTooNew: İdxal edilən konfiqurasiyanın versiyası daha yenidir, Read Frog genişlənməsini son versiyaya yeniləyin
+    validationError: Konfiqurasiyanın yoxlanması alınmadı
 side:
   sourceLang: Mənbə dili
   targetLang: Hədəf dili

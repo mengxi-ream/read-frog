@@ -99,6 +99,13 @@ export class Device {
   killAtNextLanding = false
   /** Runs while the next pull is on its way, before the cloud answers it. */
   duringNextPull: (() => Promise<void>) | null = null
+  /**
+   * Runs once the next landing that changes the config has kept its state,
+   * before it reads the config again to write it: the user's change then is
+   * one the landing did not see. It cannot wait for the engine, which the
+   * landing holds.
+   */
+  duringNextLanding: (() => void) | null = null
   engine: ConfigSyncEngine
   readonly clientVersion: string
   /** How far this browser's clock is from the cloud's: below 0, it runs behind. */
@@ -131,6 +138,11 @@ export class Device {
       readState: async () => readConfigSyncState(structuredClone(this.storedState)),
       writeState: async (state) => {
         this.storedState = structuredClone(state)
+        if (state.landing && this.duringNextLanding) {
+          const during = this.duringNextLanding
+          this.duringNextLanding = null
+          during()
+        }
       },
       readConfig: async () => ({
         config: structuredClone(this.config),
@@ -144,6 +156,7 @@ export class Device {
         this.config = configSchema.parse(structuredClone(config))
         this.lastModifiedAt = this.now()
       },
+      keepRepairedConfig: async () => {},
       // As the browser's: a config the same as the newest backup is not kept again.
       backupConfig: async (config) => {
         if (this.backups.length > 0 && dequal(this.backups.at(-1), config)) return

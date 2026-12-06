@@ -71,8 +71,9 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
 /**
  * A record this build must leave alone: the cloud says it needs a newer
  * format, or what the cloud has of it does not fit this build's config. It
- * stays as it is here, does not run, cannot be changed, and nothing of it is
- * pushed. It is shown as needing an update.
+ * stays as it is here, cannot be edited, and nothing of it is pushed; an
+ * action of it does not run from the selection toolbar. It is shown as
+ * needing an update.
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -327,9 +328,10 @@ export function trackConfigChange(
  * default provider an old install never had, say) is a delete only when the
  * delete was seen happening.
  *
- * Returns the records whose config differs from the cloud only by what a
- * migration of this build made of a value the user chose after it: they land
- * again, so the device takes the user's value back instead of pushing its own.
+ * Returns the records with a field that differs from the cloud only by what
+ * a migration of this build made of a value the user chose after it, or that
+ * is new to this build (a device of a newer build may have set it): they land
+ * again, so the device takes the cloud's value instead of pushing its own.
  */
 export function reconcile(
   state: ConfigSyncState,
@@ -636,6 +638,52 @@ function dropDeletionUnderChanges(
 }
 
 /**
+ * A change made elsewhere that has just come to a record the user deleted
+ * here, before the delete went: the user deleted what they had, not knowing
+ * of it. The delete loses, as the cloud would refuse it, and the record lands
+ * again. Pushed with the new base's rev, it would delete the change unseen.
+ */
+function dropDeleteUnderChange(
+  state: ConfigSyncState,
+  key: RecordKey,
+  previous: BaseEntry | undefined,
+) {
+  const entry = state.base[key]
+  const pending = state.pending[key]
+  if (
+    pending?.deletedAt !== undefined &&
+    entry &&
+    !isTombstone(entry) &&
+    entry.rev > (previous?.rev ?? 0)
+  ) {
+    delete pending.deletedAt
+    tidyPending(state, key)
+  }
+}
+
+/**
+ * Deletes the user made while a landing was under way, of records it changes
+ * (`landed` is what it made of `before`): made on values the cloud has since
+ * changed, they lose as `dropDeleteUnderChange` has it, and the records land
+ * again. A record deleted before the landing is left out of it, so the delete
+ * of a record the landing changes is one just noted.
+ */
+export function dropDeletesUnderLanding(
+  state: ConfigSyncState,
+  before: Config,
+  landed: Config,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): void {
+  const was = readLocal(context, before)
+  const will = readLocal(context, landed)
+  for (const [key, pending] of Object.entries(state.pending)) {
+    if (pending.deletedAt === undefined || dequal(was.get(key), will.get(key))) continue
+    delete pending.deletedAt
+    tidyPending(state, key)
+  }
+}
+
+/**
  * The cloud's data was reset: every base is of data it lost. They all go;
  * the changes and their times stay, nothing is deleted, and the records go
  * again as ones the cloud does not have.
@@ -819,6 +867,7 @@ export function applyPull(
   }
   for (const key of Object.keys(base)) {
     dropDeletionUnderChanges(state, key, previous[key], local.get(key), context)
+    dropDeleteUnderChange(state, key, previous[key])
   }
   state.datasetId = response.datasetId
   state.knownRev = response.rev
@@ -1021,6 +1070,7 @@ export function switchAccount(
   }
   forgetCloud(state)
   state.accountId = accountId
+  state.switching = true
   state.notices.accountSwitchedAt = now
   return next
 }
@@ -1033,6 +1083,7 @@ function forgetCloud(state: ConfigSyncState) {
   state.parked = {}
   state.unlandable = {}
   state.landing = false
+  state.switching = false
 }
 
 /**

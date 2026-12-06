@@ -5,7 +5,7 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
 import { ConfigVersionTooNewError } from "./errors"
-import { describeConfigRepairs, parseConfig } from "./repair"
+import { describeConfigRepairs, parseConfig, partsMissing } from "./repair"
 
 const log = createLogger("config/migration")
 
@@ -116,7 +116,9 @@ export async function runMigration(version: number, config: any): Promise<any> {
  *
  * Refuses a config from a newer version (`ConfigVersionTooNewError`): this
  * version cannot know what its newer parts mean, so it neither repairs nor
- * resets it.
+ * resets it. Refuses too a value that is not a config, or is only a piece of
+ * one (`partsMissing`): the parts it lacks would be read as the defaults, and
+ * replace what the user has.
  */
 export async function migrateConfigWithRepairs(
   originalConfig: unknown,
@@ -136,6 +138,12 @@ export async function migrateConfigWithRepairs(
   }
 
   const result = parseConfig(originalConfig)
+  const missing = partsMissing(originalConfig, result.repairs)
+  if (missing.length > 0) {
+    throw new Error(
+      `${i18n.t("options.configMigration.validationError")}: ${missing.map((path) => path || "config").join(", ")}`,
+    )
+  }
   if (result.repairs.length > 0) {
     log.warn("Migrated config needed repairs", {
       repairs: describeConfigRepairs(result.repairs),

@@ -2,7 +2,7 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { isAPIProviderConfig } from "@/types/config/provider"
-import { expectConfigWrite } from "@/utils/config-sync/own-writes"
+import { expectConfigWrite, writeChangesNothing } from "@/utils/config-sync/own-writes"
 import { initI18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import {
@@ -86,10 +86,31 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     }
   }
 
+  /** Writes `value` if it changes what is stored, and the meta if it is behind. */
+  async function store(value: unknown, changed: boolean) {
+    // A write that leaves the value as stored fires no change, and must not
+    // be announced (`writeChangesNothing`).
+    const writesConfig = changed && !writeChangesNothing(value, storedConfig)
+    if (writesConfig) {
+      // Not a change the user made: cloud sync must not send it as one.
+      expectConfigWrite(value)
+      await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, value)
+    }
+    const isMetaBehind =
+      configMeta?.schemaVersion !== currentVersion || configMeta?.lastModifiedAt === undefined
+    if (writesConfig || isMetaBehind) {
+      await storage.setMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`, {
+        schemaVersion: currentVersion,
+        lastModifiedAt: configMeta?.lastModifiedAt ?? Date.now(),
+      })
+    }
+  }
+
   // Stored as every reader gets it: defaults filled in, the selection
   // toolbar's order and pins in step with its actions, and each part that
   // fails validation repaired on its own (never the whole config replaced).
-  const { config: parsedConfig, repairs } = parseConfig(config)
+  const migrated = config
+  const { config: parsedConfig, repairs } = parseConfig(migrated)
   config = parsedConfig
   if (repairs.length > 0) {
     try {
@@ -103,11 +124,14 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
       )
       didConfigChange = true
     } catch (error) {
-      // Without a copy of the original, leave it stored as it is: readers
-      // repair it the same way in memory, and the next start tries again.
-      log.error("Could not back up the config before repairing it; leaving it as stored", {
+      // Without a copy of the original, the repairs are not made to stick:
+      // readers make them the same way in memory, and the next start tries
+      // again. What the migrations changed is stored all the same, at this
+      // version, as readers do not migrate.
+      log.error("Could not back up the config before repairing it; storing it unrepaired", {
         error,
       })
+      await store(migrated, didConfigChange)
       return { isFreshInstall }
     }
   }
@@ -122,22 +146,7 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     didConfigChange = didConfigChange || betaResult.changed
   }
 
-  const didMetaNeedUpdate =
-    configMeta?.schemaVersion !== currentVersion || configMeta?.lastModifiedAt === undefined
-
-  if (didConfigChange) {
-    // Not a change the user made: cloud sync must not send it as one.
-    expectConfigWrite(config)
-    await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, config)
-  }
-
-  if (didConfigChange || didMetaNeedUpdate) {
-    await storage.setMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`, {
-      schemaVersion: currentVersion,
-      lastModifiedAt: configMeta?.lastModifiedAt ?? Date.now(),
-    })
-  }
-
+  await store(config, didConfigChange)
   return { isFreshInstall }
 }
 

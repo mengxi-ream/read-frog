@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "このアカウントの設定に切り替えました。以前の設定は設定のバックアップにあります。"
   dismiss: "了解"
   locked: "アップデート後に利用可能"
-  lockedDescription: "新しいバージョンの拡張機能で作られた項目です。使ったり編集したりするには拡張機能をアップデートしてください。"
+  lockedDescription: "新しいバージョンの拡張機能で作られた項目です。編集するには拡張機能をアップデートしてください。"
 errorRecovery:
   title: 問題が発生しました
   description: 復旧モードが有効です。現在の設定をバックアップとしてエクスポートし、設定をリセットして再試行してください。
@@ -1777,6 +1777,7 @@ options:
     title: レビューを書く
   configMigration:
     versionTooNew: インポートされた設定のバージョンが新しいため、Read Frogを最新バージョンにアップグレードしてください
+    validationError: 設定の検証に失敗しました
 side:
   sourceLang: ソース言語
   targetLang: 翻訳言語

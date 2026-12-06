@@ -204,6 +204,29 @@ describe("initializeConfig", () => {
     })
   })
 
+  it("writes only the meta when the migrations change nothing, and expects no write of the config", async () => {
+    const config = buildStableConfig()
+    getItemMock.mockResolvedValueOnce(config)
+    getMetaMock.mockResolvedValueOnce({
+      schemaVersion: CONFIG_SCHEMA_VERSION - 1,
+      lastModifiedAt: 888,
+    })
+
+    const { initializeConfig } = await import("../init")
+    const { takeExpectedConfigWrite } = await import("@/utils/config-sync/own-writes")
+    await initializeConfig()
+
+    expect(runMigrationMock).toHaveBeenCalledTimes(1)
+    expect(setItemMock).not.toHaveBeenCalled()
+    expect(setMetaMock).toHaveBeenCalledWith("local:config", {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 888,
+    })
+    // Storage fires no change for a value written as it was: expected, it
+    // would swallow the user's next write of that value.
+    expect(takeExpectedConfigWrite(config)).toBe(false)
+  })
+
   it("stores the migrated config as parsed, with the toolbar's order and pins in step", async () => {
     const config = buildStableConfig()
     const migrated = {

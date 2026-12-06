@@ -152,10 +152,10 @@ const sideContentSchema = z.object({
   width: z.number().min(MIN_SIDE_CONTENT_WIDTH),
 })
 
-// Translation Hub schema. `.default()` mirrors `uiLanguageSchema`: it lets a
-// config stored before this field existed still parse in UI contexts that load
-// ahead of the background migration, instead of falling back to DEFAULT_CONFIG
-// and writing that over the user's settings.
+// Translation Hub schema. `.default()` mirrors `uiLanguageSchema`: a config
+// stored before this field existed parses as it is in UI contexts that load
+// ahead of the background migration, instead of reading as one that needs a
+// repair (`parseConfig`), which its next write keeps in the backups.
 const translationHubSchema = z
   .object({
     // Simple mode's translation hub switch (src/utils/features.ts).
@@ -233,9 +233,9 @@ const siteControlSchema = z.object({
 // Interface language for the extension UI, independent of the browser language.
 // "auto" follows the browser UI language; explicit values are the supported locales.
 // MUST stay in sync with SUPPORTED_UI_LOCALES in `@/utils/i18n/resources` and `src/locales/`.
-// `.default("auto")` is load-bearing: it lets configs stored before this field existed still
-// parse successfully, avoiding the destructive fallback-to-DEFAULT_CONFIG path in
-// `writeConfigAtom` / `initializeConfig` during the upgrade window.
+// `.default("auto")` is load-bearing: a config stored before this field existed parses as it is
+// in UI contexts that load ahead of the background migration, instead of reading as one that
+// needs a repair (`parseConfig`), which its next write keeps in the backups.
 const uiLanguageSchema = z
   .enum(["auto", "az", "en", "es", "ja", "ko", "ru", "tr", "vi", "zh-CN", "zh-TW"])
   .default("auto")

@@ -20,6 +20,15 @@ export function expectConfigWrite(config: unknown): void {
   if (expected.length > MAX_EXPECTED) expected.shift()
 }
 
+/**
+ * Whether writing `value` over `stored` leaves the stored value as it is. Such
+ * a write fires no change: announced, it would stay expected, and the tracker
+ * would skip the user's next write of that value.
+ */
+export function writeChangesNothing(value: unknown, stored: unknown): boolean {
+  return dequal(asStored(value), asStored(stored))
+}
+
 /** Whether `value` is a write announced by `expectConfigWrite`, which it then forgets. */
 export function takeExpectedConfigWrite(value: unknown): boolean {
   const stored = asStored(value)

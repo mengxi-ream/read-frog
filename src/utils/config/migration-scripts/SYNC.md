@@ -68,8 +68,14 @@ goes up.
 ## Adding a field to a synced record
 
 Give the field a default in the schema, or leave it optional with no
-default. Nothing else is needed: no read conversion, no new sync format.
-Older builds keep a field they do not know as it is.
+default. No read conversion is needed, and no new sync format. Older builds
+keep a field they do not know as it is.
+
+A provider syncs every field of its schema but its API key and headers. The
+fields an action syncs are listed by hand in `config-sync/format.ts`:
+`AI_ACTION_FIELDS` and `BUILT_IN_ACTION_FIELDS`. Add a new field of an action
+to its list too, or it never syncs, and a landing from the cloud drops it on
+this device. A test fails until it is listed.
 
 The sync engine makes sure of two things:
 

@@ -7,6 +7,7 @@ import { configSchema } from "@/types/config/config"
 import { isAPIProviderConfig } from "@/types/config/provider"
 import { writeConfigAtom } from "@/utils/atoms/config"
 import { getAllBackupsWithMetadata } from "@/utils/backup/storage"
+import { createBrowserConfigSyncStorage } from "@/utils/config-sync/browser-storage"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
@@ -145,6 +146,25 @@ describe("writing over a stored config that needs repairs keeps it in the backup
     ])
   })
 
+  it("the sync's landing, before the check it makes right before writing", async () => {
+    const broken = brokenUserConfig()
+    await store(broken)
+    const syncStorage = createBrowserConfigSyncStorage()
+
+    await syncStorage.keepRepairedConfig()
+    expect(await backups()).toMatchObject([{ config: broken }])
+
+    // Nothing is read between the check and the write.
+    const reads = vi.spyOn(fakeBrowser.storage.local, "get")
+    const writes = vi.spyOn(fakeBrowser.storage.local, "set")
+    const next = { ...repairedUserConfig(), uiLanguage: "ja" as const }
+    await syncStorage.writeConfig(next)
+    const firstWrite = Math.min(...writes.mock.invocationCallOrder)
+    expect(reads.mock.invocationCallOrder.filter((order) => order < firstWrite)).toEqual([])
+    expect(await stored()).toEqual(next)
+    expect(await backups()).toHaveLength(1)
+  })
+
   it("backs up nothing when the stored config is valid", async () => {
     await store(userConfig())
 
@@ -214,6 +234,25 @@ describe("initializeConfig with a stored config that needs repairs", () => {
     await initializeConfig()
 
     expect(await stored()).toEqual(broken)
+  })
+
+  it("stores what the migrations changed, at this version and unrepaired, when the backup fails", async () => {
+    // As stored before v140, which added what runs input translation.
+    const broken = brokenUserConfig()
+    delete broken.inputTranslation.hotkey
+    delete broken.inputTranslation.shortcut
+    await store(broken, 139)
+    backupControl.fail = true
+
+    await initializeConfig()
+
+    const after = (await stored()) as RawConfig
+    expect(after.inputTranslation).toMatchObject({ hotkey: "tripleSpace", shortcut: "Alt+Shift+I" })
+    expect(after.selectionToolbar.opacity).toBe("high")
+    expect(await storage.getMeta("local:config")).toMatchObject({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+    })
+    expect(await backups()).toEqual([])
   })
 
   it("keeps a stored value that is not a config in the backups before starting fresh", async () => {

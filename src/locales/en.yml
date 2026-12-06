@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "Switched to this account's settings. Your previous settings are in the config backups."
   dismiss: "Got it"
   locked: "Available after update"
-  lockedDescription: "Made with a newer version of the extension. Update it to use or edit this."
+  lockedDescription: "Made with a newer version of the extension. Update it to edit this."
 errorRecovery:
   title: Something went wrong
   description: Recovery mode is active. You can export your current settings as a backup, then reset settings and try again.
@@ -1924,6 +1924,7 @@ options:
     title: Rate Us
   configMigration:
     versionTooNew: The imported config version is newer, please upgrade Read Frog to the latest version
+    validationError: Config validation failed
 side:
   sourceLang: Source Language
   targetLang: Target Language

@@ -84,6 +84,13 @@ export interface ConfigSyncState {
   keyStash: Record<string, ProviderKeys>
   /** Set from writing a new base until the config it lands in is written. */
   landing: boolean
+  /**
+   * Set while the landing is a switch to another account (`switchAccount`):
+   * the base and the account are the new account's already, and the config
+   * may still hold the old account's records. A landing cut short then does
+   * the switch again, or those records would go up as the new account's.
+   */
+  switching: boolean
   lastSyncAt: number | null
   failures: number
   nextRetryAt: number | null
@@ -122,6 +129,7 @@ export function createConfigSyncState(): ConfigSyncState {
     unlandable: {},
     keyStash: {},
     landing: false,
+    switching: false,
     lastSyncAt: null,
     failures: 0,
     nextRetryAt: null,
@@ -190,6 +198,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     )
     .catch({}),
   landing: z.boolean().catch(false),
+  switching: z.boolean().catch(false),
   lastSyncAt: nullableNumber,
   failures: z.number().catch(0),
   nextRetryAt: nullableNumber,

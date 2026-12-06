@@ -89,12 +89,12 @@ export const selectionToolbarBuiltInActionStateSchema = z.object({
 
 export const selectionToolbarBuiltInActionsSchema = z.object({
   dictionary: selectionToolbarBuiltInActionStateSchema,
-  // `.default()` is load-bearing: a config stored before v104 still parses in
-  // UI contexts that load ahead of the background migration, instead of
-  // falling back to DEFAULT_CONFIG and writing that over the user's settings.
-  // Such a config predates model choice, so it fills in the model the
-  // migrations move the old tiers to (LEGACY_BUILT_IN_AI_PROVIDER_ID), not the
-  // one new installs start on.
+  // `.default()` is load-bearing: a config stored before v104 parses in UI
+  // contexts that load ahead of the background migration, instead of needing
+  // a repair (`parseConfig`), which would put in DEFAULT_CONFIG's state. Such
+  // a config predates model choice, so it fills in the model the migrations
+  // move the old tiers to (LEGACY_BUILT_IN_AI_PROVIDER_ID), not the one new
+  // installs start on.
   sentenceAnalysis: selectionToolbarBuiltInActionStateSchema.default(() => ({
     enabled: true,
     providerId: LEGACY_BUILT_IN_AI_PROVIDER_ID,

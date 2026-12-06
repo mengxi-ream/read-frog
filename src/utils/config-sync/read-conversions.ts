@@ -1,8 +1,8 @@
 import type { SyncJson } from "./format"
 
 /**
- * How a value another device wrote in an older way is read now (rule 10:
- * upgrading never writes to the cloud). A config migration that changes how a
+ * How a value another device wrote in an older way is read now, as upgrading
+ * never writes to the cloud. A config migration that changes how a
  * synced value is stored, or swaps a value the user had for another, registers
  * one here, so that what the cloud holds reads the way the migrated config
  * does. Both the records a pull brings and the base the device compares its
@@ -15,11 +15,12 @@ export interface ReadConversion {
   kind: string
   field: string
   /**
-   * When the build with the migration was released (ms since epoch). A value
-   * last changed before then is converted: it was there when the migration
-   * ran. One changed later is the user's own choice, made knowing the new
-   * values, and is kept. Leave it out to convert every value (a value written
-   * the old way means the same whenever it was written).
+   * When the migration was written (ms since epoch): a moment already past,
+   * never a planned release date (SYNC.md). A value last changed before then
+   * is converted: it was there when the migration ran. One changed later is
+   * the user's own choice, made knowing the new values, and is kept. Leave it
+   * out to convert every value (a value written the old way means the same
+   * whenever it was written).
    */
   releasedAt?: number
   /**

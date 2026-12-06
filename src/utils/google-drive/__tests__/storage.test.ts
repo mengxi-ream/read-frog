@@ -43,6 +43,18 @@ describe("getRemoteConfigAndMetaWithUserEmail", () => {
     ])
   })
 
+  it("takes a Drive file that is not a whole config for no file, and keeps nothing of it", async () => {
+    for (const value of [null, {}, []]) {
+      remoteFile(value, CONFIG_SCHEMA_VERSION)
+
+      const { configValueAndMeta, email } = await getRemoteConfigAndMetaWithUserEmail()
+
+      expect(configValueAndMeta).toBeNull()
+      expect(email).toBe("a@test.com")
+    }
+    expect(await getAllBackupsWithMetadata()).toEqual([])
+  })
+
   it("backs up nothing for a Drive config that is valid", async () => {
     remoteFile(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION)
 

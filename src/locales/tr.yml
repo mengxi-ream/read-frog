@@ -77,7 +77,7 @@ configSync:
   accountSwitched: "Bu hesabın ayarlarına geçildi. Önceki ayarlarınız yapılandırma yedeklerinde."
   dismiss: "Anladım"
   locked: "Güncellemeden sonra kullanılabilir"
-  lockedDescription: "Uzantının daha yeni bir sürümüyle oluşturuldu. Kullanmak ya da düzenlemek için uzantıyı güncelleyin."
+  lockedDescription: "Uzantının daha yeni bir sürümüyle oluşturuldu. Düzenlemek için uzantıyı güncelleyin."
 errorRecovery:
   title: Bir sorun oluştu
   description: Kurtarma modu etkin. Geçerli ayarlarınızı yedek olarak dışa aktarabilir, ardından ayarları sıfırlayıp tekrar deneyebilirsiniz.
@@ -1777,6 +1777,7 @@ options:
     title: Bizi Değerlendirin
   configMigration:
     versionTooNew: İçe aktarılan yapılandırma sürümü daha yeni, lütfen Read Frog'u en son sürüme yükseltin
+    validationError: Yapılandırma doğrulaması başarısız
 side:
   sourceLang: Kaynak Dil
   targetLang: Hedef Dil

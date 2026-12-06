@@ -101,7 +101,7 @@ export async function backUpStoredConfigBeforeRepairWrite(
 }
 
 /** Before a write replaces the stored config: keeps the stored one if it needed repairs. */
-async function backUpStoredConfigIfRepaired(source: string): Promise<void> {
+export async function backUpStoredConfigIfRepaired(source: string): Promise<void> {
   const stored = await readStoredConfig()
   if (stored && stored.repairs.length > 0) {
     await backUpConfigBeforeRepairWrite(stored.raw, stored.schemaVersion, stored.repairs, source)
@@ -117,12 +117,18 @@ export async function getLocalConfig() {
   return stored.config
 }
 
-export async function setLocalConfig(config: Config) {
+/**
+ * Writes the config. A writer that kept a stored config that needed repairs
+ * itself (`backUpStoredConfigIfRepaired`), before checking that the config is
+ * still the one it read, says so with `repairsKept`: nothing is read again
+ * between that check and the write.
+ */
+export async function setLocalConfig(config: Config, options: { repairsKept?: boolean } = {}) {
   const parsedConfig = configSchema.safeParse(config)
   if (!parsedConfig.success) {
     throw new Error("Config is invalid")
   }
-  await backUpStoredConfigIfRepaired("setLocalConfig")
+  if (!options.repairsKept) await backUpStoredConfigIfRepaired("setLocalConfig")
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
   await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
     lastModifiedAt: Date.now(),
