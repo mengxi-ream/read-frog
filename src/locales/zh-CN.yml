@@ -641,6 +641,11 @@ options:
       title: 悬停翻译
       description: 悬停或长按段落，只翻译这一段。
       customDescription: 悬停在段落上时按下这组按键，即可翻译这一段。
+    inputTranslation:
+      title: 输入翻译
+      description: 翻译你在输入框里写的内容。
+      tripleSpace: 连按 3 次空格
+      customDescription: 在输入框中按下这组按键，即可翻译你输入的内容。
     translationHub:
       title: 翻译中心
       description: 在新标签页中打开翻译中心。
@@ -672,6 +677,9 @@ options:
         title: 触发阈值
         description: 相邻两次按键之间最多可以间隔多少毫秒。经常触发不了就调大，打字时误触发就调小。
         error: 请输入 $1 到 $2 之间的数值
+      shortcut:
+        title: 快捷键
+        description: 在任意输入框中按下你设置的快捷键，即可翻译你输入的内容。
     languages:
       title: 翻译语言
       pair:
@@ -1518,6 +1526,8 @@ options:
       title: 语音
       selectPlaceholder: 请选择一个声音
       noVoicesFound: 未找到语音
+      readFrog:
+        title: 使用 Read Frog 语音
       language:
         title: 语言语音
         description: 先选择一种语言，再挑选朗读它时使用的语音。重置会换回陪读蛙为该语言选定的语音。
@@ -1692,7 +1702,7 @@ options:
         description: "在视频播放器里加上翻译字幕按钮"
       inputTranslation:
         title: "输入翻译"
-        description: "在任意输入框中快速连按 3 次空格键，即可翻译你输入的内容"
+        description: "在任意输入框中快速连按 3 次空格键（或按你设置的快捷键），即可翻译你输入的内容"
       floatingButton:
         title: "悬浮按钮"
         description: "在网页上显示悬浮按钮，快速访问陪读蛙功能"
@@ -1856,6 +1866,9 @@ speak:
   failedToGenerateSpeech: 语音生成失败
   failedToPlaySound: 无法播放声音
   playbackBlocked: Safari 只在点击页面后的片刻内允许播放声音，请再试一次。
+  useReadFrogVoice: 改用 Read Frog 语音
+  readFrogVoiceDailyLimit: Read Frog 语音今天的朗读次数已用完。请稍后再试，或在「文本转语音」设置里关闭它。
+  readFrogVoiceUnavailable: Read Frog 语音暂时不可用。请重试，或在「文本转语音」设置里关闭它。
   noTextSelected: 未选择文本
   openaiNotConfigured: OpenAI 提供商未配置或未启用
   openaiApiKeyNotConfigured: OpenAI API Key 未配置

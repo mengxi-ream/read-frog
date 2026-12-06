@@ -641,6 +641,11 @@ options:
       title: 滑鼠停留翻譯
       description: 滑鼠停留或長按段落，只翻譯這一段。
       customDescription: 滑鼠停留在段落上時按下這組按鍵，即可翻譯這一段。
+    inputTranslation:
+      title: 輸入翻譯
+      description: 翻譯你在輸入框裡寫的內容。
+      tripleSpace: 連按 3 次空白鍵
+      customDescription: 在輸入欄位中按下這組按鍵，即可翻譯你輸入的內容。
     translationHub:
       title: 翻譯中心
       description: 在新分頁中開啟翻譯中心。
@@ -672,6 +677,9 @@ options:
         title: 觸發門檻值
         description: 相鄰兩次按鍵之間最多可間隔多少毫秒。經常觸發不了就調大，打字時誤觸發就調小。
         error: 請輸入 $1 到 $2 之間的數值
+      shortcut:
+        title: 快速鍵
+        description: 在任何輸入欄位中按下你設定的快速鍵，即可翻譯你輸入的內容。
     languages:
       title: 翻譯語言
       pair:
@@ -1518,6 +1526,8 @@ options:
       title: 語音
       selectPlaceholder: 請選擇一個語音
       noVoicesFound: 找不到語音
+      readFrog:
+        title: 使用 Read Frog 語音
       language:
         title: 語言語音
         description: 先選擇一種語言，再挑選朗讀它時使用的語音。重設會換回陪讀蛙為該語言選定的語音。
@@ -1692,7 +1702,7 @@ options:
         description: "在影片播放器裡加上翻譯字幕按鈕"
       inputTranslation:
         title: "輸入翻譯"
-        description: "在任何輸入欄位中快速連按 3 次空白鍵，即可翻譯你輸入的內容"
+        description: "在任何輸入欄位中快速連按 3 次空白鍵（或按你設定的快速鍵），即可翻譯你輸入的內容"
       floatingButton:
         title: "懸浮按鈕"
         description: "在網頁上顯示懸浮按鈕，快速存取陪讀蛙功能"
@@ -1856,6 +1866,9 @@ speak:
   failedToGenerateSpeech: 語音產生失敗
   failedToPlaySound: 無法播放聲音
   playbackBlocked: Safari 只在點擊頁面後的片刻內允許播放聲音，請再試一次。
+  useReadFrogVoice: 改用 Read Frog 語音
+  readFrogVoiceDailyLimit: Read Frog 語音今天的朗讀次數已用完。請稍後再試，或在「文字轉語音」設定中關閉它。
+  readFrogVoiceUnavailable: Read Frog 語音暫時無法使用。請重試，或在「文字轉語音」設定中關閉它。
   noTextSelected: 未選取文字
   openaiNotConfigured: 尚未設定或啟用 OpenAI 提供者
   openaiApiKeyNotConfigured: 尚未設定 OpenAI API 金鑰

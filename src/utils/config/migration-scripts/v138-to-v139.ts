@@ -1,21 +1,29 @@
 /**
- * Migration script from v138 to v139.
+ * Migration script from v138 to v139
+ * - Adds `tts.useReadFrogVoice`: whether a Pro or Ultra account reads aloud
+ *   with Read Frog's own speech service instead of Edge TTS. Off for every
+ *   config, as for a fresh install.
  *
- * Changes no data. v139 checks a config part by part: a part that fails
- * validation is repaired on its own instead of the whole config being reset,
- * and references between parts (a feature's provider, an action's provider,
- * the Note suggestion action) are checked where they are used, not by the
- * schema. Names of providers and custom actions no longer have to be unique;
- * both are known by their ids.
+ * Idempotent: a value already stored is kept, and a config with nothing to
+ * add is returned by identity.
  *
- * The CONFIG_SCHEMA_VERSION bump is what protects older builds: a v139 config
- * may hold a reference to a provider that is gone, or two providers with the
- * same name, which the v138 schema rejects as a whole. An older build refuses
- * a v139 config (import, Google Drive, backups) instead of taking it in.
- *
- * IMPORTANT: This is a frozen snapshot. It imports nothing from the evolving
- * application code.
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
 export function migrate(oldConfig: any): any {
-  return oldConfig
+  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.tts)) {
+    return oldConfig
+  }
+
+  const tts = oldConfig.tts
+  if (typeof tts.useReadFrogVoice === "boolean") {
+    return oldConfig
+  }
+
+  return { ...oldConfig, tts: { ...tts, useReadFrogVoice: false } }
 }

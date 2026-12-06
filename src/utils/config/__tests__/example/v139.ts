@@ -5,8 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v138 would
  * silently change what v139 asserts.
  *
- * No delta from v138: v139 only stops the schema from checking references
- * between parts and the uniqueness of names, so every config is as it was.
+ * Delta from v138: `tts.useReadFrogVoice: false`.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -371,6 +370,7 @@ export const testSeries: TestSeriesObject = {
         rate: 0,
         pitch: 0,
         volume: 0,
+        useReadFrogVoice: false,
       },
       floatingButton: {
         visible: true,
@@ -843,6 +843,7 @@ export const testSeries: TestSeriesObject = {
         rate: 0,
         pitch: 0,
         volume: 0,
+        useReadFrogVoice: false,
       },
       floatingButton: {
         visible: true,
@@ -1324,6 +1325,7 @@ export const testSeries: TestSeriesObject = {
         rate: 0,
         pitch: 0,
         volume: 0,
+        useReadFrogVoice: false,
       },
       floatingButton: {
         visible: true,
@@ -1889,6 +1891,7 @@ export const testSeries: TestSeriesObject = {
         rate: 0,
         pitch: 0,
         volume: 0,
+        useReadFrogVoice: false,
       },
       floatingButton: {
         visible: true,
@@ -2361,6 +2364,7 @@ export const testSeries: TestSeriesObject = {
         rate: 0,
         pitch: 0,
         volume: 0,
+        useReadFrogVoice: false,
       },
       floatingButton: {
         visible: true,

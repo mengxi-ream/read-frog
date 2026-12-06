@@ -1,30 +1,32 @@
 import { describe, expect, it } from "vitest"
-import { configSchema } from "@/types/config/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { migrate } from "../../migration-scripts/v138-to-v139"
 
 describe("v138-to-v139 migration", () => {
-  it("changes nothing: v139 only stops checking references and name uniqueness", () => {
-    const config = { providersConfig: [{ id: "openai-default", name: "OpenAI" }] }
+  it("leaves the Read Frog voice off", () => {
+    const oldConfig = { tts: { defaultVoice: "en-US-GuyNeural", rate: 10 } }
+    const snapshot = structuredClone(oldConfig)
+
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({
+      tts: { defaultVoice: "en-US-GuyNeural", rate: 10, useReadFrogVoice: false },
+    })
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
+  })
+
+  it("keeps a value already stored", () => {
+    const config = { tts: { useReadFrogVoice: true } }
     expect(migrate(config)).toBe(config)
   })
 
-  it("leaves a config the v139 schema accepts with a dangling reference and repeated names", () => {
-    const [firstProvider] = DEFAULT_CONFIG.providersConfig
-    if (!firstProvider) {
-      throw new Error("The default config has no provider")
-    }
-    const config = {
-      ...DEFAULT_CONFIG,
-      providersConfig: [
-        ...DEFAULT_CONFIG.providersConfig,
-        { ...firstProvider, id: "copy-of-first" },
-      ],
-      pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId: "no-such-provider" },
-    }
-    const parsed = configSchema.safeParse(migrate(structuredClone(config)))
-    expect(parsed.success).toBe(true)
-    expect(parsed.data?.pageTranslation.providerId).toBe("no-such-provider")
-    expect(parsed.data?.providersConfig.at(-1)?.name).toBe(firstProvider.name)
+  it("leaves a config without a tts section for the schema to fill", () => {
+    const config = { floatingButton: { enabled: true } }
+    expect(migrate(config)).toBe(config)
+  })
+
+  it("leaves anything but a config alone", () => {
+    expect(migrate(null)).toBeNull()
+    expect(migrate([])).toEqual([])
   })
 })

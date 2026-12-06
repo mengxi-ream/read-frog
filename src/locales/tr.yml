@@ -640,6 +640,11 @@ options:
       title: Üzerine gelme çevirisi
       description: Bir paragrafın üzerine gelin veya uzun basın; yalnızca o paragraf çevrilir.
       customDescription: Bir paragrafın üzerindeyken bu tuşlara basarak o paragrafı çevirin.
+    inputTranslation:
+      title: Giriş çevirisi
+      description: Bir giriş alanına yazdıklarınızı çevirin.
+      tripleSpace: Üç boşluk
+      customDescription: Yazdıklarınızı çevirmek için bir giriş alanında bu tuşlara basın.
     translationHub:
       title: Çeviri Merkezi
       description: Çeviri Merkezini yeni bir sekmede açar.
@@ -671,6 +676,9 @@ options:
         title: Tetikleme eşiği
         description: Basışlar arasında izin verilen süre, milisaniye cinsinden. Çeviri tetiklenmiyorsa artırın, yazarken kendiliğinden tetikleniyorsa azaltın.
         error: $1 ile $2 arasında bir değer girin
+      shortcut:
+        title: Kısayol
+        description: Yazdıklarınızı çevirmek için herhangi bir giriş alanında kısayolunuza basın.
     languages:
       title: Çeviri dilleri
       pair:
@@ -1508,6 +1516,8 @@ options:
       title: Ses
       selectPlaceholder: Bir ses seçin
       noVoicesFound: Ses bulunamadı
+      readFrog:
+        title: Read Frog sesini kullan
       language:
         title: Dil sesi
         description: Bir dil seçin, ardından o dili okuyacak sesi belirleyin. Sıfırlamak, Read Frog'un o dil için seçtiği sesi geri getirir.
@@ -1682,7 +1692,7 @@ options:
         description: "Video oynatıcılara çevrilmiş altyazı düğmesi ekler"
       inputTranslation:
         title: "Giriş Çevirisi"
-        description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez basarak yazdıklarınızı çevirin"
+        description: "Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez ya da belirlediğiniz kısayola basarak yazdıklarınızı çevirin"
       floatingButton:
         title: "Yüzen Buton"
         description: "Read Frog özelliklerine hızlı erişim için web sayfalarında yüzen butonu görüntüle"
@@ -1846,6 +1856,9 @@ speak:
   failedToGenerateSpeech: Konuşma oluşturulamadı
   failedToPlaySound: Ses çalınamadı
   playbackBlocked: Safari yalnızca sayfaya tıkladıktan hemen sonra ses çalar. Lütfen yeniden deneyin.
+  useReadFrogVoice: Read Frog sesine geç
+  readFrogVoiceDailyLimit: Read Frog sesi için bugünkü sınıra ulaştınız. Daha sonra yeniden deneyin veya Metinden Konuşmaya ayarlarından kapatın.
+  readFrogVoiceUnavailable: Read Frog sesi şu anda kullanılamıyor. Yeniden deneyin veya Metinden Konuşmaya ayarlarından kapatın.
   noTextSelected: Metin seçilmedi
   openaiNotConfigured: OpenAI sağlayıcısı yapılandırılmadı veya etkinleştirilmedi
   openaiApiKeyNotConfigured: OpenAI API anahtarı yapılandırılmadı

@@ -93,6 +93,34 @@ export function useSelectionPopoverOverlayProps() {
   }
 }
 
+const TOAST_SELECTOR = '[data-slot="toast"]'
+
+function isEventInToast(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.matches(TOAST_SELECTOR))
+}
+
+// A toast sits outside the popover, but what it offers can belong to the
+// popover: the read-aloud toast's "Use Read Frog voice" reads the popover's
+// text again, and the popover's speak button is what stops it. Pressing a
+// toast's button first moves focus into it, which Chrome reports as focus
+// leaving the popover before the press itself arrives. When the toast is in
+// another shadow root than the popover (the subtitle word card has its own),
+// that focus-out names only the root's host, so a press that started on a
+// toast counts too.
+function isMoveToToast(
+  { reason, event }: DialogPrimitive.Root.ChangeEventDetails,
+  pressStartedOnToast: boolean,
+): boolean {
+  if (reason === "outside-press") return isEventInToast(event)
+  if (reason === "focus-out" && event instanceof FocusEvent) {
+    const next = event.relatedTarget
+    return pressStartedOnToast || (next instanceof Element && next.closest(TOAST_SELECTOR) !== null)
+  }
+  return false
+}
+
 function SelectionPopoverRoot({
   anchor: anchorProp,
   children,
@@ -252,6 +280,31 @@ function SelectionPopoverRoot({
     }
   }, [instanceId, open, setOpen])
 
+  // Whether the press under way started on a toast: set on pointerdown, which
+  // comes before the focus move, and cleared on the click that ends the press
+  // (a tap moves focus only after pointerup) or on a key.
+  const pressStartedOnToastRef = React.useRef(false)
+  React.useEffect(() => {
+    if (!open || pinned || disablePointerDismissal) {
+      return undefined
+    }
+    const handlePointerDown = (event: Event) => {
+      pressStartedOnToastRef.current = isEventInToast(event)
+    }
+    const handlePressEnd = () => {
+      pressStartedOnToastRef.current = false
+    }
+    document.addEventListener("pointerdown", handlePointerDown, true)
+    document.addEventListener("click", handlePressEnd, true)
+    document.addEventListener("keydown", handlePressEnd, true)
+    return () => {
+      pressStartedOnToastRef.current = false
+      document.removeEventListener("pointerdown", handlePointerDown, true)
+      document.removeEventListener("click", handlePressEnd, true)
+      document.removeEventListener("keydown", handlePressEnd, true)
+    }
+  }, [disablePointerDismissal, open, pinned])
+
   React.useEffect(() => {
     if (!open || pinned || disablePointerDismissal) {
       return undefined
@@ -294,6 +347,9 @@ function SelectionPopoverRoot({
       <DialogPrimitive.Root
         open={open}
         onOpenChange={(nextOpen, eventDetails) => {
+          if (!nextOpen && isMoveToToast(eventDetails, pressStartedOnToastRef.current)) {
+            return
+          }
           onOpenChangeRequest?.(nextOpen, eventDetails)
           if (eventDetails.isCanceled) {
             return

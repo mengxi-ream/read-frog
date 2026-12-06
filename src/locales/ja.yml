@@ -640,6 +640,11 @@ options:
       title: ホバー翻訳
       description: 段落にホバーまたは長押しすると、その段落だけ翻訳します。
       customDescription: 段落にホバーしたままこのキーを押すと、その段落を翻訳します。
+    inputTranslation:
+      title: 入力翻訳
+      description: 入力欄に書いた内容を翻訳します。
+      tripleSpace: スペースを3回
+      customDescription: 入力欄でこのキーを押すと、入力した内容を翻訳します。
     translationHub:
       title: 翻訳ハブ
       description: 翻訳ハブを新しいタブで開きます。
@@ -671,6 +676,9 @@ options:
         title: トリガーしきい値
         description: 連続する押下の間隔として許される長さ（ミリ秒）です。反応しないときは大きく、入力中に誤って動くときは小さくします。
         error: $1 から $2 の間の値を入力してください
+      shortcut:
+        title: ショートカット
+        description: 任意の入力欄で設定したショートカットを押すと、入力した内容を翻訳します。
     languages:
       title: 翻訳言語
       pair:
@@ -1508,6 +1516,8 @@ options:
       title: ボイス
       selectPlaceholder: ボイスを選択
       noVoicesFound: ボイスが見つかりません
+      readFrog:
+        title: Read Frog の音声を使う
       language:
         title: 言語別ボイス
         description: 言語を選び、その言語を読み上げるボイスを指定します。リセットすると Read Frog がその言語に選ぶボイスに戻ります。
@@ -1682,7 +1692,7 @@ options:
         description: "動画プレーヤーに翻訳字幕のボタンを追加します"
       inputTranslation:
         title: "入力翻訳"
-        description: "任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します"
+        description: "任意の入力欄でスペースキーを素早く3回押す（または設定したショートカットを押す）と、入力した内容を翻訳します"
       floatingButton:
         title: "フローティングボタン"
         description: "ウェブページにフローティングボタンを表示し、Read Frog機能に素早くアクセス"
@@ -1846,6 +1856,9 @@ speak:
   failedToGenerateSpeech: 音声生成に失敗しました
   failedToPlaySound: 音声を再生できませんでした
   playbackBlocked: Safari では、ページをクリックした直後しか音声を再生できません。もう一度お試しください。
+  useReadFrogVoice: Read Frog の音声に切り替える
+  readFrogVoiceDailyLimit: Read Frog の音声は本日の上限に達しました。しばらくしてからもう一度試すか、「テキスト読み上げ」の設定でオフにしてください。
+  readFrogVoiceUnavailable: Read Frog の音声は現在利用できません。もう一度試すか、「テキスト読み上げ」の設定でオフにしてください。
   noTextSelected: テキストが選択されていません
   openaiNotConfigured: OpenAIプロバイダーが設定されていないか有効になっていません
   openaiApiKeyNotConfigured: OpenAI APIキーが設定されていません
