@@ -18,6 +18,7 @@ import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { translateTextCore } from "@/utils/host/translate/translate-text"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
+import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
@@ -206,7 +207,7 @@ export async function translateWithHostedTextStream({
     throw new DOMException("aborted", "AbortError")
   }
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPrompt, prompt, diagnostics } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -234,6 +235,7 @@ export async function translateWithHostedTextStream({
       hostedFeature: "selectionTranslation",
       instructions: systemPrompt,
       prompt,
+      builtInAiDiagnostics: getTranslationDiagnostics("selectionTranslation", diagnostics, 1),
     },
     {
       signal: abortController.signal,

@@ -238,4 +238,18 @@ describe("buildNoteSuggestionPrompts", () => {
       'Do not add any top-level keys other than "summaryFieldName" and "notes"',
     )
   })
+
+  it("counts the page's values as context and the selection as content, wherever they go", () => {
+    const { diagnostics } = buildNoteSuggestionPrompts(input)
+
+    // Each value goes into the Source Context section, and the action's texts
+    // add their own: the system prompt holds the selection, the title and the
+    // page text, the user prompt the selection, the paragraphs and the page
+    // text, and the Term field's description the title.
+    expect(diagnostics).toEqual({
+      contextChars:
+        3 * input.webTitle.length + 2 * input.paragraphs.length + 3 * input.webContent.length,
+      contentChars: 3 * input.selection.length,
+    })
+  })
 })

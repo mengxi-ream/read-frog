@@ -50,6 +50,7 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { logInAction, upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
+import { buildHostedAiDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import {
   chooseHostedAiModelAction,
   getHostedAiModelBusyMessage,
@@ -950,11 +951,17 @@ async function createHostedTextPartStream(
   const { providerId, prompt, instructions, temperature, requestId, hostedFeature } =
     serializablePayload
   const route = requireHostedFeature(hostedFeature)
+  const feature = getHostedFeatureForRoute(route)
   const { fields, errorContext } = await resolveHostedModelRequest(
     providerId,
-    getHostedFeatureForRoute(route),
+    feature,
     serializablePayload.builtInAiReasoning,
   )
+  const diagnostics = await buildHostedAiDiagnostics(feature, {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   // The contract schema is the same one the server parses with, so a payload
   // it rejects fails here as invalid_request instead of a round trip to a 400.
@@ -964,6 +971,7 @@ async function createHostedTextPartStream(
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")
@@ -1011,6 +1019,7 @@ export async function generateTextForProviderRef(
           providerKind: "system",
           providerId: providerRef.providerId,
           builtInAiReasoning: providerRef.reasoning,
+          builtInAiDiagnostics: payload.builtInAiDiagnostics,
           requestId: hostedRequestId,
           hostedFeature: requireHostedFeature(hostedFeature),
           instructions,
@@ -1119,6 +1128,11 @@ async function createHostedStructuredObjectPartStream(
     "customAction",
     serializablePayload.builtInAiReasoning,
   )
+  const diagnostics = await buildHostedAiDiagnostics("customAction", {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   // Contract-schema parse converges the hosted-only constraints (field-name
   // length, field count) the transport check deliberately leaves loose for
@@ -1130,6 +1144,7 @@ async function createHostedStructuredObjectPartStream(
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")
@@ -1188,6 +1203,11 @@ async function createHostedNoteSuggestionPartStream(
     "noteSuggestion",
     serializablePayload.builtInAiReasoning,
   )
+  const diagnostics = await buildHostedAiDiagnostics("noteSuggestion", {
+    instructions,
+    prompt,
+    diagnostics: serializablePayload.builtInAiDiagnostics,
+  })
 
   const input = HostedAiNoteSuggestionStreamInputSchema.safeParse({
     instructions,
@@ -1195,6 +1215,7 @@ async function createHostedNoteSuggestionPartStream(
     temperature,
     ...fields,
     requestId,
+    ...(diagnostics && { diagnostics }),
   })
   if (!input.success) {
     throw new BackgroundStreamError("invalid_request", "Invalid hosted AI request")
