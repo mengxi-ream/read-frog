@@ -1,5 +1,5 @@
 import type { LiveCaptionsLocale } from "@/utils/live-captions/protocol"
-import { IconBadgeCc } from "@tabler/icons-react"
+import { IconBadgeCc, IconPlayerPlay } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
@@ -17,6 +17,9 @@ export function LiveCaptionsControl() {
   const [tabId, setTabId] = useState<number | null>(null)
   const [capturing, setCapturing] = useState(false)
   const [locale, setLocale] = useState<LiveCaptionsLocale>(LIVE_CAPTIONS_LOCALES[0])
+  // Off captures and keeps the socket open without sending audio to the recognizer,
+  // for measuring capture and the connection on their own.
+  const [transcribe, setTranscribe] = useState(true)
 
   useEffect(() => {
     void (async () => {
@@ -35,7 +38,7 @@ export function LiveCaptionsControl() {
       setCapturing(false)
       return
     }
-    const result = await sendMessage("liveCaptionsStart", { tabId, locale, transcribe: true })
+    const result = await sendMessage("liveCaptionsStart", { tabId, locale, transcribe })
     if (!result.ok) toastManager.add({ type: "error", title: result.error })
     setCapturing(result.ok)
   }
@@ -55,6 +58,15 @@ export function LiveCaptionsControl() {
           </option>
         ))}
       </select>
+      <label className="flex items-center gap-1 text-sm whitespace-nowrap">
+        <input
+          type="checkbox"
+          checked={transcribe}
+          disabled={capturing}
+          onChange={(event) => setTranscribe(event.target.checked)}
+        />
+        {i18n.t("popup.liveCaptions.transcribe")}
+      </label>
       <Button
         variant={capturing ? "default" : "outline"}
         className="min-w-0 flex-1"
@@ -63,6 +75,16 @@ export function LiveCaptionsControl() {
         <IconBadgeCc />
         {i18n.t(capturing ? "popup.liveCaptions.stop" : "popup.liveCaptions.start")}
       </Button>
+      {import.meta.env.DEV && (
+        <Button
+          variant="outline"
+          className="min-w-0"
+          title={i18n.t("popup.liveCaptions.simulate")}
+          onClick={() => void sendMessage("liveCaptionsSimulate", undefined, tabId)}
+        >
+          <IconPlayerPlay />
+        </Button>
+      )}
     </div>
   )
 }

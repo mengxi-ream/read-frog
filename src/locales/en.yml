@@ -53,6 +53,8 @@ popup:
     language: Spoken language
     start: Live captions
     stop: Stop live captions
+    transcribe: Transcribe
+    simulate: Replay a saved stream (dev)
   hub:
     tooltip: Translate text with multiple models simultaneously
   blog:
@@ -2117,6 +2119,7 @@ subtitles:
     downloadSource: Download source subtitles
   state:
     loading: Read Frog loading captions
+    listening: Read Frog listening…
     translating: Translating…
     error: Error occurred
   errors:

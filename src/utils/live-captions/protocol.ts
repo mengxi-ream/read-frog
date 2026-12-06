@@ -24,6 +24,7 @@ export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: strin
 
 /** What the capture tells the tab it listens to. */
 export type LiveCaptionsEvent =
+  | { kind: "listening" }
   | { kind: "partial" | "final"; text: string }
   | { kind: "ended"; reason: string }
 

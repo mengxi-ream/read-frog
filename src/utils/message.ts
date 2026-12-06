@@ -316,6 +316,8 @@ interface ProtocolMap {
   liveCaptionsRelay: (data: { tabId: number; event: LiveCaptionsEvent }) => void
   // to the tab being captured
   liveCaptionsEvent: (data: LiveCaptionsEvent) => void
+  // dev only: replays a saved recognizer stream into the overlay, without capture
+  liveCaptionsSimulate: () => void
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>

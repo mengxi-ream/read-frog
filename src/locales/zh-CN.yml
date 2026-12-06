@@ -53,6 +53,8 @@ popup:
     language: 语音语言
     start: 实时字幕
     stop: 停止实时字幕
+    transcribe: 转写
+    simulate: 回放已保存的流（开发）
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   blog:
@@ -1980,6 +1982,7 @@ subtitles:
     downloadSource: 下载原字幕
   state:
     loading: Read Frog 字幕加载中
+    listening: Read Frog 正在聆听…
     translating: 翻译中…
     error: 发生错误
   errors:

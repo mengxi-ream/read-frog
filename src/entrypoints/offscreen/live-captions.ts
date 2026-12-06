@@ -140,6 +140,9 @@ async function startCapture({
       if (socket.readyState === WebSocket.OPEN) socket.send(chunk)
     },
   })
+  // Tell the tab capture is live, so it shows something before the first result,
+  // which Azure can take several seconds to return.
+  report({ kind: "listening" })
 
   const stats = (): LiveCaptionsStats => {
     const snapshot = {

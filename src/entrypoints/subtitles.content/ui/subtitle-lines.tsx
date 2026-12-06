@@ -36,7 +36,7 @@ export function MainSubtitle({ content, className }: SubtitleLineProps) {
 
   return (
     <div
-      className={cn("subtitles-main text-xl leading-tight", className)}
+      className={cn("subtitles-main text-xl leading-tight whitespace-pre-line", className)}
       style={getTextStyleVars(style.main)}
     >
       {content ?? <SubtitleWordTokens />}
@@ -91,7 +91,7 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
   return (
     <div
       className={cn(
-        "subtitles-translation text-xl leading-tight",
+        "subtitles-translation text-xl leading-tight whitespace-pre-line",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
         className,
