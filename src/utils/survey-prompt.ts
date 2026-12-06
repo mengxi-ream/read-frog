@@ -27,8 +27,11 @@ const surveyPromptSchema = z.object({
   closesAtMs: z.number().nullable(),
 })
 
+// `userId` is required, so an answer stored before it was kept reads as none:
+// nothing says whose it was.
 const cacheSchema = z.object({
   locale: z.string(),
+  userId: z.string().nullable(),
   fetchedAt: z.number(),
   prompt: surveyPromptSchema.nullable(),
 })
@@ -47,16 +50,22 @@ function stillOpen(prompt: SurveyPrompt | null, now: number) {
 }
 
 /**
- * The survey to link to, in the reader's language, or null. Asks the server at
- * most once every six hours per language. A failed request is not stored: the
- * last answer stays in use, and with none the sidebar shows no survey.
+ * The survey to link to, in the reader's language, or null. The server picks it
+ * for the account the request's cookies sign in, as a survey can be meant for
+ * some members only. `userId` is the signed-in user's id, or null when signed
+ * out. Only the latest answer is kept, with the language and account it was
+ * for, and it is reused for six hours while both still match. Any other
+ * language or account asks the server again, even one asked about before. A
+ * failed request is not stored: the kept answer stays in use if its language
+ * and account match, and otherwise the sidebar shows no survey.
  */
 export async function getSurveyPrompt(
   locale: BlogLocale,
+  userId: string | null,
   now = Date.now(),
 ): Promise<SurveyPrompt | null> {
   const cached = await readCache()
-  const usable = cached?.locale === locale ? cached : null
+  const usable = cached?.locale === locale && cached.userId === userId ? cached : null
   const age = usable ? now - usable.fetchedAt : Number.NaN
   // A clock set back makes the age negative; ask again rather than trust it.
   if (usable && age >= 0 && age < SURVEY_PROMPT_TTL_MS) {
@@ -72,7 +81,7 @@ export async function getSurveyPrompt(
       badge: result.badge,
       closesAtMs: result.closesAt?.getTime() ?? null,
     }
-    await storage.setItem(CACHE_KEY, { locale, fetchedAt: now, prompt })
+    await storage.setItem(CACHE_KEY, { locale, userId, fetchedAt: now, prompt })
     return stillOpen(prompt, now)
   } catch (error) {
     log.warn("could not fetch the survey prompt", { error })
