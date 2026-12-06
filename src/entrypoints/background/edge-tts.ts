@@ -1,19 +1,16 @@
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
-import {
-  getEdgeTTSHealthStatus,
-  listEdgeTTSVoices,
-  synthesizeEdgeTTS,
-} from "@/utils/server/edge-tts"
+import { getEdgeTTSHealthStatus, listEdgeTTSVoices } from "@/utils/server/edge-tts"
+import { synthesizeReadAloud } from "./tts-synthesize"
 
 const log = createLogger("background/edge-tts")
 
 export function setupEdgeTTSMessageHandlers() {
-  onMessage("edgeTtsSynthesize", async (message) => {
-    const response = await synthesizeEdgeTTS(message.data)
+  onMessage("ttsSynthesize", async (message) => {
+    const response = await synthesizeReadAloud(message.data)
     if (!response.ok) {
-      log.warn("[EdgeTTS] synthesize failed", { error: response.error })
+      log.warn("[TTS] synthesize failed", { error: response.error })
       return response
     }
 

@@ -1622,6 +1622,8 @@ options:
       title: Voice
       selectPlaceholder: Select a voice
       noVoicesFound: No voices found
+      readFrog:
+        title: Use Read Frog voice
       language:
         title: Language voice
         description: Pick a language, then the voice that reads it aloud. Reset puts back the voice Read Frog picks for that language.
@@ -1957,6 +1959,9 @@ speak:
   failedToGenerateSpeech: Failed to generate speech
   failedToPlaySound: Couldn't play the sound
   playbackBlocked: Safari plays sound only right after a click on the page. Please try again.
+  useReadFrogVoice: Use Read Frog voice
+  readFrogVoiceDailyLimit: "You've reached today's limit for the Read Frog voice. Try again later, or turn it off in the Text to Speech settings."
+  readFrogVoiceUnavailable: The Read Frog voice is unavailable right now. Try again, or turn it off in the Text to Speech settings.
   noTextSelected: No text selected
   openaiNotConfigured: OpenAI provider is not configured or enabled
   openaiApiKeyNotConfigured: OpenAI API key is not configured

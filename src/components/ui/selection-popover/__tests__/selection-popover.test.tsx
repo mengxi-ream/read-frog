@@ -691,6 +691,175 @@ describe("selectionPopover", () => {
     expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
   })
 
+  it("stays open when the press lands on a toast", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    // Toasts render in the content UI's open shadow root, outside the popover.
+    const host = document.createElement("div")
+    document.body.append(host)
+    const toast = document.createElement("li")
+    toast.setAttribute("data-slot", "toast")
+    const button = document.createElement("button")
+    toast.append(button)
+    host.attachShadow({ mode: "open" }).append(toast)
+
+    act(() => {
+      button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))
+    })
+
+    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
+    host.remove()
+  })
+
+  // Pressing a toast's button moves focus into it before the press itself: in
+  // Chrome the popover hears focus leave first.
+  it("stays open when focus moves from inside it to a toast", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    // In the same tree as the popover, as the content UI renders both.
+    const toast = document.createElement("li")
+    toast.setAttribute("data-slot", "toast")
+    const button = document.createElement("button")
+    toast.append(button)
+    document.body.append(toast)
+
+    act(() => {
+      screen
+        .getAllByRole("button")
+        .find((element) => element.closest("[data-testid=mock-rnd]"))!
+        .focus()
+    })
+    // As a real press does: pointerdown, then focus moves to the button.
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
+      button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      button.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
+    toast.remove()
+  })
+
+  // The subtitle word card renders in its own shadow root and the corner toast
+  // in another: the focus-out names only the toast's shadow host.
+  it("stays open when a press moves focus to a toast in another shadow root", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const host = document.createElement("div")
+    document.body.append(host)
+    const toast = document.createElement("li")
+    toast.setAttribute("data-slot", "toast")
+    const button = document.createElement("button")
+    toast.append(button)
+    host.attachShadow({ mode: "open" }).append(toast)
+
+    act(() => {
+      screen
+        .getAllByRole("button")
+        .find((element) => element.closest("[data-testid=mock-rnd]"))!
+        .focus()
+    })
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
+      button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      button.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    act(() => {
+      button.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, composed: true }))
+      button.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))
+    })
+
+    expect(screen.getByTestId("mock-rnd")).toBeInTheDocument()
+    expect(onOpenChangeSpy).not.toHaveBeenCalledWith(false)
+    host.remove()
+  })
+
+  it("closes on a later focus-out after a press on a toast has ended", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const toast = document.createElement("li")
+    toast.setAttribute("data-slot", "toast")
+    const toastButton = document.createElement("button")
+    toast.append(toastButton)
+    document.body.append(toast)
+    const pageButton = document.createElement("button")
+    document.body.append(pageButton)
+
+    act(() => {
+      toastButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
+      toastButton.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, composed: true }))
+      toastButton.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }))
+    })
+    // Then focus leaves by keyboard: no press is under way.
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+    })
+    act(() => {
+      screen
+        .getAllByRole("button")
+        .find((element) => element.closest("[data-testid=mock-rnd]"))!
+        .focus()
+    })
+    await act(async () => {
+      pageButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
+      pageButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      pageButton.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
+    toast.remove()
+    pageButton.remove()
+  })
+
+  it("still closes when focus moves from inside it to the page", async () => {
+    renderPopover()
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const pageButton = document.createElement("button")
+    document.body.append(pageButton)
+
+    act(() => {
+      screen
+        .getAllByRole("button")
+        .find((element) => element.closest("[data-testid=mock-rnd]"))!
+        .focus()
+    })
+    await act(async () => {
+      pageButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true }))
+      pageButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true }))
+      pageButton.focus()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(onOpenChangeSpy).toHaveBeenLastCalledWith(false)
+    pageButton.remove()
+  })
+
   it("keeps the popover open when pointer dismissal is disabled", async () => {
     render(
       <SelectionPopover.Root onOpenChange={onOpenChangeSpy} disablePointerDismissal>

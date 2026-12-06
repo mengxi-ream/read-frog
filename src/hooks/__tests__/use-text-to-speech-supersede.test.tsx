@@ -65,7 +65,7 @@ describe("useTextToSpeech superseded runs", () => {
     detectLanguageMock.mockResolvedValue("eng")
     const started: string[] = []
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         return data.text === "A"
           ? slowFetch.promise
           : { ok: true, audioBase64: data.text, contentType: "audio/mpeg" }
@@ -86,7 +86,7 @@ describe("useTextToSpeech superseded runs", () => {
     await waitFor(() =>
       expect(
         sendMessageMock.mock.calls.some(
-          ([type, data]) => type === "edgeTtsSynthesize" && data.text === "A",
+          ([type, data]) => type === "ttsSynthesize" && data.text === "A",
         ),
       ).toBe(true),
     )
@@ -112,7 +112,7 @@ describe("useTextToSpeech superseded runs", () => {
     const slowFetch = deferred<{ ok: false; error: { code: string; message: string } }>()
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         return data.text === "A"
           ? slowFetch.promise
           : { ok: true, audioBase64: data.text, contentType: "audio/mpeg" }
@@ -130,7 +130,7 @@ describe("useTextToSpeech superseded runs", () => {
     await waitFor(() =>
       expect(
         sendMessageMock.mock.calls.some(
-          ([type, data]) => type === "edgeTtsSynthesize" && data.text === "A",
+          ([type, data]) => type === "ttsSynthesize" && data.text === "A",
         ),
       ).toBe(true),
     )
@@ -149,7 +149,7 @@ describe("useTextToSpeech failures", () => {
   it("reports a failed run with a toast, unless it is a quiet one nobody pressed for", async () => {
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type) =>
-      type === "edgeTtsSynthesize"
+      type === "ttsSynthesize"
         ? { ok: false, error: { code: "NETWORK_ERROR", message: "offline" } }
         : undefined,
     )
@@ -176,7 +176,7 @@ describe("useTextToSpeech failures", () => {
 
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         synthCount += 1
         if (synthCount === 1) {
           return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
@@ -221,7 +221,7 @@ describe("useTextToSpeech failures", () => {
 
     detectLanguageMock.mockResolvedValue("eng")
     sendMessageMock.mockImplementation(async (type) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         synthCount += 1
         if (synthCount === 1) {
           return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
@@ -245,7 +245,7 @@ describe("useTextToSpeech failures", () => {
     detectLanguageMock.mockResolvedValue("eng")
     let startedRequestId: string | undefined
     sendMessageMock.mockImplementation(async (type, data) => {
-      if (type === "edgeTtsSynthesize") {
+      if (type === "ttsSynthesize") {
         return { ok: true, audioBase64: "chunk-1", contentType: "audio/mpeg" }
       }
       if (type === "ttsPlaybackStart") {
