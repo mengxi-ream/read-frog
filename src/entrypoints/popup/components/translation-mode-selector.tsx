@@ -1,6 +1,8 @@
+import type { ReactNode } from "react"
 import type { TranslationMode as TranslationModeType } from "@/types/config/translate"
-import { Icon } from "@iconify/react"
+import { IconTextResize } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
+import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
@@ -11,11 +13,9 @@ import { getTranslationOnlyBlockedReason } from "@/utils/providers/translation-o
 import { isShortcutEmpty } from "@/utils/shortcut"
 import { cn } from "@/utils/styles/utils"
 
-const TABLER_ICON_STROKE_WIDTH_CLASS = "[&_path]:[stroke-width:1.2]"
-
-const MODE_ICON: Record<TranslationModeType, { icon: string; className?: string }> = {
-  bilingual: { icon: "garden:translation-exists-stroke-16" },
-  translationOnly: { icon: "tabler:text-resize", className: TABLER_ICON_STROKE_WIDTH_CLASS },
+const MODE_ICON: Record<TranslationModeType, ReactNode> = {
+  bilingual: <Icon icon="garden:translation-exists-stroke-16" />,
+  translationOnly: <IconTextResize className="size-4.5" />,
 }
 
 const NEXT_MODE: Record<TranslationModeType, TranslationModeType> = {
@@ -38,7 +38,6 @@ export default function TranslationModeSelector() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
   const config = useAtomValue(configAtom)
   const currentMode = translateConfig.mode
-  const currentModeIcon = MODE_ICON[currentMode]
   const nextMode = NEXT_MODE[currentMode]
   const tooltipKey = MODE_TOOLTIP_KEY[currentMode]
   // Entering translationOnly is blocked while the page-translate provider has
@@ -73,10 +72,7 @@ export default function TranslationModeSelector() {
           />
         }
       >
-        <Icon
-          {...currentModeIcon}
-          className={cn(currentModeIcon.className, currentMode === "translationOnly" && "size-4.5")}
-        />
+        {MODE_ICON[currentMode]}
       </TooltipTrigger>
       <TooltipContent className="has-data-[slot=kbd]:pr-3">
         {/* The blocked-reason line is much longer than the mode labels; let it

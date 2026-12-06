@@ -1,7 +1,9 @@
-import { Icon } from "@iconify/react"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { chevronLeft } from "@/components/icons/animated/defs"
 import { Button } from "@/components/ui/base-ui/button"
 import { useSidebar } from "@/components/ui/base-ui/sidebar"
 import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
 
 /**
  * Straddles the sidebar's right border, vertically centered.
@@ -19,7 +21,11 @@ export function CollapseToggle() {
         onClick={toggleSidebar}
         className="rounded-full bg-sidebar text-muted-foreground hover:bg-sidebar-accent hover:text-foreground dark:bg-sidebar dark:hover:bg-sidebar-accent"
       >
-        <Icon icon={open ? "tabler:chevron-left" : "tabler:chevron-right"} />
+        {/* One chevron turned round, rather than two swapped, so the turn can be seen. */}
+        <AnimatedIcon
+          icon={chevronLeft}
+          className={cn("transition-transform duration-600 ease-spring", !open && "rotate-180")}
+        />
       </Button>
     </div>
   )

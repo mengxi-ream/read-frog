@@ -3,7 +3,7 @@ import type {
   HostedAiOneTimeCreditStatus,
   HostedAiRecurringCreditStatus,
 } from "@/utils/hosted-ai/types"
-import { Icon } from "@iconify/react"
+import { IconList } from "@tabler/icons-react"
 import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-status"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { formatHostedAiResetAtLocal, getHostedAiPools } from "@/utils/hosted-ai/status"
@@ -61,7 +61,7 @@ function PoolUsage({
                 <span className="inline-flex cursor-default items-center text-muted-foreground" />
               }
             >
-              <Icon icon="tabler:list" className="size-3.5" />
+              <IconList className="size-3.5" />
             </TooltipTrigger>
             <TooltipContent>
               <ul className="list-inside list-disc marker:text-green-500">

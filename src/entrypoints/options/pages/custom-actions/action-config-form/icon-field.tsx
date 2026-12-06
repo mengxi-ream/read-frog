@@ -1,8 +1,9 @@
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import { Icon } from "@iconify/react"
+import { IconDots, IconExternalLink } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
 import { useState } from "react"
 import { useAutosaveContext } from "@/components/form/use-autosave"
+import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { Field, FieldTitle } from "@/components/ui/base-ui/field"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/base-ui/input-group"
@@ -100,7 +101,7 @@ function IconHelpPopover() {
           />
         }
       >
-        <Icon icon="tabler:dots" />
+        <IconDots />
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={10}>
         <PopoverHeader>
@@ -119,7 +120,7 @@ function IconHelpPopover() {
               className="inline-flex items-center gap-0.5 text-link hover:underline"
             >
               Iconify
-              <Icon icon="tabler:external-link" className="size-3.5" />
+              <IconExternalLink className="size-3.5" />
             </a>
             {i18n.t("options.selectionToolbar.customActions.form.iconField.helpStepBrowseSuffix")}
           </li>

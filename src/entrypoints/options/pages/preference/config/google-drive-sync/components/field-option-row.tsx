@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconCircleCheck } from "@tabler/icons-react"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { formatValue } from "./utils"
@@ -73,7 +73,7 @@ export function FieldOptionRow({
         {!isComplexValue && (
           <span className="text-slate-700 dark:text-slate-300">{formatValue(value)}</span>
         )}
-        {isSelected && <Icon icon="mdi:check-circle" className={cn("ml-2 size-4", text)} />}
+        {isSelected && <IconCircleCheck className={cn("ml-2 size-4", text)} />}
       </div>
       {isComplexValue && (
         <pre className="ml-4 max-h-40 overflow-auto break-all whitespace-pre-wrap text-slate-700 dark:text-slate-300">

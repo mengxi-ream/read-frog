@@ -117,11 +117,11 @@ export function SpeakButton() {
       }
     >
       {isFetching ? (
-        <IconLoader2 className="size-4.5 animate-spin" strokeWidth={1.6} />
+        <IconLoader2 className="size-4.5 animate-spin" />
       ) : isPlaying ? (
-        <IconPlayerStopFilled className="size-4.5" strokeWidth={1.6} />
+        <IconPlayerStopFilled className="size-4.5" />
       ) : (
-        <IconVolume className="size-4.5" strokeWidth={1.6} />
+        <IconVolume className="size-4.5" />
       )}
     </SelectionToolbarTooltip>
   )

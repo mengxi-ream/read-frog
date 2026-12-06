@@ -1,6 +1,16 @@
 import type { ErrorAction } from "@/utils/error-action"
-import { Icon } from "@iconify/react"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import {
+  IconAlertCircle,
+  IconChevronDown,
+  IconChevronUp,
+  IconCopy,
+  IconLoader2,
+  IconPlayerStopFilled,
+  IconRefresh,
+  IconVolume,
+  IconX,
+} from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useRef } from "react"
@@ -278,7 +288,7 @@ export function TranslationCard({
         </div>
         <div className="flex items-center space-x-1">
           {mutation.isPending && (
-            <Icon icon="tabler:loader-2" className="h-4 w-4 animate-spin text-muted-foreground" />
+            <IconLoader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           )}
           {!mutation.isPending && hasContent && (
             <Button
@@ -288,7 +298,7 @@ export function TranslationCard({
               className="h-7 w-7"
               title={i18n.t("translationHub.retryTranslation")}
             >
-              <Icon icon="tabler:refresh" className="h-3.5 w-3.5" />
+              <IconRefresh className="h-3.5 w-3.5" />
             </Button>
           )}
           {mutation.data && !mutation.isPending && (
@@ -300,16 +310,13 @@ export function TranslationCard({
               title={i18n.t(speechAction)}
               aria-label={i18n.t(speechAction)}
             >
-              <Icon
-                icon={
-                  isFetching
-                    ? "tabler:loader-2"
-                    : isPlaying
-                      ? "tabler:player-stop-filled"
-                      : "tabler:volume"
-                }
-                className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
-              />
+              {isFetching ? (
+                <IconLoader2 className="size-3.5 animate-spin" />
+              ) : isPlaying ? (
+                <IconPlayerStopFilled className="size-3.5" />
+              ) : (
+                <IconVolume className="size-3.5" />
+              )}
             </Button>
           )}
           {mutation.data && !mutation.isPending && (
@@ -321,7 +328,7 @@ export function TranslationCard({
               className="h-7 w-7"
               title={i18n.t("translationHub.copyTranslation")}
             >
-              <Icon icon="tabler:copy" className="h-3.5 w-3.5" />
+              <IconCopy className="h-3.5 w-3.5" />
             </Button>
           )}
           {hasContent && (
@@ -338,10 +345,11 @@ export function TranslationCard({
               )}
               aria-expanded={isExpanded}
             >
-              <Icon
-                icon={isExpanded ? "tabler:chevron-up" : "tabler:chevron-down"}
-                className="h-3.5 w-3.5"
-              />
+              {isExpanded ? (
+                <IconChevronUp className="size-3.5" />
+              ) : (
+                <IconChevronDown className="size-3.5" />
+              )}
             </Button>
           )}
           <Button
@@ -351,7 +359,7 @@ export function TranslationCard({
             className="h-7 w-7"
             title={i18n.t("translationHub.deleteCard")}
           >
-            <Icon icon="tabler:x" className="h-3.5 w-3.5" />
+            <IconX className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
@@ -361,7 +369,7 @@ export function TranslationCard({
           {mutation.isError ? (
             <div>
               <div className="mb-1 flex items-center space-x-2 text-destructive">
-                <Icon icon="tabler:alert-circle" className="h-4 w-4" />
+                <IconAlertCircle className="h-4 w-4" />
                 <span className="text-sm font-medium">
                   {i18n.t("translationHub.translationFailed")}
                 </span>

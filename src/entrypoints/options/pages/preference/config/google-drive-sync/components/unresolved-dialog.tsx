@@ -1,4 +1,10 @@
-import { Icon } from "@iconify/react"
+import {
+  IconAlertCircleFilled,
+  IconAlertTriangle,
+  IconChecks,
+  IconCircleCheckFilled,
+  IconCircleDashedCheck,
+} from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { Activity, useMemo, useState } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
@@ -103,7 +109,7 @@ function DialogContent({ onResolved, onCancelled }: DialogContentProps) {
     <AlertDialogContent className="flex max-h-[90vh] flex-col overflow-hidden data-[size=default]:max-w-[calc(100vw-2rem)] data-[size=default]:md:max-w-2xl data-[size=default]:lg:max-w-4xl data-[size=default]:xl:max-w-5xl">
       <AlertDialogHeader>
         <AlertDialogTitle className="flex items-center gap-2">
-          <Icon icon="mdi:alert" className="size-5 text-warning" />
+          <IconAlertTriangle className="size-5 text-warning" />
           {i18n.t("options.preference.config.googleDrive.unresolved.title")}
         </AlertDialogTitle>
         <AlertDialogDescription>
@@ -117,18 +123,18 @@ function DialogContent({ onResolved, onCancelled }: DialogContentProps) {
           {status.allResolved ? (
             !status.isValid ? (
               <span className="flex items-center gap-1 text-destructive">
-                <Icon icon="tabler:alert-circle-filled" className="size-4" />
+                <IconAlertCircleFilled className="size-4" />
                 {i18n.t("options.preference.config.googleDrive.unresolved.configInvalid")}
               </span>
             ) : (
               <span className="flex items-center gap-1 text-success">
-                <Icon icon="tabler:circle-check-filled" className="size-4" />
+                <IconCircleCheckFilled className="size-4" />
                 {i18n.t("options.preference.config.googleDrive.unresolved.configValid")}
               </span>
             )
           ) : (
             <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-              <Icon icon="tabler:circle-dashed-check" className="size-4" />
+              <IconCircleDashedCheck className="size-4" />
               {i18n.t("options.preference.config.googleDrive.unresolved.resolveToContinue")}
             </span>
           )}
@@ -140,7 +146,7 @@ function DialogContent({ onResolved, onCancelled }: DialogContentProps) {
             onClick={() => selectAllLocal()}
             disabled={isConfirming}
           >
-            <Icon icon="mdi:check-all" className="mr-1 size-4 text-green-600 dark:text-green-400" />
+            <IconChecks className="mr-1 size-4 text-green-600 dark:text-green-400" />
             {i18n.t("options.preference.config.googleDrive.unresolved.useAllLocal")}
           </Button>
           <Button
@@ -149,7 +155,7 @@ function DialogContent({ onResolved, onCancelled }: DialogContentProps) {
             onClick={() => selectAllRemote()}
             disabled={isConfirming}
           >
-            <Icon icon="mdi:check-all" className="mr-1 size-4 text-blue-600 dark:text-blue-400" />
+            <IconChecks className="mr-1 size-4 text-blue-600 dark:text-blue-400" />
             {i18n.t("options.preference.config.googleDrive.unresolved.useAllRemote")}
           </Button>
         </div>
@@ -158,7 +164,7 @@ function DialogContent({ onResolved, onCancelled }: DialogContentProps) {
       {/* Validation error display */}
       {status.validationError && (
         <Alert variant="destructive">
-          <Icon icon="tabler:alert-circle-filled" className="size-4" />
+          <IconAlertCircleFilled className="size-4" />
           <AlertTitle>
             {i18n.t("options.preference.config.googleDrive.unresolved.validationAlert.title")}
           </AlertTitle>

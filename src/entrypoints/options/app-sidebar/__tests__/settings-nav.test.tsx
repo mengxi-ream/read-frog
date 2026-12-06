@@ -6,10 +6,6 @@ import { MemoryRouter } from "react-router"
 import { describe, expect, it, vi } from "vitest"
 import { SettingsNav } from "../settings-nav"
 
-vi.mock("@iconify/react", () => ({
-  Icon: () => null,
-}))
-
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
 }))

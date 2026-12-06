@@ -87,6 +87,21 @@
       }
     ],
     "vitest/no-identical-title": "error",
-    "vitest/prefer-hooks-on-top": "error"
+    "vitest/prefer-hooks-on-top": "error",
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "@iconify/react",
+            "importNames": ["Icon"],
+            "message": "Use Icon from @/components/icon, which draws the icons the code names on the first frame. Interface icons are Tabler components (@tabler/icons-react)."
+          }
+        ],
+        "patterns": [
+          { "group": ["@iconify/react/*"], "message": "Use Icon from @/components/icon." }
+        ]
+      }
+    ]
   }
 }
