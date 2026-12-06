@@ -1,5 +1,6 @@
 import type { NoteSuggestionProviderRef } from "../atoms"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
+import type { BackgroundStreamNoteSuggestionSerializablePayload } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { ValidatedNoteSuggestion } from "@/utils/note-suggestion/types"
 import { useAtomValue } from "jotai"
@@ -181,7 +182,7 @@ export function useNoteSuggestion() {
 
       // Prompt construction and semantic validation share the exact action
       // snapshot captured synchronously when this request fired.
-      const { systemPrompt, prompt } = buildNoteSuggestionPrompts({
+      const { systemPrompt, prompt, diagnostics } = buildNoteSuggestionPrompts({
         selection: input.selectionText,
         paragraphs: input.paragraphsText,
         targetLanguage: input.targetLangName,
@@ -192,13 +193,14 @@ export function useNoteSuggestion() {
         envelopeContract: provider.kind === "system" ? "hosted" : "local",
       })
 
-      const payload =
+      const payload: BackgroundStreamNoteSuggestionSerializablePayload =
         provider.kind === "system"
           ? {
               providerId: provider.id,
               requestId: getRandomUUID(),
               instructions: systemPrompt,
               prompt,
+              builtInAiDiagnostics: { ...diagnostics, meta: { v: 1 } },
             }
           : {
               providerId: provider.id,

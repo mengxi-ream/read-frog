@@ -68,4 +68,12 @@ describe("subtitles segmentation prompt", () => {
     expect(systemPrompt).toBe(DEFAULT_SUBTITLES_SEGMENTATION_SYSTEM_PROMPT)
     expect(prompt).toContain('[{"s":0,"e":1,"t":"x"}]')
   })
+
+  it("counts the fragments as content", () => {
+    const fragments = '[{"s":0,"e":1,"t":"x"}]'
+    expect(getSubtitlesSegmentationPrompt(fragments).diagnostics).toEqual({
+      contextChars: 0,
+      contentChars: fragments.length,
+    })
+  })
 })

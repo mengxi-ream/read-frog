@@ -329,6 +329,21 @@ describe("TranslationCard built-in translation", () => {
     // No cache keeps a Hub result, so the background asks for the level the
     // user picked for the model when it sends the request.
     expect(streamBackgroundTextMock.mock.calls[0]![0]).not.toHaveProperty("builtInAiReasoning")
+    // The Hub has no page to give: only the typed text is counted, as one segment.
+    expect(streamBackgroundTextMock.mock.calls[0]![0]).toMatchObject({
+      builtInAiDiagnostics: {
+        contextChars: 0,
+        contentChars: "Hello".length,
+        meta: {
+          v: 1,
+          task: "translate",
+          segments: 1,
+          smartContext: false,
+          customPrompt: false,
+          glossaryTerms: 0,
+        },
+      },
+    })
   })
 
   it("uses the Hub prompt snapshot and a fresh hosted request ID each time", async () => {

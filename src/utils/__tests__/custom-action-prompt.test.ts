@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   buildSelectionToolbarCustomActionSystemPrompt,
+  countSelectionToolbarCustomActionPromptParts,
   replaceSelectionToolbarCustomActionPromptTokens,
   truncateContextTextForCustomAction,
 } from "../custom-action-prompt"
@@ -131,6 +132,44 @@ describe("buildSelectionToolbarCustomActionSystemPrompt", () => {
 
     expect(result).toContain("## Structured Output Contract")
     expect(result).not.toContain("system=")
+  })
+})
+
+describe("countSelectionToolbarCustomActionPromptParts", () => {
+  const tokens = {
+    selection: "hello",
+    paragraphs: "hello world paragraph",
+    targetLanguage: "English",
+    webTitle: "Test Page",
+    webUrl: "https://example.com/article?id=1",
+    webContent: "Test page content",
+  }
+
+  it("counts the selection as content and the page's values as context, in every text", () => {
+    expect(
+      countSelectionToolbarCustomActionPromptParts(
+        [
+          "Explain {{selection}} in {{targetLanguage}} using {{paragraphs}}",
+          "Field from {{webTitle}} at {{webUrl}}",
+          "{{selection}}: {{webContent}}",
+        ],
+        tokens,
+      ),
+    ).toEqual({
+      contextChars:
+        tokens.paragraphs.length +
+        tokens.webTitle.length +
+        tokens.webUrl.length +
+        tokens.webContent.length,
+      contentChars: 2 * tokens.selection.length,
+    })
+  })
+
+  it("counts nothing for texts without tokens", () => {
+    expect(countSelectionToolbarCustomActionPromptParts(["Plain", ""], tokens)).toEqual({
+      contextChars: 0,
+      contentChars: 0,
+    })
   })
 })
 

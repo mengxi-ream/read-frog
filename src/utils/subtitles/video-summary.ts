@@ -166,7 +166,7 @@ export async function requestVideoSummary(
     return cached
   }
 
-  const { systemPrompt, prompt } = getVideoSummaryPrompt(
+  const { systemPrompt, prompt, diagnostics } = getVideoSummaryPrompt(
     targetLanguage,
     sampleTranscript(transcript, VIDEO_SUMMARY_TRANSCRIPT_CHAR_BUDGET),
   )
@@ -176,6 +176,7 @@ export async function requestVideoSummary(
           providerKind: "system",
           providerId: providerRef.providerId,
           builtInAiReasoning: providerRef.reasoning,
+          builtInAiDiagnostics: { ...diagnostics, meta: { v: 1, task: "summary" } },
           requestId: getRandomUUID(),
           hostedFeature: "videoSubtitles" as const,
           instructions: systemPrompt,
