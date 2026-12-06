@@ -217,6 +217,7 @@ options:
         removed: "$1 모델은 더 이상 제공되지 않음"
       unavailableDescription: "이 모델을 사용할 수 없는 동안 이 모델을 쓰는 기능은 오류가 납니다. 계속 사용하려면 해당 기능을 $1 모델로 바꾸세요."
       unavailableDescriptionNoAlternatives: "이 모델을 사용할 수 없는 동안 이 모델을 쓰는 기능은 오류가 납니다. 계속 사용하려면 해당 기능을 다른 제공업체로 바꾸세요."
+      advanceQuotaWarning: "표준 모델보다 할당량을 훨씬 많이 소모합니다."
     builtInAiUsage:
       title: 내장 AI 할당량
       remaining: "$1% 남음"
@@ -322,7 +323,7 @@ options:
         customResponses: 사용자 정의 Responses
       attribution:
         builtInAi: Read Frog가 호스팅하는 표준 모델입니다. 로그인하면 주간 할당량 안에서 무료로 사용할 수 있습니다.
-        builtInAiAdvance: Read Frog가 호스팅하는 고급 모델로, Ultra 멤버 전용입니다. 표준 모델보다 할당량이 더 빨리 소모됩니다.
+        builtInAiAdvance: Read Frog가 호스팅하는 고급 모델로, Ultra 멤버 전용입니다.
       description:
         openai: GPT 모델을 제공하는 OpenAI 공식 API
         azure: Azure 배포를 통해 OpenAI 모델 사용

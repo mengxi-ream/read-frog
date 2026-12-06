@@ -217,6 +217,7 @@ options:
         removed: "$1 ya no se ofrece"
       unavailableDescription: "Las funciones que lo usan muestran un error mientras no pueda ejecutarse. Para continuar, cámbialas a $1."
       unavailableDescriptionNoAlternatives: "Las funciones que lo usan muestran un error mientras no pueda ejecutarse. Para continuar, cámbialas a otro proveedor."
+      advanceQuotaWarning: "Consume mucha más cuota que los modelos estándar."
     builtInAiUsage:
       title: Cuota de IA integrada
       remaining: "$1% restante"
@@ -323,7 +324,7 @@ options:
         customResponses: Personalizado Responses
       attribution:
         builtInAi: Modelo estándar alojado por Read Frog. Gratis al iniciar sesión, con cuota semanal.
-        builtInAiAdvance: Modelo avanzado alojado por Read Frog, exclusivo para miembros Ultra. Consume la cuota más rápido que los modelos estándar.
+        builtInAiAdvance: Modelo avanzado alojado por Read Frog, exclusivo para miembros Ultra.
       description:
         openai: API oficial de OpenAI para los modelos GPT
         azure: Modelos OpenAI hospedados en Azure mediante tus implementaciones

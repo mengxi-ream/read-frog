@@ -217,6 +217,7 @@ options:
         removed: "$1 は提供が終了しました"
       unavailableDescription: "利用できない間、これを使う機能はエラーになります。引き続き使うには、それらの機能を $1 に切り替えてください。"
       unavailableDescriptionNoAlternatives: "利用できない間、これを使う機能はエラーになります。引き続き使うには、それらの機能を別のプロバイダーに切り替えてください。"
+      advanceQuotaWarning: "標準モデルよりクォータを大幅に多く消費します。"
     builtInAiUsage:
       title: 組み込み AI クォータ
       remaining: "残り $1%"
@@ -322,7 +323,7 @@ options:
         customResponses: カスタム Responses
       attribution:
         builtInAi: Read Frog がホストする標準モデルです。ログインすると週間クォータの範囲で無料で使えます。
-        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。標準モデルよりクォータの消費が速くなります。
+        builtInAiAdvance: Read Frog がホストする高性能モデルで、Ultra メンバー専用です。
       description:
         openai: GPT モデルを提供する OpenAI 公式 API
         azure: Azure のデプロイ経由で OpenAI モデルを利用
