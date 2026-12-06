@@ -75,9 +75,6 @@ popup:
     rateUs: Calificarnos
 configSync:
   accountSwitched: "Se cambió a la configuración de esta cuenta. Tu configuración anterior está en las copias de seguridad."
-  firstSync:
-    title: "La sincronización en la nube está activada"
-    description: "Las acciones de IA y los proveedores de API se mantienen iguales en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben. Puedes desactivarla en Sincronización en la nube, en la configuración."
   dismiss: "Entendido"
   locked: "Disponible tras actualizar"
   lockedDescription: "Creado con una versión más reciente de la extensión. Actualízala para usarlo o editarlo."
@@ -448,11 +445,11 @@ options:
     config:
       title: Configuración
       cloudSync:
-        title: "Sincronización en la nube"
+        title: "Sincronización automática en la nube"
         description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
         signInHint: "Disponible al iniciar sesión."
         signIn: "Iniciar sesión"
-        upgradeTooltip: "La sincronización en la nube viene con Pro o superior"
+        upgradeTooltip: "La sincronización automática en la nube viene con Pro o superior"
         lastSync: "Última sincronización: $1"
         never: "Aún no se ha sincronizado"
         syncNow: "Sincronizar ahora"
@@ -461,7 +458,7 @@ options:
           synced: "Sincronizado"
           failed: "La sincronización falló. Se volverá a intentar sola."
           signedOut: "Inicia sesión para sincronizar."
-          subscription: "La sincronización en la nube viene con Pro o superior."
+          subscription: "La sincronización automática en la nube viene con Pro o superior."
           rateLimited: "Demasiadas sincronizaciones. Se volverá a intentar un poco más tarde."
           outdated: "Esta versión ya no puede sincronizar. Actualiza la extensión."
         status:
@@ -473,7 +470,7 @@ options:
           tooLarge: "Algunos elementos son demasiado grandes para sincronizarse."
           locked: "$1 elementos necesitan una versión más reciente de la extensión."
       googleDrive:
-        title: Sincronización cloud con Google Drive
+        title: Sincronización con Google Drive
         description: Descarga la configuración cuando la remota es más reciente, sube la configuración cuando la local es más reciente. Tus glosarios viajan en un archivo propio y se fusionan término a término en vez de reemplazarse.
         sync: Sincronizar con Google Drive
         syncing: Sincronizando...
@@ -605,7 +602,7 @@ options:
         title: Restablecer configuración
         description: Restablecer toda la configuración a sus valores por defecto. Tus glosarios no se ven afectados.
         dialog:
-          syncNote: "La sincronización en la nube está activada, así que este restablecimiento también llega a tus otros dispositivos."
+          syncNote: "La sincronización automática en la nube está activada, así que este restablecimiento también llega a tus otros dispositivos."
           title: Restablecer configuración
           trigger: Restablecer configuración
           confirm: Confirmar

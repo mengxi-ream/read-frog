@@ -75,9 +75,6 @@ popup:
     rateUs: Đánh giá chúng tôi
 configSync:
   accountSwitched: "Đã chuyển sang cài đặt của tài khoản này. Cài đặt trước đó nằm trong các bản sao lưu cấu hình."
-  firstSync:
-    title: "Đồng bộ đám mây đã bật"
-    description: "Các tác vụ AI và nhà cung cấp API giờ luôn giống nhau trên các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên. Bạn có thể tắt ở mục Đồng bộ đám mây trong phần cài đặt."
   dismiss: "Đã hiểu"
   locked: "Dùng được sau khi cập nhật"
   lockedDescription: "Được tạo bằng phiên bản tiện ích mới hơn. Hãy cập nhật tiện ích để dùng hoặc chỉnh sửa."
@@ -447,11 +444,11 @@ options:
     config:
       title: Cấu hình
       cloudSync:
-        title: "Đồng bộ đám mây"
+        title: "Tự động đồng bộ đám mây"
         description: "Đồng bộ các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
         signInHint: "Dùng được sau khi đăng nhập."
         signIn: "Đăng nhập"
-        upgradeTooltip: "Đồng bộ đám mây có trong gói Pro trở lên"
+        upgradeTooltip: "Tự động đồng bộ đám mây có trong gói Pro trở lên"
         lastSync: "Lần đồng bộ gần nhất: $1"
         never: "Chưa đồng bộ lần nào"
         syncNow: "Đồng bộ ngay"
@@ -460,7 +457,7 @@ options:
           synced: "Đã đồng bộ"
           failed: "Đồng bộ thất bại. Tiện ích sẽ tự thử lại."
           signedOut: "Hãy đăng nhập để đồng bộ."
-          subscription: "Đồng bộ đám mây có trong gói Pro trở lên."
+          subscription: "Tự động đồng bộ đám mây có trong gói Pro trở lên."
           rateLimited: "Đồng bộ quá thường xuyên. Tiện ích sẽ thử lại sau một lúc."
           outdated: "Phiên bản này không còn đồng bộ được. Hãy cập nhật tiện ích."
         status:
@@ -472,7 +469,7 @@ options:
           tooLarge: "Một số mục quá lớn để đồng bộ."
           locked: "$1 mục cần phiên bản tiện ích mới hơn."
       googleDrive:
-        title: Đồng bộ đám mây Google Drive
+        title: Đồng bộ Google Drive
         description: Tải xuống khi bản từ xa mới hơn, tải lên khi bản cục bộ mới hơn. Bảng thuật ngữ đi trong tệp riêng, được hợp nhất theo từng mục thay vì bị thay thế.
         sync: Đồng bộ với Google Drive
         syncing: Đang đồng bộ...
@@ -604,7 +601,7 @@ options:
         title: Đặt lại cấu hình
         description: Đặt lại toàn bộ cấu hình về mặc định. Bộ thuật ngữ của bạn không bị ảnh hưởng.
         dialog:
-          syncNote: "Đồng bộ đám mây đang bật nên lần đặt lại này cũng được đồng bộ sang các thiết bị khác của bạn."
+          syncNote: "Tự động đồng bộ đám mây đang bật nên lần đặt lại này cũng được đồng bộ sang các thiết bị khác của bạn."
           title: Đặt lại cấu hình
           trigger: Đặt lại cấu hình
           confirm: Xác nhận

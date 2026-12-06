@@ -75,9 +75,6 @@ popup:
     rateUs: 好评支持
 configSync:
   accountSwitched: "已换成这个账号的设置，之前的设置在配置备份里。"
-  firstSync:
-    title: "云端同步已开启"
-    description: "AI 指令和 API 提供商会在你登录的浏览器之间保持一致。API key 只留在这台设备上，不会上传。可以在设置页的「云端同步」里关掉。"
   dismiss: "知道了"
   locked: "更新后可用"
   lockedDescription: "这一条是新版本的插件建的，更新插件后才能使用和修改。"
@@ -448,11 +445,11 @@ options:
     config:
       title: 配置
       cloudSync:
-        title: "云端同步"
+        title: "云端自动同步"
         description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
         signInHint: "登录后可用。"
         signIn: "登录"
-        upgradeTooltip: "云端同步需要 Pro 或更高的套餐"
+        upgradeTooltip: "云端自动同步需要 Pro 或更高的套餐"
         lastSync: "上次同步：$1"
         never: "还没有同步过"
         syncNow: "立即同步"
@@ -461,7 +458,7 @@ options:
           synced: "已同步"
           failed: "同步失败，稍后会自动重试。"
           signedOut: "登录后才能同步。"
-          subscription: "云端同步需要 Pro 或更高的套餐。"
+          subscription: "云端自动同步需要 Pro 或更高的套餐。"
           rateLimited: "同步太频繁，稍后会再试。"
           outdated: "这个版本已不能同步，请更新插件。"
         status:
@@ -473,7 +470,7 @@ options:
           tooLarge: "有内容太大，没有同步。"
           locked: "有 $1 条内容需要更新插件后才能使用。"
       googleDrive:
-        title: Google Drive 云端同步
+        title: Google Drive 同步
         description: 远端配置较新时下载，本地配置较新时上传；术语库走单独一个文件，按条合并而不是整份覆盖。
         sync: 同步到 Google Drive
         syncing: 同步中...
@@ -605,7 +602,7 @@ options:
         title: 恢复默认配置
         description: 将所有配置重置为默认，术语库不受影响
         dialog:
-          syncNote: "云端同步开着，这次恢复也会同步到你的其他设备。"
+          syncNote: "云端自动同步开着，这次恢复也会同步到你的其他设备。"
           title: 恢复默认配置
           trigger: 重置配置
           confirm: 确认

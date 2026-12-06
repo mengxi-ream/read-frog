@@ -1,5 +1,5 @@
 /**
- * Settings sync ("云端同步"): the AI actions and API providers of this
+ * Settings sync ("云端自动同步"): the AI actions and API providers of this
  * extension, kept in step between the browsers one Read Frog account is
  * signed in on. The cloud merges; each device reports what its user changed
  * and when. See `engine.ts` for how one sync runs.

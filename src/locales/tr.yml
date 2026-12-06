@@ -75,9 +75,6 @@ popup:
     rateUs: Bizi Değerlendirin
 configSync:
   accountSwitched: "Bu hesabın ayarlarına geçildi. Önceki ayarlarınız yapılandırma yedeklerinde."
-  firstSync:
-    title: "Bulut eşitleme açık"
-    description: "Yapay zekâ eylemleri ve API sağlayıcıları, oturum açtığınız tarayıcılar arasında aynı kalır. API anahtarları bu cihazda kalır ve asla yüklenmez. Ayarlardaki Bulut eşitleme bölümünden kapatabilirsiniz."
   dismiss: "Anladım"
   locked: "Güncellemeden sonra kullanılabilir"
   lockedDescription: "Uzantının daha yeni bir sürümüyle oluşturuldu. Kullanmak ya da düzenlemek için uzantıyı güncelleyin."
@@ -447,11 +444,11 @@ options:
     config:
       title: Yapılandırma
       cloudSync:
-        title: "Bulut eşitleme"
+        title: "Otomatik bulut eşitleme"
         description: "Yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
         signInHint: "Oturum açınca kullanılabilir."
         signIn: "Oturum aç"
-        upgradeTooltip: "Bulut eşitleme Pro ve üstü planlarla gelir"
+        upgradeTooltip: "Otomatik bulut eşitleme Pro ve üstü planlarla gelir"
         lastSync: "Son eşitleme: $1"
         never: "Henüz eşitlenmedi"
         syncNow: "Şimdi eşitle"
@@ -460,7 +457,7 @@ options:
           synced: "Eşitlendi"
           failed: "Eşitleme başarısız oldu. Kendiliğinden yeniden denenecek."
           signedOut: "Eşitlemek için oturum açın."
-          subscription: "Bulut eşitleme Pro ve üstü planlarla gelir."
+          subscription: "Otomatik bulut eşitleme Pro ve üstü planlarla gelir."
           rateLimited: "Çok sık eşitleniyor. Biraz sonra yeniden denenecek."
           outdated: "Bu sürüm artık eşitleyemiyor. Uzantıyı güncelleyin."
         status:
@@ -472,7 +469,7 @@ options:
           tooLarge: "Bazı öğeler eşitlemek için çok büyük."
           locked: "$1 öğe uzantının daha yeni bir sürümünü gerektiriyor."
       googleDrive:
-        title: Google Drive bulut senkronizasyonu
+        title: Google Drive senkronizasyonu
         description: Uzak daha yeniyse indirir, yerel daha yeniyse yükler. Sözlükleriniz kendi dosyasında taşınır ve tümüyle değiştirilmek yerine terim terim birleştirilir.
         sync: Google Drive'a Senkronize Et
         syncing: Senkronize ediliyor...
@@ -604,7 +601,7 @@ options:
         title: Yapılandırmayı Sıfırla
         description: Tüm ayarları varsayılan değerlere sıfırla. Sözlükleriniz etkilenmez.
         dialog:
-          syncNote: "Bulut eşitleme açık, bu yüzden bu sıfırlama diğer cihazlarınıza da gider."
+          syncNote: "Otomatik bulut eşitleme açık, bu yüzden bu sıfırlama diğer cihazlarınıza da gider."
           title: Yapılandırmayı sıfırla
           trigger: Yapılandırmayı sıfırla
           confirm: Onayla

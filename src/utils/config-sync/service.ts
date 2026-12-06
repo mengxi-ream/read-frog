@@ -441,13 +441,10 @@ export class ConfigSyncService {
     return await this.request("enabled")
   }
 
-  async dismissNotice(notice: "firstSync" | "accountSwitched"): Promise<void> {
+  /** The user dismissed a notice: the switch to another account's settings, the one there is. */
+  async dismissNotice(_notice: "accountSwitched"): Promise<void> {
     await this.engine.update((state) => {
-      if (notice === "firstSync") {
-        if (state.notices.firstSync === "pending") state.notices.firstSync = "shown"
-      } else {
-        state.notices.accountSwitchedAt = null
-      }
+      state.notices.accountSwitchedAt = null
     })
   }
 

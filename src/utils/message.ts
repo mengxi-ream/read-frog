@@ -265,7 +265,7 @@ interface ProtocolMap {
   configSyncOpened: (data: { plan?: ConfigSyncPlan | null }) => void
   configSyncNow: (data: { plan?: ConfigSyncPlan | null }) => ConfigSyncRequestOutcome
   configSyncSetEnabled: (data: { enabled: boolean }) => ConfigSyncRequestOutcome | null
-  configSyncDismissNotice: (data: { notice: "firstSync" | "accountSwitched" }) => void
+  configSyncDismissNotice: (data: { notice: "accountSwitched" }) => void
   // The recovery page's reset: this browser starts over, as on a fresh
   // install, and sends nothing to the cloud for it.
   resetConfigForReinstall: (data: { config: Config }) => void

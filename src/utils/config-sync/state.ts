@@ -96,8 +96,6 @@ export interface ConfigSyncState {
   planCheckedAt: number | null
   session: ConfigSyncSession | null
   notices: {
-    /** "pending" from the first sync until the user dismisses its notice in the popup or options page. */
-    firstSync: "pending" | "shown" | null
     /** When this device took the settings of another account, until dismissed. */
     accountSwitchedAt: number | null
   }
@@ -124,7 +122,7 @@ export function createConfigSyncState(): ConfigSyncState {
     lastError: null,
     planCheckedAt: null,
     session: null,
-    notices: { firstSync: null, accountSwitchedAt: null },
+    notices: { accountSwitchedAt: null },
   }
 }
 
@@ -205,12 +203,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     })
     .nullable()
     .catch(null),
-  notices: z
-    .object({
-      firstSync: z.enum(["pending", "shown"]).nullable().catch(null),
-      accountSwitchedAt: nullableNumber,
-    })
-    .catch({ firstSync: null, accountSwitchedAt: null }),
+  notices: z.object({ accountSwitchedAt: nullableNumber }).catch({ accountSwitchedAt: null }),
 })
 
 export function readConfigSyncState(raw: unknown): ConfigSyncState {

@@ -75,9 +75,6 @@ popup:
     rateUs: レビューを書く
 configSync:
   accountSwitched: "このアカウントの設定に切り替えました。以前の設定は設定のバックアップにあります。"
-  firstSync:
-    title: "クラウド同期がオンになりました"
-    description: "AI アクションと API プロバイダーは、ログインしているブラウザー間でそろえられます。API キーはこのデバイスにだけ残り、アップロードされません。設定ページの「クラウド同期」でオフにできます。"
   dismiss: "了解"
   locked: "アップデート後に利用可能"
   lockedDescription: "新しいバージョンの拡張機能で作られた項目です。使ったり編集したりするには拡張機能をアップデートしてください。"
@@ -447,11 +444,11 @@ options:
     config:
       title: 設定
       cloudSync:
-        title: "クラウド同期"
+        title: "クラウド自動同期"
         description: "ログインしているブラウザー間で AI アクションと API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
         signInHint: "ログインすると使えます。"
         signIn: "ログイン"
-        upgradeTooltip: "クラウド同期は Pro 以上のプランで使えます"
+        upgradeTooltip: "クラウド自動同期は Pro 以上のプランで使えます"
         lastSync: "最終同期：$1"
         never: "まだ同期していません"
         syncNow: "今すぐ同期"
@@ -460,7 +457,7 @@ options:
           synced: "同期しました"
           failed: "同期に失敗しました。しばらくすると自動で再試行します。"
           signedOut: "同期するにはログインしてください。"
-          subscription: "クラウド同期は Pro 以上のプランで使えます。"
+          subscription: "クラウド自動同期は Pro 以上のプランで使えます。"
           rateLimited: "同期の回数が多すぎます。少し後でもう一度行います。"
           outdated: "このバージョンでは同期できなくなりました。拡張機能をアップデートしてください。"
         status:
@@ -472,7 +469,7 @@ options:
           tooLarge: "大きすぎて同期できない項目があります。"
           locked: "$1 件の項目は新しいバージョンの拡張機能が必要です。"
       googleDrive:
-        title: Google Driveクラウド同期
+        title: Google Drive 同期
         description: リモートが新しい場合はダウンロード、ローカルが新しい場合はアップロード。用語集は専用のファイルで同期され、まるごと置き換えではなく用語ごとに統合されます。
         sync: Google Driveに同期
         syncing: 同期中...
@@ -604,7 +601,7 @@ options:
         title: 設定をリセット
         description: すべての設定を既定値に戻します。用語集は影響を受けません
         dialog:
-          syncNote: "クラウド同期がオンのため、このリセットはほかのデバイスにも同期されます。"
+          syncNote: "クラウド自動同期がオンのため、このリセットはほかのデバイスにも同期されます。"
           title: 設定をリセット
           trigger: 設定をリセット
           confirm: 確認

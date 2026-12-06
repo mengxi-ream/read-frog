@@ -115,6 +115,10 @@ function CloudSync() {
     if (outcome && outcome.status !== "synced") showOutcome(outcome, state)
   }
 
+  const title = i18n.t(`${PREFIX}.title`)
+  // Without the plan, the Pro mark leads to it; with it, it only says so.
+  const lacksPlan = account.state === ACCOUNT_STATE.GUEST || plan === "free"
+
   let control: ReactNode = null
   if (account.state === ACCOUNT_STATE.GUEST) {
     control = (
@@ -122,28 +126,29 @@ function CloudSync() {
         {i18n.t(`${PREFIX}.signIn`)}
       </Button>
     )
-  } else if (signedIn && plan === "free") {
-    control = <PlanBadge plan="pro" upgradeTooltip={i18n.t(`${PREFIX}.upgradeTooltip`)} />
-  } else if (signedIn && plan !== undefined && state) {
+  } else if (signedIn) {
+    // The same controls on every plan: on Free they are there, off and
+    // disabled (the switch's own value stays as it was).
+    const ready = plan !== undefined && state !== null
+    const on = plan !== "free" && (state?.enabled ?? false)
     control = (
       <div className="flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-2">
-          {state.enabled && (
-            <Button variant="outline" size="sm" onClick={syncNow} disabled={syncing}>
-              {syncing ? (
-                <span className="shimmer">{i18n.t(`${PREFIX}.syncing`)}</span>
-              ) : (
-                i18n.t(`${PREFIX}.syncNow`)
-              )}
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={syncNow} disabled={!ready || !on || syncing}>
+            {syncing ? (
+              <span className="shimmer">{i18n.t(`${PREFIX}.syncing`)}</span>
+            ) : (
+              i18n.t(`${PREFIX}.syncNow`)
+            )}
+          </Button>
           <Switch
-            aria-label={i18n.t(`${PREFIX}.title`)}
-            checked={state.enabled}
+            aria-label={title}
+            checked={on}
+            disabled={!ready || plan === "free"}
             onCheckedChange={(enabled) => void setEnabled(enabled)}
           />
         </div>
-        {state.enabled && (
+        {ready && on && (
           <span className="text-xs whitespace-nowrap text-muted-foreground">
             {state.lastSyncAt === null
               ? i18n.t(`${PREFIX}.never`)
@@ -159,7 +164,15 @@ function CloudSync() {
   return (
     <ConfigItem
       id="cloud-sync"
-      title={i18n.t(`${PREFIX}.title`)}
+      title={
+        <span className="inline-flex items-center gap-1.5">
+          {title}
+          <PlanBadge
+            plan="pro"
+            {...(lacksPlan && { upgradeTooltip: i18n.t(`${PREFIX}.upgradeTooltip`) })}
+          />
+        </span>
+      }
       description={
         <div className="flex flex-col gap-2">
           <span>{i18n.t(`${PREFIX}.description`)}</span>

@@ -1,4 +1,4 @@
-import { IconCloud, IconUserCheck } from "@tabler/icons-react"
+import { IconUserCheck } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Button } from "@/components/ui/base-ui/button"
@@ -16,57 +16,29 @@ export function ConfigSyncOnOpen() {
 }
 
 /**
- * What cloud sync has to tell, in the popup and the options page: its first
- * sync, and a switch to another account's settings. Nothing while Beta is off.
+ * What cloud sync has to tell, in the popup and the options page: a switch to
+ * another account's settings. Nothing while Beta is off.
  */
 export function ConfigSyncNotices({ className }: { className?: string }) {
   const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
   const state = useConfigSyncState()
-  if (!betaEnabled || !state) return null
+  if (!betaEnabled || !state || state.notices.accountSwitchedAt === null) return null
 
-  const accountSwitched = state.notices.accountSwitchedAt !== null
-  const firstSync = state.notices.firstSync === "pending"
-  if (!accountSwitched && !firstSync) return null
-
-  const dismiss = (notice: "firstSync" | "accountSwitched") => {
-    void sendMessage("configSyncDismissNotice", { notice }).catch(() => {})
+  const dismiss = () => {
+    void sendMessage("configSyncDismissNotice", { notice: "accountSwitched" }).catch(() => {})
   }
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {accountSwitched && (
-        <Alert>
-          <IconUserCheck />
-          <AlertTitle>{i18n.t("configSync.accountSwitched")}</AlertTitle>
-          <AlertDescription>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="-ml-2"
-              onClick={() => dismiss("accountSwitched")}
-            >
-              {i18n.t("configSync.dismiss")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {firstSync && (
-        <Alert>
-          <IconCloud />
-          <AlertTitle>{i18n.t("configSync.firstSync.title")}</AlertTitle>
-          <AlertDescription>
-            {i18n.t("configSync.firstSync.description")}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="-ml-2"
-              onClick={() => dismiss("firstSync")}
-            >
-              {i18n.t("configSync.dismiss")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      <Alert>
+        <IconUserCheck />
+        <AlertTitle>{i18n.t("configSync.accountSwitched")}</AlertTitle>
+        <AlertDescription>
+          <Button size="sm" variant="ghost" className="-ml-2" onClick={dismiss}>
+            {i18n.t("configSync.dismiss")}
+          </Button>
+        </AlertDescription>
+      </Alert>
     </div>
   )
 }

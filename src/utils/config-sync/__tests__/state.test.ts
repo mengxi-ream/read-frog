@@ -14,4 +14,15 @@ describe("reading a stored sync state", () => {
     expect(state).toEqual({ ...createConfigSyncState(), accountId: "alice" })
     expect(state).not.toHaveProperty("fromAnotherBuild")
   })
+
+  it("drops a notice it does not know, such as the first-sync notice of a development build", () => {
+    const stored = {
+      ...createConfigSyncState(),
+      notices: { accountSwitchedAt: 5, fromAnotherBuild: "pending" },
+    }
+
+    const state = readConfigSyncState(stored)
+
+    expect(state.notices).toEqual({ accountSwitchedAt: 5 })
+  })
 })

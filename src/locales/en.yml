@@ -75,9 +75,6 @@ popup:
     rateUs: Rate Us
 configSync:
   accountSwitched: "Switched to this account's settings. Your previous settings are in the config backups."
-  firstSync:
-    title: "Cloud sync is on"
-    description: "AI actions and API providers now stay in step across the browsers you're signed in on. API keys stay on this device and are never uploaded. You can turn it off under Cloud sync in the settings."
   dismiss: "Got it"
   locked: "Available after update"
   lockedDescription: "Made with a newer version of the extension. Update it to use or edit this."
@@ -448,11 +445,11 @@ options:
     config:
       title: Config
       cloudSync:
-        title: "Cloud sync"
+        title: "Automatic cloud sync"
         description: "Keeps your AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
         signInHint: "Available once you sign in."
         signIn: "Sign in"
-        upgradeTooltip: "Cloud sync comes with Pro or higher"
+        upgradeTooltip: "Automatic cloud sync comes with Pro or higher"
         lastSync: "Last synced: $1"
         never: "Not synced yet"
         syncNow: "Sync now"
@@ -461,7 +458,7 @@ options:
           synced: "Synced"
           failed: "Sync failed. It will try again on its own."
           signedOut: "Sign in to sync."
-          subscription: "Cloud sync comes with Pro or higher."
+          subscription: "Automatic cloud sync comes with Pro or higher."
           rateLimited: "Syncing too often. It will go again a little later."
           outdated: "This version can no longer sync. Update the extension."
         status:
@@ -473,7 +470,7 @@ options:
           tooLarge: "Some items are too large to sync."
           locked: "$1 items need a newer version of the extension."
       googleDrive:
-        title: Google Drive cloud sync
+        title: Google Drive sync
         description: Downloads config when remote is newer, uploads config when local is newer. Your glossaries travel in a file of their own, merged term by term rather than replaced.
         sync: Sync to Google Drive
         syncing: Syncing...
@@ -605,7 +602,7 @@ options:
         title: Reset config
         description: Reset all config to default value. Your glossaries are not affected.
         dialog:
-          syncNote: "Cloud sync is on, so this reset also goes to your other devices."
+          syncNote: "Automatic cloud sync is on, so this reset also goes to your other devices."
           title: Reset config
           trigger: Reset config
           confirm: Confirm

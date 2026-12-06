@@ -162,7 +162,6 @@ export function recordSuccess(state: ConfigSyncState, now: number): void {
   state.lastError = null
   state.stop = null
   state.planCheckedAt = null
-  if (state.notices.firstSync === null) state.notices.firstSync = "pending"
 }
 
 export function recordFailure(
