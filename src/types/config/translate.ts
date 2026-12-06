@@ -149,8 +149,10 @@ export function createCustomPromptsConfigSchema(builtInPromptIds: readonly strin
   const normalizedPromptConfigSchema = z
     .object({
       // `null` was the persisted default through v091. Keep accepting it at
-      // read boundaries so an options page opened before background migration
-      // cannot replace the user's config with the full product defaults.
+      // read boundaries so an options page opened before the background
+      // migration reads it as the default prompt, as the migration does, not
+      // as a config that needs a repair (`parseConfig`), which its next write
+      // would keep in the backups.
       promptId: storedPromptIdSchema,
       patterns: z.array(translatePromptObjSchema),
     })

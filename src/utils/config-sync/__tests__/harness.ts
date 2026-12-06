@@ -101,6 +101,8 @@ export class Device {
   killAtNextLanding = false
   /** Runs while the next pull is on its way, before the cloud answers it. */
   duringNextPull: (() => Promise<void>) | null = null
+  /** Runs while the next push is on its way, before the cloud takes it. */
+  duringNextPush: (() => Promise<void>) | null = null
   /**
    * Runs once the next landing that changes the config has kept its state,
    * before it reads the config again to write it: the user's change then is
@@ -187,7 +189,12 @@ export class Device {
           await during?.()
           return this.server().transport().pull(input)
         },
-        push: async (input) => this.server().transport().push(input),
+        push: async (input) => {
+          const during = this.duringNextPush
+          this.duringNextPush = null
+          await during?.()
+          return this.server().transport().push(input)
+        },
       },
       now: this.now,
       clientVersion: this.clientVersion,

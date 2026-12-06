@@ -1,6 +1,7 @@
 import type { ConfigSyncAccount } from "@/utils/config-sync/engine"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
+import { dequal } from "dequal"
 import { browser, storage } from "#imports"
 import { digestSessionCookies, readApiSessionCookies } from "@/utils/auth/api-session"
 import { backgroundAuthClient } from "@/utils/auth/background-auth-client"
@@ -10,6 +11,7 @@ import {
   createBrowserConfigSyncStorage,
   hasStoredConfigSyncState,
   writeConfigAsOwnWrite,
+  writeConfigFromDrive,
 } from "@/utils/config-sync/browser-storage"
 import { ConfigSyncEngine } from "@/utils/config-sync/engine"
 import { ConfigSyncService } from "@/utils/config-sync/service"
@@ -74,7 +76,11 @@ function createService(): ConfigSyncService {
       create: (name, info) => browser.alarms.create(name, info),
       clear: (name) => browser.alarms.clear(name),
     },
+    // Written only when it changes: a background starting with Beta off
+    // clears the list, and starts often.
     writeLocked: async (keys) => {
+      const stored = (await storage.getItem<string[]>(CONFIG_SYNC_LOCKED_ITEM)) ?? []
+      if (dequal(stored, keys)) return
       await storage.setItem(CONFIG_SYNC_LOCKED_ITEM, keys)
     },
   })
@@ -148,6 +154,11 @@ export function setupConfigSync(backgroundReady: () => Promise<unknown>): void {
   )
   onMessage("configSyncDismissNotice", (message) =>
     whenReady("dismissing a notice", (current) => current.dismissNotice(message.data.notice)),
+  )
+  onMessage("writeConfigFromGoogleDrive", (message) =>
+    whenReady("writing what Google Drive brought", () =>
+      writeConfigFromDrive(message.data.config, message.data.meta),
+    ),
   )
   onMessage("resetConfigForReinstall", (message) =>
     whenReady("the recovery reset", async (current) => {

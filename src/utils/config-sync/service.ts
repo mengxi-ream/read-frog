@@ -68,10 +68,14 @@ const TRIGGER_RANK: Record<ConfigSyncTrigger, number> = {
   retry: 1,
   due: 1,
   startup: 1,
-  signed_in: 2,
   enabled: 2,
   manual: 2,
+  // Ends a stop for being signed out, which no other trigger does.
+  signed_in: 3,
 }
+
+/** The triggers of a user's own: a stop for being signed out looks at who is signed in for them. */
+const USER_TRIGGERS: ReadonlySet<ConfigSyncTrigger> = new Set(["manual", "enabled", "open"])
 
 interface QueuedRun {
   trigger: ConfigSyncTrigger
@@ -125,13 +129,15 @@ export class ConfigSyncService {
   async start(): Promise<void> {
     if (!(await this.deps.readBetaEnabled())) {
       await this.clearAlarms()
+      // Not through the engine: a browser that never had Beta on keeps no state.
+      await this.writeLocked([])
       return
     }
     await this.engine.recover()
     await this.ensureIntervalAlarm()
     // A push that was waiting when the last background stopped goes when its
     // alarm rings, never because this one started.
-    await this.publishLocked(await this.engine.readState())
+    await this.publishLocked()
   }
 
   /** A write of the stored config, with the value it replaced. */
@@ -149,14 +155,14 @@ export class ConfigSyncService {
     if (!betaAfter) {
       this.cancelPushTimer()
       await this.clearAlarms()
-      await this.publishLocked(null)
+      await this.publishLocked()
       return
     }
     if (!betaBefore) {
       // Counts what changed while nothing was noting it, then connects.
       await this.engine.reconcile()
       await this.ensureIntervalAlarm()
-      await this.publishLocked(await this.engine.readState())
+      await this.publishLocked()
       await this.request("enabled")
       return
     }
@@ -203,8 +209,24 @@ export class ConfigSyncService {
     trigger: ConfigSyncTrigger,
     plan: ConfigSyncPlan | null | undefined,
   ): Promise<ConfigSyncRequestOutcome> {
+    // A recovery reset from here on ends this run: nothing of it goes in the
+    // new state, what it asks the server included.
+    const resets = this.engine.resetCount()
     const betaEnabled = await this.deps.readBetaEnabled()
     if (!betaEnabled) return { status: "skipped", reason: "beta_off" }
+    if (
+      USER_TRIGGERS.has(trigger) &&
+      (await this.engine.readState()).stop?.reason === "signed_out"
+    ) {
+      // The server refused the session once, and nothing else ends that stop
+      // before the session cookie changes. Signed in after all (a refusal of
+      // its own, say), the user asking ends it, as a sign-in would.
+      try {
+        if (await this.resolveAccount(resets)) trigger = "signed_in"
+      } catch {
+        // Could not ask: offline, most likely. It stays stopped.
+      }
+    }
     if (trigger === "signed_in" && plan === undefined) {
       // A sync stopped for the plan looks at the plan of whoever signed in,
       // rather than asking the sync to be refused again.
@@ -214,26 +236,31 @@ export class ConfigSyncService {
         // Still free: it stays stopped, and the daily look counts from now.
         if (plan === "free") {
           const checkedAt = this.deps.now()
-          await this.engine.update((state) => {
+          await this.engine.updateSince(resets, (state) => {
             state.planCheckedAt = checkedAt
           })
         }
       }
     }
     const now = this.deps.now()
-    const decision: ConfigSyncDecision = await this.engine.update((state) => {
-      const admitted = admitSync(
-        state,
-        trigger,
-        { betaEnabled, plan },
-        now,
-        this.deps.clientVersion,
-      )
-      // A sync pushes every change there is: a push waiting to go is either
-      // in this one, or waits for what stops it.
-      if (admitted.run || trigger === "due") state.pushDueAt = null
-      return admitted
-    })
+    const decision: ConfigSyncDecision | undefined = await this.engine.updateSince(
+      resets,
+      (state) => {
+        const admitted = admitSync(
+          state,
+          trigger,
+          { betaEnabled, plan },
+          now,
+          this.deps.clientVersion,
+        )
+        // A sync pushes every change there is: a push waiting to go is either
+        // in this one, or waits for what stops it.
+        if (admitted.run || trigger === "due") state.pushDueAt = null
+        return admitted
+      },
+    )
+    // Reset since: the browser starts over, with Beta off.
+    if (!decision) return { status: "skipped", reason: "beta_off" }
     if (!decision.run) {
       if (trigger === "due") await this.cancelPush()
       return { status: "skipped", reason: decision.reason }
@@ -241,20 +268,19 @@ export class ConfigSyncService {
     await this.cancelPush()
     let account: ConfigSyncAccount | null
     try {
-      account = await this.resolveAccount()
+      account = await this.resolveAccount(resets)
     } catch {
       // Could not ask who is signed in: offline, most likely. Tried again later.
-      await this.engine.update((state) =>
+      await this.engine.updateSince(resets, (state) =>
         recordFailure(state, { kind: "failed" }, this.deps.now(), this.deps.clientVersion),
       )
       await this.armRetry(await this.engine.readState())
       return { status: "failed", kind: "failed" }
     }
     if (!account) return { status: "skipped", reason: "signed_out" }
-    const result = await this.engine.sync(account)
-    const state = await this.engine.readState()
-    await this.armRetry(state)
-    await this.publishLocked(state)
+    const result = await this.engine.sync(account, resets)
+    await this.armRetry(await this.engine.readState())
+    await this.publishLocked()
     return result.status === "synced" ? result : { status: "failed", kind: result.kind }
   }
 
@@ -263,10 +289,12 @@ export class ConfigSyncService {
    * last seen, or else from the server. Null when signed out: then nothing is
    * asked at all.
    */
-  private async resolveAccount(): Promise<ConfigSyncAccount | null> {
+  private async resolveAccount(
+    since = this.engine.resetCount(),
+  ): Promise<ConfigSyncAccount | null> {
     const probe = await this.deps.probeSession()
     if (!probe.mayBeSignedIn) {
-      await this.engine.update((state) => {
+      await this.engine.updateSince(since, (state) => {
         state.session = null
       })
       return null
@@ -276,7 +304,7 @@ export class ConfigSyncService {
       return { userId: session.userId, account: session.account }
     }
     const account = await this.deps.fetchAccount()
-    await this.engine.update((state) => {
+    await this.engine.updateSince(since, (state) => {
       state.session = account
         ? { digest: probe.digest, userId: account.userId, account: account.account }
         : null
@@ -435,12 +463,20 @@ export class ConfigSyncService {
   /**
    * Keeps the locked records' keys where the pages read them (`locked.ts`):
    * while sync is on, Beta and the switch, the ones the state has. With it off
-   * (`state` null, or switched off) the list is empty: nothing of a record goes
-   * up then, and what this browser has of it is this build's own, to run and
-   * edit like any other. It locks again once sync is back on.
+   * the list is empty: nothing of a record goes up then, and what this browser
+   * has of it is this build's own, to run and edit like any other. It locks
+   * again once sync is back on. Worked out in a step, from Beta and the state
+   * as they are then, so that a list from before a change never lands after
+   * the list from after it.
    */
-  private async publishLocked(state: ConfigSyncState | null) {
-    const keys = state?.enabled ? lockedKeys(state) : []
+  private async publishLocked() {
+    await this.engine.update(async (state) => {
+      const betaEnabled = await this.deps.readBetaEnabled()
+      await this.writeLocked(betaEnabled && state.enabled ? lockedKeys(state) : [])
+    })
+  }
+
+  private async writeLocked(keys: RecordKey[]) {
     if (this.lastLocked && dequal(this.lastLocked, keys)) return
     await this.deps.writeLocked(keys)
     this.lastLocked = keys
@@ -448,11 +484,10 @@ export class ConfigSyncService {
 
   /** The switch in the options page. Turning it on syncs at once. */
   async setEnabled(enabled: boolean): Promise<ConfigSyncRequestOutcome | null> {
-    const state = await this.engine.update((draft) => {
-      draft.enabled = enabled
-      return structuredClone(draft)
+    await this.engine.update((state) => {
+      state.enabled = enabled
     })
-    await this.publishLocked(state)
+    await this.publishLocked()
     if (!enabled) {
       await this.cancelPush()
       await this.deps.alarms.clear(CONFIG_SYNC_RETRY_ALARM)
@@ -474,6 +509,6 @@ export class ConfigSyncService {
     await this.engine.resetForReinstall(defaults)
     await this.deps.alarms.clear(CONFIG_SYNC_DUE_ALARM)
     await this.deps.alarms.clear(CONFIG_SYNC_RETRY_ALARM)
-    await this.publishLocked(await this.engine.readState())
+    await this.publishLocked()
   }
 }

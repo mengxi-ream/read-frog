@@ -105,6 +105,14 @@ export interface RecordKind {
   defaultValue: (id: string, field: string) => SyncJson | undefined
   /** For a fixed record: all of it as this build starts it. */
   defaultFields: (id: string) => SyncFields
+  /**
+   * A field this device may hold a value of though the user never set it: a
+   * default an older build wrote and none has brought up to date since (a
+   * default provider's description). A difference nothing noted is no change
+   * of the user's; it goes up only once the change tracker sees the user make
+   * it. Left out: none.
+   */
+  notedOnly?: (id: string, field: string) => boolean
   /** Whether the record can leave the config. A built-in action cannot: it goes back to its defaults. */
   canRemove: (id: string) => boolean
   /** Writes records into the config: their new fields, or null to remove them. */
@@ -416,6 +424,10 @@ const providerKind: RecordKind = {
   },
   isFixed: (id) => FIXED_PROVIDERS.has(id),
   fixedIds: () => [...FIXED_PROVIDERS.keys()],
+  // Written at install, in that install's language, and never brought up to
+  // date: an install from before a description changed holds one this build
+  // does not know, which would otherwise pass for the user's.
+  notedOnly: (id, field) => field === "description" && FIXED_PROVIDERS.has(id),
   isDefault: (id, field, value) => {
     const defaults = FIXED_PROVIDERS.get(id) as Record<string, unknown> | undefined
     if (!defaults) return false
@@ -556,7 +568,7 @@ export function syncedValues(recordKind: RecordKind, id: string, fields: SyncFie
  * A fixed record's fields as the config holds them, from what the cloud keeps
  * of it: each field it has no value for is this device's default, or what the
  * device has when that is a default too (a description installed in another
- * language, say).
+ * language, say), or a field that goes up only once seen changed (`notedOnly`).
  */
 export function fixedRecordFields(
   recordKind: RecordKind,
@@ -571,7 +583,7 @@ export function fixedRecordFields(
     let value: SyncJson | undefined
     if (Object.hasOwn(values, field)) {
       value = values[field] === null ? undefined : values[field]
-    } else if (recordKind.isDefault(id, field, start[field])) {
+    } else if (recordKind.isDefault(id, field, start[field]) || recordKind.notedOnly?.(id, field)) {
       value = start[field]
     } else {
       value = recordKind.defaultValue(id, field)

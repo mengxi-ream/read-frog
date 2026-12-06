@@ -1,6 +1,7 @@
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import { dequal } from "dequal"
+import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
 
 // The parts of a config cloud sync keeps in step: the AI actions, the built-in
 // actions' settings, and the providers but for their API keys and headers.
@@ -12,7 +13,8 @@ import { dequal } from "dequal"
  * `incoming` (a config from Drive) with this device's cloud-synced parts in
  * place of its own: the AI actions, the built-in actions' settings, and the
  * providers, whose API keys and headers still come from Drive, matched by id.
- * Every other setting is Drive's.
+ * Every other setting is Drive's, the toolbar's order brought in step with
+ * these actions, as a parse would.
  */
 export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   const fromDrive = new Map(incoming.providersConfig.map((provider) => [provider.id, provider]))
@@ -29,26 +31,48 @@ export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   return {
     ...incoming,
     providersConfig,
-    selectionToolbar: {
+    selectionToolbar: normalizeSelectionToolbarLists({
       ...incoming.selectionToolbar,
       customActions: local.selectionToolbar.customActions,
       builtInActions: local.selectionToolbar.builtInActions,
-    },
+    }),
   }
 }
 
-/** What `config` holds of the parts cloud sync keeps in step, as sync sends them. */
+/** A Notebase connection as sync sends it: the account it was made with stays here. */
+function withoutAccount(connection: unknown): unknown {
+  if (typeof connection !== "object" || connection === null) return connection
+  const { connectedAccount: _account, ...rest } = connection as Record<string, unknown>
+  return rest
+}
+
+/**
+ * What `config` holds of the parts cloud sync keeps in step, record by record
+ * and keyed by id as sync reads them (`readLocalRecords`): the order of a list
+ * is no part of them, nor what stays on the device (API keys and headers, an
+ * action's sample data, the account of a Notebase connection).
+ */
 function syncedParts(config: Config) {
-  return {
-    customActions: config.selectionToolbar.customActions.map(
-      ({ sampleData: _sampleData, ...action }) => action,
-    ),
-    builtInActions: config.selectionToolbar.builtInActions,
-    providers: config.providersConfig.map((provider) => {
-      const { apiKey: _apiKey, headers: _headers, ...synced } = provider as Record<string, unknown>
-      return synced
+  const actions = config.selectionToolbar.customActions.map(
+    ({ sampleData: _sampleData, notebaseConnection, ...action }) =>
+      [action.id, { ...action, notebaseConnection: withoutAccount(notebaseConnection) }] as const,
+  )
+  const builtInActions = Object.entries(config.selectionToolbar.builtInActions).map(
+    ([id, { notebaseConnection, ...state }]) =>
+      [id, { ...state, notebaseConnection: withoutAccount(notebaseConnection) }] as const,
+  )
+  const providers = config.providersConfig.map((provider) => {
+    const { apiKey: _apiKey, headers: _headers, ...synced } = provider as Record<string, unknown>
+    return [provider.id, synced] as const
+  })
+  // As JSON, as sync sends it: a field left undefined is no value.
+  return JSON.parse(
+    JSON.stringify({
+      actions: Object.fromEntries(actions),
+      builtInActions: Object.fromEntries(builtInActions),
+      providers: Object.fromEntries(providers),
     }),
-  }
+  ) as unknown
 }
 
 /** Whether `after` changes a part cloud sync keeps in step from `before`. */

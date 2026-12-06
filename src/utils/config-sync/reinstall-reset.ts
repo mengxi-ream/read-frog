@@ -19,9 +19,9 @@ const log = createLogger("config-sync/reinstall-reset")
  * and connects again later like a browser that never synced, so nothing it
  * drops here is deleted in the cloud.
  *
- * The background does it at once: a sync running then lands nothing the cloud
- * answers it afterwards (`ConfigSyncEngine.sync`). Only when the background
- * can't be reached is it done here.
+ * The background does it at once: a sync begun before it changes nothing
+ * after it, what the cloud answers included (`ConfigSyncEngine.resetCount`).
+ * Only when the background can't be reached is it done here.
  */
 export async function resetConfigForReinstall(defaults: Config): Promise<void> {
   try {

@@ -227,6 +227,11 @@ function knownFieldSets(context: SyncFormatContext): Record<string, Record<strin
  * have, to the default) is no longer a change. A record that leaves the config
  * is a delete when the cloud has it, or when every device starts with it; one
  * the user made and never pushed is just forgotten.
+ *
+ * Not so for a record a push on its way carries (`inFlight`): its answer,
+ * applied after, would undo what the user does now. Anything done to it is a
+ * change of its own, made now: a value put back, a delete of a record the
+ * cloud is only now being given, a record back after its delete went.
  */
 export function trackConfigChange(
   state: ConfigSyncState,
@@ -234,6 +239,7 @@ export function trackConfigChange(
   next: Config,
   now: number,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+  inFlight: ReadonlySet<RecordKey> = new Set(),
 ): boolean {
   const before = readLocal(context, previous)
   const after = readLocal(context, next)
@@ -255,7 +261,10 @@ export function trackConfigChange(
       for (const field of fields) {
         if (dequal(oldValues[field], values[field])) continue
         changed = true
-        if (sameAsBase(recordKind, id, field, values, current, target, hasBase)) {
+        if (
+          !inFlight.has(key) &&
+          sameAsBase(recordKind, id, field, values, current, target, hasBase)
+        ) {
           delete pendingOf(state, key).fields[field]
         } else {
           noteChange(state, key, field, now)
@@ -279,7 +288,10 @@ export function trackConfigChange(
       const target = baseValues(state, key, context)
       const hasBase = hasLiveBase(state, key)
       for (const field of recordKind.knownFields(current)) {
-        if (sameAsBase(recordKind, id, field, values, current, target, hasBase)) {
+        if (
+          !inFlight.has(key) &&
+          sameAsBase(recordKind, id, field, values, current, target, hasBase)
+        ) {
           delete pending.fields[field]
         } else {
           noteChange(state, key, field, now)
@@ -301,7 +313,7 @@ export function trackConfigChange(
       // Deleted on this device by the user: what sync kept of its keys goes too.
       if (kind === "provider") delete state.keyStash[id]
       const base = state.base[key]
-      if ((base && !isTombstone(base)) || recordKind.isFixed(id)) {
+      if ((base && !isTombstone(base)) || recordKind.isFixed(id) || inFlight.has(key)) {
         state.pending[key] = { fields: {}, deletedAt: now }
       } else {
         delete state.pending[key]
@@ -319,14 +331,16 @@ export function trackConfigChange(
  * Brings the noted changes in line with the config as it is, before a push.
  * A field that differs from the cloud's (or, with no base, a fixed record's
  * field that differs from the default) and has no time was changed when
- * nothing was noting: it takes `changedAt`, when the user last changed a part
- * sync keeps in step (`LocalConfig.changedAt`). Not the config's last change,
+ * nothing was noting, unless it counts only once seen changed (`notedOnly`):
+ * it takes `changedAt`, when the user last changed a part sync keeps in step
+ * (`LocalConfig.changedAt`). Not the config's last change,
  * which turning Beta on moves: the change would pass for one made then, and
  * win over every later change from elsewhere. This is also how a device that
  * never synced counts what its user changed, so that the first merge keeps
  * the later of the two values of a field.
- * A field that has a time but is back to the cloud's value drops it. A record
- * the user made that the cloud does not have counts as changed in full.
+ * A field that has a time but is back to the cloud's value drops it, unless a
+ * push on its way carries the record (`inFlight`, see `trackConfigChange`). A
+ * record the user made that the cloud does not have counts as changed in full.
  *
  * Nothing is taken as deleted here: a record missing from the config (a
  * default provider an old install never had, say) is a delete only when the
@@ -342,6 +356,7 @@ export function reconcile(
   config: Config,
   changedAt: number,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+  inFlight: ReadonlySet<RecordKey> = new Set(),
 ): RecordKey[] {
   const local = readLocal(context, config)
   const toLand: RecordKey[] = []
@@ -398,12 +413,13 @@ export function reconcile(
       // of the user's: the value the user chose comes back when it lands.
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
+        if (recordKind.notedOnly?.(id, field)) continue
         if (migratedHere || newHere(field)) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
           noteChange(state, key, field, changedAt)
         }
-      } else if (!differs && time !== undefined) {
+      } else if (!differs && time !== undefined && !inFlight.has(key)) {
         delete state.pending[key]!.fields[field]
       }
     }
@@ -494,7 +510,14 @@ export function preparePushChanges(
     const values = syncedValues(recordKind, id, fields)
     const names =
       pending.restoredAt !== undefined
-        ? [...new Set([...recordKind.knownFields(fields), ...Object.keys(pending.fields)])]
+        ? [
+            ...new Set([
+              ...recordKind
+                .knownFields(fields)
+                .filter((field) => !recordKind.notedOnly?.(id, field)),
+              ...Object.keys(pending.fields),
+            ]),
+          ]
         : Object.keys(pending.fields)
     const changes: Record<string, ConfigSyncFieldChange> = {}
     const fieldTimes: Record<string, number> = {}
@@ -696,38 +719,67 @@ export function sameRecords(
   return dequal(readLocal(context, a), readLocal(context, b))
 }
 
+/** A landing written to the config: the config before it, and what it made of it. */
+export interface WrittenLanding {
+  before: Config
+  after: Config
+  /** A switch to another account: the records it took away are the other account's. */
+  switched: boolean
+}
+
 /**
- * Whether `written` is a write made on the config from before a landing
- * (`before`, which the landing made `after`): every record the landing made
- * or deleted is back as it was before it, and so is every field it changed.
- * The write may change other fields besides.
+ * What to write back over `written`, a page's write made on the config from
+ * before a landing, which put back with the page's own change what the
+ * landing had replaced. Each field the landing changed that the write has as
+ * it was before goes back to what the landing made it; a value of the write's
+ * own stays. A record the landing changed or made that the write leaves out
+ * comes back, as a delete loses to a change it did not see. One the landing
+ * took away goes again, unless the write changed it; after a switch to another
+ * account, whatever the write did to it, as it is the other account's.
+ *
+ * Empty unless the write shows it was made before the landing: a field back
+ * as it was, a record the landing took away back, one it made left out. A
+ * record the landing changed and the write leaves out is no such sign: the
+ * user may have deleted it, having seen the change.
  */
-export function writesOverLanding(
+export function undoWriteOverLanding(
   written: Config,
-  before: Config,
-  after: Config,
+  landing: WrittenLanding,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
-): boolean {
-  const was = readLocal(context, before)
-  const landed = readLocal(context, after)
+): RecordWrites {
+  const was = readLocal(context, landing.before)
+  const landed = readLocal(context, landing.after)
   const now = readLocal(context, written)
-  let changed = false
+  const writes: RecordWrites = new Map()
+  let madeBefore = false
   for (const key of new Set([...was.keys(), ...landed.keys()])) {
+    const known = kindOf(context, key)
     const wasRecord = was.get(key)
     const landedRecord = landed.get(key)
-    if (dequal(wasRecord, landedRecord)) continue
-    changed = true
+    if (!known || dequal(wasRecord, landedRecord)) continue
     const nowRecord = now.get(key)
-    if (!wasRecord || !landedRecord || !nowRecord) {
-      if (!dequal(nowRecord, wasRecord)) return false
-      continue
+    let fields: SyncFields | null | undefined
+    if (!landedRecord) {
+      if (nowRecord && (landing.switched || dequal(nowRecord, wasRecord))) {
+        fields = null
+        madeBefore = true
+      }
+    } else if (!nowRecord) {
+      fields = landedRecord
+      if (!wasRecord) madeBefore = true
+    } else if (wasRecord) {
+      for (const field of new Set([...Object.keys(wasRecord), ...Object.keys(landedRecord)])) {
+        if (dequal(wasRecord[field], landedRecord[field])) continue
+        if (!dequal(nowRecord[field], wasRecord[field])) continue
+        fields ??= { ...nowRecord }
+        if (Object.hasOwn(landedRecord, field)) fields[field] = landedRecord[field]!
+        else delete fields[field]
+        madeBefore = true
+      }
     }
-    for (const field of new Set([...Object.keys(wasRecord), ...Object.keys(landedRecord)])) {
-      if (dequal(wasRecord[field], landedRecord[field])) continue
-      if (!dequal(nowRecord[field], wasRecord[field])) return false
-    }
+    if (fields !== undefined) addWrite(writes, known.recordKind, known.id, fields)
   }
-  return changed
+  return madeBefore ? writes : new Map()
 }
 
 /**
@@ -948,11 +1000,9 @@ export function landRecords(
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): Config {
   const local = readLocal(context, config)
-  const writes = new Map<RecordKind, Map<string, SyncFields | null>>()
-  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) => {
-    if (!writes.has(recordKind)) writes.set(recordKind, new Map())
-    writes.get(recordKind)!.set(id, fields)
-  }
+  const writes: RecordWrites = new Map()
+  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) =>
+    addWrite(writes, recordKind, id, fields)
 
   for (const key of new Set(keys)) {
     const known = kindOf(context, key)
@@ -1036,6 +1086,33 @@ export function landRecords(
     }
   }
 
+  return writeRecords(state, config, writes, landingContext)
+}
+
+/** Records to write into the config, by kind and id: their fields, or null to take them out. */
+export type RecordWrites = Map<RecordKind, Map<string, SyncFields | null>>
+
+function addWrite(
+  writes: RecordWrites,
+  recordKind: RecordKind,
+  id: string,
+  fields: SyncFields | null,
+) {
+  if (!writes.has(recordKind)) writes.set(recordKind, new Map())
+  writes.get(recordKind)!.set(id, fields)
+}
+
+/**
+ * Writes records into `config` as a landing does: the API keys of one taken
+ * out are kept for when it comes back, and one this build cannot store is
+ * left as it was and locked.
+ */
+export function writeRecords(
+  state: ConfigSyncState,
+  config: Config,
+  writes: RecordWrites,
+  landingContext: LandingContext,
+): Config {
   let landed = config
   for (const [recordKind, records] of writes) {
     const result = recordKind.write(landed, records, landingContext)

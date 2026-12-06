@@ -345,6 +345,69 @@ describe("devices that never synced", () => {
   })
 })
 
+describe("changes made while their push is on its way", () => {
+  // The push's answer is applied after the change: it must not undo it.
+  async function twoDevices() {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    return { a, b }
+  }
+
+  function deleteAction(id: string) {
+    return (config: Config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== id,
+      )
+    }
+  }
+
+  it("deletes a record made here whose first push is on its way", async () => {
+    const { a, b } = await twoDevices()
+    await withAction(a, "new", "New")
+
+    a.duringNextPush = () => a.edit(deleteAction("new"))
+    await a.sync()
+    await settle(a, b)
+
+    expect(actionIdsOf(a)).toEqual(["x"])
+    expect(actionIdsOf(b)).toEqual(["x"])
+    expect(a.server().record("ai_action", "new")?.deletedAt).toBeDefined()
+  })
+
+  it("keeps a value put back while the push that changed it is on its way", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Changed"
+    })
+
+    a.duringNextPush = () =>
+      a.edit((config) => {
+        findAction(config, "x")!.name = "Explain"
+      })
+    await a.sync()
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(findAction(device.config, "x")!.name).toBe("Explain")
+  })
+
+  it("keeps a record put back while its delete is on its way", async () => {
+    const { a, b } = await twoDevices()
+    const kept = structuredClone(findAction(a.config, "x")!)
+    await a.edit(deleteAction("x"))
+
+    a.duringNextPush = () =>
+      a.edit((config) => {
+        config.selectionToolbar.customActions.push(structuredClone(kept))
+      })
+    await a.sync()
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(actionIdsOf(device)).toEqual(["x"])
+  })
+})
+
 describe("changes made while Beta was off", () => {
   const DAY = 24 * 60 * 60 * 1000
 
@@ -473,6 +536,88 @@ describe("a page's write over a landing", () => {
       expect(findAction(device.config, "x")!.name).toBe("Renamed on A")
       expect(findProvider(device.config, "gateway")).toBeDefined()
     }
+  })
+
+  it("keeps the page's own value of a field the landing changed, and the rest of the landing", async () => {
+    const { a, b } = await twoDevices()
+    await a.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on A"
+    })
+    await withAction(a, "made-on-a", "From A")
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+
+    await b.edit(
+      onTheConfigBefore(before, (config) => {
+        findAction(config, "x")!.name = "Mine"
+      }),
+    )
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(actionIdsOf(device)).toEqual(["made-on-a", "x"])
+      expect(findAction(device.config, "x")!.name).toBe("Mine")
+    }
+  })
+
+  describe("just after a switch to another account", () => {
+    async function switchedToBob() {
+      const device = new Device("D", cloud, { userId: "alice" })
+      await device.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("alice-action", "Alice's"))
+        config.providersConfig.push(compatibleProvider("alice-gateway", "Gateway", "sk-alice"))
+      })
+      await device.sync()
+      const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+      await withAction(bobsOther, "bob-action", "Bob's")
+      await bobsOther.sync()
+      // What a page open meanwhile read: Alice's settings.
+      const before = structuredClone(device.config)
+      device.account = bobsOther.account
+      await device.sync()
+      expect(actionIdsOf(device)).toEqual(["bob-action"])
+      return { device, bobsOther, before }
+    }
+
+    function expectNothingOfAlicesIn(...devices: Device[]) {
+      const bob = cloud.server("bob")
+      expect(bob.record("ai_action", "alice-action")).toBeUndefined()
+      expect(bob.record("provider", "alice-gateway")).toBeUndefined()
+      for (const device of devices) {
+        expect(actionIdsOf(device)).toEqual(["bob-action"])
+        expect(findProvider(device.config, "alice-gateway")).toBeUndefined()
+      }
+    }
+
+    it("brings none of the other account's records back with a page's whole config", async () => {
+      const { device, bobsOther, before } = await switchedToBob()
+
+      await device.edit(
+        onTheConfigBefore(before, (config) => {
+          config.sideContent.width = 500
+        }),
+      )
+      await settle(device, bobsOther)
+
+      expectNothingOfAlicesIn(device, bobsOther)
+      expect(device.config.sideContent.width).toBe(500)
+    })
+
+    it("brings none back with a page's list, and keeps what the user added to it", async () => {
+      const { device, bobsOther, before } = await switchedToBob()
+
+      await device.edit((config) => {
+        config.providersConfig = [
+          ...before.providersConfig,
+          compatibleProvider("added-now", "Added now", "sk-new"),
+        ]
+      })
+      await settle(device, bobsOther)
+
+      expectNothingOfAlicesIn(device, bobsOther)
+      expect(findProvider(bobsOther.config, "added-now")).toBeDefined()
+    })
   })
 
   it("keeps them when the write is read before the tracker hears of it", async () => {

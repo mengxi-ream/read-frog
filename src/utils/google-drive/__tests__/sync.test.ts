@@ -6,12 +6,13 @@ import type {
   LastSyncedConfigValueAndMeta,
 } from "@/types/config/meta"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cloudSyncOwnsSyncedParts } from "@/utils/config-sync/drive"
+import { isConfigSyncActive } from "@/utils/config-sync/drive"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
+import { sendMessage } from "@/utils/message"
 import { getGoogleUserInfo, GoogleAccountChangedError, getValidAccessToken } from "../auth"
 import { getRemoteConfigAndMetaWithUserEmail, setRemoteConfigAndMeta } from "../storage"
 import { syncConfig, syncMergedConfig } from "../sync"
@@ -27,15 +28,23 @@ vi.mock("@/utils/config/sync", () => ({
   setLastSyncConfigAndMeta: vi.fn<(...args: any[]) => any>(),
 }))
 
+// No background to write what Drive brought: written here, as when it cannot
+// be reached, unless a test says otherwise.
+vi.mock("@/utils/message", () => ({
+  sendMessage: vi.fn<(...args: any[]) => any>(async () => {
+    throw new Error("Could not establish connection")
+  }),
+}))
+
 vi.mock("../storage", () => ({
   getRemoteConfigAndMetaWithUserEmail: vi.fn<(...args: any[]) => any>(),
   setRemoteConfigAndMeta: vi.fn<(...args: any[]) => any>(),
 }))
 
-// Cloud sync owns nothing unless a test says so; the rest of the module stays real.
+// Cloud sync is off unless a test turns it on; the rest of the module stays real.
 vi.mock("@/utils/config-sync/drive", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/config-sync/drive")>()),
-  cloudSyncOwnsSyncedParts: vi.fn<(...args: any[]) => Promise<boolean>>(async () => false),
+  isConfigSyncActive: vi.fn<(...args: any[]) => Promise<boolean>>(async () => false),
 }))
 
 // `GoogleAccountChangedError` stays real — the tests assert on the class.
@@ -536,11 +545,11 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
   // cloud. Drive still brings every other setting, and the API keys.
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(true)
+    vi.mocked(isConfigSyncActive).mockResolvedValue(true)
   })
 
   afterEach(() => {
-    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(false)
+    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
   })
 
   const OPENAI_ID = DEFAULT_PROVIDER_CONFIG.openai.id
@@ -757,7 +766,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
   })
 
   it("is off, and Drive brings everything, while cloud sync is not on", async () => {
-    vi.mocked(cloudSyncOwnsSyncedParts).mockResolvedValue(false)
+    vi.mocked(isConfigSyncActive).mockResolvedValue(false)
     vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
       value: local,
       meta: { schemaVersion: 1, lastModifiedAt: 1000 },
@@ -771,5 +780,36 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     await syncConfig()
 
     expect(setLocalConfigAndMeta).toHaveBeenCalledWith(remote, expect.any(Object))
+  })
+})
+
+describe("syncConfig — writing what Drive brought", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  // The background writes it, so that cloud sync's change tracker does not
+  // take an older copy in Drive for a change the user just made.
+  it("has the background write it, as no change the user made", async () => {
+    vi.mocked(sendMessage).mockResolvedValueOnce(undefined)
+    const remote = buildFreshDefaultConfig()
+    remote.sideContent.width = 640
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: buildFreshDefaultConfig(),
+      meta: { schemaVersion: 1, lastModifiedAt: 1000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta: { schemaVersion: 1, lastModifiedAt: 2000 } },
+      email: "a@test.com",
+    })
+
+    expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
+
+    expect(sendMessage).toHaveBeenCalledWith("writeConfigFromGoogleDrive", {
+      config: remote,
+      meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+    })
+    expect(setLocalConfigAndMeta).not.toHaveBeenCalled()
   })
 })

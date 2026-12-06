@@ -20,6 +20,7 @@ import type {
   BackgroundGenerateTextResponse,
 } from "@/types/background-generate-text"
 import type { Config } from "@/types/config/config"
+import type { ConfigMeta } from "@/types/config/meta"
 import type { TranslationTextFormat } from "@/types/config/translate"
 import type { EdgeTTSHealthStatus } from "@/types/edge-tts"
 import type { ProviderRequestRouting } from "@/types/hosted-request"
@@ -275,6 +276,9 @@ interface ProtocolMap {
   // The recovery page's reset: this browser starts over, as on a fresh
   // install, and sends nothing to the cloud for it.
   resetConfigForReinstall: (data: { config: Config }) => void
+  // What Google Drive sync brings: the background writes it, as no change the
+  // user made (`writeConfigFromDrive`).
+  writeConfigFromGoogleDrive: (data: { config: Config; meta: Partial<ConfigMeta> }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
   // local log — the background owns it; every other context hands it its

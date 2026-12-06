@@ -1,6 +1,7 @@
 import type { ConfigSyncStorage } from "./engine"
 import type { ConfigSyncState } from "./state"
 import type { Config } from "@/types/config/config"
+import type { ConfigMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
@@ -8,11 +9,12 @@ import {
   backUpStoredConfigIfRepaired,
   readStoredConfig,
   setLocalConfig,
+  setLocalConfigAndMeta,
 } from "@/utils/config/storage"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { CONFIG_SYNC_STATE_STORAGE_KEY } from "./constants"
-import { expectConfigWrite } from "./own-writes"
+import { expectConfigWrite, writeChangesNothing } from "./own-writes"
 import { readConfigSyncState } from "./state"
 
 export { CONFIG_SYNC_LOCKED_ITEM } from "./locked"
@@ -42,6 +44,25 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
   const parsed = configSchema.parse(config)
   expectConfigWrite(parsed)
   await setLocalConfig(parsed)
+}
+
+/**
+ * Writes the config Google Drive sync brought, from a page, as a write that
+ * is not a change the user made. The change tracker skips it, so what it
+ * brings of the parts cloud sync keeps in step is counted only at the next
+ * sync, as a change nothing noted (`reconcile`), dated to when the user last
+ * changed those parts: an older copy in Drive does not pass for a change made
+ * now. Announced only when it changes the stored value, as a write that
+ * changes nothing fires no change to take the announcement back.
+ */
+export async function writeConfigFromDrive(
+  config: Config,
+  meta: Partial<ConfigMeta>,
+): Promise<void> {
+  const parsed = configSchema.parse(config)
+  const stored = await readStoredConfig()
+  if (!writeChangesNothing(parsed, stored?.raw)) expectConfigWrite(parsed)
+  await setLocalConfigAndMeta(parsed, meta)
 }
 
 /**

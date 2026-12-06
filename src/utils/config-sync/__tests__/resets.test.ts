@@ -33,7 +33,7 @@ beforeEach(async () => {
 })
 
 describe("the recovery reset", () => {
-  it("has the background do it, between two syncs", async () => {
+  it("has the background do it", async () => {
     vi.mocked(sendMessage).mockResolvedValue(undefined)
     await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, userConfig())
     const defaults = buildFreshDefaultConfig()

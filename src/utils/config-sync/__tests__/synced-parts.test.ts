@@ -4,11 +4,15 @@ import { createStore } from "jotai"
 import { beforeEach, describe, expect, it } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
+import { configSchema } from "@/types/config/config"
 import { writeConfigAtom } from "@/utils/atoms/config"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
-import { ownsSyncedPartsIn } from "../drive"
+import { CONFIG_SYNC_STATE_ITEM, writeConfigFromDrive } from "../browser-storage"
+import { sameRecords } from "../changes"
+import { isConfigSyncActive, isConfigSyncActiveIn } from "../drive"
+import { clearExpectedConfigWrites, takeExpectedConfigWrite } from "../own-writes"
 import { createConfigSyncState } from "../state"
-import { changesCloudSyncedParts } from "../synced-parts"
+import { changesCloudSyncedParts, keepCloudSyncedParts } from "../synced-parts"
 import { compatibleProvider, customAction, defaultConfig, findProvider } from "./harness"
 
 // What cloud sync keeps in step, as the rest of the extension sees it: which
@@ -44,6 +48,52 @@ describe("a change of what cloud sync keeps in step", () => {
     }
   })
 
+  it("is not a new order of the actions or the providers", () => {
+    const reordered = structuredClone(before)
+    reordered.providersConfig.reverse()
+    reordered.selectionToolbar.customActions.push(customAction("y"))
+    const withY = structuredClone(reordered)
+    reordered.selectionToolbar.customActions.reverse()
+
+    expect(changesCloudSyncedParts(before, reordered)).toBe(true)
+    expect(changesCloudSyncedParts(withY, reordered)).toBe(false)
+    const providersOnly = structuredClone(before)
+    providersOnly.providersConfig.reverse()
+    expect(changesCloudSyncedParts(before, providersOnly)).toBe(false)
+  })
+
+  // Sync's own reading of the records decides it: the two must agree.
+  it("is what sync reads as a change of its records", () => {
+    const connected = changed((config) => {
+      config.selectionToolbar.customActions.push(
+        customAction("saver", "Save", {
+          notebaseConnection: {
+            notebaseId: "n1",
+            notebaseNameSnapshot: "Words",
+            connectedAccount: { id: "a", name: "A", email: "a@example.com", image: null },
+            mappings: [],
+          },
+        }),
+      )
+    })
+    const otherAccount = structuredClone(connected)
+    otherAccount.selectionToolbar.customActions[0]!.notebaseConnection!.connectedAccount = {
+      id: "b",
+      name: "B",
+      email: "b@example.com",
+      image: null,
+    }
+    const renamed = structuredClone(connected)
+    renamed.selectionToolbar.customActions[0]!.name = "Renamed"
+    const reordered = structuredClone(connected)
+    reordered.providersConfig.reverse()
+
+    for (const after of [otherAccount, renamed, reordered]) {
+      expect(changesCloudSyncedParts(connected, after)).toBe(!sameRecords(connected, after))
+    }
+    expect(changesCloudSyncedParts(connected, otherAccount)).toBe(false)
+  })
+
   it("is not one of what it leaves on the device, or of any other setting", () => {
     for (const change of [
       (config: Config) => {
@@ -63,6 +113,25 @@ describe("a change of what cloud sync keeps in step", () => {
       change(after)
       expect(changesCloudSyncedParts(before, after)).toBe(false)
     }
+  })
+})
+
+describe("a Google Drive config with what cloud sync keeps from here", () => {
+  // Only the actions come from here: the toolbar's order goes with them, as a
+  // parse would make it, so that Drive sees no change in it.
+  it("has the toolbar's order in step with the actions it holds", () => {
+    const local = changed((config) => {
+      config.selectionToolbar.customActions.push(customAction("added-here"))
+    })
+    const incoming = changed((config) => {
+      config.selectionToolbar.customActions.push(customAction("deleted-here"))
+    })
+
+    const merged = keepCloudSyncedParts(incoming, local)
+
+    expect(merged.selectionToolbar.order).toContain("added-here")
+    expect(merged.selectionToolbar.order).not.toContain("deleted-here")
+    expect(merged).toEqual(configSchema.parse(structuredClone(merged)))
   })
 })
 
@@ -105,21 +174,80 @@ describe("a page's write of the config", () => {
 })
 
 describe("whether Google Drive sync leaves those parts alone", () => {
-  const bound = { ...createConfigSyncState(), accountId: "alice" }
+  const active = {
+    ...createConfigSyncState(),
+    accountId: "alice",
+    session: { digest: "d", userId: "alice", account: null },
+  }
 
-  // The change tracker notes every change while Beta is on: a Drive copy
-  // written while sync waits would go up as the user's once it syncs again.
-  it("does while Beta is on and the browser is bound to an account, syncing or not", () => {
-    expect(ownsSyncedPartsIn(bound, true)).toBe(true)
-    expect(ownsSyncedPartsIn({ ...bound, session: null }, true)).toBe(true)
-    expect(ownsSyncedPartsIn({ ...bound, enabled: false }, true)).toBe(true)
-    expect(ownsSyncedPartsIn({ ...bound, stop: { reason: "subscription", at: 1 } }, true)).toBe(
-      true,
-    )
+  it("does while cloud sync is on: Beta, the switch, signed in, not stopped", () => {
+    expect(isConfigSyncActiveIn(active, true)).toBe(true)
   })
 
-  it("does not with Beta off, or before the browser first synced", () => {
-    expect(ownsSyncedPartsIn(bound, false)).toBe(false)
-    expect(ownsSyncedPartsIn(createConfigSyncState(), true)).toBe(false)
+  // There Drive brings everything as before: a free plan that turned Beta on
+  // is stopped for good, and must not lose what Drive carries.
+  it("does not while it is off, stopped or signed out, or with Beta off", () => {
+    expect(isConfigSyncActiveIn(active, false)).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, enabled: false }, true)).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, session: null }, true)).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, stop: { reason: "subscription", at: 1 } }, true)).toBe(
+      false,
+    )
+    expect(isConfigSyncActiveIn(createConfigSyncState(), true)).toBe(false)
+  })
+})
+
+describe("Google Drive sync on a browser whose plan does not sync", () => {
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  // Beta on and signed in on a free plan: the first sync bound the browser to
+  // the account, and the server stopped it. Drive goes on carrying everything.
+  it("carries the actions and providers as before", async () => {
+    const config = defaultConfig()
+    config.betaExperience.enabled = true
+    await storage.setItem("local:config", config)
+    await storage.setItem(CONFIG_SYNC_STATE_ITEM, {
+      ...createConfigSyncState(),
+      accountId: "alice",
+      stop: { reason: "subscription", at: 1 },
+    })
+
+    expect(await isConfigSyncActive()).toBe(false)
+  })
+})
+
+describe("what Google Drive sync brings", () => {
+  beforeEach(async () => {
+    fakeBrowser.reset()
+    clearExpectedConfigWrites()
+    await storage.setItem("local:config", defaultConfig())
+    await storage.setMeta("local:config", {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 1,
+    })
+  })
+
+  it("is written as no change the user made", async () => {
+    const brought = changed((config) => {
+      config.selectionToolbar.customActions.push(customAction("from-drive"))
+    })
+
+    await writeConfigFromDrive(brought, { lastModifiedAt: 5 })
+
+    const stored = await storage.getItem<Config>("local:config")
+    expect(stored!.selectionToolbar.customActions.map((action) => action.id)).toEqual([
+      "from-drive",
+    ])
+    expect(takeExpectedConfigWrite(stored)).toBe(true)
+  })
+
+  // Storage fires no change for it, so an announcement would stay, and skip
+  // the user's next write of that value.
+  it("announces no write that changes nothing", async () => {
+    await writeConfigFromDrive(defaultConfig(), { lastModifiedAt: 5 })
+
+    expect(takeExpectedConfigWrite(await storage.getItem<Config>("local:config"))).toBe(false)
   })
 })

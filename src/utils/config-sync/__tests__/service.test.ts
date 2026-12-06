@@ -13,7 +13,7 @@ import {
 } from "../constants"
 import { expectConfigWrite } from "../own-writes"
 import { ConfigSyncService } from "../service"
-import { accountOf, customAction, Device, FakeClock, FakeCloud } from "./harness"
+import { accountOf, customAction, defaultConfig, Device, FakeClock, FakeCloud } from "./harness"
 
 // When the background syncs, on a fake clock: the requests it sends, and the
 // ones it must not.
@@ -157,6 +157,104 @@ describe("the locked records", () => {
     expect(setup.locked.at(-1)).toEqual([])
     await setup.service.setEnabled(true)
     expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+  })
+
+  it("stay unlocked when Beta goes off while a sync waits for the cloud", async () => {
+    const setup = rig()
+    await setup.device.engine.update((state) => {
+      state.unlandable["ai_action/x"] = true
+    })
+    await setup.service.start()
+
+    setup.device.duringNextPull = () =>
+      userEdit(setup, (config) => {
+        config.betaExperience.enabled = false
+      })
+    await setup.service.request("manual")
+
+    expect(setup.locked.at(-1)).toEqual([])
+  })
+
+  it("are cleared by a background that starts with Beta off", async () => {
+    const setup = rig({ beta: false })
+
+    await setup.service.start()
+
+    expect(setup.locked).toEqual([[]])
+  })
+})
+
+describe("the recovery reset", () => {
+  // It comes while the sync asks the server who is signed in.
+  async function resetWhileAsking(answer: () => ConfigSyncAccount | null) {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("x"))
+    })
+    await setup.service.request("manual")
+    expect(setup.server.records.size).toBe(1)
+    await setup.device.engine.update((state) => {
+      state.session = null
+    })
+    setup.fetchAccount.mockImplementationOnce(async () => {
+      await setup.service.resetForReinstall(defaultConfig())
+      return answer()
+    })
+    return setup
+  }
+
+  it("lands nothing of a sync that was asking who is signed in", async () => {
+    const setup = await resetWhileAsking(() => accountOf("alice"))
+
+    await setup.service.request("manual")
+
+    expect(setup.device.actions()).toHaveLength(0)
+    expect(setup.device.state).toMatchObject({
+      accountId: null,
+      datasetId: null,
+      knownRev: null,
+      base: {},
+      session: null,
+    })
+  })
+
+  it("records no failure of a sync that could not ask", async () => {
+    const setup = await resetWhileAsking(() => {
+      throw new Error("offline")
+    })
+
+    await setup.service.request("manual")
+
+    expect(setup.device.state).toMatchObject({ failures: 0, lastError: null, nextRetryAt: null })
+  })
+})
+
+describe("a stop for being signed out", () => {
+  // The server refused the session once, while the browser is still signed in.
+  async function stoppedOnce() {
+    const setup = rig()
+    setup.server.failures.push("signed_out")
+    expect(await setup.service.request("manual")).toEqual({
+      status: "failed",
+      kind: "signed_out",
+    })
+    expect(setup.device.state.stop?.reason).toBe("signed_out")
+    return setup
+  }
+
+  it("ends when the user asks for a sync and is signed in after all", async () => {
+    const setup = await stoppedOnce()
+
+    expect(await setup.service.request("manual")).toEqual({ status: "synced" })
+    expect(setup.device.state.stop).toBeNull()
+  })
+
+  it("holds when the user is signed out", async () => {
+    const setup = await stoppedOnce()
+    setup.session.signedIn = false
+
+    expect(await setup.service.request("manual")).toEqual({ status: "skipped", reason: "stopped" })
+    expect(setup.device.state.stop?.reason).toBe("signed_out")
   })
 })
 

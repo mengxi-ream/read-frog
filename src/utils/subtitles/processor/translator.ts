@@ -294,7 +294,8 @@ export async function resolveSubtitlesProvider(
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  // Missing or turned off: the subtitles ask for a provider as with none.
+  // Missing or turned off: as with none, the lines stay untranslated, and the
+  // summary panel asks for a model.
   if (!isUsableProviderRef(resolved)) {
     return { status: "none" }
   }

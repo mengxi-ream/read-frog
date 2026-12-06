@@ -114,6 +114,33 @@ describe("the built-in actions", () => {
   })
 })
 
+describe("a default provider's description", () => {
+  // Written at install, in that install's language, by the build of the day,
+  // and never brought up to date: no change of the user's until one is seen.
+  it("stays as each device was installed with, until the user changes it", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    const installed = (description: string) => (config: Config) => {
+      findProvider(config, "openai-default")!.description = description
+    }
+    a.writeUnnoted(installed("Provides models like GPT-4o"), { touch: true })
+    b.writeUnnoted(installed("OpenAI 官方 API，提供 GPT 系列模型"), { touch: true })
+    await settle(a, b)
+
+    expect(findProvider(a.config, "openai-default")!.description).toBe(
+      "Provides models like GPT-4o",
+    )
+    expect(findProvider(b.config, "openai-default")!.description).toBe(
+      "OpenAI 官方 API，提供 GPT 系列模型",
+    )
+    expect(a.server().record("provider", "openai-default")?.data.description).toBeUndefined()
+
+    await a.edit(installed("My work account"))
+    await settle(a, b)
+    expect(findProvider(b.config, "openai-default")!.description).toBe("My work account")
+  })
+})
+
 describe("the locked records' keys", () => {
   it("are the record keys the sync format makes", () => {
     const locked = new Set([
@@ -130,10 +157,6 @@ describe("the locked records' keys", () => {
 })
 
 describe("the sync format", () => {
-  function kindOf(kind: string) {
-    return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)!
-  }
-
   // `synced-parts.ts` and `locked.ts` name the kinds by hand: a new kind goes
   // there too, and then in this list.
   it("has the kinds Drive sync and the locked records know of", () => {
@@ -175,6 +198,10 @@ describe("the sync format", () => {
   })
 })
 
+function kindOf(kind: string) {
+  return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)!
+}
+
 const EXAMPLES = import.meta.glob<{ testSeries: TestSeriesObject }>(
   "../../config/__tests__/example/v*.ts",
   { eager: true },
@@ -214,11 +241,18 @@ describe("the example configs", () => {
       const view = syncedView(migrated)
       expect(syncedView(a.config)).toEqual(view)
       // B keeps the defaults A removed before it ever synced: a device that
-      // never synced deletes nothing. Everything of A's is on B as it is on A.
+      // never synced deletes nothing. Everything of A's is on B as it is on A,
+      // but a default provider's description, which goes up only once seen
+      // changed (`notedOnly`): each device keeps the one it was installed with.
       const onB = syncedView(b.config)
       expect(onB.builtInActions).toEqual(view.builtInActions)
       for (const action of view.actions) expect(onB.actions).toContainEqual(action)
-      for (const provider of view.providers) expect(onB.providers).toContainEqual(provider)
+      const providers = kindOf("provider")
+      const asSynced = (provider: Record<string, unknown>) =>
+        providers.isFixed(String(provider.id)) ? { ...provider, description: undefined } : provider
+      for (const provider of view.providers) {
+        expect(onB.providers.map(asSynced)).toContainEqual(asSynced(provider))
+      }
     })
   }
 })

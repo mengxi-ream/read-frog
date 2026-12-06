@@ -4,9 +4,9 @@ import type {
   ConfigSyncPushInput,
   ConfigSyncPushOutput,
 } from "@read-frog/api-contract"
-import type { PreparedChange, PullOutcome, SyncFormatContext } from "./changes"
+import type { PreparedChange, PullOutcome, SyncFormatContext, WrittenLanding } from "./changes"
 import type { ConfigSyncFailureKind } from "./errors"
-import type { LandingContext } from "./format"
+import type { LandingContext, RecordKey } from "./format"
 import type { ConfigSyncState } from "./state"
 import type { Config } from "@/types/config/config"
 import type { SelectionToolbarCustomActionNotebaseAccount } from "@/types/config/selection-toolbar"
@@ -27,7 +27,8 @@ import {
   splitIntoPushes,
   switchAccount,
   trackConfigChange,
-  writesOverLanding,
+  undoWriteOverLanding,
+  writeRecords,
 } from "./changes"
 import { CONFIG_SYNC_APP, CONFIG_SYNC_MAX_PUSH_ROUNDS } from "./constants"
 import { ConfigChangedDuringSyncError, ConfigSyncRequestError } from "./errors"
@@ -133,10 +134,17 @@ export class ConfigSyncEngine {
   private readonly context: SyncFormatContext
   /** Recovery resets so far: a sync that began before one lands none of its answers. */
   private resets = 0
-  /** The last landing written, while a page may still write over it (`catchWriteOverLanding`). */
-  private lastLanding: { before: Config; after: Config; at: number } | null = null
+  /**
+   * The landings written lately, as one, while a page may still write over
+   * them (`catchWriteOverLanding`): from the config before the first to what
+   * the last made of it. A switch to another account lands, and its pull
+   * right after: a page that read before the switch writes over both.
+   */
+  private lastLanding: (WrittenLanding & { at: number }) | null = null
   /** A page's write over a landing, noted already, until the tracker brings it (`track`). */
   private writeOverLanding: { replaced: Config; written: Config } | null = null
+  /** The records the push on its way carries, until its answer is applied (`trackConfigChange`). */
+  private inFlight: ReadonlySet<RecordKey> = new Set()
 
   constructor(private readonly deps: ConfigSyncEngineDeps) {
     this.context = deps.context ?? DEFAULT_FORMAT_CONTEXT
@@ -162,6 +170,19 @@ export class ConfigSyncEngine {
   /** Changes the state, after every step queued before. */
   update<T>(change: (state: ConfigSyncState) => T): Promise<T> {
     return this.step(change)
+  }
+
+  /**
+   * The recovery resets there have been. A run that takes it as it begins and
+   * passes it on (`updateSince`, `sync`) changes nothing once one comes.
+   */
+  resetCount(): number {
+    return this.resets
+  }
+
+  /** `update`, unless a recovery reset came since `since` (`resetCount`): then nothing. */
+  updateSince<T>(since: number, change: (state: ConfigSyncState) => T): Promise<T | undefined> {
+    return this.step((state) => (since === this.resets ? change(state) : undefined))
   }
 
   /** A step of `run`, which a recovery reset since it began stops before it changes anything. */
@@ -197,6 +218,7 @@ export class ConfigSyncEngine {
     state: ConfigSyncState,
     local: LocalConfig,
     compute: (config: Config) => Config,
+    options: { switched?: boolean } = {},
   ): Promise<void> {
     let current = local
     for (let attempt = 1; ; attempt++) {
@@ -217,7 +239,15 @@ export class ConfigSyncEngine {
       ) {
         await this.deps.storage.writeConfig(next)
         state.landing = false
-        this.lastLanding = { before: current.config, after: next, at: this.deps.now() }
+        const now = this.deps.now()
+        const previous = this.lastLanding
+        const chained = previous !== null && now - previous.at <= WRITE_OVER_LANDING_MS
+        this.lastLanding = {
+          before: chained ? previous.before : current.config,
+          after: next,
+          switched: (chained && previous.switched) || options.switched === true,
+          at: now,
+        }
         return
       }
       // Left marked as landing: the next sync lands the base again.
@@ -264,25 +294,37 @@ export class ConfigSyncEngine {
 
   /**
    * A page that read the config before a landing, and wrote its change just
-   * after it, wrote back with the change what the landing had replaced. Only
-   * the change is the user's: it is noted against what the page read, and the
-   * base lands again over the write. Taken for the user's, the values from
-   * before the landing would go up, and undo the change from elsewhere on
-   * every device. `replaced`, when known, is what the write replaced.
+   * after it, wrote back with the change what the landing had replaced. What
+   * the landing changed is written again where the write put the old value
+   * back (`undoWriteOverLanding`), and what stays of the write is noted as the
+   * user's, against what the landing made. Taken whole for the user's, the
+   * values from before would go up and undo the change from elsewhere on
+   * every device, or, after a switch, bring the other account's records into
+   * this one. `replaced`, when known, is what the write replaced.
    */
-  private catchWriteOverLanding(
+  private async catchWriteOverLanding(
     state: ConfigSyncState,
     written: Config,
+    account: ConfigSyncAccount | null,
     replaced?: Config,
-  ): boolean {
+  ): Promise<boolean> {
     const landed = this.lastLanding
     if (!landed || this.deps.now() - landed.at > WRITE_OVER_LANDING_MS) return false
     if (replaced && !sameRecords(replaced, landed.after, this.context)) return false
-    if (!writesOverLanding(written, landed.before, landed.after, this.context)) return false
+    if (undoWriteOverLanding(written, landed, this.context).size === 0) return false
     this.lastLanding = null
     this.writeOverLanding = { replaced: landed.after, written }
-    trackConfigChange(state, landed.before, written, this.deps.now(), this.context)
-    state.landing = true
+    const landingContext = this.landingContext(state, account)
+    await this.land(state, await this.deps.storage.readConfig(), (config) =>
+      writeRecords(
+        state,
+        config,
+        undoWriteOverLanding(config, landed, this.context),
+        landingContext,
+      ),
+    )
+    const { config } = await this.deps.storage.readConfig()
+    trackConfigChange(state, landed.after, config, this.deps.now(), this.context, this.inFlight)
     return true
   }
 
@@ -296,7 +338,9 @@ export class ConfigSyncEngine {
     account: ConfigSyncAccount | null,
   ): Promise<LocalConfig> {
     let local = await this.deps.storage.readConfig()
-    this.catchWriteOverLanding(state, local.config)
+    if (await this.catchWriteOverLanding(state, local.config, account)) {
+      local = await this.deps.storage.readConfig()
+    }
     if (state.landing) {
       await this.reland(state, local, account)
       // Still landing, with no account to land with: nothing is counted until
@@ -304,7 +348,7 @@ export class ConfigSyncEngine {
       if (state.landing) return local
       local = await this.deps.storage.readConfig()
     }
-    const toLand = reconcile(state, local.config, local.changedAt, this.context)
+    const toLand = reconcile(state, local.config, local.changedAt, this.context, this.inFlight)
     if (toLand.length > 0) {
       await this.land(state, local, (config) =>
         landRecords(state, config, toLand, this.landingContext(state, account), this.context),
@@ -316,11 +360,11 @@ export class ConfigSyncEngine {
 
   /**
    * Notes a write of the config the user made: not a migration, not the sync's
-   * own landing. One made over a landing (`catchWriteOverLanding`) is noted on
-   * what it was made on, and says there is something to sync: the landing.
+   * own landing. One made over a landing (`catchWriteOverLanding`) has what
+   * the landing changed written back, and says there is something to sync.
    */
   track(previous: Config, next: Config): Promise<boolean> {
-    return this.step((state) => {
+    return this.step(async (state) => {
       const caught = this.writeOverLanding
       if (
         caught &&
@@ -330,11 +374,11 @@ export class ConfigSyncEngine {
         this.writeOverLanding = null
         return true
       }
-      if (this.catchWriteOverLanding(state, next, previous)) {
+      if (await this.catchWriteOverLanding(state, next, null, previous)) {
         this.writeOverLanding = null
         return true
       }
-      return trackConfigChange(state, previous, next, this.deps.now(), this.context)
+      return trackConfigChange(state, previous, next, this.deps.now(), this.context, this.inFlight)
     })
   }
 
@@ -353,9 +397,12 @@ export class ConfigSyncEngine {
     })
   }
 
-  /** One sync: push what changed here, pull what changed elsewhere, land it. */
-  async sync(account: ConfigSyncAccount): Promise<ConfigSyncRunResult> {
-    const run: SyncRun = { account, resets: this.resets }
+  /**
+   * One sync: push what changed here, pull what changed elsewhere, land it.
+   * `since` is the reset count its run began with (`resetCount`).
+   */
+  async sync(account: ConfigSyncAccount, since = this.resets): Promise<ConfigSyncRunResult> {
+    const run: SyncRun = { account, resets: since }
     try {
       await this.connect(run)
       await this.exchange(run)
@@ -409,15 +456,19 @@ export class ConfigSyncEngine {
     accountId: string,
     account: ConfigSyncAccount | null,
   ): Promise<void> {
-    await this.land(state, local, (config) =>
-      switchAccount(
-        state,
-        config,
-        accountId,
-        this.landingContext(state, account),
-        this.deps.now(),
-        this.context,
-      ),
+    await this.land(
+      state,
+      local,
+      (config) =>
+        switchAccount(
+          state,
+          config,
+          accountId,
+          this.landingContext(state, account),
+          this.deps.now(),
+          this.context,
+        ),
+      { switched: true },
     )
     state.switching = false
   }
@@ -482,12 +533,14 @@ export class ConfigSyncEngine {
     for (const changes of pushes) {
       const shape = await this.runStep(run, (state) => this.requestShape(state))
       let response: ConfigSyncPushOutput
+      this.inFlight = new Set(changes.map((change) => change.key))
       try {
         response = await this.deps.transport.push({
           ...shape,
           changes: changes.map((change) => change.change),
         })
       } catch (error) {
+        this.inFlight = new Set()
         if (error instanceof ConfigSyncRequestError && error.kind === "dataset_changed") {
           // The cloud's data was reset: every base goes, nothing is deleted,
           // and the records go again as ones the cloud does not have.
@@ -499,7 +552,9 @@ export class ConfigSyncEngine {
         }
         throw error
       }
-      const outcome = await this.applyPush(run, changes, response)
+      const outcome = await this.applyPush(run, changes, response).finally(() => {
+        this.inFlight = new Set()
+      })
       needsPull ||= outcome.needsPull
       again ||= outcome.again
     }
