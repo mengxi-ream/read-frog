@@ -258,8 +258,8 @@ describe("Google Drive sync on a browser whose plan does not sync", () => {
     fakeBrowser.reset()
   })
 
-  // Beta on and signed in on a free plan: the first sync bound the browser to
-  // the account, and the server stopped it. Drive goes on carrying everything.
+  // Beta on and signed in, on a plan that does not sync: the server stopped
+  // the browser's sync. Drive goes on carrying everything.
   it("carries the actions and providers as before", async () => {
     const config = defaultConfig()
     config.betaExperience.enabled = true

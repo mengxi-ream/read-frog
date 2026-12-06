@@ -40,6 +40,22 @@ export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   }
 }
 
+/**
+ * Whether `local` differs from `incoming` (a config from Drive) only in what
+ * cloud sync keeps in step: with this device's cloud-synced parts in place of
+ * its own, `incoming` is `local` (`keepCloudSyncedParts`). A provider missing
+ * from `incoming` had no API key or headers there, so any it has here are a
+ * difference.
+ */
+export function differsOnlyInCloudSyncedParts(local: Config, incoming: Config): boolean {
+  const known = new Set(incoming.providersConfig.map((provider) => provider.id))
+  const keyedHereOnly = local.providersConfig.some((provider) => {
+    const { apiKey, headers } = provider as { apiKey?: unknown; headers?: unknown }
+    return !known.has(provider.id) && (apiKey !== undefined || headers !== undefined)
+  })
+  return !keyedHereOnly && dequal(keepCloudSyncedParts(incoming, local), local)
+}
+
 /** A Notebase connection as sync sends it: the account it was made with stays here. */
 function withoutAccount(connection: unknown): unknown {
   if (typeof connection !== "object" || connection === null) return connection

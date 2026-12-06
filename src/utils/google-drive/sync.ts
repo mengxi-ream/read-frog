@@ -4,7 +4,10 @@ import type { ConfigMeta } from "@/types/config/meta"
 import { dequal } from "dequal"
 import { configSchema } from "@/types/config/config"
 import { isConfigSyncActive } from "@/utils/config-sync/drive"
-import { keepCloudSyncedParts } from "@/utils/config-sync/synced-parts"
+import {
+  differsOnlyInCloudSyncedParts,
+  keepCloudSyncedParts,
+} from "@/utils/config-sync/synced-parts"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "../config/storage"
@@ -114,7 +117,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
     const now = Date.now()
 
     // Where cloud sync is on, what it keeps in step stays as it is here: Drive
-    // brings the other settings and the API keys only.
+    // brings the other settings and the API keys and headers only.
     const keepSynced = await isConfigSyncActive(localConfigValueAndMeta.value)
     const fromDrive = (config: Config): Config =>
       keepSynced ? keepCloudSyncedParts(config, localConfigValueAndMeta.value) : config
@@ -152,18 +155,36 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
         lastSyncedConfigValueAndMeta.meta.lastModifiedAt
 
     // Where cloud sync is on, a change here only to what it keeps in step (a
-    // landing of changes made elsewhere) cannot conflict with a change in
-    // Drive, which leaves those parts as they are here: Drive's comes down.
-    // With none in Drive, it still goes up.
-    const localChanged =
+    // landing of changes made elsewhere, or the user's own edit of an action
+    // or a provider) cannot conflict with one in Drive, which leaves those
+    // parts as they are here: Drive's change comes down, and those parts go
+    // up with it. An API key or headers given to a provider Drive's copy did
+    // not have are a change of the user's like any other.
+    if (
+      keepSynced &&
       localChangedSinceSync &&
-      !(
-        keepSynced &&
-        remoteChangedSinceSync &&
-        dequal(localConfigValueAndMeta.value, fromDrive(lastSyncedConfigValueAndMeta.value))
+      remoteChangedSinceSync &&
+      differsOnlyInCloudSyncedParts(
+        localConfigValueAndMeta.value,
+        lastSyncedConfigValueAndMeta.value,
       )
+    ) {
+      log.info("Only what cloud sync keeps in step changed here, taking the remote changes")
+      const mergedConfigValueAndMeta = {
+        value: fromDrive(remoteConfigValueAndMeta.value),
+        meta: { schemaVersion: CONFIG_SCHEMA_VERSION, lastModifiedAt: Date.now() },
+      }
+      await writeLocalConfig(mergedConfigValueAndMeta.value, mergedConfigValueAndMeta.meta)
+      await setRemoteConfigAndMeta(mergedConfigValueAndMeta, token)
+      await setLastSyncConfigAndMeta(mergedConfigValueAndMeta.value, {
+        ...mergedConfigValueAndMeta.meta,
+        email,
+        lastSyncedAt: now,
+      })
+      return { status: "success", action: "downloaded" }
+    }
 
-    if (localChanged && remoteChangedSinceSync) {
+    if (localChangedSinceSync && remoteChangedSinceSync) {
       log.info("Both local and remote changed since last sync, checking for conflicts")
 
       const sameLocalAndRemote = dequal(
@@ -200,7 +221,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
           remote: fromDrive(remoteConfigValueAndMeta.value),
         },
       }
-    } else if (localChanged) {
+    } else if (localChangedSinceSync) {
       log.info("Local config is newer, uploading local config")
       await setRemoteConfigAndMeta(localConfigValueAndMeta, token)
       await setLastSyncConfigAndMeta(localConfigValueAndMeta.value, {

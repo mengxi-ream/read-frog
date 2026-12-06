@@ -474,10 +474,12 @@ export class ConfigSyncEngine {
   }
 
   /**
-   * Binds the device to the signed-in account. One that never synced simply
-   * starts with it, and its records merge with the account's. One that synced
-   * with another account takes this account's settings instead, keeping the
-   * config it had in the backups.
+   * Readies the device for the signed-in account. One the cloud has not
+   * answered yet (it never synced, or its first sync failed before an answer
+   * came) simply starts with it: its records merge with the account's, and
+   * the first answer binds it to the account (`bindOnAnswer`). One bound to
+   * another account takes this account's settings instead, keeping the config
+   * it had in the backups.
    */
   private connect(run: SyncRun): Promise<void> {
     const { account } = run
@@ -492,12 +494,22 @@ export class ConfigSyncEngine {
         // The first merge takes the cloud's later values over what this
         // device had: what it had stays in the backups.
         await this.deps.storage.backupConfig(local.config)
-        state.accountId = account.userId
         return
       }
       await this.deps.storage.backupConfig(local.config)
       await this.switchTo(state, local, account.userId, account)
     })
+  }
+
+  /**
+   * The cloud answered the run: the device is bound to its account, if it was
+   * not yet. Bound before an answer, a device whose first sync failed (the
+   * plan, the network, another account signing in) would take the next
+   * account it syncs with for another one's, and drop the records it made
+   * itself, which no cloud has.
+   */
+  private bindOnAnswer(state: ConfigSyncState, run: SyncRun) {
+    state.accountId ??= run.account.userId
   }
 
   /** Takes the account's settings instead of the config's (`switchAccount`), and writes them. */
@@ -639,6 +651,7 @@ export class ConfigSyncEngine {
   private applyPush(run: SyncRun, changes: PreparedChange[], response: ConfigSyncPushOutput) {
     const { account } = run
     return this.runStep(run, async (state) => {
+      this.bindOnAnswer(state, run)
       const local = await this.readForChange(state, account)
       const outcome = applyPushResponse(
         state,
@@ -675,6 +688,7 @@ export class ConfigSyncEngine {
     // or the pull went out as another account.
     if (response.datasetId !== input.datasetId) await this.ensureSameAccount(run)
     return this.runStep(run, async (state) => {
+      this.bindOnAnswer(state, run)
       const local = await this.readForChange(state, account)
       const outcome = applyPull(state, local.config, response, this.context)
       if (outcome === "changed") {

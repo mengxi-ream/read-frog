@@ -329,6 +329,35 @@ describe("devices that never synced", () => {
     return { a, b }
   }
 
+  // Its first sync failed before the cloud answered: the server refused the
+  // plan, or the network failed. What it has is on no cloud.
+  for (const failure of ["subscription", "failed"] as const) {
+    it(`merges what it has into the next account it syncs with (first sync ${failure})`, async () => {
+      const device = new Device("D", cloud, { userId: "alice" })
+      await device.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("mine", "Mine"))
+        config.providersConfig.push(compatibleProvider("my-gateway", "Gateway", "sk-mine"))
+      })
+      device.server().failures.push(failure)
+      expect((await device.sync()).status).toBe("failed")
+      expect(device.state.accountId).toBeNull()
+
+      const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+      await withAction(bobsOther, "bob-action", "Bob's")
+      await bobsOther.sync()
+      device.account = accountOf("bob")
+      await settle(device, bobsOther)
+
+      for (const each of [device, bobsOther]) {
+        expect(actionIdsOf(each)).toEqual(["bob-action", "mine"])
+        expect(findProvider(each.config, "my-gateway")).toBeDefined()
+      }
+      expect(findProvider(device.config, "my-gateway")!.apiKey).toBe("sk-mine")
+      expect(device.state).toMatchObject({ accountId: "bob", notices: { accountSwitchedAt: null } })
+      expect(cloud.server("alice").record("ai_action", "mine")).toBeUndefined()
+    })
+  }
+
   it("merges two old devices the same whichever signs in first", async () => {
     const aFirst = await signInInOrder("a-first")
     const bFirst = await signInInOrder("b-first")

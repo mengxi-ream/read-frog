@@ -683,9 +683,9 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     expect(openai(shown).apiKey).toBe("drive-key")
   })
 
-  describe("after cloud sync landed changes made elsewhere, and nothing else changed here", () => {
+  describe("after a change here only to an action or a provider, landed or the user's", () => {
     // Drive's copy as this browser last synced it, and the config since cloud
-    // sync landed a change to an action and a provider.
+    // sync landed (or the user made) a change to an action and a provider.
     const synced = configWith((config) => {
       config.sideContent.width = 400
     })
@@ -695,7 +695,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       setOpenai(config, { name: "Renamed elsewhere" })
     })
 
-    it("takes a setting another browser changed in Drive with no conflict", async () => {
+    it("takes a setting another browser changed in Drive with no conflict, and sends the change up", async () => {
       vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
         value: landed,
         meta: { schemaVersion: 1, lastModifiedAt: 2000 },
@@ -718,6 +718,49 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       expect(written.sideContent.width).toBe(600)
       expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
       expect(openai(written).name).toBe("Renamed elsewhere")
+      // A browser that reads Drive's copy of them gets the change too.
+      const [uploaded] = vi.mocked(setRemoteConfigAndMeta).mock.calls[0]!
+      expect(uploaded.value).toEqual(written)
+      expect(vi.mocked(setLastSyncConfigAndMeta).mock.calls.at(-1)![0]).toEqual(written)
+    })
+
+    it("asks about an API key given here to a provider Drive's copy did not have", async () => {
+      // The provider came with cloud sync, and the user gave it a key here;
+      // Drive's copy has it with none, from a browser that synced it before.
+      const gateway = (apiKey?: string) => ({
+        ...DEFAULT_PROVIDER_CONFIG["openai-compatible"],
+        id: "gateway",
+        name: "Gateway",
+        baseURL: "https://gateway.example/v1",
+        ...(apiKey !== undefined && { apiKey }),
+      })
+      const keyed = configWith((config) => {
+        config.sideContent.width = 400
+        config.providersConfig.push(gateway("sk-entered-here"))
+      })
+      vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+        value: keyed,
+        meta: { schemaVersion: 1, lastModifiedAt: 2000 },
+      })
+      vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(sameAccount(1000, synced))
+      const keyless = configWith((config) => {
+        config.sideContent.width = 400
+        config.providersConfig.push(gateway())
+      })
+      vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+        configValueAndMeta: { value: keyless, meta: { schemaVersion: 1, lastModifiedAt: 2500 } },
+        email: "a@test.com",
+      })
+
+      const result = await syncConfig()
+
+      expect(result.status).toBe("unresolved")
+      const { local: shownLocal } = (result as Extract<typeof result, { status: "unresolved" }>)
+        .data
+      expect(
+        shownLocal.providersConfig.find((provider) => provider.id === "gateway"),
+      ).toMatchObject({ apiKey: "sk-entered-here" })
+      expect(setLocalConfigAndMeta).not.toHaveBeenCalled()
       expect(setRemoteConfigAndMeta).not.toHaveBeenCalled()
     })
 

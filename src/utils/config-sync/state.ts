@@ -65,7 +65,7 @@ export interface ConfigSyncSession {
 export interface ConfigSyncState {
   /** The switch in the options page: on unless the user turned it off. Kept through every reset. */
   enabled: boolean
-  /** The account the base came from and this device's changes go to; null before the first sync. */
+  /** The account the base came from and this device's changes go to; null until the cloud first answers. */
   accountId: string | null
   datasetId: string | null
   knownRev: number | null

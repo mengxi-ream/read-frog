@@ -670,6 +670,32 @@ describe("another account signing in while a sync is on its way", () => {
     })
   }
 
+  // Before its first push: the browser has synced with no account yet, and
+  // what it has goes to the account it then syncs with.
+  it("lets a browser that never synced merge with it, signed in before the first push", async () => {
+    const setup = rig()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("mine"))
+    })
+    // Bob signs in just as the sync has read who is signed in.
+    setup.fetchAccount.mockImplementationOnce(async () => {
+      signInAsBob(setup)
+      return accountOf("alice")
+    })
+
+    expect(await setup.service.request("manual", "pro")).toEqual({
+      status: "failed",
+      kind: "failed",
+    })
+    expect(setup.server.requests).toHaveLength(0)
+    expect(setup.device.state.accountId).toBeNull()
+
+    expect(await setup.service.request("signed_in")).toEqual({ status: "synced" })
+    expect(cloud.server("bob").record("ai_action", "mine")).toBeDefined()
+    expect(findAction(setup.device.config, "mine")).toBeDefined()
+    expect(setup.device.state.notices.accountSwitchedAt).toBeNull()
+  })
+
   it("goes on when the session changes for the same account", async () => {
     const setup = rig()
     await userEdit(setup, (config) => {
