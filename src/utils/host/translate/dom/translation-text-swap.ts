@@ -55,19 +55,56 @@ function isWrapperElement(node: Node): boolean {
   return isHTMLElement(node) && node.classList.contains(CONTENT_WRAPPER_CLASS)
 }
 
-function collectTextNodes(node: Node, into: Text[]): void {
-  if (isSwapRelevantText(node)) {
+/** An element ends a gap. Comments and our wrappers sit inside one without taking part. */
+function isGapBoundary(node: Node): node is HTMLElement {
+  return isHTMLElement(node) && !isWrapperElement(node)
+}
+
+/**
+ * `node` and its text siblings up to the nearest element on each side: the nodes
+ * partitionLevel puts in one gap, where they belong to one run. alignGap gives a run's gap
+ * one translation, whole in its first node with the others blanked. The siblings can also
+ * belong to another run, cut off at a blank line, so a caller keeps to its own run's nodes.
+ */
+export function collectGapTextNodes(node: Text): Text[] {
+  const gap: Text[] = [node]
+  for (
+    let sibling = node.previousSibling;
+    sibling && !isGapBoundary(sibling);
+    sibling = sibling.previousSibling
+  ) {
+    if (isTextNode(sibling)) gap.unshift(sibling)
+  }
+  for (
+    let sibling = node.nextSibling;
+    sibling && !isGapBoundary(sibling);
+    sibling = sibling.nextSibling
+  ) {
+    if (isTextNode(sibling)) gap.push(sibling)
+  }
+  return gap
+}
+
+function collectTextNodes(node: Node, into: Text[], isSwapped?: (node: Text) => boolean): void {
+  if (isSwapRelevantText(node) || (isTextNode(node) && isSwapped?.(node))) {
     into.push(node)
     return
   }
   if (!isHTMLElement(node) || isWrapperElement(node)) return
-  for (const child of node.childNodes) collectTextNodes(child, into)
+  for (const child of node.childNodes) collectTextNodes(child, into, isSwapped)
 }
 
-/** Source text nodes of a run, in document order, excluding wrapper subtrees. */
-export function collectSourceTextNodes(transNodes: readonly TransNode[]): Text[] {
+/**
+ * Source text nodes of a run, in document order, excluding wrapper subtrees. With
+ * `isSwapped`, a text node a swap blanked still counts: alignGap moved its text into the
+ * first node of its gap.
+ */
+export function collectSourceTextNodes(
+  transNodes: readonly Node[],
+  isSwapped?: (node: Text) => boolean,
+): Text[] {
   const result: Text[] = []
-  for (const node of transNodes) collectTextNodes(node, result)
+  for (const node of transNodes) collectTextNodes(node, result, isSwapped)
   return result
 }
 
@@ -133,7 +170,7 @@ function partitionLevel(nodes: readonly Node[]): {
   const sequence: (Element | Text[])[] = []
   let gap: Text[] = []
   for (const node of nodes) {
-    if (isHTMLElement(node) && !isWrapperElement(node)) {
+    if (isGapBoundary(node)) {
       sequence.push(gap)
       gap = []
       sequence.push(node)
