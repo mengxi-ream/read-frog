@@ -20,10 +20,11 @@ function migrateBuiltInAiIds(config: unknown) {
 }
 
 // A UI context can read storage before the background's v126 → v127 migration
-// runs. A part of the config that fails to parse there is repaired to its
-// default, and the next setting the user changes saves that. A tier id must
-// read as the model the migrations end on, or that write would put the user
-// back on a model v131 moved them off.
+// runs. A tier id (`read-frog-free-ai`, `read-frog-advance-ai`) parses either
+// way; read there as the model the migrations end on for it (v127, then
+// v131), it runs on that model, and a write from there stores it, rather
+// than an id that names no provider, which features take for no choice
+// (`isUsableProviderRef`).
 describe("configSchema on a config from before Built-in AI models", () => {
   it.each(Object.keys(testSeries))("reads %s as the migrations write it", (id) => {
     const config = fixture(id)

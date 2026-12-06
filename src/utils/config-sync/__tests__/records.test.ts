@@ -13,6 +13,7 @@ import {
   accountOf,
   compatibleProvider,
   customAction,
+  defaultConfig,
   Device,
   FakeClock,
   FakeCloud,
@@ -138,6 +139,48 @@ describe("a default provider's description", () => {
     await a.edit(installed("My work account"))
     await settle(a, b)
     expect(findProvider(b.config, "openai-default")!.description).toBe("My work account")
+  })
+
+  function describedAs(device: Device) {
+    return findProvider(device.config, "openai-default")!.description
+  }
+
+  function withDescription(description: string | undefined) {
+    return (config: Config) => {
+      findProvider(config, "openai-default")!.description = description
+    }
+  }
+
+  // The tests' default providers have no description (see vitest.setup.ts):
+  // the default is none.
+  it("goes back to the default everywhere when the user puts it back on one device", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit(withDescription("Work"))
+    await settle(a, b)
+    expect(describedAs(b)).toBe("Work")
+
+    await a.edit(withDescription(undefined))
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(describedAs(device)).toBeUndefined()
+  })
+
+  it("goes back to the default at a switch to another account, as the rest of the record", async () => {
+    const device = new Device("D", cloud, { userId: "alice" })
+    await device.edit((config) => {
+      findProvider(config, "openai-default")!.name = "Alice's OpenAI"
+      findProvider(config, "openai-default")!.description = "Alice's work account"
+    })
+    await device.sync()
+
+    device.account = accountOf("bob")
+    await device.sync()
+
+    expect(findProvider(device.config, "openai-default")!.name).toBe(
+      findProvider(defaultConfig(), "openai-default")!.name,
+    )
+    expect(describedAs(device)).toBeUndefined()
   })
 })
 

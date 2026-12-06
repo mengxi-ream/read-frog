@@ -70,7 +70,8 @@ const TRIGGER_RANK: Record<ConfigSyncTrigger, number> = {
   startup: 1,
   enabled: 2,
   manual: 2,
-  // Ends a stop for being signed out, which no other trigger does.
+  // Ends a stop for being signed out. A trigger of the user's own runs as
+  // this one when it finds the user signed in after all (`runOnce`).
   signed_in: 3,
 }
 
@@ -142,8 +143,10 @@ export class ConfigSyncService {
 
   /** A write of the stored config, with the value it replaced. */
   async onConfigChanged(nextValue: unknown, previousValue: unknown): Promise<void> {
-    // A migration or the sync's own landing: not a change the user made.
-    if (takeExpectedConfigWrite(nextValue)) return
+    // A migration, the sync's own landing, what Google Drive brought: not a
+    // change the user made, to note. Beta turned on or off by one, though, is
+    // handled like any turning of Beta.
+    const ownWrite = takeExpectedConfigWrite(nextValue)
     // Before any parsing: without Beta, on either side, there is nothing to do.
     if (!rawBetaEnabled(nextValue) && !rawBetaEnabled(previousValue)) return
     const next = readConfigValue(nextValue)
@@ -166,6 +169,16 @@ export class ConfigSyncService {
       await this.request("enabled")
       return
     }
+    if (ownWrite === "drive") {
+      // What it brought of the parts sync keeps in step is counted now, as
+      // changes nothing noted, dated to when the user last changed those
+      // parts here. Counted later, after a change the user makes meanwhile,
+      // it would take that change's time, and win over a later change from
+      // elsewhere as one made then.
+      await this.engine.reconcile()
+      return
+    }
+    if (ownWrite) return
     if (await this.engine.track(previous, next)) await this.schedulePush()
   }
 

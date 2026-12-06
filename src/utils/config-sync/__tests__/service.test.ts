@@ -13,7 +13,16 @@ import {
 } from "../constants"
 import { expectConfigWrite } from "../own-writes"
 import { ConfigSyncService } from "../service"
-import { accountOf, customAction, defaultConfig, Device, FakeClock, FakeCloud } from "./harness"
+import {
+  accountOf,
+  customAction,
+  defaultConfig,
+  Device,
+  FakeClock,
+  FakeCloud,
+  findAction,
+  settle,
+} from "./harness"
 
 // When the background syncs, on a fake clock: the requests it sends, and the
 // ones it must not.
@@ -96,6 +105,17 @@ async function userEdit(
 ): Promise<void> {
   const previous = structuredClone(setup.device.config)
   setup.device.writeUnnoted(change, { touch: true })
+  await setup.service.onConfigChanged(structuredClone(setup.device.config), previous)
+}
+
+/** What Google Drive sync brought, which the background writes as no change of the user's. */
+async function driveWrite(
+  setup: ReturnType<typeof rig>,
+  change: (config: Config) => void,
+): Promise<void> {
+  const previous = structuredClone(setup.device.config)
+  setup.device.writeUnnoted(change)
+  expectConfigWrite(setup.device.config, "drive")
   await setup.service.onConfigChanged(structuredClone(setup.device.config), previous)
 }
 
@@ -227,6 +247,40 @@ describe("the recovery reset", () => {
 
     expect(setup.device.state).toMatchObject({ failures: 0, lastError: null, nextRetryAt: null })
   })
+
+  // The reset is still to come in the queue of steps when the sync's request fails.
+  for (const failure of ["failed", "signed_out"] as const) {
+    it(`records nothing of a request that failed as it came (${failure})`, async () => {
+      const setup = rig()
+      await setup.service.request("manual")
+      setup.device.duringNextPull = async () => {
+        setup.server.failures.push(failure)
+        let release!: () => void
+        void setup.device.engine.update(
+          () =>
+            new Promise<void>((resolve) => {
+              release = resolve
+            }),
+        )
+        void setup.service.resetForReinstall(defaultConfig())
+        setTimeout(() => release(), 1)
+      }
+
+      const outcome = setup.service.request("manual")
+      await vi.advanceTimersByTimeAsync(10)
+      await outcome
+      await setup.service.idle()
+
+      expect(setup.device.state).toMatchObject({
+        accountId: null,
+        failures: 0,
+        lastError: null,
+        nextRetryAt: null,
+        stop: null,
+      })
+      expect(setup.alarms.alarms.has(CONFIG_SYNC_RETRY_ALARM)).toBe(false)
+    })
+  }
 })
 
 describe("a stop for being signed out", () => {
@@ -551,6 +605,72 @@ describe("noting changes", () => {
 
     expect(track).not.toHaveBeenCalled()
     expect(setup.server.requests).toHaveLength(0)
+  })
+
+  describe("of what Google Drive brought", () => {
+    it("unlocks the records and clears the alarms when it turns Beta off", async () => {
+      const setup = rig()
+      await setup.device.engine.update((state) => {
+        state.unlandable["ai_action/x"] = true
+      })
+      await setup.service.start()
+      expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+      await driveWrite(setup, (config) => {
+        config.betaExperience.enabled = false
+      })
+
+      expect(setup.locked.at(-1)).toEqual([])
+      expect(setup.alarms.alarms.has(CONFIG_SYNC_INTERVAL_ALARM)).toBe(false)
+    })
+
+    it("syncs at once and makes the 15-minute alarm when it turns Beta on", async () => {
+      const setup = rig({ beta: false })
+      await setup.service.start()
+
+      await driveWrite(setup, (config) => {
+        config.betaExperience.enabled = true
+      })
+      await setup.service.idle()
+
+      expect(setup.server.requests.length).toBeGreaterThan(0)
+      expect(setup.device.state.accountId).toBe("alice")
+      expect(setup.alarms.alarms.has(CONFIG_SYNC_INTERVAL_ALARM)).toBe(true)
+    })
+
+    // Brought with the switch off, from a browser that renamed the action
+    // before a Pro browser did. A change the user makes after it must not
+    // pass it off as one made then.
+    it("goes up dated to before the user's next change, and loses to a later one from elsewhere", async () => {
+      const setup = rig()
+      const pro = new Device("Pro", cloud)
+      await pro.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+      })
+      await settle(pro, setup.device)
+      await setup.service.setEnabled(false)
+      clock.advance(60_000)
+      await pro.edit((config) => {
+        findAction(config, "x")!.name = "Renamed on the Pro browser"
+      })
+      await pro.sync()
+      clock.advance(60_000)
+
+      await driveWrite(setup, (config) => {
+        findAction(config, "x")!.name = "Renamed before, in Drive"
+      })
+      clock.advance(60_000)
+      await userEdit(setup, (config) => {
+        config.selectionToolbar.customActions.push(customAction("y", "Added after"))
+      })
+      await setup.service.setEnabled(true)
+      await settle(pro, setup.device)
+
+      for (const device of [pro, setup.device]) {
+        expect(findAction(device.config, "x")!.name).toBe("Renamed on the Pro browser")
+        expect(findAction(device.config, "y")).toBeDefined()
+      }
+    })
   })
 
   it("skips a write it was told is not the user's", async () => {

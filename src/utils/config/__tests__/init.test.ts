@@ -227,7 +227,7 @@ describe("initializeConfig", () => {
     })
     // Storage fires no change for a value written as it was: expected, it
     // would swallow the user's next write of that value.
-    expect(takeExpectedConfigWrite(config)).toBe(false)
+    expect(takeExpectedConfigWrite(config)).toBeNull()
   })
 
   it("stores the migrated config as parsed, with the toolbar's order and pins in step", async () => {

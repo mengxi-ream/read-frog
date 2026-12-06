@@ -135,15 +135,19 @@ export class ConfigSyncEngine {
   /** Recovery resets so far: a sync that began before one lands none of its answers. */
   private resets = 0
   /**
-   * The landings written lately, as one, while a page may still write over
-   * them (`catchWriteOverLanding`): from the config before the first to what
-   * the last made of it. A switch to another account lands, and its pull
-   * right after: a page that read before the switch writes over both.
+   * The landings written lately, one after another, while a page may still
+   * write over them (`catchWriteOverLanding`): every config they went
+   * through, and what the last made of it. A switch to another account lands,
+   * and its pull right after: a page may have read the config before the
+   * switch, or as the switch left it, and writes over both.
    */
   private lastLanding: (WrittenLanding & { at: number }) | null = null
   /** A page's write over a landing, noted already, until the tracker brings it (`track`). */
   private writeOverLanding: { replaced: Config; written: Config } | null = null
-  /** The records the push on its way carries, until its answer is applied (`trackConfigChange`). */
+  /**
+   * The records the pushes of a sync carry, from when they are built until
+   * each one's answer is applied (`trackConfigChange`).
+   */
   private inFlight: ReadonlySet<RecordKey> = new Set()
 
   constructor(private readonly deps: ConfigSyncEngineDeps) {
@@ -242,8 +246,11 @@ export class ConfigSyncEngine {
         const now = this.deps.now()
         const previous = this.lastLanding
         const chained = previous !== null && now - previous.at <= WRITE_OVER_LANDING_MS
+        const before = chained ? [...previous.before, previous.after] : []
+        // A change the user made since the landing before is a config a page may have read too.
+        if (!before.some((config) => dequal(config, current.config))) before.push(current.config)
         this.lastLanding = {
-          before: chained ? previous.before : current.config,
+          before,
           after: next,
           switched: (chained && previous.switched) || options.switched === true,
           at: now,
@@ -252,7 +259,14 @@ export class ConfigSyncEngine {
       }
       // Left marked as landing: the next sync lands the base again.
       if (attempt >= MAX_LANDING_ATTEMPTS) throw new ConfigChangedDuringSyncError()
-      trackConfigChange(state, current.config, latest.config, this.deps.now(), this.context)
+      trackConfigChange(
+        state,
+        current.config,
+        latest.config,
+        this.deps.now(),
+        this.context,
+        this.inFlight,
+      )
       dropDeletesUnderLanding(state, current.config, next, this.context)
       current = latest
     }
@@ -409,15 +423,17 @@ export class ConfigSyncEngine {
       await this.runStep(run, (state) => recordSuccess(state, this.deps.now()))
       return { status: "synced" }
     } catch (error) {
-      // A recovery reset came meanwhile: nothing of this sync goes in the new state.
-      if (run.resets !== this.resets) return { status: "failed", kind: "failed" }
       const failure =
         error instanceof ConfigSyncRequestError
           ? error
           : new ConfigSyncRequestError("failed", { cause: error })
-      await this.step((state) =>
-        recordFailure(state, failure, this.deps.now(), this.deps.clientVersion),
-      )
+      // Not after a recovery reset, even one still in its step when the
+      // request failed: nothing of this sync goes in the new state.
+      const recorded = await this.updateSince(run.resets, (state) => {
+        recordFailure(state, failure, this.deps.now(), this.deps.clientVersion)
+        return true
+      })
+      if (!recorded) return { status: "failed", kind: "failed" }
       return { status: "failed", kind: failure.kind, resetAt: failure.resetAt }
     }
   }
@@ -526,37 +542,45 @@ export class ConfigSyncEngine {
   }> {
     const pushes = await this.runStep(run, async (state) => {
       const local = await this.readForChange(state, run.account)
-      return splitIntoPushes(preparePushChanges(state, local.config, this.deps.now(), this.context))
+      const built = splitIntoPushes(
+        preparePushChanges(state, local.config, this.deps.now(), this.context),
+      )
+      // On their way from now, the later pushes' too: what each carries is
+      // fixed, and its answer must not undo what the user does meanwhile.
+      this.inFlight = new Set(built.flat().map((change) => change.key))
+      return built
     })
     let needsPull = false
     let again = false
-    for (const changes of pushes) {
-      const shape = await this.runStep(run, (state) => this.requestShape(state))
-      let response: ConfigSyncPushOutput
-      this.inFlight = new Set(changes.map((change) => change.key))
-      try {
-        response = await this.deps.transport.push({
-          ...shape,
-          changes: changes.map((change) => change.change),
-        })
-      } catch (error) {
-        this.inFlight = new Set()
-        if (error instanceof ConfigSyncRequestError && error.kind === "dataset_changed") {
-          // The cloud's data was reset: every base goes, nothing is deleted,
-          // and the records go again as ones the cloud does not have.
-          await this.runStep(run, async (state) => {
-            const local = await this.readForChange(state, run.account)
-            resetDataset(state, local.config, this.context)
+    try {
+      for (const changes of pushes) {
+        const shape = await this.runStep(run, (state) => this.requestShape(state))
+        let response: ConfigSyncPushOutput
+        try {
+          response = await this.deps.transport.push({
+            ...shape,
+            changes: changes.map((change) => change.change),
           })
-          return { sent: true, needsPull: true, again: false, reset: true }
+        } catch (error) {
+          if (error instanceof ConfigSyncRequestError && error.kind === "dataset_changed") {
+            // The cloud's data was reset: every base goes, nothing is deleted,
+            // and the records go again as ones the cloud does not have. No
+            // push carries them any more.
+            this.inFlight = new Set()
+            await this.runStep(run, async (state) => {
+              const local = await this.readForChange(state, run.account)
+              resetDataset(state, local.config, this.context)
+            })
+            return { sent: true, needsPull: true, again: false, reset: true }
+          }
+          throw error
         }
-        throw error
+        const outcome = await this.applyPush(run, changes, response)
+        needsPull ||= outcome.needsPull
+        again ||= outcome.again
       }
-      const outcome = await this.applyPush(run, changes, response).finally(() => {
-        this.inFlight = new Set()
-      })
-      needsPull ||= outcome.needsPull
-      again ||= outcome.again
+    } finally {
+      this.inFlight = new Set()
     }
     return { sent: pushes.length > 0, needsPull, again, reset: false }
   }
@@ -582,6 +606,9 @@ export class ConfigSyncEngine {
           this.context,
         ),
       )
+      // Answered: from the next step on, these records are noted as usual.
+      const answered = new Set(changes.map((change) => change.key))
+      this.inFlight = new Set([...this.inFlight].filter((key) => !answered.has(key)))
       return outcome
     })
   }

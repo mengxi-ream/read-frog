@@ -94,6 +94,18 @@ describe("a change of what cloud sync keeps in step", () => {
     expect(changesCloudSyncedParts(connected, otherAccount)).toBe(false)
   })
 
+  // Sync sends it only once it sees the user make it (`notedOnly`): a change
+  // nothing noted is never dated for it. A provider the user added is theirs.
+  it("is not one of a default provider's description, which sync sends only once seen made", () => {
+    const describedDefault = structuredClone(before)
+    findProvider(describedDefault, "openai-default")!.description = "Mine"
+    const describedOwn = structuredClone(before)
+    findProvider(describedOwn, "gateway")!.description = "Mine"
+
+    expect(changesCloudSyncedParts(before, describedDefault)).toBe(false)
+    expect(changesCloudSyncedParts(before, describedOwn)).toBe(true)
+  })
+
   it("is not one of what it leaves on the device, or of any other setting", () => {
     for (const change of [
       (config: Config) => {
@@ -240,7 +252,7 @@ describe("what Google Drive sync brings", () => {
     expect(stored!.selectionToolbar.customActions.map((action) => action.id)).toEqual([
       "from-drive",
     ])
-    expect(takeExpectedConfigWrite(stored)).toBe(true)
+    expect(takeExpectedConfigWrite(stored)).toBe("drive")
   })
 
   // Storage fires no change for it, so an announcement would stay, and skip
@@ -248,6 +260,6 @@ describe("what Google Drive sync brings", () => {
   it("announces no write that changes nothing", async () => {
     await writeConfigFromDrive(defaultConfig(), { lastModifiedAt: 5 })
 
-    expect(takeExpectedConfigWrite(await storage.getItem<Config>("local:config"))).toBe(false)
+    expect(takeExpectedConfigWrite(await storage.getItem<Config>("local:config"))).toBeNull()
   })
 })

@@ -406,6 +406,93 @@ describe("changes made while their push is on its way", () => {
 
     for (const device of [a, b]) expect(actionIdsOf(device)).toEqual(["x"])
   })
+
+  // More changes than one push takes: the record changed last goes in a later
+  // push, which is built before the first goes, and the change is made while
+  // the first is on its way.
+  describe("in a later push of the same sync", () => {
+    const BULK = Array.from({ length: 204 }, (_, index) => `bulk-${String(index).padStart(3, "0")}`)
+
+    function withBulk(config: Config) {
+      for (const id of BULK) config.selectionToolbar.customActions.push(customAction(id))
+    }
+
+    /** The record keys of each push since `since`, in order. */
+    function pushesSince(device: Device, since: number): string[][] {
+      return device
+        .server()
+        .requests.slice(since)
+        .flatMap((request) =>
+          request.op === "push"
+            ? [
+                (request.input as { changes: Array<{ kind: string; id: string }> }).changes.map(
+                  (change) => `${change.kind}/${change.id}`,
+                ),
+              ]
+            : [],
+        )
+    }
+
+    async function syncInPushes(a: Device, during: () => Promise<void>) {
+      const since = a.server().requests.length
+      a.duringNextPush = during
+      await a.sync()
+      const pushes = pushesSince(a, since)
+      expect(pushes.length).toBeGreaterThan(1)
+      expect(pushes[0]).not.toContain("ai_action/x")
+      expect(pushes.slice(1).flat()).toContain("ai_action/x")
+    }
+
+    it("deletes a record made here whose first push is still to go", async () => {
+      const a = new Device("A", cloud)
+      const b = new Device("B", cloud)
+      await a.edit((config) => {
+        withBulk(config)
+        config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+      })
+
+      await syncInPushes(a, () => a.edit(deleteAction("x")))
+      await settle(a, b)
+
+      for (const device of [a, b]) expect(findAction(device.config, "x")).toBeUndefined()
+      expect(a.server().record("ai_action", "x")?.deletedAt).toBeDefined()
+    })
+
+    it("keeps a value put back while the push that changed it is still to go", async () => {
+      const { a, b } = await twoDevices()
+      await a.edit((config) => {
+        withBulk(config)
+        findAction(config, "x")!.name = "Changed"
+      })
+
+      await syncInPushes(a, () =>
+        a.edit((config) => {
+          findAction(config, "x")!.name = "Explain"
+        }),
+      )
+      await settle(a, b)
+
+      for (const device of [a, b]) expect(findAction(device.config, "x")!.name).toBe("Explain")
+    })
+
+    it("keeps a record put back while its delete is still to go", async () => {
+      const { a, b } = await twoDevices()
+      const kept = structuredClone(findAction(a.config, "x")!)
+      await a.edit((config) => {
+        withBulk(config)
+        deleteAction("x")(config)
+      })
+
+      await syncInPushes(a, () =>
+        a.edit((config) => {
+          config.selectionToolbar.customActions.push(structuredClone(kept))
+        }),
+      )
+      await settle(a, b)
+
+      for (const device of [a, b]) expect(findAction(device.config, "x")).toBeDefined()
+    })
+  })
 })
 
 describe("changes made while Beta was off", () => {
@@ -618,6 +705,47 @@ describe("a page's write over a landing", () => {
       expectNothingOfAlicesIn(device, bobsOther)
       expect(findProvider(bobsOther.config, "added-now")).toBeDefined()
     })
+
+    // The options page showed the config as the switch left it, every default
+    // provider back to its defaults, and writes its list back just after the
+    // pull landed Bob's values.
+    for (const alices of [0.4, 0.9]) {
+      it(`keeps Bob's value of a default provider over the page's default (Alice's ${alices})`, async () => {
+        const temperature = (config: Config) => findProvider(config, "openai-default")!.temperature
+        const device = new Device("D", cloud, { userId: "alice" })
+        await device.edit((config) => {
+          findProvider(config, "openai-default")!.temperature = alices
+        })
+        await device.sync()
+        const bobsOther = new Device("Bob's laptop", cloud, { userId: "bob" })
+        await bobsOther.edit((config) => {
+          findProvider(config, "openai-default")!.temperature = 0.9
+        })
+        await bobsOther.sync()
+        let switched: Config | undefined
+        device.afterNextLanding = () => {
+          switched = structuredClone(device.config)
+        }
+        device.account = bobsOther.account
+        await device.sync()
+        expect(temperature(switched!)).toBeUndefined()
+        expect(temperature(device.config)).toBe(0.9)
+
+        await device.edit((config) => {
+          config.providersConfig = [
+            ...switched!.providersConfig,
+            compatibleProvider("added-now", "Added now", "sk-new"),
+          ]
+        })
+        await settle(device, bobsOther)
+
+        expect(cloud.server("bob").record("provider", "openai-default")!.data.temperature).toBe(0.9)
+        for (const each of [device, bobsOther]) {
+          expect(temperature(each.config)).toBe(0.9)
+          expect(findProvider(each.config, "added-now")).toBeDefined()
+        }
+      })
+    }
   })
 
   it("keeps them when the write is read before the tracker hears of it", async () => {

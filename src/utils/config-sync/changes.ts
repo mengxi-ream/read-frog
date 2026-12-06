@@ -719,58 +719,71 @@ export function sameRecords(
   return dequal(readLocal(context, a), readLocal(context, b))
 }
 
-/** A landing written to the config: the config before it, and what it made of it. */
+/**
+ * Landings written to the config one after another (a switch to another
+ * account and its pull, say): every config they went through, and what the
+ * last made of it.
+ */
 export interface WrittenLanding {
-  before: Config
+  /**
+   * The configs a page may have read before the last landing, oldest first:
+   * the one before the first, what each landing but the last made of it, and
+   * a change of the user's between two.
+   */
+  before: readonly Config[]
   after: Config
   /** A switch to another account: the records it took away are the other account's. */
   switched: boolean
 }
 
 /**
- * What to write back over `written`, a page's write made on the config from
- * before a landing, which put back with the page's own change what the
- * landing had replaced. Each field the landing changed that the write has as
- * it was before goes back to what the landing made it; a value of the write's
- * own stays. A record the landing changed or made that the write leaves out
- * comes back, as a delete loses to a change it did not see. One the landing
- * took away goes again, unless the write changed it; after a switch to another
- * account, whatever the write did to it, as it is the other account's.
+ * What to write back over `written`, a page's write made on a config from
+ * before the landings, which put back with the page's own change what they
+ * had replaced. Each field the landings changed that the write has as one of
+ * the configs before had it goes back to what the last landing made it; a
+ * value of the write's own stays. A record the landings changed or made that
+ * the write leaves out comes back, as a delete loses to a change it did not
+ * see. One they took away goes again, unless the write changed it; after a
+ * switch to another account, whatever the write did to it, as it is the
+ * other account's.
  *
- * Empty unless the write shows it was made before the landing: a field back
- * as it was, a record the landing took away back, one it made left out. A
- * record the landing changed and the write leaves out is no such sign: the
- * user may have deleted it, having seen the change.
+ * Empty unless the write shows it was made before the last landing: a field
+ * back as a config before had it, a record taken away back, one made left
+ * out. A record the landings changed and the write leaves out is no such
+ * sign: the user may have deleted it, having seen the change.
  */
 export function undoWriteOverLanding(
   written: Config,
   landing: WrittenLanding,
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): RecordWrites {
-  const was = readLocal(context, landing.before)
+  const earlier = landing.before.map((config) => readLocal(context, config))
   const landed = readLocal(context, landing.after)
   const now = readLocal(context, written)
   const writes: RecordWrites = new Map()
   let madeBefore = false
-  for (const key of new Set([...was.keys(), ...landed.keys()])) {
+  const keys = new Set([...landed.keys(), ...earlier.flatMap((records) => [...records.keys()])])
+  for (const key of keys) {
     const known = kindOf(context, key)
-    const wasRecord = was.get(key)
     const landedRecord = landed.get(key)
-    if (!known || dequal(wasRecord, landedRecord)) continue
+    const was = earlier.map((records) => records.get(key))
+    if (!known || was.every((record) => dequal(record, landedRecord))) continue
     const nowRecord = now.get(key)
     let fields: SyncFields | null | undefined
     if (!landedRecord) {
-      if (nowRecord && (landing.switched || dequal(nowRecord, wasRecord))) {
+      if (nowRecord && (landing.switched || was.some((record) => dequal(record, nowRecord)))) {
         fields = null
         madeBefore = true
       }
     } else if (!nowRecord) {
       fields = landedRecord
-      if (!wasRecord) madeBefore = true
-    } else if (wasRecord) {
-      for (const field of new Set([...Object.keys(wasRecord), ...Object.keys(landedRecord)])) {
-        if (dequal(wasRecord[field], landedRecord[field])) continue
-        if (!dequal(nowRecord[field], wasRecord[field])) continue
+      if (was.includes(undefined)) madeBefore = true
+    } else {
+      const wasRecords = was.filter((record): record is SyncFields => record !== undefined)
+      const names = new Set([...Object.keys(landedRecord), ...wasRecords.flatMap(Object.keys)])
+      for (const field of names) {
+        if (dequal(nowRecord[field], landedRecord[field])) continue
+        if (!wasRecords.some((record) => dequal(nowRecord[field], record[field]))) continue
         fields ??= { ...nowRecord }
         if (Object.hasOwn(landedRecord, field)) fields[field] = landedRecord[field]!
         else delete fields[field]
@@ -1076,7 +1089,9 @@ export function landRecords(
       }
     }
     const fields = recordKind.isFixed(id)
-      ? fixedRecordFields(recordKind, id, values, current)
+      ? fixedRecordFields(recordKind, id, values, current, (field) =>
+          Object.hasOwn(base.fieldTimes, field),
+        )
       : values
     if (!dequal(fields, current)) {
       write(recordKind, id, fields)

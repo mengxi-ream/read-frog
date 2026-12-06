@@ -70,10 +70,11 @@ function isPaid(plan: ConfigSyncPlan | null | undefined): boolean {
 }
 
 /**
- * Takes what the trigger tells about a stop: a sign-in change ends a stop for
- * being signed out; a plan read as paid ends one for the plan; a new version
- * ends one for an outdated version. Nothing here starts a stop, a plan read
- * as free included (see `ConfigSyncGate.plan`).
+ * Takes what the trigger tells about a stop: a sign-in (a change of it, or
+ * the user asking for a sync while signed in after all, which the service
+ * runs as one) ends a stop for being signed out; a plan read as paid ends
+ * one for the plan; a new version ends one for an outdated version. Nothing
+ * here starts a stop, a plan read as free included (see `ConfigSyncGate.plan`).
  */
 function settleStop(
   state: ConfigSyncState,
@@ -173,7 +174,9 @@ export function recordFailure(
   state.lastError = { code: failure.kind, at: now }
   switch (failure.kind) {
     case "signed_out":
-      // Waits for the sign-in to change. What was known of the session is stale.
+      // Waits for the sign-in to change, or for the user to ask for a sync
+      // and be found signed in after all. What was known of the session is
+      // stale.
       state.stop = { reason: "signed_out", at: now }
       state.session = null
       state.nextRetryAt = null

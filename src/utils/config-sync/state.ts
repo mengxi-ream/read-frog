@@ -38,7 +38,10 @@ export interface PendingRecord {
 }
 
 export type ConfigSyncStopReason =
-  /** The server answered 401: wait for the sign-in to change. */
+  /**
+   * The server answered 401: wait for the sign-in to change, or for the user
+   * to ask for a sync and be found signed in after all.
+   */
   | "signed_out"
   /** The plan does not include sync: wait for a recheck. */
   | "subscription"

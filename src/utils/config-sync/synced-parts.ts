@@ -2,6 +2,7 @@ import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import { dequal } from "dequal"
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
+import { getRecordKind } from "./format"
 
 // The parts of a config cloud sync keeps in step: the AI actions, the built-in
 // actions' settings, and the providers but for their API keys and headers.
@@ -50,7 +51,10 @@ function withoutAccount(connection: unknown): unknown {
  * What `config` holds of the parts cloud sync keeps in step, record by record
  * and keyed by id as sync reads them (`readLocalRecords`): the order of a list
  * is no part of them, nor what stays on the device (API keys and headers, an
- * action's sample data, the account of a Notebase connection).
+ * action's sample data, the account of a Notebase connection), nor a field
+ * sync sends only once it sees the user change it (`notedOnly`, a default
+ * provider's description): what this dates is a change nothing noted, and
+ * such a field never has one.
  */
 function syncedParts(config: Config) {
   const actions = config.selectionToolbar.customActions.map(
@@ -61,8 +65,12 @@ function syncedParts(config: Config) {
     ([id, { notebaseConnection, ...state }]) =>
       [id, { ...state, notebaseConnection: withoutAccount(notebaseConnection) }] as const,
   )
+  const providerKind = getRecordKind("provider")
   const providers = config.providersConfig.map((provider) => {
     const { apiKey: _apiKey, headers: _headers, ...synced } = provider as Record<string, unknown>
+    for (const field of Object.keys(synced)) {
+      if (providerKind?.notedOnly?.(provider.id, field)) delete synced[field]
+    }
     return [provider.id, synced] as const
   })
   // As JSON, as sync sends it: a field left undefined is no value.

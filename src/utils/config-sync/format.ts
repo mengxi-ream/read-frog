@@ -110,7 +110,8 @@ export interface RecordKind {
    * default an older build wrote and none has brought up to date since (a
    * default provider's description). A difference nothing noted is no change
    * of the user's; it goes up only once the change tracker sees the user make
-   * it. Left out: none.
+   * it. Until the cloud has a change of it, a landing leaves the device's
+   * value (`fixedRecordFields`). Left out: none.
    */
   notedOnly?: (id: string, field: string) => boolean
   /** Whether the record can leave the config. A built-in action cannot: it goes back to its defaults. */
@@ -568,13 +569,22 @@ export function syncedValues(recordKind: RecordKind, id: string, fields: SyncFie
  * A fixed record's fields as the config holds them, from what the cloud keeps
  * of it: each field it has no value for is this device's default, or what the
  * device has when that is a default too (a description installed in another
- * language, say), or a field that goes up only once seen changed (`notedOnly`).
+ * language, say).
+ *
+ * A field that goes up only once seen changed (`notedOnly`) keeps what the
+ * device has while the cloud has had no change of it (`changedInCloud`): it
+ * is this device's own, as installed or as the user left it. Once the cloud
+ * has had one, no value there is the default, as for any other field: a
+ * reset made elsewhere comes here too. With nothing known of the cloud
+ * (`changedInCloud` left out), as at a switch to another account, it is the
+ * default as well.
  */
 export function fixedRecordFields(
   recordKind: RecordKind,
   id: string,
   values: SyncFields,
   local: SyncFields | undefined,
+  changedInCloud: (field: string) => boolean = () => true,
 ): SyncFields {
   const fields: SyncFields = {}
   const start = local ?? recordKind.defaultFields(id)
@@ -583,7 +593,10 @@ export function fixedRecordFields(
     let value: SyncJson | undefined
     if (Object.hasOwn(values, field)) {
       value = values[field] === null ? undefined : values[field]
-    } else if (recordKind.isDefault(id, field, start[field]) || recordKind.notedOnly?.(id, field)) {
+    } else if (
+      recordKind.isDefault(id, field, start[field]) ||
+      (recordKind.notedOnly?.(id, field) && !changedInCloud(field))
+    ) {
       value = start[field]
     } else {
       value = recordKind.defaultValue(id, field)
