@@ -4618,6 +4618,13 @@
     "dontWalkTags.remove": ["PRE"]
   },
   {
+    "id": "bugzilla-comments",
+    "description": "Bugzilla renders every comment on a bug page, the description included, as <pre class=\"bz_comment_text\">. PRE is hard-blocked by default for authored code, so the comments were never walked while the page around them translated. Matches show_bug.cgi on any host, at the root or under a path such as /bugzilla/, so every Bugzilla instance is covered without a host list; the query string is not part of the match. bugs.gentoo.org is listed as well because its page script rewrites the address of every bug page to the short /<id> form, and rules resolve against the current address. Only the comment <pre> is walked: every other <pre> (attachment and patch views, the user story on bugzilla.mozilla.org, code blocks in markdown comments) stays excluded. bugzilla.mozilla.org and bugs.webkit.org render comments as <div> and already translated",
+    "matches": ["*/show_bug.cgi", "*/*/show_bug.cgi", "bugs.gentoo.org"],
+    "dontWalkTags.remove": ["PRE"],
+    "excludeSelectors": ["pre:not(.bz_comment_text)"]
+  },
+  {
     "id": "readfrog-x-chat",
     "description": "Skip the X Chat message footer (send time + delivery receipt). It renders twice inside the bubble — once as an aria-hidden opacity-0 spacer in the text flow, once in the absolutely positioned overlay — so both copies otherwise land in the message's translation unit. Target the footer root only: excluding its `.absolute.bottom-0.inset-e-0` wrapper too would hide that wrapper from unwrapDeepestOnlyHTMLChild, turning the bubble row into an only-child chain and moving the translation wrapper down into the pre-wrap text block",
     "matches": ["chat.x.com"],
