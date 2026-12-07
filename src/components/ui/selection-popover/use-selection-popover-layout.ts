@@ -21,16 +21,28 @@ interface LayoutMemory {
   manualSize: Size | null
 }
 
+/**
+ * Where a window on screen is, and the layout it keeps to as the viewport and
+ * its content change: what a pinned window hands the next one to open there.
+ * `rect` is in the units Rnd lays the window out in, not on-screen pixels.
+ */
+export interface SelectionPopoverPlace {
+  rect: Position & Size
+  layout: LayoutMemory
+}
+
 interface UseSelectionPopoverLayoutOptions {
   anchor: (Position & { above?: boolean }) | null
   isVisible: boolean
+  /** A pinned window's place, which the window opens in instead of at `anchor`. */
+  startPlace?: SelectionPopoverPlace | null
 }
 
 interface UseSelectionPopoverLayoutResult {
   rndRef: React.RefObject<Rnd | null>
   isDragging: boolean
   position: Position
-  defaultLayout: Position & { width: number; height: "auto" }
+  defaultLayout: Position & { width: number; height: number | "auto" }
   minWidth: number
   minHeight: number
   handleDragStart: () => void
@@ -39,6 +51,8 @@ interface UseSelectionPopoverLayoutResult {
   handleResizeStop: (element: HTMLElement, position: Position) => void
   handleWheel: (event: React.WheelEvent<HTMLElement>) => void
   handlePointerDown: (event: React.PointerEvent<HTMLElement>) => void
+  /** The window's place now, or null while it is not on screen. */
+  readPlace: () => SelectionPopoverPlace | null
 }
 
 const DEFAULT_WIDTH = 500
@@ -200,6 +214,7 @@ function getPopoverRect(rndRef: React.RefObject<Rnd | null>) {
 export function useSelectionPopoverLayout({
   anchor,
   isVisible,
+  startPlace = null,
 }: UseSelectionPopoverLayoutOptions): UseSelectionPopoverLayoutResult {
   const rndRef = useRef<Rnd | null>(null)
   const resizeFrameRef = useRef<number | null>(null)
@@ -213,6 +228,8 @@ export function useSelectionPopoverLayout({
   })
   const suppressResizeObserverRef = useRef(false)
   const isDraggingRef = useRef(false)
+  /** The position the window was last laid out at, as given to Rnd. */
+  const shownPositionRef = useRef<Position | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [isDragging, setDragging] = useReducer((_state: boolean, next: boolean) => next, false)
 
@@ -274,6 +291,28 @@ export function useSelectionPopoverLayout({
 
     preferredLayoutRef.current.x = popoverRect.rect.left
     preferredLayoutRef.current.vertical = createTopVerticalLayoutMemory(popoverRect.rect.top)
+  }, [])
+
+  // Read in the units Rnd lays the window out in: the position given to it and
+  // the element's offset size, as a resize is measured. On-screen sizes are
+  // larger on a page that scales <html> or <body>, and handed on as layout
+  // sizes they would grow the window by that scale at every handoff.
+  const readPlace = useCallback((): SelectionPopoverPlace | null => {
+    const element = rndRef.current?.getSelfElement()
+    const shownPosition = shownPositionRef.current
+    if (!element || !shownPosition) {
+      return null
+    }
+
+    const { x, vertical, manualSize } = preferredLayoutRef.current
+    return {
+      rect: { ...shownPosition, width: element.offsetWidth, height: element.offsetHeight },
+      layout: {
+        x: x ?? shownPosition.x,
+        vertical: vertical ?? createTopVerticalLayoutMemory(shownPosition.y),
+        manualSize,
+      },
+    }
   }, [])
 
   const clampCurrentPositionToViewport = useCallback(() => {
@@ -549,6 +588,17 @@ export function useSelectionPopoverLayout({
     resetLayoutState()
   }, [cancelScheduledViewportLayout, disconnectResizeObserver, isVisible, resetLayoutState])
 
+  // Opened in a pinned window's place, the window keeps to that window's layout
+  // too: its offsets, which edge it holds, and the size the reader gave it.
+  // Taken once as it shows, so its own moves count from then on.
+  useLayoutEffect(() => {
+    if (!isVisible || !startPlace) {
+      return
+    }
+
+    preferredLayoutRef.current = { ...startPlace.layout }
+  }, [isVisible, startPlace])
+
   useLayoutEffect(() => {
     if (!isVisible) {
       return
@@ -556,6 +606,9 @@ export function useSelectionPopoverLayout({
 
     ensureResizeObserver()
     scheduleViewportLayout()
+    if (startPlace) {
+      return
+    }
     if (anchor?.above) {
       preferredLayoutRef.current.vertical = {
         mode: "bottom",
@@ -570,6 +623,7 @@ export function useSelectionPopoverLayout({
     ensureResizeObserver,
     isVisible,
     scheduleViewportLayout,
+    startPlace,
     syncPreferredPositionFromElement,
   ])
 
@@ -595,15 +649,30 @@ export function useSelectionPopoverLayout({
     }
   }, [cancelScheduledViewportLayout, disconnectResizeObserver])
 
+  const initialPosition = startPlace
+    ? { x: startPlace.rect.x, y: startPlace.rect.y }
+    : getInitialPosition(anchor)
+  const shownPosition = position ?? initialPosition
+
+  useLayoutEffect(() => {
+    shownPositionRef.current = shownPosition
+  })
+
   return {
     rndRef,
     isDragging,
-    position: position ?? getInitialPosition(anchor),
-    defaultLayout: {
-      ...getInitialPosition(anchor),
-      width: getInitialWidth(getViewportMaxWidth()),
-      height: "auto",
-    },
+    position: shownPosition,
+    defaultLayout: startPlace
+      ? {
+          ...initialPosition,
+          width: startPlace.rect.width,
+          height: startPlace.layout.manualSize ? startPlace.rect.height : "auto",
+        }
+      : {
+          ...initialPosition,
+          width: getInitialWidth(getViewportMaxWidth()),
+          height: "auto",
+        },
     minWidth: getEffectiveMinWidth(getViewportMaxWidth()),
     minHeight: getEffectiveMinHeight(getViewportMaxHeight()),
     handleDragStart,
@@ -612,5 +681,6 @@ export function useSelectionPopoverLayout({
     handleResizeStop,
     handleWheel,
     handlePointerDown,
+    readPlace,
   }
 }

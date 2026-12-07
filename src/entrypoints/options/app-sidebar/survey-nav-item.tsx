@@ -1,10 +1,12 @@
-import { Icon } from "@iconify/react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { clipboardList } from "@/components/icons/animated/defs"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/base-ui/sidebar"
 import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { authClient } from "@/utils/auth/auth-client"
 import { getBlogLocaleFromUILanguage } from "@/utils/blog"
 import {
   buildSurveyPromptUrl,
@@ -25,10 +27,15 @@ export function SurveyNavItem() {
   const queryClient = useQueryClient()
   const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
   const locale = getBlogLocaleFromUILanguage(uiLanguage)
+  // The survey can depend on who is signed in, so signing in, out or as someone
+  // else asks again. Wait for the session, or a member would be asked as a guest first.
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const userId = session?.user?.id ?? null
 
   const { data: prompt } = useQuery({
-    queryKey: ["survey-prompt", locale],
-    queryFn: () => getSurveyPrompt(locale),
+    queryKey: ["survey-prompt", locale, userId],
+    queryFn: () => getSurveyPrompt(locale, userId),
+    enabled: !isSessionPending,
     meta: { suppressToast: true },
   })
   const { data: clickedKeys } = useQuery({
@@ -67,7 +74,7 @@ export function SurveyNavItem() {
         tooltip={prompt.label}
         className="relative"
       >
-        <Icon icon="tabler:clipboard-list" />
+        <AnimatedIcon icon={clipboardList} />
         <span className="truncate">{prompt.label}</span>
         {showBadge && (
           <>

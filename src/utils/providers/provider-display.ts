@@ -22,10 +22,39 @@ export interface SystemProviderSelectorItem {
   available?: boolean
   disabled?: boolean
   /**
-   * The cheapest plan this account would need to run the option, shown as a
-   * badge. Absent when it can run it already, or a plan would not help.
+   * The cheapest plan this account would need to run the option, shown as an
+   * upgrade badge. Absent when it can run it already, or a plan would not help.
    */
   upgradeTo?: HostedAiUpgradePlan
+}
+
+/**
+ * The plan badge on an option's menu row, or null for none. `upgrade` makes it
+ * the interactive badge that leads to pricing.
+ */
+export interface ProviderPlanBadge {
+  plan: HostedAiUpgradePlan
+  upgrade: boolean
+}
+
+/**
+ * A plan the account lacks (`upgradeTo`) is an upgrade badge. An advanced
+ * model keeps its Ultra badge for an account that has Ultra too, as a plain
+ * mark: it uses far more quota than a standard model, and that badge is what
+ * sets it apart in the menu. Pro has no such mark, so an account with Pro sees
+ * no badge on what Pro unlocks.
+ */
+export function getProviderPlanBadge(provider: ProviderSelectorOption): ProviderPlanBadge | null {
+  if (!isSystemProviderSelectorItem(provider)) {
+    return null
+  }
+  if (provider.upgradeTo) {
+    return { plan: provider.upgradeTo, upgrade: true }
+  }
+  if (provider.tier === "advance") {
+    return { plan: "ultra", upgrade: false }
+  }
+  return null
 }
 
 export type ProviderSelectorOption = ProviderConfig | SystemProviderSelectorItem

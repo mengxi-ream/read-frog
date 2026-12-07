@@ -212,6 +212,7 @@ options:
         removed: "$1 is no longer offered"
       unavailableDescription: "Features set to it show an error while it can't run. To keep going, switch them to $1."
       unavailableDescriptionNoAlternatives: "Features set to it show an error while it can't run. To keep going, switch them to another provider."
+      advanceQuotaWarning: "Uses far more quota than standard models."
     builtInAiUsage:
       title: Built-in AI quota
       remaining: "$1% left"
@@ -318,7 +319,7 @@ options:
         customResponses: Custom Responses
       attribution:
         builtInAi: Read Frog's hosted standard model. Free to use once you log in, on a weekly quota.
-        builtInAiAdvance: Read Frog's hosted advanced model, exclusive to Ultra members. Uses quota faster than standard models.
+        builtInAiAdvance: Read Frog's hosted advanced model, exclusive to Ultra members.
       description:
         openai: OpenAI's official API for GPT models
         azure: Azure-hosted OpenAI models through your deployments

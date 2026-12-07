@@ -6,6 +6,7 @@ import type { SaveToNotebaseOutcome } from "./use-save-to-notebase"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { createContext, use, useEffect, useMemo, useRef } from "react"
+import { Icon } from "@/components/icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
 import { SelectionPopover } from "@/components/ui/selection-popover"
@@ -202,7 +203,7 @@ function Header() {
     <SelectionPopover.Header className="border-b">
       <SelectionToolbarTitleContent
         title={action?.name ?? "Custom Action"}
-        icon={action?.icon ?? "tabler:sparkles"}
+        icon={<Icon icon={action?.icon ?? "tabler:sparkles"} />}
       />
       <div className="flex items-center gap-1">
         <SelectionPopover.Pin />

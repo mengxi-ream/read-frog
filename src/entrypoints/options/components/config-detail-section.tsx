@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Icon } from "@iconify/react"
+import { IconChevronLeft } from "@tabler/icons-react"
 import { Link } from "react-router"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { cn } from "@/utils/styles/utils"
@@ -45,7 +45,7 @@ export function ConfigDetailSection({
               onClick={goBack}
               className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "-ml-2")}
             >
-              <Icon icon="tabler:chevron-left" />
+              <IconChevronLeft />
             </Link>
             {title}
           </span>

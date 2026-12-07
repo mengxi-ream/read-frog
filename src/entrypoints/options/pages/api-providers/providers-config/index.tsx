@@ -6,7 +6,7 @@ import type {
   BuiltInAiUnavailability,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
-import { Icon } from "@iconify/react"
+import { IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router"
@@ -59,7 +59,11 @@ import { EntityListItem } from "../../../components/entity-list-item"
 import { EntityListRail } from "../../../components/entity-list-rail"
 import AddProviderDialog from "./add-provider-dialog"
 import { highlightedProviderFieldAtom, selectedProviderIdAtom } from "./atoms"
-import { BuiltInModelReasoningField, BuiltInModelUnavailableAlert } from "./built-in-model-fields"
+import {
+  BuiltInModelQuotaWarning,
+  BuiltInModelReasoningField,
+  BuiltInModelUnavailableAlert,
+} from "./built-in-model-fields"
 import { ProviderConfigForm } from "./provider-config-form"
 import { BuiltInProviderEditor, ProviderEditor } from "./provider-editor"
 import { addProvider } from "./utils"
@@ -252,7 +256,7 @@ function ProviderCardList() {
           }
         >
           <div className="flex w-full items-center justify-center gap-2">
-            <Icon icon="tabler:plus" className="size-4" />
+            <IconPlus className="size-4" />
             <span className="text-sm">{i18n.t("options.apiProviders.addProvider")}</span>
           </div>
         </DialogTrigger>
@@ -495,12 +499,14 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
           ? null
           : "temporary"
 
-  // Both cards list every hosted-capable feature. Same policy as the provider
-  // dropdowns, and now literally the same predicate: the plan badge is the
-  // plan this account lacks (`upgradeTo`); rows lock only behind that plan,
-  // never on what signing in or waiting fixes (a guest, exhausted quota, open
-  // circuit, unconfigured model) — those surface at run time. Fail
-  // open while status is unknown so one failed fetch never locks the UI.
+  // Both cards list every hosted-capable feature. Rows lock with the same
+  // predicate as the provider dropdowns (`isPlanWalledTier`): only behind a
+  // plan this account lacks, never on what signing in or waiting fixes (a
+  // guest, exhausted quota, open circuit, unconfigured model) — those surface
+  // at run time. A row's badge is that missing plan (`upgradeTo`) and nothing
+  // more: unlike the dropdowns, an Ultra account sees no Ultra mark here,
+  // because the advanced model's card says so itself with its quota warning.
+  // Fail open while status is unknown so one failed fetch never locks the UI.
   const getAssignmentStatus = (feature: HostedAiFeature) => {
     const tierStatus =
       modelTier === undefined ? undefined : getHostedAiTierStatus(status, feature, modelTier)
@@ -516,13 +522,16 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
         <EntityEditor.Body className="gap-6">
           <div className="flex flex-col gap-4">
             <ProviderEditor.Identity />
-            <ProviderEditor.Attribution>
-              {i18n.t(
-                isAdvance
-                  ? "options.apiProviders.providers.attribution.builtInAiAdvance"
-                  : "options.apiProviders.providers.attribution.builtInAi",
-              )}
-            </ProviderEditor.Attribution>
+            <div className="flex flex-col gap-1">
+              <ProviderEditor.Attribution>
+                {i18n.t(
+                  isAdvance
+                    ? "options.apiProviders.providers.attribution.builtInAiAdvance"
+                    : "options.apiProviders.providers.attribution.builtInAi",
+                )}
+              </ProviderEditor.Attribution>
+              {isAdvance && <BuiltInModelQuotaWarning />}
+            </div>
             {unavailability && modelId !== null && (
               <BuiltInModelUnavailableAlert
                 name={getBuiltInAiProviderName(providerId, models)}

@@ -6,7 +6,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import * as React from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const getSurveyPromptMock = vi.fn<(locale: string) => Promise<SurveyPrompt | null>>()
+const getSurveyPromptMock =
+  vi.fn<(locale: string, userId: string | null) => Promise<SurveyPrompt | null>>()
 const getClickedKeysMock = vi.fn<() => Promise<string[]>>()
 const markClickedMock = vi.fn<(key: string) => Promise<string[]>>()
 
@@ -23,15 +24,22 @@ vi.mock("@/utils/blog", () => ({
   getBlogLocaleFromUILanguage: (uiLanguage: string) => (uiLanguage === "zh-CN" ? "zh" : "en"),
 }))
 
-vi.mock("@/utils/survey-prompt", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/utils/survey-prompt")>()),
-  getSurveyPrompt: (locale: string) => getSurveyPromptMock(locale),
-  getClickedSurveyPromptKeys: () => getClickedKeysMock(),
-  markSurveyPromptClicked: (key: string) => markClickedMock(key),
+const session = vi.hoisted(() => ({
+  value: { data: { user: { id: "user-1" } }, isPending: false } as {
+    data: { user: { id: string } } | null
+    isPending: boolean
+  },
 }))
 
-vi.mock("@iconify/react", () => ({
-  Icon: ({ icon }: { icon: string }) => <span aria-hidden="true" data-icon={icon} />,
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: { useSession: () => session.value },
+}))
+
+vi.mock("@/utils/survey-prompt", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/survey-prompt")>()),
+  getSurveyPrompt: (locale: string, userId: string | null) => getSurveyPromptMock(locale, userId),
+  getClickedSurveyPromptKeys: () => getClickedKeysMock(),
+  markSurveyPromptClicked: (key: string) => markClickedMock(key),
 }))
 
 vi.mock("@/components/ui/base-ui/sidebar", () => ({
@@ -59,18 +67,20 @@ const PROMPT: SurveyPrompt = {
 
 function renderItem() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const result = render(
+  const tree = () => (
     <QueryClientProvider client={queryClient}>
       <ul>
         <li>Help & Community</li>
         <SurveyNavItem />
       </ul>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { ...result, queryClient }
+  const result = render(tree())
+  return { ...result, queryClient, rerender: () => result.rerender(tree()) }
 }
 
 beforeEach(() => {
+  session.value = { data: { user: { id: "user-1" } }, isPending: false }
   getSurveyPromptMock.mockResolvedValue(PROMPT)
   getClickedKeysMock.mockResolvedValue([])
   markClickedMock.mockResolvedValue([PROMPT.key])
@@ -86,7 +96,7 @@ describe("SurveyNavItem", () => {
     renderItem()
 
     const link = await screen.findByRole("link", { name: /问卷/ })
-    expect(getSurveyPromptMock).toHaveBeenCalledWith("zh")
+    expect(getSurveyPromptMock).toHaveBeenCalledWith("zh", "user-1")
     expect(link).toHaveAttribute(
       "href",
       "https://www.readfrog.app/zh/survey/2026-11?from=extension_sidebar",
@@ -104,12 +114,37 @@ describe("SurveyNavItem", () => {
     // While loading the item renders nothing either, so wait for the answer, and
     // for the render it causes: the query tells the component on a later tick.
     await waitFor(() =>
-      expect(queryClient.getQueryState(["survey-prompt", "zh"])?.status).toBe("success"),
+      expect(queryClient.getQueryState(["survey-prompt", "zh", "user-1"])?.status).toBe("success"),
     )
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     // A render error would take the whole list down, the row before it included.
     expect(container.querySelectorAll("li")).toHaveLength(1)
     expect(screen.getByText("Help & Community")).toBeInTheDocument()
+  })
+
+  it("waits for the session, then asks for that account", async () => {
+    session.value = { data: null, isPending: true }
+    const { rerender } = renderItem()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(getSurveyPromptMock).not.toHaveBeenCalled()
+
+    session.value = { data: null, isPending: false }
+    rerender()
+
+    await screen.findByRole("link", { name: /问卷/ })
+    expect(getSurveyPromptMock).toHaveBeenCalledExactlyOnceWith("zh", null)
+  })
+
+  it("asks again when the reader signs in as someone else", async () => {
+    getSurveyPromptMock.mockResolvedValueOnce(null)
+    const { rerender } = renderItem()
+    await waitFor(() => expect(getSurveyPromptMock).toHaveBeenCalledWith("zh", "user-1"))
+
+    session.value = { data: { user: { id: "user-2" } }, isPending: false }
+    rerender()
+
+    await screen.findByRole("link", { name: /问卷/ })
+    expect(getSurveyPromptMock).toHaveBeenLastCalledWith("zh", "user-2")
   })
 
   it("shows no badge or dot for a survey without a badge", async () => {

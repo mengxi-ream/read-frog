@@ -1,5 +1,5 @@
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import { Icon } from "@iconify/react"
+import { IconCheck, IconCopy, IconSparkles } from "@tabler/icons-react"
 import { useStore } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -62,7 +62,7 @@ export function AiConfigHelperButton({
   return (
     <Popover>
       <PopoverTrigger render={<Button type="button" variant="outline-accent" size="xs" />}>
-        <Icon icon="tabler:sparkles" />
+        <IconSparkles />
         {t("trigger")}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3">
@@ -71,7 +71,7 @@ export function AiConfigHelperButton({
           <PopoverDescription>{t("description")}</PopoverDescription>
         </PopoverHeader>
         <Button type="button" size="sm" onClick={() => void handleCopy()}>
-          <Icon icon={copied ? "tabler:check" : "tabler:copy"} />
+          {copied ? <IconCheck /> : <IconCopy />}
           {copied ? i18n.t("action.copied") : t("copy")}
         </Button>
       </PopoverContent>

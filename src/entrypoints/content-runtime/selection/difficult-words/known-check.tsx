@@ -37,7 +37,7 @@ export function KnownCheck({
       className={cn(
         NOTRANSLATE_CLASS,
         SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
-        "group/known pointer-events-auto fixed flex cursor-pointer items-center rounded-full border border-border bg-popover text-popover-foreground shadow-md transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group/known pointer-events-auto fixed flex cursor-pointer items-center rounded-full border border-(--rf-accent-edge) bg-accent text-accent-foreground shadow-md transition-colors outline-none hover:bg-(--rf-accent-hover) focus-visible:ring-3 focus-visible:ring-ring/50 active:bg-(--rf-accent-active)",
       )}
       style={{
         height: SIZE_PX,
@@ -67,7 +67,7 @@ export function KnownCheck({
       </span>
       {/* 18px: the 20px circle less its 1px border, so the ✓ sits where it did with no label. */}
       <span className="flex size-[18px] shrink-0 items-center justify-center">
-        <IconCheck className="size-3" strokeWidth={3} />
+        <IconCheck className="size-3" />
       </span>
     </button>
   )

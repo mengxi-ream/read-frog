@@ -1,4 +1,5 @@
 import type { BatchFormat } from "./batch-format"
+import type { PromptTokenReplacement } from "./prompt-parts"
 import type { TranslatePromptOptions, TranslatePromptResult } from "./translate"
 import type { SubtitlePromptContext } from "@/types/content"
 import { getLocalConfig } from "@/utils/config/storage"
@@ -16,7 +17,8 @@ import {
   VIDEO_SUMMARY,
 } from "../constants/prompt"
 import { NUMBERED_BATCH_FORMAT } from "./batch-format"
-import { resolvePromptReplacementValue } from "./translate"
+import { replacePromptTokens } from "./prompt-parts"
+import { getContextTokenReplacement, hasToken } from "./translate"
 
 /**
  * Subtitle batches number their cues: see NUMBERED_BATCH_TRANSLATE_PROMPT for
@@ -54,37 +56,44 @@ export async function getSubtitlesTranslatePrompt(
 ${SUBTITLE_BATCH_FORMAT.prompt}`
   }
 
-  // Build title and summary replacement values
-  const title = resolvePromptReplacementValue(options?.context?.webTitle, "No title available")
-  const description = resolvePromptReplacementValue(
-    options?.context?.webDescription,
-    "No description available",
-  )
-  const summary = resolvePromptReplacementValue(
-    options?.context?.videoSummary,
+  const context = options?.context
+  const summary = getContextTokenReplacement(
+    VIDEO_SUMMARY,
+    context?.videoSummary,
     "No summary available",
   )
-
-  // Replace tokens in both prompts
-  const replaceTokens = (text: string) =>
-    text
-      .replaceAll(getTokenCellText(SUBTITLE_TARGET_LANGUAGE), targetLang)
-      .replaceAll(getTokenCellText(SUBTITLE_INPUT), input)
-      .replaceAll(getTokenCellText(SUBTITLE_WEB_TITLE), title)
-      .replaceAll(getTokenCellText(SUBTITLE_WEB_DESCRIPTION), description)
-      .replaceAll(getTokenCellText(VIDEO_SUMMARY), summary)
+  const replacements: PromptTokenReplacement[] = [
+    { token: getTokenCellText(SUBTITLE_TARGET_LANGUAGE), value: targetLang },
+    { token: getTokenCellText(SUBTITLE_INPUT), value: input, part: "content" },
+    getContextTokenReplacement(SUBTITLE_WEB_TITLE, context?.webTitle, "No title available"),
+    getContextTokenReplacement(
+      SUBTITLE_WEB_DESCRIPTION,
+      context?.webDescription,
+      "No description available",
+    ),
+    summary,
+  ]
 
   // Same contract as the page-translation builder: appended AFTER token
   // replacement so a term cannot rewrite the prompt around it, and omitted
   // entirely when nothing matched so the prompt — which subtitles also fold into
   // their cache key (`buildSubtitleHashComponents`) — stays identical
   // for a user whose glossary missed this cue.
-  const resolvedSystemPrompt = replaceTokens(systemPrompt)
+  const system = replacePromptTokens(systemPrompt, replacements)
+  const user = replacePromptTokens(prompt, replacements)
   const glossaryTerms =
     options?.glossaryTerms ??
     (await resolveGlossaryTerms(input, config.glossary.enabled, config.language.targetCode)).terms
   return {
-    systemPrompt: appendGlossaryToSystemPrompt(resolvedSystemPrompt, glossaryTerms),
-    prompt: replaceTokens(prompt),
+    systemPrompt: appendGlossaryToSystemPrompt(system.text, glossaryTerms),
+    prompt: user.text,
+    diagnostics: {
+      contextChars: system.contextChars + user.contextChars,
+      contentChars: system.contentChars + user.contentChars,
+      customPrompt: builtInPrompt === undefined && customPrompt !== undefined,
+      smartContext: summary.part === "context" && hasToken(selectedPrompt, summary.token),
+      glossaryTerms: glossaryTerms.length,
+      selectionContext: false,
+    },
   }
 }

@@ -51,3 +51,23 @@ To check the result, open `scripts/readme-banners/.output/banners-<locale>.html`
 - Each banner is a `<section class="stage" id="…">` in `build.mjs`. `render.mjs` saves every stage, and the stage id becomes the file name.
 - To add a real UI capture, add a scenario to `capture/capture.mjs`. It saves PNG files to `.output/shots/<locale>/`, and `build.mjs` places them.
 - After the extension or website UI changes, run all languages again, so that every README shows the same UI.
+
+## Top banner
+
+The first image in every README is the top banner: the name and one line on the left, and cards for the main features and the sites Read Frog works on. It is plain HTML in `hero/`:
+
+- `hero/en.html` makes `assets/banner.webp`. `README.md` and the Spanish, Japanese, Korean, Russian, Turkish and Vietnamese READMEs use it.
+- `hero/zh.html` makes `assets/banner-zh.webp`. The Simplified and Traditional Chinese READMEs use it.
+
+To check a change, open the HTML file in Chrome. To render both banners:
+
+```sh
+node scripts/readme-banners/hero.mjs
+```
+
+This needs steps 3 to 5 of "Before you run", and the network, because Inter loads from Google Fonts. Each banner is 1280×640 CSS pixels, saved at 2× as WebP at quality 94. A lower quality smooths away the film grain.
+
+The script also writes to `.output/hero/`:
+
+- `banner.png` and `banner-zh.png`: the same images without loss. Compare them with the WebP files after you change the design.
+- `social-preview-en.jpg` and `social-preview-zh.jpg`: the banner at 1280×640 as JPEG, under GitHub's 1 MB limit. GitHub does not read the social preview from the repository. To change it, upload `social-preview-en.jpg` by hand in the repository settings, under General → Social preview.

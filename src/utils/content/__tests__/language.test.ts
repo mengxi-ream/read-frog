@@ -248,3 +248,30 @@ describe("detectLanguageWithSource", () => {
     })
   })
 })
+
+describe("detectLanguageWithLLM", () => {
+  it("counts the text it detects as the call's content", async () => {
+    sendMessageMock.mockReset()
+    sendMessageMock.mockResolvedValue({ text: '{"reason":"English","code":"en"}' })
+    const { detectLanguageWithLLM } = await import("../language")
+    const text = "Frogs croak at night."
+
+    await detectLanguageWithLLM(text, {
+      kind: "system",
+      providerId: "read-frog-ai:gpt-6-luna",
+      model: "gpt-6-luna",
+      modelTier: "normal",
+      modelRevision: "r1",
+      reasoning: null,
+    })
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      "backgroundGenerateText",
+      expect.objectContaining({
+        hostedFeature: "languageDetection",
+        prompt: text,
+        builtInAiDiagnostics: { contextChars: 0, contentChars: text.length, meta: { v: 1 } },
+      }),
+    )
+  })
+})

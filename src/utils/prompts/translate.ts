@@ -1,4 +1,5 @@
 import type { BatchFormat } from "./batch-format"
+import type { PromptPartChars, PromptTokenReplacement } from "./prompt-parts"
 import type { Config } from "@/types/config/config"
 import type { WebPagePromptContext } from "@/types/content"
 import type { MatchedTerm } from "@/utils/glossary/types"
@@ -14,7 +15,10 @@ import {
   hasInlineAtomTokens,
   INLINE_ATOM_TOKEN_SYSTEM_PROMPT,
 } from "@/utils/host/translate/inline-atom-tokens"
-import { appendSelectionContextToSystemPrompt } from "@/utils/prompts/selection-context"
+import {
+  appendSelectionContextToSystemPrompt,
+  getSelectionContextPassage,
+} from "@/utils/prompts/selection-context"
 import { DEFAULT_CONFIG } from "../constants/config"
 import {
   BATCH_SEPARATOR,
@@ -30,6 +34,7 @@ import {
   WEB_TITLE,
 } from "../constants/prompt"
 import { SEPARATED_BATCH_FORMAT } from "./batch-format"
+import { replacePromptTokens } from "./prompt-parts"
 
 /**
  * Page batches keep `%%` lines between paragraphs; subtitles number theirs
@@ -67,13 +72,31 @@ export interface TranslatePromptOptions<TContext = unknown> {
 export interface TranslatePromptResult {
   systemPrompt: string
   prompt: string
+  /** What the prompt carries, for a Built-in AI request's diagnostics. */
+  diagnostics: TranslatePromptDiagnostics
 }
 
-export function resolvePromptReplacementValue(
+export interface TranslatePromptDiagnostics extends PromptPartChars {
+  customPrompt: boolean
+  /** A summary of the page or the video is in the prompt, not just switched on. */
+  smartContext: boolean
+  glossaryTerms: number
+  selectionContext: boolean
+}
+
+/**
+ * A context token's replacement: the page's own value, which is context, or
+ * when it has none the stand-in, which is part of the instructions.
+ */
+export function getContextTokenReplacement(
+  token: string,
   value: string | null | undefined,
   fallback: string,
-): string {
-  return typeof value === "string" && value.trim() !== "" ? value : fallback
+): PromptTokenReplacement {
+  const given = typeof value === "string" && value.trim() !== ""
+  return given
+    ? { token: getTokenCellText(token), value, part: "context" }
+    : { token: getTokenCellText(token), value: fallback }
 }
 
 export function getTranslatePromptFromConfig(
@@ -128,30 +151,28 @@ ${HTML_ATTRIBUTE_MARKER_SYSTEM_PROMPT}`
 ${INLINE_ATOM_TOKEN_SYSTEM_PROMPT}`
   }
 
-  // Build title and summary replacement values
-  const title = resolvePromptReplacementValue(options?.context?.webTitle, "No title available")
-  const description = resolvePromptReplacementValue(
-    options?.context?.webDescription,
-    "No description available",
-  )
-  const contentText = resolvePromptReplacementValue(
-    options?.context?.webContent,
-    "No content available",
-  )
-  const summary = resolvePromptReplacementValue(
-    options?.context?.webSummary,
+  const context = options?.context
+  const summary = getContextTokenReplacement(
+    WEB_SUMMARY,
+    context?.webSummary,
     "No summary available",
   )
-
-  // Replace tokens in both prompts
-  const replaceTokens = (text: string) =>
-    text
-      .replaceAll(getTokenCellText(TARGET_LANGUAGE), targetLang)
-      .replaceAll(getTokenCellText(INPUT), input)
-      .replaceAll(getTokenCellText(WEB_TITLE), title)
-      .replaceAll(getTokenCellText(WEB_DESCRIPTION), description)
-      .replaceAll(getTokenCellText(WEB_CONTENT), contentText)
-      .replaceAll(getTokenCellText(WEB_SUMMARY), summary)
+  const replacements: PromptTokenReplacement[] = [
+    { token: getTokenCellText(TARGET_LANGUAGE), value: targetLang },
+    { token: getTokenCellText(INPUT), value: input, part: "content" },
+    getContextTokenReplacement(WEB_TITLE, context?.webTitle, "No title available"),
+    getContextTokenReplacement(
+      WEB_DESCRIPTION,
+      context?.webDescription,
+      "No description available",
+    ),
+    getContextTokenReplacement(WEB_CONTENT, context?.webContent, "No content available"),
+    summary,
+  ]
+  const system = replacePromptTokens(systemPrompt, replacements)
+  const user = replacePromptTokens(prompt, replacements)
+  const glossaryTerms = options?.glossaryTerms ?? []
+  const passage = getSelectionContextPassage(options?.selectionContext)
 
   // The glossary block is appended AFTER token replacement, and that ordering is
   // load-bearing: a term is arbitrary user text that may contain a `{{input}}`-
@@ -165,11 +186,26 @@ ${INLINE_ATOM_TOKEN_SYSTEM_PROMPT}`
   // byte-identical when there is no passage.
   return {
     systemPrompt: appendSelectionContextToSystemPrompt(
-      appendGlossaryToSystemPrompt(replaceTokens(systemPrompt), options?.glossaryTerms ?? []),
+      appendGlossaryToSystemPrompt(system.text, glossaryTerms),
       options?.selectionContext,
     ),
-    prompt: replaceTokens(prompt),
+    prompt: user.text,
+    diagnostics: {
+      contextChars: system.contextChars + user.contextChars + (passage?.length ?? 0),
+      contentChars: system.contentChars + user.contentChars,
+      customPrompt: builtInPrompt === undefined && customPrompt !== undefined,
+      smartContext: summary.part === "context" && hasToken(selectedPrompt, summary.token),
+      glossaryTerms: glossaryTerms.length,
+      selectionContext: passage !== null,
+    },
   }
+}
+
+export function hasToken(
+  template: { systemPrompt: string; prompt: string },
+  tokenCell: string,
+): boolean {
+  return template.systemPrompt.includes(tokenCell) || template.prompt.includes(tokenCell)
 }
 
 export async function getTranslatePrompt(

@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconPlus } from "@tabler/icons-react"
 import { Fragment } from "react"
 import { useNavigate } from "react-router"
 import { Button } from "@/components/ui/base-ui/button"
@@ -59,7 +59,7 @@ export function GlossaryLibraryItem() {
           disabled={isCreating || glossaries.length >= MAX_GLOSSARIES}
           onClick={() => void handleCreate()}
         >
-          <Icon icon="tabler:plus" />
+          <IconPlus />
           {i18n.t("options.advanced.glossary.library.button")}
         </Button>
 

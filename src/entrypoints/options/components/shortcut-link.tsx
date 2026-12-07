@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconCommand } from "@tabler/icons-react"
 import { Link } from "react-router"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { i18n } from "@/utils/i18n"
@@ -22,7 +22,7 @@ export function ShortcutLink({ sectionId, className }: { sectionId: string; clas
           "-ml-2.5 text-muted-foreground",
         )}
       >
-        <Icon icon="tabler:command" />
+        <IconCommand />
         {i18n.t("options.shortcuts.setShortcut")}
       </Link>
     </span>

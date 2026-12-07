@@ -192,9 +192,11 @@ describe("useHostedAiProviderOptions", () => {
     expect(badges).toEqual(["pro", "ultra"])
   })
 
-  it("leaves an option the account can already run unbadged", () => {
+  it("names no plan to buy for an option the account can already run", () => {
     // An Ultra account: the tier is Ultra-only as a product fact, but this
-    // account lacks nothing, so the server reports no plan to buy.
+    // account lacks nothing, so the server reports no plan to buy. The menu
+    // row still marks the advanced model with a plain Ultra badge; that comes
+    // from its tier (`getProviderPlanBadge`), not from `upgradeTo`.
     hostedAiState.value = {
       isSignedIn: true,
       isPending: false,

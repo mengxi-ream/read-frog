@@ -42,7 +42,9 @@ type PlanBadgeProps = useRender.ComponentProps<"span"> &
      *
      * Omit it for the "this account is on X" case. That one must stay inert: it
      * renders inside the account dropdown's own `<button>`, where a nested
-     * button is invalid HTML and would eat the trigger's clicks.
+     * button is invalid HTML and would eat the trigger's clicks. Omit it too
+     * for a plan the account already has, such as an advanced model's Ultra
+     * mark in an Ultra account's provider menu: there is nothing to upgrade to.
      */
     upgradeTooltip?: string
     /**
@@ -64,8 +66,11 @@ type PlanBadgeProps = useRender.ComponentProps<"span"> &
  * the word.
  *
  * Two jobs, one look: it names the plan an account is *on* (the account menus)
- * and the plan a feature *requires* (hosted-AI provider rows). The second is
- * the interactive one — see `upgradeTooltip`.
+ * and the plan a feature *requires* (hosted-AI provider rows). A required plan
+ * the account lacks is the interactive one — see `upgradeTooltip`. An advanced
+ * model keeps its Ultra badge, inert, for an account that has Ultra, so the
+ * model stays marked as the one that uses far more quota
+ * (`getProviderPlanBadge`).
  */
 export function PlanBadge({
   plan,

@@ -28,7 +28,7 @@ export function FallbackFieldList({ outputSchema, value, status }: FallbackField
           <div key={field.id} data-slot="custom-action-field-row">
             <div className="flex h-6 items-center gap-0.5">
               <div className="inline-flex min-w-0 items-center gap-0.5 text-xs font-medium text-muted-foreground">
-                <TypeIcon className="size-3 shrink-0" strokeWidth={1.8} />
+                <TypeIcon className="size-3 shrink-0" />
                 <span className="truncate">{field.name}</span>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { Icon } from "@iconify/react"
+import { IconArrowBackUp, IconGitMerge } from "@tabler/icons-react"
 import { dequal } from "dequal"
 import { Button } from "@/components/ui/base-ui/button"
 import { useConflictField } from "@/hooks/use-unresolved-field"
@@ -42,13 +42,13 @@ export function ConflictField({ pathKey, indent }: ConflictFieldProps) {
         : i18n.t("options.preference.config.googleDrive.unresolved.remoteChanged")
 
     return {
-      icon: "tabler:git-merge",
+      icon: IconGitMerge,
       iconClass: "text-warning",
       label,
       labelClass: "text-warning font-semibold",
     }
   }
-  const { icon, iconClass, label, labelClass } = getIconAndLabel()
+  const { icon: FieldIcon, iconClass, label, labelClass } = getIconAndLabel()
 
   const options = [
     { type: "local" as const, value: conflict.localValue, onClick: selectLocal },
@@ -61,7 +61,7 @@ export function ConflictField({ pathKey, indent }: ConflictFieldProps) {
       style={{ "--indent": `${indent}px` } as CSSProperties}
     >
       <div className="flex h-8 items-center py-1 ps-(--indent)">
-        <Icon icon={icon} className={cn("mr-2 size-4 shrink-0", iconClass)} />
+        <FieldIcon className={cn("mr-2 size-4 shrink-0", iconClass)} />
         <span className={cn("text-xs", labelClass)}>{label}</span>
         {resolution && (
           <Button
@@ -70,7 +70,7 @@ export function ConflictField({ pathKey, indent }: ConflictFieldProps) {
             className="ml-2 h-6 text-xs text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             onClick={reset}
           >
-            <Icon icon="mdi:undo" className="mr-1 size-3" />
+            <IconArrowBackUp className="mr-1 size-3" />
             {i18n.t("options.preference.config.googleDrive.unresolved.reset")}
           </Button>
         )}

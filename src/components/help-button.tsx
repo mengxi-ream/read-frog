@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconMessage2 } from "@tabler/icons-react"
 import { useCallback, useRef, useState } from "react"
 import { cn } from "@/utils/styles/utils"
 
@@ -96,7 +96,7 @@ export function HelpButton() {
       )}
       style={style}
     >
-      <Icon icon="tabler:message-2" className="size-5" />
+      <IconMessage2 className="size-5" />
     </button>
   )
 }

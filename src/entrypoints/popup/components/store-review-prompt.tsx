@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconStarFilled, IconX } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/base-ui/button"
 import { getFeatureActiveDays } from "@/utils/feature-active-days"
@@ -60,7 +60,7 @@ export function StoreReviewPrompt() {
         aria-label={i18n.t("popup.storeReview.dismiss")}
         onClick={() => void dismiss()}
       >
-        <Icon icon="tabler:x" />
+        <IconX />
       </Button>
       <div className="flex flex-col gap-0.5 pr-6">
         <span className="text-[13px] font-medium">{i18n.t("popup.storeReview.title")}</span>
@@ -74,7 +74,7 @@ export function StoreReviewPrompt() {
         className="self-start"
         onClick={() => void handleRate(reviewUrl)}
       >
-        <Icon icon="tabler:star-filled" />
+        <IconStarFilled />
         {i18n.t("popup.storeReview.action")}
       </Button>
     </div>
