@@ -17,13 +17,13 @@ import {
   VIDEO_SUMMARY,
 } from "../constants/prompt"
 import { NUMBERED_BATCH_FORMAT } from "./batch-format"
-import { joinInstructions, joinPromptSections } from "./instructions"
+import { joinPromptSections } from "./instructions"
 import { replacePromptTokens } from "./prompt-parts"
 import {
   getContextTokenReplacement,
   getPromptTemplateParts,
   hasToken,
-  prependRequestBlocks,
+  placeRequestBlocks,
   renderSystemPromptBlocks,
 } from "./translate"
 
@@ -84,9 +84,9 @@ export async function getSubtitlesTranslatePrompt(
     summary,
   ]
 
-  // Same contract as the page-translation builder: the glossary block goes in
-  // the user message, after token replacement so a term cannot rewrite the
-  // prompt around it, and is left out entirely when nothing matched so the
+  // Same contract as the page-translation builder: the glossary block is placed
+  // by `placeRequestBlocks`, after token replacement so a term cannot rewrite
+  // the prompt around it, and is left out entirely when nothing matched so the
   // prompt — which subtitles also fold into their cache key
   // (`buildSubtitleHashComponents`) — stays identical for a user whose
   // glossary missed this cue.
@@ -96,9 +96,9 @@ export async function getSubtitlesTranslatePrompt(
     options?.glossaryTerms ??
     (await resolveGlossaryTerms(input, config.glossary.enabled, config.language.targetCode)).terms
   return {
-    systemPromptBlocks: system.blocks,
-    systemPrompt: joinInstructions(system.blocks),
-    prompt: prependRequestBlocks(user.text, [renderGlossaryPromptBlock(glossaryTerms)]),
+    ...placeRequestBlocks(template, system.blocks, user.text, [
+      renderGlossaryPromptBlock(glossaryTerms),
+    ]),
     diagnostics: {
       contextChars: system.contextChars + user.contextChars,
       contentChars: system.contentChars + user.contentChars,

@@ -44,11 +44,11 @@ These mandatory rules override any conflicting instructions above:
  * byte-identical prompt to a user with no glossary at all. Otherwise merely
  * having a glossary would orphan every cache entry.
  *
- * The block goes in the user message, joined there by `prependRequestBlocks`
- * (`utils/prompts/translate.ts`), the one place every prompt-driven feature
- * (page, subtitles, selection, input) attaches it: the terms differ from
- * paragraph to paragraph, and in the system prompt they would end what a
- * model's prompt cache can reuse.
+ * The block is placed by `placeRequestBlocks` (`utils/prompts/translate.ts`),
+ * the one place every prompt-driven feature (page, subtitles, selection, input)
+ * attaches it. With a built-in prompt it goes in the user message: the terms
+ * differ from paragraph to paragraph, and in the system prompt they would end
+ * what a model's prompt cache can reuse.
  */
 export function renderGlossaryPromptBlock(terms: readonly MatchedTerm[]): string | null {
   if (terms.length === 0) return null

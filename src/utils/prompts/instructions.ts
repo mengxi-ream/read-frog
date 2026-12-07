@@ -6,9 +6,10 @@
  * (DeepSeek: about a fiftieth) when it matches, character for character, the
  * start of a recent request. Only the start counts: from the first character
  * that differs, nothing after it matches. So a prompt puts what never changes
- * first and what changes most last. A translate prompt's first block is the
- * same for every request into one language, its second for every request from
- * one page, and what changes from request to request goes in the user message.
+ * first and what changes most last. A built-in translate prompt's first block
+ * is the same for every request into one language, its second for every request
+ * from one page, and what changes from request to request goes in the user
+ * message.
  *
  * OpenAI and DeepSeek cache on their own, so they get the blocks joined into one
  * text. Claude caches only up to a point the request marks, so on Claude each

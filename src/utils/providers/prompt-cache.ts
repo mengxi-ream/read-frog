@@ -19,13 +19,20 @@ function isAnthropicModel(model: LanguageModel): boolean {
 /**
  * A BYOK request's instructions as the AI SDK takes them for `model`.
  *
- * On an Anthropic model each block becomes a system message that ends with a
- * cache breakpoint, so the request reads back what an earlier one with the same
- * start cached (a translate prompt uses two of the four allowed). A block
- * shorter than the model's minimum (512 tokens on Claude Haiku 5.5) is not
- * cached and costs nothing extra. Every other model caches by itself and gets
- * the blocks joined into the one system text it always got. A plain string is
- * sent as it is, with no breakpoint.
+ * On a model from the AI SDK's Anthropic provider each block becomes a system
+ * message that ends with a cache breakpoint, so the request reads back what an
+ * earlier one with the same start cached (a translate prompt uses at most two of
+ * the four allowed). A start shorter than the model's minimum (512 tokens on
+ * Claude Haiku 5.5) is not cached and costs nothing extra. A longer one that is
+ * not cached yet is written at a quarter over the input price, which a block
+ * that changes with every request, such as a custom prompt's request rules (see
+ * `placeRequestBlocks`), pays without a later read.
+ *
+ * Every other provider gets the blocks joined into the one system text it always
+ * got. OpenAI and DeepSeek cache that by themselves. Claude reached through
+ * another provider, such as Amazon Bedrock, OpenRouter or IF API, caches only at
+ * a mark of that provider's own kind, which is not set here, so those requests
+ * are not cached. A plain string is sent as it is, with no breakpoint.
  */
 export function toModelInstructions(
   instructions: PromptInstructions | undefined,

@@ -77,14 +77,17 @@ export interface TranslatePromptResult {
    * The system prompt in cache order (see `InstructionBlocks`): first the rules,
    * with a batch's rules after them, which are the same for every request into
    * one language; then, for a built-in prompt, the page's title and summary.
-   * A custom prompt is one block: where its tokens sit is the user's to say.
+   * A custom prompt's own system prompt is one block, since where its tokens sit
+   * is the user's to say, and the rules only some requests need follow it as one
+   * more block (see `placeRequestBlocks`).
    */
   systemPromptBlocks: InstructionBlocks
   /** `systemPromptBlocks` joined, as the API joins them: what a cache key covers. */
   systemPrompt: string
   /**
-   * The user message: the rules only some requests need, then the template's
-   * own prompt with the text to translate (see `prependRequestBlocks`).
+   * The user message: the template's own prompt with the text to translate,
+   * after, for a built-in prompt, the rules only some requests need (see
+   * `placeRequestBlocks`).
    */
   prompt: string
   /** What the prompt carries, for a Built-in AI request's diagnostics. */
@@ -125,10 +128,20 @@ export function getContextTokenReplacement(
 export function getPromptTemplateParts(
   builtInPrompt: BuiltInTranslatePrompt | undefined,
   selectedPrompt: { systemPrompt: string; prompt: string },
-): { rules: string; metadata: string; prompt: string } {
+): { rules: string; metadata: string; prompt: string; builtIn: boolean } {
   return builtInPrompt
-    ? { rules: builtInPrompt.rules, metadata: builtInPrompt.metadata, prompt: builtInPrompt.prompt }
-    : { rules: selectedPrompt.systemPrompt, metadata: "", prompt: selectedPrompt.prompt }
+    ? {
+        rules: builtInPrompt.rules,
+        metadata: builtInPrompt.metadata,
+        prompt: builtInPrompt.prompt,
+        builtIn: true,
+      }
+    : {
+        rules: selectedPrompt.systemPrompt,
+        metadata: "",
+        prompt: selectedPrompt.prompt,
+        builtIn: false,
+      }
 }
 
 /**
@@ -147,21 +160,46 @@ export function renderSystemPromptBlocks(
 }
 
 /**
- * The user message: `blocks` that only some requests carry (the protected
- * marker and placeholder rules, the glossary, a selection's passage), then
- * `prompt`. They go here, after the whole system prompt, because the system
- * prompt is what a prompt cache reuses: in it, a block one batch has and the
- * next lacks would end the match for everything after it.
+ * The finished prompt, with the blocks that only some requests carry (the
+ * protected marker and placeholder rules, the glossary, a selection's passage)
+ * in their place.
+ *
+ * For a built-in template they go in the user message, ahead of its
+ * "Translate to …:" line, which marks where the text to translate starts. That
+ * is after the whole system prompt, which is what a prompt cache reuses: in it,
+ * a block one batch has and the next lacks would end the match for everything
+ * after it.
+ *
+ * A custom template promises no such line: its user message is often the bare
+ * text (`{{input}}`), which after the blocks would read as their last line, and
+ * a selection as the end of its passage. So for a custom template they go at the
+ * end of the system prompt, as its last block. That also keeps a custom prompt
+ * with an empty system prompt from sending no instructions, which Built-in AI
+ * refuses.
  *
  * A null block is left out, so a request without it is byte-identical to one
  * built before the block existed. That is load-bearing, because the finished
  * prompt is part of the translation cache key
  * (host/translate/translate-text.ts): a user who owns a glossary that matched
- * nothing must get the same key as a user without one. Every builder joins its
+ * nothing must get the same key as a user without one. Every builder places its
  * blocks here and nowhere else.
  */
-export function prependRequestBlocks(prompt: string, blocks: readonly (string | null)[]): string {
-  return joinPromptSections(...blocks, prompt)
+export function placeRequestBlocks(
+  template: { builtIn: boolean },
+  systemPromptBlocks: InstructionBlocks,
+  prompt: string,
+  blocks: readonly (string | null)[],
+): Pick<TranslatePromptResult, "systemPromptBlocks" | "systemPrompt" | "prompt"> {
+  const requestBlock = joinPromptSections(...blocks)
+  const system =
+    template.builtIn || requestBlock === ""
+      ? systemPromptBlocks
+      : [...systemPromptBlocks, requestBlock]
+  return {
+    systemPromptBlocks: system,
+    systemPrompt: joinInstructions(system),
+    prompt: template.builtIn ? joinPromptSections(requestBlock, prompt) : prompt,
+  }
 }
 
 export function getTranslatePromptFromConfig(
@@ -236,9 +274,7 @@ export function getTranslatePromptFromConfig(
   // placeholder rules ({{n}} stands for a formula cloned back after
   // translation) only when it carries a placeholder.
   return {
-    systemPromptBlocks: system.blocks,
-    systemPrompt: joinInstructions(system.blocks),
-    prompt: prependRequestBlocks(user.text, [
+    ...placeRequestBlocks(template, system.blocks, user.text, [
       parseHtmlAttributeMarkers(input).length > 0 ? HTML_ATTRIBUTE_MARKER_RULES : null,
       hasInlineAtomTokens(input) ? INLINE_ATOM_TOKEN_RULES : null,
       renderGlossaryPromptBlock(glossaryTerms),

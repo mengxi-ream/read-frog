@@ -16,7 +16,7 @@ import {
 } from "@/utils/constants/prompt"
 import { HTML_ATTRIBUTE_MARKER } from "@/utils/host/translate/html-attribute-markers"
 import { getSubtitlesTranslatePrompt } from "../subtitles"
-import { getTranslatePromptFromConfig, prependRequestBlocks } from "../translate"
+import { getTranslatePromptFromConfig, placeRequestBlocks } from "../translate"
 
 vi.mock("@/utils/config/storage", () => ({
   getLocalConfig: vi.fn<(...args: any[]) => any>(),
@@ -205,7 +205,7 @@ describe("translate prompt tokens", () => {
     expect(result.systemPrompt).not.toContain("## Protected HTML Marker Rules")
   })
 
-  it("puts mandatory marker rules ahead of a custom prompt's own user message", () => {
+  it("puts mandatory marker rules last in a custom prompt's system prompt", () => {
     const config: Pick<Config["pageTranslation"], "customPromptsConfig"> = {
       customPromptsConfig: {
         promptId: "custom-prompt",
@@ -223,9 +223,10 @@ describe("translate prompt tokens", () => {
 
     const result = getTranslatePromptFromConfig(config, "Japanese", input)
 
-    expect(result.systemPrompt).toBe("Custom instructions that omit marker handling.")
-    expect(result.prompt).toMatch(/^## Protected HTML Marker Rules/)
-    expect(result.prompt.endsWith(`Translate ${input} to Japanese.`)).toBe(true)
+    expect(result.systemPromptBlocks).toHaveLength(2)
+    expect(result.systemPromptBlocks[0]).toBe("Custom instructions that omit marker handling.")
+    expect(result.systemPromptBlocks[1]).toMatch(/^## Protected HTML Marker Rules/)
+    expect(result.prompt).toBe(`Translate ${input} to Japanese.`)
   })
 
   it("keeps marker rules segment-scoped and after the batch rules", () => {
@@ -749,6 +750,84 @@ describe("prompt cache layout", () => {
     ])
   })
 
+  it("keeps a custom prompt's user message to its own template, with the request's blocks after its system prompt", () => {
+    const input = `<a ${HTML_ATTRIBUTE_MARKER}="0">lily pad</a> {{0}}`
+    const result = getTranslatePromptFromConfig(
+      {
+        customPromptsConfig: {
+          promptId: "mine",
+          patterns: [{ id: "mine", name: "Mine", systemPrompt: "Be formal.", prompt: "{{input}}" }],
+        },
+      },
+      "French",
+      input,
+      {
+        glossaryTerms: [frogTerm],
+        selectionContext: { passage: "The frog sat on a lily pad all afternoon." },
+      },
+    )
+
+    expect(result.prompt).toBe(input)
+    expect(result.systemPromptBlocks).toHaveLength(2)
+    expect(result.systemPromptBlocks[0]).toBe("Be formal.")
+    const order = [
+      "## Protected HTML Marker Rules",
+      "## Protected Placeholder Rules",
+      "## Terminology Rules",
+      "## Passage Rules",
+    ].map((heading) => result.systemPromptBlocks[1]!.indexOf(heading))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(order[0]).toBe(0)
+    expect(result.systemPromptBlocks[1]).toMatch(
+      /Passage:\nThe frog sat on a lily pad all afternoon\.$/,
+    )
+  })
+
+  it("gives a custom prompt with an empty system prompt the request's blocks as its instructions", () => {
+    const config = {
+      customPromptsConfig: {
+        promptId: "blank",
+        patterns: [{ id: "blank", name: "Blank", systemPrompt: "", prompt: "{{input}}" }],
+      },
+    }
+
+    const withPassage = getTranslatePromptFromConfig(config, "French", "lily pad", {
+      selectionContext: { passage: "The frog sat on a lily pad." },
+    })
+    expect(withPassage.systemPromptBlocks).toHaveLength(1)
+    expect(withPassage.systemPrompt).toMatch(/^## Passage Rules/)
+    expect(withPassage.prompt).toBe("lily pad")
+
+    const withGlossary = getTranslatePromptFromConfig(config, "French", "A frog.", {
+      glossaryTerms: [frogTerm],
+    })
+    expect(withGlossary.systemPrompt).toMatch(/^## Terminology Rules/)
+    expect(withGlossary.prompt).toBe("A frog.")
+  })
+
+  it("puts the glossary after a custom subtitle prompt's system prompt", async () => {
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      videoSubtitles: {
+        ...DEFAULT_CONFIG.videoSubtitles,
+        customPromptsConfig: {
+          promptId: "mine",
+          patterns: [{ id: "mine", name: "Mine", systemPrompt: "My prompt", prompt: "{{input}}" }],
+        },
+      },
+    })
+
+    const result = await getSubtitlesTranslatePrompt("French", "[1] A frog", {
+      isBatch: true,
+      glossaryTerms: [frogTerm],
+    })
+
+    expect(result.systemPromptBlocks).toHaveLength(2)
+    expect(result.systemPromptBlocks[0]).toBe(`My prompt\n\n${NUMBERED_BATCH_TRANSLATE_PROMPT}`)
+    expect(result.systemPromptBlocks[1]).toMatch(/^## Terminology Rules/)
+    expect(result.prompt).toBe("[1] A frog")
+  })
+
   it("lays out precision-rewrite like the default prompt", () => {
     const result = getTranslatePromptFromConfig(
       { customPromptsConfig: { promptId: PRECISION_REWRITE_TRANSLATE_PROMPT_ID, patterns: [] } },
@@ -794,12 +873,33 @@ describe("prompt cache layout", () => {
   })
 })
 
-describe("prependRequestBlocks", () => {
-  it("returns the prompt byte-identical when there are no blocks", () => {
-    expect(prependRequestBlocks("Translate: x", [null, null])).toBe("Translate: x")
+describe("placeRequestBlocks", () => {
+  const builtIn = { builtIn: true }
+  const custom = { builtIn: false }
+
+  it("leaves the prompt byte-identical when there are no blocks", () => {
+    for (const template of [builtIn, custom]) {
+      expect(placeRequestBlocks(template, ["Rules"], "Translate: x", [null, null])).toEqual({
+        systemPromptBlocks: ["Rules"],
+        systemPrompt: "Rules",
+        prompt: "Translate: x",
+      })
+    }
   })
 
-  it("puts the blocks first, in order, each after an empty line", () => {
-    expect(prependRequestBlocks("Translate: x", ["A", null, "B"])).toBe("A\n\nB\n\nTranslate: x")
+  it("puts a built-in prompt's blocks first in the user message, in order, each after an empty line", () => {
+    expect(placeRequestBlocks(builtIn, ["Rules"], "Translate: x", ["A", null, "B"])).toEqual({
+      systemPromptBlocks: ["Rules"],
+      systemPrompt: "Rules",
+      prompt: "A\n\nB\n\nTranslate: x",
+    })
+  })
+
+  it("puts a custom prompt's blocks last in the system prompt, as one block, in order", () => {
+    expect(placeRequestBlocks(custom, ["Mine"], "x", ["A", null, "B"])).toEqual({
+      systemPromptBlocks: ["Mine", "A\n\nB"],
+      systemPrompt: "Mine\n\nA\n\nB",
+      prompt: "x",
+    })
   })
 })

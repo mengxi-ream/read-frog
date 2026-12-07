@@ -71,9 +71,9 @@ export function getSelectionContextPassage(
 
 /**
  * The rules block plus the passage, or `null` when there is no passage. It goes
- * in the user message after the glossary block (see `prependRequestBlocks`),
- * after token replacement: a passage is arbitrary page text that may contain a
- * `{{input}}`-shaped substring, and must not get to rewrite the prompt around it.
+ * after the glossary block (see `placeRequestBlocks`), after token replacement:
+ * a passage is arbitrary page text that may contain a `{{input}}`-shaped
+ * substring, and must not get to rewrite the prompt around it.
  */
 export function renderSelectionContextPromptBlock(
   context: SelectionPromptContext | undefined,
