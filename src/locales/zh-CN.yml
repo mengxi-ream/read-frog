@@ -1554,6 +1554,7 @@ options:
       noVoicesFound: 未找到语音
       readFrog:
         title: 使用 Read Frog 语音
+        description: 开启后使用 Read Frog 的语音服务朗读，关闭后使用 Microsoft Edge 的语音服务。
       language:
         title: 语言语音
         description: 先选择一种语言，再挑选朗读它时使用的语音。重置会换回陪读蛙为该语言选定的语音。

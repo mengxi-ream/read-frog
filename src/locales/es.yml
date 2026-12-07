@@ -1549,6 +1549,7 @@ options:
       noVoicesFound: No se encontraron voces
       readFrog:
         title: Usar la voz de Read Frog
+        description: Si está activado, la lectura en voz alta usa el servicio de voz de Read Frog. Si está desactivado, usa el de Microsoft Edge.
       language:
         title: Voz por idioma
         description: Elige un idioma y luego la voz que lo lee en voz alta. Restablecer devuelve la voz que Read Frog elige para ese idioma.

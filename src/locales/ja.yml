@@ -1544,6 +1544,7 @@ options:
       noVoicesFound: ボイスが見つかりません
       readFrog:
         title: Read Frog の音声を使う
+        description: オンのときは Read Frog、オフのときは Microsoft Edge の音声サービスで読み上げます。
       language:
         title: 言語別ボイス
         description: 言語を選び、その言語を読み上げるボイスを指定します。リセットすると Read Frog がその言語に選ぶボイスに戻ります。

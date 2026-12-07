@@ -1691,6 +1691,7 @@ options:
       noVoicesFound: No voices found
       readFrog:
         title: Use Read Frog voice
+        description: Read aloud with Read Frog’s speech service when on, or Microsoft Edge’s when off.
       language:
         title: Language voice
         description: Pick a language, then the voice that reads it aloud. Reset puts back the voice Read Frog picks for that language.

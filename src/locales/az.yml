@@ -1549,6 +1549,7 @@ options:
       noVoicesFound: Səs tapılmadı
       readFrog:
         title: Read Frog səsindən istifadə et
+        description: Aktiv olduqda mətn Read Frog-un, deaktiv olduqda isə Microsoft Edge-in səs xidməti ilə oxunur.
       language:
         title: Dil üçün səs
         description: Əvvəl dili, sonra onu səsləndirəcək səsi seçin. Sıfırlama Read Frog genişlənməsinin həmin dil üçün seçdiyi səsi bərpa edir.
