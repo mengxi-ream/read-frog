@@ -11,10 +11,12 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 //   popup's) or its shortcut, and a provider's assignments, leave them out;
 // - a provider's delete leaves their provider as it is;
 // - the action panel (`custom-action-panel.tsx`) neither runs an action of
-//   them nor offers to change its provider.
-// The save suggestion does not check, and runs one. The background keeps their
-// record keys under their own storage key, so the pages that run or list them
-// read a short list, never the sync state; with sync off the list is empty.
+//   them nor offers to change its provider, and the save suggestion
+//   (`use-note-suggestion.ts`) does not run one: neither saves a Notebase
+//   connection to it.
+// The background keeps their record keys under their own storage key, so the
+// pages that run or list them read a short list, never the sync state; with
+// sync off the list is empty.
 
 export const CONFIG_SYNC_LOCKED_ITEM = `local:${CONFIG_SYNC_LOCKED_STORAGE_KEY}` as const
 
