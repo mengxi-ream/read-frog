@@ -1508,6 +1508,7 @@ options:
       noVoicesFound: Không tìm thấy giọng nói
       readFrog:
         title: Dùng giọng Read Frog
+        description: Khi bật, văn bản được đọc bằng dịch vụ giọng nói của Read Frog. Khi tắt, dùng dịch vụ của Microsoft Edge.
       language:
         title: Giọng nói theo ngôn ngữ
         description: Chọn một ngôn ngữ, rồi chọn giọng đọc ngôn ngữ đó. Đặt lại sẽ trả về giọng mà Read Frog chọn cho ngôn ngữ này.

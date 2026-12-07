@@ -58,17 +58,22 @@ describe("Read Frog voice switch", () => {
       fireEvent.click(readFrogVoiceSwitch())
 
       expect(setTTSConfigMock).toHaveBeenCalledExactlyOnceWith({ useReadFrogVoice: true })
+      expect(screen.getByText("Pro")).toBeInTheDocument()
       expect(screen.queryByText(/upgrade-to-/)).toBeNull()
     })
   }
 
-  it("shows it on for a paid account that turned it on", () => {
+  it("keeps the Pro badge visible when a paid account has the switch on", () => {
     testState.plan = "pro"
     testState.tts = { ...testState.tts!, useReadFrogVoice: true }
 
     render(<VoiceSection />)
 
+    expect(screen.getByText("Pro")).toBeInTheDocument()
     expect(readFrogVoiceSwitch()).toHaveAttribute("aria-checked", "true")
+    expect(readFrogVoiceSwitch()).toHaveAccessibleDescription(
+      "options.tts.voice.readFrog.description",
+    )
   })
 
   for (const plan of ["free", null] as const) {
@@ -86,11 +91,12 @@ describe("Read Frog voice switch", () => {
     })
   }
 
-  it("waits for the plan before offering the switch or the badge", () => {
+  it("shows the Pro badge and keeps the switch locked while the plan loads", () => {
     render(<VoiceSection />)
     fireEvent.click(readFrogVoiceSwitch())
 
     expect(setTTSConfigMock).not.toHaveBeenCalled()
+    expect(screen.getByText("Pro")).toBeInTheDocument()
     expect(screen.queryByText(/upgrade-to-/)).toBeNull()
   })
 })

@@ -1508,6 +1508,7 @@ options:
       noVoicesFound: Голоса не найдены
       readFrog:
         title: Использовать голос Read Frog
+        description: Если настройка включена, текст озвучивает служба Read Frog, а если выключена — служба Microsoft Edge.
       language:
         title: Голос для языка
         description: Выберите язык, а затем голос, которым он будет читаться. Сброс вернёт голос, который Read Frog подбирает для этого языка.
