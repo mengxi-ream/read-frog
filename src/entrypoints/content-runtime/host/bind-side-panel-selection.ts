@@ -5,7 +5,7 @@ import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { sendMessage } from "@/utils/message"
 import { hasSidePanel, SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY } from "@/utils/side-panel"
-import { isInReadFrogUi, readSelectionSnapshot } from "../selection/utils"
+import { isInReadFrogUi, readSelectionSnapshot, toLiveRange } from "../selection/utils"
 
 const followSelectionSchema = z.boolean()
 
@@ -23,44 +23,67 @@ function getEditor(node: Node): HTMLElement | null {
   return editor
 }
 
+/** The editors a live range reaches into beyond its ends, such as one it runs across whole. */
+function getEditorsWithin(range: Range) {
+  const root = range.commonAncestorContainer
+  if (!(root instanceof Element || root instanceof Document || root instanceof DocumentFragment)) {
+    return []
+  }
+  return [...root.querySelectorAll("[contenteditable]")].filter(
+    (element): element is HTMLElement =>
+      getEditor(element) === element && range.intersectsNode(element),
+  )
+}
+
+/** Whether the part of a live range inside an editor holds text. */
+function holdsTextIn(range: Range, editor: HTMLElement) {
+  const editorContents = editor.ownerDocument.createRange()
+  editorContents.selectNodeContents(editor)
+  const part = range.cloneRange()
+  if (part.compareBoundaryPoints(Range.START_TO_START, editorContents) < 0) {
+    part.setStart(editor, 0)
+  }
+  if (part.compareBoundaryPoints(Range.END_TO_END, editorContents) > 0) {
+    part.setEnd(editor, editor.childNodes.length)
+  }
+  return part.toString().trim() !== ""
+}
+
 /**
- * Whether a range holds text in an editor, in the part of it from where it enters an editor
- * to where it leaves it. A triple-click's range runs on to where the next paragraph starts,
- * which can be inside an editor right after it, such as the message box under a chat's last
- * message, and holds none of its text. In Firefox, a drag that runs on into the box ends in
- * the draft itself.
+ * Whether a range holds text in an editor: in one at either of its ends, or in one it runs
+ * across, such as the message box between a chat's last answer and the line under it. A range
+ * that only reaches an editor's start holds none of its text: a triple-click's range runs on
+ * to where the next paragraph starts, which can be inside an editor right after it, such as
+ * the message box under a chat's last message. Across shadow roots, where no live Range
+ * reaches, only the editors at its ends are looked at.
  */
-function holdsEditorText({
-  startContainer,
-  startOffset,
-  endContainer,
-  endOffset,
-}: SelectionRangeSnapshot) {
+function holdsEditorText(range: SelectionRangeSnapshot) {
+  const { startContainer, startOffset, endContainer, endOffset } = range
   const startEditor = getEditor(startContainer)
   const endEditor = getEditor(endContainer)
   try {
-    if (startEditor) {
-      const part = startEditor.ownerDocument.createRange()
-      part.setStart(startContainer, startOffset)
-      if (endEditor === startEditor) {
-        part.setEnd(endContainer, endOffset)
-      } else {
-        part.setEnd(startEditor, startEditor.childNodes.length)
-      }
-      if (part.toString().trim()) return true
+    if (startContainer.getRootNode() === endContainer.getRootNode()) {
+      const live = toLiveRange(range)
+      return [startEditor, endEditor, ...getEditorsWithin(live)].some(
+        (editor) => editor !== null && holdsTextIn(live, editor),
+      )
     }
-    if (endEditor && endEditor !== startEditor) {
-      const part = endEditor.ownerDocument.createRange()
-      part.setStart(endEditor, 0)
-      part.setEnd(endContainer, endOffset)
-      if (part.toString().trim()) return true
+    const holdsText = (from: [Node, number], to: [Node, number]) => {
+      const part = from[0].ownerDocument?.createRange() ?? document.createRange()
+      part.setStart(...from)
+      part.setEnd(...to)
+      return part.toString().trim() !== ""
     }
+    return (
+      (startEditor !== null &&
+        holdsText([startContainer, startOffset], [startEditor, startEditor.childNodes.length])) ||
+      (endEditor !== null && holdsText([endEditor, 0], [endContainer, endOffset]))
+    )
   } catch {
     // No Range can be placed on an end that Firefox counts among a slot's assigned nodes.
     // Whether the part holds the user's writing can't be told then, so it counts as if it did.
     return true
   }
-  return false
 }
 
 /**
@@ -122,9 +145,9 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
  * translates it; with no panel open, nothing answers and the send is dropped. While the
  * switch is off, nothing listens.
  *
- * Not sent: a selection in a form field or an editor, which is the user's own writing or a value
- * such as a password's dots; one in Read Frog's own UI, such as a translation in the selection
- * popover; and one over SIDE_PANEL_SELECTION_MAX_LENGTH.
+ * Not sent: a selection in a form field, or one holding an editor's text, which is the user's
+ * own writing or a value such as a password's dots; one in Read Frog's own UI, such as a
+ * translation in the selection popover; and one over SIDE_PANEL_SELECTION_MAX_LENGTH.
  *
  * It runs where the content runtime's host part runs. In an iframe, that is from when one of
  * these starts it there (see background/iframe-injection.ts) until the frame's page is gone:

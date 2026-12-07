@@ -369,6 +369,45 @@ describe("bindSidePanelSelectionForwarding", () => {
     expect(sendMessageMock).not.toHaveBeenCalled()
   })
 
+  it("leaves out a drag across a whole editor that holds a draft, from text above it to text below", async () => {
+    await followThePage()
+    document.body.innerHTML =
+      '<p id="above">The last answer in a chat</p><div id="composer" contenteditable="true">My private draft reply</div><p id="below">Answers can be wrong</p>'
+    Object.defineProperty(document.getElementById("composer")!, "isContentEditable", {
+      value: true,
+    })
+    const across = document.createRange()
+    across.setStart(document.getElementById("above")!.firstChild!, 4)
+    across.setEnd(document.getElementById("below")!.firstChild!, 7)
+    document.getSelection()?.addRange(across)
+
+    release()
+    await settle()
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  it("sends a drag across an empty editor, which holds no draft", async () => {
+    await followThePage()
+    document.body.innerHTML =
+      '<p id="above">The last answer in a chat</p><div id="composer" contenteditable="true"><div><br></div></div><p id="below">Answers can be wrong</p>'
+    const composer = document.getElementById("composer")!
+    for (const element of [composer, composer.firstElementChild!]) {
+      Object.defineProperty(element, "isContentEditable", { value: true })
+    }
+    const across = document.createRange()
+    across.setStart(document.getElementById("above")!.firstChild!, 4)
+    across.setEnd(document.getElementById("below")!.firstChild!, 7)
+    document.getSelection()?.addRange(across)
+
+    release()
+    await settle()
+
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: across.toString(),
+    })
+  })
+
   it("sends text from a read-only view of an editor, which is prose to read", async () => {
     await followThePage()
     document.body.innerHTML = '<div id="guide" contenteditable="false">A guide to read</div>'

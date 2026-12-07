@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Provider } from "jotai"
 import { useEffect } from "react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -41,6 +41,10 @@ describe("SidePanelApp", () => {
     translateToolMounts.count = 0
   })
 
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it("keeps Translate mounted while another tool shows, so its cards don't translate again", () => {
     render(
       <Provider>
@@ -55,6 +59,34 @@ describe("SidePanelApp", () => {
     expect(translateTool).toHaveAttribute("data-shown", "false")
 
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.translate" }))
+    expect(screen.getByTestId("translate-tool")).toBe(translateTool)
+    expect(translateTool).toHaveAttribute("data-shown", "true")
+    expect(translateToolMounts.count).toBe(1)
+  })
+
+  it("doesn't follow the page while the panel is too narrow for its tools, and keeps Translate mounted", () => {
+    // jsdom has no matchMedia: the panel's width, as the browser reports it.
+    let narrow = true
+    const onChanges = new Set<() => void>()
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 320px)" && narrow,
+      addEventListener: (_type: string, onChange: () => void) => onChanges.add(onChange),
+      removeEventListener: (_type: string, onChange: () => void) => onChanges.delete(onChange),
+    }))
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+    const translateTool = screen.getByTestId("translate-tool")
+    expect(screen.getByText("sidePanel.tooNarrow.title")).toBeInTheDocument()
+    expect(translateTool).toHaveAttribute("data-shown", "false")
+
+    narrow = false
+    act(() => {
+      for (const onChange of onChanges) onChange()
+    })
+    expect(screen.queryByText("sidePanel.tooNarrow.title")).toBeNull()
     expect(screen.getByTestId("translate-tool")).toBe(translateTool)
     expect(translateTool).toHaveAttribute("data-shown", "true")
     expect(translateToolMounts.count).toBe(1)
