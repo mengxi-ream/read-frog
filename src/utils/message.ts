@@ -47,6 +47,11 @@ interface ProtocolMap {
   // navigation
   openPage: (data: { url: string; active?: boolean }) => void
   openOptionsPage: (data?: { route?: `/${string}` }) => void
+  /**
+   * A page's new text selection, for the side panel's Translate tool while it follows the
+   * page. Only an open panel answers; with none open the send fails and is dropped.
+   */
+  sidePanelSelectionChanged: (data: { text: string }) => void
   toggleSidePanel: (data?: { source?: "content-script" | "extension-user-action" }) => Promise<
     | { ok: true; action: "opened" | "closed" }
     | {

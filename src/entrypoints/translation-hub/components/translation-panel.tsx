@@ -8,10 +8,11 @@ import {
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
 import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
 import { selectedProviderIdsAtom, translationCardExpandedStateAtom } from "../atoms"
 import { TranslationCard } from "./translation-card"
 
-export function TranslationPanel() {
+export function TranslationPanel({ className }: { className?: string } = {}) {
   const selectedProviderIds = useAtomValue(selectedProviderIdsAtom)
   const expandedById = useAtomValue(translationCardExpandedStateAtom)
   const setExpandedById = useSetAtom(translationCardExpandedStateAtom)
@@ -31,7 +32,7 @@ export function TranslationPanel() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", className)}>
       {selectedProviderIds.map((id) => (
         <TranslationCard
           key={id}

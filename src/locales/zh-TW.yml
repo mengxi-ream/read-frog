@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: 在 Firefox 中，請從瀏覽器側邊欄開啟陪讀蛙。
   firefoxUserActionHelpText: 檢視 Firefox 側邊欄說明
   firefoxUserActionHelpUrl: https://support.mozilla.org/zh-TW/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "工具"
+    chat: "對話"
+    translate: "翻譯"
+    review: "複習"
+  close: "關閉"
+  settings: "設定"
+  openFullPage: "在完整頁面中開啟"
+  followSelection: "翻譯我在網頁上選取的文字"
+  comingSoon: "即將推出"
+  chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生詞。"
+  reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
+  tooNarrow:
+    title: "側邊欄太窄了"
+    description: "拖曳它的邊緣，把它拉寬一些。"
 popup:
   theme: 主題
   autoLang: 自動偵測

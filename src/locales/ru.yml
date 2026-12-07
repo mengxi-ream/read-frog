@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: В Firefox откройте Read Frog из боковой панели браузера.
   firefoxUserActionHelpText: Как открыть боковую панель Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/ru/kb/ispolzovanije-bokovoi-paneli-dostup-instrumenty-i-vertikalnyje-vkladki
+  tools:
+    label: "Инструменты"
+    chat: "Чат"
+    translate: "Перевод"
+    review: "Повтор"
+  close: "Закрыть"
+  settings: "Настройки"
+  openFullPage: "Открыть на отдельной странице"
+  followSelection: "Переводить выделенный на странице текст"
+  comingSoon: "Скоро"
+  chatDescription: "Спрашивайте ИИ о странице, которую читаете, и сохраняйте слова по ходу чтения."
+  reviewDescription: "Смотрите, какие слова пора повторить и сколько вы уже выучили."
+  tooNarrow:
+    title: "Панель слишком узкая"
+    description: "Потяните за её край, чтобы расширить."
 popup:
   theme: Тема
   autoLang: Авто

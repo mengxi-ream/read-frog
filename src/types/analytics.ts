@@ -32,6 +32,8 @@ export const ANALYTICS_SURFACE = {
   SELECTION_TOOLBAR: "selection_toolbar",
   INPUT_TRANSLATION: "input_translation",
   TRANSLATION_HUB: "translation_hub",
+  /** The Translate tool in the browser's side panel (Chrome, Edge) or sidebar (Firefox). */
+  SIDE_PANEL: "side_panel",
   VIDEO_SUBTITLES: "video_subtitles",
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",
   PAGE_TRANSLATION: "page_translation",
@@ -108,7 +110,7 @@ export interface SurfaceByFeature {
     | "video_subtitles"
     | "difficult_words"
   input_translation: "input_translation"
-  translation_hub: "translation_hub"
+  translation_hub: "translation_hub" | "side_panel"
   video_subtitles: "video_subtitles" | "video_subtitles_auto" | "shortcut"
   text_to_speech:
     | "selection_toolbar"
@@ -116,6 +118,7 @@ export interface SurfaceByFeature {
     | "shortcut"
     | "tts_settings"
     | "translation_hub"
+    | "side_panel"
     | "video_subtitles"
   note_suggestion: "selection_toolbar"
   note_save: "selection_toolbar" | "video_subtitles"

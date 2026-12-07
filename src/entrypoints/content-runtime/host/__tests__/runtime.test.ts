@@ -60,6 +60,11 @@ vi.mock("../listen", () => ({
   setupUrlChangeListener: mockSetupUrlChangeListener,
 }))
 
+// Watches storage of its own; its tests are in bind-side-panel-selection.test.ts.
+vi.mock("../bind-side-panel-selection", () => ({
+  bindSidePanelSelectionForwarding: async () => () => {},
+}))
+
 vi.mock("../translation-control/bind-translation-shortcut", () => ({
   bindTranslationShortcutKey: mockBindTranslationShortcutKey,
 }))

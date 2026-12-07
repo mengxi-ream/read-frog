@@ -1,29 +1,23 @@
 import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
+import { use } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Textarea } from "@/components/ui/base-ui/textarea"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
-import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"
-import {
-  inputTextAtom,
-  sourceLangCodeAtom,
-  targetLangCodeAtom,
-  translateRequestAtom,
-} from "../atoms"
-import { getHubPromptConfig } from "../prompt"
+import { cn } from "@/utils/styles/utils"
+import { inputTextAtom } from "../atoms"
+import { TranslationHubSurfaceContext } from "../surface"
+import { useRequestTranslation } from "../use-request-translation"
 
-export function TextInput() {
+/** `textareaClassName` lets a host size and pad the box, as the side panel does. */
+export function TextInput({ textareaClassName }: { textareaClassName?: string } = {}) {
   const [value, setValue] = useAtom(inputTextAtom)
-  const sourceLangCode = useAtomValue(sourceLangCodeAtom)
-  const targetLangCode = useAtomValue(targetLangCodeAtom)
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
-  const setTranslateRequest = useSetAtom(translateRequestAtom)
-  const hubConfig = useAtomValue(configFieldsAtomMap.translationHub)
-  const pageTranslation = useAtomValue(configFieldsAtomMap.pageTranslation)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(ANALYTICS_SURFACE.TRANSLATION_HUB)
+  const requestTranslation = useRequestTranslation()
+  const surface = use(TranslationHubSurfaceContext)
+  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
 
   const speechAction = isFetching
     ? "speak.fetchingAudio"
@@ -39,21 +33,7 @@ export function TextInput() {
     }
   }
 
-  const handleTranslate = () => {
-    if (!value.trim()) return
-    setTranslateRequest({
-      inputText: value,
-      sourceLanguage: sourceLangCode,
-      targetLanguage: targetLangCode,
-      timestamp: Date.now(),
-      promptConfig: getHubPromptConfig(
-        hubConfig.promptId ??
-          pageTranslation.customPromptsConfig.promptId ??
-          DEFAULT_TRANSLATE_PROMPT_ID,
-        pageTranslation.customPromptsConfig,
-      ),
-    })
-  }
+  const handleTranslate = () => requestTranslation(value)
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -69,7 +49,7 @@ export function TextInput() {
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={i18n.t("translationHub.inputPlaceholder")}
-        className="h-96 min-h-0 resize-none px-4 pt-3 pb-12 text-lg!"
+        className={cn("h-96 min-h-0 resize-none px-4 pt-3 pb-12 text-lg!", textareaClassName)}
         style={{ userSelect: "text" }}
       />
 
