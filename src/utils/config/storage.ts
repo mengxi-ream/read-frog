@@ -142,8 +142,9 @@ export async function getLocalConfig() {
  *
  * A writer that kept a stored config that needed repairs itself
  * (`backUpStoredConfigIfRepaired`), before checking that the config is still
- * the one it read, says so with `repairsKept`: nothing is read again between
- * that check and the write.
+ * the one it read, says so with `repairsKept`. With `ownWrite` too, nothing is
+ * read again between that check and the write; a change of the user's reads
+ * the stored meta first, to write it with the config.
  */
 export async function setLocalConfig(
   config: Config,
