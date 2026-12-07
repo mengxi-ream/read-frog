@@ -1,7 +1,7 @@
-import { RiTranslate } from "@remixicon/react"
 import { IconCheck, IconLock, IconLockOpen, IconSettings, IconX } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import readFrogLogo from "@/assets/icons/read-frog.png"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
@@ -43,7 +43,7 @@ export function FloatingButtonPreview() {
             )}
           >
             <span className={hiddenButtonClassName}>
-              <RiTranslate className="h-5 w-5" />
+              <TranslateIcon className="size-5" />
               <IconCheck className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full bg-success text-white" />
             </span>
             <div className="relative">
@@ -62,10 +62,10 @@ export function FloatingButtonPreview() {
                 />
               </div>
               <span className={cn(controlClassName, "-top-1")}>
-                <IconX className="h-3 w-3" strokeWidth={3} />
+                <IconX className="h-3 w-3" />
               </span>
               <span className={cn(controlClassName, "-bottom-1")}>
-                <LockIcon className="h-3 w-3" strokeWidth={3} />
+                <LockIcon className="h-3 w-3" />
               </span>
             </div>
             <span className={hiddenButtonClassName}>

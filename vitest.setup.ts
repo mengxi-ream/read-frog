@@ -111,6 +111,7 @@ vi.mock("@iconify/react", async () => {
     _api: {
       setFetch: () => {},
     },
+    addCollection: () => true,
   }
 })
 

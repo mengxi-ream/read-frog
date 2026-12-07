@@ -178,7 +178,7 @@ export function NoteSuggestionCard({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-          <IconBookmarkPlus className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.8} />
+          <IconBookmarkPlus className="size-4 shrink-0 text-muted-foreground" />
           <span className="truncate">{i18n.t("noteSuggestion.title")}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLanguageHiragana } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
@@ -28,7 +28,7 @@ export function TranslationHubButton() {
   return (
     <Tooltip>
       <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={handleClick} />}>
-        <Icon icon="tabler:language-hiragana" />
+        <IconLanguageHiragana />
       </TooltipTrigger>
       <TooltipContent className="max-w-[200px] flex-col items-start text-wrap has-data-[slot=kbd]:pr-3">
         {i18n.t("popup.hub.tooltip")}

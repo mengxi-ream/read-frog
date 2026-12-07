@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import { Icon } from "@iconify/react"
 import { useCallback } from "react"
+import { Icon } from "@/components/icon"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
 import { ShortcutTooltipLabel } from "../shortcut-hint"
 import { useSelectionCustomActionPopover } from "./provider"
@@ -33,7 +33,7 @@ export function SelectionToolbarCustomActionTrigger({
         />
       }
     >
-      <Icon icon={action.icon} strokeWidth={0.8} className="size-4.5" />
+      <Icon icon={action.icon} className="size-4.5" />
     </SelectionToolbarTooltip>
   )
 }

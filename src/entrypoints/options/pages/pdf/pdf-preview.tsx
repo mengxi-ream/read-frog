@@ -41,12 +41,12 @@ export function PdfPreview() {
         <PreviewBrowserWindow className="inset-x-[90px] top-[38px]">
           <div className="absolute inset-0 bg-[#282828]">
             <div className="flex h-9 items-center gap-3 bg-[#3c3c3c] px-3.5 text-neutral-200">
-              <IconMenu2 className="size-4" strokeWidth={1.8} />
+              <IconMenu2 className="size-4" />
               <span className="text-[12px] font-medium">attention-is-all-you-need.pdf</span>
               <span className="ml-auto flex items-center gap-3.5">
-                <IconDownload className="size-4" strokeWidth={1.8} />
-                <IconPrinter className="size-4" strokeWidth={1.8} />
-                <IconDotsVertical className="size-4" strokeWidth={1.8} />
+                <IconDownload className="size-4" />
+                <IconPrinter className="size-4" />
+                <IconDotsVertical className="size-4" />
               </span>
             </div>
             <div className="absolute inset-x-[112px] top-[54px] bottom-0 rounded-t-[2px] bg-white px-7 pt-6">

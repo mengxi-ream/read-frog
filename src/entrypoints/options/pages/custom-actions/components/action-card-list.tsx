@@ -1,11 +1,12 @@
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { CustomActionTemplate } from "@/utils/constants/custom-action-templates"
-import { Icon } from "@iconify/react"
+import { IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useMemo, useState } from "react"
 import { useLocation } from "react-router"
 import { ConfigSyncLockedBadge } from "@/components/config-sync/locked-badge"
 import { requestEditorNavigationAtom } from "@/components/form/autosave-navigation"
+import { Icon } from "@/components/icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { SortableList } from "@/components/sortable-list"
 import { Badge } from "@/components/ui/base-ui/badge"
@@ -107,7 +108,7 @@ export function CustomActionCardList() {
               disabled={customActionProviders.length === 0}
             >
               <div className="flex w-full items-center justify-center gap-2">
-                <Icon icon="tabler:plus" className="size-4" />
+                <IconPlus className="size-4" />
                 <span className="text-sm">
                   {i18n.t("options.selectionToolbar.customActions.add")}
                 </span>

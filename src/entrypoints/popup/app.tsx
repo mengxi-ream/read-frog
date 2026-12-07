@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconSettings } from "@tabler/icons-react"
 import { ConfigSyncNotices, ConfigSyncOnOpen } from "@/components/config-sync/config-sync-notices"
 import { UserAccountMenuPopup } from "@/components/user-account-menu"
 import { useFeatureOn } from "@/hooks/use-feature-on"
@@ -75,7 +75,7 @@ function App() {
             void openOptionsPage()
           }}
         >
-          <Icon icon="tabler:settings" className="size-4" strokeWidth={1.6} />
+          <IconSettings className="size-4" />
           <span className="text-[13px] font-medium">{i18n.t("popup.options")}</span>
         </button>
         <span className="text-sm text-neutral-500 dark:text-neutral-400">{version}</span>

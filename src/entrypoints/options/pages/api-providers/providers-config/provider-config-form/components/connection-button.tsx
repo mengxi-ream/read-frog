@@ -32,17 +32,17 @@ const connectionTestFeedbackIconConfig = {
   success: {
     Icon: IconCheck,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-success/15",
-    iconClassName: "size-3 text-success stroke-[2.5]",
+    iconClassName: "size-3 text-success",
   },
   failed: {
     Icon: IconX,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-destructive/15",
-    iconClassName: "size-3 text-destructive stroke-[2.5]",
+    iconClassName: "size-3 text-destructive",
   },
   slow: {
     Icon: IconHourglassLow,
     containerClassName: "flex size-4 items-center justify-center rounded-full bg-warning/15",
-    iconClassName: "size-3 text-warning stroke-[2.5]",
+    iconClassName: "size-3 text-warning",
   },
 } satisfies Record<
   ConnectionTestFeedback,
@@ -72,7 +72,7 @@ function ConnectionFeedbackIcon({ feedback }: { feedback: ConnectionTestFeedback
 
   return (
     <div aria-hidden="true" className={containerClassName}>
-      <FeedbackIcon className={iconClassName} strokeWidth={2.5} />
+      <FeedbackIcon className={iconClassName} />
     </div>
   )
 }
