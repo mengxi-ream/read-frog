@@ -88,8 +88,8 @@ describe("sillytavern tag-set rule (#1951)", () => {
 })
 
 // End-to-end coverage for the bugzilla-comments built-in rule (issue #2686):
-// Bugzilla renders each comment as <pre class="bz_comment_text">, which the
-// default PRE block skipped. The rule walks that <pre> and nothing else.
+// stock Bugzilla renders each comment as <pre class="bz_comment_text">, which
+// the default PRE block skipped. The rule walks that <pre> and nothing else.
 describe("bugzilla-comments rule (#2686)", () => {
   const BUG_PAGE = `
     <div class="bz_comment_table">

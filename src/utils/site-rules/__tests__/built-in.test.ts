@@ -855,10 +855,12 @@ describe("built-in site rules", () => {
     expect(disabled.dontWalkTags).toBeNull()
   })
 
-  // Bugzilla renders every comment as <pre class="bz_comment_text">, so the PRE
-  // block left a bug page's comments untranslated on every instance (#2686).
-  // The rule matches show_bug.cgi on any host; bugs.gentoo.org is listed too
-  // because its page script rewrites every bug page's address to /<id>.
+  // Stock Bugzilla renders every comment as <pre class="bz_comment_text">, so
+  // the PRE block left a bug page's comments untranslated on instances using
+  // that markup (#2686). bugzilla.mozilla.org and bugs.webkit.org render
+  // comments as <div> and already translated. The rule matches show_bug.cgi on
+  // any host; bugs.gentoo.org is listed too because its page script rewrites
+  // every bug page's address to /<id>.
   it("un-blocks only the comment <pre> on Bugzilla bug pages, on any host", () => {
     for (const url of [
       "https://bugs.gentoo.org/988058",
