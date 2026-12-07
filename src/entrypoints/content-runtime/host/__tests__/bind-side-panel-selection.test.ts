@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
+import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY } from "@/utils/side-panel"
 import { createShadowSelection } from "../../selection/__tests__/composed-selection"
 import {
@@ -81,6 +82,7 @@ describe("bindSidePanelSelectionForwarding", () => {
 
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup()
+    delete (globalThis as Record<string, unknown>)[STARTED_FOR_SELECTION_WINDOW_KEY]
     vi.useRealTimers()
     vi.restoreAllMocks()
     document.getSelection()?.removeAllRanges()
@@ -350,6 +352,23 @@ describe("bindSidePanelSelectionForwarding", () => {
     })
   })
 
+  it("leaves out a drag that runs on from page text into an editor's draft, as Firefox ends it", async () => {
+    await followThePage()
+    document.body.innerHTML =
+      '<p id="text">The last message in a chat</p><div id="composer" contenteditable="true">My private draft reply</div>'
+    const composer = document.getElementById("composer")!
+    Object.defineProperty(composer, "isContentEditable", { value: true })
+    const overshot = document.createRange()
+    overshot.setStart(document.getElementById("text")!.firstChild!, 4)
+    overshot.setEnd(composer.firstChild!, 10)
+    document.getSelection()?.addRange(overshot)
+
+    release()
+    await settle()
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
   it("sends text from a read-only view of an editor, which is prose to read", async () => {
     await followThePage()
     document.body.innerHTML = '<div id="guide" contenteditable="false">A guide to read</div>'
@@ -416,20 +435,39 @@ describe("bindSidePanelSelectionForwarding", () => {
     expect(sendMessageMock).not.toHaveBeenCalled()
   })
 
-  it("in an iframe, sends the selection already made when it starts, which can be what started it", async () => {
-    await storage.setItem(FOLLOW_KEY, true)
+  function selectInFrame(text: string) {
     const frame = document.createElement("iframe")
     document.body.append(frame)
     const frameDocument = frame.contentDocument!
-    frameDocument.body.innerHTML = '<p id="text">A message in a mail preview</p>'
+    frameDocument.body.innerHTML = `<p id="text">${text}</p>`
     frameDocument.getSelection()?.selectAllChildren(frameDocument.getElementById("text")!)
+    return frameDocument
+  }
+
+  it("sends the selection an iframe's runtime was started for, made before it listened", async () => {
+    await storage.setItem(FOLLOW_KEY, true)
+    const frameDocument = selectInFrame("A message in a mail preview")
+    // The selection toolbar's trigger asked the background for the runtime, which marks it.
+    const frameGlobal = globalThis as Record<string, unknown>
+    frameGlobal[STARTED_FOR_SELECTION_WINDOW_KEY] = true
 
     await bind(frameDocument)
+    expect(frameGlobal[STARTED_FOR_SELECTION_WINDOW_KEY]).toBeUndefined()
     await settle()
 
     expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
       text: "A message in a mail preview",
     })
+  })
+
+  it("doesn't send an old selection in an iframe whose runtime translating the page started", async () => {
+    await storage.setItem(FOLLOW_KEY, true)
+    const frameDocument = selectInFrame("Selected a while ago")
+
+    await bind(frameDocument)
+    await settle()
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
   })
 
   it("leaves out a selection too long to translate without a click, such as a select-all", async () => {

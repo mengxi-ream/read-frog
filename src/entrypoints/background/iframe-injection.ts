@@ -7,6 +7,7 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   CONTENT_LOADER_SCRIPT_FILE,
   CONTENT_RUNTIME_PARTS_WINDOW_KEY,
+  STARTED_FOR_SELECTION_WINDOW_KEY,
 } from "@/utils/content-runtime/parts"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
@@ -39,6 +40,8 @@ interface InjectHostContentIntoTabIframesOptions {
   requirePageTranslationEnabled?: boolean
   includeSelectionContent?: boolean
   siteControlUrlOverride?: string
+  /** For a selection already made in the frame, which the selection toolbar's trigger saw. */
+  forSelection?: boolean
 }
 
 function getDocumentInjectionKey(details: FrameInjectionDetails) {
@@ -106,11 +109,15 @@ function getParentFrameIdHint(details: object): number | undefined {
 // Runs in the frame before the loader, which takes the parts. Overlapping
 // injections into one frame (host-only, then selection) add to the parts
 // still waiting rather than replace them; the first loader runs them all.
+// A host part started for a selection already made gets the mark the side
+// panel's forwarder takes (STARTED_FOR_SELECTION_WINDOW_KEY).
 function setInjectedLoaderContext(
   siteControlUrlPropertyName: string,
   siteControlUrl: string,
   partsPropertyName: string,
   parts: string[],
+  startedForSelectionPropertyName: string,
+  startedForSelection: boolean,
 ) {
   const frameGlobal = globalThis as Record<string, unknown>
   const waiting = frameGlobal[partsPropertyName]
@@ -118,6 +125,9 @@ function setInjectedLoaderContext(
   frameGlobal[partsPropertyName] = [
     ...new Set([...(Array.isArray(waiting) ? waiting : []), ...parts]),
   ]
+  if (startedForSelection) {
+    frameGlobal[startedForSelectionPropertyName] = true
+  }
 }
 
 function getInjectionTarget(details: FrameInjectionDetails) {
@@ -227,6 +237,8 @@ async function injectHostContentIntoFrame(
           siteControlUrl,
           CONTENT_RUNTIME_PARTS_WINDOW_KEY,
           partsToInject,
+          STARTED_FOR_SELECTION_WINDOW_KEY,
+          options.forSelection === true && partsToInject.includes("host"),
         ],
       })
       await browser.scripting.executeScript({
@@ -350,6 +362,7 @@ export function setupIframeInjection() {
       await injectHostContentIntoFrame(details, frames, config, {
         includeSelectionContent: true,
         siteControlUrlOverride: tab.url,
+        forSelection: true,
       })
       // An eager rule may already be injecting this document. Its ready event
       // will replay the gesture once React is mounted.

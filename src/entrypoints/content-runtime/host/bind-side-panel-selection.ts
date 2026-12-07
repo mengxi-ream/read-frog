@@ -1,6 +1,7 @@
 import type { SelectionRangeSnapshot } from "../selection/utils"
 import { z } from "zod"
 import { storageAdapter } from "@/utils/atoms/storage-adapter"
+import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { sendMessage } from "@/utils/message"
 import { hasSidePanel, SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY } from "@/utils/side-panel"
@@ -8,10 +9,58 @@ import { isInReadFrogUi, readSelectionSnapshot } from "../selection/utils"
 
 const followSelectionSchema = z.boolean()
 
-/** Whether a node is in an editor, such as a mail draft or a chat box: the user's own writing. */
-function isInEditor(node: Node) {
+/**
+ * The editor a node is in, such as a mail draft or a chat box, whose text is the user's own
+ * writing: the outermost editable element around it.
+ */
+function getEditor(node: Node): HTMLElement | null {
   const element = node instanceof Element ? node : node.parentElement
-  return element instanceof HTMLElement && element.isContentEditable
+  if (!(element instanceof HTMLElement) || !element.isContentEditable) return null
+  let editor = element
+  while (editor.parentElement instanceof HTMLElement && editor.parentElement.isContentEditable) {
+    editor = editor.parentElement
+  }
+  return editor
+}
+
+/**
+ * Whether a range holds text in an editor, in the part of it from where it enters an editor
+ * to where it leaves it. A triple-click's range runs on to where the next paragraph starts,
+ * which can be inside an editor right after it, such as the message box under a chat's last
+ * message, and holds none of its text. In Firefox, a drag that runs on into the box ends in
+ * the draft itself.
+ */
+function holdsEditorText({
+  startContainer,
+  startOffset,
+  endContainer,
+  endOffset,
+}: SelectionRangeSnapshot) {
+  const startEditor = getEditor(startContainer)
+  const endEditor = getEditor(endContainer)
+  try {
+    if (startEditor) {
+      const part = startEditor.ownerDocument.createRange()
+      part.setStart(startContainer, startOffset)
+      if (endEditor === startEditor) {
+        part.setEnd(endContainer, endOffset)
+      } else {
+        part.setEnd(startEditor, startEditor.childNodes.length)
+      }
+      if (part.toString().trim()) return true
+    }
+    if (endEditor && endEditor !== startEditor) {
+      const part = endEditor.ownerDocument.createRange()
+      part.setStart(endEditor, 0)
+      part.setEnd(endContainer, endOffset)
+      if (part.toString().trim()) return true
+    }
+  } catch {
+    // No Range can be placed on an end that Firefox counts among a slot's assigned nodes.
+    // Whether the part holds the user's writing can't be told then, so it counts as if it did.
+    return true
+  }
+  return false
 }
 
 /**
@@ -26,25 +75,31 @@ function isFormField(node: Node | null | undefined) {
  * Whether a range of the selection is in something other than the page's text:
  * - a form field. Chrome reports a selection in one as a range around the field. So this also
  *   finds one in a closed shadow root, where the field's focus is out of sight.
- * - an editor, when the range lies in it. A triple-click's range runs on to where the next
- *   paragraph starts, which can be inside an editor right after it, such as the message box
- *   under a chat's last message.
+ * - an editor, where the range holds text (see holdsEditorText).
  * - Read Frog's own UI, such as a translation in the selection popover.
  */
-function isLeftOut({
-  startContainer,
-  startOffset,
-  endContainer,
-  endOffset,
-}: SelectionRangeSnapshot) {
+function isLeftOut(range: SelectionRangeSnapshot) {
+  const { startContainer, startOffset, endContainer, endOffset } = range
   return (
     (startContainer === endContainer &&
       endOffset === startOffset + 1 &&
       isFormField(startContainer.childNodes[startOffset])) ||
-    (isInEditor(startContainer) && isInEditor(endContainer)) ||
+    holdsEditorText(range) ||
     isInReadFrogUi(startContainer) ||
     isInReadFrogUi(endContainer)
   )
+}
+
+/**
+ * Whether this frame's runtime was started for a selection already made in it, which the
+ * background marks (see STARTED_FOR_SELECTION_WINDOW_KEY). The mark is taken, so it is read
+ * once.
+ */
+function takeStartedForSelection() {
+  const frameGlobal = globalThis as Record<string, unknown>
+  const startedForSelection = frameGlobal[STARTED_FOR_SELECTION_WINDOW_KEY] === true
+  delete frameGlobal[STARTED_FOR_SELECTION_WINDOW_KEY]
+  return startedForSelection
 }
 
 /**
@@ -71,12 +126,21 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
  * such as a password's dots; one in Read Frog's own UI, such as a translation in the selection
  * popover; and one over SIDE_PANEL_SELECTION_MAX_LENGTH.
  *
- * It runs wherever the content runtime runs. In an iframe, that is only once the selection
- * toolbar has opened there, while the page is translated, or where a site rule starts the
- * runtime in every frame (see background/iframe-injection.ts). With the toolbar off, a
- * selection in an iframe on any other page is not sent.
+ * It runs where the content runtime's host part runs. In an iframe, that is from when one of
+ * these starts it there (see background/iframe-injection.ts) until the frame's page is gone:
+ * - the first selection in a same-origin iframe while the selection toolbar works there, for
+ *   which the toolbar's trigger asks for the runtime. That selection is sent too.
+ * - translating the page, in every frame of the tab then and in frames that load while it's
+ *   on. Turning translation off leaves the runtime running.
+ * - the first paragraph translated in the top frame (hover translation), in every frame of the
+ *   tab then.
+ * - a site rule with injectIntoIframes.
+ * - a section of Read Frog's ebook reader (ebook-section.content.ts).
+ * In any other iframe, such as one from another site on a page never translated, nothing is
+ * sent.
  */
 export async function bindSidePanelSelectionForwarding(doc: Document = document) {
+  const startedForSelection = takeStartedForSelection()
   if (!hasSidePanel()) return () => {}
 
   // So a release that leaves the selection as it was (a click on a button or a scrollbar,
@@ -166,11 +230,8 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
     .get(SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY, false, followSelectionSchema)
     .catch(() => false)
   listen(following)
-  // In an iframe, a selection can be what starts the runtime: on the first one there, the
-  // selection toolbar's trigger asks for it (see iframe-selection-trigger.ts). So in an iframe,
-  // the selection already made when this starts is sent too.
-  const view = doc.defaultView
-  if (following && view && view !== view.top) {
+  // The selection this runtime was started for was made before it listened.
+  if (following && startedForSelection) {
     sendOnceSettled()
   }
 
