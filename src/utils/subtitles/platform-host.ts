@@ -27,6 +27,7 @@ export function getSubtitlesPlatformForHostname(hostname: string): SubtitlesPlat
   if (hostname === "www.primevideo.com" || PRIME_VIDEO_AMAZON_HOSTS.includes(hostname)) {
     return "primevideo"
   }
+  if (hostname === "www.coursera.org") return "coursera"
   return null
 }
 
