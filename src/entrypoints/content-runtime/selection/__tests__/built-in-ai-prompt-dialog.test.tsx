@@ -201,6 +201,26 @@ describe("BuiltInAiPromptDialog in the quota-wall experiment", () => {
     }
   }
 
+  // The dialog opens by itself, so a stray Space or Enter presses the focused button: it
+  // must be the same button in every arm, or the arms' upgrade rates are not comparable.
+  for (const quotaWall of [
+    undefined,
+    inArm("control"),
+    inArm("upgrade_first"),
+    inArm("checkout"),
+  ]) {
+    it(`focuses machine translation first for ${quotaWall?.variant ?? "an account outside the experiment"}`, async () => {
+      render(<BuiltInAiPromptDialog />)
+      openUpgradePrompt({ quotaWall })
+
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.useMachineTranslation" }),
+        ),
+      )
+    })
+  }
+
   it("sends upgrade_first's upgrade to pricing, tagged with its arm", () => {
     render(<BuiltInAiPromptDialog />)
     openUpgradePrompt({ quotaWall: inArm("upgrade_first") })

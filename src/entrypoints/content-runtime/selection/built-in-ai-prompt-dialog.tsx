@@ -1,8 +1,9 @@
+import type { RefObject } from "react"
 import type { BuiltInAiPromptAction } from "@/types/analytics"
 import type { BuiltInAiPromptFeature } from "@/utils/content-runtime/built-in-ai-prompt"
 import { IconCheck } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { use, useState } from "react"
+import { use, useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   Dialog,
@@ -62,11 +63,13 @@ function UpgradeFirstPrompt({
   disabled,
   onUpgrade,
   onUseMachineTranslation,
+  machineTranslationRef,
 }: {
   feature: BuiltInAiPromptFeature
   disabled: boolean
   onUpgrade: () => void
   onUseMachineTranslation: () => void
+  machineTranslationRef: RefObject<HTMLButtonElement | null>
 }) {
   return (
     <>
@@ -77,8 +80,8 @@ function UpgradeFirstPrompt({
       <ul className="flex flex-col gap-2">
         {UPGRADE_FIRST_BENEFITS.map((benefit) => (
           <li key={benefit} className="flex items-start gap-2 text-sm text-foreground">
-            {/* The usage card's accent check: accent is too dim as a glyph on the dark
-                page, where the 300 step reads. */}
+            {/* Accent is too dim as a glyph colour on the dark page; the 300 step reads,
+                as on the usage card's footer icon. */}
             <IconCheck
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-accent dark:text-[var(--rf-cornflower-300)]"
@@ -101,6 +104,7 @@ function UpgradeFirstPrompt({
           {i18n.t("hostedAi.builtInAiPrompt.upgradeToPro")}
         </Button>
         <Button
+          ref={machineTranslationRef}
           type="button"
           variant="ghost"
           className="w-full text-muted-foreground"
@@ -130,6 +134,7 @@ export function BuiltInAiPromptDialog() {
   }
   const shown = request ?? lastRequest
   const shadowWrapper = use(ShadowWrapperContext)
+  const machineTranslationRef = useRef<HTMLButtonElement>(null)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const setConfig = useSetAtom(writeConfigAtom)
   const [isSwitching, setIsSwitching] = useState(false)
@@ -191,6 +196,7 @@ export function BuiltInAiPromptDialog() {
   }
 
   const isUpgrade = shown?.kind === "upgrade"
+  const upgradeFirst = isUpgrade && isUpgradeFirstPrompt(shown.quotaWall)
 
   return (
     <Dialog
@@ -208,13 +214,19 @@ export function BuiltInAiPromptDialog() {
         className={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
         forceRenderOverlay
         overlayClassName={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
+        // The dialog opens by itself, often mid-scroll or mid-video, so the next Space or
+        // Enter lands on the focused button. Base UI focuses the first button: machine
+        // translation in the dialog as it was, but upgrade in the upgrade-first layout,
+        // where a stray key would count as an upgrade in those arms alone.
+        initialFocus={upgradeFirst ? machineTranslationRef : undefined}
       >
-        {isUpgrade && isUpgradeFirstPrompt(shown.quotaWall) ? (
+        {upgradeFirst ? (
           <UpgradeFirstPrompt
             feature={shown.feature}
             disabled={isSwitching}
             onUpgrade={openWebsite}
             onUseMachineTranslation={() => void switchToMachineTranslation()}
+            machineTranslationRef={machineTranslationRef}
           />
         ) : (
           <>
