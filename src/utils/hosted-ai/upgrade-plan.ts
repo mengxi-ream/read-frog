@@ -6,41 +6,51 @@ const log = createLogger("hosted-ai/upgrade-plan")
 /** A plan with a bigger one above it. */
 export type BuiltInAiUpgradePlan = "free" | "pro"
 
+export interface BuiltInAiUpgradePlanRead {
+  plan: BuiltInAiUpgradePlan
+  /**
+   * False when the plan couldn't be read and `plan` is the Free it counts as: the prompt
+   * still offers the upgrade, but nothing that must be sure of Free, such as the
+   * quota-wall experiment, takes the account.
+   */
+  known: boolean
+}
+
 /**
  * Long enough that a page of paragraphs refused one after another asks once, short
  * enough that someone who just upgraded is not told about a plan they left.
  */
 const PLAN_TTL_MS = 60_000
 
-let cachedPlan: { plan: BuiltInAiUpgradePlan | null; readAt: number } | null = null
-let inflightPlan: Promise<BuiltInAiUpgradePlan | null> | null = null
+let cachedPlan: { read: BuiltInAiUpgradePlanRead | null; readAt: number } | null = null
+let inflightPlan: Promise<BuiltInAiUpgradePlanRead | null> | null = null
 
 /**
  * The plan of an account whose pool is spent, for the upgrade it is offered, or null when
  * it is on Ultra: nothing sits above Ultra, so it is offered no upgrade and its caller
  * keeps its own message. A plan that can't be read counts as Free, since nearly everyone
- * who runs dry is on Free.
+ * who runs dry is on Free, and says so with `known: false`.
  *
  * Kept for a minute and shared by everyone in this frame who asks meanwhile: a refusal
  * can arrive once per paragraph or cue batch, and each would otherwise read it again.
  */
-export function getBuiltInAiUpgradePlan(): Promise<BuiltInAiUpgradePlan | null> {
+export function getBuiltInAiUpgradePlan(): Promise<BuiltInAiUpgradePlanRead | null> {
   if (cachedPlan && Date.now() - cachedPlan.readAt < PLAN_TTL_MS) {
-    return Promise.resolve(cachedPlan.plan)
+    return Promise.resolve(cachedPlan.read)
   }
 
   inflightPlan ??= (async () => {
-    let plan: BuiltInAiUpgradePlan | null
+    let read: BuiltInAiUpgradePlanRead | null
     try {
       const status = await orpcClient.billing.status()
-      plan = status.plan === "ultra" ? null : status.plan
+      read = status.plan === "ultra" ? null : { plan: status.plan, known: true }
     } catch (error) {
       log.warn("Could not read the plan for the upgrade prompt", { error })
-      plan = "free"
+      read = { plan: "free", known: false }
     }
-    cachedPlan = { plan, readAt: Date.now() }
+    cachedPlan = { read, readAt: Date.now() }
     inflightPlan = null
-    return plan
+    return read
   })()
   return inflightPlan
 }

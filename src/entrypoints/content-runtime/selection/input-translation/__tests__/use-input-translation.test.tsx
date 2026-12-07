@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -43,7 +44,7 @@ const {
   providerAtom: {},
   toastAddMock: vi.fn<(...args: any[]) => any>(),
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
-  getUpgradePlanMock: vi.fn<() => Promise<"free" | "pro" | null>>(),
+  getUpgradePlanMock: vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>(),
   resolvedProvider: { value: {} } as { value: unknown },
 }))
 
@@ -64,6 +65,11 @@ vi.mock("@/utils/analytics", () => ({
 }))
 vi.mock("@/utils/message", () => ({ sendMessage: sendMessageMock }))
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({ getBuiltInAiUpgradePlan: getUpgradePlanMock }))
+// The quota-wall experiment has tests of its own; no account here is in it.
+vi.mock("@/utils/hosted-ai/quota-wall-experiment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/hosted-ai/quota-wall-experiment")>()),
+  getQuotaWallArm: async () => undefined,
+}))
 vi.mock("@/utils/analytics-provider", () => ({
   UNKNOWN_FEATURE_PROVIDER: { provider: "unknown", backend_kind: "unknown" },
   classifyResolvedProvider: () => ({ provider: "openai", backend_kind: "llm" }),
@@ -479,7 +485,7 @@ describe("input translation when Built-in AI refuses", () => {
     translate.mockReset()
     toastAddMock.mockReset()
     sendMessageMock.mockReset().mockResolvedValue(undefined)
-    getUpgradePlanMock.mockReset().mockResolvedValue("free")
+    getUpgradePlanMock.mockReset().mockResolvedValue({ plan: "free", known: true })
     config.enableCycle = false
     sessionStorage.clear()
     Object.defineProperty(document, "execCommand", {

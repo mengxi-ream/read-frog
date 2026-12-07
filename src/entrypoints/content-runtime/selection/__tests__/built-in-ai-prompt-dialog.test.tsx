@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 
+import type { AnalyticsFeature } from "@/types/analytics"
+import type { BuiltInAiPromptFeature } from "@/utils/content-runtime/built-in-ai-prompt"
+import type { QuotaWallArm } from "@/utils/hosted-ai/quota-wall-experiment"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -20,16 +23,51 @@ vi.mock("@/utils/analytics", async (importOriginal) => ({
   trackBuiltInAiPromptAction: mockTrackAction,
 }))
 
-function openUpgradePrompt() {
+const ANALYTICS_FEATURE_OF = {
+  pageTranslation: "page_translation",
+  selectionTranslation: "selection_translation",
+  inputTranslation: "input_translation",
+  videoSubtitles: "video_subtitles",
+} as const satisfies Record<BuiltInAiPromptFeature, AnalyticsFeature>
+
+const FEATURES = Object.keys(ANALYTICS_FEATURE_OF) as BuiltInAiPromptFeature[]
+
+function openUpgradePrompt({
+  plan = "free",
+  feature = "pageTranslation",
+  quotaWall,
+}: { plan?: "free" | "pro"; feature?: BuiltInAiPromptFeature; quotaWall?: QuotaWallArm } = {}) {
   act(() => {
     openBuiltInAiPrompt({
       kind: "upgrade",
-      plan: "free",
-      feature: "pageTranslation",
-      analyticsFeature: "page_translation",
+      plan,
+      feature,
+      analyticsFeature: ANALYTICS_FEATURE_OF[feature],
       trigger: "auto",
+      ...(quotaWall ? { quotaWall } : {}),
     })
   })
+}
+
+function inArm(variant: QuotaWallArm["variant"]): QuotaWallArm {
+  return { variant, inExperiment: true }
+}
+
+function openedUrl() {
+  const [, { url }] = mockSendMessage.mock.calls.find(([type]) => type === "openPage")!
+  const { pathname, search } = new URL(url)
+  return { pathname, search }
+}
+
+function buttonNames() {
+  return screen.getAllByRole("button").map((button) => button.textContent)
+}
+
+/** The dialog's markup, less the IDs React makes afresh each time it opens. */
+function dialogMarkup() {
+  return screen
+    .getByRole("dialog")
+    .outerHTML.replaceAll(/ (id|aria-labelledby|aria-describedby)="[^"]*"/g, "")
 }
 
 describe("BuiltInAiPromptDialog", () => {
@@ -71,6 +109,173 @@ describe("BuiltInAiPromptDialog", () => {
       presentation: "dialog",
       trigger: "auto",
       action: "dismissed",
+    })
+  })
+
+  it("keeps Pro's dialog, link and events as they were: Pro is not in the experiment", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ plan: "pro" })
+
+    expect(screen.getByText("hostedAi.builtInAiPrompt.upgradeDescriptionPro")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "action.upgrade" }))
+
+    expect(openedUrl()).toEqual({
+      pathname: "/pricing",
+      search: "?entry=extension_quota_exhausted&feature=page_translation",
+    })
+    expect(mockTrackAction.mock.calls[0]![0]).not.toHaveProperty("variant")
+  })
+})
+
+describe("BuiltInAiPromptDialog in the quota-wall experiment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSendMessage.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    act(() => closeBuiltInAiPrompt())
+  })
+
+  it("draws control's dialog exactly as the one outside the experiment", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt()
+    const outside = dialogMarkup()
+    act(() => closeBuiltInAiPrompt())
+
+    openUpgradePrompt({ quotaWall: inArm("control") })
+
+    expect(dialogMarkup()).toBe(outside)
+    expect(buttonNames()).toEqual([
+      "hostedAi.builtInAiPrompt.useMachineTranslation",
+      "action.upgrade",
+      "Close",
+    ])
+    expect(screen.queryByRole("list")).not.toBeInTheDocument()
+  })
+
+  it("tags control's upgrade with its campaign and the event with its variant", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ quotaWall: inArm("control") })
+
+    fireEvent.click(screen.getByRole("button", { name: "action.upgrade" }))
+
+    expect(openedUrl()).toEqual({
+      pathname: "/pricing",
+      search: "?entry=extension_quota_exhausted&feature=page_translation&campaign=qwa-control",
+    })
+    expect(mockTrackAction).toHaveBeenCalledWith({
+      feature: "page_translation",
+      kind: "upgrade",
+      presentation: "dialog",
+      trigger: "auto",
+      action: "upgrade",
+      variant: "control",
+    })
+  })
+
+  for (const variant of ["upgrade_first", "checkout"] as const) {
+    for (const feature of FEATURES) {
+      it(`leads ${variant}'s dialog for ${feature} with what Pro gives that feature`, () => {
+        render(<BuiltInAiPromptDialog />)
+        openUpgradePrompt({ feature, quotaWall: inArm(variant) })
+
+        const copy = `hostedAi.builtInAiPrompt.upgradeFirst.${feature}`
+        expect(screen.getByRole("heading")).toHaveTextContent(
+          "hostedAi.builtInAiPrompt.upgradeTitle",
+        )
+        expect(screen.getByText(`${copy}.description`)).toBeInTheDocument()
+        expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+          `${copy}.benefit1`,
+          `${copy}.benefit2`,
+          `${copy}.benefit3`,
+        ])
+        expect(screen.getByText("hostedAi.builtInAiPrompt.sharedQuotaNote")).toBeInTheDocument()
+        // Upgrading on top, machine translation under it; no price on the button.
+        expect(buttonNames()).toEqual([
+          "hostedAi.builtInAiPrompt.upgradeToPro",
+          "hostedAi.builtInAiPrompt.useMachineTranslation",
+          "Close",
+        ])
+      })
+    }
+  }
+
+  it("sends upgrade_first's upgrade to pricing, tagged with its arm", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ quotaWall: inArm("upgrade_first") })
+
+    fireEvent.click(screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.upgradeToPro" }))
+
+    expect(openedUrl()).toEqual({
+      pathname: "/pricing",
+      search:
+        "?entry=extension_quota_exhausted&feature=page_translation&campaign=qwa-upgrade-first",
+    })
+    expect(mockTrackAction).toHaveBeenCalledWith({
+      feature: "page_translation",
+      kind: "upgrade",
+      presentation: "dialog",
+      trigger: "auto",
+      action: "upgrade",
+      variant: "upgrade_first",
+    })
+  })
+
+  it("sends checkout's upgrade straight to Stripe, on Pro's monthly price", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ feature: "selectionTranslation", quotaWall: inArm("checkout") })
+
+    fireEvent.click(screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.upgradeToPro" }))
+
+    expect(openedUrl()).toEqual({
+      pathname: "/billing/checkout",
+      search:
+        "?plan=pro&interval=month&currency=usd&entry=extension_quota_exhausted&feature=selection_translation&campaign=qwa-checkout",
+    })
+    expect(mockTrackAction).toHaveBeenCalledWith({
+      feature: "selection_translation",
+      kind: "upgrade",
+      presentation: "dialog",
+      trigger: "auto",
+      action: "upgrade",
+      variant: "checkout",
+    })
+  })
+
+  it("names the arm on a switch to machine translation", () => {
+    // The switch stays pending: this test is about what it records first.
+    mockSendMessage.mockReturnValue(new Promise(() => {}))
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ quotaWall: inArm("checkout") })
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.useMachineTranslation" }),
+    )
+
+    expect(mockTrackAction).toHaveBeenCalledWith({
+      feature: "page_translation",
+      kind: "upgrade",
+      presentation: "dialog",
+      trigger: "auto",
+      action: "machine_translation",
+      variant: "checkout",
+    })
+  })
+
+  it("names the arm on a close", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ quotaWall: inArm("upgrade_first") })
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+
+    expect(mockTrackAction).toHaveBeenCalledWith({
+      feature: "page_translation",
+      kind: "upgrade",
+      presentation: "dialog",
+      trigger: "auto",
+      action: "dismissed",
+      variant: "upgrade_first",
     })
   })
 })

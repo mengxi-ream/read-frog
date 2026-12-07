@@ -2103,6 +2103,29 @@ hostedAi:
     useMachineTranslation: "Makine çevirisini kullan"
     switched: "$1 artık $2 kullanıyor."
     switchFailed: "Makine çevirisine geçilemedi. Lütfen tekrar deneyin."
+    upgradeToPro: "Pro'ya geç"
+    sharedQuotaNote: "Tüm yerleşik AI özellikleri bu kotayı paylaşır ve kota 7 günde bir sıfırlanır. Rakamlar yalnızca bu özelliği kullandığınız varsayılarak hesaplanmıştır."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro'ya geçin, bu altyazılar hemen çevrilmeye devam etsin."
+        benefit1: "Ayda yaklaşık 200 saat video altyazısı, ücretsiz planda yaklaşık 3 saat"
+        benefit2: "Ayda 300 dakika yapay zekâ altyazısı, altyazısı olmayan videolarda bile"
+        benefit3: "Sınırsız not ve kart tekrarı"
+      pageTranslation:
+        description: "Pro'ya geçin, bu sayfa hemen çevrilmeye devam etsin."
+        benefit1: "Ayda yaklaşık 3.000 web sayfası, ücretsiz planda yaklaşık 50"
+        benefit2: "Ayda yaklaşık 5.000 PDF sayfası, formüller ve tablolar yerinde kalır"
+        benefit3: "Sınırsız not ve kart tekrarı"
+      selectionTranslation:
+        description: "Pro'ya geçin, seçim çevirisi hemen devam etsin."
+        benefit1: "Ayda yaklaşık 60.000 seçim çevirisi, ücretsiz planda yaklaşık 1.000"
+        benefit2: "Baktığınız her kelimeyi kaydedin, sınırsızca tekrar edin"
+        benefit3: "Ayda yaklaşık 13.000 özel AI eylemi"
+      inputTranslation:
+        description: "Pro'ya geçin, giriş çevirisi hemen devam etsin."
+        benefit1: "Ayda yaklaşık 40.000 giriş çevirisi, ücretsiz planda yaklaşık 700"
+        benefit2: "Yeniden yazmak ve metni düzeltmek için ayda yaklaşık 13.000 özel AI eylemi"
+        benefit3: "Sınırsız not ve kart tekrarı"
 hotkey:
   control: Ctrl
   alt: Option

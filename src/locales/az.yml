@@ -2101,6 +2101,29 @@ hostedAi:
     useMachineTranslation: "Maşın tərcüməsindən istifadə et"
     switched: "$1 indi $2 istifadə edir."
     switchFailed: "Maşın tərcüməsinə keçmək alınmadı. Yenidən cəhd edin."
+    upgradeToPro: "Pro-ya keç"
+    sharedQuotaNote: "Bütün daxili süni intellekt funksiyaları bu kvotanı paylaşır, kvota hər 7 gündən bir yenilənir. Rəqəmlər yalnız bu funksiyadan istifadə etdiyiniz hal üçün hesablanıb."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro-ya keçin, bu subtitrlər dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 200 saat video subtitri, pulsuz planda təxminən 3 saat"
+        benefit2: "Ayda 300 dəqiqə süni intellekt subtitri, subtitri olmayan videolar üçün də"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      pageTranslation:
+        description: "Pro-ya keçin, bu səhifə dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 3 000 veb səhifə, pulsuz planda təxminən 50"
+        benefit2: "Ayda təxminən 5 000 PDF səhifəsi, düsturlar və cədvəllər yerində qalır"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      selectionTranslation:
+        description: "Pro-ya keçin, seçim tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 60 000 seçim tərcüməsi, pulsuz planda təxminən 1 000"
+        benefit2: "Axtardığınız hər sözü saxlayın və limitsiz təkrarlayın"
+        benefit3: "Ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+      inputTranslation:
+        description: "Pro-ya keçin, daxil edilən mətnin tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 40 000 daxiletmə tərcüməsi, pulsuz planda təxminən 700"
+        benefit2: "Yenidən yazmaq və cilalamaq üçün ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
 hotkey:
   control: Ctrl düyməsi
   alt: Option düyməsi
