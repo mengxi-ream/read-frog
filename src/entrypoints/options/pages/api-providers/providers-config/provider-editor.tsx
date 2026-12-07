@@ -33,6 +33,7 @@ import {
 import { Switch } from "@/components/ui/base-ui/switch"
 import { isLLMProvider } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import {
   buildFeatureProviderPatch,
   FEATURE_KEYS,
@@ -563,12 +564,17 @@ function CustomActionAssignments({
     actions,
   } = useProviderEditor()
   const config = useAtomValue(configAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
 
   if (providerType && !isLLMProvider(providerType)) {
     return null
   }
 
-  return getSelectionToolbarActions(config.selectionToolbar).map((action) => {
+  // Not one a newer build changed: this build does not change it (`locked.ts`).
+  const assignable = getSelectionToolbarActions(config.selectionToolbar).filter(
+    (action) => !isLockedAction(lockedRecords, action.id),
+  )
+  return assignable.map((action) => {
     const isAssigned = action.providerId === providerId
     return (
       <AssignmentRow

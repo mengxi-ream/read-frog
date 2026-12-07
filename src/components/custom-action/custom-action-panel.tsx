@@ -287,9 +287,9 @@ function Footer({
 function ProviderSelect() {
   const { changeProvider, needsUpdate, providerId, providers } = useCustomActionPanel()
   const options: ProviderSelectorOption[] = useHostedAiProviderOptions("customAction", providers)
-  // Not for an action a newer build changed: as on the options page, this
-  // build does not edit it. No sync would note the change, and the update
-  // lands the cloud's copy over it.
+  // Not for an action a newer build changed: this build does not change it
+  // (`locked.ts`). No sync would note the change, and the update lands the
+  // cloud's copy over it.
   if (needsUpdate) return null
   return (
     <SelectionToolbarProviderSelect

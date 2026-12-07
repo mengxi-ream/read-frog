@@ -277,8 +277,9 @@ export function getSelectableProvidersForCapability(
  * check a feature's choice (a provider deleted or turned off here, or on a
  * device that synced, leaves it pointing nowhere), so each feature checks it
  * where it runs and does without it there: page, selection and input
- * translation ask for a new choice, subtitles stay untranslated, and language
- * detection falls back to the detection that needs none.
+ * translation and subtitles ask for a new choice (subtitles hold their lines
+ * until the provider changes), and language detection falls back to the
+ * detection that needs none.
  */
 export function isUsableProviderRef<T extends ResolvedProviderRef>(
   provider: T | null | undefined,

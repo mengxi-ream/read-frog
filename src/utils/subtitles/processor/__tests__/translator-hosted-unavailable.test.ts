@@ -90,22 +90,52 @@ describe("subtitles provider ref resolution under a hosted denial", () => {
     expect(ids[0]).toBeTruthy()
   })
 
-  it("stays silent when no provider is configured at all", async () => {
-    getLocalConfigMock.mockResolvedValue({
-      ...DEFAULT_CONFIG,
-      videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, providerId: "does-not-exist" },
-    })
-    const { translateSubtitles } = await import("../translator")
+  // The config schema does not check the reference: a provider deleted or turned off here,
+  // or on a synced device, is found where it is used.
+  it.each([
+    [
+      "gone",
+      { providerId: "does-not-exist" },
+      DEFAULT_CONFIG.providersConfig,
+      "options.selectionToolbar.errors.providerUnavailable",
+    ],
+    [
+      "turned off",
+      { providerId: "google-translate-default" },
+      DEFAULT_CONFIG.providersConfig.map((provider) =>
+        provider.id === "google-translate-default" ? { ...provider, enabled: false } : provider,
+      ),
+      "options.selectionToolbar.errors.providerDisabled",
+    ],
+  ])(
+    "asks for a new provider when it is %s, and throws rather than blanking the cues",
+    async (_, videoSubtitles, providersConfig, title) => {
+      getLocalConfigMock.mockResolvedValue({
+        ...DEFAULT_CONFIG,
+        providersConfig,
+        videoSubtitles: { ...DEFAULT_CONFIG.videoSubtitles, ...videoSubtitles },
+      })
+      const { SubtitlesProviderNeedsReselectError, translateSubtitles } =
+        await import("../translator")
 
-    const result = await translateSubtitles([{ text: "hello", start: 0, end: 1 }], {
-      videoTitle: "V",
-    } as never)
+      const translating = translateSubtitles([{ text: "hello", start: 0, end: 1 }], {
+        videoTitle: "V",
+      } as never)
 
-    // Not the same condition: nothing was denied, so there is nothing to
-    // report to the user. This is the meaning the denial used to collapse into.
-    expect(result.map((f) => f.translation)).toEqual([""])
-    expect(toastAddMock).not.toHaveBeenCalled()
-  })
+      // Blank lines would count as translated, and choosing another provider would not
+      // bring them back: the coordinator holds them until the provider changes.
+      await expect(translating).rejects.toBeInstanceOf(SubtitlesProviderNeedsReselectError)
+      await expect(translating).rejects.toThrow(title)
+      expect(sendMessageMock).not.toHaveBeenCalled()
+      expect(toastAddMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "provider-needs-reselect",
+          title,
+          description: "configReference.reselectProvider",
+        }),
+      )
+    },
+  )
 })
 
 describe("subtitles when Built-in AI refuses a guest or a spent pool", () => {

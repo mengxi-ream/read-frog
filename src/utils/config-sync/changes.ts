@@ -72,8 +72,7 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
  * A record this build must leave alone: the cloud says it needs a newer
  * format, or what the cloud has of it does not fit this build's config. It
  * stays as it is here, and nothing of it is pushed. While sync is on, the
- * pages show it as needing an update, and do not edit or run it as
- * `locked.ts` says.
+ * pages leave it alone, as `locked.ts` says.
  */
 export function isLockedRecord(
   state: ConfigSyncState,

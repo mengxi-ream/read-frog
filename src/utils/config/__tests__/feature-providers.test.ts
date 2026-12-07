@@ -20,6 +20,7 @@ import {
   computeProviderFallbacksAfterDeletion,
   computeSelectionToolbarCustomActionFallbacksAfterDeletion,
   findFeatureMissingProvider,
+  getActionsMovedByProviderDeletion,
   resolveLanguageDetectionConfigForModeChange,
 } from "../helpers"
 
@@ -524,6 +525,51 @@ describe("feature providers", () => {
           providerId: "jalapenocloud-default",
         }),
       ])
+    })
+
+    // A newer build changed it: this build does not change it (`locked.ts`). It asks for a
+    // new provider where it runs, as on a device the delete reaches by sync.
+    it("leaves an action that needs an update on the deleted provider", () => {
+      const action = (id: string) => ({
+        id,
+        name: id,
+        enabled: true,
+        icon: "tabler:sparkles",
+        providerId: "deleted-provider",
+        systemPrompt: "",
+        prompt: "{{selection}}",
+        outputSchema: [],
+      })
+      const config = {
+        ...DEFAULT_CONFIG,
+        selectionToolbar: {
+          ...DEFAULT_CONFIG.selectionToolbar,
+          customActions: [action("open"), action("locked")],
+        },
+      }
+      const locked = new Set(["ai_action/locked"])
+
+      const result = computeSelectionToolbarCustomActionFallbacksAfterDeletion(
+        "deleted-provider",
+        config,
+        [getProviderById("jalapenocloud-default")],
+        undefined,
+        locked,
+      )
+
+      expect(result?.customActions).toEqual([
+        expect.objectContaining({ id: "open", providerId: "jalapenocloud-default" }),
+        expect.objectContaining({ id: "locked", providerId: "deleted-provider" }),
+      ])
+      expect(
+        getActionsMovedByProviderDeletion("deleted-provider", config, locked).map(({ id }) => id),
+      ).toEqual(["open"])
+      // With only it on the provider, nothing moves, and nothing stops the delete.
+      const onlyLocked = {
+        ...config,
+        selectionToolbar: { ...config.selectionToolbar, customActions: [action("locked")] },
+      }
+      expect(getActionsMovedByProviderDeletion("deleted-provider", onlyLocked, locked)).toEqual([])
     })
 
     it("falls back to built-in AI when no enabled llm provider is available", () => {

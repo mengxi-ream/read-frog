@@ -5,6 +5,7 @@ import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useMemo } from "react"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { getProviderConfigById } from "@/utils/config/helpers"
 import {
   buildFeatureProviderPatch,
@@ -74,7 +75,8 @@ export function useFeatureProvider(featureKey: FeatureKey): FeatureProviderBindi
 export interface CustomActionProvidersBinding {
   /**
    * Only the actions the user can actually trigger, so disabled ones stay out of the UI, and
-   * none while simple mode has custom AI actions turned off.
+   * none while simple mode has custom AI actions turned off. Not one a newer build changed
+   * either: this build does not change it (`locked.ts`).
    */
   actions: SelectionToolbarCustomAction[]
   providers: ProviderSelectorOption[]
@@ -88,16 +90,18 @@ export function useCustomActionProviders(): CustomActionProvidersBinding {
   const setConfig = useSetAtom(writeConfigAtom)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
 
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
+
   const { models: builtInAiModels } = useBuiltInAiModels()
   const customActionsOn = isFeatureOn(config, "customActions")
   const actions = useMemo(
     () =>
       customActionsOn
         ? getSelectionToolbarActions(config.selectionToolbar).filter(
-            (action) => action.enabled !== false,
+            (action) => action.enabled !== false && !isLockedAction(lockedRecords, action.id),
           )
         : [],
-    [config.selectionToolbar, customActionsOn],
+    [config.selectionToolbar, customActionsOn, lockedRecords],
   )
 
   const baseProviders = useMemo(
