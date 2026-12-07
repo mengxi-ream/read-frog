@@ -42,10 +42,6 @@ vi.mock("@/utils/survey-prompt", async (importOriginal) => ({
   markSurveyPromptClicked: (key: string) => markClickedMock(key),
 }))
 
-vi.mock("@iconify/react", () => ({
-  Icon: ({ icon }: { icon: string }) => <span aria-hidden="true" data-icon={icon} />,
-}))
-
 vi.mock("@/components/ui/base-ui/sidebar", () => ({
   SidebarMenuItem: ({ children }: { children: ReactNode }) => <li>{children}</li>,
   SidebarMenuButton: ({

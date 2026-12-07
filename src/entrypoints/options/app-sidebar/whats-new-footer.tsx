@@ -1,8 +1,10 @@
-import { Icon } from "@iconify/react"
+import { IconExternalLink } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useState } from "react"
 import { BlogPostTypeBadge } from "@/components/badges/blog-post-type-badge"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { rss } from "@/components/icons/animated/defs"
 import {
   Popover,
   PopoverContent,
@@ -133,7 +135,7 @@ export function WhatsNewFooter() {
               />
             }
           >
-            <Icon icon="tabler:rss" />
+            <AnimatedIcon icon={rss} />
             <span>{i18n.t("options.whatsNew.title")}</span>
           </PopoverTrigger>
         </SidebarMenuItem>
@@ -190,9 +192,8 @@ export function WhatsNewFooter() {
             >
               <span className="min-w-0">
                 {latestBlogPost.title}
-                <Icon
+                <IconExternalLink
                   aria-hidden="true"
-                  icon="tabler:external-link"
                   className="ml-1 inline size-[1em] align-[-0.125em] text-muted-foreground transition-colors group-hover:text-foreground"
                 />
               </span>

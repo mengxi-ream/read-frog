@@ -1,7 +1,7 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
-import { RiTranslate } from "@remixicon/react"
 import { IconCheck } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
@@ -22,7 +22,7 @@ export default function TranslateButton({
 
   return (
     <HiddenButton
-      icon={<RiTranslate className="h-5 w-5" />}
+      icon={<TranslateIcon className="size-5" />}
       label={i18n.t("options.floatingButton.tooltips.togglePageTranslation")}
       className={className}
       side={side}

@@ -1,6 +1,7 @@
-import { Icon } from "@iconify/react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { clipboardList } from "@/components/icons/animated/defs"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/base-ui/sidebar"
 import { env } from "@/env"
@@ -73,7 +74,7 @@ export function SurveyNavItem() {
         tooltip={prompt.label}
         className="relative"
       >
-        <Icon icon="tabler:clipboard-list" />
+        <AnimatedIcon icon={clipboardList} />
         <span className="truncate">{prompt.label}</span>
         {showBadge && (
           <>

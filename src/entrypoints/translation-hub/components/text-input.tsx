@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
 import { use } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -62,16 +62,13 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
           title={i18n.t(speechAction)}
           aria-label={i18n.t(speechAction)}
         >
-          <Icon
-            icon={
-              isFetching
-                ? "tabler:loader-2"
-                : isPlaying
-                  ? "tabler:player-stop-filled"
-                  : "tabler:volume"
-            }
-            className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
-          />
+          {isFetching ? (
+            <IconLoader2 className="size-3.5 animate-spin" />
+          ) : isPlaying ? (
+            <IconPlayerStopFilled className="size-3.5" />
+          ) : (
+            <IconVolume className="size-3.5" />
+          )}
         </Button>
         <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
           {i18n.t("translationHub.translate")}

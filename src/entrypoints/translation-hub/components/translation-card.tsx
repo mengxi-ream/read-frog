@@ -1,6 +1,16 @@
 import type { ErrorAction } from "@/utils/error-action"
-import { Icon } from "@iconify/react"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import {
+  IconAlertCircle,
+  IconChevronDown,
+  IconCopy,
+  IconDots,
+  IconLoader2,
+  IconPlayerStopFilled,
+  IconRefresh,
+  IconVolume,
+  IconX,
+} from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { use, useEffect, useEffectEvent, useRef } from "react"
@@ -285,8 +295,7 @@ export function TranslationCard({
           }
           className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
         >
-          <Icon
-            icon="tabler:chevron-down"
+          <IconChevronDown
             aria-hidden
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
@@ -315,10 +324,7 @@ export function TranslationCard({
           )}
         </button>
         {mutation.isPending && (
-          <Icon
-            icon="tabler:loader-2"
-            className="mr-1.5 size-3.5 shrink-0 animate-spin text-muted-foreground"
-          />
+          <IconLoader2 className="mr-1.5 size-3.5 shrink-0 animate-spin text-muted-foreground" />
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -332,15 +338,15 @@ export function TranslationCard({
               />
             }
           >
-            <Icon icon="tabler:dots" className="size-4" />
+            <IconDots className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-40">
             <DropdownMenuItem onClick={requestTranslation} disabled={!canRetry}>
-              <Icon icon="tabler:refresh" />
+              <IconRefresh />
               {i18n.t("translationHub.retryTranslation")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleRemove}>
-              <Icon icon="tabler:x" />
+              <IconX />
               {i18n.t("translationHub.deleteCard")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -352,7 +358,7 @@ export function TranslationCard({
           {mutation.isError ? (
             <div>
               <div className="mb-1 flex items-center gap-1.5 text-destructive">
-                <Icon icon="tabler:alert-circle" className="size-4" />
+                <IconAlertCircle className="size-4" />
                 <span className="text-[13px] font-medium">
                   {i18n.t("translationHub.translationFailed")}
                 </span>
@@ -393,7 +399,7 @@ export function TranslationCard({
                     title={i18n.t("translationHub.copyTranslation")}
                     aria-label={i18n.t("translationHub.copyTranslation")}
                   >
-                    <Icon icon="tabler:copy" className="size-3.5" />
+                    <IconCopy className="size-3.5" />
                   </Button>
                   <Button
                     variant="ghost-secondary"
@@ -402,16 +408,13 @@ export function TranslationCard({
                     title={i18n.t(speechAction)}
                     aria-label={i18n.t(speechAction)}
                   >
-                    <Icon
-                      icon={
-                        isFetching
-                          ? "tabler:loader-2"
-                          : isPlaying
-                            ? "tabler:player-stop-filled"
-                            : "tabler:volume"
-                      }
-                      className={cn("size-3.5", isFetching && "animate-spin")}
-                    />
+                    {isFetching ? (
+                      <IconLoader2 className="size-3.5 animate-spin" />
+                    ) : isPlaying ? (
+                      <IconPlayerStopFilled className="size-3.5" />
+                    ) : (
+                      <IconVolume className="size-3.5" />
+                    )}
                   </Button>
                 </div>
               )}

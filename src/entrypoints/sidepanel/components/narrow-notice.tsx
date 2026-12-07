@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconArrowsHorizontal } from "@tabler/icons-react"
 import {
   Empty,
   EmptyDescription,
@@ -19,7 +19,7 @@ export function NarrowNotice({ className }: { className?: string }) {
     <Empty className={cn("px-4", className)}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <Icon icon="tabler:arrows-horizontal" className="size-6" />
+          <IconArrowsHorizontal className="size-6" />
         </EmptyMedia>
         <EmptyTitle>{i18n.t("sidePanel.tooNarrow.title")}</EmptyTitle>
         <EmptyDescription>{i18n.t("sidePanel.tooNarrow.description")}</EmptyDescription>

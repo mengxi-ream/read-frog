@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconArrowsExchange } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
 import { i18n } from "@/utils/i18n"
@@ -35,7 +35,7 @@ export function LanguageControlPanel() {
           onClick={exchangeLangCodes}
           title={i18n.t("translationHub.exchangeLanguages")}
         >
-          <Icon icon="tabler:arrows-exchange" className="h-4 w-4" />
+          <IconArrowsExchange className="h-4 w-4" />
         </Button>
       </div>
 

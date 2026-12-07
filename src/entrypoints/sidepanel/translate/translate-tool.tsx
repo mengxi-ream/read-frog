@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconArrowsDiagonal } from "@tabler/icons-react"
 import { useAtom, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useId } from "react"
 import { browser } from "#imports"
@@ -69,7 +69,7 @@ export function TranslateTool({ windowId, shown }: { windowId: number | null; sh
                 title={i18n.t("sidePanel.openFullPage")}
                 aria-label={i18n.t("sidePanel.openFullPage")}
               >
-                <Icon icon="tabler:arrows-diagonal" className="size-4" />
+                <IconArrowsDiagonal className="size-4" />
               </Button>
             }
           />

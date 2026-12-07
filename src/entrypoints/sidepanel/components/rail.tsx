@@ -1,6 +1,7 @@
 import type { PanelSide } from "../panel-api"
 import type { SidePanelTool, SidePanelToolId } from "../tools"
-import { Icon } from "@iconify/react"
+import { IconSettings, IconX } from "@tabler/icons-react"
+import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { UserAccountMenuSidePanel } from "@/components/user-account-menu"
 import { getUiLocale, i18n } from "@/utils/i18n"
@@ -50,7 +51,7 @@ export function SidePanelRail({
             title={i18n.t("sidePanel.close")}
             aria-label={i18n.t("sidePanel.close")}
           >
-            <Icon icon="tabler:x" className="size-4" />
+            <IconX className="size-4" />
           </Button>
         )}
       </div>
@@ -102,7 +103,7 @@ export function SidePanelRail({
           title={i18n.t("sidePanel.settings")}
           aria-label={i18n.t("sidePanel.settings")}
         >
-          <Icon icon="tabler:settings" className="size-[18px]" />
+          <IconSettings className="size-[18px]" />
         </Button>
         <UserAccountMenuSidePanel menuSide={side === "right" ? "left" : "right"} />
       </div>

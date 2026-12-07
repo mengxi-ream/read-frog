@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLanguageOff } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import {
   Empty,
@@ -22,7 +22,7 @@ export function TranslationPanel({ className }: { className?: string } = {}) {
       <Empty className="py-16">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <Icon icon="tabler:language-off" className="size-6" />
+            <IconLanguageOff className="size-6" />
           </EmptyMedia>
           <EmptyTitle>{i18n.t("translationHub.noServicesSelected")}</EmptyTitle>
           <EmptyDescription>{i18n.t("translationHub.noServicesDescription")}</EmptyDescription>

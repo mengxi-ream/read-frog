@@ -203,6 +203,45 @@
     0 56px 67px 0 rgb(var(--rf-elevation-ink) / calc(0.08 * var(--rf-elevation-strength)));
 }
 
+/* `ease-spring`: a damped spring (2.4 Hz, damping ratio 0.55) sampled for a 600 ms transition, so
+   a CSS turn overshoots a little and settles like the icon motions in
+   src/components/icons/animated. Pair it with `duration-600`. */
+@theme {
+  --ease-spring: linear(
+    0,
+    0.041,
+    0.143,
+    0.283,
+    0.438,
+    0.593,
+    0.735,
+    0.857,
+    0.956,
+    1.031,
+    1.082,
+    1.112,
+    1.125,
+    1.125,
+    1.115,
+    1.099,
+    1.08,
+    1.061,
+    1.042,
+    1.025,
+    1.011,
+    1,
+    0.992,
+    0.987,
+    0.985,
+    0.984,
+    0.985,
+    0.986,
+    0.989,
+    0.991,
+    1
+  );
+}
+
 :root {
   /* Latin → Inter Variable (bundled via @fontsource-variable/inter, imported
      only in the extension's own pages — not content scripts). CJK stays on the

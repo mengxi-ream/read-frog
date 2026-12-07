@@ -30,9 +30,7 @@ export function TranslationContent({
       <div className="space-y-2">
         {thinking && <Thinking status={thinking.status} content={thinking.text} />}
         <p className="text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
-          {showLoadingIndicator && (
-            <IconLoader2 className="inline size-4 animate-spin" strokeWidth={1.6} />
-          )}
+          {showLoadingIndicator && <IconLoader2 className="inline size-4 animate-spin" />}
           {translatedText}
           {showStreamingIndicator && " ●"}
         </p>

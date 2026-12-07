@@ -6,7 +6,7 @@ import type {
   BuiltInAiUnavailability,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
-import { Icon } from "@iconify/react"
+import { IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router"
@@ -256,7 +256,7 @@ function ProviderCardList() {
           }
         >
           <div className="flex w-full items-center justify-center gap-2">
-            <Icon icon="tabler:plus" className="size-4" />
+            <IconPlus className="size-4" />
             <span className="text-sm">{i18n.t("options.apiProviders.addProvider")}</span>
           </div>
         </DialogTrigger>

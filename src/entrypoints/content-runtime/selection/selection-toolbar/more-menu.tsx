@@ -17,8 +17,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
-import { Icon } from "@iconify/react"
-import { RiTranslate } from "@remixicon/react"
 import {
   IconDotsVertical,
   IconGripVertical,
@@ -31,6 +29,8 @@ import {
 } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useRef, useState } from "react"
+import { Icon } from "@/components/icon"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
@@ -123,7 +123,7 @@ export function SelectionToolbarMoreMenu() {
           />
         }
       >
-        <IconDotsVertical className="size-4" strokeWidth={1.6} />
+        <IconDotsVertical className="size-4" />
       </PopoverTrigger>
       <PopoverContent
         container={shadowWrapper ?? document.body}
@@ -164,7 +164,7 @@ export function SelectionToolbarMoreMenu() {
               className="flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md pr-1 pl-4.5 text-left text-muted-foreground hover:bg-secondary hover:text-foreground"
               onClick={addCustomAction}
             >
-              <IconPlus className="size-4 shrink-0" strokeWidth={1.6} />
+              <IconPlus className="size-4 shrink-0" />
               <span className="truncate">{i18n.t("action.addCustomAction")}</span>
             </button>
           </>
@@ -313,16 +313,16 @@ function MoreMenuItemIcon({
 }) {
   const className = "size-4 shrink-0"
   if (item.kind === "action") {
-    return <Icon icon={item.action.icon} strokeWidth={0.8} className={className} />
+    return <Icon icon={item.action.icon} className={className} />
   }
   if (item.id === "translate") {
-    return <RiTranslate className={className} />
+    return <TranslateIcon className={className} />
   }
   if (speech.isFetching) {
-    return <IconLoader2 className={cn(className, "animate-spin")} strokeWidth={1.6} />
+    return <IconLoader2 className={cn(className, "animate-spin")} />
   }
   if (speech.isPlaying) {
-    return <IconPlayerStopFilled className={className} strokeWidth={1.6} />
+    return <IconPlayerStopFilled className={className} />
   }
-  return <IconVolume className={className} strokeWidth={1.6} />
+  return <IconVolume className={className} />
 }

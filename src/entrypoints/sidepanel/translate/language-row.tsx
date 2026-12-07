@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconArrowsExchange } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { LanguageCombobox } from "@/components/language-combobox"
 import { Button } from "@/components/ui/base-ui/button"
@@ -35,7 +35,7 @@ export function LanguageRow() {
         title={i18n.t("translationHub.exchangeLanguages")}
         aria-label={i18n.t("translationHub.exchangeLanguages")}
       >
-        <Icon icon="tabler:arrows-exchange" className="size-4" />
+        <IconArrowsExchange className="size-4" />
       </Button>
       <LanguageCombobox
         value={targetLangCode}

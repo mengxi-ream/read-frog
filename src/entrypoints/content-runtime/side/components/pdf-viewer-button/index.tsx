@@ -136,7 +136,7 @@ export default function PdfViewerButton() {
           }
         >
           {isOpening ? (
-            <IconLoader2 aria-hidden className="size-5 animate-spin" strokeWidth={2.2} />
+            <IconLoader2 aria-hidden className="size-5 animate-spin" />
           ) : (
             <img src={readFrogLogoUrl} alt="" className="size-5 rounded-full" />
           )}
