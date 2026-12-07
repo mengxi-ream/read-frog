@@ -6,15 +6,30 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { writeConfigAtom } from "@/utils/atoms/config"
-import { setLocalConfig } from "@/utils/config/storage"
+import { readStoredConfig, setLocalConfig } from "@/utils/config/storage"
 import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
-import { CONFIG_SYNC_STATE_ITEM, writeConfigFromDrive } from "../browser-storage"
+import {
+  CONFIG_SYNC_STATE_ITEM,
+  createBrowserConfigSyncStorage,
+  writeConfigFromDrive,
+} from "../browser-storage"
 import { sameRecords } from "../changes"
 import { isConfigSyncActive, isConfigSyncActiveIn } from "../drive"
+import { ConfigSyncEngine } from "../engine"
 import { clearExpectedConfigWrites, takeExpectedConfigWrite } from "../own-writes"
 import { createConfigSyncState } from "../state"
 import { changesCloudSyncedParts, keepCloudSyncedParts } from "../synced-parts"
-import { compatibleProvider, customAction, defaultConfig, findProvider } from "./harness"
+import {
+  accountOf,
+  compatibleProvider,
+  customAction,
+  defaultConfig,
+  Device,
+  FakeClock,
+  FakeCloud,
+  findAction,
+  findProvider,
+} from "./harness"
 
 // What cloud sync keeps in step, as the rest of the extension sees it: which
 // writes change it, and when Google Drive sync must leave it alone.
@@ -283,10 +298,89 @@ describe("what Google Drive sync brings", () => {
     fakeBrowser.reset()
     clearExpectedConfigWrites()
     await storage.setItem("local:config", defaultConfig())
+    // As startup leaves it.
     await storage.setMeta("local:config", {
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 1,
+      syncedPartsModifiedAt: 1,
     })
+  })
+
+  // Beta on, and this browser's cloud sync not running (its plan ended, say):
+  // Drive brings the actions too, as other browsers changed them.
+  describe("of the parts cloud sync keeps in step", () => {
+    const DAY = 24 * 60 * 60 * 1000
+    let clock: FakeClock
+    let pro: Device
+    let engine: ConfigSyncEngine
+
+    beforeEach(async () => {
+      clock = new FakeClock()
+      const cloud = new FakeCloud(clock)
+      pro = new Device("Pro", cloud)
+      await pro.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+      })
+      await pro.sync()
+      engine = new ConfigSyncEngine({
+        storage: createBrowserConfigSyncStorage(),
+        transport: cloud.server("alice").transport(),
+        now: clock.now,
+        clientVersion: "1.70.0",
+      })
+      // This browser had it from the cloud before its sync stopped.
+      await engine.sync(accountOf("alice"))
+    })
+
+    async function storedName() {
+      return findAction((await readStoredConfig())!.config, "x")!.name
+    }
+
+    async function driveBrings(name: string, driveCopyChangedAt: number) {
+      const config = (await readStoredConfig())!.config
+      findAction(config, "x")!.name = name
+      await writeConfigFromDrive(config, { lastModifiedAt: driveCopyChangedAt })
+      // As the service does with what Drive brought, Beta on.
+      await engine.reconcile()
+    }
+
+    it("keeps a later change another browser made, which goes up once sync runs again", async () => {
+      clock.advance(DAY)
+      await driveBrings("Renamed in another browser", clock.now())
+      expect(await storedName()).toBe("Renamed in another browser")
+
+      await engine.sync(accountOf("alice"))
+      await pro.sync()
+      expect(findAction(pro.config, "x")!.name).toBe("Renamed in another browser")
+    })
+
+    it("gives way to a later change from the cloud, in an older copy", async () => {
+      clock.advance(DAY)
+      const driveCopyChangedAt = clock.now()
+      clock.advance(DAY)
+      await pro.edit((config) => {
+        findAction(config, "x")!.name = "Renamed on the Pro browser"
+      })
+      await pro.sync()
+      await engine.sync(accountOf("alice"))
+
+      await driveBrings("Explain", driveCopyChangedAt)
+
+      expect(await storedName()).toBe("Renamed on the Pro browser")
+    })
+  })
+
+  it("keeps the time of the user's last change of those parts when it brings other settings only", async () => {
+    await writeConfigFromDrive(
+      changed((config) => {
+        config.uiLanguage = "ja"
+      }),
+      { lastModifiedAt: 5 },
+    )
+
+    const meta = await storage.getMeta<ConfigMeta>("local:config")
+    expect(meta.lastModifiedAt).toBe(5)
+    expect(meta.syncedPartsModifiedAt).toBe(1)
   })
 
   it("is written as no change the user made", async () => {

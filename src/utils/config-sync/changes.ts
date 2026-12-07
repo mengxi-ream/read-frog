@@ -333,15 +333,16 @@ export function trackConfigChange(
  * A field that differs from the cloud's (or, with no base, a fixed record's
  * field that differs from the default) and has no time was changed when
  * nothing was noting, unless it counts only once seen changed (`notedOnly`):
- * it takes `changedAt`, when the user last changed a part sync keeps in step
- * (`LocalConfig.changedAt`). Not the config's last change,
+ * it takes `changedAt`, when the user last changed a part sync keeps in step,
+ * or Google Drive's copy what it brought (`LocalConfig.changedAt`). Not the
+ * config's last change,
  * which turning Beta on moves: the change would pass for one made then, and
  * win over every later change from elsewhere. This is also how a device that
  * never synced counts what its user changed, so that the first merge keeps
  * the later of the two values of a field.
  * A field whose `changedAt` is no later than the cloud's time for it is no
- * such change: the device held that value before the cloud's came (an older
- * copy Google Drive brought back, say), and the cloud's value lands again.
+ * such change: its value is older than the cloud's (from an older copy Google
+ * Drive brought back, say), and the cloud's value lands again.
  * A field that has a time but is back to the cloud's value drops it, unless a
  * push on its way carries the record (`inFlight`, see `trackConfigChange`). A
  * record the user made that the cloud does not have counts as changed in full.

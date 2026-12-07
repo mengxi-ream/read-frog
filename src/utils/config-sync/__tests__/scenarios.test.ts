@@ -621,8 +621,7 @@ describe("changes made while Beta was off", () => {
     expect(providerName(a)).toBe("Work")
 
     // Later, an older copy (Google Drive's, say) puts back what A had, as no
-    // change of the user's: dated to A's last change of these parts, before
-    // B's.
+    // change of the user's, dated to before B's.
     clock.advance(DAY)
     a.writeUnnoted(rename("Before"))
     await a.turnBetaOn()

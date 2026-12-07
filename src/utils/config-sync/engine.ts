@@ -48,9 +48,10 @@ export interface LocalConfig {
   lastModifiedAt: number
   /**
    * When the user last changed a part sync keeps in step, from a page or
-   * through the background (the meta's `syncedPartsModifiedAt`): what a
-   * change nothing noted is dated to. Unlike `lastModifiedAt`, turning Beta
-   * on does not move it.
+   * through the background, or when Google Drive's copy last changed what it
+   * brought of them (the meta's `syncedPartsModifiedAt`): what a change
+   * nothing noted is dated to. Unlike `lastModifiedAt`, turning Beta on does
+   * not move it.
    */
   changedAt: number
 }

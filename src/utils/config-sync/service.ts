@@ -180,10 +180,10 @@ export class ConfigSyncService {
     }
     if (ownWrite === "drive") {
       // What it brought of the parts sync keeps in step is counted now, as
-      // changes nothing noted, dated to when the user last changed those
-      // parts here. Counted later, after a change the user makes meanwhile,
-      // it would take that change's time, and win over a later change from
-      // elsewhere as one made then.
+      // changes nothing noted, dated to when Drive's copy was last changed
+      // (`writeConfigFromDrive`). Counted later, after a change the user makes
+      // meanwhile, it would take that change's time, and win over a later
+      // change from elsewhere as one made then.
       await this.engine.reconcile()
       return
     }

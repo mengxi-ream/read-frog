@@ -16,6 +16,7 @@ import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
 import { CONFIG_SYNC_STATE_STORAGE_KEY } from "./constants"
 import { expectConfigWrite, writeChangesNothing } from "./own-writes"
 import { readConfigSyncState } from "./state"
+import { changesCloudSyncedParts } from "./synced-parts"
 
 export { CONFIG_SYNC_LOCKED_ITEM } from "./locked"
 
@@ -51,10 +52,11 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
  * is not a change the user made. The change tracker notes none of it as a
  * change made now: with Beta on, what it brings of the parts cloud sync keeps
  * in step is counted at once as changes nothing noted (`reconcile`, from the
- * service's `onConfigChanged`), dated to when the user last changed those
- * parts here, so an older copy in Drive does not pass for a change made now,
- * and a record it takes out comes back from the cloud's copy. With Beta off,
- * it is counted when Beta goes on, as every change made then.
+ * service's `onConfigChanged`). They are dated to when Drive's copy was last
+ * changed, the latest its values can have been made, so a value older than
+ * the cloud's gives way to it and a later one counts as a change. A record it
+ * takes out comes back from the cloud's copy. With Beta off, it is counted
+ * when Beta goes on, as every change made then.
  * Announced only when it changes the stored value, as a write that changes
  * nothing fires no change to take the announcement back.
  */
@@ -65,7 +67,13 @@ export async function writeConfigFromDrive(
   const parsed = configSchema.parse(config)
   const stored = await readStoredConfig()
   if (!writeChangesNothing(parsed, stored?.raw)) expectConfigWrite(parsed, "drive")
-  await setLocalConfigAndMeta(parsed, meta)
+  const lastModifiedAt = meta.lastModifiedAt ?? Date.now()
+  const changesSyncedParts = !!stored && changesCloudSyncedParts(stored.config, parsed)
+  await setLocalConfigAndMeta(parsed, {
+    ...meta,
+    lastModifiedAt,
+    ...(changesSyncedParts && { syncedPartsModifiedAt: lastModifiedAt }),
+  })
 }
 
 /**

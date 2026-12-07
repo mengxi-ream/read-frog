@@ -23,7 +23,7 @@ export interface StoredConfig {
   schemaVersion: number
   /** When it was last written, if known. */
   lastModifiedAt: number | undefined
-  /** When the user last changed a part cloud sync keeps in step, if known (`ConfigMetaFields`). */
+  /** What cloud sync dates a change of its parts it did not note to, if known (`ConfigMetaFields`). */
   syncedPartsModifiedAt: number | undefined
 }
 
