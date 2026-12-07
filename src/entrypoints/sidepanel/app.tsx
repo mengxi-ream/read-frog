@@ -17,6 +17,7 @@ export function SidePanelApp() {
   const [toolId, setToolId] = useState(DEFAULT_SIDE_PANEL_TOOL_ID)
   const activeTool: SidePanelTool =
     tools.find((tool) => tool.id === toolId) ?? tools[0] ?? SIDE_PANEL_TOOLS[0]
+  const hasTranslate = tools.some((tool) => tool.id === "translate")
   const windowId = useCurrentWindowId()
   const close = usePanelClose(windowId)
   const side = usePanelSide()
@@ -33,7 +34,11 @@ export function SidePanelApp() {
         )}
       >
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {activeTool.id === "translate" && <TranslateTool windowId={windowId} />}
+          {/* Translate stays mounted under another tool: mounted afresh, its cards would
+              send the last text to every service again. */}
+          {hasTranslate && (
+            <TranslateTool windowId={windowId} shown={activeTool.id === "translate"} />
+          )}
           {activeTool.id === "chat" && (
             <ComingSoonTool
               title={i18n.t("sidePanel.tools.chat")}

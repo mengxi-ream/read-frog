@@ -382,8 +382,7 @@ export function TranslationCard({
               >
                 {mutation.data}
               </p>
-              {/* Actions on the text sit under it, as in the selection popover. They wait for
-                  a retry to finish, so they never act on text about to be replaced. */}
+              {/* Actions on the text sit under it, as in the selection popover. */}
               {!mutation.isPending && (
                 <div className="mt-1 -mb-1.5 -ml-1.5 flex items-center gap-0.5">
                   <Button

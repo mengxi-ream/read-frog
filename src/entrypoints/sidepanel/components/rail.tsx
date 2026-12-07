@@ -8,8 +8,10 @@ import { openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 
 /**
- * The panel's edge: close at the top, the tools, then settings and the account. It sits on
- * the window's outer edge, so it is on the left when the panel is.
+ * The panel's edge: close at the top, the tools, then settings and the account. Where the
+ * browser says which side the panel is on (Chrome 140 and later), it keeps to the window's
+ * outer edge, left with a panel on the left. Elsewhere it stays on the right, which is the
+ * edge by the page for Firefox's sidebar, on the left by default.
  *
  * It uses the options sidebar's colours, but only the icon's well is filled, never the label
  * under it: the well keeps one shape however long a label runs in another language. Every

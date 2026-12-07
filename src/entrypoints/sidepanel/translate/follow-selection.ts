@@ -35,17 +35,20 @@ export const followSelectionAtom = atom(
 )
 
 /**
- * Whether a selection should land in this panel: the switch is on, and it came from a tab in
- * the panel's own window, since every open panel hears every page.
+ * Whether a selection should land in this panel: the Translate tool is the one showing, its
+ * switch is on, and the selection came from a tab in the panel's own window, since every open
+ * panel hears every page.
  */
 export function shouldFollowSelection({
+  shown,
   followSelection,
   panelWindowId,
   senderWindowId,
 }: {
+  shown: boolean
   followSelection: boolean
   panelWindowId: number | null
   senderWindowId: number | undefined
 }): boolean {
-  return followSelection && panelWindowId !== null && senderWindowId === panelWindowId
+  return shown && followSelection && panelWindowId !== null && senderWindowId === panelWindowId
 }

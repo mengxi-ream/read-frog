@@ -17,6 +17,7 @@ import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { i18n } from "@/utils/i18n"
 import { onMessage } from "@/utils/message"
 import { openInNewTab } from "@/utils/navigation"
+import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
 import { followSelectionAtom, shouldFollowSelection } from "./follow-selection"
 import { LanguageRow } from "./language-row"
@@ -25,15 +26,21 @@ import { LanguageRow } from "./language-row"
  * The Translation Hub in the panel: the same languages, services, prompt and cards as the hub
  * page, which share its settings, laid out in one column. The column stops at 640 px, so a
  * panel dragged wide keeps readable lines.
+ *
+ * While another tool shows, it stays mounted but hidden (`shown` false) and doesn't follow the
+ * page. Its cards keep their results, where new cards would send the last text to every
+ * service again.
  */
-export function TranslateTool({ windowId }: { windowId: number | null }) {
+export function TranslateTool({ windowId, shown }: { windowId: number | null; shown: boolean }) {
   const [followSelection, setFollowSelection] = useAtom(followSelectionAtom)
   const setInputText = useSetAtom(inputTextAtom)
   const requestTranslation = useRequestTranslation()
   const followLabelId = useId()
 
   const handlePageSelection = useEffectEvent((text: string, senderWindowId: number | undefined) => {
-    if (!shouldFollowSelection({ followSelection, panelWindowId: windowId, senderWindowId })) {
+    if (
+      !shouldFollowSelection({ shown, followSelection, panelWindowId: windowId, senderWindowId })
+    ) {
       return
     }
     setInputText(text)
@@ -50,45 +57,47 @@ export function TranslateTool({ windowId }: { windowId: number | null }) {
 
   return (
     <TranslationHubSurfaceContext value={ANALYTICS_SURFACE.SIDE_PANEL}>
-      <div className="mx-auto w-full max-w-[640px]">
-        <SidePanelToolHeader
-          title={i18n.t("sidePanel.tools.translate")}
-          actions={
-            <Button
-              variant="ghost-secondary"
-              size="icon"
-              onClick={() => void openInNewTab(browser.runtime.getURL(TRANSLATION_HUB_PAGE_PATH))}
-              title={i18n.t("sidePanel.openFullPage")}
-              aria-label={i18n.t("sidePanel.openFullPage")}
-            >
-              <Icon icon="tabler:arrows-diagonal" className="size-4" />
-            </Button>
-          }
-        />
-      </div>
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 px-4 pb-4">
-          <LanguageRow />
-          <TextInput textareaClassName="h-auto min-h-24 max-h-60 px-3 pt-2.5 text-base! leading-relaxed" />
-          {/* Default-size controls: in a column every box shares one corner radius, and these
-              are the size our components draw at that radius. */}
-          <div className="flex min-w-0 items-center gap-2">
-            <TranslationServiceSelect className="w-auto flex-1" />
-            <PromptSelector className="w-auto flex-1" />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span id={followLabelId} className="text-[13px]">
-              {i18n.t("sidePanel.followSelection")}
-            </span>
-            <Switch
-              aria-labelledby={followLabelId}
-              checked={followSelection}
-              onCheckedChange={(checked) => void setFollowSelection(checked)}
-            />
-          </div>
-          <TranslationPanel className="mt-1 space-y-3" />
+      <div className={cn("min-h-0 flex-1 flex-col", shown ? "flex" : "hidden")}>
+        <div className="mx-auto w-full max-w-[640px]">
+          <SidePanelToolHeader
+            title={i18n.t("sidePanel.tools.translate")}
+            actions={
+              <Button
+                variant="ghost-secondary"
+                size="icon"
+                onClick={() => void openInNewTab(browser.runtime.getURL(TRANSLATION_HUB_PAGE_PATH))}
+                title={i18n.t("sidePanel.openFullPage")}
+                aria-label={i18n.t("sidePanel.openFullPage")}
+              >
+                <Icon icon="tabler:arrows-diagonal" className="size-4" />
+              </Button>
+            }
+          />
         </div>
-      </ScrollArea>
+        <ScrollArea className="min-h-0 flex-1">
+          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 px-4 pb-4">
+            <LanguageRow />
+            <TextInput textareaClassName="h-auto min-h-24 max-h-60 px-3 pt-2.5 text-base! leading-relaxed" />
+            {/* Default-size controls: in a column every box shares one corner radius, and these
+                are the size our components draw at that radius. */}
+            <div className="flex min-w-0 items-center gap-2">
+              <TranslationServiceSelect className="w-auto flex-1" />
+              <PromptSelector className="w-auto flex-1" />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span id={followLabelId} className="text-[13px]">
+                {i18n.t("sidePanel.followSelection")}
+              </span>
+              <Switch
+                aria-labelledby={followLabelId}
+                checked={followSelection}
+                onCheckedChange={(checked) => void setFollowSelection(checked)}
+              />
+            </div>
+            <TranslationPanel className="mt-1 space-y-3" />
+          </div>
+        </ScrollArea>
+      </div>
     </TranslationHubSurfaceContext>
   )
 }

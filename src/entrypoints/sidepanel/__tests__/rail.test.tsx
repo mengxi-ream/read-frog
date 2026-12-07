@@ -56,7 +56,7 @@ describe("SidePanelRail", () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it("keeps to the window's outer edge", () => {
+  it("draws its border on the tool's side when the panel is on the left", () => {
     renderRail({ side: "left" })
     expect(screen.getByRole("navigation")).toHaveClass("border-r")
   })
