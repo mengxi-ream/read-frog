@@ -101,9 +101,8 @@ describe("video subtitles page sections", () => {
     testState.videoSubtitles!.platforms.youtube = "auto"
     renderInRouter(<PreferenceSection />)
 
-    const logos = screen
-      .getByRole("link", { name: /preference\.enable\.title/ })
-      .querySelectorAll("svg, img")
+    // The logos sit in the title, next to its text; the row's chevron is outside it.
+    const logos = screen.getByText(/preference\.enable\.title/).querySelectorAll("svg, img")
     expect(logos).toHaveLength(subtitlesPlatformSchema.options.length)
     expect([...logos].filter((logo) => logo.classList.contains("grayscale"))).toHaveLength(2)
   })

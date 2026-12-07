@@ -1,8 +1,8 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LanguageItem } from "./language-combobox-options"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
-import { Icon } from "@iconify/react"
 import { languageTagSchema } from "@read-frog/definitions"
+import { IconChevronDown } from "@tabler/icons-react"
 import { useMemo } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -54,7 +54,7 @@ export function MultiLanguageCombobox({
     >
       <ComboboxPrimitive.Trigger render={<Button variant="outline" size="sm" />}>
         <span className="truncate">{buttonLabel}</span>
-        <Icon icon="tabler:chevron-down" className="size-4 text-muted-foreground" />
+        <IconChevronDown className="size-4 text-muted-foreground" />
       </ComboboxPrimitive.Trigger>
       <ComboboxContent align="end" className="w-fit">
         <ComboboxInput showTrigger={false} placeholder={i18n.t("translationHub.searchLanguages")} />

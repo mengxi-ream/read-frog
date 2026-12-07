@@ -1,6 +1,6 @@
 import type { VariantProps } from "class-variance-authority"
 import type { badgeVariants } from "@/components/ui/base-ui/badge"
-import { Icon } from "@iconify/react"
+import { IconStar } from "@tabler/icons-react"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
@@ -21,7 +21,7 @@ export function SponsorBadge({ size = "sm", className, labelI18nKey }: SponsorBa
         className,
       )}
     >
-      <Icon icon="tabler:star" className="size-2.5 text-current" />
+      <IconStar className="size-2.5 text-current" />
       {i18n.t((labelI18nKey ?? "options.apiProviders.badges.sponsor") as never)}
     </Badge>
   )

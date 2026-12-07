@@ -1,5 +1,6 @@
-import { Icon } from "@iconify/react"
 import { Link, useLocation } from "react-router"
+import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
+import { gift } from "@/components/icons/animated/defs"
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/base-ui/sidebar"
 import { i18n } from "@/utils/i18n"
 import { useGiftStatus } from "../pages/gift/use-gift-status"
@@ -28,7 +29,7 @@ export function GiftNavItem() {
         className="relative"
         data-testid="gift-nav-item"
       >
-        <Icon icon="tabler:gift" />
+        <AnimatedIcon icon={gift} />
         <span className="truncate">{label}</span>
         {status.showDot && (
           <>

@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconFileExport, IconFileImport } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useState } from "react"
@@ -209,7 +209,7 @@ function ImportConfig() {
       {/* The label fills the button so the whole thing opens the file picker; it inherits the
           button's own font size instead of `Label`'s fixed `text-sm`. */}
       <Label htmlFor="import-config-file" className="w-full gap-1 px-2.5 text-[length:inherit]">
-        <Icon icon="tabler:file-import" />
+        <IconFileImport />
         {i18n.t("options.preference.config.manualSync.import")}
       </Label>
       <Input
@@ -235,7 +235,7 @@ function ExportConfig() {
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={isExporting} />}>
-        <Icon icon="tabler:file-export" />
+        <IconFileExport />
         {i18n.t("options.preference.config.manualSync.export")}
       </AlertDialogTrigger>
 
