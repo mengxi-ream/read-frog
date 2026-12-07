@@ -594,15 +594,13 @@ options:
           confirm: 確認
           cancel: 取消
           description: 此操作將清空您所有的自訂設定，並重設為預設值。詞彙庫會保留 — 如需刪除請至詞彙庫頁面操作。請確認。
-    userExperience:
-      title: 使用體驗
-      beta:
-        title: Beta 體驗
-        description: 開啟可能還不穩定的實驗性功能
-      analytics:
-        title: 幫助改進使用者體驗
-        tooltip: 開啟後，陪讀蛙會傳送匿名的產品使用訊號，用於發現 bug、驗證功能是否穩定、最佳化效能與互動細節，並協助決定接下來優先投入的方向。
-        description: 透過協助我們定位 bug、最佳化介面配置等改善陪讀蛙
+    betaExperience:
+      title: Beta 體驗
+      description: 開啟可能還不穩定的實驗性功能
+      features:
+        sidePanel:
+          title: 側邊欄
+          description: 透過懸浮按鈕在瀏覽器側邊欄中開啟陪讀蛙
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -1164,6 +1162,15 @@ options:
   advanced:
     title: 進階
     pageDescription: 不屬於日常路徑的強大設定。
+    otherSettings:
+      title: 其他設定
+      pageDescription: 與隱私和產品改進相關的其他擴充功能設定。
+      userExperience:
+        title: 使用體驗
+        analytics:
+          title: 幫助改進使用者體驗
+          tooltip: 開啟後，陪讀蛙會傳送匿名的產品使用訊號，用於發現 bug、驗證功能是否穩定、最佳化效能與互動細節，並協助決定接下來優先投入的方向。
+          description: 透過協助我們定位 bug、最佳化介面配置等改善陪讀蛙
     glossary:
       title: 術語庫
       pageDescription: 為你在意的詞語指定固定的譯文，並決定每份清單在哪些網站生效。

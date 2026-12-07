@@ -12,6 +12,7 @@ import { setupBackgroundLogging } from "@/utils/logging/setup-background"
 import { onMessage } from "@/utils/message"
 import { openOptionsPage } from "@/utils/navigation"
 import { SessionCacheGroupRegistry } from "@/utils/session-cache/session-cache-group-registry"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
 import { runAiSegmentSubtitles } from "./ai-segmentation"
 import { dispatchBackgroundStreamPort } from "./background-stream"
@@ -41,7 +42,7 @@ import { setupPageTranslationHandlers } from "./page-translation"
 import { setupPdfReaderHandoff } from "./pdf-reader-handoff"
 import { proxyFetch } from "./proxy-fetch"
 import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidden"
-import { setupSidePanelMessageHandler } from "./side-panel"
+import { setupSidePanelMessageHandler, syncSidePanelEnabled } from "./side-panel"
 import { setupSiteIntroHandlers } from "./site-intro"
 import { setUpSiteRulesUpdate } from "./site-rules-update"
 import { setupSubtitlesTranslationHandlers } from "./subtitles-translation"
@@ -156,9 +157,16 @@ export default defineBackground({
     // registration. Consumers that materialize localized config-derived data await
     // this shared barrier before reading it.
     let currentUiLanguage: UiLanguage | undefined
+    let currentSidePanelEnabled: boolean | undefined
+    let sidePanelSync: Promise<void> = Promise.resolve()
     const backgroundReady = (async () => {
       const config = await ensureInitializedConfig()
       currentUiLanguage = config?.uiLanguage ?? "auto"
+      currentSidePanelEnabled = config ? isSidePanelEnabled(config) : false
+      await syncSidePanelEnabled({
+        extensionBrowser: browser,
+        enabled: currentSidePanelEnabled,
+      })
       await initI18n(currentUiLanguage)
     })()
 
@@ -199,6 +207,18 @@ export default defineBackground({
     storageAdapter.watch<Config>(CONFIG_STORAGE_KEY, (newConfig) => {
       void (async () => {
         await backgroundReady
+        // The panel syncs on a chain of its own, never awaited here: a slow setOptions would
+        // let a newer config's language land first and this older one's undo it.
+        const nextSidePanelEnabled = isSidePanelEnabled(newConfig)
+        if (nextSidePanelEnabled !== currentSidePanelEnabled) {
+          currentSidePanelEnabled = nextSidePanelEnabled
+          sidePanelSync = sidePanelSync.then(() =>
+            syncSidePanelEnabled({
+              extensionBrowser: browser,
+              enabled: nextSidePanelEnabled,
+            }),
+          )
+        }
         if (newConfig.uiLanguage === currentUiLanguage) return
         currentUiLanguage = newConfig.uiLanguage
         await setUiLanguage(newConfig.uiLanguage)

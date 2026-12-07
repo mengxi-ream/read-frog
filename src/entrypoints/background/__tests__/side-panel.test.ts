@@ -5,6 +5,7 @@ import {
   createToggleSidePanelHandler,
   getSidePanelApi,
   setupSidePanelMessageHandler,
+  syncSidePanelEnabled,
 } from "../side-panel"
 
 const senderWindowMessage = {
@@ -314,5 +315,29 @@ describe("background side panel", () => {
       kind: "firefox-sidebar-action",
       api: sidebarAction,
     })
+  })
+
+  it("syncs Chromium side panel enabled state via setOptions", async () => {
+    const setOptions = vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined)
+    const sidePanel = {
+      open: vi.fn<(...args: any[]) => any>(),
+      setOptions,
+    }
+
+    await syncSidePanelEnabled({ extensionBrowser: { sidePanel } as any, enabled: false })
+    await syncSidePanelEnabled({ extensionBrowser: { sidePanel } as any, enabled: true })
+
+    expect(setOptions).toHaveBeenNthCalledWith(1, { enabled: false })
+    expect(setOptions).toHaveBeenNthCalledWith(2, { enabled: true })
+  })
+
+  it("ignores setOptions sync when the browser has no Chromium sidePanel API", async () => {
+    const sidebarAction = {
+      open: vi.fn<(...args: any[]) => any>(),
+    }
+
+    await expect(
+      syncSidePanelEnabled({ extensionBrowser: { sidebarAction } as any, enabled: false }),
+    ).resolves.toBeUndefined()
   })
 })

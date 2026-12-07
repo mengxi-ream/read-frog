@@ -277,6 +277,14 @@ export function FeaturesNav() {
                       <span>{i18n.t("options.simpleMode.title")}</span>
                     </SidebarMenuSubButton>
                   </SidebarMenuSubItem>
+                  <SidebarMenuSubItem>
+                    <SidebarMenuSubButton
+                      render={<Link to="/advanced/other-settings" />}
+                      isActive={pathname === "/advanced/other-settings"}
+                    >
+                      <span>{i18n.t("options.advanced.otherSettings.title")}</span>
+                    </SidebarMenuSubButton>
+                  </SidebarMenuSubItem>
                 </SidebarMenuSub>
               </CollapsibleContent>
             </SidebarMenuItem>

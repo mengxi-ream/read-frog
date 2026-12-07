@@ -22,6 +22,7 @@ import {
   getProviderIdsForCapability,
 } from "@/utils/providers/provider-registry"
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
+import { betaExperienceSchema } from "./beta-experience"
 import { builtInAiConfigSchema } from "./built-in-ai"
 import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
@@ -200,11 +201,6 @@ const translationHubSchema = z
     targetCode: null,
     promptId: null,
   })
-
-// beta experience schema
-const betaExperienceSchema = z.object({
-  enabled: z.boolean(),
-})
 
 // context menu schema
 const contextMenuSchema = z.object({

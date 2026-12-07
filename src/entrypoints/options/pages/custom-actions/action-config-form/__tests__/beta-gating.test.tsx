@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
+import { buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
 import { CustomActionConfigForm } from ".."
@@ -155,11 +156,11 @@ describe("customActionConfigForm notebase availability", () => {
     )
   })
 
-  it("shows the notebase connection field when beta experience is disabled", () => {
+  it("shows the notebase connection field when beta features are disabled", () => {
     const store = createStore()
     const config = cloneConfig(DEFAULT_CONFIG)
 
-    config.betaExperience.enabled = false
+    config.betaExperience = buildAllBetaFeaturesConfig(false)
     config.selectionToolbar.customActions = [
       {
         id: "action-1",

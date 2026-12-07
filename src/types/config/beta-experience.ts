@@ -1,0 +1,33 @@
+import { z } from "zod"
+
+/**
+ * A config stored before v142 has `{ enabled }`, one switch for every beta feature. Read it as
+ * the v141→v142 migration does, so writing back a config read ahead of the migration (the guide
+ * page does) keeps a user's opt-in instead of turning the Side panel off.
+ */
+function readLegacyBetaExperience(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value
+  const { enabled, ...rest } = value as Record<string, unknown>
+  if (typeof enabled !== "boolean" || typeof rest.sidePanel === "boolean") return value
+  return { ...rest, sidePanel: enabled }
+}
+
+// Every feature currently in beta. Adding a beta feature starts here (plus its
+// entry in `BETA_FEATURES` and locales); graduating one removes it from both.
+// `.default(false)` on each field and `.default(...)` on the object let configs
+// stored before a beta feature existed (or before v142) parse in UI contexts
+// that load ahead of the background migration, instead of falling back to
+// DEFAULT_CONFIG and overwriting the user's settings.
+export const betaExperienceSchema = z
+  .preprocess(
+    readLegacyBetaExperience,
+    z.object({
+      sidePanel: z.boolean().default(false),
+    }),
+  )
+  .default({
+    sidePanel: false,
+  })
+
+export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>
+export type BetaFeatureId = keyof BetaExperienceConfig

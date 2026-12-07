@@ -593,15 +593,13 @@ options:
           confirm: Onayla
           cancel: İptal
           description: Bu işlem tüm özel ayarlarınızı silip varsayılan değerlere döndürür. Sözlükleriniz korunur — silmek için sözlük sayfasını kullanın. Lütfen onaylayın.
-    userExperience:
-      title: Kullanıcı deneyimi
-      beta:
-        title: Beta deneyimi
-        description: Henüz kararsız olabilecek deneysel özellikleri açın
-      analytics:
-        title: Kullanıcı deneyimini geliştirmemize yardımcı ol
-        tooltip: Açık olduğunda Read Frog, hataları yakalamak, özelliklerin güvenilir çalıştığını doğrulamak, performansı ve UX ayrıntılarını iyileştirmek ve sıradaki önceliklerimizi belirlemek için anonim kullanım sinyalleri gönderir.
-        description: Hataları bulmamıza, arayüzü iyileştirmemize ve daha fazlasına yardım ederek Read Frog'u geliştirin
+    betaExperience:
+      title: Beta deneyimi
+      description: Henüz kararsız olabilecek deneysel özellikleri açın
+      features:
+        sidePanel:
+          title: Yan panel
+          description: Yüzen butondan Read Frog'u tarayıcı yan panelinde açın
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.
@@ -1154,6 +1152,15 @@ options:
   advanced:
     title: Gelişmiş
     pageDescription: Her gün kullanılmayan, güçlü ayarlar.
+    otherSettings:
+      title: Diğer ayarlar
+      pageDescription: Gizlilik ve ürün geliştirmeye yönelik ek uzantı ayarları.
+      userExperience:
+        title: Kullanıcı deneyimi
+        analytics:
+          title: Kullanıcı deneyimini geliştirmemize yardımcı ol
+          tooltip: Açık olduğunda Read Frog, hataları yakalamak, özelliklerin güvenilir çalıştığını doğrulamak, performansı ve UX ayrıntılarını iyileştirmek ve sıradaki önceliklerimizi belirlemek için anonim kullanım sinyalleri gönderir.
+          description: Hataları bulmamıza, arayüzü iyileştirmemize ve daha fazlasına yardım ederek Read Frog'u geliştirin
     glossary:
       title: Terim sözlüğü
       pageDescription: Sizin için önemli olan sözcüklere sabit bir çeviri verin ve her listenin nerede geçerli olacağını seçin.

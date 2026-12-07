@@ -594,15 +594,13 @@ options:
           confirm: 确认
           cancel: 取消
           description: 该操作将清空您的所有自定义配置，并将其重置为默认值。术语库会保留 — 如需删除请到术语库页面操作。请确认是否清除。
-    userExperience:
-      title: 使用体验
-      beta:
-        title: Beta 体验
-        description: 开启可能还不稳定的实验性功能
-      analytics:
-        title: 帮助改进用户体验
-        tooltip: 开启后，Read Frog 会发送匿名的产品使用信号，用于发现 bug、验证功能是否稳定、优化性能与交互细节，并帮助我们决定接下来优先投入的方向。
-        description: 通过帮助我们定位 bug、优化界面布局等改善 Read Frog
+    betaExperience:
+      title: Beta 体验
+      description: 开启可能还不稳定的实验性功能
+      features:
+        sidePanel:
+          title: 侧边栏
+          description: 通过悬浮按钮在浏览器侧边栏中打开 Read Frog
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。
@@ -1164,6 +1162,15 @@ options:
   advanced:
     title: 高级
     pageDescription: 不属于日常路径的强大设置。
+    otherSettings:
+      title: 其他设置
+      pageDescription: 与隐私和产品改进相关的其他扩展设置。
+      userExperience:
+        title: 使用体验
+        analytics:
+          title: 帮助改进用户体验
+          tooltip: 开启后，Read Frog 会发送匿名的产品使用信号，用于发现 bug、验证功能是否稳定、优化性能与交互细节，并帮助我们决定接下来优先投入的方向。
+          description: 通过帮助我们定位 bug、优化界面布局等改善 Read Frog
     glossary:
       title: 术语库
       pageDescription: 给你在意的词固定一个译法，并选择每份术语库在哪些网站生效。
