@@ -1,4 +1,5 @@
 import { IconSettings } from "@tabler/icons-react"
+import { ConfigSyncNotices, ConfigSyncOnOpen } from "@/components/config-sync/config-sync-notices"
 import { UserAccountMenuPopup } from "@/components/user-account-menu"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { i18n } from "@/utils/i18n"
@@ -37,6 +38,8 @@ function App() {
               <SimpleModeButton />
             </div>
           </div>
+          <ConfigSyncOnOpen />
+          <ConfigSyncNotices />
           <LanguageOptionsSelector />
           <ProvidersField />
           {pageTranslationOn && <TranslatePromptSelector />}

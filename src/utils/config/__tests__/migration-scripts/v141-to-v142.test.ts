@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
+import { buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { migrate } from "../../migration-scripts/v141-to-v142"
 
@@ -54,10 +55,16 @@ describe("v141-to-v142 migration", () => {
         betaExperience: { enabled },
       }
 
-      expect(configSchema.parse(legacyConfig).betaExperience).toEqual({ sidePanel: enabled })
-      expect(configSchema.parse(legacyConfig).betaExperience).toEqual(
-        migrate(legacyConfig).betaExperience,
-      )
+      // A beta feature added after v142 is off, as it is for every config stored before it.
+      const laterFeaturesOff = buildAllBetaFeaturesConfig(false)
+      expect(configSchema.parse(legacyConfig).betaExperience).toEqual({
+        ...laterFeaturesOff,
+        sidePanel: enabled,
+      })
+      expect(configSchema.parse(legacyConfig).betaExperience).toEqual({
+        ...laterFeaturesOff,
+        ...migrate(legacyConfig).betaExperience,
+      })
     }
   })
 
@@ -67,12 +74,17 @@ describe("v141-to-v142 migration", () => {
     const readBeforeMigration = configSchema.parse(stored)
     const writtenBack = { ...readBeforeMigration, language: { ...readBeforeMigration.language } }
 
-    expect(configSchema.parse(writtenBack).betaExperience).toEqual({ sidePanel: true })
+    expect(configSchema.parse(writtenBack).betaExperience).toEqual({
+      ...buildAllBetaFeaturesConfig(false),
+      sidePanel: true,
+    })
   })
 
   it("parses a missing betaExperience as every beta feature off", () => {
     const { betaExperience: _betaExperience, ...withoutBeta } = structuredClone(DEFAULT_CONFIG)
 
-    expect(configSchema.parse(withoutBeta).betaExperience).toEqual({ sidePanel: false })
+    expect(configSchema.parse(withoutBeta).betaExperience).toEqual(
+      buildAllBetaFeaturesConfig(false),
+    )
   })
 })

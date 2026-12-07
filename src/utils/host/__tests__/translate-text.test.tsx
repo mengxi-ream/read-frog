@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { NO_TRANSLATION_SENTINEL } from "@/utils/constants/prompt"
 import { detectLanguage } from "@/utils/content/language"
 import { Sha256Hex } from "@/utils/hash"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
-import { MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION } from "@/utils/host/translate/translate-text"
+import {
+  MIN_LENGTH_FOR_SKIP_LANGUAGE_DETECTION,
+  validateTranslationConfigAndToast,
+} from "@/utils/host/translate/translate-text"
 import {
   translateTextForInput,
   translateTextForPage,
@@ -462,6 +466,62 @@ describe("translate-text", () => {
           webTitle: "Translated Browser Title",
         }),
       )
+    })
+  })
+
+  describe("a chosen provider that is gone or turned off", () => {
+    // The config schema does not check references between parts: a provider
+    // deleted or switched off (here, or on a synced device) is found where it
+    // is used, which asks for a new choice.
+    function withProvider(providerId: string, enabled = true) {
+      return {
+        ...DEFAULT_CONFIG,
+        providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+          provider.id === providerId ? { ...provider, enabled } : provider,
+        ),
+        pageTranslation: { ...DEFAULT_CONFIG.pageTranslation, providerId },
+        inputTranslation: { ...DEFAULT_CONFIG.inputTranslation, providerId },
+      }
+    }
+
+    it("stops page translation and asks for a new provider when it is gone", () => {
+      const add = vi.spyOn(toastManager, "add")
+
+      expect(validateTranslationConfigAndToast(withProvider("a-deleted-provider"))).toBe(false)
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "options.selectionToolbar.errors.providerUnavailable",
+          description: "configReference.reselectProvider",
+        }),
+      )
+    })
+
+    it("stops page translation and asks for a new provider when it is turned off", () => {
+      const add = vi.spyOn(toastManager, "add")
+
+      expect(
+        validateTranslationConfigAndToast(withProvider("google-translate-default", false)),
+      ).toBe(false)
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "options.selectionToolbar.errors.providerDisabled",
+          description: "configReference.reselectProvider",
+        }),
+      )
+    })
+
+    it("lets page translation start with a provider that is there and on", () => {
+      expect(validateTranslationConfigAndToast(withProvider("google-translate-default"))).toBe(true)
+    })
+
+    it("does not send an input translation", async () => {
+      mockGetConfigFromStorage.mockResolvedValue(withProvider("google-translate-default", false))
+
+      await expect(translateTextForInput("hello", "en", "zh-Hans")).rejects.toThrow(
+        "No input translation provider",
+      )
+      expect(mockSendMessage).not.toHaveBeenCalled()
     })
   })
 

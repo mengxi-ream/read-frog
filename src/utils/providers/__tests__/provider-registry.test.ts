@@ -91,7 +91,7 @@ describe("getBuiltInAiSelectorItems", () => {
 describe("capabilities and resolution", () => {
   const providersConfig = DEFAULT_CONFIG.providersConfig
 
-  it("accepts any well-formed model id, listed or not, so a config never fails to parse", () => {
+  it("accepts any well-formed model id, listed or not, so a choice outlasts the model list", () => {
     expect(
       doesProviderSupportsCapability("pageTranslation", providersConfig, "read-frog-ai:gpt-5-mini"),
     ).toBe(true)

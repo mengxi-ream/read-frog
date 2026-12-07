@@ -7,10 +7,10 @@ import { resolveLegacyProviderId } from "@/utils/constants/provider-ids"
  * A config written before each Built-in AI model was a provider of its own
  * names Built-in AI by tier (`read-frog-free-ai`, `read-frog-advance-ai`) until
  * the background's v126 → v127 migration runs. UI contexts can load ahead of
- * it, and a config that fails to parse there falls back to DEFAULT_CONFIG,
- * which the next write then saves over the user's settings. Read as the model
- * the migrations end on for it (v127, then v131), a tier id keeps such a config
- * parseable, as `storedLanguageTagSchema` does for language codes.
+ * it. Read there as the model the migrations end on for it (v127, then v131),
+ * a tier id runs on that model, and a write from there stores it, rather than
+ * an id that names no provider, which features take for no choice
+ * (`isUsableProviderRef`).
  *
  * The input type stays the schema's own: code writes model ids, and only
  * storage holds a tier id.

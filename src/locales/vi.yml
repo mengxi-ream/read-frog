@@ -88,6 +88,11 @@ popup:
     joinWechat: Tham gia nhóm WeChat
     starGithub: Đánh dấu sao trên Github
     rateUs: Đánh giá chúng tôi
+configSync:
+  accountSwitched: "Đã chuyển sang cài đặt của tài khoản này. Cài đặt trước đó nằm trong các bản sao lưu cấu hình."
+  dismiss: "Đã hiểu"
+  locked: "Dùng được sau khi cập nhật"
+  lockedDescription: "Được tạo bằng phiên bản tiện ích mới hơn. Hãy cập nhật tiện ích để chỉnh sửa."
 errorRecovery:
   title: Đã xảy ra sự cố
   description: Chế độ khôi phục đang hoạt động. Bạn có thể xuất cài đặt hiện tại để sao lưu, sau đó đặt lại cài đặt và thử lại.
@@ -455,8 +460,33 @@ options:
         urlPattern: Mẫu URL
     config:
       title: Cấu hình
+      cloudSync:
+        title: "Tự động đồng bộ đám mây"
+        description: "Đồng bộ các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+        signInHint: "Dùng được sau khi đăng nhập."
+        signIn: "Đăng nhập"
+        upgradeTooltip: "Tự động đồng bộ đám mây có trong gói Pro trở lên"
+        lastSync: "Lần đồng bộ gần nhất: $1"
+        never: "Chưa đồng bộ lần nào"
+        syncNow: "Đồng bộ ngay"
+        syncing: "Đang đồng bộ..."
+        result:
+          synced: "Đã đồng bộ"
+          failed: "Đồng bộ thất bại. Tiện ích sẽ tự thử lại."
+          signedOut: "Hãy đăng nhập để đồng bộ."
+          subscription: "Tự động đồng bộ đám mây có trong gói Pro trở lên."
+          rateLimited: "Đồng bộ quá thường xuyên. Tiện ích sẽ thử lại sau một lúc."
+          outdated: "Phiên bản này không còn đồng bộ được. Hãy cập nhật tiện ích."
+        status:
+          retry: "Đồng bộ thất bại. Lần thử tiếp theo: $1"
+          rateLimited: "Tạm dừng. Lần đồng bộ tiếp theo: $1"
+          outdated: "Phiên bản tiện ích này không còn đồng bộ được. Hãy cập nhật để tiếp tục đồng bộ."
+          signedOut: "Đã đăng xuất. Đăng nhập lại để tiếp tục đồng bộ."
+          limit: "Nội dung đồng bộ đã đạt giới hạn nên một phần chưa được đồng bộ."
+          tooLarge: "Một số mục quá lớn để đồng bộ."
+          locked: "$1 mục cần phiên bản tiện ích mới hơn."
       googleDrive:
-        title: Đồng bộ đám mây Google Drive
+        title: Đồng bộ Google Drive
         description: Tải xuống khi bản từ xa mới hơn, tải lên khi bản cục bộ mới hơn. Bảng thuật ngữ đi trong tệp riêng, được hợp nhất theo từng mục thay vì bị thay thế.
         sync: Đồng bộ với Google Drive
         syncing: Đang đồng bộ...
@@ -588,6 +618,7 @@ options:
         title: Đặt lại cấu hình
         description: Đặt lại toàn bộ cấu hình về mặc định. Bộ thuật ngữ của bạn không bị ảnh hưởng.
         dialog:
+          syncNote: "Tự động đồng bộ đám mây đang bật nên lần đặt lại này cũng được đồng bộ sang các thiết bị khác của bạn."
           title: Đặt lại cấu hình
           trigger: Đặt lại cấu hình
           confirm: Xác nhận
@@ -600,6 +631,9 @@ options:
         sidePanel:
           title: Bảng điều khiển bên
           description: Mở Read Frog trong bảng điều khiển bên của trình duyệt từ nút nổi
+        cloudSync:
+          title: "Tự động đồng bộ đám mây"
+          description: "Đồng bộ các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.
@@ -755,6 +789,8 @@ options:
       customActionFailed: Hành động tuỳ chỉnh thất bại
       customActionFailedFallback: Yêu cầu hành động tuỳ chỉnh thất bại
       actionUnavailable: Hành động đã chọn không khả dụng
+      actionInvalid: Cài đặt của hành động này mâu thuẫn nên không thể chạy. Hãy mở nó trên trang tùy chọn để sửa.
+      actionNeedsUpdate: "Được tạo bằng phiên bản tiện ích mới hơn. Hãy cập nhật tiện ích để dùng hoặc chỉnh sửa."
       missingSelection: Không có văn bản được chọn
       providerDisabled: Nhà cung cấp đã chọn bị tắt
       providerUnavailable: Nhà cung cấp đã chọn không khả dụng
@@ -1798,6 +1834,10 @@ noAPIKeyConfig:
     firstOnThe: trước trên trang
     optionsPage: tùy chọn
     page: ""
+configReference:
+  reselect: Hãy chọn lại
+  reselectProvider: Hãy chọn lại nhà cung cấp trên trang tùy chọn.
+  actionNeedsFix: Cần sửa
 languageDetection:
   llmFailed: Phát hiện ngôn ngữ LLM thất bại, đã chuyển về phát hiện cơ bản
 translation:

@@ -20,10 +20,11 @@ function migrateBuiltInAiIds(config: unknown) {
 }
 
 // A UI context can read storage before the background's v126 → v127 migration
-// runs. A config that fails to parse there reads as DEFAULT_CONFIG, and the
-// next setting the user changes saves that over the whole config. A tier id
-// must read as the model the migrations end on, or that write would put the
-// user back on a model v131 moved them off.
+// runs. A tier id (`read-frog-free-ai`, `read-frog-advance-ai`) parses either
+// way; read there as the model the migrations end on for it (v127, then
+// v131), it runs on that model, and a write from there stores it, rather
+// than an id that names no provider, which features take for no choice
+// (`isUsableProviderRef`).
 describe("configSchema on a config from before Built-in AI models", () => {
   it.each(Object.keys(testSeries))("reads %s as the migrations write it", (id) => {
     const config = fixture(id)
@@ -75,10 +76,13 @@ describe("configSchema on a config from before Built-in AI models", () => {
     expect(parsed.selectionToolbar.builtInActions.improveWriting.providerId).toBe(HAIKU)
   })
 
-  it("still rejects a provider id nothing knows", () => {
+  it("keeps a provider id nothing knows, which the feature asks to choose again when it runs", () => {
     const config = fixture("complex-config-from-v020")
     config.pageTranslation.providerId = "read-frog-pro-ai"
 
-    expect(configSchema.safeParse(config).success).toBe(false)
+    const parsed = configSchema.safeParse(config)
+
+    expect(parsed.error).toBeUndefined()
+    expect(parsed.data?.pageTranslation.providerId).toBe("read-frog-pro-ai")
   })
 })

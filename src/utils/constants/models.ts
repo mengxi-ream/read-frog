@@ -4,8 +4,8 @@ import type { JSONValue } from "ai"
 // Persisted provider configs validate against these enums: only drop an ID together with a
 // config migration that moves saved configs off it (the latest is v137-to-v138), and keep it
 // listed for one more release after that migration ships. A UI context can read storage before
-// the background has migrated it, and a config that fails to parse there reads as the defaults,
-// which the next saved setting writes over the whole config.
+// the background has migrated it, and a provider whose model fails to parse there reads with its
+// kind's default model (`parseConfig`), which the next saved setting writes over the user's choice.
 export const LLM_PROVIDER_MODELS = {
   // Shut down by OpenAI and moved off in v128-to-v129: gpt-4.1-nano and the gpt-5*-chat-latest
   // and gpt-5*-codex ids. gpt-5, gpt-5-mini (the default until 2026-06), gpt-5-nano and gpt-5-pro

@@ -11,6 +11,16 @@ vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
 }))
 
+// No beta feature left, as once every one has graduated.
+const betaFeatures = vi.hoisted(() => ({ none: false }))
+vi.mock("@/utils/beta-features", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/beta-features")>()
+  return {
+    ...actual,
+    getAvailableBetaFeatures: () => (betaFeatures.none ? [] : actual.getAvailableBetaFeatures()),
+  }
+})
+
 vi.mock("@/utils/atoms/config", async () => {
   const { DEFAULT_CONFIG: defaultConfig } = await import("@/utils/constants/config")
   const mockConfigAtom = atom<Config>(structuredClone(defaultConfig))
@@ -37,7 +47,7 @@ function renderBetaExperienceSection(sidePanel = false) {
   const store = createStore()
   store.set(configAtom, {
     ...structuredClone(DEFAULT_CONFIG),
-    betaExperience: { sidePanel },
+    betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel },
   })
 
   return {
@@ -53,6 +63,7 @@ function renderBetaExperienceSection(sidePanel = false) {
 describe("BetaExperienceSection", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
+    betaFeatures.none = false
   })
 
   it("renders the beta section with the side panel toggle and updates config", () => {
@@ -73,8 +84,24 @@ describe("BetaExperienceSection", () => {
     expect(toggle).toHaveAttribute("aria-checked", "true")
   })
 
-  it("hides the beta section in Safari when no beta features are available", () => {
+  it("leaves the side panel out in Safari, which has cloud sync all the same", () => {
     vi.stubEnv("BROWSER", "safari")
+    renderBetaExperienceSection(false)
+
+    expect(
+      screen.queryByRole("switch", {
+        name: "options.preference.betaExperience.features.sidePanel.title",
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("switch", {
+        name: "options.preference.betaExperience.features.cloudSync.title",
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("hides the beta section when no beta features are available", () => {
+    betaFeatures.none = true
     const { container } = renderBetaExperienceSection(false)
 
     expect(container).toBeEmptyDOMElement()

@@ -6,9 +6,13 @@ import type { SelectionToolbarCustomAction } from "@/types/config/selection-tool
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { configAtom } from "@/utils/atoms/config"
+import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "@/utils/config-sync/constants"
+import { configSyncLockedAtom } from "@/utils/config-sync/locked"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
 
 const streamBackgroundNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
@@ -129,6 +133,7 @@ describe("useNoteSuggestion", () => {
 
   afterEach(() => {
     cleanup()
+    fakeBrowser.reset()
   })
 
   it("re-fires and replaces the suggestion when the composite key changes, but not for the same key", async () => {
@@ -240,6 +245,32 @@ describe("useNoteSuggestion", () => {
     await flushRun()
     expect(hostedStatusMock).toHaveBeenCalledTimes(1)
     expect(streamBackgroundNoteSuggestionMock).not.toHaveBeenCalled()
+  })
+
+  // A newer build changed the action: this build does not run it (`locked.ts`), so its card
+  // never saves a Notebase connection that no sync would carry.
+  it("stays quiet while its action needs an update", async () => {
+    const locked = [`builtin_action/${BUILT_IN_DICTIONARY_ACTION_ID}`]
+    // What the locked list reads once mounted.
+    await fakeBrowser.storage.local.set({ [CONFIG_SYNC_LOCKED_STORAGE_KEY]: locked })
+    const store = createStore()
+    store.set(configAtom, DEFAULT_CONFIG)
+    store.set(configSyncLockedAtom, new Set(locked))
+    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+
+    act(() => result.current.maybeFire(fireInput("1:lang:0")))
+    await flushRun()
+
+    expect(DEFAULT_CONFIG.selectionToolbar.noteSuggestion.actionId).toBe(
+      BUILT_IN_DICTIONARY_ACTION_ID,
+    )
+    expect(streamBackgroundNoteSuggestionMock).not.toHaveBeenCalled()
+    expect(result.current.suggestion).toBeNull()
+
+    // Updated, the action is no longer locked: the suggestion runs again.
+    act(() => store.set(configSyncLockedAtom, new Set<string>()))
+    act(() => result.current.maybeFire(fireInput("2:lang:0")))
+    await waitFor(() => expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1))
   })
 
   it("skips silently when the server says the model cannot run now", async () => {

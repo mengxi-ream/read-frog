@@ -149,8 +149,10 @@ export function createCustomPromptsConfigSchema(builtInPromptIds: readonly strin
   const normalizedPromptConfigSchema = z
     .object({
       // `null` was the persisted default through v091. Keep accepting it at
-      // read boundaries so an options page opened before background migration
-      // cannot replace the user's config with the full product defaults.
+      // read boundaries so an options page opened before the background
+      // migration reads it as the default prompt, as the migration does, not
+      // as a config that needs a repair (`parseConfig`), which its next write
+      // would keep in the backups.
       promptId: storedPromptIdSchema,
       patterns: z.array(translatePromptObjSchema),
     })
@@ -206,8 +208,8 @@ export const translateConfigSchema = z.object({
     shortcut: shortcutSchema.default(DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY),
     // Keep the migration as the durable upgrade path, but also accept pre-v090
     // config in UI contexts that can load before the background migration runs.
-    // Otherwise storageAdapter falls back to the full DEFAULT_CONFIG and a UI
-    // write can persist that fallback over the user's settings.
+    // Otherwise such a config reads as one that needs a repair (`parseConfig`),
+    // which its next write keeps in the backups.
     forceRetranslation: z.boolean().default(false),
   }),
   page: z.object({

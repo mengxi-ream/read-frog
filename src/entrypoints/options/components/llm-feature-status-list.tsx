@@ -9,7 +9,10 @@ import { FEATURE_PROVIDER_DEFS, getFeatureLabelI18nKey } from "@/utils/constants
 import { i18n } from "@/utils/i18n"
 import { isProviderIdPlanWalled } from "@/utils/providers/provider-availability"
 import { canResolvedProviderRefGenerateText } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { cn } from "@/utils/styles/utils"
 import { buildSectionLink } from "../command-palette/section-scroll"
 
@@ -50,7 +53,9 @@ export function LlmFeatureStatusList({
         const providerId = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
         const providerRef = resolveProviderRefForCapability(featureKey, providersConfig, providerId)
         const featureName = i18n.t(getFeatureLabelI18nKey(featureKey))
-        const hasLLMProvider = providerRef
+        // A provider turned off does not run the feature (another device may
+        // have turned it off, as cloud sync carries that).
+        const hasLLMProvider = isUsableProviderRef(providerRef)
           ? canResolvedProviderRefGenerateText(providerRef) &&
             !isProviderIdPlanWalled(providerId, featureKey, status)
           : false

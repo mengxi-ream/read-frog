@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom } from "jotai"
 import { Icon } from "@/components/icon"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { patchSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { buildCustomActionOptionsRoute } from "@/utils/navigation"
@@ -13,15 +14,17 @@ import { getActionShortcutId } from "./shortcut-bindings"
 import { ShortcutConfigItem } from "./shortcut-config-item"
 
 /**
- * A key for every AI action, built-in or the user's own, in the selection toolbar's order. A
- * new custom action has none until one is recorded here. A key works while its action's
- * toolbar item shows, so it has the item's features, and the action's own switch after them.
+ * A key for every AI action, built-in or the user's own, in the selection toolbar's order,
+ * but one a newer build changed, which this build does not change (`locked.ts`). A new custom
+ * action has none until one is recorded here. A key works while its action's toolbar item
+ * shows, so it has the item's features, and the action's own switch after them.
  */
 export function ActionShortcuts() {
   const config = useAtomValue(configAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   const setSelectionToolbar = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const actions = getSelectionToolbarItems(config).flatMap((item) =>
-    item.kind === "action" ? [item.action] : [],
+    item.kind === "action" && !isLockedAction(lockedRecords, item.action.id) ? [item.action] : [],
   )
 
   return (

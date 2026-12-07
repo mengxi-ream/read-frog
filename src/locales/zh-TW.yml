@@ -88,6 +88,11 @@ popup:
     joinWechat: 加入微信群
     starGithub: 在 GitHub 加星
     rateUs: 給予好評
+configSync:
+  accountSwitched: "已換成這個帳號的設定，之前的設定在設定備份裡。"
+  dismiss: "知道了"
+  locked: "更新後可用"
+  lockedDescription: "這一筆是新版本的擴充功能建立的，更新擴充功能後才能修改。"
 errorRecovery:
   title: 應用程式發生異常
   description: 已進入復原模式。可先匯出目前設定作為備份，重設設定後再重試。
@@ -456,8 +461,33 @@ options:
         urlPattern: URL 模式
     config:
       title: 設定
+      cloudSync:
+        title: "雲端自動同步"
+        description: "在你登入的瀏覽器之間同步 AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+        signInHint: "登入後可用。"
+        signIn: "登入"
+        upgradeTooltip: "雲端自動同步需要 Pro 或更高的方案"
+        lastSync: "上次同步：$1"
+        never: "還沒有同步過"
+        syncNow: "立即同步"
+        syncing: "同步中..."
+        result:
+          synced: "已同步"
+          failed: "同步失敗，稍後會自動重試。"
+          signedOut: "登入後才能同步。"
+          subscription: "雲端自動同步需要 Pro 或更高的方案。"
+          rateLimited: "同步太頻繁，稍後會再試。"
+          outdated: "這個版本已無法同步，請更新擴充功能。"
+        status:
+          retry: "同步出錯，下次重試：$1"
+          rateLimited: "暫停一會兒，下次同步：$1"
+          outdated: "這個版本的擴充功能已無法同步，更新後繼續。"
+          signedOut: "登入已失效，重新登入後繼續同步。"
+          limit: "同步的內容已達上限，有些內容沒有同步。"
+          tooLarge: "有內容太大，沒有同步。"
+          locked: "有 $1 筆內容需要更新擴充功能後才能使用。"
       googleDrive:
-        title: Google Drive 雲端同步
+        title: Google Drive 同步
         description: 遠端設定較新時下載，本機設定較新時上傳；術語庫走單獨一個檔案，逐條合併而不是整份覆蓋。
         sync: 同步到 Google Drive
         syncing: 同步中…
@@ -589,6 +619,7 @@ options:
         title: 重設設定
         description: 將所有設定重設為預設，詞彙庫不受影響
         dialog:
+          syncNote: "雲端自動同步開著，這次還原也會同步到你的其他裝置。"
           title: 重設設定
           trigger: 重設設定
           confirm: 確認
@@ -601,6 +632,9 @@ options:
         sidePanel:
           title: 側邊欄
           description: 透過懸浮按鈕在瀏覽器側邊欄中開啟陪讀蛙
+        cloudSync:
+          title: "雲端自動同步"
+          description: "在你登入的瀏覽器之間同步 AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -756,6 +790,8 @@ options:
       customActionFailed: 自訂操作失敗
       customActionFailedFallback: 自訂操作請求失敗
       actionUnavailable: 所選操作無法使用
+      actionInvalid: 這個指令的設定有衝突，暫時無法執行。請在設定頁開啟它修改。
+      actionNeedsUpdate: "這一筆是新版本的擴充功能建立的，更新擴充功能後才能使用和修改。"
       missingSelection: 沒有可用的選取文字
       providerDisabled: 所選提供者已被停用
       providerUnavailable: 所選提供者無法使用
@@ -1808,6 +1844,10 @@ noAPIKeyConfig:
     firstOnThe: 在
     optionsPage: 選項
     page: 頁
+configReference:
+  reselect: 請重新選擇
+  reselectProvider: 請在設定頁為它重新選擇一個提供商。
+  actionNeedsFix: 需要修改
 languageDetection:
   llmFailed: LLM 語言偵測失敗，已改用基礎偵測
 translation:

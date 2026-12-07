@@ -52,6 +52,13 @@ const config = {
   selectionToolbar: { customActions: [] },
 }
 
+// Cloud sync's list of records that need an update: none here.
+vi.mock("@/utils/config-sync/locked", () => ({
+  configSyncLockedAtom: {},
+  isLockedAction: () => false,
+  isLockedProvider: () => false,
+}))
+
 vi.mock("jotai", () => ({
   useAtom: (atom: object) => {
     if (atom === providersAtom) return [[providerConfig], vi.fn<(value: unknown) => void>()]

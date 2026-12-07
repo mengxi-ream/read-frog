@@ -211,9 +211,9 @@ export function getSystemProviderIdsForCapability(
 /**
  * Whether a stored provider id can serve a capability. Any well-formed Built-in
  * AI id passes, whether or not a model list names it: the list comes from the
- * network, and a config must not stop parsing because the server dropped a
- * model or could not be reached. A model that cannot run fails at run time, and
- * the UI marks it unavailable.
+ * network, and a choice must not be refused or dropped because the server
+ * dropped a model or could not be reached. A model that cannot run fails at
+ * run time, and the UI marks it unavailable.
  */
 export function doesProviderSupportsCapability(
   capability: ProviderCapability,
@@ -269,6 +269,22 @@ export function getSelectableProvidersForCapability(
   )
 
   return [...systemProviders, ...localProviders]
+}
+
+/**
+ * Whether a feature can run on the provider it resolved: one that exists and,
+ * for a provider of the user's own, is turned on. The config schema does not
+ * check a feature's choice (a provider deleted or turned off here, or on a
+ * device that synced, leaves it pointing nowhere), so each feature checks it
+ * where it runs and does without it there: page, selection and input
+ * translation and subtitles ask for a new choice (subtitles hold their lines
+ * until the provider changes), and language detection falls back to the
+ * detection that needs none.
+ */
+export function isUsableProviderRef<T extends ResolvedProviderRef>(
+  provider: T | null | undefined,
+): provider is T {
+  return !!provider && (provider.kind !== "local" || provider.config.enabled)
 }
 
 /**

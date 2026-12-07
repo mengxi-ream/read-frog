@@ -27,6 +27,17 @@ const mockedSectionScroll = vi.hoisted(() => ({
 
 const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false }))
 
+// No beta feature left, as once every one has graduated.
+const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
+vi.mock("@/utils/beta-features", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/beta-features")>()
+  return {
+    ...actual,
+    getAvailableBetaFeatures: () =>
+      mockedBetaFeatures.none ? [] : actual.getAvailableBetaFeatures(),
+  }
+})
+
 vi.mock("../../pages/advanced/simple-mode/links", () => ({
   buildTurnOnLink: (_config: unknown, tag: unknown) =>
     tag === "videoSubtitles" && mockedSimpleMode.subtitlesOff
@@ -154,6 +165,7 @@ describe("settings search navigation", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    mockedBetaFeatures.none = false
   })
 
   it.each(["chrome", "edge", "firefox"])(
@@ -183,8 +195,17 @@ describe("settings search navigation", () => {
     renderSettingsSearch(true)
 
     expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
+    // Safari has cloud sync, a beta feature too: the section stays.
+    expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "beta-side-panel-title" })).toBeNull()
+    expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
+  })
+
+  it("leaves the beta section out when no beta feature is available", () => {
+    mockedBetaFeatures.none = true
+    renderSettingsSearch(true)
+
+    expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
   })
 

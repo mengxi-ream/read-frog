@@ -218,6 +218,28 @@ describe("buildCustomActionExecutionPlan", () => {
     expect(plan.executionContext?.promptTokens.webUrl).toBe(webPageContext.url)
   })
 
+  it("does not run an action whose own settings conflict, and says so", () => {
+    const request = createCustomActionRequest()
+    const [field] = request.action.outputSchema
+    if (!field) throw new Error("Dictionary has no output field")
+    // Kept as it is by the config (it only affects this action), but it cannot
+    // run until it is fixed on the options page.
+    const conflicting = {
+      ...request.action,
+      outputSchema: [field, { ...field, id: "same-name-field" }],
+    }
+
+    const plan = buildCustomActionExecutionPlan(
+      { ...request, action: conflicting },
+      "Selected text",
+      "context",
+      null,
+    )
+
+    expect(plan.executionContext).toBeNull()
+    expect(plan.error?.description).toBe("options.selectionToolbar.errors.actionInvalid")
+  })
+
   it("falls back to the live location when the webpage context is unavailable", () => {
     const plan = buildCustomActionExecutionPlan(
       createCustomActionRequest(),

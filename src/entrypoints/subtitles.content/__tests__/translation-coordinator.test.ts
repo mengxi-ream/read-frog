@@ -752,6 +752,44 @@ describe("translation coordinator when batches fail", () => {
     await vi.waitFor(() => expect(translateSpy.mock.calls.length).toBeGreaterThan(sent))
   })
 
+  // Turned off on a synced device while the video plays: the cues wait, rather than passing
+  // as translated, and go once the same provider is back on.
+  it("holds the cues while the subtitles provider is turned off, and sends them when it is back", async () => {
+    const openAi = (enabled: boolean) => ({
+      ...DEFAULT_CONFIG,
+      providersConfig: DEFAULT_CONFIG.providersConfig.map((provider) =>
+        provider.id === DEFAULT_PROVIDER_CONFIG.openai.id ? { ...provider, enabled } : provider,
+      ),
+      videoSubtitles: {
+        ...DEFAULT_CONFIG.videoSubtitles,
+        providerId: DEFAULT_PROVIDER_CONFIG.openai.id,
+      },
+    })
+    await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, openAi(false))
+    const { coordinator, translateSpy, onTranslated, onStateChange } = await setup()
+    const { SubtitlesProviderNeedsReselectError } =
+      await import("@/utils/subtitles/processor/translator")
+    translateSpy.mockRejectedValue(new SubtitlesProviderNeedsReselectError("Provider is off"))
+
+    coordinator.start()
+    await vi.waitFor(() =>
+      expect(onStateChange).toHaveBeenCalledWith("error", {
+        message: "Provider is off",
+        persistent: true,
+      }),
+    )
+    await flush()
+    const held = sentBatches(translateSpy)
+    expect(onTranslated).not.toHaveBeenCalled()
+
+    translateSpy.mockImplementation((batch: any) => Promise.resolve(batch))
+    await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, openAi(true))
+
+    // The first cue held goes again (in a batch as big as the provider back on takes).
+    await vi.waitFor(() => expect(translateSpy.mock.calls.length).toBeGreaterThan(held.length))
+    expect(sentBatches(translateSpy)[held.length]![0]).toEqual(held[0]![0])
+  })
+
   it("translates the held cues again when the reader picks another Built-in AI model", async () => {
     const luna = { ...DEFAULT_CONFIG.videoSubtitles, providerId: "read-frog-ai:gpt-6-luna" }
     await storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
@@ -1641,7 +1679,8 @@ describe("translation coordinator machine translations", () => {
     coordinator.start()
     expect(machineSpy.mock.calls).toEqual([["line 0"]])
 
-    // An imported or synced config: no feature may use a provider that is off (configSchema).
+    // An imported or synced config that turns Microsoft Translator off, with the
+    // features that used it moved to other providers.
     const google = DEFAULT_PROVIDER_CONFIG["google-translate"].id
     const { selectionToolbar } = DEFAULT_CONFIG
     const microsoftOff = {

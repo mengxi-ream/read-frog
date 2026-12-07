@@ -6,6 +6,7 @@ import type { SubtitlePromptContext } from "@/types/content"
 import type { ErrorAction } from "@/utils/error-action"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
+import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { isLLMProviderConfig } from "@/types/config/provider"
@@ -18,7 +19,11 @@ import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { trackGlossaryUsed } from "@/utils/glossary/analytics"
 import { Sha256Hex } from "@/utils/hash"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
-import { normalizePromptContextValue } from "@/utils/host/translate/translate-text"
+import {
+  normalizePromptContextValue,
+  providerNeedsReselectTitle,
+  toastProviderNeedsReselect,
+} from "@/utils/host/translate/translate-text"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -30,7 +35,10 @@ import {
   HostedAiProviderUnavailableError,
   serializeProviderRef,
 } from "@/utils/providers/provider-ref"
-import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
+import {
+  isUsableProviderRef,
+  resolveProviderRefForCapability,
+} from "@/utils/providers/provider-registry"
 import { getRequestErrorMetaChain } from "@/utils/request/retry-policy"
 
 const log = createLogger("subtitles/processor/translator")
@@ -267,7 +275,18 @@ export type SubtitlesProviderResolution<
       error: HostedAiProviderUnavailableError
     }
   | { status: "notPromptable" }
+  /** Gone or turned off (`isUsableProviderRef`): `provider` is what the id resolves to, if anything. */
+  | { status: "unusable"; provider: ResolvedProviderRef | null }
   | { status: "none" }
+
+/**
+ * The subtitles provider is gone or turned off (`isUsableProviderRef`), here or on a synced
+ * device. Every batch would fail the same way until the reader chooses again, so translation
+ * holds rather than taking the cues for translated (`TranslationCoordinator`).
+ */
+export class SubtitlesProviderNeedsReselectError extends Error {
+  override name = "SubtitlesProviderNeedsReselectError"
+}
 
 /** Reports without announcing, so callers can tell a plan/quota refusal from "nothing selected". */
 export async function resolveSubtitlesProvider(
@@ -291,8 +310,10 @@ export async function resolveSubtitlesProvider(
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  if (!resolved) {
-    return { status: "none" }
+  // Missing or turned off: line translation asks for a new choice
+  // (`translateSubtitles`), and the summary panel asks for a model.
+  if (!isUsableProviderRef(resolved)) {
+    return { status: "unusable", provider: resolved }
   }
   try {
     if (task !== "lineTranslation") {
@@ -374,14 +395,17 @@ function announceSubtitlesProviderResolution(
   return resolution.status === "ok" ? resolution.ref : null
 }
 
-/** Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation service. */
+/**
+ * Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation
+ * service. Not one that is turned off: it serves nothing (`resolveSubtitlesProvider`).
+ */
 export function isSubtitlesProviderAi(config: Config): boolean {
   const resolved = resolveProviderRefForCapability(
     "videoSubtitles",
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  return !!resolved && canResolvedProviderRefGenerateText(resolved)
+  return isUsableProviderRef(resolved) && canResolvedProviderRefGenerateText(resolved)
 }
 
 /**
@@ -509,6 +533,13 @@ export async function translateSubtitles(
   // translated, and nothing short of a reload would ask for them again.
   if (resolution.status === "hostedUnavailable") {
     throw resolution.error
+  }
+  // Gone or turned off: it asks for a new choice, as page and input translation do, and is
+  // thrown for the same reason. Blanked, the cues would pass as translated, and choosing
+  // again would not bring them back.
+  if (resolution.status === "unusable") {
+    toastProviderNeedsReselect(resolution.provider)
+    throw new SubtitlesProviderNeedsReselectError(providerNeedsReselectTitle(resolution.provider))
   }
   if (!providerRef) {
     return fragments.map((f) => ({ ...f, translation: "" }))

@@ -88,6 +88,11 @@ popup:
     joinWechat: Unirse al grupo de WeChat
     starGithub: Marcar con estrella en GitHub
     rateUs: Calificarnos
+configSync:
+  accountSwitched: "Se cambió a la configuración de esta cuenta. Tu configuración anterior está en las copias de seguridad."
+  dismiss: "Entendido"
+  locked: "Disponible tras actualizar"
+  lockedDescription: "Creado con una versión más reciente de la extensión. Actualízala para editarlo."
 errorRecovery:
   title: Algo salió mal
   description: El modo de recuperación está activo. Puedes exportar tu configuración actual como copia de seguridad y luego restablecer la configuración e intentarlo de nuevo.
@@ -456,8 +461,33 @@ options:
         urlPattern: Patrón de URL
     config:
       title: Configuración
+      cloudSync:
+        title: "Sincronización automática en la nube"
+        description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+        signInHint: "Disponible al iniciar sesión."
+        signIn: "Iniciar sesión"
+        upgradeTooltip: "La sincronización automática en la nube viene con Pro o superior"
+        lastSync: "Última sincronización: $1"
+        never: "Aún no se ha sincronizado"
+        syncNow: "Sincronizar ahora"
+        syncing: "Sincronizando..."
+        result:
+          synced: "Sincronizado"
+          failed: "La sincronización falló. Se volverá a intentar sola."
+          signedOut: "Inicia sesión para sincronizar."
+          subscription: "La sincronización automática en la nube viene con Pro o superior."
+          rateLimited: "Demasiadas sincronizaciones. Se volverá a intentar un poco más tarde."
+          outdated: "Esta versión ya no puede sincronizar. Actualiza la extensión."
+        status:
+          retry: "La sincronización falló. Próximo intento: $1"
+          rateLimited: "En pausa por ahora. Próxima sincronización: $1"
+          outdated: "Esta versión de la extensión ya no puede sincronizar. Actualízala para seguir sincronizando."
+          signedOut: "Sesión cerrada. Vuelve a iniciar sesión para seguir sincronizando."
+          limit: "El contenido sincronizado llegó a su límite, así que parte no se sincronizó."
+          tooLarge: "Algunos elementos son demasiado grandes para sincronizarse."
+          locked: "$1 elementos necesitan una versión más reciente de la extensión."
       googleDrive:
-        title: Sincronización cloud con Google Drive
+        title: Sincronización con Google Drive
         description: Descarga la configuración cuando la remota es más reciente, sube la configuración cuando la local es más reciente. Tus glosarios viajan en un archivo propio y se fusionan término a término en vez de reemplazarse.
         sync: Sincronizar con Google Drive
         syncing: Sincronizando...
@@ -589,6 +619,7 @@ options:
         title: Restablecer configuración
         description: Restablecer toda la configuración a sus valores por defecto. Tus glosarios no se ven afectados.
         dialog:
+          syncNote: "La sincronización automática en la nube está activada, así que este restablecimiento también llega a tus otros dispositivos."
           title: Restablecer configuración
           trigger: Restablecer configuración
           confirm: Confirmar
@@ -601,6 +632,9 @@ options:
         sidePanel:
           title: Panel lateral
           description: Abre Read Frog en el panel lateral del navegador desde el botón flotante
+        cloudSync:
+          title: "Sincronización automática en la nube"
+          description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -756,6 +790,8 @@ options:
       customActionFailed: Falló la acción personalizada
       customActionFailedFallback: Falló la solicitud de acción personalizada
       actionUnavailable: La acción seleccionada no está disponible
+      actionInvalid: La configuración de esta acción tiene un conflicto y no puede ejecutarse. Ábrela en la página de opciones para corregirla.
+      actionNeedsUpdate: "Creado con una versión más reciente de la extensión. Actualízala para usarlo o editarlo."
       missingSelection: No hay texto seleccionado disponible
       providerDisabled: El proveedor seleccionado está desactivado
       providerUnavailable: El proveedor seleccionado no está disponible
@@ -1803,6 +1839,10 @@ noAPIKeyConfig:
     firstOnThe: primero en la
     optionsPage: opciones
     page: página
+configReference:
+  reselect: Vuelve a elegir
+  reselectProvider: Elige de nuevo un proveedor en la página de opciones.
+  actionNeedsFix: Requiere corrección
 languageDetection:
   llmFailed: Falló la detección de idioma LLM; se recurrió a la detección básica
 translation:

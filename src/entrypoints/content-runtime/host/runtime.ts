@@ -2,7 +2,7 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { ContentScriptContext } from "#imports"
 import type { Config } from "@/types/config/config"
 import { storage } from "#imports"
-import { configSchema } from "@/types/config/config"
+import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { detectPageLanguageLightweight } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
@@ -56,17 +56,14 @@ export async function bootstrapHostContent(
   const cleanupConfigWatch =
     window === window.top
       ? storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
-          const parsedConfig = configSchema.safeParse(config)
-          if (parsedConfig.success) {
-            manager.setTitleTranslationEnabled(
-              parsedConfig.data.pageTranslation.page.translateTitle,
-            )
-            // Not only while active: stop() also cancels a start still awaiting its
-            // checks, which would translate the page once they pass. On an idle page
-            // it does nothing.
-            if (!isFeatureOn(parsedConfig.data, "pageTranslation")) {
-              manager.stop()
-            }
+          if (config === null) return
+          const parsedConfig = parseConfig(config).config
+          manager.setTitleTranslationEnabled(parsedConfig.pageTranslation.page.translateTitle)
+          // Not only while active: stop() also cancels a start still awaiting its
+          // checks, which would translate the page once they pass. On an idle page
+          // it does nothing.
+          if (!isFeatureOn(parsedConfig, "pageTranslation")) {
+            manager.stop()
           }
         })
       : () => {}
