@@ -68,7 +68,7 @@ describe("aiTranslate", () => {
     const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } }
     expect(mocks.generateText.mock.calls[0]![0].instructions).toEqual([
       { role: "system", content: "rules", providerOptions: breakpoint },
-      { role: "system", content: "page", providerOptions: breakpoint },
+      { role: "system", content: "\n\npage", providerOptions: breakpoint },
     ])
   })
 

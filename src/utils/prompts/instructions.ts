@@ -24,9 +24,11 @@ export type InstructionBlock = string | UncachedInstructionBlock
 
 /**
  * A block that changes with nearly every request, such as a custom prompt's
- * request rules (see `placeRequestBlocks`). It is sent like any other block, but
- * never ends with a cache mark: Claude writes what a mark ends at a quarter over
- * the input price, and no later request would read this one back.
+ * request rules (see `placeRequestBlocks`) or a system prompt the text to
+ * translate went into (see `renderSystemPromptBlocks`). It is sent like any
+ * other block, but never ends with a cache mark: Claude writes what a mark ends
+ * at a quarter over the input price, and no later request would read this one
+ * back.
  */
 export interface UncachedInstructionBlock {
   readonly text: string

@@ -1,6 +1,10 @@
 import type { Instructions, LanguageModel, SystemModelMessage } from "ai"
 import type { PromptInstructions } from "@/utils/prompts/instructions"
-import { instructionBlockText, joinInstructions } from "@/utils/prompts/instructions"
+import {
+  INSTRUCTION_BLOCK_SEPARATOR,
+  instructionBlockText,
+  joinInstructions,
+} from "@/utils/prompts/instructions"
 
 /**
  * Claude caches a prompt only up to a cache breakpoint the request sets. Five
@@ -27,6 +31,10 @@ function isAnthropicModel(model: LanguageModel): boolean {
  * not cached yet is written at a quarter over the input price. So a block that
  * changes with nearly every request (an `UncachedInstructionBlock`) becomes a
  * system message with no breakpoint, which costs what it did before caching.
+ * Claude reads its system messages back to back, with nothing between them, so
+ * each one after the first starts with the empty line every other path joins
+ * blocks with: Claude reads the same text as they do, and the first block, the
+ * one most requests share, stays the same whether or not another follows it.
  *
  * Every other provider gets the blocks joined into the one system text it always
  * got. OpenAI and DeepSeek cache that by themselves. Claude reached through
@@ -40,11 +48,13 @@ export function toModelInstructions(
 ): Instructions | undefined {
   if (instructions === undefined || typeof instructions === "string") return instructions
   if (!isAnthropicModel(model)) return joinInstructions(instructions)
-  return instructions.flatMap((block) => {
-    const content = instructionBlockText(block)
-    if (content === "") return []
-    return typeof block === "string"
-      ? [{ role: "system" as const, content, providerOptions: ANTHROPIC_CACHE_BREAKPOINT }]
-      : [{ role: "system" as const, content }]
-  })
+  return instructions
+    .filter((block) => instructionBlockText(block) !== "")
+    .map((block, index) => {
+      const text = instructionBlockText(block)
+      const content = index === 0 ? text : `${INSTRUCTION_BLOCK_SEPARATOR}${text}`
+      return typeof block === "string"
+        ? { role: "system" as const, content, providerOptions: ANTHROPIC_CACHE_BREAKPOINT }
+        : { role: "system" as const, content }
+    })
 }

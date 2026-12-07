@@ -922,7 +922,7 @@ describe("background-stream", () => {
     const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } }
     expect(streamTextMock.mock.calls[0]![0].instructions).toEqual([
       { role: "system", content: "Rules", providerOptions: breakpoint },
-      { role: "system", content: "Page", providerOptions: breakpoint },
+      { role: "system", content: "\n\nPage", providerOptions: breakpoint },
     ])
   })
 

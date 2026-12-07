@@ -756,6 +756,45 @@ describe("prompt cache layout", () => {
     ])
   })
 
+  it("sends a custom system prompt with the text to translate in it without a cache mark", async () => {
+    const mine = (systemPrompt: string) => ({
+      customPromptsConfig: {
+        promptId: "mine",
+        patterns: [{ id: "mine", name: "Mine", systemPrompt, prompt: "Go." }],
+      },
+    })
+
+    const withInput = getTranslatePromptFromConfig(
+      mine("Translate {{input}} for {{webTitle}}."),
+      "French",
+      "Hola",
+      { isBatch: true, context: pageA },
+    )
+    expect(withInput.systemPromptBlocks).toEqual([
+      {
+        text: `Translate Hola for Frogs of the world.\n\n${DEFAULT_BATCH_TRANSLATE_PROMPT}\n\n${fill(DEFAULT_SENTINEL_TRANSLATE_PROMPT, "French")}`,
+        cache: false,
+      },
+    ])
+    expect(withInput.systemPrompt).toBe(instructionBlockText(withInput.systemPromptBlocks[0]!))
+
+    // Page tokens change only from page to page, so that block keeps its mark.
+    const withPage = getTranslatePromptFromConfig(mine("For {{webTitle}}."), "French", "Hola", {
+      context: pageA,
+    })
+    expect(withPage.systemPromptBlocks).toEqual(["For Frogs of the world."])
+
+    mockGetLocalConfig.mockResolvedValue({
+      ...DEFAULT_CONFIG,
+      videoSubtitles: {
+        ...DEFAULT_CONFIG.videoSubtitles,
+        customPromptsConfig: mine("Translate {{input}}.").customPromptsConfig,
+      },
+    })
+    const subtitle = await getSubtitlesTranslatePrompt("French", "[1] A frog", { isBatch: true })
+    expect(subtitle.systemPromptBlocks[0]).toMatchObject({ cache: false })
+  })
+
   it("keeps a custom prompt's user message to its own template, with the request's blocks after its system prompt", () => {
     const input = `<a ${HTML_ATTRIBUTE_MARKER}="0">lily pad</a> {{0}}`
     const result = getTranslatePromptFromConfig(

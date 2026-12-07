@@ -3,6 +3,7 @@ import { createDeepSeek } from "@ai-sdk/deepseek"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText } from "ai"
 import { describe, expect, it, vi } from "vitest"
+import { joinInstructions } from "@/utils/prompts/instructions"
 import { toModelInstructions } from "../prompt-cache"
 
 const BREAKPOINT = { anthropic: { cacheControl: { type: "ephemeral" } } }
@@ -47,14 +48,22 @@ describe("toModelInstructions", () => {
   it("ends each block with a cache breakpoint on an Anthropic model", () => {
     expect(toModelInstructions(["Rules", "Page"], claude)).toEqual([
       { role: "system", content: "Rules", providerOptions: BREAKPOINT },
-      { role: "system", content: "Page", providerOptions: BREAKPOINT },
+      { role: "system", content: "\n\nPage", providerOptions: BREAKPOINT },
     ])
+  })
+
+  it("starts every block after the first with the empty line the others are joined with", () => {
+    const blocks = ["Rules", "Page", { text: "Terms", cache: false as const }]
+    const sent = toModelInstructions(blocks, claude) as { content: string }[]
+
+    expect(sent.map((message) => message.content).join("")).toBe(joinInstructions(blocks))
+    expect(sent[0]!.content).toBe("Rules")
   })
 
   it("sends a block that changes with every request with no breakpoint", () => {
     expect(toModelInstructions(["Rules", { text: "Terms", cache: false }], claude)).toEqual([
       { role: "system", content: "Rules", providerOptions: BREAKPOINT },
-      { role: "system", content: "Terms" },
+      { role: "system", content: "\n\nTerms" },
     ])
   })
 
@@ -75,6 +84,9 @@ describe("toModelInstructions", () => {
     expect(toModelInstructions(["Rules", ""], claude)).toEqual([
       { role: "system", content: "Rules", providerOptions: BREAKPOINT },
     ])
+    expect(toModelInstructions(["", "Page"], claude)).toEqual([
+      { role: "system", content: "Page", providerOptions: BREAKPOINT },
+    ])
   })
 
   it("reaches Anthropic as system blocks that each carry cache_control", async () => {
@@ -87,10 +99,13 @@ describe("toModelInstructions", () => {
       prompt: "Hello",
     })
 
-    expect(sentBody(fetch).system).toEqual([
+    const system = sentBody(fetch).system as { text: string }[]
+    expect(system).toEqual([
       { type: "text", text: "Rules", cache_control: { type: "ephemeral" } },
-      { type: "text", text: "Page", cache_control: { type: "ephemeral" } },
+      { type: "text", text: "\n\nPage", cache_control: { type: "ephemeral" } },
     ])
+    // Claude reads its system blocks back to back: what it reads is the joined text.
+    expect(system.map((block) => block.text).join("")).toBe("Rules\n\nPage")
   })
 
   it("reaches Anthropic with no cache_control on a block that changes with every request", async () => {
@@ -105,7 +120,7 @@ describe("toModelInstructions", () => {
 
     expect(sentBody(fetch).system).toEqual([
       { type: "text", text: "Rules", cache_control: { type: "ephemeral" } },
-      { type: "text", text: "Terms" },
+      { type: "text", text: "\n\nTerms" },
     ])
   })
 

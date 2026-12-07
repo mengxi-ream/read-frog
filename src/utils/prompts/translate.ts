@@ -146,7 +146,9 @@ export function getPromptTemplateParts(
 
 /**
  * The system prompt's blocks with their tokens replaced, an empty one left out,
- * and how many of their characters are context and content.
+ * and how many of their characters are context and content. A block the text to
+ * translate went into (a custom system prompt with `{{input}}`) changes with
+ * every request, so it goes without a cache mark (`UncachedInstructionBlock`).
  */
 export function renderSystemPromptBlocks(
   blocks: readonly string[],
@@ -154,7 +156,11 @@ export function renderSystemPromptBlocks(
 ): PromptPartChars & { blocks: InstructionBlocks } {
   const rendered = blocks.map((block) => replacePromptTokens(block, replacements))
   return {
-    blocks: rendered.map((block) => block.text).filter((block) => block.trim() !== ""),
+    blocks: rendered
+      .filter((block) => block.text.trim() !== "")
+      .map((block) =>
+        block.contentChars > 0 ? { text: block.text, cache: false as const } : block.text,
+      ),
     ...sumPromptPartChars(rendered),
   }
 }
