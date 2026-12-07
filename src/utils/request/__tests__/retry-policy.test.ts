@@ -95,15 +95,15 @@ describe("request retry policy", () => {
         kind: "output-length-limit",
         isRetryable: false,
       })
-    // As it reads after messaging, which keeps the error's own fields only.
-    const relayed = () =>
+    // With neither the symbol nor the flag: the kind alone still stops retries.
+    const kindOnly = () =>
       Object.assign(new Error("The AI output reached the length limit."), {
         kind: "output-length-limit",
       })
 
     it.each([
       { name: "tagged", error: tagged },
-      { name: "relayed", error: relayed },
+      { name: "kind only", error: kindOnly },
     ])("never sends the same request again ($name)", ({ error }) => {
       expect(isOutputLengthLimitError(error())).toBe(true)
       expect(defaultRequestRetryPolicy.decide(error(), retryContext)).toEqual({ action: "fail" })
