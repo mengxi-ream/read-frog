@@ -107,7 +107,7 @@ async function executeQueuedTranslation<TContext>(
   }
   const route = requireHostedFeature(hostedFeature)
   const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
-  const { systemPrompt, prompt, diagnostics } = await promptResolver(targetLangName, text, {
+  const { systemPromptBlocks, prompt, diagnostics } = await promptResolver(targetLangName, text, {
     isBatch: options.isBatch,
     context: options.context,
     glossaryTerms: options.glossaryTerms,
@@ -120,7 +120,7 @@ async function executeQueuedTranslation<TContext>(
       builtInAiDiagnostics: getTranslationDiagnostics(route, diagnostics, options.batchSize ?? 1),
       requestId: options.hostedRequestId,
       hostedFeature: route,
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
     },
     { signal: options.signal },

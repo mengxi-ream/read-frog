@@ -200,7 +200,9 @@ export async function detectLanguageWithLLM(
         const response = await sendMessage("backgroundGenerateText", {
           providerRef: ref,
           hostedFeature: "languageDetection",
-          instructions: getLanguageDetectionSystemPrompt(),
+          // One block: the system prompt never changes, so a BYOK Claude
+          // request caches it for the next detection (see `InstructionBlocks`).
+          instructions: [getLanguageDetectionSystemPrompt()],
           prompt: text,
           requestId: getRandomUUID(),
           maxRetries: 0,

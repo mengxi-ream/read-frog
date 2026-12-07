@@ -4,7 +4,7 @@ import type { TranslatePromptOptions, TranslatePromptResult } from "./translate"
 import type { SubtitlePromptContext } from "@/types/content"
 import { getLocalConfig } from "@/utils/config/storage"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
-import { appendGlossaryToSystemPrompt } from "@/utils/glossary/prompt"
+import { renderGlossaryPromptBlock } from "@/utils/glossary/prompt"
 import { DEFAULT_CONFIG } from "../constants/config"
 import {
   BUILT_IN_SUBTITLE_TRANSLATE_PROMPTS,
@@ -17,8 +17,15 @@ import {
   VIDEO_SUMMARY,
 } from "../constants/prompt"
 import { NUMBERED_BATCH_FORMAT } from "./batch-format"
+import { joinInstructions, joinPromptSections } from "./instructions"
 import { replacePromptTokens } from "./prompt-parts"
-import { getContextTokenReplacement, hasToken } from "./translate"
+import {
+  getContextTokenReplacement,
+  getPromptTemplateParts,
+  hasToken,
+  prependRequestBlocks,
+  renderSystemPromptBlocks,
+} from "./translate"
 
 /**
  * Subtitle batches number their cues: see NUMBERED_BATCH_TRANSLATE_PROMPT for
@@ -47,14 +54,17 @@ export async function getSubtitlesTranslatePrompt(
     customPrompt ??
     BUILT_IN_SUBTITLE_TRANSLATE_PROMPTS[DEFAULT_TRANSLATE_PROMPT_ID]
 
-  let { systemPrompt, prompt } = selectedPrompt
+  const template = getPromptTemplateParts(
+    builtInPrompt ??
+      (customPrompt ? undefined : BUILT_IN_SUBTITLE_TRANSLATE_PROMPTS[DEFAULT_TRANSLATE_PROMPT_ID]),
+    selectedPrompt,
+  )
 
-  // For batch mode, append batch rules to system prompt
-  if (options?.isBatch) {
-    systemPrompt = `${systemPrompt}
-
-${SUBTITLE_BATCH_FORMAT.prompt}`
-  }
+  // For batch mode, the numbered batch rules follow the template's rules, ahead
+  // of the video's metadata, as in the page builder.
+  const rules = options?.isBatch
+    ? joinPromptSections(template.rules, SUBTITLE_BATCH_FORMAT.prompt)
+    : template.rules
 
   const context = options?.context
   const summary = getContextTokenReplacement(
@@ -74,19 +84,21 @@ ${SUBTITLE_BATCH_FORMAT.prompt}`
     summary,
   ]
 
-  // Same contract as the page-translation builder: appended AFTER token
-  // replacement so a term cannot rewrite the prompt around it, and omitted
-  // entirely when nothing matched so the prompt — which subtitles also fold into
-  // their cache key (`buildSubtitleHashComponents`) — stays identical
-  // for a user whose glossary missed this cue.
-  const system = replacePromptTokens(systemPrompt, replacements)
-  const user = replacePromptTokens(prompt, replacements)
+  // Same contract as the page-translation builder: the glossary block goes in
+  // the user message, after token replacement so a term cannot rewrite the
+  // prompt around it, and is left out entirely when nothing matched so the
+  // prompt — which subtitles also fold into their cache key
+  // (`buildSubtitleHashComponents`) — stays identical for a user whose
+  // glossary missed this cue.
+  const system = renderSystemPromptBlocks([rules, template.metadata], replacements)
+  const user = replacePromptTokens(template.prompt, replacements)
   const glossaryTerms =
     options?.glossaryTerms ??
     (await resolveGlossaryTerms(input, config.glossary.enabled, config.language.targetCode)).terms
   return {
-    systemPrompt: appendGlossaryToSystemPrompt(system.text, glossaryTerms),
-    prompt: user.text,
+    systemPromptBlocks: system.blocks,
+    systemPrompt: joinInstructions(system.blocks),
+    prompt: prependRequestBlocks(user.text, [renderGlossaryPromptBlock(glossaryTerms)]),
     diagnostics: {
       contextChars: system.contextChars + user.contextChars,
       contentChars: system.contentChars + user.contentChars,

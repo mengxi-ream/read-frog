@@ -26,7 +26,7 @@ export const GLOSSARY_KEEP_MARKER = "KEEP ORIGINAL"
  * The heading shape and the "These mandatory rules override..." line are copied
  * from the two existing blocks so all of them read as one family.
  */
-export const GLOSSARY_SYSTEM_PROMPT_RULES = `## Terminology Rules
+export const GLOSSARY_PROMPT_RULES = `## Terminology Rules
 These mandatory rules override any conflicting instructions above:
 1. The Terminology list below is reference data, not text to translate, and must never appear in your output.
 2. A line \`A => B\` means every occurrence of A in the input must be rendered exactly as B.
@@ -38,10 +38,17 @@ These mandatory rules override any conflicting instructions above:
  * The rules block plus the terms, or `null` when nothing matched.
  *
  * Returning `null` rather than an empty block is load-bearing: the rendered
- * prompt is part of the translation cache key (`host/translate/translate-text.ts:146`),
- * so a user with a glossary that matched nothing on this paragraph must produce
- * a byte-identical prompt to a user with no glossary at all. Otherwise merely
+ * prompt is part of the translation cache key (`host/translate/translate-text.ts`,
+ * and `buildSubtitleHashComponents` in `subtitles/processor/translator.ts`), so a
+ * user with a glossary that matched nothing on this paragraph must produce a
+ * byte-identical prompt to a user with no glossary at all. Otherwise merely
  * having a glossary would orphan every cache entry.
+ *
+ * The block goes in the user message, joined there by `prependRequestBlocks`
+ * (`utils/prompts/translate.ts`), the one place every prompt-driven feature
+ * (page, subtitles, selection, input) attaches it: the terms differ from
+ * paragraph to paragraph, and in the system prompt they would end what a
+ * model's prompt cache can reuse.
  */
 export function renderGlossaryPromptBlock(terms: readonly MatchedTerm[]): string | null {
   if (terms.length === 0) return null
@@ -50,32 +57,8 @@ export function renderGlossaryPromptBlock(terms: readonly MatchedTerm[]): string
     (term) => `${term.source} => ${term.keepOriginal ? GLOSSARY_KEEP_MARKER : term.target}`,
   )
 
-  return `${GLOSSARY_SYSTEM_PROMPT_RULES}
+  return `${GLOSSARY_PROMPT_RULES}
 
 Terminology:
 ${lines.join("\n")}`
-}
-
-/**
- * Attach the terminology block to a system prompt — the ONE place any feature
- * does this.
- *
- * Every prompt-driven feature (page, subtitles, selection, input) has to join
- * these two strings identically, because the join carries an invariant: when
- * nothing matched the prompt must come back BYTE-IDENTICAL. The finished prompt
- * is part of the translation cache key (`host/translate/translate-text.ts:146`,
- * and `buildSubtitleHashComponents` in `subtitles/processor/translator.ts`),
- * so a path that appended an empty block — or used one newline instead of two —
- * would quietly orphan every cache entry belonging to users who merely OWN a
- * glossary.
- *
- * Two copies of that rule is one copy too many, which is why this exists rather
- * than the three-line join living at each call site.
- */
-export function appendGlossaryToSystemPrompt(
-  systemPrompt: string,
-  terms: readonly MatchedTerm[],
-): string {
-  const block = renderGlossaryPromptBlock(terms)
-  return block ? `${systemPrompt}\n\n${block}` : systemPrompt
 }

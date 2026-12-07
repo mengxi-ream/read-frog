@@ -119,7 +119,7 @@ export async function translateWithTextStream({
     classifyProviderConfig(providerConfig),
   )
 
-  const { systemPrompt, prompt } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -143,7 +143,7 @@ export async function translateWithTextStream({
     {
       providerKind: "local",
       providerId,
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
       providerOptions,
       reasoning,
@@ -207,7 +207,7 @@ export async function translateWithHostedTextStream({
     throw new DOMException("aborted", "AbortError")
   }
 
-  const { systemPrompt, prompt, diagnostics } = getTranslatePromptFromConfig(
+  const { systemPromptBlocks, prompt, diagnostics } = getTranslatePromptFromConfig(
     { customPromptsConfig: translateRequest.customPromptsConfig },
     targetLangName,
     preparedText,
@@ -233,7 +233,7 @@ export async function translateWithHostedTextStream({
       providerId: provider.id,
       requestId: getRandomUUID(),
       hostedFeature: "selectionTranslation",
-      instructions: systemPrompt,
+      instructions: systemPromptBlocks,
       prompt,
       builtInAiDiagnostics: getTranslationDiagnostics("selectionTranslation", diagnostics, 1),
     },

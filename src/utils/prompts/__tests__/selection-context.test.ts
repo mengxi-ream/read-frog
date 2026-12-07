@@ -2,10 +2,9 @@ import type { Config } from "@/types/config/config"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import {
-  appendSelectionContextToSystemPrompt,
   renderSelectionContextPromptBlock,
   SELECTION_CONTEXT_CHAR_LIMIT,
-  SELECTION_CONTEXT_SYSTEM_PROMPT_RULES,
+  SELECTION_CONTEXT_PROMPT_RULES,
   toSelectionPromptContext,
 } from "../selection-context"
 import { getTranslatePromptFromConfig } from "../translate"
@@ -49,29 +48,40 @@ describe("toSelectionPromptContext", () => {
   })
 })
 
-describe("appendSelectionContextToSystemPrompt", () => {
-  it("returns the prompt byte-identical without a passage", () => {
-    expect(appendSelectionContextToSystemPrompt("System.", undefined)).toBe("System.")
-    expect(appendSelectionContextToSystemPrompt("System.", { passage: "  " })).toBe("System.")
+describe("renderSelectionContextPromptBlock", () => {
+  it("renders nothing without a passage", () => {
     expect(renderSelectionContextPromptBlock(undefined)).toBeNull()
+    expect(renderSelectionContextPromptBlock({ passage: "  " })).toBeNull()
   })
 
-  it("appends the rules and the passage after a blank line", () => {
-    expect(appendSelectionContextToSystemPrompt("System.", { passage: "The cat sat." })).toBe(
-      `System.\n\n${SELECTION_CONTEXT_SYSTEM_PROMPT_RULES}\n\nPassage:\nThe cat sat.`,
+  it("renders the rules, then the passage after a blank line", () => {
+    expect(renderSelectionContextPromptBlock({ passage: "The cat sat." })).toBe(
+      `${SELECTION_CONTEXT_PROMPT_RULES}\n\nPassage:\nThe cat sat.`,
     )
   })
 
-  it("does not let a passage rewrite the prompt's tokens", () => {
+  it("puts the passage in the user message, ahead of the text to translate", () => {
     const { systemPrompt, prompt } = getTranslatePromptFromConfig(
       translateConfig,
       "Chinese",
       "cat",
-      { selectionContext: { passage: "A {{input}} sat on the {{targetLanguage}} mat." } },
+      {
+        selectionContext: { passage: "The cat sat." },
+      },
     )
 
-    expect(systemPrompt).toContain("Passage:\nA {{input}} sat on the {{targetLanguage}} mat.")
-    expect(prompt).not.toContain("Passage")
+    expect(systemPrompt).not.toContain("Passage")
+    expect(prompt).toBe(
+      `${SELECTION_CONTEXT_PROMPT_RULES}\n\nPassage:\nThe cat sat.\n\nTranslate to Chinese:\n\n\ncat`,
+    )
+  })
+
+  it("does not let a passage rewrite the prompt's tokens", () => {
+    const { prompt } = getTranslatePromptFromConfig(translateConfig, "Chinese", "cat", {
+      selectionContext: { passage: "A {{input}} sat on the {{targetLanguage}} mat." },
+    })
+
+    expect(prompt).toContain("Passage:\nA {{input}} sat on the {{targetLanguage}} mat.")
   })
 
   it("leaves a prompt built without a passage unchanged", () => {
