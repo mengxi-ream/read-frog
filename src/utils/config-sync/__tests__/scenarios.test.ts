@@ -1805,6 +1805,49 @@ describe("deletes from elsewhere", () => {
       expect(findProvider(device.config, "deepseek-default")).toBeUndefined()
   })
 
+  // A newer build adds a default provider, which a device on it deletes
+  // before A updates. A's update puts it in at its defaults (a migration,
+  // which nothing notes), after the user changed something else there.
+  it("keeps another device's delete of a default provider an update adds", async () => {
+    const isNew = (id: string) => id === "deepseek-default"
+    const beforeIt: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+        kind.kind === "provider"
+          ? {
+              ...kind,
+              isFixed: (id: string) => !isNew(id) && kind.isFixed(id),
+              fixedIds: () => kind.fixedIds().filter((id) => !isNew(id)),
+            }
+          : kind,
+      ),
+    }
+    const lacking = defaultConfig()
+    lacking.providersConfig = lacking.providersConfig.filter((p) => !isNew(p.id))
+    const a = new Device("A", cloud, { config: lacking, context: beforeIt })
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    await b.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => !isNew(p.id))
+    })
+    await settle(b, a)
+    clock.advance(DAY)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.name = "Work"
+    })
+    await settle(a, b)
+
+    a.restart(DEFAULT_FORMAT_CONTEXT)
+    a.writeUnnoted((config) => {
+      config.providersConfig.push(findProvider(defaultConfig(), "deepseek-default")!)
+    })
+    await settle(a, b)
+
+    for (const device of [a, b])
+      expect(findProvider(device.config, "deepseek-default")).toBeUndefined()
+    expect(a.server().record("provider", "deepseek-default")!.deletedAt).toBeDefined()
+  })
+
   it("lands a pulled delete at once, keeping what the device had in the backups first", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)

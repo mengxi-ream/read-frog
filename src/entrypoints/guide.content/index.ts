@@ -1,11 +1,9 @@
-import type { Config } from "@/types/config/config"
 import { kebabCase } from "case-anything"
-import { defineContentScript, storage } from "#imports"
+import { defineContentScript } from "#imports"
 import { env } from "@/env"
 import { base64ToBytes } from "@/utils/base64"
-import { getLocalConfig } from "@/utils/config/storage"
+import { getLocalConfig, setLocalConfig } from "@/utils/config/storage"
 import { APP_NAME, EXTENSION_VERSION } from "@/utils/constants/app"
-import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   getGuideDictionaryNotebaseState,
   startGuideDictionaryNotebaseTracking,
@@ -105,7 +103,9 @@ export default defineContentScript({
           // i.e. the side content will not be updated with the new config
           // thus extract query will set the target language back to initial config when it call setLanguage
           await new Promise((resolve) => setTimeout(resolve, 500))
-          await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, {
+          // Through the checked write: a stored config that needed repairs is
+          // kept in the backups first, and the meta moves with it.
+          await setLocalConfig({
             ...config,
             language: { ...config.language, targetCode },
           })

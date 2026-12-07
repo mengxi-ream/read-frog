@@ -1,7 +1,7 @@
 import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { createStore } from "jotai"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
@@ -160,6 +160,30 @@ describe("a Google Drive config with what cloud sync keeps from here", () => {
     expect(merged.selectionToolbar.order).toContain("added-here")
     expect(merged.selectionToolbar.order).not.toContain("deleted-here")
     expect(merged).toEqual(configSchema.parse(structuredClone(merged)))
+  })
+})
+
+describe("the stored config", () => {
+  beforeEach(async () => {
+    fakeBrowser.reset()
+    await storage.setItem("local:config", defaultConfig())
+    await storage.setMeta("local:config", {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 1,
+      syncedPartsModifiedAt: 1,
+    })
+  })
+
+  // Cloud sync dates a change it did not note by the meta: read apart, a
+  // write could land between the two reads.
+  it("is read with the meta that dates it, in one storage read", async () => {
+    const reads = vi.spyOn(fakeBrowser.storage.local, "get")
+
+    expect(await readStoredConfig()).not.toBeNull()
+
+    expect(reads).toHaveBeenCalledTimes(1)
+    expect(reads).toHaveBeenCalledWith(["config", "config$"])
+    reads.mockRestore()
   })
 })
 
@@ -404,6 +428,40 @@ describe("what Google Drive sync brings", () => {
 
         expect(await namesBeforeAndAfterSync()).toEqual([itsName, itsName, itsName])
       })
+    })
+
+    // Were the config and its meta two storage writes, a sync reading between
+    // them would date the change to before it was made, take it for an older
+    // value, and land the cloud's over it.
+    it("keeps a page's change a sync reads as it is written, and sends it up", async () => {
+      clock.advance(DAY)
+      const local = fakeBrowser.storage.local
+      const write = local.set.bind(local)
+      let readBetween = false
+      const writes = vi.spyOn(local, "set").mockImplementation(async (items) => {
+        await write(items)
+        if (!readBetween && "config" in items && !("config$" in items)) {
+          readBetween = true
+          await engine.reconcile(true)
+        }
+      })
+      try {
+        await createStore().set(writeConfigAtom, (config: Config) => ({
+          selectionToolbar: {
+            ...config.selectionToolbar,
+            customActions: config.selectionToolbar.customActions.map((action) =>
+              action.id === "x" ? { ...action, name: "Renamed here" } : action,
+            ),
+          },
+        }))
+      } finally {
+        writes.mockRestore()
+      }
+
+      expect(await storedName()).toBe("Renamed here")
+      await engine.sync(accountOf("alice"))
+      await pro.sync()
+      expect(findAction(pro.config, "x")!.name).toBe("Renamed here")
     })
 
     // The copy is dated on its browser's clock: how far this one is behind

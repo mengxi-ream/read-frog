@@ -201,6 +201,11 @@ function sameAsBase(
   return dequal(here ? values[field] : missing, there ? target[field] : missing)
 }
 
+/** The records every device starts with, by kind, to this build (`ConfigSyncState.knownFixedIds`). */
+function knownFixedIdSets(context: SyncFormatContext): Record<string, string[]> {
+  return Object.fromEntries(context.kinds.map((kind) => [kind.kind, [...kind.fixedIds()]]))
+}
+
 /** The sets of fields each kind's records have to this build (see `ConfigSyncState.knownFields`). */
 function knownFieldSets(context: SyncFormatContext): Record<string, Record<string, string[]>> {
   return Object.fromEntries(
@@ -346,7 +351,8 @@ export function trackConfigChange(
  * Drive brought back, say), and the cloud's value lands again. The same goes
  * for a record the cloud deleted, which is deleted again; one every device
  * starts with that is back over the deletion and later than it goes back to
- * the cloud whole, as `trackConfigChange` sends it (`restoredAt`). A date on
+ * the cloud whole, as `trackConfigChange` sends it (`restoredAt`), unless this
+ * build is the first to have it (`knownFixedIds`). A date on
  * this browser's clock must also be no later than when the base was last
  * taken from the cloud (`baseTakenAt`): a change made after that counts, even
  * on a clock behind the cloud's, as no answer comes while Beta is off. A date
@@ -391,6 +397,12 @@ export function reconcile(
   // the build before (a state from before there was one), nothing is.
   const knownBefore = state.knownFields
   const countedBefore = Object.keys(knownBefore).length > 0
+  // So too a record every device starts with that is new to this one: over
+  // the cloud's deletion, the deletion lands, rather than this device
+  // bringing it back.
+  const fixedBefore = state.knownFixedIds
+  const fixedNewHere = (kind: string, id: string) =>
+    Object.keys(fixedBefore).length > 0 && !fixedBefore[kind]?.includes(id)
   for (const key of new Set([...local.keys(), ...Object.keys(state.pending)])) {
     const known = kindOf(context, key)
     if (!known) {
@@ -421,7 +433,8 @@ export function reconcile(
     // A base that is a deletion has no values: a record here was made again,
     // or brought back, after the deletion landed. Later than the deletion, it
     // goes whole, with the marker as its base: one every device starts with
-    // as restored, since its fields may all be the defaults. Otherwise it is
+    // as restored, since its fields may all be the defaults. Otherwise, or
+    // when this build is the first to have it (a migration put it in), it is
     // deleted again. (A deletion that came while the record had changes
     // dropped its base as it came.)
     const base = state.base[key]
@@ -432,8 +445,11 @@ export function reconcile(
       recordKind.canRemove(id) &&
       !hasChanges(pending)
     ) {
-      if (olderThanCloud(baseFieldTime(state, key, ""))) toLand.push(key)
-      else pendingOf(state, key).restoredAt = changedAt
+      if (fixedNewHere(recordKind.kind, id) || olderThanCloud(baseFieldTime(state, key, ""))) {
+        toLand.push(key)
+      } else {
+        pendingOf(state, key).restoredAt = changedAt
+      }
     }
     const values = syncedValues(recordKind, id, fields)
     const target = baseValues(state, key, context)
@@ -463,6 +479,7 @@ export function reconcile(
     tidyPending(state, key)
   }
   state.knownFields = knownFieldSets(context)
+  state.knownFixedIds = knownFixedIdSets(context)
   for (const key of Object.keys(state.unlandable)) {
     if (!toLand.includes(key)) toLand.push(key)
   }

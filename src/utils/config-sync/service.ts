@@ -197,7 +197,12 @@ export class ConfigSyncService {
     return isConfigSyncActiveIn(await this.engine.readState(), true)
   }
 
-  /** Something asked for a sync. The plan is passed by the pages that just read it. */
+  /**
+   * Something asked for a sync. The plan is passed by the pages that just read
+   * it. A run waiting to go takes only a paid plan from a request that joins
+   * it: only a paid plan tells anything (it ends a stop for the plan), and a
+   * page's other plan may be stale.
+   */
   request(
     trigger: ConfigSyncTrigger,
     plan?: ConfigSyncPlan | null,
@@ -205,7 +210,7 @@ export class ConfigSyncService {
     if (!this.current && !this.queued) return this.run(trigger, plan)
     if (this.queued) {
       if (TRIGGER_RANK[trigger] > TRIGGER_RANK[this.queued.trigger]) this.queued.trigger = trigger
-      if (plan !== undefined) this.queued.plan = plan
+      if (isPaidConfigSyncPlan(plan)) this.queued.plan = plan
       return this.queued.promise
     }
     const queued: QueuedRun = { trigger, plan, promise: Promise.resolve({ status: "synced" }) }
@@ -255,9 +260,10 @@ export class ConfigSyncService {
         // Could not ask: offline, most likely. It stays stopped.
       }
     }
-    if (trigger === "signed_in" && plan === undefined) {
+    if (trigger === "signed_in" && !isPaidConfigSyncPlan(plan)) {
       // A sync stopped for the plan looks at the plan of whoever signed in,
-      // rather than asking the sync to be refused again.
+      // rather than asking the sync to be refused again. A page's plan that
+      // is not paid may be the last account's.
       const { stop } = await this.engine.readState()
       if (stop?.reason === "subscription") {
         plan = await this.readPlan()
@@ -441,6 +447,8 @@ export class ConfigSyncService {
     }
     if (!state.enabled || !(await this.resolveAccount())) return
     const plan = await this.readPlan()
+    // Not read (offline, most likely): looked at again at the next alarm.
+    if (plan === null) return
     const checkedAt = this.deps.now()
     await this.engine.update((draft) => {
       draft.planCheckedAt = checkedAt

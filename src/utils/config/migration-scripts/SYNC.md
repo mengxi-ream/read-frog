@@ -96,6 +96,17 @@ has none), and the worked-out value is gone. Devices that sync would end up
 with other values than those that do not. When the value has to depend on
 other fields, work it out at run time, from a field left with no value.
 
+## Adding a default provider
+
+A migration that puts a new default provider (a record every device starts
+with) into the config writes nothing of it to the cloud: it is at its
+defaults, which the cloud does not keep. A device of the newer build may have
+deleted it already, before this one updated. That deletion stands: at the
+first sync after the update, a record every device starts with that this
+build is the first to have, and that the cloud has as deleted, is deleted
+here too, rather than taken for one the user brought back. (The sync state
+keeps which such records each kind had to the build that last synced.)
+
 ## Changing the default of a synced field
 
 Changing a default in the code alone is not enough. Write a migration too.
@@ -148,6 +159,8 @@ the `model` field only.
 - Does it add a field to a synced record? Give the field a schema default,
   and do not work out a value for each record (see "Adding a field to a
   synced record").
+- Does it add a default provider? Add it at its defaults; the engine keeps
+  another device's deletion of it (see "Adding a default provider").
 - Does the change give a synced field a new default? Add the migration that
   moves the stored old default (see "Changing the default of a synced
   field").

@@ -16,7 +16,6 @@ vi.mock("../storage-adapter", () => ({
       storage.value = structuredClone(value)
       storage.watchers.forEach((notify) => notify())
     }),
-    setMeta: vi.fn<() => Promise<void>>(async () => {}),
     watch: (_key: string, notify: () => void) => {
       storage.watchers.add(notify)
       return () => storage.watchers.delete(notify)
@@ -45,7 +44,6 @@ describe("config persistence and invalidation", () => {
     storage.value = structuredClone(DEFAULT_CONFIG)
     vi.mocked(storageAdapter.get).mockClear()
     vi.mocked(storageAdapter.set).mockClear()
-    vi.mocked(storageAdapter.setMeta).mockClear()
   })
   afterEach(() => {
     unsubs.splice(0).forEach((unsubscribe) => unsubscribe())

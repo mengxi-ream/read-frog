@@ -132,6 +132,14 @@ export interface ConfigSyncState {
    * Kept through resets: it is of the build, not of the cloud.
    */
   knownFields: Record<string, Record<string, string[]>>
+  /**
+   * The records every device starts with, by kind, to the build that last
+   * counted the changes. One the build counting now adds (a default provider
+   * a migration put in) is no record the user brought back: the cloud's
+   * deletion of it lands. Empty in a state from before; kept through resets,
+   * like `knownFields`.
+   */
+  knownFixedIds: Record<string, string[]>
 }
 
 export function createConfigSyncState(): ConfigSyncState {
@@ -160,6 +168,7 @@ export function createConfigSyncState(): ConfigSyncState {
     session: null,
     notices: { accountSwitchedAt: null },
     knownFields: {},
+    knownFixedIds: {},
   }
 }
 
@@ -245,6 +254,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     .catch(null),
   notices: z.object({ accountSwitchedAt: nullableNumber }).catch({ accountSwitchedAt: null }),
   knownFields: z.record(z.string(), z.record(z.string(), z.array(z.string()))).catch({}),
+  knownFixedIds: z.record(z.string(), z.array(z.string())).catch({}),
 })
 
 export function readConfigSyncState(raw: unknown): ConfigSyncState {

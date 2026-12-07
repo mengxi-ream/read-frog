@@ -379,14 +379,17 @@ function announceSubtitlesProviderResolution(
   return resolution.status === "ok" ? resolution.ref : null
 }
 
-/** Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation service. */
+/**
+ * Whether the subtitles provider is an AI (an LLM or Built-in AI) rather than a translation
+ * service. Not one that is turned off: it serves nothing (`resolveSubtitlesProvider`).
+ */
 export function isSubtitlesProviderAi(config: Config): boolean {
   const resolved = resolveProviderRefForCapability(
     "videoSubtitles",
     config.providersConfig,
     config.videoSubtitles.providerId,
   )
-  return !!resolved && canResolvedProviderRefGenerateText(resolved)
+  return isUsableProviderRef(resolved) && canResolvedProviderRefGenerateText(resolved)
 }
 
 /**

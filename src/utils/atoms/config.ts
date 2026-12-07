@@ -67,9 +67,8 @@ export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate)
       // so the original is kept first.
       await backUpStoredConfigBeforeRepairWrite(read.raw, read.repairs, "writeConfigAtom")
       const next = applyUpdate(stored, update)
-      await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema)
       const writtenAt = Date.now()
-      await storageAdapter.setMeta(CONFIG_STORAGE_KEY, {
+      await storageAdapter.set(CONFIG_STORAGE_KEY, next, configSchema, {
         lastModifiedAt: writtenAt,
         // What cloud sync dates a change it did not note to (`ConfigMetaFields`).
         ...(changesCloudSyncedParts(stored, next) && {

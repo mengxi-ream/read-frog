@@ -6,6 +6,7 @@ import { configSchema } from "@/types/config/config"
 import { addBackup, isInBackups } from "@/utils/backup/storage"
 import { changesCloudSyncedParts } from "@/utils/config-sync/synced-parts"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
+import { getItemWithMeta, setItemWithMeta } from "@/utils/item-with-meta"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION, CONFIG_STORAGE_KEY } from "../constants/config"
 import { describeConfigRepairs, parseConfig } from "./repair"
@@ -30,14 +31,13 @@ export interface StoredConfig {
 }
 
 /**
- * Reads the stored config. A part that fails the schema is repaired on its own
- * (`parseConfig`); the rest is read as stored. Null when nothing is stored.
+ * Reads the stored config, with its meta in the same storage read. A part that
+ * fails the schema is repaired on its own (`parseConfig`); the rest is read as
+ * stored. Null when nothing is stored.
  */
 export async function readStoredConfig(): Promise<StoredConfig | null> {
-  const [raw, meta] = await Promise.all([
-    storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`),
-    storage.getMeta<ConfigMeta>(`local:${CONFIG_STORAGE_KEY}`),
-  ])
+  const { value: raw, meta: storedMeta } = await getItemWithMeta(`local:${CONFIG_STORAGE_KEY}`)
+  const meta = storedMeta as Partial<ConfigMeta>
   if (raw === null || raw === undefined) {
     return null
   }
@@ -51,10 +51,10 @@ export async function readStoredConfig(): Promise<StoredConfig | null> {
     config,
     repairs,
     raw,
-    schemaVersion: meta?.schemaVersion ?? CONFIG_SCHEMA_VERSION,
-    lastModifiedAt: meta?.lastModifiedAt,
-    syncedPartsModifiedAt: meta?.syncedPartsModifiedAt,
-    syncedPartsFromDrive: meta?.syncedPartsFromDrive === true,
+    schemaVersion: meta.schemaVersion ?? CONFIG_SCHEMA_VERSION,
+    lastModifiedAt: meta.lastModifiedAt,
+    syncedPartsModifiedAt: meta.syncedPartsModifiedAt,
+    syncedPartsFromDrive: meta.syncedPartsFromDrive === true,
   }
 }
 
@@ -136,8 +136,9 @@ export async function getLocalConfig() {
  * Writes the config, as a change of the user's made through the background (a
  * Notebase connection made for a note's save, say): one that changes a part
  * cloud sync keeps in step moves `syncedPartsModifiedAt`, as a page's write
- * does (`writeConfigAtom`). A write that is no change of the user's (cloud
- * sync's own landing, the recovery reset) says so with `ownWrite`.
+ * does (`writeConfigAtom`), in the same storage write as the config. A write
+ * that is no change of the user's (cloud sync's own landing, the recovery
+ * reset) says so with `ownWrite`.
  *
  * A writer that kept a stored config that needed repairs itself
  * (`backUpStoredConfigIfRepaired`), before checking that the config is still
@@ -157,12 +158,20 @@ export async function setLocalConfig(
     !options.ownWrite &&
     stored !== null &&
     changesCloudSyncedParts(stored.config, parsedConfig.data)
-  await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
   const writtenAt = Date.now()
-  await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
+  const meta = {
     lastModifiedAt: writtenAt,
     ...(changesSyncedParts && { syncedPartsModifiedAt: writtenAt, syncedPartsFromDrive: false }),
-  })
+  }
+  if (options.ownWrite) {
+    // Moves nothing that dates a change: the meta goes in a write of its own,
+    // after the config's, so a landing reads nothing between its check and
+    // its write.
+    await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
+    await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, meta)
+  } else {
+    await setItemWithMeta(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data, meta)
+  }
 }
 
 /** The stored config and its meta, with when the parts cloud sync keeps in step last changed here. */
@@ -196,8 +205,7 @@ export async function setLocalConfigAndMeta(config: Config, meta: Partial<Config
     throw new Error("Config is invalid")
   }
   await backUpStoredConfigIfRepaired("setLocalConfigAndMeta")
-  await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
-  await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
+  await setItemWithMeta(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data, {
     ...meta,
     lastModifiedAt,
   })

@@ -1255,7 +1255,7 @@ describe("syncConfig — writing what Drive brought", () => {
 
   // What cloud sync landed here is no later than the cloud's answer that
   // brought it, and may be later than the user's last change.
-  it("uploads them dated to the cloud's last answer, when later", async () => {
+  it("uploads them dated to when cloud sync last held all the cloud had, when later", async () => {
     await storage.setItem(CONFIG_SYNC_STATE_ITEM, { ...createConfigSyncState(), baseTakenAt: 2500 })
     const config = buildFreshDefaultConfig()
     vi.mocked(getLocalConfigAndMeta).mockResolvedValue({

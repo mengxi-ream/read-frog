@@ -476,6 +476,56 @@ describe("failures", () => {
     expect(setup.readPlan).toHaveBeenCalledTimes(2)
     expect(setup.server.requests).toHaveLength(1)
   })
+
+  it("looks at the plan again at the next alarm when the daily look could not read it", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    await wait(CONFIG_SYNC_PLAN_RECHECK_MS)
+    setup.readPlan.mockRejectedValueOnce(new Error("offline"))
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+
+    // Upgraded on the website meanwhile.
+    setup.readPlan.mockResolvedValue("pro")
+    await wait(15 * 60_000)
+    await setup.service.onAlarm(CONFIG_SYNC_INTERVAL_ALARM)
+    expect(setup.readPlan).toHaveBeenCalledTimes(2)
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  // Both come while a sync runs, and go as one run after it.
+  it("ends on a sign-in that joins a run waiting with a page's free plan", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+    setup.readPlan.mockResolvedValue("pro")
+
+    await Promise.all([
+      setup.service.request("manual"),
+      setup.service.request("open", "free"),
+      setup.service.request("signed_in"),
+    ])
+
+    expect(setup.readPlan).toHaveBeenCalledTimes(1)
+    expect(setup.device.state.stop).toBeNull()
+    expect(setup.server.requests).toHaveLength(2)
+  })
+
+  it("ends with a paid plan a run waiting has, whatever plan a page joins it with", async () => {
+    const setup = rig({ plan: "free" })
+    setup.server.failures.push("subscription")
+    await setup.service.request("manual")
+
+    await Promise.all([
+      setup.service.request("manual"),
+      setup.service.request("interval", "pro"),
+      setup.service.request("open", null),
+    ])
+
+    expect(setup.device.state.stop).toBeNull()
+    expect(setup.server.requests).toHaveLength(2)
+  })
 })
 
 describe("the four conditions", () => {
