@@ -38,6 +38,7 @@ vi.mock("@/utils/providers/provider-ref", async () => {
   return { ...actual, serializeProviderRef: serializeProviderRefMock }
 })
 
+const { DEFAULT_PROVIDER_CONFIG } = await import("@/utils/constants/providers")
 const { HostedAiProviderUnavailableError } = await import("@/utils/providers/provider-ref")
 const { logInAction, logInUrl } = await import("@/utils/error-action")
 const { detectLanguageWithSource } = await import("../language")
@@ -229,6 +230,33 @@ describe("detectLanguageWithSource", () => {
       await detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true })
 
       expect(toastAddMock.mock.calls[0]?.[0]).not.toHaveProperty("actionProps")
+    })
+
+    it("detects with franc, asking nothing, when the chosen provider is gone or turned off", async () => {
+      // The config schema does not check the reference: a provider deleted or
+      // switched off here, or on a synced device, is found where it is used.
+      const openai = DEFAULT_PROVIDER_CONFIG.openai
+      mockFranc.mockReturnValue("eng")
+      for (const config of [
+        {
+          languageDetection: { mode: "llm", providerId: "a-deleted-provider" },
+          providersConfig: [{ ...openai, apiKey: "sk-test" }],
+        },
+        {
+          languageDetection: { mode: "llm", providerId: openai.id },
+          providersConfig: [{ ...openai, apiKey: "sk-test", enabled: false }],
+        },
+      ]) {
+        getLocalConfigMock.mockResolvedValue(config)
+
+        await expect(
+          detectLanguageWithSource("This is enough text to detect language.", { enableLLM: true }),
+        ).resolves.toEqual({ code: "en", source: "franc" })
+      }
+
+      expect(serializeProviderRefMock).not.toHaveBeenCalled()
+      expect(sendMessageMock).not.toHaveBeenCalled()
+      expect(toastAddMock).not.toHaveBeenCalled()
     })
 
     it("stays silent when no provider is configured at all", async () => {

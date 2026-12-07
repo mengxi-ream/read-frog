@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { configSchema } from "@/types/config/config"
 import { resolveModelId } from "@/utils/providers/model-id"
-import { migrateConfig } from "../../migration"
+import { migrateConfigWithRepairs } from "../../migration"
 import { migrate } from "../../migration-scripts/v090-to-v091"
 import { testSeries as v090TestSeries } from "../example/v090"
 
@@ -100,7 +99,8 @@ describe("v090-to-v091 migration", () => {
       )
 
       // `model` is validated against the live enum even in custom mode, so the dormant
-      // selector has to become a valid id or the whole config gets thrown away.
+      // selector has to become a valid id, or the repair puts the kind's default model in it
+      // (`parseConfig`).
       expect(migrated.providersConfig[0].model).toEqual({
         model: live,
         isCustomModel: true,
@@ -156,10 +156,9 @@ describe("v090-to-v091 migration", () => {
     )
   })
 
-  // A retired id anywhere in the provider entry makes `configSchema` reject the whole
-  // config, and `initializeConfig` answers that by rebuilding from defaults — API keys,
-  // custom prompts and site rules included. Run the migration over a real full config
-  // to prove the output still parses.
+  // A retired id anywhere in the provider entry fails `configSchema`, and the repair
+  // (`parseConfig`) puts the kind's default model in its place, losing the user's choice.
+  // Run the migration over a real full config to prove the output parses as it is.
   it.each(RETIRED_TO_LIVE)(
     "keeps a full config schema-valid after migrating retired %s",
     async (retired) => {
@@ -180,9 +179,10 @@ describe("v090-to-v091 migration", () => {
       })
 
       // Run the real chain so every later migration is covered without this
-      // frozen test having to name them one by one.
-      const parseResult = configSchema.safeParse(await migrateConfig(migrated, 91))
-      expect(parseResult.success).toBe(true)
+      // frozen test having to name them one by one. No part of the output
+      // needs a repair: a repair would always leave it schema-valid.
+      const { repairs } = await migrateConfigWithRepairs(migrated, 91)
+      expect(repairs).toEqual([])
     },
   )
 })

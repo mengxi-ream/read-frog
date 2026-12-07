@@ -155,12 +155,14 @@ export function ProviderOptionContent({
 function ProviderSelectValue({
   providers,
   placeholder,
+  needsReselect,
   theme,
   triggerNameClassName,
   tooltipLayer,
 }: {
   providers: readonly ProviderSelectorOption[]
   placeholder?: string
+  needsReselect: boolean
   theme: Theme
   triggerNameClassName?: string
   tooltipLayer?: TooltipLayer
@@ -172,7 +174,11 @@ function ProviderSelectValue({
     <SelectValue placeholder={placeholder} className="min-w-0 overflow-visible!">
       {(provider: ProviderSelectorOption | null) => {
         if (!provider) {
-          return placeholder
+          return needsReselect ? (
+            <span className="truncate text-destructive">{i18n.t("configReference.reselect")}</span>
+          ) : (
+            placeholder
+          )
         }
         const unavailableReason = getUnavailableReason(provider, providers)
         return (
@@ -208,6 +214,10 @@ export default function ProviderSelector({
 }: ProviderSelectorProps) {
   const { theme } = useTheme()
   const currentProvider = providers.find((p) => p.id === value)
+  // A stored choice none of the options match: the provider was deleted or
+  // turned off, here or on a synced device. The feature does without it when
+  // it runs (`isUsableProviderRef`), and the trigger asks for a new choice.
+  const needsReselect = value !== "" && currentProvider === undefined
   const providerGroups = getProviderSelectorGroups(providers)
 
   if (providerGroups.length > 1) {
@@ -216,6 +226,7 @@ export default function ProviderSelector({
         providers={providers}
         providerGroups={providerGroups}
         currentProvider={currentProvider}
+        needsReselect={needsReselect}
         onChange={onChange}
         placeholder={placeholder}
         className={className}
@@ -231,6 +242,7 @@ export default function ProviderSelector({
     <UngroupedSelect
       providers={providers}
       currentProvider={currentProvider}
+      needsReselect={needsReselect}
       onChange={onChange}
       placeholder={placeholder}
       className={className}
@@ -246,6 +258,7 @@ function GroupedSelect({
   providers,
   providerGroups,
   currentProvider,
+  needsReselect,
   onChange,
   placeholder,
   className,
@@ -257,6 +270,7 @@ function GroupedSelect({
   providers: ProviderSelectorOption[]
   providerGroups: ProviderSelectorGroup[]
   currentProvider: ProviderSelectorOption | undefined
+  needsReselect: boolean
   onChange: (id: string) => void
   placeholder?: string
   className?: string
@@ -281,6 +295,7 @@ function GroupedSelect({
         <ProviderSelectValue
           providers={providers}
           placeholder={placeholder}
+          needsReselect={needsReselect}
           theme={theme}
           triggerNameClassName={triggerNameClassName}
           tooltipLayer={selectContentProps}
@@ -314,6 +329,7 @@ function GroupedSelect({
 function UngroupedSelect({
   providers,
   currentProvider,
+  needsReselect,
   onChange,
   placeholder,
   className,
@@ -324,6 +340,7 @@ function UngroupedSelect({
 }: {
   providers: ProviderSelectorOption[]
   currentProvider: ProviderSelectorOption | undefined
+  needsReselect: boolean
   onChange: (id: string) => void
   placeholder?: string
   className?: string
@@ -349,6 +366,7 @@ function UngroupedSelect({
         <ProviderSelectValue
           providers={providers}
           placeholder={placeholder}
+          needsReselect={needsReselect}
           theme={theme}
           triggerNameClassName={triggerNameClassName}
           tooltipLayer={selectContentProps}

@@ -8,10 +8,10 @@ import { DEFAULT_GLOSSARY_CONFIG } from "@/utils/constants/glossary"
  * 20,000 terms in here would cost ~1.9 ms of `JSON.parse` per batch and ~3.5 ms
  * of `JSON.stringify` on every unrelated settings write.
  *
- * `.default()` mirrors `uiLanguageSchema` / `translationHubSchema`: it lets a
- * config stored before this field existed still parse in UI contexts that load
- * ahead of the background migration, instead of falling back to DEFAULT_CONFIG
- * and writing that over the user's settings.
+ * `.default()` mirrors `uiLanguageSchema` / `translationHubSchema`: a config
+ * stored before this field existed parses as it is in UI contexts that load
+ * ahead of the background migration, instead of reading as one that needs a
+ * repair (`parseConfig`), which its next write keeps in the backups.
  */
 export const glossaryConfigSchema = z
   .object({

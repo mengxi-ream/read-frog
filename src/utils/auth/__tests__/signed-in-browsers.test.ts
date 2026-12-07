@@ -39,6 +39,10 @@ vi.mock("@/entrypoints/background/difficult-words", () => ({
   noteDifficultWordsAccount: async () => {},
 }))
 
+vi.mock("@/entrypoints/background/config-sync", () => ({
+  noteConfigSyncSessionChange: () => {},
+}))
+
 vi.mock("@/entrypoints/background/hosted-ai-status", () => ({
   clearHostedAiStatusCache: async () => {},
 }))

@@ -8,6 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
+import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
+import { i18n } from "@/utils/i18n"
 import { SELECT_CONTENT_PROPS } from "./select-content-props"
 
 function ActionIdentity({ action }: { action: SelectionToolbarCustomAction }) {
@@ -15,6 +17,12 @@ function ActionIdentity({ action }: { action: SelectionToolbarCustomAction }) {
     <span className="flex min-w-0 items-center gap-2">
       <Icon icon={action.icon} className="size-4 shrink-0 text-muted-foreground" />
       <span className="truncate">{action.name}</span>
+      {/* Kept as it is, but it cannot run until it is fixed on its own page. */}
+      {!isCustomActionConsistent(action) && (
+        <span className="shrink-0 text-xs text-destructive">
+          {i18n.t("configReference.actionNeedsFix")}
+        </span>
+      )}
     </span>
   )
 }
@@ -30,20 +38,25 @@ export function ActionSelect({
   onSelect,
 }: {
   actions: SelectionToolbarCustomAction[]
-  selected: SelectionToolbarCustomAction
+  /** Null when the action picked before is gone: the trigger then asks for a new pick. */
+  selected: SelectionToolbarCustomAction | null
   label: string
   onSelect: (actionId: string) => void
 }) {
   return (
     <Select
-      value={selected.id}
+      value={selected?.id ?? null}
       onValueChange={(actionId) => {
         if (actionId) onSelect(actionId)
       }}
     >
       <SelectTrigger size="sm" className="max-w-60" aria-label={label}>
         <SelectValue render={<span className="min-w-0 flex-1" />}>
-          <ActionIdentity action={selected} />
+          {selected ? (
+            <ActionIdentity action={selected} />
+          ) : (
+            <span className="truncate text-destructive">{i18n.t("configReference.reselect")}</span>
+          )}
         </SelectValue>
       </SelectTrigger>
       <SelectContent {...SELECT_CONTENT_PROPS}>

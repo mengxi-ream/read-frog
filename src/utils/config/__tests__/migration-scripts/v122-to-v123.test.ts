@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { migrateConfig } from "../../migration"
+import { migrateConfigWithRepairs } from "../../migration"
 import { migrate } from "../../migration-scripts/v122-to-v123"
 import { testSeries as v122TestSeries } from "../example/v122"
 
@@ -105,8 +105,8 @@ describe("v122 to v123 migration", () => {
   })
 
   it('keeps every v122 example valid when one of its cards is already named "IF API"', async () => {
-    // Duplicate names fail the schema, and a config that fails after migrating is replaced with
-    // fresh defaults, so this is the difference between a new card and a wiped profile.
+    // The card the migration adds takes a name no card has, as names had to be unique when it
+    // was written: the user's own card keeps its name.
     for (const [seriesId, series] of Object.entries(v122TestSeries)) {
       const config = structuredClone(series.config)
       config.providersConfig.push(customCardNamed("IF API"))
@@ -122,9 +122,10 @@ describe("v122 to v123 migration", () => {
         .filter((name: string) => name.startsWith("IF API"))
       expect({ seriesId, ifapiNames }).toEqual({ seriesId, ifapiNames: ["IF API", "IF API 1"] })
 
-      // Later migrations bring the rest of the config up to the current schema, and migrateConfig
-      // throws if the result still fails it — as a duplicate name would.
-      await expect(migrateConfig(migrated, 123)).resolves.toBeDefined()
+      // Later migrations bring the rest of the config up to the current schema whole: no part of
+      // it needs a repair (`parseConfig`).
+      const { repairs } = await migrateConfigWithRepairs(migrated, 123)
+      expect({ seriesId, repairs }).toEqual({ seriesId, repairs: [] })
     }
   })
 

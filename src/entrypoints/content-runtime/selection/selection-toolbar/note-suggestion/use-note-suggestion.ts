@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from "react"
 import { isAbortError } from "@/components/ui/selection-popover/inline-error"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configAtom } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { streamBackgroundNoteSuggestion } from "@/utils/content-script/background-stream-client"
 import { STREAM_PORT_DISCONNECTED_MESSAGE } from "@/utils/content-script/port-streaming"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
@@ -87,6 +88,10 @@ export function useNoteSuggestion() {
   const latestRef = useRef(config)
   // oxlint-disable-next-line react/refs -- latest-value ref: writing it during render is what keeps callbacks in sync
   latestRef.current = config
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
+  const latestLockedRef = useRef(lockedRecords)
+  // oxlint-disable-next-line react/refs -- latest-value ref, as above
+  latestLockedRef.current = lockedRecords
 
   const cancel = useCallback(() => {
     abortControllerRef.current?.abort()
@@ -126,9 +131,17 @@ export function useNoteSuggestion() {
       return
     }
 
-    const actionSnapshot = structuredClone(
-      resolveNoteSuggestionAction(currentConfig.selectionToolbar),
-    )
+    // The picked action may be gone (deleted here or on a synced device),
+    // unable to run (its parts disagree), or changed by a newer build, which
+    // this one does not run (`locked.ts`): the suggestion stays quiet, like its
+    // other failures, until the action is fixed, another is picked on the
+    // options page, or the extension updates. Never run, it saves no Notebase
+    // connection that no sync would carry.
+    const resolvedAction = resolveNoteSuggestionAction(currentConfig.selectionToolbar)
+    if (!resolvedAction || isLockedAction(latestLockedRef.current, resolvedAction.id)) {
+      return
+    }
+    const actionSnapshot = structuredClone(resolvedAction)
 
     const abortController = new AbortController()
     abortControllerRef.current = abortController

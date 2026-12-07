@@ -30,6 +30,12 @@ export const BETA_FEATURES: readonly BetaFeatureDefinition[] = [
     descriptionKey: "options.preference.betaExperience.features.sidePanel.description",
     isAvailable: hasSidePanel,
   },
+  {
+    id: "cloudSync",
+    sectionId: "beta-feature-cloudSync",
+    titleKey: "options.preference.betaExperience.features.cloudSync.title",
+    descriptionKey: "options.preference.betaExperience.features.cloudSync.description",
+  },
 ] as const
 
 export const BETA_FEATURE_IDS = BETA_FEATURES.map((feature) => feature.id)
@@ -60,5 +66,6 @@ export function isBetaFeatureOn(
 export function buildAllBetaFeaturesConfig(enabled: boolean): BetaExperienceConfig {
   return {
     sidePanel: enabled,
+    cloudSync: enabled,
   }
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
+import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { i18n } from "@/utils/i18n"
 import { ConfigVersionTooNewError } from "../errors"
-import { buildMigrationRegistry, migrateConfig } from "../migration"
+import { buildMigrationRegistry, migrateConfig, migrateConfigWithRepairs } from "../migration"
 
 const migration = (value: unknown) => value
 
@@ -81,5 +82,50 @@ describe("migrateConfig", () => {
     const config = {}
 
     await expect(migrateConfig(config, futureVersion)).rejects.toThrow(ConfigVersionTooNewError)
+  })
+
+  // Import, Google Drive and backups all come through here: a newer config is
+  // refused, never repaired or reset, because this version cannot know what
+  // its newer parts mean.
+  it("refuses a config from a newer version even when it would parse", async () => {
+    await expect(
+      migrateConfigWithRepairs(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION + 1),
+    ).rejects.toThrow(ConfigVersionTooNewError)
+  })
+
+  it("repairs the part of a config that fails instead of refusing all of it", async () => {
+    const config = { ...structuredClone(DEFAULT_CONFIG), floatingButton: "on" }
+
+    const { config: migrated, repairs } = await migrateConfigWithRepairs(
+      config,
+      CONFIG_SCHEMA_VERSION,
+    )
+
+    expect(migrated).toEqual(
+      await migrateConfig(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION),
+    )
+    expect(repairs).toMatchObject([{ path: "floatingButton", kind: "default" }])
+  })
+
+  // An empty file, or a snippet of a config: read as one, the parts it lacks
+  // would be the defaults, and replace what the user has in them.
+  it.each([
+    ["null", null],
+    ["a list", []],
+    ["a string", "config"],
+    ["an empty object", {}],
+    ["only custom actions", { selectionToolbar: { customActions: [] } }],
+  ])("refuses a value that is not a whole config: %s", async (_name, value) => {
+    await expect(migrateConfigWithRepairs(value, CONFIG_SCHEMA_VERSION)).rejects.toThrow(
+      i18n.t("options.configMigration.validationError"),
+    )
+  })
+
+  it("refuses a config without one of its parts", async () => {
+    const { providersConfig: _providers, ...config } = structuredClone(DEFAULT_CONFIG)
+
+    await expect(migrateConfigWithRepairs(config, CONFIG_SCHEMA_VERSION)).rejects.toThrow(
+      `${i18n.t("options.configMigration.validationError")}: providersConfig`,
+    )
   })
 })

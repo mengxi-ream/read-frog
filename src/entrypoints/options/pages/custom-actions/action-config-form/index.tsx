@@ -3,6 +3,7 @@ import { dequal } from "dequal"
 import { useAtomValue } from "jotai"
 import { useState } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import { isBuiltInActionId } from "@/utils/constants/custom-action"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
@@ -14,6 +15,7 @@ import { ActionEditorTabs } from "./editor-tabs"
 export function CustomActionConfigForm() {
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const selectedCustomActionId = useAtomValue(selectedCustomActionIdAtom)
+  const lockedRecords = useAtomValue(configSyncLockedAtom)
   const currentAction = selectedCustomActionId
     ? findSelectionToolbarAction(selectionToolbarConfig, selectedCustomActionId)
     : undefined
@@ -30,6 +32,11 @@ export function CustomActionConfigForm() {
           : i18n.t("options.selectionToolbar.customActions.edit")}
       </EntityEditor.Empty>
     )
+  }
+
+  // Made or changed by a newer version on another device: not editable here.
+  if (isLockedAction(lockedRecords, selectedAction.id)) {
+    return <EntityEditor.Empty>{i18n.t("configSync.lockedDescription")}</EntityEditor.Empty>
   }
 
   // Force remount per action to avoid transient undefined field states during selection switches.

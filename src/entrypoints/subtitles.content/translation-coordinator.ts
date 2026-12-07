@@ -3,8 +3,9 @@ import type { Config } from "@/types/config/config"
 import type { BatchQueueConfig } from "@/types/config/translate"
 import type { SubtitlesVideoContext } from "@/utils/subtitles/processor/translator"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
+import { dequal } from "dequal"
 import { storage } from "#imports"
-import { configSchema } from "@/types/config/config"
+import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   FAILED_BATCH_RETRY_MS,
@@ -23,6 +24,7 @@ import { effectiveLookAheadMs } from "@/utils/subtitles/lookahead"
 import {
   getSubtitlesPassLimits,
   shouldUseMachinePlaceholder,
+  SubtitlesProviderNeedsReselectError,
   translateSubtitles,
   translateSubtitleWithMachine,
 } from "@/utils/subtitles/processor/translator"
@@ -69,15 +71,26 @@ function takeBatch(pending: SubtitlesFragment[], limits: BatchQueueConfig): Subt
 
 /**
  * Every batch after would fail the same way: Built-in AI refused, or its status says the
- * model can't run now, or the error is one no retry gets past — an access denial, a wrong
- * key, an empty balance, no permission, a wrong model (`isPermanentRequestError`).
+ * model can't run now, or the provider is gone or turned off, or the error is one no retry
+ * gets past — an access denial, a wrong key, an empty balance, no permission, a wrong model
+ * (`isPermanentRequestError`).
  */
 function failsEveryBatch(error: unknown): boolean {
   return (
     getBuiltInAiRefusalKind(error) !== null ||
     error instanceof HostedAiProviderUnavailableError ||
+    error instanceof SubtitlesProviderNeedsReselectError ||
     isPermanentRequestError(error)
   )
+}
+
+/** The provider subtitles use, by id, with its settings (none for Built-in AI). */
+function subtitlesProviderOf(config: Config) {
+  const { providerId } = config.videoSubtitles
+  return {
+    providerId,
+    provider: config.providersConfig.find((provider) => provider.id === providerId),
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -201,17 +214,19 @@ export class TranslationCoordinator {
   }
 
   /**
-   * Settings apply mid-video, as they already do for the background queue. A new provider
-   * also lifts a hold, such as one on every cue Built-in AI refused: the reader may have
-   * switched just for them.
+   * Settings apply mid-video, as they already do for the background queue. A change of the
+   * subtitles provider, another one or the same one changed (turned back on, say, here or on
+   * a synced device), also lifts a hold, such as one on every cue Built-in AI refused: the
+   * reader may have changed it just for them.
    */
   private watchProviderSettings() {
     if (this.unwatchConfig) return
     this.unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (next, previous) => {
-      const parsed = configSchema.safeParse(next)
-      if (!parsed.success) return
-      this.applyConfig(parsed.data)
-      if (parsed.data.videoSubtitles.providerId !== previous?.videoSubtitles?.providerId) {
+      if (next === null) return
+      const parsed = parseConfig(next).config
+      this.applyConfig(parsed)
+      const before = previous ? subtitlesProviderOf(parseConfig(previous).config) : null
+      if (!dequal(subtitlesProviderOf(parsed), before)) {
         this.retryFailed()
       }
     })
@@ -495,11 +510,11 @@ export class TranslationCoordinator {
   }
 
   /**
-   * An error every batch after would repeat, such as a spent balance or a wrong key: machine
-   * translations would cover it up for as long as the video plays. So nothing is sent until
-   * the reader retries — back to the tab, or another provider — the machine translations go
-   * at once, and the error stays up in place of the captions. The AI's lines are kept for
-   * when translation goes on.
+   * An error every batch after would repeat, such as a spent balance, a wrong key or a
+   * provider that is gone: machine translations would cover it up for as long as the video
+   * plays. So nothing is sent until the reader retries — back to the tab, or a change of the
+   * provider — the machine translations go at once, and the error stays up in place of the
+   * captions. The AI's lines are kept for when translation goes on.
    */
   private hold(error: unknown) {
     this.held = true

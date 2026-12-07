@@ -57,9 +57,12 @@ function createAction(): SelectionToolbarCustomAction {
   }
 }
 
-async function setup(action: SelectionToolbarCustomAction) {
+async function setup(
+  action: SelectionToolbarCustomAction,
+  others: SelectionToolbarCustomAction[] = [],
+) {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.selectionToolbar.customActions = [action]
+  config.selectionToolbar.customActions = [action, ...others]
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
@@ -360,5 +363,36 @@ describe("output schema autosave", () => {
       "aria-disabled",
       "true",
     )
+  })
+})
+
+describe("an action's name", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  // Sync keeps both of two actions made alike on two devices.
+  it("that another action has too does not keep a change of the action from saving", async () => {
+    const action = createAction()
+    await setup(action, [{ ...createAction(), id: "made-alike" }])
+
+    await deleteMeaning()
+
+    await waitFor(
+      async () =>
+        expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
+      { timeout: 3_000 },
+    )
+  })
+
+  it("is refused when the user gives the action one another action has", async () => {
+    const action = createAction()
+    await setup(action, [{ ...createAction(), id: "grammar", name: "Grammar" }])
+
+    fireEvent.change(screen.getByLabelText(`${FORM}.name`), { target: { value: "Grammar" } })
+
+    expect(
+      await screen.findByText("options.selectionToolbar.customActions.errors.duplicateName"),
+    ).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    expect((await getPersistedAction()).name).toBe("Vocabulary")
   })
 })

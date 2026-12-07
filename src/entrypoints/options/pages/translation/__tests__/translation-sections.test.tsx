@@ -60,6 +60,12 @@ vi.mock("@/utils/atoms/config", () => ({
   },
 }))
 
+// Cloud sync's list of records that need an update: none here.
+vi.mock("@/utils/config-sync/locked", () => ({
+  configSyncLockedAtom: {},
+  isLockedAction: () => false,
+}))
+
 vi.mock("@/components/ui/base-ui/select", () => ({
   Select: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SelectTrigger: ({ children }: { children: ReactNode }) => (
