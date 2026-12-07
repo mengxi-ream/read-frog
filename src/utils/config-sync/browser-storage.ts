@@ -52,11 +52,14 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
  * is not a change the user made. The change tracker notes none of it as a
  * change made now: with Beta on, what it brings of the parts cloud sync keeps
  * in step is counted at once as changes nothing noted (`reconcile`, from the
- * service's `onConfigChanged`). They are dated to when Drive's copy was last
- * changed, the latest its values can have been made, so a value older than
- * the cloud's gives way to it and a later one counts as a change. A record it
- * takes out comes back from the cloud's copy. With Beta off, it is counted
- * when Beta goes on, as every change made then.
+ * service's `onConfigChanged`). They are dated to when the copy's browser
+ * last changed those parts (`syncedPartsModifiedAt` in Drive's meta), or, for
+ * a copy from a build that does not write it, to when the copy was saved: the
+ * latest its values can have been made. So a value older than the cloud's
+ * gives way to it, and a later one counts as a change. A record it takes out
+ * comes back from the cloud's copy once cloud sync is on: while it is not,
+ * Drive carries the config as it is. With Beta off, it is counted when Beta
+ * goes on, as every change made then.
  * Announced only when it changes the stored value, as a write that changes
  * nothing fires no change to take the announcement back.
  */
@@ -67,12 +70,13 @@ export async function writeConfigFromDrive(
   const parsed = configSchema.parse(config)
   const stored = await readStoredConfig()
   if (!writeChangesNothing(parsed, stored?.raw)) expectConfigWrite(parsed, "drive")
-  const lastModifiedAt = meta.lastModifiedAt ?? Date.now()
+  const { syncedPartsModifiedAt: changedThere, ...rest } = meta
+  const lastModifiedAt = rest.lastModifiedAt ?? Date.now()
   const changesSyncedParts = !!stored && changesCloudSyncedParts(stored.config, parsed)
   await setLocalConfigAndMeta(parsed, {
-    ...meta,
+    ...rest,
     lastModifiedAt,
-    ...(changesSyncedParts && { syncedPartsModifiedAt: lastModifiedAt }),
+    ...(changesSyncedParts && { syncedPartsModifiedAt: changedThere ?? lastModifiedAt }),
   })
 }
 

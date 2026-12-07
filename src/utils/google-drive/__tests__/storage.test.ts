@@ -18,10 +18,10 @@ vi.mock("../auth", () => ({
   getGoogleUserInfo: vi.fn<(...args: any[]) => any>(async () => ({ email: "a@test.com" })),
 }))
 
-function remoteFile(value: unknown, schemaVersion: number) {
+function remoteFile(value: unknown, schemaVersion: number, meta: Record<string, unknown> = {}) {
   vi.mocked(findFileInAppData).mockResolvedValue({ id: "file-1" } as never)
   vi.mocked(downloadFile).mockResolvedValue(
-    JSON.stringify({ value, meta: { schemaVersion, lastModifiedAt: 5 } }),
+    JSON.stringify({ value, meta: { schemaVersion, lastModifiedAt: 5, ...meta } }),
   )
 }
 
@@ -29,6 +29,26 @@ describe("getRemoteConfigAndMetaWithUserEmail", () => {
   beforeEach(() => {
     fakeBrowser.reset()
     vi.clearAllMocks()
+  })
+
+  it("keeps when the copy's browser last changed the parts cloud sync keeps in step", async () => {
+    remoteFile(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION, { syncedPartsModifiedAt: 3 })
+
+    const { configValueAndMeta } = await getRemoteConfigAndMetaWithUserEmail()
+
+    expect(configValueAndMeta?.meta).toEqual({
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 5,
+      syncedPartsModifiedAt: 3,
+    })
+  })
+
+  it("has no such time for a copy from a build that does not write it", async () => {
+    remoteFile(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION)
+
+    const { configValueAndMeta } = await getRemoteConfigAndMetaWithUserEmail()
+
+    expect(configValueAndMeta?.meta).not.toHaveProperty("syncedPartsModifiedAt")
   })
 
   it("repairs the part of the Drive config that fails, keeping the file as it was in the backups", async () => {

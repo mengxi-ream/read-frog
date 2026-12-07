@@ -8,11 +8,16 @@ import { configAtom } from "@/utils/atoms/config"
 import { buildFreshDefaultConfig, CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { ResetConfigItem } from ".."
 
-const { calls, syncActive, writes } = vi.hoisted(() => ({
-  calls: [] as string[],
-  syncActive: { value: false },
-  writes: [] as unknown[],
-}))
+const { calls, stored, syncActive, writes } = vi.hoisted(() => {
+  // What `readStoredConfig` gives: set by each test.
+  const readable: { config: unknown } = { config: null }
+  return {
+    calls: [] as string[],
+    stored: readable,
+    syncActive: { value: false },
+    writes: [] as unknown[],
+  }
+})
 
 vi.mock("@/utils/config-sync/use-config-sync", () => ({
   useConfigSyncActive: () => syncActive.value,
@@ -21,7 +26,7 @@ vi.mock("@/utils/config-sync/use-config-sync", () => ({
 vi.mock("@/utils/config/storage", () => ({
   readStoredConfig: async () => {
     calls.push("read")
-    return { config: { stored: true } }
+    return { config: stored.config }
   },
 }))
 
@@ -73,6 +78,7 @@ describe("ResetConfigItem", () => {
     calls.length = 0
     writes.length = 0
     syncActive.value = false
+    stored.config = withBeta(false)
   })
 
   it("backs the config up before it resets it", async () => {
@@ -81,7 +87,7 @@ describe("ResetConfigItem", () => {
     fireEvent.click(confirm)
 
     await waitFor(() => expect(calls).toContain("write"))
-    expect(calls).toEqual(["read", `backup ${JSON.stringify({ stored: true })}`, "write"])
+    expect(calls).toEqual(["read", `backup ${JSON.stringify(stored.config)}`, "write"])
     expect((writes[0] as Config).betaExperience.enabled).toBe(false)
     expect(screen.queryByText(/reset\.dialog\.syncNote/)).not.toBeInTheDocument()
   })
@@ -99,5 +105,30 @@ describe("ResetConfigItem", () => {
     const written = writes[0] as Config
     expect(written.betaExperience.enabled).toBe(true)
     expect(written.selectionToolbar.customActions).toEqual([])
+  })
+
+  // Left out, they would come back from the user's other browsers through
+  // Google Drive sync, which takes only a value as a removal.
+  it("clears the API keys and headers the providers had", async () => {
+    const config = withBeta(false)
+    config.providersConfig = config.providersConfig.map((provider) =>
+      provider.id === "openai-default"
+        ? { ...provider, apiKey: "sk-old", headers: { "X-Team": "1" } }
+        : provider,
+    )
+    const withKeys = config.providersConfig.find((provider) => provider.id === "openai-default")
+    const without = config.providersConfig.find((provider) => provider.id !== "openai-default")
+    stored.config = config
+    const { confirm } = await reset(false)
+
+    fireEvent.click(confirm)
+
+    await waitFor(() => expect(calls).toContain("write"))
+    const written = writes[0] as Config
+    const cleared = written.providersConfig.find((provider) => provider.id === withKeys!.id)
+    expect(cleared).toMatchObject({ apiKey: "", headers: {} })
+    const untouched = written.providersConfig.find((provider) => provider.id === without!.id)
+    expect(untouched).not.toHaveProperty("apiKey")
+    expect(untouched).not.toHaveProperty("headers")
   })
 })

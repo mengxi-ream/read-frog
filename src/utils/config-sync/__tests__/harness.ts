@@ -248,12 +248,12 @@ export class Device {
   /**
    * The user turns Beta on: a write of a setting sync does not keep, which
    * moves the config's last change and not `changedAt`. Then what nothing
-   * noted is counted, as the service does.
+   * noted is counted, as the service does with cloud sync on.
    */
   async turnBetaOn(): Promise<void> {
     this.cloud.clock.advance(1_000)
     this.lastModifiedAt = this.now()
-    await this.engine.reconcile()
+    await this.engine.reconcile(true)
   }
 
   async sync(): Promise<ConfigSyncRunResult> {

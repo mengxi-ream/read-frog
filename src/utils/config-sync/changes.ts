@@ -126,11 +126,12 @@ function baseFieldTime(state: ConfigSyncState, key: RecordKey, field: string): n
 
 /**
  * Notes that the user changed a field at `time`, the time its push gives. It
- * is made later than the base's time for the field: a change the tracker saw
- * was made on the value the user was shown, and a clock running behind must
- * not lose it to that value (`reconcile` notes only a change later than it).
- * And later than a time noted before, which may have gone out with no answer
- * yet: the cloud keeps the first change it gets for one time.
+ * is made later than the base's time for the field: the change was made on
+ * the value the user was shown (one the tracker saw, or one `reconcile`
+ * found made after the cloud's last answer), and a clock running behind must
+ * not lose it to that value. And later than a time noted before, which may
+ * have gone out with no answer yet: the cloud keeps the first change it gets
+ * for one time.
  */
 function noteChange(state: ConfigSyncState, key: RecordKey, field: string, time: number) {
   const pending = pendingOf(state, key)
@@ -340,9 +341,13 @@ export function trackConfigChange(
  * win over every later change from elsewhere. This is also how a device that
  * never synced counts what its user changed, so that the first merge keeps
  * the later of the two values of a field.
- * A field whose `changedAt` is no later than the cloud's time for it is no
- * such change: its value is older than the cloud's (from an older copy Google
- * Drive brought back, say), and the cloud's value lands again.
+ * A field whose `changedAt` is no later than the cloud's time for it, nor
+ * than the cloud's last answer here (`baseTakenAt`), is no such change: its
+ * value is older than the cloud's (from an older copy Google Drive brought
+ * back, say), and the cloud's value lands again. The same goes for a record
+ * the cloud deleted, which is deleted again. One made after that answer
+ * counts, even on a clock behind the cloud's: no answer comes while Beta is
+ * off.
  * A field that has a time but is back to the cloud's value drops it, unless a
  * push on its way carries the record (`inFlight`, see `trackConfigChange`). A
  * record the user made that the cloud does not have counts as changed in full.
@@ -350,7 +355,8 @@ export function trackConfigChange(
  * Nothing is taken as deleted here: a record missing from the config (a
  * default provider an old install never had, say) is a delete only when the
  * delete was seen happening. One a change nothing noted took out comes back
- * from the cloud's copy when such changes are counted (`missingRecords`).
+ * from the cloud's copy when such changes are counted with sync on
+ * (`missingRecords`).
  *
  * Returns the records to land again, so that the device takes the cloud's
  * values instead of pushing its own: those with a field that differs from the
@@ -423,7 +429,13 @@ export function reconcile(
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
         if (recordKind.notedOnly?.(id, field)) continue
-        const olderThanCloud = hasBase && changedAt <= baseFieldTime(state, key, field)
+        const olderThanCloud =
+          state.base[key] !== undefined &&
+          changedAt <=
+            Math.min(
+              baseFieldTime(state, key, field),
+              state.baseTakenAt ?? Number.NEGATIVE_INFINITY,
+            )
         if (migratedHere || newHere(field) || olderThanCloud) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
@@ -446,9 +458,10 @@ export function reconcile(
  * The records the cloud has that the config lacks, with no delete noted: a
  * change nothing noted took them out (one made with Beta off, an older copy
  * Google Drive brought), and that is no delete (see `reconcile`). The cloud's
- * copy lands again, as at the next pull that brings any change. Only where
- * such changes are counted: the tracker, one event behind, may not have
- * noted a delete the user just made.
+ * copy lands again, as at the next pull that brings any change, but only
+ * while cloud sync is on: while it is not, Google Drive sync carries the
+ * config as it is. Only where such changes are counted: the tracker, one
+ * event behind, may not have noted a delete the user just made.
  */
 export function missingRecords(
   state: ConfigSyncState,
@@ -1143,6 +1156,9 @@ export function landRecords(
       // The cloud changed a parked record: what is left of its changes is
       // looked at again at the next push, as when the user changes it here.
       delete state.parked[key]
+    } else {
+      // The config holds the cloud's values already, so this build takes them.
+      delete state.unlandable[key]
     }
   }
 
@@ -1266,6 +1282,8 @@ function forgetCloud(state: ConfigSyncState) {
   state.pending = {}
   state.parked = {}
   state.unlandable = {}
+  state.baseTakenAt = null
+  state.restoreMissing = false
   state.landing = false
   state.switching = false
 }

@@ -631,6 +631,26 @@ describe("changes made while Beta was off", () => {
     expect(providerName(b)).toBe("Work")
   })
 
+  // No answer comes from the cloud while Beta is off: what the user changes
+  // then was made on what the cloud gave, whatever B's clock says.
+  it("lets a change made with Beta off stand on a clock behind the cloud's", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, { clockOffset: -10 * 60 * 1000 })
+    await settle(a, b)
+    await a.edit(rename("Named on A"))
+    await a.sync()
+    await b.sync()
+    expect(providerName(b)).toBe("Named on A")
+
+    clock.advance(3 * 60 * 1000)
+    b.writeUnnoted(rename("Named on B"), { touch: true })
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(providerName(a)).toBe("Named on B")
+    expect(providerName(b)).toBe("Named on B")
+  })
+
   it("brings back a record taken out while nothing noted it, on every device", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)
@@ -1593,7 +1613,7 @@ describe("crashes and migrations", () => {
     b.account = null
     b.restart()
     await b.engine.recover()
-    await b.engine.reconcile()
+    await b.engine.reconcile(false)
     expect(b.state.landing).toBe(true)
     expect(b.state.unlandable).toEqual({})
     expect(b.state.pending["ai_action/x"]?.fields.prompt).toBeDefined()
@@ -1688,6 +1708,30 @@ describe("deletes from elsewhere", () => {
       )
     })
   }
+
+  // An older copy (Google Drive's, say) puts it back as no change of the
+  // user's, dated to before the delete.
+  it("deletes again a record an older copy put back", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    clock.advance(DAY)
+    await deleteActions(a, ["x"])
+    await settle(a, b)
+    expect(actionIds(b.config)).toEqual([])
+
+    clock.advance(DAY)
+    b.writeUnnoted((config) => {
+      config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+    })
+    await b.turnBetaOn()
+    expect(actionIds(b.config)).toEqual([])
+    await settle(b, a)
+
+    for (const device of [a, b]) expect(actionIds(device.config)).toEqual([])
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeDefined()
+  })
 
   it("lands a pulled delete at once, keeping what the device had in the backups first", async () => {
     const a = new Device("A", cloud)
@@ -2523,6 +2567,26 @@ describe("fields whose value needs a newer format", () => {
     })
   })
 
+  // Google Drive or an import brought the newer device's values while the
+  // record was locked: nothing is left to land, and it unlocks all the same.
+  it("unlocks the record once updated when the device holds the cloud's values already", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.sync()
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    older.writeUnnoted((config) => {
+      findAction(config, "x")!.layout = AUDIO_LAYOUT
+    })
+
+    older.restart(FORMAT_2)
+    const since = older.server().requests.length
+    expect((await older.sync()).status).toBe("synced")
+
+    expect(isLockedRecord(older.state, "ai_action/x", FORMAT_2)).toBe(false)
+    expect(pushedKeys(older, since)).toEqual([])
+  })
+
   it("keeps the record locked when another of its fields changes", async () => {
     const { newer, older } = await setUp()
     await setLayout(newer, AUDIO_LAYOUT)
@@ -2807,7 +2871,7 @@ describe("updates", () => {
     migrateToDefault(b)
     b.restart(adding(LAYOUT_DEFAULT))
     const since = b.server().requests.length
-    await b.engine.reconcile()
+    await b.engine.reconcile(true)
     await b.sync()
 
     expect(pushedKeys(b, since).sort()).toEqual(["ai_action/x", "ai_action/y"])

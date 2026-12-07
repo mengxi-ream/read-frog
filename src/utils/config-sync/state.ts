@@ -79,12 +79,25 @@ export interface ConfigSyncState {
    */
   parked: Record<RecordKey, { reason: string; at: number }>
   /**
-   * Records whose cloud data this build cannot store: kept in the base only,
-   * left as they are in the config, and shown as needing an update.
+   * Records this build cannot land: their cloud data needs a newer format, or
+   * does not store here. Kept in the base only, left as they are in the
+   * config, and shown as needing an update.
    */
   unlandable: Record<RecordKey, true>
   /** API keys and headers of providers sync took away, by provider id, for when they come back. */
   keyStash: Record<string, ProviderKeys>
+  /**
+   * When the cloud last answered this device, on this device's clock. A
+   * change nothing noted that is later is one made on what the cloud gave (no
+   * answer comes while Beta is off), however far the clock is behind the
+   * cloud's. Null before any answer.
+   */
+  baseTakenAt: number | null
+  /**
+   * Set when changes nothing noted took records out while cloud sync was not
+   * on: they come back from the cloud's copy at the next sync (`connect`).
+   */
+  restoreMissing: boolean
   /** Set from writing a new base until the config it lands in is written. */
   landing: boolean
   /**
@@ -131,6 +144,8 @@ export function createConfigSyncState(): ConfigSyncState {
     parked: {},
     unlandable: {},
     keyStash: {},
+    baseTakenAt: null,
+    restoreMissing: false,
     landing: false,
     switching: false,
     lastSyncAt: null,
@@ -200,6 +215,8 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
       }),
     )
     .catch({}),
+  baseTakenAt: nullableNumber,
+  restoreMissing: z.boolean().catch(false),
   landing: z.boolean().catch(false),
   switching: z.boolean().catch(false),
   lastSyncAt: nullableNumber,
@@ -233,6 +250,22 @@ export function readConfigSyncState(raw: unknown): ConfigSyncState {
   if (raw === null || raw === undefined) return createConfigSyncState()
   const parsed = configSyncStateSchema.safeParse(raw)
   return parsed.success ? parsed.data : createConfigSyncState()
+}
+
+/**
+ * Whether cloud sync is on in this browser: Beta on, the switch on, signed in,
+ * not stopped, and answered by the cloud at least once (`bindOnAnswer`): a
+ * browser whose first sync got no answer (the network, a rate limit, another
+ * account signing in) has nothing of its records in the cloud yet.
+ */
+export function isConfigSyncActiveIn(state: ConfigSyncState, betaEnabled: boolean): boolean {
+  return (
+    betaEnabled &&
+    state.enabled &&
+    state.accountId !== null &&
+    state.session !== null &&
+    state.stop === null
+  )
 }
 
 export function isTombstone(entry: BaseEntry | undefined): entry is BaseTombstone {

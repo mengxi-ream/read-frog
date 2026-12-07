@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/base-ui/button"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { backUpConfig } from "@/utils/config-sync/browser-storage"
+import { clearProviderKeys } from "@/utils/config-sync/synced-parts"
 import { useConfigSyncActive } from "@/utils/config-sync/use-config-sync"
 import { readStoredConfig } from "@/utils/config/storage"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
@@ -30,7 +31,11 @@ export function ResetConfigItem() {
     // What was there goes into the backups first.
     const stored = await readStoredConfig()
     if (stored) await backUpConfig(stored.config)
-    const defaults = buildFreshDefaultConfig()
+    // The API keys and headers go too, as a value Google Drive sync takes to
+    // the user's other browsers: left out, they would come back from there.
+    const defaults = stored
+      ? clearProviderKeys(buildFreshDefaultConfig(), stored.config)
+      : buildFreshDefaultConfig()
     // A change like any other, which cloud sync sends to the other devices.
     // Beta stays as it is: turning it off here would stop sync before the
     // reset went out.

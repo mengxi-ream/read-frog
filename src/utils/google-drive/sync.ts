@@ -1,8 +1,9 @@
 import type { UnresolvedConfigs } from "../atoms/google-drive-sync"
 import type { Config } from "@/types/config/config"
-import type { ConfigMeta } from "@/types/config/meta"
+import type { ConfigMeta, ConfigValueAndMeta } from "@/types/config/meta"
 import { dequal } from "dequal"
 import { configSchema } from "@/types/config/config"
+import { readStoredConfigSyncState } from "@/utils/config-sync/browser-storage"
 import { isConfigSyncActive } from "@/utils/config-sync/drive"
 import {
   fillProviderKeys,
@@ -31,7 +32,43 @@ async function writeLocalConfig(config: Config, meta: Partial<ConfigMeta>): Prom
     await sendMessage("writeConfigFromGoogleDrive", { config, meta })
   } catch (error) {
     log.warn("The background could not write what Drive brought; writing it here", { error })
-    await setLocalConfigAndMeta(config, meta)
+    // As a change of the user's, which the change tracker dates itself.
+    const { syncedPartsModifiedAt: _changedThere, ...rest } = meta
+    await setLocalConfigAndMeta(config, rest)
+  }
+}
+
+/**
+ * This browser's config and meta, as Drive gets them. The parts cloud sync
+ * keeps in step are dated to the latest their values can have been made: the
+ * user's last change of them, what Drive brought of them (both the meta's
+ * `syncedPartsModifiedAt`), or the cloud's last answer, no earlier than what
+ * cloud sync landed. Where the copy is downloaded, that dates them
+ * (`writeConfigFromDrive`).
+ */
+async function readLocalConfig(): Promise<ConfigValueAndMeta> {
+  const local = await getLocalConfigAndMeta()
+  const { baseTakenAt } = await readStoredConfigSyncState()
+  const changedAt = Math.max(
+    local.meta.syncedPartsModifiedAt ?? Number.NEGATIVE_INFINITY,
+    baseTakenAt ?? Number.NEGATIVE_INFINITY,
+  )
+  if (!Number.isFinite(changedAt)) return local
+  return { ...local, meta: { ...local.meta, syncedPartsModifiedAt: changedAt } }
+}
+
+/**
+ * Drive's meta for a copy saved now that holds this browser's version of the
+ * parts cloud sync keeps in step (`local`, as `readLocalConfig` reads it),
+ * dated as they are here.
+ */
+function savedNow(lastModifiedAt: number, local: Partial<ConfigMeta>): ConfigMeta {
+  return {
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    lastModifiedAt,
+    ...(local.syncedPartsModifiedAt !== undefined && {
+      syncedPartsModifiedAt: local.syncedPartsModifiedAt,
+    }),
   }
 }
 
@@ -82,13 +119,12 @@ export async function syncMergedConfig(mergedConfig: Config, email: string): Pro
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: now,
     })
+    // A change the user chose here of what cloud sync keeps in step is dated now.
+    const { meta: written } = await readLocalConfig()
 
     // Upload to Google Drive, with the token whose account was just verified.
     await setRemoteConfigAndMeta(
-      {
-        value: validatedConfig,
-        meta: { schemaVersion: CONFIG_SCHEMA_VERSION, lastModifiedAt: now },
-      },
+      { value: validatedConfig, meta: savedNow(now, written) },
       accessToken,
     )
 
@@ -113,7 +149,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
       await getRemoteConfigAndMetaWithUserEmail(token)
     // Read once Drive's copy is here: what is written below goes over the
     // config as it is now, with what cloud sync landed meanwhile.
-    const localConfigValueAndMeta = await getLocalConfigAndMeta()
+    const localConfigValueAndMeta = await readLocalConfig()
 
     const now = Date.now()
 
@@ -170,7 +206,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
         // if the schemaVersion is different, use local config's schemaVersion
         const mergedConfigValueAndMeta = {
           value: localConfigValueAndMeta.value,
-          meta: { schemaVersion: CONFIG_SCHEMA_VERSION, lastModifiedAt: syncedAt },
+          meta: savedNow(syncedAt, localConfigValueAndMeta.meta),
         }
 
         await writeLocalConfig(mergedConfigValueAndMeta.value, mergedConfigValueAndMeta.meta)
@@ -199,7 +235,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
         log.info("The changes on both sides go together, taking the remote changes")
         const mergedConfigValueAndMeta = {
           value: fromRemote,
-          meta: { schemaVersion: CONFIG_SCHEMA_VERSION, lastModifiedAt: Date.now() },
+          meta: savedNow(Date.now(), localConfigValueAndMeta.meta),
         }
         await writeLocalConfig(mergedConfigValueAndMeta.value, mergedConfigValueAndMeta.meta)
         await setRemoteConfigAndMeta(mergedConfigValueAndMeta, token)

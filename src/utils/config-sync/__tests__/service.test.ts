@@ -844,6 +844,29 @@ describe("noting changes", () => {
       expect(setup.alarms.alarms.has(CONFIG_SYNC_INTERVAL_ALARM)).toBe(true)
     })
 
+    // With the switch off, Drive carries the config as it is: a record it
+    // took out stays out, and comes back from the cloud's copy once sync is
+    // on again, as a delete nothing noted.
+    it("takes out a record until the switch is on again, which brings it back", async () => {
+      const setup = rig()
+      const pro = new Device("Pro", cloud)
+      await pro.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+      })
+      await settle(pro, setup.device)
+      await setup.service.setEnabled(false)
+      clock.advance(60_000)
+
+      await driveWrite(setup, (config) => {
+        config.selectionToolbar.customActions = []
+      })
+      expect(findAction(setup.device.config, "x")).toBeUndefined()
+
+      await setup.service.setEnabled(true)
+      await setup.service.idle()
+      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+    })
+
     // Brought with the switch off, from a browser that renamed the action
     // before a Pro browser did. A change the user makes after it must not
     // pass it off as one made then.

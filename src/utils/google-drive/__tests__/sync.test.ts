@@ -6,7 +6,11 @@ import type {
   LastSyncedConfigValueAndMeta,
 } from "@/types/config/meta"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { CONFIG_SYNC_STATE_ITEM } from "@/utils/config-sync/browser-storage"
 import { isConfigSyncActive } from "@/utils/config-sync/drive"
+import { createConfigSyncState } from "@/utils/config-sync/state"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
 import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
@@ -536,6 +540,26 @@ describe("syncMergedConfig — bound to the account the sync was started for", (
     expect(setLastSyncConfigAndMeta).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ email: "a@test.com" }),
+    )
+  })
+
+  it("uploads with when the parts cloud sync keeps in step last changed here, after its write", async () => {
+    vi.mocked(getValidAccessToken).mockResolvedValue("verified-token")
+    vi.mocked(getGoogleUserInfo).mockResolvedValue({
+      id: "1",
+      email: "a@test.com",
+      verified_email: true,
+    })
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: buildFreshDefaultConfig(),
+      meta: { schemaVersion: 1, lastModifiedAt: 2000, syncedPartsModifiedAt: 1500 },
+    })
+
+    await syncMergedConfig(buildFreshDefaultConfig(), "a@test.com")
+
+    expect(setRemoteConfigAndMeta).toHaveBeenCalledWith(
+      expect.objectContaining({ meta: expect.objectContaining({ syncedPartsModifiedAt: 1500 }) }),
+      "verified-token",
     )
   })
 })
@@ -1135,6 +1159,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
 describe("syncConfig — writing what Drive brought", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    fakeBrowser.reset()
   })
 
   // The background writes it, so that cloud sync's change tracker does not
@@ -1160,5 +1185,54 @@ describe("syncConfig — writing what Drive brought", () => {
       meta: { schemaVersion: 1, lastModifiedAt: 2000 },
     })
     expect(setLocalConfigAndMeta).not.toHaveBeenCalled()
+  })
+
+  // Where the copy is downloaded, they are dated to it, not to when the copy
+  // was saved: saved later for another setting, older values stay older.
+  it("uploads with when the parts cloud sync keeps in step last changed here", async () => {
+    const config = buildFreshDefaultConfig()
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: config,
+      meta: { schemaVersion: 1, lastModifiedAt: 2000, syncedPartsModifiedAt: 1500 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(
+      createLastSyncedConfigValueAndMeta(createTestConfig()),
+    )
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: config, meta: { schemaVersion: 1, lastModifiedAt: 3000 } },
+      email: "a@test.com",
+    })
+
+    expect(await syncConfig()).toEqual({ status: "success", action: "same-changes" })
+
+    expect(setRemoteConfigAndMeta).toHaveBeenCalledWith(
+      { value: config, meta: expect.objectContaining({ syncedPartsModifiedAt: 1500 }) },
+      undefined,
+    )
+  })
+
+  // What cloud sync landed here is no later than the cloud's answer that
+  // brought it, and may be later than the user's last change.
+  it("uploads them dated to the cloud's last answer, when later", async () => {
+    await storage.setItem(CONFIG_SYNC_STATE_ITEM, { ...createConfigSyncState(), baseTakenAt: 2500 })
+    const config = buildFreshDefaultConfig()
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: config,
+      meta: { schemaVersion: 1, lastModifiedAt: 2000, syncedPartsModifiedAt: 1500 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(
+      createLastSyncedConfigValueAndMeta(createTestConfig()),
+    )
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: null,
+      email: "a@test.com",
+    })
+
+    expect(await syncConfig()).toEqual({ status: "success", action: "uploaded" })
+
+    expect(setRemoteConfigAndMeta).toHaveBeenCalledWith(
+      { value: config, meta: expect.objectContaining({ syncedPartsModifiedAt: 2500 }) },
+      undefined,
+    )
   })
 })

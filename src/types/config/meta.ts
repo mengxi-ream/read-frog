@@ -10,11 +10,11 @@ export interface ConfigMetaFields {
    * When the user last changed a part cloud sync keeps in step
    * (`changesCloudSyncedParts`), from a page or through the background
    * (`setLocalConfig`), or, for what Google Drive sync brought of them, when
-   * Drive's copy was last changed (`writeConfigFromDrive`). Cloud sync dates a
-   * change of those it did not note (made while Beta was off, or brought by
-   * Drive) to this: `lastModifiedAt` moves with every write, turning Beta on
-   * included. Missing in a config from before it; startup sets it from
-   * `lastModifiedAt`.
+   * the copy's browser last changed them (`writeConfigFromDrive`). Cloud sync
+   * dates a change of those it did not note (made while Beta was off, or
+   * brought by Drive) to this: `lastModifiedAt` moves with every write,
+   * turning Beta on included. Missing in a config from before it; startup
+   * sets it from `lastModifiedAt`.
    */
   syncedPartsModifiedAt?: number
 }

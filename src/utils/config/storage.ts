@@ -162,6 +162,7 @@ export async function setLocalConfig(
   })
 }
 
+/** The stored config and its meta, with when the parts cloud sync keeps in step last changed here. */
 export async function getLocalConfigAndMeta(): Promise<ConfigValueAndMeta> {
   try {
     const stored = await readStoredConfig()
@@ -174,6 +175,9 @@ export async function getLocalConfigAndMeta(): Promise<ConfigValueAndMeta> {
       meta: {
         schemaVersion: stored.schemaVersion,
         lastModifiedAt: stored.lastModifiedAt ?? Date.now(),
+        ...(stored.syncedPartsModifiedAt !== undefined && {
+          syncedPartsModifiedAt: stored.syncedPartsModifiedAt,
+        }),
       },
     }
   } catch (error) {

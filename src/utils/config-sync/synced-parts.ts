@@ -70,6 +70,26 @@ export function fillProviderKeys(target: Config, source: Config): Config {
 }
 
 /**
+ * `target`, its providers' API key and headers cleared ("" and {}) where
+ * `source` has them for the same provider: a removal a sync carries, as
+ * leaving them out would not be (see `KEY_FIELDS`).
+ */
+export function clearProviderKeys(target: Config, source: Config): Config {
+  const fromSource = new Map(source.providersConfig.map((provider) => [provider.id, provider]))
+  return {
+    ...target,
+    providersConfig: target.providersConfig.map((provider) => {
+      const other = fromSource.get(provider.id) as Record<string, unknown> | undefined
+      return {
+        ...provider,
+        ...(other?.apiKey !== undefined && { apiKey: "" }),
+        ...(other?.headers !== undefined && { headers: {} }),
+      }
+    }),
+  }
+}
+
+/**
  * Whether what changed here since the last sync (`synced`) and what changed in
  * Drive's copy (`incoming`) go together with no question, where cloud sync is
  * on: here, nothing changed but what it keeps in step, and no provider has an

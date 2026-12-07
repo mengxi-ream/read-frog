@@ -336,17 +336,23 @@ describe("what Google Drive sync brings", () => {
       return findAction((await readStoredConfig())!.config, "x")!.name
     }
 
-    async function driveBrings(name: string, driveCopyChangedAt: number) {
+    async function driveBrings(change: (config: Config) => void, meta: Partial<ConfigMeta>) {
       const config = (await readStoredConfig())!.config
-      findAction(config, "x")!.name = name
-      await writeConfigFromDrive(config, { lastModifiedAt: driveCopyChangedAt })
-      // As the service does with what Drive brought, Beta on.
-      await engine.reconcile()
+      change(config)
+      await writeConfigFromDrive(config, meta)
+      // As the service does with what Drive brought, Beta on and cloud sync not.
+      await engine.reconcile(false)
+    }
+
+    function rename(name: string) {
+      return (config: Config) => {
+        findAction(config, "x")!.name = name
+      }
     }
 
     it("keeps a later change another browser made, which goes up once sync runs again", async () => {
       clock.advance(DAY)
-      await driveBrings("Renamed in another browser", clock.now())
+      await driveBrings(rename("Renamed in another browser"), { lastModifiedAt: clock.now() })
       expect(await storedName()).toBe("Renamed in another browser")
 
       await engine.sync(accountOf("alice"))
@@ -354,19 +360,58 @@ describe("what Google Drive sync brings", () => {
       expect(findAction(pro.config, "x")!.name).toBe("Renamed in another browser")
     })
 
-    it("gives way to a later change from the cloud, in an older copy", async () => {
-      clock.advance(DAY)
-      const driveCopyChangedAt = clock.now()
-      clock.advance(DAY)
-      await pro.edit((config) => {
-        findAction(config, "x")!.name = "Renamed on the Pro browser"
+    describe("from before a later change from the cloud", () => {
+      let before: number
+
+      beforeEach(async () => {
+        clock.advance(DAY)
+        before = clock.now()
+        clock.advance(DAY)
+        await pro.edit(rename("Renamed on the Pro browser"))
+        await pro.sync()
+        await engine.sync(accountOf("alice"))
+        clock.advance(DAY)
       })
-      await pro.sync()
+
+      const itsName = "Renamed on the Pro browser"
+
+      /** The name here, then here and on the Pro browser once sync runs again. */
+      async function namesBeforeAndAfterSync() {
+        const here = await storedName()
+        await engine.sync(accountOf("alice"))
+        await pro.sync()
+        return [here, await storedName(), findAction(pro.config, "x")!.name]
+      }
+
+      it("gives way to it", async () => {
+        await driveBrings(rename("Explain"), { lastModifiedAt: before })
+
+        expect(await namesBeforeAndAfterSync()).toEqual([itsName, itsName, itsName])
+      })
+
+      // Saved later by a browser that changed only its other settings since.
+      it("gives way to it from a copy saved later, dated to its own last change of these parts", async () => {
+        await driveBrings(rename("Explain"), {
+          lastModifiedAt: clock.now(),
+          syncedPartsModifiedAt: before,
+        })
+
+        expect(await namesBeforeAndAfterSync()).toEqual([itsName, itsName, itsName])
+      })
+    })
+
+    it("takes out a record until sync runs again, which brings it back", async () => {
+      clock.advance(DAY)
+      await driveBrings(
+        (config) => {
+          config.selectionToolbar.customActions = []
+        },
+        { lastModifiedAt: clock.now() },
+      )
+      expect(findAction((await readStoredConfig())!.config, "x")).toBeUndefined()
+
       await engine.sync(accountOf("alice"))
-
-      await driveBrings("Explain", driveCopyChangedAt)
-
-      expect(await storedName()).toBe("Renamed on the Pro browser")
+      expect(await storedName()).toBe("Explain")
     })
   })
 
@@ -375,7 +420,7 @@ describe("what Google Drive sync brings", () => {
       changed((config) => {
         config.uiLanguage = "ja"
       }),
-      { lastModifiedAt: 5 },
+      { lastModifiedAt: 5, syncedPartsModifiedAt: 3 },
     )
 
     const meta = await storage.getMeta<ConfigMeta>("local:config")
