@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox brauzerində Read Frog genişlənməsini yan paneldən açın.
   firefoxUserActionHelpText: Firefox yan panelini açmağı öyrənin
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Alətlər"
+    chat: "Söhbət"
+    translate: "Tərcümə"
+    review: "Təkrar"
+  close: "Bağla"
+  settings: "Parametrlər"
+  openFullPage: "Tam səhifədə aç"
+  followSelection: "Səhifədə seçdiyim mətni tərcümə et"
+  comingSoon: "Tezliklə"
+  chatDescription: "Oxuduğunuz səhifə haqqında süni intellektdən soruşun və sözləri oxuduqca yadda saxlayın."
+  reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
+  tooNarrow:
+    title: "Panel çox dardır"
+    description: "Genişləndirmək üçün kənarını dartın."
 popup:
   theme: Mövzu
   autoLang: Avtomatik

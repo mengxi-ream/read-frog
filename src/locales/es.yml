@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: En Firefox, abre Read Frog desde la barra lateral del navegador.
   firefoxUserActionHelpText: Aprende a abrir la barra lateral de Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Herramientas"
+    chat: "Chat"
+    translate: "Traducir"
+    review: "Repasar"
+  close: "Cerrar"
+  settings: "Configuración"
+  openFullPage: "Abrir en una página completa"
+  followSelection: "Traducir lo que selecciono en la página"
+  comingSoon: "Próximamente"
+  chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
+  reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
+  tooNarrow:
+    title: "El panel es demasiado estrecho"
+    description: "Arrastra su borde para ensancharlo."
 popup:
   theme: Tema
   autoLang: Auto

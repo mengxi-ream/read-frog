@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın.
   firefoxUserActionHelpText: Firefox kenar çubuğunu açmayı öğrenin
   firefoxUserActionHelpUrl: https://support.mozilla.org/tr/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Araçlar"
+    chat: "Sohbet"
+    translate: "Çevir"
+    review: "Tekrar"
+  close: "Kapat"
+  settings: "Ayarlar"
+  openFullPage: "Tam sayfada aç"
+  followSelection: "Sayfada seçtiğim metni çevir"
+  comingSoon: "Yakında"
+  chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
+  reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
+  tooNarrow:
+    title: "Panel çok dar"
+    description: "Genişletmek için kenarını sürükle."
 popup:
   theme: Tema
   autoLang: Otomatik

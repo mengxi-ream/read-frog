@@ -1,60 +1,77 @@
 import "@/utils/zod-config"
+import type { Config } from "@/types/config/config"
 import type { ThemeMode } from "@/types/config/theme"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { Provider as JotaiProvider } from "jotai"
 import { useHydrateAtoms } from "jotai/utils"
-import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
+import * as React from "react"
 import { ThemeProvider } from "@/components/providers/theme-provider"
+import { AnchoredToastProvider, ToastProvider } from "@/components/ui/base-ui/toast"
+import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
+import { configAtom } from "@/utils/atoms/config"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
-import { APP_NAME } from "@/utils/constants/app"
+import { getLocalConfig } from "@/utils/config/storage"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { initI18n } from "@/utils/i18n"
+import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { setupExtensionPageLogging } from "@/utils/logging/setup"
 import { renderPersistentReactRoot } from "@/utils/react-root"
-import { getLocalThemeMode } from "@/utils/theme"
+import { queryClient } from "@/utils/tanstack-query"
+import { applyTheme, getLocalThemeMode, isDarkMode } from "@/utils/theme"
+import { SidePanelApp } from "./app"
 import "@fontsource-variable/inter/index.css"
 import "@/assets/styles/text-small.css"
 import "@/assets/styles/theme.css"
 
 setupExtensionPageLogging("sidepanel")
 
-function HydrateAtoms({
-  initialValues,
-  children,
-}: {
-  initialValues: [[typeof baseThemeModeAtom, ThemeMode]]
+interface HydrateAtomsProps {
+  initialValues: [[typeof configAtom, Config], [typeof baseThemeModeAtom, ThemeMode]]
   children: React.ReactNode
-}) {
+}
+
+function HydrateAtoms({ initialValues, children }: HydrateAtomsProps) {
   useHydrateAtoms(initialValues)
   return children
 }
 
-function SidePanelShell() {
-  return (
-    <main className="flex min-h-screen flex-col bg-background px-5 py-6 text-foreground">
-      <section className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <img src={readFrogLogo} alt={APP_NAME} className="size-16 rounded-full" />
-        <div className="space-y-2">
-          <h1 className="text-xl font-semibold tracking-tight">{APP_NAME}</h1>
-          <p className="text-sm text-muted-foreground">Side Panel is coming soon.</p>
-        </div>
-      </section>
-    </main>
-  )
-}
-
 async function initApp() {
   const root = document.getElementById("root")!
-  root.className = "min-h-screen bg-background text-base antialiased"
+  root.className = "h-screen bg-background text-base antialiased"
 
-  const themeMode = await getLocalThemeMode()
+  const [configValue, themeMode] = await Promise.all([getLocalConfig(), getLocalThemeMode()])
+  const config = configValue ?? DEFAULT_CONFIG
+
+  await initI18n(config.uiLanguage)
+
+  applyTheme(document.documentElement, isDarkMode(themeMode) ? "dark" : "light")
 
   renderPersistentReactRoot(
     root,
-    <JotaiProvider>
-      <HydrateAtoms initialValues={[[baseThemeModeAtom, themeMode]]}>
-        <ThemeProvider>
-          <SidePanelShell />
-        </ThemeProvider>
-      </HydrateAtoms>
-    </JotaiProvider>,
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <JotaiProvider>
+          <HydrateAtoms
+            initialValues={[
+              [configAtom, config],
+              [baseThemeModeAtom, themeMode],
+            ]}
+          >
+            <ThemeProvider>
+              <TooltipProvider>
+                <LocaleBoundary>
+                  <ToastProvider>
+                    <AnchoredToastProvider>
+                      <SidePanelApp />
+                    </AnchoredToastProvider>
+                  </ToastProvider>
+                </LocaleBoundary>
+              </TooltipProvider>
+            </ThemeProvider>
+          </HydrateAtoms>
+        </JotaiProvider>
+      </QueryClientProvider>
+    </React.StrictMode>,
   )
 }
 

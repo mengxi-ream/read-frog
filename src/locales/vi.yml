@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt.
   firefoxUserActionHelpText: Xem cách mở thanh bên Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/vi/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Công cụ"
+    chat: "Trò chuyện"
+    translate: "Dịch"
+    review: "Ôn tập"
+  close: "Đóng"
+  settings: "Cài đặt"
+  openFullPage: "Mở thành trang đầy đủ"
+  followSelection: "Dịch văn bản tôi chọn trên trang"
+  comingSoon: "Sắp ra mắt"
+  chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
+  tooNarrow:
+    title: "Bảng bên quá hẹp"
+    description: "Kéo cạnh của bảng để mở rộng."
 popup:
   theme: Chủ đề
   autoLang: Tự động

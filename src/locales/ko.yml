@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox에서는 브라우저 사이드바에서 Read Frog를 열어 주세요.
   firefoxUserActionHelpText: Firefox 사이드바 여는 방법 보기
   firefoxUserActionHelpUrl: https://support.mozilla.org/ko/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "도구"
+    chat: "채팅"
+    translate: "번역"
+    review: "복습"
+  close: "닫기"
+  settings: "설정"
+  openFullPage: "전체 페이지로 열기"
+  followSelection: "페이지에서 선택한 텍스트 번역"
+  comingSoon: "곧 출시 예정"
+  chatDescription: "읽고 있는 페이지에 대해 AI에게 묻고, 읽으면서 단어를 저장하세요."
+  reviewDescription: "복습할 단어와 익힌 단어 수를 확인하세요."
+  tooNarrow:
+    title: "패널이 너무 좁습니다"
+    description: "가장자리를 끌어서 넓혀 주세요."
 popup:
   theme: 테마
   autoLang: 자동
