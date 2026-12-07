@@ -579,15 +579,13 @@ options:
           confirm: Confirmar
           cancel: Cancelar
           description: Esta operación borrará toda tu configuración personalizada y la restablecerá a los valores por defecto. Tus glosarios se conservan; elimínalos desde la página de glosarios. Confirma, por favor.
-    userExperience:
-      title: Experiencia de usuario
-      beta:
-        title: Experiencia beta
-        description: Activa funciones experimentales que todavía pueden ser inestables
-      analytics:
-        title: Ayuda a mejorar la experiencia de usuario
-        tooltip: Cuando está activado, Read Frog envía señales anónimas de uso del producto para que podamos detectar errores, verificar la fiabilidad de las funciones, mejorar el rendimiento y el acabado de la UX, y priorizar trabajos futuros.
-        description: Mejora Read Frog ayudándonos a localizar errores, pulir la interfaz y más
+    betaExperience:
+      title: Experiencia beta
+      description: Activa funciones experimentales que todavía pueden ser inestables
+      features:
+        sidePanel:
+          title: Panel lateral
+          description: Abre Read Frog en el panel lateral del navegador desde el botón flotante
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -1144,6 +1142,15 @@ options:
   advanced:
     title: Avanzado
     pageDescription: Ajustes potentes que no forman parte del uso diario.
+    otherSettings:
+      title: Otros ajustes
+      pageDescription: Ajustes adicionales de la extensión relacionados con la privacidad y la mejora del producto.
+      userExperience:
+        title: Experiencia de usuario
+        analytics:
+          title: Ayuda a mejorar la experiencia de usuario
+          tooltip: Cuando está activado, Read Frog envía señales anónimas de uso del producto para que podamos detectar errores, verificar la fiabilidad de las funciones, mejorar el rendimiento y el acabado de la UX, y priorizar trabajos futuros.
+          description: Mejora Read Frog ayudándonos a localizar errores, pulir la interfaz y más
     glossary:
       title: Glosario
       pageDescription: Da una traducción fija a las palabras que te importan y elige dónde se aplica cada lista.

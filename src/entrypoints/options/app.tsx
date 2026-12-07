@@ -60,6 +60,11 @@ const GlossaryEditorPage = lazy(() =>
 const SimpleModePage = lazy(() =>
   import("./pages/advanced/simple-mode").then((module) => ({ default: module.SimpleModePage })),
 )
+const OtherSettingsPage = lazy(() =>
+  import("./pages/advanced/other-settings").then((module) => ({
+    default: module.OtherSettingsPage,
+  })),
+)
 
 /**
  * Advanced has no page of its own: old links to it land on its first entry, the glossary, or with
@@ -165,6 +170,7 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/advanced/glossary": GlossaryPage,
   "/advanced/glossary/:glossaryId": GlossaryEditorPage,
   "/advanced/simple-mode": SimpleModePage,
+  "/advanced/other-settings": OtherSettingsPage,
   "/preference/config-backup": ConfigBackupPage,
   "/preference/extension-activation": ExtensionActivationPage,
   "/page-translation/custom-css": CustomCssPage,

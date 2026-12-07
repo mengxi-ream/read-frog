@@ -578,15 +578,13 @@ options:
           confirm: 확인
           cancel: 취소
           description: 이 작업은 모든 사용자 설정을 지우고 기본값으로 되돌립니다. 용어집은 유지됩니다 — 삭제하려면 용어집 페이지에서 진행하세요. 확인해 주세요.
-    userExperience:
-      title: 사용자 경험
-      beta:
-        title: Beta 체험
-        description: 아직 불안정할 수 있는 실험적 기능을 켭니다
-      analytics:
-        title: 사용자 경험 개선에 기여
-        tooltip: 켜면 Read Frog가 익명 사용 신호를 전송하여 버그를 찾아내고, 기능 안정성을 검증하고, 성능과 UX 디테일을 개선하며, 앞으로 무엇을 우선적으로 만들지 결정하는 데 활용합니다.
-        description: 버그를 찾고 UI 레이아웃을 다듬는 등 Read Frog 개선에 기여합니다
+    betaExperience:
+      title: Beta 체험
+      description: 아직 불안정할 수 있는 실험적 기능을 켭니다
+      features:
+        sidePanel:
+          title: 사이드 패널
+          description: 플로팅 버튼으로 브라우저 사이드 패널에서 Read Frog를 엽니다
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
@@ -1139,6 +1137,15 @@ options:
   advanced:
     title: 고급
     pageDescription: 자주 쓰지는 않지만 강력한 설정입니다.
+    otherSettings:
+      title: 기타 설정
+      pageDescription: 개인정보 보호 및 제품 개선과 관련된 추가 확장 프로그램 설정입니다.
+      userExperience:
+        title: 사용자 경험
+        analytics:
+          title: 사용자 경험 개선에 기여
+          tooltip: 켜면 Read Frog가 익명 사용 신호를 전송하여 버그를 찾아내고, 기능 안정성을 검증하고, 성능과 UX 디테일을 개선하며, 앞으로 무엇을 우선적으로 만들지 결정하는 데 활용합니다.
+          description: 버그를 찾고 UI 레이아웃을 다듬는 등 Read Frog 개선에 기여합니다
     glossary:
       title: 용어집
       pageDescription: 중요한 단어에 고정된 번역을 지정하고, 각 목록이 적용될 곳을 선택하세요.

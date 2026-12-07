@@ -1,5 +1,7 @@
 import type { GeneratedI18nStructure } from "#i18n"
+import type { BetaFeatureId } from "@/types/config/beta-experience"
 import type { FeatureTag } from "@/utils/features"
+import { BETA_FEATURES } from "@/utils/beta-features"
 import {
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
@@ -22,10 +24,13 @@ export interface SearchItem {
   feature?: FeatureTag
   /**
    * Found only while its section is shown. difficultWords: while the feature is open to the
-   * account (in testing, its page is hidden too). sidePanel: in browsers with a side panel.
-   * pdfViewerButton: in browsers whose own PDF viewer can show the button.
+   * account (in testing, its page is hidden too). sidePanel: while the side panel beta feature
+   * is enabled in a browser with a side panel. betaFeatures: while at least one beta feature is
+   * available in this browser. pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "pdfViewerButton"
+  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  /** Present on per-feature beta rows so availability follows the registry. */
+  betaFeatureId?: BetaFeatureId
 }
 
 type SearchItemDefinition = Omit<SearchItem, "titleKey" | "descriptionKey" | "pageKey"> & {
@@ -66,6 +71,13 @@ export const SEARCH_ITEMS: SearchItem[] = [
     titleKey: "options.advanced.glossary.library.title",
     descriptionKey: "options.advanced.glossary.library.description",
     pageKey: "options.advanced.glossary.title",
+  },
+  {
+    sectionId: "analytics",
+    route: "/advanced/other-settings",
+    titleKey: "options.advanced.otherSettings.userExperience.analytics.title",
+    descriptionKey: "options.advanced.otherSettings.userExperience.analytics.description",
+    pageKey: "options.advanced.otherSettings.title",
   },
   // Usage page
   {
@@ -152,17 +164,19 @@ export const SEARCH_ITEMS: SearchItem[] = [
   {
     sectionId: "beta-experience",
     route: "/preference",
-    titleKey: "options.preference.userExperience.beta.title",
-    descriptionKey: "options.preference.userExperience.beta.description",
+    gate: "betaFeatures",
+    titleKey: "options.preference.betaExperience.title",
+    descriptionKey: "options.preference.betaExperience.description",
     pageKey: "options.preference.title",
   },
-  {
-    sectionId: "analytics",
+  ...BETA_FEATURES.map((feature): SearchItemDefinition => ({
+    sectionId: feature.sectionId,
     route: "/preference",
-    titleKey: "options.preference.userExperience.analytics.title",
-    descriptionKey: "options.preference.userExperience.analytics.description",
+    betaFeatureId: feature.id,
+    titleKey: feature.titleKey,
+    descriptionKey: feature.descriptionKey,
     pageKey: "options.preference.title",
-  },
+  })),
 
   // Shortcuts page
   {

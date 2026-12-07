@@ -38,6 +38,7 @@ export const ROUTE_DEFS = [
   { path: "/advanced/glossary", feature: "glossary" },
   { path: "/advanced/glossary/:glossaryId", feature: "glossary" },
   { path: "/advanced/simple-mode" },
+  { path: "/advanced/other-settings" },
   { path: "/preference/config-backup" },
   { path: "/preference/extension-activation" },
   { path: "/page-translation/custom-css" },

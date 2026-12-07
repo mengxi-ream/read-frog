@@ -579,15 +579,13 @@ options:
           confirm: Confirm
           cancel: Cancel
           description: This operation will clear all your custom configurations and reset them to default values. Your glossaries are kept — delete those from the glossary page. Please confirm.
-    userExperience:
-      title: User experience
-      beta:
-        title: Beta experience
-        description: Turn on experimental features that may still be unstable
-      analytics:
-        title: Help improve user experience
-        tooltip: When enabled, Read Frog sends anonymous product usage signals so we can catch bugs, verify feature reliability, improve performance and UX polish, and prioritize future work.
-        description: Improve Read Frog by helping us locate bugs, refine layouts, and more
+    betaExperience:
+      title: Beta experience
+      description: Turn on experimental features that may still be unstable
+      features:
+        sidePanel:
+          title: Side panel
+          description: Open Read Frog in the browser side panel from the floating button
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.
@@ -1286,6 +1284,15 @@ options:
   advanced:
     title: Advanced
     pageDescription: Powerful settings that are not part of the everyday path.
+    otherSettings:
+      title: Other settings
+      pageDescription: Additional extension settings for privacy and product improvement.
+      userExperience:
+        title: User experience
+        analytics:
+          title: Help improve user experience
+          tooltip: When enabled, Read Frog sends anonymous product usage signals so we can catch bugs, verify feature reliability, improve performance and UX polish, and prioritize future work.
+          description: Improve Read Frog by helping us locate bugs, refine layouts, and more
     glossary:
       title: Glossary
       pageDescription: Give the words that matter to you a fixed translation, and choose where each list applies.
