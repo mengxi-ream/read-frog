@@ -54,7 +54,8 @@ vi.mock("../auth", async (importOriginal) => ({
   getGoogleUserInfo: vi.fn<(...args: any[]) => any>(),
 }))
 
-// Simple test config - just needs matching shape
+// A config told apart by two settings of its own. A real one under them: a
+// sync looks at the providers' API keys and headers.
 interface TestConfig {
   setting1: string
   setting2: number
@@ -62,6 +63,7 @@ interface TestConfig {
 
 function createTestConfig(overrides: Partial<TestConfig> = {}): TestConfig {
   return {
+    ...(buildFreshDefaultConfig() as unknown as TestConfig),
     setting1: "default",
     setting2: 100,
     ...overrides,
@@ -863,20 +865,6 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       expect(gatewayIn(vi.mocked(setLastSyncConfigAndMeta).mock.calls[0]![0])).toMatchObject(keys)
     })
 
-    for (const firstSync of [false, true]) {
-      it(`are not recorded as synced by a ${firstSync ? "first " : ""}download that did not bring it`, async () => {
-        setUp(base, 1000, base, withGateway(keys), 2000)
-        if (firstSync) vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
-
-        expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
-
-        expect(gatewayIn(vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0])).toBeUndefined()
-        const recorded = vi.mocked(setLastSyncConfigAndMeta).mock.calls[0]![0]
-        expect(gatewayIn(recorded)).toBeUndefined()
-        expect(openai(recorded)).toEqual(openai(withGateway(keys)))
-      })
-    }
-
     it("stay here when Drive's copy brings the provider with none", async () => {
       // This browser had the provider at the last sync, and Drive's copy did
       // not: another browser it came to without them put it there since.
@@ -887,24 +875,35 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       expect(gatewayIn(vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0])).toMatchObject(keys)
     })
 
-    it("go away here once another browser removed them", async () => {
-      setUp(withGateway(keys), 1000, withGateway(keys), withGateway({ apiKey: "" }), 2000)
+    it("stay here when Drive's copy lost them on the way, from a browser that never had them", async () => {
+      // This browser put them in Drive's copy, which went up again since from
+      // a browser cloud sync brought the provider to without them.
+      setUp(withGateway(keys), 1000, withGateway(keys), withGateway(), 2000)
 
       expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
 
-      const written = gatewayIn(vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0])!
-      expect(written.apiKey).toBe("")
-      expect(written).not.toHaveProperty("headers")
+      expect(gatewayIn(vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0])).toMatchObject(keys)
+    })
+
+    // The user removes them by clearing them: a key as "", headers as {}.
+    const removed = { apiKey: "", headers: {} }
+
+    it("go away here once another browser removed them", async () => {
+      setUp(withGateway(keys), 1000, withGateway(keys), withGateway(removed), 2000)
+
+      expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
+
+      expect(gatewayIn(vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0])).toMatchObject(removed)
     })
 
     it("go away in Drive once removed here", async () => {
-      setUp(withGateway({ apiKey: "" }), 2000, withGateway(keys), withGateway(keys), 1000)
+      setUp(withGateway(removed), 2000, withGateway(keys), withGateway(keys), 1000)
 
       expect(await syncConfig()).toEqual({ status: "success", action: "uploaded" })
 
-      const uploaded = gatewayIn(vi.mocked(setRemoteConfigAndMeta).mock.calls[0]![0].value)!
-      expect(uploaded.apiKey).toBe("")
-      expect(uploaded).not.toHaveProperty("headers")
+      expect(gatewayIn(vi.mocked(setRemoteConfigAndMeta).mock.calls[0]![0].value)).toMatchObject(
+        removed,
+      )
       expect(setLocalConfigAndMeta).not.toHaveBeenCalled()
     })
 
@@ -979,6 +978,57 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
           }
         })
       }
+
+      it("stays, and comes to the other, when the other's Drive sync dropped the provider", async () => {
+        // A sync with changes on both sides dates the config to when it ran.
+        const t = Date.now()
+        drive = { value: structuredClone(base), meta: { schemaVersion: 1, lastModifiedAt: 1000 } }
+        const a = makeBrowser(true)
+        const b = makeBrowser(true)
+
+        edit(a, t + 1000, (config) => config.providersConfig.push(gateway(keys)))
+        expect(await syncOn(a)).toEqual({ status: "success", action: "uploaded" })
+        // B has landed a change from elsewhere: its Drive sync sends its own
+        // providers up, and Drive's copy loses the new one.
+        edit(b, t + 2000, (config) => setOpenai(config, { name: "Renamed elsewhere" }))
+        expect(await syncOn(b)).toEqual({ status: "success", action: "same-changes" })
+        expect(gatewayIn(drive.value)).toBeUndefined()
+        // Cloud sync brings the provider to B without them, and it goes up so.
+        edit(b, t + 3000, (config) => config.providersConfig.push(gateway()))
+        expect(await syncOn(b)).toEqual({ status: "success", action: "uploaded" })
+        expect(await syncOn(a)).toEqual({ status: "success", action: "downloaded" })
+        expect(gatewayIn(a.local.value)).toMatchObject(keys)
+
+        // A's next change takes them to Drive's copy, and from there to B.
+        edit(a, t + 4000, (config) => {
+          config.sideContent.width = 500
+        })
+        expect(await syncOn(a)).toEqual({ status: "success", action: "uploaded" })
+        expect(await syncOn(b)).toEqual({ status: "success", action: "downloaded" })
+        for (const config of [a.local.value, b.local.value, drive.value]) {
+          expect(gatewayIn(config)).toMatchObject(keys)
+        }
+      })
+
+      it("stays in both and in Drive when the other syncs Drive with cloud sync off", async () => {
+        drive = { value: structuredClone(base), meta: { schemaVersion: 1, lastModifiedAt: 1000 } }
+        const a = makeBrowser(true)
+        const b = makeBrowser(true)
+
+        edit(a, 2000, (config) => config.providersConfig.push(gateway(keys)))
+        expect(await syncOn(a)).toEqual({ status: "success", action: "uploaded" })
+        expect(await syncOn(b)).toEqual({ status: "success", action: "downloaded" })
+        // Cloud sync brought the provider to B without them before it went
+        // off there (signed out, say).
+        edit(b, 3000, (config) => config.providersConfig.push(gateway()))
+        vi.mocked(isConfigSyncActive).mockResolvedValueOnce(false)
+        expect(await syncOn(b)).toEqual({ status: "success", action: "uploaded" })
+        expect(await syncOn(a)).toEqual({ status: "success", action: "downloaded" })
+
+        for (const config of [a.local.value, b.local.value, drive.value]) {
+          expect(gatewayIn(config)).toMatchObject(keys)
+        }
+      })
     })
   })
 

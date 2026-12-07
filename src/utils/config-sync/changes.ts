@@ -126,10 +126,11 @@ function baseFieldTime(state: ConfigSyncState, key: RecordKey, field: string): n
 
 /**
  * Notes that the user changed a field at `time`, the time its push gives. It
- * is made later than the base's time for the field, as the user changed the
- * value they were shown and a clock running behind must not lose the change
- * to it. And later than a time noted before, which may have gone out with no
- * answer yet: the cloud keeps the first change it gets for one time.
+ * is made later than the base's time for the field: a change the tracker saw
+ * was made on the value the user was shown, and a clock running behind must
+ * not lose it to that value (`reconcile` notes only a change later than it).
+ * And later than a time noted before, which may have gone out with no answer
+ * yet: the cloud keeps the first change it gets for one time.
  */
 function noteChange(state: ConfigSyncState, key: RecordKey, field: string, time: number) {
   const pending = pendingOf(state, key)
@@ -338,18 +339,25 @@ export function trackConfigChange(
  * win over every later change from elsewhere. This is also how a device that
  * never synced counts what its user changed, so that the first merge keeps
  * the later of the two values of a field.
+ * A field whose `changedAt` is no later than the cloud's time for it is no
+ * such change: the device held that value before the cloud's came (an older
+ * copy Google Drive brought back, say), and the cloud's value lands again.
  * A field that has a time but is back to the cloud's value drops it, unless a
  * push on its way carries the record (`inFlight`, see `trackConfigChange`). A
  * record the user made that the cloud does not have counts as changed in full.
  *
  * Nothing is taken as deleted here: a record missing from the config (a
  * default provider an old install never had, say) is a delete only when the
- * delete was seen happening.
+ * delete was seen happening. One a change nothing noted took out comes back
+ * from the cloud's copy when such changes are counted (`missingRecords`).
  *
- * Returns the records with a field that differs from the cloud only by what
- * a migration of this build made of a value the user chose after it, or that
- * is new to this build (a device of a newer build may have set it): they land
- * again, so the device takes the cloud's value instead of pushing its own.
+ * Returns the records to land again, so that the device takes the cloud's
+ * values instead of pushing its own: those with a field that differs from the
+ * cloud only by what a migration of this build made of a value the user chose
+ * after it, that is new to this build (a device of a newer build may have set
+ * it), or whose difference is older than the cloud's value. And every record
+ * this build could not take when it came (`unlandable`): one an update may
+ * take now, which then unlocks.
  */
 export function reconcile(
   state: ConfigSyncState,
@@ -414,7 +422,8 @@ export function reconcile(
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
         if (recordKind.notedOnly?.(id, field)) continue
-        if (migratedHere || newHere(field)) {
+        const olderThanCloud = hasBase && changedAt <= baseFieldTime(state, key, field)
+        if (migratedHere || newHere(field) || olderThanCloud) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
           noteChange(state, key, field, changedAt)
@@ -426,7 +435,33 @@ export function reconcile(
     tidyPending(state, key)
   }
   state.knownFields = knownFieldSets(context)
+  for (const key of Object.keys(state.unlandable)) {
+    if (!toLand.includes(key)) toLand.push(key)
+  }
   return toLand
+}
+
+/**
+ * The records the cloud has that the config lacks, with no delete noted: a
+ * change nothing noted took them out (one made with Beta off, an older copy
+ * Google Drive brought), and that is no delete (see `reconcile`). The cloud's
+ * copy lands again, as at the next pull that brings any change. Only where
+ * such changes are counted: the tracker, one event behind, may not have
+ * noted a delete the user just made.
+ */
+export function missingRecords(
+  state: ConfigSyncState,
+  config: Config,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): RecordKey[] {
+  const local = readLocal(context, config)
+  return Object.keys(state.base).filter(
+    (key) =>
+      hasLiveBase(state, key) &&
+      !local.has(key) &&
+      kindOf(context, key) !== undefined &&
+      state.pending[key]?.deletedAt === undefined,
+  )
 }
 
 /* ──────────────────────────────
@@ -1044,8 +1079,11 @@ export function landRecords(
     }
 
     if (base.minFormat > context.format) {
-      // Needs a newer build: left as it is, and nothing of it goes out.
+      // Needs a newer build: left as it is, and nothing of it goes out. Once
+      // the build is updated, it lands (`reconcile`), before anything here
+      // that differs from it counts as a change.
       delete state.pending[key]
+      state.unlandable[key] = true
       continue
     }
     const data = readRecordData(

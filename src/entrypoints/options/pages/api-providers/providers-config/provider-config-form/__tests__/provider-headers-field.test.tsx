@@ -157,6 +157,40 @@ describe("providerHeadersField", () => {
     expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("{}")
   })
 
+  it("saves cleared headers as none, which shows as an empty field", async () => {
+    render(<ProviderHeadersFieldHarness initialConfig={anthropicProviderConfig} />)
+
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "" },
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("{}")
+    expect(screen.getByLabelText("provider-headers-editor")).toHaveValue("")
+  })
+
+  it("saves nothing for a provider with no headers, its field left empty", async () => {
+    render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
+
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "{" },
+    })
+    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
+      target: { value: "" },
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(500)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent("null")
+  })
+
   it("shows a validation error and does not save malformed JSON", async () => {
     render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
 

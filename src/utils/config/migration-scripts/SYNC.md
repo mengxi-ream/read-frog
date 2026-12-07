@@ -157,9 +157,11 @@ the `model` field only.
   the record kind's `minFormatOf` (`RecordKind` in
   `src/utils/config-sync/format.ts`) returning the new format for such a
   value. A push then marks the field with `minFormat`, and older builds lock
-  the record ("Available after update") instead of misreading it. Raising the
-  constant alone changes nothing for older builds: they land the value as
-  before, and misread it.
+  the record ("Available after update") instead of misreading it. Once such a
+  build is updated, the record lands from the cloud's copy before anything
+  that device holds of it counts as a change. Raising the constant alone
+  changes nothing for older builds: they land the value as before, and
+  misread it.
   - The mark goes by field, from the value at each push. A field put back to
     a value older builds read goes without it, and the record unlocks for
     them by itself.

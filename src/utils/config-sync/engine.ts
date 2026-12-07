@@ -18,6 +18,7 @@ import {
   DEFAULT_FORMAT_CONTEXT,
   dropDeletesUnderLanding,
   landRecords,
+  missingRecords,
   preparePushChanges,
   reconcile,
   removesRecords,
@@ -430,10 +431,20 @@ export class ConfigSyncEngine {
     })
   }
 
-  /** Counts the changes made while nothing was noting them (Beta just turned on, say). */
+  /**
+   * Counts the changes made while nothing was noting them (Beta just turned
+   * on, say, or Google Drive sync wrote what it brought). A record such a
+   * change took out comes back from the cloud's copy (`missingRecords`).
+   */
   reconcile(): Promise<void> {
     return this.step(async (state) => {
-      await this.readForChange(state, null)
+      const local = await this.readForChange(state, null)
+      if (state.landing) return
+      const missing = missingRecords(state, local.config, this.context)
+      if (missing.length === 0) return
+      await this.land(state, local, (config) =>
+        landRecords(state, config, missing, this.landingContext(state, null), this.context),
+      )
     })
   }
 
@@ -547,7 +558,8 @@ export class ConfigSyncEngine {
    * requests now go out as that account, and the cloud answers for it. That
    * account's dataset would pass for this one's, reset, and every record here
    * would go up to it, as would a push with no dataset. The sync the sign-in
-   * asks for switches to that account instead.
+   * asks for then takes it up for that account (`connect`, and the service's
+   * `refuseSwitch`).
    */
   private async ensureSameAccount(run: SyncRun): Promise<void> {
     if (await run.accountChanged()) throw new AccountChangedDuringSyncError()

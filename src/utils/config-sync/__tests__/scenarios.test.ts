@@ -609,6 +609,51 @@ describe("changes made while Beta was off", () => {
     expect(providerName(b)).toBe("Work")
   })
 
+  it("lets a later change from elsewhere stand over an older value the device gets back", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit(rename("Before"))
+    await settle(a, b)
+    clock.advance(DAY)
+    await b.edit(rename("Work"))
+    await b.sync()
+    await a.sync()
+    expect(providerName(a)).toBe("Work")
+
+    // Later, an older copy (Google Drive's, say) puts back what A had, as no
+    // change of the user's: dated to A's last change of these parts, before
+    // B's.
+    clock.advance(DAY)
+    a.writeUnnoted(rename("Before"))
+    await a.turnBetaOn()
+    await settle(a, b)
+
+    expect(providerName(a)).toBe("Work")
+    expect(providerName(b)).toBe("Work")
+  })
+
+  it("brings back a record taken out while nothing noted it, on every device", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+
+    a.writeUnnoted(
+      (config) => {
+        config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+          (action) => action.id !== "x",
+        )
+      },
+      { touch: true },
+    )
+    await a.turnBetaOn()
+    expect(findAction(a.config, "x")).toBeDefined()
+    await settle(a, b)
+
+    for (const device of [a, b]) expect(findAction(device.config, "x")!.name).toBe("Explain")
+    expect(a.server().record("ai_action", "x")!.deletedAt).toBeUndefined()
+  })
+
   it("takes one made after a landing the user's own write had already made", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)
@@ -1227,6 +1272,48 @@ describe("resets", () => {
 })
 
 describe("format versions and unknown values", () => {
+  it("lands a record the build could not store once it is updated, with nothing else changing", async () => {
+    const NEEDS_UPDATE = "Needs the update"
+    // A build whose AI actions cannot hold that name.
+    const write: RecordKind["write"] = (config, records, landingContext) => {
+      const kind = DEFAULT_FORMAT_CONTEXT.kinds.find((each) => each.kind === "ai_action")!
+      const refused = [...records]
+        .filter(([, fields]) => fields?.name === NEEDS_UPDATE)
+        .map(([id]) => id)
+      const result = kind.write(
+        config,
+        new Map([...records].filter(([id]) => !refused.includes(id))),
+        landingContext,
+      )
+      return { ...result, rejected: [...result.rejected, ...refused] }
+    }
+    const older: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+        kind.kind === "ai_action" ? { ...kind, write } : kind,
+      ),
+    }
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, { context: older })
+    await withAction(a, "x", "Explain")
+    await settle(a, b)
+    await a.edit((config) => {
+      findAction(config, "x")!.name = NEEDS_UPDATE
+    })
+    await a.sync()
+    await b.sync()
+    expect(isLockedRecord(b.state, "ai_action/x")).toBe(true)
+    expect(findAction(b.config, "x")!.name).toBe("Explain")
+
+    b.restart(DEFAULT_FORMAT_CONTEXT)
+    const since = b.server().requests.length
+    expect((await b.sync()).status).toBe("synced")
+
+    expect(isLockedRecord(b.state, "ai_action/x")).toBe(false)
+    expect(findAction(b.config, "x")!.name).toBe(NEEDS_UPDATE)
+    expect(pushedKeys(b, since)).toEqual([])
+  })
+
   it("locks a record that needs a newer format: not run, not changed, not pushed", async () => {
     const device = new Device("D", cloud)
     await withAction(device, "future")
@@ -2401,6 +2488,40 @@ describe("fields whose value needs a newer format", () => {
     await older.sync()
     expect(isLockedRecord(older.state, "ai_action/x")).toBe(false)
     expect(findAction(older.config, "x")!.layout).toBe(OLD_LAYOUT)
+  })
+
+  it("takes what the newer device made once the older one is updated, and pushes none of it", async () => {
+    const { newer, older } = await setUp()
+    await setLayout(newer, AUDIO_LAYOUT)
+    await newer.edit((config) => {
+      findAction(config, "x")!.name = "Renamed on the newer device"
+    })
+    await withAction(newer, "made-there", "Made on the newer device")
+    await newer.edit((config) => {
+      findAction(config, "made-there")!.layout = AUDIO_LAYOUT
+    })
+    await newer.sync()
+    await older.sync()
+    expect(isLockedRecord(older.state, "ai_action/x")).toBe(true)
+    expect(findAction(older.config, "made-there")).toBeUndefined()
+    // A later change of the user's on the older device, to another action.
+    await withAction(older, "made-here", "Made on the older device")
+
+    older.restart(FORMAT_2)
+    const since = older.server().requests.length
+    expect((await older.sync()).status).toBe("synced")
+
+    expect(pushedKeys(older, since)).toEqual(["ai_action/made-here"])
+    expect(findAction(older.config, "x")).toMatchObject({
+      name: "Renamed on the newer device",
+      layout: AUDIO_LAYOUT,
+    })
+    expect(findAction(older.config, "made-there")).toMatchObject({ layout: AUDIO_LAYOUT })
+    await settle(newer, older)
+    expect(findAction(newer.config, "x")).toMatchObject({
+      name: "Renamed on the newer device",
+      layout: AUDIO_LAYOUT,
+    })
   })
 
   it("keeps the record locked when another of its fields changes", async () => {

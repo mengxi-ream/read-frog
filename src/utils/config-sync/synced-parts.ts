@@ -10,21 +10,26 @@ import { getRecordKind } from "./format"
 // reads storage, so the pages and content scripts that write the config can
 // import it.
 
+// What of a provider stays on the device, and goes through Drive only. Left
+// out of a config, it is not removed: clearing the field removes an API key
+// (saved as "") or the headers (saved as {}), and a sync carries that like any
+// other value. A provider cloud sync brought to a browser comes with neither.
+const KEY_FIELDS = ["apiKey", "headers"] as const
+
 /**
  * `incoming` (a config from Drive) with this device's cloud-synced parts in
  * place of its own: the AI actions, the built-in actions' settings, and the
- * providers, whose API keys and headers still come from `incoming`, matched
- * by id. Every other setting is Drive's, the toolbar's order brought in step
- * with these actions, as a parse would.
+ * providers, which take the API key and headers `incoming` has for them, by
+ * id, and keep their own where it has none. Every other setting is Drive's,
+ * the toolbar's order brought in step with these actions, as a parse would.
  */
 export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   const fromDrive = new Map(incoming.providersConfig.map((provider) => [provider.id, provider]))
   const providersConfig = local.providersConfig.map((provider) => {
     const driveProvider = fromDrive.get(provider.id) as Record<string, unknown> | undefined
     if (!driveProvider) return provider
-    const { apiKey: _apiKey, headers: _headers, ...synced } = provider as Record<string, unknown>
     return {
-      ...synced,
+      ...provider,
       ...(driveProvider.apiKey !== undefined && { apiKey: driveProvider.apiKey }),
       ...(driveProvider.headers !== undefined && { headers: driveProvider.headers }),
     } as ProviderConfig
@@ -40,125 +45,57 @@ export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   }
 }
 
-// What of a provider stays on the device, and goes through Drive only.
-const KEY_FIELDS = ["apiKey", "headers"] as const
-
 /**
- * An API key, or the headers, of a provider both this browser and Drive's copy
- * have: the side's that changed it since the last sync, given `synced`, what
- * it was then. A provider the last sync did not find on both sides (`synced`
- * null) has no such value: there, the side with none has nothing to bring,
- * as a browser the provider reached through cloud sync has none for it. A
- * change on both sides to different values is a conflict, which `prefer`
- * settles.
+ * `target`, its providers given the API key and headers `source` has for them
+ * where they have none (see `KEY_FIELDS`). `target` itself when there is
+ * nothing to give.
  */
-function mergeKeyField(
-  here: unknown,
-  drive: unknown,
-  synced: { value: unknown } | null,
-  prefer: "here" | "drive",
-): { value: unknown; conflict: boolean } {
-  const driveChanged = synced ? !dequal(drive, synced.value) : drive !== undefined
-  const hereChanged = synced ? !dequal(here, synced.value) : here !== undefined
-  if (!driveChanged) return { value: here, conflict: false }
-  if (!hereChanged || dequal(here, drive)) return { value: drive, conflict: false }
-  return { value: prefer === "here" ? here : drive, conflict: true }
-}
-
-/**
- * `local`'s providers, with the API keys and headers of each one Drive's copy
- * (`incoming`) also has put together with Drive's (`mergeKeyField`), against
- * `synced`, the config of the last sync (`recordOfSync`); null when there was
- * none with this Drive account. A provider unchanged is the same object.
- */
-function mergeProviderKeys(
-  local: Config,
-  incoming: Config,
-  synced: Config | null,
-  prefer: "here" | "drive",
-): { providersConfig: ProviderConfig[]; conflict: boolean } {
-  const fromDrive = new Map(incoming.providersConfig.map((provider) => [provider.id, provider]))
-  const atSync = new Map(synced?.providersConfig.map((provider) => [provider.id, provider]))
-  let conflict = false
-  const providersConfig = local.providersConfig.map((provider) => {
-    const driveProvider = fromDrive.get(provider.id) as Record<string, unknown> | undefined
-    if (!driveProvider) return provider
-    const syncedProvider = atSync.get(provider.id) as Record<string, unknown> | undefined
-    const here = provider as Record<string, unknown>
-    let merged: Record<string, unknown> | undefined
-    for (const field of KEY_FIELDS) {
-      const result = mergeKeyField(
-        here[field],
-        driveProvider[field],
-        syncedProvider ? { value: syncedProvider[field] } : null,
-        prefer,
-      )
-      conflict ||= result.conflict
-      if (dequal(result.value, here[field])) continue
-      merged ??= { ...here }
-      if (result.value === undefined) delete merged[field]
-      else merged[field] = result.value
-    }
-    return merged ? (merged as ProviderConfig) : provider
+export function fillProviderKeys(target: Config, source: Config): Config {
+  const fromSource = new Map(source.providersConfig.map((provider) => [provider.id, provider]))
+  let filled = false
+  const providersConfig = target.providersConfig.map((provider) => {
+    const other = fromSource.get(provider.id) as Record<string, unknown> | undefined
+    const own = provider as Record<string, unknown>
+    const missing = KEY_FIELDS.filter(
+      (field) => own[field] === undefined && other?.[field] !== undefined,
+    )
+    if (missing.length === 0) return provider
+    filled = true
+    return {
+      ...own,
+      ...Object.fromEntries(missing.map((field) => [field, other![field]])),
+    } as ProviderConfig
   })
-  return { providersConfig, conflict }
-}
-
-/**
- * What a sync brings here from Drive's copy (`incoming`) where cloud sync is
- * on: `keepCloudSyncedParts`, with each provider's API key and headers the
- * side's that changed them since the last sync (`synced`, null for none), and
- * Drive's where both did.
- */
-export function mergeFromDrive(incoming: Config, local: Config, synced: Config | null): Config {
-  return {
-    ...keepCloudSyncedParts(incoming, local),
-    providersConfig: mergeProviderKeys(local, incoming, synced, "drive").providersConfig,
-  }
-}
-
-/**
- * `local`, to go up to Drive where cloud sync is on, with the API key and
- * headers Drive's copy (`incoming`) has for a provider that came here without
- * them since the last sync (`synced`): through cloud sync, which leaves them
- * on each device. Otherwise this browser's go up, as they are a change of its
- * own since. `local` itself when there is nothing to add.
- */
-export function fillProviderKeys(local: Config, incoming: Config, synced: Config | null): Config {
-  const { providersConfig } = mergeProviderKeys(local, incoming, synced, "here")
-  return providersConfig.every((provider, index) => provider === local.providersConfig[index])
-    ? local
-    : { ...local, providersConfig }
+  return filled ? { ...target, providersConfig } : target
 }
 
 /**
  * Whether what changed here since the last sync (`synced`) and what changed in
  * Drive's copy (`incoming`) go together with no question, where cloud sync is
- * on: here, only what it keeps in step changed, or an API key or headers that
- * Drive's copy did not change too.
+ * on: here, nothing changed but what it keeps in step, and no provider has an
+ * API key or headers both sides set to different values (one this browser
+ * still has from the last sync gives way to Drive's).
  */
 export function mergesWithDrive(local: Config, incoming: Config, synced: Config): boolean {
   const otherSettingsKept = dequal(
     { ...keepCloudSyncedParts(synced, local), providersConfig: local.providersConfig },
     local,
   )
-  return otherSettingsKept && !mergeProviderKeys(local, incoming, synced, "drive").conflict
-}
-
-/**
- * What a sync with Drive records as its last (`synced` above): Drive's copy,
- * with only the providers this browser has once it is done (`here`). A
- * provider Drive's copy had that did not come here has no API key or headers
- * that both sides agreed on, so one that comes later through cloud sync
- * without them takes Drive's (`fillProviderKeys`), rather than taking them
- * away from Drive.
- */
-export function recordOfSync(drive: Config, here: Config): Config {
-  const ids = new Set(here.providersConfig.map((provider) => provider.id))
-  return {
-    ...drive,
-    providersConfig: drive.providersConfig.filter((provider) => ids.has(provider.id)),
-  }
+  const fromDrive = new Map(incoming.providersConfig.map((provider) => [provider.id, provider]))
+  const atSync = new Map(synced.providersConfig.map((provider) => [provider.id, provider]))
+  const keysDiffer = local.providersConfig.some((provider) => {
+    const other = fromDrive.get(provider.id) as Record<string, unknown> | undefined
+    const before = atSync.get(provider.id) as Record<string, unknown> | undefined
+    const own = provider as Record<string, unknown>
+    return KEY_FIELDS.some(
+      (field) =>
+        own[field] !== undefined &&
+        other?.[field] !== undefined &&
+        !dequal(own[field], other[field]) &&
+        !dequal(own[field], before?.[field]),
+    )
+  })
+  return otherSettingsKept && !keysDiffer
 }
 
 /** A Notebase connection as sync sends it: the account it was made with stays here. */
