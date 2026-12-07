@@ -87,15 +87,16 @@ export interface ConfigSyncState {
   /** API keys and headers of providers sync took away, by provider id, for when they come back. */
   keyStash: Record<string, ProviderKeys>
   /**
-   * When the cloud last answered this device, on this device's clock. A
-   * change nothing noted that is later is one made on what the cloud gave (no
-   * answer comes while Beta is off), however far the clock is behind the
-   * cloud's. Null before any answer.
+   * When an answer of the cloud last left the base its current data, on this
+   * device's clock. A change made here, nothing noting it, that is later is
+   * one made on what the cloud gave (no answer comes while Beta is off),
+   * however far the clock is behind the cloud's. Null before any answer.
    */
   baseTakenAt: number | null
   /**
    * Set when changes nothing noted took records out while cloud sync was not
-   * on: they come back from the cloud's copy at the next sync (`connect`).
+   * on: they come back from the cloud's copy once a sync the cloud answers
+   * goes through (`ConfigSyncEngine.sync`).
    */
   restoreMissing: boolean
   /** Set from writing a new base until the config it lands in is written. */

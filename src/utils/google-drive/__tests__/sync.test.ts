@@ -12,7 +12,11 @@ import { CONFIG_SYNC_STATE_ITEM } from "@/utils/config-sync/browser-storage"
 import { isConfigSyncActive } from "@/utils/config-sync/drive"
 import { createConfigSyncState } from "@/utils/config-sync/state"
 import { ConfigVersionTooNewError } from "@/utils/config/errors"
-import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "@/utils/config/storage"
+import {
+  getLocalConfigAndMeta,
+  readStoredConfig,
+  setLocalConfigAndMeta,
+} from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
@@ -21,10 +25,12 @@ import { getGoogleUserInfo, GoogleAccountChangedError, getValidAccessToken } fro
 import { getRemoteConfigAndMetaWithUserEmail, setRemoteConfigAndMeta } from "../storage"
 import { syncConfig, syncMergedConfig } from "../sync"
 
-// Mock the storage modules
+// Mock the storage modules. With no stored config to compare with, the
+// fallback write dates nothing, unless a test gives one.
 vi.mock("@/utils/config/storage", () => ({
   getLocalConfigAndMeta: vi.fn<(...args: any[]) => any>(),
   setLocalConfigAndMeta: vi.fn<(...args: any[]) => any>(),
+  readStoredConfig: vi.fn<(...args: any[]) => any>(async () => null),
 }))
 
 vi.mock("@/utils/config/sync", () => ({
@@ -1185,6 +1191,42 @@ describe("syncConfig — writing what Drive brought", () => {
       meta: { schemaVersion: 1, lastModifiedAt: 2000 },
     })
     expect(setLocalConfigAndMeta).not.toHaveBeenCalled()
+  })
+
+  // With the background down, nothing announces it: cloud sync counts it when
+  // it next runs, by the copy's date as the background would have dated it.
+  it("writes it here, dated as the background would, when the background does not answer", async () => {
+    const here = buildFreshDefaultConfig()
+    const remote = buildFreshDefaultConfig()
+    remote.providersConfig.find((provider) => provider.id === "openai-default")!.name = "Work"
+    vi.mocked(readStoredConfig).mockResolvedValueOnce({
+      config: here,
+      repairs: [],
+      raw: here,
+      schemaVersion: 1,
+      lastModifiedAt: 1000,
+      syncedPartsModifiedAt: 1000,
+      syncedPartsFromDrive: false,
+    })
+    vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
+      value: here,
+      meta: { schemaVersion: 1, lastModifiedAt: 1000, syncedPartsModifiedAt: 1000 },
+    })
+    vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue(null)
+    const meta = {
+      schemaVersion: 1,
+      lastModifiedAt: 2000,
+      syncedPartsModifiedAt: 1500,
+      syncedPartsFromDrive: true,
+    }
+    vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
+      configValueAndMeta: { value: remote, meta },
+      email: "a@test.com",
+    })
+
+    expect(await syncConfig()).toEqual({ status: "success", action: "downloaded" })
+
+    expect(setLocalConfigAndMeta).toHaveBeenCalledWith(remote, meta)
   })
 
   // Where the copy is downloaded, they are dated to it, not to when the copy

@@ -25,6 +25,8 @@ export interface StoredConfig {
   lastModifiedAt: number | undefined
   /** What cloud sync dates a change of its parts it did not note to, if known (`ConfigMetaFields`). */
   syncedPartsModifiedAt: number | undefined
+  /** Whether that date is a Google Drive copy's, on another browser's clock (`ConfigMetaFields`). */
+  syncedPartsFromDrive: boolean
 }
 
 /**
@@ -52,6 +54,7 @@ export async function readStoredConfig(): Promise<StoredConfig | null> {
     schemaVersion: meta?.schemaVersion ?? CONFIG_SCHEMA_VERSION,
     lastModifiedAt: meta?.lastModifiedAt,
     syncedPartsModifiedAt: meta?.syncedPartsModifiedAt,
+    syncedPartsFromDrive: meta?.syncedPartsFromDrive === true,
   }
 }
 
@@ -158,7 +161,7 @@ export async function setLocalConfig(
   const writtenAt = Date.now()
   await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
     lastModifiedAt: writtenAt,
-    ...(changesSyncedParts && { syncedPartsModifiedAt: writtenAt }),
+    ...(changesSyncedParts && { syncedPartsModifiedAt: writtenAt, syncedPartsFromDrive: false }),
   })
 }
 

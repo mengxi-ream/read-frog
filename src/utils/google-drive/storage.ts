@@ -59,7 +59,8 @@ export async function getRemoteConfigAndMetaWithUserEmail(token?: string): Promi
     }
 
     // When the copy's browser last changed what cloud sync keeps in step; a
-    // copy from a build that does not write it has none.
+    // copy from a build that does not write it has none. Its dates are on
+    // that browser's clock, not this one's.
     const { syncedPartsModifiedAt } = remoteData.meta
     return {
       configValueAndMeta: {
@@ -68,6 +69,7 @@ export async function getRemoteConfigAndMetaWithUserEmail(token?: string): Promi
           schemaVersion: CONFIG_SCHEMA_VERSION,
           lastModifiedAt: remoteData.meta.lastModifiedAt,
           ...(Number.isFinite(syncedPartsModifiedAt) && { syncedPartsModifiedAt }),
+          syncedPartsFromDrive: true,
         },
       },
       email: userInfo.email,

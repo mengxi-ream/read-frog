@@ -341,13 +341,17 @@ export function trackConfigChange(
  * win over every later change from elsewhere. This is also how a device that
  * never synced counts what its user changed, so that the first merge keeps
  * the later of the two values of a field.
- * A field whose `changedAt` is no later than the cloud's time for it, nor
- * than the cloud's last answer here (`baseTakenAt`), is no such change: its
- * value is older than the cloud's (from an older copy Google Drive brought
- * back, say), and the cloud's value lands again. The same goes for a record
- * the cloud deleted, which is deleted again. One made after that answer
- * counts, even on a clock behind the cloud's: no answer comes while Beta is
- * off.
+ * A field whose `changedAt` is no later than the cloud's time for it is no
+ * such change: its value is older than the cloud's (from an older copy Google
+ * Drive brought back, say), and the cloud's value lands again. The same goes
+ * for a record the cloud deleted, which is deleted again; one every device
+ * starts with that is back over the deletion and later than it goes back to
+ * the cloud whole, as `trackConfigChange` sends it (`restoredAt`). A date on
+ * this browser's clock must also be no later than when the base was last
+ * taken from the cloud (`baseTakenAt`): a change made after that counts, even
+ * on a clock behind the cloud's, as no answer comes while Beta is off. A date
+ * Google Drive brought is on another browser's clock
+ * (`LocalConfig.changedHere`), which that time says nothing of.
  * A field that has a time but is back to the cloud's value drops it, unless a
  * push on its way carries the record (`inFlight`, see `trackConfigChange`). A
  * record the user made that the cloud does not have counts as changed in full.
@@ -368,13 +372,17 @@ export function trackConfigChange(
  */
 export function reconcile(
   state: ConfigSyncState,
-  config: Config,
-  changedAt: number,
+  { config, changedAt, changedHere }: { config: Config; changedAt: number; changedHere: boolean },
   context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
   inFlight: ReadonlySet<RecordKey> = new Set(),
 ): RecordKey[] {
   const local = readLocal(context, config)
   const toLand: RecordKey[] = []
+  const answeredAt = changedHere
+    ? (state.baseTakenAt ?? Number.NEGATIVE_INFINITY)
+    : Number.POSITIVE_INFINITY
+  // Whether what nothing noted is no later than the cloud's change at `cloudTime`.
+  const olderThanCloud = (cloudTime: number) => changedAt <= Math.min(cloudTime, answeredAt)
   // The fields each kind had to the build that counted last. A field new to
   // this one may hold a value a device of a newer build set, that the older
   // one here could not keep: the cloud's value lands, rather than this
@@ -410,10 +418,23 @@ export function reconcile(
       tidyPending(state, key)
     }
 
-    // A base that is a deletion has no values: a record of the user's here
-    // was made again after the deletion landed, and goes whole, with the
-    // marker as its base. (A deletion that came while the record had changes
+    // A base that is a deletion has no values: a record here was made again,
+    // or brought back, after the deletion landed. Later than the deletion, it
+    // goes whole, with the marker as its base: one every device starts with
+    // as restored, since its fields may all be the defaults. Otherwise it is
+    // deleted again. (A deletion that came while the record had changes
     // dropped its base as it came.)
+    const base = state.base[key]
+    if (
+      base &&
+      isTombstone(base) &&
+      recordKind.isFixed(id) &&
+      recordKind.canRemove(id) &&
+      !hasChanges(pending)
+    ) {
+      if (olderThanCloud(baseFieldTime(state, key, ""))) toLand.push(key)
+      else pendingOf(state, key).restoredAt = changedAt
+    }
     const values = syncedValues(recordKind, id, fields)
     const target = baseValues(state, key, context)
     const migrated = baseValues(state, key, context, { asMigrated: true })
@@ -429,14 +450,8 @@ export function reconcile(
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
         if (recordKind.notedOnly?.(id, field)) continue
-        const olderThanCloud =
-          state.base[key] !== undefined &&
-          changedAt <=
-            Math.min(
-              baseFieldTime(state, key, field),
-              state.baseTakenAt ?? Number.NEGATIVE_INFINITY,
-            )
-        if (migratedHere || newHere(field) || olderThanCloud) {
+        const older = base !== undefined && olderThanCloud(baseFieldTime(state, key, field))
+        if (migratedHere || newHere(field) || older) {
           if (!toLand.includes(key)) toLand.push(key)
         } else {
           noteChange(state, key, field, changedAt)

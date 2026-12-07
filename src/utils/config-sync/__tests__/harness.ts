@@ -93,6 +93,8 @@ export class Device {
   lastModifiedAt: number
   /** When the user last changed what sync keeps in step (`LocalConfig.changedAt`). */
   changedAt: number
+  /** Whether `changedAt` is on this browser's clock (`LocalConfig.changedHere`). */
+  changedHere = true
   storedState: unknown = null
   readonly backups: Config[] = []
   /** The account the browser is signed in to. */
@@ -164,6 +166,7 @@ export class Device {
         config: structuredClone(this.config),
         lastModifiedAt: this.lastModifiedAt,
         changedAt: this.changedAt,
+        changedHere: this.changedHere,
       }),
       writeConfig: async (config) => {
         if (this.killAtNextLanding) {
@@ -231,6 +234,7 @@ export class Device {
     this.cloud.clock.advance(1_000)
     this.lastModifiedAt = this.now()
     this.changedAt = this.lastModifiedAt
+    this.changedHere = true
     await this.engine.track(previous, structuredClone(this.config))
   }
 
@@ -242,6 +246,7 @@ export class Device {
       this.cloud.clock.advance(1_000)
       this.lastModifiedAt = this.now()
       this.changedAt = this.lastModifiedAt
+      this.changedHere = true
     }
   }
 

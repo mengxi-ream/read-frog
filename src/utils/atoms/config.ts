@@ -72,7 +72,10 @@ export const writeConfigAtom = atom(null, async (get, set, update: ConfigUpdate)
       await storageAdapter.setMeta(CONFIG_STORAGE_KEY, {
         lastModifiedAt: writtenAt,
         // What cloud sync dates a change it did not note to (`ConfigMetaFields`).
-        ...(changesCloudSyncedParts(stored, next) && { syncedPartsModifiedAt: writtenAt }),
+        ...(changesCloudSyncedParts(stored, next) && {
+          syncedPartsModifiedAt: writtenAt,
+          syncedPartsFromDrive: false,
+        }),
       })
       if (version === writeVersion && !dequal(get(configAtom), next)) set(configAtom, next)
     } catch (error) {

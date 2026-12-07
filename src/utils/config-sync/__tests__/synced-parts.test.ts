@@ -311,12 +311,13 @@ describe("what Google Drive sync brings", () => {
   describe("of the parts cloud sync keeps in step", () => {
     const DAY = 24 * 60 * 60 * 1000
     let clock: FakeClock
+    let cloud: FakeCloud
     let pro: Device
     let engine: ConfigSyncEngine
 
     beforeEach(async () => {
       clock = new FakeClock()
-      const cloud = new FakeCloud(clock)
+      cloud = new FakeCloud(clock)
       pro = new Device("Pro", cloud)
       await pro.edit((config) => {
         config.selectionToolbar.customActions.push(customAction("x", "Explain"))
@@ -336,12 +337,17 @@ describe("what Google Drive sync brings", () => {
       return findAction((await readStoredConfig())!.config, "x")!.name
     }
 
-    async function driveBrings(change: (config: Config) => void, meta: Partial<ConfigMeta>) {
+    async function driveBrings(
+      change: (config: Config) => void,
+      meta: Partial<ConfigMeta>,
+      by = engine,
+    ) {
       const config = (await readStoredConfig())!.config
       change(config)
-      await writeConfigFromDrive(config, meta)
+      // A copy's meta, as Google Drive storage reads it.
+      await writeConfigFromDrive(config, { ...meta, syncedPartsFromDrive: true })
       // As the service does with what Drive brought, Beta on and cloud sync not.
-      await engine.reconcile(false)
+      await by.reconcile(false)
     }
 
     function rename(name: string) {
@@ -400,6 +406,37 @@ describe("what Google Drive sync brings", () => {
       })
     })
 
+    // The copy is dated on its browser's clock: how far this one is behind
+    // the cloud's says nothing of it.
+    it("gives way to a later change from the cloud on a clock behind the cloud's", async () => {
+      const behind = new ConfigSyncEngine({
+        storage: createBrowserConfigSyncStorage(),
+        transport: cloud.server("alice").transport(),
+        now: () => clock.now() - 3 * 60 * 1000,
+        clientVersion: "1.70.0",
+      })
+      clock.advance(DAY)
+      const renamedInDrive = clock.now()
+      clock.advance(60 * 1000)
+      await pro.edit(rename("Renamed on the Pro browser"))
+      await pro.sync()
+      clock.advance(30 * 1000)
+      await behind.sync(accountOf("alice"))
+
+      await driveBrings(
+        rename("Renamed in another browser"),
+        { lastModifiedAt: renamedInDrive },
+        behind,
+      )
+      expect(await storedName()).toBe("Renamed on the Pro browser")
+      await behind.sync(accountOf("alice"))
+      await pro.sync()
+      expect([await storedName(), findAction(pro.config, "x")!.name]).toEqual([
+        "Renamed on the Pro browser",
+        "Renamed on the Pro browser",
+      ])
+    })
+
     it("takes out a record until sync runs again, which brings it back", async () => {
       clock.advance(DAY)
       await driveBrings(
@@ -408,6 +445,23 @@ describe("what Google Drive sync brings", () => {
         },
         { lastModifiedAt: clock.now() },
       )
+      expect(findAction((await readStoredConfig())!.config, "x")).toBeUndefined()
+
+      await engine.sync(accountOf("alice"))
+      expect(await storedName()).toBe("Explain")
+    })
+
+    it("keeps a record it took out through a sync the cloud refuses, until one goes through", async () => {
+      clock.advance(DAY)
+      await driveBrings(
+        (config) => {
+          config.selectionToolbar.customActions = []
+        },
+        { lastModifiedAt: clock.now() },
+      )
+
+      cloud.server("alice").failures.push("subscription")
+      expect((await engine.sync(accountOf("alice"))).status).toBe("failed")
       expect(findAction((await readStoredConfig())!.config, "x")).toBeUndefined()
 
       await engine.sync(accountOf("alice"))

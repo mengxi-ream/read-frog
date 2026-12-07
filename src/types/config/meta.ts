@@ -17,6 +17,13 @@ export interface ConfigMetaFields {
    * sets it from `lastModifiedAt`.
    */
   syncedPartsModifiedAt?: number
+  /**
+   * True when `syncedPartsModifiedAt` is a Google Drive copy's date, on the
+   * clock of the browser that saved it, not this browser's: a copy's meta as
+   * Google Drive storage reads it says so, and it stays with the date that
+   * copy brought (`writeConfigFromDrive`). A change made here clears it.
+   */
+  syncedPartsFromDrive?: boolean
 }
 
 export interface ConfigMeta extends ConfigMetaFields, Record<string, unknown> {}

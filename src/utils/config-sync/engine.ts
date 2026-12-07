@@ -54,6 +54,8 @@ export interface LocalConfig {
    * on does not move it.
    */
   changedAt: number
+  /** Whether `changedAt` is on this browser's clock: not when a Google Drive copy brought it. */
+  changedHere: boolean
 }
 
 /** Where the engine keeps things. The background's is browser storage; the tests' is memory. */
@@ -401,7 +403,7 @@ export class ConfigSyncEngine {
       if (state.landing) return local
       local = await this.deps.storage.readConfig()
     }
-    const toLand = reconcile(state, local.config, local.changedAt, this.context, this.inFlight)
+    const toLand = reconcile(state, local, this.context, this.inFlight)
     if (toLand.length > 0) {
       await this.land(state, local, (config) =>
         landRecords(state, config, toLand, this.landingContext(state, account), this.context),
@@ -437,8 +439,8 @@ export class ConfigSyncEngine {
    * on, say, or Google Drive sync wrote what it brought). With cloud sync on
    * (`active`), a record such a change took out comes back from the cloud's
    * copy (`missingRecords`). With it not on, the record stays out, as Google
-   * Drive sync carries the config as it is, and comes back at the next sync
-   * once it is on (`connect`).
+   * Drive sync carries the config as it is, and comes back once a sync the
+   * cloud answers goes through (`sync`).
    */
   reconcile(active: boolean): Promise<void> {
     return this.step(async (state) => {
@@ -491,7 +493,12 @@ export class ConfigSyncEngine {
     try {
       await this.connect(run)
       await this.exchange(run)
-      await this.runStep(run, (state) => recordSuccess(state, this.deps.now()))
+      await this.runStep(run, async (state) => {
+        // Records a change nothing noted took out while sync was not on: back
+        // only once the cloud has answered, as a sync it refuses stays off.
+        if (state.restoreMissing) await this.restoreMissing(state, account)
+        recordSuccess(state, this.deps.now())
+      })
       return { status: "synced" }
     } catch (error) {
       const failure =
@@ -526,11 +533,7 @@ export class ConfigSyncEngine {
         await this.reland(state, local, account)
         local = await this.deps.storage.readConfig()
       }
-      if (state.accountId === account.userId) {
-        // Records a change nothing noted took out while sync was not on.
-        if (state.restoreMissing) await this.restoreMissing(state, account)
-        return
-      }
+      if (state.accountId === account.userId) return
       if (state.accountId === null) {
         // The first merge takes the cloud's later values over what this
         // device had: what it had stays in the backups.
@@ -703,7 +706,9 @@ export class ConfigSyncEngine {
         this.deps.now(),
         this.context,
       )
-      state.baseTakenAt = this.deps.now()
+      // Not when another device changed something since: the base lacks it
+      // until the pull.
+      if (!outcome.needsPull) state.baseTakenAt = this.deps.now()
       await this.land(state, local, (config) =>
         landRecords(
           state,
@@ -734,7 +739,8 @@ export class ConfigSyncEngine {
       this.bindOnAnswer(state, run)
       const local = await this.readForChange(state, account)
       const outcome = applyPull(state, local.config, response, this.context)
-      state.baseTakenAt = this.deps.now()
+      // Not when the cloud lost the data the base came from: there is none.
+      if (outcome !== "reset") state.baseTakenAt = this.deps.now()
       if (outcome === "changed") {
         await this.land(state, local, (config) =>
           landRecords(

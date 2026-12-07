@@ -3,7 +3,10 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta, ConfigValueAndMeta } from "@/types/config/meta"
 import { dequal } from "dequal"
 import { configSchema } from "@/types/config/config"
-import { readStoredConfigSyncState } from "@/utils/config-sync/browser-storage"
+import {
+  readStoredConfigSyncState,
+  setLocalConfigFromDrive,
+} from "@/utils/config-sync/browser-storage"
 import { isConfigSyncActive } from "@/utils/config-sync/drive"
 import {
   fillProviderKeys,
@@ -12,7 +15,7 @@ import {
 } from "@/utils/config-sync/synced-parts"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
-import { getLocalConfigAndMeta, setLocalConfigAndMeta } from "../config/storage"
+import { getLocalConfigAndMeta, readStoredConfig } from "../config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "../config/sync"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
 import { GoogleAccountChangedError, getGoogleUserInfo, getValidAccessToken } from "./auth"
@@ -25,16 +28,14 @@ export type SyncAction = "uploaded" | "downloaded" | "same-changes" | "no-change
 /**
  * Writes what Drive brought here, through the background, as no change the
  * user made (`writeConfigFromDrive`). Should the background not answer, it is
- * written here, and cloud sync takes it for the user's change.
+ * written here, dated the same way (`setLocalConfigFromDrive`).
  */
 async function writeLocalConfig(config: Config, meta: Partial<ConfigMeta>): Promise<void> {
   try {
     await sendMessage("writeConfigFromGoogleDrive", { config, meta })
   } catch (error) {
     log.warn("The background could not write what Drive brought; writing it here", { error })
-    // As a change of the user's, which the change tracker dates itself.
-    const { syncedPartsModifiedAt: _changedThere, ...rest } = meta
-    await setLocalConfigAndMeta(config, rest)
+    await setLocalConfigFromDrive(config, meta, await readStoredConfig())
   }
 }
 
@@ -42,9 +43,9 @@ async function writeLocalConfig(config: Config, meta: Partial<ConfigMeta>): Prom
  * This browser's config and meta, as Drive gets them. The parts cloud sync
  * keeps in step are dated to the latest their values can have been made: the
  * user's last change of them, what Drive brought of them (both the meta's
- * `syncedPartsModifiedAt`), or the cloud's last answer, no earlier than what
- * cloud sync landed. Where the copy is downloaded, that dates them
- * (`writeConfigFromDrive`).
+ * `syncedPartsModifiedAt`), or when cloud sync last held all the cloud had
+ * (`baseTakenAt`), no earlier than what it landed by then. Where the copy is
+ * downloaded, that dates them (`writeConfigFromDrive`).
  */
 async function readLocalConfig(): Promise<ConfigValueAndMeta> {
   const local = await getLocalConfigAndMeta()

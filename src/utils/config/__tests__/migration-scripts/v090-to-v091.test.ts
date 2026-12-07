@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { configSchema } from "@/types/config/config"
 import { resolveModelId } from "@/utils/providers/model-id"
-import { migrateConfig } from "../../migration"
+import { migrateConfigWithRepairs } from "../../migration"
 import { migrate } from "../../migration-scripts/v090-to-v091"
 import { testSeries as v090TestSeries } from "../example/v090"
 
@@ -180,9 +179,10 @@ describe("v090-to-v091 migration", () => {
       })
 
       // Run the real chain so every later migration is covered without this
-      // frozen test having to name them one by one.
-      const parseResult = configSchema.safeParse(await migrateConfig(migrated, 91))
-      expect(parseResult.success).toBe(true)
+      // frozen test having to name them one by one. No part of the output
+      // needs a repair: a repair would always leave it schema-valid.
+      const { repairs } = await migrateConfigWithRepairs(migrated, 91)
+      expect(repairs).toEqual([])
     },
   )
 })

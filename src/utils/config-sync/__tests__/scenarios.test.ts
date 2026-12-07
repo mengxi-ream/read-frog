@@ -651,6 +651,31 @@ describe("changes made while Beta was off", () => {
     expect(providerName(b)).toBe("Named on B")
   })
 
+  // A push's answer that shows another device changed something leaves the
+  // base without that change until the pull: what the device holds is dated
+  // no later than the last answer that left its base current.
+  it("dates what it holds to the last answer that left its base current", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    const taken = b.state.baseTakenAt
+    expect(taken).not.toBeNull()
+    await a.edit(rename("Named on A"))
+    await a.sync()
+
+    await b.edit((config) => {
+      findProvider(config, "deepseek-default")!.name = "Named on B"
+    })
+    b.duringNextPull = async () => {
+      b.server().failures.push("failed")
+    }
+    expect((await b.sync()).status).toBe("failed")
+    expect(b.state.baseTakenAt).toBe(taken)
+
+    await b.sync()
+    expect(b.state.baseTakenAt).toBeGreaterThan(taken!)
+  })
+
   it("brings back a record taken out while nothing noted it, on every device", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)
@@ -1731,6 +1756,53 @@ describe("deletes from elsewhere", () => {
 
     for (const device of [a, b]) expect(actionIds(device.config)).toEqual([])
     expect(a.server().record("ai_action", "x")!.deletedAt).toBeDefined()
+  })
+
+  // Reset to the defaults with Beta off (or an import, a backup put back):
+  // the provider is back as it was installed, which nothing noted.
+  it("brings back everywhere a default provider back at its defaults over its delete", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    const withoutDeepseek = (config: Device["config"]) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "deepseek-default")
+    }
+    await b.edit(withoutDeepseek)
+    await settle(b, a)
+    expect(findProvider(a.config, "deepseek-default")).toBeUndefined()
+
+    clock.advance(DAY)
+    a.writeUnnoted(() => defaultConfig(), { touch: true })
+    await a.turnBetaOn()
+    await settle(a, b)
+    // A change from elsewhere comes with a pull that lands every record.
+    await b.edit((config) => {
+      findProvider(config, "openai-default")!.name = "Work"
+    })
+    await settle(b, a)
+
+    for (const device of [a, b])
+      expect(findProvider(device.config, "deepseek-default")).toBeDefined()
+    expect(a.server().record("provider", "deepseek-default")!.deletedAt).toBeUndefined()
+  })
+
+  it("deletes again a default provider an older copy put back at its defaults", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await settle(a, b)
+    clock.advance(DAY)
+    await b.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "deepseek-default")
+    })
+    await settle(b, a)
+
+    a.writeUnnoted(() => defaultConfig())
+    await a.turnBetaOn()
+    expect(findProvider(a.config, "deepseek-default")).toBeUndefined()
+    await settle(a, b)
+
+    for (const device of [a, b])
+      expect(findProvider(device.config, "deepseek-default")).toBeUndefined()
   })
 
   it("lands a pulled delete at once, keeping what the device had in the backups first", async () => {

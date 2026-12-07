@@ -2,6 +2,7 @@ import type { ConfigSyncStorage } from "./engine"
 import type { ConfigSyncState } from "./state"
 import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
+import type { StoredConfig } from "@/utils/config/storage"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { addBackup, isSameAsLatestBackup } from "@/utils/backup/storage"
@@ -52,14 +53,10 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
  * is not a change the user made. The change tracker notes none of it as a
  * change made now: with Beta on, what it brings of the parts cloud sync keeps
  * in step is counted at once as changes nothing noted (`reconcile`, from the
- * service's `onConfigChanged`). They are dated to when the copy's browser
- * last changed those parts (`syncedPartsModifiedAt` in Drive's meta), or, for
- * a copy from a build that does not write it, to when the copy was saved: the
- * latest its values can have been made. So a value older than the cloud's
- * gives way to it, and a later one counts as a change. A record it takes out
- * comes back from the cloud's copy once cloud sync is on: while it is not,
- * Drive carries the config as it is. With Beta off, it is counted when Beta
- * goes on, as every change made then.
+ * service's `onConfigChanged`), dated as `setLocalConfigFromDrive` says. A
+ * record it takes out comes back from the cloud's copy once cloud sync is on:
+ * while it is not, Drive carries the config as it is. With Beta off, it is
+ * counted when Beta goes on, as every change made then.
  * Announced only when it changes the stored value, as a write that changes
  * nothing fires no change to take the announcement back.
  */
@@ -70,13 +67,35 @@ export async function writeConfigFromDrive(
   const parsed = configSchema.parse(config)
   const stored = await readStoredConfig()
   if (!writeChangesNothing(parsed, stored?.raw)) expectConfigWrite(parsed, "drive")
-  const { syncedPartsModifiedAt: changedThere, ...rest } = meta
+  await setLocalConfigFromDrive(parsed, meta, stored)
+}
+
+/**
+ * Writes what Google Drive sync brought over `stored`, announcing nothing (a
+ * page writes it so when the background does not answer). What it changes of
+ * the parts cloud sync keeps in step is dated to when the copy's browser last
+ * changed them (`syncedPartsModifiedAt` in Drive's meta), or, for a copy from
+ * a build that does not write it, to when the copy was saved: the latest its
+ * values can have been made, on that browser's clock (`syncedPartsFromDrive`).
+ * So a value older than the cloud's gives way to it, and a later one counts as
+ * a change. What the user chose in the conflict dialog, which comes with no
+ * copy's meta, is dated to when it is saved, on this browser's clock.
+ */
+export async function setLocalConfigFromDrive(
+  config: Config,
+  meta: Partial<ConfigMeta>,
+  stored: StoredConfig | null,
+): Promise<void> {
+  const { syncedPartsModifiedAt: changedThere, syncedPartsFromDrive, ...rest } = meta
   const lastModifiedAt = rest.lastModifiedAt ?? Date.now()
-  const changesSyncedParts = !!stored && changesCloudSyncedParts(stored.config, parsed)
-  await setLocalConfigAndMeta(parsed, {
+  const changesSyncedParts = !!stored && changesCloudSyncedParts(stored.config, config)
+  await setLocalConfigAndMeta(config, {
     ...rest,
     lastModifiedAt,
-    ...(changesSyncedParts && { syncedPartsModifiedAt: changedThere ?? lastModifiedAt }),
+    ...(changesSyncedParts && {
+      syncedPartsModifiedAt: changedThere ?? lastModifiedAt,
+      syncedPartsFromDrive: syncedPartsFromDrive === true,
+    }),
   })
 }
 
@@ -107,6 +126,7 @@ export function createBrowserConfigSyncStorage(): ConfigSyncStorage {
         config: stored.config,
         lastModifiedAt,
         changedAt: stored.syncedPartsModifiedAt ?? lastModifiedAt,
+        changedHere: !stored.syncedPartsFromDrive,
       }
     },
     writeConfig: writeLandedConfig,

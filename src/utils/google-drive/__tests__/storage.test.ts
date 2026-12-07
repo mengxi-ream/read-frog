@@ -31,7 +31,7 @@ describe("getRemoteConfigAndMetaWithUserEmail", () => {
     vi.clearAllMocks()
   })
 
-  it("keeps when the copy's browser last changed the parts cloud sync keeps in step", async () => {
+  it("keeps when the copy's browser last changed the parts cloud sync keeps in step, on its clock", async () => {
     remoteFile(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION, { syncedPartsModifiedAt: 3 })
 
     const { configValueAndMeta } = await getRemoteConfigAndMetaWithUserEmail()
@@ -40,15 +40,17 @@ describe("getRemoteConfigAndMetaWithUserEmail", () => {
       schemaVersion: CONFIG_SCHEMA_VERSION,
       lastModifiedAt: 5,
       syncedPartsModifiedAt: 3,
+      syncedPartsFromDrive: true,
     })
   })
 
-  it("has no such time for a copy from a build that does not write it", async () => {
+  it("has no such time for a copy from a build that does not write it, its time on its clock", async () => {
     remoteFile(structuredClone(DEFAULT_CONFIG), CONFIG_SCHEMA_VERSION)
 
     const { configValueAndMeta } = await getRemoteConfigAndMetaWithUserEmail()
 
     expect(configValueAndMeta?.meta).not.toHaveProperty("syncedPartsModifiedAt")
+    expect(configValueAndMeta?.meta.syncedPartsFromDrive).toBe(true)
   })
 
   it("repairs the part of the Drive config that fails, keeping the file as it was in the backups", async () => {
