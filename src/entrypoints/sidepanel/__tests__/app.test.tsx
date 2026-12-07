@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Provider } from "jotai"
 import { useEffect } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SidePanelApp } from "../app"
 
 const { translateToolMounts } = vi.hoisted(() => ({ translateToolMounts: { count: 0 } }))
@@ -55,6 +57,29 @@ describe("SidePanelApp", () => {
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.translate" }))
     expect(screen.getByTestId("translate-tool")).toBe(translateTool)
     expect(translateTool).toHaveAttribute("data-shown", "true")
+    expect(translateToolMounts.count).toBe(1)
+  })
+
+  it("keeps Translate mounted while simple mode turns the Translation Hub off and on", async () => {
+    const setTranslationHub = (enabled: boolean) =>
+      storage.setItem("local:config", {
+        ...DEFAULT_CONFIG,
+        translationHub: { ...DEFAULT_CONFIG.translationHub, enabled },
+      })
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+    const translateTool = screen.getByTestId("translate-tool")
+
+    await setTranslationHub(false)
+    await waitFor(() => expect(translateTool).toHaveAttribute("data-shown", "false"))
+    expect(screen.queryByRole("button", { name: "sidePanel.tools.translate" })).toBeNull()
+
+    await setTranslationHub(true)
+    await waitFor(() => expect(translateTool).toHaveAttribute("data-shown", "true"))
+    expect(screen.getByTestId("translate-tool")).toBe(translateTool)
     expect(translateToolMounts.count).toBe(1)
   })
 })

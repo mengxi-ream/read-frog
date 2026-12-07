@@ -186,6 +186,22 @@ describe("bindSidePanelSelectionForwarding", () => {
     expect(sendMessageMock).toHaveBeenCalledOnce()
   })
 
+  it("doesn't send the selection again on a click that leaves it as it was", async () => {
+    await followThePage()
+
+    selectWithMouse("Same text")
+    await settle()
+    // A click on a button or an image keeps the selection, as one on a scrollbar does.
+    document.body.insertAdjacentHTML("beforeend", '<button id="like">Like</button><img id="pic">')
+    for (const id of ["like", "pic"]) {
+      press(document.getElementById(id)!)
+      release()
+      await settle()
+    }
+
+    expect(sendMessageMock).toHaveBeenCalledOnce()
+  })
+
   it("sends the same text again when it is selected anew", async () => {
     await followThePage()
 
@@ -295,6 +311,35 @@ describe("bindSidePanelSelectionForwarding", () => {
     await settle()
 
     expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  it("leaves out text selected in an editor, such as a mail draft", async () => {
+    await followThePage()
+    document.body.innerHTML = '<div id="draft" contenteditable="true">A draft reply</div>'
+    const draft = document.getElementById("draft")!
+    // jsdom does not work out isContentEditable; a browser does.
+    Object.defineProperty(draft, "isContentEditable", { value: true })
+    document.getSelection()?.selectAllChildren(draft)
+
+    release("keyup")
+    await settle()
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  it("sends text from a read-only view of an editor, which is prose to read", async () => {
+    await followThePage()
+    document.body.innerHTML = '<div id="guide" contenteditable="false">A guide to read</div>'
+    const guide = document.getElementById("guide")!
+    Object.defineProperty(guide, "isContentEditable", { value: false })
+    document.getSelection()?.selectAllChildren(guide)
+
+    release("keyup")
+    await settle()
+
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: "A guide to read",
+    })
   })
 
   it("leaves out a selection too long to translate without a click, such as a select-all", async () => {

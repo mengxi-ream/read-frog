@@ -34,11 +34,12 @@ export function SidePanelApp() {
         )}
       >
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* Translate stays mounted under another tool: mounted afresh, its cards would
-              send the last text to every service again. */}
-          {hasTranslate && (
-            <TranslateTool windowId={windowId} shown={activeTool.id === "translate"} />
-          )}
+          {/* Translate stays mounted under another tool, and while simple mode turns it off:
+              mounted afresh, its cards would send the last text to every service again. */}
+          <TranslateTool
+            windowId={windowId}
+            shown={hasTranslate && activeTool.id === "translate"}
+          />
           {activeTool.id === "chat" && (
             <ComingSoonTool
               title={i18n.t("sidePanel.tools.chat")}

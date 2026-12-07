@@ -6,6 +6,12 @@ import { isInReadFrogUi, readSelectionSnapshot } from "../selection/utils"
 
 const followSelectionSchema = z.boolean()
 
+/** Whether a node is in an editor, such as a mail draft or a chat box: the user's own writing. */
+function isInEditor(node: Node) {
+  const element = node instanceof Element ? node : node.parentElement
+  return element instanceof HTMLElement && element.isContentEditable
+}
+
 /**
  * How long a selection has to stay as it is after a release before it is sent. Each send
  * starts a request at every service the panel shows, and the clicks of a triple-click or a
@@ -26,15 +32,16 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
  * translates it; with no panel open, nothing answers and the send is dropped. While the
  * switch is off, nothing listens.
  *
- * Not sent: a selection in a text field, which is the user's own writing; one in Read Frog's
- * own UI, such as a translation in the selection popover; and one over
+ * Not sent: a selection in a text field or an editor, which is the user's own writing; one in
+ * Read Frog's own UI, such as a translation in the selection popover; and one over
  * SIDE_PANEL_SELECTION_MAX_LENGTH.
  */
 export async function bindSidePanelSelectionForwarding(doc: Document = document) {
   if (!hasSidePanel()) return () => {}
 
-  // So a release that leaves the selection as it was (a click on the selection toolbar,
-  // Cmd+C) doesn't send it again. A new selection clears it, even one with the same text.
+  // So a release that leaves the selection as it was (a click on a button or a scrollbar,
+  // Cmd+C) doesn't send it again. Any change to the selection clears it, so the same text
+  // selected anew is sent again.
   let lastSentText = ""
   let pressedInReadFrogUi = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -54,14 +61,13 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
       return
     }
 
-    const { text } = snapshot
+    const { text, ranges } = snapshot
+    const isLeftOut = (node: Node) => isInEditor(node) || isInReadFrogUi(node)
     if (
       text === lastSentText ||
       snapshot.textControl ||
       text.length > SIDE_PANEL_SELECTION_MAX_LENGTH ||
-      snapshot.ranges.some(
-        (range) => isInReadFrogUi(range.startContainer) || isInReadFrogUi(range.endContainer),
-      )
+      ranges.some((range) => isLeftOut(range.startContainer) || isLeftOut(range.endContainer))
     ) {
       return
     }
@@ -80,7 +86,6 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
     cancelSend()
     const [target] = event.composedPath()
     pressedInReadFrogUi = target instanceof Node && isInReadFrogUi(target)
-    if (!pressedInReadFrogUi) lastSentText = ""
   }
 
   const handleMouseUp = (event: MouseEvent) => {
@@ -94,7 +99,12 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
     sendOnceSettled()
   }
 
+  const handleSelectionChange = () => {
+    lastSentText = ""
+  }
+
   const listen = (on: boolean) => {
+    doc.removeEventListener("selectionchange", handleSelectionChange)
     doc.removeEventListener("mousedown", handleMouseDown)
     doc.removeEventListener("mouseup", handleMouseUp)
     doc.removeEventListener("keydown", cancelSend)
@@ -103,6 +113,7 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
     lastSentText = ""
     pressedInReadFrogUi = false
     if (!on) return
+    doc.addEventListener("selectionchange", handleSelectionChange)
     doc.addEventListener("mousedown", handleMouseDown)
     doc.addEventListener("mouseup", handleMouseUp)
     // A held Shift+Arrow repeats key presses with no release until the end.

@@ -21,7 +21,7 @@ const AVATAR_BUTTON_CLASS_NAME =
 
 /**
  * The account at the bottom of the side panel's rail: just the avatar. A guest's logs in; a
- * signed-in one opens the account menu toward the page, on `menuSide`.
+ * signed-in one opens the account menu on `menuSide`, into the panel, away from the rail.
  */
 export function UserAccountMenuSidePanel({ menuSide }: { menuSide: "left" | "right" }) {
   const account = useUserAccountMenu()

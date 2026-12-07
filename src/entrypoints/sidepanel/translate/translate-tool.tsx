@@ -27,9 +27,9 @@ import { LanguageRow } from "./language-row"
  * page, which share its settings, laid out in one column. The column stops at 640 px, so a
  * panel dragged wide keeps readable lines.
  *
- * While another tool shows, it stays mounted but hidden (`shown` false) and doesn't follow the
- * page. Its cards keep their results, where new cards would send the last text to every
- * service again.
+ * While another tool shows, or simple mode turns the Translation Hub off, it stays mounted but
+ * hidden (`shown` false) and doesn't follow the page. Its cards keep their results, where new
+ * cards would send the last text to every service again.
  */
 export function TranslateTool({ windowId, shown }: { windowId: number | null; shown: boolean }) {
   const [followSelection, setFollowSelection] = useAtom(followSelectionAtom)
