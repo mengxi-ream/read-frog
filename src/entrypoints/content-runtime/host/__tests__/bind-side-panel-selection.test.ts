@@ -52,8 +52,8 @@ async function settle() {
 
 const cleanups: Array<() => void> = []
 
-async function bind() {
-  const cleanup = await bindSidePanelSelectionForwarding()
+async function bind(doc?: Document) {
+  const cleanup = await bindSidePanelSelectionForwarding(doc)
   cleanups.push(cleanup)
   return cleanup
 }
@@ -327,6 +327,29 @@ describe("bindSidePanelSelectionForwarding", () => {
     expect(sendMessageMock).not.toHaveBeenCalled()
   })
 
+  it("sends a paragraph whose triple-click runs on into an editor right after it", async () => {
+    await followThePage()
+    document.body.innerHTML =
+      '<p id="text">The last message in a chat</p><div id="composer" contenteditable="true"><div>A draft</div></div>'
+    const composer = document.getElementById("composer")!
+    const draftLine = composer.firstElementChild!
+    for (const element of [composer, draftLine]) {
+      Object.defineProperty(element, "isContentEditable", { value: true })
+    }
+    // Chrome ends a triple-click's range where the next paragraph starts: here, in the editor.
+    const tripleClicked = document.createRange()
+    tripleClicked.setStart(document.getElementById("text")!.firstChild!, 0)
+    tripleClicked.setEnd(draftLine, 0)
+    document.getSelection()?.addRange(tripleClicked)
+
+    release()
+    await settle()
+
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: "The last message in a chat",
+    })
+  })
+
   it("sends text from a read-only view of an editor, which is prose to read", async () => {
     await followThePage()
     document.body.innerHTML = '<div id="guide" contenteditable="false">A guide to read</div>'
@@ -339,6 +362,73 @@ describe("bindSidePanelSelectionForwarding", () => {
 
     expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
       text: "A guide to read",
+    })
+  })
+
+  it("leaves out a password's dots, a number or a date selected in a form field", async () => {
+    await followThePage()
+
+    for (const [type, value, browserText] of [
+      ["password", "hunter2secret", "•".repeat(13)],
+      ["number", "42", "42"],
+      ["date", "2026-12-06", "2026-12-06"],
+      ["week", "2026-W49", "Week 49, 2026"],
+    ]) {
+      document.body.innerHTML = `<label>Field <input type="${type}" value="${value}"></label>`
+      document.querySelector("input")!.focus()
+      // Chrome reports the selection in a field as a range around it, with the field's text.
+      const aroundField = document.createRange()
+      aroundField.setStart(document.querySelector("label")!, 1)
+      aroundField.setEnd(document.querySelector("label")!, 2)
+      vi.spyOn(document, "getSelection").mockReturnValue({
+        rangeCount: 1,
+        getRangeAt: () => aroundField,
+        toString: () => browserText,
+      } as unknown as Selection)
+
+      release("keyup")
+      await settle()
+    }
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  it("leaves out a field's text in a closed shadow root, where the field's focus is out of sight", async () => {
+    await followThePage()
+    const host = document.createElement("div")
+    document.body.append(host)
+    const shadowRoot = host.attachShadow({ mode: "closed" })
+    shadowRoot.innerHTML = '<label>Password <input type="password" value="hunter2secret"></label>'
+    shadowRoot.querySelector("input")!.focus()
+    expect(document.activeElement).toBe(host)
+    const aroundField = document.createRange()
+    aroundField.setStart(shadowRoot.querySelector("label")!, 1)
+    aroundField.setEnd(shadowRoot.querySelector("label")!, 2)
+    vi.spyOn(document, "getSelection").mockReturnValue({
+      rangeCount: 1,
+      getRangeAt: () => aroundField,
+      toString: () => "•".repeat(13),
+    } as unknown as Selection)
+
+    release("keyup")
+    await settle()
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  it("in an iframe, sends the selection already made when it starts, which can be what started it", async () => {
+    await storage.setItem(FOLLOW_KEY, true)
+    const frame = document.createElement("iframe")
+    document.body.append(frame)
+    const frameDocument = frame.contentDocument!
+    frameDocument.body.innerHTML = '<p id="text">A message in a mail preview</p>'
+    frameDocument.getSelection()?.selectAllChildren(frameDocument.getElementById("text")!)
+
+    await bind(frameDocument)
+    await settle()
+
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: "A message in a mail preview",
     })
   })
 
