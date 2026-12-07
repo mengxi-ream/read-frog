@@ -56,6 +56,7 @@ export const subtitlesPlatformSchema = z.enum([
   "udemy",
   "edx",
   "primevideo",
+  "coursera",
 ])
 
 /**

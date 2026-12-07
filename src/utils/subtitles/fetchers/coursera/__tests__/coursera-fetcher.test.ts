@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { CourseraSubtitlesFetcher } from ".."
+
+vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
+
+function track(language: string, text: string, mode: TextTrackMode = "hidden") {
+  return {
+    kind: "captions",
+    label: language,
+    language,
+    mode,
+    cues: [{ startTime: 0, endTime: 1, text }],
+  }
+}
+
+function mountPlayer(...tracks: ReturnType<typeof track>[]) {
+  const textTracks = Object.assign(tracks, {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
+  document.body.innerHTML = `<div data-testid="playerContainer"><video></video></div>`
+  Object.defineProperty(document.querySelector("video"), "textTracks", { value: textTracks })
+}
+
+function answerCourseLanguage(language: string | null) {
+  const fetchMock = vi.fn<(input: URL) => Promise<Response>>(async () =>
+    language
+      ? Response.json({ elements: [{ primaryLanguageCodes: [language] }] })
+      : new Response(null, { status: 404 }),
+  )
+  vi.stubGlobal("fetch", fetchMock)
+  return fetchMock
+}
+
+function openLecture(courseSlug: string) {
+  window.history.pushState({}, "", `/learn/${courseSlug}/lecture/MUaTD/some-lecture`)
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ""
+})
+
+describe("CourseraSubtitlesFetcher", () => {
+  it("reads the course's own language, not the translation the player shows", async () => {
+    openLecture("spanish-course")
+    const fetchMock = answerCourseLanguage("es")
+    mountPlayer(track("en", "hello", "showing"), track("es", "hola"))
+
+    const fetcher = new CourseraSubtitlesFetcher()
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hola", start: 0, end: 1000 }])
+    expect(fetcher.getSourceLanguage()).toBe("es")
+
+    await new CourseraSubtitlesFetcher().fetch()
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0]?.[0].searchParams.get("slug")).toBe("spanish-course")
+  })
+
+  it("matches a regional track to the course's language", async () => {
+    openLecture("portuguese-course")
+    answerCourseLanguage("pt")
+    mountPlayer(track("en", "hello"), track("pt-BR", "olá"))
+
+    await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
+      { text: "olá", start: 0, end: 1000 },
+    ])
+  })
+
+  it("falls back to English when the course's language cannot be read", async () => {
+    openLecture("unknown-course")
+    answerCourseLanguage(null)
+    mountPlayer(track("de", "hallo"), track("en", "hello"))
+
+    await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
+      { text: "hello", start: 0, end: 1000 },
+    ])
+  })
+})
