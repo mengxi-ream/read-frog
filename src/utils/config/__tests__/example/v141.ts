@@ -5,8 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v140 would
  * silently change what v141 asserts.
  *
- * No delta from v140: v141 only stops the schema from checking references
- * between parts and the uniqueness of names, so every config is as it was.
+ * Delta from v140: `videoSubtitles.platforms.coursera`, "off" where every other
+ * platform is off, as the migration does.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -458,6 +458,7 @@ export const testSeries: TestSeriesObject = {
           udemy: "off",
           edx: "off",
           primevideo: "off",
+          coursera: "off",
         },
         providerId: "openai-default",
         style: {
@@ -933,6 +934,7 @@ export const testSeries: TestSeriesObject = {
           udemy: "off",
           edx: "off",
           primevideo: "off",
+          coursera: "off",
         },
         providerId: "google-default",
         style: {
@@ -1502,6 +1504,7 @@ export const testSeries: TestSeriesObject = {
           udemy: "off",
           edx: "off",
           primevideo: "off",
+          coursera: "off",
         },
         providerId: "google-default",
         style: {
@@ -1985,6 +1988,7 @@ export const testSeries: TestSeriesObject = {
           udemy: "off",
           edx: "off",
           primevideo: "off",
+          coursera: "off",
         },
         providerId: "google-default",
         style: {
@@ -2515,6 +2519,7 @@ export const testSeries: TestSeriesObject = {
           udemy: "off",
           edx: "off",
           primevideo: "off",
+          coursera: "off",
         },
         providerId: "google-default",
         style: {

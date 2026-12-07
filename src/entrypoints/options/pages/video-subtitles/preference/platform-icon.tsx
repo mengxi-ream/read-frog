@@ -6,6 +6,7 @@ import { cn } from "@/utils/styles/utils"
 // CC0 marks from `logos` and Simple Icons (Bilibili, edX), inlined so some can change:
 // Netflix keeps only its "N", and X, edX and Udemy follow the text color. Prime Video's wordmark is
 // unreadable at icon size, so it is the app icon primevideo.com serves, the same file the website shows.
+// Coursera's is the "C" mark coursera.org draws in its own header.
 function YoutubeIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 256 180" aria-hidden className={className}>
@@ -85,6 +86,17 @@ function PrimeVideoIcon({ className }: { className?: string }) {
   return <img src={primeVideoIcon} alt="" className={cn("rounded-[22%]", className)} />
 }
 
+function CourseraIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 23 24" aria-hidden className={className}>
+      <path
+        fill="#0056d2"
+        d="M12.4088 24C5.51439 24 0 18.5597 0 12.0014C0 5.34348 5.51439 0 12.4088 0C16.8405 0 20.6832 2.18609 22.899 5.49014L17.7296 8.45382C16.5488 6.8018 14.6274 5.73366 12.4116 5.73366C8.86622 5.73366 5.96037 8.64753 5.96037 12.0014C5.96037 15.3525 8.86622 18.2691 12.4116 18.2691C14.7256 18.2691 16.7451 17.1041 17.8783 15.3054L23 18.3189C20.8318 21.7171 16.891 24 12.4088 24Z"
+      />
+    </svg>
+  )
+}
+
 const PLATFORM_ICONS = {
   youtube: YoutubeIcon,
   xcom: XIcon,
@@ -93,6 +105,7 @@ const PLATFORM_ICONS = {
   udemy: UdemyIcon,
   edx: EdxIcon,
   primevideo: PrimeVideoIcon,
+  coursera: CourseraIcon,
 } satisfies Record<SubtitlesPlatform, (props: { className?: string }) => ReactNode>
 
 /** The full-color logo of a site video subtitles translate on. */

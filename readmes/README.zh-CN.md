@@ -351,7 +351,7 @@ Made with [contrib.rocks](https://contrib.rocks).
 [extension-release-shield]: https://img.shields.io/github/package-json/v/mengxi-ream/read-frog?filename=package.json&style=flat-square&label=最新版本&color=brightgreen&labelColor=black
 [github-release-link]: https://github.com/mengxi-ream/read-frog/releases
 [github-star-link]: https://github.com/mengxi-ream/read-frog/stargazers
-[image-banner]: ../assets/banner-zh.png
+[image-banner]: ../assets/banner-zh.webp
 [sponsor-image]: https://cdn.jsdelivr.net/gh/mengxi-ream/static/sponsorkit/sponsors.svg
 [image-star]: ../assets/star.png
 [issues-link]: https://github.com/mengxi-ream/read-frog/issues

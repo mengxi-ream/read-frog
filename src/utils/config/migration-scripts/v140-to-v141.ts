@@ -1,21 +1,31 @@
 /**
- * Migration script from v140 to v141.
+ * Migration script from v140 to v141
+ * - Adds Coursera to `videoSubtitles.platforms`. A reader who turned
+ *   subtitles off on every site keeps them off there too; everyone else gets
+ *   "manual", as a new install does.
  *
- * Changes no data. v141 checks a config part by part: a part that fails
- * validation is repaired on its own instead of the whole config being reset,
- * and references between parts (a feature's provider, an action's provider,
- * the Note suggestion action) are checked where they are used, not by the
- * schema. Names of providers and custom actions no longer have to be unique;
- * both are known by their ids.
+ * Idempotent: a config whose platforms already name Coursera is returned
+ * by identity.
  *
- * The CONFIG_SCHEMA_VERSION bump is what protects older builds: a v141 config
- * may hold a reference to a provider that is gone, or two providers with the
- * same name, which the v140 schema rejects as a whole. An older build refuses
- * a v141 config (import, Google Drive, backups) instead of taking it in.
- *
- * IMPORTANT: This is a frozen snapshot. It imports nothing from the evolving
- * application code.
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
 export function migrate(oldConfig: any): any {
-  return oldConfig
+  const platforms = oldConfig?.videoSubtitles?.platforms
+  if (!isPlainObject(platforms) || "coursera" in platforms) {
+    return oldConfig
+  }
+
+  const modes = Object.values(platforms)
+  const coursera = modes.length > 0 && modes.every((mode) => mode === "off") ? "off" : "manual"
+
+  return {
+    ...oldConfig,
+    videoSubtitles: { ...oldConfig.videoSubtitles, platforms: { ...platforms, coursera } },
+  }
 }
