@@ -1,10 +1,10 @@
 import { i18n } from "@/utils/i18n"
 import { PageLayout } from "../../components/page-layout"
 import { AppearanceAndLanguageSection } from "./appearance-and-language"
+import { BetaExperienceSection } from "./beta-experience"
 import { ConfigManagementSection } from "./config"
 import { ExtensionActivationSection } from "./extension-activation"
 import { TranslationLanguageSection } from "./translation-language"
-import { UserExperienceSection } from "./user-experience"
 
 export function PreferencePage() {
   return (
@@ -17,7 +17,7 @@ export function PreferencePage() {
       <TranslationLanguageSection />
       <ExtensionActivationSection />
       <ConfigManagementSection />
-      <UserExperienceSection />
+      <BetaExperienceSection />
     </PageLayout>
   )
 }

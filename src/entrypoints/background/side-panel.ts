@@ -7,6 +7,11 @@ const log = createLogger("background/side-panel")
 interface ChromiumSidePanelApi {
   close?: (options: { windowId: number }) => Promise<void> | void
   open: (options: { windowId: number }) => Promise<void> | void
+  setOptions?: (options: {
+    enabled?: boolean
+    path?: string
+    tabId?: number
+  }) => Promise<void> | void
   onClosed?: SidePanelEvent<SidePanelStateInfo>
   onOpened?: SidePanelEvent<SidePanelStateInfo>
 }
@@ -238,6 +243,25 @@ export function createToggleSidePanelHandler({
       log.error("Failed to open side panel", { error })
       return Promise.resolve({ ok: false, reason: "toggle-failed" } as const)
     }
+  }
+}
+
+export async function syncSidePanelEnabled({
+  extensionBrowser,
+  enabled,
+}: {
+  extensionBrowser: typeof browser
+  enabled: boolean
+}): Promise<void> {
+  const sidePanel = getSidePanelApi(extensionBrowser)
+  if (sidePanel?.kind !== "chromium-side-panel" || typeof sidePanel.api.setOptions !== "function") {
+    return
+  }
+
+  try {
+    await sidePanel.api.setOptions({ enabled })
+  } catch (error) {
+    log.warn("Failed to sync side panel enabled state", { enabled, error })
   }
 }
 

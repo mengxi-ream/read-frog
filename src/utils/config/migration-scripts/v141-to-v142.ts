@@ -1,21 +1,42 @@
 /**
- * Migration script from v141 to v142.
+ * Migration script from v141 to v142
+ * - Replaces the single `betaExperience.enabled` master switch with per-feature
+ *   beta toggles, starting with `betaExperience.sidePanel`.
+ * - Users who previously turned on `betaExperience.enabled` get `sidePanel: true`;
+ *   everyone else starts with `sidePanel: false`.
  *
- * Changes no data. v142 checks a config part by part: a part that fails
- * validation is repaired on its own instead of the whole config being reset,
- * and references between parts (a feature's provider, an action's provider,
- * the Note suggestion action) are checked where they are used, not by the
- * schema. Names of providers and custom actions no longer have to be unique;
- * both are known by their ids.
+ * Idempotent: a config whose `betaExperience` already has the v142 shape
+ * (boolean `sidePanel` and no legacy `enabled`) is returned by identity.
  *
- * The CONFIG_SCHEMA_VERSION bump is what protects older builds: a v142 config
- * may hold a reference to a provider that is gone, or two providers with the
- * same name, which the v141 schema rejects as a whole. An older build refuses
- * a v142 config (import, Google Drive, backups) instead of taking it in.
- *
- * IMPORTANT: This is a frozen snapshot. It imports nothing from the evolving
- * application code.
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
 export function migrate(oldConfig: any): any {
-  return oldConfig
+  if (!isPlainObject(oldConfig)) {
+    return oldConfig
+  }
+
+  const oldBeta = isPlainObject(oldConfig.betaExperience) ? oldConfig.betaExperience : undefined
+  const hasSidePanel = typeof oldBeta?.sidePanel === "boolean"
+  const hasLegacyEnabled = oldBeta ? "enabled" in oldBeta : false
+
+  if (oldBeta && hasSidePanel && !hasLegacyEnabled) {
+    return oldConfig
+  }
+
+  const sidePanel = hasSidePanel ? oldBeta.sidePanel : oldBeta?.enabled === true
+  const { enabled: _legacyEnabled, ...restBeta } = oldBeta ?? {}
+
+  return {
+    ...oldConfig,
+    betaExperience: {
+      ...restBeta,
+      sidePanel,
+    },
+  }
 }

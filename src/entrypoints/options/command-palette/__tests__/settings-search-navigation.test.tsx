@@ -2,6 +2,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { configAtom } from "@/utils/atoms/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SettingsSearch } from "../settings-search"
 
 const mockedRouter = vi.hoisted(() => ({
@@ -24,6 +26,17 @@ const mockedSectionScroll = vi.hoisted(() => ({
 }))
 
 const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false }))
+
+// No beta feature left, as once every one has graduated.
+const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
+vi.mock("@/utils/beta-features", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/beta-features")>()
+  return {
+    ...actual,
+    getAvailableBetaFeatures: () =>
+      mockedBetaFeatures.none ? [] : actual.getAvailableBetaFeatures(),
+  }
+})
 
 vi.mock("../../pages/advanced/simple-mode/links", () => ({
   buildTurnOnLink: (_config: unknown, tag: unknown) =>
@@ -75,6 +88,20 @@ vi.mock("../search-items", () => ({
       titleKey: "click-action-title",
       pageKey: "floating-button-page",
     },
+    {
+      sectionId: "beta-experience",
+      route: "/preference",
+      gate: "betaFeatures",
+      titleKey: "beta-experience-title",
+      pageKey: "preference-page",
+    },
+    {
+      sectionId: "beta-feature-sidePanel",
+      route: "/preference",
+      betaFeatureId: "sidePanel",
+      titleKey: "beta-side-panel-title",
+      pageKey: "preference-page",
+    },
   ],
 }))
 
@@ -102,8 +129,15 @@ vi.mock("@/components/ui/base-ui/command", () => ({
   ),
 }))
 
-function renderSettingsSearch() {
+function renderSettingsSearch(sidePanelBetaEnabled = false) {
   const store = createStore()
+  store.set(configAtom, {
+    ...DEFAULT_CONFIG,
+    betaExperience: {
+      ...DEFAULT_CONFIG.betaExperience,
+      sidePanel: sidePanelBetaEnabled,
+    },
+  })
   return render(
     <Provider store={store}>
       <SettingsSearch />
@@ -131,23 +165,47 @@ describe("settings search navigation", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs()
+    mockedBetaFeatures.none = false
   })
 
   it.each(["chrome", "edge", "firefox"])(
-    "finds the floating button's click action in %s",
+    "hides the floating button's click action in %s while the side panel beta feature is off",
     (target) => {
       vi.stubEnv("BROWSER", target)
-      renderSettingsSearch()
+      renderSettingsSearch(false)
+
+      expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
+      expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-side-panel-title" })).toBeInTheDocument()
+    },
+  )
+
+  it.each(["chrome", "edge", "firefox"])(
+    "finds the floating button's click action in %s when the side panel beta feature is on",
+    (target) => {
+      vi.stubEnv("BROWSER", target)
+      renderSettingsSearch(true)
 
       expect(screen.getByRole("button", { name: "click-action-title" })).toBeInTheDocument()
     },
   )
 
-  it("leaves the floating button's click action out in Safari, which has no side panel to open", () => {
+  it("leaves side panel click action and unavailable beta features out in Safari", () => {
     vi.stubEnv("BROWSER", "safari")
-    renderSettingsSearch()
+    renderSettingsSearch(true)
 
     expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
+    // Safari has cloud sync, a beta feature too: the section stays.
+    expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "beta-side-panel-title" })).toBeNull()
+    expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
+  })
+
+  it("leaves the beta section out when no beta feature is available", () => {
+    mockedBetaFeatures.none = true
+    renderSettingsSearch(true)
+
+    expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
   })
 

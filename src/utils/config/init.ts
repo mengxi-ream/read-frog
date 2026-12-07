@@ -2,6 +2,7 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { storage } from "#imports"
 import { isAPIProviderConfig } from "@/types/config/provider"
+import { BETA_FEATURE_IDS } from "@/utils/beta-features"
 import { expectConfigWrite, writeChangesNothing } from "@/utils/config-sync/own-writes"
 import { initI18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -191,17 +192,20 @@ function applyAPIKeysFromEnv(config: Config): { config: Config; changed: boolean
 }
 
 function applyDevBetaExperience(config: Config): { config: Config; changed: boolean } {
-  if (config.betaExperience.enabled) {
+  const missingIds = BETA_FEATURE_IDS.filter((id) => !config.betaExperience[id])
+  if (missingIds.length === 0) {
     return { config, changed: false }
+  }
+
+  const nextBetaExperience = { ...config.betaExperience }
+  for (const id of missingIds) {
+    nextBetaExperience[id] = true
   }
 
   return {
     config: {
       ...config,
-      betaExperience: {
-        ...config.betaExperience,
-        enabled: true,
-      },
+      betaExperience: nextBetaExperience,
     },
     changed: true,
   }

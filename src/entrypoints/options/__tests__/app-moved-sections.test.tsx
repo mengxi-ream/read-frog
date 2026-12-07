@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import { render, screen } from "@testing-library/react"
+import { MemoryRouter, useLocation } from "react-router"
+import { describe, expect, it, vi } from "vitest"
+import App from "../app"
+
+function LocationProbe({ page }: { page: string }) {
+  const location = useLocation()
+  return <div data-testid="page">{`${page} ${location.pathname}${location.search}`}</div>
+}
+
+vi.mock("../pages/preference", () => ({
+  PreferencePage: () => <LocationProbe page="preference" />,
+}))
+vi.mock("../pages/advanced/other-settings", () => ({
+  OtherSettingsPage: () => <LocationProbe page="other-settings" />,
+}))
+
+function renderAt(entry: string) {
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+describe("options sections that moved off Preferences", () => {
+  for (const entry of ["/preference?section=analytics", "/?section=analytics"]) {
+    it(`sends an old analytics link (${entry}) to Other settings`, async () => {
+      renderAt(entry)
+
+      expect((await screen.findByTestId("page")).textContent).toBe(
+        "other-settings /advanced/other-settings?section=analytics",
+      )
+    })
+  }
+
+  for (const sectionId of ["beta-experience", "toString", "constructor", "__proto__"]) {
+    it(`keeps Preferences for section=${sectionId}`, async () => {
+      renderAt(`/preference?section=${sectionId}`)
+
+      expect((await screen.findByTestId("page")).textContent).toBe(
+        `preference /preference?section=${sectionId}`,
+      )
+    })
+  }
+})

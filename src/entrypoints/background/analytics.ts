@@ -89,7 +89,7 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "difficult_words",
   ],
   input_translation: ["input_translation"],
-  translation_hub: ["translation_hub"],
+  translation_hub: ["translation_hub", "side_panel"],
   video_subtitles: ["video_subtitles", "video_subtitles_auto", "shortcut"],
   text_to_speech: [
     "selection_toolbar",
@@ -97,6 +97,7 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "shortcut",
     "tts_settings",
     "translation_hub",
+    "side_panel",
     "video_subtitles",
   ],
   note_suggestion: ["selection_toolbar"],

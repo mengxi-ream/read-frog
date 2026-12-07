@@ -7,6 +7,7 @@ import { configSchema } from "@/types/config/config"
 import { isAPIProviderConfig } from "@/types/config/provider"
 import { writeConfigAtom } from "@/utils/atoms/config"
 import { getAllBackupsWithMetadata } from "@/utils/backup/storage"
+import { buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { createBrowserConfigSyncStorage } from "@/utils/config-sync/browser-storage"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
@@ -44,7 +45,7 @@ const GATEWAY_ID = "my-gateway"
  */
 function userConfig(): RawConfig {
   const config: RawConfig = structuredClone(DEFAULT_CONFIG)
-  config.betaExperience.enabled = true
+  config.betaExperience = buildAllBetaFeaturesConfig(true)
   config.providersConfig = config.providersConfig.map((provider: RawConfig) =>
     provider.id === OPENAI_ID ? { ...provider, apiKey: "sk-user-openai" } : provider,
   )

@@ -32,6 +32,10 @@ vi.mock("@/utils/atoms/config", async () => {
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
   const mockConfigAtom = atom<Config>({
     ...DEFAULT_CONFIG,
+    betaExperience: {
+      ...DEFAULT_CONFIG.betaExperience,
+      sidePanel: true,
+    },
     floatingButton: {
       enabled: true,
       visible: true,
@@ -139,8 +143,21 @@ function setViewport(width: number, height: number) {
   })
 }
 
-function renderFloatingButton(floatingButtonOverrides: Partial<FloatingButtonConfig> = {}) {
+function renderFloatingButton(
+  floatingButtonOverrides: Partial<FloatingButtonConfig> = {},
+  options: { sidePanelBetaEnabled?: boolean } = {},
+) {
   const store = createStore()
+  if (options.sidePanelBetaEnabled !== undefined) {
+    const currentConfig = store.get(configAtom)
+    store.set(configAtom, {
+      ...currentConfig,
+      betaExperience: {
+        ...currentConfig.betaExperience,
+        sidePanel: options.sidePanelBetaEnabled,
+      },
+    })
+  }
   void store.set(configFieldsAtomMap.floatingButton, floatingButtonOverrides)
 
   return {
@@ -430,6 +447,35 @@ describe("floatingButton controls", () => {
     })
     vi.useFakeTimers()
     renderFloatingButton({ clickAction: "panel" })
+
+    const mainButton = getMainButton()
+
+    fireEvent.pointerDown(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+    vi.advanceTimersByTime(349)
+    fireEvent.pointerUp(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+
+    expect(sendMessage).toHaveBeenCalledWith(
+      "tryToSetEnablePageTranslationOnContentScript",
+      expect.objectContaining({ enabled: true }),
+    )
+    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
+  })
+
+  it("translates on a panel click while the side panel beta feature is off", () => {
+    vi.useFakeTimers()
+    renderFloatingButton({ clickAction: "panel" }, { sidePanelBetaEnabled: false })
 
     const mainButton = getMainButton()
 

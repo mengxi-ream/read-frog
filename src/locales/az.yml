@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox brauzerində Read Frog genişlənməsini yan paneldən açın.
   firefoxUserActionHelpText: Firefox yan panelini açmağı öyrənin
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Alətlər"
+    chat: "Söhbət"
+    translate: "Tərcümə"
+    review: "Təkrar"
+  close: "Bağla"
+  settings: "Parametrlər"
+  openFullPage: "Tam səhifədə aç"
+  followSelection: "Səhifədə seçdiyim mətni tərcümə et"
+  comingSoon: "Tezliklə"
+  chatDescription: "Oxuduğunuz səhifə haqqında süni intellektdən soruşun və sözləri oxuduqca yadda saxlayın."
+  reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
+  tooNarrow:
+    title: "Panel çox dardır"
+    description: "Genişləndirmək üçün kənarını dartın."
 popup:
   theme: Mövzu
   autoLang: Avtomatik
@@ -610,15 +625,16 @@ options:
           confirm: Təsdiqlə
           cancel: Ləğv et
           description: Bu əməliyyat bütün fərdi parametrlərinizi silib ilkin dəyərlərə qaytaracaq. Lüğətləriniz saxlanılır — silmək üçün lüğət səhifəsindən istifadə edin. Zəhmət olmasa təsdiqləyin.
-    userExperience:
-      title: İstifadəçi təcrübəsi
-      beta:
-        title: Beta imkanları
-        description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
-      analytics:
-        title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
-        tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
-        description: Xətaları tapmaqda, görünüşü təkmilləşdirməkdə və digər işlərdə bizə kömək edərək Read Frog təcrübəsini yaxşılaşdırın
+    betaExperience:
+      title: Beta imkanları
+      description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
+      features:
+        sidePanel:
+          title: Yan panel
+          description: Üzən düymədən Read Frog-u brauzerin yan panelində açın
+        cloudSync:
+          title: "Avtomatik bulud sinxronizasiyası"
+          description: "Süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -1177,6 +1193,15 @@ options:
   advanced:
     title: Qabaqcıl
     pageDescription: Gündəlik istifadə üçün olmayan güclü parametrlər.
+    otherSettings:
+      title: Digər parametrlər
+      pageDescription: Məxfilik və məhsulun təkmilləşdirilməsi ilə bağlı əlavə genişlənmə parametrləri.
+      userExperience:
+        title: İstifadəçi təcrübəsi
+        analytics:
+          title: İstifadəçi təcrübəsini yaxşılaşdırmağa kömək et
+          tooltip: Aktiv olduqda Read Frog məhsulun istifadəsi barədə anonim məlumatlar göndərir. Bu məlumatlar xətaları tapmağa, funksiyaların etibarlılığını yoxlamağa, məhsuldarlığı və istifadə rahatlığını artırmağa, gələcək işlərin prioritetlərini müəyyən etməyə kömək edir.
+          description: Xətaları tapmaqda, görünüşü təkmilləşdirməkdə və digər işlərdə bizə kömək edərək Read Frog təcrübəsini yaxşılaşdırın
     glossary:
       title: Terminlər lüğəti
       pageDescription: Sizin üçün vacib olan sözlərə sabit tərcümə təyin edin və hər siyahının harada tətbiq olunacağını seçin.

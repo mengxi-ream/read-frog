@@ -37,7 +37,7 @@ export function useConfigSyncState(): ConfigSyncState | null {
  * not stopped, and answered by the cloud at least once (`isConfigSyncActiveIn`).
  */
 export function useConfigSyncActive(): boolean {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
+  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const state = useConfigSyncState()
   return state !== null && isConfigSyncActiveIn(state, betaEnabled)
 }
@@ -51,7 +51,7 @@ export function useConfigSyncActive(): boolean {
  * Nothing is sent while Beta is off.
  */
 export function useConfigSyncOnOpen(plan: ConfigSyncPlan | null | undefined): void {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
+  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const sent = useRef<"nothing" | "unpaid" | "paid">("nothing")
   useEffect(() => {
     if (!betaEnabled || plan === undefined) return

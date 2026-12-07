@@ -5,8 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v141 would
  * silently change what v142 asserts.
  *
- * No delta from v141: v142 only stops the schema from checking references
- * between parts and the uniqueness of names, so every config is as it was.
+ * Delta from v141: `betaExperience` replaces the single `enabled` master toggle
+ * with per-feature toggles (`sidePanel`, migrated from `enabled === true`).
  */
 
 export const testSeries: TestSeriesObject = {
@@ -440,7 +440,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       betaExperience: {
-        enabled: false,
+        sidePanel: false,
       },
       contextMenu: {
         enabled: true,
@@ -916,7 +916,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       betaExperience: {
-        enabled: false,
+        sidePanel: false,
       },
       contextMenu: {
         enabled: true,
@@ -1486,7 +1486,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       betaExperience: {
-        enabled: false,
+        sidePanel: false,
       },
       contextMenu: {
         enabled: true,
@@ -1970,7 +1970,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       betaExperience: {
-        enabled: false,
+        sidePanel: false,
       },
       contextMenu: {
         enabled: true,
@@ -2501,7 +2501,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       betaExperience: {
-        enabled: false,
+        sidePanel: false,
       },
       contextMenu: {
         enabled: true,

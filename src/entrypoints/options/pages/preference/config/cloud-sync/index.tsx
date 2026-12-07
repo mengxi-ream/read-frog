@@ -84,7 +84,7 @@ function statusLines(state: ConfigSyncState, now: number): string[] {
  * for now.
  */
 export function CloudSyncConfigItem() {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
+  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   return betaEnabled ? <CloudSync /> : null
 }
 

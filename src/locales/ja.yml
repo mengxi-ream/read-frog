@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
   firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
   firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "ツール"
+    chat: "チャット"
+    translate: "翻訳"
+    review: "復習"
+  close: "閉じる"
+  settings: "設定"
+  openFullPage: "フルページで開く"
+  followSelection: "ページで選択したテキストを翻訳"
+  comingSoon: "近日公開"
+  chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
+  tooNarrow:
+    title: "パネルの幅が狭すぎます"
+    description: "端をドラッグして幅を広げてください。"
 popup:
   theme: テーマ
   autoLang: 自動検出
@@ -609,15 +624,16 @@ options:
           confirm: 確認
           cancel: キャンセル
           description: この操作はすべてのカスタム設定を消去し、既定値に戻します。用語集は保持されます — 削除する場合は用語集ページから行ってください。確認してください。
-    userExperience:
-      title: ユーザー体験
-      beta:
-        title: Beta 体験
-        description: まだ不安定な可能性がある実験的機能を有効にします
-      analytics:
-        title: ユーザー体験の改善に協力する
-        tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
-        description: バグの特定や UI レイアウトの改善などを通じて Read Frog をより良くします
+    betaExperience:
+      title: Beta 体験
+      description: まだ不安定な可能性がある実験的機能を有効にします
+      features:
+        sidePanel:
+          title: サイドパネル
+          description: フローティングボタンからブラウザのサイドパネルで Read Frog を開きます
+        cloudSync:
+          title: "クラウド自動同期"
+          description: "ログインしているブラウザー間で AI アクションと API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。
@@ -1172,6 +1188,15 @@ options:
   advanced:
     title: 詳細設定
     pageDescription: 普段は使わない、強力な設定です。
+    otherSettings:
+      title: その他の設定
+      pageDescription: プライバシーや製品改善に関するその他の拡張機能設定です。
+      userExperience:
+        title: ユーザー体験
+        analytics:
+          title: ユーザー体験の改善に協力する
+          tooltip: 有効にすると、Read Frog は匿名の利用シグナルを送信し、不具合の発見、機能の安定性確認、性能や UX の改善、今後優先すべき機能の判断に役立てます。
+          description: バグの特定や UI レイアウトの改善などを通じて Read Frog をより良くします
     glossary:
       title: 用語集
       pageDescription: 大切な言葉に決まった訳語を指定し、それぞれの用語集を適用する範囲を選びます。

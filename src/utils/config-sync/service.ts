@@ -45,7 +45,7 @@ export interface ConfigSyncServiceDeps {
   engine: ConfigSyncEngine
   now: () => number
   clientVersion: string
-  /** `betaExperience.enabled` in the stored config. */
+  /** `betaExperience.cloudSync` in the stored config: cloud sync's switch in Beta experience. */
   readBetaEnabled: () => Promise<boolean>
   probeSession: () => Promise<ConfigSyncSessionProbe>
   /** Asks the server who is signed in. */
@@ -98,12 +98,14 @@ function lockedKeys(state: ConfigSyncState): RecordKey[] {
   return [...keys].filter((key) => isLockedRecord(state, key)).sort()
 }
 
-/** `betaExperience.enabled` in a stored config value, read without parsing it. */
+/** `betaExperience.cloudSync` in a stored config value, read without parsing it. */
 function rawBetaEnabled(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false
   const beta: unknown = (value as { betaExperience?: unknown }).betaExperience
   return (
-    typeof beta === "object" && beta !== null && (beta as { enabled?: unknown }).enabled === true
+    typeof beta === "object" &&
+    beta !== null &&
+    (beta as { cloudSync?: unknown }).cloudSync === true
   )
 }
 
@@ -161,8 +163,8 @@ export class ConfigSyncService {
     const next = readConfigValue(nextValue)
     const previous = readConfigValue(previousValue)
     if (!next || !previous) return
-    const betaBefore = previous.betaExperience.enabled
-    const betaAfter = next.betaExperience.enabled
+    const betaBefore = previous.betaExperience.cloudSync
+    const betaAfter = next.betaExperience.cloudSync
     if (!betaBefore && !betaAfter) return
     if (!betaAfter) {
       this.cancelPushTimer()

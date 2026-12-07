@@ -7,7 +7,7 @@ import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { writeConfigAtom } from "@/utils/atoms/config"
 import { readStoredConfig, setLocalConfig } from "@/utils/config/storage"
-import { CONFIG_SCHEMA_VERSION } from "@/utils/constants/config"
+import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   CONFIG_SYNC_STATE_ITEM,
   createBrowserConfigSyncStorage,
@@ -134,7 +134,7 @@ describe("a change of what cloud sync keeps in step", () => {
         config.selectionToolbar.customActions[0]!.sampleData = undefined
       },
       (config: Config) => {
-        config.betaExperience.enabled = !config.betaExperience.enabled
+        config.betaExperience.cloudSync = !config.betaExperience.cloudSync
       },
     ]) {
       const after = structuredClone(before)
@@ -205,7 +205,9 @@ describe("a page's write of the config", () => {
   // Cloud sync dates a change it did not note to it: turning Beta on must not
   // make an old change pass for a new one.
   it("keeps when what cloud sync keeps last changed, through a change of another setting", async () => {
-    await createStore().set(writeConfigAtom, { betaExperience: { enabled: true } })
+    await createStore().set(writeConfigAtom, {
+      betaExperience: { ...DEFAULT_CONFIG.betaExperience, cloudSync: true },
+    })
 
     expect((await meta()).lastModifiedAt).toBeGreaterThan(1)
     expect((await meta()).syncedPartsModifiedAt).toBe(1)
@@ -304,7 +306,7 @@ describe("Google Drive sync on a browser whose plan does not sync", () => {
   // the browser's sync. Drive goes on carrying everything.
   it("carries the actions and providers as before", async () => {
     const config = defaultConfig()
-    config.betaExperience.enabled = true
+    config.betaExperience.cloudSync = true
     await storage.setItem("local:config", config)
     await storage.setItem(CONFIG_SYNC_STATE_ITEM, {
       ...createConfigSyncState(),

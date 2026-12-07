@@ -37,7 +37,7 @@ export type ConfigSyncPlan = "free" | "pro" | "ultra"
 
 /** What the device knows of the four conditions, besides the switch kept in the state. */
 export interface ConfigSyncGate {
-  /** `betaExperience.enabled`: during the beta, sync runs only with it on. */
+  /** `betaExperience.cloudSync`: during the beta, sync runs only with it on. */
   betaEnabled: boolean
   /**
    * The plan, when someone just read it: a page (the popup, the options page),

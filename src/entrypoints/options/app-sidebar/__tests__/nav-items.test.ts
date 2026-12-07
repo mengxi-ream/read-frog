@@ -20,4 +20,9 @@ describe("which options pages simple mode takes away", () => {
     expect(getRouteFeature("/selection-toolbar")).toBe("selectionToolbar")
     expect(getRouteFeature("/advanced/glossary")).toBe("glossary")
   })
+
+  it("keeps Advanced -> Other settings available even when features are switched off", () => {
+    expect(ROUTE_DEFS.map(({ path }) => path)).toContain("/advanced/other-settings")
+    expect(getRouteFeature("/advanced/other-settings")).toBeUndefined()
+  })
 })

@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt.
   firefoxUserActionHelpText: Xem cách mở thanh bên Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/vi/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Công cụ"
+    chat: "Trò chuyện"
+    translate: "Dịch"
+    review: "Ôn tập"
+  close: "Đóng"
+  settings: "Cài đặt"
+  openFullPage: "Mở thành trang đầy đủ"
+  followSelection: "Dịch văn bản tôi chọn trên trang"
+  comingSoon: "Sắp ra mắt"
+  chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
+  tooNarrow:
+    title: "Bảng bên quá hẹp"
+    description: "Kéo cạnh của bảng để mở rộng."
 popup:
   theme: Chủ đề
   autoLang: Tự động
@@ -609,15 +624,16 @@ options:
           confirm: Xác nhận
           cancel: Hủy
           description: Thao tác này sẽ xoá toàn bộ cấu hình tuỳ chỉnh và đặt lại về mặc định. Bộ thuật ngữ của bạn được giữ lại — hãy xoá chúng từ trang bộ thuật ngữ. Vui lòng xác nhận.
-    userExperience:
-      title: Trải nghiệm người dùng
-      beta:
-        title: Trải nghiệm Beta
-        description: Bật các tính năng thử nghiệm có thể chưa ổn định
-      analytics:
-        title: Giúp cải thiện trải nghiệm người dùng
-        tooltip: Khi bật, Read Frog sẽ gửi các tín hiệu sử dụng ẩn danh để phát hiện lỗi, xác minh tính ổn định của tính năng, tối ưu hiệu năng và độ tinh chỉnh UX, đồng thời giúp chúng tôi ưu tiên những gì cần xây tiếp theo.
-        description: Cải thiện Read Frog bằng cách giúp chúng tôi tìm lỗi, tinh chỉnh giao diện và hơn thế nữa
+    betaExperience:
+      title: Trải nghiệm Beta
+      description: Bật các tính năng thử nghiệm có thể chưa ổn định
+      features:
+        sidePanel:
+          title: Bảng điều khiển bên
+          description: Mở Read Frog trong bảng điều khiển bên của trình duyệt từ nút nổi
+        cloudSync:
+          title: "Tự động đồng bộ đám mây"
+          description: "Đồng bộ các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.
@@ -1172,6 +1188,15 @@ options:
   advanced:
     title: Nâng cao
     pageDescription: Những thiết lập mạnh mẽ nhưng không dùng đến hằng ngày.
+    otherSettings:
+      title: Cài đặt khác
+      pageDescription: Các cài đặt bổ sung của tiện ích liên quan đến quyền riêng tư và cải thiện sản phẩm.
+      userExperience:
+        title: Trải nghiệm người dùng
+        analytics:
+          title: Giúp cải thiện trải nghiệm người dùng
+          tooltip: Khi bật, Read Frog sẽ gửi các tín hiệu sử dụng ẩn danh để phát hiện lỗi, xác minh tính ổn định của tính năng, tối ưu hiệu năng và độ tinh chỉnh UX, đồng thời giúp chúng tôi ưu tiên những gì cần xây tiếp theo.
+          description: Cải thiện Read Frog bằng cách giúp chúng tôi tìm lỗi, tinh chỉnh giao diện và hơn thế nữa
     glossary:
       title: Bảng thuật ngữ
       pageDescription: Đặt bản dịch cố định cho những từ quan trọng với bạn, và chọn nơi áp dụng cho từng danh sách.

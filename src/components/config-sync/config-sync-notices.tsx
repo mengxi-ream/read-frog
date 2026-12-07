@@ -20,7 +20,7 @@ export function ConfigSyncOnOpen() {
  * another account's settings. Nothing while Beta is off.
  */
 export function ConfigSyncNotices({ className }: { className?: string }) {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.enabled
+  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const state = useConfigSyncState()
   if (!betaEnabled || !state || state.notices.accountSwitchedAt === null) return null
 

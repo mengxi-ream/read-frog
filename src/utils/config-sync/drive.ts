@@ -16,7 +16,7 @@ export { isConfigSyncActiveIn }
 
 /** `isConfigSyncActiveIn` from storage; `config` is the stored config when the caller has it. */
 export async function isConfigSyncActive(config?: Config): Promise<boolean> {
-  const betaEnabled = (config ?? (await readStoredConfig())?.config)?.betaExperience.enabled
+  const betaEnabled = (config ?? (await readStoredConfig())?.config)?.betaExperience.cloudSync
   if (betaEnabled !== true) return false
   return isConfigSyncActiveIn(await readStoredConfigSyncState(), true)
 }

@@ -19,7 +19,10 @@ afterEach(() => {
 
 function renderOnOpen(initialPlan: ConfigSyncPlan | null | undefined) {
   const store = createStore()
-  store.set(configAtom, { ...DEFAULT_CONFIG, betaExperience: { enabled: true } })
+  store.set(configAtom, {
+    ...DEFAULT_CONFIG,
+    betaExperience: { ...DEFAULT_CONFIG.betaExperience, cloudSync: true },
+  })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>{children}</Provider>
   )

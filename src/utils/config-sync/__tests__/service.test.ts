@@ -63,7 +63,7 @@ interface RigOptions {
 
 function rig(options: RigOptions = {}) {
   const device = options.device ?? new Device("D", cloud)
-  device.config.betaExperience.enabled = options.beta ?? true
+  device.config.betaExperience.cloudSync = options.beta ?? true
   const alarms = new FakeAlarms()
   const session = { signedIn: options.signedIn ?? true, digest: "session-1" }
   const fetchAccount = vi.fn<() => Promise<ConfigSyncAccount | null>>(async () =>
@@ -77,7 +77,7 @@ function rig(options: RigOptions = {}) {
       engine: device.engine,
       now: clock.now,
       clientVersion: device.clientVersion,
-      readBetaEnabled: async () => device.config.betaExperience.enabled,
+      readBetaEnabled: async () => device.config.betaExperience.cloudSync,
       probeSession: async () => ({
         mayBeSignedIn: session.signedIn,
         digest: session.signedIn ? session.digest : null,
@@ -165,11 +165,11 @@ describe("the locked records", () => {
     expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
 
     await userEdit(setup, (config) => {
-      config.betaExperience.enabled = false
+      config.betaExperience.cloudSync = false
     })
     expect(setup.locked.at(-1)).toEqual([])
     await userEdit(setup, (config) => {
-      config.betaExperience.enabled = true
+      config.betaExperience.cloudSync = true
     })
     expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
 
@@ -188,7 +188,7 @@ describe("the locked records", () => {
 
     setup.device.duringNextPull = () =>
       userEdit(setup, (config) => {
-        config.betaExperience.enabled = false
+        config.betaExperience.cloudSync = false
       })
     await setup.service.request("manual")
 
@@ -855,8 +855,8 @@ describe("noting changes", () => {
 
     // Not even a config: only Beta is looked at.
     await setup.service.onConfigChanged(
-      { betaExperience: { enabled: false }, broken: true },
-      { betaExperience: { enabled: false } },
+      { betaExperience: { cloudSync: false }, broken: true },
+      { betaExperience: { cloudSync: false } },
     )
 
     expect(track).not.toHaveBeenCalled()
@@ -873,7 +873,7 @@ describe("noting changes", () => {
       expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
 
       await driveWrite(setup, (config) => {
-        config.betaExperience.enabled = false
+        config.betaExperience.cloudSync = false
       })
 
       expect(setup.locked.at(-1)).toEqual([])
@@ -885,7 +885,7 @@ describe("noting changes", () => {
       await setup.service.start()
 
       await driveWrite(setup, (config) => {
-        config.betaExperience.enabled = true
+        config.betaExperience.cloudSync = true
       })
       await setup.service.idle()
 
@@ -969,7 +969,7 @@ describe("noting changes", () => {
       expect(await setup.service.request("manual")).toEqual({ status: "synced" })
       expect(setup.device.state.session).not.toBeNull()
       await userEdit(setup, (config) => {
-        config.betaExperience.enabled = false
+        config.betaExperience.cloudSync = false
       })
       await meanwhile()
       clock.advance(60_000)
@@ -977,7 +977,7 @@ describe("noting changes", () => {
         config.selectionToolbar.customActions = []
       })
       await userEdit(setup, (config) => {
-        config.betaExperience.enabled = true
+        config.betaExperience.cloudSync = true
       })
       await setup.service.idle()
     }

@@ -50,7 +50,7 @@ vi.mock("@/utils/atoms/config", async (importOriginal) => {
 
 function withBeta(enabled: boolean): Config {
   const config = structuredClone(buildFreshDefaultConfig())
-  config.betaExperience = { enabled }
+  config.betaExperience = { ...config.betaExperience, cloudSync: enabled }
   return config
 }
 
@@ -88,7 +88,7 @@ describe("ResetConfigItem", () => {
 
     await waitFor(() => expect(calls).toContain("write"))
     expect(calls).toEqual(["read", `backup ${JSON.stringify(stored.config)}`, "write"])
-    expect((writes[0] as Config).betaExperience.enabled).toBe(false)
+    expect((writes[0] as Config).betaExperience.cloudSync).toBe(false)
     expect(screen.queryByText(/reset\.dialog\.syncNote/)).not.toBeInTheDocument()
   })
 
@@ -103,7 +103,7 @@ describe("ResetConfigItem", () => {
 
     await waitFor(() => expect(calls).toContain("write"))
     const written = writes[0] as Config
-    expect(written.betaExperience.enabled).toBe(true)
+    expect(written.betaExperience.cloudSync).toBe(true)
     expect(written.selectionToolbar.customActions).toEqual([])
   })
 

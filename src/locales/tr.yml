@@ -22,6 +22,21 @@ sidePanel:
   firefoxUserActionHint: Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın.
   firefoxUserActionHelpText: Firefox kenar çubuğunu açmayı öğrenin
   firefoxUserActionHelpUrl: https://support.mozilla.org/tr/kb/use-sidebar-access-tools-and-vertical-tabs
+  tools:
+    label: "Araçlar"
+    chat: "Sohbet"
+    translate: "Çevir"
+    review: "Tekrar"
+  close: "Kapat"
+  settings: "Ayarlar"
+  openFullPage: "Tam sayfada aç"
+  followSelection: "Sayfada seçtiğim metni çevir"
+  comingSoon: "Yakında"
+  chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
+  reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
+  tooNarrow:
+    title: "Panel çok dar"
+    description: "Genişletmek için kenarını sürükle."
 popup:
   theme: Tema
   autoLang: Otomatik
@@ -609,15 +624,16 @@ options:
           confirm: Onayla
           cancel: İptal
           description: Bu işlem tüm özel ayarlarınızı silip varsayılan değerlere döndürür. Sözlükleriniz korunur — silmek için sözlük sayfasını kullanın. Lütfen onaylayın.
-    userExperience:
-      title: Kullanıcı deneyimi
-      beta:
-        title: Beta deneyimi
-        description: Henüz kararsız olabilecek deneysel özellikleri açın
-      analytics:
-        title: Kullanıcı deneyimini geliştirmemize yardımcı ol
-        tooltip: Açık olduğunda Read Frog, hataları yakalamak, özelliklerin güvenilir çalıştığını doğrulamak, performansı ve UX ayrıntılarını iyileştirmek ve sıradaki önceliklerimizi belirlemek için anonim kullanım sinyalleri gönderir.
-        description: Hataları bulmamıza, arayüzü iyileştirmemize ve daha fazlasına yardım ederek Read Frog'u geliştirin
+    betaExperience:
+      title: Beta deneyimi
+      description: Henüz kararsız olabilecek deneysel özellikleri açın
+      features:
+        sidePanel:
+          title: Yan panel
+          description: Yüzen butondan Read Frog'u tarayıcı yan panelinde açın
+        cloudSync:
+          title: "Otomatik bulut eşitleme"
+          description: "Yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.
@@ -1172,6 +1188,15 @@ options:
   advanced:
     title: Gelişmiş
     pageDescription: Her gün kullanılmayan, güçlü ayarlar.
+    otherSettings:
+      title: Diğer ayarlar
+      pageDescription: Gizlilik ve ürün geliştirmeye yönelik ek uzantı ayarları.
+      userExperience:
+        title: Kullanıcı deneyimi
+        analytics:
+          title: Kullanıcı deneyimini geliştirmemize yardımcı ol
+          tooltip: Açık olduğunda Read Frog, hataları yakalamak, özelliklerin güvenilir çalıştığını doğrulamak, performansı ve UX ayrıntılarını iyileştirmek ve sıradaki önceliklerimizi belirlemek için anonim kullanım sinyalleri gönderir.
+          description: Hataları bulmamıza, arayüzü iyileştirmemize ve daha fazlasına yardım ederek Read Frog'u geliştirin
     glossary:
       title: Terim sözlüğü
       pageDescription: Sizin için önemli olan sözcüklere sabit bir çeviri verin ve her listenin nerede geçerli olacağını seçin.

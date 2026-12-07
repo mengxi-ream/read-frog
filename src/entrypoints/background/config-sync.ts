@@ -31,7 +31,7 @@ let ready: Promise<unknown> = Promise.resolve()
 
 async function readBetaEnabled(): Promise<boolean> {
   const stored = await readStoredConfig()
-  return stored?.config.betaExperience.enabled === true
+  return stored?.config.betaExperience.cloudSync === true
 }
 
 async function fetchAccount(): Promise<ConfigSyncAccount | null> {

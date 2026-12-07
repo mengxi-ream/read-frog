@@ -577,3 +577,60 @@ describe("TranslationCard when Built-in AI refuses", () => {
     expect(screen.queryByRole("button", { name: "action.upgrade" })).not.toBeInTheDocument()
   })
 })
+
+describe("TranslationCard header", () => {
+  beforeEach(() => {
+    providerRefState.kind = "local"
+    useMutationMock.current = {
+      data: "Translated text",
+      isError: false,
+      isPending: false,
+      mutate: vi.fn<(request: unknown) => void>(),
+      error: undefined,
+    }
+  })
+
+  it("folds the card from its header", () => {
+    const onExpandedChange = vi.fn<(expanded: boolean) => void>()
+    render(
+      <TranslationCard providerId="provider-1" isExpanded onExpandedChange={onExpandedChange} />,
+    )
+
+    fireEvent.click(screen.getByTitle("translationHub.collapseCard"))
+
+    expect(onExpandedChange).toHaveBeenCalledWith(false)
+  })
+
+  it("has nothing to fold before a translation arrives", () => {
+    useMutationMock.current.data = undefined
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: /Provider icon/ })).toBeDisabled()
+  })
+
+  it("keeps retry and remove in the card's menu", async () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const trigger = screen.getByRole("button", { name: "action.moreActions" })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+
+    // No request has been made yet, so there is nothing to retry.
+    expect(
+      await screen.findByRole("menuitem", { name: "translationHub.retryTranslation" }),
+    ).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("menuitem", { name: "translationHub.deleteCard" })).toBeInTheDocument()
+  })
+})
