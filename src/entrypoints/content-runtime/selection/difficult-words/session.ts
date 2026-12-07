@@ -936,15 +936,22 @@ export class DifficultWordsSession {
     if (previous && previous.mark !== mark) this.record(previous.mark, "open")
 
     this.nextCardKey += 1
+    const paragraph = this.scanner.paragraphOf(mark)
     this.options.setRequest({
       actionId: action.id,
       selectionText: mark.word,
       cleanSelection: mark.word,
-      contextText: this.scanner.paragraphOf(mark),
+      contextText: paragraph,
       surface: ANALYTICS_SURFACE.DIFFICULT_WORDS,
       sessionKey: this.nextCardKey,
       rerunNonce: 0,
       noteOrigin: getPageNoteOrigin(),
+      readAloud: {
+        key: `difficult-word:${this.nextCardKey}`,
+        text: mark.word,
+        // The language the word was marked as a difficult word of.
+        origin: { language: mark.lang, paragraph },
+      },
     })
     const rect = lastLineRect(mark.range)
     this.setView({

@@ -26,6 +26,7 @@ import { notifySelectionLookup } from "../../selection-lookups"
 import { normalizeSelectedText } from "../../utils"
 import {
   contextAtom,
+  getSelectionReadAloudSource,
   isSelectionToolbarOpenAtom,
   selectionAtom,
   selectionSessionAtom,
@@ -111,6 +112,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
               contextText: cleanSelection ? session?.contextSnapshot.text || cleanSelection : "",
               surface: pendingRequest.surface,
               noteOrigin: session?.noteOrigin ?? null,
+              readAloud: getSelectionReadAloudSource(session),
               sessionKey: sessionKeyRef.current,
               // A reuse forces a rerun even when the retriggered request
               // resolves to an identical execution key.

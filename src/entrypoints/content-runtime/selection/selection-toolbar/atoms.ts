@@ -6,6 +6,7 @@ import type {
   ProviderRefForCapability,
   SelectionTranslationProviderRef,
 } from "@/utils/providers/provider-registry"
+import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { dequal } from "dequal"
 import { atom } from "jotai"
 import { atomFamily } from "jotai-family"
@@ -59,6 +60,18 @@ export function createSelectionSession(
     selectionSnapshot: selection,
     contextSnapshot: nextContext,
     noteOrigin: noteOrigin === undefined ? getPageNoteOrigin() : noteOrigin,
+  }
+}
+
+const NO_SELECTION_READ_ALOUD_SOURCE: ReadAloudSource = { key: "", text: "", origin: {} }
+
+/** What reading the selection aloud knows about it: its paragraph. */
+export function getSelectionReadAloudSource(session: SelectionSession | null): ReadAloudSource {
+  if (!session) return NO_SELECTION_READ_ALOUD_SOURCE
+  return {
+    key: `selection:${session.id}`,
+    text: session.selectionSnapshot.text,
+    origin: { paragraph: session.contextSnapshot.text },
   }
 }
 

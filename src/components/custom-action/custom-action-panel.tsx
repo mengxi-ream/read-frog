@@ -9,6 +9,7 @@ import { createContext, use, useEffect, useMemo, useRef } from "react"
 import { Icon } from "@/components/icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
+import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import { SelectionToolbarErrorAlert } from "@/components/ui/selection-popover/selection-toolbar-error-alert"
 import {
@@ -222,16 +223,18 @@ function Body() {
     useCustomActionPanel()
   return (
     <SelectionPopover.Body key={`${request.sessionKey}:${request.selectionText}`} ref={bodyRef}>
-      <CustomActionContent
-        action={action}
-        status={status}
-        selection={request.cleanSelection}
-        targetCode={targetCode}
-        selectionContent={request.selectionText}
-        value={result}
-        thinking={thinking}
-        speakSurface={cardSurface}
-      />
+      <ReadAloudSourceContext value={request.readAloud}>
+        <CustomActionContent
+          action={action}
+          status={status}
+          selection={request.cleanSelection}
+          targetCode={targetCode}
+          selectionContent={request.selectionText}
+          value={result}
+          thinking={thinking}
+          speakSurface={cardSurface}
+        />
+      </ReadAloudSourceContext>
       <SelectionToolbarErrorAlert error={error} />
     </SelectionPopover.Body>
   )

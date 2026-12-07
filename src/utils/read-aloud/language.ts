@@ -1,0 +1,200 @@
+import type { LanguageTag } from "@read-frog/definitions"
+import { resolveLanguage } from "@read-frog/definitions"
+import { francAll } from "franc"
+import { detectLanguageWithSource } from "@/utils/content/language"
+
+// Which language a text is read aloud in. Every reader in the extension takes
+// it in the same order:
+//   1. picked: the user's pick in a "Read aloud in" menu, or a language the
+//      caller names (a layout's `data-speak-lang`, a translation's target);
+//   2. context: where the text came from (its subtitle track, its paragraph,
+//      its page), when that language's script can write the text;
+//   3. detected: LLM detection when the user turned it on, else basic
+//      detection from 30 characters;
+//   4. fallback: the default voice.
+// Detecting the few letters being read is what read short words in the wrong
+// language: franc gives up under 10 characters and reads 60% of long English
+// words as another language (#4405, #4426).
+
+// Basic detection below this length is a guess. The website reads aloud with
+// the same floor (WORDS_MIN_LENGTH).
+export const READ_ALOUD_DETECTION_MIN_LENGTH = 30
+
+export type ReadAloudLanguageSource = "picked" | "context" | "detected" | "fallback"
+
+export interface ReadAloudLanguage {
+  /** Null reads in the default voice. */
+  language: LanguageTag | null
+  source: ReadAloudLanguageSource
+}
+
+/** What is known about where a text was read from. */
+export interface ReadAloudOrigin {
+  /** The language the text is known to be in, such as its subtitle track's. */
+  language?: LanguageTag | null
+  /** The text around it: its paragraph, or its subtitle line. */
+  paragraph?: string | null
+  pageLanguage?: LanguageTag | null
+}
+
+/** A selection to read aloud: the text whose language is the selection's. */
+export interface ReadAloudSource {
+  /**
+   * Which selection this is. A language picked in a menu is the language of the
+   * selection with this key, until a new selection (a new key) replaces it.
+   */
+  key: string
+  text: string
+  origin: ReadAloudOrigin
+}
+
+// The scripts CLDR names for languages that write in several at once.
+const MIXED_SCRIPTS: Readonly<Record<string, readonly string[]>> = {
+  Hans: ["Hani"],
+  Hant: ["Hani"],
+  Jpan: ["Hani", "Hira", "Kana"],
+  Kore: ["Hang", "Hani"],
+}
+
+const LETTER = /\p{L}/u
+// Letters shared by every script (modifier apostrophes, the Japanese long-vowel mark).
+const SHARED_LETTER = /[\p{sc=Zyyy}\p{sc=Zinh}]/u
+const LATIN_LETTER = /\p{scx=Latn}/u
+
+const scriptPatterns = new Map<LanguageTag, RegExp | null>()
+
+function getScriptPattern(language: LanguageTag): RegExp | null {
+  let pattern = scriptPatterns.get(language)
+  if (pattern === undefined) {
+    pattern = null
+    try {
+      const script = new Intl.Locale(language).maximize().script
+      if (script) {
+        const scripts = MIXED_SCRIPTS[script] ?? [script]
+        pattern = new RegExp(`[${scripts.map((name) => `\\p{scx=${name}}`).join("")}]`, "u")
+      }
+    } catch {
+      pattern = null
+    }
+    scriptPatterns.set(language, pattern)
+  }
+  return pattern
+}
+
+/**
+ * Whether `language`'s script can write `text`. Latin letters count only in a
+ * text with no letters of another script: brand names and code turn up in text
+ * of every script ("我用iPhone拍照" is Chinese). A text with no letters fits
+ * every language.
+ */
+export function canWriteText(language: LanguageTag, text: string): boolean {
+  const pattern = getScriptPattern(language)
+  if (!pattern) return true
+  const letters = Array.from(text).filter((char) => LETTER.test(char) && !SHARED_LETTER.test(char))
+  const otherThanLatin = letters.filter((char) => !LATIN_LETTER.test(char))
+  return (otherThanLatin.length > 0 ? otherThanLatin : letters).every((char) => pattern.test(char))
+}
+
+function isSameLanguage(a: LanguageTag, b: LanguageTag) {
+  return new Intl.Locale(a).language === new Intl.Locale(b).language
+}
+
+/**
+ * The languages basic detection finds in `text`, likeliest first; none under
+ * 30 characters.
+ */
+export function rankBasicLanguages(text: string): LanguageTag[] {
+  const trimmed = text.trim()
+  if (trimmed.length < READ_ALOUD_DETECTION_MIN_LENGTH) return []
+  const ranked: LanguageTag[] = []
+  // franc answers in ISO 639-3 (`cmn`, `nld`).
+  for (const [code] of francAll(trimmed)) {
+    const language = resolveLanguage(code)
+    if (language && !ranked.includes(language)) ranked.push(language)
+  }
+  return ranked
+}
+
+/**
+ * Basic detection from 30 characters. With `among`, the likeliest of those
+ * languages, as given: franc tells neither scripts nor regions apart, so its
+ * `zh-Hans` stands for `zh-Hant` and its `pt-BR` for `pt-PT`.
+ */
+export function detectBasicLanguage(
+  text: string,
+  among?: readonly LanguageTag[],
+): LanguageTag | null {
+  for (const language of rankBasicLanguages(text)) {
+    if (!among) return language
+    const match = among.find((candidate) => isSameLanguage(candidate, language))
+    if (match) return match
+  }
+  return null
+}
+
+/** Step 2: the first language known from where the text came from whose script can write it. */
+export function getContextLanguage(text: string, origin: ReadAloudOrigin): LanguageTag | null {
+  const candidates = [
+    () => origin.language,
+    () => (origin.paragraph ? detectBasicLanguage(origin.paragraph) : null),
+    () => origin.pageLanguage,
+  ]
+  for (const candidate of candidates) {
+    const language = candidate()
+    if (language && canWriteText(language, text)) return language
+  }
+  return null
+}
+
+async function detectTextLanguage(text: string, enableLLM: boolean): Promise<LanguageTag | null> {
+  if (enableLLM) {
+    const result = await detectLanguageWithSource(text, {
+      minLength: 0,
+      enableLLM: true,
+      llmFallbackToastContext: "speak",
+    })
+    // When the LLM fails this falls back to franc at any length; only its own
+    // answer counts here, and basic detection keeps its floor.
+    if (result.source === "llm" && result.code !== "und") return result.code
+  }
+  return detectBasicLanguage(text)
+}
+
+export async function resolveReadAloudLanguage(
+  text: string,
+  {
+    picked,
+    origin = {},
+    enableLLM,
+  }: { picked?: LanguageTag | null; origin?: ReadAloudOrigin; enableLLM: boolean },
+): Promise<ReadAloudLanguage> {
+  if (picked) return { language: picked, source: "picked" }
+  const context = getContextLanguage(text, origin)
+  if (context) return { language: context, source: "context" }
+  // Only here, after context found nothing, can LLM detection cost a request.
+  const detected = await detectTextLanguage(text, enableLLM)
+  if (detected) return { language: detected, source: "detected" }
+  return { language: null, source: "fallback" }
+}
+
+/**
+ * The language of a text on an AI action's card that the layout names no
+ * language for. A card holds two languages, the selection's (`selection`) and
+ * the answer's (`target`): the one whose script can write the text reads it.
+ * When both can, two-way detection decides from 30 characters, and shorter text
+ * is the selection's. The card's texts are never detected joined: a Dutch term
+ * with an English definition reads as Scots (`sco`).
+ */
+export function resolveCardTextLanguage(
+  text: string,
+  selection: ReadAloudLanguage,
+  target: LanguageTag,
+): ReadAloudLanguage {
+  const selectionLanguage = selection.language
+  const selectionFits = selectionLanguage !== null && canWriteText(selectionLanguage, text)
+  if (!canWriteText(target, text)) return selection
+  if (!selectionFits) return { language: target, source: "context" }
+  if (selectionLanguage === target) return selection
+  const detected = detectBasicLanguage(text, [selectionLanguage, target])
+  return detected ? { language: detected, source: "detected" } : selection
+}

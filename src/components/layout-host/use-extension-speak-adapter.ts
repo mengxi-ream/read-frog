@@ -1,42 +1,86 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { LayoutSpeakOptions, SpeakAdapter, SpeakLabels } from "@read-frog/layout-engine/dom"
+import type { ReadAloudSelection } from "@/components/read-aloud-language/use-read-aloud-selection"
+import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { TTSConfig } from "@/types/config/tts"
+import type { ReadAloudLanguage } from "@/utils/read-aloud/language"
 import { resolveLanguageForSpeech } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
-import { useLayoutEffect, useMemo, useRef } from "react"
-import { selectTTSVoice, useTextToSpeech } from "@/hooks/use-text-to-speech"
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { resolveCardTextLanguage } from "@/utils/read-aloud/language"
 
 // Text-to-speech for the `[data-speak]` triggers of one rendered layout,
 // through the extension's read-aloud (Edge TTS, or the Read Frog voice). One
 // useTextToSpeech instance serves every trigger of the layout, so starting a
 // trigger stops the previous one. A trigger whose language the layout names
 // (`data-speak-lang`, or a `lang` around it) reads in that language's voice;
-// any other text's language is detected, as it is for a selection.
+// any other text is the selection's or the answer's (resolveCardTextLanguage).
+
+/**
+ * The language a trigger reads `text` in: the one its layout names (`lang`),
+ * else the selection's language (`selectionLanguage`) or the answer's.
+ */
+export async function resolveTriggerLanguage(
+  text: string,
+  lang: string | undefined,
+  selectionLanguage: () => Promise<ReadAloudLanguage>,
+  targetCode: LanguageTag,
+): Promise<ReadAloudLanguage> {
+  const named = resolveLanguageForSpeech(lang)
+  if (named) return { language: named, source: "context" }
+  return resolveCardTextLanguage(text, await selectionLanguage(), targetCode)
+}
 
 interface LatestTTS {
   play: ReturnType<typeof useTextToSpeech>["play"]
   stop: () => void
   ttsConfig: TTSConfig
+  resolveLanguage: (text: string, lang: string | undefined) => Promise<ReadAloudLanguage>
 }
 
-// `autoplay` reads the trigger the layout marks `data-speak-autoplay` once the
-// layout is done. Where a layout is only previewed, it stays off.
-export function useExtensionSpeakAdapter(
-  surface: SurfaceByFeature["text_to_speech"] = ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+export interface ExtensionSpeak {
+  /** For the layout's `[data-speak]` triggers. */
+  options: LayoutSpeakOptions
+  /** Reads `text` with the triggers' reader, which stops whatever a trigger reads. */
+  read: (text: string, language: SpeechLanguage) => void
+}
+
+interface ExtensionSpeakAdapterOptions {
+  surface?: SurfaceByFeature["text_to_speech"]
+  // Reads the trigger the layout marks `data-speak-autoplay` once the layout
+  // is done. Where a layout is only previewed, it stays off.
+  autoplay?: boolean
+  /** The selection the answer is about. */
+  selection: ReadAloudSelection
+  /** The language the answer is in. */
+  targetCode: LanguageTag
+}
+
+export function useExtensionSpeakAdapter({
+  surface = ANALYTICS_SURFACE.SELECTION_TOOLBAR,
   autoplay = false,
-): LayoutSpeakOptions {
+  selection,
+  targetCode,
+}: ExtensionSpeakAdapterOptions): ExtensionSpeak {
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const { play, stop, isPlaying } = useTextToSpeech(surface)
-  const latestRef = useRef<LatestTTS>({ play, stop, ttsConfig })
+  const resolveLanguage = useCallback(
+    (text: string, lang: string | undefined) =>
+      resolveTriggerLanguage(text, lang, selection.resolve, targetCode),
+    [selection.resolve, targetCode],
+  )
+  const latestRef = useRef<LatestTTS>({ play, stop, ttsConfig, resolveLanguage })
   // The run waiting for its audio to start: a trigger shows "loading" until
   // useTextToSpeech reports the first chunk playing.
   const pendingStartRef = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
-    latestRef.current = { play, stop, ttsConfig }
+    latestRef.current = { play, stop, ttsConfig, resolveLanguage }
   })
 
   // Only the first start of a run counts: between chunks isPlaying drops back
@@ -61,12 +105,11 @@ export function useExtensionSpeakAdapter(
         // An aborted run is over: a late start is not reported. The layout
         // calls stop() right after aborting, which silences it.
         signal.addEventListener("abort", forget, { once: true })
-        const { play: playText, ttsConfig: config } = latestRef.current
-        const language = resolveLanguageForSpeech(lang)
+        const { play: playText, ttsConfig: config, resolveLanguage: resolve } = latestRef.current
         // useTextToSpeech reports failures with its own toast, except for a
         // run nobody pressed for; the rejection only has to end the run.
         return playText(text, config, {
-          ...(language && { forcedVoice: selectTTSVoice(config, language) }),
+          language: () => resolve(text, lang),
           quiet: isAutoplay,
           // The layout shows a trigger's state only for runs it starts here:
           // after the switch to the Read Frog voice, the trigger reads again.
@@ -83,6 +126,11 @@ export function useExtensionSpeakAdapter(
     [],
   )
 
+  const read = useCallback((text: string, language: SpeechLanguage) => {
+    const { play: playText, ttsConfig: config } = latestRef.current
+    void playText(text, config, { language }).catch(() => {})
+  }, [])
+
   // These keys replace the old speak button's tooltip.
   const speak = i18n.t("action.speak")
   const loading = i18n.t("speak.fetchingAudio")
@@ -92,5 +140,6 @@ export function useExtensionSpeakAdapter(
     [speak, loading, playing],
   )
 
-  return useMemo(() => ({ adapter, labels, autoplay }), [adapter, labels, autoplay])
+  const options = useMemo(() => ({ adapter, labels, autoplay }), [adapter, labels, autoplay])
+  return useMemo(() => ({ options, read }), [options, read])
 }

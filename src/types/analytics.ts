@@ -1,6 +1,7 @@
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@/types/config/provider"
 import type { TranslationMode } from "@/types/config/translate"
+import type { ReadAloudLanguageSource } from "@/utils/read-aloud/language"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
 export const ANALYTICS_FEATURE = {
@@ -144,7 +145,12 @@ export interface ObservedByFeature {
   input_translation: { char_count: number; target_language: LanguageTag }
   translation_hub: { char_count: number; target_language: LanguageTag }
   video_subtitles: { target_language: LanguageTag }
-  text_to_speech: unknown
+  text_to_speech: {
+    /** Which step of the read-aloud rule chose the language. Absent for a voice sample. */
+    language_source?: ReadAloudLanguageSource
+    /** The language read in; absent for the default voice. */
+    speech_language?: LanguageTag
+  }
   note_suggestion:
     | { action_id: "suggestion_shown" }
     | { action_id: "suggestion_accepted"; action_name: string }

@@ -20,6 +20,7 @@ import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
+import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import {
@@ -51,6 +52,7 @@ import { shadowWrapper } from "../../main"
 import { notifySelectionLookup } from "../../selection-lookups"
 import { normalizeSelectedText } from "../../utils"
 import {
+  getSelectionReadAloudSource,
   isSelectionToolbarOpenAtom,
   noteSuggestionProviderAtom,
   selectionSessionAtom,
@@ -142,6 +144,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
   const selectionText = activeSession?.selectionSnapshot.text ?? null
+  const readAloudSource = useMemo(() => getSelectionReadAloudSource(activeSession), [activeSession])
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   const selectionContext = useMemo(
     () =>
@@ -603,13 +606,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           </SelectionPopover.Header>
 
           <SelectionPopover.Body key={`${popoverSessionKey}:${activeSession?.id ?? 0}`}>
-            <TranslationContent
-              selectionContent={selectionText}
-              translatedText={translatedText}
-              targetLanguage={translateRequest.language.targetCode}
-              isTranslating={isTranslating}
-              thinking={thinking}
-            />
+            <ReadAloudSourceContext value={readAloudSource}>
+              <TranslationContent
+                selectionContent={selectionText}
+                translatedText={translatedText}
+                targetLanguage={translateRequest.language.targetCode}
+                isTranslating={isTranslating}
+                thinking={thinking}
+              />
+            </ReadAloudSourceContext>
             {!isTranslating &&
               !!translatedText &&
               !error &&

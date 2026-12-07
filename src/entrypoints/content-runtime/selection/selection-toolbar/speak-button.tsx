@@ -1,7 +1,16 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { ReactNode } from "react"
-import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
+import { IconChevronDown, IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
-import { createContext, use, useCallback } from "react"
+import { createContext, use, useCallback, useMemo, useRef, useState } from "react"
+import { MoreLanguagesCombobox } from "@/components/read-aloud-language/more-languages-combobox"
+import { ReadAloudLanguageMenu } from "@/components/read-aloud-language/read-aloud-language-menu"
+import {
+  readAloudPickAtom,
+  resolveSelectionLanguage,
+  useReadAloudSelection,
+} from "@/components/read-aloud-language/use-read-aloud-selection"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import {
   SelectionToolbarTooltip,
@@ -12,19 +21,26 @@ import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getSpeakShortcut } from "@/utils/constants/selection"
+import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
-import { selectionContentAtom } from "./atoms"
+import { shadowWrapper } from "../main"
+import { getSelectionReadAloudSource, selectionSessionAtom } from "./atoms"
+import { DropEvent } from "./close-button"
 import { ShortcutTooltipLabel } from "./shortcut-hint"
 import { useSelectionShortcuts } from "./use-selection-shortcuts"
 
 // Reads the selection aloud from the toolbar, or from its key.
 function useSelectionSpeechController() {
-  const selectionContent = useAtomValue(selectionContentAtom)
+  const selectionSession = useAtomValue(selectionSessionAtom)
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const { speak } = useAtomValue(configFieldsAtomMap.selectionToolbar).features
+  const pickState = useAtomValue(readAloudPickAtom)
+  const enableLLM = useAtomValue(configFieldsAtomMap.languageDetection).mode === "llm"
   const speakOn = useFeatureOn("selectionToolbar.speak")
   const { play, stop, isFetching, isPlaying } = useTextToSpeech(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
   const isBusy = isFetching || isPlaying
+  const source = useMemo(() => getSelectionReadAloudSource(selectionSession), [selectionSession])
+  const selection = useReadAloudSelection(source)
 
   // The key toggles like the button, but with nothing to read it lets the
   // page have the keystroke rather than complain.
@@ -34,10 +50,16 @@ function useSelectionSpeechController() {
       return true
     }
     const text = session?.selectionSnapshot.text
-    if (!text) {
+    if (!session || !text) {
       return false
     }
-    void play(text, ttsConfig, { surface: ANALYTICS_SURFACE.SHORTCUT }).catch(() => {})
+    // A selection the toolbar never recorded is read in its own language.
+    const sessionSource = getSelectionReadAloudSource(session)
+    const picked = pickState?.key === sessionSource.key ? pickState.language : null
+    void play(text, ttsConfig, {
+      surface: ANALYTICS_SURFACE.SHORTCUT,
+      language: () => resolveSelectionLanguage(sessionSource, picked, enableLLM),
+    }).catch(() => {})
     return true
   })
 
@@ -49,14 +71,26 @@ function useSelectionSpeechController() {
       return true
     }
 
-    if (!selectionContent) {
+    if (!selection.source.text) {
       toastManager.add({ type: "error", title: i18n.t("speak.noTextSelected") })
       return false
     }
 
-    void play(selectionContent, ttsConfig).catch(() => {})
+    void play(selection.source.text, ttsConfig, { language: selection.resolve }).catch(() => {})
     return true
-  }, [isBusy, play, selectionContent, stop, ttsConfig])
+  }, [isBusy, play, selection, stop, ttsConfig])
+
+  // A language picked in the menu is the selection's from now on, and reads it at once.
+  const readIn = useCallback(
+    (language: LanguageTag | null) => {
+      selection.pick(language)
+      if (!selection.source.text) return
+      void play(selection.source.text, ttsConfig, {
+        language: language ? { language, source: "picked" } : selection.resolveAuto,
+      }).catch(() => {})
+    },
+    [play, selection, ttsConfig],
+  )
 
   const label = isFetching
     ? i18n.t("speak.fetchingAudio")
@@ -64,7 +98,7 @@ function useSelectionSpeechController() {
       ? i18n.t("action.playing")
       : i18n.t("action.speak")
 
-  return { isFetching, isPlaying, label, toggle }
+  return { isFetching, isPlaying, label, toggle, selection, readIn }
 }
 
 type SelectionSpeech = ReturnType<typeof useSelectionSpeechController>
@@ -87,6 +121,7 @@ export function useSelectionSpeech(): SelectionSpeech {
   return speech
 }
 
+// The speaker reads; the narrow chevron beside it opens "Read aloud in".
 export function SpeakButton() {
   const { isFetching, isPlaying, label: tooltipText, toggle } = useSelectionSpeech()
   const { speak } = useAtomValue(configFieldsAtomMap.selectionToolbar).features
@@ -103,26 +138,96 @@ export function SpeakButton() {
   }, [handlePress, toggle])
 
   return (
-    <SelectionToolbarTooltip
-      content={<ShortcutTooltipLabel label={tooltipText} shortcut={getSpeakShortcut(speak)} />}
-      open={tooltipOpen}
-      onOpenChange={handleTooltipOpenChange}
-      render={
-        <button
-          type="button"
-          className="flex h-7 cursor-pointer items-center justify-center px-2 hover:bg-muted"
-          onClick={handleClick}
-          aria-label={tooltipText}
+    <div className="flex h-7 items-center">
+      <SelectionToolbarTooltip
+        content={<ShortcutTooltipLabel label={tooltipText} shortcut={getSpeakShortcut(speak)} />}
+        open={tooltipOpen}
+        onOpenChange={handleTooltipOpenChange}
+        render={
+          <button
+            type="button"
+            className="flex h-7 cursor-pointer items-center justify-center pr-1 pl-2 hover:bg-muted"
+            onClick={handleClick}
+            aria-label={tooltipText}
+          />
+        }
+      >
+        {isFetching ? (
+          <IconLoader2 className="size-4.5 animate-spin" />
+        ) : isPlaying ? (
+          <IconPlayerStopFilled className="size-4.5" />
+        ) : (
+          <IconVolume className="size-4.5" />
+        )}
+      </SelectionToolbarTooltip>
+      <ReadAloudLanguageButton />
+    </div>
+  )
+}
+
+function ReadAloudLanguageButton() {
+  const { selection, readIn } = useSelectionSpeech()
+  const [open, setOpen] = useState<"menu" | "more" | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const label = i18n.t("speak.readAloudIn")
+
+  const changeOpen = (next: "menu" | "more" | null) => {
+    setOpen(next)
+    // Keeps the toolbar up while either is open, like its "more" menu:
+    // Firefox clears the page's selection when the menu takes focus.
+    window.dispatchEvent(new CustomEvent(DropEvent, { detail: { open: next !== null } }))
+  }
+
+  return (
+    <>
+      <Popover
+        open={open === "menu"}
+        onOpenChange={(nextOpen) => changeOpen(nextOpen ? "menu" : null)}
+      >
+        <PopoverTrigger
+          ref={triggerRef}
+          aria-label={label}
+          render={
+            <button
+              type="button"
+              className="flex h-7 cursor-pointer items-center justify-center pr-1 text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
+            />
+          }
+        >
+          <IconChevronDown className="size-3" />
+        </PopoverTrigger>
+        <PopoverContent
+          container={shadowWrapper ?? document.body}
+          side="bottom"
+          align="start"
+          positionerClassName={SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}
+          className="w-56 gap-0 p-1"
+          aria-label={label}
+        >
+          <ReadAloudLanguageMenu
+            text={selection.source.text}
+            resolveAuto={selection.resolveAuto}
+            picked={selection.picked}
+            origin={selection.source.origin}
+            onPick={(language) => {
+              changeOpen(null)
+              readIn(language)
+            }}
+            onMore={() => changeOpen("more")}
+          />
+        </PopoverContent>
+      </Popover>
+      {open === "more" && (
+        <MoreLanguagesCombobox
+          anchor={triggerRef}
+          container={shadowWrapper ?? document.body}
+          positionerClassName={SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}
+          resolveAuto={selection.resolveAuto}
+          picked={selection.picked}
+          onPick={readIn}
+          onClose={() => changeOpen(null)}
         />
-      }
-    >
-      {isFetching ? (
-        <IconLoader2 className="size-4.5 animate-spin" />
-      ) : isPlaying ? (
-        <IconPlayerStopFilled className="size-4.5" />
-      ) : (
-        <IconVolume className="size-4.5" />
       )}
-    </SelectionToolbarTooltip>
+    </>
   )
 }

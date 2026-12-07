@@ -907,7 +907,7 @@ options:
             condition: Chỉ hiển thị nội dung khi trường có giá trị.
             loop: Lặp lại cho từng trường theo thứ tự. Có thể dùng f.name, f.value và f.type.
             speak: Mọi phần tử có data-speak sẽ đọc to giá trị (hoặc văn bản của chính nó nếu giá trị trống) khi câu trả lời hoàn tất.
-            speakLang: data-speak-lang chỉ định ngôn ngữ đọc (mã như es hoặc en-US) để dùng giọng của ngôn ngữ đó. Nếu không có, ngôn ngữ được tự động nhận diện, thường sai với một từ đơn lẻ.
+            speakLang: data-speak-lang chỉ định ngôn ngữ đọc (mã như es hoặc en-US) để dùng giọng của ngôn ngữ đó. Nếu không có, văn bản được đọc bằng ngôn ngữ của đoạn đã chọn, còn văn bản bằng ngôn ngữ đích thì đọc bằng ngôn ngữ đích.
             speakAutoplay: Phần tử có data-speak-autoplay sẽ tự đọc to khi câu trả lời hoàn tất. Chỉ phần tử đầu tiên như vậy được phát.
             status: Tạo kiểu theo trạng thái. data-status của phần tử chứa là streaming, done hoặc error.
             filters: newline_to_br giữ ngắt dòng (đặt ở cuối); lines tách văn bản thành danh sách dòng.
@@ -1877,6 +1877,10 @@ annotation:
   failed: "Không lấy được nghĩa"
   remove: "Xóa chú thích"
 speak:
+  readAloudIn: Đọc to bằng
+  auto: Tự động
+  fallbackVoice: giọng dự phòng
+  moreLanguages: Ngôn ngữ khác…
   languageDetectionFallback: Đã chuyển sang phát hiện ngôn ngữ cục bộ
   languageDetectionSettingsHint: Trong Cài đặt, chọn LLM khả dụng hoặc phát hiện cục bộ.
   fetchingAudio: Đang tạo âm thanh...

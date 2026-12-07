@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { inputTextAtom, translateRequestAtom } from "@/entrypoints/translation-hub/atoms"
+import {
+  inputTextAtom,
+  sourceLangCodeAtom,
+  translateRequestAtom,
+} from "@/entrypoints/translation-hub/atoms"
 import { TextInput } from "@/entrypoints/translation-hub/components/text-input"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 
@@ -43,7 +47,27 @@ describe("Translation Hub source speech", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hello world" } })
     fireEvent.click(speakButton)
 
-    expect(playMock).toHaveBeenCalledWith("Hello world", DEFAULT_CONFIG.tts)
+    // With the source language on Auto, the reader finds the text's language.
+    expect(playMock).toHaveBeenCalledWith("Hello world", DEFAULT_CONFIG.tts, undefined)
+  })
+
+  it("speaks the source text in the source language chosen in the hub", async () => {
+    const store = createStore()
+    await act(async () => {
+      await store.set(sourceLangCodeAtom, "ja")
+    })
+    store.set(inputTextAtom, "今日は")
+    render(
+      <Provider store={store}>
+        <TextInput />
+      </Provider>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "translationHub.speakSourceText" }))
+
+    expect(playMock).toHaveBeenCalledWith("今日は", DEFAULT_CONFIG.tts, {
+      language: { language: "ja", source: "context" },
+    })
   })
 
   it("stops speech while audio is loading or playing, even if the input is cleared", () => {

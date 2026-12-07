@@ -59,6 +59,11 @@ export const lookUpAtom = atom(null, (get, set, index: number | null) => {
     // The card reads the video, its link and playing time, when a save starts
     // (WordLookupCard), where the platform's player can be reached.
     noteOrigin: null,
+    readAloud: {
+      key: `subtitle-word:${nextSessionKey}`,
+      text: word.text,
+      origin: { language: get(sourceLanguageAtom), paragraph: cue.text },
+    },
     sessionKey: nextSessionKey,
     rerunNonce: 0,
   })

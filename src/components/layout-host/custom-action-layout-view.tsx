@@ -3,12 +3,18 @@ import type { LayoutStatus } from "@read-frog/layout-engine/contract"
 import type { LayoutRenderReport, LayoutWarnCode } from "@read-frog/layout-engine/dom"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
+import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { LayoutView } from "@read-frog/layout-engine/react"
-import { useMemo, useRef } from "react"
+import { use, useMemo, useRef } from "react"
+import {
+  ReadAloudSourceContext,
+  useReadAloudSelection,
+} from "@/components/read-aloud-language/use-read-aloud-selection"
 import { buildCustomActionLayoutScope, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
 import { loadLayoutMath } from "@/utils/layout-host/math"
 import { createLogger } from "@/utils/logging/logger"
+import { CardSpeakLanguageMenu } from "./card-speak-language-menu"
 import { FallbackFieldList } from "./fallback-field-list"
 import { useExtensionSpeakAdapter } from "./use-extension-speak-adapter"
 
@@ -77,7 +83,20 @@ export function CustomActionLayoutView({
     () => buildCustomActionLayoutScope({ outputSchema, value, selection, targetCode, status }),
     [outputSchema, value, selection, targetCode, status],
   )
-  const speak = useExtensionSpeakAdapter(speakSurface, autoplay)
+  const contextSource = use(ReadAloudSourceContext)
+  // Without a selection around it (the options preview), the run's own
+  // selection is read by detection, and its speakers offer no menu.
+  const readAloudSource = useMemo<ReadAloudSource>(
+    () => contextSource ?? { key: "", text: selection, origin: {} },
+    [contextSource, selection],
+  )
+  const readAloudSelection = useReadAloudSelection(readAloudSource)
+  const { options: speak, read } = useExtensionSpeakAdapter({
+    surface: speakSurface,
+    autoplay,
+    selection: readAloudSelection,
+    targetCode,
+  })
 
   // The layout reports whenever anything about the render changes; callers
   // only hear about changes to what they are shown. LayoutView always calls
@@ -92,19 +111,26 @@ export function CustomActionLayoutView({
   }
 
   return (
-    <LayoutView
-      host={CUSTOM_ACTION_LAYOUT_HOST}
-      theme={theme}
-      source={source}
-      scope={scope}
-      status={status}
-      fallbackSources={FALLBACK_SOURCES}
-      speak={speak}
-      math={loadLayoutMath}
-      onReport={handleReport}
-      onWarn={logLayoutWarning}
-      className={className}
-      fallback={<FallbackFieldList outputSchema={outputSchema} value={value} status={status} />}
-    />
+    <CardSpeakLanguageMenu
+      enabled={contextSource !== null}
+      selection={readAloudSelection}
+      targetCode={targetCode}
+      read={read}
+    >
+      <LayoutView
+        host={CUSTOM_ACTION_LAYOUT_HOST}
+        theme={theme}
+        source={source}
+        scope={scope}
+        status={status}
+        fallbackSources={FALLBACK_SOURCES}
+        speak={speak}
+        math={loadLayoutMath}
+        onReport={handleReport}
+        onWarn={logLayoutWarning}
+        className={className}
+        fallback={<FallbackFieldList outputSchema={outputSchema} value={value} status={status} />}
+      />
+    </CardSpeakLanguageMenu>
   )
 }

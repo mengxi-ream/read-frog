@@ -1,9 +1,15 @@
+import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { useAtomValue } from "jotai"
 import { useEffect, useEffectEvent } from "react"
+import {
+  readAloudPickAtom,
+  resolveSelectionLanguage,
+} from "@/components/read-aloud-language/use-read-aloud-selection"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { onMessage } from "@/utils/message"
+import { getSelectionReadAloudSource, selectionSessionAtom } from "./selection-toolbar/atoms"
 import { readSelectionSnapshot, toComparableSelectionText } from "./utils"
 
 // Firefox gives a menu only the first 16,384 characters of the browser's text
@@ -36,15 +42,32 @@ function readMenuSelectionText(menuText: string) {
   return readSelectionSnapshot(selection)?.text || menuText
 }
 
+let nextMenuReadKey = 0
+
 export function useContextMenuReadAloud() {
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
+  const selectionSession = useAtomValue(selectionSessionAtom)
+  const pick = useAtomValue(readAloudPickAtom)
+  const enableLLM = useAtomValue(configFieldsAtomMap.languageDetection).mode === "llm"
   const { play } = useTextToSpeech(ANALYTICS_SURFACE.CONTEXT_MENU)
 
   // A menu opened in a book section of the ebook reader was opened on that
   // frame's selection: whatever is selected in this frame is something else.
   const handleReadAloud = useEffectEvent((selectionText: string, fromEbookSection?: boolean) => {
     const text = fromEbookSection ? selectionText : readMenuSelectionText(selectionText)
-    void play(text, ttsConfig).catch(() => {})
+    // The menu's text is the toolbar's selection when they read the same: it
+    // then reads in that selection's language, picked or found from its
+    // paragraph. Otherwise only the page is known.
+    const source: ReadAloudSource =
+      selectionSession &&
+      toComparableSelectionText(selectionSession.selectionSnapshot.text) ===
+        toComparableSelectionText(text)
+        ? getSelectionReadAloudSource(selectionSession)
+        : { key: `context-menu:${++nextMenuReadKey}`, text, origin: {} }
+    const picked = pick?.key === source.key ? pick.language : null
+    void play(text, ttsConfig, {
+      language: () => resolveSelectionLanguage(source, picked, enableLLM),
+    }).catch(() => {})
   })
 
   useEffect(() => {
