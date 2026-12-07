@@ -75,15 +75,15 @@ function AdvancedRedirect() {
   return <Navigate to="/advanced/glossary" replace />
 }
 /** Sections that moved off Preferences, and the page each lives on now. */
-const MOVED_PREFERENCE_SECTIONS: Partial<Record<string, RoutePath>> = {
-  analytics: "/advanced/other-settings",
-}
+const MOVED_PREFERENCE_SECTIONS = new Map<string, RoutePath>([
+  ["analytics", "/advanced/other-settings"],
+])
 
 /** Preferences, where an old link to a section that moved away lands on its new page. */
 function PreferenceRoute() {
   const { search } = useLocation()
   const sectionId = getSectionIdFromSearch(search)
-  const movedTo = sectionId === null ? undefined : MOVED_PREFERENCE_SECTIONS[sectionId]
+  const movedTo = sectionId === null ? undefined : MOVED_PREFERENCE_SECTIONS.get(sectionId)
   if (movedTo !== undefined) {
     return <Navigate to={{ pathname: movedTo, search }} replace />
   }

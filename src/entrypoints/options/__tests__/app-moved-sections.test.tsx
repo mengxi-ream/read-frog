@@ -35,11 +35,13 @@ describe("options sections that moved off Preferences", () => {
     })
   }
 
-  it("keeps Preferences for its own sections", async () => {
-    renderAt("/preference?section=beta-experience")
+  for (const sectionId of ["beta-experience", "toString", "constructor", "__proto__"]) {
+    it(`keeps Preferences for section=${sectionId}`, async () => {
+      renderAt(`/preference?section=${sectionId}`)
 
-    expect((await screen.findByTestId("page")).textContent).toBe(
-      "preference /preference?section=beta-experience",
-    )
-  })
+      expect((await screen.findByTestId("page")).textContent).toBe(
+        `preference /preference?section=${sectionId}`,
+      )
+    })
+  }
 })
