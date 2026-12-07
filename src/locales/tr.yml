@@ -1508,6 +1508,7 @@ options:
       noVoicesFound: Ses bulunamadı
       readFrog:
         title: Read Frog sesini kullan
+        description: Açıkken metni Read Frog, kapalıyken Microsoft Edge sesli okuma hizmeti okur.
       language:
         title: Dil sesi
         description: Bir dil seçin, ardından o dili okuyacak sesi belirleyin. Sıfırlamak, Read Frog'un o dil için seçtiği sesi geri getirir.
