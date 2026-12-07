@@ -4,6 +4,7 @@ import {
   defaultRequestRetryPolicy,
   getRequestErrorMeta,
   getRequestErrorMetaChain,
+  isOutputLengthLimitError,
   isPermanentRequestError,
   isRateLimitRequestError,
   MAX_CONSECUTIVE_RATE_LIMIT_PAUSES,
@@ -85,6 +86,36 @@ describe("request retry policy", () => {
       failQueue: true,
     })
     expect(isRateLimitRequestError(error)).toBe(false)
+  })
+
+  describe("output cut short at the length limit", () => {
+    // How the background stream tags the error, explicit flag included.
+    const tagged = () =>
+      attachRequestErrorMeta(new Error("The AI output reached the length limit."), {
+        kind: "output-length-limit",
+        isRetryable: false,
+      })
+    // With neither the symbol nor the flag: the kind alone still stops retries.
+    const kindOnly = () =>
+      Object.assign(new Error("The AI output reached the length limit."), {
+        kind: "output-length-limit",
+      })
+
+    it.each([
+      { name: "tagged", error: tagged },
+      { name: "kind only", error: kindOnly },
+    ])("never sends the same request again ($name)", ({ error }) => {
+      expect(isOutputLengthLimitError(error())).toBe(true)
+      expect(defaultRequestRetryPolicy.decide(error(), retryContext)).toEqual({ action: "fail" })
+    })
+
+    it("leaves other untagged errors retryable as before", () => {
+      const error = new Error("The AI output reached the length limit.")
+      expect(isOutputLengthLimitError(error)).toBe(false)
+      expect(defaultRequestRetryPolicy.decide(error, retryContext)).toEqual(
+        expect.objectContaining({ action: "retry" }),
+      )
+    })
   })
 
   describe("OpenAI insufficient_quota", () => {
