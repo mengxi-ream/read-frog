@@ -15,6 +15,7 @@ import {
   PRECISION_REWRITE_TRANSLATE_PROMPT_ID,
 } from "@/utils/constants/prompt"
 import { HTML_ATTRIBUTE_MARKER } from "@/utils/host/translate/html-attribute-markers"
+import { instructionBlockText } from "../instructions"
 import { getSubtitlesTranslatePrompt } from "../subtitles"
 import { getTranslatePromptFromConfig, placeRequestBlocks } from "../translate"
 
@@ -225,7 +226,10 @@ describe("translate prompt tokens", () => {
 
     expect(result.systemPromptBlocks).toHaveLength(2)
     expect(result.systemPromptBlocks[0]).toBe("Custom instructions that omit marker handling.")
-    expect(result.systemPromptBlocks[1]).toMatch(/^## Protected HTML Marker Rules/)
+    expect(result.systemPromptBlocks[1]).toEqual({
+      text: expect.stringMatching(/^## Protected HTML Marker Rules/),
+      cache: false,
+    })
     expect(result.prompt).toBe(`Translate ${input} to Japanese.`)
   })
 
@@ -666,7 +670,9 @@ describe("prompt cache layout", () => {
       `${fill(builtIn.rules, "Japanese")}\n\n${DEFAULT_BATCH_TRANSLATE_PROMPT}\n\n${fill(DEFAULT_SENTINEL_TRANSLATE_PROMPT, "Japanese")}`,
       "## Document Metadata for Context Awareness\nWebpage title: Frogs of the world\nWebpage summary: A guide to frogs.",
     ])
-    expect(result.systemPrompt).toBe(result.systemPromptBlocks.join("\n\n"))
+    expect(result.systemPrompt).toBe(
+      result.systemPromptBlocks.map(instructionBlockText).join("\n\n"),
+    )
     expect(result.prompt).toBe("Translate to Japanese:\n\n\nHello")
   })
 
@@ -770,17 +776,17 @@ describe("prompt cache layout", () => {
     expect(result.prompt).toBe(input)
     expect(result.systemPromptBlocks).toHaveLength(2)
     expect(result.systemPromptBlocks[0]).toBe("Be formal.")
+    expect(result.systemPromptBlocks[1]).toMatchObject({ cache: false })
+    const requestBlock = instructionBlockText(result.systemPromptBlocks[1]!)
     const order = [
       "## Protected HTML Marker Rules",
       "## Protected Placeholder Rules",
       "## Terminology Rules",
       "## Passage Rules",
-    ].map((heading) => result.systemPromptBlocks[1]!.indexOf(heading))
+    ].map((heading) => requestBlock.indexOf(heading))
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(order[0]).toBe(0)
-    expect(result.systemPromptBlocks[1]).toMatch(
-      /Passage:\nThe frog sat on a lily pad all afternoon\.$/,
-    )
+    expect(requestBlock).toMatch(/Passage:\nThe frog sat on a lily pad all afternoon\.$/)
   })
 
   it("gives a custom prompt with an empty system prompt the request's blocks as its instructions", () => {
@@ -824,7 +830,10 @@ describe("prompt cache layout", () => {
 
     expect(result.systemPromptBlocks).toHaveLength(2)
     expect(result.systemPromptBlocks[0]).toBe(`My prompt\n\n${NUMBERED_BATCH_TRANSLATE_PROMPT}`)
-    expect(result.systemPromptBlocks[1]).toMatch(/^## Terminology Rules/)
+    expect(result.systemPromptBlocks[1]).toEqual({
+      text: expect.stringMatching(/^## Terminology Rules/),
+      cache: false,
+    })
     expect(result.prompt).toBe("[1] A frog")
   })
 
@@ -895,9 +904,9 @@ describe("placeRequestBlocks", () => {
     })
   })
 
-  it("puts a custom prompt's blocks last in the system prompt, as one block, in order", () => {
+  it("puts a custom prompt's blocks last in the system prompt, as one block with no cache mark", () => {
     expect(placeRequestBlocks(custom, ["Mine"], "x", ["A", null, "B"])).toEqual({
-      systemPromptBlocks: ["Mine", "A\n\nB"],
+      systemPromptBlocks: ["Mine", { text: "A\n\nB", cache: false }],
       systemPrompt: "Mine\n\nA\n\nB",
       prompt: "x",
     })

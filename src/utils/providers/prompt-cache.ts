@@ -1,6 +1,6 @@
 import type { Instructions, LanguageModel, SystemModelMessage } from "ai"
 import type { PromptInstructions } from "@/utils/prompts/instructions"
-import { joinInstructions } from "@/utils/prompts/instructions"
+import { instructionBlockText, joinInstructions } from "@/utils/prompts/instructions"
 
 /**
  * Claude caches a prompt only up to a cache breakpoint the request sets. Five
@@ -23,10 +23,10 @@ function isAnthropicModel(model: LanguageModel): boolean {
  * message that ends with a cache breakpoint, so the request reads back what an
  * earlier one with the same start cached (a translate prompt uses at most two of
  * the four allowed). A start shorter than the model's minimum (512 tokens on
- * Claude Haiku 5.5) is not cached and costs nothing extra. A longer one that is
- * not cached yet is written at a quarter over the input price, which a block
- * that changes with every request, such as a custom prompt's request rules (see
- * `placeRequestBlocks`), pays without a later read.
+ * Claude Haiku 5.5) is not cached and costs nothing extra; a longer one that is
+ * not cached yet is written at a quarter over the input price. So a block that
+ * changes with nearly every request (an `UncachedInstructionBlock`) becomes a
+ * system message with no breakpoint, which costs what it did before caching.
  *
  * Every other provider gets the blocks joined into the one system text it always
  * got. OpenAI and DeepSeek cache that by themselves. Claude reached through
@@ -40,11 +40,11 @@ export function toModelInstructions(
 ): Instructions | undefined {
   if (instructions === undefined || typeof instructions === "string") return instructions
   if (!isAnthropicModel(model)) return joinInstructions(instructions)
-  return instructions
-    .filter((block) => block !== "")
-    .map((content) => ({
-      role: "system" as const,
-      content,
-      providerOptions: ANTHROPIC_CACHE_BREAKPOINT,
-    }))
+  return instructions.flatMap((block) => {
+    const content = instructionBlockText(block)
+    if (content === "") return []
+    return typeof block === "string"
+      ? [{ role: "system" as const, content, providerOptions: ANTHROPIC_CACHE_BREAKPOINT }]
+      : [{ role: "system" as const, content }]
+  })
 }

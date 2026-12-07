@@ -1038,6 +1038,29 @@ describe("background-stream", () => {
     })
   })
 
+  it("sends Built-in AI the text of a block that has no cache mark", async () => {
+    hostedStreamTextMock.mockResolvedValue(
+      (async function* () {
+        yield { type: "text-delta", id: "text-1", text: "Hola" }
+        yield { type: "finish", finishReason: "stop" }
+      })(),
+    )
+
+    const { runStreamTextInBackground } = await import("../background-stream")
+    await runStreamTextInBackground({
+      providerKind: "system",
+      providerId: "read-frog-ai:gpt-6-luna",
+      hostedFeature: "pageTranslation",
+      instructions: ["Mine", { text: "Terms", cache: false }],
+      prompt: "Hello world",
+    })
+
+    expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
+      instructions: "Mine\n\nTerms",
+      prompt: "Hello world",
+    })
+  })
+
   it("routes hosted text streams with an explicit pageTranslation feature to the translate procedure", async () => {
     hostedStreamTextMock.mockResolvedValue(
       (async function* () {

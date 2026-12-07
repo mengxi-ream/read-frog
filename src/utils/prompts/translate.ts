@@ -79,7 +79,7 @@ export interface TranslatePromptResult {
    * one language; then, for a built-in prompt, the page's title and summary.
    * A custom prompt's own system prompt is one block, since where its tokens sit
    * is the user's to say, and the rules only some requests need follow it as one
-   * more block (see `placeRequestBlocks`).
+   * more block, with no cache mark (see `placeRequestBlocks`).
    */
   systemPromptBlocks: InstructionBlocks
   /** `systemPromptBlocks` joined, as the API joins them: what a cache key covers. */
@@ -175,7 +175,8 @@ export function renderSystemPromptBlocks(
  * a selection as the end of its passage. So for a custom template they go at the
  * end of the system prompt, as its last block. That also keeps a custom prompt
  * with an empty system prompt from sending no instructions, which Built-in AI
- * refuses.
+ * refuses. The glossary terms and the passage in that block change with nearly
+ * every request, so it goes without a cache mark (`UncachedInstructionBlock`).
  *
  * A null block is left out, so a request without it is byte-identical to one
  * built before the block existed. That is load-bearing, because the finished
@@ -194,7 +195,7 @@ export function placeRequestBlocks(
   const system =
     template.builtIn || requestBlock === ""
       ? systemPromptBlocks
-      : [...systemPromptBlocks, requestBlock]
+      : [...systemPromptBlocks, { text: requestBlock, cache: false as const }]
   return {
     systemPromptBlocks: system,
     systemPrompt: joinInstructions(system),

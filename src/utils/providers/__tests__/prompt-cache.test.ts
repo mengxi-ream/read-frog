@@ -51,9 +51,19 @@ describe("toModelInstructions", () => {
     ])
   })
 
+  it("sends a block that changes with every request with no breakpoint", () => {
+    expect(toModelInstructions(["Rules", { text: "Terms", cache: false }], claude)).toEqual([
+      { role: "system", content: "Rules", providerOptions: BREAKPOINT },
+      { role: "system", content: "Terms" },
+    ])
+  })
+
   it("joins the blocks into one text for a model that caches by itself", () => {
     expect(toModelInstructions(["Rules", "Page"], gpt)).toBe("Rules\n\nPage")
     expect(toModelInstructions(["Rules", "Page"], "gateway/model")).toBe("Rules\n\nPage")
+    expect(toModelInstructions(["Rules", { text: "Terms", cache: false }], gpt)).toBe(
+      "Rules\n\nTerms",
+    )
   })
 
   it("sends a plain string as it is, with no breakpoint", () => {
@@ -80,6 +90,22 @@ describe("toModelInstructions", () => {
     expect(sentBody(fetch).system).toEqual([
       { type: "text", text: "Rules", cache_control: { type: "ephemeral" } },
       { type: "text", text: "Page", cache_control: { type: "ephemeral" } },
+    ])
+  })
+
+  it("reaches Anthropic with no cache_control on a block that changes with every request", async () => {
+    const fetch = fakeFetch("anthropic")
+    const model = createAnthropic({ apiKey: "test", fetch })("claude-haiku-5-5")
+
+    await generateText({
+      model,
+      instructions: toModelInstructions(["Rules", { text: "Terms", cache: false }], model),
+      prompt: "Hello",
+    })
+
+    expect(sentBody(fetch).system).toEqual([
+      { type: "text", text: "Rules", cache_control: { type: "ephemeral" } },
+      { type: "text", text: "Terms" },
     ])
   })
 
