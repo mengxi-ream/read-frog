@@ -7,6 +7,7 @@ import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { parseBatchResult } from "@/utils/prompts/batch-format"
 import { BatchQueue } from "../batch-queue"
 import { RequestQueue } from "../request-queue"
+import { attachRequestErrorMeta } from "../retry-policy"
 
 const mockPromptResolver = vi
   .fn<(...args: any[]) => any>()
@@ -578,6 +579,122 @@ describe("batchQueue – error handling", () => {
     await expect(Promise.all(promises)).rejects.toThrow("API error")
     expect(batchAttemptCount).toBe(1) // Only 1 attempt, no retry for request errors
     expect(executeIndividual).not.toHaveBeenCalled()
+  })
+
+  describe("output cut short at the length limit", () => {
+    const lengthLimitError = () =>
+      attachRequestErrorMeta(new Error("The AI output reached the length limit."), {
+        kind: "output-length-limit",
+        isRetryable: false,
+      })
+
+    it("sends the batch straight to one request per member, retrying nothing", async () => {
+      vi.useFakeTimers()
+      let batchAttemptCount = 0
+      mockExecuteTranslate.mockImplementation((text: string) => {
+        if (text.includes(BATCH_SEPARATOR)) {
+          batchAttemptCount++
+          return Promise.reject(lengthLimitError())
+        }
+        return Promise.resolve(`individual-${text}`)
+      })
+      const executeIndividual = vi.fn<(data: TranslateBatchData) => Promise<string>>((data) =>
+        executeTranslate(data.text, data.langConfig, data.providerConfig, mockPromptResolver),
+      )
+
+      // Retries on both queues, so the test shows neither spends one on it.
+      const requestQueue = new RequestQueue({ ...baseRequestQueueConfig, maxRetries: 2 })
+      const batchQueue = createBatchQueue(requestQueue, baseBatchConfig, {
+        maxRetries: 3,
+        enableFallbackToIndividual: true,
+        executeIndividual,
+      })
+
+      const promises = ["Text1", "Text2"].map((text) =>
+        batchQueue.enqueue({
+          text,
+          langConfig: sampleLangConfig,
+          providerConfig: sampleProviderConfig,
+          hash: `hash-${text}`,
+        }),
+      )
+
+      await vi.advanceTimersByTimeAsync(baseBatchConfig.batchDelay)
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(Promise.all(promises)).resolves.toEqual(["individual-Text1", "individual-Text2"])
+      expect(batchAttemptCount).toBe(1)
+      expect(executeIndividual).toHaveBeenCalledTimes(2)
+    })
+
+    it("fails a member cut short on its own once, with no further fallback", async () => {
+      vi.useFakeTimers()
+      mockExecuteTranslate.mockImplementation((text: string) =>
+        text.includes(BATCH_SEPARATOR) || text === "Long"
+          ? Promise.reject(lengthLimitError())
+          : Promise.resolve(`individual-${text}`),
+      )
+      const executeIndividual = vi.fn<(data: TranslateBatchData) => Promise<string>>((data) =>
+        executeTranslate(data.text, data.langConfig, data.providerConfig, mockPromptResolver),
+      )
+
+      const requestQueue = new RequestQueue({ ...baseRequestQueueConfig, maxRetries: 2 })
+      const batchQueue = createBatchQueue(requestQueue, baseBatchConfig, {
+        maxRetries: 3,
+        enableFallbackToIndividual: true,
+        executeIndividual,
+      })
+
+      const [long, short] = ["Long", "Short"].map((text) =>
+        batchQueue.enqueue({
+          text,
+          langConfig: sampleLangConfig,
+          providerConfig: sampleProviderConfig,
+          hash: `hash-${text}`,
+        }),
+      )
+      const longSettled = long!.catch((error: unknown) => error)
+
+      await vi.advanceTimersByTimeAsync(baseBatchConfig.batchDelay)
+      await vi.advanceTimersByTimeAsync(0)
+
+      await expect(short).resolves.toBe("individual-Short")
+      expect(await longSettled).toMatchObject({
+        message: "The AI output reached the length limit.",
+      })
+      // One batch call, then one call per member: nothing is sent twice.
+      expect(mockExecuteTranslate).toHaveBeenCalledTimes(3)
+      expect(executeIndividual).toHaveBeenCalledTimes(2)
+    })
+
+    it("fails a batch of one at once: it has nothing to split into", async () => {
+      vi.useFakeTimers()
+      mockTranslateError(lengthLimitError())
+      const executeIndividual = vi.fn<(data: TranslateBatchData) => Promise<string>>()
+
+      const requestQueue = new RequestQueue({ ...baseRequestQueueConfig, maxRetries: 2 })
+      const batchQueue = createBatchQueue(requestQueue, baseBatchConfig, {
+        maxRetries: 3,
+        enableFallbackToIndividual: true,
+        executeIndividual,
+      })
+
+      const promise = batchQueue
+        .enqueue({
+          text: "Long",
+          langConfig: sampleLangConfig,
+          providerConfig: sampleProviderConfig,
+          hash: "hash-long",
+        })
+        .catch((error: unknown) => error)
+
+      await vi.advanceTimersByTimeAsync(baseBatchConfig.batchDelay)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(await promise).toMatchObject({ message: "The AI output reached the length limit." })
+      expect(mockExecuteTranslate).toHaveBeenCalledTimes(1)
+      expect(executeIndividual).not.toHaveBeenCalled()
+    })
   })
 
   it("retries the same batch through a rate-limit pause instead of falling back", async () => {

@@ -4,6 +4,9 @@ export type RequestErrorKind =
   | "network"
   | "bad-request"
   | "access-denied"
+  // The model stopped at its output cap. The same request would be cut short the
+  // same way, and a hosted server has already settled its id.
+  | "output-length-limit"
   | "unknown"
 
 export interface RequestErrorMeta {
@@ -170,6 +173,10 @@ export function isRateLimitRequestError(error: unknown): boolean {
   return meta.kind === "rate-limit" || meta.statusCode === 429
 }
 
+export function isOutputLengthLimitError(error: unknown): boolean {
+  return getRequestErrorMeta(error).kind === "output-length-limit"
+}
+
 const MAX_CAUSE_DEPTH = 5
 
 /**
@@ -267,7 +274,11 @@ function isRetryableRequestErrorMeta(meta: RequestErrorMeta): boolean {
     return meta.isRetryable
   }
 
-  if (meta.kind === "bad-request" || meta.kind === "access-denied") {
+  if (
+    meta.kind === "bad-request" ||
+    meta.kind === "access-denied" ||
+    meta.kind === "output-length-limit"
+  ) {
     return false
   }
 
@@ -399,6 +410,7 @@ function normalizeKind(value: unknown): RequestErrorKind | undefined {
     value === "network" ||
     value === "bad-request" ||
     value === "access-denied" ||
+    value === "output-length-limit" ||
     value === "unknown"
     ? value
     : undefined
