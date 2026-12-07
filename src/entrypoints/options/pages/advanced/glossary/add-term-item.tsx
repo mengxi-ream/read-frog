@@ -1,5 +1,5 @@
 import type { GlossaryTargetLang } from "@/utils/glossary/target-language"
-import { Icon } from "@iconify/react"
+import { IconPlus } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { useMemo, useState } from "react"
 import { LanguageCombobox } from "@/components/language-combobox"
@@ -85,7 +85,7 @@ export function GlossaryAddTermItem({ glossaryId }: { glossaryId: string }) {
             onValueChange={setChosenLang}
           />
           <Button disabled={isPending || source.trim() === ""} onClick={() => void handleAdd()}>
-            <Icon icon="tabler:plus" />
+            <IconPlus />
             {i18n.t("options.advanced.glossary.add")}
           </Button>
         </div>

@@ -3,7 +3,7 @@ import type { APIProviderConfig } from "@/types/config/provider"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { BuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import type { HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
-import { Icon } from "@iconify/react"
+import { IconChevronRight } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
 import { useAtomValue, useSetAtom } from "jotai"
 import { createContext, use, useState } from "react"
@@ -391,8 +391,7 @@ function Assignments({
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground">
-        <Icon
-          icon="tabler:chevron-right"
+        <IconChevronRight
           className={cn("size-4 transition-transform duration-200", isOpen && "rotate-90")}
         />
         <span>{i18n.t("options.apiProviders.featureProviders.title")}</span>

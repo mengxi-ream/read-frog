@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
 import { Textarea } from "@/components/ui/base-ui/textarea"
@@ -7,7 +7,6 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"
-import { cn } from "@/utils/styles/utils"
 import {
   inputTextAtom,
   sourceLangCodeAtom,
@@ -83,16 +82,13 @@ export function TextInput() {
           title={i18n.t(speechAction)}
           aria-label={i18n.t(speechAction)}
         >
-          <Icon
-            icon={
-              isFetching
-                ? "tabler:loader-2"
-                : isPlaying
-                  ? "tabler:player-stop-filled"
-                  : "tabler:volume"
-            }
-            className={cn("h-3.5 w-3.5", isFetching && "animate-spin")}
-          />
+          {isFetching ? (
+            <IconLoader2 className="size-3.5 animate-spin" />
+          ) : isPlaying ? (
+            <IconPlayerStopFilled className="size-3.5" />
+          ) : (
+            <IconVolume className="size-3.5" />
+          )}
         </Button>
         <Button onClick={handleTranslate} disabled={!value.trim()} size="sm">
           {i18n.t("translationHub.translate")}

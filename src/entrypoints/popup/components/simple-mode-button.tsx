@@ -1,4 +1,4 @@
-import { Icon } from "@iconify/react"
+import { IconLeaf } from "@tabler/icons-react"
 import { FeatureSwitch } from "@/components/feature-switch"
 import { HelpTooltip } from "@/components/help-tooltip"
 import { Button } from "@/components/ui/base-ui/button"
@@ -46,7 +46,7 @@ export function SimpleModeButton() {
       }}
     >
       <DrawerTrigger render={<Button variant="outline" size="xs" />}>
-        <Icon icon="tabler:leaf" />
+        <IconLeaf />
         {title}
       </DrawerTrigger>
       {/* The default top margin and 80vh cap are for a tall window; the popup is not one. */}

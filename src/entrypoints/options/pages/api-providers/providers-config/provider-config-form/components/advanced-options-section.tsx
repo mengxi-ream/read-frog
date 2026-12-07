@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Icon } from "@iconify/react"
+import { IconChevronRight } from "@tabler/icons-react"
 import { useState } from "react"
 import {
   Collapsible,
@@ -20,8 +20,7 @@ export function AdvancedOptionsSection({ children }: AdvancedOptionsSectionProps
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <CollapsibleTrigger className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <Icon
-          icon="tabler:chevron-right"
+        <IconChevronRight
           className={cn("size-4 transition-transform duration-200", isOpen && "rotate-90")}
         />
         <span>{i18n.t("options.apiProviders.form.advancedOptions")}</span>

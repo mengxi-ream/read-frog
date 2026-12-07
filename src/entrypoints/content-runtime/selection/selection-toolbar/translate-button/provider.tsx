@@ -17,6 +17,7 @@ import {
   useState,
 } from "react"
 import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-to-notebase-dialog-atom"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -593,7 +594,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           finalFocus={false}
         >
           <SelectionPopover.Header className="border-b">
-            <SelectionToolbarTitleContent title="Translation" icon="ri:translate" />
+            <SelectionToolbarTitleContent title="Translation" icon={<TranslateIcon />} />
             <div className="flex items-center gap-1">
               <TargetLanguageSelector />
               <SelectionPopover.Pin />

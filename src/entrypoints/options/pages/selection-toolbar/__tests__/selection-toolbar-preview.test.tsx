@@ -31,8 +31,8 @@ vi.mock("@/utils/atoms/config", () => ({
 
 // Iconify's <Icon> is already a span carrying its icon name (vitest.setup.ts); give the two
 // feature buttons' icons names too, so the toolbar reads as a list.
-vi.mock("@remixicon/react", () => ({
-  RiTranslate: () => <span data-icon="translate" />,
+vi.mock("@/components/icons/translate-icon", () => ({
+  TranslateIcon: () => <span data-icon="translate" />,
 }))
 vi.mock("@tabler/icons-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tabler/icons-react")>()),

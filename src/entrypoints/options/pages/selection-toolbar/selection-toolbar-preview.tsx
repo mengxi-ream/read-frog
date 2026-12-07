@@ -1,9 +1,9 @@
 import type { SelectionToolbarItem } from "@/utils/selection-toolbar-items"
-import { Icon } from "@iconify/react"
-import { RiTranslate } from "@remixicon/react"
 import { IconDotsVertical, IconVolume, IconX } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { useLayoutEffect, useRef, useState } from "react"
+import { Icon } from "@/components/icon"
+import { TranslateIcon } from "@/components/icons/translate-icon"
 import { configAtom } from "@/utils/atoms/config"
 import { isFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -30,12 +30,12 @@ const PAGE_MARGIN = 12
 
 function PinnedItemIcon({ item }: { item: SelectionToolbarItem }) {
   if (item.kind === "action") {
-    return <Icon icon={item.action.icon} strokeWidth={0.8} className="size-4.5" />
+    return <Icon icon={item.action.icon} className="size-4.5" />
   }
   return item.id === "translate" ? (
-    <RiTranslate className="size-4.5" />
+    <TranslateIcon className="size-4.5" />
   ) : (
-    <IconVolume className="size-4.5" strokeWidth={1.6} />
+    <IconVolume className="size-4.5" />
   )
 }
 
@@ -142,7 +142,7 @@ export function SelectionToolbarPreview() {
                         )}
                         {hasMoreMenu && (
                           <span className="flex h-7 shrink-0 items-center justify-center px-1">
-                            <IconDotsVertical className="size-4" strokeWidth={1.6} />
+                            <IconDotsVertical className="size-4" />
                           </span>
                         )}
                       </span>

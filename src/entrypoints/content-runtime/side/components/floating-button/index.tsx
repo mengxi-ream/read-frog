@@ -553,7 +553,7 @@ function FloatingButtonCloseMenu({
           />
         }
       >
-        <IconX className="h-3 w-3" strokeWidth={3} />
+        <IconX className="h-3 w-3" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         container={shadowWrapper}
@@ -606,11 +606,7 @@ function FloatingButtonLockControl({ expanded, side }: FloatingButtonLockControl
       )}
       onClick={handleToggleLocked}
     >
-      {locked ? (
-        <IconLock className="h-3 w-3" strokeWidth={3} />
-      ) : (
-        <IconLockOpen className="h-3 w-3" strokeWidth={3} />
-      )}
+      {locked ? <IconLock className="h-3 w-3" /> : <IconLockOpen className="h-3 w-3" />}
     </button>
   )
 }

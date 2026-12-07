@@ -3,9 +3,9 @@ import type {
   SelectionToolbarCustomActionOutputField,
   SelectionToolbarCustomActionOutputType,
 } from "@/types/config/selection-toolbar"
-import { Icon } from "@iconify/react"
 import { LAYOUT_RESERVED_FIELD_NAMES } from "@read-frog/layout-engine/contract"
 import { renameLayoutFieldRefs } from "@read-frog/layout-engine/editor"
+import { IconGripVertical, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react"
 import { useForm } from "@tanstack/react-form"
 import { useSelector } from "@tanstack/react-store"
 import { useEffect, useState } from "react"
@@ -455,7 +455,7 @@ export const OutputSchemaField = withForm({
                     setAddingField(createOutputSchemaField(nextName))
                   }}
                 >
-                  <Icon icon="tabler:plus" className="size-4" />
+                  <IconPlus className="size-4" />
                   {t("addField")}
                 </Button>
               </div>
@@ -469,12 +469,7 @@ export const OutputSchemaField = withForm({
                 renderItem={(outputField) => (
                   <OutputSchemaRow
                     outputField={outputField}
-                    leading={
-                      <Icon
-                        icon="tabler:grip-vertical"
-                        className="size-4 shrink-0 text-muted-foreground"
-                      />
-                    }
+                    leading={<IconGripVertical className="size-4 shrink-0 text-muted-foreground" />}
                     actions={
                       <div className="flex shrink-0 gap-1">
                         <Button
@@ -485,7 +480,7 @@ export const OutputSchemaField = withForm({
                           onClick={() => setEditingField(outputField)}
                           onPointerDown={(e) => e.stopPropagation()}
                         >
-                          <Icon icon="tabler:pencil" className="size-3.5" />
+                          <IconPencil className="size-3.5" />
                         </Button>
                         <Button
                           type="button"
@@ -499,7 +494,7 @@ export const OutputSchemaField = withForm({
                             getModelOutputFields(outputSchema).length === 1
                           }
                         >
-                          <Icon icon="tabler:trash" className="size-3.5" />
+                          <IconTrash className="size-3.5" />
                         </Button>
                       </div>
                     }
