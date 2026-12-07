@@ -47,13 +47,32 @@ describe("v141-to-v142 migration", () => {
     expect(migrate(null)).toBeNull()
   })
 
-  it("still parses a pre-v142 config with legacy betaExperience.enabled in UI contexts", () => {
-    const legacyConfig = {
-      ...structuredClone(DEFAULT_CONFIG),
-      betaExperience: { enabled: true },
-    }
-    const parsed = configSchema.parse(legacyConfig)
+  it("parses a pre-v142 config's legacy betaExperience.enabled as the migration does", () => {
+    for (const enabled of [true, false]) {
+      const legacyConfig = {
+        ...structuredClone(DEFAULT_CONFIG),
+        betaExperience: { enabled },
+      }
 
-    expect(parsed.betaExperience).toEqual({ sidePanel: false })
+      expect(configSchema.parse(legacyConfig).betaExperience).toEqual({ sidePanel: enabled })
+      expect(configSchema.parse(legacyConfig).betaExperience).toEqual(
+        migrate(legacyConfig).betaExperience,
+      )
+    }
+  })
+
+  it("keeps the opt-in when a config read before the migration is written back after it", () => {
+    // The guide page reads the config, waits, then writes `{ ...config, language }`.
+    const stored = { ...structuredClone(DEFAULT_CONFIG), betaExperience: { enabled: true } }
+    const readBeforeMigration = configSchema.parse(stored)
+    const writtenBack = { ...readBeforeMigration, language: { ...readBeforeMigration.language } }
+
+    expect(configSchema.parse(writtenBack).betaExperience).toEqual({ sidePanel: true })
+  })
+
+  it("parses a missing betaExperience as every beta feature off", () => {
+    const { betaExperience: _betaExperience, ...withoutBeta } = structuredClone(DEFAULT_CONFIG)
+
+    expect(configSchema.parse(withoutBeta).betaExperience).toEqual({ sidePanel: false })
   })
 })

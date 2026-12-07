@@ -158,6 +158,7 @@ export default defineBackground({
     // this shared barrier before reading it.
     let currentUiLanguage: UiLanguage | undefined
     let currentSidePanelEnabled: boolean | undefined
+    let sidePanelSync: Promise<void> = Promise.resolve()
     const backgroundReady = (async () => {
       const config = await ensureInitializedConfig()
       currentUiLanguage = config?.uiLanguage ?? "auto"
@@ -206,13 +207,17 @@ export default defineBackground({
     storageAdapter.watch<Config>(CONFIG_STORAGE_KEY, (newConfig) => {
       void (async () => {
         await backgroundReady
+        // The panel syncs on a chain of its own, never awaited here: a slow setOptions would
+        // let a newer config's language land first and this older one's undo it.
         const nextSidePanelEnabled = isSidePanelEnabled(newConfig)
         if (nextSidePanelEnabled !== currentSidePanelEnabled) {
           currentSidePanelEnabled = nextSidePanelEnabled
-          await syncSidePanelEnabled({
-            extensionBrowser: browser,
-            enabled: nextSidePanelEnabled,
-          })
+          sidePanelSync = sidePanelSync.then(() =>
+            syncSidePanelEnabled({
+              extensionBrowser: browser,
+              enabled: nextSidePanelEnabled,
+            }),
+          )
         }
         if (newConfig.uiLanguage === currentUiLanguage) return
         currentUiLanguage = newConfig.uiLanguage
