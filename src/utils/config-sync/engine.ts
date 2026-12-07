@@ -436,18 +436,14 @@ export class ConfigSyncEngine {
 
   /**
    * Counts the changes made while nothing was noting them (Beta just turned
-   * on, say, or Google Drive sync wrote what it brought). With cloud sync on
-   * (`active`), a record such a change took out comes back from the cloud's
-   * copy (`missingRecords`). With it not on, the record stays out, as Google
-   * Drive sync carries the config as it is, and comes back once a sync the
-   * cloud answers goes through (`sync`).
+   * on, say, or Google Drive sync wrote what it brought). A record such a
+   * change took out (`missingRecords`) stays out until a sync the cloud
+   * answers goes through (`sync`), and comes back from the cloud's copy then:
+   * what the state says of the session and the plan may be stale (nothing
+   * looks at them while Beta is off), and a sync the cloud refuses stays off.
    */
-  reconcile(active: boolean): Promise<void> {
+  reconcile(): Promise<void> {
     return this.step(async (state) => {
-      if (active) {
-        await this.restoreMissing(state, null)
-        return
-      }
       const local = await this.readForChange(state, null)
       if (!state.landing && missingRecords(state, local.config, this.context).length > 0) {
         state.restoreMissing = true
@@ -494,8 +490,8 @@ export class ConfigSyncEngine {
       await this.connect(run)
       await this.exchange(run)
       await this.runStep(run, async (state) => {
-        // Records a change nothing noted took out while sync was not on: back
-        // only once the cloud has answered, as a sync it refuses stays off.
+        // Records a change nothing noted took out (`reconcile`): back only
+        // once the cloud has answered, as a sync it refuses stays off.
         if (state.restoreMissing) await this.restoreMissing(state, account)
         recordSuccess(state, this.deps.now())
       })

@@ -54,9 +54,9 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
  * change made now: with Beta on, what it brings of the parts cloud sync keeps
  * in step is counted at once as changes nothing noted (`reconcile`, from the
  * service's `onConfigChanged`), dated as `setLocalConfigFromDrive` says. A
- * record it takes out comes back from the cloud's copy once cloud sync is on:
- * while it is not, Drive carries the config as it is. With Beta off, it is
- * counted when Beta goes on, as every change made then.
+ * record it takes out comes back from the cloud's copy once a sync the cloud
+ * answers goes through: until then, Drive carries the config as it is. With
+ * Beta off, it is counted when Beta goes on, as every change made then.
  * Announced only when it changes the stored value, as a write that changes
  * nothing fires no change to take the announcement back.
  */

@@ -140,15 +140,15 @@ export async function getLocalConfig() {
  * that is no change of the user's (cloud sync's own landing, the recovery
  * reset) says so with `ownWrite`.
  *
- * A writer that kept a stored config that needed repairs itself
+ * An own write whose writer kept a stored config that needed repairs itself
  * (`backUpStoredConfigIfRepaired`), before checking that the config is still
- * the one it read, says so with `repairsKept`. With `ownWrite` too, nothing is
- * read again between that check and the write; a change of the user's reads
- * the stored meta first, to write it with the config.
+ * the one it read, says so with `repairsKept`: nothing is read again between
+ * that check and the write. Only an own write can: a change of the user's
+ * reads the stored config, to tell whether it moves `syncedPartsModifiedAt`.
  */
 export async function setLocalConfig(
   config: Config,
-  options: { repairsKept?: boolean; ownWrite?: boolean } = {},
+  options: { ownWrite?: boolean; repairsKept?: never } | { ownWrite: true; repairsKept: true } = {},
 ) {
   const parsedConfig = configSchema.safeParse(config)
   if (!parsedConfig.success) {

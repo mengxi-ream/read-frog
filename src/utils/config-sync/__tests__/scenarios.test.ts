@@ -691,6 +691,9 @@ describe("changes made while Beta was off", () => {
       { touch: true },
     )
     await a.turnBetaOn()
+    // Back only once the cloud answers a sync: it may refuse it.
+    expect(findAction(a.config, "x")).toBeUndefined()
+    await a.sync()
     expect(findAction(a.config, "x")).toBeDefined()
     await settle(a, b)
 
@@ -1638,7 +1641,7 @@ describe("crashes and migrations", () => {
     b.account = null
     b.restart()
     await b.engine.recover()
-    await b.engine.reconcile(false)
+    await b.engine.reconcile()
     expect(b.state.landing).toBe(true)
     expect(b.state.unlandable).toEqual({})
     expect(b.state.pending["ai_action/x"]?.fields.prompt).toBeDefined()
@@ -2986,7 +2989,7 @@ describe("updates", () => {
     migrateToDefault(b)
     b.restart(adding(LAYOUT_DEFAULT))
     const since = b.server().requests.length
-    await b.engine.reconcile(true)
+    await b.engine.reconcile()
     await b.sync()
 
     expect(pushedKeys(b, since).sort()).toEqual(["ai_action/x", "ai_action/y"])

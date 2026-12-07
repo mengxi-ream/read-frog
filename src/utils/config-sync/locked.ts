@@ -5,8 +5,8 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 // The records that need a newer build ("Available after update"): made or
 // changed by a newer version on another device. While sync is on (Beta and
 // the switch), the options page does not edit them, and the action panel
-// (`custom-action-panel.tsx`) does not run an action of them; the save
-// suggestion does not check, and runs one. The background keeps their record
+// (`custom-action-panel.tsx`) neither runs an action of them nor offers to
+// change its provider; the save suggestion does not check, and runs one. The background keeps their record
 // keys under their own storage key, so the pages that run or list them read a
 // short list, never the sync state; with sync off the list is empty.
 

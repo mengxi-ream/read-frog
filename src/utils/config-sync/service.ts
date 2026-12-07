@@ -22,7 +22,6 @@ import {
 } from "./constants"
 import { takeExpectedConfigWrite } from "./own-writes"
 import { admitSync, isPaidConfigSyncPlan, isPlanRecheckDue, recordFailure } from "./scheduler"
-import { isConfigSyncActiveIn } from "./state"
 
 /** The part of `browser.alarms` sync uses. */
 export interface ConfigSyncAlarms {
@@ -172,8 +171,10 @@ export class ConfigSyncService {
       return
     }
     if (!betaBefore) {
-      // Counts what changed while nothing was noting it, then connects.
-      await this.engine.reconcile(await this.activeWithBeta())
+      // Counts what changed while nothing was noting it, then connects: a
+      // record taken out meanwhile comes back with that sync, if the cloud
+      // answers it (`ConfigSyncEngine.reconcile`).
+      await this.engine.reconcile()
       await this.ensureIntervalAlarm()
       await this.publishLocked()
       await this.request("enabled")
@@ -185,16 +186,11 @@ export class ConfigSyncService {
       // later, after a change the user makes meanwhile, it would take that
       // change's time, and win over a later change from elsewhere as one made
       // then.
-      await this.engine.reconcile(await this.activeWithBeta())
+      await this.engine.reconcile()
       return
     }
     if (ownWrite) return
     if (await this.engine.track(previous, next)) await this.schedulePush()
-  }
-
-  /** Whether cloud sync is on, Beta being on (`isConfigSyncActiveIn`). */
-  private async activeWithBeta(): Promise<boolean> {
-    return isConfigSyncActiveIn(await this.engine.readState(), true)
   }
 
   /**

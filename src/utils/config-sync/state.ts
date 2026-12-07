@@ -94,9 +94,9 @@ export interface ConfigSyncState {
    */
   baseTakenAt: number | null
   /**
-   * Set when changes nothing noted took records out while cloud sync was not
-   * on: they come back from the cloud's copy once a sync the cloud answers
-   * goes through (`ConfigSyncEngine.sync`).
+   * Set when changes nothing noted took records out: they come back from the
+   * cloud's copy once a sync the cloud answers goes through
+   * (`ConfigSyncEngine.sync`).
    */
   restoreMissing: boolean
   /** Set from writing a new base until the config it lands in is written. */

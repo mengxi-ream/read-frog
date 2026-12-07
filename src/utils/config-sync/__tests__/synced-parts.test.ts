@@ -370,8 +370,8 @@ describe("what Google Drive sync brings", () => {
       change(config)
       // A copy's meta, as Google Drive storage reads it.
       await writeConfigFromDrive(config, { ...meta, syncedPartsFromDrive: true })
-      // As the service does with what Drive brought, Beta on and cloud sync not.
-      await by.reconcile(false)
+      // As the service does with what Drive brought, Beta on.
+      await by.reconcile()
     }
 
     function rename(name: string) {
@@ -442,7 +442,7 @@ describe("what Google Drive sync brings", () => {
         await write(items)
         if (!readBetween && "config" in items && !("config$" in items)) {
           readBetween = true
-          await engine.reconcile(true)
+          await engine.reconcile()
         }
       })
       try {

@@ -952,6 +952,73 @@ describe("noting changes", () => {
     })
   })
 
+  // Nothing looks at the session or the plan while Beta is off, so what the
+  // sync state says of them when Beta goes on may be stale. A record the user
+  // took out meanwhile comes back only with a sync the cloud answers.
+  describe("made while Beta was off", () => {
+    async function takeOutWithBetaOff(
+      setup: ReturnType<typeof rig>,
+      meanwhile: () => Promise<void> | void = () => {},
+    ) {
+      const pro = new Device("Pro", cloud)
+      await pro.edit((config) => {
+        config.selectionToolbar.customActions.push(customAction("x", "Explain"))
+      })
+      await settle(pro, setup.device)
+      // A sync of the background's, which keeps who is signed in.
+      expect(await setup.service.request("manual")).toEqual({ status: "synced" })
+      expect(setup.device.state.session).not.toBeNull()
+      await userEdit(setup, (config) => {
+        config.betaExperience.enabled = false
+      })
+      await meanwhile()
+      clock.advance(60_000)
+      await userEdit(setup, (config) => {
+        config.selectionToolbar.customActions = []
+      })
+      await userEdit(setup, (config) => {
+        config.betaExperience.enabled = true
+      })
+      await setup.service.idle()
+    }
+
+    it("brings back a record taken out then with the sync Beta going on sends", async () => {
+      const setup = rig()
+      await takeOutWithBetaOff(setup)
+
+      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+    })
+
+    it("keeps it out when the user signed out meanwhile, until a sync goes through", async () => {
+      const setup = rig()
+      await takeOutWithBetaOff(setup, async () => {
+        setup.session.signedIn = false
+        // As the background tells it, which looks at nothing with Beta off.
+        await setup.service.onSessionChanged()
+      })
+      expect(findAction(setup.device.config, "x")).toBeUndefined()
+
+      setup.session.signedIn = true
+      await setup.service.onSessionChanged()
+      await setup.service.idle()
+      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+    })
+
+    it("keeps it out when the plan lapsed meanwhile, until a sync goes through", async () => {
+      const setup = rig({ plan: "free" })
+      await takeOutWithBetaOff(setup, () => {
+        setup.server.failures.push("subscription")
+      })
+      expect(setup.device.state.stop?.reason).toBe("subscription")
+      expect(findAction(setup.device.config, "x")).toBeUndefined()
+
+      // The user pays again, and a page reads the plan.
+      await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
+      expect(await setup.service.request("open", "pro")).toEqual({ status: "synced" })
+      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+    })
+  })
+
   it("skips a write it was told is not the user's", async () => {
     const setup = rig()
     const track = vi.spyOn(setup.device.engine, "track")

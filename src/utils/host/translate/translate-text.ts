@@ -473,9 +473,12 @@ function toDisplayedResult(result: string, diagnosis: ParagraphDiagnosis | undef
 /**
  * Asks for a new provider for a feature whose chosen one is gone or turned off
  * (see `isUsableProviderRef`), with the same words the selection toolbar uses.
+ * One toast however often the user tries (the hotkey, say): base-ui shows the
+ * toast of an id again rather than another one.
  */
 export function toastProviderNeedsReselect(provider: ResolvedProviderRef | null | undefined) {
   toastManager.add({
+    id: "provider-needs-reselect",
     type: "error",
     title: i18n.t(
       provider

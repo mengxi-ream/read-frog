@@ -196,6 +196,26 @@ describe("input translation across editors", () => {
     expect(translate).not.toHaveBeenCalled()
   })
 
+  it("asks with one toast however often the user tries", async () => {
+    resolvedProvider.value = null
+    toastAddMock.mockClear()
+    const element = textarea()
+    renderHook(useInputTranslation)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await act(async () => {
+        space(element)
+        space(element)
+        space(element)
+      })
+    }
+
+    // base-ui shows the toast of an id again rather than another one.
+    expect(toastAddMock).toHaveBeenCalledTimes(3)
+    for (const [toast] of toastAddMock.mock.calls) {
+      expect(toast).toMatchObject({ id: "provider-needs-reselect" })
+    }
+  })
+
   it("takes the typed spaces out of a textarea before translating", async () => {
     const pending = Promise.withResolvers<string>()
     translate.mockReturnValueOnce(pending.promise)

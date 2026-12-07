@@ -365,7 +365,7 @@ export function trackConfigChange(
  * Nothing is taken as deleted here: a record missing from the config (a
  * default provider an old install never had, say) is a delete only when the
  * delete was seen happening. One a change nothing noted took out comes back
- * from the cloud's copy when such changes are counted with sync on
+ * from the cloud's copy once a sync the cloud answers goes through
  * (`missingRecords`).
  *
  * Returns the records to land again, so that the device takes the cloud's
@@ -490,9 +490,9 @@ export function reconcile(
  * The records the cloud has that the config lacks, with no delete noted: a
  * change nothing noted took them out (one made with Beta off, an older copy
  * Google Drive brought), and that is no delete (see `reconcile`). The cloud's
- * copy lands again, as at the next pull that brings any change, but only
- * while cloud sync is on: while it is not, Google Drive sync carries the
- * config as it is. Only where such changes are counted: the tracker, one
+ * copy lands again, as at the next pull that brings any change, but only once
+ * a sync the cloud answers goes through: until then Google Drive sync carries
+ * the config as it is. Only where such changes are counted: the tracker, one
  * event behind, may not have noted a delete the user just made.
  */
 export function missingRecords(

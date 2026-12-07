@@ -148,6 +148,7 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   return {
     request,
     action,
+    needsUpdate,
     providerId: provider?.id ?? "",
     providers,
     bodyRef,
@@ -284,8 +285,12 @@ function Footer({
  * must not fire hosted-AI session/status requests.
  */
 function ProviderSelect() {
-  const { changeProvider, providerId, providers } = useCustomActionPanel()
+  const { changeProvider, needsUpdate, providerId, providers } = useCustomActionPanel()
   const options: ProviderSelectorOption[] = useHostedAiProviderOptions("customAction", providers)
+  // Not for an action a newer build changed: as on the options page, this
+  // build does not edit it. No sync would note the change, and the update
+  // lands the cloud's copy over it.
+  if (needsUpdate) return null
   return (
     <SelectionToolbarProviderSelect
       providers={options}
