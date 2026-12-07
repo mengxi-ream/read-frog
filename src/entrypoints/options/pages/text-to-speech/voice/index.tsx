@@ -1,4 +1,6 @@
 import { useAtom } from "jotai"
+import { useId } from "react"
+import { PlanBadge } from "@/components/badges/plan-badge"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { useResolvedAccountPlan } from "@/components/user-account-menu/shared"
@@ -20,15 +22,12 @@ export function VoiceSection() {
   )
 }
 
-/**
- * Reads aloud with Read Frog's own speech service instead of Edge TTS, for Pro
- * and Ultra. Anyone else sees it off and locked, with the badge to upgrade.
- */
 function ReadFrogVoiceItem() {
   const [ttsConfig, setTtsConfig] = useAtom(configFieldsAtomMap.tts)
   const plan = useResolvedAccountPlan()
   const paid = plan === "pro" || plan === "ultra"
   const title = i18n.t("options.tts.voice.readFrog.title")
+  const descriptionId = useId()
 
   return (
     <ConfigItem
@@ -36,12 +35,16 @@ function ReadFrogVoiceItem() {
       title={
         <span className="inline-flex items-center gap-2">
           {title}
-          {plan !== undefined && !paid && <UpgradePlanBadge plan="pro" />}
+          {plan !== undefined && !paid ? <UpgradePlanBadge plan="pro" /> : <PlanBadge plan="pro" />}
         </span>
+      }
+      description={
+        <span id={descriptionId}>{i18n.t("options.tts.voice.readFrog.description")}</span>
       }
     >
       <Switch
         aria-label={title}
+        aria-describedby={descriptionId}
         checked={paid && ttsConfig.useReadFrogVoice}
         disabled={!paid}
         onCheckedChange={(useReadFrogVoice) => {
