@@ -17,6 +17,7 @@ import { reorderSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import {
   DEFAULT_FORMAT_CONTEXT,
   isLockedRecord,
+  kindsNewHere,
   lockedRecordKeys,
   takeUpNewKinds,
 } from "../changes"
@@ -500,7 +501,7 @@ describe("an update from the build that synced no settings", () => {
     expect(b.config.siteControl.blacklistPatterns).toEqual(["a.example"])
   })
 
-  it("keeps the config in the backups before the merge, when the update counts first and syncs later", async () => {
+  it("keeps the config in the backups once, before the merge, when the update counts first and syncs later", async () => {
     const a = new Device("A", cloud)
     await set(a, "siteControl.blacklistPatterns", ["a.example"])
     const b = onOlderBuild("B", (config) => {
@@ -519,13 +520,41 @@ describe("an update from the build that synced no settings", () => {
     b.restart()
     // Beta turned on again, or Google Drive brought something: a count with no sync.
     await b.engine.reconcile()
-    expect(b.state.mergeBackupDue).toBe(true)
-    expect(b.backups).toHaveLength(backups)
+    expect(b.backups.slice(backups)).toEqual([before])
     await settle(b, a)
 
     expect(b.config.siteControl.blacklistPatterns).toEqual(["a.example", "later.example"])
-    expect(b.backups.slice(backups)).toContainEqual(before)
-    expect(b.state.mergeBackupDue).toBe(false)
+    expect(b.backups.slice(backups)).toEqual([before])
+  })
+
+  it("keeps the config in the backups once, before the merge, when the update syncs with no count before", async () => {
+    const a = new Device("A", cloud)
+    await set(a, "siteControl.blacklistPatterns", ["a.example"])
+    const b = onOlderBuild("B", (config) => {
+      config.siteControl.blacklistPatterns = ["b.example", "more.example"]
+    })
+    // B's list is older than A's.
+    await set(a, "siteControl.blacklistPatterns", ["a.example", "later.example"])
+    await settle(a, b)
+    // Not the config its first sync kept: the backups hold no copy of this one.
+    b.writeUnnoted((config) => {
+      config.sideContent.width = 612
+    })
+    const before = structuredClone(b.config)
+    const backups = b.backups.length
+
+    b.restart()
+    // As the background does when it starts: a step that counts nothing.
+    await b.engine.recover()
+    expect(b.backups).toHaveLength(backups)
+    await b.sync()
+
+    expect(b.config.siteControl.blacklistPatterns).toEqual(["a.example", "later.example"])
+    expect(b.backups.slice(backups)).toEqual([before])
+    // The merged config is not kept as well, by this sync or the next ones.
+    await b.sync()
+    await b.sync()
+    expect(b.backups.slice(backups)).toEqual([before])
   })
 
   it("keeps what the older build synced as it is: nothing of it goes up again", async () => {
@@ -581,7 +610,14 @@ describe("an update from the build that synced no settings", () => {
 
     expect(Object.keys(state.base).sort()).toEqual(["ai_action/x", "kind_of_a_later_build/y"])
     expect(state.knownRev).toBeNull()
-    expect(state.mergeBackupDue).toBe(true)
+    // Still new, until the count that keeps the config in the backups first.
+    expect([...kindsNewHere(state, DEFAULT_FORMAT_CONTEXT)].sort()).toEqual([
+      "builtin_ai_model",
+      "prompt_page",
+      "prompt_subtitle",
+      "setting",
+      "site_rule",
+    ])
   })
 })
 

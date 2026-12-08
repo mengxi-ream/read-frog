@@ -203,9 +203,10 @@ other fields, work it out at run time, from a field left with no value.
 ## Adding a kind of record
 
 A build that is the first on a device to sync a kind merges it as a device
-that never synced does: what the user set here goes up dated when they last
-changed a synced part, the cloud keeps the later value of each field, and the
-config is kept in the backups before anything lands (`takeUpNewKinds`). List
+that never synced does (`takeUpNewKinds`): what the user set here goes up
+dated when they last changed a synced part, and the cloud keeps the later
+value of each field. The config is kept in the backups once, when the kind is
+first counted, which is before anything of it lands (`readForChange`). List
 the kind in `RECORD_KINDS` after the kinds its records refer to: a landing
 writes them in that order.
 

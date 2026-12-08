@@ -17,6 +17,7 @@ import {
   baseKeys,
   DEFAULT_FORMAT_CONTEXT,
   dropDeletesUnderLanding,
+  kindsNewHere,
   landRecords,
   missingRecords,
   preparePushChanges,
@@ -395,6 +396,12 @@ export class ConfigSyncEngine {
    * The config, with the state made ready to change it: a landing cut short
    * is finished first, and changes not noted yet (the change tracker runs an
    * event behind the config) are counted against the base they were made on.
+   *
+   * The first count of a kind new to this build (`kindsNewHere`) starts that
+   * kind's first merge, which takes the cloud's later values over what this
+   * device had: the config is kept in the backups before it, as at a device's
+   * first sync (`connect`). Only this count makes the kind known, so no step
+   * before it keeps a copy, and none after it a second one.
    */
   private async readForChange(
     state: ConfigSyncState,
@@ -410,6 +417,9 @@ export class ConfigSyncEngine {
       // it lands, or the base's values the config lacks would pass for changes.
       if (state.landing) return local
       local = await this.deps.storage.readConfig()
+    }
+    if (kindsNewHere(state, this.context).size > 0) {
+      await this.deps.storage.backupConfig(local.config)
     }
     const toLand = reconcile(state, local, this.context, this.inFlight)
     if (toLand.length > 0) {
@@ -538,11 +548,10 @@ export class ConfigSyncEngine {
         local = await this.deps.storage.readConfig()
       }
       const bound = state.accountId === account.userId
-      // A first merge takes the cloud's later values over what this device
-      // had, which stays in the backups: the device's first, or that of a
-      // kind this build is the first here to sync (`mergeBackupDue`).
-      if (!bound || state.mergeBackupDue) await this.deps.storage.backupConfig(local.config)
-      state.mergeBackupDue = false
+      // A device's first merge takes the cloud's later values over what it
+      // had, which stays in the backups. (For the first merge of a kind new
+      // to this build, see `readForChange`.)
+      if (!bound) await this.deps.storage.backupConfig(local.config)
       if (bound || state.accountId === null) return
       await this.switchTo(state, local, account.userId, account)
     })

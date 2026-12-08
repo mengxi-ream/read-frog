@@ -240,8 +240,23 @@ function knownFieldSets(context: SyncFormatContext): Record<string, Record<strin
 }
 
 /**
- * Takes up the kinds this build is the first on this device to sync, at the
- * start of every step: what the base holds of them goes, so the next pull
+ * The kinds this build is the first on this device to sync: those the build
+ * that last counted the changes did not have, until this one counts them
+ * (`reconcile`). With no record of what that build knew (`knownFields` is
+ * empty in a state from before there was one, and on a device that has
+ * counted nothing yet), no kind is new.
+ */
+export function kindsNewHere(state: ConfigSyncState, context: SyncFormatContext): Set<string> {
+  const counted = state.knownFields
+  if (Object.keys(counted).length === 0) return new Set()
+  return new Set(
+    context.kinds.filter((kind) => !Object.hasOwn(counted, kind.kind)).map((kind) => kind.kind),
+  )
+}
+
+/**
+ * Takes up the kinds new to this build on this device (`kindsNewHere`), at
+ * the start of every step: what the base holds of them goes, so the next pull
  * brings everything again. The build before kept their records in the base as
  * they came, with nothing in the config in step with them: counted against
  * that base, whatever the device holds would pass for a change made on the
@@ -249,20 +264,11 @@ function knownFieldSets(context: SyncFormatContext): Record<string, Record<strin
  * counted as on a device that never synced it (`reconcile`): what the user
  * set goes up with the date such changes get, the cloud keeps the later value
  * of each field, and that lands. The config is kept in the backups before
- * that merge (`mergeBackupDue`).
- *
- * With no record of what the build before knew (`knownFields` is empty in a
- * state from before there was one, and on a device that has counted nothing
- * yet), no kind is new.
+ * that count (`ConfigSyncEngine.readForChange`).
  */
 export function takeUpNewKinds(state: ConfigSyncState, context: SyncFormatContext): void {
-  const counted = state.knownFields
-  if (Object.keys(counted).length === 0) return
-  const fresh = new Set(
-    context.kinds.filter((kind) => !Object.hasOwn(counted, kind.kind)).map((kind) => kind.kind),
-  )
+  const fresh = kindsNewHere(state, context)
   if (fresh.size === 0) return
-  state.mergeBackupDue = true
   for (const key of Object.keys(state.base)) {
     if (!fresh.has(parseRecordKey(key).kind)) continue
     delete state.base[key]
