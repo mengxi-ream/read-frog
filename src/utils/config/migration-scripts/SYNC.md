@@ -24,6 +24,13 @@ extension never writes anything to the cloud.** A device on the new version and
 one still on the old version read the same records; only what the user changes
 goes up.
 
+Whether a change the user makes is noted as it is made goes by the cloud sync
+Beta (`betaExperience.cloudSync`, "the Beta" below), not by the switch in the
+options page. With the Beta on and the switch off, a change is noted all the
+same, with its time, and goes up once the switch is on again. With the Beta
+off nothing notes a change, and what the device holds by then is counted when
+the Beta is turned on (see "Known limits").
+
 ## The settings
 
 A setting is a record of kind `setting`. Its id is the setting's path in the
@@ -96,9 +103,9 @@ value would replace that change after the update. Give the new meaning a new
 setting id, or a new field, instead. A value an older build's schema simply
 refuses needs nothing: that build keeps what it has, sends nothing for it, and
 takes the cloud's value once it is updated. A change the user makes to the
-setting on that build meanwhile, with sync on, goes up like any other, and the
-later change wins. One made with sync off stays on that device, and the
-cloud's value replaces it after the update.
+setting on that build meanwhile goes up like any other, and the later change
+wins. Only one made with the Beta off stays on that device, and the cloud's
+value replaces it after the update.
 
 The same goes for the custom prompts, the site rules and the Built-in AI
 models' settings.
@@ -109,9 +116,9 @@ The prompt in use (`customPromptsConfig.promptId`) has to name a prompt that is
 there, or the schema refuses the config. While the cloud's value names one that
 is not here, the device uses the default prompt (`orElse` in `settings.ts`),
 until the user picks another one there. The pick goes up like any change, one
-made with sync off too: the device no longer holding the default prompt tells
-of it (`heldBackFields`). A new setting of that sort needs the same. A setting
-the schema lets name anything (an action, a provider) lands as it is.
+made with the Beta off too: the device no longer holding the default prompt
+tells of it (`heldBackFields`). A new setting of that sort needs the same. A
+setting the schema lets name anything (an action, a provider) lands as it is.
 
 ## What a migration that touches a synced value must do
 
@@ -333,7 +340,7 @@ device must sync. Two of its rules are worth knowing here:
 These are how sync behaves today, accepted as they are.
 
 - **A change made while nothing noted it has no time of its own.** At a
-  device's first sync of a kind, and after a time with sync off, what the
+  device's first sync of a kind, and after a time with the Beta off, what the
   device holds that differs from the cloud is dated when the user last
   changed any synced part on it (`syncedPartsModifiedAt`). An old value on a
   device changed last for another reason can win over a newer one from
@@ -348,7 +355,7 @@ These are how sync behaves today, accepted as they are.
   (`pageTranslation.node.enabled`, `pageTranslation.page.range`,
   `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`), that
   is every value. Each device keeps what it has until the user changes the
-  setting with sync on.
+  setting with the Beta on.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list
   is in its backups.
@@ -362,7 +369,7 @@ These are how sync behaves today, accepted as they are.
   - An action a device lacks (one it could not take from the cloud) drops out
     of the order when the order changes on that device, and ends last on the
     others.
-  - An order changed while sync was off is not sent once the device has
+  - An order changed while the Beta was off is not sent once the device has
     counted its settings, and the next order from the cloud replaces it.
   - Actions the cloud's order does not name go after the ones it names, in
     the order each device lists them. Two devices can differ in those until
@@ -371,9 +378,20 @@ These are how sync behaves today, accepted as they are.
   device runs on the other only once the key is entered there.
 - **A value a build cannot store waits for the update.** That device keeps
   what it has (the default prompt, for the prompt in use), and differs from
-  the others until it is updated. An AI action or a provider is shown as
-  "Available after update" there, and not edited. Anything else can still be
-  changed there: with sync on, that change goes up, and wins as the later
-  one. Made with sync off, it is not sent, and the cloud's value replaces it
-  after the update; only a pick of the prompt in use counts then, like any
-  change made with sync off.
+  the others until it is updated. While sync is on there (the Beta and the
+  switch), an AI action, a built-in action or a provider is shown as
+  "Available after update", and not edited. Anything else can still be
+  changed there: that change goes up, and wins as the later one. Made with
+  the Beta off, it is not sent, and the cloud's value replaces it after the
+  update; only a pick of the prompt in use counts then, like any change made
+  with the Beta off.
+- **A delete made between an update that adds a kind of record and the first
+  sync after it does not reach the cloud.** A prompt, a site rule or a
+  Built-in AI model's settings deleted then lands again when the cloud has one
+  under the same id, and can be deleted again then (see "Adding a kind of
+  record").
+- **The order of the custom prompts and of the site rules is not synced.** An
+  item from another device goes at the end of the list. Where two site rules
+  that match a page set the same single-valued key (`minWords`, say), the
+  later rule's value is used, so two devices that list the rules in another
+  order can differ there.
