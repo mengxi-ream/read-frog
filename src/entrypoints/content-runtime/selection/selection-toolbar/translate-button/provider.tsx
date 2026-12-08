@@ -52,6 +52,7 @@ import { shadowWrapper } from "../../main"
 import { notifySelectionLookup } from "../../selection-lookups"
 import { normalizeSelectedText } from "../../utils"
 import {
+  findRecordedSelection,
   getSelectionReadAloudSource,
   isSelectionToolbarOpenAtom,
   noteSuggestionProviderAtom,
@@ -128,6 +129,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     | typeof ANALYTICS_SURFACE.SHORTCUT
   >(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
   const [activeSession, setActiveSession] = useState<SelectionSession | null>(null)
+  const [readAloudSource, setReadAloudSource] = useState(() => getSelectionReadAloudSource(null))
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
   const noteSuggestionProvider = useAtomValue(noteSuggestionProviderAtom)
@@ -144,7 +146,6 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
   const selectionText = activeSession?.selectionSnapshot.text ?? null
-  const readAloudSource = useMemo(() => getSelectionReadAloudSource(activeSession), [activeSession])
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
   const selectionContext = useMemo(
     () =>
@@ -204,6 +205,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
   const resetPopoverSession = useCallback((options?: { clearAnchor?: boolean }) => {
     setActiveSession(null)
+    setReadAloudSource(getSelectionReadAloudSource(null))
     if (options?.clearAnchor) {
       setAnchor(null)
     }
@@ -241,6 +243,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
     const session = pendingRequest?.session ?? selectionSession
     setActiveSession(session)
+    // A shortcut reports the selection anew. While it is the toolbar's, it is
+    // read aloud as that one, in the language picked for it, as the speak key
+    // reads it.
+    setReadAloudSource(
+      getSelectionReadAloudSource(
+        (session && findRecordedSelection(selectionSession, session.selectionSnapshot.text)) ??
+          session,
+      ),
+    )
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)

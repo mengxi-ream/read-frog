@@ -20,7 +20,7 @@ import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { onSelectionLookup } from "../../selection-lookups"
 import { buildContextSnapshot, createRangeSnapshot, normalizeSelectedText } from "../../utils"
-import { setSelectionStateAtom } from "../atoms"
+import { selectionSessionAtom, setSelectionStateAtom } from "../atoms"
 import { SelectionCustomActionProvider } from "../custom-action-button/provider"
 import { SelectionToolbar } from "../index"
 import { SelectionToolbarPinnedItems } from "../pinned-items"
@@ -332,26 +332,33 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
   },
 }))
 
-vi.mock("../translate-button/translation-content", () => ({
-  TranslationContent: ({
-    selectionContent,
-    translatedText,
-    targetLanguage,
-    isTranslating,
-  }: {
-    selectionContent: string | null | undefined
-    translatedText: string | undefined
-    targetLanguage: string
-    isTranslating: boolean
-  }) => (
-    <div data-testid="translation-content">
-      <span data-testid="translation-selection">{selectionContent}</span>
-      <span data-testid="translation-result">{translatedText ?? ""}</span>
-      <span data-testid="translation-language">{targetLanguage}</span>
-      <span data-testid="translation-status">{String(isTranslating)}</span>
-    </div>
-  ),
-}))
+vi.mock("../translate-button/translation-content", async () => {
+  const { use } = await import("react")
+  const { ReadAloudSourceContext } =
+    await import("@/components/read-aloud-language/use-read-aloud-selection")
+  return {
+    TranslationContent: ({
+      selectionContent,
+      translatedText,
+      targetLanguage,
+      isTranslating,
+    }: {
+      selectionContent: string | null | undefined
+      translatedText: string | undefined
+      targetLanguage: string
+      isTranslating: boolean
+    }) => (
+      <div data-testid="translation-content">
+        <span data-testid="translation-selection">{selectionContent}</span>
+        <span data-testid="translation-result">{translatedText ?? ""}</span>
+        <span data-testid="translation-language">{targetLanguage}</span>
+        <span data-testid="translation-status">{String(isTranslating)}</span>
+        {/* The selection its source speaker reads, by its key. */}
+        <span data-testid="translation-read-aloud-key">{use(ReadAloudSourceContext)?.key}</span>
+      </div>
+    ),
+  }
+})
 
 vi.mock("@/components/layout-host/custom-action-layout-view", () => ({
   CustomActionLayoutView: ({
@@ -1576,6 +1583,31 @@ describe("selection toolbar requests", () => {
     expect(translateTextCoreMock).not.toHaveBeenCalled()
   })
 
+  it("reads a popover opened by its shortcut aloud as the toolbar's selection while it is the same text", async () => {
+    translateTextCoreMock.mockResolvedValue("knus")
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "gezellig"
+    document.body.appendChild(paragraph)
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { range: createRangeFor(paragraph) })
+    const recorded = store.get(selectionSessionAtom)!
+    // Still selected when the key is pressed: the shortcut reads it anew.
+    mockWindowSelection(createRangeFor(paragraph))
+    renderWithProviders(<TranslateButton />, store)
+
+    await act(async () => {
+      pressShortcut()
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-read-aloud-key").textContent).toBe(
+        `selection:${recorded.id}`,
+      )
+    })
+  })
+
   it("positions shortcut selection translation near the selected range", async () => {
     translateTextCoreMock.mockResolvedValue("Range anchor result")
     getOrCreateWebPageContextMock.mockResolvedValue(null)
@@ -2257,6 +2289,30 @@ describe("selection toolbar requests", () => {
         action_id: action.id,
       }),
     )
+  })
+
+  it("reads a card opened by its shortcut aloud as the toolbar's selection while it is the same text", async () => {
+    streamBackgroundStructuredObjectMock.mockResolvedValue(
+      createStructuredObjectSnapshot({ summary: "knus" }),
+    )
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "gezellig"
+    document.body.appendChild(paragraph)
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { range: createRangeFor(paragraph) })
+    const recorded = store.get(selectionSessionAtom)!
+    mockWindowSelection(createRangeFor(paragraph))
+    renderWithProviders(<SelectionToolbarPinnedItems />, store)
+
+    await act(async () => {
+      pressShortcut("Alt+Shift+D")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(store.get(customActionRequestAtom)?.readAloud.key).toBe(`selection:${recorded.id}`)
+    })
   })
 
   it("claims a key it runs ahead of the page's own handlers", () => {
