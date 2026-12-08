@@ -28,7 +28,6 @@ import type { TranslateProviderConfig } from "@/types/config/provider"
 import type { ErrorAction } from "@/utils/error-action"
 import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiModelTier, HostedAiReasoning } from "@/utils/hosted-ai/types"
-import type { PromptInstructions } from "@/utils/prompts/instructions"
 import {
   HostedAiModelUnavailableDataSchema,
   HostedAiNoteSuggestionObjectSchema,
@@ -70,7 +69,7 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
-import { joinInstructions } from "@/utils/prompts/instructions"
+import { toHostedAiInstructions } from "@/utils/prompts/instructions"
 import { buildLocalGenerateTextParams } from "@/utils/providers/generate-params"
 import { getLanguageModelForConfig, getModelById } from "@/utils/providers/model"
 import { toModelInstructions } from "@/utils/providers/prompt-cache"
@@ -930,15 +929,6 @@ async function createLocalTextPartStream(
 }
 
 /**
- * A Built-in AI request's instructions. The API takes one text, so blocks go
- * joined as the API would join them, and Claude caches the whole of it as one
- * block (the API sets the breakpoint).
- */
-function toHostedInstructions(instructions: PromptInstructions | undefined): string | undefined {
-  return instructions === undefined ? undefined : joinInstructions(instructions)
-}
-
-/**
  * One oRPC procedure per hosted text feature: the server derives the billing
  * feature from the route path, so the payload's `hostedFeature` never rides
  * the wire — it explicitly selects which procedure to call. Resolved lazily
@@ -983,7 +973,7 @@ async function createHostedTextPartStream(
   // The contract schema is the same one the server parses with, so a payload
   // it rejects fails here as invalid_request instead of a round trip to a 400.
   const input = HostedAiStreamTextInputSchema.safeParse({
-    instructions: toHostedInstructions(instructions),
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,
@@ -1161,7 +1151,7 @@ async function createHostedStructuredObjectPartStream(
   // length, field count) the transport check deliberately leaves loose for
   // BYOK, and fails locally instead of as a server 400.
   const input = HostedAiStreamStructuredObjectInputSchema.safeParse({
-    instructions: toHostedInstructions(instructions),
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     outputSchema,
     temperature,
@@ -1233,7 +1223,7 @@ async function createHostedNoteSuggestionPartStream(
   })
 
   const input = HostedAiNoteSuggestionStreamInputSchema.safeParse({
-    instructions: toHostedInstructions(instructions),
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,

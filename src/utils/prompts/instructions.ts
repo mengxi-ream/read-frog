@@ -1,3 +1,10 @@
+import type { HostedAiInstructions } from "@read-frog/api-contract"
+import {
+  HOSTED_AI_INSTRUCTION_PART_SEPARATOR,
+  HOSTED_AI_INSTRUCTION_PARTS_MAX,
+  joinHostedAiInstructions,
+} from "@read-frog/api-contract"
+
 /**
  * A system prompt split where its text starts to change more often, so that a
  * model's prompt cache can reuse its start.
@@ -14,8 +21,9 @@
  * OpenAI and DeepSeek cache on their own, so they get the blocks joined into one
  * text. Claude caches only up to a point the request marks, so on Claude each
  * block ends with such a mark: `toModelInstructions` sets them for a BYOK
- * request, and the API sets them for Built-in AI. A block that changes with
- * nearly every request gets none (see `UncachedInstructionBlock`).
+ * request, and the API sets them for Built-in AI, which gets the blocks as the
+ * parts of its `instructions`. A block that changes with nearly every request
+ * gets none on a BYOK request (see `UncachedInstructionBlock`).
  */
 export type InstructionBlocks = readonly InstructionBlock[]
 
@@ -26,9 +34,11 @@ export type InstructionBlock = string | UncachedInstructionBlock
  * A block that changes with nearly every request, such as a custom prompt's
  * request rules (see `placeRequestBlocks`) or a system prompt the text to
  * translate went into (see `renderSystemPromptBlocks`). It is sent like any
- * other block, but never ends with a cache mark: Claude writes what a mark ends
- * at a quarter over the input price, and no later request would read this one
- * back.
+ * other block, but on a BYOK request never ends with a cache mark: Claude writes
+ * what a mark ends at a quarter over the input price, and no later request would
+ * read this one back. Built-in AI marks the end of every part it gets, so there
+ * such a block and every block after it go as one last part (see
+ * `toHostedAiInstructions`).
  */
 export interface UncachedInstructionBlock {
   readonly text: string
@@ -41,19 +51,44 @@ export function instructionBlockText(block: InstructionBlock): string {
 }
 
 /**
- * A request's system prompt: one text, or blocks in cache order. A plain text
- * gets no cache mark, because its caller has not said which part stays the same.
+ * A request's system prompt: one text, or blocks in cache order. On a BYOK
+ * request a plain text gets no cache mark, because its caller has not said
+ * which part stays the same.
  */
 export type PromptInstructions = string | InstructionBlocks
 
-/** The empty line the API joins blocks with for a model that takes one system text. */
-export const INSTRUCTION_BLOCK_SEPARATOR = "\n\n"
+/** The empty line blocks are joined with, as the API joins instruction parts. */
+export const INSTRUCTION_BLOCK_SEPARATOR = HOSTED_AI_INSTRUCTION_PART_SEPARATOR
 
-/** The instructions as one text, joined as the API joins them. */
+/** The instructions as one text, joined as the API joins instruction parts: what every model reads. */
 export function joinInstructions(instructions: PromptInstructions): string {
   return typeof instructions === "string"
     ? instructions
-    : instructions.map(instructionBlockText).join(INSTRUCTION_BLOCK_SEPARATOR)
+    : joinHostedAiInstructions(instructions.map(instructionBlockText))
+}
+
+/**
+ * The instructions as Built-in AI takes them: a text as it is, and blocks as its
+ * instruction parts. On page translation and subtitles the API ends each part
+ * with a Claude cache breakpoint, so a page's first batch reads the rules that
+ * every other request into its language cached; every other model gets the
+ * parts joined. The API marks every part, so the parts stop at the first block
+ * with no cache mark: that block and every block after it go as one last part,
+ * the only one written to the cache without a later read. Blocks past the most
+ * parts the API takes join the last one too.
+ */
+export function toHostedAiInstructions(
+  instructions: PromptInstructions | undefined,
+): HostedAiInstructions | undefined {
+  if (instructions === undefined || typeof instructions === "string") return instructions
+  const uncached = instructions.findIndex((block) => typeof block !== "string")
+  const keep = Math.min(
+    uncached === -1 ? instructions.length : uncached,
+    HOSTED_AI_INSTRUCTION_PARTS_MAX - 1,
+  )
+  const parts = instructions.slice(0, keep).map(instructionBlockText)
+  const rest = instructions.slice(keep)
+  return rest.length === 0 ? parts : [...parts, joinInstructions(rest)]
 }
 
 /** Prompt sections joined with an empty line, leaving out any that is empty. */

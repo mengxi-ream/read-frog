@@ -1046,51 +1046,42 @@ describe("background-stream", () => {
     expect(chunkSnapshots.at(-1)).toEqual(result)
   })
 
-  it("sends Built-in AI the instruction blocks joined, as the API joins them", async () => {
-    hostedStreamTextMock.mockResolvedValue(
-      (async function* () {
-        yield { type: "text-delta", id: "text-1", text: "Hola" }
-        yield { type: "finish", finishReason: "stop" }
-      })(),
-    )
+  it.each([
+    { blocks: ["Rules", "Page"], parts: ["Rules", "Page"] },
+    { blocks: ["Rules", "Page", "More", "Last"], parts: ["Rules", "Page", "More\n\nLast"] },
+    { blocks: ["Mine", { text: "Terms", cache: false as const }], parts: ["Mine", "Terms"] },
+    {
+      blocks: [
+        { text: "Mine: Hola", cache: false as const },
+        { text: "Terms", cache: false as const },
+      ],
+      parts: ["Mine: Hola\n\nTerms"],
+    },
+  ])(
+    "sends Built-in AI the instruction blocks as parts, at most three",
+    async ({ blocks, parts }) => {
+      hostedStreamTextMock.mockResolvedValue(
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: "Hola" }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
 
-    const { runStreamTextInBackground } = await import("../background-stream")
-    await runStreamTextInBackground({
-      providerKind: "system",
-      providerId: "read-frog-ai:gpt-6-luna",
-      hostedFeature: "pageTranslation",
-      instructions: ["Rules", "Page"],
-      prompt: "Hello world",
-    })
+      const { runStreamTextInBackground } = await import("../background-stream")
+      await runStreamTextInBackground({
+        providerKind: "system",
+        providerId: "read-frog-ai:gpt-6-luna",
+        hostedFeature: "pageTranslation",
+        instructions: blocks,
+        prompt: "Hello world",
+      })
 
-    expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
-      instructions: "Rules\n\nPage",
-      prompt: "Hello world",
-    })
-  })
-
-  it("sends Built-in AI the text of a block that has no cache mark", async () => {
-    hostedStreamTextMock.mockResolvedValue(
-      (async function* () {
-        yield { type: "text-delta", id: "text-1", text: "Hola" }
-        yield { type: "finish", finishReason: "stop" }
-      })(),
-    )
-
-    const { runStreamTextInBackground } = await import("../background-stream")
-    await runStreamTextInBackground({
-      providerKind: "system",
-      providerId: "read-frog-ai:gpt-6-luna",
-      hostedFeature: "pageTranslation",
-      instructions: ["Mine", { text: "Terms", cache: false }],
-      prompt: "Hello world",
-    })
-
-    expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
-      instructions: "Mine\n\nTerms",
-      prompt: "Hello world",
-    })
-  })
+      expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
+        instructions: parts,
+        prompt: "Hello world",
+      })
+    },
+  )
 
   it("routes hosted text streams with an explicit pageTranslation feature to the translate procedure", async () => {
     hostedStreamTextMock.mockResolvedValue(
