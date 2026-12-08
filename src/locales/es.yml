@@ -777,6 +777,10 @@ options:
       keepOnScreen:
         title: "Mantener los botones en pantalla"
         description: "Los botones quedan a la vista en lugar de ocultarse en el borde."
+      frogClick:
+        title: "Clic en la rana"
+        translate: "Traducir página"
+        panel: "Abrir panel lateral"
   selectionToolbar:
     title: Barra de selección
     pageDescription: Define qué acciones aparecen al seleccionar texto y dónde se muestra la barra.

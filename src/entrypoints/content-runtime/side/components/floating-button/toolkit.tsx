@@ -1,7 +1,11 @@
 import type { DragEndEvent } from "@dnd-kit/core"
 import type { RefObject } from "react"
 import type { FloatingButtonToolView } from "./use-floating-button-tools"
-import type { FloatingButtonSide, FloatingButtonToolId } from "@/types/config/floating-button"
+import type {
+  FloatingButtonClickAction,
+  FloatingButtonSide,
+  FloatingButtonToolId,
+} from "@/types/config/floating-button"
 import {
   closestCenter,
   DndContext,
@@ -26,29 +30,43 @@ import {
   IconPin,
   IconPinnedFilled,
 } from "@tabler/icons-react"
-import { useAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import { useState } from "react"
+import { browser } from "#imports"
+import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/base-ui/select"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
 } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { shadowWrapper } from "../../main"
 import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
 import { getHiddenButtonClassName } from "./components/hidden-button"
+
+const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 
 const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
 
 /**
  * The button above the frog that opens the Toolkit panel: every tool, run from
  * its row, with a pin that puts it above the frog or takes it off, a grip that
- * moves it up or down there, and the lock by the frog, spelled out.
+ * moves it up or down there. Below them, the lock by the frog, spelled out, and
+ * what a click on the frog does.
  */
 export function ToolkitButton({
   side,
@@ -175,7 +193,60 @@ function ToolkitPanel({
           }}
         />
       </label>
+      <FrogClickRow />
     </>
+  )
+}
+
+/**
+ * What a click on the frog does: the options page's click action. Left out
+ * where the frog can only translate, as without a side panel.
+ */
+function FrogClickRow() {
+  const config = useAtomValue(configAtom)
+  const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+  if (!isSidePanelEnabled(config)) return null
+
+  const title = i18n.t("options.floatingButton.toolkit.frogClick.title")
+  const actions = [
+    { value: "translate", label: i18n.t("options.floatingButton.toolkit.frogClick.translate") },
+    { value: "panel", label: i18n.t("options.floatingButton.toolkit.frogClick.panel") },
+  ] satisfies Array<{ value: FloatingButtonClickAction; label: string }>
+
+  return (
+    // Wraps where the words run long: the choice moves under the title rather
+    // than either being cut off.
+    <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-md py-1 pr-1 pl-2">
+      <span className="flex items-center gap-2 text-[13px] whitespace-nowrap">
+        <img src={readFrogLogoUrl} alt="" className="size-4 shrink-0 rounded-full" />
+        {title}
+      </span>
+      <Select
+        items={actions}
+        value={floatingButton.clickAction}
+        onValueChange={(clickAction) => {
+          if (clickAction !== "panel" && clickAction !== "translate") return
+          void setFloatingButton({ ...floatingButton, clickAction })
+        }}
+      >
+        <SelectTrigger size="sm" aria-label={title} className="ml-auto text-[13px]">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent
+          container={shadowWrapper ?? document.body}
+          positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
+          align="end"
+        >
+          <SelectGroup>
+            {actions.map((action) => (
+              <SelectItem key={action.value} value={action.value}>
+                {action.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 

@@ -777,6 +777,10 @@ options:
       keepOnScreen:
         title: "Keep buttons on screen"
         description: "Buttons stay out instead of hiding at the edge."
+      frogClick:
+        title: "Frog click"
+        translate: "Translate page"
+        panel: "Open side panel"
   selectionToolbar:
     title: Selection Toolbar
     pageDescription: Set which actions appear when you select text, and where the toolbar shows up.

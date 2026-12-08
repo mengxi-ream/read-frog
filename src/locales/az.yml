@@ -777,6 +777,10 @@ options:
       keepOnScreen:
         title: "Düymələri ekranda saxla"
         description: "Düymələr kənarda gizlənmək əvəzinə görünən qalır."
+      frogClick:
+        title: "Qurbağaya klik"
+        translate: "Səhifəni tərcümə et"
+        panel: "Yan paneli aç"
   selectionToolbar:
     title: Seçim alətlər paneli
     pageDescription: Mətn seçdikdə hansı əməliyyatların göründüyünü və alətlər panelinin harada açıldığını təyin edin.

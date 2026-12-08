@@ -776,6 +776,10 @@ options:
       keepOnScreen:
         title: "Butonları ekranda tut"
         description: "Butonlar kenara gizlenmek yerine görünür kalır."
+      frogClick:
+        title: "Kurbağaya tıklama"
+        translate: "Sayfayı çevir"
+        panel: "Yan paneli aç"
   selectionToolbar:
     title: Seçim Araç Çubuğu
     pageDescription: Metin seçtiğinizde hangi eylemlerin görüneceğini ve araç çubuğunun nerede çıkacağını belirleyin.

@@ -776,6 +776,10 @@ options:
       keepOnScreen:
         title: "버튼 항상 표시"
         description: "버튼을 화면 가장자리에 숨기지 않고 계속 표시합니다."
+      frogClick:
+        title: "개구리 클릭"
+        translate: "페이지 번역"
+        panel: "사이드 패널 열기"
   selectionToolbar:
     title: 선택 툴바
     pageDescription: 텍스트를 선택했을 때 나타날 동작과 도구 모음을 표시할 사이트를 설정하세요.

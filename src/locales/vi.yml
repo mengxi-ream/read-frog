@@ -776,6 +776,10 @@ options:
       keepOnScreen:
         title: "Luôn hiện các nút"
         description: "Các nút luôn hiện thay vì ẩn vào cạnh màn hình."
+      frogClick:
+        title: "Bấm vào ếch"
+        translate: "Dịch trang"
+        panel: "Mở bảng điều khiển bên"
   selectionToolbar:
     title: Thanh công cụ chọn
     pageDescription: Đặt các thao tác xuất hiện khi bạn chọn văn bản và nơi hiển thị thanh công cụ.

@@ -776,6 +776,10 @@ options:
       keepOnScreen:
         title: "ボタンを常に表示"
         description: "画面の端に隠さず、ボタンを表示したままにします。"
+      frogClick:
+        title: "カエルをクリック"
+        translate: "ページを翻訳"
+        panel: "サイドパネルを開く"
   selectionToolbar:
     title: 選択ツールバー
     pageDescription: テキストを選択したときに表示するアクションと、ツールバーを表示するサイトを設定します。

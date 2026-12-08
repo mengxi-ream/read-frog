@@ -1042,6 +1042,40 @@ describe("toolkit", () => {
     expect(rowOf(panel, "options.floatingButton.toolkit.tools.translate")).toBeInTheDocument()
   })
 
+  it("sets what a click on the frog does, and the tools follow", async () => {
+    const { store } = renderFloatingButton(
+      { clickAction: "translate" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+
+    const panel = openToolkit()
+    fireEvent.click(
+      within(panel).getByRole("combobox", {
+        name: "options.floatingButton.toolkit.frogClick.title",
+      }),
+    )
+    const option = await screen.findByRole("option", {
+      name: "options.floatingButton.toolkit.frogClick.panel",
+    })
+    fireEvent.pointerDown(option, { pointerType: "mouse" })
+    fireEvent.click(option)
+
+    expect(getFloatingButtonConfig(store).clickAction).toBe("panel")
+    expect(screen.queryByRole("button", { name: SIDE_PANEL })).toBeNull()
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeInTheDocument()
+  })
+
+  it("leaves the frog click out where the frog can only translate", () => {
+    renderFloatingButton({}, { sidePanelBetaEnabled: false, toolkitBetaEnabled: true })
+
+    const panel = openToolkit()
+    expect(
+      within(panel).queryByRole("combobox", {
+        name: "options.floatingButton.toolkit.frogClick.title",
+      }),
+    ).toBeNull()
+  })
+
   it("spells out the lock and switches it", () => {
     const { store } = renderFloatingButton({ locked: false }, { toolkitBetaEnabled: true })
 

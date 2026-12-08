@@ -777,6 +777,10 @@ options:
       keepOnScreen:
         title: "按鈕常駐螢幕"
         description: "按鈕一直顯示，不收進螢幕邊緣。"
+      frogClick:
+        title: "點擊青蛙"
+        translate: "翻譯網頁"
+        panel: "開啟側邊欄"
   selectionToolbar:
     title: 選取工具列
     pageDescription: 設定選取文字時出現哪些操作，以及工具列在哪些網站顯示。
