@@ -10,8 +10,8 @@ import { LibrarySection } from "./library-section"
 
 /**
  * Ebooks are read on the website, so the page leads there: back into the book being read, or
- * into the reader to upload one. Translation in the reader is the extension's page translation
- * and selection tools at work, so its settings stay on the Web Pages page; this one only says so.
+ * into the reader to upload one. The reader is a web page to the extension: page translation and
+ * the selection toolbar work in it as anywhere else, so translation has no settings here.
  */
 export function EbooksPage() {
   return (
