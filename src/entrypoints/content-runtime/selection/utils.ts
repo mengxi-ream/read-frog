@@ -32,6 +32,12 @@ export interface SelectionSnapshot {
    * has no ranges in this one: where it ended, in this frame's viewport.
    */
   anchor?: { x: number; y: number }
+  /**
+   * Set for text from another frame (the ebook reader's book), relayed or
+   * taken from a context menu opened there: this page's language says
+   * nothing about it.
+   */
+  fromOtherFrame?: boolean
 }
 
 export interface ContextSnapshot {

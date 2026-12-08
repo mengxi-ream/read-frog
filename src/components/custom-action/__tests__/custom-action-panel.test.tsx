@@ -46,6 +46,7 @@ const request: CustomActionRequest = {
   contextText: "",
   surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
   noteOrigin: null,
+  readAloud: { key: "selection:1", text: "word", origin: {} },
   sessionKey: 1,
   rerunNonce: 0,
 }

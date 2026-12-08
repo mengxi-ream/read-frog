@@ -6,6 +6,7 @@ import type {
   ProviderRefForCapability,
   SelectionTranslationProviderRef,
 } from "@/utils/providers/provider-registry"
+import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { dequal } from "dequal"
 import { atom } from "jotai"
 import { atomFamily } from "jotai-family"
@@ -16,7 +17,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
-import { buildContextSnapshot } from "../utils"
+import { buildContextSnapshot, toComparableSelectionText } from "../utils"
 
 const log = createLogger("selection-toolbar/atoms")
 
@@ -60,6 +61,39 @@ export function createSelectionSession(
     contextSnapshot: nextContext,
     noteOrigin: noteOrigin === undefined ? getPageNoteOrigin() : noteOrigin,
   }
+}
+
+const NO_SELECTION_READ_ALOUD_SOURCE: ReadAloudSource = { key: "", text: "", origin: {} }
+
+/**
+ * What reading the selection aloud knows about it: its paragraph, and this
+ * page unless the text is from another frame.
+ */
+export function getSelectionReadAloudSource(session: SelectionSession | null): ReadAloudSource {
+  if (!session) return NO_SELECTION_READ_ALOUD_SOURCE
+  return {
+    key: `selection:${session.id}`,
+    text: session.selectionSnapshot.text,
+    origin: {
+      paragraph: session.contextSnapshot.text,
+      ...(session.selectionSnapshot.fromOtherFrame && { pageLanguage: null }),
+    },
+  }
+}
+
+/**
+ * The toolbar's selection when `text` is its text. The context menu, the speak
+ * key and the shortcuts that open a popover or card report the selection anew,
+ * and a language picked for it should still apply.
+ */
+export function findRecordedSelection(
+  recorded: SelectionSession | null,
+  text: string,
+): SelectionSession | null {
+  return recorded &&
+    toComparableSelectionText(recorded.selectionSnapshot.text) === toComparableSelectionText(text)
+    ? recorded
+    : null
 }
 
 export const selectionSessionAtom = atom<SelectionSession | null>(null)

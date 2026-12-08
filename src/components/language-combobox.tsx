@@ -17,7 +17,7 @@ import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { filterLanguage, getLanguageItems } from "./language-combobox-options"
 
-function AutoBadge() {
+export function AutoBadge() {
   return <span className="rounded-full bg-neutral-200 px-1 text-xs dark:bg-neutral-800">auto</span>
 }
 

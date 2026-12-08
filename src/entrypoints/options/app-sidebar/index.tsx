@@ -13,9 +13,10 @@ import { i18n } from "@/utils/i18n"
 import { getCommandPaletteShortcutHint } from "@/utils/os"
 import { commandPaletteOpenAtom } from "../command-palette/atoms"
 import { CollapseToggle } from "./collapse-toggle"
-import { FeaturesNav } from "./features-nav"
 import { ProductNav } from "./product-nav"
+import { ReadAndTranslateNav } from "./read-and-translate-nav"
 import { SettingsNav } from "./settings-nav"
+import { ToolsNav } from "./tools-nav"
 import { WhatsNewFooter } from "./whats-new-footer"
 
 export function AppSidebar() {
@@ -41,8 +42,9 @@ export function AppSidebar() {
         </InputGroup>
       </SidebarHeader>
       <SidebarContent className="transition-all group-data-[state=expanded]:px-2">
+        <ReadAndTranslateNav />
+        <ToolsNav />
         <SettingsNav />
-        <FeaturesNav />
         <ProductNav />
       </SidebarContent>
       <SidebarFooter className="transition-all group-data-[state=expanded]:px-2">

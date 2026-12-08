@@ -314,6 +314,27 @@ describe("translationMessage", () => {
     })
   })
 
+  it("remembers each page's language once for read aloud's suggestions", async () => {
+    await setupSubject()
+    const report = (detectedCodeOrUnd: string, url: string) =>
+      getHandler("reportDetectedPageLanguage")({
+        data: { detectedCodeOrUnd, url },
+        sender: { tab: { id: 77 }, frameId: 0 },
+      })
+    const recorded = () =>
+      storageSetItemMock.mock.calls
+        .filter(([key]) => key === "local:readAloudRecentPageLanguages")
+        .map(([, languages]) => languages)
+
+    await report("nl", "https://nl.example.test/a")
+    // Switching back to the tab detects its page again.
+    await report("nl", "https://nl.example.test/a")
+    await report("und", "https://nl.example.test/b")
+    await report("de", "https://de.example.test/")
+
+    await vi.waitFor(() => expect(recorded()).toEqual([["nl"], ["de"]]))
+  })
+
   it("returns the sender tab detected language to content scripts", async () => {
     await setupSubject()
     storageGetItemMock.mockImplementation(async (key: string) => {

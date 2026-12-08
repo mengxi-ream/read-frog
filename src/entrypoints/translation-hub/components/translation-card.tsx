@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
-import { selectTTSVoice, useTextToSpeech } from "@/hooks/use-text-to-speech"
+import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytics"
@@ -265,7 +265,7 @@ export function TranslationCard({
       void play(
         mutation.data,
         ttsConfig,
-        targetLanguage ? { forcedVoice: selectTTSVoice(ttsConfig, targetLanguage) } : undefined,
+        targetLanguage ? { language: { language: targetLanguage, source: "context" } } : undefined,
       ).catch(() => {})
     }
   }

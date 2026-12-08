@@ -15,7 +15,7 @@ import {
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
 import { configAtom } from "@/utils/atoms/config"
-import { isLockedRecord } from "@/utils/config-sync/changes"
+import { lockedRecordKeys } from "@/utils/config-sync/changes"
 import { useConfigSyncState } from "@/utils/config-sync/use-config-sync"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -73,8 +73,7 @@ function statusLines(state: ConfigSyncState, now: number): string[] {
   if (parked.some((entry) => entry.reason === "too_large" || entry.reason === "invalid")) {
     lines.push(i18n.t(`${PREFIX}.status.tooLarge`))
   }
-  const keys = new Set([...Object.keys(state.base), ...Object.keys(state.unlandable)])
-  const locked = [...keys].filter((key) => isLockedRecord(state, key)).length
+  const locked = lockedRecordKeys(state, (recordKind) => !recordKind.isSetting).length
   if (locked > 0) lines.push(i18n.t(`${PREFIX}.status.locked`, [locked]))
   return lines
 }

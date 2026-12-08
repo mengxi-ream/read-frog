@@ -111,8 +111,8 @@ export async function detectLanguageWithSource(
     return { code: "und", source: "fallback" }
   }
 
-  // franc answers in ISO 639-3 (`cmn`, `por`, `als`). This is the only place
-  // that code is read; from here on the language is a BCP 47 tag.
+  // franc answers in ISO 639-3 (`cmn`, `por`, `als`); from here on the
+  // language is a BCP 47 tag.
   const francLanguage = resolveLanguage(francResult)
   if (!francLanguage) {
     return { code: "und", source: "fallback" }

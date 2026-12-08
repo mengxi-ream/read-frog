@@ -8,7 +8,6 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SelectionSourceContent } from "../selection-source-content"
 
 vi.mock("@/hooks/use-text-to-speech", () => ({
-  selectTTSVoice: (_config: unknown, language: string) => `voice:${language}`,
   useTextToSpeech: () => ({
     play: vi.fn<(...args: any[]) => any>(async () => {}),
     stop: vi.fn<(...args: any[]) => any>(),

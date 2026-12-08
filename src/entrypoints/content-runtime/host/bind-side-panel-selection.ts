@@ -1,13 +1,14 @@
 import type { SelectionRangeSnapshot } from "../selection/utils"
-import { z } from "zod"
-import { storageAdapter } from "@/utils/atoms/storage-adapter"
+import {
+  FOLLOW_SELECTION_SETTING,
+  readMovedSetting,
+  watchMovedSetting,
+} from "@/utils/config/moved-settings"
 import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
 import { getDeepActiveElement } from "@/utils/dom/active-element"
 import { sendMessage } from "@/utils/message"
-import { hasSidePanel, SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY } from "@/utils/side-panel"
+import { hasSidePanel } from "@/utils/side-panel"
 import { isInReadFrogUi, readSelectionSnapshot, toLiveRange } from "../selection/utils"
-
-const followSelectionSchema = z.boolean()
 
 /**
  * The editor a node is in, such as a mail draft or a chat box, whose text is the user's own
@@ -248,11 +249,16 @@ export async function bindSidePanelSelectionForwarding(doc: Document = document)
     doc.addEventListener("keyup", sendOnceSettled)
   }
 
-  const unwatch = storageAdapter.watch<boolean>(SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY, listen)
-  const following = await storageAdapter
-    .get(SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY, false, followSelectionSchema)
-    .catch(() => false)
-  listen(following)
+  // Every write of the config comes here: the listeners are bound again only
+  // when the switch itself changed, as binding drops a selection on its way.
+  let following = false
+  const follow = (on: boolean) => {
+    if (on === following) return
+    following = on
+    listen(on)
+  }
+  const unwatch = watchMovedSetting(FOLLOW_SELECTION_SETTING, follow)
+  follow(await readMovedSetting(FOLLOW_SELECTION_SETTING).catch(() => false))
   // The selection this runtime was started for was made before it listened.
   if (following && startedForSelection) {
     sendOnceSettled()

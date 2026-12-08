@@ -571,10 +571,11 @@ describe("syncMergedConfig — bound to the account the sync was started for", (
 })
 
 describe("syncConfig — where cloud sync is on in this browser", () => {
-  // Cloud sync keeps the AI actions and the providers in step by itself. A
-  // Drive file, often older, must not put its versions of them back here,
-  // where they would look like changes the user just made and go up to the
-  // cloud. Drive still brings every other setting, and the API keys.
+  // Cloud sync keeps what it syncs in step by itself: the settings, the AI
+  // actions, the providers. A Drive file, often older, must not put its
+  // versions of them back here, where they would look like changes the user
+  // just made and go up to the cloud. Drive still brings what cloud sync
+  // leaves on each device, and the API keys.
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(isConfigSyncActive).mockResolvedValue(true)

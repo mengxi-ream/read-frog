@@ -128,9 +128,9 @@ options:
     open: 搜索设置
   sidebar:
     toggle: 切换侧边栏
+    readAndTranslate: "阅读与翻译"
+    tools: "工具"
     settings: 设置
-    features: 功能
-    translation: 翻译
     product: 产品
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "在浏览器自带的 PDF 阅读器里显示「在陪读蛙打开」按钮"
         description: "扩展无法在浏览器自带的 PDF 阅读器里工作。点这个按钮，会在陪读蛙 PDF 阅读器里打开同一份 PDF。"
+  ebooks:
+    title: "电子书"
+    pageDescription: "在 Read Frog 网站的阅读器里读 EPUB 电子书，每段下面都有译文。"
+    demoImageAlt: "一本电子书在 Read Frog 阅读器里打开，每段下面都有译文"
+    library:
+      title: "我的书库"
+      progress: "已读 $1%"
+      continue: "继续阅读"
+      start: "开始阅读"
+      open: "打开书库"
+      openDescription: "读另一本书，或上传一本新书。"
+      empty:
+        title: "还没有书"
+        description: "上传一本 EPUB，读的时候每段下面都有译文。读到哪里会自动保存。"
+        action: "上传一本书"
+    translation:
+      title: "书里的翻译"
+      description: "阅读器里的段落翻译和划词翻译，用的是和网页相同的设置。"
   tools:
     translationHub: 翻译中心
   helpAndCommunity:
@@ -459,11 +477,13 @@ options:
       patterns:
         enterUrlPattern: 输入 URL 模式（例如 example.com）
         urlPattern: URL 模式
+    shortcuts:
+      manage: "管理快捷键"
     config:
       title: 配置
       cloudSync:
         title: "云端自动同步"
-        description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+        description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
         signInHint: "登录后可用。"
         signIn: "登录"
         upgradeTooltip: "云端自动同步需要 Pro 或更高的套餐"
@@ -634,7 +654,7 @@ options:
           description: 通过悬浮按钮在浏览器侧边栏中打开 Read Frog
         cloudSync:
           title: "云端自动同步"
-          description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+          description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: 悬浮工具
   inputTranslation:
-    title: 输入翻译
+    title: "输入框"
     pageDescription: 在发送之前，把你在输入框里写的内容翻译好。
     trigger:
       title: 触发方式
@@ -913,7 +933,7 @@ options:
             condition: 仅当字段有值时显示其中的内容。
             loop: 按顺序对每个字段重复一次，可使用 f.name、f.value 和 f.type。
             speak: 带 data-speak 的任意元素会在回答完成后朗读该值（值为空时朗读元素自身的文字）。
-            speakLang: data-speak-lang 指定朗读语言（如 es、en-US），会用该语言的声音朗读；不写时自动识别语言，单个词常常识别不准。
+            speakLang: data-speak-lang 指定朗读语言（如 es、en-US），会用该语言的声音朗读；不写时，按所选文字的语言朗读。只有目标语言的文字系统能写出的文字，或 30 个字符以上（所选文字的语言未知时为 200 个）且检测为目标语言的文字，按目标语言朗读。
             speakAutoplay: 带 data-speak-autoplay 的元素会在回答完成后自动朗读，只有第一个这样的元素会播放。
             status: 按状态设置样式，宿主的 data-status 为 streaming、done 或 error。
             filters: newline_to_br 保留换行（需放在最后）；lines 把文本拆成按行的列表。
@@ -1336,7 +1356,7 @@ options:
     pageDescription: 控制浏览器右键菜单里的 Read Frog 选项。
     demoImageAlt: 右键菜单演示
   translation:
-    title: 网页翻译
+    title: "网页"
     pageDescription: 控制页面翻译的方式：模式、范围、提示词和请求限制。
     preference:
       title: 基础设置
@@ -1576,7 +1596,7 @@ options:
         description: 相对语音本身的音量大多少或小多少，取值 -100 到 100 个百分点。
       error: 请输入 $1 到 $2 之间的整数
   videoSubtitles:
-    title: 视频字幕
+    title: "视频"
     pageDescription: 边看边译视频字幕，并单独设置提供商、样式和请求参数。
     preference:
       title: 基础设置
@@ -1887,6 +1907,10 @@ annotation:
   failed: "获取释义失败"
   remove: "移除标注"
 speak:
+  readAloudIn: 朗读语言
+  auto: 自动
+  fallbackVoice: 兜底语音
+  moreLanguages: 更多语言…
   languageDetectionFallback: 已改用本地语言检测
   languageDetectionSettingsHint: 可在设置中更换可用的大模型，或选择本地检测。
   fetchingAudio: 正在获取音频...
@@ -2113,6 +2137,29 @@ hostedAi:
     useMachineTranslation: "改用机器翻译"
     switched: "$1已改用 $2"
     switchFailed: "没能切换到机器翻译，请重试"
+    upgradeToPro: "升级 Pro"
+    sharedQuotaNote: "所有内置 AI 功能共用这份额度，每 7 天重置。数量按只用这一个功能估算。"
+    upgradeFirst:
+      videoSubtitles:
+        description: "升级 Pro，字幕马上接着用 AI 翻译。"
+        benefit1: "每月约 200 小时视频字幕，免费版约 3 小时"
+        benefit2: "AI 字幕每月 300 分钟，没字幕的视频也能看"
+        benefit3: "笔记不限量，闪卡复习不限次"
+      pageTranslation:
+        description: "升级 Pro，这一页马上接着用 AI 翻译。"
+        benefit1: "每月约 3,000 个网页，免费版约 50 个"
+        benefit2: "PDF 翻译每月约 5,000 页，公式和表格留在原位"
+        benefit3: "笔记不限量，闪卡复习不限次"
+      selectionTranslation:
+        description: "升级 Pro，划词马上接着用 AI 翻译。"
+        benefit1: "每月约 6 万次划词翻译，免费版约 1,000 次"
+        benefit2: "划过的词存进笔记不限量，闪卡复习不限次"
+        benefit3: "自定义 AI 指令每月约 1.3 万次"
+      inputTranslation:
+        description: "升级 Pro，输入框马上接着用 AI 翻译。"
+        benefit1: "每月约 4 万次输入框翻译，免费版约 700 次"
+        benefit2: "自定义 AI 指令每月约 1.3 万次，改写、润色都行"
+        benefit3: "笔记不限量，闪卡复习不限次"
 hotkey:
   control: Ctrl
   alt: Option

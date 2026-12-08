@@ -67,7 +67,7 @@ describe("input translation trigger section", () => {
 
     expect(screen.getByRole("link", { name: /options\.shortcuts\.setShortcut/ })).toHaveAttribute(
       "href",
-      expect.stringMatching(/^\/shortcuts\?.*input-translation-hotkey/),
+      expect.stringMatching(/^\/preference\/shortcuts\?.*input-translation-hotkey/),
     )
   })
 

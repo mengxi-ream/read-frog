@@ -6,8 +6,9 @@ import { Textarea } from "@/components/ui/base-ui/textarea"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { canWriteText } from "@/utils/read-aloud/language"
 import { cn } from "@/utils/styles/utils"
-import { inputTextAtom } from "../atoms"
+import { inputTextAtom, sourceLangCodeAtom } from "../atoms"
 import { TranslationHubSurfaceContext } from "../surface"
 import { useRequestTranslation } from "../use-request-translation"
 
@@ -15,6 +16,7 @@ import { useRequestTranslation } from "../use-request-translation"
 export function TextInput({ textareaClassName }: { textareaClassName?: string } = {}) {
   const [value, setValue] = useAtom(inputTextAtom)
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
+  const sourceLanguage = useAtomValue(sourceLangCodeAtom)
   const requestTranslation = useRequestTranslation()
   const surface = use(TranslationHubSurfaceContext)
   const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
@@ -29,7 +31,16 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
     if (isFetching || isPlaying) {
       stop()
     } else if (value.trim()) {
-      void play(value, ttsConfig).catch(() => {})
+      // The source language set here when its script can write the text: the
+      // setting, which a swap fills with the old target, need not match what
+      // is typed. Else detected in the text.
+      void play(
+        value,
+        ttsConfig,
+        sourceLanguage !== "auto" && canWriteText(sourceLanguage, value)
+          ? { language: { language: sourceLanguage, source: "context" } }
+          : undefined,
+      ).catch(() => {})
     }
   }
 

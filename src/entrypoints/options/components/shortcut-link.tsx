@@ -16,7 +16,7 @@ export function ShortcutLink({ sectionId, className }: { sectionId: string; clas
   return (
     <span className={cn("mt-2 flex", className)}>
       <Link
-        to={buildSectionLink("/shortcuts", sectionId)}
+        to={buildSectionLink("/preference/shortcuts", sectionId)}
         className={cn(
           buttonVariants({ variant: "ghost", size: "xs" }),
           "-ml-2.5 text-muted-foreground",

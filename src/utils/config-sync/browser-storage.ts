@@ -105,10 +105,11 @@ export async function setLocalConfigFromDrive(
  * config is still the one it read (`keepRepairedConfig`), so nothing is read
  * between that check and this write.
  */
-async function writeLandedConfig(config: Config): Promise<void> {
+async function writeLandedConfig(config: Config): Promise<Config> {
   const parsed = configSchema.parse(config)
   expectConfigWrite(parsed)
   await setLocalConfig(parsed, { repairsKept: true, ownWrite: true })
+  return parsed
 }
 
 /** The sync engine's storage in the background: the browser's local storage. */

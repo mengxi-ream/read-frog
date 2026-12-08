@@ -93,7 +93,6 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 }))
 
 vi.mock("@/hooks/use-text-to-speech", () => ({
-  selectTTSVoice: (_config: unknown, language: string) => `voice:${language}`,
   useTextToSpeech: () => ({
     play: ttsPlayMock,
     stop: ttsStopMock,
@@ -126,7 +125,7 @@ describe("TranslationCard speech", () => {
     }
   })
 
-  it("plays the card's translation with the voice for the language it was translated into", () => {
+  it("plays the card's translation in the language it was translated into", () => {
     render(
       <TranslationCard
         providerId="provider-1"
@@ -138,7 +137,7 @@ describe("TranslationCard speech", () => {
     fireEvent.click(screen.getByRole("button", { name: "translationHub.speakTranslation" }))
 
     expect(ttsPlayMock).toHaveBeenCalledWith("Translated text", ttsConfig, {
-      forcedVoice: "voice:pt-PT",
+      language: { language: "pt-PT", source: "context" },
     })
   })
 

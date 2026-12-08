@@ -48,7 +48,7 @@ const TAU = Math.PI * 2
 
 export const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 export const easeOut = (u: number) => 1 - (1 - clamp(u)) ** 3
-const easeInOut = (u: number) => {
+export const easeInOut = (u: number) => {
   u = clamp(u)
   return u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2
 }

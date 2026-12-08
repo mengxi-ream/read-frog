@@ -48,6 +48,11 @@ export type AnalyticsSurface = (typeof ANALYTICS_SURFACE)[keyof typeof ANALYTICS
 
 export type AnalyticsOutcome = "success" | "failure"
 
+/** How read aloud chose its language: see src/utils/read-aloud/language.ts. */
+export const READ_ALOUD_LANGUAGE_SOURCES = ["picked", "context", "detected", "fallback"] as const
+
+export type ReadAloudLanguageSource = (typeof READ_ALOUD_LANGUAGE_SOURCES)[number]
+
 /** Why a failed attempt failed, so a broken setup can be told from a provider outage. */
 export const ANALYTICS_FAILURE_REASONS = [
   "precheck",
@@ -144,7 +149,12 @@ export interface ObservedByFeature {
   input_translation: { char_count: number; target_language: LanguageTag }
   translation_hub: { char_count: number; target_language: LanguageTag }
   video_subtitles: { target_language: LanguageTag }
-  text_to_speech: unknown
+  text_to_speech: {
+    /** Which step of the read-aloud rule chose the language. Absent for a voice sample. */
+    language_source?: ReadAloudLanguageSource
+    /** The language read in; absent for the default voice. */
+    speech_language?: LanguageTag
+  }
   note_suggestion:
     | { action_id: "suggestion_shown" }
     | { action_id: "suggestion_accepted"; action_name: string }
@@ -206,11 +216,22 @@ export const BUILT_IN_AI_PROMPT_ACTIONS = [
 
 export type BuiltInAiPromptAction = (typeof BUILT_IN_AI_PROMPT_ACTIONS)[number]
 
+/**
+ * The arm of the quota-wall experiment (experiment A) an account is in: `control` keeps
+ * the upgrade prompt as it was, `upgrade_first` leads with what Pro gives the feature,
+ * and `checkout` is that same prompt with its button going straight to Stripe.
+ */
+export const BUILT_IN_AI_PROMPT_VARIANTS = ["control", "upgrade_first", "checkout"] as const
+
+export type BuiltInAiPromptVariant = (typeof BUILT_IN_AI_PROMPT_VARIANTS)[number]
+
 export interface BuiltInAiPromptShownEventProperties {
   feature: AnalyticsFeature
   kind: BuiltInAiPromptKind
   presentation: BuiltInAiPromptPresentation
   trigger: BuiltInAiPromptTrigger
+  /** Only on the prompt of an account in the quota-wall experiment. */
+  variant?: BuiltInAiPromptVariant
 }
 
 /** The prompt's own `presentation` and `trigger` come along, so actions split the same way. */

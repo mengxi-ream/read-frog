@@ -4,12 +4,19 @@ import type {
   BuiltInAiPromptTrigger,
 } from "@/types/analytics"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
+import type { ErrorAction } from "@/utils/error-action"
+import type { QuotaWallArm } from "@/utils/hosted-ai/quota-wall-experiment"
 import type { BuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import type { BuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { useSyncExternalStore } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { trackBuiltInAiPromptAction, trackBuiltInAiPromptShown } from "@/utils/analytics"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import { logInAction } from "@/utils/error-action"
+import {
+  getQuotaWallAnalytics,
+  getQuotaWallArm,
+  getQuotaWallUpgradeUrl,
+} from "@/utils/hosted-ai/quota-wall-experiment"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiUpgradePlan } from "@/utils/hosted-ai/upgrade-plan"
 import { i18n } from "@/utils/i18n"
@@ -45,9 +52,11 @@ interface BuiltInAiPromptBase {
  * a guest has no account to bill (`logIn`), or the plan's pool is spent and a larger
  * plan has more (`upgrade`). `plan` is the plan the account is on; it decides which
  * plans the prompt names. Ultra has nothing above it and never gets this prompt.
+ * `quotaWall` is the quota-wall experiment's arm, on a Free account it takes; any other
+ * account gets the prompt as it was.
  */
 export type BuiltInAiPromptRequest = BuiltInAiPromptBase &
-  ({ kind: "logIn" } | { kind: "upgrade"; plan: BuiltInAiUpgradePlan })
+  ({ kind: "logIn" } | { kind: "upgrade"; plan: BuiltInAiUpgradePlan; quotaWall?: QuotaWallArm })
 
 let currentRequest: BuiltInAiPromptRequest | null = null
 const listeners = new Set<() => void>()
@@ -140,17 +149,22 @@ function getRefusalToastId(feature: AnalyticsFeature): string {
 
 /**
  * The prompt where there is no room for the dialog: the refusal's own message, with the
- * button the dialog would have led with.
+ * button the dialog would have led with. Its look stays the same in every arm of the
+ * quota-wall experiment; only where the upgrade button goes follows the arm.
  */
 function showRefusalToast(
   title: string,
   kind: BuiltInAiRefusalKind,
   analyticsFeature: AnalyticsFeature,
   trigger: BuiltInAiPromptTrigger,
+  quotaWall: QuotaWallArm | undefined,
 ): void {
-  const action =
+  const action: ErrorAction =
     kind === "upgrade"
-      ? upgradeAction("extension_quota_exhausted", analyticsFeature)
+      ? {
+          label: i18n.t("action.upgrade"),
+          url: getQuotaWallUpgradeUrl(analyticsFeature, quotaWall),
+        }
       : logInAction()
   const toastId = toastManager.add({
     id: getRefusalToastId(analyticsFeature),
@@ -166,6 +180,7 @@ function showRefusalToast(
           presentation: "toast",
           trigger,
           action: kind === "upgrade" ? "upgrade" : "log_in",
+          ...getQuotaWallAnalytics(quotaWall),
         })
         // Content scripts cannot use chrome.tabs: route through the background.
         void sendMessage("openPage", { url: action.url, active: true })
@@ -198,11 +213,14 @@ export async function promptForBuiltInAiRefusal(
   }
 
   let plan: BuiltInAiUpgradePlan | null = null
+  let quotaWall: QuotaWallArm | undefined
   if (kind === "upgrade") {
-    plan = await getBuiltInAiUpgradePlan()
-    if (plan === null) {
+    const planRead = await getBuiltInAiUpgradePlan()
+    if (planRead === null) {
       return false
     }
+    plan = planRead.plan
+    quotaWall = await getQuotaWallArm(planRead)
   }
   if (!isCurrent()) {
     return true
@@ -235,11 +253,11 @@ export async function promptForBuiltInAiRefusal(
     const base = { feature, analyticsFeature, trigger, retry }
     openBuiltInAiPrompt(
       kind === "upgrade" && plan !== null
-        ? { ...base, kind: "upgrade", plan }
+        ? { ...base, kind: "upgrade", plan, ...(quotaWall ? { quotaWall } : {}) }
         : { ...base, kind: "logIn" },
     )
   } else {
-    showRefusalToast(getRefusalMessage(error, kind), kind, analyticsFeature, trigger)
+    showRefusalToast(getRefusalMessage(error, kind), kind, analyticsFeature, trigger, quotaWall)
   }
 
   void trackBuiltInAiPromptShown({
@@ -247,6 +265,7 @@ export async function promptForBuiltInAiRefusal(
     kind: toAnalyticsPromptKind(kind),
     presentation,
     trigger,
+    ...getQuotaWallAnalytics(quotaWall),
   })
   return true
 }

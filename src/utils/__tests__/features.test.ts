@@ -37,10 +37,10 @@ describe("feature tree", () => {
 
   it("lists the top level in sidebar order", () => {
     expect(TOP_LEVEL_FEATURES).toEqual([
-      "customActions",
       "pageTranslation",
       "videoSubtitles",
       "inputTranslation",
+      "customActions",
       "floatingButton",
       "selectionToolbar",
       "contextMenu",

@@ -1,3 +1,5 @@
+import { isSamePageUrl } from "@/utils/url"
+
 /**
  * Sets up URL change detection via multiple strategies.
  * Returns a cleanup function to remove all listeners and stop polling.
@@ -5,21 +7,10 @@
 export function setupUrlChangeListener(signal?: AbortSignal): () => void {
   const EVENT_NAME = "extension:URLChange"
 
-  const isSamePage = (from: string, to: string) => {
-    try {
-      const fromUrl = new URL(from)
-      const toUrl = new URL(to)
-
-      return fromUrl.origin === toUrl.origin && fromUrl.pathname === toUrl.pathname
-    } catch {
-      return false
-    }
-  }
-
   const fire = (from: string, to: string, reason: string) => {
     if (from === to) return
 
-    if (isSamePage(from, to)) return
+    if (isSamePageUrl(from, to)) return
 
     const ev = new CustomEvent(EVENT_NAME, { detail: { from, to, reason } })
     window.dispatchEvent(ev)

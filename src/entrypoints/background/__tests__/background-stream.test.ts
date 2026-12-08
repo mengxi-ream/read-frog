@@ -8,7 +8,7 @@ import { env } from "@/env"
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
 import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
-import { defaultRequestRetryPolicy } from "@/utils/request/retry-policy"
+import { defaultRequestRetryPolicy, isOutputLengthLimitError } from "@/utils/request/retry-policy"
 
 const streamTextMock = vi.fn<(...args: any[]) => any>()
 const outputObjectMock = vi.fn<(...args: any[]) => any>((params: Record<string, unknown>) => params)
@@ -770,6 +770,37 @@ describe("background-stream", () => {
     ).rejects.toThrow(
       "The AI output reached the length limit. Please reduce the requested output length and try again.",
     )
+  })
+
+  it("marks a Built-in AI answer cut short at the length limit as not to be sent again", async () => {
+    // The server settles the request id once the truncated answer is billed, so a
+    // retry under the same id could only come back as a 409.
+    hostedStreamTextMock.mockResolvedValue(
+      (async function* () {
+        yield { type: "start" }
+        yield { type: "text-delta", id: "text-1", text: "partial" }
+        yield { type: "finish", finishReason: "length" }
+      })(),
+    )
+
+    const { runStreamTextInBackground } = await import("../background-stream")
+    const caught = await runStreamTextInBackground({
+      providerKind: "system",
+      providerId: "read-frog-ai:gpt-6-luna",
+      hostedFeature: "pageTranslation",
+      requestId: "123e4567-e89b-42d3-a456-426614174040",
+      instructions: "Translate text",
+      prompt: "Hello world",
+    }).catch((error: unknown) => error)
+
+    expect(caught).toMatchObject({
+      code: "output_validation_failed",
+      message:
+        "The AI output reached the length limit. Please reduce the requested output length and try again.",
+      builtInAiRequestId: "123e4567-e89b-42d3-a456-426614174040",
+    })
+    expect(isOutputLengthLimitError(caught)).toBe(true)
+    expect(defaultRequestRetryPolicy.decide(caught, RETRY_CONTEXT)).toEqual({ action: "fail" })
   })
 
   it("streams text via background stream port handler", async () => {
