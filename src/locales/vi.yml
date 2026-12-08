@@ -269,6 +269,7 @@ options:
         inputTranslation: Dịch đầu vào
         languageDetection: Phát hiện ngôn ngữ
         pdfTranslation: Dịch PDF
+        chat: Trò chuyện
     sponsorCta: Nhận AI nhanh, tiết kiệm chi phí
     sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash giảm 50%"
     sponsorCtaIfapi: Tặng thêm 10% với mã READFROG

@@ -69,8 +69,10 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
+import { toHostedAiInstructions } from "@/utils/prompts/instructions"
 import { buildLocalGenerateTextParams } from "@/utils/providers/generate-params"
 import { getLanguageModelForConfig, getModelById } from "@/utils/providers/model"
+import { toModelInstructions } from "@/utils/providers/prompt-cache"
 import { getHostedFeatureForRoute } from "@/utils/providers/provider-ref"
 import { isBuiltInAiProviderId } from "@/utils/providers/provider-registry"
 import { attachRequestErrorMeta } from "@/utils/request/retry-policy"
@@ -904,6 +906,7 @@ async function createLocalTextPartStream(
     providerKind: _providerKind,
     providerId,
     providerConfig,
+    instructions,
     ...streamTextParams
   } = serializablePayload
   const { signal, onError } = options
@@ -915,6 +918,7 @@ async function createLocalTextPartStream(
     ...(streamTextParams as Parameters<typeof streamText>[0]),
     ...(providerConfig ? buildLocalGenerateTextParams(providerConfig) : {}),
     model,
+    instructions: toModelInstructions(instructions, model),
     abortSignal: signal,
     onError: ({ error }) => {
       onError?.(error)
@@ -969,7 +973,7 @@ async function createHostedTextPartStream(
   // The contract schema is the same one the server parses with, so a payload
   // it rejects fails here as invalid_request instead of a round trip to a 400.
   const input = HostedAiStreamTextInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,
@@ -1055,7 +1059,7 @@ export async function generateTextForProviderRef(
   const model = getLanguageModelForConfig(providerRef.config)
   const { text } = await generateText({
     model,
-    instructions,
+    instructions: toModelInstructions(instructions, model),
     prompt,
     // maxRetries: 0 — retries belong to the RequestQueue, which meters them
     // against the token bucket; ai-sdk's hidden default (2) would issue extra
@@ -1101,13 +1105,19 @@ async function createLocalStructuredObjectPartStream<TOutput extends Record<stri
   objectSchema: z.ZodType<TOutput>,
   options: StreamRuntimeOptions<BackgroundStructuredObjectStreamSnapshot> = {},
 ): Promise<AsyncIterable<unknown>> {
-  const { providerId, outputSchema: _outputSchema, ...streamParams } = serializablePayload
+  const {
+    providerId,
+    outputSchema: _outputSchema,
+    instructions,
+    ...streamParams
+  } = serializablePayload
   const { signal, onError } = options
 
   const model = await getModelById(providerId)
   const result = streamText({
     ...(streamParams as Parameters<typeof streamText>[0]),
     model,
+    instructions: toModelInstructions(instructions, model),
     output: Output.object({
       schema: objectSchema,
     }),
@@ -1141,7 +1151,7 @@ async function createHostedStructuredObjectPartStream(
   // length, field count) the transport check deliberately leaves loose for
   // BYOK, and fails locally instead of as a server 400.
   const input = HostedAiStreamStructuredObjectInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     outputSchema,
     temperature,
@@ -1213,7 +1223,7 @@ async function createHostedNoteSuggestionPartStream(
   })
 
   const input = HostedAiNoteSuggestionStreamInputSchema.safeParse({
-    instructions,
+    instructions: toHostedAiInstructions(instructions),
     prompt,
     temperature,
     ...fields,

@@ -158,7 +158,7 @@ export function TranslationCard({
 
           let result: string
           if (provider.kind === "system") {
-            const { systemPrompt, prompt, diagnostics } = await promptResolver(
+            const { systemPromptBlocks, prompt, diagnostics } = await promptResolver(
               LANGUAGE_ENGLISH_NAMES[req.targetLanguage],
               preparedText,
             )
@@ -168,7 +168,7 @@ export function TranslationCard({
                 providerId: provider.id,
                 requestId: getRandomUUID(),
                 hostedFeature: "pageTranslation",
-                instructions: systemPrompt,
+                instructions: systemPromptBlocks,
                 prompt,
                 builtInAiDiagnostics: getTranslationDiagnostics("pageTranslation", diagnostics, 1),
               },

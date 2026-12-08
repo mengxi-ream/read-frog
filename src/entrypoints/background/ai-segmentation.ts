@@ -93,7 +93,9 @@ export async function runAiSegmentSubtitles(data: AiSegmentSubtitlesData): Promi
       // Its own route, not videoSubtitles: segmentation emits a whole WebVTT
       // block and needs the wider output budget that route reserves.
       hostedFeature: "videoSubtitlesSegmentation",
-      instructions: systemPrompt,
+      // One block: the system prompt never changes, so a BYOK Claude request
+      // caches it for the video's next chunk (see `InstructionBlocks`).
+      instructions: [systemPrompt],
       prompt,
       requestId: getRandomUUID(),
       builtInAiDiagnostics: {

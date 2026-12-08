@@ -6,6 +6,7 @@ import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { getModelById } from "@/utils/providers/model"
 import { resolveModelId } from "@/utils/providers/model-id"
 import { getProviderOptionsWithOverride } from "@/utils/providers/options"
+import { toModelInstructions } from "@/utils/providers/prompt-cache"
 import { getTopLevelReasoning } from "@/utils/providers/reasoning"
 import { attachRequestErrorMeta, getRequestErrorMeta } from "@/utils/request/retry-policy"
 
@@ -49,12 +50,12 @@ export async function aiTranslate<TContext>(
     userProviderOptions,
     reasoning,
   )
-  const { systemPrompt, prompt } = await promptResolver(targetLangName, text, options)
+  const { systemPromptBlocks, prompt } = await promptResolver(targetLangName, text, options)
 
   try {
     const { text: translatedText } = await generateText({
       model,
-      instructions: systemPrompt,
+      instructions: toModelInstructions(systemPromptBlocks, model),
       prompt,
       reasoning,
       temperature,

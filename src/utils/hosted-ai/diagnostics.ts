@@ -1,6 +1,7 @@
 import type { HostedAiFeature, HostedAiRequestDiagnostics } from "@read-frog/api-contract"
 import type { z } from "zod"
 import type { HostedAiTextStreamRoute } from "@/types/background-stream"
+import type { PromptInstructions } from "@/utils/prompts/instructions"
 import type { PromptPartChars } from "@/utils/prompts/prompt-parts"
 import type { TranslatePromptDiagnostics } from "@/utils/prompts/translate"
 import {
@@ -10,6 +11,7 @@ import {
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { createLogger } from "@/utils/logging/logger"
 import { isAnalyticsEnabled } from "@/utils/orpc/client-context"
+import { joinInstructions, toHostedAiInstructions } from "@/utils/prompts/instructions"
 
 const log = createLogger("hosted-ai/diagnostics")
 
@@ -66,6 +68,14 @@ function getTranslationMeta(
   }
 }
 
+/** How long the instructions are as the API reads them: each part trimmed, then joined. */
+function trimmedInstructionChars(instructions: PromptInstructions): number {
+  const parts = toHostedAiInstructions(instructions) ?? ""
+  return typeof parts === "string"
+    ? parts.trim().length
+    : joinInstructions(parts.map((part) => part.trim())).length
+}
+
 /**
  * The `diagnostics` a Built-in AI request carries: what its prompt was made of,
  * with the extension's version and the instruction count added. None while the
@@ -75,7 +85,11 @@ function getTranslationMeta(
  */
 export async function buildHostedAiDiagnostics(
   feature: HostedAiFeature,
-  request: { instructions?: string; prompt?: string; diagnostics?: BuiltInAiPromptDiagnostics },
+  request: {
+    instructions?: PromptInstructions
+    prompt?: string
+    diagnostics?: BuiltInAiPromptDiagnostics
+  },
 ): Promise<HostedAiRequestDiagnostics | undefined> {
   const { diagnostics } = request
   if (!diagnostics) return undefined
@@ -83,9 +97,10 @@ export async function buildHostedAiDiagnostics(
     if (!(await isAnalyticsEnabled())) return undefined
 
     const { contextChars, contentChars, meta } = diagnostics
-    // The API trims both strings: the instructions are the rest of what it gets.
+    // The API trims the prompt and each instruction part: the instructions are
+    // the rest of what it gets.
     const sentChars =
-      (request.instructions ?? "").trim().length + (request.prompt ?? "").trim().length
+      trimmedInstructionChars(request.instructions ?? "") + (request.prompt ?? "").trim().length
     const metaSchema =
       feature === "pdfTranslation" ? undefined : HOSTED_AI_REQUEST_META_SCHEMAS[feature]
     const parsedMeta = metaSchema?.safeParse(meta)

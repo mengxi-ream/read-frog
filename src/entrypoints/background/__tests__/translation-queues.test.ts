@@ -169,6 +169,7 @@ describe("translation queue helpers", () => {
       thinking: { status: "complete", text: "" },
     })
     getTranslatePromptMock.mockResolvedValue({
+      systemPromptBlocks: ["Translate accurately"],
       systemPrompt: "Translate accurately",
       prompt: "Source text",
     })
@@ -301,7 +302,7 @@ describe("translation queue helpers", () => {
       providerId: "read-frog-ai:gpt-6-luna",
       // The level the ref resolved with its cache identity, so the entry holds what it asked for.
       builtInAiReasoning: null,
-      instructions: "Translate accurately",
+      instructions: ["Translate accurately"],
       prompt: "Source text",
       requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
     })
@@ -1376,6 +1377,7 @@ describe("translation queue helpers", () => {
         selectionContext: false,
       }
       getTranslatePromptMock.mockImplementation(async (_targetLangName: string, text: string) => ({
+        systemPromptBlocks: ["Translate accurately"],
         systemPrompt: "Translate accurately",
         prompt: text,
         diagnostics: promptDiagnostics,
@@ -1601,6 +1603,7 @@ describe("translation queue helpers", () => {
     // Answer every segment, so a merged batch would succeed as one request
     // rather than fail and fall back to one request per item.
     getTranslatePromptMock.mockImplementation(async (_targetLangName: string, text: string) => ({
+      systemPromptBlocks: ["Translate accurately"],
       systemPrompt: "Translate accurately",
       prompt: text,
     }))
@@ -1863,6 +1866,7 @@ describe("translation queue helpers", () => {
     // Never reached on the local-provider path (executeTranslate is mocked);
     // present only to satisfy executeBatchTranslation's signature.
     const promptResolver = async () => ({
+      systemPromptBlocks: ["Translate accurately"],
       systemPrompt: "Translate accurately",
       prompt: "Source text",
       diagnostics: {

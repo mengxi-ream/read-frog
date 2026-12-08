@@ -1,9 +1,11 @@
 import type { ProviderRequestRouting } from "./hosted-request"
 import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
+import type { PromptInstructions } from "@/utils/prompts/instructions"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 
 export type BackgroundGenerateTextPayload = ProviderRequestRouting<PromptableProviderRef> & {
-  instructions: string
+  /** Blocks get Claude cache breakpoints on a BYOK request; see `InstructionBlocks`. */
+  instructions: PromptInstructions
   prompt: string
   /**
    * Hosted billing idempotency key. Mint a fresh one per real model call — a

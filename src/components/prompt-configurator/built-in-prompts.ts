@@ -43,9 +43,11 @@ function getBuiltInPromptCopy(id: string): Pick<BuiltInPrompt, "name" | "descrip
 function localizeBuiltInPrompts(
   registry: Record<string, BuiltInPromptDefinition>,
 ): BuiltInPrompt[] {
-  return Object.values(registry).map((prompt) => ({
-    ...prompt,
-    ...getBuiltInPromptCopy(prompt.id),
+  return Object.values(registry).map(({ id, systemPrompt, prompt }) => ({
+    id,
+    systemPrompt,
+    prompt,
+    ...getBuiltInPromptCopy(id),
   }))
 }
 
