@@ -17,8 +17,8 @@ import { detectLanguageWithSource } from "@/utils/content/language"
 //   - "detected": LLM detection when the user turned it on, else basic
 //     detection from 30 characters;
 //   - "fallback": the default voice.
-// The Translation Hub reads in its source language, or detects it on Auto as
-// it always has.
+// The Translation Hub reads in its source language when that language's script
+// can write the text, and otherwise (Auto included) detects it as it always has.
 // Detecting the few letters being read is what read short words in the wrong
 // language: franc gives up under 10 characters and reads 60% of long English
 // words as another language (#4405, #4426).

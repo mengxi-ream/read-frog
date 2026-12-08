@@ -70,6 +70,24 @@ describe("Translation Hub source speech", () => {
     })
   })
 
+  it("finds the text's language when the source language's script can't write it", async () => {
+    const store = createStore()
+    // As after a swap from the defaults: the old target is now the source.
+    await act(async () => {
+      await store.set(sourceLangCodeAtom, "zh-Hans")
+    })
+    store.set(inputTextAtom, "How are you today?")
+    render(
+      <Provider store={store}>
+        <TextInput />
+      </Provider>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "translationHub.speakSourceText" }))
+
+    expect(playMock).toHaveBeenCalledWith("How are you today?", DEFAULT_CONFIG.tts, undefined)
+  })
+
   it("stops speech while audio is loading or playing, even if the input is cleared", () => {
     const store = createStore()
     store.set(inputTextAtom, "Hello world")

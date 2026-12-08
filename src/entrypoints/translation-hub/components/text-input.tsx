@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/base-ui/textarea"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { canWriteText } from "@/utils/read-aloud/language"
 import { cn } from "@/utils/styles/utils"
 import { inputTextAtom, sourceLangCodeAtom } from "../atoms"
 import { TranslationHubSurfaceContext } from "../surface"
@@ -30,13 +31,15 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
     if (isFetching || isPlaying) {
       stop()
     } else if (value.trim()) {
-      // The source language picked here, else detected in the text.
+      // The source language set here when its script can write the text: the
+      // setting, which a swap fills with the old target, need not match what
+      // is typed. Else detected in the text.
       void play(
         value,
         ttsConfig,
-        sourceLanguage === "auto"
-          ? undefined
-          : { language: { language: sourceLanguage, source: "context" } },
+        sourceLanguage !== "auto" && canWriteText(sourceLanguage, value)
+          ? { language: { language: sourceLanguage, source: "context" } }
+          : undefined,
       ).catch(() => {})
     }
   }
