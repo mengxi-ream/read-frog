@@ -17,7 +17,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
-import { buildContextSnapshot } from "../utils"
+import { buildContextSnapshot, toComparableSelectionText } from "../utils"
 
 const log = createLogger("selection-toolbar/atoms")
 
@@ -71,8 +71,27 @@ export function getSelectionReadAloudSource(session: SelectionSession | null): R
   return {
     key: `selection:${session.id}`,
     text: session.selectionSnapshot.text,
-    origin: { paragraph: session.contextSnapshot.text },
+    origin: {
+      paragraph: session.contextSnapshot.text,
+      // Relayed from another frame (the ebook reader's book): not this page's text.
+      ...(session.selectionSnapshot.anchor && { pageLanguage: null }),
+    },
   }
+}
+
+/**
+ * The toolbar's selection when `text` is its text. The context menu and the
+ * speak key report the selection anew, and a language picked for it should
+ * still apply.
+ */
+export function findRecordedSelection(
+  recorded: SelectionSession | null,
+  text: string,
+): SelectionSession | null {
+  return recorded &&
+    toComparableSelectionText(recorded.selectionSnapshot.text) === toComparableSelectionText(text)
+    ? recorded
+    : null
 }
 
 export const selectionSessionAtom = atom<SelectionSession | null>(null)

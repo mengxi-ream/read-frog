@@ -24,7 +24,7 @@ import { getSpeakShortcut } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
 import { shadowWrapper } from "../main"
-import { getSelectionReadAloudSource, selectionSessionAtom } from "./atoms"
+import { findRecordedSelection, getSelectionReadAloudSource, selectionSessionAtom } from "./atoms"
 import { DropEvent } from "./close-button"
 import { ShortcutTooltipLabel } from "./shortcut-hint"
 import { useSelectionShortcuts } from "./use-selection-shortcuts"
@@ -53,8 +53,12 @@ function useSelectionSpeechController() {
     if (!session || !text) {
       return false
     }
-    // A selection the toolbar never recorded is read in its own language.
-    const sessionSource = getSelectionReadAloudSource(session)
+    // The key reads the page's live selection, a new session each time. While
+    // it is the toolbar's selection, it reads in that one's language, picked or
+    // not; a selection the toolbar never recorded is read in its own.
+    const sessionSource = getSelectionReadAloudSource(
+      findRecordedSelection(selectionSession, text) ?? session,
+    )
     const picked = pickState?.key === sessionSource.key ? pickState.language : null
     void play(text, ttsConfig, {
       surface: ANALYTICS_SURFACE.SHORTCUT,

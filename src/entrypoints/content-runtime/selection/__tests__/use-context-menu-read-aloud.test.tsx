@@ -177,6 +177,15 @@ describe("useContextMenuReadAloud", () => {
     await expect(lastReadLanguage()).resolves.toEqual({ language: "fr", source: "context" })
   })
 
+  it("reads a book section's text without the reader page's language", async () => {
+    setDetectedPageLanguage({ url: window.location.href, code: "en" })
+    renderHarness()
+
+    readAloudFromContextMenu({ selectionText: "Oui, monsieur.", fromEbookSection: true })
+
+    await expect(lastReadLanguage()).resolves.toEqual({ language: null, source: "fallback" })
+  })
+
   it("absorbs rejected playback promises without emitting unhandledRejection", async () => {
     const unhandledRejections: unknown[] = []
     const onUnhandledRejection = (reason: unknown) => {

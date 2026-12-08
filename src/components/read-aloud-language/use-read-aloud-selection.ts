@@ -29,7 +29,9 @@ export const ReadAloudSourceContext = createContext<ReadAloudSource | null>(null
 
 /** What is known about where a selection came from, and the page on screen. */
 export function withPageLanguage(origin: ReadAloudOrigin): ReadAloudOrigin {
-  return { ...origin, pageLanguage: getCurrentPageLanguage() }
+  return origin.pageLanguage === undefined
+    ? { ...origin, pageLanguage: getCurrentPageLanguage() }
+    : origin
 }
 
 const AUTO_LANGUAGE_CACHE_SIZE = 16

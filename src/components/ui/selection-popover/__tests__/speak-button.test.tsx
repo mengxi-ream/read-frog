@@ -100,4 +100,27 @@ describe("the popover's source speaker", () => {
     fireEvent.click(speaker)
     await expect(lastReadLanguage()).resolves.toEqual({ language: "nl", source: "picked" })
   })
+
+  it("keeps More languages open while the pointer moves on, or rests on the speaker again", async () => {
+    const { speaker } = renderSpeaker()
+    fireEvent.mouseEnter(speaker)
+    fireEvent.mouseMove(speaker)
+    const menu = await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // Into the menu, as a pointer on its way to a row.
+    fireEvent.mouseLeave(speaker, { relatedTarget: menu })
+    fireEvent.mouseEnter(menu)
+    fireEvent.mouseMove(menu)
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    await screen.findByPlaceholderText("translationHub.searchLanguages")
+
+    fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+
+    fireEvent.mouseEnter(speaker)
+    fireEvent.mouseMove(speaker)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
+  })
 })

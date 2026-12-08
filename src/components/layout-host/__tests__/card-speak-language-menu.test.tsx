@@ -21,14 +21,23 @@ const selection: ReadAloudSelection = {
   pick,
 }
 
-function renderCard(children: ReactNode, { enabled = true } = {}) {
+const dutchPicked: ReadAloudSelection = {
+  ...selection,
+  picked: "nl",
+  resolve: async () => ({ language: "nl", source: "picked" }),
+}
+
+function renderCard(
+  children: ReactNode,
+  { enabled = true, selection: readAloud = selection } = {},
+) {
   const store = createStore()
   store.set(configAtom, DEFAULT_CONFIG)
   render(
     <Provider store={store}>
       <CardSpeakLanguageMenu
         enabled={enabled}
-        selection={selection}
+        selection={readAloud}
         targetCode="zh-Hans"
         read={read}
       >
@@ -91,6 +100,54 @@ describe("CardSpeakLanguageMenu", () => {
       language: "es",
       source: "context",
     })
+  })
+
+  it("checks the picked language only on speakers that read in it", async () => {
+    renderCard(
+      <p>
+        <button type="button" data-speak="gezellig">
+          word
+        </button>
+        <button type="button" data-speak="温馨舒适">
+          definition
+        </button>
+      </p>,
+      { selection: dutchPicked },
+    )
+
+    rest(screen.getByRole("button", { name: "word" }))
+    expect(await screen.findByRole("button", { name: "Dutch" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+
+    // Dutch cannot write it: pressing reads it in the answer's language, Auto's.
+    rest(screen.getByRole("button", { name: "definition" }))
+    await screen.findByRole("button", { name: "Simplified Chinese auto" })
+    expect(screen.getByRole("button", { name: "Simplified Chinese auto" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    expect(screen.queryByRole("button", { name: "Dutch" })).toBeNull()
+  })
+
+  it("opens no menu over the full list of languages", async () => {
+    renderCard(
+      <button type="button" data-speak="gezellig">
+        speak
+      </button>,
+    )
+    const speaker = screen.getByRole("button", { name: "speak" })
+    rest(speaker)
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    await screen.findByPlaceholderText("translationHub.searchLanguages")
+
+    fireEvent.pointerLeave(speaker)
+    rest(speaker)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
   })
 
   it("opens nothing for a speaker that has nothing to read yet, nor without a selection", async () => {

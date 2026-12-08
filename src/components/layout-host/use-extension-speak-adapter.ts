@@ -36,6 +36,23 @@ export async function resolveTriggerLanguage(
   return resolveCardTextLanguage(text, await selectionLanguage(), targetCode)
 }
 
+/**
+ * Whether a trigger reads `text` in `picked`, the language picked for the
+ * selection: resolveTriggerLanguage's steps, with the pick as the selection's
+ * language.
+ */
+export function triggerReadsPick(
+  text: string,
+  lang: string | undefined,
+  picked: LanguageTag,
+  targetCode: LanguageTag,
+): boolean {
+  const read =
+    resolveLanguageForSpeech(lang) ??
+    resolveCardTextLanguage(text, { language: picked, source: "picked" }, targetCode).language
+  return read === picked
+}
+
 interface LatestTTS {
   play: ReturnType<typeof useTextToSpeech>["play"]
   stop: () => void

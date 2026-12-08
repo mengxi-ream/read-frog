@@ -1,17 +1,24 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { ReadAloudLanguageSource } from "@/types/analytics"
 import { resolveLanguage } from "@read-frog/definitions"
 import { francAll } from "franc"
 import { detectLanguageWithSource } from "@/utils/content/language"
 
-// Which language a text is read aloud in. Every reader in the extension takes
-// it in the same order:
-//   1. picked: the user's pick in a "Read aloud in" menu, or a language the
-//      caller names (a layout's `data-speak-lang`, a translation's target);
-//   2. context: where the text came from (its subtitle track, its paragraph,
-//      its page), when that language's script can write the text;
-//   3. detected: LLM detection when the user turned it on, else basic
-//      detection from 30 characters;
-//   4. fallback: the default voice.
+// Which language a selection is read aloud in: by the selection toolbar and
+// its key, the selection popovers, the context menu, and the cards of AI
+// actions (which first tell the answer's text from the selection's, see
+// resolveCardTextLanguage). Each takes the first of these that gives a
+// language, and analytics reports which:
+//   - "context": a language the caller names (a layout's `data-speak-lang`,
+//     a translation's target);
+//   - "picked": the user's pick in a "Read aloud in" menu;
+//   - "context": where the text came from (its subtitle track, its
+//     paragraph, its page), when that language's script can write the text;
+//   - "detected": LLM detection when the user turned it on, else basic
+//     detection from 30 characters;
+//   - "fallback": the default voice.
+// The Translation Hub reads in its source language, or detects it on Auto as
+// it always has.
 // Detecting the few letters being read is what read short words in the wrong
 // language: franc gives up under 10 characters and reads 60% of long English
 // words as another language (#4405, #4426).
@@ -19,8 +26,6 @@ import { detectLanguageWithSource } from "@/utils/content/language"
 // Basic detection below this length is a guess. The website reads aloud with
 // the same floor (WORDS_MIN_LENGTH).
 export const READ_ALOUD_DETECTION_MIN_LENGTH = 30
-
-export type ReadAloudLanguageSource = "picked" | "context" | "detected" | "fallback"
 
 export interface ReadAloudLanguage {
   /** Null reads in the default voice. */
@@ -34,6 +39,11 @@ export interface ReadAloudOrigin {
   language?: LanguageTag | null
   /** The text around it: its paragraph, or its subtitle line. */
   paragraph?: string | null
+  /**
+   * The page's language. Left out for text on the page on screen, which gets
+   * the language detected for it; null for text from elsewhere, such as a
+   * book in the ebook reader.
+   */
   pageLanguage?: LanguageTag | null
 }
 

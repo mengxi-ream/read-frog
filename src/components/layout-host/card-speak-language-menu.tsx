@@ -11,7 +11,7 @@ import { ReadAloudLanguageMenu } from "@/components/read-aloud-language/read-alo
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { useSelectionPopoverOverlayProps } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
-import { resolveTriggerLanguage } from "./use-extension-speak-adapter"
+import { resolveTriggerLanguage, triggerReadsPick } from "./use-extension-speak-adapter"
 
 const OPEN_DELAY_MS = 400
 const CLOSE_DELAY_MS = 200
@@ -20,7 +20,9 @@ const SPEAK_TRIGGER_SELECTOR = `[${LAYOUT_ATTRIBUTES.speak}]`
 interface SpeakTrigger {
   element: Element
   text: string
-  /** What Auto reads the trigger's text in: what pressing the trigger reads. */
+  /** The language the layout names for the trigger, if any. */
+  lang: string | undefined
+  /** What Auto reads the trigger's text in. */
   resolveAuto: () => Promise<ReadAloudLanguage>
 }
 
@@ -110,7 +112,8 @@ export function CardSpeakLanguageMenu({
   // Watches moves rather than pointerover: moving from one element to another
   // inside the layout's shadow root sends no pointerover out of it.
   const handlePointerMove = (event: PointerEvent) => {
-    if (!enabled || event.pointerType === "touch") return
+    // Not over the full list of languages, which opens where the menu was.
+    if (!enabled || more || event.pointerType === "touch") return
     const element = findSpeakTrigger(event)
     if (element === overRef.current) return
     overRef.current = element
@@ -127,10 +130,18 @@ export function CardSpeakLanguageMenu({
       setHovered({
         element,
         text,
+        lang,
         resolveAuto: () => resolveTriggerLanguage(text, lang, selection.resolveAuto, targetCode),
       })
     }, OPEN_DELAY_MS)
   }
+
+  // The pick is checked only where pressing the trigger reads it: not on text
+  // in the answer's language, nor where the layout names a language.
+  const pickedFor = ({ text, lang }: SpeakTrigger) =>
+    selection.picked && triggerReadsPick(text, lang, selection.picked, targetCode)
+      ? selection.picked
+      : null
 
   const readIn = (trigger: SpeakTrigger, language: LanguageTag | null) => {
     selection.pick(language)
@@ -173,7 +184,7 @@ export function CardSpeakLanguageMenu({
             <ReadAloudLanguageMenu
               text={hovered.text}
               resolveAuto={hovered.resolveAuto}
-              picked={selection.picked}
+              picked={pickedFor(hovered)}
               origin={selection.source.origin}
               onPick={(language) => {
                 close()
@@ -193,7 +204,7 @@ export function CardSpeakLanguageMenu({
           container={overlay.container}
           positionerClassName={overlay.positionerClassName}
           resolveAuto={more.resolveAuto}
-          picked={selection.picked}
+          picked={pickedFor(more)}
           onPick={(language) => readIn(more, language)}
           onClose={() => setMore(null)}
         />

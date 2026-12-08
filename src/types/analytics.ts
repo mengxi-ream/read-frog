@@ -1,7 +1,6 @@
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@/types/config/provider"
 import type { TranslationMode } from "@/types/config/translate"
-import type { ReadAloudLanguageSource } from "@/utils/read-aloud/language"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
 export const ANALYTICS_FEATURE = {
@@ -48,6 +47,11 @@ export const ANALYTICS_SURFACE = {
 export type AnalyticsSurface = (typeof ANALYTICS_SURFACE)[keyof typeof ANALYTICS_SURFACE]
 
 export type AnalyticsOutcome = "success" | "failure"
+
+/** How read aloud chose its language: see src/utils/read-aloud/language.ts. */
+export const READ_ALOUD_LANGUAGE_SOURCES = ["picked", "context", "detected", "fallback"] as const
+
+export type ReadAloudLanguageSource = (typeof READ_ALOUD_LANGUAGE_SOURCES)[number]
 
 /** Why a failed attempt failed, so a broken setup can be told from a provider outage. */
 export const ANALYTICS_FAILURE_REASONS = [

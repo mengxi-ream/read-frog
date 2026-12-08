@@ -126,7 +126,12 @@ function SelectionSpeakButton({ text }: { text: string | undefined }) {
     <>
       <Popover
         open={open === "menu"}
-        onOpenChange={(nextOpen) => setOpen(nextOpen ? "menu" : null)}
+        onOpenChange={(nextOpen) =>
+          // While the full list is open, Base UI still tracks the pointer for
+          // the menu the list replaced: it would close the list, or open the
+          // menu over it.
+          setOpen((current) => (current === "more" ? current : nextOpen ? "menu" : null))
+        }
       >
         <PopoverTrigger
           ref={buttonRef}

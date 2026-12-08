@@ -313,6 +313,29 @@ describe("Read aloud in", () => {
     })
   })
 
+  it("reads from its key in the language picked, while the page still has the selection", async () => {
+    tts.isPlaying = false
+    const word = document.createElement("p")
+    word.textContent = "gezellig"
+    document.body.appendChild(word)
+    const store = createStore()
+    // An id no session read from the page gets in this file.
+    selectText(store, "gezellig", { id: 1000, paragraph: ENGLISH_PARAGRAPH })
+    store.set(readAloudPickAtom, { key: "selection:1000", language: "nl" })
+    renderSpeech(store)
+    const range = document.createRange()
+    range.selectNodeContents(word)
+    window.getSelection()!.addRange(range)
+
+    try {
+      pressSpeakKey()
+      await expect(lastReadLanguage()).resolves.toEqual({ language: "nl", source: "picked" })
+    } finally {
+      window.getSelection()!.removeAllRanges()
+      word.remove()
+    }
+  })
+
   it("goes back to Auto from the menu", async () => {
     tts.isPlaying = false
     const store = createStore()

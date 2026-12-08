@@ -9,7 +9,11 @@ import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { onMessage } from "@/utils/message"
-import { getSelectionReadAloudSource, selectionSessionAtom } from "./selection-toolbar/atoms"
+import {
+  findRecordedSelection,
+  getSelectionReadAloudSource,
+  selectionSessionAtom,
+} from "./selection-toolbar/atoms"
 import { readSelectionSnapshot, toComparableSelectionText } from "./utils"
 
 // Firefox gives a menu only the first 16,384 characters of the browser's text
@@ -57,13 +61,16 @@ export function useContextMenuReadAloud() {
     const text = fromEbookSection ? selectionText : readMenuSelectionText(selectionText)
     // The menu's text is the toolbar's selection when they read the same: it
     // then reads in that selection's language, picked or found from its
-    // paragraph. Otherwise only the page is known.
-    const source: ReadAloudSource =
-      selectionSession &&
-      toComparableSelectionText(selectionSession.selectionSnapshot.text) ===
-        toComparableSelectionText(text)
-        ? getSelectionReadAloudSource(selectionSession)
-        : { key: `context-menu:${++nextMenuReadKey}`, text, origin: {} }
+    // paragraph. Otherwise only the page is known, and a book section's text
+    // is not the reader page's.
+    const recorded = findRecordedSelection(selectionSession, text)
+    const source: ReadAloudSource = recorded
+      ? getSelectionReadAloudSource(recorded)
+      : {
+          key: `context-menu:${++nextMenuReadKey}`,
+          text,
+          origin: fromEbookSection ? { pageLanguage: null } : {},
+        }
     const picked = pick?.key === source.key ? pick.language : null
     void play(text, ttsConfig, {
       language: () => resolveSelectionLanguage(source, picked, enableLLM),
