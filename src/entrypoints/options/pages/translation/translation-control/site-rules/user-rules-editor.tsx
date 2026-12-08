@@ -18,6 +18,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../../components/config-item"
+import { mergeUserRules } from "./merge-user-rules"
 import { validateUserRulesDocument } from "./validate-user-rules"
 
 const MAX_VISIBLE_ISSUES = 5
@@ -39,16 +40,18 @@ export function UserRulesEditor() {
   )
   const [jsonInput, setJsonInput] = useState(externalJson)
 
-  // Re-sync the editor when the atom changes externally (config sync, another
-  // tab) but only if the editor has no unsaved local edits, so typing is never
-  // clobbered.
-  const lastExternalJsonRef = useRef(externalJson)
+  // The rules the text was last in step with: the ones its unsaved edits were
+  // made on. When the atom changes externally (config sync, another tab), the
+  // text follows only if it has no unsaved edits, so typing is never
+  // clobbered. With unsaved edits these rules stay as they are, for the save
+  // to tell the user's edits from what changed meanwhile (`mergeUserRules`).
+  const baseRulesRef = useRef(siteRules.userRules)
   const syncFromExternal = useEffectEvent(() => {
-    const previousExternalJson = lastExternalJsonRef.current
-    lastExternalJsonRef.current = externalJson
-    if (jsonInput === previousExternalJson && jsonInput !== externalJson) {
-      setJsonInput(externalJson)
-    }
+    const hasUnsavedEdits =
+      jsonInput !== externalJson && jsonInput !== JSON.stringify(baseRulesRef.current, null, 2)
+    if (hasUnsavedEdits) return
+    baseRulesRef.current = siteRules.userRules
+    setJsonInput(externalJson)
   })
   useEffect(() => {
     syncFromExternal()
@@ -69,10 +72,12 @@ export function UserRulesEditor() {
       return
     }
 
+    const userRules = mergeUserRules(baseRulesRef.current, validation.rules, siteRules.userRules)
+    baseRulesRef.current = userRules
     // Normalize the editor to the canonical serialization so the editor text
     // matches `externalJson` once the write lands (Save flips to Saved).
-    setJsonInput(JSON.stringify(validation.rules, null, 2))
-    void setSiteRules({ ...siteRules, userRules: validation.rules })
+    setJsonInput(JSON.stringify(userRules, null, 2))
+    void setSiteRules({ ...siteRules, userRules })
   }
 
   return (
