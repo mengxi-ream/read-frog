@@ -17,7 +17,8 @@ const log = createLogger("read-aloud-language")
 /**
  * The language picked in a "Read aloud in" menu, for the selection with `key`.
  * One at a time: a pick for the next selection replaces it, so a pick lasts
- * until a new selection, and is never saved.
+ * until a new selection. It isn't saved; only the list of recent picks is
+ * (addRecentReadAloudPick).
  */
 export const readAloudPickAtom = atom<{ key: string; language: LanguageTag } | null>(null)
 

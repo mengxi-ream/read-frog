@@ -64,11 +64,11 @@ export function useContextMenuReadAloud() {
     const menuSelection = fromEbookSection ? null : readMenuSelection(selectionText)
     const text = menuSelection?.text ?? selectionText
     // The menu's text is the toolbar's selection when they read the same: it
-    // then reads in that selection's language, picked or found from its
-    // paragraph. A selection the toolbar never recorded (one made with the
-    // keyboard, say) is read from its own paragraph, as the speak key reads
-    // it. With no selection left, this frame's text is its own paragraph, and
-    // a book section's has neither a paragraph nor the reader page's language.
+    // then reads in that selection's language, picked or found around it. A
+    // selection the toolbar never recorded (one made with the keyboard, say)
+    // is read from its own paragraph and page, as the speak key reads it. With
+    // no selection left, this frame's text is its own paragraph, and a book
+    // section's has neither a paragraph nor the reader page's language.
     const session =
       findRecordedSelection(selectionSession, text) ??
       (menuSelection && createSelectionSession(menuSelection, buildContextSnapshot(menuSelection)))
