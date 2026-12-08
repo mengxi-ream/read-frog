@@ -7,7 +7,10 @@ import { LAYOUT_ATTRIBUTES } from "@read-frog/layout-engine/contract"
 import { LAYOUT_SPEAK_DEFAULT_MAX_CHARS } from "@read-frog/layout-engine/dom"
 import { useEffect, useRef, useState } from "react"
 import { MoreLanguagesCombobox } from "@/components/read-aloud-language/more-languages-combobox"
-import { ReadAloudLanguageMenu } from "@/components/read-aloud-language/read-aloud-language-menu"
+import {
+  keepFocusOnPress,
+  ReadAloudLanguageMenu,
+} from "@/components/read-aloud-language/read-aloud-language-menu"
 import { Popover, PopoverContent } from "@/components/ui/base-ui/popover"
 import { useSelectionPopoverOverlayProps } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
@@ -187,6 +190,7 @@ export function CardSpeakLanguageMenu({
           finalFocus={false}
           onPointerEnter={() => clearTimeout(closeTimerRef.current)}
           onPointerLeave={leave}
+          onMouseDown={keepFocusOnPress}
         >
           {hovered && (
             <ReadAloudLanguageMenu

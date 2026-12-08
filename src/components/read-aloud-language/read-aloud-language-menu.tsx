@@ -1,5 +1,5 @@
 import type { LanguageTag } from "@read-frog/definitions"
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import type { ReadAloudLanguage, ReadAloudOrigin } from "@/utils/read-aloud/language"
 import { IconCheck, IconLoader2, IconSearch } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
@@ -51,6 +51,17 @@ export function AutoLanguageLabel({ auto }: { auto: ReadAloudLanguage | undefine
       <span className="truncate">{getLanguageName(auto.language)}</span> <AutoBadge />
     </>
   )
+}
+
+/**
+ * For the panel a "Read aloud in" menu is in: a press anywhere on it leaves
+ * focus and the page's selection where they are. Otherwise a press on the
+ * panel's text or padding clears the selection, and a press in a menu opened
+ * by hovering in a selection popover moves focus out of that popover, which
+ * closes it.
+ */
+export function keepFocusOnPress(event: MouseEvent) {
+  event.preventDefault()
 }
 
 interface ReadAloudLanguageMenuProps {
@@ -118,10 +129,6 @@ function MenuRow({
         "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left hover:bg-secondary",
         className,
       )}
-      // A press leaves focus where it is. The menus opened by hovering never
-      // take it, and a selection popover closes when a press moves its focus
-      // to an element outside it, as this menu is.
-      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
       {children}

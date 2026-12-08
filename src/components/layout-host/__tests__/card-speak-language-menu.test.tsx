@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import type { ReadAloudSelection } from "@/components/read-aloud-language/use-read-aloud-selection"
 import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
 import { listSpeakTexts } from "@read-frog/layout-engine/dom"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
@@ -146,6 +146,27 @@ describe("CardSpeakLanguageMenu", () => {
       "true",
     )
     expect(screen.queryByRole("button", { name: "Dutch" })).toBeNull()
+  })
+
+  it("leaves focus where it is wherever its menu is pressed, so the popover stays open", async () => {
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    renderCard(
+      <button type="button" data-speak="gezellig">
+        speak
+      </button>,
+    )
+    rest(screen.getByRole("button", { name: "speak" }))
+    const menu = await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+
+    for (const part of [
+      within(menu).getByText("speak.readAloudIn"),
+      within(menu).getByRole("separator"),
+      await within(menu).findByRole("button", { name: "Dutch" }),
+      menu,
+    ]) {
+      // False: the press's default was prevented.
+      expect(fireEvent.mouseDown(part)).toBe(false)
+    }
   })
 
   it("opens no menu over the full list of languages", async () => {

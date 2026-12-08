@@ -4,7 +4,10 @@ import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-rea
 import { useAtomValue } from "jotai"
 import { use, useCallback, useMemo, useRef, useState } from "react"
 import { MoreLanguagesCombobox } from "@/components/read-aloud-language/more-languages-combobox"
-import { ReadAloudLanguageMenu } from "@/components/read-aloud-language/read-aloud-language-menu"
+import {
+  keepFocusOnPress,
+  ReadAloudLanguageMenu,
+} from "@/components/read-aloud-language/read-aloud-language-menu"
 import {
   ReadAloudSourceContext,
   useReadAloudSelection,
@@ -165,6 +168,7 @@ function SelectionSpeakButton({ text }: { text: string | undefined }) {
           align="start"
           className="w-56 gap-0 p-1"
           aria-label={i18n.t("speak.readAloudIn")}
+          onMouseDown={keepFocusOnPress}
         >
           <ReadAloudLanguageMenu
             text={selection.source.text}

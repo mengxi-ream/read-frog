@@ -4,7 +4,10 @@ import { IconChevronDown, IconLoader2, IconPlayerStopFilled, IconVolume } from "
 import { useAtomValue } from "jotai"
 import { createContext, use, useCallback, useMemo, useRef, useState } from "react"
 import { MoreLanguagesCombobox } from "@/components/read-aloud-language/more-languages-combobox"
-import { ReadAloudLanguageMenu } from "@/components/read-aloud-language/read-aloud-language-menu"
+import {
+  keepFocusOnPress,
+  ReadAloudLanguageMenu,
+} from "@/components/read-aloud-language/read-aloud-language-menu"
 import {
   readAloudPickAtom,
   resolveSelectionLanguage,
@@ -207,6 +210,7 @@ function ReadAloudLanguageButton() {
           positionerClassName={SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}
           className="w-56 gap-0 p-1"
           aria-label={label}
+          onMouseDown={keepFocusOnPress}
         >
           <ReadAloudLanguageMenu
             text={selection.source.text}

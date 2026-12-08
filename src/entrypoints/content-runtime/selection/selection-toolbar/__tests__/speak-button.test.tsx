@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { SelectionSession } from "../atoms"
 import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
@@ -333,6 +333,25 @@ describe("Read aloud in", () => {
     } finally {
       window.getSelection()!.removeAllRanges()
       word.remove()
+    }
+  })
+
+  it("leaves focus and the page's selection alone wherever the menu is pressed", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const menu = await openMenu()
+    for (const part of [
+      within(menu).getByText("speak.readAloudIn"),
+      within(menu).getByRole("separator"),
+      await within(menu).findByRole("button", { name: "Dutch" }),
+      menu,
+    ]) {
+      // False: the press's default was prevented.
+      expect(fireEvent.mouseDown(part)).toBe(false)
     }
   })
 
