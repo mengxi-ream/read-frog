@@ -2,8 +2,10 @@ import type { ConfigSyncAccount } from "../engine"
 import type { ConfigSyncPlan } from "../scheduler"
 import type { Config } from "@/types/config/config"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DEFAULT_FORMAT_CONTEXT } from "../changes"
 import {
   CONFIG_SYNC_DUE_ALARM,
+  CONFIG_SYNC_FORMAT,
   CONFIG_SYNC_INTERVAL_ALARM,
   CONFIG_SYNC_INTERVAL_MINUTES,
   CONFIG_SYNC_OPEN_MIN_INTERVAL_MS,
@@ -202,6 +204,49 @@ describe("the locked records", () => {
     await setup.service.start()
 
     expect(setup.locked).toEqual([[]])
+  })
+
+  // With the switch off the pages let the user edit an action that needs a
+  // newer build. Nothing notes that edit, though another record's is noted.
+  it("take no change made with the switch off, which the update replaces", async () => {
+    const setup = rig()
+    const other = new Device("Other", cloud)
+    await other.edit((config) => {
+      config.selectionToolbar.customActions.push(customAction("x", "X"), customAction("y", "Y"))
+    })
+    await settle(other, setup.device)
+    expect(await setup.service.request("manual")).toEqual({ status: "synced" })
+    // As a newer build would leave it: marked for its format, with another name.
+    const newer = CONFIG_SYNC_FORMAT + 1
+    const stored = setup.server.record("ai_action", "x")!
+    setup.server.rev += 1
+    Object.assign(stored, {
+      minFormat: newer,
+      rev: setup.server.rev,
+      data: { ...stored.data, name: "From a newer build" },
+      fieldTimes: { ...stored.fieldTimes, name: new Date(clock.now()).toISOString() },
+    })
+    expect(await setup.service.request("manual")).toEqual({ status: "synced" })
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    await setup.service.setEnabled(false)
+    expect(setup.locked.at(-1)).toEqual([])
+    await userEdit(setup, (config) => {
+      findAction(config, "x")!.name = "Edited here"
+      findAction(config, "y")!.name = "Y, edited here"
+    })
+    expect(Object.keys(setup.device.state.pending)).toEqual(["ai_action/y"])
+    await setup.service.setEnabled(true)
+    await setup.service.idle()
+
+    expect(setup.server.record("ai_action", "y")!.data.name).toBe("Y, edited here")
+    expect(setup.server.record("ai_action", "x")!.data.name).toBe("From a newer build")
+    expect(findAction(setup.device.config, "x")!.name).toBe("Edited here")
+    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
+
+    setup.device.restart({ ...DEFAULT_FORMAT_CONTEXT, format: newer })
+    await setup.device.sync()
+    expect(findAction(setup.device.config, "x")!.name).toBe("From a newer build")
   })
 })
 

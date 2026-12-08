@@ -254,6 +254,20 @@ describe("the names of the sync format", () => {
     )
   })
 
+  // These kinds read a record as the cloud has it: nothing stands in for a
+  // field it came without (`RecordKind.missingValue`). With a default in the
+  // schema, a prompt from before the field would go up from every updated
+  // device, and a site rule or a model's settings would no longer land. A new
+  // field is optional, with no default, and none is required: the records the
+  // cloud has lack it.
+  it("adds no field to a custom prompt, a site rule or a model's settings from before it", () => {
+    const prompt = { id: "p", name: "Mine", systemPrompt: "", prompt: "{{input}}" }
+    expect(translatePromptObjSchema.parse(prompt)).toEqual(prompt)
+    const rule = { id: "r", matches: "a.example" }
+    expect(siteRuleSchema.parse(rule)).toEqual(rule)
+    expect(builtInAiModelSettingsSchema.parse({})).toEqual({})
+  })
+
   // A field that is listed and not read never syncs either, and a landing
   // drops it the same way.
   it("reads every field of a custom prompt and of a Built-in AI model's settings", () => {
