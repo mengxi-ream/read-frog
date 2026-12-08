@@ -1,0 +1,308 @@
+import type { DragEndEvent } from "@dnd-kit/core"
+import type { RefObject } from "react"
+import type { FloatingButtonToolView } from "./use-floating-button-tools"
+import type { FloatingButtonSide, FloatingButtonToolId } from "@/types/config/floating-button"
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core"
+import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
+import {
+  IconGripVertical,
+  IconLayoutGrid,
+  IconLock,
+  IconPin,
+  IconPinnedFilled,
+} from "@tabler/icons-react"
+import { useAtom } from "jotai"
+import { useState } from "react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
+import { Separator } from "@/components/ui/base-ui/separator"
+import { Switch } from "@/components/ui/base-ui/switch"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import {
+  reorderFloatingButtonTools,
+  setFloatingButtonToolPinned,
+} from "@/utils/floating-button-tools"
+import { i18n } from "@/utils/i18n"
+import { cn } from "@/utils/styles/utils"
+import { shadowWrapper } from "../../main"
+import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
+import { getHiddenButtonClassName } from "./components/hidden-button"
+
+const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
+
+/**
+ * The button above the frog that opens the Toolkit panel: every tool, run from
+ * its row, with a pin that puts it above the frog or takes it off, a grip that
+ * moves it up or down there, and the lock by the frog, spelled out.
+ */
+export function ToolkitButton({
+  side,
+  expanded,
+  className,
+  open,
+  onOpenChange,
+  panelAnchor,
+  tools,
+}: {
+  side: FloatingButtonSide
+  expanded: boolean
+  className?: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /**
+   * What the panel lines up with. Its top must not move as tools are pinned
+   * above the frog, or a pin would slide away from under the pointer.
+   */
+  panelAnchor: RefObject<HTMLElement | null>
+  tools: FloatingButtonToolView[]
+}) {
+  const [tooltipOpen, setTooltipOpen] = useState(false)
+  const label = i18n.t("options.floatingButton.toolkit.title")
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <FloatingButtonTooltip
+        content={label}
+        side={side}
+        open={tooltipOpen && !open}
+        onOpenChange={setTooltipOpen}
+        render={
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label={label}
+                className={getHiddenButtonClassName({
+                  side,
+                  expanded,
+                  className: cn(
+                    "data-popup-open:bg-neutral-100 dark:data-popup-open:bg-neutral-800",
+                    className,
+                  ),
+                })}
+              />
+            }
+          />
+        }
+      >
+        <IconLayoutGrid className="size-5" />
+      </FloatingButtonTooltip>
+      <PopoverContent
+        container={shadowWrapper ?? document.body}
+        anchor={panelAnchor}
+        side={side === "right" ? "left" : "right"}
+        align="start"
+        sideOffset={8}
+        positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
+        className="max-h-[min(28rem,var(--available-height))] w-64 gap-0 p-1"
+        aria-label={label}
+      >
+        <ToolkitPanel
+          tools={tools}
+          onRun={(tool) => {
+            onOpenChange(false)
+            tool.run()
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function ToolkitPanel({
+  tools,
+  onRun,
+}: {
+  tools: FloatingButtonToolView[]
+  onRun: (tool: FloatingButtonToolView) => void
+}) {
+  const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
+
+  return (
+    <>
+      <div className="flex h-8 shrink-0 items-center px-2 text-[13px] font-medium">
+        {i18n.t("options.floatingButton.toolkit.title")}
+      </div>
+      <PanelSeparator />
+      {tools.length > 0 && (
+        <>
+          <ToolRows
+            tools={tools}
+            onRun={onRun}
+            onPinChange={(tool, pinned) => {
+              void setFloatingButton(setFloatingButtonToolPinned(floatingButton, tool.id, pinned))
+            }}
+            onReorder={(orderedIds) => {
+              void setFloatingButton(reorderFloatingButtonTools(floatingButton, orderedIds))
+            }}
+          />
+          <PanelSeparator />
+        </>
+      )}
+      <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-secondary">
+        <IconLock className="mt-px size-4 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[13px] leading-4">
+            {i18n.t("options.floatingButton.toolkit.keepOnScreen.title")}
+          </span>
+          <span className="text-sm leading-4 text-muted-foreground">
+            {i18n.t("options.floatingButton.toolkit.keepOnScreen.description")}
+          </span>
+        </span>
+        <Switch
+          size="sm"
+          className="mt-0.5"
+          checked={floatingButton.locked}
+          onCheckedChange={(locked) => {
+            void setFloatingButton({ ...floatingButton, locked })
+          }}
+        />
+      </label>
+    </>
+  )
+}
+
+/** Edge to edge: the component's own horizontal width wins over a bare `w-auto`. */
+function PanelSeparator() {
+  return <Separator className="-mx-1 my-1 shrink-0 data-[orientation=horizontal]:w-auto" />
+}
+
+function ToolRows({
+  tools,
+  onRun,
+  onPinChange,
+  onReorder,
+}: {
+  tools: FloatingButtonToolView[]
+  onRun: (tool: FloatingButtonToolView) => void
+  onPinChange: (tool: FloatingButtonToolView, pinned: boolean) => void
+  onReorder: (orderedIds: FloatingButtonToolId[]) => void
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+  const ids = tools.map((tool) => tool.id)
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const from = ids.indexOf(active.id as FloatingButtonToolId)
+    const to = ids.indexOf(over.id as FloatingButtonToolId)
+    if (from === -1 || to === -1) return
+    onReorder(arrayMove(ids, from, to))
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+      // Its screen reader text stays in the extension's shadow root, off the page.
+      accessibility={{ container: shadowWrapper ?? undefined }}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <ul className="min-h-0 overflow-y-auto select-none">
+          {tools.map((tool) => (
+            <ToolRow key={tool.id} tool={tool} onRun={onRun} onPinChange={onPinChange} />
+          ))}
+        </ul>
+      </SortableContext>
+    </DndContext>
+  )
+}
+
+function ToolRow({
+  tool,
+  onRun,
+  onPinChange,
+}: {
+  tool: FloatingButtonToolView
+  onRun: (tool: FloatingButtonToolView) => void
+  onPinChange: (tool: FloatingButtonToolView, pinned: boolean) => void
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: tool.id })
+  const pinLabel = i18n.t(
+    tool.pinned ? "options.floatingButton.toolkit.unpin" : "options.floatingButton.toolkit.pin",
+  )
+
+  return (
+    <li
+      ref={setNodeRef}
+      data-tool-id={tool.id}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        "group/row relative flex h-8 items-center rounded-md hover:bg-secondary",
+        isDragging && "z-10 bg-secondary shadow-sm",
+      )}
+    >
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        aria-label={i18n.t("action.dragToReorder")}
+        className="flex h-full shrink-0 cursor-grab touch-none items-center px-0.5 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <IconGripVertical className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pr-1 text-left text-[13px]"
+        onClick={() => onRun(tool)}
+      >
+        <tool.Icon className="size-4 shrink-0" />
+        <span className="truncate">{tool.name}</span>
+      </button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={pinLabel}
+              className={cn(
+                "mr-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm",
+                tool.pinned
+                  ? "text-accent hover:text-(--rf-accent-hover)"
+                  : "text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:text-foreground focus-visible:opacity-100",
+              )}
+              onClick={() => onPinChange(tool, !tool.pinned)}
+            />
+          }
+        >
+          {tool.pinned ? <IconPinnedFilled className="size-4" /> : <IconPin className="size-4" />}
+        </TooltipTrigger>
+        <TooltipContent
+          container={shadowWrapper ?? document.body}
+          className="pointer-events-none whitespace-nowrap"
+          positionerClassName={cn("pointer-events-none", OVERLAY_Z_INDEX_CLASS_NAME)}
+        >
+          {pinLabel}
+        </TooltipContent>
+      </Tooltip>
+    </li>
+  )
+}

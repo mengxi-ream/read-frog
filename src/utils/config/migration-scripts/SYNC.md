@@ -13,7 +13,7 @@ a user's browsers, through the cloud:
 - the settings, one record each (`src/utils/config-sync/settings.ts`).
 
 What stays on the device: API keys and headers, an action's sample data, the
-account a Notebase connection was made with, the two Beta switches
+account a Notebase connection was made with, the Beta switches
 (`betaExperience`), and where things were dragged to on this screen
 (`floatingButton.position` and `side`, `sideContent.width`,
 `videoSubtitles.position`). A test names them, and fails for a part of the

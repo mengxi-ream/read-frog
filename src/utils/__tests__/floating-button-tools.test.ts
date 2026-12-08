@@ -1,0 +1,104 @@
+import type { Config } from "@/types/config/config"
+import { describe, expect, it, vi } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import {
+  getFloatingButtonTools,
+  reorderFloatingButtonTools,
+  setFloatingButtonToolPinned,
+} from "@/utils/floating-button-tools"
+
+vi.stubEnv("BROWSER", "chrome")
+
+function configWith({
+  toolkit = true,
+  sidePanel = true,
+  clickAction = "translate",
+  order = ["sidePanel", "difficultWords", "translate"],
+  unpinned = [],
+}: {
+  toolkit?: boolean
+  sidePanel?: boolean
+  clickAction?: "panel" | "translate"
+  order?: string[]
+  unpinned?: string[]
+} = {}): Config {
+  return {
+    ...DEFAULT_CONFIG,
+    betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit, sidePanel },
+    floatingButton: { ...DEFAULT_CONFIG.floatingButton, clickAction, order, unpinned },
+    difficultWords: { ...DEFAULT_CONFIG.difficultWords, enabled: true },
+  }
+}
+
+const ids = (config: Config) => getFloatingButtonTools(config).map((tool) => tool.id)
+
+describe("getFloatingButtonTools", () => {
+  it("starts new installs locked, with the side panel first", () => {
+    expect(DEFAULT_CONFIG.floatingButton.locked).toBe(true)
+    expect(DEFAULT_CONFIG.floatingButton.order[0]).toBe("sidePanel")
+  })
+
+  it("leaves out translate where the frog translates", () => {
+    expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
+  })
+
+  it("leaves out the side panel where the frog opens it", () => {
+    expect(ids(configWith({ clickAction: "panel" }))).toEqual(["difficultWords", "translate"])
+  })
+
+  it("leaves out the side panel while its beta is off, where the frog translates", () => {
+    expect(ids(configWith({ sidePanel: false, clickAction: "panel" }))).toEqual(["difficultWords"])
+  })
+
+  it("keeps the buttons from before the Toolkit while its beta is off, whatever was set", () => {
+    const config = configWith({
+      toolkit: false,
+      order: ["translate", "difficultWords", "sidePanel"],
+      unpinned: ["difficultWords"],
+    })
+    expect(getFloatingButtonTools(config)).toEqual([
+      { id: "difficultWords", pinned: true },
+      { id: "translate", pinned: true },
+    ])
+  })
+
+  it("follows the stored order and pins, skipping unknown ids and adding missing ones last", () => {
+    const config = configWith({
+      clickAction: "panel",
+      order: ["translate", "aNewerBuildsTool", "translate", "difficultWords"],
+      unpinned: ["translate"],
+    })
+    expect(getFloatingButtonTools(config)).toEqual([
+      { id: "translate", pinned: false },
+      { id: "difficultWords", pinned: true },
+    ])
+    expect(reorderFloatingButtonTools(config.floatingButton, []).order).toEqual([
+      "translate",
+      "difficultWords",
+      "sidePanel",
+    ])
+  })
+})
+
+describe("reorderFloatingButtonTools", () => {
+  it("moves the listed tools among their own places and leaves the others", () => {
+    const { floatingButton } = configWith()
+    // The panel lists only what shows; translate is hidden and keeps its place.
+    expect(
+      reorderFloatingButtonTools(floatingButton, ["difficultWords", "sidePanel"]).order,
+    ).toEqual(["difficultWords", "sidePanel", "translate"])
+  })
+})
+
+describe("setFloatingButtonToolPinned", () => {
+  it("adds and removes a tool from the unpinned list once", () => {
+    const { floatingButton } = configWith({ unpinned: ["translate"] })
+    const unpinned = setFloatingButtonToolPinned(floatingButton, "sidePanel", false)
+    expect(unpinned.unpinned).toEqual(["translate", "sidePanel"])
+    expect(setFloatingButtonToolPinned(unpinned, "sidePanel", false).unpinned).toEqual([
+      "translate",
+      "sidePanel",
+    ])
+    expect(setFloatingButtonToolPinned(unpinned, "translate", true).unpinned).toEqual(["sidePanel"])
+  })
+})

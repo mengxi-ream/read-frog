@@ -655,6 +655,9 @@ options:
         cloudSync:
           title: "Automatic cloud sync"
           description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+        toolkit:
+          title: "Toolkit"
+          description: "Adds a toolkit button above the floating button. Open any tool from its panel, and choose which tools stay on the page and in what order."
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.
@@ -757,10 +760,22 @@ options:
     pageTranslationOff: "Page Translation is turned off in Simple mode"
     tooltips:
       togglePageTranslation: Toggle page translation
+      toggleSidePanel: "Toggle side panel"
       floatingButtonOptions: Floating button options
       lockPosition: Lock position
       unlockPosition: Unlock position
       settings: Settings
+    toolkit:
+      title: "Toolkit"
+      tools:
+        sidePanel: "Side panel"
+        difficultWords: "Difficult words"
+        translate: "Translate page"
+      pin: "Pin to the page"
+      unpin: "Unpin from the page"
+      keepOnScreen:
+        title: "Keep buttons on screen"
+        description: "Buttons stay out instead of hiding at the edge."
   selectionToolbar:
     title: Selection Toolbar
     pageDescription: Set which actions appear when you select text, and where the toolbar shows up.

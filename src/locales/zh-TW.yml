@@ -655,6 +655,9 @@ options:
         cloudSync:
           title: "雲端自動同步"
           description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+        toolkit:
+          title: "工具箱"
+          description: "在懸浮按鈕上方加一個工具箱按鈕。在面板中開啟任意工具，並選擇哪些工具留在頁面上、按什麼順序排列。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -757,10 +760,22 @@ options:
     pageTranslationOff: "網頁翻譯已在簡潔模式中關閉"
     tooltips:
       togglePageTranslation: 切換頁面翻譯
+      toggleSidePanel: "切換側邊欄"
       floatingButtonOptions: 懸浮按鈕選項
       lockPosition: 鎖定位置
       unlockPosition: 解鎖位置
       settings: 設定
+    toolkit:
+      title: "工具箱"
+      tools:
+        sidePanel: "側邊欄"
+        difficultWords: "難詞掃描"
+        translate: "翻譯網頁"
+      pin: "固定到頁面上"
+      unpin: "從頁面上取下"
+      keepOnScreen:
+        title: "按鈕常駐螢幕"
+        description: "按鈕一直顯示，不收進螢幕邊緣。"
   selectionToolbar:
     title: 選取工具列
     pageDescription: 設定選取文字時出現哪些操作，以及工具列在哪些網站顯示。

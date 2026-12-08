@@ -25,11 +25,13 @@ export const betaExperienceSchema = z
     z.object({
       sidePanel: z.boolean().default(false),
       cloudSync: z.boolean().default(false),
+      toolkit: z.boolean().default(false),
     }),
   )
   .default({
     sidePanel: false,
     cloudSync: false,
+    toolkit: false,
   })
 
 export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>

@@ -25,7 +25,7 @@ import { isUnchosenSetting } from "./setting-defaults"
 // mean another setting, though the config may move or rename what it holds:
 // then only `path` here follows. A test holds every id.
 //
-// What stays on the device is not here: the two Beta switches, where the
+// What stays on the device is not here: the Beta switches, where the
 // floating button, the side content and the subtitles were dragged to, and
 // what the other kinds keep out (`format.ts`). A test holds that every leaf of
 // the config schema is synced or named as staying.
@@ -115,6 +115,8 @@ const SETTINGS: readonly Setting[] = [
   at("floatingButton.disabledFloatingButtonPatterns"),
   at("floatingButton.clickAction"),
   at("floatingButton.locked"),
+  at("floatingButton.order"),
+  at("floatingButton.unpinned"),
 
   at("selectionToolbar.enabled"),
   at("selectionToolbar.visible"),

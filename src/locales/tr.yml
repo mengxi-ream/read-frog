@@ -654,6 +654,9 @@ options:
         cloudSync:
           title: "Otomatik bulut eşitleme"
           description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
+        toolkit:
+          title: "Araç kutusu"
+          description: "Yüzen butonun üstüne bir araç kutusu butonu ekler. Herhangi bir aracı panelinden açın; hangi araçların sayfada kalacağını ve sırasını seçin."
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.
@@ -756,10 +759,22 @@ options:
     pageTranslationOff: "Sayfa Çevirisi sade modda kapalı"
     tooltips:
       togglePageTranslation: Sayfa çevirisini aç/kapat
+      toggleSidePanel: "Yan paneli aç/kapat"
       floatingButtonOptions: Kayan düğme seçenekleri
       lockPosition: Konumu kilitle
       unlockPosition: Konum kilidini aç
       settings: Ayarlar
+    toolkit:
+      title: "Araç kutusu"
+      tools:
+        sidePanel: "Yan panel"
+        difficultWords: "Zor kelimeler"
+        translate: "Sayfayı çevir"
+      pin: "Sayfaya sabitle"
+      unpin: "Sayfadan kaldır"
+      keepOnScreen:
+        title: "Butonları ekranda tut"
+        description: "Butonlar kenara gizlenmek yerine görünür kalır."
   selectionToolbar:
     title: Seçim Araç Çubuğu
     pageDescription: Metin seçtiğinizde hangi eylemlerin görüneceğini ve araç çubuğunun nerede çıkacağını belirleyin.
