@@ -2103,6 +2103,29 @@ hostedAi:
     useMachineTranslation: "기계 번역 사용"
     switched: "이제 $1에 $2을(를) 사용합니다."
     switchFailed: "기계 번역으로 바꾸지 못했습니다. 다시 시도해 주세요."
+    upgradeToPro: "Pro로 업그레이드"
+    sharedQuotaNote: "모든 내장 AI 기능이 이 할당량을 함께 쓰며, 7일마다 초기화됩니다. 수치는 이 기능만 쓴다고 가정한 추정치입니다."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro로 업그레이드하면 자막을 바로 이어서 AI로 번역합니다."
+        benefit1: "매달 비디오 자막 약 200시간, 무료 플랜은 약 3시간"
+        benefit2: "매달 AI 자막 300분, 자막이 없는 비디오도 시청 가능"
+        benefit3: "노트 무제한, 플래시카드 복습 무제한"
+      pageTranslation:
+        description: "Pro로 업그레이드하면 이 페이지를 바로 이어서 AI로 번역합니다."
+        benefit1: "매달 웹페이지 약 3,000개, 무료 플랜은 약 50개"
+        benefit2: "매달 PDF 약 5,000페이지 번역, 수식과 표는 제자리에 그대로"
+        benefit3: "노트 무제한, 플래시카드 복습 무제한"
+      selectionTranslation:
+        description: "Pro로 업그레이드하면 선택한 텍스트를 바로 이어서 AI로 번역합니다."
+        benefit1: "매달 선택 번역 약 6만 회, 무료 플랜은 약 1,000회"
+        benefit2: "찾아본 단어를 모두 노트에 저장하고 무제한 복습"
+        benefit3: "매달 커스텀 AI 액션 약 1.3만 회"
+      inputTranslation:
+        description: "Pro로 업그레이드하면 입력창을 바로 이어서 AI로 번역합니다."
+        benefit1: "매달 입력창 번역 약 4만 회, 무료 플랜은 약 700회"
+        benefit2: "매달 커스텀 AI 액션 약 1.3만 회, 다시 쓰기와 다듬기에 활용"
+        benefit3: "노트 무제한, 플래시카드 복습 무제한"
 hotkey:
   control: Ctrl
   alt: Option

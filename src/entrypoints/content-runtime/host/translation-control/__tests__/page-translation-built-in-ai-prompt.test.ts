@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { FeatureUsageContext } from "@/types/analytics"
+import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -32,7 +33,7 @@ const {
 } = vi.hoisted(() => ({
   mockCheckProviderAvailability: vi.fn<(...args: any[]) => any>(),
   mockClaimAutoPrompt: vi.fn<() => Promise<boolean>>(),
-  mockGetBuiltInAiUpgradePlan: vi.fn<() => Promise<"free" | "pro" | null>>(),
+  mockGetBuiltInAiUpgradePlan: vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>(),
   mockGetLocalConfig: vi.fn<(...args: any[]) => any>(),
   mockIsGuideStepUrl: vi.fn<(url: string) => boolean>(),
   mockSendMessage: vi.fn<(...args: any[]) => any>(),
@@ -59,6 +60,12 @@ vi.mock("@/utils/config/storage", () => ({
 
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: mockGetBuiltInAiUpgradePlan,
+}))
+
+// The quota-wall experiment has tests of its own; no account here is in it.
+vi.mock("@/utils/hosted-ai/quota-wall-experiment", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/hosted-ai/quota-wall-experiment")>()),
+  getQuotaWallArm: async () => undefined,
 }))
 
 vi.mock("@/utils/guide/guide-url", () => ({
@@ -198,7 +205,7 @@ beforeEach(() => {
   mockGetLocalConfig.mockResolvedValue(BUILT_IN_AI_CONFIG)
   mockIsGuideStepUrl.mockReturnValue(false)
   mockValidateTranslationConfigAndToast.mockReturnValue(true)
-  mockGetBuiltInAiUpgradePlan.mockResolvedValue("free")
+  mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan: "free", known: true })
   mockClaimAutoPrompt.mockResolvedValue(true)
   mockToastAdd.mockImplementation((toast: { id?: string }) => toast.id ?? "toast")
   mockSendMessage.mockImplementation(async (type: string) => {
@@ -320,7 +327,7 @@ describe("page translation when Built-in AI refuses at the start", () => {
     "asks a %s account that clicks translate with a spent pool to upgrade",
     async (plan) => {
       refusal = SPENT_POOL_REFUSAL
-      mockGetBuiltInAiUpgradePlan.mockResolvedValue(plan)
+      mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan, known: true })
 
       const manager = createManager()
       await manager.start(popupClick())
@@ -422,7 +429,7 @@ describe("page translation when Built-in AI refuses at the start", () => {
 
   it("drops the upgrade prompt when the start is cancelled while the plan loads", async () => {
     refusal = SPENT_POOL_REFUSAL
-    const plan = createDeferred<"free" | "pro" | null>()
+    const plan = createDeferred<BuiltInAiUpgradePlanRead | null>()
     mockGetBuiltInAiUpgradePlan.mockReturnValue(plan.promise)
 
     const manager = createManager()
@@ -430,7 +437,7 @@ describe("page translation when Built-in AI refuses at the start", () => {
     await vi.waitFor(() => expect(mockGetBuiltInAiUpgradePlan).toHaveBeenCalled())
 
     manager.stop()
-    plan.resolve("free")
+    plan.resolve({ plan: "free", known: true })
     await starting
 
     expect(dialog.current).toBeNull()
@@ -620,7 +627,7 @@ describe("page translation when Built-in AI's pool runs dry partway down a page"
   })
 
   it("drops the prompt when the session stops while the plan loads", async () => {
-    const plan = createDeferred<"free" | "pro" | null>()
+    const plan = createDeferred<BuiltInAiUpgradePlanRead | null>()
     mockGetBuiltInAiUpgradePlan.mockReturnValue(plan.promise)
     const manager = await startSession()
 
@@ -628,7 +635,7 @@ describe("page translation when Built-in AI's pool runs dry partway down a page"
     expect(mockGetBuiltInAiUpgradePlan).toHaveBeenCalledOnce()
 
     manager.stop()
-    plan.resolve("free")
+    plan.resolve({ plan: "free", known: true })
     await flushAsync()
 
     expect(dialog.current).toBeNull()
