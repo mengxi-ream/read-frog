@@ -928,7 +928,7 @@ options:
             condition: Muestra el contenido solo cuando el campo tiene un valor.
             loop: Se repite para cada campo, en orden. Puedes usar f.name, f.value y f.type.
             speak: Cualquier elemento con data-speak lee en voz alta el valor (o su propio texto si el valor está vacío) cuando la respuesta termina.
-            speakLang: data-speak-lang indica el idioma de lectura (un código como es o en-US) para usar la voz de ese idioma. Sin él, el texto se lee en el idioma del texto seleccionado. Se lee en tu idioma de destino el texto que solo puede escribirse con la escritura de ese idioma, o el que tiene 30 caracteres o más y se detecta en ese idioma.
+            speakLang: data-speak-lang indica el idioma de lectura (un código como es o en-US) para usar la voz de ese idioma. Sin él, el texto se lee en el idioma del texto seleccionado. Se lee en tu idioma de destino el texto que solo puede escribirse con la escritura de ese idioma, o el que tiene 30 caracteres o más (200 si no se conoce el idioma del texto seleccionado) y se detecta en ese idioma.
             speakAutoplay: Un elemento con data-speak-autoplay se lee en voz alta por sí solo cuando la respuesta termina. Solo suena el primero.
             status: Aplica estilos según el estado. El data-status del contenedor es streaming, done o error.
             filters: newline_to_br conserva los saltos de línea (úsalo al final); lines divide el texto en una lista de líneas.
