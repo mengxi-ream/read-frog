@@ -56,9 +56,10 @@ function useSelectionSpeechController() {
     if (!session || !text) {
       return false
     }
-    // The key reads the page's live selection, a new session each time. While
-    // it is the toolbar's selection, it reads in that one's language, picked or
-    // not; a selection the toolbar never recorded is read in its own.
+    // The key reads the page's live selection, a new session each time, or the
+    // recorded one when there is none. While it is the toolbar's selection, it
+    // reads in that one's language, picked or not; a selection the toolbar
+    // never recorded is read in its own.
     const sessionSource = getSelectionReadAloudSource(
       findRecordedSelection(selectionSession, text) ?? session,
     )
