@@ -43,7 +43,20 @@ describe("word lookup atoms", () => {
 
     expect(subtitlesStore.get(customActionRequestAtom)?.readAloud).toMatchObject({
       text: "paciencia",
-      origin: { language: "es", paragraph: "No me queda paciencia." },
+      origin: { language: "es", paragraph: "No me queda paciencia.", pageLanguage: null },
+    })
+  })
+
+  it("never reads the word in the page's language, even when the track's is unknown", () => {
+    subtitlesStore.set(sourceLanguageAtom, null)
+    showCue("No me queda paciencia.", "我没耐心了。")
+
+    subtitlesStore.set(lookUpAtom, indexOf("paciencia"))
+
+    expect(subtitlesStore.get(customActionRequestAtom)?.readAloud?.origin).toEqual({
+      language: null,
+      paragraph: "No me queda paciencia.",
+      pageLanguage: null,
     })
   })
 

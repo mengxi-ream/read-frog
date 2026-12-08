@@ -51,7 +51,7 @@ export interface ReadAloudOrigin {
   /**
    * The page's language. Left out for text on the page on screen, which gets
    * the language detected for it; null for text from elsewhere, such as a
-   * book in the ebook reader.
+   * book in the ebook reader or a video's subtitles.
    */
   pageLanguage?: LanguageTag | null
 }

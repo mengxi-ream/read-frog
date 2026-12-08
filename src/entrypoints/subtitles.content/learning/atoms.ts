@@ -62,7 +62,8 @@ export const lookUpAtom = atom(null, (get, set, index: number | null) => {
     readAloud: {
       key: `subtitle-word:${nextSessionKey}`,
       text: word.text,
-      origin: { language: get(sourceLanguageAtom), paragraph: cue.text },
+      // The video's words: the page's language says nothing about them.
+      origin: { language: get(sourceLanguageAtom), paragraph: cue.text, pageLanguage: null },
     },
     sessionKey: nextSessionKey,
     rerunNonce: 0,
