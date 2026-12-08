@@ -99,12 +99,12 @@ describe("mergeUserRules", () => {
     expect(mergeUserRules([news], edited, current)).toEqual(edited)
   })
 
-  it("takes the user's rule when a rule of the same id came meanwhile", () => {
-    const mine: SiteRule = { id: "docs", matches: "docs.example.org" }
+  it("merges by key a rule the user added with one of its id that came meanwhile", () => {
+    const mine: SiteRule = { id: "docs", matches: "docs.example.org", enabled: false }
 
     expect(mergeUserRules([github], [github, mine], [github, { ...docs, minWords: 2 }])).toEqual([
       github,
-      mine,
+      { id: "docs", matches: "docs.example.org", enabled: false, minWords: 2 },
     ])
   })
 

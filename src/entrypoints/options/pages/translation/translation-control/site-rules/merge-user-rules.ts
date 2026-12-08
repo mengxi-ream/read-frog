@@ -1,8 +1,11 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { dequal } from "dequal"
 
-/** `edited`, each key the user left as `before` has it taking what the rule has `now`. */
-function mergeRule(before: SiteRule, edited: SiteRule, now: SiteRule): SiteRule {
+/**
+ * `edited`, each key the user left as `before` has it taking what the rule has
+ * `now`. A rule the user added has no key before.
+ */
+function mergeRule(before: Partial<SiteRule>, edited: SiteRule, now: SiteRule): SiteRule {
   const merged: Record<string, unknown> = {}
   const keys = new Set([...Object.keys(edited), ...Object.keys(now)]) as Set<keyof SiteRule>
   for (const key of keys) {
@@ -22,10 +25,12 @@ function mergeRule(before: SiteRule, edited: SiteRule, now: SiteRule): SiteRule 
  *
  * So only what the user changed comes from `edited`, by rule and by key, the
  * unit cloud sync merges by (`SITE_RULE_FIELDS`). A rule that came meanwhile
- * stays, at the end, where one from another device goes. A rule deleted
- * meanwhile stays deleted, unless the user changed it. A rule the user
- * deleted is deleted, unless it changed meanwhile: that is a version they
- * have not seen, and the cloud refuses such a delete too.
+ * stays: at the end, where one from another device goes, or, where the user
+ * added a rule of its id, under that rule's keys, as the cloud merges two
+ * records made under one id. A rule deleted meanwhile stays deleted, unless
+ * the user changed it. A rule the user deleted is deleted, unless it changed
+ * meanwhile: that is a version they have not seen, and the cloud refuses such
+ * a delete too.
  */
 export function mergeUserRules(
   base: readonly SiteRule[],
@@ -40,7 +45,7 @@ export function mergeUserRules(
   for (const rule of edited) {
     const before = baseById.get(rule.id)
     const now = currentById.get(rule.id)
-    if (before && now) merged.push(mergeRule(before, rule, now))
+    if (now) merged.push(mergeRule(before ?? {}, rule, now))
     else if (!dequal(rule, before)) merged.push(rule)
   }
   for (const rule of current) {
