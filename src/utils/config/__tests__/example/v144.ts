@@ -5,9 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v143 would
  * silently change what v144 asserts.
  *
- * No delta from v143: v144 only moves a fallback voice still on
- * en-US-DavisNeural, and every series here has another one. The migration's
- * own test covers the move.
+ * Delta from v143: a fallback voice (`tts.defaultVoice`) still on an old
+ * default, en-US-GuyNeural or en-US-DavisNeural, is en-US-AndrewMultilingualNeural.
+ * Every series here had Guy; `tts.languageVoices` stays as it was.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -186,7 +186,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-GuyNeural",
+        defaultVoice: "en-US-AndrewMultilingualNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -662,7 +662,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-GuyNeural",
+        defaultVoice: "en-US-AndrewMultilingualNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -1147,7 +1147,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-GuyNeural",
+        defaultVoice: "en-US-AndrewMultilingualNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -1716,7 +1716,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-GuyNeural",
+        defaultVoice: "en-US-AndrewMultilingualNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -2192,7 +2192,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-GuyNeural",
+        defaultVoice: "en-US-AndrewMultilingualNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",

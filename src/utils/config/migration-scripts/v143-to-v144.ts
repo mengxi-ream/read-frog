@@ -1,13 +1,15 @@
 /**
  * Migration script from v143 to v144.
  *
- * The fallback voice (`tts.defaultVoice`) still on en-US-DavisNeural, the
- * default before 2026-06-19 (#1711), moves to en-US-AndrewMultilingualNeural,
- * the default since. Davis reads English only, and read aloud gives the
- * fallback voice text whose language it can't tell, in any script. A stored
- * config cannot tell a voice the user picked from the one it started on, so a
- * picked Davis moves too. Every other fallback voice stays, and so do the
- * voices of each language (`tts.languageVoices`).
+ * A fallback voice (`tts.defaultVoice`) still on one of the defaults before
+ * 2026-06-19 (#1711) moves to en-US-AndrewMultilingualNeural, the default
+ * since. Those are en-US-GuyNeural, the default from the start of Edge TTS
+ * (#993) and what v053-to-v054 gave older configs, and en-US-DavisNeural, the
+ * default from 2026-04-09 (#1302). Both read English only, and read aloud
+ * gives the fallback voice text whose language it can't tell, in any script.
+ * A stored config cannot tell a voice the user picked from the one it started
+ * on, so a picked Guy or Davis moves too. Every other fallback voice stays,
+ * and so do the voices of each language (`tts.languageVoices`).
  *
  * `tts` is not synced to the cloud, so no read conversion is needed (SYNC.md).
  *
@@ -18,7 +20,7 @@
  * snapshots - never import constants, helpers, or shared types.
  */
 
-const OLD_DEFAULT_VOICE = "en-US-DavisNeural"
+const OLD_DEFAULT_VOICES: readonly unknown[] = ["en-US-GuyNeural", "en-US-DavisNeural"]
 
 const NEW_DEFAULT_VOICE = "en-US-AndrewMultilingualNeural"
 
@@ -30,7 +32,7 @@ export function migrate(oldConfig: any): any {
   if (
     !isPlainObject(oldConfig) ||
     !isPlainObject(oldConfig.tts) ||
-    oldConfig.tts.defaultVoice !== OLD_DEFAULT_VOICE
+    !OLD_DEFAULT_VOICES.includes(oldConfig.tts.defaultVoice)
   ) {
     return oldConfig
   }

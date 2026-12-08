@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v143-to-v144"
 
 describe("v143-to-v144 migration", () => {
-  it("moves a fallback voice still on the old default to today's, and no language's voice", () => {
+  it("moves a fallback voice still on an old default to today's, and no language's voice", () => {
     const config = {
       language: { sourceCode: "auto", targetCode: "zh-Hans" },
       tts: {
@@ -22,10 +22,14 @@ describe("v143-to-v144 migration", () => {
     })
     // The stored config is not changed in place.
     expect(config.tts.defaultVoice).toBe("en-US-DavisNeural")
+    // The default before Davis.
+    expect(migrate({ tts: { defaultVoice: "en-US-GuyNeural" } })).toEqual({
+      tts: { defaultVoice: "en-US-AndrewMultilingualNeural" },
+    })
   })
 
   it("returns a config with any other fallback voice, or none, as it is", () => {
-    const otherVoice = { tts: { defaultVoice: "en-US-GuyNeural" } }
+    const otherVoice = { tts: { defaultVoice: "en-GB-RyanNeural" } }
     const noTts = { language: { targetCode: "en" } }
     const malformedTts = { tts: "en-US-DavisNeural" }
 
