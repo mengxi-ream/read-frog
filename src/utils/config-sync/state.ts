@@ -80,8 +80,8 @@ export interface ConfigSyncState {
   parked: Record<RecordKey, { reason: string; at: number }>
   /**
    * Records this build cannot land: their cloud data needs a newer format, or
-   * does not store here. Kept in the base only, left as they are in the
-   * config, and shown as needing an update.
+   * does not store here. Kept in the base only, and held back: `isLockedRecord`
+   * says what that leaves of them in the config and in the pages.
    */
   unlandable: Record<RecordKey, true>
   /** API keys and headers of providers sync took away, by provider id, for when they come back. */

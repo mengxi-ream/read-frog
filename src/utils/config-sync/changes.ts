@@ -69,10 +69,13 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
 }
 
 /**
- * A record this build must leave alone: the cloud says it needs a newer
- * format, or what the cloud has of it does not fit this build's config. It
- * stays as it is here, and nothing of it is pushed. While sync is on, the
- * pages leave it alone, as `locked.ts` says.
+ * A record this build holds back: the cloud says it needs a newer format, or
+ * what the cloud has of it does not fit this build's config. Nothing of it is
+ * pushed, and it stays as it is here, but for a setting that says what it is
+ * meanwhile (`orElse` in `settings.ts`). While sync is on, the pages leave it
+ * alone, as `locked.ts` says, unless its kind is one they never hold back
+ * (`RecordKind.alwaysEditable`): there a change of the user's lets it go
+ * (`changeUnlocks`).
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -263,8 +266,11 @@ export function kindsNewHere(state: ConfigSyncState, context: SyncFormatContext)
  * cloud's value, or for a value older than it. With no base, each kind is
  * counted as on a device that never synced it (`reconcile`): what the user
  * set goes up with the date such changes get, the cloud keeps the later value
- * of each field, and that lands. The config is kept in the backups before
- * that count (`ConfigSyncEngine.readForChange`).
+ * of each field, and that lands. As on such a device, a record taken out of
+ * the config before that pull is no delete to the cloud (`trackConfigChange`
+ * forgets one with no base): one the cloud has under the same id lands again.
+ * The config is kept in the backups before that count
+ * (`ConfigSyncEngine.readForChange`).
  */
 export function takeUpNewKinds(state: ConfigSyncState, context: SyncFormatContext): void {
   const fresh = kindsNewHere(state, context)
@@ -1190,7 +1196,7 @@ export function applyPull(
  * user made it again after the deletion landed).
  *
  * Landing again lands nothing new, so a landing cut short is simply landed
- * again. A record this build cannot store is left as it was and locked.
+ * again. A record this build cannot store is held back (`isLockedRecord`).
  */
 export function landRecords(
   state: ConfigSyncState,
@@ -1319,10 +1325,11 @@ function addWrite(
 /**
  * Writes records into `config` as a landing does: the API keys of one taken
  * out are kept for when it comes back, and one this build cannot store is
- * left as it was and locked. The kinds are written in the order the build
- * lists them (`RECORD_KINDS`): what a record refers to is in the config
- * before it, when both come in one landing. When they do not, the record is
- * held back, and lands at a count after the other came (`reconcile`).
+ * held back (`isLockedRecord`). The kinds are written in the order the build
+ * lists them (`RECORD_KINDS`), so a setting whose write checks what it names
+ * (the prompt in use) finds a prompt of the same landing in the config. A
+ * setting that names one not there yet is held back, and lands at a count
+ * after the prompt came (`reconcile`).
  */
 export function writeRecords(
   state: ConfigSyncState,

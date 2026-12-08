@@ -245,8 +245,10 @@ function readSetting(config: Config, setting: Setting): SyncJson | undefined {
 /**
  * `config` with the setting at `value`, or null when this build cannot store
  * it. The config's own schema judges: the part that holds the setting is
- * parsed with the value in it, so what lands always passes that schema, a
- * reference to another part included (a prompt selected has to be there). And
+ * parsed with the value in it, so what lands always passes that part's
+ * schema, what it checks within the part included (a prompt selected has to
+ * be among the part's prompts). What a setting names in another part, such as
+ * a feature's provider, is checked nowhere here, as in `configSchema`. And
  * the value has to read back as given, unless the setting is one a parse
  * brings in step: a value a parse reads as another (an id of an older format,
  * say) is not what the cloud holds.

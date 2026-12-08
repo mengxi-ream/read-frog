@@ -8,11 +8,13 @@ import {
   MICROSOFT_TRANSLATE_PROVIDER_ID,
 } from "@/utils/constants/providers"
 
-// What a device may hold of a setting though no user chose it. Sync asks this
-// in one case only: the device's value differs from the cloud's, nothing noted
-// the change, and the cloud has had no change of the setting. Such a value
-// then stays on the device and is not sent, so a device nobody set up does not
-// pass for one whose user chose every default. See `RecordKind.unchosen`.
+// What a device may hold of a setting though no user chose it. Sync does not
+// take such a value for the user's choice, so a device nobody set up does not
+// pass for one whose user chose every default. A difference nothing noted
+// stays on the device and is not sent while the cloud has had no change of the
+// setting (`RecordKind.unchosen`). And the value stays where a setting
+// otherwise goes back to its default, as at a switch to another account
+// (`RecordKind.isDefault`).
 
 /**
  * Every value each setting has started with, by setting id, the current

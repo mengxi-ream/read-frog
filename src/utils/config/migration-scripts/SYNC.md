@@ -210,6 +210,12 @@ first counted, which is before anything of it lands (`readForChange`). List
 the kind in `RECORD_KINDS` after the kinds its records refer to: a landing
 writes them in that order.
 
+As on a device that never synced, a record deleted before that first sync is
+no delete to the cloud: the device has not seen the cloud's record yet, and a
+delete only takes out a record as the device last saw it. A prompt or a site
+rule deleted between the update and the first sync lands again when the cloud
+has one under the same id. Deleted after that sync, it is deleted everywhere.
+
 ## Adding a default provider
 
 A migration that puts a new default provider (a record every device starts

@@ -193,8 +193,9 @@ describe("a change of what cloud sync keeps in step", () => {
 })
 
 describe("a Google Drive config with what cloud sync keeps from here", () => {
-  // Only the actions come from here: the toolbar's order goes with them, as a
-  // parse would make it, so that Drive sees no change in it.
+  // The actions come from here, and so does the toolbar's order, a setting
+  // cloud sync keeps: it names this device's actions, as a parse would make
+  // it, so that Drive sees no change in it.
   it("has the toolbar's order in step with the actions it holds", () => {
     const local = changed((config) => {
       config.selectionToolbar.customActions.push(customAction("added-here"))

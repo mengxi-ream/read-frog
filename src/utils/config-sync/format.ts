@@ -108,7 +108,9 @@ export interface RecordKind {
   fixedIds: () => readonly string[]
   /**
    * For a fixed record, or one that cannot leave the config: whether `value`
-   * (undefined: no value) is a default of this build.
+   * (undefined: no value) is a default of the field. A kind may count more
+   * than this build's own default: a setting counts every value a device may
+   * hold though no user chose it (`unchosen`), of an older build too.
    */
   isDefault: (id: string, field: string, value: SyncJson | undefined) => boolean
   /** For such a record: this build's default for the field (undefined: no value). */
@@ -567,10 +569,13 @@ function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
 /**
  * The kinds of record this build syncs. The engine reads, compares, pushes and
  * lands every kind the same way, and `synced-parts.ts` reads them all from
- * here. A landing writes the kinds in this order, so a kind comes after the
- * ones its records refer to: the settings last, as one may name a prompt or
- * an action. A kind whose records the pages hold back while they need a newer
- * build is named in `locked.ts` too.
+ * here. A landing writes the kinds in this order. The settings come last: one
+ * that selects a prompt, or lists the toolbar's items, is written against the
+ * prompts and actions the config then holds (`writeSetting`), those of the
+ * same landing among them. The order promises nothing else: a reference no
+ * write checks, such as an action's provider, lands as named whether the
+ * provider is there or not. A kind whose records the pages hold back while
+ * they need a newer build is named in `locked.ts` too.
  */
 export const RECORD_KINDS: readonly RecordKind[] = [
   aiActionKind,
