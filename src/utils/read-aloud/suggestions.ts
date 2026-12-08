@@ -14,8 +14,6 @@ export interface ReadAloudSuggestionSources {
   targetLanguage: LanguageTag
   sourceLanguage: LanguageTag | "auto"
   interfaceLanguage: LanguageTag | null
-  /** Languages given a voice of their own in the Text to Speech settings. */
-  voicedLanguages: readonly LanguageTag[]
 }
 
 /** The most frequent first; between equals, the most recent. */
@@ -39,7 +37,9 @@ function* listCandidates(text: string, sources: ReadAloudSuggestionSources) {
   yield sources.targetLanguage
   if (sources.sourceLanguage !== "auto") yield sources.sourceLanguage
   yield sources.interfaceLanguage
-  yield* sources.voicedLanguages
+  // Not the languages whose voice differs from today's default: a config saved
+  // before June 2026 holds the defaults of then for every language (#1711).
+
   // The detector's other answers. Not for short text: for single words its
   // top three hold the right language only 32% of the time.
   yield* rankBasicLanguages(text)

@@ -22,8 +22,8 @@ export function getDetectedPageLanguage(url: string): LanguageTag | "und" | unde
 
 /** The language of the page on screen, when it has been detected as one. */
 export function getCurrentPageLanguage(): LanguageTag | null {
-  // A hash or query change keeps the page, and the runtime detects again
-  // only for another page.
+  // A hash or query change keeps the page, and the runtime doesn't detect
+  // again for one.
   if (!detected || !isSamePageUrl(detected.url, window.location.href)) return null
   return detected.code === "und" ? null : detected.code
 }

@@ -1,10 +1,8 @@
 import type { LanguageTag } from "@read-frog/definitions"
-import type { TTSConfig } from "@/types/config/tts"
 import type { ReadAloudOrigin } from "@/utils/read-aloud/language"
-import { LANGUAGE_TAGS, resolveLanguage } from "@read-frog/definitions"
+import { resolveLanguage } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
 import { useEffect, useMemo, useState } from "react"
-import { getDefaultTTSVoiceForLanguage } from "@/types/config/tts"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getUiLocale } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -19,13 +17,6 @@ interface StoredLanguages {
   recentPageLanguages: LanguageTag[]
 }
 
-/** Languages whose voice was changed in the Text to Speech settings. */
-function getVoicedLanguages(tts: TTSConfig): LanguageTag[] {
-  return LANGUAGE_TAGS.filter(
-    (tag) => tts.languageVoices[tag] !== getDefaultTTSVoiceForLanguage(tag),
-  )
-}
-
 /**
  * The menu's suggestions for `text`, once Auto's language is known (`auto` is
  * undefined until then) and what they come from has loaded from this device:
@@ -38,7 +29,6 @@ export function useReadAloudSuggestions(
   origin: ReadAloudOrigin,
 ): LanguageTag[] | null {
   const language = useAtomValue(configFieldsAtomMap.language)
-  const tts = useAtomValue(configFieldsAtomMap.tts)
   const [stored, setStored] = useState<StoredLanguages | null>(null)
 
   useEffect(() => {
@@ -67,8 +57,7 @@ export function useReadAloudSuggestions(
         targetLanguage: language.targetCode,
         sourceLanguage: language.sourceCode,
         interfaceLanguage: resolveLanguage(getUiLocale()),
-        voicedLanguages: getVoicedLanguages(tts),
       },
     )
-  }, [stored, auto, picked, text, origin, language.targetCode, language.sourceCode, tts])
+  }, [stored, auto, picked, text, origin, language.targetCode, language.sourceCode])
 }

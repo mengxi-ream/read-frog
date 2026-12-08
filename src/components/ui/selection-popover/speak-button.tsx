@@ -99,7 +99,8 @@ function KnownLanguageSpeakButton({
 
 function SelectionSpeakButton({ text }: { text: string | undefined }) {
   const contextSource = use(ReadAloudSourceContext)
-  // A popover that names no selection reads its text on its own: by detection.
+  // A popover that names no selection reads its text as text on the page:
+  // in the page's language when its script can write it, else by detection.
   const source = useMemo<ReadAloudSource>(
     () => contextSource ?? { key: "", text: text ?? "", origin: {} },
     [contextSource, text],

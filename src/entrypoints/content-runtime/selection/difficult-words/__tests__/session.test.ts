@@ -317,6 +317,23 @@ describe("DifficultWordsSession", () => {
     })
   })
 
+  it("gives a card in a new session a read-aloud key of its own, so no earlier pick applies to it", async () => {
+    const setRequest = vi.fn<(request: unknown) => void>()
+    session = createSession(setRequest)
+    await openCard(markIn(document.querySelector("#a")!))
+    // Marking switched off and on again.
+    session.dispose()
+    session = createSession(setRequest)
+    await openCard(markIn(document.querySelector("#a")!))
+
+    // A closed card's request is null.
+    const [first, second] = setRequest.mock.calls.flatMap(([request]) =>
+      request ? [(request as { readAloud: { key: string } }).readAloud.key] : [],
+    )
+    expect(second).toBeDefined()
+    expect(second).not.toBe(first)
+  })
+
   it("records a card closed without I know it as opened, judging nothing again", async () => {
     session = createSession()
     const mark = markIn(document.querySelector("#a")!)

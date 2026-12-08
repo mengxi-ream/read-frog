@@ -195,12 +195,19 @@ describe("resolveCardTextLanguage", () => {
     })
   })
 
-  it("gives text the target's script fits to the target when the selection's language is unknown", () => {
+  it("gives the target only text detected as it when the selection's language is unknown", () => {
     const fallback: ReadAloudLanguage = { language: null, source: "fallback" }
-    expect(resolveCardTextLanguage("温馨舒适", fallback, "zh-Hans")).toEqual({
-      language: "zh-Hans",
-      source: "context",
+    // The selected word itself, on the card of a target that writes it too.
+    expect(resolveCardTextLanguage("update", fallback, "es")).toBe(fallback)
+    expect(resolveCardTextLanguage(ENGLISH_SENTENCE, fallback, "es")).toBe(fallback)
+    expect(resolveCardTextLanguage("温馨舒适", fallback, "zh-Hans")).toBe(fallback)
+    expect(resolveCardTextLanguage(DUTCH_SENTENCE, fallback, "nl")).toEqual({
+      language: "nl",
+      source: "detected",
     })
-    expect(resolveCardTextLanguage("gezellig", fallback, "zh-Hans")).toBe(fallback)
+    expect(resolveCardTextLanguage(CHINESE_PARAGRAPH, fallback, "zh-Hant")).toEqual({
+      language: "zh-Hant",
+      source: "detected",
+    })
   })
 })

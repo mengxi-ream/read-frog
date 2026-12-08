@@ -13,7 +13,6 @@ function sources(overrides: Partial<ReadAloudSuggestionSources> = {}): ReadAloud
     targetLanguage: "zh-Hans",
     sourceLanguage: "auto",
     interfaceLanguage: null,
-    voicedLanguages: [],
     ...overrides,
   }
 }
@@ -62,19 +61,18 @@ describe("getReadAloudSuggestions", () => {
     ).toEqual(["es", "en", "fr"])
   })
 
-  it("ends with the source setting, the interface language and the languages given a voice", () => {
+  it("ends with the target, the source setting and the interface language", () => {
     expect(
       getReadAloudSuggestions(
         "hello",
         noPick,
         sources({
-          targetLanguage: "zh-Hans",
+          targetLanguage: "it",
           sourceLanguage: "de",
           interfaceLanguage: "fr",
-          voicedLanguages: ["it"],
         }),
       ),
-    ).toEqual(["de", "fr", "it"])
+    ).toEqual(["it", "de", "fr"])
   })
 
   it("leaves out what Auto reads in, repeats and languages that cannot write the text", () => {
@@ -85,8 +83,8 @@ describe("getReadAloudSuggestions", () => {
         sources({
           recentPicks: ["en", "ja", "nl", "nl"],
           targetLanguage: "zh-Hans",
+          sourceLanguage: "de",
           interfaceLanguage: "ko",
-          voicedLanguages: ["de"],
         }),
       ),
     ).toEqual(["nl", "de"])

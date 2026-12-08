@@ -58,7 +58,9 @@ export interface ReadAloudSource {
   origin: ReadAloudOrigin
 }
 
-// The scripts CLDR names for languages that write in several at once.
+// The script codes CLDR gives Chinese, Japanese and Korean are not Unicode
+// script values (`\p{scx=Jpan}` throws), so each is read as the scripts it
+// writes with. Without these, those languages would fit any text.
 const MIXED_SCRIPTS: Readonly<Record<string, readonly string[]>> = {
   Hans: ["Hani"],
   Hant: ["Hani"],
@@ -192,18 +194,25 @@ export async function resolveReadAloudLanguage(
  * language for. A card holds two languages, the selection's (`selection`) and
  * the answer's (`target`): the one whose script can write the text reads it.
  * When both can, two-way detection decides from 30 characters, and shorter text
- * is the selection's. The card's texts are never detected joined: a Dutch term
- * with an English definition reads as Scots (`sco`).
+ * is the selection's. A selection whose language is unknown could be in any
+ * language, so the target gets text only when it is the likeliest one detected.
+ * The card's texts are never detected joined: a Dutch term with an English
+ * definition reads as Scots (`sco`).
  */
 export function resolveCardTextLanguage(
   text: string,
   selection: ReadAloudLanguage,
   target: LanguageTag,
 ): ReadAloudLanguage {
-  const selectionLanguage = selection.language
-  const selectionFits = selectionLanguage !== null && canWriteText(selectionLanguage, text)
   if (!canWriteText(target, text)) return selection
-  if (!selectionFits) return { language: target, source: "context" }
+  const selectionLanguage = selection.language
+  if (selectionLanguage === null) {
+    const likeliest = detectBasicLanguage(text)
+    return likeliest && isSameLanguage(likeliest, target)
+      ? { language: target, source: "detected" }
+      : selection
+  }
+  if (!canWriteText(selectionLanguage, text)) return { language: target, source: "context" }
   if (selectionLanguage === target) return selection
   const detected = detectBasicLanguage(text, [selectionLanguage, target])
   return detected ? { language: detected, source: "detected" } : selection
