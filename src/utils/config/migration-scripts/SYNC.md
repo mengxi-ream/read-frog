@@ -29,7 +29,10 @@ Beta (`betaExperience.cloudSync`, "the Beta" below), not by the switch in the
 options page. With the Beta on and the switch off, a change is noted all the
 same, with its time, and goes up once the switch is on again. With the Beta
 off nothing notes a change, and what the device holds by then is counted when
-the Beta is turned on (see "Known limits").
+the Beta is turned on (see "Known limits"). An edit of a record held back
+for a newer build is the exception: what of it goes up, and when the pages
+allow the edit at all, is under "A value a build cannot store waits for the
+update" there.
 
 ## The settings
 
@@ -108,7 +111,9 @@ wins. Only one made with the Beta off stays on that device, and the cloud's
 value replaces it after the update.
 
 The same goes for the custom prompts, the site rules and the Built-in AI
-models' settings.
+models' settings, field by field. A record is held back whole for one field
+that build cannot store; of what the user changes in it there, the fields
+changed go up, and the rest of it waits for the update.
 
 ### A setting that names something the config must hold
 
@@ -178,8 +183,12 @@ setting the schema lets name anything (an action, a provider) lands as it is.
 ## Adding a field to a synced record
 
 Give the field a default in the schema, or leave it optional with no
-default. No read conversion is needed, and no new sync format. Older builds
-keep a field they do not know as it is.
+default. In a custom prompt, a site rule or a Built-in AI model's settings,
+leave it optional with no default: those kinds read a record as the cloud has
+it (no `missingValue`), so a default added to a record that came without the
+field would go up from every updated device, or keep the record from
+landing. A test fails for a default there. No read conversion is needed, and
+no new sync format. Older builds keep a field they do not know as it is.
 
 A provider syncs every field of its schema but its API key and headers. The
 fields the other records sync are listed by hand, and a field left out never
@@ -196,8 +205,8 @@ until a new field is listed:
 The sync engine makes sure of two things:
 
 - **The update writes nothing of the field to the cloud.** A record the cloud
-  has without the field reads, on the new build, as the schema's default, the
-  same as what the device has.
+  has without the field reads, on the new build, as the schema's default (as
+  having no value, with no default), the same as what the device has.
 - **A value others set before the update survives it.** A device of a newer
   build may have set the field already, and the cloud keeps that value; the
   old build here could not. At the first sync after the update, a field the
@@ -292,9 +301,10 @@ the `model` field only.
   Then it should not be a migration.
 - Does it add, move, rename or take out a setting, or change a default? See
   "The settings".
-- Does it add a field to a synced record? Give the field a schema default,
-  and do not work out a value for each record (see "Adding a field to a
-  synced record").
+- Does it add a field to a synced record? Give the field a schema default
+  (none in a custom prompt, a site rule or a Built-in AI model's settings:
+  optional there), and do not work out a value for each record (see "Adding a
+  field to a synced record").
 - Does it add a default provider? Add it at its defaults; the engine keeps
   another device's deletion of it (see "Adding a default provider").
 - Does the change give a field of a record a new default? Add the migration
@@ -378,13 +388,19 @@ These are how sync behaves today, accepted as they are.
   device runs on the other only once the key is entered there.
 - **A value a build cannot store waits for the update.** That device keeps
   what it has (the default prompt, for the prompt in use), and differs from
-  the others until it is updated. While sync is on there (the Beta and the
-  switch), an AI action, a built-in action or a provider is shown as
-  "Available after update", and not edited. Anything else can still be
-  changed there: that change goes up, and wins as the later one. Made with
-  the Beta off, it is not sent, and the cloud's value replaces it after the
-  update; only a pick of the prompt in use counts then, like any change made
-  with the Beta off.
+  the others until it is updated.
+  - An AI action, a built-in action or a provider is shown as "Available
+    after update" there while sync is on (the Beta and the switch), and not
+    edited. With either off the pages let the user edit it: that edit is not
+    noted, stays on that device, and the cloud's copy replaces it after the
+    update.
+  - Anything else can still be changed there. The fields the user changes go
+    up, and win as the later change; the rest of that record waits for the
+    update. A change made with the Beta off is not sent, and the cloud's
+    value replaces it after the update; only a pick of the prompt in use
+    counts then, like any change made with the Beta off. (A record marked
+    with `minFormat`, which these kinds must not be, sends nothing: see "A
+    value older builds must not misread".)
 - **A delete made between an update that adds a kind of record and the first
   sync after it does not reach the cloud.** A prompt, a site rule or a
   Built-in AI model's settings deleted then lands again when the cloud has one
