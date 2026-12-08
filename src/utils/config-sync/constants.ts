@@ -1,16 +1,16 @@
 /**
- * Settings sync ("云端自动同步"): the AI actions and API providers of this
- * extension, kept in step between the browsers one Read Frog account is
- * signed in on. The cloud merges; each device reports what its user changed
- * and when. See `engine.ts` for how one sync runs.
+ * Settings sync ("云端自动同步"): the settings of this extension, with its AI
+ * actions and API providers, kept in step between the browsers one Read Frog
+ * account is signed in on. The cloud merges; each device reports what its
+ * user changed and when. See `engine.ts` for how one sync runs.
  */
 
 /**
  * The version of the sync format this build reads and writes. It is not the
  * config's schema version: the sync format is defined here, only grows, and
  * goes up only when this build starts writing a value an older build would
- * misread. A record that needs a higher one is kept as it is and shown as
- * needing an update.
+ * misread. A record that needs a higher one is kept as it is, with nothing of
+ * it pushed, until the build is updated (`isLockedRecord`).
  */
 export const CONFIG_SYNC_FORMAT = 1
 
@@ -53,8 +53,8 @@ export const CONFIG_SYNC_DUE_ALARM = "config-sync-due"
 export const CONFIG_SYNC_ALARM_MIN_DELAY_MS = 30_000
 
 /**
- * The records shown as needing an update (`isLockedRecord`), by record key,
- * for the pages that run or list them. Kept apart from the sync state, which
- * holds every record's base and is too big to read for this.
+ * The records the pages hold back as needing an update (`locked.ts`), by
+ * record key, for the pages that run or list them. Kept apart from the sync
+ * state, which holds every record's base and is too big to read for this.
  */
 export const CONFIG_SYNC_LOCKED_STORAGE_KEY = "configSyncLocked"

@@ -483,7 +483,7 @@ options:
       title: Configuración
       cloudSync:
         title: "Sincronización automática en la nube"
-        description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+        description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
         signInHint: "Disponible al iniciar sesión."
         signIn: "Iniciar sesión"
         upgradeTooltip: "La sincronización automática en la nube viene con Pro o superior"
@@ -654,7 +654,7 @@ options:
           description: Abre Read Frog en el panel lateral del navegador desde el botón flotante
         cloudSync:
           title: "Sincronización automática en la nube"
-          description: "Mantiene iguales tus acciones de IA y proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+          description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.

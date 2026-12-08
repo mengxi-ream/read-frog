@@ -1,14 +1,16 @@
+import type { RecordKind, SyncFields } from "./format"
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import { dequal } from "dequal"
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
-import { getRecordKind } from "./format"
+import { RECORD_KINDS, recordKey } from "./format"
 
-// The parts of a config cloud sync keeps in step: the AI actions, the built-in
-// actions' settings, and the providers but for their API keys and headers.
-// A new kind of synced record needs a line in each function here. Nothing here
-// reads storage, so the pages and content scripts that write the config can
-// import it.
+// The parts of a config cloud sync keeps in step: every record of the kinds
+// in `RECORD_KINDS`, which is the AI actions, the built-in actions' settings,
+// the providers but for their API keys and headers, the custom prompts, the
+// site rules, the Built-in AI models' settings, and the settings `settings.ts`
+// lists. Nothing here reads storage, so the pages and content scripts that
+// write the config can import it.
 
 // What of a provider stays on the device, and goes through Drive only. Left
 // out of a config, it is not removed: clearing the field removes an API key
@@ -16,12 +18,35 @@ import { getRecordKind } from "./format"
 // other value. A provider cloud sync brought to a browser comes with neither.
 const KEY_FIELDS = ["apiKey", "headers"] as const
 
+// The actions and providers are taken over by hand in `keepCloudSyncedParts`:
+// a provider takes Drive's API key and headers there.
+const KINDS_TAKEN_BY_HAND: ReadonlySet<string> = new Set([
+  "ai_action",
+  "builtin_action",
+  "provider",
+])
+
+/**
+ * `target` with `source`'s records of the kind in place of its own, the ones
+ * that can leave a config in `source`'s order.
+ */
+function withRecordsOf(recordKind: RecordKind, target: Config, source: Config): Config {
+  const context = { account: null, keyStash: {} }
+  const removals = new Map<string, null>()
+  for (const id of recordKind.read(target).keys()) {
+    if (recordKind.canRemove(id)) removals.set(id, null)
+  }
+  const emptied = recordKind.write(target, removals, context).config
+  return recordKind.write(emptied, recordKind.read(source), context).config
+}
+
 /**
  * `incoming` (a config from Drive) with this device's cloud-synced parts in
- * place of its own: the AI actions, the built-in actions' settings, and the
+ * place of its own: the AI actions, the built-in actions' settings, the
  * providers, which take the API key and headers `incoming` has for them, by
- * id, and keep their own where it has none. Every other setting is Drive's,
- * the toolbar's order brought in step with these actions, as a parse would.
+ * id, and keep their own where it has none, and every record of the other
+ * kinds (`RECORD_KINDS`), the synced settings among them. What stays on a
+ * device and every setting sync does not keep is Drive's.
  */
 export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
   const fromDrive = new Map(incoming.providersConfig.map((provider) => [provider.id, provider]))
@@ -34,15 +59,21 @@ export function keepCloudSyncedParts(incoming: Config, local: Config): Config {
       ...(driveProvider.headers !== undefined && { headers: driveProvider.headers }),
     } as ProviderConfig
   })
-  return {
+  let kept: Config = {
     ...incoming,
     providersConfig,
+    // In step with these actions, as a parse would leave them, before this
+    // device's own order lands on them below.
     selectionToolbar: normalizeSelectionToolbarLists({
       ...incoming.selectionToolbar,
       customActions: local.selectionToolbar.customActions,
       builtInActions: local.selectionToolbar.builtInActions,
     }),
   }
+  for (const recordKind of RECORD_KINDS) {
+    if (!KINDS_TAKEN_BY_HAND.has(recordKind.kind)) kept = withRecordsOf(recordKind, kept, local)
+  }
+  return kept
 }
 
 /**
@@ -118,47 +149,29 @@ export function mergesWithDrive(local: Config, incoming: Config, synced: Config)
   return otherSettingsKept && !keysDiffer
 }
 
-/** A Notebase connection as sync sends it: the account it was made with stays here. */
-function withoutAccount(connection: unknown): unknown {
-  if (typeof connection !== "object" || connection === null) return connection
-  const { connectedAccount: _account, ...rest } = connection as Record<string, unknown>
-  return rest
-}
-
 /**
  * What `config` holds of the parts cloud sync keeps in step, record by record
- * and keyed by id as sync reads them (`readLocalRecords`): the order of a list
+ * and keyed by id as sync reads them (`RecordKind.read`): the order of a list
  * is no part of them, nor what stays on the device (API keys and headers, an
- * action's sample data, the account of a Notebase connection), nor a field
+ * action's sample data, the account of a Notebase connection). Nor a field
  * sync sends only once it sees the user change it (`notedOnly`, a default
  * provider's description): what this dates is a change nothing noted, and
- * such a field never has one.
+ * such a field never has one. Unless its kind tells what nobody chose
+ * (`unchosen`, the toolbar's order): such a field has one, the first time
+ * the device counts the kind.
  */
 function syncedParts(config: Config) {
-  const actions = config.selectionToolbar.customActions.map(
-    ({ sampleData: _sampleData, notebaseConnection, ...action }) =>
-      [action.id, { ...action, notebaseConnection: withoutAccount(notebaseConnection) }] as const,
-  )
-  const builtInActions = Object.entries(config.selectionToolbar.builtInActions).map(
-    ([id, { notebaseConnection, ...state }]) =>
-      [id, { ...state, notebaseConnection: withoutAccount(notebaseConnection) }] as const,
-  )
-  const providerKind = getRecordKind("provider")
-  const providers = config.providersConfig.map((provider) => {
-    const { apiKey: _apiKey, headers: _headers, ...synced } = provider as Record<string, unknown>
-    for (const field of Object.keys(synced)) {
-      if (providerKind?.notedOnly?.(provider.id, field)) delete synced[field]
+  const parts: Record<string, SyncFields> = {}
+  for (const recordKind of RECORD_KINDS) {
+    const dated = (id: string, field: string) =>
+      recordKind.unchosen !== undefined || !recordKind.notedOnly?.(id, field)
+    for (const [id, fields] of recordKind.read(config)) {
+      parts[recordKey(recordKind.kind, id)] = Object.fromEntries(
+        Object.entries(fields).filter(([field]) => dated(id, field)),
+      )
     }
-    return [provider.id, synced] as const
-  })
-  // As JSON, as sync sends it: a field left undefined is no value.
-  return JSON.parse(
-    JSON.stringify({
-      actions: Object.fromEntries(actions),
-      builtInActions: Object.fromEntries(builtInActions),
-      providers: Object.fromEntries(providers),
-    }),
-  ) as unknown
+  }
+  return parts
 }
 
 /** Whether `after` changes a part cloud sync keeps in step from `before`. */

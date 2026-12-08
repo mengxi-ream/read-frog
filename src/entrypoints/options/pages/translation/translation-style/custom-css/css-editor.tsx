@@ -8,12 +8,13 @@
  */
 
 import { useAtom } from "jotai"
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Field } from "@/components/ui/base-ui/field"
 import { CSSCodeEditor } from "@/components/ui/css-code-editor"
 import { env } from "@/env"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useSavedTextDraft } from "@/hooks/use-saved-text-draft"
 import { MAX_CUSTOM_CSS_LENGTH } from "@/types/config/translate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { lintCSS } from "@/utils/css/lint-css"
@@ -22,7 +23,8 @@ import { cn } from "@/utils/styles/utils"
 
 export function CSSEditor() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
-  const [cssInput, setCssInput] = useState(translateConfig.translationNodeStyle.customCSS ?? "")
+  const savedCSS = translateConfig.translationNodeStyle.customCSS ?? ""
+  const [cssInput, setCssInput] = useSavedTextDraft(savedCSS)
 
   // Debounce CSS input for validation
   const debouncedCssInput = useDebouncedValue(cssInput, 500)
@@ -41,7 +43,7 @@ export function CSSEditor() {
 
   const hasSyntaxError = !syntaxCheck.valid
   const isValidating = cssInput !== debouncedCssInput
-  const hasChanges = cssInput !== (translateConfig.translationNodeStyle.customCSS ?? "")
+  const hasChanges = cssInput !== savedCSS
 
   const handleSave = () => {
     // Must pass syntax check and length check

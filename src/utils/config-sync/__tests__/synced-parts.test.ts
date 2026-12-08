@@ -18,7 +18,7 @@ import { isConfigSyncActive, isConfigSyncActiveIn } from "../drive"
 import { ConfigSyncEngine } from "../engine"
 import { clearExpectedConfigWrites, takeExpectedConfigWrite } from "../own-writes"
 import { createConfigSyncState } from "../state"
-import { changesCloudSyncedParts, keepCloudSyncedParts } from "../synced-parts"
+import { changesCloudSyncedParts, keepCloudSyncedParts, mergesWithDrive } from "../synced-parts"
 import {
   accountOf,
   compatibleProvider,
@@ -122,7 +122,42 @@ describe("a change of what cloud sync keeps in step", () => {
     expect(changesCloudSyncedParts(before, describedOwn)).toBe(true)
   })
 
-  it("is not one of what it leaves on the device, or of any other setting", () => {
+  it("is a change of a setting, a custom prompt, a site rule or a Built-in AI model's settings", () => {
+    for (const change of [
+      (config: Config) => {
+        config.tts.rate = 10
+      },
+      (config: Config) => {
+        config.theme = "dark"
+      },
+      (config: Config) => {
+        config.siteControl.blacklistPatterns = ["example.com"]
+      },
+      (config: Config) => {
+        config.tts.languageVoices.ja = "ja-JP-NanamiNeural"
+      },
+      (config: Config) => {
+        config.selectionToolbar.order = [...config.selectionToolbar.order].reverse()
+      },
+      (config: Config) => {
+        config.pageTranslation.customPromptsConfig.patterns = [
+          { id: "p1", name: "Mine", systemPrompt: "", prompt: "{{input}}" },
+        ]
+      },
+      (config: Config) => {
+        config.siteRules.userRules = [{ id: "r1", matches: "example.com" }]
+      },
+      (config: Config) => {
+        config.builtInAi.models = { "some-model": { reasoning: "high" } }
+      },
+    ]) {
+      const after = structuredClone(before)
+      change(after)
+      expect(changesCloudSyncedParts(before, after)).toBe(true)
+    }
+  })
+
+  it("is not one of what it leaves on the device", () => {
     for (const change of [
       (config: Config) => {
         findProvider(config, "gateway")!.apiKey = "sk-another"
@@ -136,6 +171,19 @@ describe("a change of what cloud sync keeps in step", () => {
       (config: Config) => {
         config.betaExperience.cloudSync = !config.betaExperience.cloudSync
       },
+      (config: Config) => {
+        config.betaExperience.sidePanel = !config.betaExperience.sidePanel
+      },
+      (config: Config) => {
+        config.floatingButton.position = 0.25
+        config.floatingButton.side = "left"
+      },
+      (config: Config) => {
+        config.sideContent.width = 640
+      },
+      (config: Config) => {
+        config.videoSubtitles.position = { percent: 31, anchor: "top" }
+      },
     ]) {
       const after = structuredClone(before)
       change(after)
@@ -145,8 +193,9 @@ describe("a change of what cloud sync keeps in step", () => {
 })
 
 describe("a Google Drive config with what cloud sync keeps from here", () => {
-  // Only the actions come from here: the toolbar's order goes with them, as a
-  // parse would make it, so that Drive sees no change in it.
+  // The actions come from here, and so does the toolbar's order, a setting
+  // cloud sync keeps: it names this device's actions, as a parse would make
+  // it, so that Drive sees no change in it.
   it("has the toolbar's order in step with the actions it holds", () => {
     const local = changed((config) => {
       config.selectionToolbar.customActions.push(customAction("added-here"))
@@ -160,6 +209,70 @@ describe("a Google Drive config with what cloud sync keeps from here", () => {
     expect(merged.selectionToolbar.order).toContain("added-here")
     expect(merged.selectionToolbar.order).not.toContain("deleted-here")
     expect(merged).toEqual(configSchema.parse(structuredClone(merged)))
+  })
+
+  it("has this device's settings, prompts, site rules and model settings, and Drive's of what stays on a device", () => {
+    const local = changed((config) => {
+      config.tts.rate = 10
+      config.theme = "dark"
+      config.siteControl.blacklistPatterns = ["here.example"]
+      config.pageTranslation.customPromptsConfig = {
+        promptId: "here",
+        patterns: [{ id: "here", name: "Here", systemPrompt: "", prompt: "{{input}}" }],
+      }
+      config.siteRules.userRules = [{ id: "r-here", matches: "here.example" }]
+      config.builtInAi.models = { "model-here": { reasoning: "high" } }
+      config.sideContent.width = 400
+      config.floatingButton.position = 0.25
+    })
+    const incoming = changed((config) => {
+      config.tts.rate = -20
+      config.siteControl.blacklistPatterns = ["drive.example"]
+      config.pageTranslation.customPromptsConfig = {
+        promptId: "drive",
+        patterns: [{ id: "drive", name: "Drive's", systemPrompt: "", prompt: "{{input}}" }],
+      }
+      config.siteRules.userRules = [{ id: "r-drive", matches: "drive.example" }]
+      config.builtInAi.models = { "model-drive": { reasoning: "low" } }
+      config.sideContent.width = 700
+      config.floatingButton.position = 0.75
+      config.videoSubtitles.position = { percent: 31, anchor: "top" }
+    })
+
+    const merged = keepCloudSyncedParts(incoming, local)
+
+    expect(merged.tts.rate).toBe(10)
+    expect(merged.theme).toBe("dark")
+    expect(merged.siteControl.blacklistPatterns).toEqual(["here.example"])
+    expect(merged.pageTranslation.customPromptsConfig).toEqual(
+      local.pageTranslation.customPromptsConfig,
+    )
+    expect(merged.siteRules.userRules).toEqual(local.siteRules.userRules)
+    expect(merged.builtInAi.models).toEqual(local.builtInAi.models)
+    expect(merged.sideContent.width).toBe(700)
+    expect(merged.floatingButton.position).toBe(0.75)
+    expect(merged.videoSubtitles.position).toEqual({ percent: 31, anchor: "top" })
+    expect(merged).toEqual(configSchema.parse(structuredClone(merged)))
+    // To cloud sync, it is the config this device had.
+    expect(changesCloudSyncedParts(local, merged)).toBe(false)
+  })
+
+  it("merges with Drive's copy with no question while only what cloud sync keeps changed here", () => {
+    const synced = defaultConfig()
+    const incoming = changed((config) => {
+      config.sideContent.width = 700
+    })
+    const settingChanged = changed((config) => {
+      config.tts.rate = 10
+      config.siteRules.userRules = [{ id: "r1", matches: "example.com" }]
+    })
+    const widthChangedToo = changed((config) => {
+      config.tts.rate = 10
+      config.sideContent.width = 400
+    })
+
+    expect(mergesWithDrive(settingChanged, incoming, synced)).toBe(true)
+    expect(mergesWithDrive(widthChangedToo, incoming, synced)).toBe(false)
   })
 })
 
@@ -532,7 +645,7 @@ describe("what Google Drive sync brings", () => {
   it("keeps the time of the user's last change of those parts when it brings other settings only", async () => {
     await writeConfigFromDrive(
       changed((config) => {
-        config.uiLanguage = "ja"
+        config.sideContent.width = 640
       }),
       { lastModifiedAt: 5, syncedPartsModifiedAt: 3 },
     )

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
 import { ConfigVersionTooNewError } from "../errors"
@@ -127,5 +129,37 @@ describe("migrateConfig", () => {
     await expect(migrateConfigWithRepairs(config, CONFIG_SCHEMA_VERSION)).rejects.toThrow(
       `${i18n.t("options.configMigration.validationError")}: providersConfig`,
     )
+  })
+})
+
+// Before v144 the theme and the side panel's follow switch were storage items
+// of their own (`moved-settings.ts`): a config that old says nothing of them.
+describe("a config from before v144 brought from elsewhere", () => {
+  beforeEach(async () => {
+    fakeBrowser.reset()
+    await storage.setItem("local:config", {
+      ...structuredClone(DEFAULT_CONFIG),
+      theme: "dark",
+      sidePanel: { followSelection: true },
+    })
+  })
+
+  it("keeps this browser's theme and follow switch", async () => {
+    const { theme: _theme, sidePanel: _sidePanel, ...before144 } = structuredClone(DEFAULT_CONFIG)
+
+    const { config, repairs } = await migrateConfigWithRepairs(before144, 143)
+
+    expect(config.theme).toBe("dark")
+    expect(config.sidePanel).toEqual({ followSelection: true })
+    expect(repairs).toEqual([])
+  })
+
+  it("takes them from a config that holds them", async () => {
+    const incoming = { ...structuredClone(DEFAULT_CONFIG), theme: "light" as const }
+
+    const { config } = await migrateConfigWithRepairs(incoming, CONFIG_SCHEMA_VERSION)
+
+    expect(config.theme).toBe("light")
+    expect(config.sidePanel).toEqual({ followSelection: false })
   })
 })

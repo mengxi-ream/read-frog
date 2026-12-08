@@ -175,9 +175,11 @@ export class Device {
         }
         this.config = configSchema.parse(structuredClone(config))
         this.lastModifiedAt = this.now()
+        const stored = structuredClone(this.config)
         const after = this.afterNextLanding
         this.afterNextLanding = null
         after?.()
+        return stored
       },
       keepRepairedConfig: async () => {},
       // As the browser's: a config the same as the newest backup is not kept again.

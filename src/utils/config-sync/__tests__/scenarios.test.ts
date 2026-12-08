@@ -1319,27 +1319,29 @@ describe("resets", () => {
 })
 
 describe("format versions and unknown values", () => {
-  it("lands a record the build could not store once it is updated, with nothing else changing", async () => {
-    const NEEDS_UPDATE = "Needs the update"
-    // A build whose AI actions cannot hold that name.
-    const write: RecordKind["write"] = (config, records, landingContext) => {
-      const kind = DEFAULT_FORMAT_CONTEXT.kinds.find((each) => each.kind === "ai_action")!
-      const refused = [...records]
-        .filter(([, fields]) => fields?.name === NEEDS_UPDATE)
-        .map(([id]) => id)
-      const result = kind.write(
-        config,
-        new Map([...records].filter(([id]) => !refused.includes(id))),
-        landingContext,
-      )
-      return { ...result, rejected: [...result.rejected, ...refused] }
-    }
-    const older: SyncFormatContext = {
-      ...DEFAULT_FORMAT_CONTEXT,
-      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
-        kind.kind === "ai_action" ? { ...kind, write } : kind,
-      ),
-    }
+  const NEEDS_UPDATE = "Needs the update"
+  // A build whose AI actions cannot hold that name.
+  const write: RecordKind["write"] = (config, records, landingContext) => {
+    const kind = DEFAULT_FORMAT_CONTEXT.kinds.find((each) => each.kind === "ai_action")!
+    const refused = [...records]
+      .filter(([, fields]) => fields?.name === NEEDS_UPDATE)
+      .map(([id]) => id)
+    const result = kind.write(
+      config,
+      new Map([...records].filter(([id]) => !refused.includes(id))),
+      landingContext,
+    )
+    return { ...result, rejected: [...result.rejected, ...refused] }
+  }
+  const older: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+      kind.kind === "ai_action" ? { ...kind, write } : kind,
+    ),
+  }
+
+  /** B, on the older build, holds back the action A renamed. */
+  async function holdingBackTheAction() {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud, { context: older })
     await withAction(a, "x", "Explain")
@@ -1351,6 +1353,11 @@ describe("format versions and unknown values", () => {
     await b.sync()
     expect(isLockedRecord(b.state, "ai_action/x")).toBe(true)
     expect(findAction(b.config, "x")!.name).toBe("Explain")
+    return { a, b }
+  }
+
+  it("lands a record the build could not store once it is updated, with nothing else changing", async () => {
+    const { b } = await holdingBackTheAction()
 
     b.restart(DEFAULT_FORMAT_CONTEXT)
     const since = b.server().requests.length
@@ -1359,6 +1366,25 @@ describe("format versions and unknown values", () => {
     expect(isLockedRecord(b.state, "ai_action/x")).toBe(false)
     expect(findAction(b.config, "x")!.name).toBe(NEEDS_UPDATE)
     expect(pushedKeys(b, since)).toEqual([])
+  })
+
+  it("takes a change the user makes to that record as soon as it has landed", async () => {
+    const { a, b } = await holdingBackTheAction()
+
+    b.restart(DEFAULT_FORMAT_CONTEXT)
+    // The sync lands the record before it pulls: the edit comes before any other count.
+    b.duringNextPull = () =>
+      b.edit((config) => {
+        findAction(config, "x")!.prompt = "Changed right after"
+      })
+    await settle(b, a)
+
+    for (const device of [a, b]) {
+      expect(findAction(device.config, "x")).toMatchObject({
+        name: NEEDS_UPDATE,
+        prompt: "Changed right after",
+      })
+    }
   })
 
   it("locks a record that needs a newer format: not run, not changed, not pushed", async () => {
@@ -2672,7 +2698,11 @@ describe("fields whose value needs a newer format", () => {
     const since = older.server().requests.length
     expect((await older.sync()).status).toBe("synced")
 
-    expect(pushedKeys(older, since)).toEqual(["ai_action/made-here"])
+    // The action made here, and the toolbar's order, which making it changed.
+    expect(pushedKeys(older, since)).toEqual([
+      "ai_action/made-here",
+      "setting/selectionToolbar.order",
+    ])
     expect(findAction(older.config, "x")).toMatchObject({
       name: "Renamed on the newer device",
       layout: AUDIO_LAYOUT,

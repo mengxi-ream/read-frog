@@ -69,10 +69,14 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
 }
 
 /**
- * A record this build must leave alone: the cloud says it needs a newer
- * format, or what the cloud has of it does not fit this build's config. It
- * stays as it is here, and nothing of it is pushed. While sync is on, the
- * pages leave it alone, as `locked.ts` says.
+ * A record this build holds back: the cloud says it needs a newer format, or
+ * what the cloud has of it does not fit this build's config. It stays as it
+ * is here, but for a setting that says what it is meanwhile (`orElse` in
+ * `settings.ts`), and nothing of it is pushed. While sync is on, the pages
+ * leave it alone, as `locked.ts` says. Not so one of a kind they never hold
+ * back (`RecordKind.alwaysEditable`): the user can change it, and what they
+ * change in it goes up, unless the cloud marked it for a newer format
+ * (`sendsChanges`).
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -84,6 +88,25 @@ export function isLockedRecord(
     (!!base && !isTombstone(base) && base.minFormat > context.format) ||
     state.unlandable[key] === true
   )
+}
+
+/**
+ * The keys of the locked records whose kind `shown` takes. One of a kind this
+ * build does not know is always in.
+ */
+export function lockedRecordKeys(
+  state: ConfigSyncState,
+  shown: (recordKind: RecordKind) => boolean,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
+): RecordKey[] {
+  const keys = new Set([...Object.keys(state.base), ...Object.keys(state.unlandable)])
+  return [...keys]
+    .filter((key) => {
+      if (!isLockedRecord(state, key, context)) return false
+      const known = kindOf(context, key)
+      return !known || shown(known.recordKind)
+    })
+    .sort()
 }
 
 function pendingOf(state: ConfigSyncState, key: RecordKey): PendingRecord {
@@ -220,19 +243,119 @@ function knownFieldSets(context: SyncFormatContext): Record<string, Record<strin
   )
 }
 
+/**
+ * The kinds this build is the first on this device to sync: those the build
+ * that last counted the changes did not have, until this one counts them
+ * (`reconcile`). With no record of what that build knew (`knownFields` is
+ * empty in a state from before there was one, and on a device that has
+ * counted nothing yet), no kind is new.
+ */
+export function kindsNewHere(state: ConfigSyncState, context: SyncFormatContext): Set<string> {
+  const counted = state.knownFields
+  if (Object.keys(counted).length === 0) return new Set()
+  return new Set(
+    context.kinds.filter((kind) => !Object.hasOwn(counted, kind.kind)).map((kind) => kind.kind),
+  )
+}
+
+/**
+ * Takes up the kinds new to this build on this device (`kindsNewHere`), at
+ * the start of every step: what the base holds of them goes, so the next pull
+ * brings everything again. The build before kept their records in the base as
+ * they came, with nothing in the config in step with them: counted against
+ * that base, whatever the device holds would pass for a change made on the
+ * cloud's value, or for a value older than it. With no base, each kind is
+ * counted as on a device that never synced it (`reconcile`): what the user
+ * set goes up with the date such changes get, the cloud keeps the later value
+ * of each field, and that lands. With its base gone, a record taken out of
+ * the config before that pull is no delete to the cloud (`trackConfigChange`
+ * forgets one with no base): one the cloud has under the same id lands again.
+ * The config is kept in the backups before that count
+ * (`ConfigSyncEngine.readForChange`).
+ */
+export function takeUpNewKinds(state: ConfigSyncState, context: SyncFormatContext): void {
+  const fresh = kindsNewHere(state, context)
+  if (fresh.size === 0) return
+  for (const key of Object.keys(state.base)) {
+    if (!fresh.has(parseRecordKey(key).kind)) continue
+    delete state.base[key]
+    delete state.unlandable[key]
+    delete state.parked[key]
+    delete state.pending[key]
+    state.knownRev = null
+  }
+}
+
 /* ──────────────────────────────
   Noting what the user changed
   ────────────────────────────── */
+
+/** The fields of a record a write changed, going from `old` to `current`. */
+function fieldsChanged(
+  recordKind: RecordKind,
+  id: string,
+  old: SyncFields,
+  current: SyncFields,
+): string[] {
+  const oldValues = syncedValues(recordKind, id, old)
+  const values = syncedValues(recordKind, id, current)
+  const fields = new Set([...recordKind.knownFields(old), ...recordKind.knownFields(current)])
+  return [...fields].filter((field) => !dequal(oldValues[field], values[field]))
+}
+
+/**
+ * Whether what the user changes in a record held back (`isLockedRecord`)
+ * still goes up: its kind is one the pages never hold back
+ * (`RecordKind.alwaysEditable`), and it is held back only because the cloud's
+ * copy did not fit here. The fields the user changed are noted and pushed
+ * like any other, each with its time. The rest of what this build holds of
+ * the record is older than the cloud's and no change of the user's: it stays
+ * held back, counted for nothing, until the cloud's copy lands (after an
+ * update, or once it holds nothing this build cannot store). One the cloud
+ * marked for a newer format sends nothing: this build cannot tell what its
+ * change would undo.
+ */
+function sendsChanges(
+  state: ConfigSyncState,
+  key: RecordKey,
+  recordKind: RecordKind,
+  context: SyncFormatContext,
+): boolean {
+  if (!recordKind.alwaysEditable || state.unlandable[key] !== true) return false
+  const base = state.base[key]
+  return !(base && !isTombstone(base) && base.minFormat > context.format)
+}
+
+/**
+ * Whether the user changed a record held back, as a count can tell: it no
+ * longer holds what its kind leaves of one it cannot store
+ * (`RecordKind.heldBackFields`). It is then let go, and counted like any
+ * other, whether the tracker noted the change or nothing did (one made with
+ * the Beta off, or that Google Drive sync brought). A kind that leaves such a
+ * record as the device had it tells of no change that way.
+ */
+function changedWhileHeldBack(
+  state: ConfigSyncState,
+  key: RecordKey,
+  known: { recordKind: RecordKind; id: string },
+  fields: SyncFields | undefined,
+  context: SyncFormatContext,
+): boolean {
+  const { recordKind, id } = known
+  if (!fields || !sendsChanges(state, key, recordKind, context)) return false
+  const left = recordKind.heldBackFields?.(id)
+  return left !== undefined && !dequal(fields, left)
+}
 
 /**
  * Notes what a write of the config changed in the synced records, as changed
  * at `now`. For a write the user made: not a migration, and not the sync's own
  * landing, which leave nothing to note.
  *
- * A field put back to what the cloud has (or, in a record the cloud does not
- * have, to the default) is no longer a change. A record that leaves the config
- * is a delete when the cloud has it, or when every device starts with it; one
- * the user made and never pushed is just forgotten.
+ * A field put back to what the cloud has (or, in a fixed record the cloud does
+ * not have, to the default) is no longer a change. A record that leaves the
+ * config is a delete when the cloud has it, or when every device starts with
+ * it; one the user made and never pushed is just forgotten.
  *
  * Not so for a record a push on its way carries (`inFlight`): its answer,
  * applied after, would undo what the user does now. Anything done to it is a
@@ -252,20 +375,23 @@ export function trackConfigChange(
   let tracked = false
   for (const key of new Set([...before.keys(), ...after.keys()])) {
     const known = kindOf(context, key)
-    if (!known || isLockedRecord(state, key, context)) continue
+    if (!known) continue
     const { recordKind, kind, id } = known
     const old = before.get(key)
     const current = after.get(key)
+    if (isLockedRecord(state, key, context)) {
+      if (!sendsChanges(state, key, recordKind, context)) continue
+      // Made here, or deleted: nothing of it is held back any more. Changed,
+      // it stays held back but for the fields noted below.
+      if (!old || !current) delete state.unlandable[key]
+    }
 
     if (old && current) {
-      const oldValues = syncedValues(recordKind, id, old)
       const values = syncedValues(recordKind, id, current)
       const target = baseValues(state, key, context)
       const hasBase = hasLiveBase(state, key)
       let changed = false
-      const fields = new Set([...recordKind.knownFields(old), ...recordKind.knownFields(current)])
-      for (const field of fields) {
-        if (dequal(oldValues[field], values[field])) continue
+      for (const field of fieldsChanged(recordKind, id, old, current)) {
         changed = true
         if (
           !inFlight.has(key) &&
@@ -337,7 +463,10 @@ export function trackConfigChange(
  * Brings the noted changes in line with the config as it is, before a push.
  * A field that differs from the cloud's (or, with no base, a fixed record's
  * field that differs from the default) and has no time was changed when
- * nothing was noting, unless it counts only once seen changed (`notedOnly`):
+ * nothing was noting, unless it counts only once seen changed (`notedOnly`),
+ * or holds a value nobody may have chosen while the cloud has had no change
+ * of it (`unchosen`, for a kind the cloud keeps whole, which also says when
+ * a `notedOnly` field of such a kind does count):
  * it takes `changedAt`, when the user last changed a part sync keeps in step,
  * or Google Drive's copy what it brought (`LocalConfig.changedAt`). Not the
  * config's last change,
@@ -373,7 +502,10 @@ export function trackConfigChange(
  * after it, that is new to this build (a device of a newer build may have set
  * it), or whose difference is older than the cloud's value. And every record
  * this build could not take when it came (`unlandable`): one an update may
- * take now, which then unlocks.
+ * take now, which then unlocks. Nothing of such a record is counted
+ * meanwhile (what the user was seen to change in it is noted already,
+ * `sendsChanges`), unless it no longer holds what its kind left of it
+ * (`changedWhileHeldBack`): the user changed it, and it counts like any other.
  */
 export function reconcile(
   state: ConfigSyncState,
@@ -391,9 +523,10 @@ export function reconcile(
   // The fields each kind had to the build that counted last. A field new to
   // this one may hold a value a device of a newer build set, that the older
   // one here could not keep: the cloud's value lands, rather than this
-  // device pushing its own (none, or a migration's default) over it. Every
-  // field of a kind the build before did not have is new. With no record of
-  // the build before (a state from before there was one), nothing is.
+  // device pushing its own (none, or a migration's default) over it. A kind
+  // new to this build has no base by now (`takeUpNewKinds`), so no field of
+  // it is new in that sense. With no record of the build before (a state
+  // from before there was one), nothing is.
   const knownBefore = state.knownFields
   const countedBefore = Object.keys(knownBefore).length > 0
   // So too a record every device starts with that is new to this one: over
@@ -408,12 +541,20 @@ export function reconcile(
       delete state.pending[key]
       continue
     }
-    if (isLockedRecord(state, key, context)) {
-      delete state.pending[key]
-      continue
-    }
     const { recordKind, id } = known
     const fields = local.get(key)
+    if (isLockedRecord(state, key, context)) {
+      if (!changedWhileHeldBack(state, key, known, fields, context)) {
+        // What the user was seen to change in it stays noted, to go up.
+        if (!sendsChanges(state, key, recordKind, context)) delete state.pending[key]
+        continue
+      }
+      // Counted below like any other record. A change the tracker noted
+      // keeps its time, and goes up. One nothing noted goes up when it is
+      // later than the cloud's value; otherwise the cloud's value is tried
+      // again.
+      delete state.unlandable[key]
+    }
     const pending = state.pending[key]
 
     if (!fields) {
@@ -454,6 +595,7 @@ export function reconcile(
     const target = baseValues(state, key, context)
     const migrated = baseValues(state, key, context, { asMigrated: true })
     const hasBase = hasLiveBase(state, key)
+    const kindCountedBefore = Object.hasOwn(knownBefore, recordKind.kind)
     const setBefore =
       knownBefore[recordKind.kind]?.[recordKind.fieldSetOf?.({ ...target, ...fields }) ?? ""]
     const newHere = (field: string) => hasBase && countedBefore && !setBefore?.includes(field)
@@ -464,7 +606,13 @@ export function reconcile(
       // of the user's: the value the user chose comes back when it lands.
       const migratedHere = differs && dequal(values[field], migrated[field])
       if (differs && time === undefined) {
-        if (recordKind.notedOnly?.(id, field)) continue
+        // In a kind that tells what nobody chose, a field that goes up only
+        // once seen changed counts the first time this device counts the kind
+        // (`RecordKind.unchosen`).
+        const firstCount = recordKind.unchosen !== undefined && !kindCountedBefore
+        if (recordKind.notedOnly?.(id, field) && !firstCount) continue
+        const inCloud = hasBase && Object.hasOwn((base as BaseRecord).fieldTimes, field)
+        if (!inCloud && recordKind.unchosen?.(id, field, values[field])) continue
         const older = base !== undefined && olderThanCloud(baseFieldTime(state, key, field))
         if (migratedHere || newHere(field) || older) {
           if (!toLand.includes(key)) toLand.push(key)
@@ -504,7 +652,7 @@ export function missingRecords(
     (key) =>
       hasLiveBase(state, key) &&
       !local.has(key) &&
-      kindOf(context, key) !== undefined &&
+      kindOf(context, key) !== null &&
       state.pending[key]?.deletedAt === undefined,
   )
 }
@@ -546,9 +694,10 @@ function parkIfInvalid(
 
 /**
  * The changes to push, one per record: each noted field with its time, or the
- * delete. Locked records and ones the cloud refused until they change again
- * are left out. A record too big for the cloud, or a change it would not
- * read, is not sent: it is parked as the cloud would have refused it.
+ * delete. Locked records, but for what the user changed in one that still
+ * sends it (`sendsChanges`), and records the cloud refused until they change
+ * again are left out. A record too big for the cloud, or a change it would
+ * not read, is not sent: it is parked as the cloud would have refused it.
  */
 export function preparePushChanges(
   state: ConfigSyncState,
@@ -561,8 +710,11 @@ export function preparePushChanges(
   for (const key of Object.keys(state.pending).sort()) {
     const known = kindOf(context, key)
     if (!known) continue
-    if (isLockedRecord(state, key, context) || state.parked[key]) continue
     const { recordKind, kind, id } = known
+    if (state.parked[key]) continue
+    if (isLockedRecord(state, key, context) && !sendsChanges(state, key, recordKind, context)) {
+      continue
+    }
     const pending = state.pending[key]!
     const entry = state.base[key]
     const base = entry && !isTombstone(entry) ? entry : undefined
@@ -1083,7 +1235,7 @@ export function applyPull(
  * user made it again after the deletion landed).
  *
  * Landing again lands nothing new, so a landing cut short is simply landed
- * again. A record this build cannot store is left as it was and locked.
+ * again. A record this build cannot store is held back (`isLockedRecord`).
  */
 export function landRecords(
   state: ConfigSyncState,
@@ -1094,8 +1246,12 @@ export function landRecords(
 ): Config {
   const local = readLocal(context, config)
   const writes: RecordWrites = new Map()
-  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) =>
+  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) => {
+    // What the base says of it goes in: held back no longer, unless its kind
+    // refuses the write (`writeRecords`).
+    delete state.unlandable[recordKey(recordKind.kind, id)]
     addWrite(writes, recordKind, id, fields)
+  }
 
   for (const key of new Set(keys)) {
     const known = kindOf(context, key)
@@ -1188,12 +1344,15 @@ export function landRecords(
       // looked at again at the next push, as when the user changes it here.
       delete state.parked[key]
     } else {
-      // The config holds the cloud's values already, so this build takes them.
+      // Nothing to write: the config already holds what this landing makes
+      // of the record. That need not be the cloud's values: a field the user
+      // changed that the cloud has not confirmed keeps its value, as above.
+      // Either way nothing of the record is held back.
       delete state.unlandable[key]
     }
   }
 
-  return writeRecords(state, config, writes, landingContext)
+  return writeRecords(state, config, writes, landingContext, context)
 }
 
 /** Records to write into the config, by kind and id: their fields, or null to take them out. */
@@ -1212,31 +1371,41 @@ function addWrite(
 /**
  * Writes records into `config` as a landing does: the API keys of one taken
  * out are kept for when it comes back, and one this build cannot store is
- * left as it was and locked.
+ * held back (`isLockedRecord`). The kinds are written in the order the build
+ * lists them (`RECORD_KINDS`), so a setting whose write checks what it names
+ * (the prompt in use) finds a prompt of the same landing in the config. A
+ * setting that names one not there yet is held back, and lands at a count
+ * after the prompt came (`reconcile`).
+ *
+ * No record held back is let go here: a landing does that for what it writes
+ * (`landRecords`), which is what the base says. What goes back over a page's
+ * write (`ConfigSyncEngine.catchWriteOverLanding`) is what the landing left
+ * of the record, a setting's `orElse` say: let go, it would be counted as a
+ * change of the user's and go up over the cloud's value.
  */
 export function writeRecords(
   state: ConfigSyncState,
   config: Config,
   writes: RecordWrites,
   landingContext: LandingContext,
+  context: SyncFormatContext = DEFAULT_FORMAT_CONTEXT,
 ): Config {
   let landed = config
-  for (const [recordKind, records] of writes) {
+  for (const recordKind of context.kinds) {
+    const records = writes.get(recordKind)
+    if (!records) continue
     const result = recordKind.write(landed, records, landingContext)
     landed = result.config
     for (const id of result.rejected) {
-      state.unlandable[recordKey(recordKind.kind, id)] = true
+      const key = recordKey(recordKind.kind, id)
+      state.unlandable[key] = true
+      if (!sendsChanges(state, key, recordKind, context)) delete state.pending[key]
     }
     for (const [id, stashed] of Object.entries(result.removedKeys)) {
       state.keyStash[id] = stashed
     }
     for (const id of result.restoredKeys) {
       delete state.keyStash[id]
-    }
-    for (const [id, fields] of records) {
-      const key = recordKey(recordKind.kind, id)
-      if (fields === null || !result.rejected.includes(id)) delete state.unlandable[key]
-      if (result.rejected.includes(id)) delete state.pending[key]
     }
   }
   return landed
@@ -1268,9 +1437,11 @@ export function removesRecords(
 /**
  * This device last synced with another account: its synced settings make way
  * for this account's. Records the user made go (their API keys are kept for
- * if they come back), the ones every device starts with go back to their
- * defaults (keeping their keys), and everything known of the other account's
- * cloud is forgotten. The caller keeps the config in the backups first.
+ * if they come back), the ones every device starts with or that cannot leave
+ * the config go back to their defaults (keeping their keys, and a value that
+ * is a default already, of an older build too), and everything known of the
+ * other account's cloud is forgotten. The caller keeps the config in the
+ * backups first.
  */
 export function switchAccount(
   state: ConfigSyncState,
@@ -1285,7 +1456,8 @@ export function switchAccount(
     const local = recordKind.read(next)
     const records = new Map<string, SyncFields | null>()
     for (const [id, fields] of local) {
-      records.set(id, recordKind.isFixed(id) ? fixedRecordFields(recordKind, id, {}, fields) : null)
+      const stays = recordKind.isFixed(id) || !recordKind.canRemove(id)
+      records.set(id, stays ? fixedRecordFields(recordKind, id, {}, fields) : null)
     }
     for (const id of recordKind.fixedIds()) {
       if (!local.has(id)) records.set(id, fixedRecordFields(recordKind, id, {}, undefined))
