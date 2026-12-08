@@ -4,6 +4,7 @@ import { AppearanceAndLanguageSection } from "./appearance-and-language"
 import { BetaExperienceSection } from "./beta-experience"
 import { ConfigManagementSection } from "./config"
 import { ExtensionActivationSection } from "./extension-activation"
+import { ShortcutsSection } from "./shortcuts"
 import { TranslationLanguageSection } from "./translation-language"
 
 export function PreferencePage() {
@@ -16,6 +17,7 @@ export function PreferencePage() {
       <AppearanceAndLanguageSection />
       <TranslationLanguageSection />
       <ExtensionActivationSection />
+      <ShortcutsSection />
       <ConfigManagementSection />
       <BetaExperienceSection />
     </PageLayout>

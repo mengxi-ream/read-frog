@@ -41,11 +41,11 @@ function switchAt<const Path extends readonly string[]>(
  * that part of the config, which is the same thing.
  */
 export const FEATURES = {
-  customActions: switchAt("customActions", "enabled"),
   pageTranslation: switchAt("pageTranslation", "enabled"),
   "pageTranslation.hover": switchAt("pageTranslation", "node", "enabled"),
   videoSubtitles: switchAt("videoSubtitles", "enabled"),
   inputTranslation: switchAt("inputTranslation", "enabled"),
+  customActions: switchAt("customActions", "enabled"),
   floatingButton: switchAt("floatingButton", "enabled"),
   selectionToolbar: switchAt("selectionToolbar", "enabled"),
   "selectionToolbar.annotation": switchAt("selectionToolbar", "annotation", "enabled"),

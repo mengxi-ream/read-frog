@@ -128,9 +128,9 @@ options:
     open: 설정 검색
   sidebar:
     toggle: 사이드바 전환
+    readAndTranslate: "읽기 및 번역"
+    tools: "도구"
     settings: 설정
-    features: 기능
-    translation: 번역
     product: 제품
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "브라우저 내장 PDF 뷰어에 'Read Frog에서 열기' 버튼 표시"
         description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
+  ebooks:
+    title: "전자책"
+    pageDescription: "Read Frog 웹사이트의 리더에서 EPUB 책을 읽으세요. 모든 단락 아래에 번역이 표시됩니다."
+    demoImageAlt: "Read Frog 리더에서 연 전자책, 각 단락 아래에 번역이 있음"
+    library:
+      title: "내 서재"
+      progress: "$1% 읽음"
+      continue: "이어 읽기"
+      start: "읽기 시작"
+      open: "서재 열기"
+      openDescription: "다른 책을 읽거나 새 책을 업로드하세요."
+      empty:
+        title: "아직 책이 없습니다"
+        description: "EPUB을 업로드하면 모든 단락 아래의 번역과 함께 읽을 수 있습니다. 읽던 위치는 자동으로 저장됩니다."
+        action: "책 업로드"
+    translation:
+      title: "책 속 번역"
+      description: "리더의 단락 번역과 선택 영역 번역은 웹 페이지와 같은 설정을 사용합니다."
   tools:
     translationHub: 번역 허브
   helpAndCommunity:
@@ -458,6 +476,8 @@ options:
       patterns:
         enterUrlPattern: "URL 패턴 입력 (예: example.com)"
         urlPattern: URL 패턴
+    shortcuts:
+      manage: "단축키 관리"
     config:
       title: 설정
       cloudSync:
@@ -684,7 +704,7 @@ options:
   overlayTools:
     title: 오버레이 도구
   inputTranslation:
-    title: 입력 번역
+    title: "입력란"
     pageDescription: 입력창에 쓴 내용을 보내기 전에 번역합니다.
     trigger:
       title: 트리거
@@ -1326,7 +1346,7 @@ options:
     pageDescription: 브라우저 우클릭 메뉴에 표시되는 Read Frog 항목을 설정하세요.
     demoImageAlt: 컨텍스트 메뉴 데모
   translation:
-    title: 페이지 번역
+    title: "웹 페이지"
     pageDescription: 페이지 번역 방식을 설정하세요 — 모드, 범위, 프롬프트, 요청 제한.
     preference:
       title: 기본 설정
@@ -1566,7 +1586,7 @@ options:
         description: 음성 본래의 크기보다 얼마나 크거나 작게 읽을지, -100에서 100 퍼센트.
       error: $1에서 $2 사이의 정수를 입력하세요
   videoSubtitles:
-    title: 비디오 자막
+    title: "비디오"
     pageDescription: 영상을 보면서 자막을 번역하고, 제공업체·스타일·요청 설정을 따로 지정하세요.
     preference:
       title: 기본 설정
