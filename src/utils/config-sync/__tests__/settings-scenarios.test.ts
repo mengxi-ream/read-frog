@@ -1,5 +1,5 @@
 import type { SyncFormatContext } from "../changes"
-import type { RecordKind } from "../format"
+import type { RecordKind, SyncFields } from "../format"
 import type { Config } from "@/types/config/config"
 import {
   CONFIG_SYNC_MAX_CHANGES,
@@ -39,6 +39,7 @@ import {
   chosenValuesOf,
   cloudSetting,
   everySettingChosen,
+  pushedChanges,
   pushedKeys,
   recordsOf,
   setSetting,
@@ -1038,6 +1039,28 @@ function buildWithout(id: string, value: unknown): SyncFormatContext {
   }
 }
 
+/** A build whose records of `kind` cannot hold what `refuses` tells: an older one, to the build that can. */
+function buildRefusing(kind: string, refuses: (fields: SyncFields) => boolean): SyncFormatContext {
+  return {
+    ...DEFAULT_FORMAT_CONTEXT,
+    kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((recordKind) => {
+      if (recordKind.kind !== kind) return recordKind
+      const write: RecordKind["write"] = (config, records, landing) => {
+        const refused = [...records]
+          .filter(([, fields]) => fields !== null && refuses(fields))
+          .map(([id]) => id)
+        const result = recordKind.write(
+          config,
+          new Map([...records].filter(([id]) => !refused.includes(id))),
+          landing,
+        )
+        return { ...result, rejected: [...result.rejected, ...refused] }
+      }
+      return { ...recordKind, write }
+    }),
+  }
+}
+
 describe("a value from a newer build", () => {
   it("holds back only the setting this build cannot store, and takes it once updated", async () => {
     const a = new Device("A", cloud)
@@ -1161,6 +1184,157 @@ describe("a value from a newer build", () => {
     expect(isLockedRecord(b.state, `setting/${id}`)).toBe(false)
     expect(cloudSetting(a, id)).toBe("alt")
     expect(a.config.pageTranslation.node.hotkey).toBe("alt")
+  })
+
+  // A record of several fields is held back whole for the one it cannot
+  // store. What else this build holds of it is older than the cloud's, and
+  // no change of the user's.
+  it("sends only what the user changed in a site rule it could not take, and holds back the rest", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, {
+      context: buildRefusing("site_rule", (fields) => fields.injectedCss === "NEW css"),
+    })
+    const old = { id: "r", matches: "a.example", description: "old desc", injectedCss: "old css" }
+    await a.edit((config) => {
+      config.siteRules.userRules = [{ ...old }]
+    })
+    await settle(a, b)
+    await a.edit((config) => {
+      Object.assign(config.siteRules.userRules[0]!, {
+        description: "new desc",
+        injectedCss: "NEW css",
+      })
+    })
+    await a.sync()
+    await b.sync()
+    expect(isLockedRecord(b.state, "site_rule/r")).toBe(true)
+    expect(b.config.siteRules.userRules).toEqual([old])
+
+    const since = b.server().requests.length
+    await b.edit((config) => {
+      config.siteRules.userRules[0]!.minWords = 5
+    })
+    await settle(b, a)
+
+    expect(
+      pushedChanges(b, since).map((change) => [change.id, Object.keys(change.fields!)]),
+    ).toEqual([["r", ["minWords"]]])
+    const newer = { ...old, description: "new desc", injectedCss: "NEW css", minWords: 5 }
+    expect(a.config.siteRules.userRules).toEqual([newer])
+    expect(b.config.siteRules.userRules).toEqual([{ ...old, minWords: 5 }])
+    expect(isLockedRecord(b.state, "site_rule/r")).toBe(true)
+
+    b.restart()
+    const sinceUpdate = b.server().requests.length
+    await settle(b, a)
+    expect(b.config.siteRules.userRules).toEqual([newer])
+    expect(isLockedRecord(b.state, "site_rule/r")).toBe(false)
+    expect(pushedKeys(b, sinceUpdate)).toEqual([])
+  })
+
+  describe("a site rule held back for one field", () => {
+    const old = { id: "r", matches: "a.example", description: "old desc", injectedCss: "old css" }
+    const rulesOf = (device: Device) => device.config.siteRules.userRules
+
+    /** A has the rule with a value B's build cannot store, and a new description. */
+    async function oneFieldAhead() {
+      const a = new Device("A", cloud)
+      const b = new Device("B", cloud, {
+        context: buildRefusing("site_rule", (fields) => fields.injectedCss === "NEW css"),
+      })
+      await a.edit((config) => {
+        config.siteRules.userRules = [{ ...old }]
+      })
+      await settle(a, b)
+      await a.edit((config) => {
+        Object.assign(config.siteRules.userRules[0]!, {
+          description: "new desc",
+          injectedCss: "NEW css",
+        })
+      })
+      await a.sync()
+      await b.sync()
+      expect(isLockedRecord(b.state, "site_rule/r")).toBe(true)
+      return { a, b }
+    }
+
+    it("takes the rest of the rule once the user changes the field that did not fit", async () => {
+      const { a, b } = await oneFieldAhead()
+
+      await b.edit((config) => {
+        config.siteRules.userRules[0]!.injectedCss = "my css"
+      })
+      await settle(b, a)
+
+      for (const device of [a, b]) {
+        expect(rulesOf(device)).toEqual([
+          { ...old, description: "new desc", injectedCss: "my css" },
+        ])
+      }
+      expect(isLockedRecord(b.state, "site_rule/r")).toBe(false)
+    })
+
+    it("sends nothing of a change made with the Beta off, which the update replaces", async () => {
+      const { a, b } = await oneFieldAhead()
+      const since = b.server().requests.length
+
+      b.writeUnnoted(
+        (config) => {
+          config.siteRules.userRules[0]!.minWords = 5
+        },
+        { touch: true },
+      )
+      await b.turnBetaOn()
+      await settle(b, a)
+      expect(pushedKeys(b, since)).toEqual([])
+      expect(rulesOf(b)).toEqual([{ ...old, minWords: 5 }])
+
+      b.restart()
+      await settle(b, a)
+      for (const device of [a, b]) {
+        expect(rulesOf(device)).toEqual([
+          { ...old, description: "new desc", injectedCss: "NEW css" },
+        ])
+      }
+    })
+  })
+
+  it("sends only what the user changed in a prompt it could not take, and holds back the rest", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, {
+      context: buildRefusing("prompt_page", (fields) => fields.prompt === "NEW {{input}}"),
+    })
+    const old = { id: "p", name: "Old name", systemPrompt: "old system", prompt: "{{input}}" }
+    const promptsOf = (device: Device) => device.config.pageTranslation.customPromptsConfig.patterns
+    await a.edit((config) => {
+      config.pageTranslation.customPromptsConfig.patterns = [{ ...old }]
+    })
+    await settle(a, b)
+    await a.edit((config) => {
+      Object.assign(config.pageTranslation.customPromptsConfig.patterns[0]!, {
+        name: "New name",
+        prompt: "NEW {{input}}",
+      })
+    })
+    await a.sync()
+    await b.sync()
+    expect(isLockedRecord(b.state, "prompt_page/p")).toBe(true)
+    expect(promptsOf(b)).toEqual([old])
+
+    const since = b.server().requests.length
+    await b.edit((config) => {
+      config.pageTranslation.customPromptsConfig.patterns[0]!.systemPrompt = "my system"
+    })
+    await settle(b, a)
+
+    expect(
+      pushedChanges(b, since).map((change) => [change.id, Object.keys(change.fields!)]),
+    ).toEqual([["p", ["systemPrompt"]]])
+    expect(promptsOf(a)).toEqual([
+      { id: "p", name: "New name", systemPrompt: "my system", prompt: "NEW {{input}}" },
+    ])
+    expect(promptsOf(b)).toEqual([{ ...old, systemPrompt: "my system" }])
+    expect(isLockedRecord(b.state, "prompt_page/p")).toBe(true)
   })
 
   // The setting pages show nothing for a record the cloud marked for a newer

@@ -145,10 +145,10 @@ export interface RecordKind {
   /**
    * Set for a kind the pages show no "needs an update" state for (`locked.ts`
    * names the kinds they do): the user can change a record of it whatever the
-   * cloud holds. A change the user makes to a record this build could not
-   * take from the cloud (`unlandable`) is then noted like any other, and the
-   * record is no longer held back: the change goes up, and the cloud decides
-   * by time. One the cloud marked for a newer format stays held back.
+   * cloud holds. What the user changes in a record this build could not take
+   * from the cloud (`unlandable`) is then noted like any other and goes up,
+   * field by field, for the cloud to decide by time. The rest of the record
+   * stays held back. One the cloud marked for a newer format sends nothing.
    */
   readonly alwaysEditable?: boolean
   /**
@@ -156,7 +156,7 @@ export interface RecordKind {
    * cannot store, when that is something of the kind's own (a setting's
    * `orElse`); undefined when the record stays as the device had it. Anything
    * else found there at a count is a change the user made while nothing was
-   * noting, which lets the record go as a noted change does.
+   * noting: the record is let go, and counted like any other.
    */
   heldBackFields?: (id: string) => SyncFields | undefined
   /**

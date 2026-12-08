@@ -19,9 +19,9 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 // pages that run or list them read a short list, never the sync state; with
 // sync off the list is empty. A record of any other kind (a setting, a prompt,
 // a site rule, a Built-in AI model's settings: `RecordKind.alwaysEditable`)
-// is never in it: no page holds one back, and a change the user makes to it
+// is never in it: no page holds one back, and what the user changes in it
 // while sync is on goes up, unless the cloud marked the record for a newer
-// format (`letsGoOnChange` in `changes.ts`).
+// format (`sendsChanges` in `changes.ts`).
 
 export const CONFIG_SYNC_LOCKED_ITEM = `local:${CONFIG_SYNC_LOCKED_STORAGE_KEY}` as const
 

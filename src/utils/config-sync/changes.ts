@@ -70,12 +70,13 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
 
 /**
  * A record this build holds back: the cloud says it needs a newer format, or
- * what the cloud has of it does not fit this build's config. Nothing of it is
- * pushed, and it stays as it is here, but for a setting that says what it is
- * meanwhile (`orElse` in `settings.ts`). While sync is on, the pages leave it
- * alone, as `locked.ts` says, unless its kind is one they never hold back
- * (`RecordKind.alwaysEditable`): there a change of the user's lets it go,
- * unless the cloud marked it for a newer format (`letsGoOnChange`).
+ * what the cloud has of it does not fit this build's config. It stays as it
+ * is here, but for a setting that says what it is meanwhile (`orElse` in
+ * `settings.ts`), and nothing of it is pushed. While sync is on, the pages
+ * leave it alone, as `locked.ts` says. Not so one of a kind they never hold
+ * back (`RecordKind.alwaysEditable`): the user can change it, and what they
+ * change in it goes up, unless the cloud marked it for a newer format
+ * (`sendsChanges`).
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -303,13 +304,17 @@ function fieldsChanged(
 }
 
 /**
- * Whether a change the user makes lets go a record held back
- * (`isLockedRecord`): its kind is one the pages never hold back
+ * Whether what the user changes in a record held back (`isLockedRecord`)
+ * still goes up: its kind is one the pages never hold back
  * (`RecordKind.alwaysEditable`), and it is held back only because the cloud's
- * copy did not fit here. One the cloud marked for a newer format stays: this
- * build cannot tell what its change would undo.
+ * copy did not fit here. The fields the user changed are noted and pushed
+ * like any other, each with its time. The rest of what this build holds of
+ * the record is older than the cloud's and no change of the user's: it stays
+ * held back, counted for nothing, until an update takes the cloud's copy. One
+ * the cloud marked for a newer format sends nothing: this build cannot tell
+ * what its change would undo.
  */
-function letsGoOnChange(
+function sendsChanges(
   state: ConfigSyncState,
   key: RecordKey,
   recordKind: RecordKind,
@@ -320,26 +325,12 @@ function letsGoOnChange(
   return !(base && !isTombstone(base) && base.minFormat > context.format)
 }
 
-/** Whether a write lets go a record held back: it is one a change lets go, and the write changed it. */
-function changeUnlocks(
-  state: ConfigSyncState,
-  key: RecordKey,
-  known: { recordKind: RecordKind; id: string },
-  old: SyncFields | undefined,
-  current: SyncFields | undefined,
-  context: SyncFormatContext,
-): boolean {
-  const { recordKind, id } = known
-  if (!letsGoOnChange(state, key, recordKind, context)) return false
-  if (!old || !current) return true
-  return fieldsChanged(recordKind, id, old, current).length > 0
-}
-
 /**
- * `changeUnlocks` for a change nothing noted, at a count: the record no longer
- * holds what its kind leaves of one it cannot store
- * (`RecordKind.heldBackFields`), so the user changed it since. A kind that
- * leaves such a record as the device had it tells of no change that way.
+ * Whether a record held back was changed while nothing was noting, as a count
+ * can tell: it no longer holds what its kind leaves of one it cannot store
+ * (`RecordKind.heldBackFields`). It is then let go, and counted like any
+ * other. A kind that leaves such a record as the device had it tells of no
+ * change that way.
  */
 function changedWhileHeldBack(
   state: ConfigSyncState,
@@ -349,7 +340,7 @@ function changedWhileHeldBack(
   context: SyncFormatContext,
 ): boolean {
   const { recordKind, id } = known
-  if (!fields || !letsGoOnChange(state, key, recordKind, context)) return false
+  if (!fields || !sendsChanges(state, key, recordKind, context)) return false
   const left = recordKind.heldBackFields?.(id)
   return left !== undefined && !dequal(fields, left)
 }
@@ -387,8 +378,10 @@ export function trackConfigChange(
     const old = before.get(key)
     const current = after.get(key)
     if (isLockedRecord(state, key, context)) {
-      if (!changeUnlocks(state, key, known, old, current, context)) continue
-      delete state.unlandable[key]
+      if (!sendsChanges(state, key, recordKind, context)) continue
+      // Made here, or deleted: nothing of it is held back any more. Changed,
+      // it stays held back but for the fields noted below.
+      if (!old || !current) delete state.unlandable[key]
     }
 
     if (old && current) {
@@ -508,7 +501,8 @@ export function trackConfigChange(
  * it), or whose difference is older than the cloud's value. And every record
  * this build could not take when it came (`unlandable`): one an update may
  * take now, which then unlocks. Nothing of such a record is counted
- * meanwhile, unless it no longer holds what its kind left of it
+ * meanwhile (what the user was seen to change in it is noted already,
+ * `sendsChanges`), unless it no longer holds what its kind left of it
  * (`changedWhileHeldBack`): the user changed it, and it counts like any other.
  */
 export function reconcile(
@@ -549,7 +543,8 @@ export function reconcile(
     const fields = local.get(key)
     if (isLockedRecord(state, key, context)) {
       if (!changedWhileHeldBack(state, key, known, fields, context)) {
-        delete state.pending[key]
+        // What the user was seen to change in it stays noted, to go up.
+        if (!sendsChanges(state, key, recordKind, context)) delete state.pending[key]
         continue
       }
       // Counted below like any change nothing noted: later than the cloud's
@@ -695,9 +690,10 @@ function parkIfInvalid(
 
 /**
  * The changes to push, one per record: each noted field with its time, or the
- * delete. Locked records and ones the cloud refused until they change again
- * are left out. A record too big for the cloud, or a change it would not
- * read, is not sent: it is parked as the cloud would have refused it.
+ * delete. Locked records, but for what the user changed in one that still
+ * sends it (`sendsChanges`), and records the cloud refused until they change
+ * again are left out. A record too big for the cloud, or a change it would
+ * not read, is not sent: it is parked as the cloud would have refused it.
  */
 export function preparePushChanges(
   state: ConfigSyncState,
@@ -710,8 +706,11 @@ export function preparePushChanges(
   for (const key of Object.keys(state.pending).sort()) {
     const known = kindOf(context, key)
     if (!known) continue
-    if (isLockedRecord(state, key, context) || state.parked[key]) continue
     const { recordKind, kind, id } = known
+    if (state.parked[key]) continue
+    if (isLockedRecord(state, key, context) && !sendsChanges(state, key, recordKind, context)) {
+      continue
+    }
     const pending = state.pending[key]!
     const entry = state.base[key]
     const base = entry && !isTombstone(entry) ? entry : undefined
@@ -1392,7 +1391,9 @@ export function writeRecords(
     for (const [id, fields] of records) {
       const key = recordKey(recordKind.kind, id)
       if (fields === null || !result.rejected.includes(id)) delete state.unlandable[key]
-      if (result.rejected.includes(id)) delete state.pending[key]
+      if (result.rejected.includes(id) && !sendsChanges(state, key, recordKind, context)) {
+        delete state.pending[key]
+      }
     }
   }
   return landed
