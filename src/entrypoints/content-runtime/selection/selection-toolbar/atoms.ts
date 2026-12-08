@@ -82,9 +82,9 @@ export function getSelectionReadAloudSource(session: SelectionSession | null): R
 }
 
 /**
- * The toolbar's selection when `text` is its text. The context menu and the
- * speak key report the selection anew, and a language picked for it should
- * still apply.
+ * The toolbar's selection when `text` is its text. The context menu, the speak
+ * key and the shortcuts that open a popover or card report the selection anew,
+ * and a language picked for it should still apply.
  */
 export function findRecordedSelection(
   recorded: SelectionSession | null,
