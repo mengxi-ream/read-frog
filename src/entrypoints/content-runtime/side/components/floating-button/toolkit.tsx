@@ -79,7 +79,9 @@ export function ToolkitButton({
       <FloatingButtonTooltip
         content={label}
         side={side}
-        open={tooltipOpen && !open}
+        // Focus comes back to the button when the panel closes, so its label
+        // would otherwise stay on screen after the button tucks into the edge.
+        open={tooltipOpen && !open && expanded}
         onOpenChange={setTooltipOpen}
         render={
           <PopoverTrigger
