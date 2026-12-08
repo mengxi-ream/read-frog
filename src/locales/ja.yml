@@ -2103,6 +2103,29 @@ hostedAi:
     useMachineTranslation: "機械翻訳を使う"
     switched: "$1は $2 を使うようになりました。"
     switchFailed: "機械翻訳に切り替えられませんでした。もう一度お試しください。"
+    upgradeToPro: "Pro にアップグレード"
+    sharedQuotaNote: "この利用枠は組み込み AI のすべての機能で共有され、7 日ごとにリセットされます。数はこの機能だけを使った場合の目安です。"
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro にアップグレードすると、字幕の AI 翻訳をすぐに続けられます。"
+        benefit1: "動画字幕は毎月約 200 時間、無料プランでは約 3 時間"
+        benefit2: "AI 字幕は毎月 300 分、字幕のない動画も見られます"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
+      pageTranslation:
+        description: "Pro にアップグレードすると、このページの AI 翻訳をすぐに続けられます。"
+        benefit1: "ウェブページは毎月約 3,000 件、無料プランでは約 50 件"
+        benefit2: "PDF 翻訳は毎月約 5,000 ページ、数式や表は元の位置のまま"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
+      selectionTranslation:
+        description: "Pro にアップグレードすると、選択テキストの AI 翻訳をすぐに続けられます。"
+        benefit1: "選択テキストの翻訳は毎月約 6 万回、無料プランでは約 1,000 回"
+        benefit2: "調べた単語はすべてノートに保存でき、復習も無制限"
+        benefit3: "カスタム AI アクションは毎月約 1.3 万回"
+      inputTranslation:
+        description: "Pro にアップグレードすると、入力欄の AI 翻訳をすぐに続けられます。"
+        benefit1: "入力欄の翻訳は毎月約 4 万回、無料プランでは約 700 回"
+        benefit2: "カスタム AI アクションは毎月約 1.3 万回、書き直しや推敲にも"
+        benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
 hotkey:
   control: Ctrl
   alt: Option
