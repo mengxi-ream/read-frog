@@ -8,6 +8,7 @@ import {
 } from "@read-frog/api-contract"
 import { dequal } from "dequal"
 import { describe, expect, it } from "vitest"
+import { builtInAiModelSettingsSchema } from "@/types/config/built-in-ai"
 import { configSchema } from "@/types/config/config"
 import { siteRuleSchema } from "@/types/config/site-rules"
 import { translatePromptObjSchema } from "@/types/config/translate"
@@ -244,7 +245,16 @@ describe("the names of the sync format", () => {
     expect(removed.pageTranslation.customPromptsConfig.patterns).toEqual([prompt("kept", "Kept")])
   })
 
-  it("has a Built-in AI model's reasoning as its one field", () => {
+  // Listed by hand in `item-kinds.ts`, as what the kind reads is. A setting
+  // left out never syncs, and a landing from the cloud would drop it from the
+  // model on this device.
+  it("has a field for every setting of a Built-in AI model", () => {
+    expect([...kindOf("builtin_ai_model").knownFields({})].sort()).toEqual(
+      Object.keys(builtInAiModelSettingsSchema.shape).sort(),
+    )
+  })
+
+  it("reads a Built-in AI model's settings as its fields, none for a setting it lacks", () => {
     const config = defaultConfig()
     config.builtInAi.models = { "claude-haiku-5-5": { reasoning: "high" }, other: {} }
     const records = kindOf("builtin_ai_model").read(config)
@@ -252,7 +262,6 @@ describe("the names of the sync format", () => {
       "claude-haiku-5-5": { reasoning: "high" },
       other: {},
     })
-    expect([...kindOf("builtin_ai_model").knownFields({})]).toEqual(["reasoning"])
   })
 })
 

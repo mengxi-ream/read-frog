@@ -10,7 +10,7 @@ import { z } from "zod"
  * the repair would drop it (`parseConfig`). Requests only ever send a level
  * that this client knows and the model takes.
  */
-const builtInAiModelSettingsSchema = z.object({
+export const builtInAiModelSettingsSchema = z.object({
   reasoning: z.string().min(1).max(32).optional(),
 })
 
