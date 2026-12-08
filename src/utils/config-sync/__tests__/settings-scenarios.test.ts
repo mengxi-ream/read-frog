@@ -750,6 +750,88 @@ describe("a setting that names something else", () => {
     expect(pushedKeys(b, since)).toEqual([])
   })
 
+  describe("held back, with a prompt picked while nothing was noting", () => {
+    /** A device whose cloud selects a prompt it lacks: the default prompt is in use meanwhile. */
+    async function holdingBackTheSelection() {
+      const b = new Device("B", cloud)
+      await b.sync()
+      b.server().seed({
+        kind: "setting",
+        id: PROMPT_IN_USE,
+        data: { value: "p1" },
+        fieldTimes: { value: iso() },
+        minFormat: 1,
+      })
+      await settle(b, b)
+      expect(promptInUse(b)).toBe("default")
+      return b
+    }
+
+    it("keeps the pick over the default prompt, and sends it", async () => {
+      const b = await holdingBackTheSelection()
+
+      b.writeUnnoted((config) => setSetting(config, PROMPT_IN_USE, OTHER_BUILT_IN_PROMPT), {
+        touch: true,
+      })
+      await b.turnBetaOn()
+      expect(promptInUse(b)).toBe(OTHER_BUILT_IN_PROMPT)
+      await settle(b, b)
+
+      expect(promptInUse(b)).toBe(OTHER_BUILT_IN_PROMPT)
+      expect(cloudSetting(b, PROMPT_IN_USE)).toBe(OTHER_BUILT_IN_PROMPT)
+      expect(isLockedRecord(b.state, `setting/${PROMPT_IN_USE}`)).toBe(false)
+    })
+
+    it("sends a prompt made then with the pick of it", async () => {
+      const b = await holdingBackTheSelection()
+      const since = b.server().requests.length
+
+      b.writeUnnoted(
+        (config) => {
+          config.pageTranslation.customPromptsConfig = {
+            promptId: "q",
+            patterns: [{ id: "q", name: "Mine", systemPrompt: "", prompt: "{{input}}" }],
+          }
+        },
+        { touch: true },
+      )
+      await b.turnBetaOn()
+      await settle(b, b)
+
+      expect(promptInUse(b)).toBe("q")
+      expect(pushedKeys(b, since).toSorted()).toEqual(["prompt_page/q", `setting/${PROMPT_IN_USE}`])
+      expect(cloudSetting(b, PROMPT_IN_USE)).toBe("q")
+    })
+
+    it("gives way to the cloud's selection when the pick is older than it", async () => {
+      const b = await holdingBackTheSelection()
+      const since = b.server().requests.length
+
+      // An older copy (Google Drive's, say) brings it, dated to before the cloud's selection.
+      b.writeUnnoted((config) => setSetting(config, PROMPT_IN_USE, OTHER_BUILT_IN_PROMPT))
+      await b.turnBetaOn()
+      await settle(b, b)
+
+      expect(promptInUse(b)).toBe("default")
+      expect(pushedKeys(b, since)).toEqual([])
+      expect(cloudSetting(b, PROMPT_IN_USE)).toBe("p1")
+      expect(isLockedRecord(b.state, `setting/${PROMPT_IN_USE}`)).toBe(true)
+    })
+
+    it("sends nothing of the default prompt when another setting changed then", async () => {
+      const b = await holdingBackTheSelection()
+      const since = b.server().requests.length
+
+      b.writeUnnoted((config) => setSetting(config, "tts.rate", 12), { touch: true })
+      await b.turnBetaOn()
+      await settle(b, b)
+
+      expect(promptInUse(b)).toBe("default")
+      expect(pushedKeys(b, since)).toEqual(["setting/tts.rate"])
+      expect(cloudSetting(b, PROMPT_IN_USE)).toBe("p1")
+    })
+  })
+
   it("goes back to the default prompt where the prompt in use was deleted elsewhere", async () => {
     const a = new Device("A", cloud)
     const b = new Device("B", cloud)

@@ -293,6 +293,10 @@ export const settingKind: RecordKind = {
   fixedIds: () => [],
   canRemove: () => false,
   alwaysEditable: true,
+  heldBackFields: (id) => {
+    const orElse = SETTING_BY_ID.get(id)?.orElse
+    return orElse === undefined ? undefined : { [FIELD]: orElse }
+  },
   isSetting: true,
   isDefault: (id, _field, value) => isUnchosenSetting(id, value),
   defaultValue: (id) => {

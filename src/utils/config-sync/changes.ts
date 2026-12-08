@@ -74,8 +74,8 @@ function readLocal(context: SyncFormatContext, config: Config): Map<RecordKey, S
  * pushed, and it stays as it is here, but for a setting that says what it is
  * meanwhile (`orElse` in `settings.ts`). While sync is on, the pages leave it
  * alone, as `locked.ts` says, unless its kind is one they never hold back
- * (`RecordKind.alwaysEditable`): there a change of the user's lets it go
- * (`changeUnlocks`).
+ * (`RecordKind.alwaysEditable`): there a change of the user's lets it go,
+ * unless the cloud marked it for a newer format (`letsGoOnChange`).
  */
 export function isLockedRecord(
   state: ConfigSyncState,
@@ -303,12 +303,24 @@ function fieldsChanged(
 }
 
 /**
- * Whether a write lets go a record held back (`isLockedRecord`): the user
- * changed it, its kind is one the pages never hold back
+ * Whether a change the user makes lets go a record held back
+ * (`isLockedRecord`): its kind is one the pages never hold back
  * (`RecordKind.alwaysEditable`), and it is held back only because the cloud's
  * copy did not fit here. One the cloud marked for a newer format stays: this
  * build cannot tell what its change would undo.
  */
+function letsGoOnChange(
+  state: ConfigSyncState,
+  key: RecordKey,
+  recordKind: RecordKind,
+  context: SyncFormatContext,
+): boolean {
+  if (!recordKind.alwaysEditable || state.unlandable[key] !== true) return false
+  const base = state.base[key]
+  return !(base && !isTombstone(base) && base.minFormat > context.format)
+}
+
+/** Whether a write lets go a record held back: it is one a change lets go, and the write changed it. */
 function changeUnlocks(
   state: ConfigSyncState,
   key: RecordKey,
@@ -318,11 +330,28 @@ function changeUnlocks(
   context: SyncFormatContext,
 ): boolean {
   const { recordKind, id } = known
-  if (!recordKind.alwaysEditable || state.unlandable[key] !== true) return false
-  const base = state.base[key]
-  if (base && !isTombstone(base) && base.minFormat > context.format) return false
+  if (!letsGoOnChange(state, key, recordKind, context)) return false
   if (!old || !current) return true
   return fieldsChanged(recordKind, id, old, current).length > 0
+}
+
+/**
+ * `changeUnlocks` for a change nothing noted, at a count: the record no longer
+ * holds what its kind leaves of one it cannot store
+ * (`RecordKind.heldBackFields`), so the user changed it since. A kind that
+ * leaves such a record as the device had it tells of no change that way.
+ */
+function changedWhileHeldBack(
+  state: ConfigSyncState,
+  key: RecordKey,
+  known: { recordKind: RecordKind; id: string },
+  fields: SyncFields | undefined,
+  context: SyncFormatContext,
+): boolean {
+  const { recordKind, id } = known
+  if (!fields || !letsGoOnChange(state, key, recordKind, context)) return false
+  const left = recordKind.heldBackFields?.(id)
+  return left !== undefined && !dequal(fields, left)
 }
 
 /**
@@ -478,7 +507,9 @@ export function trackConfigChange(
  * after it, that is new to this build (a device of a newer build may have set
  * it), or whose difference is older than the cloud's value. And every record
  * this build could not take when it came (`unlandable`): one an update may
- * take now, which then unlocks.
+ * take now, which then unlocks. Nothing of such a record is counted
+ * meanwhile, unless it no longer holds what its kind left of it
+ * (`changedWhileHeldBack`): the user changed it, and it counts like any other.
  */
 export function reconcile(
   state: ConfigSyncState,
@@ -514,12 +545,17 @@ export function reconcile(
       delete state.pending[key]
       continue
     }
-    if (isLockedRecord(state, key, context)) {
-      delete state.pending[key]
-      continue
-    }
     const { recordKind, id } = known
     const fields = local.get(key)
+    if (isLockedRecord(state, key, context)) {
+      if (!changedWhileHeldBack(state, key, known, fields, context)) {
+        delete state.pending[key]
+        continue
+      }
+      // Counted below like any change nothing noted: later than the cloud's
+      // value it goes up, and otherwise the cloud's value is tried again.
+      delete state.unlandable[key]
+    }
     const pending = state.pending[key]
 
     if (!fields) {

@@ -152,6 +152,14 @@ export interface RecordKind {
    */
   readonly alwaysEditable?: boolean
   /**
+   * What `write` leaves in the config of a record whose fields this build
+   * cannot store, when that is something of the kind's own (a setting's
+   * `orElse`); undefined when the record stays as the device had it. Anything
+   * else found there at a count is a change the user made while nothing was
+   * noting, which lets the record go as a noted change does.
+   */
+  heldBackFields?: (id: string) => SyncFields | undefined
+  /**
    * Set for a kind whose records are settings, not things the user made. The
    * options page's count of what needs a newer build leaves them out: no page
    * could show which setting it is.
