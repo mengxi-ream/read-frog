@@ -1,9 +1,12 @@
 /**
  * Shapes are Tabler Icons 3.55 (MIT), split into parts that move, except `translate`, which
- * redraws Remix Icon's. Strokes some motions write are reordered to go the way a hand writes.
+ * redraws Remix Icon's, and `world`, whose meridians are redrawn so that a third can wait on the
+ * rim. Strokes some motions write are reordered to go the way a hand writes.
  */
 export { adjustmentsHorizontal } from "./adjustments-horizontal"
 export { api } from "./api"
+export { badgeCc } from "./badge-cc"
+export { book } from "./book"
 export { chevronLeft } from "./chevron-left"
 export { clipboardList } from "./clipboard-list"
 export { command } from "./command"
@@ -12,6 +15,7 @@ export { flask } from "./flask"
 export { gauge } from "./gauge"
 export { gift } from "./gift"
 export { highlight } from "./highlight"
+export { keyboard } from "./keyboard"
 export { languageHiragana } from "./language-hiragana"
 export { layersIntersect } from "./layers-intersect"
 export { messageCircle } from "./message-circle"
@@ -19,3 +23,4 @@ export { rss } from "./rss"
 export { sparkles } from "./sparkles"
 export { speakerphone } from "./speakerphone"
 export { translate } from "./translate"
+export { world } from "./world"

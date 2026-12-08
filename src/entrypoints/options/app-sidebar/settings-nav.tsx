@@ -1,68 +1,72 @@
-import { Link, useLocation } from "react-router"
-import { AnimatedIcon } from "@/components/icons/animated/animated-icon"
-import { adjustmentsHorizontal, api, command, gauge } from "@/components/icons/animated/defs"
+import type { RoutePath } from "./nav-items"
+import { useAtomValue } from "jotai"
+import { useLocation } from "react-router"
+import { adjustmentsHorizontal, api, flask, gauge } from "@/components/icons/animated/defs"
 import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
 } from "@/components/ui/base-ui/sidebar"
+import { configAtom } from "@/utils/atoms/config"
+import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
+import { NavGroup, NavSubLinkItem } from "./nav-group"
+import { getRouteFeature } from "./nav-items"
+import { isAt, NavLinkItem } from "./nav-link-item"
 
 export function SettingsNav() {
   const { pathname } = useLocation()
+  const config = useAtomValue(configAtom)
+  const shows = (path: RoutePath) => isShown(config, getRouteFeature(path))
 
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{i18n.t("options.sidebar.settings")}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link to="/usage" />}
-              isActive={pathname === "/usage"}
-              tooltip={i18n.t("options.usage.title")}
-            >
-              <AnimatedIcon icon={gauge} />
-              <span>{i18n.t("options.usage.title")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link to="/api-providers" />}
-              isActive={pathname === "/api-providers"}
-              tooltip={i18n.t("options.apiProviders.title")}
-            >
-              <AnimatedIcon icon={api} />
-              <span>{i18n.t("options.apiProviders.title")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link to="/preference" />}
-              // The landing page: the options page opens on Preference.
-              isActive={pathname.startsWith("/preference") || pathname === "/"}
-              tooltip={i18n.t("options.preference.title")}
-            >
-              <AnimatedIcon icon={adjustmentsHorizontal} />
-              <span>{i18n.t("options.preference.title")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<Link to="/shortcuts" />}
-              isActive={pathname === "/shortcuts"}
-              tooltip={i18n.t("options.shortcuts.title")}
-            >
-              <AnimatedIcon icon={command} />
-              <span>{i18n.t("options.shortcuts.title")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          <NavLinkItem
+            to="/usage"
+            icon={gauge}
+            label={i18n.t("options.usage.title")}
+            isActive={isAt(pathname, "/usage")}
+          />
+          <NavLinkItem
+            to="/api-providers"
+            icon={api}
+            label={i18n.t("options.apiProviders.title")}
+            isActive={isAt(pathname, "/api-providers")}
+          />
+          <NavLinkItem
+            to="/preference"
+            icon={adjustmentsHorizontal}
+            label={i18n.t("options.preference.title")}
+            // The landing page: the options page opens on Preference.
+            isActive={isAt(pathname, "/preference") || pathname === "/"}
+          />
+          <NavGroup
+            label={i18n.t("options.advanced.title")}
+            icon={flask}
+            active={isAt(pathname, "/advanced")}
+          >
+            {shows("/advanced/glossary") && (
+              <NavSubLinkItem
+                to="/advanced/glossary"
+                label={i18n.t("options.advanced.glossary.title")}
+                isActive={isAt(pathname, "/advanced/glossary")}
+              />
+            )}
+            <NavSubLinkItem
+              to="/advanced/simple-mode"
+              label={i18n.t("options.simpleMode.title")}
+              isActive={isAt(pathname, "/advanced/simple-mode")}
+            />
+            <NavSubLinkItem
+              to="/advanced/other-settings"
+              label={i18n.t("options.advanced.otherSettings.title")}
+              isActive={isAt(pathname, "/advanced/other-settings")}
+            />
+          </NavGroup>
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

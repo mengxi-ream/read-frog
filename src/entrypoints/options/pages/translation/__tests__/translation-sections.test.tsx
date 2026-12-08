@@ -103,7 +103,7 @@ describe("translation page sections", () => {
 
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "/shortcuts?section=translation-mode-shortcut",
+      "/preference/shortcuts?section=translation-mode-shortcut",
     )
   })
 
@@ -112,7 +112,7 @@ describe("translation page sections", () => {
 
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "/shortcuts?section=node-translation-hotkey",
+      "/preference/shortcuts?section=node-translation-hotkey",
     )
   })
 

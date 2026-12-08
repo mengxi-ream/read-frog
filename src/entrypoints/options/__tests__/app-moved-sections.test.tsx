@@ -15,6 +15,9 @@ vi.mock("../pages/preference", () => ({
 vi.mock("../pages/advanced/other-settings", () => ({
   OtherSettingsPage: () => <LocationProbe page="other-settings" />,
 }))
+vi.mock("../pages/shortcuts", () => ({
+  ShortcutsPage: () => <LocationProbe page="shortcuts" />,
+}))
 
 function renderAt(entry: string) {
   render(
@@ -42,6 +45,22 @@ describe("options sections that moved off Preferences", () => {
       expect((await screen.findByTestId("page")).textContent).toBe(
         `preference /preference?section=${sectionId}`,
       )
+    })
+  }
+})
+
+describe("the Shortcuts page, which moved into Preferences", () => {
+  for (const [entry, landsOn] of [
+    ["/shortcuts", "/preference/shortcuts"],
+    [
+      "/shortcuts?section=input-translation-hotkey",
+      "/preference/shortcuts?section=input-translation-hotkey",
+    ],
+  ] as const) {
+    it(`sends an old link (${entry}) to its new place`, async () => {
+      renderAt(entry)
+
+      expect((await screen.findByTestId("page")).textContent).toBe(`shortcuts ${landsOn}`)
     })
   }
 })

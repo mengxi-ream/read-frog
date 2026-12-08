@@ -14,6 +14,8 @@ export const ROUTE_DEFS = [
   { path: "/" },
   { path: "/usage" },
   { path: "/preference" },
+  // Shortcuts moved into Preference; this path only exists so links made before that change still
+  // land on it.
   { path: "/shortcuts" },
   { path: "/api-providers" },
   { path: "/custom-actions" },
@@ -24,6 +26,7 @@ export const ROUTE_DEFS = [
   { path: "/context-menu", feature: "contextMenu" },
   { path: "/input-translation", feature: "inputTranslation" },
   { path: "/pdf" },
+  { path: "/ebooks" },
   { path: "/tts" },
   { path: "/difficult-words" },
   // Advanced is a sidebar GROUP with no page of its own; this path only exists
@@ -41,6 +44,7 @@ export const ROUTE_DEFS = [
   { path: "/advanced/other-settings" },
   { path: "/preference/config-backup" },
   { path: "/preference/extension-activation" },
+  { path: "/preference/shortcuts" },
   { path: "/page-translation/custom-css" },
   { path: "/page-translation/prompts" },
   { path: "/page-translation/translation-control" },

@@ -128,12 +128,12 @@ options:
     open: Search settings
   sidebar:
     toggle: Toggle sidebar
+    readAndTranslate: "Read & Translate"
+    tools: "Tools"
     settings: Settings
-    features: Features
-    translation: Translation
     product: Product
   pdf:
-    title: "PDF"
+    title: "PDFs"
     pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
     demoImageAlt: 'The browser''s own PDF viewer, with the "Open in Read Frog" button at its top right'
     open: "Open"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
         description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
+  ebooks:
+    title: "Ebooks"
+    pageDescription: "Read EPUB books in Read Frog's reader on the website, every paragraph beside its translation."
+    demoImageAlt: "An ebook open in Read Frog's reader, each paragraph with its translation under it"
+    library:
+      title: "Your library"
+      progress: "$1% read"
+      continue: "Continue reading"
+      start: "Start reading"
+      open: "Open library"
+      openDescription: "Read another book, or upload a new one."
+      empty:
+        title: "No books yet"
+        description: "Upload an EPUB and read it with every paragraph beside its translation. Your place is saved as you read."
+        action: "Upload a book"
+    translation:
+      title: "Translation in the book"
+      description: "Paragraph translation and selection translation in the reader use the same settings as web pages."
   tools:
     translationHub: Translation Hub
   helpAndCommunity:
@@ -459,6 +477,8 @@ options:
       patterns:
         enterUrlPattern: Enter URL pattern (e.g., example.com)
         urlPattern: URL Pattern
+    shortcuts:
+      manage: "Manage shortcuts"
     config:
       title: Config
       cloudSync:
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: Overlay Tools
   inputTranslation:
-    title: Input Translation
+    title: "Text You Type"
     pageDescription: Translate what you type in input boxes before you send it.
     trigger:
       title: Trigger
@@ -1473,7 +1493,7 @@ options:
     pageDescription: Control the Read Frog entries in the browser's right-click menu.
     demoImageAlt: Context menu demo
   translation:
-    title: Page Translation
+    title: "Web Pages"
     pageDescription: Control how pages get translated — mode, range, prompts, and request limits.
     preference:
       title: Basics
@@ -1713,7 +1733,7 @@ options:
         description: How much louder or quieter the voice reads than its own level, from -100 to 100 percent.
       error: Enter a whole number between $1 and $2
   videoSubtitles:
-    title: Video Subtitles
+    title: "Videos"
     pageDescription: Translate subtitles as you watch, with their own provider, style, and request settings.
     preference:
       title: Basics
