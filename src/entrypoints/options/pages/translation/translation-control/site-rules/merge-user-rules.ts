@@ -1,19 +1,6 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { dequal } from "dequal"
-
-/**
- * `edited`, each key the user left as `before` has it taking what the rule has
- * `now`. A rule the user added has no key before.
- */
-function mergeRule(before: Partial<SiteRule>, edited: SiteRule, now: SiteRule): SiteRule {
-  const merged: Record<string, unknown> = {}
-  const keys = new Set([...Object.keys(edited), ...Object.keys(now)]) as Set<keyof SiteRule>
-  for (const key of keys) {
-    const value = dequal(edited[key], before[key]) ? now[key] : edited[key]
-    if (value !== undefined) merged[key] = value
-  }
-  return merged as SiteRule
-}
+import { mergeEdited } from "@/utils/config-sync/merge-edited"
 
 /**
  * The rules a save of the editor writes: what the user made of `base`, the
@@ -45,7 +32,7 @@ export function mergeUserRules(
   for (const rule of edited) {
     const before = baseById.get(rule.id)
     const now = currentById.get(rule.id)
-    if (now) merged.push(mergeRule(before ?? {}, rule, now))
+    if (now) merged.push(mergeEdited(before ?? {}, rule, now))
     else if (!dequal(rule, before)) merged.push(rule)
   }
   for (const rule of current) {
