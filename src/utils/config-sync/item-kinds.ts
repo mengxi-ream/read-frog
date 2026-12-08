@@ -47,6 +47,16 @@ function mergeById<T extends { id: string }>(
   return merged
 }
 
+/** The fields `names` lists that `item` has a value of. */
+function fieldsOf<T extends object>(item: T, names: readonly (keyof T & string)[]): SyncFields {
+  const fields: SyncFields = {}
+  for (const name of names) {
+    const value = item[name]
+    if (value !== undefined) fields[name] = structuredClone(value) as SyncJson
+  }
+  return fields
+}
+
 /* ──────────────────────────────
   Custom translation prompts
   ────────────────────────────── */
@@ -66,7 +76,7 @@ function promptKind(
       new Map(
         config[part].customPromptsConfig.patterns.map((prompt) => [
           prompt.id,
-          { name: prompt.name, systemPrompt: prompt.systemPrompt, prompt: prompt.prompt },
+          fieldsOf(prompt, PROMPT_FIELDS),
         ]),
       ),
     knownFields: () => PROMPT_FIELDS,
@@ -267,9 +277,9 @@ export const builtInAiModelKind: RecordKind = {
   kind: "builtin_ai_model",
   read: (config) =>
     new Map(
-      Object.entries(config.builtInAi.models).map(([id, settings]): [string, SyncFields] => [
+      Object.entries(config.builtInAi.models).map(([id, settings]) => [
         id,
-        settings.reasoning === undefined ? {} : { reasoning: settings.reasoning },
+        fieldsOf(settings, BUILT_IN_AI_MODEL_FIELDS),
       ]),
     ),
   knownFields: () => BUILT_IN_AI_MODEL_FIELDS,

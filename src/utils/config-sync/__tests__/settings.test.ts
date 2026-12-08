@@ -1,5 +1,6 @@
 import type { LandingContext, SyncFields } from "../format"
 import type { Config } from "@/types/config/config"
+import type { TranslatePromptObj } from "@/types/config/translate"
 import {
   CONFIG_SYNC_MAX_FIELDS,
   configSyncFieldNameSchema,
@@ -245,13 +246,29 @@ describe("the names of the sync format", () => {
     expect(removed.pageTranslation.customPromptsConfig.patterns).toEqual([prompt("kept", "Kept")])
   })
 
-  // Listed by hand in `item-kinds.ts`, as what the kind reads is. A setting
-  // left out never syncs, and a landing from the cloud would drop it from the
-  // model on this device.
+  // Listed by hand in `item-kinds.ts`. A setting left out never syncs, and a
+  // landing from the cloud would drop it from the model on this device.
   it("has a field for every setting of a Built-in AI model", () => {
     expect([...kindOf("builtin_ai_model").knownFields({})].sort()).toEqual(
       Object.keys(builtInAiModelSettingsSchema.shape).sort(),
     )
+  })
+
+  // A field that is listed and not read never syncs either, and a landing
+  // drops it the same way.
+  it("reads every field of a custom prompt and of a Built-in AI model's settings", () => {
+    const filled = (keys: string[]) => Object.fromEntries(keys.map((key) => [key, `the ${key}`]))
+    const promptFields = Object.keys(translatePromptObjSchema.shape).filter((key) => key !== "id")
+    const modelFields = Object.keys(builtInAiModelSettingsSchema.shape)
+    const prompt = { ...filled(promptFields), id: "p" } as TranslatePromptObj
+    const config = defaultConfig()
+    config.pageTranslation.customPromptsConfig.patterns = [prompt]
+    config.videoSubtitles.customPromptsConfig.patterns = [prompt]
+    config.builtInAi.models = { m: filled(modelFields) }
+
+    expect(kindOf("prompt_page").read(config).get("p")).toEqual(filled(promptFields))
+    expect(kindOf("prompt_subtitle").read(config).get("p")).toEqual(filled(promptFields))
+    expect(kindOf("builtin_ai_model").read(config).get("m")).toEqual(filled(modelFields))
   })
 
   it("reads a Built-in AI model's settings as its fields, none for a setting it lacks", () => {
