@@ -13,9 +13,10 @@ import { detectLanguageWithSource } from "@/utils/content/language"
 //     a translation's target);
 //   - "picked": the user's pick in a "Read aloud in" menu;
 //   - "context": where the text came from (its subtitle track, its
-//     paragraph, its page), when that language's script can write the text;
+//     paragraph when basic detection names one, its page), when that
+//     language's script can write the text;
 //   - "detected": LLM detection when the user turned it on, else basic
-//     detection from 30 characters;
+//     detection from 200 characters;
 //   - "fallback": the default voice.
 // The Translation Hub reads in its source language when that language's script
 // can write the text, and otherwise (Auto included) detects it as it always has.
@@ -23,9 +24,17 @@ import { detectLanguageWithSource } from "@/utils/content/language"
 // language: franc gives up under 10 characters and reads 60% of long English
 // words as another language (#4405, #4426).
 
-// Basic detection below this length is a guess. The website reads aloud with
-// the same floor (WORDS_MIN_LENGTH).
-export const READ_ALOUD_DETECTION_MIN_LENGTH = 30
+// Shorter text gets no language from basic detection: its guess would choose
+// the voice, and the page's language or the default voice is safer. Cut from
+// Wikipedia at 30 characters, franc named the wrong language for 26% of
+// English and 36% over 18 languages; at 100 for 3% and 9%; at 200 for none of
+// 423 English cuts and 3%. Short lines do worse: "Release notes for version
+// 2.3.1 here" is Danish to it.
+export const READ_ALOUD_DETECTION_MIN_LENGTH = 200
+
+// Choosing between two given languages, franc errs far less: for 4.5% of
+// Wikipedia cuts at 30 characters, English against each of 17 others.
+const TWO_WAY_DETECTION_MIN_LENGTH = 30
 
 export interface ReadAloudLanguage {
   /** Null reads in the default voice. */
@@ -143,16 +152,10 @@ function isSameLanguage(a: LanguageTag, b: LanguageTag) {
   return new Intl.Locale(a).language === new Intl.Locale(b).language
 }
 
-/**
- * The languages basic detection finds in `text`, likeliest first; none under
- * 30 characters.
- */
-export function rankBasicLanguages(text: string): LanguageTag[] {
-  const trimmed = text.trim()
-  if (trimmed.length < READ_ALOUD_DETECTION_MIN_LENGTH) return []
+function rankFrancLanguages(text: string): LanguageTag[] {
   const ranked: LanguageTag[] = []
   // franc answers in ISO 639-3 (`cmn`, `nld`).
-  for (const [code] of francAll(trimmed)) {
+  for (const [code] of francAll(text)) {
     const language = resolveLanguage(code)
     if (language && !ranked.includes(language)) ranked.push(language)
   }
@@ -160,16 +163,28 @@ export function rankBasicLanguages(text: string): LanguageTag[] {
 }
 
 /**
- * Basic detection from 30 characters. With `among`, the likeliest of those
- * languages, as given: franc tells neither scripts nor regions apart, so its
- * `zh-Hans` stands for `zh-Hant` and its `pt-BR` for `pt-PT`.
+ * The languages basic detection finds in `text`, likeliest first; none under
+ * 200 characters.
+ */
+export function rankBasicLanguages(text: string): LanguageTag[] {
+  const trimmed = text.trim()
+  return trimmed.length < READ_ALOUD_DETECTION_MIN_LENGTH ? [] : rankFrancLanguages(trimmed)
+}
+
+/**
+ * Basic detection from 200 characters. With `among`, the likeliest of those
+ * languages, as given, from 30 characters: franc tells neither scripts nor
+ * regions apart, so its `zh-Hans` stands for `zh-Hant` and its `pt-BR` for
+ * `pt-PT`.
  */
 export function detectBasicLanguage(
   text: string,
   among?: readonly LanguageTag[],
 ): LanguageTag | null {
-  for (const language of rankBasicLanguages(text)) {
-    if (!among) return language
+  if (!among) return rankBasicLanguages(text)[0] ?? null
+  const trimmed = text.trim()
+  if (trimmed.length < TWO_WAY_DETECTION_MIN_LENGTH) return null
+  for (const language of rankFrancLanguages(trimmed)) {
     const match = among.find((candidate) => isSameLanguage(candidate, language))
     if (match) return match
   }

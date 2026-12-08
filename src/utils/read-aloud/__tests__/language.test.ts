@@ -19,12 +19,22 @@ vi.mock("@/utils/content/language", () => ({
   detectLanguageWithSource: (...args: unknown[]) => detectLanguageWithSourceMock(...args),
 }))
 
+// Paragraphs long enough for basic detection to name their language.
 const ENGLISH_PARAGRAPH =
-  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word."
+  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades, talking over a beer."
+const DUTCH_PARAGRAPH =
+  "Ik fiets elke ochtend naar mijn werk in de stad. Onderweg kom ik langs de grachten, waar de bomen in de herfst prachtig verkleuren en de eerste toeristen al foto's maken van de oude huizen aan het water."
+const CHINESE_PARAGRAPH =
+  "这家咖啡馆的气氛非常温馨，让人感到放松和舒适。我们每个周末都会来这里喝咖啡，有时候一坐就是一个下午。店里的老板是一位很热情的老人，他总是记得每位常客喜欢喝什么，还会和大家聊聊最近发生的新鲜事。窗外是一条安静的小街，春天的时候两旁开满了樱花，秋天则铺满了金黄的落叶。很多附近的学生喜欢在这里看书写作业，因为这里不仅安静，而且咖啡的价格也很便宜。对我来说，这家小店已经不只是一个喝咖啡的地方，更像是城市里的第二个家。"
+// Long enough only to choose between two languages.
 const DUTCH_SENTENCE = "Ik fiets elke ochtend naar mijn werk in de stad."
 const ENGLISH_SENTENCE = "I cycle to work in the city every single morning."
-const CHINESE_PARAGRAPH =
-  "这家咖啡馆的气氛非常温馨，让人感到放松和舒适。我们每个周末都会来这里喝咖啡。"
+// English lines franc names Danish, Danish and Portuguese.
+const SHORT_ENGLISH_LINES = [
+  ["notes", "Release notes for version 2.3.1 here"],
+  ["learning", "Machine learning model architecture"],
+  ["newsletter", "Subscribe to our weekly newsletter"],
+] as const
 
 beforeEach(() => {
   detectLanguageWithSourceMock.mockReset()
@@ -61,20 +71,22 @@ describe("canWriteText", () => {
 })
 
 describe("detectBasicLanguage", () => {
-  it("detects nothing under 30 characters", () => {
-    expect("Collection".length).toBeLessThan(READ_ALOUD_DETECTION_MIN_LENGTH)
+  it("names no language for text under 200 characters", () => {
+    expect(READ_ALOUD_DETECTION_MIN_LENGTH).toBe(200)
     // franc alone answers French for this word (#4426).
     expect(detectBasicLanguage("Collection")).toBeNull()
+    for (const [, line] of SHORT_ENGLISH_LINES) expect(detectBasicLanguage(line)).toBeNull()
+    expect(detectBasicLanguage(DUTCH_SENTENCE)).toBeNull()
     expect(detectBasicLanguage(ENGLISH_PARAGRAPH)).toBe("en")
   })
 
-  it("chooses among the given languages, keeping their own tags", () => {
-    const portuguese = "Eu vou de bicicleta para o trabalho todas as manhãs."
+  it("chooses among the given languages from 30 characters, keeping their own tags", () => {
     // franc's best guess is Galician; between the card's two it is Portuguese.
-    expect(detectBasicLanguage(portuguese)).not.toBe("pt-PT")
+    const portuguese = "Eu vou de bicicleta para o trabalho todas as manhãs."
     expect(detectBasicLanguage(portuguese, ["pt-PT", "en"])).toBe("pt-PT")
     expect(detectBasicLanguage(DUTCH_SENTENCE, ["nl", "en"])).toBe("nl")
     expect(detectBasicLanguage(ENGLISH_SENTENCE, ["nl", "en"])).toBe("en")
+    expect(detectBasicLanguage("Ik fiets naar mijn werk.", ["nl", "en"])).toBeNull()
   })
 })
 
@@ -85,8 +97,15 @@ describe("getContextLanguage", () => {
     ).toBe("en")
   })
 
-  it("falls back to the page's language when the paragraph is too short to tell", () => {
+  it("takes the page's language for a paragraph too short to name its own", () => {
     expect(getContextLanguage("gezellig", { paragraph: "gezellig", pageLanguage: "nl" })).toBe("nl")
+    // A heading or list item on an English page, not franc's guess at it.
+    for (const [word, line] of SHORT_ENGLISH_LINES) {
+      expect(getContextLanguage(word, { paragraph: line, pageLanguage: "en" })).toBe("en")
+    }
+    expect(getContextLanguage("fiets", { paragraph: DUTCH_SENTENCE, pageLanguage: "en" })).toBe(
+      "en",
+    )
   })
 
   it("skips a language whose script cannot write the text", () => {
@@ -137,13 +156,19 @@ describe("resolveReadAloudLanguage", () => {
     ).resolves.toEqual({ language: null, source: "fallback" })
   })
 
-  it("detects text from 30 characters with basic detection", async () => {
+  it("detects text from 200 characters with basic detection", async () => {
+    await expect(
+      resolveReadAloudLanguage(DUTCH_PARAGRAPH, {
+        origin: { pageLanguage: "zh-Hans" },
+        enableLLM: false,
+      }),
+    ).resolves.toEqual({ language: "nl", source: "detected" })
     await expect(
       resolveReadAloudLanguage(DUTCH_SENTENCE, {
         origin: { pageLanguage: "zh-Hans" },
         enableLLM: false,
       }),
-    ).resolves.toEqual({ language: "nl", source: "detected" })
+    ).resolves.toEqual({ language: null, source: "fallback" })
   })
 
   it("asks the LLM only once context found nothing, at any length", async () => {
@@ -159,11 +184,11 @@ describe("resolveReadAloudLanguage", () => {
     })
   })
 
-  it("keeps the 30-character floor when the LLM fails and basic detection answers", async () => {
-    detectLanguageWithSourceMock.mockResolvedValue({ code: "fr", source: "franc" })
+  it("keeps basic detection's floor when the LLM fails and franc answers", async () => {
+    detectLanguageWithSourceMock.mockResolvedValue({ code: "nl", source: "franc" })
 
     await expect(
-      resolveReadAloudLanguage("Collection", { origin: {}, enableLLM: true }),
+      resolveReadAloudLanguage(DUTCH_SENTENCE, { origin: {}, enableLLM: true }),
     ).resolves.toEqual({ language: null, source: "fallback" })
   })
 })
@@ -236,10 +261,11 @@ describe("resolveCardTextLanguage", () => {
       expect(resolveCardTextLanguage("update", "update", fallback, "es")).toBe(fallback)
       expect(resolveCardTextLanguage(ENGLISH_SENTENCE, "update", fallback, "es")).toBe(fallback)
       expect(resolveCardTextLanguage("温馨舒适", "温馨", fallback, "zh-Hans")).toBe(fallback)
-      expect(resolveCardTextLanguage(DUTCH_SENTENCE, "fiets", fallback, "nl")).toEqual({
+      expect(resolveCardTextLanguage(DUTCH_PARAGRAPH, "fiets", fallback, "nl")).toEqual({
         language: "nl",
         source: "detected",
       })
+      expect(resolveCardTextLanguage(DUTCH_SENTENCE, "fiets", fallback, "nl")).toBe(fallback)
       expect(resolveCardTextLanguage(CHINESE_PARAGRAPH, "温馨", fallback, "zh-Hant")).toEqual({
         language: "zh-Hant",
         source: "detected",

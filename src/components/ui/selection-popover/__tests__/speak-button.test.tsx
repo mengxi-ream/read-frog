@@ -34,7 +34,7 @@ const SOURCE: ReadAloudSource = {
   text: "gezellig",
   origin: {
     paragraph:
-      "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word: gezellig.",
+      "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades. That word is gezellig.",
   },
 }
 

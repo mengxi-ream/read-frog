@@ -103,7 +103,7 @@ async function lastReadLanguage() {
 }
 
 const ENGLISH_PARAGRAPH =
-  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word: gezellig."
+  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades. That word is gezellig."
 
 // Presses Alt+Shift+R on the page and returns the event: claimed when speak ran.
 function pressSpeakKey() {

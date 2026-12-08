@@ -2,8 +2,9 @@ import type { ReadAloudSuggestionSources } from "../suggestions"
 import { describe, expect, it } from "vitest"
 import { getReadAloudSuggestions, rankByFrequency } from "../suggestions"
 
+// Long enough for basic detection to name its language.
 const ENGLISH_PARAGRAPH =
-  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word."
+  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades, talking over a beer."
 
 function sources(overrides: Partial<ReadAloudSuggestionSources> = {}): ReadAloudSuggestionSources {
   return {
@@ -110,16 +111,12 @@ describe("getReadAloudSuggestions", () => {
     ).toEqual(["zh-Hans", "nl", "de"])
   })
 
-  it("adds the detector's other answers for text of 30 characters or more only", () => {
-    const dutch = "Het café is erg gezellig in de winter, vooral 's avonds."
+  it("adds the detector's other answers for text of 200 characters or more only", () => {
+    const dutch =
+      "Ik fiets elke ochtend naar mijn werk in de stad. Onderweg kom ik langs de grachten, waar de bomen in de herfst prachtig verkleuren en de eerste toeristen al foto's maken van de oude huizen aan het water."
     // Its likeliest is Dutch, then Afrikaans.
     expect(getReadAloudSuggestions(dutch, { auto: "nl", picked: null }, sources())).toContain("af")
-    expect(
-      getReadAloudSuggestions(
-        "gezellig",
-        { auto: null, picked: null },
-        sources({ targetLanguage: "zh-Hans" }),
-      ),
-    ).toEqual([])
+    const sentence = "Het café is erg gezellig in de winter, vooral 's avonds."
+    expect(getReadAloudSuggestions(sentence, { auto: "nl", picked: null }, sources())).toEqual([])
   })
 })

@@ -63,9 +63,9 @@ async function lastReadLanguage() {
 }
 
 const ENGLISH_PARAGRAPH =
-  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word: gezellig."
+  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades. That word is gezellig."
 const GERMAN_PARAGRAPH =
-  "Die braunen Cafés verdanken ihren Namen dem Tabakrauch vieler Jahrhunderte, der Wände und Decken dunkel gefärbt hat. Man findet sie bis heute gemütlich."
+  "Die braunen Cafés verdanken ihren Namen dem Tabakrauch vieler Jahrhunderte, der Wände und Decken dunkel gefärbt hat. Wer an einem kalten Abend hereinkommt, bleibt gern bei einem Glas Bier sitzen. Man findet sie bis heute gemütlich."
 
 describe("useContextMenuReadAloud", () => {
   beforeEach(() => {
