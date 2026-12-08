@@ -36,7 +36,7 @@ export type LibraryState =
   /** Signed out, or no book that has finished uploading. */
   | { kind: "empty" }
   | { kind: "book"; book: EbookListItem }
-  /** The list couldn't be loaded, so nothing is said about what is in it. */
+  /** The session or the list couldn't be loaded, so nothing is said about what is in it. */
   | { kind: "unavailable" }
 
 /**
@@ -55,7 +55,11 @@ export function pickBookToContinue(items: readonly EbookListItem[]) {
 
 /** Scoped by user id like `useGiftStatus`, so another sign-in never sees this account's books. */
 function useLibraryState(): LibraryState {
-  const { data: session, isPending: isSessionPending } = authClient.useSession()
+  const {
+    data: session,
+    isPending: isSessionPending,
+    error: sessionError,
+  } = authClient.useSession()
   const userId = session?.user?.id
   const input = {}
   const query = useQuery(
@@ -70,7 +74,11 @@ function useLibraryState(): LibraryState {
   )
 
   if (isSessionPending) return { kind: "loading" }
-  if (userId === undefined) return { kind: "empty" }
+  if (userId === undefined) {
+    // better-auth leaves the session null when its request fails, as when signed out; only a 401
+    // means signed out.
+    return sessionError && sessionError.status !== 401 ? { kind: "unavailable" } : { kind: "empty" }
+  }
   if (query.data !== undefined) {
     const book = pickBookToContinue(query.data.items)
     return book === undefined ? { kind: "empty" } : { kind: "book", book }

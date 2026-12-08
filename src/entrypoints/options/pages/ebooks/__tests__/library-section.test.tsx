@@ -14,9 +14,10 @@ vi.mock("@/utils/i18n", () => ({
 }))
 
 const session = vi.hoisted(() => ({
-  value: { data: null, isPending: false } as {
+  value: { data: null, isPending: false, error: null } as {
     data: { user: { id: string } } | null
     isPending: boolean
+    error: { status: number } | null
   },
 }))
 
@@ -68,11 +69,11 @@ function renderSection() {
 }
 
 function signIn() {
-  session.value = { data: { user: { id: "user-1" } }, isPending: false }
+  session.value = { data: { user: { id: "user-1" } }, isPending: false, error: null }
 }
 
 beforeEach(() => {
-  session.value = { data: null, isPending: false }
+  session.value = { data: null, isPending: false, error: null }
   listEbooks.mockReset()
 })
 
@@ -84,6 +85,22 @@ describe("the Ebooks page's library", () => {
     expect(
       screen.getByRole("link", { name: "options.ebooks.library.empty.action" }),
     ).toHaveAttribute("href", "https://www.readfrog.app/epub-reader")
+    expect(listEbooks).not.toHaveBeenCalled()
+  })
+
+  it("shows the empty library when the session request answers 401", async () => {
+    session.value = { data: null, isPending: false, error: { status: 401 } }
+    renderSection()
+
+    expect(await screen.findByText("options.ebooks.library.empty.title")).toBeInTheDocument()
+  })
+
+  it("says nothing about the library when the session can't be loaded", async () => {
+    session.value = { data: null, isPending: false, error: { status: 500 } }
+    renderSection()
+
+    expect(await screen.findByRole("link", { name: "options.ebooks.library.open" })).toBeVisible()
+    expect(screen.queryByText("options.ebooks.library.empty.title")).not.toBeInTheDocument()
     expect(listEbooks).not.toHaveBeenCalled()
   })
 
