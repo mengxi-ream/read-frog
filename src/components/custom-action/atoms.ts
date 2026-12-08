@@ -1,5 +1,6 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
 import type { SurfaceByFeature } from "@/types/analytics"
+import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { atom } from "jotai"
 
 export interface CustomActionRequest {
@@ -15,6 +16,8 @@ export interface CustomActionRequest {
    * read when the card opens. Null when the note gets no origin.
    */
   noteOrigin: NoteOriginInput | null
+  /** The selection the card's speakers read in the language of. */
+  readAloud: ReadAloudSource
   sessionKey: number
   rerunNonce: number
 }

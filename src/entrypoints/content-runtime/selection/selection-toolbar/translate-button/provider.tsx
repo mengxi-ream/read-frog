@@ -20,6 +20,7 @@ import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
+import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import {
@@ -51,6 +52,8 @@ import { shadowWrapper } from "../../main"
 import { notifySelectionLookup } from "../../selection-lookups"
 import { normalizeSelectedText } from "../../utils"
 import {
+  findRecordedSelection,
+  getSelectionReadAloudSource,
   isSelectionToolbarOpenAtom,
   noteSuggestionProviderAtom,
   selectionSessionAtom,
@@ -126,6 +129,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     | typeof ANALYTICS_SURFACE.SHORTCUT
   >(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
   const [activeSession, setActiveSession] = useState<SelectionSession | null>(null)
+  const [readAloudSource, setReadAloudSource] = useState(() => getSelectionReadAloudSource(null))
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
   const noteSuggestionProvider = useAtomValue(noteSuggestionProviderAtom)
@@ -201,6 +205,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
   const resetPopoverSession = useCallback((options?: { clearAnchor?: boolean }) => {
     setActiveSession(null)
+    setReadAloudSource(getSelectionReadAloudSource(null))
     if (options?.clearAnchor) {
       setAnchor(null)
     }
@@ -238,6 +243,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
     const session = pendingRequest?.session ?? selectionSession
     setActiveSession(session)
+    // A shortcut reports the selection anew. While it is the toolbar's, it is
+    // read aloud as that one, in the language picked for it, as the speak key
+    // reads it.
+    setReadAloudSource(
+      getSelectionReadAloudSource(
+        (session && findRecordedSelection(selectionSession, session.selectionSnapshot.text)) ??
+          session,
+      ),
+    )
     notifySelectionLookup(session)
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
@@ -603,13 +617,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           </SelectionPopover.Header>
 
           <SelectionPopover.Body key={`${popoverSessionKey}:${activeSession?.id ?? 0}`}>
-            <TranslationContent
-              selectionContent={selectionText}
-              translatedText={translatedText}
-              targetLanguage={translateRequest.language.targetCode}
-              isTranslating={isTranslating}
-              thinking={thinking}
-            />
+            <ReadAloudSourceContext value={readAloudSource}>
+              <TranslationContent
+                selectionContent={selectionText}
+                translatedText={translatedText}
+                targetLanguage={translateRequest.language.targetCode}
+                isTranslating={isTranslating}
+                thinking={thinking}
+              />
+            </ReadAloudSourceContext>
             {!isTranslating &&
               !!translatedText &&
               !error &&

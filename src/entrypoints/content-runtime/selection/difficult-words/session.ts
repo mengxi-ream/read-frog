@@ -172,6 +172,10 @@ function wordKey(lang: VocabLang, word: string) {
 // a page twice, nor does coming back to it in a single-page app.
 const spotCheckedPages = new Set<string>()
 
+// Counted apart from any one session too: a language picked on a card stays
+// picked for its read-aloud key, which a new session must not use again.
+let nextReadAloudKey = 0
+
 /**
  * What the page the reader is on is known by. Its address without the
  * fragment, which only says where on it they are. And, where the browser has
@@ -936,15 +940,22 @@ export class DifficultWordsSession {
     if (previous && previous.mark !== mark) this.record(previous.mark, "open")
 
     this.nextCardKey += 1
+    const paragraph = this.scanner.paragraphOf(mark)
     this.options.setRequest({
       actionId: action.id,
       selectionText: mark.word,
       cleanSelection: mark.word,
-      contextText: this.scanner.paragraphOf(mark),
+      contextText: paragraph,
       surface: ANALYTICS_SURFACE.DIFFICULT_WORDS,
       sessionKey: this.nextCardKey,
       rerunNonce: 0,
       noteOrigin: getPageNoteOrigin(),
+      readAloud: {
+        key: `difficult-word:${++nextReadAloudKey}`,
+        text: mark.word,
+        // The language the word was marked as a difficult word of.
+        origin: { language: mark.lang, paragraph },
+      },
     })
     const rect = lastLineRect(mark.range)
     this.setView({

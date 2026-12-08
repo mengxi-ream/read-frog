@@ -933,7 +933,7 @@ options:
             condition: Shows the content only when the field has a value.
             loop: Repeats for every field, in order. f.name, f.value and f.type are available.
             speak: Any element with data-speak reads the value aloud (or its own text if the value is empty) once the answer is done.
-            speakLang: data-speak-lang names the language to read in (a code such as es or en-US), so it gets that language's voice. Without it the language is detected, which often fails for a single word.
+            speakLang: data-speak-lang names the language to read in (a code such as es or en-US), so it gets that language's voice. Without it, text is read in the selected text's language. Text is read in your target language instead when only that language's script can write it, or when it has 30 or more characters (200 if the selected text's language isn't known) and is detected as that language.
             speakAutoplay: An element with data-speak-autoplay is read aloud on its own once the answer is done. Only the first such element plays.
             status: Styles by state. The host's data-status is streaming, done or error.
             filters: newline_to_br keeps line breaks (use it last); lines splits text into a list of lines.
@@ -2044,6 +2044,10 @@ annotation:
   failed: "Couldn't get the meaning"
   remove: "Remove annotation"
 speak:
+  readAloudIn: Read aloud in
+  auto: Auto
+  fallbackVoice: fallback voice
+  moreLanguages: More languages…
   languageDetectionFallback: Using local language detection
   languageDetectionSettingsHint: In Settings, choose an available LLM or switch to local detection.
   fetchingAudio: Generating audio...

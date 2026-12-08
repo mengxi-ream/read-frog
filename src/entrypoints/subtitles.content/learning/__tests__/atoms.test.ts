@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
-import { currentTimeMsAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
+import { currentTimeMsAtom, sourceLanguageAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
 import { lookUpAtom, subtitleTokensAtom, wordLookupAtom } from "../atoms"
 
 function showCue(text: string, translation?: string) {
@@ -16,6 +16,7 @@ describe("word lookup atoms", () => {
   afterEach(() => {
     subtitlesStore.set(lookUpAtom, null)
     subtitlesStore.set(sourceTrackAtom, [])
+    subtitlesStore.set(sourceLanguageAtom, null)
   })
 
   it("looks up a word with Dictionary, using the cue and its translation as context", () => {
@@ -31,6 +32,31 @@ describe("word lookup atoms", () => {
       contextText: "I'm running out of patience.\n\n我快没耐心了。",
       surface: "video_subtitles",
       rerunNonce: 0,
+    })
+  })
+
+  it("reads the word aloud in the track's language, with its cue around it", () => {
+    subtitlesStore.set(sourceLanguageAtom, "es")
+    showCue("No me queda paciencia.", "我没耐心了。")
+
+    subtitlesStore.set(lookUpAtom, indexOf("paciencia"))
+
+    expect(subtitlesStore.get(customActionRequestAtom)?.readAloud).toMatchObject({
+      text: "paciencia",
+      origin: { language: "es", paragraph: "No me queda paciencia.", pageLanguage: null },
+    })
+  })
+
+  it("never reads the word in the page's language, even when the track's is unknown", () => {
+    subtitlesStore.set(sourceLanguageAtom, null)
+    showCue("No me queda paciencia.", "我没耐心了。")
+
+    subtitlesStore.set(lookUpAtom, indexOf("paciencia"))
+
+    expect(subtitlesStore.get(customActionRequestAtom)?.readAloud?.origin).toEqual({
+      language: null,
+      paragraph: "No me queda paciencia.",
+      pageLanguage: null,
     })
   })
 

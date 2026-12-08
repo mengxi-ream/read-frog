@@ -15,7 +15,6 @@ const { ttsPlayMock } = vi.hoisted(() => ({
 }))
 
 vi.mock("@/hooks/use-text-to-speech", () => ({
-  selectTTSVoice: (_config: unknown, language: string) => `voice:${language}`,
   useTextToSpeech: () => ({
     play: ttsPlayMock,
     stop: vi.fn<(...args: any[]) => any>(),
@@ -113,7 +112,7 @@ describe("selection action tooltips", () => {
   })
 
   it("renders the speak tooltip above selection popovers", async () => {
-    const { container } = renderWithProviders(<SpeakButton text="Speak text" />)
+    const { container } = renderWithProviders(<SpeakButton text="Speak text" language="en" />)
     const trigger = container.querySelector("[data-slot='tooltip-trigger']")
 
     expect(trigger).toBeTruthy()
@@ -152,25 +151,17 @@ describe("selection action tooltips", () => {
     expect(positioner).toHaveClass("z-50")
   })
 
-  it("speaks with the voice for the text's language when the caller knows it", () => {
-    const { container, unmount } = renderWithProviders(
-      <SpeakButton text="Bom dia" language="pt-PT" />,
-    )
+  it("reads in the text's language when the caller knows it", () => {
+    const { container } = renderWithProviders(<SpeakButton text="Bom dia" language="pt-PT" />)
     fireEvent.click(container.querySelector("[data-slot='tooltip-trigger']")!)
 
     expect(ttsPlayMock).toHaveBeenLastCalledWith("Bom dia", DEFAULT_CONFIG.tts, {
-      forcedVoice: "voice:pt-PT",
+      language: { language: "pt-PT", source: "context" },
     })
-
-    unmount()
-    const unknown = renderWithProviders(<SpeakButton text="Bom dia" />)
-    fireEvent.click(unknown.container.querySelector("[data-slot='tooltip-trigger']")!)
-
-    expect(ttsPlayMock).toHaveBeenLastCalledWith("Bom dia", DEFAULT_CONFIG.tts, undefined)
   })
 
   it("keeps the speak tooltip open after click", async () => {
-    const { container } = renderWithProviders(<SpeakButton text="Speak text" />)
+    const { container } = renderWithProviders(<SpeakButton text="Speak text" language="en" />)
     const trigger = container.querySelector("[data-slot='tooltip-trigger']")
 
     expect(trigger).toBeTruthy()
@@ -238,7 +229,7 @@ describe("selection action tooltips", () => {
   })
 
   it("closes the speak tooltip after hover leave", async () => {
-    const { container } = renderWithProviders(<SpeakButton text="Speak text" />)
+    const { container } = renderWithProviders(<SpeakButton text="Speak text" language="en" />)
     const trigger = container.querySelector("[data-slot='tooltip-trigger']")
 
     expect(trigger).toBeTruthy()

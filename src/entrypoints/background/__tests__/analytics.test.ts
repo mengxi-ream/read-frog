@@ -251,6 +251,32 @@ describe("background analytics", () => {
     })
   })
 
+  it("keeps the language a reading was in and how it was chosen, and drops values it doesn't know", async () => {
+    storageGetItemMock
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce("install-123")
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce("install-123")
+
+    await createAnalytics().captureFeatureUsedEventInBackground({
+      ...TTS_EVENT,
+      language_source: "picked",
+      speech_language: "nl",
+    })
+    expect(posthogCaptureMock).toHaveBeenLastCalledWith("feature_used", {
+      ...TTS_EVENT,
+      language_source: "picked",
+      speech_language: "nl",
+    })
+
+    await createAnalytics().captureFeatureUsedEventInBackground({
+      ...TTS_EVENT,
+      language_source: "guessed",
+      speech_language: "klingon",
+    } as unknown as FeatureUsedEventProperties)
+    expect(posthogCaptureMock).toHaveBeenLastCalledWith("feature_used", TTS_EVENT)
+  })
+
   it("adds the sender tab's hostname and the char count to text feature events", async () => {
     storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
 

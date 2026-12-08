@@ -24,6 +24,7 @@ import {
   BUILT_IN_AI_PROMPT_TRIGGERS,
   BUILT_IN_AI_PROMPT_VARIANTS,
   NOTE_SAVE_PATHS,
+  READ_ALOUD_LANGUAGE_SOURCES,
 } from "@/types/analytics"
 import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
@@ -608,6 +609,10 @@ function normalizeFeatureUsedEvent(
       ...siteProperties,
       feature: event.feature,
       surface: event.surface,
+      ...(isOneOf(READ_ALOUD_LANGUAGE_SOURCES, event.language_source)
+        ? { language_source: event.language_source }
+        : {}),
+      ...(isLanguageCode(event.speech_language) ? { speech_language: event.speech_language } : {}),
     }))
     .exhaustive(() => null)
 }

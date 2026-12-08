@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import type { SelectionSession } from "../atoms"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { readAloudPickAtom } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -15,7 +18,11 @@ const tts = vi.hoisted(() => ({
   instances: 0,
   isPlaying: true,
   play: vi.fn<
-    (text: string, ttsConfig: unknown, options?: { surface?: string }) => Promise<void> | void
+    (
+      text: string,
+      ttsConfig: unknown,
+      options?: { surface?: string; language?: SpeechLanguage },
+    ) => Promise<void> | void
   >(),
   stop: vi.fn<(instance: number) => void>(),
 }))
@@ -72,16 +79,31 @@ function renderSpeech(store = createStore()) {
   )
 }
 
-function selectText(store: ReturnType<typeof createStore>, text: string) {
+function selectText(
+  store: ReturnType<typeof createStore>,
+  text: string,
+  { id = 1, paragraph = text }: { id?: number; paragraph?: string } = {},
+) {
   const session: SelectionSession = {
-    id: 1,
+    id,
     createdAt: 0,
     selectionSnapshot: { text, ranges: [] },
-    contextSnapshot: { text, paragraphs: [] },
+    contextSnapshot: { text: paragraph, paragraphs: [] },
     noteOrigin: null,
   }
-  store.set(selectionSessionAtom, session)
+  act(() => {
+    store.set(selectionSessionAtom, session)
+  })
 }
+
+// The language the last reading was asked for.
+async function lastReadLanguage() {
+  const language = tts.play.mock.lastCall?.[2]?.language
+  return typeof language === "function" ? language() : language
+}
+
+const ENGLISH_PARAGRAPH =
+  "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word. It covers the warm light, the worn wooden tables and the regulars who have sat at the same bar for decades. That word is gezellig."
 
 // Presses Alt+Shift+R on the page and returns the event: claimed when speak ran.
 function pressSpeakKey() {
@@ -121,8 +143,20 @@ describe("SelectionSpeechProvider", () => {
 
     expect(tts.play).toHaveBeenCalledWith("Hello there", DEFAULT_CONFIG.tts, {
       surface: "shortcut",
+      language: expect.any(Function),
     })
     expect(event.defaultPrevented).toBe(true)
+  })
+
+  it("reads the selection from its key in the language of the paragraph around it", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    pressSpeakKey()
+
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "en", source: "context" })
   })
 
   it("reads a selection made with the keyboard, which the toolbar never recorded", () => {
@@ -141,7 +175,7 @@ describe("SelectionSpeechProvider", () => {
       expect(tts.play).toHaveBeenCalledWith(
         "Selected with Shift and the arrow keys",
         DEFAULT_CONFIG.tts,
-        { surface: "shortcut" },
+        { surface: "shortcut", language: expect.any(Function) },
       )
       expect(event.defaultPrevented).toBe(true)
     } finally {
@@ -212,5 +246,126 @@ describe("SelectionSpeechProvider", () => {
     } finally {
       process.off("unhandledRejection", onUnhandledRejection)
     }
+  })
+})
+
+describe("Read aloud in", () => {
+  afterEach(async () => {
+    await storage.removeItem("local:readAloudRecentPicks")
+  })
+
+  async function openMenu() {
+    fireEvent.click(screen.getByRole("button", { name: "speak.readAloudIn" }))
+    return screen.findByRole("dialog", { name: "speak.readAloudIn" })
+  }
+
+  it("offers Auto's language and the languages picked lately, and reads at once in the one picked", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    const auto = await screen.findByRole("button", { name: "English auto" })
+    expect(auto).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+
+    expect(tts.play).toHaveBeenCalledExactlyOnceWith("gezellig", DEFAULT_CONFIG.tts, {
+      language: { language: "nl", source: "picked" },
+    })
+    expect(store.get(readAloudPickAtom)).toEqual({ key: "selection:1", language: "nl" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    // The speaker and the "more" menu's row read in the pick from now on,
+    // until the next selection.
+    const [speaker] = screen.getAllByRole("button", { name: "action.speak" })
+    fireEvent.click(speaker!)
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "nl", source: "picked" })
+    fireEvent.click(screen.getByTestId("menu-row"))
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "nl", source: "picked" })
+
+    selectText(store, "gezellig", { id: 2, paragraph: ENGLISH_PARAGRAPH })
+    fireEvent.click(screen.getByTestId("menu-row"))
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "en", source: "context" })
+  })
+
+  it("finds every other language under More languages, and remembers the pick", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    const search = await screen.findByPlaceholderText("translationHub.searchLanguages")
+    fireEvent.change(search, { target: { value: "German" } })
+    const german = await screen.findByRole("option", { name: /^German/ })
+    fireEvent.pointerDown(german)
+    fireEvent.click(german)
+
+    expect(tts.play).toHaveBeenCalledExactlyOnceWith("gezellig", DEFAULT_CONFIG.tts, {
+      language: { language: "de", source: "picked" },
+    })
+    await waitFor(async () => {
+      expect(await storage.getItem("local:readAloudRecentPicks")).toEqual(["de", "nl"])
+    })
+  })
+
+  it("reads from its key in the language picked, while the page still has the selection", async () => {
+    tts.isPlaying = false
+    const word = document.createElement("p")
+    word.textContent = "gezellig"
+    document.body.appendChild(word)
+    const store = createStore()
+    // An id no session read from the page gets in this file.
+    selectText(store, "gezellig", { id: 1000, paragraph: ENGLISH_PARAGRAPH })
+    store.set(readAloudPickAtom, { key: "selection:1000", language: "nl" })
+    renderSpeech(store)
+    const range = document.createRange()
+    range.selectNodeContents(word)
+    window.getSelection()!.addRange(range)
+
+    try {
+      pressSpeakKey()
+      await expect(lastReadLanguage()).resolves.toEqual({ language: "nl", source: "picked" })
+    } finally {
+      window.getSelection()!.removeAllRanges()
+      word.remove()
+    }
+  })
+
+  it("leaves focus and the page's selection alone wherever the menu is pressed", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const menu = await openMenu()
+    for (const part of [
+      within(menu).getByText("speak.readAloudIn"),
+      within(menu).getByRole("separator"),
+      await within(menu).findByRole("button", { name: "Dutch" }),
+      menu,
+    ]) {
+      // False: the press's default was prevented.
+      expect(fireEvent.mouseDown(part)).toBe(false)
+    }
+  })
+
+  it("goes back to Auto from the menu", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    store.set(readAloudPickAtom, { key: "selection:1", language: "nl" })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "English auto" }))
+
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "en", source: "context" })
+    expect(store.get(readAloudPickAtom)).toBeNull()
   })
 })

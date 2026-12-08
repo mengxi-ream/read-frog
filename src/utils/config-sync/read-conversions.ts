@@ -40,13 +40,25 @@ export interface ConvertedRecord {
 }
 
 /**
- * Empty: the sync format starts here, so nothing is written in an older way
- * yet. A conversion added here stays for good, however old its migration: a
+ * A conversion added here stays for good, however old its migration: a
  * value written the old way stays in the cloud until someone changes that
  * field or the record goes up whole, which may be never, and every device
- * that reads it needs the conversion.
+ * that reads it needs the conversion. Like a migration, each one names its
+ * values itself, so a later change of a default cannot change what it reads.
  */
-export const READ_CONVERSIONS: readonly ReadConversion[] = []
+export const READ_CONVERSIONS: readonly ReadConversion[] = [
+  // v144-to-v145: a fallback voice on an English-only old default.
+  {
+    kind: "setting",
+    field: "value",
+    releasedAt: Date.parse("2026-12-08T00:00:00.000Z"),
+    convert: (value, record) =>
+      record.id === "tts.defaultVoice" &&
+      (value === "en-US-GuyNeural" || value === "en-US-DavisNeural")
+        ? "en-US-AndrewMultilingualNeural"
+        : value,
+  },
+]
 
 interface ConvertibleRecord extends ConvertedRecord {
   kind: string

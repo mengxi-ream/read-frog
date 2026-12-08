@@ -933,7 +933,7 @@ options:
             condition: 僅當欄位有值時顯示其中的內容。
             loop: 依序對每個欄位重複一次，可使用 f.name、f.value 和 f.type。
             speak: 帶有 data-speak 的任何元素會在回答完成後朗讀該值（值為空時朗讀元素本身的文字）。
-            speakLang: data-speak-lang 指定朗讀語言（如 es、en-US），會用該語言的聲音朗讀；未指定時自動辨識語言，單一詞語常常辨識不準。
+            speakLang: data-speak-lang 指定朗讀語言（如 es、en-US），會用該語言的聲音朗讀；未指定時，依所選文字的語言朗讀。只有目標語言的文字系統能寫出的文字，或 30 個字元以上（所選文字的語言未知時為 200 個）且偵測為目標語言的文字，依目標語言朗讀。
             speakAutoplay: 帶有 data-speak-autoplay 的元素會在回答完成後自動朗讀，只有第一個這樣的元素會播放。
             status: 依狀態設定樣式，宿主的 data-status 為 streaming、done 或 error。
             filters: newline_to_br 保留換行（需放在最後）；lines 將文字拆成逐行的清單。
@@ -1907,6 +1907,10 @@ annotation:
   failed: "無法取得釋義"
   remove: "移除標註"
 speak:
+  readAloudIn: 朗讀語言
+  auto: 自動
+  fallbackVoice: 備用語音
+  moreLanguages: 更多語言…
   languageDetectionFallback: 已改用本機語言偵測
   languageDetectionSettingsHint: 可在設定中更換可用的大型語言模型，或選擇本機偵測。
   fetchingAudio: 正在取得音訊…

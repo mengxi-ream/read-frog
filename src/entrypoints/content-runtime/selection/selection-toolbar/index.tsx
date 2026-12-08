@@ -650,7 +650,7 @@ export function SelectionToolbar() {
 
       preserveSelectionStateRef.current = false
       setSelectionState({
-        selection: { text: detail.text, ranges: [], anchor: detail.anchor },
+        selection: { text: detail.text, ranges: [], anchor: detail.anchor, fromOtherFrame: true },
         context: {
           text: paragraphs.join("\n\n"),
           paragraphs,

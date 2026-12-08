@@ -1,9 +1,12 @@
-import type { LanguageTag } from "@read-frog/definitions"
 import type { ContentScriptContext } from "#imports"
 import type { Config } from "@/types/config/config"
 import { storage } from "#imports"
 import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import {
+  getDetectedPageLanguage,
+  setDetectedPageLanguage,
+} from "@/utils/content/detected-page-language"
 import { detectPageLanguageLightweight } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
@@ -36,7 +39,6 @@ export async function bootstrapHostContent(
 
   const preloadConfig =
     initialConfig?.pageTranslation.page.preload ?? DEFAULT_CONFIG.pageTranslation.page.preload
-  let detectedPageLanguage: { url: string; code: LanguageTag | "und" } | undefined
   let detectionGeneration = 0
   const manager = new PageTranslationManager(
     {
@@ -44,7 +46,7 @@ export async function bootstrapHostContent(
       rootMargin: `${preloadConfig.margin}px`,
       threshold: preloadConfig.threshold,
     },
-    (url) => (detectedPageLanguage?.url === url ? detectedPageLanguage.code : undefined),
+    getDetectedPageLanguage,
   )
 
   const cleanupPageTranslationTriggers = manager.registerPageTranslationTriggers()
@@ -78,10 +80,10 @@ export async function bootstrapHostContent(
 
   const detectAndReportPageLanguage = async (url: string) => {
     const generation = ++detectionGeneration
-    detectedPageLanguage = undefined
+    setDetectedPageLanguage(undefined)
     const { detectedCodeOrUnd } = await detectPageLanguageLightweight()
     if (generation === detectionGeneration && url === window.location.href) {
-      detectedPageLanguage = { url, code: detectedCodeOrUnd }
+      setDetectedPageLanguage({ url, code: detectedCodeOrUnd })
     }
     void sendMessage("reportDetectedPageLanguage", { url, detectedCodeOrUnd })
   }
@@ -101,7 +103,7 @@ export async function bootstrapHostContent(
   const handleUrlChange = async (from: string, to: string) => {
     if (from !== to) {
       detectionGeneration += 1
-      detectedPageLanguage = undefined
+      setDetectedPageLanguage(undefined)
       log.debug("URL changed", { from, to })
       if (manager.isActive) {
         if (areSamePageTranslationOrigin(from, to)) {

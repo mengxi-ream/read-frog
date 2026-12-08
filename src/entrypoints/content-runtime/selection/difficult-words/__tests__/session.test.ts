@@ -131,10 +131,10 @@ function selectionOf(element: Element, start: number, text: string): SelectionSe
 /** The target language in the settings, as `getConfig` reads it. */
 let targetCode: LanguageTag = "zh-Hans"
 
-function createSession() {
+function createSession(setRequest = vi.fn<(request: unknown) => void>()) {
   const session = new DifficultWordsSession({
     getConfig: () => ({ language: { targetCode } }) as Config,
-    setRequest: vi.fn<(request: unknown) => void>(),
+    setRequest,
     isAnnotationMode: () => false,
     annotate: () => false,
     onRestricted: vi.fn<() => void>(),
@@ -301,6 +301,37 @@ describe("DifficultWordsSession", () => {
     expect(mocks.scanner!.showLemma).toHaveBeenCalledWith("en", "ubiquitous", [undo])
     expect(recorded()).toEqual([known, undo])
     expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
+  })
+
+  it("reads the card's word aloud in the language it was marked in, with its paragraph around it", async () => {
+    const setRequest = vi.fn<(request: unknown) => void>()
+    session = createSession(setRequest)
+
+    await openCard(markIn(document.querySelector("#a")!))
+
+    expect(setRequest.mock.lastCall?.[0]).toMatchObject({
+      readAloud: {
+        text: "ubiquitous",
+        origin: { language: "en", paragraph: "The ubiquitous cat." },
+      },
+    })
+  })
+
+  it("gives a card in a new session a read-aloud key of its own, so no earlier pick applies to it", async () => {
+    const setRequest = vi.fn<(request: unknown) => void>()
+    session = createSession(setRequest)
+    await openCard(markIn(document.querySelector("#a")!))
+    // Marking switched off and on again.
+    session.dispose()
+    session = createSession(setRequest)
+    await openCard(markIn(document.querySelector("#a")!))
+
+    // A closed card's request is null.
+    const [first, second] = setRequest.mock.calls.flatMap(([request]) =>
+      request ? [(request as { readAloud: { key: string } }).readAloud.key] : [],
+    )
+    expect(second).toBeDefined()
+    expect(second).not.toBe(first)
   })
 
   it("records a card closed without I know it as opened, judging nothing again", async () => {
