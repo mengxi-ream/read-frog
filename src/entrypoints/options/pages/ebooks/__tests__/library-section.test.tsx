@@ -45,6 +45,7 @@ vi.mock("@/utils/orpc/client", () => ({
 function book(overrides: Partial<EbookListItem>): EbookListItem {
   return {
     id: "book",
+    catalogBookId: null,
     title: "Pride and Prejudice",
     author: "Jane Austen",
     language: "en",

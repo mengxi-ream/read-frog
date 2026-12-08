@@ -269,6 +269,7 @@ options:
         inputTranslation: Traducción de entrada
         languageDetection: Detección de idioma
         pdfTranslation: Traducción de PDF
+        chat: Chat
     sponsorCta: Obtén IA rápida y rentable
     sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash al 50 %"
     sponsorCtaIfapi: "+10 % de saldo con el código READFROG"

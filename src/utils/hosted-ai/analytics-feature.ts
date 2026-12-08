@@ -3,9 +3,9 @@ import type { AnalyticsFeature } from "@/types/analytics"
 
 /**
  * The analytics feature a Built-in AI feature is billed for, to name it in an upgrade
- * link. Language detection runs inside other features and PDF translation lives on the
- * website, so neither names one. A Record, so a feature the contract adds fails the build
- * here until it is mapped.
+ * link. Language detection runs inside other features, PDF translation lives on the
+ * website, and Chat has no analytics feature yet, so none of them names one. A Record, so
+ * a feature the contract adds fails the build here until it is mapped.
  */
 const ANALYTICS_FEATURE_BY_HOSTED_FEATURE: Record<HostedAiFeature, AnalyticsFeature | undefined> = {
   pageTranslation: "page_translation",
@@ -16,6 +16,7 @@ const ANALYTICS_FEATURE_BY_HOSTED_FEATURE: Record<HostedAiFeature, AnalyticsFeat
   noteSuggestion: "note_suggestion",
   languageDetection: undefined,
   pdfTranslation: undefined,
+  chat: undefined,
 }
 
 export function getAnalyticsFeatureForHostedFeature(
