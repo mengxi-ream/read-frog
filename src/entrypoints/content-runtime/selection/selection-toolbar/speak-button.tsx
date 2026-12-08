@@ -145,7 +145,11 @@ export function SpeakButton() {
   }, [handlePress, toggle])
 
   return (
-    <div className="flex h-7 items-center">
+    // The pair's padding is the wrapper's, so each half's hover background is
+    // as wide on both sides of its icon. It is less than the other buttons'
+    // padding, so the pair is not much longer than one of them, and the
+    // icons' own margins keep the chevron off the speaker.
+    <div className="flex h-7 items-center px-1.5">
       <SelectionToolbarTooltip
         content={<ShortcutTooltipLabel label={tooltipText} shortcut={getSpeakShortcut(speak)} />}
         open={tooltipOpen}
@@ -153,7 +157,7 @@ export function SpeakButton() {
         render={
           <button
             type="button"
-            className="flex h-7 cursor-pointer items-center justify-center pr-1 pl-2 hover:bg-muted"
+            className="flex h-7 cursor-pointer items-center justify-center hover:bg-muted"
             onClick={handleClick}
             aria-label={tooltipText}
           />
@@ -197,7 +201,7 @@ function ReadAloudLanguageButton() {
           render={
             <button
               type="button"
-              className="flex h-7 cursor-pointer items-center justify-center pr-1 text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
+              className="flex h-7 cursor-pointer items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
             />
           }
         >
