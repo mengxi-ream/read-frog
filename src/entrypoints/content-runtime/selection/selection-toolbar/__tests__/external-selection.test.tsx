@@ -137,6 +137,8 @@ describe("selectionToolbar - external selection source", () => {
     expect(session?.selectionSnapshot.ranges).toEqual([])
     // With no ranges to measure, a context-menu popover opens here.
     expect(session?.selectionSnapshot.anchor).toEqual(EXTERNAL_PAYLOAD.anchor)
+    // The book's text: reading it aloud leaves the reader page's language out.
+    expect(session?.selectionSnapshot.fromOtherFrame).toBe(true)
     expect(session?.contextSnapshot.paragraphs).toEqual(EXTERNAL_PAYLOAD.contextParagraphs)
     expect(session?.contextSnapshot.text).toBe(EXTERNAL_PAYLOAD.contextParagraphs.join("\n\n"))
   })

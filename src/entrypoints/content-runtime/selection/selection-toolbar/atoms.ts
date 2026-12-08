@@ -65,7 +65,10 @@ export function createSelectionSession(
 
 const NO_SELECTION_READ_ALOUD_SOURCE: ReadAloudSource = { key: "", text: "", origin: {} }
 
-/** What reading the selection aloud knows about it: its paragraph. */
+/**
+ * What reading the selection aloud knows about it: its paragraph, and this
+ * page unless the text is from another frame.
+ */
 export function getSelectionReadAloudSource(session: SelectionSession | null): ReadAloudSource {
   if (!session) return NO_SELECTION_READ_ALOUD_SOURCE
   return {
@@ -73,8 +76,7 @@ export function getSelectionReadAloudSource(session: SelectionSession | null): R
     text: session.selectionSnapshot.text,
     origin: {
       paragraph: session.contextSnapshot.text,
-      // Relayed from another frame (the ebook reader's book): not this page's text.
-      ...(session.selectionSnapshot.anchor && { pageLanguage: null }),
+      ...(session.selectionSnapshot.fromOtherFrame && { pageLanguage: null }),
     },
   }
 }

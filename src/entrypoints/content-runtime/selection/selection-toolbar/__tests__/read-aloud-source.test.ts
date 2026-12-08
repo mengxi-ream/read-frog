@@ -22,9 +22,9 @@ describe("getSelectionReadAloudSource", () => {
     })
   })
 
-  it("says a selection relayed from the ebook reader's book is not the page's text", () => {
+  it("says text from another frame, such as the ebook reader's book, is not the page's text", () => {
     const session = createSelectionSession(
-      { text: "Oui", ranges: [], anchor: { x: 10, y: 20 } },
+      { text: "Oui", ranges: [], anchor: { x: 10, y: 20 }, fromOtherFrame: true },
       { text: "— Oui, monsieur.", paragraphs: ["— Oui, monsieur."] },
       null,
     )!

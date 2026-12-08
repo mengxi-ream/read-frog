@@ -101,7 +101,7 @@ function resolveEbookSectionOpenRequest(
       ? { kind: "ebook" as const, ebookId: relayed.noteOrigin.ebookId }
       : null
   const menuSession = createSelectionSession(
-    { text, ranges: [] },
+    { text, ranges: [], fromOtherFrame: true },
     { text, paragraphs: [text] },
     bookOrigin,
   )
