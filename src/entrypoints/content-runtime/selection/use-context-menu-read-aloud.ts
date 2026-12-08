@@ -1,3 +1,4 @@
+import type { SelectionSnapshot } from "./utils"
 import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { useAtomValue } from "jotai"
 import { useEffect, useEffectEvent } from "react"
@@ -10,11 +11,12 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { onMessage } from "@/utils/message"
 import {
+  createSelectionSession,
   findRecordedSelection,
   getSelectionReadAloudSource,
   selectionSessionAtom,
 } from "./selection-toolbar/atoms"
-import { readSelectionSnapshot, toComparableSelectionText } from "./utils"
+import { buildContextSnapshot, readSelectionSnapshot, toComparableSelectionText } from "./utils"
 
 // Firefox gives a menu only the first 16,384 characters of the browser's text
 // for its selection.
@@ -31,19 +33,20 @@ function isMenuSelection(selection: Selection, menuText: string) {
 }
 
 /**
- * The menu's text is the selection it was opened on. This frame's selection is
- * read the way the toolbar reads it, since the menu's text keeps furigana next
- * to its base text and can be cut short, but only while it is still that
- * selection: the browser's text for it must be the menu's. A selection made or
- * changed since the menu opened is another one.
+ * The selection the menu was opened on, read the way the toolbar reads it,
+ * since the menu's text keeps furigana next to its base text and can be cut
+ * short. Only while it is still that selection: the browser's text for it must
+ * be the menu's. A selection made or changed since the menu opened is another
+ * one, and null.
  */
-function readMenuSelectionText(menuText: string) {
+function readMenuSelection(menuText: string): SelectionSnapshot | null {
   const selection = window.getSelection()
   if (!selection || !isMenuSelection(selection, menuText)) {
-    return menuText
+    return null
   }
 
-  return readSelectionSnapshot(selection)?.text || menuText
+  const snapshot = readSelectionSnapshot(selection)
+  return snapshot?.text ? snapshot : null
 }
 
 let nextMenuReadKey = 0
@@ -58,18 +61,23 @@ export function useContextMenuReadAloud() {
   // A menu opened in a book section of the ebook reader was opened on that
   // frame's selection: whatever is selected in this frame is something else.
   const handleReadAloud = useEffectEvent((selectionText: string, fromEbookSection?: boolean) => {
-    const text = fromEbookSection ? selectionText : readMenuSelectionText(selectionText)
+    const menuSelection = fromEbookSection ? null : readMenuSelection(selectionText)
+    const text = menuSelection?.text ?? selectionText
     // The menu's text is the toolbar's selection when they read the same: it
     // then reads in that selection's language, picked or found from its
-    // paragraph. Otherwise only the page is known, and a book section's text
-    // is not the reader page's.
-    const recorded = findRecordedSelection(selectionSession, text)
-    const source: ReadAloudSource = recorded
-      ? getSelectionReadAloudSource(recorded)
+    // paragraph. A selection the toolbar never recorded (one made with the
+    // keyboard, say) is read from its own paragraph, as the speak key reads
+    // it. With no selection left, the text is its own paragraph, and a book
+    // section's text is not the reader page's.
+    const session =
+      findRecordedSelection(selectionSession, text) ??
+      (menuSelection && createSelectionSession(menuSelection, buildContextSnapshot(menuSelection)))
+    const source: ReadAloudSource = session
+      ? getSelectionReadAloudSource(session)
       : {
           key: `context-menu:${++nextMenuReadKey}`,
           text,
-          origin: fromEbookSection ? { pageLanguage: null } : {},
+          origin: fromEbookSection ? { pageLanguage: null } : { paragraph: text },
         }
     const picked = pick?.key === source.key ? pick.language : null
     void play(text, ttsConfig, {

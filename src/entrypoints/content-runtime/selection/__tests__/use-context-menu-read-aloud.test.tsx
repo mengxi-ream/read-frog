@@ -64,6 +64,8 @@ async function lastReadLanguage() {
 
 const ENGLISH_PARAGRAPH =
   "Ask anyone in Amsterdam what makes a brown café special and you will hear the same word: gezellig."
+const GERMAN_PARAGRAPH =
+  "Die braunen Cafés verdanken ihren Namen dem Tabakrauch vieler Jahrhunderte, der Wände und Decken dunkel gefärbt hat. Man findet sie bis heute gemütlich."
 
 describe("useContextMenuReadAloud", () => {
   beforeEach(() => {
@@ -175,6 +177,35 @@ describe("useContextMenuReadAloud", () => {
     readAloudFromContextMenu({ selectionText: "Earlier selection" })
 
     await expect(lastReadLanguage()).resolves.toEqual({ language: "fr", source: "context" })
+  })
+
+  it("reads a selection the toolbar never recorded in its paragraph's language, as the speak key does", async () => {
+    setDetectedPageLanguage({ url: window.location.href, code: "en" })
+    const paragraph = document.createElement("p")
+    paragraph.textContent = GERMAN_PARAGRAPH
+    document.body.replaceChildren(paragraph)
+    // Made with the keyboard, say: the toolbar records a selection on mouseup.
+    const start = GERMAN_PARAGRAPH.indexOf("gemütlich")
+    const range = document.createRange()
+    range.setStart(paragraph.firstChild!, start)
+    range.setEnd(paragraph.firstChild!, start + "gemütlich".length)
+    window.getSelection()?.removeAllRanges()
+    window.getSelection()?.addRange(range)
+    renderHarness()
+
+    readAloudFromContextMenu({ selectionText: "gemütlich" })
+
+    expect(playMock).toHaveBeenCalledWith("gemütlich", TTS_CONFIG, IN_ITS_LANGUAGE)
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "de", source: "context" })
+  })
+
+  it("reads long text whose selection is gone in the language of its own words", async () => {
+    setDetectedPageLanguage({ url: window.location.href, code: "en" })
+    renderHarness()
+
+    readAloudFromContextMenu({ selectionText: GERMAN_PARAGRAPH })
+
+    await expect(lastReadLanguage()).resolves.toEqual({ language: "de", source: "context" })
   })
 
   it("reads a book section's text without the reader page's language", async () => {
