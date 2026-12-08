@@ -31,7 +31,6 @@ export function ActionShortcuts() {
     <ConfigSection
       id="selection-action-shortcuts"
       title={i18n.t("options.shortcuts.actions.title")}
-      className="mt-4"
     >
       <p className="-mt-2 text-[13px] leading-[18px] text-pretty text-muted-foreground">
         {i18n.t("options.shortcuts.actions.description")}

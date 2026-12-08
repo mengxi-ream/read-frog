@@ -128,9 +128,9 @@ options:
     open: Tìm kiếm cài đặt
   sidebar:
     toggle: Bật/tắt thanh bên
+    readAndTranslate: "Đọc và dịch"
+    tools: "Công cụ"
     settings: Cài đặt
-    features: Tính năng
-    translation: Dịch
     product: Sản phẩm
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: 'Hiện nút "Mở trong Read Frog" trong trình xem PDF của trình duyệt'
         description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
+  ebooks:
+    title: "Sách điện tử"
+    pageDescription: "Đọc sách EPUB trong trình đọc của Read Frog trên trang web, mỗi đoạn kèm bản dịch bên dưới."
+    demoImageAlt: "Một cuốn sách điện tử mở trong trình đọc của Read Frog, mỗi đoạn có bản dịch bên dưới"
+    library:
+      title: "Thư viện của bạn"
+      progress: "Đã đọc $1%"
+      continue: "Đọc tiếp"
+      start: "Bắt đầu đọc"
+      open: "Mở thư viện"
+      openDescription: "Đọc cuốn khác, hoặc tải lên một cuốn mới."
+      empty:
+        title: "Chưa có sách nào"
+        description: "Tải lên một tệp EPUB và đọc với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
+        action: "Tải sách lên"
+    translation:
+      title: "Dịch trong sách"
+      description: "Dịch đoạn văn và dịch văn bản được chọn trong trình đọc dùng cùng cài đặt như trang web."
   tools:
     translationHub: Trung tâm Dịch thuật
   helpAndCommunity:
@@ -458,6 +476,8 @@ options:
       patterns:
         enterUrlPattern: "Nhập mẫu URL (ví dụ: example.com)"
         urlPattern: Mẫu URL
+    shortcuts:
+      manage: "Quản lý phím tắt"
     config:
       title: Cấu hình
       cloudSync:
@@ -684,7 +704,7 @@ options:
   overlayTools:
     title: Công cụ nổi
   inputTranslation:
-    title: Dịch đầu vào
+    title: "Văn bản bạn nhập"
     pageDescription: Dịch nội dung bạn gõ trong ô nhập trước khi gửi đi.
     trigger:
       title: Kích hoạt
@@ -1326,7 +1346,7 @@ options:
     pageDescription: Kiểm soát các mục Read Frog trong menu chuột phải của trình duyệt.
     demoImageAlt: Demo menu ngữ cảnh
   translation:
-    title: Dịch trang
+    title: "Trang web"
     pageDescription: Kiểm soát cách dịch trang — chế độ, phạm vi, prompt và giới hạn yêu cầu.
     preference:
       title: Cơ bản
@@ -1566,7 +1586,7 @@ options:
         description: Giọng đọc to hay nhỏ hơn mức vốn có của nó bao nhiêu, từ -100 đến 100 phần trăm.
       error: Hãy nhập một số nguyên từ $1 đến $2
   videoSubtitles:
-    title: Phụ đề video
+    title: "Video"
     pageDescription: Dịch phụ đề khi đang xem, với nhà cung cấp, kiểu hiển thị và thiết lập yêu cầu riêng.
     preference:
       title: Cơ bản
@@ -2107,6 +2127,29 @@ hostedAi:
     useMachineTranslation: "Dùng dịch máy"
     switched: "$1 giờ dùng $2."
     switchFailed: "Không thể chuyển sang dịch máy. Vui lòng thử lại."
+    upgradeToPro: "Nâng cấp lên Pro"
+    sharedQuotaNote: "Mọi tính năng AI tích hợp dùng chung hạn mức này, đặt lại sau mỗi 7 ngày. Số liệu được ước tính khi chỉ dùng tính năng này."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Nâng cấp lên Pro để phụ đề này được AI dịch tiếp ngay."
+        benefit1: "Khoảng 200 giờ phụ đề video mỗi tháng, gói miễn phí khoảng 3 giờ"
+        benefit2: "300 phút phụ đề AI mỗi tháng, kể cả video không có phụ đề"
+        benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
+      pageTranslation:
+        description: "Nâng cấp lên Pro để trang này được AI dịch tiếp ngay."
+        benefit1: "Khoảng 3.000 trang web mỗi tháng, gói miễn phí khoảng 50 trang"
+        benefit2: "Khoảng 5.000 trang PDF mỗi tháng, công thức và bảng giữ nguyên vị trí"
+        benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
+      selectionTranslation:
+        description: "Nâng cấp lên Pro để tiếp tục dịch vùng chọn bằng AI ngay."
+        benefit1: "Khoảng 60.000 lượt dịch vùng chọn mỗi tháng, gói miễn phí khoảng 1.000 lượt"
+        benefit2: "Lưu mọi từ bạn tra và ôn tập không giới hạn"
+        benefit3: "Khoảng 13.000 lượt hành động AI tùy chỉnh mỗi tháng"
+      inputTranslation:
+        description: "Nâng cấp lên Pro để tiếp tục dịch ô nhập liệu bằng AI ngay."
+        benefit1: "Khoảng 40.000 lượt dịch ô nhập liệu mỗi tháng, gói miễn phí khoảng 700 lượt"
+        benefit2: "Khoảng 13.000 lượt hành động AI tùy chỉnh mỗi tháng để viết lại và trau chuốt"
+        benefit3: "Ghi chú và ôn tập thẻ ghi nhớ không giới hạn"
 hotkey:
   control: Ctrl
   alt: Option

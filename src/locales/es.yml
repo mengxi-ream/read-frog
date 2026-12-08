@@ -128,9 +128,9 @@ options:
     open: Buscar configuración
   sidebar:
     toggle: Alternar barra lateral
+    readAndTranslate: "Leer y traducir"
+    tools: "Herramientas"
     settings: Configuración
-    features: Funciones
-    translation: Traducción
     product: Producto
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
         description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
+  ebooks:
+    title: "Libros electrónicos"
+    pageDescription: "Lee libros EPUB en el lector de Read Frog en el sitio web, con cada párrafo junto a su traducción."
+    demoImageAlt: "Un libro electrónico abierto en el lector de Read Frog, con la traducción bajo cada párrafo"
+    library:
+      title: "Tu biblioteca"
+      progress: "$1 % leído"
+      continue: "Seguir leyendo"
+      start: "Empezar a leer"
+      open: "Abrir biblioteca"
+      openDescription: "Lee otro libro o sube uno nuevo."
+      empty:
+        title: "Aún no hay libros"
+        description: "Sube un EPUB y léelo con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
+        action: "Subir un libro"
+    translation:
+      title: "Traducción en el libro"
+      description: "La traducción de párrafos y de texto seleccionado en el lector usa la misma configuración que las páginas web."
   tools:
     translationHub: Centro de traducción
   helpAndCommunity:
@@ -459,6 +477,8 @@ options:
       patterns:
         enterUrlPattern: Introduce patrón de URL (p. ej., example.com)
         urlPattern: Patrón de URL
+    shortcuts:
+      manage: "Gestionar atajos"
     config:
       title: Configuración
       cloudSync:
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: Herramientas superpuestas
   inputTranslation:
-    title: Traducción de entrada
+    title: "Texto que escribes"
     pageDescription: Traduce lo que escribes en los campos de texto antes de enviarlo.
     trigger:
       title: Activación
@@ -1331,7 +1351,7 @@ options:
     pageDescription: Controla las opciones de Read Frog en el menú contextual del navegador.
     demoImageAlt: Demostración del menú contextual
   translation:
-    title: Traducción de páginas
+    title: "Páginas web"
     pageDescription: Controla cómo se traducen las páginas — modo, alcance, prompts y límites de solicitudes.
     preference:
       title: Aspectos básicos
@@ -1571,7 +1591,7 @@ options:
         description: Cuánto más fuerte o más suave lee la voz respecto a su propio nivel, de -100 a 100 por ciento.
       error: Introduce un número entero entre $1 y $2
   videoSubtitles:
-    title: Subtítulos de video
+    title: "Videos"
     pageDescription: Traduce los subtítulos mientras ves el video, con proveedor, estilo y ajustes propios.
     preference:
       title: Aspectos básicos
@@ -2112,6 +2132,29 @@ hostedAi:
     useMachineTranslation: "Usar traducción automática"
     switched: "$1 ahora usa $2."
     switchFailed: "No se pudo cambiar a la traducción automática. Inténtalo de nuevo."
+    upgradeToPro: "Pásate a Pro"
+    sharedQuotaNote: "Todas las funciones de IA integrada comparten esta cuota, que se restablece cada 7 días. Las cifras suponen que solo usas esta función."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pásate a Pro y estos subtítulos seguirán traduciéndose al instante."
+        benefit1: "Unas 200 horas de subtítulos de video al mes, unas 3 en el plan gratuito"
+        benefit2: "300 minutos de subtítulos con IA al mes, incluso para videos sin subtítulos"
+        benefit3: "Notas y repasos de flashcards ilimitados"
+      pageTranslation:
+        description: "Pásate a Pro y esta página seguirá traduciéndose al instante."
+        benefit1: "Unas 3000 páginas web al mes, unas 50 en el plan gratuito"
+        benefit2: "Unas 5000 páginas de PDF al mes, con fórmulas y tablas en su sitio"
+        benefit3: "Notas y repasos de flashcards ilimitados"
+      selectionTranslation:
+        description: "Pásate a Pro y la traducción de selección seguirá al instante."
+        benefit1: "Unas 60.000 traducciones de selección al mes, unas 1000 en el plan gratuito"
+        benefit2: "Guarda cada palabra que buscas y repasa sin límites"
+        benefit3: "Unas 13.000 acciones de IA personalizadas al mes"
+      inputTranslation:
+        description: "Pásate a Pro y la traducción de entrada seguirá al instante."
+        benefit1: "Unas 40.000 traducciones de entrada al mes, unas 700 en el plan gratuito"
+        benefit2: "Unas 13.000 acciones de IA personalizadas al mes para reescribir y pulir"
+        benefit3: "Notas y repasos de flashcards ilimitados"
 hotkey:
   control: Ctrl
   alt: Opción

@@ -1,34 +1,16 @@
 import { PDF_READER_PATH } from "@read-frog/definitions"
-import { IconExternalLink } from "@tabler/icons-react"
 import { useAtom } from "jotai"
-import { buttonVariants } from "@/components/ui/base-ui/button"
 import { Switch } from "@/components/ui/base-ui/switch"
-import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
-import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
+import { WebsiteLink } from "../../components/website-link"
 import { PdfPreview } from "./pdf-preview"
 
 const PDF_TRANSLATION_PATH = "/pdf-translation"
-
-/** A link to one of the website's PDF pages, in a new tab. */
-function WebsiteLink({ path }: { path: string }) {
-  return (
-    <a
-      href={new URL(path, env.WXT_WEBSITE_URL).href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-    >
-      <IconExternalLink />
-      {i18n.t("options.pdf.open")}
-    </a>
-  )
-}
 
 /**
  * PDFs are the website's: translating one, and reading one with the extension's tools, which
@@ -47,12 +29,12 @@ export function PdfPage() {
       {hasPdfViewerButton() && <PdfPreview />}
       <ConfigSection id="pdf-translate" title={i18n.t("options.pdf.translate.title")}>
         <ConfigItem description={i18n.t("options.pdf.translate.description")}>
-          <WebsiteLink path={PDF_TRANSLATION_PATH} />
+          <WebsiteLink path={PDF_TRANSLATION_PATH}>{i18n.t("options.pdf.open")}</WebsiteLink>
         </ConfigItem>
       </ConfigSection>
       <ConfigSection id="pdf-read" title={i18n.t("options.pdf.read.title")}>
         <ConfigItem description={i18n.t("options.pdf.read.description")}>
-          <WebsiteLink path={PDF_READER_PATH} />
+          <WebsiteLink path={PDF_READER_PATH}>{i18n.t("options.pdf.open")}</WebsiteLink>
         </ConfigItem>
         {hasPdfViewerButton() && (
           <ConfigItem

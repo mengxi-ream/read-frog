@@ -128,12 +128,12 @@ options:
     open: Parametrləri axtar
   sidebar:
     toggle: Yan paneli aç və ya bağla
+    readAndTranslate: "Oxu və tərcümə"
+    tools: "Alətlər"
     settings: Parametrlər
-    features: Funksiyalar
-    translation: Tərcümə
     product: Məhsul
   pdf:
-    title: "PDF"
+    title: "PDF-lər"
     pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
     demoImageAlt: 'Brauzerin öz PDF baxıcısı, sağ yuxarıda "Read Frog-da aç" düyməsi ilə'
     open: "Aç"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
         description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
+  ebooks:
+    title: "Elektron kitablar"
+    pageDescription: "EPUB kitablarını saytdakı Read Frog oxuyucusunda, hər abzasın altında tərcüməsi ilə oxuyun."
+    demoImageAlt: "Read Frog oxuyucusunda açılmış elektron kitab, hər abzasın altında tərcüməsi var"
+    library:
+      title: "Kitabxananız"
+      progress: "$1% oxunub"
+      continue: "Oxumağa davam et"
+      start: "Oxumağa başla"
+      open: "Kitabxananı aç"
+      openDescription: "Başqa kitab oxuyun və ya yenisini yükləyin."
+      empty:
+        title: "Hələ kitab yoxdur"
+        description: "EPUB yükləyin və hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
+        action: "Kitab yüklə"
+    translation:
+      title: "Kitabdakı tərcümə"
+      description: "Oxuyucudakı abzas tərcüməsi və seçilmiş mətnin tərcüməsi veb səhifələrlə eyni ayarlardan istifadə edir."
   tools:
     translationHub: Tərcümə mərkəzi
   helpAndCommunity:
@@ -459,6 +477,8 @@ options:
       patterns:
         enterUrlPattern: URL şablonu daxil edin (məsələn, example.com)
         urlPattern: URL şablonu
+    shortcuts:
+      manage: "Qısayolları idarə et"
     config:
       title: Konfiqurasiya
       cloudSync:
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: Səhifəüstü alətlər
   inputTranslation:
-    title: Daxil edilən mətnin tərcüməsi
+    title: "Yazdığınız mətn"
     pageDescription: Mətn sahələrinə yazdıqlarınızı göndərməzdən əvvəl tərcümə edin.
     trigger:
       title: İşə salma
@@ -1331,7 +1351,7 @@ options:
     pageDescription: Brauzerin sağ klik menyusundakı Read Frog elementlərini idarə edin.
     demoImageAlt: Kontekst menyusu nümunəsi
   translation:
-    title: Səhifə tərcüməsi
+    title: "Veb səhifələr"
     pageDescription: Səhifə tərcüməsinin rejimini, əhatəsini, təlimatlarını və sorğu hədlərini idarə edin.
     preference:
       title: Əsas parametrlər
@@ -1571,7 +1591,7 @@ options:
         description: Səsin normal səviyyədən nə qədər gur və ya zəif olacağını -100 ilə 100 faiz arasında təyin edin.
       error: $1 ilə $2 arasında tam ədəd daxil edin
   videoSubtitles:
-    title: Video subtitrləri
+    title: "Videolar"
     pageDescription: İzləyərkən subtitrləri ayrıca provayder, üslub və sorğu parametrləri ilə tərcümə edin.
     preference:
       title: Əsas parametrlər
@@ -2105,6 +2125,29 @@ hostedAi:
     useMachineTranslation: "Maşın tərcüməsindən istifadə et"
     switched: "$1 indi $2 istifadə edir."
     switchFailed: "Maşın tərcüməsinə keçmək alınmadı. Yenidən cəhd edin."
+    upgradeToPro: "Pro-ya keç"
+    sharedQuotaNote: "Bütün daxili süni intellekt funksiyaları bu kvotanı paylaşır, kvota hər 7 gündən bir yenilənir. Rəqəmlər yalnız bu funksiyadan istifadə etdiyiniz hal üçün hesablanıb."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pro-ya keçin, bu subtitrlər dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 200 saat video subtitri, pulsuz planda təxminən 3 saat"
+        benefit2: "Ayda 300 dəqiqə süni intellekt subtitri, subtitri olmayan videolar üçün də"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      pageTranslation:
+        description: "Pro-ya keçin, bu səhifə dərhal süni intellektlə tərcümə olunmağa davam etsin."
+        benefit1: "Ayda təxminən 3 000 veb səhifə, pulsuz planda təxminən 50"
+        benefit2: "Ayda təxminən 5 000 PDF səhifəsi, düsturlar və cədvəllər yerində qalır"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
+      selectionTranslation:
+        description: "Pro-ya keçin, seçim tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 60 000 seçim tərcüməsi, pulsuz planda təxminən 1 000"
+        benefit2: "Axtardığınız hər sözü saxlayın və limitsiz təkrarlayın"
+        benefit3: "Ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+      inputTranslation:
+        description: "Pro-ya keçin, daxil edilən mətnin tərcüməsi dərhal davam etsin."
+        benefit1: "Ayda təxminən 40 000 daxiletmə tərcüməsi, pulsuz planda təxminən 700"
+        benefit2: "Yenidən yazmaq və cilalamaq üçün ayda təxminən 13 000 fərdi süni intellekt əməliyyatı"
+        benefit3: "Limitsiz qeydlər və kart təkrarı"
 hotkey:
   control: Ctrl düyməsi
   alt: Option düyməsi
