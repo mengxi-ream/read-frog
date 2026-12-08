@@ -31,7 +31,7 @@ import {
   IconPinnedFilled,
 } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
@@ -63,10 +63,10 @@ const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
 
 /**
- * The button above the frog that opens the Toolkit panel: every tool, run from
- * its row, with a pin that puts it above the frog or takes it off, a grip that
- * moves it up or down there. Below them, the lock by the frog, spelled out, and
- * what a click on the frog does.
+ * The button above the frog that opens the Toolkit panel: every tool but the one
+ * a click on the frog already does, run from its row, with a pin that puts it
+ * above the frog or takes it off, a grip that moves it up or down there. Below
+ * them, the lock by the frog, spelled out, and what a click on the frog does.
  */
 export function ToolkitButton({
   side,
@@ -99,8 +99,23 @@ export function ToolkitButton({
   const closeWithButton = useEffectEvent(() => onOpenChange(false))
   useEffect(() => () => closeWithButton(), [])
 
+  const isDraggingRowRef = useRef(false)
+
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen, details) => {
+        // A row being dragged keeps the panel open. dnd-kit's keyboard drag
+        // listens on the document and would outlive the panel, and Escape,
+        // which the panel would take and stop, is what cancels that drag.
+        if (!nextOpen && isDraggingRowRef.current) {
+          details.cancel()
+          if (details.reason === "escape-key") details.allowPropagation()
+          return
+        }
+        onOpenChange(nextOpen)
+      }}
+    >
       <FloatingButtonTooltip
         content={label}
         side={side}
@@ -145,6 +160,9 @@ export function ToolkitButton({
             onOpenChange(false)
             tool.run()
           }}
+          onDraggingChange={(dragging) => {
+            isDraggingRowRef.current = dragging
+          }}
         />
       </PopoverContent>
     </Popover>
@@ -154,9 +172,11 @@ export function ToolkitButton({
 function ToolkitPanel({
   tools,
   onRun,
+  onDraggingChange,
 }: {
   tools: FloatingButtonToolView[]
   onRun: (tool: FloatingButtonToolView) => void
+  onDraggingChange: (dragging: boolean) => void
 }) {
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
 
@@ -171,6 +191,7 @@ function ToolkitPanel({
           <ToolRows
             tools={tools}
             onRun={onRun}
+            onDraggingChange={onDraggingChange}
             onPinChange={(tool, pinned) => {
               void setFloatingButton(setFloatingButtonToolPinned(floatingButton, tool.id, pinned))
             }}
@@ -265,11 +286,13 @@ function PanelSeparator() {
 function ToolRows({
   tools,
   onRun,
+  onDraggingChange,
   onPinChange,
   onReorder,
 }: {
   tools: FloatingButtonToolView[]
   onRun: (tool: FloatingButtonToolView) => void
+  onDraggingChange: (dragging: boolean) => void
   onPinChange: (tool: FloatingButtonToolView, pinned: boolean) => void
   onReorder: (orderedIds: FloatingButtonToolId[]) => void
 }) {
@@ -280,6 +303,7 @@ function ToolRows({
   const ids = tools.map((tool) => tool.id)
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    onDraggingChange(false)
     if (!over || active.id === over.id) return
     const from = ids.indexOf(active.id as FloatingButtonToolId)
     const to = ids.indexOf(over.id as FloatingButtonToolId)
@@ -294,7 +318,9 @@ function ToolRows({
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
       // Its screen reader text stays in the extension's shadow root, off the page.
       accessibility={{ container: shadowWrapper ?? undefined }}
+      onDragStart={() => onDraggingChange(true)}
       onDragEnd={handleDragEnd}
+      onDragCancel={() => onDraggingChange(false)}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="min-h-0 overflow-y-auto select-none">

@@ -915,6 +915,16 @@ describe("floatingButton controls", () => {
 })
 
 describe("locked floating button", () => {
+  it("moves the column up until its bottom is on screen", () => {
+    renderFloatingButton({ position: 0.66 })
+
+    // jsdom writes the calc() out as a sum.
+    const { transform } = screen.getByTestId("floating-button-container").style
+    expect(transform).toMatch(/^translateY\(min\(0px, /)
+    expect(transform).toContain("34vh")
+    expect(transform).toContain("100%")
+  })
+
   it("keeps the tools out with the frog, dimmed until the pointer comes over them", () => {
     renderFloatingButton({ locked: true })
 
@@ -1129,6 +1139,42 @@ describe("toolkit", () => {
 
     expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
     expect(screen.getByTestId("floating-button-container")).toHaveClass("pointer-events-none")
+  })
+
+  it("cancels a keyboard reorder on Escape and keeps the panel open", async () => {
+    difficultWordsAccessMock.data = "allowed"
+    const { store } = renderFloatingButton(
+      { clickAction: "translate" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+    const panel = openToolkit()
+    const grip = within(
+      rowOf(panel, "options.floatingButton.toolkit.tools.difficultWords"),
+    ).getByRole("button", { name: "action.dragToReorder" })
+
+    grip.focus()
+    fireEvent.keyDown(grip, { code: "Space", key: " " })
+    // dnd-kit starts listening on the document a tick after the drag starts.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })
+
+    expect(screen.getByRole("dialog", { name: TOOLKIT })).toBeInTheDocument()
+    const arrow = new KeyboardEvent("keydown", {
+      code: "ArrowDown",
+      key: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    })
+    document.body.dispatchEvent(arrow)
+    expect(arrow.defaultPrevented).toBe(false)
+    expect(getFloatingButtonConfig(store).order).toEqual([
+      "sidePanel",
+      "difficultWords",
+      "translate",
+    ])
+
+    fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
   })
 
   it("spells out the lock and switches it", () => {

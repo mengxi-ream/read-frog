@@ -415,6 +415,10 @@ export default function FloatingButton() {
           right:
             floatingButtonSide === "right" ? "var(--removed-body-scroll-bar-size, 0px)" : undefined,
           top: `${floatingButton.position * 100}vh`,
+          // Taller than the room below its top (a short window, or tools added
+          // since it was put there), the column moves up until its bottom is on
+          // screen. A percentage in translateY is of the column's own height.
+          transform: `translateY(min(0px, calc(${100 - floatingButton.position * 100}vh - 100%)))`,
         }
 
   // Locked, the tools stay out with the frog. The gear still waits for the
