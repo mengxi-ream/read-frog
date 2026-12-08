@@ -128,9 +128,9 @@ options:
     open: Поиск настроек
   sidebar:
     toggle: Переключить боковую панель
+    readAndTranslate: "Чтение и перевод"
+    tools: "Инструменты"
     settings: Настройки
-    features: Функции
-    translation: Перевод
     product: Продукт
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "Показывать «Открыть в Read Frog» во встроенном PDF-просмотрщике браузера"
         description: "Расширение не работает во встроенном PDF-просмотрщике браузера. Эта кнопка открывает тот же PDF в PDF-читалке Read Frog."
+  ebooks:
+    title: "Электронные книги"
+    pageDescription: "Читайте книги EPUB в читалке Read Frog на сайте — под каждым абзацем его перевод."
+    demoImageAlt: "Электронная книга, открытая в читалке Read Frog, с переводом под каждым абзацем"
+    library:
+      title: "Ваша библиотека"
+      progress: "Прочитано $1%"
+      continue: "Продолжить чтение"
+      start: "Начать чтение"
+      open: "Открыть библиотеку"
+      openDescription: "Читайте другую книгу или загрузите новую."
+      empty:
+        title: "Книг пока нет"
+        description: "Загрузите EPUB и читайте его с переводом под каждым абзацем. Место, где вы остановились, сохраняется."
+        action: "Загрузить книгу"
+    translation:
+      title: "Перевод в книге"
+      description: "Перевод абзацев и выделенного текста в читалке использует те же настройки, что и для веб-страниц."
   tools:
     translationHub: Центр переводов
   helpAndCommunity:
@@ -458,6 +476,8 @@ options:
       patterns:
         enterUrlPattern: Введите шаблон URL (например, example.com)
         urlPattern: Шаблон URL
+    shortcuts:
+      manage: "Управление горячими клавишами"
     config:
       title: Конфигурация
       cloudSync:
@@ -684,7 +704,7 @@ options:
   overlayTools:
     title: Инструменты наложения
   inputTranslation:
-    title: Перевод ввода
+    title: "Вводимый текст"
     pageDescription: Переводите текст в полях ввода до того, как отправить его.
     trigger:
       title: Срабатывание
@@ -1326,7 +1346,7 @@ options:
     pageDescription: Управляйте пунктами Read Frog в контекстном меню браузера.
     demoImageAlt: Демо контекстного меню
   translation:
-    title: Перевод страниц
+    title: "Веб-страницы"
     pageDescription: Настройте перевод страниц — режим, охват, промпты и лимиты запросов.
     preference:
       title: Основное
@@ -1566,7 +1586,7 @@ options:
         description: Насколько громче или тише собственного уровня читает голос, от -100 до 100 процентов.
       error: Введите целое число от $1 до $2
   videoSubtitles:
-    title: Видео субтитры
+    title: "Видео"
     pageDescription: Переводите субтитры во время просмотра — с отдельным провайдером, стилем и настройками запросов.
     preference:
       title: Основное

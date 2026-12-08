@@ -128,9 +128,9 @@ options:
     open: 搜索设置
   sidebar:
     toggle: 切换侧边栏
+    readAndTranslate: "阅读与翻译"
+    tools: "工具"
     settings: 设置
-    features: 功能
-    translation: 翻译
     product: 产品
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "在浏览器自带的 PDF 阅读器里显示「在陪读蛙打开」按钮"
         description: "扩展无法在浏览器自带的 PDF 阅读器里工作。点这个按钮，会在陪读蛙 PDF 阅读器里打开同一份 PDF。"
+  ebooks:
+    title: "电子书"
+    pageDescription: "在 Read Frog 网站的阅读器里读 EPUB 电子书，每段下面都有译文。"
+    demoImageAlt: "一本电子书在 Read Frog 阅读器里打开，每段下面都有译文"
+    library:
+      title: "我的书库"
+      progress: "已读 $1%"
+      continue: "继续阅读"
+      start: "开始阅读"
+      open: "打开书库"
+      openDescription: "读另一本书，或上传一本新书。"
+      empty:
+        title: "还没有书"
+        description: "上传一本 EPUB，读的时候每段下面都有译文。读到哪里会自动保存。"
+        action: "上传一本书"
+    translation:
+      title: "书里的翻译"
+      description: "阅读器里的段落翻译和划词翻译，用的是和网页相同的设置。"
   tools:
     translationHub: 翻译中心
   helpAndCommunity:
@@ -459,6 +477,8 @@ options:
       patterns:
         enterUrlPattern: 输入 URL 模式（例如 example.com）
         urlPattern: URL 模式
+    shortcuts:
+      manage: "管理快捷键"
     config:
       title: 配置
       cloudSync:
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: 悬浮工具
   inputTranslation:
-    title: 输入翻译
+    title: "输入框"
     pageDescription: 在发送之前，把你在输入框里写的内容翻译好。
     trigger:
       title: 触发方式
@@ -1336,7 +1356,7 @@ options:
     pageDescription: 控制浏览器右键菜单里的 Read Frog 选项。
     demoImageAlt: 右键菜单演示
   translation:
-    title: 网页翻译
+    title: "网页"
     pageDescription: 控制页面翻译的方式：模式、范围、提示词和请求限制。
     preference:
       title: 基础设置
@@ -1576,7 +1596,7 @@ options:
         description: 相对语音本身的音量大多少或小多少，取值 -100 到 100 个百分点。
       error: 请输入 $1 到 $2 之间的整数
   videoSubtitles:
-    title: 视频字幕
+    title: "视频"
     pageDescription: 边看边译视频字幕，并单独设置提供商、样式和请求参数。
     preference:
       title: 基础设置

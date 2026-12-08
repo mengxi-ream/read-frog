@@ -128,12 +128,12 @@ options:
     open: Ayarları ara
   sidebar:
     toggle: Kenar çubuğunu aç/kapat
+    readAndTranslate: "Okuma ve Çeviri"
+    tools: "Araçlar"
     settings: Ayarlar
-    features: Özellikler
-    translation: Çeviri
     product: Ürün
   pdf:
-    title: "PDF"
+    title: "PDF'ler"
     pageDescription: "PDF'leri Read Frog web sitesinde çevirin ya da Read Frog araçlarıyla okuyun."
     demoImageAlt: 'Tarayıcının kendi PDF görüntüleyicisi, sağ üstte "Read Frog''da aç" düğmesiyle'
     open: "Aç"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: 'Tarayıcının PDF görüntüleyicisinde "Read Frog''da aç" düğmesini göster'
         description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
+  ebooks:
+    title: "E-kitaplar"
+    pageDescription: "EPUB kitapları web sitesindeki Read Frog okuyucusunda, her paragrafın altında çevirisiyle okuyun."
+    demoImageAlt: "Read Frog okuyucusunda açılmış bir e-kitap, her paragrafın altında çevirisi var"
+    library:
+      title: "Kitaplığınız"
+      progress: "%$1 okundu"
+      continue: "Okumaya devam et"
+      start: "Okumaya başla"
+      open: "Kitaplığı aç"
+      openDescription: "Başka bir kitap okuyun ya da yeni bir kitap yükleyin."
+      empty:
+        title: "Henüz kitap yok"
+        description: "Bir EPUB yükleyin ve her paragrafın altında çevirisiyle okuyun. Kaldığınız yer okurken kaydedilir."
+        action: "Kitap yükle"
+    translation:
+      title: "Kitaptaki çeviri"
+      description: "Okuyucudaki paragraf çevirisi ve seçili metin çevirisi, web sayfalarıyla aynı ayarları kullanır."
   tools:
     translationHub: Çeviri Merkezi
   helpAndCommunity:
@@ -458,6 +476,8 @@ options:
       patterns:
         enterUrlPattern: URL deseni girin (örn. example.com)
         urlPattern: URL Deseni
+    shortcuts:
+      manage: "Kısayolları yönet"
     config:
       title: Yapılandırma
       cloudSync:
@@ -684,7 +704,7 @@ options:
   overlayTools:
     title: Kaplama Araçları
   inputTranslation:
-    title: Giriş Çevirisi
+    title: "Yazdığınız Metin"
     pageDescription: Giriş kutularına yazdıklarınızı göndermeden önce çevirin.
     trigger:
       title: Tetikleme
@@ -1326,7 +1346,7 @@ options:
     pageDescription: Tarayıcının sağ tık menüsündeki Read Frog seçeneklerini yönetin.
     demoImageAlt: Bağlam menüsü demosu
   translation:
-    title: Sayfa Çevirisi
+    title: "Web Sayfaları"
     pageDescription: Sayfaların nasıl çevrileceğini belirleyin — mod, kapsam, istemler ve istek limitleri.
     preference:
       title: Temel ayarlar
@@ -1566,7 +1586,7 @@ options:
         description: Sesin kendi düzeyine göre ne kadar yüksek ya da alçak okuduğu, -100 ile 100 yüzde arasında.
       error: $1 ile $2 arasında bir tam sayı girin
   videoSubtitles:
-    title: Video Altyazıları
+    title: "Videolar"
     pageDescription: İzlerken altyazıları çevirin; sağlayıcı, stil ve istek ayarları ayrı tutulur.
     preference:
       title: Temel ayarlar

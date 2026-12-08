@@ -128,9 +128,9 @@ options:
     open: 設定を検索
   sidebar:
     toggle: サイドバーを切り替え
+    readAndTranslate: "閲覧と翻訳"
+    tools: "ツール"
     settings: 設定
-    features: 機能
-    translation: 翻訳
     product: 製品
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "ブラウザ内蔵の PDF ビューアーに「Read Frog で開く」ボタンを表示"
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
+  ebooks:
+    title: "電子書籍"
+    pageDescription: "Read Frog のウェブサイトのリーダーで EPUB の本を読めます。どの段落にも訳文が付きます。"
+    demoImageAlt: "Read Frog のリーダーで開いた電子書籍。各段落の下に訳文がある"
+    library:
+      title: "ライブラリ"
+      progress: "$1% 読了"
+      continue: "続きを読む"
+      start: "読み始める"
+      open: "ライブラリを開く"
+      openDescription: "別の本を読むか、新しい本をアップロードします。"
+      empty:
+        title: "まだ本がありません"
+        description: "EPUB をアップロードすると、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
+        action: "本をアップロード"
+    translation:
+      title: "本の中の翻訳"
+      description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"
   tools:
     translationHub: 翻訳ハブ
   helpAndCommunity:
@@ -458,6 +476,8 @@ options:
       patterns:
         enterUrlPattern: URLパターンを入力（例：example.com）
         urlPattern: URLパターン
+    shortcuts:
+      manage: "ショートカットを管理"
     config:
       title: 設定
       cloudSync:
@@ -684,7 +704,7 @@ options:
   overlayTools:
     title: オーバーレイツール
   inputTranslation:
-    title: 入力翻訳
+    title: "入力欄"
     pageDescription: 入力欄に書いた内容を、送信する前に翻訳します。
     trigger:
       title: トリガー
@@ -1326,7 +1346,7 @@ options:
     pageDescription: ブラウザーの右クリックメニューに表示される Read Frog の項目を設定します。
     demoImageAlt: コンテキストメニューデモ
   translation:
-    title: ページ翻訳
+    title: "ウェブページ"
     pageDescription: ページ翻訳の方法を設定します。モード、範囲、プロンプト、リクエスト制限など。
     preference:
       title: 基本設定
@@ -1566,7 +1586,7 @@ options:
         description: ボイス本来の大きさからどれだけ大きく、または小さく読むか。-100 から 100 パーセント。
       error: $1 から $2 までの整数を入力してください
   videoSubtitles:
-    title: 動画字幕
+    title: "動画"
     pageDescription: 視聴しながら字幕を翻訳します。プロバイダー・スタイル・リクエスト設定は個別に指定できます。
     preference:
       title: 基本設定

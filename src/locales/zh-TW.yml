@@ -128,9 +128,9 @@ options:
     open: 搜尋設定
   sidebar:
     toggle: 切換側邊欄
+    readAndTranslate: "閱讀與翻譯"
+    tools: "工具"
     settings: 設定
-    features: 功能
-    translation: 翻譯
     product: 產品
   pdf:
     title: "PDF"
@@ -146,6 +146,24 @@ options:
       viewerButton:
         title: "在瀏覽器內建的 PDF 閱讀器裡顯示「在陪讀蛙開啟」按鈕"
         description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
+  ebooks:
+    title: "電子書"
+    pageDescription: "在 Read Frog 網站的閱讀器裡讀 EPUB 電子書，每段下面都有譯文。"
+    demoImageAlt: "一本電子書在 Read Frog 閱讀器裡開啟，每段下面都有譯文"
+    library:
+      title: "我的書庫"
+      progress: "已讀 $1%"
+      continue: "繼續閱讀"
+      start: "開始閱讀"
+      open: "開啟書庫"
+      openDescription: "讀另一本書，或上傳一本新書。"
+      empty:
+        title: "還沒有書"
+        description: "上傳一本 EPUB，讀的時候每段下面都有譯文。讀到哪裡會自動儲存。"
+        action: "上傳一本書"
+    translation:
+      title: "書裡的翻譯"
+      description: "閱讀器裡的段落翻譯和選取文字翻譯，用的是和網頁相同的設定。"
   tools:
     translationHub: 翻譯中心
   helpAndCommunity:
@@ -459,6 +477,8 @@ options:
       patterns:
         enterUrlPattern: 輸入 URL 模式（例如 example.com）
         urlPattern: URL 模式
+    shortcuts:
+      manage: "管理快速鍵"
     config:
       title: 設定
       cloudSync:
@@ -685,7 +705,7 @@ options:
   overlayTools:
     title: 懸浮工具
   inputTranslation:
-    title: 輸入翻譯
+    title: "輸入框"
     pageDescription: 在送出之前，把你在輸入框裡寫的內容翻譯好。
     trigger:
       title: 觸發方式
@@ -1336,7 +1356,7 @@ options:
     pageDescription: 控制瀏覽器右鍵選單裡的 Read Frog 選項。
     demoImageAlt: 右鍵選單示範
   translation:
-    title: 網頁翻譯
+    title: "網頁"
     pageDescription: 控制頁面翻譯的方式：模式、範圍、提示詞和請求限制。
     preference:
       title: 基礎設定
@@ -1576,7 +1596,7 @@ options:
         description: 相對語音本身的音量大多少或小多少，範圍 -100 到 100 個百分點。
       error: 請輸入 $1 到 $2 之間的整數
   videoSubtitles:
-    title: 影片字幕
+    title: "影片"
     pageDescription: 邊看邊譯影片字幕，並單獨設定提供者、樣式和請求參數。
     preference:
       title: 基礎設定
