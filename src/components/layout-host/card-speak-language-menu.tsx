@@ -76,7 +76,7 @@ interface CardSpeakLanguageMenuProps {
 
 // "Read aloud in" for the speakers of an AI action's card. The speakers are
 // the layout's, in its shadow root, so the menu opens from here when one is
-// hovered, at the speaker. A press still only reads.
+// hovered, at the speaker. A press still reads, or stops what plays.
 export function CardSpeakLanguageMenu({
   enabled,
   selection,

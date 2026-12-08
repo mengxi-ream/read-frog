@@ -112,7 +112,10 @@ export function canWriteText(language: LanguageTag, text: string): boolean {
   return getScriptLetters(text).every((char) => patterns.some((pattern) => pattern.test(char)))
 }
 
-/** Whether `text` has letters in one of `language`'s scripts that `other` has no letters in. */
+/**
+ * Whether `text` has letters in one of `language`'s scripts that `other` has
+ * none in, counting the letters getScriptLetters counts.
+ */
 function hasScriptNotIn(language: LanguageTag, text: string, other: string): boolean {
   const letters = getScriptLetters(text)
   const otherLetters = getScriptLetters(other)

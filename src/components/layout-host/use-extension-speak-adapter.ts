@@ -71,7 +71,8 @@ export interface ExtensionSpeak {
    * Reads `text` with the triggers' reader, which stops whatever a trigger
    * reads. The layout doesn't know of the run, so its trigger shows idle; a
    * press on a trigger with the same text stops it, and so does the layout
-   * going away.
+   * going away. While a run of another trigger hasn't ended yet, though, the
+   * layout stops that run first, and the press reads the text again.
    */
   read: (text: string, language: SpeechLanguage) => void
 }
