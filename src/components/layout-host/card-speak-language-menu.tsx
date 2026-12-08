@@ -131,7 +131,14 @@ export function CardSpeakLanguageMenu({
         element,
         text,
         lang,
-        resolveAuto: () => resolveTriggerLanguage(text, lang, selection.resolveAuto, targetCode),
+        resolveAuto: () =>
+          resolveTriggerLanguage(
+            text,
+            lang,
+            selection.source.text,
+            selection.resolveAuto,
+            targetCode,
+          ),
       })
     }, OPEN_DELAY_MS)
   }
@@ -139,7 +146,8 @@ export function CardSpeakLanguageMenu({
   // The pick is checked only where pressing the trigger reads it: not on text
   // in the answer's language, nor where the layout names a language.
   const pickedFor = ({ text, lang }: SpeakTrigger) =>
-    selection.picked && triggerReadsPick(text, lang, selection.picked, targetCode)
+    selection.picked &&
+    triggerReadsPick(text, lang, selection.source.text, selection.picked, targetCode)
       ? selection.picked
       : null
 
@@ -150,8 +158,8 @@ export function CardSpeakLanguageMenu({
 
   return (
     <>
+      {/* Not `contents`: a parent's `space-y-*` puts its gap on this element, which needs a box. */}
       <div
-        className="contents"
         onPointerMove={handlePointerMove}
         onPointerLeave={() => {
           overRef.current = null

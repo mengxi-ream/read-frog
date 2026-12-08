@@ -172,42 +172,53 @@ describe("resolveCardTextLanguage", () => {
   const dutch: ReadAloudLanguage = { language: "nl", source: "picked" }
 
   it("reads text only one of the card's languages can write in that language", () => {
-    expect(resolveCardTextLanguage("gezellig", english, "zh-Hans")).toBe(english)
-    expect(resolveCardTextLanguage("温馨舒适", english, "zh-Hans")).toEqual({
+    expect(resolveCardTextLanguage("gezellig", "gezellig", english, "zh-Hans")).toBe(english)
+    expect(resolveCardTextLanguage("温馨舒适", "gezellig", english, "zh-Hans")).toEqual({
       language: "zh-Hans",
       source: "context",
     })
   })
 
   it("reads short text both can write in the selection's language", () => {
-    expect(resolveCardTextLanguage("fiets", dutch, "en")).toBe(dutch)
-    expect(resolveCardTextLanguage("to cycle", dutch, "en")).toBe(dutch)
+    expect(resolveCardTextLanguage("fiets", "fiets", dutch, "en")).toBe(dutch)
+    expect(resolveCardTextLanguage("to cycle", "fiets", dutch, "en")).toBe(dutch)
   })
 
   it("detects between the two from 30 characters", () => {
-    expect(resolveCardTextLanguage(ENGLISH_SENTENCE, dutch, "en")).toEqual({
+    expect(resolveCardTextLanguage(ENGLISH_SENTENCE, "fiets", dutch, "en")).toEqual({
       language: "en",
       source: "detected",
     })
-    expect(resolveCardTextLanguage(DUTCH_SENTENCE, dutch, "en")).toEqual({
+    expect(resolveCardTextLanguage(DUTCH_SENTENCE, "fiets", dutch, "en")).toEqual({
       language: "nl",
       source: "detected",
     })
   })
 
-  it("gives the target only text detected as it when the selection's language is unknown", () => {
+  describe("when the selection's language is unknown", () => {
     const fallback: ReadAloudLanguage = { language: null, source: "fallback" }
-    // The selected word itself, on the card of a target that writes it too.
-    expect(resolveCardTextLanguage("update", fallback, "es")).toBe(fallback)
-    expect(resolveCardTextLanguage(ENGLISH_SENTENCE, fallback, "es")).toBe(fallback)
-    expect(resolveCardTextLanguage("温馨舒适", fallback, "zh-Hans")).toBe(fallback)
-    expect(resolveCardTextLanguage(DUTCH_SENTENCE, fallback, "nl")).toEqual({
-      language: "nl",
-      source: "detected",
+
+    it("reads text only the target's script can write, and the selected text's can't, in the target", () => {
+      // "bandwidth" selected in a Chinese paragraph, on a Chinese page.
+      expect(
+        resolveCardTextLanguage("带宽，指单位时间内的数据传输量", "bandwidth", fallback, "zh-Hans"),
+      ).toEqual({ language: "zh-Hans", source: "context" })
+      expect(resolveCardTextLanguage("bandwidth", "bandwidth", fallback, "zh-Hans")).toBe(fallback)
     })
-    expect(resolveCardTextLanguage(CHINESE_PARAGRAPH, fallback, "zh-Hant")).toEqual({
-      language: "zh-Hant",
-      source: "detected",
+
+    it("gives text in the selected text's script to the target only when it is detected the likeliest", () => {
+      // The selected word itself, on the card of a target that writes it too.
+      expect(resolveCardTextLanguage("update", "update", fallback, "es")).toBe(fallback)
+      expect(resolveCardTextLanguage(ENGLISH_SENTENCE, "update", fallback, "es")).toBe(fallback)
+      expect(resolveCardTextLanguage("温馨舒适", "温馨", fallback, "zh-Hans")).toBe(fallback)
+      expect(resolveCardTextLanguage(DUTCH_SENTENCE, "fiets", fallback, "nl")).toEqual({
+        language: "nl",
+        source: "detected",
+      })
+      expect(resolveCardTextLanguage(CHINESE_PARAGRAPH, "温馨", fallback, "zh-Hant")).toEqual({
+        language: "zh-Hant",
+        source: "detected",
+      })
     })
   })
 })

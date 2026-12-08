@@ -191,22 +191,26 @@ export async function resolveReadAloudLanguage(
 
 /**
  * The language of a text on an AI action's card that the layout names no
- * language for. A card holds two languages, the selection's (`selection`) and
- * the answer's (`target`): the one whose script can write the text reads it.
- * When both can, two-way detection decides from 30 characters, and shorter text
- * is the selection's. A selection whose language is unknown could be in any
- * language, so the target gets text only when it is the likeliest one detected.
+ * language for. A card holds two languages, the selection's (`selection`, the
+ * language of `selectionText`) and the answer's (`target`): the one whose
+ * script can write the text reads it. When both can, two-way detection decides
+ * from 30 characters, and shorter text is the selection's. A selection whose
+ * language is unknown is still in the script of its text. When the target's
+ * script can't write the selected text, text it can write is the answer's;
+ * when it can, the target gets text only as the likeliest language detected.
  * The card's texts are never detected joined: a Dutch term with an English
  * definition reads as Scots (`sco`).
  */
 export function resolveCardTextLanguage(
   text: string,
+  selectionText: string,
   selection: ReadAloudLanguage,
   target: LanguageTag,
 ): ReadAloudLanguage {
   if (!canWriteText(target, text)) return selection
   const selectionLanguage = selection.language
   if (selectionLanguage === null) {
+    if (!canWriteText(target, selectionText)) return { language: target, source: "context" }
     const likeliest = detectBasicLanguage(text)
     return likeliest && isSameLanguage(likeliest, target)
       ? { language: target, source: "detected" }

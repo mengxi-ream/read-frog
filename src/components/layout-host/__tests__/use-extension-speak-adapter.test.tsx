@@ -54,8 +54,14 @@ function renderSpeak({
   }).result.current
 }
 
-async function play(text: string, options: { lang?: string; autoplay?: boolean } = {}) {
-  const { options: speak } = renderSpeak()
+async function play(
+  text: string,
+  {
+    selection,
+    ...options
+  }: { lang?: string; autoplay?: boolean; selection?: ReadAloudSelection } = {},
+) {
+  const { options: speak } = renderSpeak({ selection })
   await speak.adapter.play(text, {
     ...options,
     signal: new AbortController().signal,
@@ -64,8 +70,8 @@ async function play(text: string, options: { lang?: string; autoplay?: boolean }
   return playMock.mock.calls.at(-1)?.[2]
 }
 
-async function playedLanguage(text: string, lang?: string) {
-  const language = (await play(text, { lang }))?.language
+async function playedLanguage(text: string, lang?: string, selection?: ReadAloudSelection) {
+  const language = (await play(text, { lang, selection }))?.language
   return typeof language === "function" ? language() : language
 }
 
@@ -92,6 +98,15 @@ describe("useExtensionSpeakAdapter", () => {
     await expect(playedLanguage("gezellig", "not a language")).resolves.toEqual(DUTCH_PICK)
     // Only the answer's language, Chinese, can write this.
     await expect(playedLanguage("温馨舒适")).resolves.toEqual({
+      language: "zh-Hans",
+      source: "context",
+    })
+  })
+
+  it("reads the answer's text in its language while the selection's is unknown, by the selected text's script", async () => {
+    // The selected text, "gezellig", is in a script Chinese doesn't write.
+    const unknown = selectionIn({ language: null, source: "fallback" })
+    await expect(playedLanguage("温馨舒适", undefined, unknown)).resolves.toEqual({
       language: "zh-Hans",
       source: "context",
     })
@@ -130,7 +145,7 @@ describe("resolveTriggerLanguage", () => {
     const selectionLanguage = vi.fn<() => Promise<ReadAloudLanguage>>(english)
 
     await expect(
-      resolveTriggerLanguage("bonjour", "fr", selectionLanguage, "zh-Hans"),
+      resolveTriggerLanguage("bonjour", "fr", "Collection", selectionLanguage, "zh-Hans"),
     ).resolves.toEqual({
       language: "fr",
       source: "context",
@@ -140,12 +155,14 @@ describe("resolveTriggerLanguage", () => {
 
   it("chooses between the selection's language and the answer's for other text", async () => {
     await expect(
-      resolveTriggerLanguage("Collection", undefined, english, "zh-Hans"),
+      resolveTriggerLanguage("Collection", undefined, "Collection", english, "zh-Hans"),
     ).resolves.toEqual({
       language: "en",
       source: "context",
     })
-    await expect(resolveTriggerLanguage("收藏", undefined, english, "zh-Hans")).resolves.toEqual({
+    await expect(
+      resolveTriggerLanguage("收藏", undefined, "Collection", english, "zh-Hans"),
+    ).resolves.toEqual({
       language: "zh-Hans",
       source: "context",
     })

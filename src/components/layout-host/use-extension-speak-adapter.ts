@@ -23,17 +23,19 @@ import { resolveCardTextLanguage } from "@/utils/read-aloud/language"
 
 /**
  * The language a trigger reads `text` in: the one its layout names (`lang`),
- * else the selection's language (`selectionLanguage`) or the answer's.
+ * else the language of the selection (`selectionText`, read in
+ * `selectionLanguage`) or the answer's.
  */
 export async function resolveTriggerLanguage(
   text: string,
   lang: string | undefined,
+  selectionText: string,
   selectionLanguage: () => Promise<ReadAloudLanguage>,
   targetCode: LanguageTag,
 ): Promise<ReadAloudLanguage> {
   const named = resolveLanguageForSpeech(lang)
   if (named) return { language: named, source: "context" }
-  return resolveCardTextLanguage(text, await selectionLanguage(), targetCode)
+  return resolveCardTextLanguage(text, selectionText, await selectionLanguage(), targetCode)
 }
 
 /**
@@ -44,12 +46,14 @@ export async function resolveTriggerLanguage(
 export function triggerReadsPick(
   text: string,
   lang: string | undefined,
+  selectionText: string,
   picked: LanguageTag,
   targetCode: LanguageTag,
 ): boolean {
+  const pick: ReadAloudLanguage = { language: picked, source: "picked" }
   const read =
     resolveLanguageForSpeech(lang) ??
-    resolveCardTextLanguage(text, { language: picked, source: "picked" }, targetCode).language
+    resolveCardTextLanguage(text, selectionText, pick, targetCode).language
   return read === picked
 }
 
@@ -86,10 +90,11 @@ export function useExtensionSpeakAdapter({
 }: ExtensionSpeakAdapterOptions): ExtensionSpeak {
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const { play, stop, isPlaying } = useTextToSpeech(surface)
+  const selectionText = selection.source.text
   const resolveLanguage = useCallback(
     (text: string, lang: string | undefined) =>
-      resolveTriggerLanguage(text, lang, selection.resolve, targetCode),
-    [selection.resolve, targetCode],
+      resolveTriggerLanguage(text, lang, selectionText, selection.resolve, targetCode),
+    [selectionText, selection.resolve, targetCode],
   )
   const latestRef = useRef<LatestTTS>({ play, stop, ttsConfig, resolveLanguage })
   // The run waiting for its audio to start: a trigger shows "loading" until
