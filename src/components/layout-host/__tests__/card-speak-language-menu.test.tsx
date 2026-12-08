@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { LanguageTag } from "@read-frog/definitions"
 import type { ReactNode } from "react"
 import type { ReadAloudSelection } from "@/components/read-aloud-language/use-read-aloud-selection"
 import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
@@ -30,7 +31,11 @@ const dutchPicked: ReadAloudSelection = {
 
 function renderCard(
   children: ReactNode,
-  { enabled = true, selection: readAloud = selection } = {},
+  {
+    enabled = true,
+    selection: readAloud = selection,
+    targetCode = "zh-Hans",
+  }: { enabled?: boolean; selection?: ReadAloudSelection; targetCode?: LanguageTag } = {},
 ) {
   const store = createStore()
   store.set(configAtom, DEFAULT_CONFIG)
@@ -39,7 +44,7 @@ function renderCard(
       <CardSpeakLanguageMenu
         enabled={enabled}
         selection={readAloud}
-        targetCode="zh-Hans"
+        targetCode={targetCode}
         read={read}
       >
         {children}
@@ -146,6 +151,30 @@ describe("CardSpeakLanguageMenu", () => {
       "true",
     )
     expect(screen.queryByRole("button", { name: "Dutch" })).toBeNull()
+  })
+
+  it("checks a language picked for the selection's script that is not its usual one", async () => {
+    // CLDR writes Serbian in Cyrillic only.
+    renderCard(
+      <button type="button" data-speak="hvala">
+        word
+      </button>,
+      {
+        selection: {
+          ...selection,
+          source: { key: "selection:1", text: "hvala", origin: {} },
+          picked: "sr",
+          resolve: async () => ({ language: "sr", source: "picked" }),
+        },
+        targetCode: "en",
+      },
+    )
+
+    rest(screen.getByRole("button", { name: "word" }))
+    expect(await screen.findByRole("button", { name: "Serbian" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
   })
 
   it("leaves focus where it is wherever its menu is pressed, so the popover stays open", async () => {

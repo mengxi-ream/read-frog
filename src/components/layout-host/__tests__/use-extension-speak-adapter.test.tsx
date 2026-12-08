@@ -225,4 +225,15 @@ describe("resolveTriggerLanguage", () => {
       source: "context",
     })
   })
+
+  it("reads the selected text in a language picked for a script that is not its usual one", async () => {
+    // CLDR writes Serbian in Cyrillic only.
+    const serbian = async (): Promise<ReadAloudLanguage> => ({ language: "sr", source: "picked" })
+    await expect(
+      resolveTriggerLanguage("hvala", undefined, "hvala", serbian, "en"),
+    ).resolves.toEqual({
+      language: "sr",
+      source: "picked",
+    })
+  })
 })

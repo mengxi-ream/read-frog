@@ -75,7 +75,12 @@ const LATIN_LETTER = /\p{scx=Latn}/u
 
 const scriptPatterns = new Map<LanguageTag, RegExp[] | null>()
 
-/** A pattern for each script `language` writes in; null when that isn't known. */
+/**
+ * A pattern for each script `language` writes in; null when that isn't known.
+ * Only the script CLDR finds likeliest: a tag holds no script (a page's
+ * `sr-Latn` is `sr`), and second scripts would have Uzbek and Azerbaijani
+ * pages claim Russian text, and Serbian ones English.
+ */
 function getScriptPatterns(language: LanguageTag): RegExp[] | null {
   let patterns = scriptPatterns.get(language)
   if (patterns === undefined) {
@@ -113,16 +118,24 @@ export function canWriteText(language: LanguageTag, text: string): boolean {
 }
 
 /**
- * Whether `text` has letters in one of `language`'s scripts that `other` has
- * none in, counting the letters getScriptLetters counts.
+ * Whether `text` has letters in one of `target`'s scripts that `sample` has
+ * none in and `language`, when known, doesn't write, counting the letters
+ * getScriptLetters counts.
  */
-function hasScriptNotIn(language: LanguageTag, text: string, other: string): boolean {
+function hasScriptNotIn(
+  target: LanguageTag,
+  text: string,
+  sample: string,
+  language: LanguageTag | null,
+): boolean {
+  const ownPatterns = language === null ? [] : getScriptPatterns(language)
+  if (!ownPatterns) return false
   const letters = getScriptLetters(text)
-  const otherLetters = getScriptLetters(other)
-  return (getScriptPatterns(language) ?? []).some(
+  const sampleLetters = getScriptLetters(sample)
+  return (getScriptPatterns(target) ?? []).some(
     (pattern) =>
-      letters.some((char) => pattern.test(char)) &&
-      !otherLetters.some((char) => pattern.test(char)),
+      !sampleLetters.some((char) => pattern.test(char)) &&
+      letters.some((char) => pattern.test(char) && !ownPatterns.some((own) => own.test(char))),
   )
 }
 
@@ -212,13 +225,15 @@ export async function resolveReadAloudLanguage(
  * The language of a text on an AI action's card that the layout names no
  * language for. A card holds two languages, the selection's (`selection`, the
  * language of `selectionText`) and the answer's (`target`): the one whose
- * script can write the text reads it. When both can, two-way detection decides
- * from 30 characters, and shorter text is the selection's. A selection whose
- * language is unknown is taken to write only the scripts of its text: text
- * with letters in one of the target's scripts that the selected text has none
- * in is the answer's, and other text goes to the target only as the likeliest
- * language detected. The card's texts are never detected joined: a Dutch term
- * with an English definition reads as Scots (`sco`).
+ * script can write the text reads it. The selection's language is taken to
+ * write the scripts of the selected text too, as one picked for its second
+ * script does (Serbian for "hvala"), and an unknown one only those: text with
+ * letters in one of the target's scripts that it doesn't write is the
+ * answer's. When both can write the text, two-way detection decides from 30
+ * characters, and shorter text is the selection's; with the selection's
+ * language unknown, the text goes to the target only as the likeliest language
+ * detected. The card's texts are never detected joined: a Dutch term with an
+ * English definition reads as Scots (`sco`).
  */
 export function resolveCardTextLanguage(
   text: string,
@@ -228,14 +243,15 @@ export function resolveCardTextLanguage(
 ): ReadAloudLanguage {
   if (!canWriteText(target, text)) return selection
   const selectionLanguage = selection.language
+  if (hasScriptNotIn(target, text, selectionText, selectionLanguage)) {
+    return { language: target, source: "context" }
+  }
   if (selectionLanguage === null) {
-    if (hasScriptNotIn(target, text, selectionText)) return { language: target, source: "context" }
     const likeliest = detectBasicLanguage(text)
     return likeliest && isSameLanguage(likeliest, target)
       ? { language: target, source: "detected" }
       : selection
   }
-  if (!canWriteText(selectionLanguage, text)) return { language: target, source: "context" }
   if (selectionLanguage === target) return selection
   const detected = detectBasicLanguage(text, [selectionLanguage, target])
   return detected ? { language: detected, source: "detected" } : selection

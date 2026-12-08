@@ -185,6 +185,21 @@ describe("resolveCardTextLanguage", () => {
     expect(resolveCardTextLanguage("to cycle", "fiets", dutch, "en")).toBe(dutch)
   })
 
+  it("lets the selection's language write the scripts of the selected text", () => {
+    // CLDR writes Serbian in Cyrillic; picked for "hvala", it reads it.
+    const serbian: ReadAloudLanguage = { language: "sr", source: "picked" }
+    expect(resolveCardTextLanguage("hvala", "hvala", serbian, "en")).toBe(serbian)
+    const uzbek: ReadAloudLanguage = { language: "uz", source: "picked" }
+    expect(resolveCardTextLanguage("рахмат", "рахмат", uzbek, "ru")).toBe(uzbek)
+    // English picked for Japanese: the kana the selection has none of is the answer's.
+    const englishPicked: ReadAloudLanguage = { language: "en", source: "picked" }
+    expect(resolveCardTextLanguage("東京", "東京", englishPicked, "ja")).toBe(englishPicked)
+    expect(resolveCardTextLanguage("とうきょう", "東京", englishPicked, "ja")).toEqual({
+      language: "ja",
+      source: "context",
+    })
+  })
+
   it("detects between the two from 30 characters", () => {
     expect(resolveCardTextLanguage(ENGLISH_SENTENCE, "fiets", dutch, "en")).toEqual({
       language: "en",
