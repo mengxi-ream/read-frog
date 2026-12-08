@@ -1,16 +1,16 @@
-import { describe, expect, it } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
   isBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
+  sanitizeHostedAiModels,
+} from "@read-frog/providers"
+import { describe, expect, it } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   HAIKU_PROVIDER_ID,
   LUNA_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import {
   doesProviderSupportsCapability,
   getBuiltInAiSelectorItems,

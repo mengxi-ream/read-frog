@@ -59,8 +59,8 @@ vi.mock("@/entrypoints/translation-hub/atoms", () => ({
   selectedProvidersAtom,
 }))
 
-vi.mock("@/types/config/provider", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/types/config/provider")>()),
+vi.mock("@read-frog/providers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@read-frog/providers")>()),
   isLLMProvider: (provider: string) => provider === "mock-llm",
 }))
 

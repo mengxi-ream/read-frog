@@ -38,7 +38,7 @@ vi.mock("@/utils/providers/provider-ref", async () => {
   return { ...actual, serializeProviderRef: serializeProviderRefMock }
 })
 
-const { DEFAULT_PROVIDER_CONFIG } = await import("@/utils/constants/providers")
+const { DEFAULT_PROVIDER_CONFIG } = await import("@read-frog/providers")
 const { HostedAiProviderUnavailableError } = await import("@/utils/providers/provider-ref")
 const { logInAction, logInUrl } = await import("@/utils/error-action")
 const { detectLanguageWithSource } = await import("../language")

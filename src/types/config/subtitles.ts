@@ -1,3 +1,4 @@
+import { storedProviderIdSchema } from "@read-frog/providers"
 import { z } from "zod"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { BUILT_IN_SUBTITLE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -9,7 +10,6 @@ import {
   MIN_FONT_SCALE,
   MIN_FONT_WEIGHT,
 } from "@/utils/constants/subtitles"
-import { storedProviderIdSchema } from "./provider-id"
 import { shortcutSchema } from "./shortcut"
 import {
   batchQueueConfigSchema,

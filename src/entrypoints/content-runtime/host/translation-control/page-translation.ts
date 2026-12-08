@@ -6,6 +6,7 @@ import type {
   TranslationOnlySwapItem,
   TranslationOnlySwapRecord,
 } from "@/utils/host/translate/core/translation-state"
+import { isBuiltInAiProviderId, MICROSOFT_TRANSLATE_PROVIDER_ID } from "@read-frog/providers"
 import debounce from "debounce"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -19,8 +20,6 @@ import {
   SPINNER_CLASS,
   TRANSLATION_ERROR_CONTAINER_CLASS,
 } from "@/utils/constants/dom-labels"
-import { isBuiltInAiProviderId } from "@/utils/constants/provider-ids"
-import { MICROSOFT_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   GIANT_PARAGRAPH_MAX_SPLIT_DEPTH,
   GIANT_PARAGRAPH_SPLIT_MIN_VIEWPORT_PX,

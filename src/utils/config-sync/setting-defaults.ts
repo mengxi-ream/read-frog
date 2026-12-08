@@ -1,12 +1,12 @@
 import type { SyncJson } from "./format"
-import { dequal } from "dequal"
-import { createDefaultTTSLanguageVoices } from "@/types/config/tts"
-import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
 import {
   DEFAULT_PROVIDER_CONFIG_LIST,
+  getBuiltInAiModelId,
   GOOGLE_TRANSLATE_PROVIDER_ID,
   MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "@/utils/constants/providers"
+} from "@read-frog/providers"
+import { dequal } from "dequal"
+import { createDefaultTTSLanguageVoices } from "@/types/config/tts"
 
 // What a device may hold of a setting though no user chose it. Sync does not
 // take such a value for the user's choice, so a device nobody set up does not

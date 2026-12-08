@@ -1,5 +1,7 @@
 Update AI SDK provider models by scraping the latest data from Vercel AI SDK docs and syncing with `LLM_PROVIDER_MODELS`.
 
+The model lists live in `@read-frog/providers`, in the read-frog-monorepo checkout (`packages/providers/`), so Steps 2–6 edit that package and need its release before this extension can use them. The config migration in Step 7 stays in this repo.
+
 Work through the steps below in order. Where a step says to ask the user, stop and wait for their answer rather than deciding yourself.
 
 ---
@@ -16,7 +18,7 @@ Then read `scripts/output/ai-sdk-provider-models.json`. Parse the JSON. Note `me
 
 ## Step 2: Read current state
 
-Read `src/utils/constants/models.ts` and extract all keys from `LLM_PROVIDER_MODELS`.
+Read `packages/providers/src/models.ts` and extract all keys from `LLM_PROVIDER_MODELS`.
 
 ## Step 3: Match providers
 
@@ -52,11 +54,11 @@ For **new models**: prepend them to the array (newer models first).
 
 For **missing models**: present them to the user and ask whether to remove each one. Some models may be intentionally kept even if not on the AI SDK docs page.
 
-Edit `src/utils/constants/models.ts` to update `LLM_PROVIDER_MODELS` with the changes. Preserve the `as const` assertion and existing formatting style (double quotes, trailing commas, one model per line).
+Edit `packages/providers/src/models.ts` to update `LLM_PROVIDER_MODELS` with the changes. Preserve the `as const` assertion and existing formatting style (double quotes, trailing commas, one model per line).
 
 ## Step 5: Check `LLM_MODEL_OPTIONS`
 
-Read the `LLM_MODEL_OPTIONS` array from `src/utils/constants/models.ts`. For each newly added model (from Step 4), check if it matches any existing `pattern` regex in `LLM_MODEL_OPTIONS`.
+Read the `LLM_MODEL_OPTIONS` array from `packages/providers/src/models.ts`. For each newly added model (from Step 4), check if it matches any existing `pattern` regex in `LLM_MODEL_OPTIONS`.
 
 Report any new models that do NOT match any pattern:
 
@@ -70,7 +72,7 @@ Do NOT auto-edit `LLM_MODEL_OPTIONS`. Only flag for user awareness.
 
 ## Step 6: Check `DEFAULT_LLM_PROVIDER_MODELS`
 
-Read `src/utils/constants/providers.ts` and find `DEFAULT_LLM_PROVIDER_MODELS`.
+Read `packages/providers/src/defaults.ts` and find `DEFAULT_LLM_PROVIDER_MODELS`.
 
 For each provider that had models updated in Step 4, check if its current default `model` value still exists in the updated `LLM_PROVIDER_MODELS` list.
 

@@ -1,4 +1,9 @@
 import { langLevel } from "@read-frog/definitions"
+import {
+  providersConfigSchema,
+  storedProviderIdListSchema,
+  storedProviderIdSchema,
+} from "@read-frog/providers"
 import { z } from "zod"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import {
@@ -18,8 +23,6 @@ import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
 import { storedLanguageTagSchema } from "./language-tag"
-import { providersConfigSchema } from "./provider"
-import { storedProviderIdListSchema, storedProviderIdSchema } from "./provider-id"
 import {
   selectionToolbarBuiltInActionsSchema,
   selectionToolbarCustomActionsSchema,

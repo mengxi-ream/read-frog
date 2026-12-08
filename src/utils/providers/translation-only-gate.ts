@@ -1,5 +1,5 @@
+import type { AllProviderTypes } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { AllProviderTypes } from "@/types/config/provider"
 import { resolveProviderConfigOrNull } from "@/utils/constants/feature-providers"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"

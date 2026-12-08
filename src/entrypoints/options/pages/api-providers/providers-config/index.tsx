@@ -1,11 +1,17 @@
+import type { APIProviderConfig, HostedAiModel } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { APIProviderConfig } from "@/types/config/provider"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiFeature, HostedAiStatus } from "@/utils/hosted-ai/types"
 import type {
   BuiltInAiUnavailability,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
+import {
+  type BuiltInAiProviderId,
+  findHostedAiModel,
+  getBuiltInAiModelId,
+  isAPIProvider,
+  isAPIProviderConfig,
+} from "@read-frog/providers"
 import { IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useRef, useState } from "react"
@@ -24,7 +30,6 @@ import { Button } from "@/components/ui/base-ui/button"
 import { Dialog, DialogTrigger } from "@/components/ui/base-ui/dialog"
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
-import { isAPIProvider, isAPIProviderConfig } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
 import { configSyncLockedAtom, isLockedProvider } from "@/utils/config-sync/locked"
@@ -34,11 +39,9 @@ import {
   FEATURE_PROVIDER_DEFS,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
-import { type BuiltInAiProviderId, getBuiltInAiModelId } from "@/utils/constants/provider-ids"
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
 import { getHostedAiModelUnavailableReason } from "@/utils/hosted-ai/model-errors"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
 import { i18n } from "@/utils/i18n"
 import {

@@ -1,3 +1,4 @@
+import { isLLMProvider } from "@read-frog/providers"
 import { useAtom, useAtomValue } from "jotai"
 import { getPageTranslatePromptSelectItems } from "@/components/prompt-configurator/built-in-prompts"
 import {
@@ -8,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import { isLLMProvider } from "@/types/config/provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
 import { i18n } from "@/utils/i18n"

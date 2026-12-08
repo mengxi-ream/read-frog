@@ -1,7 +1,7 @@
 import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
+import { isAPIProviderConfig } from "@read-frog/providers"
 import { storage } from "#imports"
-import { isAPIProviderConfig } from "@/types/config/provider"
 import { BETA_FEATURE_IDS } from "@/utils/beta-features"
 import { expectConfigWrite, writeChangesNothing } from "@/utils/config-sync/own-writes"
 import { initI18n } from "@/utils/i18n"

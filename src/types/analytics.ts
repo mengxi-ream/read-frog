@@ -1,5 +1,5 @@
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
-import type { AllProviderTypes } from "@/types/config/provider"
+import type { AllProviderTypes } from "@read-frog/providers"
 import type { TranslationMode } from "@/types/config/translate"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 

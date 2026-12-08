@@ -1,5 +1,5 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { BATCH_SEPARATOR } from "@/utils/constants/prompt"
 import { Sha256Hex } from "@/utils/hash"

@@ -6,6 +6,11 @@ import type {
 } from "@/types/config/selection-toolbar"
 import type { PageTranslateRange } from "@/types/config/translate"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
+import {
+  DEFAULT_PROVIDER_CONFIG,
+  DEFAULT_PROVIDER_CONFIG_LIST,
+  MICROSOFT_TRANSLATE_PROVIDER_ID,
+} from "@read-frog/providers"
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
 import {
   buildDictionaryActionLayout,
@@ -33,12 +38,7 @@ import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
 } from "./prompt"
-import {
-  buildDefaultProviderConfigList,
-  DEFAULT_PROVIDER_CONFIG,
-  DEFAULT_PROVIDER_CONFIG_LIST,
-  MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "./providers"
+import { buildDefaultProviderConfigList } from "./providers"
 import {
   DEFAULT_ANNOTATION_MODE_SHORTCUT_KEY,
   DEFAULT_SELECTION_ANNOTATION_SHORTCUT_KEY,

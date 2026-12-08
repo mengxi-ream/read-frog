@@ -1,7 +1,7 @@
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
+import type { HostedAiModel } from "@read-frog/providers"
+import { getHostedAiModelsFromStatus } from "@read-frog/providers"
 import { useEffect, useMemo, useState } from "react"
 import {
-  getHostedAiModelsFromStatus,
   readStoredHostedAiModels,
   storeHostedAiModels,
   watchStoredHostedAiModels,

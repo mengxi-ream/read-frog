@@ -1,5 +1,5 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { ReactNode } from "react"
-import type { ProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import ProviderSelector from "@/components/llm-providers/provider-selector"

@@ -1,6 +1,6 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type BatchRequestRecord from "@/utils/db/dexie/tables/batch-request-record"
-import { isLLMProviderConfig } from "@/types/config/provider"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { db } from "@/utils/db/dexie/db"
 import { createLogger } from "@/utils/logging/logger"

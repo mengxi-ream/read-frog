@@ -1,6 +1,6 @@
+import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type { SelectionToolbarTranslateRequestSlice } from "../atoms"
 import type { BackgroundTextStreamSnapshot, ThinkingSnapshot } from "@/types/background-stream"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import type {
@@ -9,7 +9,13 @@ import type {
   SystemProviderRef,
 } from "@/utils/providers/provider-registry"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
-import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
+import {
+  getProviderOptionsWithOverride,
+  getTopLevelReasoning,
+  isLLMProviderConfig,
+  isTranslateProviderConfig,
+  resolveModelId,
+} from "@read-frog/providers"
 import { classifyProviderConfig, classifyResolvedProvider } from "@/utils/analytics-provider"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
@@ -20,10 +26,7 @@ import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-contex
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getProviderOptionsWithOverride } from "@/utils/providers/options"
 import { checkProviderAvailability } from "@/utils/providers/provider-ref"
-import { getTopLevelReasoning } from "@/utils/providers/reasoning"
 
 // The three ways a selection gets translated — hosted Built-in AI, a local
 // LLM, a pure translate provider — shared by the translate button and word

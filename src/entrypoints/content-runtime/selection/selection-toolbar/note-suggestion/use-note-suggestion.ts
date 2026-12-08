@@ -3,6 +3,11 @@ import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { BackgroundStreamNoteSuggestionSerializablePayload } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { ValidatedNoteSuggestion } from "@/utils/note-suggestion/types"
+import {
+  getProviderOptionsWithOverride,
+  getTopLevelReasoning,
+  resolveModelId,
+} from "@read-frog/providers"
 import { useAtomValue } from "jotai"
 import { useCallback, useRef, useState } from "react"
 import { isAbortError } from "@/components/ui/selection-popover/inline-error"
@@ -19,10 +24,7 @@ import { getHostedAiModelVerdict } from "@/utils/hosted-ai/status"
 import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { validateNoteSuggestion } from "@/utils/note-suggestion/validate"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getProviderOptionsWithOverride } from "@/utils/providers/options"
 import { fetchHostedAiStatus } from "@/utils/providers/provider-ref"
-import { getTopLevelReasoning } from "@/utils/providers/reasoning"
 import { buildNoteSuggestionPrompts } from "./prompt"
 
 const log = createLogger(

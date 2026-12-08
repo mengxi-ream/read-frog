@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AutosaveContext, toAutosaveSession } from "@/components/form/use-autosave"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { useProviderForm } from "../../provider-editor"
 import { ProviderSpecificSettingsField } from "../provider-specific-settings-field"
 

@@ -3,6 +3,7 @@ import type {
   HostedAiRateLimitErrorData,
   PublicAppErrorCode,
 } from "@read-frog/api-contract"
+import type { HostedAiModel, TranslateProviderConfig } from "@read-frog/providers"
 import type { Browser } from "#imports"
 import type { BackgroundGenerateTextPayload } from "@/types/background-generate-text"
 import type {
@@ -24,9 +25,7 @@ import type {
   StreamRuntimeOptions,
   ThinkingSnapshot,
 } from "@/types/background-stream"
-import type { TranslateProviderConfig } from "@/types/config/provider"
 import type { ErrorAction } from "@/utils/error-action"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiModelTier, HostedAiReasoning } from "@/utils/hosted-ai/types"
 import {
   HostedAiModelUnavailableDataSchema,
@@ -39,13 +38,22 @@ import {
   HostedAiStreamTextInputSchema,
   HostedAiTierRestrictedDataSchema,
 } from "@read-frog/api-contract"
+import {
+  buildLocalGenerateTextParams,
+  findHostedAiModel,
+  getBuiltInAiModelId,
+  getHostedAiModelName,
+  getRequestedHostedAiReasoning,
+  isLLMProviderConfig,
+  llmProviderConfigItemSchema,
+} from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { generateText, Output, parsePartialJson, streamText } from "ai"
 import { z } from "zod"
 import { BACKGROUND_STREAM_PORTS } from "@/types/background-stream"
-import { isLLMProviderConfig, llmProviderConfigItemSchema } from "@/types/config/provider"
 import { createStructuredObjectSchema } from "@/utils/ai/structured-object-schema"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
-import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
+import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { logInAction, upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
@@ -56,13 +64,7 @@ import {
   getHostedAiModelBusyMessage,
   getHostedAiModelUnavailableMessage,
 } from "@/utils/hosted-ai/model-errors"
-import {
-  findHostedAiModel,
-  getHostedAiModelName,
-  getRequestedHostedAiReasoning,
-  readHostedAiReasoningChoice,
-  readStoredHostedAiModels,
-} from "@/utils/hosted-ai/models"
+import { readHostedAiReasoningChoice, readStoredHostedAiModels } from "@/utils/hosted-ai/models"
 import { getBuiltInAiRequestId, withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { hostedTextStreamRouteSchema, requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { i18n } from "@/utils/i18n"
@@ -70,8 +72,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { toHostedAiInstructions } from "@/utils/prompts/instructions"
-import { buildLocalGenerateTextParams } from "@/utils/providers/generate-params"
-import { getLanguageModelForConfig, getModelById } from "@/utils/providers/model"
+import { getModelById } from "@/utils/providers/model"
 import { toModelInstructions } from "@/utils/providers/prompt-cache"
 import { getHostedFeatureForRoute } from "@/utils/providers/provider-ref"
 import { isBuiltInAiProviderId } from "@/utils/providers/provider-registry"
@@ -912,7 +913,7 @@ async function createLocalTextPartStream(
   const { signal, onError } = options
 
   const model = providerConfig
-    ? getLanguageModelForConfig(providerConfig)
+    ? getLanguageModelForConfig(providerConfig, PROVIDER_ATTRIBUTION)
     : await getModelById(providerId)
   const result = streamText({
     ...(streamTextParams as Parameters<typeof streamText>[0]),
@@ -1056,7 +1057,7 @@ export async function generateTextForProviderRef(
   // pair a model from the current row with reasoning/temperature/providerOptions
   // computed from the snapshot the caller captured — and would fail outright
   // for a row deleted from another tab while the config was already in hand.
-  const model = getLanguageModelForConfig(providerRef.config)
+  const model = getLanguageModelForConfig(providerRef.config, PROVIDER_ATTRIBUTION)
   const { text } = await generateText({
     model,
     instructions: toModelInstructions(instructions, model),

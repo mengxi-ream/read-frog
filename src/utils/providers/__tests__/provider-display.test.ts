@@ -1,8 +1,8 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type { SystemProviderSelectorItem } from "@/utils/providers/provider-display"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import {
   getBuiltInAiAlternativeNames,
   getBuiltInAiUnavailability,

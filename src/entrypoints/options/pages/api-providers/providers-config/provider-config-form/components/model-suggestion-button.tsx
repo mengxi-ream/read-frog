@@ -1,5 +1,6 @@
-import type { ProtocolCompatibleLLMProviderConfig } from "@/types/config/provider"
+import type { ProtocolCompatibleLLMProviderConfig } from "@read-frog/providers"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
+import { getProviderConnectionURL, getProviderModelsURL } from "@read-frog/providers"
 import { IconAlertCircle, IconList, IconListSearch } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import LoadingDots from "@/components/loading-dots"
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/base-ui/combobox"
 import { extractErrorMessage } from "@/utils/error/extract-message"
 import { i18n } from "@/utils/i18n"
-import { getProviderConnectionURL } from "@/utils/providers/connection-url"
-import { getProviderModelsURL } from "@/utils/providers/models-url"
 
 interface ModelsResponse {
   object: string

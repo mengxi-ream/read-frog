@@ -1,26 +1,26 @@
-import type { ProviderConfig, ProvidersConfig } from "@/types/config/provider"
+import type { HostedAiModel, ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type {
   ProviderSelectorOption,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
-import readFrogLogo from "@/assets/providers/read-frog-provider.png?url&no-inline"
-import { isLLMProviderConfig, isTranslateProviderConfig } from "@/types/config/provider"
 import {
   type BuiltInAiProviderId,
   DEFAULT_BUILT_IN_AI_MODEL_ID,
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
+  isLLMProviderConfig,
+  isTranslateProviderConfig,
+} from "@read-frog/providers"
+import readFrogLogo from "@/assets/providers/read-frog-provider.png?url&no-inline"
 
 export {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
   isBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
+} from "@read-frog/providers"
 export const BUILT_IN_AI_PROVIDER_LOGO = readFrogLogo
 
 export type ProviderCapability = FeatureKey | "customAction" | "languageDetection"

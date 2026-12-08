@@ -1,4 +1,4 @@
-import type { HostedAiModel } from "./models"
+import type { HostedAiModel } from "@read-frog/providers"
 import type {
   HostedAiCreditPoolStatus,
   HostedAiFeature,
@@ -9,8 +9,8 @@ import type {
   HostedAiTierStatus,
   HostedAiUnavailableReason,
 } from "./types"
+import { findHostedAiModel, getHostedAiModelsFromStatus } from "@read-frog/providers"
 import { i18n } from "@/utils/i18n"
-import { findHostedAiModel, getHostedAiModelsFromStatus } from "./models"
 
 const REASON_I18N_KEYS = {
   authentication_required: "hostedAi.availability.authenticationRequired",

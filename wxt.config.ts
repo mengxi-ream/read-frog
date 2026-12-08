@@ -36,6 +36,7 @@ export default defineConfig({
         "@read-frog/definitions": path.resolve(monorepoRoot, "packages/definitions/src"),
         "@read-frog/api-contract": path.resolve(monorepoRoot, "packages/api-contract/src"),
         "@read-frog/layout-engine": path.resolve(monorepoRoot, "packages/layout-engine/src"),
+        "@read-frog/providers": path.resolve(monorepoRoot, "packages/providers/src"),
       }
     : {},
   manifest: ({ mode, browser }) => ({
