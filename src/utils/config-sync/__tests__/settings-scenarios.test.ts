@@ -790,6 +790,37 @@ describe("a setting that names something else", () => {
     expect(pushedKeys(b, since)).toEqual([])
   })
 
+  it("stays held back when a page writes over the landing that put the default prompt in", async () => {
+    const b = new Device("B", cloud)
+    await set(b, PROMPT_IN_USE, OTHER_BUILT_IN_PROMPT)
+    await b.sync()
+    b.server().seed({
+      kind: "setting",
+      id: PROMPT_IN_USE,
+      data: { value: "p1" },
+      fieldTimes: { value: iso() },
+      minFormat: 1,
+    })
+    // What a page open meanwhile read: the prompt this device used until the landing.
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(promptInUse(b)).toBe("default")
+    const since = b.server().requests.length
+
+    await b.edit(() => {
+      const written = structuredClone(before)
+      written.pageTranslation.mode = "translationOnly"
+      return written
+    })
+    await settle(b, b)
+
+    expect(promptInUse(b)).toBe("default")
+    expect(b.config.pageTranslation.mode).toBe("translationOnly")
+    expect(pushedKeys(b, since)).toEqual(["setting/pageTranslation.mode"])
+    expect(cloudSetting(b, PROMPT_IN_USE)).toBe("p1")
+    expect(isLockedRecord(b.state, `setting/${PROMPT_IN_USE}`)).toBe(true)
+  })
+
   describe("held back, with a prompt picked while nothing was noting", () => {
     /** A device whose cloud selects a prompt it lacks: the default prompt is in use meanwhile. */
     async function holdingBackTheSelection() {
@@ -1230,6 +1261,53 @@ describe("a value from a newer build", () => {
     expect(b.config.siteRules.userRules).toEqual([newer])
     expect(isLockedRecord(b.state, "site_rule/r")).toBe(false)
     expect(pushedKeys(b, sinceUpdate)).toEqual([])
+  })
+
+  // Two landings one after the other: the second brings what this build
+  // cannot store, and a page writes on the config from before the first.
+  it("keeps a site rule held back when a page's write over the landings puts back what they left", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, {
+      context: buildRefusing("site_rule", (fields) => fields.injectedCss === "NEW css"),
+    })
+    const first = { id: "r", matches: "a.example", description: "first", injectedCss: "old css" }
+    await a.edit((config) => {
+      config.siteRules.userRules = [{ ...first }]
+    })
+    await settle(a, b)
+    await a.edit((config) => {
+      config.siteRules.userRules[0]!.description = "second"
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+    // A newer device changes the rule again at once.
+    const server = b.server()
+    const stored = server.record("site_rule", "r")!
+    server.rev += 1
+    Object.assign(stored, {
+      rev: server.rev,
+      data: { ...stored.data, description: "third", injectedCss: "NEW css" },
+      fieldTimes: { ...stored.fieldTimes, description: iso(), injectedCss: iso() },
+    })
+    await b.sync()
+    expect(isLockedRecord(b.state, "site_rule/r")).toBe(true)
+    const since = server.requests.length
+
+    await b.edit(() => {
+      const written = structuredClone(before)
+      written.pageTranslation.mode = "translationOnly"
+      return written
+    })
+    await settle(b, b)
+
+    expect(b.config.siteRules.userRules).toEqual([{ ...first, description: "second" }])
+    expect(pushedKeys(b, since)).toEqual(["setting/pageTranslation.mode"])
+    expect(server.record("site_rule", "r")!.data).toMatchObject({
+      description: "third",
+      injectedCss: "NEW css",
+    })
+    expect(isLockedRecord(b.state, "site_rule/r")).toBe(true)
   })
 
   describe("a site rule held back for one field", () => {

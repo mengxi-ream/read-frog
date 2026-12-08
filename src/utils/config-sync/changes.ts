@@ -1242,8 +1242,12 @@ export function landRecords(
 ): Config {
   const local = readLocal(context, config)
   const writes: RecordWrites = new Map()
-  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) =>
+  const write = (recordKind: RecordKind, id: string, fields: SyncFields | null) => {
+    // What the base says of it goes in: held back no longer, unless its kind
+    // refuses the write (`writeRecords`).
+    delete state.unlandable[recordKey(recordKind.kind, id)]
     addWrite(writes, recordKind, id, fields)
+  }
 
   for (const key of new Set(keys)) {
     const known = kindOf(context, key)
@@ -1365,6 +1369,12 @@ function addWrite(
  * (the prompt in use) finds a prompt of the same landing in the config. A
  * setting that names one not there yet is held back, and lands at a count
  * after the prompt came (`reconcile`).
+ *
+ * No record held back is let go here: a landing does that for what it writes
+ * (`landRecords`), which is what the base says. What goes back over a page's
+ * write (`ConfigSyncEngine.catchWriteOverLanding`) is what the landing left
+ * of the record, a setting's `orElse` say: let go, it would be counted as a
+ * change of the user's and go up over the cloud's value.
  */
 export function writeRecords(
   state: ConfigSyncState,
@@ -1380,20 +1390,15 @@ export function writeRecords(
     const result = recordKind.write(landed, records, landingContext)
     landed = result.config
     for (const id of result.rejected) {
-      state.unlandable[recordKey(recordKind.kind, id)] = true
+      const key = recordKey(recordKind.kind, id)
+      state.unlandable[key] = true
+      if (!sendsChanges(state, key, recordKind, context)) delete state.pending[key]
     }
     for (const [id, stashed] of Object.entries(result.removedKeys)) {
       state.keyStash[id] = stashed
     }
     for (const id of result.restoredKeys) {
       delete state.keyStash[id]
-    }
-    for (const [id, fields] of records) {
-      const key = recordKey(recordKind.kind, id)
-      if (fields === null || !result.rejected.includes(id)) delete state.unlandable[key]
-      if (result.rejected.includes(id) && !sendsChanges(state, key, recordKind, context)) {
-        delete state.pending[key]
-      }
     }
   }
   return landed
