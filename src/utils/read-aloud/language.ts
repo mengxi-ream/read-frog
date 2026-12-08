@@ -191,7 +191,7 @@ export function detectBasicLanguage(
   return null
 }
 
-/** Step 2: the first language known from where the text came from whose script can write it. */
+/** The first language known from where the text came from whose script can write it. */
 export function getContextLanguage(text: string, origin: ReadAloudOrigin): LanguageTag | null {
   const candidates = [
     () => origin.language,

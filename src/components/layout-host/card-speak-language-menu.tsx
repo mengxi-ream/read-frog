@@ -147,7 +147,7 @@ export function CardSpeakLanguageMenu({
   }
 
   // The pick is checked only where pressing the trigger reads it: not on text
-  // that goes to the answer's language, nor where the layout names a language.
+  // that goes to the answer's language, nor where the layout names another one.
   const pickedFor = ({ text, lang }: SpeakTrigger) =>
     selection.picked &&
     triggerReadsPick(text, lang, selection.source.text, selection.picked, targetCode)

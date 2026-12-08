@@ -29,7 +29,7 @@ const CHINESE_PARAGRAPH =
 // Long enough only to choose between two languages.
 const DUTCH_SENTENCE = "Ik fiets elke ochtend naar mijn werk in de stad."
 const ENGLISH_SENTENCE = "I cycle to work in the city every single morning."
-// English lines franc names Danish, Danish and Portuguese.
+// English lines basic detection takes for Danish, Danish and Portuguese.
 const SHORT_ENGLISH_LINES = [
   ["notes", "Release notes for version 2.3.1 here"],
   ["learning", "Machine learning model architecture"],
