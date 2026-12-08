@@ -9,6 +9,14 @@ const getItemMock = vi.fn<(...args: any[]) => any>()
 const getMetaMock = vi.fn<(...args: any[]) => any>()
 const setItemMock = vi.fn<(...args: any[]) => any>()
 const setMetaMock = vi.fn<(...args: any[]) => any>()
+/** The storage items from before v144 that still hold a setting (`moved-settings.ts`), by key. */
+const legacyItems = new Map<string, unknown>()
+const getItemsMock = vi.fn<(keys: string[]) => Promise<{ key: string; value: unknown }[]>>(
+  async (keys) => keys.map((key) => ({ key, value: legacyItems.get(key) ?? null })),
+)
+const removeItemsMock = vi.fn<(keys: string[]) => Promise<void>>(async (keys) => {
+  for (const key of keys) legacyItems.delete(key)
+})
 const runMigrationMock = vi.fn<(...args: any[]) => any>()
 
 vi.mock("#imports", () => ({
@@ -17,6 +25,8 @@ vi.mock("#imports", () => ({
     getMeta: getMetaMock,
     setItem: setItemMock,
     setMeta: setMetaMock,
+    getItems: getItemsMock,
+    removeItems: removeItemsMock,
   },
 }))
 
@@ -26,6 +36,8 @@ vi.mock("wxt/utils/storage", () => ({
     getMeta: getMetaMock,
     setItem: setItemMock,
     setMeta: setMetaMock,
+    getItems: getItemsMock,
+    removeItems: removeItemsMock,
   },
 }))
 
@@ -60,6 +72,7 @@ describe("initializeConfig", () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    legacyItems.clear()
     setItemMock.mockResolvedValue(undefined)
     setMetaMock.mockResolvedValue(undefined)
     runMigrationMock.mockImplementation(async (_nextVersion: number, config: Config) => config)
@@ -260,6 +273,79 @@ describe("initializeConfig", () => {
       "default-improve-writing",
     ])
     expect(stored.selectionToolbar.unpinned).toEqual(["speak"])
+  })
+
+  describe("the theme and the side panel's follow switch, storage items of their own before v144", () => {
+    const META = {
+      schemaVersion: CONFIG_SCHEMA_VERSION,
+      lastModifiedAt: 888,
+      syncedPartsModifiedAt: 500,
+    }
+
+    it("come into the config with the migrated config, as no change the user made", async () => {
+      const { theme: _theme, sidePanel: _sidePanel, ...before144 } = buildStableConfig()
+      legacyItems.set("local:theme", "dark")
+      legacyItems.set("local:sidePanelFollowSelection", true)
+      getItemMock.mockResolvedValueOnce(before144)
+      getMetaMock.mockResolvedValueOnce({ ...META, schemaVersion: CONFIG_SCHEMA_VERSION - 1 })
+
+      const { initializeConfig } = await import("../init")
+      const { takeExpectedConfigWrite } = await import("@/utils/config-sync/own-writes")
+      await initializeConfig()
+
+      expect(setItemMock).toHaveBeenCalledTimes(1)
+      const stored = setItemMock.mock.calls[0]?.[1] as Config
+      expect(stored.theme).toBe("dark")
+      expect(stored.sidePanel).toEqual({ followSelection: true })
+      // Neither date moves: cloud sync dates what nothing noted by them.
+      expect(setMetaMock).toHaveBeenCalledWith("local:config", META)
+      // The old items go, once the config that holds them is stored.
+      expect(legacyItems.size).toBe(0)
+      expect(setItemMock.mock.invocationCallOrder[0]).toBeLessThan(
+        removeItemsMock.mock.invocationCallOrder[0]!,
+      )
+      // Cloud sync is told the write is not the user's.
+      expect(takeExpectedConfigWrite(stored)).not.toBeNull()
+    })
+
+    it("come in at a later start too, when the one before was cut short before the old items went", async () => {
+      legacyItems.set("local:theme", "light")
+      getItemMock.mockResolvedValueOnce(buildStableConfig())
+      getMetaMock.mockResolvedValueOnce(META)
+
+      const { initializeConfig } = await import("../init")
+      await initializeConfig()
+
+      const stored = setItemMock.mock.calls[0]?.[1] as Config
+      expect(stored.theme).toBe("light")
+      expect(setMetaMock).toHaveBeenCalledWith("local:config", META)
+      expect(legacyItems.size).toBe(0)
+    })
+
+    it("leave what a page already wrote to the config, which took its old item away", async () => {
+      const config = { ...buildStableConfig(), theme: "dark" as const }
+      getItemMock.mockResolvedValueOnce(config)
+      getMetaMock.mockResolvedValueOnce(META)
+
+      const { initializeConfig } = await import("../init")
+      await initializeConfig()
+
+      expect(setItemMock).not.toHaveBeenCalled()
+      expect(removeItemsMock).not.toHaveBeenCalled()
+    })
+
+    it("start as the defaults where the browser never had the old items", async () => {
+      const { theme: _theme, sidePanel: _sidePanel, ...before144 } = buildStableConfig()
+      getItemMock.mockResolvedValueOnce(before144)
+      getMetaMock.mockResolvedValueOnce({ ...META, schemaVersion: CONFIG_SCHEMA_VERSION - 1 })
+
+      const { initializeConfig } = await import("../init")
+      await initializeConfig()
+
+      const stored = setItemMock.mock.calls[0]?.[1] as Config
+      expect(stored.theme).toBe("system")
+      expect(stored.sidePanel).toEqual({ followSelection: false })
+    })
   })
 
   // Cloud sync dates a change it did not note to it: for a config from before

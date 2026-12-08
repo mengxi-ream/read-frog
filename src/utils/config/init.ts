@@ -13,6 +13,7 @@ import {
   DEFAULT_CONFIG,
 } from "../constants/config"
 import { runMigration } from "./migration"
+import { adoptMovedSettings } from "./moved-settings"
 import { parseConfig } from "./repair"
 import { backUpConfigBeforeRepairWrite } from "./storage"
 
@@ -153,7 +154,11 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     didConfigChange = didConfigChange || betaResult.changed
   }
 
-  await store(config, didConfigChange)
+  // Not a change the user made either: it goes in the same write, which cloud
+  // sync does not note, and moves neither date in the meta.
+  const adopted = await adoptMovedSettings(config)
+  await store(adopted.config, didConfigChange || adopted.changed)
+  await adopted.forget()
   return { isFreshInstall }
 }
 
