@@ -9,6 +9,7 @@ import {
 import { dequal } from "dequal"
 import { beforeEach, describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
+import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -619,6 +620,54 @@ describe("an update from the build that synced no settings", () => {
       "setting",
       "site_rule",
     ])
+  })
+})
+
+describe("the fallback voice v145 moves off an English-only default", () => {
+  // The build before v145, which reads the cloud's voice as it is.
+  const BEFORE_V145: SyncFormatContext = { ...DEFAULT_FORMAT_CONTEXT, conversions: [] }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateFallbackVoice(config))
+    device.restart()
+  }
+
+  it("is sent by no device that updates", async () => {
+    const a = new Device("A", cloud, { context: BEFORE_V145 })
+    const b = new Device("B", cloud, { context: BEFORE_V145 })
+    await settle(a, b)
+    await set(a, "tts.defaultVoice", "en-US-DavisNeural")
+    await settle(a, b)
+    const since = b.server().requests.length
+
+    update(b)
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.config.tts.defaultVoice).toBe("en-US-AndrewMultilingualNeural")
+    expect(a.config.tts.defaultVoice).toBe("en-US-DavisNeural")
+    update(a)
+    await settle(a, b)
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(a.config.tts.defaultVoice).toBe("en-US-AndrewMultilingualNeural")
+    expect(cloudSetting(a, "tts.defaultVoice")).toBe("en-US-DavisNeural")
+  })
+
+  it("stays where a user picked it on the new build, once the update was out", async () => {
+    // After the conversion's releasedAt.
+    clock.time = Date.parse("2026-12-09T00:00:00.000Z")
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud, { context: BEFORE_V145 })
+    await settle(a, b)
+    await set(a, "tts.defaultVoice", "en-US-GuyNeural")
+    await settle(a, b)
+    const since = b.server().requests.length
+
+    update(b)
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.config.tts.defaultVoice).toBe("en-US-GuyNeural")
   })
 })
 
