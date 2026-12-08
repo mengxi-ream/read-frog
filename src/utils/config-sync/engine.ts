@@ -27,6 +27,7 @@ import {
   sameRecords,
   splitIntoPushes,
   switchAccount,
+  takeUpNewKinds,
   trackConfigChange,
   undoWriteOverLanding,
   writeRecords,
@@ -174,6 +175,7 @@ export class ConfigSyncEngine {
   private step<T>(step: (state: ConfigSyncState) => Promise<T> | T): Promise<T> {
     const task = this.queue.then(async () => {
       const state = await this.deps.storage.readState()
+      takeUpNewKinds(state, this.context)
       const result = await step(state)
       await this.deps.storage.writeState(state)
       return result
@@ -370,7 +372,13 @@ export class ConfigSyncEngine {
       keyStash: { ...state.keyStash, ...providerKeysIn(landed.after) },
     }
     const undo = (config: Config, into: ConfigSyncState) =>
-      writeRecords(into, config, undoWriteOverLanding(config, landed, this.context), landingContext)
+      writeRecords(
+        into,
+        config,
+        undoWriteOverLanding(config, landed, this.context),
+        landingContext,
+        this.context,
+      )
     trackConfigChange(
       state,
       landed.after,
@@ -529,14 +537,13 @@ export class ConfigSyncEngine {
         await this.reland(state, local, account)
         local = await this.deps.storage.readConfig()
       }
-      if (state.accountId === account.userId) return
-      if (state.accountId === null) {
-        // The first merge takes the cloud's later values over what this
-        // device had: what it had stays in the backups.
-        await this.deps.storage.backupConfig(local.config)
-        return
-      }
-      await this.deps.storage.backupConfig(local.config)
+      const bound = state.accountId === account.userId
+      // A first merge takes the cloud's later values over what this device
+      // had, which stays in the backups: the device's first, or that of a
+      // kind this build is the first here to sync (`mergeBackupDue`).
+      if (!bound || state.mergeBackupDue) await this.deps.storage.backupConfig(local.config)
+      state.mergeBackupDue = false
+      if (bound || state.accountId === null) return
       await this.switchTo(state, local, account.userId, account)
     })
   }

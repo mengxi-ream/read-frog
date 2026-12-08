@@ -99,6 +99,13 @@ export interface ConfigSyncState {
    * (`ConfigSyncEngine.sync`).
    */
   restoreMissing: boolean
+  /**
+   * Set when this build is the first on this device to sync a kind
+   * (`takeUpNewKinds`), until the next sync has kept the config in the
+   * backups (`connect`): that kind's first merge takes the cloud's later
+   * values over what this device had.
+   */
+  mergeBackupDue: boolean
   /** Set from writing a new base until the config it lands in is written. */
   landing: boolean
   /**
@@ -155,6 +162,7 @@ export function createConfigSyncState(): ConfigSyncState {
     keyStash: {},
     baseTakenAt: null,
     restoreMissing: false,
+    mergeBackupDue: false,
     landing: false,
     switching: false,
     lastSyncAt: null,
@@ -227,6 +235,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
     .catch({}),
   baseTakenAt: nullableNumber,
   restoreMissing: z.boolean().catch(false),
+  mergeBackupDue: z.boolean().catch(false),
   landing: z.boolean().catch(false),
   switching: z.boolean().catch(false),
   lastSyncAt: nullableNumber,

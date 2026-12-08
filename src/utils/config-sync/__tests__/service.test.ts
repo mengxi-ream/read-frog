@@ -133,7 +133,8 @@ describe("pushing changes", () => {
     await wait(CONFIG_SYNC_PUSH_DELAY_MS)
     await setup.service.idle()
     expect(setup.server.pushCount).toBe(1)
-    expect(setup.server.records.size).toBe(3)
+    // The three actions, and the toolbar's order, which names them.
+    expect(setup.server.records.size).toBe(4)
     expect(setup.alarms.alarms.has(CONFIG_SYNC_DUE_ALARM)).toBe(false)
   })
 
@@ -212,7 +213,8 @@ describe("the recovery reset", () => {
       config.selectionToolbar.customActions.push(customAction("x"))
     })
     await setup.service.request("manual")
-    expect(setup.server.records.size).toBe(1)
+    // The action, and the toolbar's order, which names it.
+    expect(setup.server.records.size).toBe(2)
     await setup.device.engine.update((state) => {
       state.session = null
     })

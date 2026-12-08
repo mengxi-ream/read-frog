@@ -1,16 +1,112 @@
 # Migrations and cloud sync
 
-Cloud sync (`src/utils/config-sync/`) keeps some parts of the config in step
-between a user's browsers, through the cloud:
+Cloud sync (`src/utils/config-sync/`) keeps most of the config in step between
+a user's browsers, through the cloud:
 
 - the AI actions (`selectionToolbar.customActions`),
 - the built-in actions' settings (`selectionToolbar.builtInActions`),
-- the providers (`providersConfig`), except their API keys and headers.
+- the providers (`providersConfig`), except their API keys and headers,
+- the custom translation prompts, the page's and the subtitles'
+  (`customPromptsConfig.patterns`),
+- the user's site rules (`siteRules.userRules`),
+- what the user set for a Built-in AI model (`builtInAi.models`),
+- the settings, one record each (`src/utils/config-sync/settings.ts`).
 
-The rule for every migration that touches these parts: **upgrading the
+What stays on the device: API keys and headers, an action's sample data, the
+account a Notebase connection was made with, the two Beta switches
+(`betaExperience`), and where things were dragged to on this screen
+(`floatingButton.position` and `side`, `sideContent.width`,
+`videoSubtitles.position`). A test names them, and fails for a part of the
+config that is neither synced nor named there.
+
+The rule for every migration that touches the synced parts: **upgrading the
 extension never writes anything to the cloud.** A device on the new version and
 one still on the old version read the same records; only what the user changes
 goes up.
+
+## The settings
+
+A setting is a record of kind `setting`. Its id is the setting's path in the
+config when it was first synced (`pageTranslation.page.range`), and its one
+field, `value`, holds the value itself. A list is one value: the later change
+replaces the whole list.
+
+### A setting's id never changes
+
+The cloud keeps a record under its id for good, and every build that ever
+synced the setting reads that id.
+
+- **Moving or renaming a setting in the config** keeps its id. Give it its new
+  place in `settings.ts`: `at("the.old.id", { path: ["the", "new", "place"] })`.
+- **A language tag or a subtitles platform that is renamed** keeps the id it
+  had too. The per-language voices and the per-platform modes are listed from
+  the language table and the platform list: list the renamed one on its own,
+  with the old id and the new path.
+- **An id is never given to another setting**, even after the first one is
+  gone. For a setting taken out of the config, take it out of `settings.ts` and
+  move its id to `RETIRED_SETTING_IDS` in
+  `src/utils/config-sync/__tests__/setting-ids.ts`.
+
+`setting-ids.ts` lists every id. A test fails when one is missing from the
+build, or when the build has one the list lacks.
+
+### Adding a setting
+
+1. Give it a default in the schema (a UI context can load before the
+   migration runs).
+2. List it in `settings.ts`, or name it in the test as staying on the device
+   (`settings.test.ts`). A test fails until it is one or the other.
+3. Give it its default in `SETTING_DEFAULTS`
+   (`src/utils/config-sync/setting-defaults.ts`). A test fails until it is
+   there.
+
+Nothing goes up with the update: the default is a value nobody chose. A build
+that does not have the setting leaves the cloud's record alone, and takes its
+value once it is updated.
+
+### Changing a setting's default, or what existing users hold
+
+A device that never synced a setting sends its value only when a user must
+have chosen it. `SETTING_DEFAULTS` lists, for each setting, every value a
+device may hold though nobody chose it.
+
+- **A new default**: add it at the end of the setting's list, and keep the
+  values before it. Installs made before the change still hold them. A test
+  fails while the last value is not the default in the code. No migration is
+  needed for sync.
+- **A migration that gives existing users a value** (subtitles off for those
+  who had them off before the platforms, say): add that value to the list
+  too. Left out, every device that held it would send it as its user's choice
+  at its first sync.
+- **A setting whose start goes by the device** (the target language, which the
+  website's guide sets; the provider a feature starts on) has a rule of its
+  own in `isUnchosenSetting`. Extend the rule when a new start is added.
+- **A new built-in action, or a new button of the selection toolbar's own**:
+  a parse puts its id at the end of every stored `selectionToolbar.order`.
+  List that order (the old one with the new id last) as one the toolbar's
+  order has started with, beside the order a new install starts with. A test
+  fails when the toolbar's items change.
+
+### A value older builds must not misread
+
+A setting has no "Available after update" state: the pages hold nothing back
+for one. So do not mark a setting's value with `minFormat` (see the checklist):
+the user could still change the setting on the older build, and the cloud's
+value would replace that change after the update. Give the new meaning a new
+setting id, or a new field, instead. A value an older build's schema simply
+refuses needs nothing: that build keeps what it has, sends nothing for it, and
+takes the cloud's value once it is updated.
+
+The same goes for the custom prompts, the site rules and the Built-in AI
+models' settings.
+
+### A setting that names something the config must hold
+
+The prompt in use (`customPromptsConfig.promptId`) has to name a prompt that is
+there, or the schema refuses the config. While the cloud's value names one that
+is not here, the device uses the default prompt (`orElse` in `settings.ts`). A
+new setting of that sort needs the same. A setting the schema lets name
+anything (an action, a provider) lands as it is.
 
 ## What a migration that touches a synced value must do
 
@@ -41,6 +137,8 @@ goes up.
      Not by another field that can change: another device can change that
      field and leave this one alone, and the same value would then read two
      ways.
+   - For a setting, the kind is `setting`, the field is `value`, and the
+     conversion goes by the record's id, which is the setting's.
    - A conversion may give a built-in action or a default provider its
      default value. Nothing special is needed: on both sides, only what
      differs from the defaults is compared, so it is no change either.
@@ -72,10 +170,16 @@ default. No read conversion is needed, and no new sync format. Older builds
 keep a field they do not know as it is.
 
 A provider syncs every field of its schema but its API key and headers. The
-fields an action syncs are listed by hand in `config-sync/format.ts`:
-`AI_ACTION_FIELDS` and `BUILT_IN_ACTION_FIELDS`. Add a new field of an action
-to its list too, or it never syncs, and a landing from the cloud drops it on
-this device. A test fails until it is listed.
+fields the other records sync are listed by hand, and a field left out never
+syncs, and a landing from the cloud drops it on this device. A test fails
+until a new field is listed:
+
+- an action: `AI_ACTION_FIELDS` and `BUILT_IN_ACTION_FIELDS` in
+  `config-sync/format.ts`;
+- a custom prompt, a site rule, a Built-in AI model's settings: in
+  `config-sync/item-kinds.ts`. A site rule's key may hold a dot, which a field
+  name may not: `SITE_RULE_FIELDS` gives each key its field name. A field name
+  stays as it is when its key is renamed.
 
 The sync engine makes sure of two things:
 
@@ -96,6 +200,15 @@ has none), and the worked-out value is gone. Devices that sync would end up
 with other values than those that do not. When the value has to depend on
 other fields, work it out at run time, from a field left with no value.
 
+## Adding a kind of record
+
+A build that is the first on a device to sync a kind merges it as a device
+that never synced does: what the user set here goes up dated when they last
+changed a synced part, the cloud keeps the later value of each field, and the
+config is kept in the backups before anything lands (`takeUpNewKinds`). List
+the kind in `RECORD_KINDS` after the kinds its records refer to: a landing
+writes them in that order.
+
 ## Adding a default provider
 
 A migration that puts a new default provider (a record every device starts
@@ -109,7 +222,9 @@ keeps which such records each kind had to the build that last synced.)
 
 ## Changing the default of a synced field
 
-Changing a default in the code alone is not enough. Write a migration too.
+For a setting, see "Changing a setting's default" above. For a field of a
+record, changing the default in the code alone is not enough. Write a
+migration too.
 
 - **A built-in action or a default provider** syncs a field only where it
   differs from this build's default. With a new default and no migration, the
@@ -145,24 +260,24 @@ the `model` field only.
 
 ## Checklist
 
-- Does the migration change anything under `selectionToolbar.customActions`,
-  `selectionToolbar.builtInActions` or `providersConfig` (other than
-  `apiKey` / `headers`)?
+- Does the migration change a synced part (see the list at the top)?
   - No: nothing to do here.
   - Yes: add the read conversion, with or without `releasedAt`, and a test
-    in `src/utils/config-sync/__tests__/scenarios.test.ts` that a device
-    migrating the value pushes nothing (see "does not push what a migration
-    changed"). For a model taken off the list, the test covers the `model`
-    field (see "Moving providers off a removed model").
+    in `src/utils/config-sync/__tests__/` that a device migrating the value
+    pushes nothing (see "does not push what a migration changed"). For a
+    model taken off the list, the test covers the `model` field (see "Moving
+    providers off a removed model").
 - Does it decide from API keys, or anything else only this device has?
   Then it should not be a migration.
+- Does it add, move, rename or take out a setting, or change a default? See
+  "The settings".
 - Does it add a field to a synced record? Give the field a schema default,
   and do not work out a value for each record (see "Adding a field to a
   synced record").
 - Does it add a default provider? Add it at its defaults; the engine keeps
   another device's deletion of it (see "Adding a default provider").
-- Does the change give a synced field a new default? Add the migration that
-  moves the stored old default (see "Changing the default of a synced
+- Does the change give a field of a record a new default? Add the migration
+  that moves the stored old default (see "Changing the default of a synced
   field").
 - A new kind of value that older builds would misread (not just a new field,
   which older builds keep as it is) needs two things together:
@@ -175,6 +290,9 @@ the `model` field only.
   that device holds of it counts as a change. Raising the constant alone
   changes nothing for older builds: they land the value as before, and
   misread it.
+  - Only the AI actions, the built-in actions and the providers show
+    "Available after update". For the other kinds, use a new id or a new
+    field instead (see "A value older builds must not misread").
   - The mark goes by field, from the value at each push. A field put back to
     a value older builds read goes without it, and the record unlocks for
     them by itself.
@@ -195,3 +313,47 @@ device must sync. Two of its rules are worth knowing here:
 - A record the device makes again after taking its deletion has the marker's
   `deletedAt` as the base time of every field, so a change to it always goes
   with a later time (`editedAt` in `configSyncFieldSetSchema`).
+
+## Known limits
+
+These are how sync behaves today, accepted as they are.
+
+- **A change made while nothing noted it has no time of its own.** At a
+  device's first sync of a kind, and after a time with sync off, what the
+  device holds that differs from the cloud is dated when the user last
+  changed any synced part on it (`syncedPartsModifiedAt`). An old value on a
+  device changed last for another reason can win over a newer one from
+  elsewhere. A device that ran the build which synced only the actions and the
+  providers dates the settings changed on that build too early: that build
+  did not move the date for them.
+- **A value that could be a default is not sent at a first sync.** The target
+  language; a feature's provider while it is a Built-in AI model, Google or
+  Microsoft; a voice any language starts with; a platform's subtitles mode
+  "off" or "manual"; and every value `SETTING_DEFAULTS` lists. For the
+  settings whose two values were both a default once
+  (`pageTranslation.node.enabled`, `pageTranslation.page.range`,
+  `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`), that
+  is every value. Each device keeps what it has until the user changes the
+  setting with sync on.
+- **A list is replaced whole.** Two devices that each added a site to a list
+  end with the later device's list. At a first sync the other device's list
+  is in its backups.
+- **The website's guide sets the target language.** Its second step sends the
+  site's language to the extension each time it is opened. On a browser that
+  syncs, that is a change of the user's, and goes to the other devices.
+- **The selection toolbar's order goes whole, from the device that changed it
+  last.**
+  - At a first sync, of two devices that each have an order of their own, the
+    later one's stays, whichever the user arranged with more care.
+  - An action a device lacks (one it could not take from the cloud) drops out
+    of the order when the order changes on that device, and ends last on the
+    others.
+  - An order changed while sync was off is not sent once the device has
+    counted its settings, and the next order from the cloud replaces it.
+  - Actions the cloud's order does not name go after the ones it names, in
+    the order each device lists them. Two devices can differ in those until
+    the order changes on one of them.
+- **A provider comes without its API key.** A feature set to a provider on one
+  device runs on the other only once the key is entered there.
+- **A value a build cannot store waits for the update.** That device keeps
+  what it has, and differs from the others until it is updated.

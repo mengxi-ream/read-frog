@@ -2672,7 +2672,11 @@ describe("fields whose value needs a newer format", () => {
     const since = older.server().requests.length
     expect((await older.sync()).status).toBe("synced")
 
-    expect(pushedKeys(older, since)).toEqual(["ai_action/made-here"])
+    // The action made here, and the toolbar's order, which making it changed.
+    expect(pushedKeys(older, since)).toEqual([
+      "ai_action/made-here",
+      "setting/selectionToolbar.order",
+    ])
     expect(findAction(older.config, "x")).toMatchObject({
       name: "Renamed on the newer device",
       layout: AUDIO_LAYOUT,

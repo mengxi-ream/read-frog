@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import type { ConfigMeta } from "@/types/config/meta"
 import { createStore } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
@@ -30,13 +31,16 @@ beforeEach(async () => {
 })
 
 describe("the theme a page sets", () => {
-  it("goes to the config", async () => {
+  it("goes to the config, as a setting cloud sync keeps in step", async () => {
     const store = createStore()
 
     await store.set(themeModeAtom, "dark")
 
     expect(store.get(themeModeAtom)).toBe("dark")
     expect((await storedConfig()).theme).toBe("dark")
+    const meta = await storage.getMeta<ConfigMeta>("local:config")
+    expect(meta.syncedPartsModifiedAt).toBe(meta.lastModifiedAt)
+    expect(meta.syncedPartsModifiedAt).toBeGreaterThan(1)
   })
 
   // Left there, the old item would still say what the theme is, and the
