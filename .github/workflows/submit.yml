@@ -39,7 +39,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Tests
-        run: pnpm test --exclude="**/free-api.test.ts"
+        run: pnpm test
 
       - name: Build and Zip Extension
         run: pnpm zip

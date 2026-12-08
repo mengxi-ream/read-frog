@@ -20,4 +20,4 @@ Add a new AI provider to the Read Frog extension: $ARGUMENTS.
 8. Options page: the add-provider dialog and provider cards in `src/entrypoints/options/pages/api-providers/providers-config/` read from `PROVIDER_ITEMS` and `PROVIDER_GROUPS`, so most additions need no component changes. Atlas Cloud touched them only for its sponsor badge.
 9. Locales: add the description to every `src/locales/*.yml` under `options.apiProviders.providers.description.<camelCase id>`, the key `getDefaultProviderDescription` looks up.
 10. Tests: extend the existing suites. In the package, `src/__tests__/defaults.test.ts` lists the OpenAI-compatible provider types and checks URL placeholders and `src/__tests__/models.test.ts` covers `LLM_MODEL_OPTIONS`. Here, `src/utils/constants/__tests__/config.test.ts` covers the default provider list.
-11. Run `pnpm exec wxt prepare` to regenerate the i18n types, then `pnpm type-check` and `SKIP_FREE_API=true pnpm test`.
+11. Run `pnpm exec wxt prepare` to regenerate the i18n types, then `pnpm type-check` and `pnpm test`.

@@ -34,7 +34,6 @@ jobs:
     env:
       HUSKY: 0
       WXT_SKIP_ENV_VALIDATION: true
-      SKIP_FREE_API: true
 
     steps:
       - name: Check configuration
