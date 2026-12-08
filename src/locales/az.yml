@@ -463,7 +463,7 @@ options:
       title: Konfiqurasiya
       cloudSync:
         title: "Avtomatik bulud sinxronizasiyası"
-        description: "Süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
         signInHint: "Daxil olduqdan sonra əlçatandır."
         signIn: "Daxil ol"
         upgradeTooltip: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var"
@@ -634,7 +634,7 @@ options:
           description: Üzən düymədən Read Frog-u brauzerin yan panelində açın
         cloudSync:
           title: "Avtomatik bulud sinxronizasiyası"
-          description: "Süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+          description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.

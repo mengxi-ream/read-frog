@@ -462,7 +462,7 @@ options:
       title: 設定
       cloudSync:
         title: "クラウド自動同期"
-        description: "ログインしているブラウザー間で AI アクションと API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
+        description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
         signInHint: "ログインすると使えます。"
         signIn: "ログイン"
         upgradeTooltip: "クラウド自動同期は Pro 以上のプランで使えます"
@@ -633,7 +633,7 @@ options:
           description: フローティングボタンからブラウザのサイドパネルで Read Frog を開きます
         cloudSync:
           title: "クラウド自動同期"
-          description: "ログインしているブラウザー間で AI アクションと API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
+          description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。

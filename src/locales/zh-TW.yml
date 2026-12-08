@@ -463,7 +463,7 @@ options:
       title: 設定
       cloudSync:
         title: "雲端自動同步"
-        description: "在你登入的瀏覽器之間同步 AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+        description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
         signInHint: "登入後可用。"
         signIn: "登入"
         upgradeTooltip: "雲端自動同步需要 Pro 或更高的方案"
@@ -634,7 +634,7 @@ options:
           description: 透過懸浮按鈕在瀏覽器側邊欄中開啟陪讀蛙
         cloudSync:
           title: "雲端自動同步"
-          description: "在你登入的瀏覽器之間同步 AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+          description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。

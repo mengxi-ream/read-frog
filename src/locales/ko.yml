@@ -462,7 +462,7 @@ options:
       title: 설정
       cloudSync:
         title: "클라우드 자동 동기화"
-        description: "로그인한 브라우저 사이에서 AI 작업과 API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+        description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
         signInHint: "로그인하면 사용할 수 있습니다."
         signIn: "로그인"
         upgradeTooltip: "클라우드 자동 동기화는 Pro 이상 요금제에서 사용할 수 있습니다"
@@ -633,7 +633,7 @@ options:
           description: 플로팅 버튼으로 브라우저 사이드 패널에서 Read Frog를 엽니다
         cloudSync:
           title: "클라우드 자동 동기화"
-          description: "로그인한 브라우저 사이에서 AI 작업과 API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+          description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.

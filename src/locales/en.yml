@@ -463,7 +463,7 @@ options:
       title: Config
       cloudSync:
         title: "Automatic cloud sync"
-        description: "Keeps your AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+        description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
         signInHint: "Available once you sign in."
         signIn: "Sign in"
         upgradeTooltip: "Automatic cloud sync comes with Pro or higher"
@@ -634,7 +634,7 @@ options:
           description: Open Read Frog in the browser side panel from the floating button
         cloudSync:
           title: "Automatic cloud sync"
-          description: "Keeps your AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+          description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.

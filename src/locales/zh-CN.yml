@@ -463,7 +463,7 @@ options:
       title: 配置
       cloudSync:
         title: "云端自动同步"
-        description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+        description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
         signInHint: "登录后可用。"
         signIn: "登录"
         upgradeTooltip: "云端自动同步需要 Pro 或更高的套餐"
@@ -634,7 +634,7 @@ options:
           description: 通过悬浮按钮在浏览器侧边栏中打开 Read Frog
         cloudSync:
           title: "云端自动同步"
-          description: "在你登录的浏览器之间同步 AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+          description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。
