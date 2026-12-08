@@ -269,6 +269,7 @@ options:
         inputTranslation: 入力翻訳
         languageDetection: 言語検出
         pdfTranslation: PDF 翻訳
+        chat: チャット
     sponsorCta: 高速で高コスパのAIを入手
     sponsorCtaJalapenoCloud: "ブラックフライデー、DS4.1 Flash 50% オフ"
     sponsorCtaIfapi: 初回チャージ +10%・コード READFROG

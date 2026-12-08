@@ -269,6 +269,7 @@ options:
         inputTranslation: Giriş çevirisi
         languageDetection: Dil algılama
         pdfTranslation: PDF çevirisi
+        chat: Sohbet
     sponsorCta: Hızlı ve uygun maliyetli yapay zekâ al
     sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash %50 indirimli"
     sponsorCtaIfapi: READFROG koduyla +%10 bakiye

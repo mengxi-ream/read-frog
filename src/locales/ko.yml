@@ -269,6 +269,7 @@ options:
         inputTranslation: 입력 번역
         languageDetection: 언어 감지
         pdfTranslation: PDF 번역
+        chat: 채팅
     sponsorCta: 빠르고 가성비 좋은 AI 받기
     sponsorCtaJalapenoCloud: "블랙 프라이데이, DS4.1 Flash 50% 할인"
     sponsorCtaIfapi: 첫 충전 +10% · 코드 READFROG

@@ -320,7 +320,7 @@ describe("TranslationCard built-in translation", () => {
         providerId: "read-frog-ai:gpt-6-luna",
         hostedFeature: "pageTranslation",
         requestId: expect.any(String),
-        instructions: expect.any(String),
+        instructions: expect.arrayContaining([expect.any(String)]),
         prompt: expect.any(String),
       }),
       { signal: expect.any(AbortSignal) },
@@ -377,14 +377,14 @@ describe("TranslationCard built-in translation", () => {
     expect(await mutationFnState.current!({ ...request, timestamp: 2 })).toBe("result")
 
     const first = streamBackgroundTextMock.mock.calls[0] as unknown as [
-      { requestId: string; instructions: string; prompt: string },
+      { requestId: string; instructions: readonly string[]; prompt: string },
       { signal: AbortSignal },
     ]
     const second = streamBackgroundTextMock.mock.calls[1] as unknown as [
       { requestId: string },
       { signal: AbortSignal },
     ]
-    expect(first[0]).toMatchObject({ instructions: "Hub system", prompt: "Hub prompt" })
+    expect(first[0]).toMatchObject({ instructions: ["Hub system"], prompt: "Hub prompt" })
     expect(first[0].requestId).not.toBe(second[0].requestId)
     expect(first[1].signal.aborted).toBe(true)
     expect(second[1].signal.aborted).toBe(false)

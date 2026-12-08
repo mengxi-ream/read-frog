@@ -269,6 +269,7 @@ options:
         inputTranslation: 输入翻译
         languageDetection: 语言检测
         pdfTranslation: PDF 翻译
+        chat: 对话
     sponsorCta: 获取高速性价比 AI
     sponsorCtaJalapenoCloud: "黑色星期五，DS4.1 Flash 五折"
     sponsorCtaIfapi: 首充加赠 10%，优惠码 READFROG

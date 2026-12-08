@@ -8,6 +8,7 @@ import type { BuiltInAiProviderId, HostedAiReasoning } from "@/utils/constants/p
 import type { ErrorAction } from "@/utils/error-action"
 import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import type { NoteSuggestionEnvelope } from "@/utils/note-suggestion/types"
+import type { PromptInstructions } from "@/utils/prompts/instructions"
 
 interface BaseBackgroundStreamSerializablePayload {
   providerId: string
@@ -23,7 +24,8 @@ interface BaseBackgroundStreamSerializablePayload {
   builtInAiDiagnostics?: BuiltInAiPromptDiagnostics
   /** Hosted billing idempotency key. Ignored by local/BYOK providers. */
   requestId?: string
-  instructions?: string
+  /** Blocks get Claude cache breakpoints on a BYOK request; see `InstructionBlocks`. */
+  instructions?: PromptInstructions
   prompt?: string
   messages?: JSONValue[]
   temperature?: number

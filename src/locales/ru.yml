@@ -269,6 +269,7 @@ options:
         inputTranslation: Перевод ввода
         languageDetection: Определение языка
         pdfTranslation: Перевод PDF
+        chat: Чат
     sponsorCta: Получить быстрый и выгодный ИИ
     sponsorCtaJalapenoCloud: "Чёрная пятница, DS4.1 Flash −50%"
     sponsorCtaIfapi: "+10% к балансу с кодом READFROG"

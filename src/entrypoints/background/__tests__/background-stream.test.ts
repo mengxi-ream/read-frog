@@ -923,6 +923,40 @@ describe("background-stream", () => {
     )
   })
 
+  it("ends each instruction block with a cache breakpoint on a local Claude stream", async () => {
+    const providerConfig = DEFAULT_PROVIDER_CONFIG.anthropic
+    getLanguageModelForConfigMock.mockReturnValue({
+      provider: "anthropic.messages",
+      modelId: "claude-haiku-5-5",
+    })
+    streamTextMock.mockReturnValue({
+      stream: (async function* () {
+        yield { type: "text-delta", text: "Bonjour" }
+        yield { type: "finish", finishReason: "stop" }
+      })(),
+    })
+    const { handleStreamTextPort } = await import("../background-stream")
+    const mockPort = createMockPort("stream-text")
+    handleStreamTextPort(mockPort.port as never)
+    await mockPort.emitMessage({
+      type: "start",
+      streamRequestId: "claude-blocks",
+      payload: {
+        providerKind: "local",
+        providerId: providerConfig.id,
+        providerConfig,
+        instructions: ["Rules", "Page"],
+        prompt: "Hello",
+      },
+    })
+
+    const breakpoint = { anthropic: { cacheControl: { type: "ephemeral" } } }
+    expect(streamTextMock.mock.calls[0]![0].instructions).toEqual([
+      { role: "system", content: "Rules", providerOptions: breakpoint },
+      { role: "system", content: "\n\nPage", providerOptions: breakpoint },
+    ])
+  })
+
   it.each([
     {
       providerKind: "local",
@@ -1011,6 +1045,43 @@ describe("background-stream", () => {
     })
     expect(chunkSnapshots.at(-1)).toEqual(result)
   })
+
+  it.each([
+    { blocks: ["Rules", "Page"], parts: ["Rules", "Page"] },
+    { blocks: ["Rules", "Page", "More", "Last"], parts: ["Rules", "Page", "More\n\nLast"] },
+    { blocks: ["Mine", { text: "Terms", cache: false as const }], parts: ["Mine", "Terms"] },
+    {
+      blocks: [
+        { text: "Mine: Hola", cache: false as const },
+        { text: "Terms", cache: false as const },
+      ],
+      parts: ["Mine: Hola\n\nTerms"],
+    },
+  ])(
+    "sends Built-in AI the instruction blocks as parts, at most three",
+    async ({ blocks, parts }) => {
+      hostedStreamTextMock.mockResolvedValue(
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: "Hola" }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
+
+      const { runStreamTextInBackground } = await import("../background-stream")
+      await runStreamTextInBackground({
+        providerKind: "system",
+        providerId: "read-frog-ai:gpt-6-luna",
+        hostedFeature: "pageTranslation",
+        instructions: blocks,
+        prompt: "Hello world",
+      })
+
+      expect(hostedStreamTextMock.mock.calls[0]![0]).toMatchObject({
+        instructions: parts,
+        prompt: "Hello world",
+      })
+    },
+  )
 
   it("routes hosted text streams with an explicit pageTranslation feature to the translate procedure", async () => {
     hostedStreamTextMock.mockResolvedValue(

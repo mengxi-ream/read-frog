@@ -269,6 +269,7 @@ options:
         inputTranslation: Daxil edilən mətnin tərcüməsi
         languageDetection: Dilin aşkarlanması
         pdfTranslation: PDF tərcüməsi
+        chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
     sponsorCtaJalapenoCloud: "Qara cümə, DS4.1 Flash 50% endirim"
     sponsorCtaIfapi: READFROG kodu ilə +10% balans

@@ -1,10 +1,6 @@
 import type { MatchedTerm } from "../types"
 import { describe, expect, it } from "vitest"
-import {
-  appendGlossaryToSystemPrompt,
-  GLOSSARY_KEEP_MARKER,
-  renderGlossaryPromptBlock,
-} from "../prompt"
+import { GLOSSARY_KEEP_MARKER, renderGlossaryPromptBlock } from "../prompt"
 
 function term(source: string, target: string): MatchedTerm {
   return { matchKey: `i:${source.toLowerCase()}`, source, target, keepOriginal: target === "" }
@@ -46,28 +42,5 @@ Helldiver => 地狱潜兵`)
   it("states the rules before the terms", () => {
     const block = renderGlossaryPromptBlock([term("a", "b")])!
     expect(block.indexOf("## Terminology Rules")).toBeLessThan(block.indexOf("Terminology:"))
-  })
-})
-
-describe("appendGlossaryToSystemPrompt", () => {
-  const SYSTEM = "## Rules\nSome existing rules."
-
-  it("returns the prompt UNCHANGED when nothing matched", () => {
-    // The load-bearing case: the finished prompt is part of the translation
-    // cache key, so a user who merely owns a glossary must produce the same
-    // bytes as a user with none.
-    expect(appendGlossaryToSystemPrompt(SYSTEM, [])).toBe(SYSTEM)
-  })
-
-  it("separates the block with a blank line, like every other appended block", () => {
-    const result = appendGlossaryToSystemPrompt(SYSTEM, [term("a", "b")])
-    expect(result.startsWith(`${SYSTEM}\n\n`)).toBe(true)
-    expect(result).toContain("## Terminology Rules")
-  })
-
-  it("is byte-identical for the same terms, whatever order they arrive in", () => {
-    const one = appendGlossaryToSystemPrompt(SYSTEM, [term("a", "1"), term("b", "2")])
-    const two = appendGlossaryToSystemPrompt(SYSTEM, [term("a", "1"), term("b", "2")])
-    expect(one).toBe(two)
   })
 })
