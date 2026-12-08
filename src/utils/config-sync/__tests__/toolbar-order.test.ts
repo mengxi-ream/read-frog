@@ -268,3 +268,81 @@ describe("a device that lacks an action the order names", () => {
     expect(cloudSetting(b, "selectionToolbar.order")).toEqual(order.data.value)
   })
 })
+
+describe("a page's write over a landing whose order only the parse brought in step", () => {
+  // The landing changes the actions and writes no order: the config as stored
+  // has it in step with them all the same. A page that read the config before
+  // the landing writes its own change on what it read, and the push goes five
+  // seconds later, when no count can catch the write any more.
+  async function writesOnTheConfigBefore(device: Device, before: Config) {
+    await device.edit(() => {
+      const written = structuredClone(before)
+      written.sideContent.width = 500
+      return written
+    })
+    clock.advance(5_000)
+  }
+
+  it("keeps an action from a build that syncs no order", async () => {
+    const a = new Device("A", cloud, { context: THREE_KINDS_BUILD })
+    const b = new Device("B", cloud)
+    await a.edit((config) => withActions(config, FIRST))
+    await settle(a, b)
+    await a.edit((config) => withActions(config, SECOND))
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(listOf(b)).toEqual([FIRST, SECOND])
+
+    await writesOnTheConfigBefore(b, before)
+    await settle(b, a)
+
+    for (const device of [a, b]) expect(listOf(device)).toEqual([FIRST, SECOND])
+    expect(orderOf(b)).toEqual([...FACTORY, FIRST, SECOND])
+    expect(a.server().record("ai_action", SECOND)!.deletedAt).toBeUndefined()
+    expect(b.config.sideContent.width).toBe(500)
+  })
+
+  it("leaves deleted an action a build that syncs no order deleted", async () => {
+    const a = new Device("A", cloud, { context: THREE_KINDS_BUILD })
+    const b = new Device("B", cloud)
+    await a.edit((config) => withActions(config, FIRST, SECOND))
+    await settle(a, b)
+    await a.edit((config) => {
+      config.selectionToolbar.customActions = config.selectionToolbar.customActions.filter(
+        (action) => action.id !== SECOND,
+      )
+    })
+    await a.sync()
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(listOf(b)).toEqual([FIRST])
+
+    await writesOnTheConfigBefore(b, before)
+    await settle(b, a)
+
+    for (const device of [a, b]) expect(listOf(device)).toEqual([FIRST])
+    expect(a.server().record("ai_action", SECOND)!.deletedAt).toBeDefined()
+  })
+
+  it("keeps an action that came while this device's own order won", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => withActions(config, FIRST))
+    await settle(a, b)
+    await a.edit((config) => withActions(config, SECOND))
+    await a.sync()
+    // Dragged after A made the action: this order is the later one, and names no SECOND.
+    await b.edit((config) => drag(config, FIRST, "translate"))
+    const before = structuredClone(b.config)
+    await b.sync()
+    expect(listOf(b)).toContain(SECOND)
+
+    await writesOnTheConfigBefore(b, before)
+    await settle(b, a)
+
+    for (const device of [a, b])
+      expect(listOf(device).toSorted()).toEqual([SECOND, FIRST].toSorted())
+    expect(a.server().record("ai_action", SECOND)!.deletedAt).toBeUndefined()
+  })
+})

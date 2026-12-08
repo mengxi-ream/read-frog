@@ -65,8 +65,13 @@ export interface ConfigSyncStorage {
   readState: () => Promise<ConfigSyncState>
   writeState: (state: ConfigSyncState) => Promise<void>
   readConfig: () => Promise<LocalConfig>
-  /** Writes a config the sync landed. The change tracker must not take it for one the user made. */
-  writeConfig: (config: Config) => Promise<void>
+  /**
+   * Writes a config the sync landed, and gives it back as stored: the schema
+   * brings some of its parts in step with others as it parses (the toolbar's
+   * lists, with the actions there are). The change tracker must not take it
+   * for one the user made.
+   */
+  writeConfig: (config: Config) => Promise<Config>
   /**
    * Keeps the stored config in the backups if it needed repairs, which a write
    * makes stick. Done before the check that the config is still the one read,
@@ -273,7 +278,7 @@ export class ConfigSyncEngine {
         latest.lastModifiedAt === current.lastModifiedAt &&
         dequal(latest.config, current.config)
       ) {
-        await this.deps.storage.writeConfig(next)
+        const stored = await this.deps.storage.writeConfig(next)
         for (const id of restored) delete state.keyStash[id]
         state.landing = false
         const now = this.deps.now()
@@ -284,7 +289,8 @@ export class ConfigSyncEngine {
         if (!before.some((config) => dequal(config, current.config))) before.push(current.config)
         this.lastLanding = {
           before,
-          after: next,
+          // As stored, which is what a page's write replaces (`catchWriteOverLanding`).
+          after: stored,
           switched: (chained && previous.switched) || options.switched === true,
           at: now,
         }
