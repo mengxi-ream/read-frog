@@ -78,9 +78,14 @@ const MIXED_SCRIPTS: Readonly<Record<string, readonly string[]>> = {
 }
 
 const LETTER = /\p{L}/u
+const MARK = /\p{M}/u
 // Letters shared by every script (modifier apostrophes, the Japanese long-vowel mark).
 const SHARED_LETTER = /[\p{sc=Zyyy}\p{sc=Zinh}]/u
 const LATIN_LETTER = /\p{scx=Latn}/u
+// Each of these letters counts as a word: Han, kana and Hangul characters, and
+// the letters of scripts that don't space their words.
+const WORD_LETTER =
+  /[\p{scx=Hani}\p{scx=Hira}\p{scx=Kana}\p{scx=Hang}\p{scx=Thai}\p{scx=Laoo}\p{scx=Khmr}\p{scx=Mymr}]/u
 
 const scriptPatterns = new Map<LanguageTag, RegExp[] | null>()
 
@@ -109,14 +114,37 @@ function getScriptPatterns(language: LanguageTag): RegExp[] | null {
 }
 
 /**
- * The letters that tell a text's script. Latin ones count only in a text with
- * no letters of another script: brand names and code turn up in text of every
- * script ("我用iPhone拍照" is Chinese).
+ * The letters that tell a text's script: the Latin ones when most of its words
+ * are Latin, else the others. So brand names and code don't make a Chinese
+ * text English ("我用iPhone拍照"), nor does a Chinese word make an English
+ * text Chinese ("The word 你好 means hello"). A tie goes to the others.
  */
 function getScriptLetters(text: string): string[] {
-  const letters = Array.from(text).filter((char) => LETTER.test(char) && !SHARED_LETTER.test(char))
-  const otherThanLatin = letters.filter((char) => !LATIN_LETTER.test(char))
-  return otherThanLatin.length > 0 ? otherThanLatin : letters
+  const latin: string[] = []
+  const others: string[] = []
+  let latinWords = 0
+  let otherWords = 0
+  let word: "latin" | "other" | null = null
+  for (const char of text) {
+    if (!LETTER.test(char)) {
+      // A combining mark is part of its letter's word; anything else ends it.
+      if (!MARK.test(char)) word = null
+      continue
+    }
+    // A letter every script shares tells none, and the word goes on.
+    if (SHARED_LETTER.test(char)) continue
+    if (LATIN_LETTER.test(char)) {
+      latin.push(char)
+      if (word !== "latin") latinWords += 1
+      word = "latin"
+    } else {
+      others.push(char)
+      const isWord = WORD_LETTER.test(char)
+      if (isWord || word !== "other") otherWords += 1
+      word = isWord ? null : "other"
+    }
+  }
+  return latinWords > otherWords || others.length === 0 ? latin : others
 }
 
 /** Whether `language`'s script can write `text`. A text with no letters fits every language. */

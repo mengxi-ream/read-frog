@@ -58,10 +58,17 @@ describe("canWriteText", () => {
     expect(canWriteText("yue", "粵語")).toBe(true)
   })
 
-  it("counts Latin letters only in a text written in nothing else", () => {
+  it("goes by the script most of a mixed text's words are in", () => {
+    // Each Han, kana or Hangul character counts as a word.
     expect(canWriteText("zh-Hans", "我用iPhone拍照")).toBe(true)
     expect(canWriteText("en", "我用iPhone拍照")).toBe(false)
-    expect(canWriteText("ja", "これはiPhoneです")).toBe(true)
+    expect(canWriteText("ja", "これはReact componentのrender methodです")).toBe(true)
+    expect(canWriteText("en", "The word 你好 means hello")).toBe(true)
+    expect(canWriteText("zh-Hans", "The word 你好 means hello")).toBe(false)
+    expect(canWriteText("ru", "Я купил новый iPhone вчера")).toBe(true)
+    expect(canWriteText("en", "The Russian word спасибо means thank you")).toBe(true)
+    // A tie is the other script's.
+    expect(canWriteText("zh-Hans", "你好 means hello")).toBe(true)
   })
 
   it("lets any language read a text with no letters", () => {
@@ -106,6 +113,15 @@ describe("getContextLanguage", () => {
     expect(getContextLanguage("fiets", { paragraph: DUTCH_SENTENCE, pageLanguage: "en" })).toBe(
       "en",
     )
+  })
+
+  it("reads an English line with a Chinese word in it in English, even on a Chinese page", () => {
+    const paragraph =
+      "The Chinese greeting 你好 is used every day by everyone, from children on their way to school to shopkeepers opening their doors in the morning, and visitors pick it up within their first hour in the country."
+    const line = "The Chinese greeting 你好 is used every day by everyone"
+    expect(getContextLanguage(line, { paragraph, pageLanguage: "zh-Hans" })).toBe("en")
+    expect(getContextLanguage(line, { paragraph: line, pageLanguage: "zh-Hans" })).toBeNull()
+    expect(getContextLanguage(line, { paragraph: line, pageLanguage: "en" })).toBe("en")
   })
 
   it("skips a language whose script cannot write the text", () => {
