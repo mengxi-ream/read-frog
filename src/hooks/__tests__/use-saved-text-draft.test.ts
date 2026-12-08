@@ -52,4 +52,48 @@ describe("useSavedTextDraft", () => {
 
     expect(draft.text()).toBe("from elsewhere")
   })
+
+  // A config write shows its value at once and takes it back when the storage
+  // write fails: the saved text is the draft for a moment, then the old text.
+  describe("when the save of its edits fails", () => {
+    function afterFailedSave() {
+      const draft = draftOf("old")
+      draft.edit("mine")
+      draft.savedIs("mine")
+      draft.savedIs("old")
+      return draft
+    }
+
+    it("keeps the edits", () => {
+      expect(afterFailedSave().text()).toBe("mine")
+    })
+
+    it("keeps them as unsaved edits when the saved text changes after that", () => {
+      const draft = afterFailedSave()
+
+      draft.savedIs("from elsewhere")
+
+      expect(draft.text()).toBe("mine")
+    })
+
+    it("follows again once a second save goes through", () => {
+      const draft = afterFailedSave()
+
+      draft.savedIs("mine")
+      draft.savedIs("from elsewhere")
+
+      expect(draft.text()).toBe("from elsewhere")
+    })
+  })
+
+  it("follows the saved text back to an earlier one once its save is behind another change", () => {
+    const draft = draftOf("old")
+
+    draft.edit("mine")
+    draft.savedIs("mine")
+    draft.savedIs("from elsewhere")
+    draft.savedIs("old")
+
+    expect(draft.text()).toBe("old")
+  })
 })

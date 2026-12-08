@@ -72,6 +72,28 @@ async function save() {
   })
 }
 
+/** Until the save's storage write has gone through or failed, and the config has what that leaves. */
+async function writeSettled(write: { mock: { results: { value: unknown }[] } }) {
+  await act(async () => {
+    await vi.waitFor(() => expect(write.mock.results.length).toBeGreaterThan(0))
+    await Promise.allSettled(write.mock.results.map((result) => result.value))
+    for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+  })
+}
+
+/**
+ * The editor leaves a write that fails to the page's log of uncaught errors.
+ * A test run fails on one, so the store takes it here.
+ */
+function takeFailedWrites(store: ReturnType<typeof createStore>) {
+  const set = store.set
+  store.set = ((...args: Parameters<typeof set>) => {
+    const result: unknown = set(...args)
+    if (result instanceof Promise) result.catch(() => {})
+    return result
+  }) as typeof set
+}
+
 function savedCss(store: ReturnType<typeof createStore>) {
   return store.get(configAtom).pageTranslation.translationNodeStyle.customCSS
 }
@@ -106,5 +128,37 @@ describe("the custom CSS editor, when the CSS changes elsewhere", () => {
     await save()
 
     expect(savedCss(store)).toBe(MINE)
+  })
+})
+
+describe("the custom CSS editor, when the storage write of a save fails", () => {
+  beforeEach(() => {
+    fakeBrowser.reset()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it("keeps the typed CSS, still to save", async () => {
+    const store = await renderEditor(OLD)
+    takeFailedWrites(store)
+    const write = vi.spyOn(storage, "setItems").mockRejectedValueOnce(new Error("No space left"))
+
+    type(MINE)
+    await save()
+    await writeSettled(write)
+
+    expect(savedCss(store)).toBe(OLD)
+    expect(screen.getByLabelText("css")).toHaveValue(MINE)
+    expect(screen.getByRole("button", { name: SAVE })).toBeEnabled()
+
+    await save()
+    await writeSettled(write)
+    expect(savedCss(store)).toBe(MINE)
+    expect(screen.getByRole("button", { name: SAVED })).toBeDisabled()
   })
 })
