@@ -95,7 +95,10 @@ the user could still change the setting on the older build, and the cloud's
 value would replace that change after the update. Give the new meaning a new
 setting id, or a new field, instead. A value an older build's schema simply
 refuses needs nothing: that build keeps what it has, sends nothing for it, and
-takes the cloud's value once it is updated.
+takes the cloud's value once it is updated. A change the user makes to the
+setting on that build meanwhile, with sync on, goes up like any other, and the
+later change wins. One made with sync off stays on that device, and the
+cloud's value replaces it after the update.
 
 The same goes for the custom prompts, the site rules and the Built-in AI
 models' settings.
@@ -104,9 +107,11 @@ models' settings.
 
 The prompt in use (`customPromptsConfig.promptId`) has to name a prompt that is
 there, or the schema refuses the config. While the cloud's value names one that
-is not here, the device uses the default prompt (`orElse` in `settings.ts`). A
-new setting of that sort needs the same. A setting the schema lets name
-anything (an action, a provider) lands as it is.
+is not here, the device uses the default prompt (`orElse` in `settings.ts`),
+until the user picks another one there. The pick goes up like any change, one
+made with sync off too: the device no longer holding the default prompt tells
+of it (`heldBackFields`). A new setting of that sort needs the same. A setting
+the schema lets name anything (an action, a provider) lands as it is.
 
 ## What a migration that touches a synced value must do
 
@@ -210,11 +215,13 @@ first counted, which is before anything of it lands (`readForChange`). List
 the kind in `RECORD_KINDS` after the kinds its records refer to: a landing
 writes them in that order.
 
-As on a device that never synced, a record deleted before that first sync is
-no delete to the cloud: the device has not seen the cloud's record yet, and a
-delete only takes out a record as the device last saw it. A prompt or a site
-rule deleted between the update and the first sync lands again when the cloud
-has one under the same id. Deleted after that sync, it is deleted everywhere.
+A record of the kind deleted before that first sync is no delete to the cloud.
+What the build before had pulled of the kind goes with the update, as the
+config was never in step with it, so the device holds no version of the
+cloud's record, and a delete only takes out a record as the device last saw
+it. A prompt, a site rule or a Built-in AI model's settings deleted between
+the update and the first sync lands again when the cloud has one under the
+same id. Deleted after that sync, it is deleted everywhere.
 
 ## Adding a default provider
 
@@ -363,4 +370,10 @@ These are how sync behaves today, accepted as they are.
 - **A provider comes without its API key.** A feature set to a provider on one
   device runs on the other only once the key is entered there.
 - **A value a build cannot store waits for the update.** That device keeps
-  what it has, and differs from the others until it is updated.
+  what it has (the default prompt, for the prompt in use), and differs from
+  the others until it is updated. An AI action or a provider is shown as
+  "Available after update" there, and not edited. Anything else can still be
+  changed there: with sync on, that change goes up, and wins as the later
+  one. Made with sync off, it is not sent, and the cloud's value replaces it
+  after the update; only a pick of the prompt in use counts then, like any
+  change made with sync off.

@@ -126,10 +126,14 @@ export interface ConfigSyncState {
   /**
    * The fields each kind's records had to the build that last counted the
    * changes (by kind, then by the name of a set of fields: a provider's
-   * type, or ""). A field the build counting now knows and that one did not
-   * may hold, in the base, a value this device could not keep: it lands from
-   * the cloud rather than counting as a change. Empty in a state from before.
-   * Kept through resets: it is of the build, not of the cloud.
+   * type, or ""). In a kind that build had, a field the build counting now
+   * knows and that one did not may hold, in the base, a value this device
+   * could not keep: it lands from the cloud rather than counting as a change.
+   * A kind that build did not have is new to this one (`kindsNewHere`): its
+   * base goes, and what the device holds of it counts as on a device that
+   * never synced it (`takeUpNewKinds`). Empty in a state from before, where
+   * no field and no kind is new. Kept through resets: it is of the build, not
+   * of the cloud.
    */
   knownFields: Record<string, Record<string, string[]>>
   /**

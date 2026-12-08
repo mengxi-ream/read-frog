@@ -266,7 +266,7 @@ export function kindsNewHere(state: ConfigSyncState, context: SyncFormatContext)
  * cloud's value, or for a value older than it. With no base, each kind is
  * counted as on a device that never synced it (`reconcile`): what the user
  * set goes up with the date such changes get, the cloud keeps the later value
- * of each field, and that lands. As on such a device, a record taken out of
+ * of each field, and that lands. With its base gone, a record taken out of
  * the config before that pull is no delete to the cloud (`trackConfigChange`
  * forgets one with no base): one the cloud has under the same id lands again.
  * The config is kept in the backups before that count
