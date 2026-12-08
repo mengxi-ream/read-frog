@@ -50,7 +50,8 @@ export function ConfigurePrompt({
   )
   // The prompt as the sheet opened with it: what the fields were edited from.
   // The prompt itself may change under the open sheet, as when another
-  // device's change of it lands, and a save keeps that change (`mergeEdited`).
+  // device's change of it lands, and a save keeps that change in each field
+  // the user left as it was (`mergeEdited`).
   const openedPromptRef = useRef(prompt)
 
   const resetPrompt = () => {

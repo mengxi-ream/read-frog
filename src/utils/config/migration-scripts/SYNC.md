@@ -113,7 +113,9 @@ value replaces it after the update.
 The same goes for the custom prompts, the site rules and the Built-in AI
 models' settings, field by field. A record is held back whole for one field
 that build cannot store; of what the user changes in it there, the fields
-changed go up, and the rest of it waits for the update.
+changed go up, and the rest of it waits for the cloud's copy to land: after
+the update, or once that field holds a value that build can store, changed
+there or on another device.
 
 ### A setting that names something the config must hold
 
@@ -396,11 +398,12 @@ These are how sync behaves today, accepted as they are.
     update.
   - Anything else can still be changed there. The fields the user changes go
     up, and win as the later change; the rest of that record waits for the
-    update. A change made with the Beta off is not sent, and the cloud's
-    value replaces it after the update; only a pick of the prompt in use
-    counts then, like any change made with the Beta off. (A record marked
-    with `minFormat`, which these kinds must not be, sends nothing: see "A
-    value older builds must not misread".)
+    cloud's copy to land, after the update or once it holds nothing that
+    build cannot store. A change made with the Beta off is not sent, and the
+    cloud's copy replaces it then; only a pick of the prompt in use counts,
+    like any change made with the Beta off. (A record marked with
+    `minFormat`, which these kinds must not be, sends nothing: see "A value
+    older builds must not misread".)
 - **A delete made between an update that adds a kind of record and the first
   sync after it does not reach the cloud.** A prompt, a site rule or a
   Built-in AI model's settings deleted then lands again when the cloud has one

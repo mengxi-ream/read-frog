@@ -114,7 +114,7 @@ function writtenPrompt() {
 
 // The sheet holds a copy of the prompt while it is open. A change of the
 // prompt that lands from another device meanwhile is not shown in it, and a
-// save must not take it back.
+// save must not take it back in a field the user left as it was.
 describe("saving a custom prompt that changed under the open sheet", () => {
   beforeEach(() => {
     setConfigMock.mockReset()

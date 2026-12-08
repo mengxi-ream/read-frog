@@ -310,9 +310,10 @@ function fieldsChanged(
  * copy did not fit here. The fields the user changed are noted and pushed
  * like any other, each with its time. The rest of what this build holds of
  * the record is older than the cloud's and no change of the user's: it stays
- * held back, counted for nothing, until an update takes the cloud's copy. One
- * the cloud marked for a newer format sends nothing: this build cannot tell
- * what its change would undo.
+ * held back, counted for nothing, until the cloud's copy lands (after an
+ * update, or once it holds nothing this build cannot store). One the cloud
+ * marked for a newer format sends nothing: this build cannot tell what its
+ * change would undo.
  */
 function sendsChanges(
   state: ConfigSyncState,
@@ -326,11 +327,11 @@ function sendsChanges(
 }
 
 /**
- * Whether a record held back was changed while nothing was noting, as a count
- * can tell: it no longer holds what its kind leaves of one it cannot store
+ * Whether a record held back was changed on this device, as a count can
+ * tell: it no longer holds what its kind leaves of one it cannot store
  * (`RecordKind.heldBackFields`). It is then let go, and counted like any
- * other. A kind that leaves such a record as the device had it tells of no
- * change that way.
+ * other, whether the tracker noted the change or nothing did. A kind that
+ * leaves such a record as the device had it tells of no change that way.
  */
 function changedWhileHeldBack(
   state: ConfigSyncState,
@@ -547,8 +548,10 @@ export function reconcile(
         if (!sendsChanges(state, key, recordKind, context)) delete state.pending[key]
         continue
       }
-      // Counted below like any change nothing noted: later than the cloud's
-      // value it goes up, and otherwise the cloud's value is tried again.
+      // Counted below like any other record. A change the tracker noted
+      // keeps its time, and goes up. One nothing noted goes up when it is
+      // later than the cloud's value; otherwise the cloud's value is tried
+      // again.
       delete state.unlandable[key]
     }
     const pending = state.pending[key]
