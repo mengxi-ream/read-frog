@@ -389,6 +389,25 @@ describe("floatingButton controls", () => {
     })
   })
 
+  it("does not keep the column out after the button hides with its close menu open", () => {
+    const { store } = renderFloatingButton()
+    fireEvent.mouseEnter(getMainButton())
+    fireEvent.click(
+      screen.getByRole("button", { name: "options.floatingButton.tooltips.floatingButtonOptions" }),
+    )
+    expect(screen.getByText("options.floatingButton.closeMenu.title")).toBeInTheDocument()
+
+    act(() => {
+      void store.set(configFieldsAtomMap.floatingButton, { visible: false })
+    })
+    act(() => {
+      void store.set(configFieldsAtomMap.floatingButton, { visible: true })
+    })
+
+    expect(screen.getByTestId("floating-button-container")).toHaveClass("pointer-events-none")
+    expect(getMainButton()).toHaveClass("opacity-60")
+  })
+
   it("does not show a tooltip for the lock control", () => {
     renderFloatingButton()
     fireEvent.mouseEnter(getMainButton())
@@ -1074,6 +1093,42 @@ describe("toolkit", () => {
         name: "options.floatingButton.toolkit.frogClick.title",
       }),
     ).toBeNull()
+  })
+
+  it("closes the panel and folds the column when the Toolkit beta goes off", () => {
+    const { store } = renderFloatingButton({ locked: false }, { toolkitBetaEnabled: true })
+    const setToolkitBeta = (toolkit: boolean) => {
+      const config = store.get(configAtom)
+      store.set(configAtom, { ...config, betaExperience: { ...config.betaExperience, toolkit } })
+    }
+    fireEvent.mouseEnter(getMainButton())
+    openToolkit()
+    const container = screen.getByTestId("floating-button-container")
+    expect(container).toHaveClass("pointer-events-auto")
+
+    act(() => setToolkitBeta(false))
+    expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
+    expect(container).toHaveClass("pointer-events-none")
+    expect(getMainButton()).toHaveClass("opacity-60")
+
+    act(() => setToolkitBeta(true))
+    expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
+  })
+
+  it("does not open the panel by itself when the floating button comes back", () => {
+    const { store } = renderFloatingButton({}, { toolkitBetaEnabled: true })
+    openToolkit()
+
+    act(() => {
+      void store.set(configFieldsAtomMap.floatingButton, { visible: false })
+    })
+    expect(screen.queryByTestId("floating-button-container")).toBeNull()
+    act(() => {
+      void store.set(configFieldsAtomMap.floatingButton, { visible: true })
+    })
+
+    expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
+    expect(screen.getByTestId("floating-button-container")).toHaveClass("pointer-events-none")
   })
 
   it("spells out the lock and switches it", () => {

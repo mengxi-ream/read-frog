@@ -1,7 +1,7 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import { IconCheck, IconLock, IconLockOpen, IconSettings, IconX } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { addSitePattern, HideMenuItems } from "@/components/hide-menu-items"
@@ -427,13 +427,22 @@ export default function FloatingButton() {
       : "opacity-0"
     : undefined
 
-  const handleToolkitOpenChange = (open: boolean) => {
-    setIsToolkitOpen(open)
-    // Closed from inside the panel, which is outside the column: no mouseleave
-    // will come to fold it back.
-    if (!open && !containerRef.current?.matches(":hover")) {
+  // A menu or panel closed from inside itself, which is outside the column, or
+  // gone with its button: no mouseleave will come to fold the column back.
+  const foldUnlessHovered = () => {
+    if (!containerRef.current?.matches(":hover")) {
       setIsHitAreaExpanded(false)
     }
+  }
+
+  const handleDropdownOpenChange = (open: boolean) => {
+    setIsDropdownOpen(open)
+    if (!open) foldUnlessHovered()
+  }
+
+  const handleToolkitOpenChange = (open: boolean) => {
+    setIsToolkitOpen(open)
+    if (!open) foldUnlessHovered()
   }
 
   return (
@@ -539,7 +548,7 @@ export default function FloatingButton() {
               <FloatingButtonCloseMenu
                 expanded={isFloatingButtonExpanded}
                 side={floatingButtonSide}
-                onDropdownOpenChange={setIsDropdownOpen}
+                onDropdownOpenChange={handleDropdownOpenChange}
               />
               <FloatingButtonLockControl
                 expanded={isFloatingButtonExpanded}
@@ -588,6 +597,10 @@ function FloatingButtonCloseMenu({
     setOpen(nextOpen)
     onDropdownOpenChange(nextOpen)
   }
+
+  // The menu closes with its button, whatever takes the button away.
+  const closeWithButton = useEffectEvent(() => onDropdownOpenChange(false))
+  useEffect(() => () => closeWithButton(), [])
 
   const handleHideOnSite = (hostname: string) => {
     void setFloatingButton({

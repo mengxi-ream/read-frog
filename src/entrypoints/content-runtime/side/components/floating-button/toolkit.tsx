@@ -31,7 +31,7 @@ import {
   IconPinnedFilled,
 } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
-import { useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
@@ -91,6 +91,13 @@ export function ToolkitButton({
 }) {
   const [tooltipOpen, setTooltipOpen] = useState(false)
   const label = i18n.t("options.floatingButton.toolkit.title")
+
+  // The panel closes with its button, whatever takes the button away: the
+  // floating button hidden from the popup or the options page, the Toolkit
+  // beta turned off, a drag. Its open state lives above, and would otherwise
+  // keep the column out, or open the panel again when the button comes back.
+  const closeWithButton = useEffectEvent(() => onOpenChange(false))
+  useEffect(() => () => closeWithButton(), [])
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
