@@ -463,7 +463,7 @@ function setSelectionState(
 // section: no ranges in this frame, only where it ended.
 function setRelayedEbookSelection(store: TestStore) {
   store.set(setSelectionStateAtom, {
-    selection: { text: "punched", ranges: [], anchor: { x: 240, y: 138 } },
+    selection: { text: "punched", ranges: [], anchor: { x: 240, y: 138 }, fromOtherFrame: true },
     context: { text: "My mom punched me.", paragraphs: ["My mom punched me."] },
     noteOrigin: null,
   })

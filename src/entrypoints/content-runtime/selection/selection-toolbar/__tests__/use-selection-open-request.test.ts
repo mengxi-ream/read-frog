@@ -11,7 +11,7 @@ const VIEWPORT_CENTER = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 // As the toolbar records a selection the ebook reader relays: no ranges here.
 function createRelayedSession(text: string): SelectionSession {
   return createSelectionSession(
-    { text, ranges: [], anchor: { x: 240, y: 138 } },
+    { text, ranges: [], anchor: { x: 240, y: 138 }, fromOtherFrame: true },
     { text: `My mom ${text} me.`, paragraphs: [`My mom ${text} me.`] },
     { kind: "ebook", ebookId: EBOOK_ID, cfi: "epubcfi(/6/4!/4/2/1:10)" },
   )!
