@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { LanguageTag } from "@read-frog/definitions"
 import type { ReactNode } from "react"
+import type { ExtensionSpeak } from "../use-extension-speak-adapter"
 import type { ReadAloudSelection } from "@/components/read-aloud-language/use-read-aloud-selection"
 import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
 import type { TTSConfig } from "@/types/config/tts"
@@ -134,6 +135,63 @@ describe("useExtensionSpeakAdapter", () => {
 
     expect(playMock).toHaveBeenCalledExactlyOnceWith("gezellig", expect.anything(), {
       language: { language: "de", source: "picked" },
+    })
+  })
+
+  describe("a reading started from a speaker's menu, which the layout shows as idle", () => {
+    const GERMAN: SpeechLanguage = { language: "de", source: "picked" }
+    const press = (speak: ExtensionSpeak, text: string) =>
+      speak.options.adapter.play(text, {
+        signal: new AbortController().signal,
+        onStart: () => {},
+      })
+
+    it("stops when its speaker is pressed, instead of starting over", async () => {
+      const speak = renderSpeak()
+      // Still playing.
+      playMock.mockReturnValueOnce(new Promise(() => {}))
+      speak.read("gezellig", GERMAN)
+
+      await press(speak, "gezellig")
+      expect(stopMock).toHaveBeenCalledOnce()
+      expect(playMock).toHaveBeenCalledOnce()
+
+      // The next press reads again.
+      await press(speak, "gezellig")
+      expect(playMock).toHaveBeenCalledTimes(2)
+    })
+
+    it("gives way to another speaker's text", async () => {
+      const speak = renderSpeak()
+      playMock.mockReturnValueOnce(new Promise(() => {}))
+      speak.read("gezellig", GERMAN)
+
+      await press(speak, "cozy")
+      expect(playMock).toHaveBeenCalledTimes(2)
+      expect(playMock.mock.lastCall?.[0]).toBe("cozy")
+    })
+
+    it("stops when the card goes, unless it already ended", async () => {
+      const playing = renderHook(
+        () =>
+          useExtensionSpeakAdapter({ selection: selectionIn(DUTCH_PICK), targetCode: "zh-Hans" }),
+        { wrapper },
+      )
+      playMock.mockReturnValueOnce(new Promise(() => {}))
+      playing.result.current.read("gezellig", GERMAN)
+      playing.unmount()
+      expect(stopMock).toHaveBeenCalledOnce()
+
+      const ended = renderHook(
+        () =>
+          useExtensionSpeakAdapter({ selection: selectionIn(DUTCH_PICK), targetCode: "zh-Hans" }),
+        { wrapper },
+      )
+      ended.result.current.read("gezellig", GERMAN)
+      await vi.waitFor(() => expect(playMock).toHaveBeenCalledTimes(2))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      ended.unmount()
+      expect(stopMock).toHaveBeenCalledOnce()
     })
   })
 })

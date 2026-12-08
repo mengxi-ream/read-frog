@@ -2,6 +2,7 @@
 import type { ReactNode } from "react"
 import type { ReadAloudSelection } from "@/components/read-aloud-language/use-read-aloud-selection"
 import type { SpeechLanguage } from "@/hooks/use-text-to-speech"
+import { listSpeakTexts } from "@read-frog/layout-engine/dom"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -79,6 +80,22 @@ describe("CardSpeakLanguageMenu", () => {
 
     expect(pick).toHaveBeenCalledExactlyOnceWith("nl")
     expect(read).toHaveBeenCalledExactlyOnceWith("gezellig", { language: "nl", source: "picked" })
+  })
+
+  it("reads a speaker's text as the layout does, so a press on the speaker can stop it", async () => {
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    renderCard(
+      <p>
+        <button type="button" data-speak="">
+          {"  gezellig\n   koffie  "}
+        </button>
+      </p>,
+    )
+
+    rest(screen.getByRole("button", { name: "gezellig koffie" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+
+    expect(read.mock.lastCall?.[0]).toBe(listSpeakTexts(document.body)[0]?.text)
   })
 
   it("names as Auto the language the speaker reads in, and goes back to it", async () => {

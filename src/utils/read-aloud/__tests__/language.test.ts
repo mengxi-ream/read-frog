@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { ReadAloudLanguage } from "../language"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -198,12 +199,21 @@ describe("resolveCardTextLanguage", () => {
   describe("when the selection's language is unknown", () => {
     const fallback: ReadAloudLanguage = { language: null, source: "fallback" }
 
-    it("reads text only the target's script can write, and the selected text's can't, in the target", () => {
+    it("reads text with letters in a script of the target's that the selected text has none in, in the target", () => {
+      const context = (language: LanguageTag) => ({ language, source: "context" })
       // "bandwidth" selected in a Chinese paragraph, on a Chinese page.
       expect(
         resolveCardTextLanguage("带宽，指单位时间内的数据传输量", "bandwidth", fallback, "zh-Hans"),
-      ).toEqual({ language: "zh-Hans", source: "context" })
+      ).toEqual(context("zh-Hans"))
       expect(resolveCardTextLanguage("bandwidth", "bandwidth", fallback, "zh-Hans")).toBe(fallback)
+      // Korean and Japanese write Han too: Hangul or kana tell the answer from a Han selection.
+      expect(resolveCardTextLanguage("학습", "学习", fallback, "ko")).toEqual(context("ko"))
+      expect(resolveCardTextLanguage("学习", "学习", fallback, "ko")).toBe(fallback)
+      expect(resolveCardTextLanguage("とうきょう", "東京", fallback, "ja")).toEqual(context("ja"))
+      expect(resolveCardTextLanguage("東京は日本の首都です", "東京", fallback, "ja")).toEqual(
+        context("ja"),
+      )
+      expect(resolveCardTextLanguage("東京", "東京", fallback, "ja")).toBe(fallback)
     })
 
     it("gives text in the selected text's script to the target only when it is detected the likeliest", () => {

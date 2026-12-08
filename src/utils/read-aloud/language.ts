@@ -73,38 +73,54 @@ const LETTER = /\p{L}/u
 const SHARED_LETTER = /[\p{sc=Zyyy}\p{sc=Zinh}]/u
 const LATIN_LETTER = /\p{scx=Latn}/u
 
-const scriptPatterns = new Map<LanguageTag, RegExp | null>()
+const scriptPatterns = new Map<LanguageTag, RegExp[] | null>()
 
-function getScriptPattern(language: LanguageTag): RegExp | null {
-  let pattern = scriptPatterns.get(language)
-  if (pattern === undefined) {
-    pattern = null
+/** A pattern for each script `language` writes in; null when that isn't known. */
+function getScriptPatterns(language: LanguageTag): RegExp[] | null {
+  let patterns = scriptPatterns.get(language)
+  if (patterns === undefined) {
+    patterns = null
     try {
       const script = new Intl.Locale(language).maximize().script
       if (script) {
         const scripts = MIXED_SCRIPTS[script] ?? [script]
-        pattern = new RegExp(`[${scripts.map((name) => `\\p{scx=${name}}`).join("")}]`, "u")
+        patterns = scripts.map((name) => new RegExp(`\\p{scx=${name}}`, "u"))
       }
     } catch {
-      pattern = null
+      patterns = null
     }
-    scriptPatterns.set(language, pattern)
+    scriptPatterns.set(language, patterns)
   }
-  return pattern
+  return patterns
 }
 
 /**
- * Whether `language`'s script can write `text`. Latin letters count only in a
- * text with no letters of another script: brand names and code turn up in text
- * of every script ("我用iPhone拍照" is Chinese). A text with no letters fits
- * every language.
+ * The letters that tell a text's script. Latin ones count only in a text with
+ * no letters of another script: brand names and code turn up in text of every
+ * script ("我用iPhone拍照" is Chinese).
  */
-export function canWriteText(language: LanguageTag, text: string): boolean {
-  const pattern = getScriptPattern(language)
-  if (!pattern) return true
+function getScriptLetters(text: string): string[] {
   const letters = Array.from(text).filter((char) => LETTER.test(char) && !SHARED_LETTER.test(char))
   const otherThanLatin = letters.filter((char) => !LATIN_LETTER.test(char))
-  return (otherThanLatin.length > 0 ? otherThanLatin : letters).every((char) => pattern.test(char))
+  return otherThanLatin.length > 0 ? otherThanLatin : letters
+}
+
+/** Whether `language`'s script can write `text`. A text with no letters fits every language. */
+export function canWriteText(language: LanguageTag, text: string): boolean {
+  const patterns = getScriptPatterns(language)
+  if (!patterns) return true
+  return getScriptLetters(text).every((char) => patterns.some((pattern) => pattern.test(char)))
+}
+
+/** Whether `text` has letters in one of `language`'s scripts that `other` has no letters in. */
+function hasScriptNotIn(language: LanguageTag, text: string, other: string): boolean {
+  const letters = getScriptLetters(text)
+  const otherLetters = getScriptLetters(other)
+  return (getScriptPatterns(language) ?? []).some(
+    (pattern) =>
+      letters.some((char) => pattern.test(char)) &&
+      !otherLetters.some((char) => pattern.test(char)),
+  )
 }
 
 function isSameLanguage(a: LanguageTag, b: LanguageTag) {
@@ -195,11 +211,11 @@ export async function resolveReadAloudLanguage(
  * language of `selectionText`) and the answer's (`target`): the one whose
  * script can write the text reads it. When both can, two-way detection decides
  * from 30 characters, and shorter text is the selection's. A selection whose
- * language is unknown is still in the script of its text. When the target's
- * script can't write the selected text, text it can write is the answer's;
- * when it can, the target gets text only as the likeliest language detected.
- * The card's texts are never detected joined: a Dutch term with an English
- * definition reads as Scots (`sco`).
+ * language is unknown is taken to write only the scripts of its text: text
+ * with letters in one of the target's scripts that the selected text has none
+ * in is the answer's, and other text goes to the target only as the likeliest
+ * language detected. The card's texts are never detected joined: a Dutch term
+ * with an English definition reads as Scots (`sco`).
  */
 export function resolveCardTextLanguage(
   text: string,
@@ -210,7 +226,7 @@ export function resolveCardTextLanguage(
   if (!canWriteText(target, text)) return selection
   const selectionLanguage = selection.language
   if (selectionLanguage === null) {
-    if (!canWriteText(target, selectionText)) return { language: target, source: "context" }
+    if (hasScriptNotIn(target, text, selectionText)) return { language: target, source: "context" }
     const likeliest = detectBasicLanguage(text)
     return likeliest && isSameLanguage(likeliest, target)
       ? { language: target, source: "detected" }

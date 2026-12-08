@@ -7,7 +7,7 @@ import type { TTSConfig } from "@/types/config/tts"
 import type { ReadAloudLanguage } from "@/utils/read-aloud/language"
 import { resolveLanguageForSpeech } from "@read-frog/definitions"
 import { useAtomValue } from "jotai"
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -67,7 +67,12 @@ interface LatestTTS {
 export interface ExtensionSpeak {
   /** For the layout's `[data-speak]` triggers. */
   options: LayoutSpeakOptions
-  /** Reads `text` with the triggers' reader, which stops whatever a trigger reads. */
+  /**
+   * Reads `text` with the triggers' reader, which stops whatever a trigger
+   * reads. The layout doesn't know of the run, so its trigger shows idle; a
+   * press on a trigger with the same text stops it, and so does the layout
+   * going away.
+   */
   read: (text: string, language: SpeechLanguage) => void
 }
 
@@ -100,6 +105,8 @@ export function useExtensionSpeakAdapter({
   // The run waiting for its audio to start: a trigger shows "loading" until
   // useTextToSpeech reports the first chunk playing.
   const pendingStartRef = useRef<(() => void) | null>(null)
+  // The text `read` reads, until its run ends or is stopped.
+  const readingRef = useRef<{ text: string } | null>(null)
 
   useLayoutEffect(() => {
     latestRef.current = { play, stop, ttsConfig, resolveLanguage }
@@ -109,7 +116,7 @@ export function useExtensionSpeakAdapter({
   // to false while the next one is fetched, and the trigger stays "playing".
   // This relies on isPlaying being false whenever a new run starts, which
   // useTextToSpeech guarantees: stop() and the end of playback both reset it
-  // before a run settles, and the layout ends a run before starting the next.
+  // before a run settles, and its play() stops whatever plays first.
   useLayoutEffect(() => {
     if (!isPlaying) return
     const onStart = pendingStartRef.current
@@ -117,9 +124,25 @@ export function useExtensionSpeakAdapter({
     onStart?.()
   }, [isPlaying])
 
+  // A run `read` started ends with the card, as the layout's own runs do.
+  useEffect(
+    () => () => {
+      if (readingRef.current) latestRef.current.stop()
+    },
+    [],
+  )
+
   const adapter = useMemo<SpeakAdapter>(
     () => ({
       play(text, { lang, signal, onStart, autoplay: isAutoplay = false }) {
+        const reading = readingRef.current
+        readingRef.current = null
+        // The trigger whose text `read` reads shows idle, so a press there
+        // starts a run: it stops the reading instead, as on a playing trigger.
+        if (reading?.text === text) {
+          latestRef.current.stop()
+          return Promise.resolve()
+        }
         pendingStartRef.current = onStart
         const forget = () => {
           if (pendingStartRef.current === onStart) pendingStartRef.current = null
@@ -142,6 +165,7 @@ export function useExtensionSpeakAdapter({
         })
       },
       stop() {
+        readingRef.current = null
         latestRef.current.stop()
       },
     }),
@@ -150,7 +174,13 @@ export function useExtensionSpeakAdapter({
 
   const read = useCallback((text: string, language: SpeechLanguage) => {
     const { play: playText, ttsConfig: config } = latestRef.current
-    void playText(text, config, { language }).catch(() => {})
+    const reading = { text }
+    readingRef.current = reading
+    void playText(text, config, { language })
+      .catch(() => {})
+      .finally(() => {
+        if (readingRef.current === reading) readingRef.current = null
+      })
   }, [])
 
   // These keys replace the old speak button's tooltip.
