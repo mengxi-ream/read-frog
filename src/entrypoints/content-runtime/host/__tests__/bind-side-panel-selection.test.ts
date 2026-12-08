@@ -179,6 +179,31 @@ describe("bindSidePanelSelectionForwarding", () => {
     expect(sendMessageMock).not.toHaveBeenCalled()
   })
 
+  // Every write of the config reaches the binding, whatever it changed.
+  it("keeps a selection on its way, and the one it sent, when another setting changes", async () => {
+    await followThePage()
+    const changeAnotherSetting = (theme: "dark" | "light") =>
+      storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
+        ...DEFAULT_CONFIG,
+        theme,
+        sidePanel: { followSelection: true },
+      })
+
+    selectWithMouse("On its way")
+    await changeAnotherSetting("dark")
+    await settle()
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: "On its way",
+    })
+
+    // A release that leaves the selection as it was still sends nothing.
+    await changeAnotherSetting("light")
+    await settle()
+    release()
+    await settle()
+    expect(sendMessageMock).toHaveBeenCalledOnce()
+  })
+
   it("sends a selection once, not again on a release that leaves it as it was", async () => {
     await followThePage()
 
