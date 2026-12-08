@@ -22,6 +22,7 @@ import {
   BUILT_IN_AI_PROMPT_KINDS,
   BUILT_IN_AI_PROMPT_PRESENTATIONS,
   BUILT_IN_AI_PROMPT_TRIGGERS,
+  BUILT_IN_AI_PROMPT_VARIANTS,
   NOTE_SAVE_PATHS,
 } from "@/types/analytics"
 import { translationModeSchema } from "@/types/config/translate"
@@ -617,32 +618,29 @@ function isOneOf<const T extends string>(values: readonly T[], value: unknown): 
 
 /**
  * Picks only the documented fields of a Built-in AI prompt event, and drops one with a
- * value this version doesn't know, such as from a newer content script.
+ * value this version doesn't know, such as from a newer content script. `variant` is
+ * optional: only an account in the quota-wall experiment sends one.
  */
 export function normalizeBuiltInAiPromptEvent(
   input: BuiltInAiPromptEvent,
 ): BuiltInAiPromptEvent | null {
-  const { feature, kind, presentation, trigger } = input.properties
+  const { feature, kind, presentation, trigger, variant } = input.properties
   if (
     !isOneOf(ANALYTICS_FEATURES, feature) ||
     !isOneOf(BUILT_IN_AI_PROMPT_KINDS, kind) ||
     !isOneOf(BUILT_IN_AI_PROMPT_PRESENTATIONS, presentation) ||
-    !isOneOf(BUILT_IN_AI_PROMPT_TRIGGERS, trigger)
+    !isOneOf(BUILT_IN_AI_PROMPT_TRIGGERS, trigger) ||
+    (variant !== undefined && !isOneOf(BUILT_IN_AI_PROMPT_VARIANTS, variant))
   ) {
     return null
   }
+  const common = { feature, kind, presentation, trigger, ...(variant ? { variant } : {}) }
 
   return match(input)
-    .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({
-      event,
-      properties: { feature, kind, presentation, trigger },
-    }))
+    .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({ event, properties: common }))
     .with({ event: "built_in_ai_prompt_action" }, ({ event, properties }) => {
       if (!isOneOf(BUILT_IN_AI_PROMPT_ACTIONS, properties.action)) return null
-      return {
-        event,
-        properties: { feature, kind, presentation, trigger, action: properties.action },
-      }
+      return { event, properties: { ...common, action: properties.action } }
     })
     .otherwise(() => null)
 }

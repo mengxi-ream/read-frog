@@ -2133,6 +2133,29 @@ hostedAi:
     useMachineTranslation: "改用机器翻译"
     switched: "$1已改用 $2"
     switchFailed: "没能切换到机器翻译，请重试"
+    upgradeToPro: "升级 Pro"
+    sharedQuotaNote: "所有内置 AI 功能共用这份额度，每 7 天重置。数量按只用这一个功能估算。"
+    upgradeFirst:
+      videoSubtitles:
+        description: "升级 Pro，字幕马上接着用 AI 翻译。"
+        benefit1: "每月约 200 小时视频字幕，免费版约 3 小时"
+        benefit2: "AI 字幕每月 300 分钟，没字幕的视频也能看"
+        benefit3: "笔记不限量，闪卡复习不限次"
+      pageTranslation:
+        description: "升级 Pro，这一页马上接着用 AI 翻译。"
+        benefit1: "每月约 3,000 个网页，免费版约 50 个"
+        benefit2: "PDF 翻译每月约 5,000 页，公式和表格留在原位"
+        benefit3: "笔记不限量，闪卡复习不限次"
+      selectionTranslation:
+        description: "升级 Pro，划词马上接着用 AI 翻译。"
+        benefit1: "每月约 6 万次划词翻译，免费版约 1,000 次"
+        benefit2: "划过的词存进笔记不限量，闪卡复习不限次"
+        benefit3: "自定义 AI 指令每月约 1.3 万次"
+      inputTranslation:
+        description: "升级 Pro，输入框马上接着用 AI 翻译。"
+        benefit1: "每月约 4 万次输入框翻译，免费版约 700 次"
+        benefit2: "自定义 AI 指令每月约 1.3 万次，改写、润色都行"
+        benefit3: "笔记不限量，闪卡复习不限次"
 hotkey:
   control: Ctrl
   alt: Option

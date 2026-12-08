@@ -2270,6 +2270,29 @@ hostedAi:
     useMachineTranslation: "Use machine translation"
     switched: "$1 now uses $2."
     switchFailed: "Couldn't switch to machine translation. Please try again."
+    upgradeToPro: "Upgrade to Pro"
+    sharedQuotaNote: "All Built-in AI features share this quota, which resets every 7 days. Estimates assume one feature."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Upgrade to Pro and these subtitles keep translating right away."
+        benefit1: "About 200 hours of video subtitles a month, about 3 on Free"
+        benefit2: "300 minutes of AI subtitles a month, even for videos without captions"
+        benefit3: "Unlimited notes and flashcard reviews"
+      pageTranslation:
+        description: "Upgrade to Pro and this page keeps translating right away."
+        benefit1: "About 3,000 web pages a month, about 50 on Free"
+        benefit2: "About 5,000 PDF pages a month, formulas and tables kept in place"
+        benefit3: "Unlimited notes and flashcard reviews"
+      selectionTranslation:
+        description: "Upgrade to Pro and selection translation keeps going right away."
+        benefit1: "About 60,000 selection translations a month, about 1,000 on Free"
+        benefit2: "Save every word you look up, and review without limits"
+        benefit3: "About 13,000 custom AI actions a month"
+      inputTranslation:
+        description: "Upgrade to Pro and input translation keeps going right away."
+        benefit1: "About 40,000 input translations a month, about 700 on Free"
+        benefit2: "About 13,000 custom AI actions a month for rewriting and polishing"
+        benefit3: "Unlimited notes and flashcard reviews"
 hotkey:
   control: Ctrl
   alt: Option

@@ -2128,6 +2128,29 @@ hostedAi:
     useMachineTranslation: "Usar traducción automática"
     switched: "$1 ahora usa $2."
     switchFailed: "No se pudo cambiar a la traducción automática. Inténtalo de nuevo."
+    upgradeToPro: "Pásate a Pro"
+    sharedQuotaNote: "Todas las funciones de IA integrada comparten esta cuota, que se restablece cada 7 días. Las cifras suponen que solo usas esta función."
+    upgradeFirst:
+      videoSubtitles:
+        description: "Pásate a Pro y estos subtítulos seguirán traduciéndose al instante."
+        benefit1: "Unas 200 horas de subtítulos de video al mes, unas 3 en el plan gratuito"
+        benefit2: "300 minutos de subtítulos con IA al mes, incluso para videos sin subtítulos"
+        benefit3: "Notas y repasos de flashcards ilimitados"
+      pageTranslation:
+        description: "Pásate a Pro y esta página seguirá traduciéndose al instante."
+        benefit1: "Unas 3000 páginas web al mes, unas 50 en el plan gratuito"
+        benefit2: "Unas 5000 páginas de PDF al mes, con fórmulas y tablas en su sitio"
+        benefit3: "Notas y repasos de flashcards ilimitados"
+      selectionTranslation:
+        description: "Pásate a Pro y la traducción de selección seguirá al instante."
+        benefit1: "Unas 60.000 traducciones de selección al mes, unas 1000 en el plan gratuito"
+        benefit2: "Guarda cada palabra que buscas y repasa sin límites"
+        benefit3: "Unas 13.000 acciones de IA personalizadas al mes"
+      inputTranslation:
+        description: "Pásate a Pro y la traducción de entrada seguirá al instante."
+        benefit1: "Unas 40.000 traducciones de entrada al mes, unas 700 en el plan gratuito"
+        benefit2: "Unas 13.000 acciones de IA personalizadas al mes para reescribir y pulir"
+        benefit3: "Notas y repasos de flashcards ilimitados"
 hotkey:
   control: Ctrl
   alt: Opción

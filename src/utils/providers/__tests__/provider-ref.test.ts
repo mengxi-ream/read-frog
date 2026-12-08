@@ -6,6 +6,7 @@ import type {
 import type { ResolvedProviderRef, SystemProviderRef } from "../provider-registry"
 import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
+import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
@@ -23,7 +24,7 @@ vi.mock("@/utils/message", () => ({
 }))
 
 // The plan decides whether a spent pool offers an upgrade; it is read from billing.
-const getBuiltInAiUpgradePlan = vi.fn<() => Promise<"free" | "pro" | null>>()
+const getBuiltInAiUpgradePlan = vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>()
 
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: () => getBuiltInAiUpgradePlan(),
@@ -383,7 +384,7 @@ describe("serializeProviderRef per model", () => {
   }
 
   it("offers a spent pool below Ultra the upgrade, named after the feature that ran dry", async () => {
-    getBuiltInAiUpgradePlan.mockResolvedValue("free")
+    getBuiltInAiUpgradePlan.mockResolvedValue({ plan: "free", known: true })
     spendPool("videoSubtitles")
 
     const availability = await checkProviderAvailability(
