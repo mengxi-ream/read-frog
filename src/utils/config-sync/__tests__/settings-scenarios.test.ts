@@ -674,6 +674,45 @@ describe("every setting at once", () => {
   What a record refers to
   ────────────────────────────── */
 
+describe("a site rule or a prompt a config holds twice under one id", () => {
+  // The editors refuse two of one id, the schema does not: an imported config
+  // can hold them. The last one is the record sync reads.
+  it("takes another device's change of it, and sends nothing of the copy after", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      config.siteRules.userRules = [
+        { id: "r", matches: "one.example" },
+        { id: "r", matches: "two.example" },
+      ]
+      config.pageTranslation.customPromptsConfig.patterns = [
+        { id: "p", name: "One", systemPrompt: "", prompt: "{{input}}" },
+        { id: "p", name: "Two", systemPrompt: "", prompt: "{{input}}" },
+      ]
+    })
+    await settle(a, b)
+    expect(b.config.siteRules.userRules).toEqual([{ id: "r", matches: "two.example" }])
+
+    await b.edit((config) => {
+      config.siteRules.userRules[0]!.matches = "three.example"
+      config.pageTranslation.customPromptsConfig.patterns[0]!.name = "Three"
+    })
+    await settle(b, a)
+
+    expect(a.config.siteRules.userRules).toEqual([{ id: "r", matches: "three.example" }])
+    expect(
+      a.config.pageTranslation.customPromptsConfig.patterns.map((prompt) => prompt.name),
+    ).toEqual(["Three"])
+    // Another change on A counts the records again: nothing of them goes back.
+    const since = a.server().requests.length
+    await set(a, "tts.rate", 10)
+    await settle(a, b)
+    expect(pushedKeys(a, since)).toEqual(["setting/tts.rate"])
+    expect(b.config.siteRules.userRules).toEqual([{ id: "r", matches: "three.example" }])
+    expect(b.config.pageTranslation.customPromptsConfig.patterns[0]!.name).toBe("Three")
+  })
+})
+
 const PROMPT_IN_USE = "pageTranslation.customPromptsConfig.promptId"
 const OTHER_BUILT_IN_PROMPT = BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS.find((id) => id !== "default")!
 

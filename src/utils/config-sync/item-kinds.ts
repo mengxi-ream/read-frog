@@ -20,7 +20,12 @@ const WRITTEN: Pick<RecordWriteResult, "removedKeys" | "restoredKeys"> = {
   restoredKeys: [],
 }
 
-/** `items`, each one `built` names replaced or (null) taken out, the new ones at the end. */
+/**
+ * `items`, each one `built` names replaced or (null) taken out, the new ones
+ * at the end. Every item of an id `built` names goes: a list may hold two of
+ * one id (the editors refuse that, an imported config can have it), and the
+ * record sync reads is the last.
+ */
 function mergeById<T extends { id: string }>(
   items: readonly T[],
   built: Map<string, T | null>,
@@ -29,7 +34,7 @@ function mergeById<T extends { id: string }>(
   const merged: T[] = []
   for (const item of items) {
     if (!left.has(item.id)) {
-      merged.push(item)
+      if (!built.has(item.id)) merged.push(item)
       continue
     }
     const next = left.get(item.id)

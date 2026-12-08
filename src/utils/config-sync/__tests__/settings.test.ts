@@ -198,6 +198,52 @@ describe("the names of the sync format", () => {
     expect(configSchema.safeParse(landed.config).success).toBe(true)
   })
 
+  // The editors refuse two items of one id, the schema does not: an imported
+  // config can hold them, and the record sync reads is the last.
+  it("writes a site rule or a prompt over every item of its id, and takes them all out with it", () => {
+    const config = defaultConfig()
+    config.siteRules.userRules = [
+      { id: "r", matches: "one.example" },
+      { id: "kept", matches: "kept.example" },
+      { id: "r", matches: "two.example" },
+    ]
+    const prompt = (id: string, name: string) => ({
+      id,
+      name,
+      systemPrompt: "",
+      prompt: "{{input}}",
+    })
+    config.pageTranslation.customPromptsConfig.patterns = [
+      prompt("p", "One"),
+      prompt("kept", "Kept"),
+      prompt("p", "Two"),
+    ]
+    const rules = kindOf("site_rule")
+    const prompts = kindOf("prompt_page")
+
+    const written = prompts.write(
+      rules.write(config, new Map([["r", { matches: "three.example" }]]), LANDING).config,
+      new Map([["p", { name: "Three", systemPrompt: "", prompt: "{{input}}" }]]),
+      LANDING,
+    ).config
+    expect(written.siteRules.userRules).toEqual([
+      { id: "r", matches: "three.example" },
+      { id: "kept", matches: "kept.example" },
+    ])
+    expect(written.pageTranslation.customPromptsConfig.patterns).toEqual([
+      prompt("p", "Three"),
+      prompt("kept", "Kept"),
+    ])
+
+    const removed = prompts.write(
+      rules.write(config, new Map([["r", null]]), LANDING).config,
+      new Map([["p", null]]),
+      LANDING,
+    ).config
+    expect(removed.siteRules.userRules).toEqual([{ id: "kept", matches: "kept.example" }])
+    expect(removed.pageTranslation.customPromptsConfig.patterns).toEqual([prompt("kept", "Kept")])
+  })
+
   it("has a Built-in AI model's reasoning as its one field", () => {
     const config = defaultConfig()
     config.builtInAi.models = { "claude-haiku-5-5": { reasoning: "high" }, other: {} }
