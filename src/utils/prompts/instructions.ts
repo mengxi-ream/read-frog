@@ -21,9 +21,10 @@ import {
  * OpenAI and DeepSeek cache on their own, so they get the blocks joined into one
  * text. Claude caches only up to a point the request marks, so on Claude each
  * block ends with such a mark: `toModelInstructions` sets them for a BYOK
- * request, and the API sets them for Built-in AI, which gets the blocks as the
- * parts of its `instructions`. A block that changes with nearly every request
- * gets none on a BYOK request (see `UncachedInstructionBlock`).
+ * request, and the API sets them for Built-in AI's page translation and video
+ * subtitles, which get the blocks as the parts of their `instructions` (see
+ * `toHostedAiInstructions`). A block that changes with nearly every request gets
+ * none on a BYOK request (see `UncachedInstructionBlock`).
  */
 export type InstructionBlocks = readonly InstructionBlock[]
 
@@ -36,9 +37,9 @@ export type InstructionBlock = string | UncachedInstructionBlock
  * translate went into (see `renderSystemPromptBlocks`). It is sent like any
  * other block, but on a BYOK request never ends with a cache mark: Claude writes
  * what a mark ends at a quarter over the input price, and no later request would
- * read this one back. Built-in AI marks the end of every part it gets, so there
- * such a block and every block after it go as one last part (see
- * `toHostedAiInstructions`).
+ * read this one back. On page translation and video subtitles Built-in AI marks
+ * the end of every part it gets, so there such a block and every block after it
+ * go as one last part (see `toHostedAiInstructions`).
  */
 export interface UncachedInstructionBlock {
   readonly text: string
@@ -69,13 +70,14 @@ export function joinInstructions(instructions: PromptInstructions): string {
 
 /**
  * The instructions as Built-in AI takes them: a text as it is, and blocks as its
- * instruction parts. On page translation and subtitles the API ends each part
- * with a Claude cache breakpoint, so a page's first batch reads the rules that
- * every other request into its language cached; every other model gets the
- * parts joined. The API marks every part, so the parts stop at the first block
- * with no cache mark: that block and every block after it go as one last part,
- * the only one written to the cache without a later read. Blocks past the most
- * parts the API takes join the last one too.
+ * instruction parts. On page translation and video subtitles (their
+ * segmentation included) the API ends each part with a Claude cache breakpoint,
+ * so a page's first batch reads the rules that every other request into its
+ * language cached; every other feature and model gets the parts joined. There
+ * the API marks every part, so the parts stop at the first block with no cache
+ * mark: that block and every block after it go as one last part, the only one
+ * written to the cache without a later read. Blocks past the most parts the API
+ * takes join the last one too.
  */
 export function toHostedAiInstructions(
   instructions: PromptInstructions | undefined,
