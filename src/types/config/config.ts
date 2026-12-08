@@ -28,6 +28,7 @@ import {
 import { shortcutSchema } from "./shortcut"
 import { siteRulesConfigSchema } from "./site-rules"
 import { videoSubtitlesSchema } from "./subtitles"
+import { DEFAULT_THEME_MODE, themeModeSchema } from "./theme"
 import { translateConfigSchema } from "./translate"
 import { ttsConfigSchema } from "./tts"
 // Language schema
@@ -237,6 +238,16 @@ const uiLanguageSchema = z
   .default("auto")
 export type UiLanguage = z.infer<typeof uiLanguageSchema>
 
+// The side panel's own settings; whether there is a side panel at all is
+// `betaExperience.sidePanel`. `.default()` lets a config stored before v144
+// parse in UI contexts that load ahead of the background migration.
+const sidePanelSchema = z
+  .object({
+    // The Translate tool translates each new selection on the page.
+    followSelection: z.boolean(),
+  })
+  .default({ followSelection: false })
+
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action
 // the save suggestion runs) is checked where it is used, not here, so a
@@ -261,12 +272,17 @@ export const configSchema = z.object({
   siteControl: siteControlSchema,
   siteRules: siteRulesConfigSchema,
   uiLanguage: uiLanguageSchema,
+  // `.default()` for the same reason as `sidePanel`'s. Until v144 the theme and
+  // `sidePanel.followSelection` were storage items of their own
+  // (src/utils/config/moved-settings.ts).
+  theme: themeModeSchema.default(DEFAULT_THEME_MODE),
   translationHub: translationHubSchema,
   glossary: glossaryConfigSchema,
   builtInAi: builtInAiConfigSchema,
   difficultWords: difficultWordsSchema,
   pdf: pdfSchema,
   siteIntros: siteIntrosSchema,
+  sidePanel: sidePanelSchema,
 })
 
 export type Config = z.infer<typeof configSchema>

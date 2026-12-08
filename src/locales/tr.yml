@@ -482,7 +482,7 @@ options:
       title: Yapılandırma
       cloudSync:
         title: "Otomatik bulut eşitleme"
-        description: "Yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
+        description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
         signInHint: "Oturum açınca kullanılabilir."
         signIn: "Oturum aç"
         upgradeTooltip: "Otomatik bulut eşitleme Pro ve üstü planlarla gelir"
@@ -653,7 +653,7 @@ options:
           description: Yüzen butondan Read Frog'u tarayıcı yan panelinde açın
         cloudSync:
           title: "Otomatik bulut eşitleme"
-          description: "Yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
+          description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.

@@ -20,6 +20,8 @@ import {
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/constants/providers"
 import { defaultProviderDescriptions } from "./default-descriptions"
+import { builtInAiModelKind, pagePromptKind, siteRuleKind, subtitlePromptKind } from "./item-kinds"
+import { settingKind } from "./settings"
 
 // The sync format, version 1 (`CONFIG_SYNC_FORMAT`). It is defined here, by
 // the extension, and only grows: a kind, a field or a way of writing a value
@@ -27,11 +29,13 @@ import { defaultProviderDescriptions } from "./default-descriptions"
 // what this one writes. How the local config stores a setting can change
 // freely; only the conversion below (local ↔ sync) follows it.
 //
-// A record is one item of a list the user keeps: an AI action, a built-in
-// action, an API provider. It is known by its id and holds top-level fields,
-// which the cloud merges one by one. What stays on this device is never in a
-// record: API keys and request headers, an action's sample data, the account
-// a Notebase connection was made with.
+// A record is one item of a list the user keeps (an AI action, a built-in
+// action, an API provider, a custom prompt, a site rule, what is set for a
+// Built-in AI model), or one setting (`settings.ts`). It is known by its id and
+// holds top-level fields, which the cloud merges one by one. What stays on this
+// device is never in a record: API keys and request headers, an action's sample
+// data, the account a Notebase connection was made with, and the settings
+// `settings.ts` names.
 
 export type SyncJson = null | boolean | number | string | SyncJson[] | { [key: string]: SyncJson }
 
@@ -53,7 +57,10 @@ export interface ProviderKeys {
 
 export interface RecordWriteResult {
   config: Config
-  /** Ids whose fields this build cannot store: they are left as they were. */
+  /**
+   * Ids whose fields this build cannot store. They are left as they were, but
+   * for a setting that says what it is meanwhile (`settings.ts`).
+   */
   rejected: string[]
   /** Keys of the providers this write removed, to keep for when they come back. */
   removedKeys: Record<string, ProviderKeys>
@@ -99,23 +106,70 @@ export interface RecordKind {
   isFixed: (id: string) => boolean
   /** The records every device starts with. */
   fixedIds: () => readonly string[]
-  /** For a fixed record: whether `value` (undefined: no value) is a default of this build. */
+  /**
+   * For a fixed record, or one that cannot leave the config: whether `value`
+   * (undefined: no value) is a default of the field. A kind may count more
+   * than this build's own default: a setting counts every value a device may
+   * hold though no user chose it (`unchosen`), of an older build too.
+   */
   isDefault: (id: string, field: string, value: SyncJson | undefined) => boolean
-  /** For a fixed record: this build's default for the field (undefined: no value). */
+  /** For such a record: this build's default for the field (undefined: no value). */
   defaultValue: (id: string, field: string) => SyncJson | undefined
-  /** For a fixed record: all of it as this build starts it. */
+  /** For such a record: all of it as this build starts it. */
   defaultFields: (id: string) => SyncFields
   /**
    * A field this device may hold a value of though the user never set it: a
    * default an older build wrote and none has brought up to date since (a
    * default provider's description). A difference nothing noted is no change
    * of the user's; it goes up only once the change tracker sees the user make
-   * it. Until the cloud has a change of it, a landing leaves the device's
-   * value, but for a switch to another account, which puts the default
-   * (`fixedRecordFields`). Left out: none.
+   * it (but see `unchosen`). Until the cloud has a change of it, a landing of
+   * a fixed record leaves the device's value, but for a switch to another
+   * account, which puts the default (`fixedRecordFields`). Left out: none.
    */
   notedOnly?: (id: string, field: string) => boolean
-  /** Whether the record can leave the config. A built-in action cannot: it goes back to its defaults. */
+  /**
+   * For a kind the cloud keeps whole, with no default left out (a setting):
+   * whether `value` is one the device may hold though no user chose it: a
+   * default of this build or of an older one, or a value that goes by the
+   * device. While the cloud has had no change of the field, a difference
+   * nothing noted in such a value is no change of the user's: the value stays
+   * here and is not sent. Any other value nothing noted is the user's. Once
+   * the cloud has a change of the field, the other rules decide.
+   *
+   * A `notedOnly` field of such a kind is counted this way once, the first
+   * time this device counts the kind: what the device holds then is the
+   * user's, unless it is such a value. Later, what a parse or a landing made
+   * of it is not. Left out: no value is such a one.
+   */
+  unchosen?: (id: string, field: string, value: SyncJson | undefined) => boolean
+  /**
+   * Set for a kind the pages show no "needs an update" state for (`locked.ts`
+   * names the kinds they do): the user can change a record of it whatever the
+   * cloud holds. What the user changes in a record this build could not take
+   * from the cloud (`unlandable`) is then noted like any other and goes up,
+   * field by field, for the cloud to decide by time. The rest of the record
+   * stays held back. One the cloud marked for a newer format sends nothing.
+   */
+  readonly alwaysEditable?: boolean
+  /**
+   * What `write` leaves in the config of a record whose fields this build
+   * cannot store, when that is something of the kind's own (a setting's
+   * `orElse`); undefined when the record stays as the device had it. Anything
+   * else found there at a count is a change of the user's, which the tracker
+   * noted or nothing did (one made with the Beta off, or that Google Drive
+   * sync brought): the record is let go, and counted like any other.
+   */
+  heldBackFields?: (id: string) => SyncFields | undefined
+  /**
+   * Set for a kind whose records are settings, not things the user made. The
+   * options page's count of what needs a newer build leaves them out: no page
+   * could show which setting it is.
+   */
+  readonly isSetting?: boolean
+  /**
+   * Whether the record can leave the config. A built-in action cannot, nor a
+   * setting: it goes back to its defaults.
+   */
   canRemove: (id: string) => boolean
   /** Writes records into the config: their new fields, or null to remove them. */
   write: (
@@ -523,13 +577,25 @@ function providerKeysOf(provider: ProviderConfig): ProviderKeys | undefined {
 
 /**
  * The kinds of record this build syncs. The engine reads, compares, pushes and
- * lands every kind the same way. A new kind needs an entry here, and its
- * parts named in `synced-parts.ts`, which keeps them out of a Google Drive
- * download and tells when the user last changed them, and in `locked.ts`,
- * which tells the pages that run or list them which records need a newer
- * build.
+ * lands every kind the same way, and `synced-parts.ts` reads them all from
+ * here. A landing writes the kinds in this order. The settings come last: one
+ * that selects a prompt, or lists the toolbar's items, is written against the
+ * prompts and actions the config then holds (`writeSetting`), those of the
+ * same landing among them. The order promises nothing else: a reference no
+ * write checks, such as an action's provider, lands as named whether the
+ * provider is there or not. A kind whose records the pages hold back while
+ * they need a newer build is named in `locked.ts` too.
  */
-export const RECORD_KINDS: readonly RecordKind[] = [aiActionKind, builtInActionKind, providerKind]
+export const RECORD_KINDS: readonly RecordKind[] = [
+  aiActionKind,
+  builtInActionKind,
+  providerKind,
+  pagePromptKind,
+  subtitlePromptKind,
+  siteRuleKind,
+  builtInAiModelKind,
+  settingKind,
+]
 
 export function getRecordKind(kind: string): RecordKind | undefined {
   return RECORD_KINDS.find((recordKind) => recordKind.kind === kind)

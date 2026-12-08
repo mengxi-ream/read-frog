@@ -200,13 +200,19 @@ describe("the locked records' keys", () => {
 })
 
 describe("the sync format", () => {
-  // `synced-parts.ts` and `locked.ts` name the kinds by hand: a new kind goes
-  // there too, and then in this list.
-  it("has the kinds Drive sync and the locked records know of", () => {
+  // A kind's name is in every record of it the cloud keeps: it stays. The
+  // order is the one a landing writes them in, the settings after what they
+  // refer to.
+  it("has these kinds, the settings last", () => {
     expect(RECORD_KINDS.map((recordKind) => recordKind.kind)).toEqual([
       "ai_action",
       "builtin_action",
       "provider",
+      "prompt_page",
+      "prompt_subtitle",
+      "site_rule",
+      "builtin_ai_model",
+      "setting",
     ])
   })
 

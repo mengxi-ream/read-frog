@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v143 would
  * silently change what v144 asserts.
  *
- * Delta from v143: a fallback voice (`tts.defaultVoice`) still on an old
- * default, en-US-GuyNeural or en-US-DavisNeural, is en-US-AndrewMultilingualNeural.
- * Every series here had Guy; `tts.languageVoices` stays as it was.
+ * Delta from v143: `theme` and `sidePanel.followSelection`, which were storage
+ * items of their own, start at their defaults.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -186,7 +185,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-AndrewMultilingualNeural",
+        defaultVoice: "en-US-GuyNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -524,6 +523,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "openai-default",
       },
       uiLanguage: "auto",
+      theme: "system",
       glossary: {
         enabled: true,
       },
@@ -540,6 +540,9 @@ export const testSeries: TestSeriesObject = {
       },
       siteIntros: {
         enabled: true,
+      },
+      sidePanel: {
+        followSelection: false,
       },
     },
   },
@@ -662,7 +665,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-AndrewMultilingualNeural",
+        defaultVoice: "en-US-GuyNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -1000,6 +1003,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "google-default",
       },
       uiLanguage: "auto",
+      theme: "system",
       glossary: {
         enabled: true,
       },
@@ -1016,6 +1020,9 @@ export const testSeries: TestSeriesObject = {
       },
       siteIntros: {
         enabled: true,
+      },
+      sidePanel: {
+        followSelection: false,
       },
     },
   },
@@ -1147,7 +1154,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-AndrewMultilingualNeural",
+        defaultVoice: "en-US-GuyNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -1579,6 +1586,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "google-default",
       },
       uiLanguage: "auto",
+      theme: "system",
       glossary: {
         enabled: true,
       },
@@ -1595,6 +1603,9 @@ export const testSeries: TestSeriesObject = {
       },
       siteIntros: {
         enabled: true,
+      },
+      sidePanel: {
+        followSelection: false,
       },
     },
   },
@@ -1716,7 +1727,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-AndrewMultilingualNeural",
+        defaultVoice: "en-US-GuyNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -2054,6 +2065,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "google-default",
       },
       uiLanguage: "auto",
+      theme: "system",
       glossary: {
         enabled: true,
       },
@@ -2070,6 +2082,9 @@ export const testSeries: TestSeriesObject = {
       },
       siteIntros: {
         enabled: true,
+      },
+      sidePanel: {
+        followSelection: false,
       },
     },
   },
@@ -2192,7 +2207,7 @@ export const testSeries: TestSeriesObject = {
         },
       },
       tts: {
-        defaultVoice: "en-US-AndrewMultilingualNeural",
+        defaultVoice: "en-US-GuyNeural",
         languageVoices: {
           en: "en-US-GuyNeural",
           "zh-Hans": "zh-CN-YunxiNeural",
@@ -2585,6 +2600,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "google-default",
       },
       uiLanguage: "auto",
+      theme: "system",
       glossary: {
         enabled: true,
       },
@@ -2601,6 +2617,9 @@ export const testSeries: TestSeriesObject = {
       },
       siteIntros: {
         enabled: true,
+      },
+      sidePanel: {
+        followSelection: false,
       },
     },
   },

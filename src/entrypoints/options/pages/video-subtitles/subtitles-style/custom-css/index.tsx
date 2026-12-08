@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai"
-import { useCallback, useState } from "react"
+import { useCallback } from "react"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useSavedTextDraft } from "@/hooks/use-saved-text-draft"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { ConfigDetailSection } from "../../../../components/config-detail-section"
@@ -21,18 +22,21 @@ import { PresetTemplateSelect } from "./preset-template-select"
  */
 export function SubtitlesCustomCssPage() {
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
-  const [draft, setDraft] = useState(style.customCSS ?? "")
+  const [draft, setDraft] = useSavedTextDraft(style.customCSS ?? "")
   // Debounced only to keep the shadow root's stylesheet from being rebuilt on every keystroke.
   const previewCSS = useDebouncedValue(draft, 300)
 
   // Presets stack rather than replace: they touch different lines, so blurring the translation
   // while dimming the original is a combination worth being able to click twice for.
-  const appendPreset = useCallback((preset: string) => {
-    setDraft((current) => {
-      const trimmed = current.replace(/\s+$/, "")
-      return trimmed ? `${trimmed}\n\n${preset}\n` : `${preset}\n`
-    })
-  }, [])
+  const appendPreset = useCallback(
+    (preset: string) => {
+      setDraft((current) => {
+        const trimmed = current.replace(/\s+$/, "")
+        return trimmed ? `${trimmed}\n\n${preset}\n` : `${preset}\n`
+      })
+    },
+    [setDraft],
+  )
 
   return (
     <PageLayout

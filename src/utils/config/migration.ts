@@ -5,6 +5,7 @@ import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { CONFIG_SCHEMA_VERSION } from "../constants/config"
 import { ConfigVersionTooNewError } from "./errors"
+import { keepMovedSettings, MOVED_SETTINGS_SCHEMA_VERSION } from "./moved-settings"
 import { describeConfigRepairs, parseConfig, partsMissing } from "./repair"
 
 const log = createLogger("config/migration")
@@ -110,9 +111,11 @@ export async function runMigration(version: number, config: any): Promise<any> {
 
 /**
  * A config from elsewhere (an imported file, a backup, Google Drive) brought
- * to this version: migrated, then parsed with each part that fails validation
- * repaired on its own (`parseConfig`). `repairs` lists them; a caller that
- * writes the result keeps the original first (`backUpConfigBeforeRepairWrite`).
+ * to this version: migrated, given this browser's value of the settings a
+ * config from before v144 does not hold (`keepMovedSettings`), then parsed
+ * with each part that fails validation repaired on its own (`parseConfig`).
+ * `repairs` lists them; a caller that writes the result keeps the original
+ * first (`backUpConfigBeforeRepairWrite`).
  *
  * Refuses a config from a newer version (`ConfigVersionTooNewError`): this
  * version cannot know what its newer parts mean, so it neither repairs nor
@@ -135,6 +138,9 @@ export async function migrateConfigWithRepairs(
       originalConfig = await runMigration(nextVersion, originalConfig)
       currentVersion = nextVersion
     }
+  }
+  if (originalConfigSchemaVersion < MOVED_SETTINGS_SCHEMA_VERSION) {
+    originalConfig = await keepMovedSettings(originalConfig)
   }
 
   const result = parseConfig(originalConfig)

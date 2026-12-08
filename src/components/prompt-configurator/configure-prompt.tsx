@@ -1,7 +1,7 @@
 import type { TranslatePromptObj } from "@/types/config/translate"
 import { IconCopy, IconEye, IconPencil, IconPlus } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/base-ui/field"
 import { Input } from "@/components/ui/base-ui/input"
@@ -15,6 +15,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/base-ui/sheet"
 import { QuickInsertableTextarea } from "@/components/ui/insertable-textarea"
+import { mergeEdited } from "@/utils/config-sync/merge-edited"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
@@ -47,10 +48,17 @@ export function ConfigurePrompt({
   const [prompt, setPrompt] = useState<TranslatePromptObj>(
     () => originPrompt ?? createBlankPrompt(),
   )
+  // The prompt as the sheet opened with it: what the fields were edited from.
+  // The prompt itself may change under the open sheet, as when another
+  // device's change of it lands, and a save keeps that change in each field
+  // the user left as it was (`mergeEdited`).
+  const openedPromptRef = useRef(prompt)
 
   const resetPrompt = () => {
     setIsCopyingBuiltIn(false)
-    setPrompt(originPrompt ?? createBlankPrompt())
+    const opened = originPrompt ?? createBlankPrompt()
+    setPrompt(opened)
+    openedPromptRef.current = opened
   }
 
   const sheetTitle = isReadOnly
@@ -67,7 +75,9 @@ export function ConfigurePrompt({
     setConfig({
       ...config,
       patterns: isEditingCustomPrompt
-        ? _patterns.map((p) => (p.id === prompt.id ? prompt : p))
+        ? _patterns.map((p) =>
+            p.id === prompt.id ? mergeEdited(openedPromptRef.current, prompt, p) : p,
+          )
         : [..._patterns, prompt],
       promptId: isCopyingBuiltIn ? prompt.id : config.promptId,
     })

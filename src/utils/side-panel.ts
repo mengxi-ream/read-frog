@@ -16,11 +16,3 @@ export function hasSidePanel(): boolean {
 export function isSidePanelEnabled(config: Pick<Config, "betaExperience">): boolean {
   return hasSidePanel() && config.betaExperience.sidePanel
 }
-
-/**
- * Whether the side panel's Translate tool follows the page: on, every page sends each new
- * text selection to the panel. An iframe sends only where the content runtime runs in it (see
- * bindSidePanelSelectionForwarding). A setting of this browser, not of the account, so it
- * stays out of the synced config.
- */
-export const SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY = "sidePanelFollowSelection"

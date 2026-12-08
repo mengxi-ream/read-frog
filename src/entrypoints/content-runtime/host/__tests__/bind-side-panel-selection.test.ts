@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { STARTED_FOR_SELECTION_WINDOW_KEY } from "@/utils/content-runtime/parts"
-import { SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY } from "@/utils/side-panel"
 import { createShadowSelection } from "../../selection/__tests__/composed-selection"
 import {
   bindSidePanelSelectionForwarding,
@@ -21,7 +21,12 @@ vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
 }))
 
-const FOLLOW_KEY = `local:${SIDE_PANEL_FOLLOW_SELECTION_STORAGE_KEY}` as const
+function setFollowSelection(followSelection: boolean) {
+  return storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
+    ...DEFAULT_CONFIG,
+    sidePanel: { followSelection },
+  })
+}
 
 function select(text: string) {
   document.body.innerHTML = `<p id="text">${text}</p>`
@@ -60,7 +65,7 @@ async function bind(doc?: Document) {
 }
 
 async function followThePage() {
-  await storage.setItem(FOLLOW_KEY, true)
+  await setFollowSelection(true)
   return bind()
 }
 
@@ -157,7 +162,7 @@ describe("bindSidePanelSelectionForwarding", () => {
 
   it("starts when the switch turns on, and stops when the page is cleaned up", async () => {
     const cleanup = await bind()
-    await storage.setItem(FOLLOW_KEY, true)
+    await setFollowSelection(true)
     await vi.waitFor(async () => {
       selectWithMouse("After switching on")
       await settle()
@@ -172,6 +177,31 @@ describe("bindSidePanelSelectionForwarding", () => {
     await settle()
 
     expect(sendMessageMock).not.toHaveBeenCalled()
+  })
+
+  // Every write of the config reaches the binding, whatever it changed.
+  it("keeps a selection on its way, and the one it sent, when another setting changes", async () => {
+    await followThePage()
+    const changeAnotherSetting = (theme: "dark" | "light") =>
+      storage.setItem(`local:${CONFIG_STORAGE_KEY}`, {
+        ...DEFAULT_CONFIG,
+        theme,
+        sidePanel: { followSelection: true },
+      })
+
+    selectWithMouse("On its way")
+    await changeAnotherSetting("dark")
+    await settle()
+    expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelSelectionChanged", {
+      text: "On its way",
+    })
+
+    // A release that leaves the selection as it was still sends nothing.
+    await changeAnotherSetting("light")
+    await settle()
+    release()
+    await settle()
+    expect(sendMessageMock).toHaveBeenCalledOnce()
   })
 
   it("sends a selection once, not again on a release that leaves it as it was", async () => {
@@ -484,7 +514,7 @@ describe("bindSidePanelSelectionForwarding", () => {
   }
 
   it("sends the selection an iframe's runtime was started for, made before it listened", async () => {
-    await storage.setItem(FOLLOW_KEY, true)
+    await setFollowSelection(true)
     const frameDocument = selectInFrame("A message in a mail preview")
     // The selection toolbar's trigger asked the background for the runtime, which marks it.
     const frameGlobal = globalThis as Record<string, unknown>
@@ -500,7 +530,7 @@ describe("bindSidePanelSelectionForwarding", () => {
   })
 
   it("doesn't send an old selection in an iframe whose runtime translating the page started", async () => {
-    await storage.setItem(FOLLOW_KEY, true)
+    await setFollowSelection(true)
     const frameDocument = selectInFrame("Selected a while ago")
 
     await bind(frameDocument)

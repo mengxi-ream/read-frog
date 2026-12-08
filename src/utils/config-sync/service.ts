@@ -11,7 +11,7 @@ import type { ConfigSyncState } from "./state"
 import type { Config } from "@/types/config/config"
 import { dequal } from "dequal"
 import { parseConfig } from "@/utils/config/repair"
-import { isLockedRecord } from "./changes"
+import { lockedRecordKeys } from "./changes"
 import {
   CONFIG_SYNC_ALARM_MIN_DELAY_MS,
   CONFIG_SYNC_DUE_ALARM,
@@ -93,9 +93,9 @@ interface QueuedRun {
   promise: Promise<ConfigSyncRequestOutcome>
 }
 
+/** The locked records the pages hold back (`locked.ts`). */
 function lockedKeys(state: ConfigSyncState): RecordKey[] {
-  const keys = new Set([...Object.keys(state.base), ...Object.keys(state.unlandable)])
-  return [...keys].filter((key) => isLockedRecord(state, key)).sort()
+  return lockedRecordKeys(state, (recordKind) => !recordKind.alwaysEditable)
 }
 
 /** `betaExperience.cloudSync` in a stored config value, read without parsing it. */

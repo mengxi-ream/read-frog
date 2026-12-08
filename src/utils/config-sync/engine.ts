@@ -17,6 +17,7 @@ import {
   baseKeys,
   DEFAULT_FORMAT_CONTEXT,
   dropDeletesUnderLanding,
+  kindsNewHere,
   landRecords,
   missingRecords,
   preparePushChanges,
@@ -27,6 +28,7 @@ import {
   sameRecords,
   splitIntoPushes,
   switchAccount,
+  takeUpNewKinds,
   trackConfigChange,
   undoWriteOverLanding,
   writeRecords,
@@ -63,8 +65,13 @@ export interface ConfigSyncStorage {
   readState: () => Promise<ConfigSyncState>
   writeState: (state: ConfigSyncState) => Promise<void>
   readConfig: () => Promise<LocalConfig>
-  /** Writes a config the sync landed. The change tracker must not take it for one the user made. */
-  writeConfig: (config: Config) => Promise<void>
+  /**
+   * Writes a config the sync landed, and gives it back as stored: the schema
+   * brings some of its parts in step with others as it parses (the toolbar's
+   * lists, with the actions there are). The change tracker must not take it
+   * for one the user made.
+   */
+  writeConfig: (config: Config) => Promise<Config>
   /**
    * Keeps the stored config in the backups if it needed repairs, which a write
    * makes stick. Done before the check that the config is still the one read,
@@ -174,6 +181,7 @@ export class ConfigSyncEngine {
   private step<T>(step: (state: ConfigSyncState) => Promise<T> | T): Promise<T> {
     const task = this.queue.then(async () => {
       const state = await this.deps.storage.readState()
+      takeUpNewKinds(state, this.context)
       const result = await step(state)
       await this.deps.storage.writeState(state)
       return result
@@ -270,7 +278,7 @@ export class ConfigSyncEngine {
         latest.lastModifiedAt === current.lastModifiedAt &&
         dequal(latest.config, current.config)
       ) {
-        await this.deps.storage.writeConfig(next)
+        const stored = await this.deps.storage.writeConfig(next)
         for (const id of restored) delete state.keyStash[id]
         state.landing = false
         const now = this.deps.now()
@@ -281,7 +289,8 @@ export class ConfigSyncEngine {
         if (!before.some((config) => dequal(config, current.config))) before.push(current.config)
         this.lastLanding = {
           before,
-          after: next,
+          // As stored, which is what a page's write replaces (`catchWriteOverLanding`).
+          after: stored,
           switched: (chained && previous.switched) || options.switched === true,
           at: now,
         }
@@ -370,7 +379,13 @@ export class ConfigSyncEngine {
       keyStash: { ...state.keyStash, ...providerKeysIn(landed.after) },
     }
     const undo = (config: Config, into: ConfigSyncState) =>
-      writeRecords(into, config, undoWriteOverLanding(config, landed, this.context), landingContext)
+      writeRecords(
+        into,
+        config,
+        undoWriteOverLanding(config, landed, this.context),
+        landingContext,
+        this.context,
+      )
     trackConfigChange(
       state,
       landed.after,
@@ -387,6 +402,12 @@ export class ConfigSyncEngine {
    * The config, with the state made ready to change it: a landing cut short
    * is finished first, and changes not noted yet (the change tracker runs an
    * event behind the config) are counted against the base they were made on.
+   *
+   * The first count of a kind new to this build (`kindsNewHere`) starts that
+   * kind's first merge, which takes the cloud's later values over what this
+   * device had: the config is kept in the backups before it, as at a device's
+   * first sync (`connect`). Only this count makes the kind known, so no step
+   * before it keeps a copy, and none after it a second one.
    */
   private async readForChange(
     state: ConfigSyncState,
@@ -402,6 +423,9 @@ export class ConfigSyncEngine {
       // it lands, or the base's values the config lacks would pass for changes.
       if (state.landing) return local
       local = await this.deps.storage.readConfig()
+    }
+    if (kindsNewHere(state, this.context).size > 0) {
+      await this.deps.storage.backupConfig(local.config)
     }
     const toLand = reconcile(state, local, this.context, this.inFlight)
     if (toLand.length > 0) {
@@ -529,14 +553,12 @@ export class ConfigSyncEngine {
         await this.reland(state, local, account)
         local = await this.deps.storage.readConfig()
       }
-      if (state.accountId === account.userId) return
-      if (state.accountId === null) {
-        // The first merge takes the cloud's later values over what this
-        // device had: what it had stays in the backups.
-        await this.deps.storage.backupConfig(local.config)
-        return
-      }
-      await this.deps.storage.backupConfig(local.config)
+      const bound = state.accountId === account.userId
+      // A device's first merge takes the cloud's later values over what it
+      // had, which stays in the backups. (For the first merge of a kind new
+      // to this build, see `readForChange`.)
+      if (!bound) await this.deps.storage.backupConfig(local.config)
+      if (bound || state.accountId === null) return
       await this.switchTo(state, local, account.userId, account)
     })
   }

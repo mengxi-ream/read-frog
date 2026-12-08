@@ -1,40 +1,45 @@
 /**
  * Migration script from v143 to v144.
  *
- * A fallback voice (`tts.defaultVoice`) still on one of the defaults before
- * 2026-06-19 (#1711) moves to en-US-AndrewMultilingualNeural, the default
- * since. Those are en-US-GuyNeural, the default from the start of Edge TTS
- * (#993) and what v053-to-v054 gave older configs, and en-US-DavisNeural, the
- * default from 2026-04-09 (#1302). Both read English only, and read aloud
- * gives the fallback voice text whose language it can't tell, in any script.
- * A stored config cannot tell a voice the user picked from the one it started
- * on, so a picked Guy or Davis moves too. Every other fallback voice stays,
- * and so do the voices of each language (`tts.languageVoices`).
+ * Adds two settings that were storage items of their own until now:
  *
- * `tts` is not synced to the cloud, so no read conversion is needed (SYNC.md).
+ * - `theme`: "system", "light" or "dark".
+ * - `sidePanel.followSelection`: whether the side panel's Translate tool
+ *   translates each new selection on the page.
  *
- * Idempotent: a config with nothing to move is returned by identity. A missing
- * or malformed section is left for the schema parse that follows.
+ * Both start at their defaults here. A migration sees the config only, so the
+ * values a browser had in the old storage items are brought in by the
+ * background right after (`adoptMovedSettings`).
  *
- * IMPORTANT: The voices are hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * Each is added only where it is missing: a UI context that loaded ahead of
+ * this migration and saved a setting has stored them already, with the config
+ * still marked v143. A config that has both is returned by identity.
+ *
+ * IMPORTANT: This is a frozen snapshot. It imports nothing from the evolving
+ * application code.
  */
 
-const OLD_DEFAULT_VOICES: readonly unknown[] = ["en-US-GuyNeural", "en-US-DavisNeural"]
-
-const NEW_DEFAULT_VOICE = "en-US-AndrewMultilingualNeural"
-
-function isPlainObject(value: unknown): value is Record<string, any> {
-  return !!value && typeof value === "object" && !Array.isArray(value)
+function isObject(value: any): value is Record<string, any> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
 export function migrate(oldConfig: any): any {
-  if (
-    !isPlainObject(oldConfig) ||
-    !isPlainObject(oldConfig.tts) ||
-    !OLD_DEFAULT_VOICES.includes(oldConfig.tts.defaultVoice)
-  ) {
+  if (!isObject(oldConfig)) {
     return oldConfig
   }
-  return { ...oldConfig, tts: { ...oldConfig.tts, defaultVoice: NEW_DEFAULT_VOICE } }
+
+  const hasTheme = typeof oldConfig.theme === "string"
+  const sidePanel = oldConfig.sidePanel
+  const hasFollowSelection = isObject(sidePanel) && typeof sidePanel.followSelection === "boolean"
+  if (hasTheme && hasFollowSelection) {
+    return oldConfig
+  }
+
+  return {
+    ...oldConfig,
+    ...(!hasTheme && { theme: "system" }),
+    ...(!hasFollowSelection && {
+      sidePanel: { ...(isObject(sidePanel) ? sidePanel : {}), followSelection: false },
+    }),
+  }
 }
