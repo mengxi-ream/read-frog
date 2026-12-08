@@ -327,11 +327,12 @@ function sendsChanges(
 }
 
 /**
- * Whether a record held back was changed on this device, as a count can
- * tell: it no longer holds what its kind leaves of one it cannot store
+ * Whether the user changed a record held back, as a count can tell: it no
+ * longer holds what its kind leaves of one it cannot store
  * (`RecordKind.heldBackFields`). It is then let go, and counted like any
- * other, whether the tracker noted the change or nothing did. A kind that
- * leaves such a record as the device had it tells of no change that way.
+ * other, whether the tracker noted the change or nothing did (one made with
+ * the Beta off, or that Google Drive sync brought). A kind that leaves such a
+ * record as the device had it tells of no change that way.
  */
 function changedWhileHeldBack(
   state: ConfigSyncState,
@@ -1343,7 +1344,10 @@ export function landRecords(
       // looked at again at the next push, as when the user changes it here.
       delete state.parked[key]
     } else {
-      // The config holds the cloud's values already, so this build takes them.
+      // Nothing to write: the config already holds what this landing makes
+      // of the record. That need not be the cloud's values: a field the user
+      // changed that the cloud has not confirmed keeps its value, as above.
+      // Either way nothing of the record is held back.
       delete state.unlandable[key]
     }
   }

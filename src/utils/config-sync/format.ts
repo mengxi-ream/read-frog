@@ -155,8 +155,9 @@ export interface RecordKind {
    * What `write` leaves in the config of a record whose fields this build
    * cannot store, when that is something of the kind's own (a setting's
    * `orElse`); undefined when the record stays as the device had it. Anything
-   * else found there at a count is a change made on this device, one the
-   * tracker noted or not: the record is let go, and counted like any other.
+   * else found there at a count is a change of the user's, which the tracker
+   * noted or nothing did (one made with the Beta off, or that Google Drive
+   * sync brought): the record is let go, and counted like any other.
    */
   heldBackFields?: (id: string) => SyncFields | undefined
   /**
