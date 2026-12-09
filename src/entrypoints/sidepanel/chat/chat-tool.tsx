@@ -3,7 +3,7 @@ import type { ActivePage } from "./use-active-page"
 import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
 import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   Empty,
@@ -148,14 +148,24 @@ function ChatSession({
     void stop()
   }
 
+  // The button stays until the conversation is read back and the turn shows
+  // as running. A second click in that time would ask for the turn again: the
+  // background stops the first for it and has nothing left to go on with.
+  const retrying = useRef(false)
   const retry = async () => {
-    // The background dropped what the failed step had written; show the
-    // conversation as it has it, and go on from there.
-    const kept = await sendMessage("chatLoad", { chatId }).catch(() => null)
-    if (kept) setMessages(kept.messages)
-    setKeptFailure(null)
-    clearError()
-    void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
+    if (retrying.current) return
+    retrying.current = true
+    try {
+      // The background dropped what the failed step had written; show the
+      // conversation as it has it, and go on from there.
+      const kept = await sendMessage("chatLoad", { chatId }).catch(() => null)
+      if (kept) setMessages(kept.messages)
+      setKeptFailure(null)
+      clearError()
+      await resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
+    } finally {
+      retrying.current = false
+    }
   }
 
   const answerAgain = () => {
