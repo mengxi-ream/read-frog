@@ -130,6 +130,7 @@ options:
     toggle: Bật/tắt thanh bên
     readAndTranslate: "Đọc và dịch"
     tools: "Công cụ"
+    learn: "Học"
     settings: Cài đặt
     product: Sản phẩm
   pdf:
@@ -164,6 +165,62 @@ options:
     translation:
       title: "Dịch trong sách"
       description: "Dịch đoạn văn và dịch văn bản được chọn trong trình đọc dùng cùng cài đặt như trang web."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Từ vựng và giải thích bạn lưu khi đọc đều nằm trong Notebase. Read Frog biến chúng thành thẻ và lên lịch ôn tập để bạn không quên."
+    demoImageAlt: "Notebase trên trang web Read Frog với các từ đã lưu từ một bài báo, bên cạnh là thẻ ôn tập của một từ trong đó"
+    yours:
+      title: "Notebase của bạn"
+    review:
+      title: "Ôn tập"
+      description: "Thẻ của mọi Notebase được ôn tập cùng nhau."
+      dueOne: "Hôm nay bạn có $1 thẻ cần ôn tập."
+      dueOther: "Hôm nay bạn có $1 thẻ cần ôn tập."
+      start: "Bắt đầu ôn tập"
+    manage:
+      title: "Quản lý Notebase"
+      description: "Xem các từ đã lưu, tạo Notebase, sửa trường và mẫu thẻ."
+      open: "Mở"
+    save:
+      title: "Cách lưu từ"
+      selection:
+        title: "Lưu khi đọc"
+        description: "Thẻ kết quả của các hành động AI như Từ điển và Phân tích câu có nút “Lưu vào Notebase”, chỉ cần một cú nhấp."
+      assistant:
+        title: "Nhờ trợ lý AI lưu"
+        description: "Kết nối ChatGPT hoặc Claude, gửi cho nó một bài báo và nhờ lưu các từ khó."
+  mcp:
+    title: "Kết nối trợ lý AI"
+    pageDescription: "Cho ChatGPT, Claude và các trợ lý AI khác đọc và ghi vào Notebase Read Frog của bạn: lưu từ, ra câu hỏi kiểm tra, lên lịch ôn tập. Tính năng này hoạt động qua MCP và có ở mọi gói."
+    demoImageAlt: "Một trợ lý AI lưu các từ khó trong một bài báo vào Notebase của Read Frog"
+    connect:
+      title: "Kết nối"
+      chatgpt:
+        description: "Read Frog đã có trong thư mục ứng dụng của ChatGPT. Thêm ở đó rồi đăng nhập tài khoản Read Frog khi được hỏi."
+        action: "Kết nối trong ChatGPT"
+      claude:
+        description: "Read Frog đã có trong thư mục trình kết nối của Claude. Thêm ở đó rồi đăng nhập tài khoản Read Frog khi được hỏi."
+        action: "Kết nối trong Claude"
+      other:
+        title: "Ứng dụng khác"
+        description: "Trong Codex, Claude Code, Cursor hoặc ứng dụng nào hỗ trợ máy chủ MCP từ xa, hãy thêm địa chỉ máy chủ này và đăng nhập ở lần dùng đầu tiên."
+        serverUrl: "Địa chỉ máy chủ MCP"
+        guide: "Hướng dẫn kết nối"
+    prompts:
+      title: "Thử hỏi như thế này"
+      saveWords: "Lưu các từ khó trong bài này vào Read Frog"
+      quiz: "Ra 5 câu trắc nghiệm từ những từ tôi đã lưu tuần này"
+      dueToday: "Hôm nay tôi cần ôn bao nhiêu thẻ, mất khoảng bao lâu?"
+      needs: "Cần quyền: $1"
+      grants:
+        notesWrite: "Nội dung ghi chú · Đọc và ghi"
+        notesRead: "Nội dung ghi chú · Đọc"
+        studyRead: "Ôn tập và lịch sử học tập · Đọc"
+      more: "Thêm ý tưởng"
+    manage:
+      title: "Quản lý"
+      description: "Các ứng dụng đã kết nối, quyền của từng ứng dụng và số lần gọi công cụ hôm nay đều ở trên trang web, nơi bạn cũng có thể ngắt kết nối."
+      open: "Mở"
   tools:
     translationHub: Trung tâm Dịch thuật
   helpAndCommunity:

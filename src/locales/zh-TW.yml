@@ -130,6 +130,7 @@ options:
     toggle: 切換側邊欄
     readAndTranslate: "閱讀與翻譯"
     tools: "工具"
+    learn: "學習"
     settings: 設定
     product: 產品
   pdf:
@@ -164,6 +165,62 @@ options:
     translation:
       title: "書裡的翻譯"
       description: "閱讀器裡的段落翻譯和選取文字翻譯，用的是和網頁相同的設定。"
+  notebase:
+    title: "筆記庫"
+    pageDescription: "閱讀時存下的生詞和講解都在筆記庫裡。陪讀蛙會把它們做成卡片，按遺忘規律安排複習。"
+    demoImageAlt: "陪讀蛙網站上的筆記庫，存著從文章裡儲存的生詞，旁邊是其中一個詞的複習卡片"
+    yours:
+      title: "你的筆記庫"
+    review:
+      title: "複習"
+      description: "所有筆記庫的卡片一起複習。"
+      dueOne: "今天有 $1 張卡片要複習。"
+      dueOther: "今天有 $1 張卡片要複習。"
+      start: "開始複習"
+    manage:
+      title: "管理筆記庫"
+      description: "查看存下的詞，新增筆記庫、修改欄位和卡片模板。"
+      open: "開啟"
+    save:
+      title: "怎麼存詞"
+      selection:
+        title: "劃詞時儲存"
+        description: "字典、長難句分析等 AI 指令的結果卡片上有「儲存到筆記庫」，點一下就存進來。"
+      assistant:
+        title: "讓 AI 助手儲存"
+        description: "連接 ChatGPT、Claude 後，傳一篇文章給它，讓它把難詞存進來。"
+  mcp:
+    title: "連接 AI 助手"
+    pageDescription: "讓 ChatGPT、Claude 等 AI 助手讀寫你的陪讀蛙筆記庫：存生詞、出題、安排複習。這項功能叫 MCP，所有方案都能用。"
+    demoImageAlt: "AI 助手把一篇文章裡的難詞存進陪讀蛙筆記庫"
+    connect:
+      title: "連接"
+      chatgpt:
+        description: "陪讀蛙已上架 ChatGPT 應用程式目錄。新增後依提示登入陪讀蛙帳號。"
+        action: "在 ChatGPT 中連接"
+      claude:
+        description: "陪讀蛙已上架 Claude 連接器目錄。新增後依提示登入陪讀蛙帳號。"
+        action: "在 Claude 中連接"
+      other:
+        title: "其他用戶端"
+        description: "Codex、Claude Code、Cursor 等支援遠端 MCP 的用戶端，加入這個伺服器位址，第一次使用時登入授權。"
+        serverUrl: "MCP 伺服器位址"
+        guide: "連接教學"
+    prompts:
+      title: "試試這樣問"
+      saveWords: "把這篇文章裡的難詞存進陪讀蛙"
+      quiz: "用我這週存的單字出 5 道選擇題考我"
+      dueToday: "今天有多少要複習的？大概要花多久？"
+      needs: "需要授權：$1"
+      grants:
+        notesWrite: "筆記內容 · 讀寫"
+        notesRead: "筆記內容 · 讀取"
+        studyRead: "複習與學習紀錄 · 讀取"
+      more: "更多用法"
+    manage:
+      title: "管理"
+      description: "已連接的應用程式、它們的權限和今天的呼叫次數都在網站上，也可以在那裡撤銷連接。"
+      open: "開啟"
   tools:
     translationHub: 翻譯中心
   helpAndCommunity:

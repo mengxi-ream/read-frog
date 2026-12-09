@@ -130,6 +130,7 @@ options:
     toggle: Yan paneli aç və ya bağla
     readAndTranslate: "Oxu və tərcümə"
     tools: "Alətlər"
+    learn: "Öyrən"
     settings: Parametrlər
     product: Məhsul
   pdf:
@@ -164,6 +165,62 @@ options:
     translation:
       title: "Kitabdakı tərcümə"
       description: "Oxuyucudakı abzas tərcüməsi və seçilmiş mətnin tərcüməsi veb səhifələrlə eyni ayarlardan istifadə edir."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Oxuyarkən saxladığınız sözlər və izahlar Notebase-ə düşür. Read Frog onları kartlara çevirir və unutmamağınız üçün təkrarları planlaşdırır."
+    demoImageAlt: "Read Frog saytında məqalədən saxlanmış sözlərlə Notebase və yanında onlardan birinin təkrar kartı"
+    yours:
+      title: "Notebase-ləriniz"
+    review:
+      title: "Təkrar"
+      description: "Bütün Notebase-lərin kartları birlikdə təkrar olunur."
+      dueOne: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      dueOther: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      start: "Təkrara başla"
+    manage:
+      title: "Notebase-ləri idarə et"
+      description: "Saxladığınız sözlərə baxın, Notebase yaradın, sahələri və kart şablonlarını redaktə edin."
+      open: "Aç"
+    save:
+      title: "Sözlər necə əlavə olunur"
+      selection:
+        title: "Oxuyarkən saxla"
+        description: "Lüğət və Cümlə təhlili kimi süni intellekt əməliyyatlarının nəticə kartında “Notebase daxilində yadda saxla” düyməsi var; bir kliklə saxlanılır."
+      assistant:
+        title: "Süni intellekt köməkçisinə saxlat"
+        description: "ChatGPT və ya Claude-u qoşun, ona məqalə göndərin və çətin sözləri saxlamasını xahiş edin."
+  mcp:
+    title: "Süni intellekt köməkçilərini qoş"
+    pageDescription: "ChatGPT, Claude və digər süni intellekt köməkçiləri Read Frog Notebase-lərinizi oxuyub yaza bilsin: söz saxlasın, sizi yoxlasın, təkrarlarınızı planlaşdırsın. Bu funksiya MCP ilə işləyir və bütün planlarda var."
+    demoImageAlt: "Süni intellekt köməkçisi məqalədəki çətin sözləri Read Frog Notebase-ə saxlayır"
+    connect:
+      title: "Qoş"
+      chatgpt:
+        description: "Read Frog ChatGPT-nin tətbiq kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "ChatGPT-də qoş"
+      claude:
+        description: "Read Frog Claude-un konnektor kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "Claude-da qoş"
+      other:
+        title: "Digər müştərilər"
+        description: "Codex, Claude Code, Cursor və ya uzaq MCP serverlərini dəstəkləyən istənilən müştəridə bu server ünvanını əlavə edin və ilk istifadədə daxil olun."
+        serverUrl: "MCP server ünvanı"
+        guide: "Qoşulma bələdçisi"
+    prompts:
+      title: "Belə soruşmağa çalışın"
+      saveWords: "Bu məqalədəki çətin sözləri Read Frog-a saxla"
+      quiz: "Bu həftə saxladığım sözlərdən 5 çoxseçimli sual ver"
+      dueToday: "Bu gün neçə kart təkrar etməliyəm və nə qədər vaxt aparacaq?"
+      needs: "Lazım olan icazə: $1"
+      grants:
+        notesWrite: "Note content · Read and write"
+        notesRead: "Note content · Read"
+        studyRead: "Reviews and learning history · Read"
+      more: "Daha çox ideya"
+    manage:
+      title: "İdarə et"
+      description: "Qoşulmuş tətbiqlər, hər birinin icazələri və bugünkü alət çağırışları saytdadır; bağlantını da oradan kəsə bilərsiniz."
+      open: "Aç"
   tools:
     translationHub: Tərcümə mərkəzi
   helpAndCommunity:
