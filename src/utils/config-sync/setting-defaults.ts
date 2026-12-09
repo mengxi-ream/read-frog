@@ -128,7 +128,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "videoSubtitles.toggleShortcut": ["Alt+Shift+C", "", "Alt+C"],
   "videoSubtitles.providerId": ["microsoft-translate-default"],
   "videoSubtitles.style.displayMode": ["bilingual"],
-  "videoSubtitles.style.translationPosition": ["above"],
+  "videoSubtitles.style.translationPosition": ["above", "below"],
   "videoSubtitles.style.main.fontFamily": ["system"],
   "videoSubtitles.style.main.fontScale": [100],
   "videoSubtitles.style.main.color": ["#FFFFFF"],
