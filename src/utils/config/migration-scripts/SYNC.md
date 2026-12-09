@@ -139,7 +139,13 @@ setting the schema lets name anything (an action, a provider) lands as it is.
 
    - Leave out `releasedAt` for a change of form, where the old value means
      the same whenever it was written (a field renamed, a unit changed).
-   - Set `releasedAt` when the migration replaces a choice. A value last
+   - Leave it out too for a value that no longer works (a model the provider
+     shut down), which must move whenever it was written. With `releasedAt`,
+     a build from before the migration that writes it later (its user's pick,
+     or a first sync after a later change) sends it dated after
+     `releasedAt`, and updated devices take it back. See "Changing the
+     default of a synced field", 2.
+   - Set `releasedAt` when the migration replaces a choice that still works. A value last
      changed before then was there when the migration ran and is converted;
      one changed later is the user's own choice, made on a build that knew
      the new values, and is kept.
@@ -301,9 +307,9 @@ themselves moves too.
 ## Moving providers off a removed model
 
 A migration that moves providers off a model the provider shut down (like
-`v137-to-v138`) registers a read conversion for the `model` field, as any
-replaced value does: the new model goes by the old one and the provider's
-type, which never changes. A default provider's record in the cloud has no
+`v137-to-v138`) registers a read conversion for the `model` field, without
+`releasedAt`: a shut-down model must move whenever it was written. The new
+model goes by the old one and the provider's type, which never changes. A default provider's record in the cloud has no
 type of its own, as it equals the default, but the record the conversion
 gets has it (see `convert` under "What a migration that touches a synced
 value must do").
@@ -323,7 +329,8 @@ the `model` field only.
 
 - Does the migration change a synced part (see the list at the top)?
   - No: nothing to do here.
-  - Yes: add the read conversion, with or without `releasedAt`, and a test
+  - Yes: add the read conversion, with or without `releasedAt` as 1. under
+    "What a migration that touches a synced value must do" says, and a test
     in `src/utils/config-sync/__tests__/` that a device migrating the value
     pushes nothing (see "does not push what a migration changed"). For a
     model taken off the list, the test covers the `model` field (see "Moving

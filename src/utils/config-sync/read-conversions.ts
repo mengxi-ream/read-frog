@@ -25,9 +25,11 @@ export interface ReadConversion {
   releasedAt?: number
   /**
    * The value as this build reads it; undefined for no value. `record` is the
-   * record as the cloud has it, every field as written: a conversion may go by
-   * its id, by a field that never changes once the record is made (a
-   * provider's type), and by the old value; not by another field that can.
+   * record as the cloud has it, every field as written, with this build's
+   * defaults under it for a record every device starts with
+   * (`ConvertedRecord`): a conversion may go by its id, by a field that never
+   * changes once the record is made (a provider's type), and by the old
+   * value; not by another field that can.
    */
   convert: (value: SyncJson, record: ConvertedRecord) => SyncJson | undefined
 }
