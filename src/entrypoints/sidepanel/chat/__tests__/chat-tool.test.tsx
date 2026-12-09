@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { UIMessageChunk } from "ai"
 import type { ChatConversationSnapshot, ChatUIMessage } from "@/utils/chat/types"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -9,7 +10,8 @@ import { ChatTurnError } from "../transport"
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(type: string, data: unknown) => Promise<unknown>>(),
   reconnect: vi.fn<(options: { metadata?: unknown }) => Promise<ReadableStream<never> | null>>(),
-  sendTurn: vi.fn<(options: { messages: ChatUIMessage[] }) => Promise<ReadableStream<never>>>(),
+  sendTurn:
+    vi.fn<(options: { messages: ChatUIMessage[] }) => Promise<ReadableStream<UIMessageChunk>>>(),
   snapshot: null as unknown,
 }))
 
@@ -71,7 +73,7 @@ beforeEach(() => {
   mocks.sendTurn
     .mockReset()
     .mockImplementation(
-      async () => new ReadableStream<never>({ start: (controller) => controller.close() }),
+      async () => new ReadableStream<UIMessageChunk>({ start: (controller) => controller.close() }),
     )
   mocks.snapshot = failed
 })
@@ -147,6 +149,48 @@ describe("a new message after a turn that failed", () => {
     const sent = mocks.sendTurn.mock.calls[0]![0].messages
     expect(sent.map(({ role }) => role)).toEqual(["user", "user"])
     expect(screen.queryByText(/Goliath frog/)).not.toBeInTheDocument()
+  })
+
+  it("is sent after what the background kept of a turn the panel watched fail", async () => {
+    const asked: ChatUIMessage = {
+      id: "u2",
+      role: "user",
+      parts: [{ type: "text", text: "How heavy is it?" }],
+    }
+    mocks.snapshot = { ...failed, lastError: null }
+    mocks.sendMessage.mockImplementation(async (type) =>
+      type === "chatLoad" ? { ...failed, messages: [...failed.messages, asked] } : undefined,
+    )
+    // One part a read: an error at once would take the parts not yet read with it.
+    const parts: UIMessageChunk[] = [
+      { type: "start" },
+      { type: "start-step" },
+      { type: "text-start", id: "t1" },
+      { type: "text-delta", id: "t1", delta: "Up to 3.3 kilograms, which" },
+    ]
+    mocks.sendTurn.mockImplementationOnce(
+      async () =>
+        new ReadableStream<UIMessageChunk>({
+          pull(controller) {
+            const part = parts.shift()
+            if (part) controller.enqueue(part)
+            else controller.error(new ChatTurnError({ message: "Rate limit reached" }))
+          },
+        }),
+    )
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    expect(await screen.findByText(/Up to 3\.3 kilograms/)).toBeInTheDocument()
+    await screen.findByText("Rate limit reached")
+
+    fireEvent.click(screen.getByRole("button", { name: "send" }))
+
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledTimes(2))
+    const sent = mocks.sendTurn.mock.calls[1]![0].messages
+    expect(sent.map(({ role }) => role)).toEqual(["user", "user", "user"])
+    expect(screen.queryByText(/Up to 3\.3 kilograms/)).not.toBeInTheDocument()
+    expect(screen.queryByText("Rate limit reached")).not.toBeInTheDocument()
   })
 
   it("is sent as it is when nothing failed before it", async () => {
