@@ -370,6 +370,48 @@ describe("Read aloud in", () => {
     expect(tts.play).not.toHaveBeenCalled()
   })
 
+  it("still opens by hovering after a press opened the menu and a language was picked", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    // Base UI keeps hover from opening a menu while it thinks a press opened it
+    // last, so the pick has to close the menu through Base UI too.
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+  })
+
+  it("still opens by hovering after a press opened the menu and More languages picked one", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    const search = await screen.findByPlaceholderText("translationHub.searchLanguages")
+    fireEvent.change(search, { target: { value: "German" } })
+    const german = await screen.findByRole("option", { name: /^German/ })
+    fireEvent.pointerDown(german)
+    fireEvent.click(german)
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText("translationHub.searchLanguages")).toBeNull(),
+    )
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+  })
+
   it("keeps More languages open while the pointer moves on, or rests on the chevron again", async () => {
     tts.isPlaying = false
     const store = createStore()

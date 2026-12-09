@@ -1,3 +1,4 @@
+import type { PopoverRoot } from "@base-ui/react/popover"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { ReactNode } from "react"
 import { IconChevronDown, IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
@@ -181,6 +182,7 @@ function ReadAloudLanguageButton() {
   const { selection, readIn } = useSelectionSpeech()
   const [open, setOpen] = useState<"menu" | "more" | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverActionsRef = useRef<PopoverRoot.Actions | null>(null)
   const label = i18n.t("speak.readAloudIn")
 
   const changeOpen = (next: "menu" | "more" | null) => {
@@ -194,6 +196,7 @@ function ReadAloudLanguageButton() {
     <>
       <Popover
         open={open === "menu"}
+        actionsRef={popoverActionsRef}
         onOpenChange={(nextOpen) => {
           // While the full list is open, Base UI still tracks the pointer for
           // the menu the list replaced: it would close the list, or open the
@@ -234,11 +237,19 @@ function ReadAloudLanguageButton() {
             resolveAuto={selection.resolveAuto}
             picked={selection.picked}
             origin={selection.source.origin}
+            // Closed through Base UI, not only by the `open` prop: a menu a press
+            // opened, closed by the prop alone, leaves Base UI believing it is
+            // still press-opened, and resting on the chevron would never open
+            // it again. The close reaches `onOpenChange`, which updates `open`.
             onPick={(language) => {
-              changeOpen(null)
+              popoverActionsRef.current?.close()
               readIn(language)
             }}
-            onMore={() => changeOpen("more")}
+            onMore={() => {
+              // Closed first, so the list wins over the menu's own close.
+              popoverActionsRef.current?.close()
+              changeOpen("more")
+            }}
           />
         </PopoverContent>
       </Popover>
