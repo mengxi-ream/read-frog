@@ -712,6 +712,9 @@ options:
         cloudSync:
           title: "Tự động đồng bộ đám mây"
           description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+        toolkit:
+          title: "Hộp công cụ"
+          description: "Thêm nút hộp công cụ phía trên nút nổi. Mở bất kỳ công cụ nào từ bảng của nó, và chọn công cụ nào ở lại trên trang cùng thứ tự của chúng."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.
@@ -814,10 +817,26 @@ options:
     pageTranslationOff: "Dịch trang đang tắt trong chế độ đơn giản"
     tooltips:
       togglePageTranslation: Bật/tắt dịch trang
+      toggleSidePanel: "Bật/tắt bảng điều khiển bên"
       floatingButtonOptions: Tùy chọn nút nổi
       lockPosition: Khóa vị trí
       unlockPosition: Mở khóa vị trí
       settings: Cài đặt
+    toolkit:
+      title: "Hộp công cụ"
+      tools:
+        sidePanel: "Bảng điều khiển bên"
+        difficultWords: "Từ khó"
+        translate: "Dịch trang"
+      pin: "Ghim lên trang"
+      unpin: "Bỏ ghim khỏi trang"
+      keepOnScreen:
+        title: "Luôn hiện các nút"
+        description: "Các nút luôn hiện thay vì ẩn vào cạnh màn hình."
+      frogClick:
+        title: "Bấm vào ếch"
+        translate: "Dịch trang"
+        panel: "Mở bảng điều khiển bên"
   selectionToolbar:
     title: Thanh công cụ chọn
     pageDescription: Đặt các thao tác xuất hiện khi bạn chọn văn bản và nơi hiển thị thanh công cụ.

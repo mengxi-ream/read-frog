@@ -713,6 +713,9 @@ options:
         cloudSync:
           title: "Avtomatik bulud sinxronizasiyası"
           description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        toolkit:
+          title: "Alətlər"
+          description: "Üzən düymənin üstünə alətlər düyməsi əlavə edir. İstənilən aləti onun panelindən açın və hansı alətlərin səhifədə qalacağını və sırasını seçin."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -815,10 +818,26 @@ options:
     pageTranslationOff: "Səhifə tərcüməsi sadə rejimdə söndürülüb"
     tooltips:
       togglePageTranslation: Səhifə tərcüməsini aktiv və ya deaktiv et
+      toggleSidePanel: "Yan paneli aç və ya bağla"
       floatingButtonOptions: Üzən düymə parametrləri
       lockPosition: Mövqeyi kilidlə
       unlockPosition: Mövqenin kilidini aç
       settings: Parametrlər
+    toolkit:
+      title: "Alətlər"
+      tools:
+        sidePanel: "Yan panel"
+        difficultWords: "Çətin sözlər"
+        translate: "Səhifəni tərcümə et"
+      pin: "Səhifəyə bərkit"
+      unpin: "Səhifədən götür"
+      keepOnScreen:
+        title: "Düymələri ekranda saxla"
+        description: "Düymələr kənarda gizlənmək əvəzinə görünən qalır."
+      frogClick:
+        title: "Qurbağaya klik"
+        translate: "Səhifəni tərcümə et"
+        panel: "Yan paneli aç"
   selectionToolbar:
     title: Seçim alətlər paneli
     pageDescription: Mətn seçdikdə hansı əməliyyatların göründüyünü və alətlər panelinin harada açıldığını təyin edin.

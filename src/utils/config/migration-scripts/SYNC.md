@@ -13,7 +13,7 @@ a user's browsers, through the cloud:
 - the settings, one record each (`src/utils/config-sync/settings.ts`).
 
 What stays on the device: API keys and headers, an action's sample data, the
-account a Notebase connection was made with, the two Beta switches
+account a Notebase connection was made with, the Beta switches
 (`betaExperience`), and where things were dragged to on this screen
 (`floatingButton.position` and `side`, `sideContent.width`,
 `videoSubtitles.position`). A test names them, and fails for a part of the
@@ -365,8 +365,8 @@ These are how sync behaves today, accepted as they are.
   "off" or "manual"; and every value `SETTING_DEFAULTS` lists. For the
   settings whose two values were both a default once
   (`pageTranslation.node.enabled`, `pageTranslation.page.range`,
-  `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`), that
-  is every value. Each device keeps what it has until the user changes the
+  `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`,
+  `floatingButton.locked`), that is every value. Each device keeps what it has until the user changes the
   setting with the Beta on.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list

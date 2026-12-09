@@ -79,7 +79,9 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "floatingButton.visible": [true],
   "floatingButton.disabledFloatingButtonPatterns": [[]],
   "floatingButton.clickAction": ["panel", "translate"],
-  "floatingButton.locked": [false],
+  "floatingButton.locked": [false, true],
+  "floatingButton.order": [["sidePanel", "difficultWords", "translate"]],
+  "floatingButton.unpinned": [[]],
 
   "selectionToolbar.enabled": [true],
   "selectionToolbar.visible": [true],

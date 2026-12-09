@@ -712,6 +712,9 @@ options:
         cloudSync:
           title: "클라우드 자동 동기화"
           description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+        toolkit:
+          title: "도구 모음"
+          description: "플로팅 버튼 위에 도구 모음 버튼을 추가합니다. 패널에서 어떤 도구든 열고, 페이지에 둘 도구와 순서를 고를 수 있습니다."
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
@@ -814,10 +817,26 @@ options:
     pageTranslationOff: "페이지 번역이 심플 모드에서 꺼져 있습니다"
     tooltips:
       togglePageTranslation: 페이지 번역 전환
+      toggleSidePanel: "사이드 패널 전환"
       floatingButtonOptions: 플로팅 버튼 옵션
       lockPosition: 위치 잠금
       unlockPosition: 위치 잠금 해제
       settings: 설정
+    toolkit:
+      title: "도구 모음"
+      tools:
+        sidePanel: "사이드 패널"
+        difficultWords: "어려운 단어"
+        translate: "페이지 번역"
+      pin: "페이지에 고정"
+      unpin: "페이지에서 고정 해제"
+      keepOnScreen:
+        title: "버튼 항상 표시"
+        description: "버튼을 화면 가장자리에 숨기지 않고 계속 표시합니다."
+      frogClick:
+        title: "개구리 클릭"
+        translate: "페이지 번역"
+        panel: "사이드 패널 열기"
   selectionToolbar:
     title: 선택 툴바
     pageDescription: 텍스트를 선택했을 때 나타날 동작과 도구 모음을 표시할 사이트를 설정하세요.

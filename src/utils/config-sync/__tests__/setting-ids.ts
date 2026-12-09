@@ -228,6 +228,8 @@ export const SETTING_IDS: readonly string[] = [
   "floatingButton.disabledFloatingButtonPatterns",
   "floatingButton.clickAction",
   "floatingButton.locked",
+  "floatingButton.order",
+  "floatingButton.unpinned",
   "selectionToolbar.enabled",
   "selectionToolbar.visible",
   "selectionToolbar.disabledSelectionToolbarPatterns",

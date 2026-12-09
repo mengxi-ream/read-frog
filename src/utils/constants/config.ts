@@ -6,6 +6,7 @@ import type {
 } from "@/types/config/selection-toolbar"
 import type { PageTranslateRange } from "@/types/config/translate"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
+import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
 import {
   buildDictionaryActionLayout,
   buildImproveWritingActionLayout,
@@ -230,7 +231,9 @@ export const DEFAULT_CONFIG: Config = {
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
     clickAction: "translate",
-    locked: false,
+    locked: true,
+    order: [...FLOATING_BUTTON_TOOL_IDS],
+    unpinned: [],
   },
   selectionToolbar: {
     enabled: true,
@@ -289,6 +292,7 @@ export const DEFAULT_CONFIG: Config = {
   betaExperience: {
     sidePanel: false,
     cloudSync: false,
+    toolkit: false,
   },
   contextMenu: {
     enabled: true,
