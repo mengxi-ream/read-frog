@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF"
     pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
-    demoImageAlt: "ブラウザ内蔵の PDF ビューアー。右上に「Read Frog で開く」ボタンがあります"
+    demoImageAlt: "Read Frog のウェブサイトで PDF の原文と翻訳を左右に並べて表示し、選択した単語を辞書で調べているところ"
     open: "開く"
     translate:
       title: "PDF を翻訳"
@@ -710,6 +710,7 @@ options:
   inputTranslation:
     title: "入力欄"
     pageDescription: 入力欄に書いた内容を、送信する前に翻訳します。
+    demoImageAlt: "顧客とのチャット：自分の言語で書いた返信が、送信前に顧客の言語に変わります"
     trigger:
       title: トリガー
       description: 任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します。

@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF"
     pageDescription: "在陪读蛙网站上翻译 PDF，或用陪读蛙的工具阅读 PDF。"
-    demoImageAlt: "浏览器自带的 PDF 阅读器，右上角有「在陪读蛙打开」按钮"
+    demoImageAlt: "陪读蛙网站上左右对照的 PDF 原文和译文，选中的词打开了词典"
     open: "打开"
     translate:
       title: "翻译 PDF"
@@ -711,6 +711,7 @@ options:
   inputTranslation:
     title: "输入框"
     pageDescription: 在发送之前，把你在输入框里写的内容翻译好。
+    demoImageAlt: "和客户的聊天：用你的语言写的回复，在发送前变成客户的语言"
     trigger:
       title: 触发方式
       description: 在任意输入框中快速连按 3 次空格键，即可翻译你输入的内容。

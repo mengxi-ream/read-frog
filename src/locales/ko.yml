@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF"
     pageDescription: "Read Frog 웹사이트에서 PDF를 번역하거나 Read Frog 도구로 읽을 수 있습니다."
-    demoImageAlt: "브라우저 내장 PDF 뷰어, 오른쪽 위에 'Read Frog에서 열기' 버튼이 있습니다"
+    demoImageAlt: "Read Frog 웹사이트에서 PDF 원문과 번역을 나란히 보며, 선택한 단어를 사전에서 찾아본 모습"
     open: "열기"
     translate:
       title: "PDF 번역"
@@ -710,6 +710,7 @@ options:
   inputTranslation:
     title: "입력란"
     pageDescription: 입력창에 쓴 내용을 보내기 전에 번역합니다.
+    demoImageAlt: "고객과의 채팅: 내 언어로 쓴 답장이 보내기 전에 고객의 언어로 바뀝니다"
     trigger:
       title: 트리거
       description: 입력 필드에서 스페이스바를 빠르게 3번 누르면 입력한 내용을 번역합니다.

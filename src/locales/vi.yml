@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF"
     pageDescription: "Dịch PDF, hoặc đọc PDF bằng các công cụ của Read Frog, trên trang web Read Frog."
-    demoImageAlt: 'Trình xem PDF có sẵn của trình duyệt, với nút "Mở trong Read Frog" ở góc trên bên phải'
+    demoImageAlt: "PDF và bản dịch đặt cạnh nhau trên trang web Read Frog, một từ được chọn đang mở trong Từ điển"
     open: "Mở"
     translate:
       title: "Dịch PDF"
@@ -710,6 +710,7 @@ options:
   inputTranslation:
     title: "Văn bản bạn nhập"
     pageDescription: Dịch nội dung bạn gõ trong ô nhập trước khi gửi đi.
+    demoImageAlt: "Trò chuyện với khách hàng: câu trả lời viết bằng ngôn ngữ của bạn được chuyển sang ngôn ngữ của khách trước khi gửi"
     trigger:
       title: Kích hoạt
       description: Nhấn phím cách nhanh ba lần trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ.

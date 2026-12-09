@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF-lər"
     pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
-    demoImageAlt: 'Brauzerin öz PDF baxıcısı, sağ yuxarıda "Read Frog-da aç" düyməsi ilə'
+    demoImageAlt: "Read Frog saytında yan-yana PDF və onun tərcüməsi, seçilmiş söz Lüğətdə açıqdır"
     open: "Aç"
     translate:
       title: "PDF tərcümə et"
@@ -711,6 +711,7 @@ options:
   inputTranslation:
     title: "Yazdığınız mətn"
     pageDescription: Mətn sahələrinə yazdıqlarınızı göndərməzdən əvvəl tərcümə edin.
+    demoImageAlt: "Müştəri ilə söhbət: öz dilinizdə yazdığınız cavab göndərilməzdən əvvəl müştərinin dilinə çevrilir"
     trigger:
       title: İşə salma
       description: İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə basın.

@@ -2,10 +2,6 @@ import type { CSSProperties } from "react"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { cn } from "@/utils/styles/utils"
 
-// The button's look, shared with the options page's preview of it
-// (options/pages/pdf/pdf-preview.tsx). The options page imports this file and
-// nothing else of the content runtime.
-
 /**
  * The primary button's bevel and press with a deeper drop, since it floats
  * over the viewer rather than sitting on a page.
