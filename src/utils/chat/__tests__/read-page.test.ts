@@ -134,6 +134,20 @@ describe("renderPageRead", () => {
     )
   })
 
+  // A passage starts some way before the words it was found by. Half an
+  // emoji there is half a character in the conversation from then on, and
+  // Claude refuses every request that carries one (#2642).
+  it("never starts or ends a passage on half an emoji", () => {
+    for (let lead = 0; lead < 6; lead++) {
+      const markdown = `${"a".repeat(lead)}${"😀".repeat(400)} goliath frog ${"😀".repeat(900)}`
+      const output = renderPageRead(page(markdown), { find: "goliath" })
+      expect(output.text).toContain("goliath frog")
+      expect(output.text.isWellFormed()).toBe(true)
+      // The passage is cut at both ends, and says so.
+      expect(output.text).toMatch(/\n…(?:😀)+ goliath frog (?:😀)+…\n/u)
+    }
+  })
+
   it("says so when nothing matches", () => {
     const output = renderPageRead(page("# Frogs\n\nFrogs are amphibians."), { find: "volcano" })
     expect(output.isError).toBeUndefined()

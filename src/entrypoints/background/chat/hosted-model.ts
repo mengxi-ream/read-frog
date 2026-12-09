@@ -37,6 +37,19 @@ function carriedOptions(part: { providerOptions?: unknown }): {
     : {}
 }
 
+/**
+ * A tool's name as a step may carry it: letters, digits, `_` and `-`, 64 at
+ * most. The tools' own names are such. A model's call is not always to one of
+ * them (`functions.read_page`, `multi_tool_use.parallel`): the AI SDK answers
+ * such a call with an error for the model to read, and keeps both in the
+ * conversation under the name the model used. Sent as it is, every later step
+ * of the conversation would be refused; left out, the model would not learn
+ * what it did wrong.
+ */
+function toHostedToolName(name: string): string {
+  return (name.replace(/[^\w-]/g, "_") || "_").slice(0, 64)
+}
+
 function toHostedToolResult(
   part: Extract<
     Extract<CallOptions["prompt"][number], { role: "tool" }>["content"][number],
@@ -47,7 +60,7 @@ function toHostedToolResult(
   return {
     type: "tool-result",
     toolCallId: part.toolCallId,
-    toolName: part.toolName,
+    toolName: toHostedToolName(part.toolName),
     output:
       output.type === "content"
         ? {
@@ -84,7 +97,7 @@ function toHostedMessage(message: CallOptions["prompt"][number]): HostedMessage 
                 {
                   type: "tool-call",
                   toolCallId: part.toolCallId,
-                  toolName: part.toolName,
+                  toolName: toHostedToolName(part.toolName),
                   input: part.input as never,
                   ...carriedOptions(part),
                 },

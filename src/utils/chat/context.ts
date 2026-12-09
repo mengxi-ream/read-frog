@@ -1,4 +1,4 @@
-import type { AssistantModelMessage, ModelMessage, ToolModelMessage } from "ai"
+import type { ModelMessage, ToolModelMessage } from "ai"
 import { sha256 } from "js-sha256"
 import { truncateText } from "@/utils/truncate-text"
 
@@ -135,52 +135,59 @@ const STOPPED_CALL_NOTE =
 const STOPPED_ANSWER_NOTE = "(The user stopped this answer here.)"
 
 /**
- * What a step had done when the user stopped it, added so the model knows what
- * the user read and what its tools did: a note that was saved stays saved. A
- * call still running gets a result that says so, since every call needs one.
- * No thinking: a block cut short has no signature.
+ * The conversation after the user stopped an answer. What the step that was
+ * running had done is added, so the model knows what the user read and what
+ * its tools did: a note that was saved stays saved. A call still running gets
+ * a result that says so, since every call needs one. No thinking: a block cut
+ * short has no signature.
  *
- * A step with calls is followed by a line that ends the turn. Left on its tool
- * results, the turn reads as one that is still running: sent the user's next
- * message after it, GPT-6 Luna went on reading the page in place of answering.
+ * Tool results are followed by a line that ends the turn, whether they are the
+ * stopped step's or those of the step before, when the stop came before the
+ * next one had written anything. Left on its tool results, the turn reads as
+ * one that is still running: sent the user's next message after it, GPT-6 Luna
+ * went on reading the page in place of answering.
  */
-export function appendStoppedStep(
+export function endStoppedTurn(
   messages: readonly ModelMessage[],
-  step: OpenStep,
+  step: OpenStep | null,
 ): ModelMessage[] {
-  const text = step.text.trim() ? [{ type: "text" as const, text: step.text }] : []
-  if (step.calls.length === 0) {
-    return text.length > 0 ? [...messages, { role: "assistant", content: text }] : [...messages]
+  const ended = [...messages]
+  const text = step?.text.trim() ? [{ type: "text" as const, text: step.text }] : []
+  const calls = step?.calls ?? []
+
+  if (calls.length > 0) {
+    ended.push(
+      {
+        role: "assistant",
+        content: [
+          ...text,
+          ...calls.map((call) => ({
+            type: "tool-call" as const,
+            toolCallId: call.toolCallId,
+            toolName: call.toolName,
+            // A call whose input could not be read as JSON: providers take an object only.
+            input: typeof call.input === "object" && call.input !== null ? call.input : {},
+          })),
+        ],
+      },
+      {
+        role: "tool",
+        content: calls.map((call) => ({
+          type: "tool-result" as const,
+          toolCallId: call.toolCallId,
+          toolName: call.toolName,
+          output: call.output ?? { type: "error-text", value: STOPPED_CALL_NOTE },
+        })),
+      },
+    )
+  } else if (text.length > 0) {
+    ended.push({ role: "assistant", content: text })
   }
 
-  const calls: AssistantModelMessage = {
-    role: "assistant",
-    content: [
-      ...text,
-      ...step.calls.map((call) => ({
-        type: "tool-call" as const,
-        toolCallId: call.toolCallId,
-        toolName: call.toolName,
-        // A call whose input could not be read as JSON: providers take an object only.
-        input: typeof call.input === "object" && call.input !== null ? call.input : {},
-      })),
-    ],
+  if (ended.at(-1)?.role === "tool") {
+    ended.push({ role: "assistant", content: [{ type: "text", text: STOPPED_ANSWER_NOTE }] })
   }
-  const results: ToolModelMessage = {
-    role: "tool",
-    content: step.calls.map((call) => ({
-      type: "tool-result" as const,
-      toolCallId: call.toolCallId,
-      toolName: call.toolName,
-      output: call.output ?? { type: "error-text", value: STOPPED_CALL_NOTE },
-    })),
-  }
-  return [
-    ...messages,
-    calls,
-    results,
-    { role: "assistant", content: [{ type: "text", text: STOPPED_ANSWER_NOTE }] },
-  ]
+  return ended
 }
 
 /**

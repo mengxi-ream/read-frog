@@ -19,6 +19,7 @@ import {
   toUIMessageStream,
 } from "ai"
 import { browser } from "#imports"
+import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { buildFeatureUsedEventProperties } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
@@ -31,8 +32,8 @@ import {
   splitOpenTurn,
 } from "@/utils/chat/compaction"
 import {
-  appendStoppedStep,
   contextFingerprint,
+  endStoppedTurn,
   stripProviderState,
   truncateAfterLastUser,
 } from "@/utils/chat/context"
@@ -89,7 +90,9 @@ function failureAction(error: unknown): ErrorAction | undefined {
   if (error.action) return error.action
   // Chat's model menu cannot gray out a model the plan does not include while
   // `hostedAi.status` says nothing of Chat, so the wall is first met here.
-  return error.code === "HOSTED_AI_TIER_RESTRICTED" ? upgradeAction() : undefined
+  return error.code === "HOSTED_AI_TIER_RESTRICTED"
+    ? upgradeAction("extension_upgrade", ANALYTICS_FEATURE.CHAT)
+    : undefined
 }
 
 function toErrorPayload(error: unknown): ChatErrorPayload {
@@ -557,10 +560,8 @@ export async function startChatTurn(
     }
 
     if (signal.aborted) {
-      if (stoppedStep) {
-        context = appendStoppedStep(context, stoppedStep)
-        await save({ context })
-      }
+      context = endStoppedTurn(context, stoppedStep)
+      await save({ context })
       if (!abortWritten) write({ type: "abort" })
       return
     }

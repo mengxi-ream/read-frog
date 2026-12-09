@@ -1,5 +1,5 @@
 import type { ChatToolOutput } from "./types"
-import { truncateText } from "@/utils/truncate-text"
+import { sliceTextFrom, truncateText } from "@/utils/truncate-text"
 
 /**
  * The most page text one `read_page` call returns. A tool's result stays in the
@@ -186,8 +186,9 @@ function renderPart(page: ExtractedPage, parts: readonly PagePart[], index: numb
 function passageAround(paragraph: string, matchIndex: number): string {
   if (paragraph.length <= FIND_PASSAGE_MAX_CHARS) return paragraph
   const start = Math.max(0, matchIndex - Math.floor(FIND_PASSAGE_MAX_CHARS / 3))
-  const passage = truncateText(paragraph.slice(start), FIND_PASSAGE_MAX_CHARS)
-  return `${start > 0 ? "…" : ""}${passage}${start + passage.length < paragraph.length ? "…" : ""}`
+  const rest = sliceTextFrom(paragraph, start)
+  const passage = truncateText(rest, FIND_PASSAGE_MAX_CHARS)
+  return `${start > 0 ? "…" : ""}${passage}${passage.length < rest.length ? "…" : ""}`
 }
 
 function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: string): string {

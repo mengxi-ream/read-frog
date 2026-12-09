@@ -38,13 +38,18 @@ interface PageToolsContext {
  * next turn reads it again, since a page can change without its address.
  */
 export function createPageTools({ tabId, expected }: PageToolsContext): ToolSet {
-  let read: ExtractedPage | undefined
+  /**
+   * The page as it was read, with the address the tab had then. The page's own
+   * `url` cannot tell whether the tab has moved on: it is `location.href`, and
+   * Chrome keeps a link's `#:~:text=` in the tab's address only.
+   */
+  let read: { page: ExtractedPage; tabUrl: string | undefined } | undefined
 
   const extractPage = async (id: number): Promise<ExtractedPage> => {
     const tab = await browser.tabs.get(id).catch(() => undefined)
     if (expected && !isSamePage(tab?.url, expected.url)) throw new PageGoneError()
     if (!tab) throw new Error("The tab is closed")
-    if (read && read.url === tab.url) return read
+    if (read && read.tabUrl === tab.url) return read.page
 
     const [injection] = await browser.scripting.executeScript({
       target: { tabId: id },
@@ -54,7 +59,7 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ToolSet 
     if (!page || typeof page.markdown !== "string") {
       throw new Error("The page returned nothing")
     }
-    read = page
+    read = { page, tabUrl: tab.url }
     return page
   }
 

@@ -1,9 +1,9 @@
 import type { ModelMessage } from "ai"
 import { describe, expect, it } from "vitest"
 import {
-  appendStoppedStep,
   clipToolResults,
   contextFingerprint,
+  endStoppedTurn,
   stripProviderState,
   truncateAfterLastUser,
 } from "../context"
@@ -194,20 +194,47 @@ describe("truncateAfterLastUser", () => {
   })
 })
 
-describe("appendStoppedStep", () => {
+describe("endStoppedTurn", () => {
+  const STOPPED_HERE = {
+    role: "assistant",
+    content: [{ type: "text", text: expect.stringContaining("stopped") }],
+  }
+
   it("adds what was written as a plain answer", () => {
-    expect(appendStoppedStep([user("q")], { text: "Frogs are", calls: [] })).toEqual([
+    expect(endStoppedTurn([user("q")], { text: "Frogs are", calls: [] })).toEqual([
       user("q"),
       { role: "assistant", content: [{ type: "text", text: "Frogs are" }] },
     ])
   })
 
-  it("adds nothing for a step that had done nothing", () => {
-    expect(appendStoppedStep([user("q")], { text: "  \n", calls: [] })).toEqual([user("q")])
+  it("adds nothing to a question whose answer had not begun", () => {
+    expect(endStoppedTurn([user("q")], null)).toEqual([user("q")])
+    expect(endStoppedTurn([user("q")], { text: "  \n", calls: [] })).toEqual([user("q")])
+  })
+
+  // The step that ran the tools is over and saved; the next one had written
+  // nothing yet, or had not begun. The turn must not stay on its tool results.
+  it.each([
+    ["between two steps", null],
+    ["while the next step had only thought", { text: "", calls: [] }],
+  ])("ends a turn stopped %s", (_when, step) => {
+    const before = [user("q"), ...toolTurn("call_1", "page text")]
+    const ended = endStoppedTurn(before, step)
+    expect(ended).toEqual([...before, STOPPED_HERE])
+    // The steps that finished go back as they were, reasoning included.
+    expect(ended[1]).toBe(before[1])
+  })
+
+  it("ends a turn on what its last step wrote after reading, with nothing added", () => {
+    const before = [user("q"), ...toolTurn("call_1", "page text")]
+    expect(endStoppedTurn(before, { text: "The page says", calls: [] })).toEqual([
+      ...before,
+      { role: "assistant", content: [{ type: "text", text: "The page says" }] },
+    ])
   })
 
   it("keeps the calls the step made: what a finished one returned, and that the other was cut off", () => {
-    const stopped = appendStoppedStep([user("Save frog")], {
+    const stopped = endStoppedTurn([user("Save frog")], {
       text: "Saving it.",
       calls: [
         {
@@ -260,12 +287,12 @@ describe("appendStoppedStep", () => {
         ],
       },
       // The turn is over: nothing is left for the model to answer in it.
-      { role: "assistant", content: [{ type: "text", text: expect.stringContaining("stopped") }] },
+      STOPPED_HERE,
     ])
   })
 
   it("gives a provider an object for a call whose input was not one", () => {
-    const stopped = appendStoppedStep([user("q")], {
+    const stopped = endStoppedTurn([user("q")], {
       text: "",
       calls: [
         {

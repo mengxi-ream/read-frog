@@ -59,6 +59,17 @@ describe("read_page", () => {
     expect(executeScript).toHaveBeenCalledTimes(1)
   })
 
+  // Chrome keeps the text a link points at (`#:~:text=`) in the tab's address
+  // and out of the page's own, so the two differ for as long as the tab is open.
+  it("does not read a page again when it was opened by a link to a passage", async () => {
+    tabUrl = `${PAGE.url}#:~:text=largest%20living%20frog`
+    executeScript.mockImplementation(async () => [{ result: PAGE }] as never)
+    const tools = turnTools(7)
+    await read(tools)
+    await read(tools, { find: "largest" })
+    expect(executeScript).toHaveBeenCalledTimes(1)
+  })
+
   it("reads again once the tab is on another page", async () => {
     const tools = turnTools(7)
     await read(tools)

@@ -215,7 +215,8 @@ describe("compactContext", () => {
 
     const [request] = summarize.mock.calls[0] as unknown as [ModelMessage[]]
     expect(request.slice(0, -1)).toEqual(context)
-    // What it goes on with still leaves room for the open turn.
+    // The open turn counts toward what is kept. It takes more than half by
+    // itself, so the turns before it go down to the summary and the last one.
     expect(usedOf(limit)([...result.context, ...open])).toBeGreaterThan(0.5)
     expect(result.context.filter((message) => message.role === "user").map(textOf)).toEqual([
       "[Summary of the conversation so far]\nsummary",

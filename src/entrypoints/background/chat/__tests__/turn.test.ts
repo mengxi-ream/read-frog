@@ -514,7 +514,10 @@ describe("startChatTurn", () => {
       const { failure } = await run(submit("Hello"))
       expect(failure).toMatchObject({
         message: "Ultra plan required",
-        action: { label: "action.upgrade", url: expect.stringContaining("/pricing?entry=") },
+        action: {
+          label: "action.upgrade",
+          url: expect.stringContaining("/pricing?entry=extension_upgrade&feature=chat"),
+        },
       })
     })
 
@@ -710,6 +713,74 @@ describe("startChatTurn", () => {
       "user",
     ])
     expect(JSON.stringify(next.prompts[0])).toContain("Part 1 of the page.")
+  })
+
+  // The step that read the page is over and saved, and the next has written
+  // nothing: left there, the conversation ends on a tool's result, and a model
+  // sent the user's next message after it goes on with the turn that was stopped.
+  it.each<[string, StreamPart[]]>([
+    ["before the next step begins", []],
+    [
+      "while the next step is still thinking",
+      [
+        { type: "stream-start", warnings: [] },
+        { type: "reasoning-start", id: "r2" },
+        { type: "reasoning-delta", id: "r2", delta: "Now the second part." },
+      ],
+    ],
+  ])("ends the turn when the user stops %s", async (_when, written) => {
+    const abort = new AbortController()
+    useModel([
+      callsReadPage(),
+      (signal) =>
+        new ReadableStream<StreamPart>({
+          start(controller) {
+            for (const part of written) controller.enqueue(part)
+            signal?.addEventListener("abort", () => controller.error(signal.reason))
+            setTimeout(() => abort.abort(), 20)
+          },
+        }),
+    ])
+    const { chunks, failure, record } = await run(submit("Read it all"), abort.signal)
+
+    expect(failure).toBeNull()
+    expect(chunks.at(-1)).toMatchObject({ type: "abort" })
+    expect(roles(record.context)).toEqual(["user", "assistant", "tool", "assistant"])
+    // The step that finished is kept as the provider answered it.
+    expect(hasReasoning(record.context[1])).toBe(true)
+    expect(record.context.at(-1)).toEqual({
+      role: "assistant",
+      content: [{ type: "text", text: expect.stringContaining("stopped") }],
+    })
+
+    const next = useModel([says("Only the first part.")])
+    const second = await run(submit("What did you read?"))
+    expect(second.failure).toBeNull()
+    expect(roles(next.prompts[0]!)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+      "user",
+    ])
+  })
+
+  it("leaves a question as it is when the user stops before its answer begins", async () => {
+    const abort = new AbortController()
+    useModel([
+      (signal) =>
+        new ReadableStream<StreamPart>({
+          start(controller) {
+            signal?.addEventListener("abort", () => controller.error(signal.reason))
+            setTimeout(() => abort.abort(), 20)
+          },
+        }),
+    ])
+    const { failure, record } = await run(submit("Which frog is the largest?"), abort.signal)
+
+    expect(failure).toBeNull()
+    expect(roles(record.context)).toEqual(["user"])
   })
 
   describe("the tab an answer reads", () => {
