@@ -234,6 +234,56 @@ describe("compactContext", () => {
     ])
   })
 
+  // A conversation moved to a model with less room, or to a limit its provider
+  // turned out to have: the request for the summary cannot carry every turn.
+  it("says that the summary was written without the oldest turns when its request could not carry them", async () => {
+    const summarize = vi.fn<(request: ModelMessage[]) => Promise<string>>(async () => "summary")
+    const result = await compactContext(context, {
+      summarize,
+      used: usedOf(chars(context) * 0.7),
+    })
+
+    const [request] = summarize.mock.calls[0] as unknown as [ModelMessage[]]
+    expect(textOf(request[0])).toContain("earliest messages of this conversation were removed")
+    expect(JSON.stringify(request)).not.toContain("question 1")
+    expect(JSON.stringify(request)).toContain("question 4")
+    expect(result).toMatchObject({ kind: "summary", summary: "summary", droppedTurns: true })
+  })
+
+  it("says no such thing of a summary written of every turn, with their tool results cut or not", async () => {
+    const whole = await compactContext(context, {
+      summarize: async () => "summary",
+      used: usedOf(1_000_000),
+    })
+    expect(whole.droppedTurns).toBeUndefined()
+
+    // Past what a step may carry until the results are cut, and every turn still in it.
+    const read = [...turn("1", "p".repeat(9_000)), ...turn("2", "p".repeat(9_000)), ...turn("3")]
+    const summarize = vi.fn<(request: ModelMessage[]) => Promise<string>>(async () => "summary")
+    const cut = await compactContext(read, { summarize, used: usedOf(chars(read) * 0.9) })
+    const [request] = summarize.mock.calls[0] as unknown as [ModelMessage[]]
+    expect(JSON.stringify(request)).toContain("question 1")
+    expect(JSON.stringify(request)).toContain("cut to save space")
+    expect(cut.droppedTurns).toBeUndefined()
+  })
+
+  // The first turn did not fit the request beside the page the second had
+  // read, and stays in the conversation as it was said once that page is cut.
+  it("does not count as dropped a turn its request left out that is kept as it was said", async () => {
+    const read = [user("question 1"), answer("long ".repeat(600)), ...turn("2", "p".repeat(30_000))]
+    const summarize = vi.fn<(request: ModelMessage[]) => Promise<string>>(async () => "summary")
+    const result = await compactContext(read, { summarize, used: usedOf(chars(read) + 500) })
+
+    const [request] = summarize.mock.calls[0] as unknown as [ModelMessage[]]
+    expect(JSON.stringify(request)).not.toContain("question 1")
+    expect(result.context.filter((message) => message.role === "user").map(textOf)).toEqual([
+      "[Summary of the conversation so far]\nsummary",
+      "question 1",
+      "question 2",
+    ])
+    expect(result.droppedTurns).toBeUndefined()
+  })
+
   it("drops turns after the summary too when two turns are still too much", async () => {
     const big = [...turn("1"), ...turn("2"), ...turn("3"), ...turn("4")].map((message) =>
       message.role === "assistant" ? { ...message, content: "long ".repeat(400) } : message,

@@ -706,6 +706,24 @@ describe("startChatTurn", () => {
       expect(savedMarkers(answer)).toEqual(["trimmed"])
     })
 
+    // Eight turns are more than the request for a summary may carry here: it
+    // is written of the last ones, and the first are in neither the summary
+    // nor the conversation.
+    it("says that turns were dropped when the summary was written without them", async () => {
+      seed(8, 2_800)
+      const { prompts } = useModel([says("SUMMARY"), says("A new answer.")], { limits })
+      const { failure, record } = await run(submit("question 9"))
+
+      expect(failure).toBeNull()
+      const request = JSON.stringify(prompts[0])
+      expect(request).toContain("Write a summary that will replace everything above")
+      expect(request).toContain("earliest messages of this conversation were removed")
+      expect(request).not.toContain("answer 1 ")
+      expect(request).toContain("answer 8 ")
+      expect(JSON.stringify(record.context)).not.toContain("answer 1 ")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed", "summary"])
+    })
+
     // Built-in AI's limits are in several units. Lowering each by what the
     // refused step held of it would leave no room for the messages the turn
     // already has, and every result would be cut to a stub from then on.
@@ -1208,6 +1226,10 @@ describe("startChatTurn", () => {
       expect(record.tokenLimit!.tokens).toBeLessThan(3_000)
       expect(JSON.stringify(prompts[2])).toContain("[Summary of the conversation so far]\\nSUMMARY")
       expect(JSON.stringify(prompts[2]).length).toBeLessThan(JSON.stringify(prompts[0]).length / 2)
+      // The four turns were twice the limit that was learned: the summary was
+      // asked for with the last of them alone.
+      expect(JSON.stringify(prompts[1])).not.toContain("answer 1 ")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed", "summary"])
     })
 
     it("keeps to a learned limit on the model it was learned of, and not on another", async () => {

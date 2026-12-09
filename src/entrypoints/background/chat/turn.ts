@@ -511,9 +511,18 @@ export async function startChatTurn(
       // Turns dropped earlier in this turn are not in the summary, which was
       // written of what was left: their marker is written with it.
       await keepContext()
+      let summaryId = id
+      // Nor are turns the request for the summary could not carry. The marker
+      // that said a summary was being written tells of them, and the summary
+      // gets one after it.
+      if (result.droppedTurns && !cutMarked) {
+        cutMarked = true
+        write({ type: "data-compaction", id, data: { state: "done", kind: "trimmed" } })
+        summaryId = `compaction-${markers++}`
+      }
       write({
         type: "data-compaction",
-        id,
+        id: summaryId,
         data: { state: "done", kind: result.kind, summary: result.summary },
       })
     }

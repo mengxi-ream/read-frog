@@ -138,6 +138,12 @@ export interface CompactionResult {
   context: ModelMessage[]
   kind: "summary" | "trimmed"
   summary?: string
+  /**
+   * Set when turns are in neither the summary nor the conversation that goes
+   * on: the request for the summary could not carry them. The summary alone
+   * then does not say what became of the earlier messages.
+   */
+  droppedTurns?: true
 }
 
 /**
@@ -161,18 +167,21 @@ export async function compactContext(
 ): Promise<CompactionResult> {
   const open = options.open ?? []
   const fits = (messages: ModelMessage[]) => options.used([...messages, ...open]) <= COMPACT_TO
+  const turns = turnStarts(context).length
+  /** How many of the turns, the last ones, the summary was asked of. */
+  let summarized = turns
   let summary = ""
   try {
     // The request holds the whole conversation plus the instruction: one that
-    // is already over the limit has its older tool results cut first.
-    const request = buildSummaryRequest(context)
-    summary = (
-      await options.summarize(
-        options.used(request) <= STEP_FITS_AT
-          ? request
-          : buildSummaryRequest(fitStep(context, options.used)),
-      )
-    ).trim()
+    // is already over the limit has its older tool results cut first, and
+    // then its oldest turns dropped, of which the summary says nothing.
+    let request = buildSummaryRequest(context)
+    if (options.used(request) > STEP_FITS_AT) {
+      const fitted = fitStep(context, options.used)
+      summarized = turnStarts(fitted).length
+      request = buildSummaryRequest(fitted)
+    }
+    summary = (await options.summarize(request)).trim()
   } catch {
     // No summary: the oldest turns are dropped below.
   }
@@ -182,10 +191,13 @@ export async function compactContext(
     return { context: fits(clipped) ? clipped : dropOldestTurns(clipped, fits), kind: "trimmed" }
   }
   const compacted = compactWithSummary(context, summary)
+  const kept = fits(compacted) ? compacted : dropOldestTurns(compacted, fits)
   return {
-    context: fits(compacted) ? compacted : dropOldestTurns(compacted, fits),
+    context: kept,
     kind: "summary",
     summary,
+    // A turn left out of the request is not lost while it is one of those kept as they were said.
+    ...(Math.max(summarized, turnStarts(kept).length) < turns && { droppedTurns: true }),
   }
 }
 
