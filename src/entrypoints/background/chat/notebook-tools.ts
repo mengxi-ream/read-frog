@@ -9,6 +9,7 @@ import { dynamicTool, jsonSchema } from "ai"
 import { digestSessionCookies, readApiSessionCookies } from "@/utils/auth/api-session"
 import { PAGE_PART_MAX_TOKENS } from "@/utils/chat/read-page"
 import { truncateToTokens } from "@/utils/chat/tokens"
+import { toToolArguments } from "@/utils/chat/tool-input"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { toToolModelOutput } from "./tool-output"
@@ -130,7 +131,7 @@ export function createNotebookTools(
       execute: async (input, { abortSignal }): Promise<ChatToolOutput> => {
         try {
           const result = await chatTools.call(
-            { name: definition.name, arguments: input as Record<string, unknown>, origin },
+            { name: definition.name, arguments: toToolArguments(input), origin },
             { signal: abortSignal },
           )
           return { text: resultText(result.content), ...(result.isError && { isError: true }) }

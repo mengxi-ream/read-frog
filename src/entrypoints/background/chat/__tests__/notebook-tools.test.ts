@@ -223,6 +223,19 @@ describe("createNotebookTools", () => {
     expect((input as { origin: { url: string } }).origin.url).toContain("https://example.com/frog")
   })
 
+  // The server takes a call's arguments only as an object, and refuses any
+  // other before the tool has seen them.
+  it.each([[null], [[]], ["frog"]])(
+    "runs a call that came with %j as its arguments as one with none",
+    async (input) => {
+      mocks.call.mockResolvedValue({ content: [{ type: "text", text: '{"notes":[]}' }] })
+      const tools = await createTools()
+      expect(await tools.list_notes!.execute!(input, callOptions)).toEqual({ text: '{"notes":[]}' })
+      // An empty object matches anything in `toMatchObject`, `null` included.
+      expect((mocks.call.mock.calls[0]![0] as { arguments: unknown }).arguments).toEqual({})
+    },
+  )
+
   it("names no origin for a message without a page, or a page that is not on the web", async () => {
     mocks.call.mockResolvedValue({ content: [] })
     for (const context of [
