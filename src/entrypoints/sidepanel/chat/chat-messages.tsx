@@ -95,7 +95,10 @@ function AssistantMessage({
         {message.parts.map((part, index) => {
           // While an answer streams, its parts only grow at the end. Read back
           // after a failure, it can have lost a marker that said nothing from
-          // between two steps, and the parts after that one mount anew.
+          // between two steps. Each part after it then moves down a key: it
+          // mounts anew, or, where the part before it was drawn the same way,
+          // takes that part's state, as one thinking trace takes whether the
+          // one before it was open. Tool traces are keyed by call and keep theirs.
           // oxlint-disable react/no-array-index-key -- parts keep their places while an answer streams
           switch (part.type) {
             case "text":

@@ -45,8 +45,7 @@ function noNotebookToolsRule(unreachable: boolean): string {
  *
  * One line follows `toolNames`, the tools the turn has, and with a tool that
  * creates a notebook, the interface language. Another follows whether the
- * notebook tools could be listed at all. Everyone with the same tools and
- * language is sent the same text.
+ * notebook tools could be listed at all. Nothing else changes the text.
  */
 export function chatSystemPrompt(
   toolNames: readonly string[],
