@@ -156,8 +156,12 @@ vi.mock("@/utils/config/helpers", () => ({
 }))
 
 // Chat is a feature only where there is a side panel and it is switched on;
-// tests set this per case (default: off, so Chat is in no list).
-const { sidePanelState } = vi.hoisted(() => ({ sidePanelState: { enabled: false } }))
+// tests set this per case (default: off, so Chat is in no list). Its model is
+// in the config either way; a test sets the one a new config has.
+const { sidePanelState, chatModelState } = vi.hoisted(() => ({
+  sidePanelState: { enabled: false },
+  chatModelState: { providerId: null as string | null },
+}))
 
 vi.mock("@/utils/constants/feature-providers", () => {
   const FEATURE_KEYS = [
@@ -181,7 +185,9 @@ vi.mock("@/utils/constants/feature-providers", () => {
       inputTranslation: { getProviderId: () => "microsoft-translate-default" },
       // Chat is set to the other features' default Built-in AI model here, so
       // that model's card starts with one more feature when the side panel is on.
-      chat: { getProviderId: () => DEFAULT_BUILT_IN_AI_PROVIDER_ID },
+      chat: {
+        getProviderId: () => chatModelState.providerId ?? DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      },
     },
     getAvailableFeatureKeys: () =>
       FEATURE_KEYS.filter((key) => key !== "chat" || sidePanelState.enabled),
@@ -348,6 +354,7 @@ describe("ProvidersConfig", () => {
     hostedAiState.value = { status: undefined, isPending: false, isError: true }
     builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
     sidePanelState.enabled = false
+    chatModelState.providerId = null
   })
 
   it("anchors an in-use disable error to the corresponding provider switch", () => {
@@ -462,6 +469,25 @@ describe("ProvidersConfig", () => {
       .map((card) => card.getAttribute("data-provider-id"))
       .filter((id) => id?.startsWith("read-frog-ai:"))
     expect(builtInIds).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
+  })
+
+  // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
+  // too, where no Chat row could move it off a model the server dropped.
+  it("gives a model no card for being Chat's where Chat is not available", () => {
+    chatModelState.providerId = LUNA_PROVIDER_ID
+    builtInAiModelsState.models = null
+    const builtInIds = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-provider-id]")]
+        .map((card) => card.getAttribute("data-provider-id"))
+        .filter((id) => id?.startsWith("read-frog-ai:"))
+
+    const withoutPanel = renderProvidersConfig()
+    expect(builtInIds(withoutPanel.container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
+    withoutPanel.unmount()
+
+    sidePanelState.enabled = true
+    const { container } = renderProvidersConfig()
+    expect(builtInIds(container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID, LUNA_PROVIDER_ID])
   })
 
   it("renders the Ultra editor with its own attribution and all three feature assignments", () => {
