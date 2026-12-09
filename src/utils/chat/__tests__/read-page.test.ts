@@ -15,6 +15,10 @@ function page(markdown: string): ExtractedPage {
 const paragraph = (seed: string, chars: number) =>
   `${seed} `.repeat(Math.ceil(chars / (seed.length + 1))).slice(0, chars)
 
+/** The one passage a search returned, without the label above it. */
+const passage = (text: string) =>
+  /<page_content>\n\[[^\]]*\]\n([\s\S]*)\n<\/page_content>/.exec(text)![1]!
+
 /** A page of `sections` sections, each a heading and one paragraph of `chars` characters. */
 function longPage(sections: number, chars: number): string {
   return Array.from(
@@ -208,9 +212,32 @@ describe("renderPageRead", () => {
     }
   })
 
+  // "İ" lowers to two characters, an "i" and a dot above it. A match found in
+  // the lowered text was one character further on than in the text itself for
+  // every "İ" before it: with enough of them, past the end of its passage.
+  it.each([80, 900])("starts a passage where its match is, after %i of the letter İ", (letters) => {
+    const matchAt = (letter: string) =>
+      passage(
+        renderPageRead(
+          page(`${letter.repeat(letters)}${"a".repeat(600)} goliath frog ${"a".repeat(6_000)}`),
+          { find: "goliath" },
+        ).text,
+      ).indexOf("goliath frog")
+
+    // A third of the way in, as after any other letter.
+    expect(matchAt("İ")).toBeGreaterThan(0)
+    expect(matchAt("İ")).toBe(matchAt("I"))
+  })
+
+  it("finds a word that starts on İ by its plain lower case", () => {
+    const output = renderPageRead(page("# Şehirler\n\nİstanbul bir şehirdir."), {
+      find: "istanbul",
+    })
+    expect(output.text).toContain('1 passage matches "istanbul".')
+    expect(output.text).toContain("İstanbul bir şehirdir.")
+  })
+
   it("cuts a passage of Chinese to a third of the characters of one of English", () => {
-    const passage = (text: string) =>
-      /<page_content>\n\[[^\]]*\]\n([\s\S]*)\n<\/page_content>/.exec(text)![1]!
     const english = renderPageRead(page(`${"frogs ".repeat(300)}goliath ${"frogs ".repeat(900)}`), {
       find: "goliath",
     })

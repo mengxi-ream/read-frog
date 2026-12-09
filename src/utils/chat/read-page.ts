@@ -208,8 +208,18 @@ function passageAround(paragraph: string, matchIndex: number): string {
   return `${start > 0 ? "…" : ""}${passage}${passage.length < rest.length ? "…" : ""}`
 }
 
+/**
+ * Lower case to match by, a character for each character of the text, so that
+ * where a match is in the folded text is where it is in the text. `toLowerCase`
+ * alone makes two of "İ", an "i" and a dot above, which moves every match after
+ * one and keeps "istanbul" from finding "İstanbul".
+ */
+function foldCase(text: string): string {
+  return text.replace(/\u0130/g, "i").toLowerCase()
+}
+
 function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: string): string {
-  const needle = query.trim().toLowerCase()
+  const needle = foldCase(query.trim())
   const words = [...new Set(needle.split(/\s+/).filter(Boolean))]
   // A model searches with a handful of keywords as often as with a phrase, so
   // a passage counts with half of the words or more, not only with all of them.
@@ -222,7 +232,7 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
     for (const paragraph of part.text.split("\n\n")) {
       const title = headingTitle(paragraph.split("\n")[0] ?? "")
       if (title !== null) heading = title
-      const haystack = paragraph.toLowerCase()
+      const haystack = foldCase(paragraph)
       const label = `[Part ${partIndex + 1}${heading ? ` · ${heading}` : ""}]`
       const index = haystack.indexOf(needle)
       if (index !== -1) {
