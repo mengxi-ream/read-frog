@@ -100,8 +100,9 @@ describe("resolveChatModel", () => {
   })
 
   // A model's call to a tool that is not there stays in the conversation under
-  // the name the model used. Most providers refuse a request that carries
-  // `multi_tool_use.parallel` as a function's name, and so every later one.
+  // the name the model used. OpenAI's chat completions, behind most of the
+  // user's own gateways, refuse a request that carries `multi_tool_use.parallel`
+  // as a function's name, and so every later one.
   it("sends one of the user's own models a made-up tool's name as its provider takes one", async () => {
     state.config = withOwnProvider()
 
