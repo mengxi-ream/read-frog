@@ -22,3 +22,17 @@ export function dropSurplusClosers(text: string): string | null {
   }
   return null
 }
+
+/**
+ * What a tool reads its arguments from. The AI SDK holds a call's input to
+ * none of the Chat tools' schemas, so it is whatever JSON the model wrote:
+ * `null` from a model that writes that for no arguments, or a list, or a
+ * string. Each is read as a call with no arguments. The server takes a
+ * notebook tool's arguments only as an object and refuses the request for
+ * any other, which the model is told of as a call that did not reach it.
+ */
+export function toToolArguments(input: unknown): Record<string, unknown> {
+  return typeof input === "object" && input !== null && !Array.isArray(input)
+    ? (input as Record<string, unknown>)
+    : {}
+}

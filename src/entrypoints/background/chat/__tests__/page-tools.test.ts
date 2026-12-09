@@ -1,7 +1,15 @@
 import type { ToolSet } from "ai"
+import type { LanguageModelV4 } from "../hosted-model"
+import { isStepCount, streamText } from "ai"
+import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { createPageTools } from "../page-tools"
+
+type StreamPart =
+  Awaited<ReturnType<LanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never
 
 const callOptions = { toolCallId: "call_1", messages: [], abortSignal: undefined } as never
 
@@ -19,7 +27,7 @@ let executeScript: ReturnType<typeof vi.spyOn>
 const turnTools = (tabId: number | null, expected: typeof ASKED_ABOUT | null = null) =>
   createPageTools({ tabId, expected })
 
-async function read(tools: ToolSet, input: Record<string, unknown> = {}) {
+async function read(tools: ToolSet, input: unknown = {}) {
   return (await tools.read_page!.execute!(input, callOptions)) as {
     text: string
     isError?: boolean
@@ -102,6 +110,78 @@ describe("read_page", () => {
   it("takes a page that returned nothing as unreadable", async () => {
     executeScript.mockResolvedValue([{ result: undefined }] as never)
     expect(await read(turnTools(7))).toMatchObject({ isError: true })
+  })
+
+  // A call's input is the JSON its model wrote, which nothing holds to the
+  // tool's schema.
+  describe("for a call whose arguments are not as the tool asks for them", () => {
+    it.each([[null], [[]], ["largest"]])(
+      "reads the page for a call that came with %j as its arguments",
+      async (input) => {
+        const output = await read(turnTools(7), input)
+        expect(output.isError).toBeUndefined()
+        expect(output.text).toContain("The goliath frog is the largest living frog.")
+      },
+    )
+
+    it.each([[7], [["largest", "living"]], [{ words: "largest" }]])(
+      "reads the page, and does not say it cannot be read, when `find` is %j",
+      async (find) => {
+        const output = await read(turnTools(7), { find })
+        expect(output.isError).toBeUndefined()
+        expect(output.text).toContain("The goliath frog is the largest living frog.")
+        expect(output.text).not.toContain("cannot be read")
+      },
+    )
+
+    it("reads the page for a model that wrote `null` where a call's arguments go", async () => {
+      const usage = {
+        inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+        outputTokens: { total: 1, text: 1, reasoning: undefined },
+      }
+      const steps: StreamPart[][] = [
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "null" },
+          { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_calls" }, usage },
+        ],
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "The goliath frog." },
+          { type: "text-end", id: "t1" },
+          { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+        ],
+      ]
+      const prompts: string[] = []
+      const model = new MockLanguageModelV4({
+        doStream: async ({ prompt }) => {
+          prompts.push(JSON.stringify(prompt))
+          const parts = steps[prompts.length - 1]!
+          return {
+            stream: new ReadableStream<StreamPart>({
+              start(controller) {
+                for (const part of parts) controller.enqueue(part)
+                controller.close()
+              },
+            }),
+          }
+        },
+      })
+
+      const result = streamText({
+        model,
+        messages: [{ role: "user", content: "Which frog is the largest?" }],
+        tools: turnTools(7),
+        stopWhen: isStepCount(3),
+        onError: () => {},
+      })
+
+      expect(await result.text).toBe("The goliath frog.")
+      // What the model was sent of its call, in the step after it.
+      expect(prompts[1]).toContain("The goliath frog is the largest living frog.")
+      expect(prompts[1]).not.toContain("cannot be read")
+    })
   })
 
   describe("for an answer that is started again", () => {

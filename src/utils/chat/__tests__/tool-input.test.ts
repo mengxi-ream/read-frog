@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { dropSurplusClosers } from "../tool-input"
+import { dropSurplusClosers, toToolArguments } from "../tool-input"
 
 describe("dropSurplusClosers", () => {
   it("drops the closing brackets written after the input has ended", () => {
@@ -21,4 +21,18 @@ describe("dropSurplusClosers", () => {
     // Already JSON: whatever failed, it was not this.
     expect(dropSurplusClosers('{"part":2}')).toBeNull()
   })
+})
+
+describe("toToolArguments", () => {
+  it("gives a tool the object the model wrote", () => {
+    const input = { part: 2, find: null }
+    expect(toToolArguments(input)).toBe(input)
+  })
+
+  it.each([[null], [undefined], [[]], [[{ part: 2 }]], ["frog"], [2], [true]])(
+    "reads %j as a call with no arguments",
+    (input) => {
+      expect(toToolArguments(input)).toEqual({})
+    },
+  )
 })

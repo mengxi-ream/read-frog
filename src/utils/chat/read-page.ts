@@ -42,9 +42,13 @@ export interface PagePart {
   text: string
 }
 
+/**
+ * A `read_page` call's arguments as the model wrote them. The tool asks for a
+ * number and a string, and nothing holds a model to that.
+ */
 export interface ReadPageRequest {
-  part?: number
-  find?: string
+  part?: unknown
+  find?: unknown
 }
 
 const HEADING = /^#{1,6}\s+(\S.*)$/
@@ -277,14 +281,20 @@ export function renderPageRead(page: ExtractedPage, request: ReadPageRequest): C
     return { text: `${header(page)}\n\nThe page has no text that could be read.`, isError: true }
   }
 
-  if (request.find?.trim()) {
-    return { text: renderFind(page, parts, request.find) }
+  // A `find` that is no string is read as none, as the panel reads it for the
+  // call's title. What comes back is then the whole page, or one part of it
+  // with how to search the others.
+  const find = typeof request.find === "string" ? request.find.trim() : ""
+  if (find) {
+    return { text: renderFind(page, parts, find) }
   }
 
-  const index = (request.part ?? 1) - 1
+  const part = request.part ?? 1
+  // A part's number written as a string is still that part.
+  const index = typeof part === "number" || typeof part === "string" ? Number(part) - 1 : Number.NaN
   if (!Number.isInteger(index) || index < 0 || index >= parts.length) {
     return {
-      text: `${header(page)}\n\nThere is no part ${request.part}. The page has ${parts.length} ${parts.length === 1 ? "part" : "parts"}:\n${renderOutline(parts, -1)}`,
+      text: `${header(page)}\n\nThere is no part ${JSON.stringify(part)}. The page has ${parts.length} ${parts.length === 1 ? "part" : "parts"}:\n${renderOutline(parts, -1)}`,
       isError: true,
     }
   }

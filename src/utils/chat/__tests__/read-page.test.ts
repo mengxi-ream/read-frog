@@ -266,6 +266,39 @@ describe("renderPageRead", () => {
     expect(estimateTokens(output.text)).toBeLessThan(PAGE_PART_MAX_TOKENS + 100)
   })
 
+  describe("for arguments that are not as the tool asks for them", () => {
+    const markdown = `${longPage(4, 7_000)}\n\n## Records\n\nIn 2024 a goliath frog weighed 3 kg.`
+
+    it.each([[2024], [["goliath", "frog"]], [{ query: "goliath" }], [true], [null], ["  "]])(
+      "reads the part asked for when `find` is %j, not words in a string",
+      (find) => {
+        const output = renderPageRead(page(markdown), { find, part: 2 })
+        expect(output.isError).toBeUndefined()
+        expect(output.text).toContain("Part 2 is below")
+        expect(output.text).toContain('search every part with { "find": "words" }')
+      },
+    )
+
+    it("reads the part whose number came as a string", () => {
+      const output = renderPageRead(page(markdown), { part: "3" })
+      expect(output.isError).toBeUndefined()
+      expect(output.text).toContain("Part 3 is below")
+    })
+
+    it.each([
+      [{ index: 2 }, '{"index":2}'],
+      [{ toString: 1 }, '{"toString":1}'],
+      [[2], "[2]"],
+      [true, "true"],
+      ["two", '"two"'],
+      [2.5, "2.5"],
+    ])("says which parts there are when `part` is %j", (part, shown) => {
+      const output = renderPageRead(page(markdown), { part })
+      expect(output.isError).toBe(true)
+      expect(output.text).toContain(`There is no part ${shown}. The page has 4 parts`)
+    })
+  })
+
   it("says so when nothing matches", () => {
     const output = renderPageRead(page("# Frogs\n\nFrogs are amphibians."), { find: "volcano" })
     expect(output.isError).toBeUndefined()
