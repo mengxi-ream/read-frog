@@ -1,3 +1,4 @@
+import type { LanguageModelV4 } from "../hosted-model"
 import type { Config } from "@/types/config/config"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -7,6 +8,8 @@ const state = vi.hoisted(() => ({
   config: undefined as unknown,
   plan: "free" as string | null,
   readPlan: undefined as unknown as import("vitest").Mock<() => Promise<string | null>>,
+  /** What the user's own provider was sent, a call each. */
+  sent: [] as { prompt: unknown }[],
 }))
 
 vi.mock("@/utils/config/storage", () => ({
@@ -28,6 +31,23 @@ vi.mock("../hosted-model", () => ({
   createHostedChatModel: vi.fn<() => object>(() => ({})),
 }))
 
+// The user's own provider: it keeps what it is sent, and answers nothing.
+vi.mock("@/utils/providers/model", () => ({
+  getLanguageModelForConfig: (): LanguageModelV4 => ({
+    specificationVersion: "v4",
+    provider: "openai.chat",
+    modelId: "test-model",
+    supportedUrls: {},
+    doGenerate() {
+      throw new Error("Not used")
+    },
+    async doStream(options) {
+      state.sent.push(options)
+      return { stream: new ReadableStream({ start: (controller) => controller.close() }) }
+    },
+  }),
+}))
+
 function withChatProvider(providerId: string, patch?: (config: Config) => void): Config {
   const config = structuredClone(DEFAULT_CONFIG)
   config.chat.providerId = providerId
@@ -38,7 +58,15 @@ function withChatProvider(providerId: string, patch?: (config: Config) => void):
 beforeEach(() => {
   state.plan = "free"
   state.readPlan.mockClear()
+  state.sent = []
 })
+
+function withOwnProvider(): Config {
+  return withChatProvider("openai-default", (config) => {
+    const provider = config.providersConfig.find(({ id }) => id === "openai-default")!
+    Object.assign(provider, { enabled: true, apiKey: "sk-test" })
+  })
+}
 
 describe("resolveChatModel", () => {
   it("sizes a Built-in AI conversation for the account's plan", async () => {
@@ -63,14 +91,50 @@ describe("resolveChatModel", () => {
   })
 
   it("sizes one of the user's own models without asking for the plan", async () => {
-    state.config = withChatProvider("openai-default", (config) => {
-      const provider = config.providersConfig.find(({ id }) => id === "openai-default")!
-      Object.assign(provider, { enabled: true, apiKey: "sk-test" })
-    })
+    state.config = withOwnProvider()
 
     const own = await resolveChatModel({ conversationId: "c1" })
     expect(own.builtIn).toBe(false)
     expect(own.limits).toEqual({ tokens: 80_000 })
     expect(state.readPlan).not.toHaveBeenCalled()
+  })
+
+  // A model's call to a tool that is not there stays in the conversation under
+  // the name the model used. Most providers refuse a request that carries
+  // `multi_tool_use.parallel` as a function's name, and so every later one.
+  it("sends one of the user's own models a made-up tool's name as its provider takes one", async () => {
+    state.config = withOwnProvider()
+
+    const own = await resolveChatModel({ conversationId: "c1" })
+    await (own.model as LanguageModelV4).doStream({
+      prompt: [
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call_1",
+              toolName: "multi_tool_use.parallel",
+              input: {},
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(state.sent).toHaveLength(1)
+    expect(state.sent[0]!.prompt).toEqual([
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "call_1",
+            toolName: "multi_tool_use_parallel",
+            input: {},
+          },
+        ],
+      },
+    ])
   })
 })

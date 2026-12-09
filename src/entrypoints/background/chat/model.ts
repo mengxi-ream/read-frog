@@ -18,6 +18,7 @@ import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { resolveHostedModelRequest } from "../background-stream"
 import { createHostedChatModel } from "./hosted-model"
 import { readChatPlan } from "./plan"
+import { withSendableToolNames } from "./tool-names"
 
 /** The model a Chat turn runs on, with everything about it that stays the same for the turn. */
 export interface ChatModel {
@@ -99,7 +100,7 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
     : params
 
   return {
-    model,
+    model: withSendableToolNames(model),
     name: providerConfig.name,
     // On Claude the system prompt gets a breakpoint of its own, so a new
     // conversation reads the prompt and the tools back from the last one's.
