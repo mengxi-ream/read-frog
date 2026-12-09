@@ -23,6 +23,7 @@ const CAPABILITY_HOSTED_FEATURES = {
   noteSuggestion: "noteSuggestion",
   customAction: "customAction",
   languageDetection: "languageDetection",
+  chat: "chat",
 } as const satisfies Record<ProviderCapability, HostedAiFeature>
 
 export function getHostedFeatureForCapability(

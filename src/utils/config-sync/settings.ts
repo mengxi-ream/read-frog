@@ -198,6 +198,7 @@ const SETTINGS: readonly Setting[] = [
   at("pdf.viewerButton"),
   at("siteIntros.enabled"),
   at("sidePanel.followSelection"),
+  at("chat.providerId"),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

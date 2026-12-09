@@ -18,6 +18,7 @@ import { runAiSegmentSubtitles } from "./ai-segmentation"
 import { dispatchBackgroundStreamPort } from "./background-stream"
 import { initializeActionIcons, registerActionIconListeners } from "./browser-action-icon"
 import { claimBuiltInAiAutoPrompt } from "./built-in-ai-auto-prompt"
+import { dispatchChatPort, setupChatMessageHandlers } from "./chat"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
@@ -126,8 +127,9 @@ export default defineBackground({
     })
 
     browser.runtime.onConnect.addListener((port) => {
-      dispatchBackgroundStreamPort(port)
+      if (!dispatchBackgroundStreamPort(port)) dispatchChatPort(port)
     })
+    setupChatMessageHandlers()
 
     onMessage("clearAllTranslationRelatedCache", async () => {
       await cleanupAllTranslationCache()

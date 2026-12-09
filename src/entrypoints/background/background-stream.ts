@@ -96,7 +96,7 @@ function createStreamAbortError(message: string) {
   return new DOMException(message, "AbortError")
 }
 
-function isAbortLikeError(error: unknown) {
+export function isAbortLikeError(error: unknown) {
   return (
     (error instanceof DOMException && error.name === "AbortError") ||
     (error instanceof Error && error.name === "AbortError")
@@ -354,7 +354,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
 }
 
-class BackgroundStreamError extends Error {
+export class BackgroundStreamError extends Error {
   constructor(
     readonly code: string,
     message: string,
@@ -544,7 +544,7 @@ function getHostedAiTierRestrictedMessage(error: unknown): string {
 }
 
 /** What a hosted request named, for its errors to name back. */
-interface HostedAiErrorContext {
+export interface HostedAiErrorContext {
   model?: string
   models: HostedAiModelCatalog
   /** The feature the request bills against; an upgrade link names it. */
@@ -553,7 +553,7 @@ interface HostedAiErrorContext {
 
 const NO_HOSTED_AI_ERROR_CONTEXT: HostedAiErrorContext = { models: null }
 
-function normalizeHostedAiError(
+export function normalizeHostedAiError(
   error: unknown,
   context: HostedAiErrorContext = NO_HOSTED_AI_ERROR_CONTEXT,
 ): unknown {
@@ -648,7 +648,7 @@ async function* normalizeHostedPartStreamErrors(
   }
 }
 
-interface HostedModelRequest {
+export interface HostedModelRequest {
   /** The fields every hosted request carries about its model. */
   fields: { model: string; modelTier: HostedAiModelTier; reasoning?: HostedAiReasoning }
   errorContext: HostedAiErrorContext
@@ -664,7 +664,7 @@ interface HostedModelRequest {
  *   request fills, or, for a request no cache keeps, the level the user picked
  *   for the model. Language detection never carries one.
  */
-async function resolveHostedModelRequest(
+export async function resolveHostedModelRequest(
   providerId: string,
   feature: HostedAiFeature,
   resolvedReasoning: HostedAiReasoning | null | undefined,

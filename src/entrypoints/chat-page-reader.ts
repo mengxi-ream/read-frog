@@ -1,0 +1,22 @@
+import type { ExtractedPage } from "@/utils/chat/read-page"
+import { defineUnlistedScript } from "#imports"
+import { PAGE_MAX_CHARS } from "@/utils/chat/read-page"
+import { getSourceDocumentTitle } from "@/utils/content/document-title"
+import { extractPageMarkdown } from "@/utils/host/translate/webpage-context"
+import { setupContentScriptLogging } from "@/utils/logging/setup"
+
+/**
+ * Reads the page it is injected into, for Chat's `read_page` tool: the
+ * background runs it with `scripting.executeScript` when the model asks for
+ * the page, and gets what it returns. Injected on demand, so it works in a tab
+ * that was open before the extension was installed, and a page nobody asks
+ * about is never parsed.
+ */
+export default defineUnlistedScript(async (): Promise<ExtractedPage> => {
+  setupContentScriptLogging()
+  return {
+    title: getSourceDocumentTitle(),
+    url: window.location.href,
+    markdown: await extractPageMarkdown(PAGE_MAX_CHARS),
+  }
+})

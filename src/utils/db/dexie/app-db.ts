@@ -5,6 +5,7 @@ import { APP_NAME } from "@/utils/constants/app"
 import AiSegmentationCache from "./tables/ai-segmentation-cache"
 import ArticleSummaryCache from "./tables/article-summary-cache"
 import BatchRequestRecord from "./tables/batch-request-record"
+import ChatConversation from "./tables/chat-conversation"
 import Glossary from "./tables/glossary"
 import GlossarySyncSnapshot from "./tables/glossary-sync-snapshot"
 import GlossaryTerm from "./tables/glossary-term"
@@ -31,6 +32,8 @@ export default class AppDB extends Dexie {
   logRecord!: EntityTable<LogRecordEntry, "id">
 
   pdfReaderHandoff!: EntityTable<PdfReaderHandoff, "id">
+
+  chatConversation!: EntityTable<ChatConversation, "id">
 
   constructor() {
     super(`${upperCamelCase(APP_NAME)}DB`)
@@ -274,6 +277,46 @@ export default class AppDB extends Dexie {
         id,
         createdAt`,
     })
+    // v10 adds the side panel's Chat conversations. The newest are found by
+    // `updatedAt`.
+    this.version(10).stores({
+      translationCache: `
+        key,
+        translation,
+        createdAt`,
+      batchRequestRecord: `
+        key,
+        createdAt,
+        originalRequestCount,
+        provider,
+        model`,
+      articleSummaryCache: `
+        key,
+        createdAt`,
+      aiSegmentationCache: `
+        key,
+        createdAt`,
+      glossary: `
+        id,
+        enabled,
+        createdAt`,
+      glossaryTerm: `
+        id,
+        glossaryId,
+        &[glossaryId+targetLang+matchKey],
+        enabled,
+        updatedAt`,
+      glossarySyncSnapshot: `
+        id`,
+      logRecord: `
+        ++id`,
+      pdfReaderHandoff: `
+        id,
+        createdAt`,
+      chatConversation: `
+        id,
+        updatedAt`,
+    })
     this.translationCache.mapToClass(TranslationCache)
     this.batchRequestRecord.mapToClass(BatchRequestRecord)
     this.articleSummaryCache.mapToClass(ArticleSummaryCache)
@@ -283,5 +326,6 @@ export default class AppDB extends Dexie {
     this.glossarySyncSnapshot.mapToClass(GlossarySyncSnapshot)
     this.logRecord.mapToClass(LogRecordEntry)
     this.pdfReaderHandoff.mapToClass(PdfReaderHandoff)
+    this.chatConversation.mapToClass(ChatConversation)
   }
 }

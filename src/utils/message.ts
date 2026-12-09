@@ -31,6 +31,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
+import type { ChatConversationSnapshot, ChatConversationSummary } from "@/utils/chat/types"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
@@ -328,6 +329,13 @@ interface ProtocolMap {
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
+  // The side panel's Chat conversations, which the background keeps
+  // (background/chat). A turn itself streams over a port (utils/chat/types.ts).
+  chatLoad: (data: { chatId: string }) => ChatConversationSnapshot | null
+  chatList: () => ChatConversationSummary[]
+  chatDelete: (data: { chatId: string }) => void
+  /** The stop button. Answers once the turn has saved what it had written. */
+  chatStop: (data: { chatId: string }) => void
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>()

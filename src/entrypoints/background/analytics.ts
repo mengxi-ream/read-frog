@@ -107,6 +107,7 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
   glossary: ["page_translation", "video_subtitles", "selection_toolbar", "input_translation"],
   word_annotation: ["selection_toolbar", "shortcut", "annotation_mode"],
   difficult_words: ["popup", "floating_button", "shortcut"],
+  chat: ["side_panel"],
 })
 
 /** The tab a feature was used in, as reported by the message sender. */
@@ -602,6 +603,17 @@ function normalizeFeatureUsedEvent(
         surface: event.surface,
         char_count: event.char_count,
         target_language: event.target_language,
+      }
+    })
+    .with({ feature: "chat" }, (event) => {
+      if (!isCharCount(event.step_count) || !isCharCount(event.tool_call_count)) return null
+      return {
+        ...common,
+        ...siteProperties,
+        feature: event.feature,
+        surface: event.surface,
+        step_count: event.step_count,
+        tool_call_count: event.tool_call_count,
       }
     })
     .with({ feature: "text_to_speech" }, (event) => ({

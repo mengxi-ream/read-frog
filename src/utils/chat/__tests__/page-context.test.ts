@@ -1,0 +1,75 @@
+import type { ChatUIMessage } from "../types"
+import { describe, expect, it } from "vitest"
+import {
+  CHAT_SELECTION_MAX_CHARS,
+  clipSelection,
+  getMessageText,
+  toUserModelMessage,
+} from "../page-context"
+
+function userMessage(parts: ChatUIMessage["parts"]): ChatUIMessage {
+  return { id: "m1", role: "user", parts }
+}
+
+describe("toUserModelMessage", () => {
+  it("sends a message with nothing attached as its text alone", () => {
+    expect(toUserModelMessage(userMessage([{ type: "text", text: "What is this?" }]))).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "What is this?" }],
+    })
+  })
+
+  it("puts the page and the selection after what the user typed, in a part of their own", () => {
+    const message = toUserModelMessage(
+      userMessage([
+        { type: "text", text: "Explain this" },
+        { type: "data-page", data: { title: "Frogs", url: "https://example.com/frogs" } },
+        { type: "data-selection", data: { text: "ephemeral engineering" } },
+      ]),
+    )
+    expect(message.content).toEqual([
+      { type: "text", text: "Explain this" },
+      {
+        type: "text",
+        text: '<page title="Frogs" url="https://example.com/frogs" />\n<selection>\nephemeral engineering\n</selection>',
+      },
+    ])
+  })
+
+  it("keeps a title's quotes and line breaks from breaking out of the tag", () => {
+    const message = toUserModelMessage(
+      userMessage([
+        { type: "text", text: "Hi" },
+        { type: "data-page", data: { title: 'A "quoted"\n title', url: "https://example.com/" } },
+      ]),
+    )
+    expect(message.content[1]).toEqual({
+      type: "text",
+      text: '<page title="A \\"quoted\\" title" url="https://example.com/" />',
+    })
+  })
+})
+
+describe("clipSelection", () => {
+  it("cuts a selection longer than a message carries", () => {
+    const clipped = clipSelection("a".repeat(CHAT_SELECTION_MAX_CHARS + 500))
+    expect(clipped).toBe(`${"a".repeat(CHAT_SELECTION_MAX_CHARS)}…`)
+  })
+
+  it("trims a short one and leaves it whole", () => {
+    expect(clipSelection("  word \n")).toBe("word")
+  })
+})
+
+describe("getMessageText", () => {
+  it("is what the user typed, without what was attached", () => {
+    expect(
+      getMessageText(
+        userMessage([
+          { type: "text", text: " Explain this " },
+          { type: "data-selection", data: { text: "ephemeral" } },
+        ]),
+      ),
+    ).toBe("Explain this")
+  })
+})

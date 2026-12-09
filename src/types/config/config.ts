@@ -5,6 +5,7 @@ import {
   DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
   INPUT_TRANSLATION_HOTKEYS,
 } from "@/utils/constants/input-translation"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   MAX_SELECTION_OVERLAY_OPACITY,
   MIN_SELECTION_OVERLAY_OPACITY,
@@ -248,6 +249,15 @@ const sidePanelSchema = z
   })
   .default({ followSelection: false })
 
+// The AI Chat in the side panel. `.default()` lets a config stored before v146
+// parse in UI contexts that load ahead of the background migration.
+const chatSchema = z
+  .object({
+    // The model Chat runs on: a Built-in AI model or one of the user's own LLM providers.
+    providerId: storedProviderIdSchema,
+  })
+  .default({ providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action
 // the save suggestion runs) is checked where it is used, not here, so a
@@ -283,6 +293,7 @@ export const configSchema = z.object({
   pdf: pdfSchema,
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
+  chat: chatSchema,
 })
 
 export type Config = z.infer<typeof configSchema>

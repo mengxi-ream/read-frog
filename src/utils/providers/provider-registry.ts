@@ -23,7 +23,7 @@ export {
 } from "@/utils/constants/provider-ids"
 export const BUILT_IN_AI_PROVIDER_LOGO = readFrogLogo
 
-export type ProviderCapability = FeatureKey | "customAction" | "languageDetection"
+export type ProviderCapability = FeatureKey | "customAction" | "languageDetection" | "chat"
 type ProviderConfigPredicate<T extends ProviderConfig = ProviderConfig> = (
   provider: ProviderConfig,
 ) => provider is T
@@ -41,6 +41,7 @@ const BUILT_IN_AI_CAPABILITIES: readonly ProviderCapability[] = [
   "noteSuggestion",
   "customAction",
   "languageDetection",
+  "chat",
 ]
 
 export interface LocalProviderRef<T extends ProviderConfig = ProviderConfig> {
@@ -72,6 +73,7 @@ const LOCAL_PROVIDER_CAPABILITY_PREDICATES = {
   noteSuggestion: isLLMProviderConfig,
   customAction: isLLMProviderConfig,
   languageDetection: isLLMProviderConfig,
+  chat: isLLMProviderConfig,
 } as const satisfies Record<ProviderCapability, ProviderConfigPredicate>
 
 export type ProviderConfigForCapability<C extends ProviderCapability> =

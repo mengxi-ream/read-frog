@@ -169,6 +169,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "pdf.viewerButton": [true],
   "siteIntros.enabled": [true],
   "sidePanel.followSelection": [false],
+  "chat.providerId": ["read-frog-ai:claude-haiku-5-5"],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */
@@ -209,6 +210,7 @@ const PROVIDER_SETTINGS: ReadonlySet<string> = new Set([
   "selectionToolbar.features.translate.providerId",
   "selectionToolbar.noteSuggestion.providerId",
   "languageDetection.providerId",
+  "chat.providerId",
 ])
 
 const STARTING_PROVIDER_IDS: ReadonlySet<string> = new Set(

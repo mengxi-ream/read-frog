@@ -16,6 +16,8 @@ export const ANALYTICS_FEATURE = {
   GLOSSARY: "glossary",
   WORD_ANNOTATION: "word_annotation",
   DIFFICULT_WORDS: "difficult_words",
+  /** The side panel's Chat: one event a turn. */
+  CHAT: "chat",
 } as const
 
 export type AnalyticsFeature = (typeof ANALYTICS_FEATURE)[keyof typeof ANALYTICS_FEATURE]
@@ -130,6 +132,7 @@ export interface SurfaceByFeature {
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
   word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
   difficult_words: "popup" | "floating_button" | "shortcut"
+  chat: "side_panel"
 }
 
 export type FeatureUsageContext<F extends AnalyticsFeature = AnalyticsFeature> = {
@@ -170,6 +173,8 @@ export interface ObservedByFeature {
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }
   difficult_words: { target_language: LanguageTag }
+  /** A turn: the model calls that finished in it, and the tool calls they made. */
+  chat: { step_count: number; tool_call_count: number }
 }
 
 export interface FeatureUsedEventBase extends FeatureProviderAnalytics {

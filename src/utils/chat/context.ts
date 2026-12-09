@@ -1,0 +1,142 @@
+import type { AssistantModelMessage, ModelMessage, ToolModelMessage } from "ai"
+import { sha256 } from "js-sha256"
+import { truncateText } from "@/utils/truncate-text"
+
+/**
+ * The model's side of a conversation is kept as the messages it was given and
+ * answered with (`ModelMessage`), apart from the transcript the panel shows.
+ * It only grows: a provider that keeps a prompt cache reads back what it saw
+ * before, and Claude ties each thinking block to everything that came before
+ * it, refusing a request whose earlier messages changed under one ("bound to a
+ * different conversation"). So nothing here edits a message in place without
+ * also dropping what the provider tied to it (`stripProviderState`).
+ */
+
+const CLIPPED_NOTE = "\n[…cut to save space. Run the tool again if you need the rest.]"
+
+type ToolResultPart = Extract<ToolModelMessage["content"][number], { type: "tool-result" }>
+type ToolResultOutput = ToolResultPart["output"]
+
+const PROVIDER_STATE_PARTS: ReadonlySet<string> = new Set(["reasoning", "reasoning-file", "custom"])
+
+function withoutProviderOptions<T extends object>(value: T): T {
+  if (!("providerOptions" in value)) return value
+  const { providerOptions: _providerOptions, ...rest } = value as T & { providerOptions?: unknown }
+  return rest as T
+}
+
+/**
+ * The messages without what a provider attached to its own answers: reasoning,
+ * a provider's own content parts (`custom`, such as the Anthropic provider's
+ * record of each response), and every `providerOptions` (thinking signatures,
+ * OpenAI's stored item ids, Gemini's thought signatures). A provider takes its
+ * answers back with these only while every earlier message is as it was, and
+ * only from the model that wrote them, so they go whenever the history is
+ * rewritten or the model, the tools or the system prompt change. An item id
+ * without the reasoning item it came with is refused too, which is why all of
+ * it goes together.
+ */
+export function stripProviderState(messages: readonly ModelMessage[]): ModelMessage[] {
+  const stripped: ModelMessage[] = []
+  for (const message of messages) {
+    const bare = withoutProviderOptions(message)
+    if (typeof bare.content === "string") {
+      stripped.push(bare)
+      continue
+    }
+    if (bare.role === "assistant") {
+      const content = bare.content
+        .filter((part) => !PROVIDER_STATE_PARTS.has(part.type))
+        .map(withoutProviderOptions)
+      // An answer that was only reasoning leaves nothing to send.
+      if (content.length > 0) stripped.push({ ...bare, content })
+      continue
+    }
+    stripped.push({
+      ...bare,
+      content: bare.content.map(withoutProviderOptions),
+    } as ModelMessage)
+  }
+  return stripped
+}
+
+function outputText(output: ToolResultOutput): string | null {
+  switch (output.type) {
+    case "text":
+    case "error-text":
+      return output.value
+    case "json":
+    case "error-json":
+      return JSON.stringify(output.value) ?? ""
+    case "content":
+      return output.value.map((part) => (part.type === "text" ? part.text : "")).join("\n")
+    default:
+      return null
+  }
+}
+
+function clipOutput(output: ToolResultOutput, maxChars: number): ToolResultOutput {
+  const text = outputText(output)
+  if (text === null || text.length <= maxChars) return output
+  const clipped = `${truncateText(text, maxChars)}${CLIPPED_NOTE}`
+  return output.type === "error-text" || output.type === "error-json"
+    ? { type: "error-text", value: clipped }
+    : { type: "text", value: clipped }
+}
+
+/**
+ * The messages with each tool result longer than `maxChars` cut to that. With
+ * `keepLastToolMessage`, the results of the step that just ran stay whole: the
+ * model has not read them yet.
+ */
+export function clipToolResults(
+  messages: readonly ModelMessage[],
+  maxChars: number,
+  options: { keepLastToolMessage?: boolean } = {},
+): ModelMessage[] {
+  const lastToolIndex = options.keepLastToolMessage
+    ? messages.findLastIndex((message) => message.role === "tool")
+    : -1
+  return messages.map((message, index) => {
+    if (message.role !== "tool" || index === lastToolIndex) return message
+    return {
+      ...message,
+      content: message.content.map((part) =>
+        part.type === "tool-result" ? { ...part, output: clipOutput(part.output, maxChars) } : part,
+      ),
+    }
+  })
+}
+
+/** The conversation up to and including the user's last message, for answering it again. */
+export function truncateAfterLastUser(messages: readonly ModelMessage[]): ModelMessage[] {
+  const index = messages.findLastIndex((message) => message.role === "user")
+  return index === -1 ? [...messages] : messages.slice(0, index + 1)
+}
+
+/**
+ * What a step had written when it was stopped or failed, added so the model
+ * knows what the user already read. Text only: a thinking block cut short has
+ * no signature, and a tool call that never ran has no result to answer it.
+ */
+export function appendPartialAnswer(
+  messages: readonly ModelMessage[],
+  text: string,
+): ModelMessage[] {
+  if (!text.trim()) return [...messages]
+  const partial: AssistantModelMessage = { role: "assistant", content: [{ type: "text", text }] }
+  return [...messages, partial]
+}
+
+/**
+ * Names what a provider's state is tied to besides the messages: the model,
+ * the system prompt and the tools. While it stays the same, a conversation's
+ * reasoning goes back with it; once it changes, `stripProviderState` first.
+ */
+export function contextFingerprint(parts: {
+  model: string
+  system: string
+  tools: unknown
+}): string {
+  return sha256(JSON.stringify([parts.model, parts.system, parts.tools]))
+}

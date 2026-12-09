@@ -79,7 +79,7 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 145
+export const CONFIG_SCHEMA_VERSION = 146
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -384,6 +384,7 @@ export const DEFAULT_CONFIG: Config = {
   pdf: { viewerButton: true },
   siteIntros: { enabled: true },
   sidePanel: { followSelection: false },
+  chat: { providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID },
 }
 
 /**

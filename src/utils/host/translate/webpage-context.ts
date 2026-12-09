@@ -62,14 +62,18 @@ function flattenNestedTables(root: Element) {
   }
 }
 
-function prepareMarkdownSource(html: string): string {
+function prepareMarkdownSource(html: string, charLimit: number): string {
   const doc = new DOMParser().parseFromString(html, "text/html")
-  keepLeadingText(doc.body, WEB_PAGE_CONTENT_CHAR_LIMIT)
+  keepLeadingText(doc.body, charLimit)
   flattenNestedTables(doc.body)
   return doc.body.innerHTML
 }
 
-async function extractWebpageContent(): Promise<string> {
+/**
+ * The page's main content as Markdown, from about its first `charLimit`
+ * characters of text: the whole body's text where the page cannot be parsed.
+ */
+export async function extractPageMarkdown(charLimit: number): Promise<string> {
   try {
     const { default: Defuddle, createMarkdownContent } = await import("defuddle/full")
     const snapshotDoc = createDefuddleSnapshotDocument()
@@ -79,7 +83,10 @@ async function extractWebpageContent(): Promise<string> {
     }).parse()
 
     if (result.content) {
-      return createMarkdownContent(prepareMarkdownSource(result.content), window.location.href)
+      return createMarkdownContent(
+        prepareMarkdownSource(result.content, charLimit),
+        window.location.href,
+      )
     }
   } catch (error) {
     log.warn("Defuddle parsing failed, falling back to body text", { error })
@@ -174,6 +181,6 @@ async function buildWebPageContext(url: string): Promise<CachedWebPageContext> {
     url,
     webTitle: getSourceDocumentTitle(),
     webDescription: getDocumentDescription(document),
-    webContent: truncateWebPageContent(await extractWebpageContent()),
+    webContent: truncateWebPageContent(await extractPageMarkdown(WEB_PAGE_CONTENT_CHAR_LIMIT)),
   }
 }
