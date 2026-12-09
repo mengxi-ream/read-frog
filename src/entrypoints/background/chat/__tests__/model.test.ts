@@ -5,8 +5,8 @@ import { resolveChatModel } from "../model"
 
 const state = vi.hoisted(() => ({
   config: undefined as unknown,
-  plan: "free",
-  readPlan: undefined as unknown as import("vitest").Mock<() => Promise<string>>,
+  plan: "free" as string | null,
+  readPlan: undefined as unknown as import("vitest").Mock<() => Promise<string | null>>,
 }))
 
 vi.mock("@/utils/config/storage", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/utils/config/storage", () => ({
 }))
 
 vi.mock("../plan", () => ({
-  readChatPlan: (state.readPlan = vi.fn<() => Promise<string>>(async () => state.plan)),
+  readChatPlan: (state.readPlan = vi.fn<() => Promise<string | null>>(async () => state.plan)),
 }))
 
 vi.mock("../../background-stream", () => ({
@@ -52,6 +52,14 @@ describe("resolveChatModel", () => {
     const ultra = await resolveChatModel({ conversationId: "c1" })
     // Three times the tokens; a step still carries what the server takes of any plan.
     expect(ultra.limits).toEqual({ ...free.limits, tokens: 90_000 })
+  })
+
+  it("sizes a conversation whose plan could not be read as the largest plan's", async () => {
+    state.config = withChatProvider("read-frog-ai:gpt-6-luna")
+    state.plan = null
+
+    const unread = await resolveChatModel({ conversationId: "c1" })
+    expect(unread.limits).toMatchObject({ tokens: 90_000, chars: 96_000 })
   })
 
   it("sizes one of the user's own models without asking for the plan", async () => {

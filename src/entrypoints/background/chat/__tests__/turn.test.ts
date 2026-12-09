@@ -78,7 +78,9 @@ vi.mock("../page-tools", () => ({
 /** What a step's model says it counted. A provider that counts nothing says so with no totals. */
 interface Counted {
   input: number
+  /** All of the output, the thinking in it included. */
   output: number
+  reasoning?: number
 }
 
 const usageOf = (counted: Counted | undefined) => ({
@@ -88,7 +90,11 @@ const usageOf = (counted: Counted | undefined) => ({
     cacheRead: undefined,
     cacheWrite: undefined,
   },
-  outputTokens: { total: counted?.output, text: counted?.output, reasoning: undefined },
+  outputTokens: {
+    total: counted?.output,
+    text: counted === undefined ? undefined : counted.output - (counted.reasoning ?? 0),
+    reasoning: counted?.reasoning,
+  },
 })
 const SIGNATURE = { anthropic: { signature: "sig-1" } }
 
@@ -420,6 +426,51 @@ describe("startChatTurn", () => {
       expect(texts).not.toContain("answer 1 ")
       expect(texts).toContain("question 5")
       expect(roles(record.messages).slice(-2)).toEqual(["user", "assistant"])
+      // The step went through without them, so they are gone for good.
+      expect(JSON.stringify(record.context)).not.toContain("answer 1 ")
+    })
+
+    // Offline, signed out or with the quota used up, the summary cannot be
+    // written and the step after it fails the same way. Turns dropped for that
+    // step would be lost for an answer that never came.
+    it("keeps every turn when no step goes through after the summary could not be written", async () => {
+      seed(4, 2_800)
+      const before = structuredClone(stored().context)
+      useModel([new Error("Quota used up"), new Error("Quota used up")], { limits })
+      const { chunks, failure, record } = await run(submit("question 5"))
+
+      expect(failure).toMatchObject({ message: "Quota used up" })
+      expect(record.context.slice(0, before.length)).toEqual(before)
+      expect(roles(record.context.slice(before.length))).toEqual(["user"])
+      // The panel is not told that anything was shortened.
+      expect(
+        chunks.filter((chunk) => chunk.type === "data-compaction").map((chunk) => chunk.data),
+      ).toEqual([{ state: "running" }, { state: "done" }])
+      expect(JSON.stringify(record.messages)).not.toContain("trimmed")
+
+      // Tried again once the model answers, the summary is written after all.
+      const { prompts } = useModel([says("SUMMARY"), says("A new answer.")], { limits })
+      const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      expect(again.failure).toBeNull()
+      expect(JSON.stringify(prompts[0])).toContain("answer 1 ")
+      expect(JSON.stringify(prompts[1])).toContain("[Summary of the conversation so far]\\nSUMMARY")
+    })
+
+    it("tells the panel of turns dropped for want of a summary once a step went through without them", async () => {
+      seed(4, 2_800)
+      useModel([new Error("overloaded"), callsReadPage(), says("A new answer.")], { limits })
+      const { chunks } = await run(submit("question 5"))
+
+      const types = chunks.map((chunk) =>
+        chunk.type === "data-compaction"
+          ? `compaction:${chunk.data.kind ?? chunk.data.state}`
+          : chunk.type,
+      )
+      // Said after the first step that finished, not while it was still to be seen whether one would.
+      expect(types.indexOf("compaction:trimmed")).toBeGreaterThan(
+        types.indexOf("tool-input-available"),
+      )
+      expect(types.filter((type) => type === "compaction:trimmed")).toHaveLength(1)
     })
 
     it("cuts earlier tool results when one turn's reading fills the conversation", async () => {
@@ -507,6 +558,24 @@ describe("startChatTurn", () => {
       expect(failure).toBeNull()
       expect(prompts).toHaveLength(1)
       expect(JSON.stringify(prompts[0])).toContain("answer 1 ")
+    })
+
+    // The conversation shows a summary of a step's thinking, or nothing, and
+    // the estimate sees no more. The thinking is in the conversation all the
+    // same, as the provider's own state: Claude Haiku 5.5, GPT-6 Luna and
+    // Gemini 3.8 Flash each counted it again in the input of every later step.
+    it("counts the thinking in a step's output: it goes back with the conversation", async () => {
+      seed(4, 2_800)
+      // The model counts what it was sent as the estimate does, and thinks for 4,000 tokens.
+      useModel([says("Answer 5.", { input: 4_700, output: 4_050, reasoning: 4_000 })], { limits })
+      const { record } = await run(submit("question 5"))
+      expect(record.tokenScale).toEqual({ model: "test-model", scale: expect.closeTo(1.85, 1) })
+
+      // The next step would carry 8,750 tokens of the 9,000: summarized first.
+      const { prompts } = useModel([says("SUMMARY"), says("Answer 6.")], { limits })
+      const { failure } = await run(submit("question 6"))
+      expect(failure).toBeNull()
+      expect(summaryAsked(prompts[0])).toBe(true)
     })
 
     it("takes nothing from another model's count", async () => {
@@ -623,6 +692,44 @@ describe("startChatTurn", () => {
       expect(record.messages[2]!.id).not.toBe(record.messages[1]!.id)
       expect(chunks[0]).toMatchObject({ type: "start", messageId: record.messages[2]!.id })
       expect(roles(record.context)).toEqual(["user", "assistant", "tool", "assistant"])
+    })
+
+    // The failed answer's tool results stay at the end for trying again. A new
+    // message straight after them would be one more part of that answer: the
+    // model would go on reading in place of answering it.
+    it("ends the failed answer before a new message is sent after it", async () => {
+      useModel([callsReadPage(), new Error("Quota used up")])
+      await run(submit("Which frog is the largest?"))
+      expect(roles(stored().context)).toEqual(["user", "assistant", "tool"])
+
+      const { prompts } = useModel([says("About 3.3 kg.")])
+      const { failure, record } = await run(submit("How heavy is it?"))
+
+      expect(failure).toBeNull()
+      expect(roles(prompts[0]!)).toEqual([
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+      ])
+      expect(prompts[0]![4]).toMatchObject({
+        role: "assistant",
+        content: [{ type: "text", text: expect.stringContaining("before it was finished") }],
+      })
+      // What the failed answer had read and thought goes back as it was.
+      expect(JSON.stringify(prompts[0])).toContain("sig-1")
+      expect(roles(record.context)).toEqual([
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "user",
+        "assistant",
+      ])
+      // The panel shows no such line.
+      expect(JSON.stringify(record.messages)).not.toContain("before it was finished")
     })
 
     it("says so when no model is set, and keeps the question", async () => {
@@ -751,6 +858,21 @@ describe("startChatTurn", () => {
       expect(prompts).toHaveLength(31)
       await vi.waitFor(() => expect(mocks.captureFeatureUsed).toHaveBeenCalled())
       expect(mocks.captureFeatureUsed.mock.calls[0]![0]).toMatchObject({ step_count: 30 })
+    })
+
+    // The thirtieth step called a tool, and the turn ends there without a failure.
+    it("ends an answer that took every step a turn may before the next message", async () => {
+      const reads = Array.from({ length: 30 }, (_, index) => callsReadPage(`call_${index + 1}`))
+      useModel(reads)
+      const first = await run(submit("Read all of it"))
+      expect(first.failure).toBeNull()
+      expect(roles(first.record.context).at(-1)).toBe("tool")
+
+      const { prompts } = useModel([says("Here is what I read.")])
+      await run(submit("What did you read?"))
+
+      expect(roles(prompts[0]!).slice(-3)).toEqual(["tool", "assistant", "user"])
+      expect(JSON.stringify(prompts[0]!.at(-2))).toContain("before it was finished")
     })
 
     it("gives up after the step was refused again and again", async () => {

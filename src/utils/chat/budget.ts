@@ -44,14 +44,20 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
 /**
  * What one Built-in AI step may carry on a plan. The server refuses a step
  * past any of the other limits, whatever the plan (`HostedAiChatStepInputSchema`).
+ *
+ * A plan that could not be read (null) is sized as the largest. Sized too
+ * large, a conversation costs its account one larger turn, within what the
+ * server takes of any plan. Sized too small, a paid plan's conversation is
+ * summarized for a size it never had to fit, and nothing brings it back.
  */
-export function hostedChatLimits(plan: HostedChatPlan): ContextLimits {
+export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
   return {
     messages: HOSTED_AI_CHAT_MAX_MESSAGES,
     chars: HOSTED_AI_CHAT_MAX_CHARS,
     optionChars: HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
     jsonValues: HOSTED_AI_CHAT_MAX_JSON_VALUES,
-    tokens: HOSTED_CHAT_TOKENS[plan],
+    tokens:
+      plan === null ? Math.max(...Object.values(HOSTED_CHAT_TOKENS)) : HOSTED_CHAT_TOKENS[plan],
   }
 }
 

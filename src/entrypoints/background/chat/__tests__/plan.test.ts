@@ -26,9 +26,11 @@ describe("readChatPlan", () => {
     expect(await readChatPlan()).toBe(plan)
   })
 
-  it("counts an account that cannot be read as Free", async () => {
+  // Offline or signed out. That is no answer about the plan: taken for Free,
+  // it would have a paid plan's conversation summarized to Free's size.
+  it("says nothing of the plan of an account that cannot be read", async () => {
     billingStatus.mockRejectedValue(new Error("Failed to fetch"))
-    expect(await readChatPlan()).toBe("free")
+    expect(await readChatPlan()).toBeNull()
   })
 
   it("counts a plan this build has no size for as Free", async () => {
@@ -46,6 +48,6 @@ describe("readChatPlan", () => {
     )
     const plan = readChatPlan()
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(await plan).toBe("free")
+    expect(await plan).toBeNull()
   })
 })

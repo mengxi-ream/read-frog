@@ -144,6 +144,10 @@ describe("hostedChatLimits", () => {
     expect(hostedChatLimits("ultra").tokens).toBe(90_000)
   })
 
+  it("sizes a plan that could not be read as the largest, and holds it to the server's limits too", () => {
+    expect(hostedChatLimits(null)).toEqual(hostedChatLimits("ultra"))
+  })
+
   it("holds every plan to what the server takes in one step", () => {
     const { tokens: _free, ...free } = hostedChatLimits("free")
     const { tokens: _ultra, ...ultra } = hostedChatLimits("ultra")

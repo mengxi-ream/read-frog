@@ -9,12 +9,12 @@ const log = createLogger("background/chat/plan")
 const PLAN_READ_TIMEOUT_MS = 3_000
 
 /**
- * The plan a Built-in AI turn sizes its conversation for. One that cannot be
- * read, or that this build does not know, counts as Free: Free's conversation
- * is the smallest, so the turn runs on any plan, and is compacted earlier than
- * it had to be at worst.
+ * The plan a Built-in AI turn sizes its conversation for, or null when it could
+ * not be read: offline, signed out, an API that takes too long. That says
+ * nothing of the plan, and is not taken for Free (`hostedChatLimits`). A plan
+ * this build has no size for counts as Free, the smallest.
  */
-export async function readChatPlan(): Promise<HostedChatPlan> {
+export async function readChatPlan(): Promise<HostedChatPlan | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PLAN_READ_TIMEOUT_MS)
   try {
@@ -24,7 +24,7 @@ export async function readChatPlan(): Promise<HostedChatPlan> {
     return isHostedChatPlan(plan) ? plan : "free"
   } catch (error) {
     log.debug("Could not read the plan for Chat", { error })
-    return "free"
+    return null
   } finally {
     clearTimeout(timer)
   }

@@ -4,6 +4,7 @@ import {
   clipToolResults,
   contextFingerprint,
   endStoppedTurn,
+  endUnfinishedTurn,
   stripProviderState,
   truncateAfterLastUser,
 } from "../context"
@@ -317,6 +318,31 @@ describe("endStoppedTurn", () => {
       role: "assistant",
       content: [{ type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: {} }],
     })
+  })
+})
+
+describe("endUnfinishedTurn", () => {
+  it("ends an answer left on its tool results, and does not call it stopped", () => {
+    const before = [user("q"), ...toolTurn("call_1", "page text")]
+    const ended = endUnfinishedTurn(before)
+
+    expect(ended).toEqual([
+      ...before,
+      {
+        role: "assistant",
+        content: [{ type: "text", text: expect.stringContaining("before it was finished") }],
+      },
+    ])
+    expect(JSON.stringify(ended.at(-1))).not.toContain("stopped")
+    // What the answer had done goes back as it was, reasoning included.
+    expect(ended[1]).toBe(before[1])
+  })
+
+  it("adds nothing to a conversation that ends on an answer or on a question", () => {
+    const answered = [user("q"), { role: "assistant", content: "An answer." } as ModelMessage]
+    expect(endUnfinishedTurn(answered)).toEqual(answered)
+    expect(endUnfinishedTurn([user("q")])).toEqual([user("q")])
+    expect(endUnfinishedTurn([])).toEqual([])
   })
 })
 

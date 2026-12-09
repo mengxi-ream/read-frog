@@ -138,6 +138,14 @@ export interface OpenStep {
 const STOPPED_CALL_NOTE =
   "The user stopped the answer before this call finished. If it changes anything, it may or may not have taken effect: check before making it again."
 const STOPPED_ANSWER_NOTE = "(The user stopped this answer here.)"
+const UNFINISHED_ANSWER_NOTE = "(This answer ended here, before it was finished.)"
+
+/** The messages with a line of the model's own after tool results they end on. */
+function endToolResults(messages: readonly ModelMessage[], note: string): ModelMessage[] {
+  return messages.at(-1)?.role === "tool"
+    ? [...messages, { role: "assistant", content: [{ type: "text", text: note }] }]
+    : [...messages]
+}
 
 /**
  * The conversation after the user stopped an answer. What the step that was
@@ -189,10 +197,18 @@ export function endStoppedTurn(
     ended.push({ role: "assistant", content: text })
   }
 
-  if (ended.at(-1)?.role === "tool") {
-    ended.push({ role: "assistant", content: [{ type: "text", text: STOPPED_ANSWER_NOTE }] })
-  }
-  return ended
+  return endToolResults(ended, STOPPED_ANSWER_NOTE)
+}
+
+/**
+ * The conversation as the user's next message finds it. An answer that failed
+ * after its tools had run, or that took every step a turn may, left their
+ * results at its end, where trying again goes on from them. A new message is
+ * not that: after tool results it would reach the model as part of the answer
+ * still running (see `endStoppedTurn`), so the answer is ended first.
+ */
+export function endUnfinishedTurn(messages: readonly ModelMessage[]): ModelMessage[] {
+  return endToolResults(messages, UNFINISHED_ANSWER_NOTE)
 }
 
 /**

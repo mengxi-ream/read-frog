@@ -40,6 +40,7 @@ import {
 import {
   contextFingerprint,
   endStoppedTurn,
+  endUnfinishedTurn,
   stripProviderState,
   truncateAfterLastUser,
 } from "@/utils/chat/context"
@@ -158,7 +159,7 @@ function applyRequest(
         ...base,
         title: record.title || titleOf(message),
         messages: [...record.messages, message],
-        context: [...record.context, toUserModelMessage(message)],
+        context: [...endUnfinishedTurn(record.context), toUserModelMessage(message)],
         tabId: request.tabId,
       }
     }
@@ -216,6 +217,12 @@ function withoutExecute(tools: ToolSet): ToolSet {
  * The tokens a provider counted for a step: all of its input, what it read
  * from or wrote to a cache included, and its output. Null when it reported no
  * input, as some of the user's own providers do.
+ *
+ * The output holds the model's thinking in full, of which the conversation
+ * shows a summary or nothing. It counts all the same: the thinking goes back
+ * with the conversation as the provider's own state, and Claude Haiku 5.5,
+ * GPT-6 Luna and Gemini 3.8 Flash each counted it again, token for token, in
+ * the input of every later step, the next turn's too.
  */
 function countedTokens(usage: LanguageModelUsage): number | null {
   if (!usage.inputTokens) return null
@@ -309,11 +316,14 @@ export async function startChatTurn(
     },
     onEnd: async ({ responseMessage }) => {
       // What a failed step had written goes: trying again continues from the
-      // last step that finished, and would write it a second time.
+      // last step that finished, and would write it a second time. A marker
+      // stays when it says something: the summary it tells of was written.
       const kept = failure
         ? (settledAnswer ?? {
             ...responseMessage,
-            parts: responseMessage.parts.filter((part) => part.type.startsWith("data-")),
+            parts: responseMessage.parts.filter(
+              (part) => part.type === "data-compaction" && part.data.kind !== undefined,
+            ),
           })
         : responseMessage
       await save({
@@ -397,6 +407,23 @@ export async function startChatTurn(
     }
 
     let markers = 0
+    /**
+     * The marker of turns that were cut or dropped for want of a summary, while
+     * the conversation is still saved with them. They went only to get a step
+     * through, and what kept the summary from being written may fail that step
+     * too: no network, no session, a quota used up. So they stay saved, and the
+     * panel is told nothing, until the conversation is saved again: after a
+     * step that went through without them, or when the user stops one.
+     */
+    let unkeptTrim: string | null = null
+    /** Saves the model's side of the conversation as it now is. */
+    const keepContext = async (patch: Partial<ChatConversationRecord> = {}) => {
+      await save({ ...patch, context })
+      if (unkeptTrim === null) return
+      write({ type: "data-compaction", id: unkeptTrim, data: { state: "done", kind: "trimmed" } })
+      unkeptTrim = null
+    }
+
     const compact = async () => {
       const { settled, open } = splitOpenTurn(context)
       if (!hasTurns(settled)) return
@@ -410,15 +437,18 @@ export async function startChatTurn(
       // The turns before the open one changed, so what a provider tied to its
       // answers in the open one no longer holds either.
       context = [...result.context, ...stripProviderState(open)]
+      if (result.summary === undefined) {
+        unkeptTrim = id
+        write({ type: "data-compaction", id, data: { state: "done" } })
+        return
+      }
+      // A summary takes in whatever was dropped before it.
+      unkeptTrim = null
       await save({ context })
       write({
         type: "data-compaction",
         id,
-        data: {
-          state: "done",
-          kind: result.kind,
-          ...(result.summary !== undefined && { summary: result.summary }),
-        },
+        data: { state: "done", kind: result.kind, summary: result.summary },
       })
     }
 
@@ -490,8 +520,7 @@ export async function startChatTurn(
               measureContext(system, [...stepInput, ...answered], toolSpecs).tokens,
             )
           }
-          await save({
-            context,
+          await keepContext({
             ...(counted !== null && { tokenScale: { model: chatModel.key, scale } }),
             ...(tokens !== null && { tokenLimit: { model: chatModel.key, tokens } }),
           })
@@ -583,7 +612,7 @@ export async function startChatTurn(
       })
       if (recovery === "strip") {
         context = stripProviderState(context)
-        await save({ context })
+        await keepContext()
       } else {
         limits = halveLimits(limits, measure(stepInput))
         if (!chatModel.builtIn && limits.tokens !== undefined) {
@@ -597,7 +626,7 @@ export async function startChatTurn(
 
     if (signal.aborted) {
       context = endStoppedTurn(context, stoppedStep)
-      await save({ context })
+      await keepContext()
       if (!abortWritten) write({ type: "abort" })
       return
     }
