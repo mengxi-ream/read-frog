@@ -5,6 +5,7 @@ import {
   contextFingerprint,
   endStoppedTurn,
   endUnfinishedTurn,
+  hasUnansweredToolCall,
   stripProviderState,
   truncateAfterLastUser,
 } from "../context"
@@ -343,6 +344,20 @@ describe("endUnfinishedTurn", () => {
     expect(endUnfinishedTurn(answered)).toEqual(answered)
     expect(endUnfinishedTurn([user("q")])).toEqual([user("q")])
     expect(endUnfinishedTurn([])).toEqual([])
+  })
+})
+
+describe("hasUnansweredToolCall", () => {
+  it("finds a call that nothing answers, among calls that were answered too", () => {
+    const [call] = toolTurn("call_2", "")
+    expect(hasUnansweredToolCall([call!])).toBe(true)
+    expect(hasUnansweredToolCall([...toolTurn("call_1", "Page text"), call!])).toBe(true)
+  })
+
+  it("finds none where every call has its result, or nothing was called", () => {
+    expect(hasUnansweredToolCall(toolTurn("call_1", "Page text"))).toBe(false)
+    expect(hasUnansweredToolCall([user("q"), answer("An answer.")])).toBe(false)
+    expect(hasUnansweredToolCall([{ role: "assistant", content: "An answer." }])).toBe(false)
   })
 })
 

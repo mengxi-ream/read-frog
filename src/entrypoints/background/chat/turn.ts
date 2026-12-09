@@ -1,4 +1,4 @@
-import type { LanguageModelUsage, ModelMessage, ToolSet } from "ai"
+import type { LanguageModelUsage, ModelMessage, TextStreamPart, ToolSet } from "ai"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { ContextLimits } from "@/utils/chat/budget"
 import type { OpenStep } from "@/utils/chat/context"
@@ -41,6 +41,7 @@ import {
   contextFingerprint,
   endStoppedTurn,
   endUnfinishedTurn,
+  hasUnansweredToolCall,
   stripProviderState,
   truncateAfterLastUser,
 } from "@/utils/chat/context"
@@ -91,6 +92,18 @@ export interface ChatTurn {
   failure: () => ChatErrorPayload | null
 }
 
+/**
+ * A step that ended before it had finished and with no error of its provider's
+ * to say why: on the output limit or a filter with tool calls written and not
+ * run, or with nothing but a finish that says "error".
+ */
+class ChatAnswerCutOffError extends Error {
+  constructor(finishReason: string) {
+    super(`The answer was cut off before it finished (${finishReason})`)
+    this.name = "ChatAnswerCutOffError"
+  }
+}
+
 /** What the user can do about a failure: what the error names, or the way past a plan's wall. */
 function failureAction(error: unknown): ErrorAction | undefined {
   if (!(error instanceof BackgroundStreamError)) return undefined
@@ -110,7 +123,9 @@ function toErrorPayload(error: unknown): ChatErrorPayload {
     message:
       error instanceof ChatContextOverflowError
         ? i18n.t("sidePanel.chat.errors.tooLong")
-        : extractAISDKErrorMessage(error),
+        : error instanceof ChatAnswerCutOffError
+          ? i18n.t("sidePanel.chat.errors.cutOff")
+          : extractAISDKErrorMessage(error),
     ...(action && { action }),
     reason: classifyFailureReason(error),
     ...(builtInAiRequestId && { builtInAiRequestId }),
@@ -353,11 +368,26 @@ export async function startChatTurn(
   })
 
   async function answer(write: (chunk: ChatUIMessageChunk) => void): Promise<void> {
+    // Nothing is left to answer: the turn asked to go on had already ended.
+    // Checked before the start is written, which opens an answer in the panel.
+    if (record.context.at(-1)?.role === "assistant") {
+      write({ type: "finish" })
+      return
+    }
+
     const chatModel = await resolveChatModel({ conversationId: record.id })
     provider = chatModel.provider
     write({ type: "start", messageMetadata: { model: chatModel.name } })
 
     const page = lastPageOf(transcript)
+    const notebookTools = await listNotebookTools(signal)
+    // Stopped before the turn had its tools. Going on would rewrite the
+    // conversation for a tool list that is not the account's.
+    if (signal.aborted) {
+      await save({ context: endStoppedTurn(record.context, null) })
+      write({ type: "abort" })
+      return
+    }
     const tools: ToolSet = {
       ...createPageTools({
         tabId,
@@ -365,7 +395,7 @@ export async function startChatTurn(
         // tab only while it still is: see `expected`.
         expected: request.trigger === "submit-message" ? null : page,
       }),
-      ...createNotebookTools(await listNotebookTools(), { page }),
+      ...createNotebookTools(notebookTools, { page }),
     }
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools))
@@ -392,11 +422,6 @@ export async function startChatTurn(
     const used = (messages: readonly ModelMessage[]) => usedFraction(measure(messages), limits)
 
     let context = record.context
-    // Nothing is left to answer: the turn asked to go on had already ended.
-    if (context.at(-1)?.role === "assistant") {
-      write({ type: "finish" })
-      return
-    }
 
     const fingerprint = contextFingerprint({
       model: chatModel.key,
@@ -476,9 +501,15 @@ export async function startChatTurn(
     }
 
     let abortWritten = false
-    /** What the step that last started was sent, and whether that was the conversation cut to fit. */
+    /** What the step that last started was sent. */
     let stepInput: ModelMessage[] = context
-    let stepFitted = false
+    /**
+     * The marker of that step, when the conversation was cut to fit for it and
+     * the answer does not say so yet. It is written before the step, where the
+     * cut was made, and says nothing until the step is kept: a step that fails
+     * takes its cut with it.
+     */
+    let stepTrim: string | null = null
 
     /**
      * Runs the turn's steps from where the conversation stands, until the
@@ -499,7 +530,10 @@ export async function startChatTurn(
         messages: context,
         tools,
         ...chatModel.settings,
-        stopWhen: ({ steps }) => stepsBefore + steps.length >= MAX_STEPS,
+        // The SDK goes on after a step whose tools ran, also when its provider
+        // sent an error on the way. The turn fails on that error, so it ends there.
+        stopWhen: ({ steps }) =>
+          stepFailure !== undefined || stepsBefore + steps.length >= MAX_STEPS,
         abortSignal: signal,
         repairToolCall: async ({ toolCall, error }) => {
           if (!InvalidToolInputError.isInstance(error)) return null
@@ -513,22 +547,38 @@ export async function startChatTurn(
         prepareStep: ({ messages }) => {
           const fitted = fitStep(messages, used)
           stepInput = fitted
-          stepFitted = fitted !== messages
-          return stepFitted ? { messages: fitted } : undefined
+          stepTrim = null
+          if (fitted === messages) return undefined
+          // A long page is cut to fit again every few steps.
+          if (!cutMarked) {
+            stepTrim = `compaction-${markers++}`
+            write({ type: "data-compaction", id: stepTrim, data: { state: "done" } })
+          }
+          return { messages: fitted }
         },
         onStepEnd: async (step) => {
-          // One of the user's own providers can end a stream with an error part
-          // in place of throwing. The AI SDK ends that step like any other, with
-          // the text it had got to and with calls whose tools never ran. It did
-          // not finish: nothing of it is kept, and trying again sends it anew.
-          if (stepFailure !== undefined) return
+          // The AI SDK ends a step that was cut off like any other. One of the
+          // user's own providers can end a stream with an error part in place
+          // of throwing, and a step that stops on the output limit or a filter
+          // may have written tool calls, which the SDK then does not run. Kept,
+          // the first would stand as the answer, and a call without a result
+          // has every provider refuse the conversation from then on. So nothing
+          // of such a step is kept, the turn fails, and trying again sends it anew.
+          if (step.finishReason === "error" || hasUnansweredToolCall(step.response.messages)) {
+            log.warn("A Chat step was cut off", {
+              finishReason: step.finishReason,
+              rawFinishReason: step.rawFinishReason,
+            })
+            noteFailure(new ChatAnswerCutOffError(step.rawFinishReason ?? step.finishReason))
+            return
+          }
           // Exactly what the step was sent and what it answered: the next step,
           // and the next turn, send the same again with more at the end.
           context = [...stepInput, ...step.response.messages]
-          // A long page is cut to fit again every few steps.
-          if (stepFitted && !cutMarked) {
+          if (stepTrim !== null) {
             cutMarked = true
-            unkeptTrim = `compaction-${markers++}`
+            unkeptTrim = stepTrim
+            stepTrim = null
           }
           stepCount += 1
           toolCallCount += step.toolCalls.length
@@ -552,8 +602,19 @@ export async function startChatTurn(
         onError: ({ error }) => noteFailure(error),
       })
 
+      /** How each step ended, until the reader below gets to its end: the panel's stream does not say. */
+      const stepEnds: string[] = []
+      const parts = result.stream.pipeThrough(
+        new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+          transform(part, controller) {
+            if (part.type === "finish-step") stepEnds.push(part.finishReason)
+            controller.enqueue(part)
+          },
+        }),
+      )
+
       const reader = toUIMessageStream<ToolSet, ChatUIMessage>({
-        stream: result.stream,
+        stream: parts,
         tools,
         // One message for the whole turn, however often its steps are started again.
         sendStart: false,
@@ -603,11 +664,15 @@ export async function startChatTurn(
             }
             break
           }
-          case "finish-step":
+          case "finish-step": {
+            // A step that was cut off, as `onStepEnd` tells one: the answer is not settled on it.
+            const cutOff =
+              stepEnds.shift() === "error" ||
+              openStep?.calls.some((call) => call.output === undefined)
             openStep = null
-            // A step cut off by its provider's error: the answer is not settled on it.
-            if (stepFailure !== undefined) continue
+            if (cutOff) continue
             break
+          }
           case "abort":
             abortWritten = true
             break

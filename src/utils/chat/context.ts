@@ -120,6 +120,22 @@ export function truncateAfterLastUser(messages: readonly ModelMessage[]): ModelM
   return index === -1 ? [...messages] : messages.slice(0, index + 1)
 }
 
+/**
+ * Whether the messages hold a tool call that nothing answers. A provider
+ * refuses a conversation with one, so a step that leaves one cannot be kept.
+ */
+export function hasUnansweredToolCall(messages: readonly ModelMessage[]): boolean {
+  const unanswered = new Set<string>()
+  for (const message of messages) {
+    if (typeof message.content === "string") continue
+    for (const part of message.content) {
+      if (part.type === "tool-call") unanswered.add(part.toolCallId)
+      else if (part.type === "tool-result") unanswered.delete(part.toolCallId)
+    }
+  }
+  return unanswered.size > 0
+}
+
 /** A tool call of a step that has not finished. */
 export interface OpenToolCall {
   toolCallId: string

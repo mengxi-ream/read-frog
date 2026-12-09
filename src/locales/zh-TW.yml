@@ -87,6 +87,7 @@ sidePanel:
     errors:
       noModel: "請先為對話選擇一個模型。"
       tooLong: "這段對話對模型來說太長了，請開始新對話。"
+      cutOff: "模型的回答還沒寫完就被截斷了。請重試，或者一次少要求一些。"
       disconnected: "與陪讀蛙的連線中斷了，請重試。"
   reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
   tooNarrow:

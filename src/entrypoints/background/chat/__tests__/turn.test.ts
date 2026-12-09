@@ -33,6 +33,8 @@ const state = vi.hoisted(() => ({
   records: new Map<string, unknown>(),
   chatModel: undefined as unknown,
   readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
+  /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
+  listTools: undefined as ((signal: AbortSignal) => Promise<unknown[]>) | undefined,
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -60,7 +62,9 @@ vi.mock("../model", () => ({
 }))
 
 vi.mock("../notebook-tools", () => ({
-  listNotebookTools: vi.fn<() => Promise<unknown[]>>(async () => []),
+  listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[]>>(
+    async (signal) => (await state.listTools?.(signal)) ?? [],
+  ),
   createNotebookTools: vi.fn<() => object>(() => ({})),
 }))
 
@@ -98,7 +102,9 @@ const usageOf = (counted: Counted | undefined) => ({
 })
 const SIGNATURE = { anthropic: { signature: "sig-1" } }
 
-const finish = (unified: "stop" | "tool-calls" | "error", counted?: Counted): StreamPart => ({
+type StepEnd = "stop" | "tool-calls" | "error" | "length" | "content-filter" | "other"
+
+const finish = (unified: StepEnd, counted?: Counted): StreamPart => ({
   type: "finish",
   finishReason: { unified, raw: unified },
   usage: usageOf(counted),
@@ -249,6 +255,7 @@ beforeEach(() => {
   mocks.recordActiveDay.mockClear()
   state.records.clear()
   state.readPage = vi.fn<ReadPage>(async () => "The goliath frog is the largest frog.")
+  state.listTools = undefined
 })
 
 describe("startChatTurn", () => {
@@ -361,6 +368,28 @@ describe("startChatTurn", () => {
     // The page it read is still there.
     expect(JSON.stringify(other.prompts[0])).toContain("The goliath frog is the largest frog.")
   })
+
+  // With no tool call in it an answer is whole as far as it got, whatever ended
+  // it: the limit on a step's output, or a gateway's own word for the end.
+  it.each<StepEnd>(["length", "other"])(
+    "keeps an answer that ended on %s with no tool call in it",
+    async (reason) => {
+      useModel([
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "Frogs are amphibians, and" },
+          { type: "text-end", id: "t1" },
+          finish(reason),
+        ],
+      ])
+      const { failure, record } = await run(submit("Tell me everything about frogs"))
+
+      expect(failure).toBeNull()
+      expect(roles(record.context)).toEqual(["user", "assistant"])
+      expect(roles(record.messages)).toEqual(["user", "assistant"])
+    },
+  )
 
   describe("a conversation too long for the model", () => {
     // Four turns and the system prompt come to some 4,700 tokens: past 70% of
@@ -550,7 +579,7 @@ describe("startChatTurn", () => {
       state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
       const reads = Array.from({ length: 5 }, (_, index) => callsReadPage(`call_${index + 1}`))
       const { prompts } = useModel([...reads, says("Read.")], { limits: { tokens: 7_800 } })
-      const { chunks, failure } = await run(submit("Read all of it"))
+      const { chunks, failure, record } = await run(submit("Read all of it"))
 
       expect(failure).toBeNull()
       const lastSent = prompts.at(-1)!
@@ -565,6 +594,30 @@ describe("startChatTurn", () => {
       expect(
         chunks.filter((chunk) => chunk.type === "data-compaction" && chunk.data.kind === "trimmed"),
       ).toHaveLength(1)
+      // And said before the first step that was cut to fit, the fourth, not after it.
+      const parts = record.messages.at(-1)!.parts.map((part) => part.type)
+      const before = parts.slice(0, parts.indexOf("data-compaction"))
+      expect(before.filter((type) => type === "step-start")).toHaveLength(3)
+    })
+
+    it("says above an answer that the conversation was cut to fit for it", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+      const reads = Array.from({ length: 3 }, (_, index) => callsReadPage(`call_${index + 1}`))
+      useModel([...reads, new Error("Rate limit reached")], { limits: { tokens: 7_800 } })
+      await run(submit("Read all of it"))
+
+      // Tried again, the answer comes in one step, which is cut to fit.
+      useModel([says("Read.")], { limits: { tokens: 7_800 } })
+      const { failure, record } = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+
+      expect(failure).toBeNull()
+      const answer = record.messages.at(-1)!
+      expect(answer.parts.map((part) => part.type)).toEqual([
+        "data-compaction",
+        "step-start",
+        "text",
+      ])
+      expect(savedMarkers(answer)).toEqual(["trimmed"])
     })
 
     // Built-in AI's limits are in several units. Lowering each by what the
@@ -822,6 +875,105 @@ describe("startChatTurn", () => {
       const next = await run(submit("How heavy is it?"))
       expect(next.failure).toBeNull()
       expect(roles(prompts[0]!)).toEqual(["system", "user", "user"])
+    })
+
+    // The AI SDK runs a step's tools only when the step ends on "stop" or
+    // "tool-calls". Built-in AI's limit on a step's output, Gemini's MAX_TOKENS
+    // and a gateway with finish reasons of its own end a step otherwise.
+    it.each<StepEnd>(["length", "content-filter", "other", "error"])(
+      "keeps nothing of a step that ended on %s before its tool call ran",
+      async (reason) => {
+        useModel([
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: "Let me read the page." },
+            { type: "text-end", id: "t1" },
+            { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+            finish(reason),
+          ],
+        ])
+        const { failure, record } = await run(submit("Which frog is the largest?"))
+
+        expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
+        expect(state.readPage).not.toHaveBeenCalled()
+        expect(roles(record.context)).toEqual(["user"])
+        expect(roles(record.messages)).toEqual(["user"])
+
+        const { prompts } = useModel([says("About 3.3 kg.")])
+        const next = await run(submit("How heavy is it?"))
+        expect(next.failure).toBeNull()
+        expect(roles(prompts[0]!)).toEqual(["system", "user", "user"])
+      },
+    )
+
+    // The second call's input was cut off with the answer. The SDK answers
+    // that call with an error itself, and leaves the first without a result.
+    it("keeps nothing of a step cut off between two tool calls", async () => {
+      useModel([
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+          { type: "tool-call", toolCallId: "call_2", toolName: "read_page", input: '{"part":' },
+          finish("length"),
+        ],
+      ])
+      const { failure, record } = await run(submit("Read the first two parts"))
+
+      expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
+      expect(state.readPage).not.toHaveBeenCalled()
+      expect(roles(record.context)).toEqual(["user"])
+    })
+
+    it("fails a step that ended on an error its provider said nothing of", async () => {
+      useModel([
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
+          { type: "text-end", id: "t1" },
+          finish("error"),
+        ],
+      ])
+      const { failure, record } = await run(submit("Which frog is the largest?"))
+
+      expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
+      expect(roles(record.context)).toEqual(["user"])
+
+      const { prompts } = useModel([says("It is the goliath frog.")])
+      const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      expect(again.failure).toBeNull()
+      expect(prompts).toHaveLength(1)
+    })
+
+    // An error part is not always a stream's last word: a chunk the provider's
+    // package could not read comes as one, and the answer goes on to its end.
+    // The SDK then runs the step's tools, and would run the next step too.
+    it("keeps a step whose tools ran though its provider sent an error, and ends the turn there", async () => {
+      const { prompts } = useModel([
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+          { type: "error", error: new Error("Unknown event") },
+          finish("tool-calls"),
+        ],
+        says("Not asked for: the turn has failed."),
+      ])
+      const { failure, record } = await run(submit("Which frog is the largest?"))
+
+      expect(failure).toMatchObject({ message: "Unknown event" })
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(prompts).toHaveLength(1)
+      expect(roles(record.context)).toEqual(["user", "assistant", "tool"])
+      // The panel keeps the call with what it returned.
+      expect(JSON.stringify(record.messages.at(-1))).toContain("The goliath frog is the largest")
+
+      // Trying again goes on from what the tool returned. It does not run it again.
+      const retried = useModel([says("It is the goliath frog.")])
+      const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      expect(again.failure).toBeNull()
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(roles(retried.prompts[0]!)).toEqual(["system", "user", "assistant", "tool"])
     })
 
     // The failed answer's tool results stay at the end for trying again. A new
@@ -1165,6 +1317,27 @@ describe("startChatTurn", () => {
     expect(roles(record.context)).toEqual(["user"])
   })
 
+  // The tools would come back as none, and a turn that went on would take that
+  // for a changed tool list: reasoning removed, and saved so.
+  it("leaves the conversation as it is when the user stops while the tools are listed", async () => {
+    seed(1, 10, { fingerprint: "the fingerprint of the turn before" })
+    const abort = new AbortController()
+    state.listTools = (signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve([]))
+        setTimeout(() => abort.abort(), 20)
+      })
+    const { prompts } = useModel([says("Not asked for: the turn was stopped.")])
+    const { chunks, failure, record } = await run(submit("And the smallest?"), abort.signal)
+
+    expect(failure).toBeNull()
+    expect(prompts).toHaveLength(0)
+    expect(chunks.at(-1)?.type).toBe("abort")
+    expect(roles(record.context)).toEqual(["user", "assistant", "user"])
+    expect(hasReasoning(record.context)).toBe(true)
+    expect(record.fingerprint).toBe("the fingerprint of the turn before")
+  })
+
   describe("the tab an answer reads", () => {
     const ASKED_ABOUT = { title: "Frogs", url: "https://example.com/frogs" }
 
@@ -1287,9 +1460,11 @@ describe("startChatTurn", () => {
       await reported()
       mocks.captureFeatureUsed.mockClear()
 
-      await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      const { chunks } = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(mocks.captureFeatureUsed).not.toHaveBeenCalled()
+      // No start either: it would open an empty answer in the panel.
+      expect(chunks.map((chunk) => chunk.type)).toEqual(["finish"])
     })
   })
 })

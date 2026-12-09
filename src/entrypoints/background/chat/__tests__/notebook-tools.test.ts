@@ -2,7 +2,9 @@ import type { ChatTool } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
-  list: vi.fn<() => Promise<{ tools: unknown[] }>>(),
+  list: vi.fn<
+    (input?: undefined, options?: { signal?: AbortSignal }) => Promise<{ tools: unknown[] }>
+  >(),
   call: vi.fn<(input: unknown, options?: unknown) => Promise<unknown>>(),
   cookies: vi.fn<() => Promise<{ value: string }[] | null>>(),
 }))
@@ -41,6 +43,15 @@ async function load() {
 
 const callOptions = { toolCallId: "call_1", messages: [], abortSignal: undefined } as never
 
+/** A turn that nobody stops. */
+const running = new AbortController().signal
+
+/** A server that takes the request and never answers it. */
+const neverAnswers = (_input?: undefined, options?: { signal?: AbortSignal }) =>
+  new Promise<{ tools: unknown[] }>((_resolve, reject) => {
+    options?.signal?.addEventListener("abort", () => reject(new Error("aborted")))
+  })
+
 beforeEach(() => {
   vi.resetModules()
   vi.useFakeTimers()
@@ -56,7 +67,7 @@ afterEach(() => {
 describe("listNotebookTools", () => {
   it("offers every tool the server lists, the ones it marks destructive too", async () => {
     const { listNotebookTools } = await load()
-    expect((await listNotebookTools()).map(({ name }) => name)).toEqual([
+    expect((await listNotebookTools(running)).map(({ name }) => name)).toEqual([
       "list_notes",
       "create_notes",
       "update_notes",
@@ -67,41 +78,61 @@ describe("listNotebookTools", () => {
   it("does not ask the server when nobody is signed in", async () => {
     mocks.cookies.mockResolvedValue([])
     const { listNotebookTools } = await load()
-    expect(await listNotebookTools()).toEqual([])
+    expect(await listNotebookTools(running)).toEqual([])
     expect(mocks.list).not.toHaveBeenCalled()
   })
 
   it("asks when the session cookies cannot be read", async () => {
     mocks.cookies.mockResolvedValue(null)
     const { listNotebookTools } = await load()
-    expect(await listNotebookTools()).toHaveLength(4)
+    expect(await listNotebookTools(running)).toHaveLength(4)
   })
 
   it("uses the list it has for a while, so a conversation's tools stay the same", async () => {
     const { listNotebookTools } = await load()
-    await listNotebookTools()
+    await listNotebookTools(running)
     await vi.advanceTimersByTimeAsync(9 * 60_000)
-    await listNotebookTools()
+    await listNotebookTools(running)
     expect(mocks.list).toHaveBeenCalledTimes(1)
 
     await vi.advanceTimersByTimeAsync(2 * 60_000)
-    await listNotebookTools()
+    await listNotebookTools(running)
     expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 
   it("lists again for another account", async () => {
     const { listNotebookTools } = await load()
-    await listNotebookTools()
+    await listNotebookTools(running)
     mocks.cookies.mockResolvedValue([{ value: "session-b" }])
-    await listNotebookTools()
+    await listNotebookTools(running)
     expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 
   it("has no tools when the listing fails, and asks again the next turn", async () => {
     mocks.list.mockRejectedValueOnce(new Error("offline"))
     const { listNotebookTools } = await load()
-    expect(await listNotebookTools()).toEqual([])
-    expect(await listNotebookTools()).toHaveLength(4)
+    expect(await listNotebookTools(running)).toEqual([])
+    expect(await listNotebookTools(running)).toHaveLength(4)
+  })
+
+  // The turn waits for the list on every provider, the user's own too.
+  it("does not hold a turn for a list that never comes, and asks again the next turn", async () => {
+    mocks.list.mockImplementationOnce(neverAnswers)
+    const { listNotebookTools } = await load()
+    const listed = listNotebookTools(running)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await listed).toEqual([])
+    expect(await listNotebookTools(running)).toHaveLength(4)
+  })
+
+  it("stops waiting for the list when the turn is stopped", async () => {
+    mocks.list.mockImplementationOnce(neverAnswers)
+    const turn = new AbortController()
+    const { listNotebookTools } = await load()
+    const listed = listNotebookTools(turn.signal)
+    await vi.advanceTimersByTimeAsync(100)
+    turn.abort()
+    expect(await listed).toEqual([])
   })
 })
 

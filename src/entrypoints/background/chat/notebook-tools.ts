@@ -30,6 +30,12 @@ const chatTools = (
  * change; across conversations a new one reaches the model within this.
  */
 const TOOL_LIST_TTL_MS = 10 * 60_000
+/**
+ * The background's oRPC client has no timeout of its own, and a turn does not
+ * wait on a tool list that never comes: it runs on any provider, the user's
+ * own too, and those answer about the page without Read Frog's API.
+ */
+const TOOL_LIST_TIMEOUT_MS = 5_000
 
 let cachedList: { session: string | null; tools: ChatTool[]; listedAt: number } | null = null
 
@@ -44,13 +50,14 @@ function isUnauthorized(error: unknown): boolean {
 /**
  * The notebook and review tools the server offers this account, or none when
  * nobody is signed in: a signed-out Chat still answers about the page. Listed
- * again when the session changes, since the list is per account.
+ * again when the session changes, since the list is per account. None either
+ * when the list does not come in time, or `signal`, the turn's, stops the wait.
  *
  * Every tool is given to the model, the ones that change or delete notes
  * among them, and a call runs without the user confirming it: the system
  * prompt is what keeps a page from talking the model into one.
  */
-export async function listNotebookTools(): Promise<ChatTool[]> {
+export async function listNotebookTools(signal: AbortSignal): Promise<ChatTool[]> {
   const cookies = await readApiSessionCookies()
   // Signed out: the server could only refuse, so it is not asked.
   if (cookies?.length === 0) return []
@@ -58,14 +65,24 @@ export async function listNotebookTools(): Promise<ChatTool[]> {
   if (cachedList?.session === session && Date.now() - cachedList.listedAt < TOOL_LIST_TTL_MS) {
     return cachedList.tools
   }
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  const timer = setTimeout(stop, TOOL_LIST_TIMEOUT_MS)
+  signal.addEventListener("abort", stop)
+  if (signal.aborted) stop()
   try {
-    const { tools } = await chatTools.list()
+    const { tools } = await chatTools.list(undefined, { signal: controller.signal })
     cachedList = { session, tools, listedAt: Date.now() }
     return cachedList.tools
   } catch (error) {
-    if (!isUnauthorized(error)) log.warn("Could not list the notebook tools", { error })
+    if (!isUnauthorized(error) && !signal.aborted) {
+      log.warn("Could not list the notebook tools", { error })
+    }
     // A failed listing is not kept: the next turn asks again.
     return []
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener("abort", stop)
   }
 }
 

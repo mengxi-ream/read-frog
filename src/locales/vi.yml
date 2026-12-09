@@ -87,6 +87,7 @@ sidePanel:
     errors:
       noModel: "Hãy chọn một mô hình cho Trò chuyện trước."
       tooLong: "Cuộc trò chuyện này quá dài đối với mô hình. Hãy bắt đầu cuộc trò chuyện mới."
+      cutOff: "Câu trả lời của mô hình bị cắt trước khi hoàn tất. Hãy thử lại hoặc yêu cầu ít hơn mỗi lần."
       disconnected: "Mất kết nối với Read Frog. Hãy thử lại."
   reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
   tooNarrow:
