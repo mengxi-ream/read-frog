@@ -600,6 +600,22 @@ describe("startChatTurn", () => {
       expect(before.filter((type) => type === "step-start")).toHaveLength(3)
     })
 
+    // The fourth step is cut to fit and kept. Its marker is given what it says
+    // after the answer as of that step was taken.
+    it("still says that a step was cut to fit when a later step of the turn fails", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+      const reads = Array.from({ length: 4 }, (_, index) => callsReadPage(`call_${index + 1}`))
+      useModel([...reads, new Error("Rate limit reached")], { limits: { tokens: 7_800 } })
+      const { failure, record } = await run(submit("Read all of it"))
+
+      expect(failure).toMatchObject({ message: "Rate limit reached" })
+      const answer = record.messages.at(-1)!
+      expect(savedMarkers(answer)).toEqual(["trimmed"])
+      const parts = answer.parts.map((part) => part.type)
+      const before = parts.slice(0, parts.indexOf("data-compaction"))
+      expect(before.filter((type) => type === "step-start")).toHaveLength(3)
+    })
+
     it("says above an answer that the conversation was cut to fit for it", async () => {
       state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
       const reads = Array.from({ length: 3 }, (_, index) => callsReadPage(`call_${index + 1}`))
