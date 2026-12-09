@@ -8,6 +8,7 @@ import {
   VOCAB_SEEN_MAX_WORDS,
 } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 
@@ -1015,6 +1016,119 @@ describe("difficult words handlers", () => {
 
       expect(store.get(OUTBOX_KEY)).toEqual([])
       expect(accountChanges()).toBe(1)
+    })
+  })
+
+  describe("the tab's marking", () => {
+    const KEY = "session:difficultWordsMarking.5"
+    /** A message from the tab's frame `frameId` on `url`. */
+    const from = (url: string, frameId = 0) => ({ tab: { id: 5, url }, url, frameId })
+    const committed = (url: string, frameId = 0) =>
+      ({ tabId: 5, frameId, url, parentFrameId: -1, timeStamp: 0 }) as any
+
+    it("is remembered for the site the top frame switched it on on, and forgotten when switched off", async () => {
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/1"))).toBe(
+        false,
+      )
+
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      expect(store.get(KEY)).toEqual({ origin: "https://a.example" })
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2"))).toBe(
+        true,
+      )
+      // A frame of the page has no say.
+      expect(
+        await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2", 3)),
+      ).toBe(false)
+      await ask("setDifficultWordsTabMarking", { enabled: false }, from("https://a.example/2", 3))
+      expect(store.has(KEY)).toBe(true)
+
+      await ask("setDifficultWordsTabMarking", { enabled: false }, from("https://a.example/2"))
+      expect(store.has(KEY)).toBe(false)
+    })
+
+    it("stays on while the tab stays on the site, and is forgotten once it leaves the site or closes", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://a.example/2"))
+      // A frame of the page going elsewhere is not the tab leaving.
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://b.example/", 3))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(store.has(KEY)).toBe(true)
+
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("https://b.example/"))
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await fakeBrowser.tabs.onRemoved.trigger(5, { windowId: 1, isWindowClosing: false })
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+    })
+
+    it("on a page with no site, a local file, lasts until the tab loads another page", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("file:///tmp/book.html"))
+      expect(
+        await ask("getDifficultWordsTabMarking", undefined, from("file:///tmp/book.html")),
+      ).toBe(true)
+      await fakeBrowser.webNavigation.onCommitted.trigger(committed("file:///tmp/book.html"))
+      await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
+    })
+  })
+
+  describe("between a page and its book sections", () => {
+    const top = { tab: { id: 5 }, frameId: 0 }
+
+    it("passes what a section says to the page's top frame, naming the frame it came from", async () => {
+      await ask(
+        "sendDifficultWordsFrameEvent",
+        { instance: "a", event: { kind: "hello" } },
+        { tab: { id: 5 }, frameId: 12 },
+      )
+      expect(sendMessageMock).toHaveBeenCalledWith(
+        "difficultWordsFrameEvent",
+        { frameId: 12, instance: "a", event: { kind: "hello" } },
+        { tabId: 5, frameId: 0 },
+      )
+
+      // The top frame is no section.
+      sendMessageMock.mockClear()
+      await ask("sendDifficultWordsFrameEvent", { instance: "b", event: { kind: "hello" } }, top)
+      expect(sendMessageMock).not.toHaveBeenCalled()
+    })
+
+    it("passes what the page says to one section, or to every frame, from the top frame only", async () => {
+      const ping = { target: { frameId: 12, instance: "a" }, command: { kind: "ping" } }
+      await ask("sendDifficultWordsFrameCommand", ping, top)
+      await ask(
+        "sendDifficultWordsFrameCommand",
+        { target: null, command: { kind: "announce" } },
+        top,
+      )
+      await ask("sendDifficultWordsFrameCommand", ping, { tab: { id: 5 }, frameId: 12 })
+
+      expect(sendMessageMock.mock.calls).toEqual([
+        [
+          "difficultWordsFrameCommand",
+          { instance: "a", command: { kind: "ping" } },
+          { tabId: 5, frameId: 12 },
+        ],
+        ["difficultWordsFrameCommand", { command: { kind: "announce" } }, 5],
+      ])
+    })
+
+    it("tells the page of a section it can no longer reach", async () => {
+      sendMessageMock.mockRejectedValueOnce(new Error("Could not establish connection."))
+      await ask(
+        "sendDifficultWordsFrameCommand",
+        { target: { frameId: 12, instance: "a" }, command: { kind: "ping" } },
+        top,
+      )
+
+      await vi.waitFor(() =>
+        expect(sendMessageMock).toHaveBeenLastCalledWith(
+          "difficultWordsFrameEvent",
+          { frameId: 12, instance: "a", event: { kind: "gone" } },
+          { tabId: 5, frameId: 0 },
+        ),
+      )
     })
   })
 })

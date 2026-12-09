@@ -7,17 +7,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BlockDiscovery } from "../blocks"
 import { DifficultWordsScanner } from "../scanner"
 
+const viewport = vi.hoisted(() => ({
+  /**
+   * What shows of the document, as in a frame, or `null`, nothing; unset, the
+   * whole window, as in the top one.
+   */
+  shown: undefined as
+    | { left: number; top: number; right: number; bottom: number }
+    | null
+    | undefined,
+}))
+
 // The sheet is adopted into the document, which jsdom cannot do.
 vi.mock("../styles", () => ({
   ensureDifficultWordsDocumentStyles: vi.fn<() => void>(),
   removeDifficultWordsDocumentStyles: vi.fn<() => void>(),
+}))
+vi.mock("../viewport", () => ({
+  visibleViewport: () =>
+    viewport.shown === undefined
+      ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }
+      : viewport.shown,
 }))
 
 class FakeIntersectionObserver {
   static latest: FakeIntersectionObserver | null = null
   readonly observed = new Set<Element>()
 
-  constructor(private readonly callback: IntersectionObserverCallback) {
+  constructor(
+    private readonly callback: IntersectionObserverCallback,
+    readonly options?: IntersectionObserverInit,
+  ) {
     FakeIntersectionObserver.latest = this
   }
 
@@ -240,6 +260,7 @@ beforeEach(() => {
 afterEach(() => {
   scanner?.dispose()
   scanner = null
+  viewport.shown = undefined
   registry.clear()
   document.body.replaceChildren()
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect")
@@ -266,6 +287,30 @@ describe("DifficultWordsScanner", () => {
     expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
     expect(scanner.count).toBe(1)
     expect(host.onMarksChange).toHaveBeenCalled()
+  })
+
+  it("judges a screen ahead of the viewport, and of the boxes the page scrolls when asked", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+    scanner = new DifficultWordsScanner(createHost(judgeHard([])))
+    expect(FakeIntersectionObserver.latest!.options).toEqual({ rootMargin: "100% 0px 100% 0px" })
+
+    scanner.dispose()
+    scanner = new DifficultWordsScanner(createHost(judgeHard([])), { scrollMargin: "100%" })
+    expect(FakeIntersectionObserver.latest!.options).toEqual({
+      rootMargin: "100% 0px 100% 0px",
+      scrollMargin: "100%",
+    })
+  })
+
+  it("tells the words marked, each once", async () => {
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">An ephemeral, ubiquitous mat.</p>`
+    const started = await startScanner(createHost(judgeHard(["ubiquitous", "ephemeral"])))
+    scanner = started.scanner
+    started.observer.fire([$("#a"), $("#b")])
+    await flush()
+
+    expect(scanner.markedLemmas().sort()).toEqual(["en\u0000ephemeral", "en\u0000ubiquitous"])
+    expect(scanner.count).toBe(2)
   })
 
   it("cuts a long paragraph to the limit without splitting an emoji", async () => {
@@ -1354,6 +1399,37 @@ describe("DifficultWordsScanner", () => {
       scanner = again.scanner
       again.observer.fire([$("#a"), $("#b")])
       await flush()
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(host.seen).toHaveBeenCalledTimes(1)
+    })
+
+    it("counts in a frame only the words that show of it, not the whole frame's", async () => {
+      // A chapter laid out a page beside the other, the second one showing.
+      viewport.shown = { left: 600, top: 0, right: 1200, bottom: 700 }
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p><p id="b">An ephemeral mat.</p>`
+      const host = createHost(judgeHard(["ubiquitous", "ephemeral"]))
+      const started = await startScanner(host)
+      scanner = started.scanner
+      started.observer.fire([$("#a"), $("#b")])
+      await flush()
+      onScreen($("#a"))
+      vi.spyOn($("#b"), "getBoundingClientRect").mockReturnValue({
+        top: 0,
+        bottom: 20,
+        left: 700,
+        right: 800,
+        width: 100,
+        height: 20,
+      } as DOMRect)
+
+      await vi.advanceTimersByTimeAsync(1_500)
+
+      expect(host.seen).toHaveBeenCalledTimes(1)
+      expect(host.seen).toHaveBeenCalledWith([
+        { lang: "en", v: 1, word: "ephemeral", lemma: "ephemeral" },
+      ])
+      // Out of sight, the frame shows nothing.
+      viewport.shown = null
       await vi.advanceTimersByTimeAsync(5_000)
       expect(host.seen).toHaveBeenCalledTimes(1)
     })

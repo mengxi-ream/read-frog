@@ -1,0 +1,62 @@
+import type { VocabEvent, VocabLang, VocabLangVersion } from "@read-frog/api-contract"
+import type { LayerCheck, LayerMark, OpenedMark } from "./layer"
+import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
+
+// What a book section of the readfrog.app ebook reader and the page's
+// marking say to each other. Each section is a frame of the page, so it marks
+// its own words (a layer, see layer.ts), and the session in the top frame
+// shows the card, ✓, level picker and spot-check for it. They talk through the
+// background, which knows each frame's id: content scripts in two frames of a
+// tab cannot message each other directly.
+
+/** A marked word in a frame, by an id the frame gave it. */
+export interface FrameMark extends LayerMark {
+  id: number
+}
+
+/** What a frame's layer tells the session. */
+export type DifficultWordsFrameEvent =
+  /** The frame can mark its words: once loaded, and whenever the session announces itself. */
+  | { kind: "hello" }
+  /** The words marked and the words picked to ask about changed. */
+  | { kind: "marks"; lemmas: string[]; asks: DifficultWordAsk[] }
+  | { kind: "check"; check: LayerCheck<FrameMark> | null }
+  | { kind: "open"; opened: Omit<OpenedMark<FrameMark>, "range"> }
+  /** `sentAt` is a wall-clock time (ms since the epoch), the frames' clocks being their own. */
+  | { kind: "needsLevel"; langs: VocabLang[]; sentAt: number }
+  | { kind: "failure"; failure: DifficultWordsFailure }
+  | { kind: "recovered" }
+  /** The frame is going away with its marks, as a section does when the reader leaves it. */
+  | { kind: "gone" }
+  /** The reader pressed the difficult-words key in the frame, which has the focus. */
+  | { kind: "toggle" }
+
+/** What the session tells a frame's layer. */
+export type DifficultWordsFrameCommand =
+  /** Sent to every frame: those that can mark their words say hello. */
+  | { kind: "announce" }
+  /**
+   * Nothing to do: whether the frame is still there. A frame that goes says
+   * so as it unloads, but Chrome drops what a frame removed from the page
+   * sends; the background tells the page of one it can no longer reach.
+   */
+  | { kind: "ping" }
+  /**
+   * Mark the words: `hidden` are the words the reader said they know that the
+   * server may not have counted yet; `asking`, whether requests ask the
+   * server to pick words for the spot-check.
+   */
+  | { kind: "start"; asking: boolean; hidden: Array<[VocabLang, string]> }
+  | { kind: "stop" }
+  | { kind: "asking"; asking: boolean }
+  | { kind: "hideLemma"; lang: VocabLang; lemma: string }
+  | { kind: "showLemma"; lang: VocabLang; lemma: string; events?: VocabEvent[] }
+  | { kind: "refreshVisible"; events: VocabEvent[] }
+  | { kind: "retryLevel"; lang: VocabLang }
+  | { kind: "noteVersions"; versions: VocabLangVersion[] }
+  | { kind: "noteLevel"; lang: VocabLang; v: number }
+  | { kind: "resetAccount" }
+  | { kind: "resume" }
+  | { kind: "noteSeen"; mark: LayerMark }
+  | { kind: "checkPointer"; over: boolean }
+  | { kind: "dropCheck" }

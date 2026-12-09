@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+import type { DifficultWordsFrameCommand } from "@/utils/difficult-words/frames"
+import type { DocumentLayerHost } from "@/utils/difficult-words/layer"
+import type {
+  DifficultWordMark,
+  DifficultWordsScannerOptions,
+} from "@/utils/difficult-words/scanner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const mocks = vi.hoisted(() => ({
+  sendMessage: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
+  handlers: new Map<string, (message: { data: any }) => unknown>(),
+  layers: [] as Array<{
+    host: DocumentLayerHost
+    options?: DifficultWordsScannerOptions
+    start: ReturnType<typeof vi.fn>
+    dispose: ReturnType<typeof vi.fn>
+    hideLemma: ReturnType<typeof vi.fn>
+    showLemma: ReturnType<typeof vi.fn>
+    noteSeen: ReturnType<typeof vi.fn>
+    checkPointerEnter: ReturnType<typeof vi.fn>
+    dropCheck: ReturnType<typeof vi.fn>
+    markedLemmas: ReturnType<typeof vi.fn>
+    asks: ReturnType<typeof vi.fn>
+  }>,
+  keys: new Map<string, () => void>(),
+}))
+
+vi.mock("@/utils/message", () => ({
+  sendMessage: mocks.sendMessage,
+  onMessage: (type: string, handler: (message: { data: any }) => unknown) => {
+    mocks.handlers.set(type, handler)
+    return () => mocks.handlers.delete(type)
+  },
+}))
+vi.mock("@/utils/config/storage", () => ({
+  getLocalConfig: async () => ({
+    language: { targetCode: "zh-Hans" },
+    difficultWords: { enabled: true, shortcut: "Alt+Shift+V" },
+  }),
+}))
+vi.mock("@tanstack/hotkeys", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/hotkeys")>()),
+  HotkeyManager: {
+    getInstance: () => ({
+      register: (chord: string, callback: () => void) => {
+        mocks.keys.set(chord, callback)
+        return { unregister: () => mocks.keys.delete(chord) }
+      },
+    }),
+  },
+}))
+vi.mock("@/utils/difficult-words/layer", () => ({
+  DocumentLayer: class {
+    start = vi.fn<() => void>()
+    dispose = vi.fn<() => void>()
+    hideLemma = vi.fn<() => void>()
+    showLemma = vi.fn<() => void>()
+    noteSeen = vi.fn<() => void>()
+    checkPointerEnter = vi.fn<() => void>()
+    dropCheck = vi.fn<() => void>()
+    markedLemmas = vi.fn<() => string[]>(() => ["en\u0000ubiquitous"])
+    asks = vi.fn<() => unknown[]>(() => [])
+
+    constructor(
+      readonly host: DocumentLayerHost,
+      readonly options?: DifficultWordsScannerOptions,
+    ) {
+      mocks.layers.push(this as any)
+    }
+  },
+}))
+
+const { markEbookSection } = await import("../ebook-section-difficult-words")
+
+/** What the frame told the page through the background, but its hellos. */
+function told(kind?: string) {
+  return mocks.sendMessage.mock.calls
+    .filter(([type]) => type === "sendDifficultWordsFrameEvent")
+    .map(([, data]) => (data as { event: { kind: string } }).event)
+    .filter((event) => (kind ? event.kind === kind : event.kind !== "hello"))
+}
+
+function command(sent: DifficultWordsFrameCommand, instance?: string) {
+  return mocks.handlers.get("difficultWordsFrameCommand")!({
+    data: { instance, command: sent },
+  })
+}
+
+const START: DifficultWordsFrameCommand = { kind: "start", asking: true, hidden: [["en", "lucid"]] }
+
+let stop: (() => void) | null = null
+
+beforeEach(() => {
+  mocks.sendMessage.mockImplementation(async (type) =>
+    type === "getDifficultWordsAccess" ? "allowed" : undefined,
+  )
+})
+
+afterEach(() => {
+  stop?.()
+  stop = null
+  mocks.layers.length = 0
+  mocks.handlers.clear()
+  mocks.keys.clear()
+  vi.clearAllMocks()
+  vi.useRealTimers()
+})
+
+describe("a book section's marking", () => {
+  it("says hello once loaded and when the page calls, and marks its words once started", async () => {
+    stop = await markEbookSection()
+    expect(told("hello")).toHaveLength(1)
+    command({ kind: "announce" })
+    expect(told("hello")).toHaveLength(2)
+    expect(mocks.layers).toHaveLength(0)
+
+    command(START)
+    command(START)
+    expect(mocks.layers).toHaveLength(1)
+    const [layer] = mocks.layers
+    expect(layer!.start).toHaveBeenCalledTimes(1)
+    // The pages beside the one shown are judged ahead, as a web page's next screen is.
+    expect(layer!.options).toEqual({ scrollMargin: "100%" })
+    // The words said known in the page so far stay unmarked here too.
+    expect(layer!.hideLemma).toHaveBeenCalledWith("en", "lucid")
+  })
+
+  it("judges with the page's choice of asking, and the reader's own language", async () => {
+    stop = await markEbookSection()
+    command(START)
+    const host = mocks.layers[0]!.host
+    await host.judge([{ id: "b1", text: "A lucid cat." }])
+    command({ kind: "asking", asking: false })
+    await host.judge([{ id: "b2", text: "A cat." }])
+
+    const judged = mocks.sendMessage.mock.calls.filter(([type]) => type === "judgeDifficultWords")
+    expect(judged.map(([, data]) => data)).toEqual([
+      {
+        own: "zh-Hans",
+        blocks: [{ id: "b1", text: "A lucid cat." }],
+        events: undefined,
+        ask: true,
+      },
+      { own: "zh-Hans", blocks: [{ id: "b2", text: "A cat." }], events: undefined, ask: false },
+    ])
+  })
+
+  it("tells the page its ✓, a word opened, its marks once an answer is painted, and when a level is needed", async () => {
+    vi.useFakeTimers()
+    stop = await markEbookSection()
+    command(START)
+    const host = mocks.layers[0]!.host
+    const mark = { lang: "en", word: "lucid", lemma: "lucid", v: 2 } as DifficultWordMark
+
+    host.onCheck({ mark, rect: { right: 300, top: 120 } })
+    host.onOpen({ mark, anchor: { x: 40, y: 200 }, paragraph: "A lucid cat.", range: new Range() })
+    host.onMarksChange()
+    host.onAsks()
+    await vi.advanceTimersByTimeAsync(0)
+    host.onNeedsLevel(["de"], 1_000)
+    host.onEmpty()
+
+    const frameMark = { id: 1, lang: "en", word: "lucid", lemma: "lucid", v: 2 }
+    expect(told()).toEqual([
+      { kind: "check", check: { mark: frameMark, rect: { right: 300, top: 120 } } },
+      // The range stays in the frame.
+      {
+        kind: "open",
+        opened: { mark: frameMark, anchor: { x: 40, y: 200 }, paragraph: "A lucid cat." },
+      },
+      { kind: "marks", lemmas: ["en\u0000ubiquitous"], asks: [] },
+      { kind: "needsLevel", langs: ["de"], sentAt: performance.timeOrigin + 1_000 },
+    ])
+  })
+
+  it("does what the page says, for its own instance only, and stops", async () => {
+    stop = await markEbookSection()
+    const [, hello] = mocks.sendMessage.mock.calls.find(
+      ([type]) => type === "sendDifficultWordsFrameEvent",
+    )!
+    const { instance } = hello as { instance: string }
+    command(START, instance)
+    const layer = mocks.layers[0]!
+
+    command(
+      { kind: "noteSeen", mark: { lang: "en", word: "lucid", lemma: "lucid", v: 1 } },
+      instance,
+    )
+    command({ kind: "checkPointer", over: true }, instance)
+    command({ kind: "dropCheck" }, "another frame's")
+    command({ kind: "ping" }, instance)
+    expect(layer.noteSeen).toHaveBeenCalledWith({ lang: "en", word: "lucid", lemma: "lucid", v: 1 })
+    expect(layer.checkPointerEnter).toHaveBeenCalledTimes(1)
+    expect(layer.dropCheck).not.toHaveBeenCalled()
+
+    command({ kind: "stop" }, instance)
+    expect(layer.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it("says goodbye when the reader leaves the section", async () => {
+    stop = await markEbookSection()
+    command(START)
+
+    window.dispatchEvent(new Event("pagehide"))
+
+    expect(told("gone")).toHaveLength(1)
+    expect(mocks.layers[0]!.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it("passes the difficult-words key on to the page, for an account that may use them", async () => {
+    stop = await markEbookSection()
+    await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(true))
+    mocks.keys.get("Alt+Shift+V")!()
+    expect(told("toggle")).toHaveLength(1)
+
+    stop?.()
+    stop = null
+    mocks.sendMessage.mockClear()
+    mocks.sendMessage.mockImplementation(async (type) =>
+      type === "getDifficultWordsAccess" ? "denied" : undefined,
+    )
+    stop = await markEbookSection()
+    await vi.waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsAccess", undefined),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.keys.has("Alt+Shift+V")).toBe(false)
+  })
+})

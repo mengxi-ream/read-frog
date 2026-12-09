@@ -16,6 +16,7 @@ import type {
   DifficultWordsFailure,
   DifficultWordsJudgeResponse,
 } from "./types"
+import type { ViewportRect } from "./viewport"
 import {
   VOCAB_JUDGE_MAX_BLOCKS,
   VOCAB_JUDGE_MAX_TEXT_LENGTH,
@@ -37,6 +38,7 @@ import { DifficultWordHighlights } from "./highlights"
 import { sentenceAround } from "./sentence"
 import { ensureDifficultWordsDocumentStyles, removeDifficultWordsDocumentStyles } from "./styles"
 import { isVocabLang } from "./types"
+import { visibleViewport } from "./viewport"
 
 // Marks the words a reader probably does not know, on the paragraphs near
 // what they are reading.
@@ -63,6 +65,10 @@ import { isVocabLang } from "./types"
 // An answer may also pick words to ask the reader whether they know (a
 // spot-check), when the request asked for them: they are kept with their
 // paragraph, for the page to ask.
+//
+// In a frame, such as a book section of the readfrog.app ebook reader, what
+// is on screen is what shows of the frame, not its whole viewport (see
+// viewport.ts).
 
 export interface DifficultWordMark {
   tone: MarkTone
@@ -75,6 +81,25 @@ export interface DifficultWordMark {
   /** The version of the reader's threshold that marked it. */
   v: number
   block: Element
+}
+
+/** What a seen word is reported by. */
+type SeenWord = Pick<DifficultWordMark, "lang" | "v" | "word" | "lemma">
+
+export interface DifficultWordsScannerOptions {
+  /**
+   * How far around the screen paragraphs are judged ahead of the reader, as
+   * an IntersectionObserver root margin. One screen above and below by
+   * default.
+   */
+  nearMargin?: string
+  /**
+   * The same around each box the page scrolls on its own, as an
+   * IntersectionObserver scroll margin: the ebook reader shows a chapter
+   * through one, a page at a time, and clips the pages beside it, which the
+   * root margin alone never reaches.
+   */
+  scrollMargin?: string
 }
 
 export interface DifficultWordsScannerHost {
@@ -147,6 +172,8 @@ const CHANGE_WAIT_MAX_MS = 5 * 60_000
 const DAY_MS = 24 * 60 * 60_000
 /** One screen above and below the viewport. */
 const NEAR_MARGIN = "100% 0px 100% 0px"
+/** What shows of a document: nothing, when it is in a frame scrolled out of sight. */
+type Viewport = ViewportRect | null
 /** How often the marks on screen are looked at, to tell which ones the reader saw. */
 const SEEN_SAMPLE_MS = 250
 /** A marked word on screen this long in all was seen. */
@@ -178,18 +205,35 @@ function isSkipped(result: VocabJudgedBlock | VocabSkippedBlock): result is Voca
   return "skip" in result
 }
 
-/** Ahead of the reader first: on screen, then below, then above. */
-function viewportDistance(element: Element) {
+/** Far enough to come after anything that does measure, short of what goes last. */
+const OUT_OF_SIGHT = Number.MAX_VALUE / 2
+
+/**
+ * Ahead of the reader first: on screen, then below, then above. Beside the
+ * screen, as the next page of a book laid out in pages is, counts by how far.
+ */
+function viewportDistance(element: Element, viewport: Viewport) {
+  if (!viewport) return OUT_OF_SIGHT
   const rect = element.getBoundingClientRect()
-  if (rect.bottom >= 0 && rect.top <= window.innerHeight) return 0
-  return rect.top > window.innerHeight
-    ? rect.top - window.innerHeight
-    : window.innerHeight * 2 - rect.bottom
+  const height = viewport.bottom - viewport.top
+  const across =
+    rect.right < viewport.left
+      ? viewport.left - rect.right
+      : rect.left > viewport.right
+        ? rect.left - viewport.right
+        : 0
+  if (rect.bottom >= viewport.top && rect.top <= viewport.bottom) return across
+  const down =
+    rect.top > viewport.bottom
+      ? rect.top - viewport.bottom
+      : height * 2 + viewport.top - rect.bottom
+  return down + across
 }
 
 /** Sorts `blocks` by `distance`, `viewportDistance` unless given, and returns them. */
 function nearestFirst(blocks: ScanBlock[], distance = viewportDistance) {
-  const distances = new Map(blocks.map((block) => [block, distance(block.element)]))
+  const viewport = visibleViewport()
+  const distances = new Map(blocks.map((block) => [block, distance(block.element, viewport)]))
   return blocks.sort((a, b) => distances.get(a)! - distances.get(b)!)
 }
 
@@ -198,18 +242,21 @@ function nearestFirst(blocks: ScanBlock[], distance = viewportDistance) {
  * as a closed tab panel or a single-page app's previous view kept in the page
  * is: with no box, it measures as on screen, so it goes last instead.
  */
-function shownDistance(element: Element) {
+function shownDistance(element: Element, viewport: Viewport) {
   const rect = element.getBoundingClientRect()
-  return rect.width === 0 && rect.height === 0 ? Number.MAX_VALUE : viewportDistance(element)
+  return rect.width === 0 && rect.height === 0
+    ? Number.MAX_VALUE
+    : viewportDistance(element, viewport)
 }
 
-function isOnScreen(target: Element | Range) {
+function isOnScreen(target: Element | Range, viewport: Viewport) {
+  if (!viewport) return false
   const rect = target.getBoundingClientRect()
   return (
-    rect.bottom > 0 &&
-    rect.top < window.innerHeight &&
-    rect.right > 0 &&
-    rect.left < window.innerWidth &&
+    rect.bottom > viewport.top &&
+    rect.top < viewport.bottom &&
+    rect.right > viewport.left &&
+    rect.left < viewport.right &&
     rect.width > 0 &&
     rect.height > 0
   )
@@ -272,10 +319,7 @@ export class DifficultWordsScanner {
   private readonly onScreenMs = new Map<string, number>()
   private seenTimer: ReturnType<typeof setInterval> | null = null
   private lastSeenSample = 0
-  private readonly intersections = new IntersectionObserver(
-    (entries) => this.onIntersect(entries),
-    { rootMargin: NEAR_MARGIN },
-  )
+  private readonly intersections: IntersectionObserver
 
   private readonly mutations = new MutationObserver((records) => this.onMutations(records))
   private readonly onOnline = () => {
@@ -292,7 +336,15 @@ export class DifficultWordsScanner {
     if (this.freshWhenShown) this.queueNew()
   }
 
-  constructor(private readonly host: DifficultWordsScannerHost) {}
+  constructor(
+    private readonly host: DifficultWordsScannerHost,
+    options: DifficultWordsScannerOptions = {},
+  ) {
+    this.intersections = new IntersectionObserver((entries) => this.onIntersect(entries), {
+      rootMargin: options.nearMargin ?? NEAR_MARGIN,
+      ...(options.scrollMargin && { scrollMargin: options.scrollMargin }),
+    })
+  }
 
   get available() {
     return this.highlights.available
@@ -301,6 +353,11 @@ export class DifficultWordsScanner {
   /** How many different words are marked. */
   get count() {
     return this.byLemma.size
+  }
+
+  /** The words marked, each once, by language and lemma (`lang\u0000lemma`). */
+  markedLemmas(): string[] {
+    return [...this.byLemma.keys()]
   }
 
   start() {
@@ -376,7 +433,7 @@ export class DifficultWordsScanner {
   }
 
   /** The reader opened `mark` or said they know it: seen, however long it was on screen. */
-  noteSeen(mark: DifficultWordMark) {
+  noteSeen(mark: SeenWord) {
     this.reportSeen([mark])
   }
 
@@ -498,8 +555,11 @@ export class DifficultWordsScanner {
    * judged with the records counted.
    */
   refreshVisible(events: VocabEvent[]) {
+    const viewport = visibleViewport()
     this.sendAgainWith(
-      [...this.near].filter((block) => this.canSendAgain(block) && isOnScreen(block.element)),
+      [...this.near].filter(
+        (block) => this.canSendAgain(block) && isOnScreen(block.element, viewport),
+      ),
       events,
     )
   }
@@ -1002,9 +1062,10 @@ export class DifficultWordsScanner {
       return
     }
     let queued = false
+    const viewport = force ? null : visibleViewport()
     for (const block of this.near) {
       if (block.lang !== lang || !this.isStale(block)) continue
-      if (!force && isOnScreen(block.element)) continue
+      if (!force && isOnScreen(block.element, viewport)) continue
       this.pending.add(block)
       queued = true
     }
@@ -1059,14 +1120,16 @@ export class DifficultWordsScanner {
     const elapsed = Math.min(now - this.lastSeenSample, SEEN_SAMPLE_MS * 2)
     this.lastSeenSample = now
     if (document.visibilityState !== "visible" || this.byLemma.size === 0) return
+    const viewport = visibleViewport()
+    if (!viewport) return
     const seen = seenOnThisPage()
     const counted = new Set<string>()
     const done: DifficultWordMark[] = []
     for (const block of this.near) {
-      if (block.marks.length === 0 || !isOnScreen(block.element)) continue
+      if (block.marks.length === 0 || !isOnScreen(block.element, viewport)) continue
       for (const mark of block.marks) {
         const key = lemmaKey(mark.lang, mark.lemma)
-        if (seen.has(key) || counted.has(key) || !isOnScreen(mark.range)) continue
+        if (seen.has(key) || counted.has(key) || !isOnScreen(mark.range, viewport)) continue
         counted.add(key)
         const total = (this.onScreenMs.get(key) ?? 0) + elapsed
         if (total >= SEEN_AFTER_MS) done.push(mark)
@@ -1077,7 +1140,7 @@ export class DifficultWordsScanner {
   }
 
   /** `marks` were seen: each lemma once a page, under the version that marked it. */
-  private reportSeen(marks: DifficultWordMark[]) {
+  private reportSeen(marks: SeenWord[]) {
     const seen = seenOnThisPage()
     const words: DifficultWordSeen[] = []
     for (const { lang, v, word, lemma } of marks) {

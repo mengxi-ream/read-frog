@@ -17,6 +17,7 @@ import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import { supportsHighlightApi } from "@/utils/annotate/marks"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { getLocalConfig } from "@/utils/config/storage"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
 import { difficultWordsTab, useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
@@ -44,10 +45,19 @@ const EMPTY_VIEW: DifficultWordsView = {
 const subscribeNothing = () => () => {}
 const getEmptyView = () => EMPTY_VIEW
 
+/** Remembers for the tab whether marking is on, so the pages it loads next on the site mark too. */
+function rememberForTab(enabled: boolean) {
+  void sendMessage("setDifficultWordsTabMarking", { enabled }).catch(() => {})
+}
+
 /**
  * Difficult-word marking in this tab: switched on from the popup, the
- * floating button or its key, and off again the same ways. The marks are the
- * page's, so only the top frame runs them.
+ * floating button or its key, and off again the same ways. Like page
+ * translation, it stays on as the reader scrolls and moves on to other pages
+ * of the site, until they switch it off: each page the tab loads there starts
+ * it again. The marks are the page's, so only the top frame runs them; the
+ * book sections of the readfrog.app ebook reader, frames of the page, mark
+ * their own words and leave the rest to it.
  */
 export function DifficultWords() {
   if (window !== window.top) return null
@@ -74,7 +84,12 @@ function DifficultWordsRuntime() {
     getEmptyView,
   )
 
-  const disable = useEffectEvent(() => {
+  /**
+   * Stops marking. `keepForTab`: the page is going, not the reader switching
+   * it off, so the tab's next page (or this one, mounted again) marks too.
+   */
+  const disable = useEffectEvent((keepForTab = false) => {
+    if (!keepForTab) rememberForTab(false)
     const current = sessionRef.current
     if (!current) return
     sessionRef.current = null
@@ -83,12 +98,28 @@ function DifficultWordsRuntime() {
     difficultWordsTab.update({ enabled: false, count: 0 })
   })
 
+  /**
+   * Starts marking: `surface`, where the reader switched it on; `null`, as the
+   * page loads in a tab marking. A tab that can no longer mark (signed out, a
+   * page shown in translation only) says why once, and stops marking.
+   */
   const enable = useEffectEvent(async (surface: DifficultWordsSurface | null) => {
     if (sessionRef.current || startingRef.current) return
-    const config = store.get(configAtom)
-    if (!config.difficultWords.enabled) return
+    const restoring = surface === null
+    const cannotStart = () => {
+      if (restoring) rememberForTab(false)
+    }
+    // A page that just loaded may not have read the settings into the atom yet.
+    const config =
+      (restoring ? await getLocalConfig().catch(() => null) : null) ?? store.get(configAtom)
+    if (sessionRef.current || startingRef.current) return
+    if (!config.difficultWords.enabled) {
+      cannotStart()
+      return
+    }
     if (!supportsHighlightApi()) {
       toastManager.add({ type: "error", title: i18n.t("difficultWords.unsupportedBrowser") })
+      cannotStart()
       return
     }
 
@@ -100,24 +131,32 @@ function DifficultWordsRuntime() {
       ])
       if (verdict === "signedOut") {
         showSignInRequiredNotice()
+        cannotStart()
         return
       }
       if (verdict === "denied") {
         showRestrictedNotice()
+        cannotStart()
         return
       }
-      const latest = store.get(configAtom)
+      const latest = restoring ? config : store.get(configAtom)
       // What is on the page is the reader's own language then: nothing to mark.
       if (translated && latest.pageTranslation.mode === "translationOnly") {
         toastManager.add({
           type: "warning",
           title: i18n.t("difficultWords.translationOnlyUnavailable"),
         })
+        cannotStart()
         return
       }
 
       const next = new DifficultWordsSession({
         getConfig: () => store.get(configAtom),
+        frames: {
+          send: (target, command) => {
+            void sendMessage("sendDifficultWordsFrameCommand", { target, command }).catch(() => {})
+          },
+        },
         setRequest,
         isAnnotationMode: () => annotationRef.current.mode,
         annotate: (selection) =>
@@ -130,6 +169,7 @@ function DifficultWordsRuntime() {
       next.start()
       setSession(next)
       difficultWordsTab.update({ enabled: true, count: 0 })
+      if (!restoring) rememberForTab(true)
 
       if (surface) {
         void trackFeatureUsed({
@@ -169,6 +209,22 @@ function DifficultWordsRuntime() {
     },
   )
 
+  const receiveFrameEvent = useEffectEvent(
+    (...args: Parameters<DifficultWordsSession["receiveFrameEvent"]>) => {
+      // The key pressed with the focus in a book section, which the page's key never sees.
+      if (args[2].kind === "toggle") {
+        toggleFromShortcut()
+        return
+      }
+      sessionRef.current?.receiveFrameEvent(...args)
+    },
+  )
+
+  const restore = useEffectEvent(async () => {
+    const marking = await sendMessage("getDifficultWordsTabMarking", undefined).catch(() => false)
+    if (marking) await enable(null)
+  })
+
   useEffect(() => {
     const uninstall = difficultWordsTab.install((enabled, surface) => {
       void setEnabled(enabled, surface)
@@ -185,15 +241,21 @@ function DifficultWordsRuntime() {
       onMessage("difficultWordsThresholdChanged", (message) => {
         applyThresholdChange(message.data)
       }),
+      onMessage("difficultWordsFrameEvent", (message) => {
+        const { frameId, instance, event } = message.data
+        receiveFrameEvent(frameId, instance, event)
+      }),
     ]
     const unsubscribeLookups = onSelectionLookup((lookup) => {
       if (lookup) sessionRef.current?.onSelectionLookup(lookup)
     })
+    // On in this tab before the page loaded, or before this UI was mounted again.
+    void restore()
     return () => {
       uninstall()
       for (const remove of removeListeners) remove()
       unsubscribeLookups()
-      disable()
+      disable(true)
     }
   }, [])
 

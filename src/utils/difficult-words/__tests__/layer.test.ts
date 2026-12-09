@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import type { DocumentLayerHost } from "../layer"
+import type { DifficultWordMark } from "../scanner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { DocumentLayer } from "../layer"
+
+const mocks = vi.hoisted(() => ({
+  markAt: null as unknown,
+  /** Where the frame sits in the top window, as a key: none in the top window. */
+  placement: "",
+  /** How far the document's viewport is from the top window's. */
+  offset: { x: 0, y: 0 },
+}))
+
+vi.mock("../scanner", () => ({
+  DifficultWordsScanner: class {
+    start = vi.fn<() => void>()
+    dispose = vi.fn<() => void>()
+    setHover = vi.fn<(mark: unknown) => void>()
+    markAt = vi.fn<() => unknown>(() => mocks.markAt)
+    currentMark = vi.fn<(current: unknown) => unknown>((current) => current)
+    paragraphOf = vi.fn<() => string>(() => "The ubiquitous cat.")
+  },
+}))
+vi.mock("../viewport", () => ({
+  framePlacement: () => mocks.placement,
+  toTopViewport: ({ x, y }: { x: number; y: number }) => ({
+    x: x + mocks.offset.x,
+    y: y + mocks.offset.y,
+  }),
+}))
+
+const RECT = { left: 10, right: 60, top: 10, bottom: 30, width: 50, height: 20 } as DOMRect
+
+function mark(): DifficultWordMark {
+  return {
+    tone: "light",
+    range: { getClientRects: () => [RECT], getBoundingClientRect: () => RECT } as unknown as Range,
+    word: "ubiquitous",
+    lemma: "ubiquitous",
+    lang: "en",
+    v: 1,
+    block: document.querySelector("#a")!,
+  }
+}
+
+function createLayer() {
+  const host = {
+    onCheck: vi.fn<DocumentLayerHost["onCheck"]>(),
+    onOpen: vi.fn<DocumentLayerHost["onOpen"]>(),
+  } as unknown as DocumentLayerHost & {
+    onCheck: ReturnType<typeof vi.fn>
+    onOpen: ReturnType<typeof vi.fn>
+  }
+  const layer = new DocumentLayer(host)
+  layer.start()
+  return { layer, host }
+}
+
+/** Rests the pointer on `marked` (or on no mark) until its ✓ shows. */
+async function hover(marked: DifficultWordMark | null) {
+  mocks.markAt = marked
+  window.dispatchEvent(new MouseEvent("pointermove", { clientX: 20, clientY: 20 }))
+  await vi.advanceTimersByTimeAsync(16)
+}
+
+let layer: DocumentLayer | null = null
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    setTimeout(() => callback(performance.now()), 16),
+  )
+  vi.stubGlobal("cancelAnimationFrame", (handle: number) => clearTimeout(handle))
+  document.body.innerHTML = "<p id='a'>The ubiquitous cat.</p>"
+})
+
+afterEach(() => {
+  layer?.dispose()
+  layer = null
+  mocks.markAt = null
+  mocks.placement = ""
+  mocks.offset = { x: 0, y: 0 }
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  document.body.replaceChildren()
+})
+
+describe("DocumentLayer", () => {
+  it("gives the ✓ and the card of a word in a frame at their places in the top window", async () => {
+    mocks.offset = { x: 100, y: 50 }
+    const created = createLayer()
+    layer = created.layer
+    const word = mark()
+
+    await hover(word)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(created.host.onCheck).toHaveBeenLastCalledWith({
+      mark: word,
+      rect: { right: 160, top: 60 },
+    })
+
+    window.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 20, clientY: 20 }))
+    window.dispatchEvent(
+      new MouseEvent("click", { button: 0, detail: 1, clientX: 20, clientY: 20 }),
+    )
+    await vi.advanceTimersByTimeAsync(300)
+    // The ✓ goes as the card comes.
+    expect(created.host.onCheck).toHaveBeenLastCalledWith(null)
+    expect(created.host.onOpen).toHaveBeenCalledWith({
+      mark: word,
+      anchor: { x: 110, y: 84 },
+      paragraph: "The ubiquitous cat.",
+      range: word.range,
+    })
+  })
+
+  it("takes the ✓ away once the pointer leaves the document, unless it went onto the ✓", async () => {
+    const created = createLayer()
+    layer = created.layer
+    await hover(mark())
+    await vi.advanceTimersByTimeAsync(300)
+
+    // Onto the ✓, which a frame's word has in the top window.
+    document.dispatchEvent(new MouseEvent("pointerout", { relatedTarget: null }))
+    await vi.advanceTimersByTimeAsync(16)
+    layer.checkPointerEnter()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onCheck).not.toHaveBeenLastCalledWith(null)
+
+    // Off the ✓, and elsewhere.
+    layer.checkPointerLeave()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(created.host.onCheck).toHaveBeenLastCalledWith(null)
+  })
+
+  it("takes the ✓ away when its frame moves under it, as a page of a book is turned", async () => {
+    mocks.placement = "0,0"
+    const created = createLayer()
+    layer = created.layer
+    await hover(mark())
+    await vi.advanceTimersByTimeAsync(300)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onCheck).toHaveBeenCalledTimes(1)
+
+    mocks.placement = "-600,0"
+    await vi.advanceTimersByTimeAsync(250)
+    expect(created.host.onCheck).toHaveBeenLastCalledWith(null)
+  })
+
+  it("forgets a ✓ the session took away, without telling it back", async () => {
+    const created = createLayer()
+    layer = created.layer
+    await hover(mark())
+    await vi.advanceTimersByTimeAsync(300)
+
+    layer.dropCheck()
+    await hover(null)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onCheck).toHaveBeenCalledTimes(1)
+  })
+})
