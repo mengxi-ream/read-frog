@@ -12,7 +12,7 @@ import { estimateTokens, lengthWithinTokens, truncateToTokens } from "./tokens"
  */
 export const PAGE_PART_MAX_TOKENS = 4_000
 
-/** The most of a page that is split into parts at all: 35 parts. */
+/** The most of a page that is split into parts at all: as much text as 35 full parts hold. */
 const PAGE_MAX_TOKENS = 35 * PAGE_PART_MAX_TOKENS
 
 /** The most characters `PAGE_MAX_TOKENS` can be, which is all the page's reader hands over. */

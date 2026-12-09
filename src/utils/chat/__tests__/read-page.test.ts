@@ -101,7 +101,7 @@ describe("splitPageIntoParts", () => {
     ])
   })
 
-  it("reads no more of a page than 35 parts, whatever it is written in", () => {
+  it("reads no more of a page than 35 full parts hold, whatever it is written in", () => {
     const english = splitPageIntoParts("frog ".repeat(200_000))
     expect(english).toHaveLength(35)
     const chinese = splitPageIntoParts("蛙。".repeat(200_000))

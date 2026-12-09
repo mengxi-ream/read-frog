@@ -179,7 +179,8 @@ vi.mock("@/utils/constants/feature-providers", () => {
       // Both default to Microsoft, so neither starts assigned to a built-in.
       videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
       inputTranslation: { getProviderId: () => "microsoft-translate-default" },
-      // The shipped default: Chat runs on the default Built-in AI model.
+      // Chat is set to the other features' default Built-in AI model here, so
+      // that model's card starts with one more feature when the side panel is on.
       chat: { getProviderId: () => DEFAULT_BUILT_IN_AI_PROVIDER_ID },
     },
     getAvailableFeatureKeys: () =>
@@ -606,7 +607,7 @@ describe("ProvidersConfig", () => {
 
     sidePanelState.enabled = true
     const { container } = renderProvidersConfig()
-    // Chat runs on this model by default, so its row starts switched on.
+    // Chat is set to this model here, so its row starts switched on.
     expect(screen.getByRole("switch", { name: "feature.chat" })).toBeChecked()
     expect(
       within(getCard(container, DEFAULT_BUILT_IN_AI_PROVIDER_ID)).getByText(
