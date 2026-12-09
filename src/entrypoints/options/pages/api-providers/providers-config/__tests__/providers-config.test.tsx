@@ -228,8 +228,8 @@ function makeUltraAccessStatus(accessAllowed: boolean) {
     ? { accessAllowed: true, available: true, unavailableReason: null }
     : { accessAllowed: false, available: false, unavailableReason: "ultra_required" as const }
   return {
-    pools: [],
-    features: {
+    creditPools: [],
+    featureStatus: {
       pageTranslation: { advance },
       selectionTranslation: { advance },
       noteSuggestion: { advance },

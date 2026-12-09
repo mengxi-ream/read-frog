@@ -88,8 +88,9 @@ export interface ChatTurn {
 function failureAction(error: unknown): ErrorAction | undefined {
   if (!(error instanceof BackgroundStreamError)) return undefined
   if (error.action) return error.action
-  // Chat's model menu cannot gray out a model the plan does not include while
-  // `hostedAi.status` says nothing of Chat, so the wall is first met here.
+  // The model menu grays out a model the plan does not include, but a turn can
+  // still be set on one: a plan that ended, a model the server moved up a tier.
+  // The server's refusal names no way past the wall, so it gets one here.
   return error.code === "HOSTED_AI_TIER_RESTRICTED"
     ? upgradeAction("extension_upgrade", ANALYTICS_FEATURE.CHAT)
     : undefined

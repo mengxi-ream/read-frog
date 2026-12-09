@@ -9,6 +9,7 @@ import {
 } from "@/utils/constants/feature-providers"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
@@ -38,9 +39,10 @@ function getProviderById(id: string): ProviderConfig {
 function statusWithAllTiers(tier: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal: tier, advance: tier }
   return {
-    pools: [],
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models: testHostedAiModels(),
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -454,7 +456,7 @@ describe("feature providers", () => {
           upgradeTo: null,
           modelRevision: "r1",
         })
-        languageDetectionWalledOff.features.languageDetection = {
+        languageDetectionWalledOff.featureStatus.languageDetection = {
           normal: walledOffTier,
           advance: walledOffTier,
         }
@@ -774,7 +776,7 @@ describe("feature providers", () => {
 
       it("replaces a model whose tier the account cannot run", () => {
         const status = statusWithAllTiers(allowedTier)
-        status.features.languageDetection = { normal: allowedTier, advance: walledOffTier }
+        status.featureStatus.languageDetection = { normal: allowedTier, advance: walledOffTier }
 
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: SOL_PROVIDER_ID },

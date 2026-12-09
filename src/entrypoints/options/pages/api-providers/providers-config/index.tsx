@@ -194,7 +194,7 @@ function getAlternativeModelNames(
 ): string[] {
   // A server older than a feature answers without it. That says nothing about
   // the plan, so only the features a status lists can open a model.
-  const listed: Partial<Record<HostedAiFeature, unknown>> | undefined = status?.features
+  const listed: Partial<Record<string, unknown>> | undefined = status?.featureStatus
   return (models ?? [])
     .filter(
       (model) =>

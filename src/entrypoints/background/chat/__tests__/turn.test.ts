@@ -507,8 +507,8 @@ describe("startChatTurn", () => {
       expect(roles(record.context)).toEqual(["user"])
     })
 
-    // While `hostedAi.status` says nothing of Chat, the model menu cannot show
-    // the wall, so the failure has to show the way past it.
+    // The model menu grays such a model out, but a plan can end, or a model move
+    // up a tier, after it was chosen: the failure has to show the way past.
     it("offers the upgrade when the plan does not include the model", async () => {
       useModel([new BackgroundStreamError("HOSTED_AI_TIER_RESTRICTED", "Ultra plan required")])
       const { failure } = await run(submit("Hello"))
