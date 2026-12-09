@@ -6,12 +6,14 @@ import {
 } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import {
-  estimateTokens,
   halveLimits,
-  HOSTED_CHAT_LIMITS,
+  hostedChatLimits,
+  isHostedChatPlan,
   measureContext,
   OWN_PROVIDER_CHAT_LIMITS,
+  tokenScale,
   usedFraction,
+  withTokenScale,
 } from "../budget"
 
 const user = (text: string): ModelMessage => ({ role: "user", content: [{ type: "text", text }] })
@@ -89,7 +91,10 @@ describe("usedFraction", () => {
   it("is the fullest of the limits", () => {
     const messages = Array.from({ length: HOSTED_AI_CHAT_MAX_MESSAGES / 2 - 1 }, () => user("hi"))
     // Half the messages a step may carry, and next to none of its characters.
-    expect(usedFraction(measureContext("s", messages), HOSTED_CHAT_LIMITS)).toBeCloseTo(0.5, 2)
+    expect(usedFraction(measureContext("s", messages), hostedChatLimits("free"))).toBeCloseTo(
+      0.5,
+      2,
+    )
   })
 
   it("reads only tokens for the user's own providers", () => {
@@ -114,25 +119,92 @@ describe("halveLimits", () => {
 
   it("lowers every unit alike, so a step keeps room in the ones it had hardly used", () => {
     // Refused at 80% of the characters, with 14 messages of the 200 allowed.
-    const refused = { ...size, messages: 14, chars: 76_800, optionChars: 300, jsonValues: 2_000 }
-    const halved = halveLimits(HOSTED_CHAT_LIMITS, refused)
+    const refused = {
+      messages: 14,
+      chars: 76_800,
+      optionChars: 300,
+      jsonValues: 2_000,
+      tokens: 25_600,
+    }
+    const halved = halveLimits(hostedChatLimits("pro"), refused)
 
     expect(halved.chars).toBe(refused.chars / 2)
     expect(halved.messages).toBe(80)
     expect(halved.optionChars).toBe(25_600)
+    expect(halved.tokens).toBe(36_000)
     // The turn's own messages, which nothing can cut, still fit.
-    expect(usedFraction({ ...refused, chars: 0 }, halved)).toBeLessThan(0.5)
+    expect(usedFraction({ ...refused, chars: 0, tokens: 0 }, halved)).toBeLessThan(0.5)
   })
 })
 
-describe("estimateTokens", () => {
-  it("counts CJK text by the character and other text by about four characters a token", () => {
-    expect(estimateTokens("学".repeat(100))).toBe(120)
-    expect(estimateTokens("a".repeat(360))).toBe(100)
+describe("hostedChatLimits", () => {
+  it("lets a paid plan's conversation come to three times the tokens of a Free one", () => {
+    expect(hostedChatLimits("free").tokens).toBe(30_000)
+    expect(hostedChatLimits("pro").tokens).toBe(90_000)
+    expect(hostedChatLimits("ultra").tokens).toBe(90_000)
   })
 
-  it("does not run under what real text takes", () => {
-    // 9 tokens in every tokenizer of the models Chat runs on.
-    expect(estimateTokens("The quick brown fox jumps over the lazy dog")).toBeGreaterThanOrEqual(9)
+  it("holds every plan to what the server takes in one step", () => {
+    const { tokens: _free, ...free } = hostedChatLimits("free")
+    const { tokens: _ultra, ...ultra } = hostedChatLimits("ultra")
+    expect(ultra).toEqual(free)
+    expect(free).toEqual({
+      messages: HOSTED_AI_CHAT_MAX_MESSAGES,
+      chars: HOSTED_AI_CHAT_MAX_CHARS,
+      optionChars: 64_000,
+      jsonValues: 16_384,
+    })
+  })
+
+  // English fills a step's characters at a third of them in tokens, Chinese at
+  // all of them: only the tokens keep a Chinese conversation to the plan's size.
+  it("ends a Chinese conversation by its tokens and an English one on Free by either", () => {
+    const limits = hostedChatLimits("free")
+    const chinese = measureContext("", [user("蛙".repeat(30_000))])
+    expect(chinese.chars / limits.chars!).toBeLessThan(0.32)
+    expect(usedFraction(chinese, limits)).toBeCloseTo(1, 2)
+
+    const english = measureContext("", [user("frog ".repeat(18_000))])
+    expect(english.tokens / limits.tokens!).toBeCloseTo(1, 2)
+    expect(english.chars / limits.chars!).toBeCloseTo(0.94, 2)
+  })
+
+  it("knows the plans it has a size for", () => {
+    expect(["free", "pro", "ultra"].every(isHostedChatPlan)).toBe(true)
+    expect(isHostedChatPlan("team")).toBe(false)
+    expect(isHostedChatPlan("toString")).toBe(false)
+  })
+})
+
+describe("tokenScale", () => {
+  it("is what the model counted over what was estimated", () => {
+    expect(tokenScale(6_000, 4_000)).toBe(1.5)
+    expect(tokenScale(2_560, 4_000)).toBe(0.64)
+  })
+
+  it("holds a count that cannot be of the same step to four times the estimate, or a quarter", () => {
+    expect(tokenScale(1_000_000, 4_000)).toBe(4)
+    expect(tokenScale(3, 4_000)).toBe(0.25)
+  })
+
+  it("leaves the estimate as it is when nothing was estimated", () => {
+    expect(tokenScale(500, 0)).toBe(1)
+  })
+})
+
+describe("withTokenScale", () => {
+  const size = { messages: 2, chars: 12_000, optionChars: 0, jsonValues: 21, tokens: 4_000 }
+
+  it("brings what the model counted to its count, and scales what was added since alike", () => {
+    // Estimated at 4,000 tokens, counted at 6,000.
+    const scale = tokenScale(6_000, size.tokens)
+    expect(withTokenScale(size, scale).tokens).toBe(6_000)
+    // 1,000 more by the estimate are 1,500 as this model counts.
+    expect(withTokenScale({ ...size, tokens: 5_000 }, scale).tokens).toBe(7_500)
+  })
+
+  it("changes the tokens only", () => {
+    expect(withTokenScale(size, 2)).toEqual({ ...size, tokens: 8_000 })
+    expect(withTokenScale(size, 1)).toBe(size)
   })
 })

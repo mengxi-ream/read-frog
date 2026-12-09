@@ -1,6 +1,12 @@
 import type { ExtractedPage } from "../read-page"
 import { describe, expect, it } from "vitest"
-import { PAGE_PART_MAX_CHARS, renderPageRead, splitPageIntoParts } from "../read-page"
+import {
+  PAGE_MAX_CHARS,
+  PAGE_PART_MAX_TOKENS,
+  renderPageRead,
+  splitPageIntoParts,
+} from "../read-page"
+import { estimateTokens } from "../tokens"
 
 function page(markdown: string): ExtractedPage {
   return { title: "Frogs", url: "https://example.com/frogs", markdown }
@@ -29,7 +35,11 @@ describe("splitPageIntoParts", () => {
   it("packs whole sections into parts no longer than the limit", () => {
     const parts = splitPageIntoParts(longPage(6, 5_000))
     expect(parts.length).toBeGreaterThan(1)
-    for (const part of parts) expect(part.text.length).toBeLessThanOrEqual(PAGE_PART_MAX_CHARS)
+    for (const part of parts) {
+      expect(estimateTokens(part.text)).toBeLessThanOrEqual(PAGE_PART_MAX_TOKENS)
+      // English is three characters a token: a part is 12,000 characters at most.
+      expect(part.text.length).toBeLessThanOrEqual(12_000)
+    }
     // Two 5,000-character sections fit a part; a third does not.
     expect(parts.map((part) => part.titles)).toEqual([
       ["Section 1", "Section 2"],
@@ -51,6 +61,56 @@ describe("splitPageIntoParts", () => {
   it("does not read a # line inside a code fence as a heading", () => {
     const parts = splitPageIntoParts("## Setup\n\n```sh\n# install\nnpm i\n```\n\nDone.")
     expect(parts[0]!.titles).toEqual(["Setup"])
+  })
+
+  // A token a character: a part of Chinese holds a third of the characters a
+  // part of English does, and costs the model as much.
+  it("cuts Chinese, Japanese and Korean into parts of some 4,000 characters", () => {
+    for (const sentence of [
+      "巨蛙是世界上最大的蛙。",
+      "ゴライアスガエルは最大のカエルです。",
+      "골리앗개구리는 가장 큰 개구리입니다. ",
+    ]) {
+      const markdown = sentence.repeat(Math.ceil(22_000 / sentence.length)).trim()
+      const parts = splitPageIntoParts(markdown)
+
+      expect(parts.length).toBeGreaterThanOrEqual(5)
+      for (const part of parts) {
+        expect(estimateTokens(part.text)).toBeLessThanOrEqual(PAGE_PART_MAX_TOKENS)
+        // Korean's spaces take less than a token each.
+        expect(part.text.length).toBeLessThan(5_000)
+      }
+      // No part but the last is much shorter than it may be.
+      for (const part of parts.slice(0, -1)) expect(part.text.length).toBeGreaterThan(2_000)
+      expect(
+        parts
+          .map((part) => part.text)
+          .join("")
+          .replace(/\s/g, ""),
+      ).toBe(markdown.replace(/\s/g, ""))
+    }
+  })
+
+  it("packs sections of Chinese by their tokens", () => {
+    const section = (index: number) => `## 第${index}节\n\n${"蛙".repeat(1_700)}`
+    const parts = splitPageIntoParts([1, 2, 3, 4].map(section).join("\n\n"))
+    // Two sections of 1,700 characters fit a part; a third does not.
+    expect(parts.map((part) => part.titles)).toEqual([
+      ["第1节", "第2节"],
+      ["第3节", "第4节"],
+    ])
+  })
+
+  it("reads no more of a page than 35 parts, whatever it is written in", () => {
+    const english = splitPageIntoParts("frog ".repeat(200_000))
+    expect(english).toHaveLength(35)
+    const chinese = splitPageIntoParts("蛙。".repeat(200_000))
+    expect(chinese).toHaveLength(35)
+    // The page's reader hands over enough for all 35 of either.
+    expect(english.reduce((sum, part) => sum + part.text.length, 0)).toBeLessThanOrEqual(
+      PAGE_MAX_CHARS,
+    )
+    expect(PAGE_MAX_CHARS).toBe(35 * PAGE_PART_MAX_TOKENS * 3)
   })
 
   it("loses nothing but blank lines", () => {
@@ -94,7 +154,7 @@ describe("renderPageRead", () => {
     expect(output.text).toContain("## Section 1")
     expect(output.text).not.toContain("## Section 3")
     // What a call returns stays near a part's size, whatever the page's.
-    expect(output.text.length).toBeLessThan(PAGE_PART_MAX_CHARS + 1_000)
+    expect(estimateTokens(output.text)).toBeLessThan(PAGE_PART_MAX_TOKENS + 350)
   })
 
   it("returns the part asked for", () => {
@@ -146,6 +206,37 @@ describe("renderPageRead", () => {
       // The passage is cut at both ends, and says so.
       expect(output.text).toMatch(/\n…(?:😀)+ goliath frog (?:😀)+…\n/u)
     }
+  })
+
+  it("cuts a passage of Chinese to a third of the characters of one of English", () => {
+    const passage = (text: string) =>
+      /<page_content>\n\[[^\]]*\]\n([\s\S]*)\n<\/page_content>/.exec(text)![1]!
+    const english = renderPageRead(page(`${"frogs ".repeat(300)}goliath ${"frogs ".repeat(900)}`), {
+      find: "goliath",
+    })
+    const chinese = renderPageRead(page(`${"蛙".repeat(1_800)}巨蛙王${"蛙".repeat(5_400)}`), {
+      find: "巨蛙王",
+    })
+
+    // 500 tokens each, the words they were found by a third of the way in.
+    expect(passage(english.text).length).toBeGreaterThan(1_490)
+    expect(passage(english.text).length).toBeLessThanOrEqual(1_502)
+    expect(passage(chinese.text).length).toBeGreaterThan(495)
+    expect(passage(chinese.text).length).toBeLessThanOrEqual(502)
+    expect(passage(chinese.text).indexOf("巨蛙王")).toBeGreaterThan(150)
+    expect(passage(chinese.text).indexOf("巨蛙王")).toBeLessThan(175)
+  })
+
+  it("returns passages up to a part's tokens and says how many there were", () => {
+    // 20 paragraphs of 400 Chinese characters hold the word: ten of them come to a part.
+    const markdown = Array.from(
+      { length: 20 },
+      (_, index) => `第${index}段巨蛙${"蛙".repeat(394)}`,
+    ).join("\n\n")
+    const output = renderPageRead(page(markdown), { find: "巨蛙" })
+
+    expect(output.text).toContain('20 passages match "巨蛙"; the best 9 are below.')
+    expect(estimateTokens(output.text)).toBeLessThan(PAGE_PART_MAX_TOKENS + 100)
   })
 
   it("says so when nothing matches", () => {

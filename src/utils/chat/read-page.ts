@@ -1,19 +1,25 @@
 import type { ChatToolOutput } from "./types"
 import { sliceTextFrom, truncateText } from "@/utils/truncate-text"
+import { estimateTokens, lengthWithinTokens, truncateToTokens } from "./tokens"
 
 /**
- * The most page text one `read_page` call returns. A tool's result stays in the
- * conversation for every later step, so it is kept small when it is made rather
- * than cut afterwards: changing an earlier message later would make a provider
- * that cached the conversation read it all again.
+ * The most page text one `read_page` call returns, in tokens as
+ * `estimateTokens` counts them: some 12,000 characters of English, or 4,000 of
+ * Chinese, Japanese or Korean. A tool's result stays in the conversation for
+ * every later step, so it is kept small when it is made rather than cut
+ * afterwards: changing an earlier message later would make a provider that
+ * cached the conversation read it all again.
  */
-export const PAGE_PART_MAX_CHARS = 12_000
+export const PAGE_PART_MAX_TOKENS = 4_000
 
-/** The most of a page that is split into parts at all: some 35 parts. */
-export const PAGE_MAX_CHARS = 400_000
+/** The most of a page that is split into parts at all: 35 parts. */
+const PAGE_MAX_TOKENS = 35 * PAGE_PART_MAX_TOKENS
+
+/** The most characters `PAGE_MAX_TOKENS` can be, which is all the page's reader hands over. */
+export const PAGE_MAX_CHARS = 3 * PAGE_MAX_TOKENS
 
 const FIND_MAX_PASSAGES = 20
-const FIND_PASSAGE_MAX_CHARS = 1_500
+const FIND_PASSAGE_MAX_TOKENS = 500
 const OUTLINE_TITLES_PER_PART = 6
 const TITLE_MAX_CHARS = 80
 
@@ -56,12 +62,12 @@ function headingTitle(line: string): string | null {
 }
 
 function normalize(markdown: string): string {
-  return truncateText(
+  return truncateToTokens(
     markdown
       .replace(/\r\n?/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
-    PAGE_MAX_CHARS,
+    PAGE_MAX_TOKENS,
   )
 }
 
@@ -90,8 +96,9 @@ function splitIntoSections(markdown: string): PageSection[] {
   return sections
 }
 
-/** Where to cut `text` so the first piece holds at most `maxChars`: a paragraph, a line, a sentence or a space. */
-function cutPoint(text: string, maxChars: number): number {
+/** Where to cut `text` so the first piece comes to at most `maxTokens`: a paragraph, a line, a sentence or a space. */
+function cutPoint(text: string, maxTokens: number): number {
+  const maxChars = lengthWithinTokens(text, maxTokens)
   const window = text.slice(0, maxChars)
   // A cut in the first half would leave a piece much shorter than it may be.
   const floor = Math.floor(maxChars / 2)
@@ -102,11 +109,11 @@ function cutPoint(text: string, maxChars: number): number {
   return truncateText(text, maxChars).length
 }
 
-function splitLongSection(section: PageSection, maxChars: number): PageSection[] {
+function splitLongSection(section: PageSection, maxTokens: number): PageSection[] {
   const pieces: PageSection[] = []
   let rest = section.text
-  while (rest.length > maxChars) {
-    const cut = cutPoint(rest, maxChars)
+  while (estimateTokens(rest) > maxTokens) {
+    const cut = cutPoint(rest, maxTokens)
     pieces.push({ title: section.title, text: rest.slice(0, cut).trim() })
     rest = rest.slice(cut).trim()
   }
@@ -115,22 +122,26 @@ function splitLongSection(section: PageSection, maxChars: number): PageSection[]
 }
 
 /**
- * A page's Markdown as parts of at most `maxChars`: whole sections, as many as
- * fit, in order. A section longer than a part is cut at a paragraph.
+ * A page's Markdown as parts of at most `maxTokens`: whole sections, as many
+ * as fit, in order. A section longer than a part is cut at a paragraph.
  */
-export function splitPageIntoParts(markdown: string, maxChars = PAGE_PART_MAX_CHARS): PagePart[] {
+export function splitPageIntoParts(markdown: string, maxTokens = PAGE_PART_MAX_TOKENS): PagePart[] {
   const sections = splitIntoSections(normalize(markdown)).flatMap((section) =>
-    splitLongSection(section, maxChars),
+    splitLongSection(section, maxTokens),
   )
 
   const parts: PagePart[] = []
   let current: PagePart | null = null
+  let currentTokens = 0
   for (const section of sections) {
-    // Two characters for the blank line between sections.
-    if (current && current.text.length + 2 + section.text.length <= maxChars) {
+    const tokens = estimateTokens(section.text)
+    // One token for the blank line between sections.
+    if (current && currentTokens + 1 + tokens <= maxTokens) {
       current.text += `\n\n${section.text}`
+      currentTokens += 1 + tokens
     } else {
       current = { titles: [], text: section.text }
+      currentTokens = tokens
       parts.push(current)
     }
     if (section.title && current.titles.at(-1) !== section.title) {
@@ -184,10 +195,16 @@ function renderPart(page: ExtractedPage, parts: readonly PagePart[], index: numb
 }
 
 function passageAround(paragraph: string, matchIndex: number): string {
-  if (paragraph.length <= FIND_PASSAGE_MAX_CHARS) return paragraph
-  const start = Math.max(0, matchIndex - Math.floor(FIND_PASSAGE_MAX_CHARS / 3))
+  if (estimateTokens(paragraph) <= FIND_PASSAGE_MAX_TOKENS) return paragraph
+  // A third of the passage is what comes before the words it was found by.
+  const lead = lengthWithinTokens(
+    paragraph.slice(0, matchIndex),
+    Math.floor(FIND_PASSAGE_MAX_TOKENS / 3),
+    { fromEnd: true },
+  )
+  const start = matchIndex - lead
   const rest = sliceTextFrom(paragraph, start)
-  const passage = truncateText(rest, FIND_PASSAGE_MAX_CHARS)
+  const passage = truncateToTokens(rest, FIND_PASSAGE_MAX_TOKENS)
   return `${start > 0 ? "…" : ""}${passage}${passage.length < rest.length ? "…" : ""}`
 }
 
@@ -229,11 +246,12 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
   }
 
   const shown: string[] = []
-  let chars = 0
+  let tokens = 0
   for (const passage of found.slice(0, FIND_MAX_PASSAGES)) {
-    if (chars + passage.length > PAGE_PART_MAX_CHARS && shown.length > 0) break
+    const passageTokens = estimateTokens(passage)
+    if (tokens + passageTokens > PAGE_PART_MAX_TOKENS && shown.length > 0) break
     shown.push(passage)
-    chars += passage.length
+    tokens += passageTokens
   }
   const count =
     shown.length < found.length

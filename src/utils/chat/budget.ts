@@ -6,6 +6,7 @@ import {
   HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
   hostedAiChatJsonValues,
 } from "@read-frog/api-contract"
+import { estimateTokens } from "./tokens"
 
 /** How much of a conversation a model step would carry, in every unit something limits. */
 export interface ContextSize {
@@ -17,18 +18,41 @@ export interface ContextSize {
   optionChars: number
   /** JSON values as `hostedAiChatJsonValues` weighs them. */
   jsonValues: number
-  /** A rough token count: about one a CJK character, one per four of anything else. */
+  /**
+   * Tokens as `estimateTokens` counts them. A turn sets them right by what its
+   * model reported of the step before (`withTokenScale`).
+   */
   tokens: number
 }
 
 export type ContextLimits = Partial<ContextSize>
 
-/** What one Built-in AI step may carry (`HostedAiChatStepInputSchema`). */
-export const HOSTED_CHAT_LIMITS: ContextLimits = {
-  messages: HOSTED_AI_CHAT_MAX_MESSAGES,
-  chars: HOSTED_AI_CHAT_MAX_CHARS,
-  optionChars: HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
-  jsonValues: HOSTED_AI_CHAT_MAX_JSON_VALUES,
+/**
+ * How many tokens a Built-in AI conversation may come to, by plan: what a step
+ * costs grows with the conversation it carries. One number for every model.
+ * Claude Haiku 5.5 bills a step whose input is past 100,000 tokens at five
+ * times its prices, and a paid plan's conversation stays under that.
+ */
+const HOSTED_CHAT_TOKENS = { free: 30_000, pro: 90_000, ultra: 90_000 } as const
+
+export type HostedChatPlan = keyof typeof HOSTED_CHAT_TOKENS
+
+export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
+  return Object.hasOwn(HOSTED_CHAT_TOKENS, plan)
+}
+
+/**
+ * What one Built-in AI step may carry on a plan. The server refuses a step
+ * past any of the other limits, whatever the plan (`HostedAiChatStepInputSchema`).
+ */
+export function hostedChatLimits(plan: HostedChatPlan): ContextLimits {
+  return {
+    messages: HOSTED_AI_CHAT_MAX_MESSAGES,
+    chars: HOSTED_AI_CHAT_MAX_CHARS,
+    optionChars: HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
+    jsonValues: HOSTED_AI_CHAT_MAX_JSON_VALUES,
+    tokens: HOSTED_CHAT_TOKENS[plan],
+  }
 }
 
 /**
@@ -39,13 +63,6 @@ export const HOSTED_CHAT_LIMITS: ContextLimits = {
  * conversation too (`getContextRecovery`).
  */
 export const OWN_PROVIDER_CHAT_LIMITS: ContextLimits = { tokens: 80_000 }
-
-const CJK = /[　-鿿가-힯豈-﫿＀-￯]/g
-
-export function estimateTokens(text: string): number {
-  const cjk = text.match(CJK)?.length ?? 0
-  return Math.ceil(cjk * 1.2 + (text.length - cjk) / 3.6)
-}
 
 function jsonLength(value: unknown): number {
   if (value === undefined) return 0
@@ -111,6 +128,36 @@ export function measureContext(
     jsonValues: hostedAiChatJsonValues(messages) + hostedAiChatJsonValues(tools),
     tokens,
   }
+}
+
+/**
+ * How far a count may be from the estimate and still be taken for a count of
+ * the same step. The counts measured run from 0.6 of the estimate (GPT-6 Luna,
+ * English) to 2.6 times it (Claude Haiku 5.5, Thai). Some of the user's own
+ * providers report other numbers, and one taken as it is would compact a
+ * conversation at every turn, or never.
+ */
+const TOKEN_SCALE_RANGE = [0.25, 4] as const
+
+/**
+ * What a model counted for a step, its input and its output, over the estimate
+ * of what that step was sent and answered.
+ */
+export function tokenScale(counted: number, estimated: number): number {
+  const [least, most] = TOKEN_SCALE_RANGE
+  return estimated > 0 ? Math.min(most, Math.max(least, counted / estimated)) : 1
+}
+
+/**
+ * A size with its tokens as a model counts them, given the `tokenScale` of the
+ * last step it finished. The part of the conversation that step held comes to
+ * exactly the model's count, and what was added since to its estimate, scaled
+ * as far as the estimate was off for that step: the same model counts the same
+ * language the same way, and Claude counts a German page at 1.5 times the
+ * estimate.
+ */
+export function withTokenScale(size: ContextSize, scale: number): ContextSize {
+  return scale === 1 ? size : { ...size, tokens: Math.ceil(size.tokens * scale) }
 }
 
 /** The fullest of the limits, as a fraction: 1 is exactly at a limit. */

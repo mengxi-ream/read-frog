@@ -7,10 +7,10 @@ import type { ExtensionORPCClientContext } from "@/utils/orpc/client-context"
 import { toNoteOriginUrl } from "@read-frog/definitions"
 import { dynamicTool, jsonSchema } from "ai"
 import { digestSessionCookies, readApiSessionCookies } from "@/utils/auth/api-session"
-import { PAGE_PART_MAX_CHARS } from "@/utils/chat/read-page"
+import { PAGE_PART_MAX_TOKENS } from "@/utils/chat/read-page"
+import { truncateToTokens } from "@/utils/chat/tokens"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
-import { truncateText } from "@/utils/truncate-text"
 import { toToolModelOutput } from "./tool-output"
 
 const log = createLogger("background/chat/notebook-tools")
@@ -82,8 +82,9 @@ function resultText(content: readonly { type: string; text?: unknown }[]): strin
       block.type === "text" && typeof block.text === "string" ? [block.text] : [],
     )
     .join("\n")
-  if (text.length <= PAGE_PART_MAX_CHARS) return text
-  return `${truncateText(text, PAGE_PART_MAX_CHARS)}\n[…the result is longer than this. Ask for fewer items at a time, or for the next page.]`
+  const shown = truncateToTokens(text, PAGE_PART_MAX_TOKENS)
+  if (shown.length === text.length) return text
+  return `${shown}\n[…the result is longer than this. Ask for fewer items at a time, or for the next page.]`
 }
 
 /**

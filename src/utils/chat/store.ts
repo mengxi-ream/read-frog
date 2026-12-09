@@ -15,6 +15,7 @@ export type ChatConversationRecord = Pick<
   | "context"
   | "tabId"
   | "tokenLimit"
+  | "tokenScale"
   | "fingerprint"
   | "lastError"
 >
@@ -29,6 +30,7 @@ export function createConversationRecord(id: string, now = Date.now()): ChatConv
     context: [],
     tabId: null,
     tokenLimit: null,
+    tokenScale: null,
     fingerprint: null,
     lastError: null,
   }

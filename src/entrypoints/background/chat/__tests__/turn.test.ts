@@ -7,7 +7,7 @@ import type { ChatSendRequest, ChatUIMessage, ChatUIMessageChunk } from "@/utils
 import { dynamicTool, jsonSchema } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { HOSTED_CHAT_LIMITS } from "@/utils/chat/budget"
+import { hostedChatLimits } from "@/utils/chat/budget"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { ChatContextOverflowError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
@@ -75,35 +75,46 @@ vi.mock("../page-tools", () => ({
   })),
 }))
 
-const USAGE = {
-  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
-  outputTokens: { total: 5, text: 5, reasoning: 0 },
+/** What a step's model says it counted. A provider that counts nothing says so with no totals. */
+interface Counted {
+  input: number
+  output: number
 }
+
+const usageOf = (counted: Counted | undefined) => ({
+  inputTokens: {
+    total: counted?.input,
+    noCache: counted?.input,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: { total: counted?.output, text: counted?.output, reasoning: undefined },
+})
 const SIGNATURE = { anthropic: { signature: "sig-1" } }
 
-const finish = (unified: "stop" | "tool-calls"): StreamPart => ({
+const finish = (unified: "stop" | "tool-calls", counted?: Counted): StreamPart => ({
   type: "finish",
   finishReason: { unified, raw: unified },
-  usage: USAGE,
+  usage: usageOf(counted),
 })
 
 /** A step that thinks, then calls read_page. */
-const callsReadPage = (id = "call_1"): StreamPart[] => [
+const callsReadPage = (id = "call_1", counted?: Counted): StreamPart[] => [
   { type: "stream-start", warnings: [] },
   { type: "reasoning-start", id: "r1" },
   { type: "reasoning-delta", id: "r1", delta: "I should read the page." },
   { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
   { type: "tool-call", toolCallId: id, toolName: "read_page", input: "{}" },
-  finish("tool-calls"),
+  finish("tool-calls", counted),
 ]
 
 /** A step that answers. */
-const says = (text: string): StreamPart[] => [
+const says = (text: string, counted?: Counted): StreamPart[] => [
   { type: "stream-start", warnings: [] },
   { type: "text-start", id: "t1" },
   { type: "text-delta", id: "t1", delta: text },
   { type: "text-end", id: "t1" },
-  finish("stop"),
+  finish("stop", counted),
 ]
 
 type Step = StreamPart[] | Error | ((signal: AbortSignal | undefined) => ReadableStream<StreamPart>)
@@ -137,7 +148,10 @@ function scriptModel(steps: Step[]) {
   return { model, prompts, tools }
 }
 
-function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string } = {}) {
+function useModel(
+  steps: Step[],
+  options: { limits?: ContextLimits; key?: string; builtIn?: boolean } = {},
+) {
   const scripted = scriptModel(steps)
   state.chatModel = {
     model: scripted.model,
@@ -146,7 +160,7 @@ function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string
     settings: {},
     limits: options.limits ?? { tokens: 80_000 },
     key: options.key ?? "test-model",
-    builtIn: false,
+    builtIn: options.builtIn ?? false,
     provider: { provider: "openai", backend_kind: "llm" },
   } satisfies ChatModel
   return scripted
@@ -192,7 +206,12 @@ const roles = (messages: readonly { role: string }[]) => messages.map((message) 
 const hasReasoning = (value: unknown) => JSON.stringify(value).includes('"reasoning"')
 
 /** A conversation that already holds `turns` turns, each `chars` characters of answer. */
-function seed(turns: number, chars: number, overrides: Partial<ChatConversationRecord> = {}) {
+function seed(
+  turns: number,
+  chars: number,
+  overrides: Partial<ChatConversationRecord> = {},
+  fill = "x",
+) {
   const record = createConversationRecord("chat-1")
   for (let index = 1; index <= turns; index++) {
     record.messages.push(userMessage(`u${index}`, `question ${index}`), {
@@ -206,7 +225,7 @@ function seed(turns: number, chars: number, overrides: Partial<ChatConversationR
         role: "assistant",
         content: [
           { type: "reasoning", text: "thinking", providerOptions: SIGNATURE },
-          { type: "text", text: `answer ${index} ${"x".repeat(chars)}` },
+          { type: "text", text: `answer ${index} ${fill.repeat(chars)}` },
         ],
       },
     )
@@ -333,10 +352,10 @@ describe("startChatTurn", () => {
   })
 
   describe("a conversation too long for the model", () => {
-    // Four turns and the system prompt come to some 3,850 tokens: past 70% of
+    // Four turns and the system prompt come to some 4,700 tokens: past 70% of
     // this, where a conversation is compacted, and short of 92%, so the request
     // for the summary still carries all of it.
-    const limits = { tokens: 5_000 }
+    const limits = { tokens: 6_000 }
 
     it("has the model summarize what came before, and goes on with the summary and the last two turns", async () => {
       seed(4, 2_800)
@@ -406,7 +425,7 @@ describe("startChatTurn", () => {
     it("cuts earlier tool results when one turn's reading fills the conversation", async () => {
       state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
       const reads = Array.from({ length: 5 }, (_, index) => callsReadPage(`call_${index + 1}`))
-      const { prompts } = useModel([...reads, says("Read.")], { limits: { tokens: 6_500 } })
+      const { prompts } = useModel([...reads, says("Read.")], { limits: { tokens: 7_800 } })
       const { chunks, failure } = await run(submit("Read all of it"))
 
       expect(failure).toBeNull()
@@ -438,7 +457,7 @@ describe("startChatTurn", () => {
           ...reads(7, 1),
           says("Read."),
         ],
-        { limits: HOSTED_CHAT_LIMITS },
+        { limits: hostedChatLimits("pro"), builtIn: true },
       )
       const { failure } = await run(submit("Read all of it"))
 
@@ -450,6 +469,117 @@ describe("startChatTurn", () => {
       expect(results).toHaveLength(7)
       expect(results.at(-1)).toBeGreaterThan(12_000)
       expect(Math.max(...results.slice(0, -1))).toBeLessThan(2_300)
+    })
+  })
+
+  describe("a conversation counted by its model", () => {
+    const summaryAsked = (prompt: Prompt | undefined) =>
+      JSON.stringify(prompt?.at(-1)).includes(JSON.stringify(SUMMARY_INSTRUCTION))
+
+    // The four turns, the system prompt and the tool are estimated at some
+    // 4,700 tokens: 52% of this, short of the 70% where a conversation is
+    // compacted.
+    const limits = { tokens: 9_000 }
+
+    it("compacts by what the model counted for the last step, where the estimate would not", async () => {
+      seed(4, 2_800)
+      // The model counts the step at one and a half times the estimate.
+      const first = useModel([says("Answer 5.", { input: 7_000, output: 50 })], { limits })
+      const { record } = await run(submit("question 5"))
+      expect(first.prompts).toHaveLength(1)
+      expect(record.tokenScale).toEqual({ model: "test-model", scale: expect.closeTo(1.5, 1) })
+
+      const second = useModel([says("SUMMARY"), says("Answer 6.")], { limits })
+      const { failure } = await run(submit("question 6"))
+      expect(failure).toBeNull()
+      expect(summaryAsked(second.prompts[0])).toBe(true)
+      expect(JSON.stringify(second.prompts[1])).toContain(
+        "[Summary of the conversation so far]\\nSUMMARY",
+      )
+    })
+
+    it("goes on without a summary on a model that counts fewer tokens than the estimate", async () => {
+      // Estimated at 78% of 6,000 tokens; the model counts three fifths of that.
+      seed(4, 2_800, { tokenScale: { model: "test-model", scale: 0.6 } })
+      const { prompts } = useModel([says("Answer 5.")], { limits: { tokens: 6_000 } })
+      const { failure } = await run(submit("question 5"))
+
+      expect(failure).toBeNull()
+      expect(prompts).toHaveLength(1)
+      expect(JSON.stringify(prompts[0])).toContain("answer 1 ")
+    })
+
+    it("takes nothing from another model's count", async () => {
+      seed(4, 2_800, { tokenScale: { model: "another-model", scale: 1.5 } })
+      const { prompts } = useModel([says("Answer 5.")], { limits })
+      const { record } = await run(submit("question 5"))
+
+      expect(prompts).toHaveLength(1)
+      expect(summaryAsked(prompts[0])).toBe(false)
+      // This model counted nothing, so the other's count stays for when the conversation goes back to it.
+      expect(record.tokenScale).toEqual({ model: "another-model", scale: 1.5 })
+    })
+
+    it("keeps the last count when a step reports none", async () => {
+      const tokenScale = { model: "test-model", scale: 1.2 }
+      seed(1, 100, { tokenScale })
+      useModel([callsReadPage(), says("Read.")])
+      const { record } = await run(submit("question 2"))
+
+      expect(record.tokenScale).toEqual(tokenScale)
+    })
+
+    it("counts what a step's tools returned on top of what the model counted", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+      // Each step is counted at twice its estimate: 930 tokens for the first,
+      // some 3,950 for the second, which carries the first 9,000 characters.
+      const { prompts } = useModel(
+        [
+          callsReadPage("call_1", { input: 1_860, output: 30 }),
+          callsReadPage("call_2", { input: 7_900, output: 30 }),
+          says("Read."),
+        ],
+        { limits: { tokens: 12_000 } },
+      )
+      const { chunks, failure } = await run(submit("Read all of it"))
+
+      expect(failure).toBeNull()
+      const results = (prompt: Prompt) =>
+        prompt
+          .flatMap((message) => (message.role === "tool" ? message.content : []))
+          .map((part) => (part.type === "tool-result" ? JSON.stringify(part.output).length : 0))
+      // One result at twice its estimate is two thirds of the limit: sent whole.
+      expect(results(prompts[1]!)).toEqual([expect.toSatisfy((length: number) => length > 9_000)])
+      // Two are past it, though their estimate is under three fifths of it:
+      // the one the model has read is cut.
+      expect(results(prompts[2]!)[0]).toBeLessThan(2_300)
+      expect(results(prompts[2]!)[1]).toBeGreaterThan(9_000)
+      expect(
+        chunks.filter((chunk) => chunk.type === "data-compaction" && chunk.data.kind === "trimmed"),
+      ).toHaveLength(1)
+    })
+
+    // 24,000 Chinese characters are a quarter of the characters a Built-in AI
+    // step may carry, and four fifths of the tokens a Free conversation may
+    // come to.
+    it("compacts a Free conversation on Built-in AI by its tokens, and a paid one later", async () => {
+      seed(6, 4_000, {}, "蛙")
+      const free = useModel([says("SUMMARY"), says("Answer 7.")], {
+        limits: hostedChatLimits("free"),
+        builtIn: true,
+      })
+      await run(submit("question 7"))
+      expect(summaryAsked(free.prompts[0])).toBe(true)
+
+      seed(6, 4_000, {}, "蛙")
+      const paid = useModel([says("Answer 7.")], {
+        limits: hostedChatLimits("pro"),
+        builtIn: true,
+      })
+      const { failure } = await run(submit("question 7"))
+      expect(failure).toBeNull()
+      expect(paid.prompts).toHaveLength(1)
+      expect(summaryAsked(paid.prompts[0])).toBe(false)
     })
   })
 
@@ -556,8 +686,8 @@ describe("startChatTurn", () => {
 
       expect(failure).toBeNull()
       expect(record.tokenLimit).toEqual({ model: "test-model", tokens: expect.any(Number) })
-      expect(record.tokenLimit!.tokens).toBeGreaterThan(1_000)
-      expect(record.tokenLimit!.tokens).toBeLessThan(2_500)
+      expect(record.tokenLimit!.tokens).toBeGreaterThan(1_500)
+      expect(record.tokenLimit!.tokens).toBeLessThan(3_000)
       expect(JSON.stringify(prompts[2])).toContain("[Summary of the conversation so far]\\nSUMMARY")
       expect(JSON.stringify(prompts[2]).length).toBeLessThan(JSON.stringify(prompts[0]).length / 2)
     })

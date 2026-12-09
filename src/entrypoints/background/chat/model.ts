@@ -4,7 +4,7 @@ import type { ContextLimits } from "@/utils/chat/budget"
 import type { LocalGenerateTextParams } from "@/utils/providers/generate-params"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { BUILT_IN_AI_FEATURE_PROVIDER, classifyProviderConfig } from "@/utils/analytics-provider"
-import { HOSTED_CHAT_LIMITS, OWN_PROVIDER_CHAT_LIMITS } from "@/utils/chat/budget"
+import { hostedChatLimits, OWN_PROVIDER_CHAT_LIMITS } from "@/utils/chat/budget"
 import { getProviderConfigById } from "@/utils/config/helpers"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
@@ -17,6 +17,7 @@ import { isAnthropicModel, toModelInstructions } from "@/utils/providers/prompt-
 import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { resolveHostedModelRequest } from "../background-stream"
 import { createHostedChatModel } from "./hosted-model"
+import { readChatPlan } from "./plan"
 
 /** The model a Chat turn runs on, with everything about it that stays the same for the turn. */
 export interface ChatModel {
@@ -59,7 +60,10 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
 
   const builtInModelId = getBuiltInAiModelId(providerId)
   if (builtInModelId !== null) {
-    const request = await resolveHostedModelRequest(providerId, "chat", undefined)
+    const [request, plan] = await Promise.all([
+      resolveHostedModelRequest(providerId, "chat", undefined),
+      readChatPlan(),
+    ])
     return {
       model: createHostedChatModel({
         providerId,
@@ -70,7 +74,7 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
       // The server sets Claude's cache breakpoints for a Built-in AI step.
       instructions: (system) => system,
       settings: {},
-      limits: HOSTED_CHAT_LIMITS,
+      limits: hostedChatLimits(plan),
       key: JSON.stringify([providerId, request.fields.reasoning ?? null]),
       builtIn: true,
       provider: { ...BUILT_IN_AI_FEATURE_PROVIDER, built_in_ai_model: builtInModelId },

@@ -1,4 +1,4 @@
-import type { ModelMessage, ToolSet } from "ai"
+import type { LanguageModelUsage, ModelMessage, ToolSet } from "ai"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { ContextLimits } from "@/utils/chat/budget"
 import type { OpenStep } from "@/utils/chat/context"
@@ -23,7 +23,13 @@ import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { buildFeatureUsedEventProperties } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
-import { halveLimits, measureContext, usedFraction } from "@/utils/chat/budget"
+import {
+  halveLimits,
+  measureContext,
+  tokenScale,
+  usedFraction,
+  withTokenScale,
+} from "@/utils/chat/budget"
 import {
   COMPACT_AT,
   compactContext,
@@ -206,6 +212,16 @@ function withoutExecute(tools: ToolSet): ToolSet {
   )
 }
 
+/**
+ * The tokens a provider counted for a step: all of its input, what it read
+ * from or wrote to a cache included, and its output. Null when it reported no
+ * input, as some of the user's own providers do.
+ */
+function countedTokens(usage: LanguageModelUsage): number | null {
+  if (!usage.inputTokens) return null
+  return usage.inputTokens + (usage.outputTokens ?? 0)
+}
+
 function withoutProviderMetadata(chunk: ChatUIMessageChunk): ChatUIMessageChunk {
   if (!("providerMetadata" in chunk)) return chunk
   // Thinking signatures and the like: the model's side of the conversation
@@ -337,8 +353,16 @@ export async function startChatTurn(
         : chatModel.limits
     /** A limit just learned, kept with the conversation once a step has gone through within it. */
     let unkeptTokenLimit: number | null = null
+    /**
+     * How the model's count of the last step it finished compares with the
+     * estimate of that step. The conversation is measured as that model counts
+     * it: what the step held at the model's count, what was added since at its
+     * estimate, scaled alike. Nothing is taken from another model's count:
+     * each counts the same text differently.
+     */
+    let scale = record.tokenScale?.model === chatModel.key ? record.tokenScale.scale : 1
     const measure = (messages: readonly ModelMessage[]) =>
-      measureContext(system, messages, toolSpecs)
+      withTokenScale(measureContext(system, messages, toolSpecs), scale)
     const used = (messages: readonly ModelMessage[]) => usedFraction(measure(messages), limits)
 
     let context = record.context
@@ -456,8 +480,19 @@ export async function startChatTurn(
           toolCallCount += step.toolCalls.length
           const tokens = unkeptTokenLimit
           unkeptTokenLimit = null
+          const counted = countedTokens(step.usage)
+          if (counted !== null) {
+            // The model counted what it was sent and what it wrote. What its
+            // tools returned came after, and is estimated.
+            const answered = step.response.messages.filter(({ role }) => role === "assistant")
+            scale = tokenScale(
+              counted,
+              measureContext(system, [...stepInput, ...answered], toolSpecs).tokens,
+            )
+          }
           await save({
             context,
+            ...(counted !== null && { tokenScale: { model: chatModel.key, scale } }),
             ...(tokens !== null && { tokenLimit: { model: chatModel.key, tokens } }),
           })
         },

@@ -33,6 +33,12 @@ export default class ChatConversation extends Entity {
    * model, named by `ChatModel.key`.
    */
   tokenLimit!: { model: string; tokens: number } | null
+  /**
+   * The `tokenScale` of the last step a model finished and counted, kept so
+   * that the next turn measures the conversation as that model counts it.
+   * Named by `ChatModel.key`: one model's count says nothing of another's.
+   */
+  tokenScale!: { model: string; scale: number } | null
   /** `contextFingerprint` of what the reasoning in `context` was written under. */
   fingerprint!: string | null
   /** The last turn's failure, until another message is sent. */
