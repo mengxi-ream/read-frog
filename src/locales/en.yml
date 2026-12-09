@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "Translate what I select on the page"
   comingSoon: "Coming soon"
   chatDescription: "Ask AI about the page you're reading, and save words as you go."
+  chat:
+    newChat: "New chat"
+    history: "History"
+    historyEmpty: "No conversations yet"
+    deleteConversation: "Delete conversation"
+    placeholder: "Ask about this page"
+    placeholderNoPage: "Ask anything"
+    send: "Send"
+    stop: "Stop"
+    retry: "Try again"
+    model: "Model"
+    scrollToEnd: "Scroll to the latest message"
+    empty:
+      title: "What are you reading?"
+    suggestions:
+      summarize: "Summarize this page"
+      explainSelection: "Explain the text I selected"
+      keyWords: "Pick out the words worth learning on this page"
+      reviewNotes: "Quiz me on words I saved recently"
+    context:
+      attachPage: "Attach this page"
+      detachPage: "Don't attach this page"
+      detachSelection: "Don't attach the selection"
+    tools:
+      readPage: "Read the page"
+      readPagePart: "Read part $1 of the page"
+      readingPage: "Reading the page"
+      searchedPage: "Searched the page for “$1”"
+      searchingPage: "Searching the page for “$1”"
+    compaction:
+      running: "Summarizing earlier messages"
+      summarized: "Earlier messages were summarized"
+      trimmed: "Earlier messages were shortened to fit the model"
+    errors:
+      noModel: "Choose a model for Chat first."
+      tooLong: "This conversation is too long for the model. Start a new chat."
+      disconnected: "The connection to Read Frog was lost. Try again."
   reviewDescription: "See which words are due and how many you've mastered."
   tooNarrow:
     title: "The panel is too narrow"

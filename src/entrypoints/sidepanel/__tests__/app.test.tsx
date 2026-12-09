@@ -9,7 +9,10 @@ import { storage } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SidePanelApp } from "../app"
 
-const { translateToolMounts } = vi.hoisted(() => ({ translateToolMounts: { count: 0 } }))
+const { translateToolMounts, chatToolMounts } = vi.hoisted(() => ({
+  translateToolMounts: { count: 0 },
+  chatToolMounts: { count: 0 },
+}))
 
 vi.mock("../translate/translate-tool", () => ({
   TranslateTool: ({ shown }: { shown: boolean }) => {
@@ -17,6 +20,15 @@ vi.mock("../translate/translate-tool", () => ({
       translateToolMounts.count += 1
     }, [])
     return <div data-testid="translate-tool" data-shown={String(shown)} />
+  },
+}))
+
+vi.mock("../chat/chat-tool", () => ({
+  ChatTool: ({ shown }: { shown: boolean }) => {
+    useEffect(() => {
+      chatToolMounts.count += 1
+    }, [])
+    return <div data-testid="chat-tool" data-shown={String(shown)} />
   },
 }))
 
@@ -39,6 +51,7 @@ describe("SidePanelApp", () => {
   beforeEach(() => {
     fakeBrowser.reset()
     translateToolMounts.count = 0
+    chatToolMounts.count = 0
   })
 
   afterEach(() => {
@@ -55,13 +68,34 @@ describe("SidePanelApp", () => {
     expect(translateTool).toHaveAttribute("data-shown", "true")
 
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.chat" }))
-    expect(screen.getByText("sidePanel.comingSoon")).toBeInTheDocument()
+    expect(screen.getByTestId("chat-tool")).toHaveAttribute("data-shown", "true")
     expect(translateTool).toHaveAttribute("data-shown", "false")
 
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.translate" }))
     expect(screen.getByTestId("translate-tool")).toBe(translateTool)
     expect(translateTool).toHaveAttribute("data-shown", "true")
     expect(translateToolMounts.count).toBe(1)
+  })
+
+  it("keeps Chat mounted while another tool shows, so its conversation stays where it was", () => {
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+    const chatTool = screen.getByTestId("chat-tool")
+    expect(chatTool).toHaveAttribute("data-shown", "false")
+
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.chat" }))
+    expect(chatTool).toHaveAttribute("data-shown", "true")
+
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.review" }))
+    expect(screen.getByText("sidePanel.comingSoon")).toBeInTheDocument()
+    expect(chatTool).toHaveAttribute("data-shown", "false")
+
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.chat" }))
+    expect(screen.getByTestId("chat-tool")).toBe(chatTool)
+    expect(chatToolMounts.count).toBe(1)
   })
 
   it("doesn't follow the page while the panel is too narrow for its tools, and keeps Translate mounted", () => {
@@ -108,6 +142,8 @@ describe("SidePanelApp", () => {
     await setTranslationHub(false)
     await waitFor(() => expect(translateTool).toHaveAttribute("data-shown", "false"))
     expect(screen.queryByRole("button", { name: "sidePanel.tools.translate" })).toBeNull()
+    // The panel goes to the first tool that is left.
+    expect(screen.getByTestId("chat-tool")).toHaveAttribute("data-shown", "true")
 
     await setTranslationHub(true)
     await waitFor(() => expect(translateTool).toHaveAttribute("data-shown", "true"))

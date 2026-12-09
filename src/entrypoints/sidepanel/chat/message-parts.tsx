@@ -1,0 +1,184 @@
+import type { DynamicToolUIPart, ReasoningUIPart } from "ai"
+import type {
+  ChatCompactionData,
+  ChatPageContext,
+  ChatSelectionContext,
+  ChatToolOutput,
+} from "@/utils/chat/types"
+import {
+  IconAlertTriangle,
+  IconBook2,
+  IconFileText,
+  IconQuote,
+  IconSearch,
+  IconSparkles,
+} from "@tabler/icons-react"
+import { Marker, MarkerContent } from "@/components/ui/base-ui/marker"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/base-ui/trace"
+import { i18n } from "@/utils/i18n"
+
+type TraceStatus = "running" | "error" | undefined
+
+const DETAIL_CLASS_NAME =
+  "max-h-48 overflow-y-auto text-sm break-words whitespace-pre-wrap text-muted-foreground"
+
+/** What the model thought before it answered, folded away. */
+export function ReasoningTrace({ part, live }: { part: ReasoningUIPart; live: boolean }) {
+  const thinking = live && part.state === "streaming"
+  const text = part.text.trim()
+  const line = (
+    <TraceLine status={thinking ? "running" : undefined}>
+      <TraceIcon>
+        <IconSparkles />
+      </TraceIcon>
+      <TraceTitle>{thinking ? i18n.t("thinking.label") : i18n.t("thinking.complete")}</TraceTitle>
+    </TraceLine>
+  )
+  if (!text) return <Trace>{line}</Trace>
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>{text}</TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  )
+}
+
+function readPageTitle(input: unknown, running: boolean): string {
+  const { part, find } = (input ?? {}) as { part?: unknown; find?: unknown }
+  if (typeof find === "string" && find.trim()) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingPage" : "sidePanel.chat.tools.searchedPage",
+      [find.trim()],
+    )
+  }
+  if (running) return i18n.t("sidePanel.chat.tools.readingPage")
+  return typeof part === "number" && part > 1
+    ? i18n.t("sidePanel.chat.tools.readPagePart", [part])
+    : i18n.t("sidePanel.chat.tools.readPage")
+}
+
+function toolOutput(part: DynamicToolUIPart): ChatToolOutput | null {
+  if (part.state === "output-error") return { text: part.errorText, isError: true }
+  if (part.state !== "output-available") return null
+  const output = part.output as Partial<ChatToolOutput> | null | undefined
+  return typeof output?.text === "string"
+    ? { text: output.text, isError: output.isError === true }
+    : null
+}
+
+/**
+ * One tool call: what the model did, in a line, with what the tool answered
+ * folded under it. `live` is whether the answer it belongs to is still being
+ * written: a call without a result in an answer that is over was cut off.
+ */
+export function ToolTrace({ part, live }: { part: DynamicToolUIPart; live: boolean }) {
+  const output = toolOutput(part)
+  const running = output === null && live
+  const failed = output?.isError === true
+  const status: TraceStatus = running ? "running" : failed ? "error" : undefined
+  const isReadPage = part.toolName === "read_page"
+  const findsInPage =
+    isReadPage && typeof (part.input as { find?: unknown } | undefined)?.find === "string"
+
+  const title = isReadPage
+    ? readPageTitle(part.input, running)
+    : (part.title ?? part.toolName.replaceAll("_", " "))
+
+  const line = (
+    <TraceLine status={status}>
+      <TraceIcon>
+        {failed ? (
+          <IconAlertTriangle />
+        ) : findsInPage ? (
+          <IconSearch />
+        ) : isReadPage ? (
+          <IconFileText />
+        ) : (
+          <IconBook2 />
+        )}
+      </TraceIcon>
+      <TraceTitle>{title}</TraceTitle>
+    </TraceLine>
+  )
+
+  if (output === null) return <Trace>{line}</Trace>
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+          {output.text}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  )
+}
+
+/** Where the model stopped being given the earlier messages as they were said. */
+export function CompactionMarker({ data }: { data: ChatCompactionData }) {
+  if (data.state === "running") {
+    return (
+      <Marker variant="separator">
+        <MarkerContent className="shimmer">
+          {i18n.t("sidePanel.chat.compaction.running")}
+        </MarkerContent>
+      </Marker>
+    )
+  }
+  if (data.kind === undefined) return null
+  if (data.kind === "trimmed" || !data.summary) {
+    return (
+      <Marker variant="separator">
+        <MarkerContent>{i18n.t("sidePanel.chat.compaction.trimmed")}</MarkerContent>
+      </Marker>
+    )
+  }
+  return (
+    <TraceCollapsible>
+      <Marker variant="separator">
+        <TraceCollapsibleTrigger>
+          <MarkerContent>{i18n.t("sidePanel.chat.compaction.summarized")}</MarkerContent>
+        </TraceCollapsibleTrigger>
+      </Marker>
+      <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+        {data.summary}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  )
+}
+
+/** The page a message was sent from, under the message. */
+export function PageChip({ page }: { page: ChatPageContext }) {
+  return (
+    <a
+      href={page.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={page.url}
+      className="flex max-w-full min-w-0 items-center gap-1 self-end text-sm text-muted-foreground hover:text-foreground"
+    >
+      <IconFileText className="size-3.5 shrink-0" />
+      <span className="truncate">{page.title || page.url}</span>
+    </a>
+  )
+}
+
+/** The text a message was sent with, as a quote above it. */
+export function SelectionQuote({ selection }: { selection: ChatSelectionContext }) {
+  return (
+    <div className="flex max-w-[80%] min-w-0 gap-1.5 self-end text-sm text-muted-foreground">
+      <IconQuote className="mt-0.5 size-3.5 shrink-0" />
+      <span className="line-clamp-3 min-w-0 break-words">{selection.text}</span>
+    </div>
+  )
+}

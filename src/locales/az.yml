@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "Səhifədə seçdiyim mətni tərcümə et"
   comingSoon: "Tezliklə"
   chatDescription: "Oxuduğunuz səhifə haqqında süni intellektdən soruşun və sözləri oxuduqca yadda saxlayın."
+  chat:
+    newChat: "Yeni söhbət"
+    history: "Tarixçə"
+    historyEmpty: "Hələ söhbət yoxdur"
+    deleteConversation: "Söhbəti sil"
+    placeholder: "Bu səhifə haqqında soruşun"
+    placeholderNoPage: "İstənilən sualı verin"
+    send: "Göndər"
+    stop: "Dayandır"
+    retry: "Yenidən cəhd et"
+    model: "Model"
+    scrollToEnd: "Son mesaja keç"
+    empty:
+      title: "Nə oxuyursunuz?"
+    suggestions:
+      summarize: "Bu səhifəni xülasə et"
+      explainSelection: "Seçdiyim mətni izah et"
+      keyWords: "Bu səhifədə öyrənməyə dəyər sözləri seç"
+      reviewNotes: "Son saxladığım sözlər üzrə məni yoxla"
+    context:
+      attachPage: "Bu səhifəni əlavə et"
+      detachPage: "Bu səhifəni əlavə etmə"
+      detachSelection: "Seçilmiş mətni əlavə etmə"
+    tools:
+      readPage: "Səhifə oxundu"
+      readPagePart: "Səhifənin $1 nömrəli hissəsi oxundu"
+      readingPage: "Səhifə oxunur"
+      searchedPage: "Səhifədə “$1” axtarıldı"
+      searchingPage: "Səhifədə “$1” axtarılır"
+    compaction:
+      running: "Əvvəlki mesajlar xülasə edilir"
+      summarized: "Əvvəlki mesajlar xülasə edildi"
+      trimmed: "Əvvəlki mesajlar modelə sığması üçün qısaldıldı"
+    errors:
+      noModel: "Əvvəlcə söhbət üçün model seçin."
+      tooLong: "Bu söhbət model üçün çox uzundur. Yeni söhbət başladın."
+      disconnected: "Read Frog ilə əlaqə kəsildi. Yenidən cəhd edin."
   reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
   tooNarrow:
     title: "Panel çox dardır"

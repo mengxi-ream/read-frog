@@ -1,0 +1,5 @@
+---
+"@read-frog/extension": patch
+---
+
+feat(side-panel): add Chat to the side panel. Ask about the page you are reading: the AI reads the page itself when a question needs it, in parts or by searching it when the page is long, and takes the text you selected along with your message. Signed in to Read Frog, it can also save words to your Notebase, look up what you saved and quiz you on it. Chat runs on Built-in AI or on any of your own AI providers, picked under the message box. Conversations are kept on this device and have no length limit: when one outgrows the model, its earlier messages are summarized for the model while the panel keeps showing all of them. An answer goes on being written while the panel is closed or reloading

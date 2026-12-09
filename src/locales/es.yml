@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "Traducir lo que selecciono en la página"
   comingSoon: "Próximamente"
   chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
+  chat:
+    newChat: "Nuevo chat"
+    history: "Historial"
+    historyEmpty: "Aún no hay conversaciones"
+    deleteConversation: "Eliminar conversación"
+    placeholder: "Pregunta sobre esta página"
+    placeholderNoPage: "Pregunta lo que quieras"
+    send: "Enviar"
+    stop: "Detener"
+    retry: "Reintentar"
+    model: "Modelo"
+    scrollToEnd: "Ir al último mensaje"
+    empty:
+      title: "¿Qué estás leyendo?"
+    suggestions:
+      summarize: "Resume esta página"
+      explainSelection: "Explica el texto que he seleccionado"
+      keyWords: "Elige las palabras de esta página que vale la pena aprender"
+      reviewNotes: "Hazme un test con las palabras que guardé hace poco"
+    context:
+      attachPage: "Adjuntar esta página"
+      detachPage: "No adjuntar esta página"
+      detachSelection: "No adjuntar la selección"
+    tools:
+      readPage: "Leyó la página"
+      readPagePart: "Leyó la parte $1 de la página"
+      readingPage: "Leyendo la página"
+      searchedPage: "Buscó «$1» en la página"
+      searchingPage: "Buscando «$1» en la página"
+    compaction:
+      running: "Resumiendo los mensajes anteriores"
+      summarized: "Se resumieron los mensajes anteriores"
+      trimmed: "Se acortaron los mensajes anteriores para que quepan en el modelo"
+    errors:
+      noModel: "Elige primero un modelo para el chat."
+      tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
+      disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
   reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
   tooNarrow:
     title: "El panel es demasiado estrecho"

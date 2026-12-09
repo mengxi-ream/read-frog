@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "Dịch văn bản tôi chọn trên trang"
   comingSoon: "Sắp ra mắt"
   chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  chat:
+    newChat: "Cuộc trò chuyện mới"
+    history: "Lịch sử"
+    historyEmpty: "Chưa có cuộc trò chuyện nào"
+    deleteConversation: "Xóa cuộc trò chuyện"
+    placeholder: "Hỏi về trang này"
+    placeholderNoPage: "Hỏi bất cứ điều gì"
+    send: "Gửi"
+    stop: "Dừng"
+    retry: "Thử lại"
+    model: "Mô hình"
+    scrollToEnd: "Cuộn đến tin nhắn mới nhất"
+    empty:
+      title: "Bạn đang đọc gì?"
+    suggestions:
+      summarize: "Tóm tắt trang này"
+      explainSelection: "Giải thích đoạn văn bản tôi đã chọn"
+      keyWords: "Chọn ra những từ đáng học trên trang này"
+      reviewNotes: "Kiểm tra tôi về những từ tôi mới lưu"
+    context:
+      attachPage: "Đính kèm trang này"
+      detachPage: "Không đính kèm trang này"
+      detachSelection: "Không đính kèm phần đã chọn"
+    tools:
+      readPage: "Đã đọc trang"
+      readPagePart: "Đã đọc phần $1 của trang"
+      readingPage: "Đang đọc trang"
+      searchedPage: "Đã tìm “$1” trên trang"
+      searchingPage: "Đang tìm “$1” trên trang"
+    compaction:
+      running: "Đang tóm tắt các tin nhắn trước"
+      summarized: "Các tin nhắn trước đã được tóm tắt"
+      trimmed: "Các tin nhắn trước đã được rút gọn cho vừa với mô hình"
+    errors:
+      noModel: "Hãy chọn một mô hình cho Trò chuyện trước."
+      tooLong: "Cuộc trò chuyện này quá dài đối với mô hình. Hãy bắt đầu cuộc trò chuyện mới."
+      disconnected: "Mất kết nối với Read Frog. Hãy thử lại."
   reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
   tooNarrow:
     title: "Bảng bên quá hẹp"

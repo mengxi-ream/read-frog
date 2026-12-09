@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "翻譯我在網頁上選取的文字"
   comingSoon: "即將推出"
   chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生詞。"
+  chat:
+    newChat: "新對話"
+    history: "歷史記錄"
+    historyEmpty: "還沒有對話"
+    deleteConversation: "刪除對話"
+    placeholder: "針對這個網頁提問"
+    placeholderNoPage: "問點什麼"
+    send: "傳送"
+    stop: "停止"
+    retry: "重試"
+    model: "模型"
+    scrollToEnd: "捲動到最新訊息"
+    empty:
+      title: "你在讀什麼？"
+    suggestions:
+      summarize: "總結這個網頁"
+      explainSelection: "解釋我選取的文字"
+      keyWords: "挑出這個網頁上值得學的單字"
+      reviewNotes: "考考我最近儲存的單字"
+    context:
+      attachPage: "附上這個網頁"
+      detachPage: "不附上這個網頁"
+      detachSelection: "不附上選取的文字"
+    tools:
+      readPage: "讀了網頁"
+      readPagePart: "讀了網頁的第 $1 部分"
+      readingPage: "正在讀網頁"
+      searchedPage: "在網頁中搜尋了「$1」"
+      searchingPage: "正在網頁中搜尋「$1」"
+    compaction:
+      running: "正在總結先前的訊息"
+      summarized: "先前的訊息已總結"
+      trimmed: "先前的訊息已縮短，以符合模型的限制"
+    errors:
+      noModel: "請先為對話選擇一個模型。"
+      tooLong: "這段對話對模型來說太長了，請開始新對話。"
+      disconnected: "與陪讀蛙的連線中斷了，請重試。"
   reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
   tooNarrow:
     title: "側邊欄太窄了"

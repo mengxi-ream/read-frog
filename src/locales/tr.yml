@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "Sayfada seçtiğim metni çevir"
   comingSoon: "Yakında"
   chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
+  chat:
+    newChat: "Yeni sohbet"
+    history: "Geçmiş"
+    historyEmpty: "Henüz sohbet yok"
+    deleteConversation: "Sohbeti sil"
+    placeholder: "Bu sayfa hakkında sor"
+    placeholderNoPage: "Bir şey sor"
+    send: "Gönder"
+    stop: "Durdur"
+    retry: "Tekrar dene"
+    model: "Model"
+    scrollToEnd: "Son mesaja git"
+    empty:
+      title: "Ne okuyorsun?"
+    suggestions:
+      summarize: "Bu sayfayı özetle"
+      explainSelection: "Seçtiğim metni açıkla"
+      keyWords: "Bu sayfada öğrenmeye değer kelimeleri seç"
+      reviewNotes: "Son kaydettiğim kelimelerden beni sına"
+    context:
+      attachPage: "Bu sayfayı ekle"
+      detachPage: "Bu sayfayı ekleme"
+      detachSelection: "Seçimi ekleme"
+    tools:
+      readPage: "Sayfa okundu"
+      readPagePart: "Sayfanın $1. bölümü okundu"
+      readingPage: "Sayfa okunuyor"
+      searchedPage: "Sayfada “$1” arandı"
+      searchingPage: "Sayfada “$1” aranıyor"
+    compaction:
+      running: "Önceki mesajlar özetleniyor"
+      summarized: "Önceki mesajlar özetlendi"
+      trimmed: "Önceki mesajlar modele sığması için kısaltıldı"
+    errors:
+      noModel: "Önce sohbet için bir model seç."
+      tooLong: "Bu sohbet model için çok uzun. Yeni bir sohbet başlat."
+      disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
   reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
   tooNarrow:
     title: "Panel çok dar"

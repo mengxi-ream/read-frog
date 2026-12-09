@@ -33,6 +33,43 @@ sidePanel:
   followSelection: "ページで選択したテキストを翻訳"
   comingSoon: "近日公開"
   chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  chat:
+    newChat: "新しいチャット"
+    history: "履歴"
+    historyEmpty: "まだ会話はありません"
+    deleteConversation: "会話を削除"
+    placeholder: "このページについて質問"
+    placeholderNoPage: "なんでも質問"
+    send: "送信"
+    stop: "停止"
+    retry: "再試行"
+    model: "モデル"
+    scrollToEnd: "最新のメッセージへスクロール"
+    empty:
+      title: "何を読んでいますか？"
+    suggestions:
+      summarize: "このページを要約して"
+      explainSelection: "選択したテキストを説明して"
+      keyWords: "このページから覚える価値のある単語を選んで"
+      reviewNotes: "最近保存した単語をクイズにして"
+    context:
+      attachPage: "このページを添付"
+      detachPage: "このページを添付しない"
+      detachSelection: "選択したテキストを添付しない"
+    tools:
+      readPage: "ページを読みました"
+      readPagePart: "ページのパート $1 を読みました"
+      readingPage: "ページを読んでいます"
+      searchedPage: "ページ内で「$1」を検索しました"
+      searchingPage: "ページ内で「$1」を検索しています"
+    compaction:
+      running: "これまでのメッセージを要約しています"
+      summarized: "これまでのメッセージを要約しました"
+      trimmed: "モデルに収まるよう、これまでのメッセージを短くしました"
+    errors:
+      noModel: "先にチャットのモデルを選択してください。"
+      tooLong: "この会話はモデルには長すぎます。新しいチャットを始めてください。"
+      disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
   reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
   tooNarrow:
     title: "パネルの幅が狭すぎます"
