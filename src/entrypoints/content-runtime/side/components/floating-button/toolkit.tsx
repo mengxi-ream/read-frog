@@ -11,6 +11,7 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  useDndContext,
   useSensor,
   useSensors,
 } from "@dnd-kit/core"
@@ -31,7 +32,7 @@ import {
   IconPinnedFilled,
 } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
-import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { browser } from "#imports"
 import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
@@ -335,21 +336,17 @@ function ToolRows({
   )
   const ids = tools.map((tool) => tool.id)
 
-  const endDrag = () => {
+  const forgetKeyboardDrag = () => {
     keyboardDragRef.current = null
-    onDraggingChange(false)
   }
 
   // The rows can still go in the middle of a drag, without the panel having a
   // say: the frog dragged, the beta turned off.
-  const cancelDragOnUnmount = useEffectEvent(() => {
-    keyboardDragRef.current?.cancel()
-    endDrag()
-  })
-  useEffect(() => () => cancelDragOnUnmount(), [])
+  const cancelKeyboardDragOnUnmount = useEffectEvent(() => keyboardDragRef.current?.cancel())
+  useEffect(() => () => cancelKeyboardDragOnUnmount(), [])
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    endDrag()
+    forgetKeyboardDrag()
     if (!over || active.id === over.id) return
     const from = ids.indexOf(active.id as FloatingButtonToolId)
     const to = ids.indexOf(over.id as FloatingButtonToolId)
@@ -364,10 +361,10 @@ function ToolRows({
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
       // Its screen reader text stays in the extension's shadow root, off the page.
       accessibility={{ container: shadowWrapper ?? undefined }}
-      onDragStart={() => onDraggingChange(true)}
       onDragEnd={handleDragEnd}
-      onDragCancel={endDrag}
+      onDragCancel={forgetKeyboardDrag}
     >
+      <RowDragReporter onDraggingChange={onDraggingChange} />
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="min-h-0 overflow-y-auto select-none">
           {tools.map((tool) => (
@@ -377,6 +374,22 @@ function ToolRows({
       </SortableContext>
     </DndContext>
   )
+}
+
+/**
+ * Says whether a row is dragged as dnd-kit last rendered it. Its onDragStart
+ * can't: a flick of a grip ends the drag before the drag is rendered, and then
+ * dnd-kit calls neither onDragEnd nor onDragCancel.
+ */
+function RowDragReporter({ onDraggingChange }: { onDraggingChange: (dragging: boolean) => void }) {
+  const isDragging = useDndContext().active !== null
+  const report = useEffectEvent(onDraggingChange)
+  // A layout effect, so that an event right after the render sees it.
+  useLayoutEffect(() => {
+    report(isDragging)
+    return () => report(false)
+  }, [isDragging])
+  return null
 }
 
 function ToolRow({

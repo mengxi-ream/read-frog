@@ -1201,6 +1201,36 @@ describe("toolkit", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
   })
 
+  it("still closes and runs tools after a flick of a row's grip", async () => {
+    difficultWordsAccessMock.data = "allowed"
+    const { store } = renderFloatingButton(
+      { clickAction: "panel" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+    const panel = openToolkit()
+    const grip = within(
+      rowOf(panel, "options.floatingButton.toolkit.tools.difficultWords"),
+    ).getByRole("button", { name: "action.dragToReorder" })
+    const pointer = { pointerId: 1, pointerType: "mouse", button: 0, isPrimary: true, clientX: 100 }
+    fireEvent.pointerDown(grip, { ...pointer, clientY: 100 })
+    // The move and the release reach the page before React renders the drag.
+    act(() => {
+      fireEvent.pointerMove(document, { ...pointer, clientY: 110 })
+      fireEvent.pointerUp(document, { ...pointer, clientY: 110 })
+    })
+    expect(getFloatingButtonConfig(store).order).toEqual(DEFAULT_ORDER)
+    // dnd-kit swallows clicks for 50 ms after a drag.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)))
+
+    fireEvent.click(within(panel).getByText("options.floatingButton.toolkit.tools.translate"))
+    expect(sendMessage).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
+
+    openToolkit()
+    fireEvent.click(screen.getByRole("button", { name: TOOLKIT }))
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
+  })
+
   it("ends a keyboard reorder when a drag of the frog takes the panel away", async () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
