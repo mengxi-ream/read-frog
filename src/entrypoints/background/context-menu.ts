@@ -22,8 +22,11 @@ import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import {
+  getPageTranslationEnabled,
+  setPageTranslationEnabled,
+} from "@/utils/page-translation-state"
 import { ensureInitializedConfig } from "./config"
-import { getPageTranslationEnabled, setPageTranslationEnabled } from "./page-translation-state"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/context-menu")

@@ -89,7 +89,6 @@ interface ProtocolMap {
     targetLang: LanguageTag
   }) => Promise<GlossarySnapshot>
   // translation state
-  getEnablePageTranslationByTabId: (data: { tabId: number }) => boolean | undefined
   getEnablePageTranslationFromContentScript: () => Promise<boolean>
   tryToSetEnablePageTranslationByTabId: (data: {
     tabId: number
