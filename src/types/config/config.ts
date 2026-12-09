@@ -5,7 +5,7 @@ import {
   DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
   INPUT_TRANSLATION_HOTKEYS,
 } from "@/utils/constants/input-translation"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import { DEFAULT_CHAT_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   MAX_SELECTION_OVERLAY_OPACITY,
   MIN_SELECTION_OVERLAY_OPACITY,
@@ -256,7 +256,7 @@ const chatSchema = z
     // The model Chat runs on: a Built-in AI model or one of the user's own LLM providers.
     providerId: storedProviderIdSchema,
   })
-  .default({ providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID })
 
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action

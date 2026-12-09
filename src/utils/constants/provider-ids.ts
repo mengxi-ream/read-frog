@@ -19,6 +19,15 @@ export type BuiltInAiProviderId = `${typeof BUILT_IN_AI_PROVIDER_ID_PREFIX}${str
 export const DEFAULT_BUILT_IN_AI_PROVIDER_ID: BuiltInAiProviderId = `${BUILT_IN_AI_PROVIDER_ID_PREFIX}${DEFAULT_BUILT_IN_AI_MODEL_ID}`
 
 /**
+ * The model Chat starts on, which is not the other features'. A conversation
+ * is sent again whole at every step, so what counts is what a step sends and
+ * how long a provider keeps it cached: at the same price a token, GPT-6 Luna
+ * takes about half the tokens Claude Haiku 5.5 does for the system prompt and
+ * the tools, and its cache lasts 30 minutes to Claude's 5.
+ */
+export const DEFAULT_CHAT_PROVIDER_ID: BuiltInAiProviderId = `${BUILT_IN_AI_PROVIDER_ID_PREFIX}gpt-6-luna`
+
+/**
  * The model the migrations leave an existing user on when their config named
  * the old Built-in AI tiers: v127 moves both tiers to GPT-6 Luna, and v131
  * moves Luna to Claude Haiku 5.5. Configs that old can still be read in UI

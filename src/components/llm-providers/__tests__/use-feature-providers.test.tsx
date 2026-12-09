@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_CHAT_PROVIDER_ID,
+} from "@/utils/constants/provider-ids"
 import { useFeatureProvider } from "../use-feature-providers"
 
 describe("useFeatureProvider", () => {
@@ -27,7 +30,9 @@ describe("useFeatureProvider", () => {
     // The options page's Chat row and the model menu under the message box.
     const optionsRow = renderHook(() => useFeatureProvider("chat"), { wrapper })
     const modelMenu = renderHook(() => useFeatureProvider("chat"), { wrapper })
-    expect(modelMenu.result.current.providerId).toBe(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
+    // Chat starts on a model of its own, not the one the other features start on.
+    expect(modelMenu.result.current.providerId).toBe(DEFAULT_CHAT_PROVIDER_ID)
+    expect(DEFAULT_CHAT_PROVIDER_ID).not.toBe(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
 
     await act(async () => {
       optionsRow.result.current.setProviderId("openai-default")

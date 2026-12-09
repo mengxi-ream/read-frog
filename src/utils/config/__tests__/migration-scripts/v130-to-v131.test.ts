@@ -12,6 +12,15 @@ const DEEPSEEK = "read-frog-ai:deepseek-v4.1-flash"
 const SOL = "read-frog-ai:gpt-6.2-sol"
 const SONNET = "read-frog-ai:claude-sonnet-5-5"
 
+/**
+ * The config without Chat's model, which v146 adds and starts on Luna: it is
+ * none of the features v131 moved off Luna.
+ */
+function withoutChat<T extends { chat?: unknown }>(config: T): Omit<T, "chat"> {
+  const { chat: _chat, ...rest } = config
+  return rest
+}
+
 describe("v130-to-v131 migration", () => {
   it("moves every stored GPT-6 Luna to Haiku and leaves every other model", () => {
     const oldConfig = {
@@ -192,14 +201,14 @@ describe("v130-to-v131 migration", () => {
       )
       const migrated = await migrateConfig(structuredClone(series.config), 130)
       expect(configSchema.safeParse(migrated).success).toBe(true)
-      expect(JSON.stringify(migrated)).not.toContain(LUNA)
+      expect(JSON.stringify(withoutChat(migrated))).not.toContain(LUNA)
     }
   })
 
   it("takes a config from before v127 through Luna to Haiku", async () => {
     for (const series of Object.values(v126TestSeries)) {
       const migrated = await migrateConfig(structuredClone(series.config), 126)
-      const serialized = JSON.stringify(migrated)
+      const serialized = JSON.stringify(withoutChat(migrated))
       expect(serialized).not.toContain(LUNA)
       expect(serialized).not.toContain("read-frog-free-ai")
       expect(serialized).not.toContain("read-frog-advance-ai")

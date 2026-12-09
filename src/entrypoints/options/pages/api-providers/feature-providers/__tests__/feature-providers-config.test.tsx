@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
+import { DEFAULT_CHAT_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { FeatureProvidersConfig } from ".."
 
 // The picker as a button that shows the provider it holds and picks another when clicked.
@@ -67,7 +67,7 @@ describe("FeatureProvidersConfig", () => {
     expect(
       screen.getByText("options.apiProviders.featureProviders.descriptions.chat"),
     ).toBeInTheDocument()
-    expect(pickerOf(CHAT_LABEL)).toHaveTextContent(DEFAULT_BUILT_IN_AI_PROVIDER_ID)
+    expect(pickerOf(CHAT_LABEL)).toHaveTextContent(DEFAULT_CHAT_PROVIDER_ID)
 
     await act(async () => {
       fireEvent.click(pickerOf(CHAT_LABEL))

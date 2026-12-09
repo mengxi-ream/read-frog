@@ -6,7 +6,7 @@ import type { TestSeriesObject } from "./types"
  * silently change what v146 asserts.
  *
  * Delta from v145: `chat.providerId`, the model the side panel's Chat runs
- * on, starts on Built-in AI's Claude Haiku 5.5 in every series.
+ * on, starts on Built-in AI's GPT-6 Luna in every series.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -545,7 +545,7 @@ export const testSeries: TestSeriesObject = {
         followSelection: false,
       },
       chat: {
-        providerId: "read-frog-ai:claude-haiku-5-5",
+        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -1028,7 +1028,7 @@ export const testSeries: TestSeriesObject = {
         followSelection: false,
       },
       chat: {
-        providerId: "read-frog-ai:claude-haiku-5-5",
+        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -1614,7 +1614,7 @@ export const testSeries: TestSeriesObject = {
         followSelection: false,
       },
       chat: {
-        providerId: "read-frog-ai:claude-haiku-5-5",
+        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -2096,7 +2096,7 @@ export const testSeries: TestSeriesObject = {
         followSelection: false,
       },
       chat: {
-        providerId: "read-frog-ai:claude-haiku-5-5",
+        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -2634,7 +2634,7 @@ export const testSeries: TestSeriesObject = {
         followSelection: false,
       },
       chat: {
-        providerId: "read-frog-ai:claude-haiku-5-5",
+        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },

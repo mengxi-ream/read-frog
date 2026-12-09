@@ -2,7 +2,7 @@
  * Migration script from v145 to v146.
  *
  * Adds `chat.providerId`: the model the side panel's Chat runs on. Every
- * config starts on Built-in AI's Claude Haiku 5.5, as a fresh install does.
+ * config starts on Built-in AI's GPT-6 Luna, as a fresh install does.
  *
  * Added only where it is missing: a UI context that loaded ahead of this
  * migration and saved a setting has stored it already, with the config still
@@ -26,5 +26,5 @@ export function migrate(oldConfig: any): any {
     return oldConfig
   }
 
-  return { ...oldConfig, chat: { ...chat, providerId: "read-frog-ai:claude-haiku-5-5" } }
+  return { ...oldConfig, chat: { ...chat, providerId: "read-frog-ai:gpt-6-luna" } }
 }

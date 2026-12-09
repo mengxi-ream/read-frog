@@ -33,6 +33,7 @@ import {
   DEFAULT_SUBTITLE_TRANSLATE_PROMPTS_CONFIG,
   DEFAULT_TRANSLATE_PROMPTS_CONFIG,
 } from "./prompt"
+import { DEFAULT_CHAT_PROVIDER_ID } from "./provider-ids"
 import {
   buildDefaultProviderConfigList,
   DEFAULT_PROVIDER_CONFIG,
@@ -388,7 +389,7 @@ export const DEFAULT_CONFIG: Config = {
   pdf: { viewerButton: true },
   siteIntros: { enabled: true },
   sidePanel: { followSelection: false },
-  chat: { providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID },
+  chat: { providerId: DEFAULT_CHAT_PROVIDER_ID },
 }
 
 /**

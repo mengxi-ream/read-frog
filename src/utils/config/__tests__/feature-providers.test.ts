@@ -327,12 +327,14 @@ describe("feature providers", () => {
           getProviderById("openai-default"),
         ]),
       ).toEqual({ chat: "openai-default" })
-      // A translator cannot chat: with no LLM provider left, Chat goes back to Built-in AI.
+      // A translator cannot chat: with no LLM provider left, Chat goes back to
+      // Built-in AI, on the model Chat starts with, which is not the other features'.
       expect(
         computeProviderFallbacksAfterDeletion("deleted-provider", config, [
           getProviderById("google-translate-default"),
         ]),
-      ).toEqual({ chat: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+      ).toEqual({ chat: LUNA_PROVIDER_ID })
+      expect(DEFAULT_CONFIG.chat.providerId).toBe(LUNA_PROVIDER_ID)
     })
   })
 

@@ -8,7 +8,7 @@ describe("v145-to-v146 migration", () => {
     expect(migrate(config)).toEqual({
       uiLanguage: "auto",
       sidePanel: { followSelection: true },
-      chat: { providerId: "read-frog-ai:claude-haiku-5-5" },
+      chat: { providerId: "read-frog-ai:gpt-6-luna" },
     })
     // The stored config is not changed in place.
     expect(config).not.toHaveProperty("chat")
@@ -23,10 +23,10 @@ describe("v145-to-v146 migration", () => {
 
   it("replaces a model that is not a provider id", () => {
     expect(migrate({ chat: { providerId: "" } })).toEqual({
-      chat: { providerId: "read-frog-ai:claude-haiku-5-5" },
+      chat: { providerId: "read-frog-ai:gpt-6-luna" },
     })
     expect(migrate({ chat: "haiku" })).toEqual({
-      chat: { providerId: "read-frog-ai:claude-haiku-5-5" },
+      chat: { providerId: "read-frog-ai:gpt-6-luna" },
     })
   })
 })

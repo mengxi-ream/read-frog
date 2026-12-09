@@ -171,7 +171,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "pdf.viewerButton": [true],
   "siteIntros.enabled": [true],
   "sidePanel.followSelection": [false],
-  "chat.providerId": ["read-frog-ai:claude-haiku-5-5"],
+  "chat.providerId": ["read-frog-ai:gpt-6-luna"],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */
