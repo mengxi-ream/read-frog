@@ -23,11 +23,11 @@ function thirdsAt(text: string, index: number): number {
 
 /**
  * About how many tokens a text takes: one a CJK character, one per three
- * characters of anything else. That is close to how Claude counts, and Claude
- * counts the most. Measured on encyclopedia articles: Claude Haiku 5.5 takes a
- * token per 3.0 characters of English and 1.0 to 1.3 tokens a Chinese, Japanese
- * or Korean character; GPT-6 Luna and Gemini 3.8 Flash take a token per 4.7
- * characters of English and 0.6 to 1.0 tokens a CJK character.
+ * characters of anything else. Measured on encyclopedia articles, that is what
+ * Claude Haiku 5.5 counts for English and for Japanese; it counts 1.3 tokens a
+ * character of Chinese and 1.5 a syllable of Korean. GPT-6 Luna and Gemini 3.8
+ * Flash count fewer of everything: a token per 4.7 to 5 characters of English,
+ * and 0.65 to 1.0 a CJK character.
  */
 export function estimateTokens(text: string): number {
   let thirds = 0
