@@ -153,8 +153,10 @@ export async function stopChatRun(chatId: string): Promise<void> {
 
 /**
  * The side panel's end of a turn. A port that closes only detaches: the turn
- * runs on, and the panel attaches again when it is back (`reconnect`). Only
- * the stop button stops it (`chatStop`).
+ * runs on, and the panel attaches again when it is back (`reconnect`). What
+ * stops a turn is asked for apart: the stop button and deleting its
+ * conversation (`stopChatRun`), and another turn starting for the same
+ * conversation (`startRun`).
  */
 export function handleChatPort(port: Browser.runtime.Port): void {
   let detach: (() => void) | undefined

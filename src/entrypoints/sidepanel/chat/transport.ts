@@ -22,18 +22,19 @@ export class ChatTurnError extends Error {
 }
 
 /**
- * What the panel says with each request, as the chat's request `metadata`:
- * which tab the message is about (null when the page was left out), and
- * whether to go on with the turn that failed or was cut off in place of
- * attaching to one that is running.
+ * What the panel says with a request, as the chat's request `metadata`. With a
+ * new message: which tab it is about (null when the page was left out). The
+ * background keeps that, so an answer started again later is not told a tab.
+ * With a resume: whether to go on with the turn that failed or was cut off in
+ * place of attaching to one that is running.
  */
 export interface ChatRequestMetadata {
-  tabId: number | null
+  tabId?: number | null
   continueTurn?: boolean
 }
 
-function readMetadata(metadata: unknown): ChatRequestMetadata {
-  const { tabId, continueTurn } = (metadata ?? {}) as Partial<ChatRequestMetadata>
+function readMetadata(metadata: unknown): { tabId: number | null; continueTurn: boolean } {
+  const { tabId, continueTurn } = (metadata ?? {}) as ChatRequestMetadata
   return { tabId: typeof tabId === "number" ? tabId : null, continueTurn: continueTurn === true }
 }
 
@@ -150,13 +151,18 @@ export const portChatTransport: ChatTransport<ChatUIMessage> = {
   resumeStreamIsReplay: true,
 
   async sendMessages({ trigger, chatId, messages, abortSignal, metadata }) {
-    const base = { type: "send", chatId, tabId: readMetadata(metadata).tabId } as const
+    const base = { type: "send", chatId } as const
     const last = messages.at(-1)
     const stream = await openTurn(
       trigger === "regenerate-message"
         ? { ...base, trigger }
         : last?.role === "user"
-          ? { ...base, trigger: "submit-message", message: last }
+          ? {
+              ...base,
+              trigger: "submit-message",
+              message: last,
+              tabId: readMetadata(metadata).tabId,
+            }
           : { ...base, trigger: "continue" },
       abortSignal,
     )
@@ -164,10 +170,9 @@ export const portChatTransport: ChatTransport<ChatUIMessage> = {
   },
 
   async reconnectToStream({ chatId, abortSignal, metadata }) {
-    const { tabId, continueTurn } = readMetadata(metadata)
     return await openTurn(
-      continueTurn
-        ? { type: "send", chatId, tabId, trigger: "continue" }
+      readMetadata(metadata).continueTurn
+        ? { type: "send", chatId, trigger: "continue" }
         : { type: "reconnect", chatId },
       abortSignal,
     )

@@ -5,11 +5,12 @@ import { truncateText } from "@/utils/truncate-text"
 /**
  * The model's side of a conversation is kept as the messages it was given and
  * answered with (`ModelMessage`), apart from the transcript the panel shows.
- * It only grows: a provider that keeps a prompt cache reads back what it saw
- * before, and Claude ties each thinking block to everything that came before
- * it, refusing a request whose earlier messages changed under one ("bound to a
- * different conversation"). So nothing here edits a message in place without
- * also dropping what the provider tied to it (`stripProviderState`).
+ * A step adds to its end and leaves what is before as it was: a provider that
+ * keeps a prompt cache reads back what it saw before, and Claude ties each
+ * thinking block to everything that came before it, refusing a request whose
+ * earlier messages changed under one ("bound to a different conversation").
+ * So whatever does rewrite earlier messages, to compact a conversation or to
+ * fit a step, also drops what the provider tied to them (`stripProviderState`).
  */
 
 const CLIPPED_NOTE = "\n[…cut to save space. Run the tool again if you need the rest.]"
@@ -114,18 +115,72 @@ export function truncateAfterLastUser(messages: readonly ModelMessage[]): ModelM
   return index === -1 ? [...messages] : messages.slice(0, index + 1)
 }
 
+/** A tool call of a step that has not finished. */
+export interface OpenToolCall {
+  toolCallId: string
+  toolName: string
+  input: unknown
+  /** What the call returned, as the model reads it; missing while it runs. */
+  output?: ToolResultOutput
+}
+
+/** What a step has written and called so far. */
+export interface OpenStep {
+  text: string
+  calls: OpenToolCall[]
+}
+
+const STOPPED_CALL_NOTE =
+  "The user stopped the answer before this call finished. If it changes anything, it may or may not have taken effect: check before making it again."
+const STOPPED_ANSWER_NOTE = "(The user stopped this answer here.)"
+
 /**
- * What a step had written when it was stopped or failed, added so the model
- * knows what the user already read. Text only: a thinking block cut short has
- * no signature, and a tool call that never ran has no result to answer it.
+ * What a step had done when the user stopped it, added so the model knows what
+ * the user read and what its tools did: a note that was saved stays saved. A
+ * call still running gets a result that says so, since every call needs one.
+ * No thinking: a block cut short has no signature.
+ *
+ * A step with calls is followed by a line that ends the turn. Left on its tool
+ * results, the turn reads as one that is still running: sent the user's next
+ * message after it, GPT-6 Luna went on reading the page in place of answering.
  */
-export function appendPartialAnswer(
+export function appendStoppedStep(
   messages: readonly ModelMessage[],
-  text: string,
+  step: OpenStep,
 ): ModelMessage[] {
-  if (!text.trim()) return [...messages]
-  const partial: AssistantModelMessage = { role: "assistant", content: [{ type: "text", text }] }
-  return [...messages, partial]
+  const text = step.text.trim() ? [{ type: "text" as const, text: step.text }] : []
+  if (step.calls.length === 0) {
+    return text.length > 0 ? [...messages, { role: "assistant", content: text }] : [...messages]
+  }
+
+  const calls: AssistantModelMessage = {
+    role: "assistant",
+    content: [
+      ...text,
+      ...step.calls.map((call) => ({
+        type: "tool-call" as const,
+        toolCallId: call.toolCallId,
+        toolName: call.toolName,
+        // A call whose input could not be read as JSON: providers take an object only.
+        input: typeof call.input === "object" && call.input !== null ? call.input : {},
+      })),
+    ],
+  }
+  const results: ToolModelMessage = {
+    role: "tool",
+    content: step.calls.map((call) => ({
+      type: "tool-result" as const,
+      toolCallId: call.toolCallId,
+      toolName: call.toolName,
+      output: call.output ?? { type: "error-text", value: STOPPED_CALL_NOTE },
+    })),
+  }
+  return [
+    ...messages,
+    calls,
+    results,
+    { role: "assistant", content: [{ type: "text", text: STOPPED_ANSWER_NOTE }] },
+  ]
 }
 
 /**

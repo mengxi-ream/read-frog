@@ -30,8 +30,9 @@ type ProviderConfigPredicate<T extends ProviderConfig = ProviderConfig> = (
 
 /**
  * Every Built-in AI model can be picked for every one of these. Which ones an
- * account may run is the server's call, read from `hostedAi.status` (see
- * provider-availability.ts), not something a model declares here.
+ * account may run is the server's call, not something a model declares here.
+ * It is read from `hostedAi.status` (see provider-availability.ts), which says
+ * nothing of `chat` yet: Chat learns it when the server refuses a turn.
  */
 const BUILT_IN_AI_CAPABILITIES: readonly ProviderCapability[] = [
   "pageTranslation",

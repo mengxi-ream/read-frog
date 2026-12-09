@@ -32,8 +32,8 @@ function selectionBlock(selection: ChatSelectionContext): string {
 /**
  * A user's message as the model reads it: what they typed, then the page they
  * were on and what they had selected there. The page and the selection ride on
- * the message, not in the system prompt, which stays the same for every turn
- * and every user so that a provider's prompt cache can serve it.
+ * the message, not in the system prompt: a prompt that changed with the page
+ * could not be served from a provider's prompt cache.
  */
 export function toUserModelMessage(message: ChatUIMessage): UserModelMessage {
   const typed: string[] = []

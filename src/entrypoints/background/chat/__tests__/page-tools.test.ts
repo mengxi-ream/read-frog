@@ -1,5 +1,7 @@
+import type { ToolSet } from "ai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
+import { createPageTools } from "../page-tools"
 
 const callOptions = { toolCallId: "call_1", messages: [], abortSignal: undefined } as never
 
@@ -8,14 +10,16 @@ const PAGE = {
   url: "https://example.com/frog",
   markdown: "# Goliath frog\n\nThe goliath frog is the largest living frog.",
 }
+const ASKED_ABOUT = { title: PAGE.title, url: PAGE.url }
 
-let tabUrl = PAGE.url
+let tabUrl: string | null = PAGE.url
 let executeScript: ReturnType<typeof vi.spyOn>
 
-// The module keeps the pages it has read: each test starts with none.
-async function readPage(tabId: number | null, input: Record<string, unknown> = {}) {
-  const { createPageTools } = await import("../page-tools")
-  const tools = createPageTools({ tabId })
+/** The tools of one turn: for a new message, or for an answer to `expected` that is started again. */
+const turnTools = (tabId: number | null, expected: typeof ASKED_ABOUT | null = null) =>
+  createPageTools({ tabId, expected })
+
+async function read(tools: ToolSet, input: Record<string, unknown> = {}) {
   return (await tools.read_page!.execute!(input, callOptions)) as {
     text: string
     isError?: boolean
@@ -23,23 +27,23 @@ async function readPage(tabId: number | null, input: Record<string, unknown> = {
 }
 
 beforeEach(() => {
-  vi.resetModules()
-  vi.useFakeTimers()
   tabUrl = PAGE.url
-  vi.spyOn(browser.tabs, "get").mockImplementation(async (id) => ({ id, url: tabUrl }) as never)
+  vi.spyOn(browser.tabs, "get").mockImplementation(async (id) => {
+    if (tabUrl === null) throw new Error(`No tab with id: ${id}.`)
+    return { id, url: tabUrl } as never
+  })
   executeScript = vi
     .spyOn(browser.scripting, "executeScript")
     .mockImplementation(async () => [{ result: { ...PAGE, url: tabUrl } }] as never)
 })
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
 describe("read_page", () => {
   it("reads the tab the message is about, by running the reader in it", async () => {
-    const output = await readPage(7)
+    const output = await read(turnTools(7))
     expect(output.isError).toBeUndefined()
     expect(output.text).toContain("The goliath frog is the largest living frog.")
     expect(executeScript).toHaveBeenCalledWith({
@@ -49,24 +53,29 @@ describe("read_page", () => {
   })
 
   it("does not read a page again for the model's next part or search", async () => {
-    await readPage(7)
-    await readPage(7, { find: "largest" })
+    const tools = turnTools(7)
+    await read(tools)
+    await read(tools, { find: "largest" })
     expect(executeScript).toHaveBeenCalledTimes(1)
   })
 
-  it("reads again once the tab is on another page, or the page was read a while ago", async () => {
-    await readPage(7)
+  it("reads again once the tab is on another page", async () => {
+    const tools = turnTools(7)
+    await read(tools)
     tabUrl = "https://example.com/toad"
-    await readPage(7)
+    await read(tools)
     expect(executeScript).toHaveBeenCalledTimes(2)
+  })
 
-    await vi.advanceTimersByTimeAsync(6 * 60_000)
-    await readPage(7)
-    expect(executeScript).toHaveBeenCalledTimes(3)
+  // A page can change without its address: a feed, a form's result, "load more".
+  it("reads the page anew in the next turn", async () => {
+    await read(turnTools(7))
+    await read(turnTools(7))
+    expect(executeScript).toHaveBeenCalledTimes(2)
   })
 
   it("tells the model there is no page when the message came without one", async () => {
-    const output = await readPage(null)
+    const output = await read(turnTools(null))
     expect(output).toMatchObject({ isError: true })
     expect(output.text).toContain("did not come with a page")
     expect(executeScript).not.toHaveBeenCalled()
@@ -74,13 +83,45 @@ describe("read_page", () => {
 
   it("tells the model the page cannot be read, without failing the turn", async () => {
     executeScript.mockRejectedValue(new Error("Cannot access a chrome:// URL"))
-    const output = await readPage(7)
+    const output = await read(turnTools(7))
     expect(output).toMatchObject({ isError: true })
     expect(output.text).toContain("cannot be read")
   })
 
   it("takes a page that returned nothing as unreadable", async () => {
     executeScript.mockResolvedValue([{ result: undefined }] as never)
-    expect(await readPage(7)).toMatchObject({ isError: true })
+    expect(await read(turnTools(7))).toMatchObject({ isError: true })
+  })
+
+  describe("for an answer that is started again", () => {
+    it("reads the tab while it still shows the page the question was asked about", async () => {
+      expect((await read(turnTools(7, ASKED_ABOUT))).isError).toBeUndefined()
+
+      // Another place in the same page.
+      tabUrl = `${PAGE.url}#habitat`
+      expect((await read(turnTools(7, ASKED_ABOUT))).isError).toBeUndefined()
+    })
+
+    it("does not pass another page off as that one when the tab has moved on", async () => {
+      tabUrl = "https://example.com/pricing"
+      const output = await read(turnTools(7, ASKED_ABOUT))
+      expect(output).toMatchObject({ isError: true })
+      expect(output.text).toContain("no longer open")
+      expect(executeScript).not.toHaveBeenCalled()
+    })
+
+    it("says the page is gone when its tab was closed", async () => {
+      tabUrl = null
+      const output = await read(turnTools(7, ASKED_ABOUT))
+      expect(output).toMatchObject({ isError: true })
+      expect(output.text).toContain("no longer open")
+      expect(executeScript).not.toHaveBeenCalled()
+    })
+  })
+
+  it("reads whatever a new message's tab shows, since the message was just sent from it", async () => {
+    tabUrl = "https://example.com/frog?page=2"
+    expect((await read(turnTools(7))).isError).toBeUndefined()
+    expect(executeScript).toHaveBeenCalledTimes(1)
   })
 })

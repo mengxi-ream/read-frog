@@ -122,3 +122,20 @@ export function usedFraction(size: ContextSize, limits: ContextLimits): number {
   }
   return used
 }
+
+/**
+ * The limits to keep to once a step was refused as too long: every one of them
+ * lowered alike, to where the refused step would have been twice too full. So
+ * the unit that step was fullest in comes to half of what the step held. Each
+ * unit is not halved by its own count: a step refused for its characters would
+ * leave no room for its few messages, which nothing can cut.
+ */
+export function halveLimits(limits: ContextLimits, refused: ContextSize): ContextLimits {
+  const factor = Math.min(1, usedFraction(refused, limits)) / 2
+  const halved: ContextLimits = {}
+  for (const key of Object.keys(limits) as (keyof ContextSize)[]) {
+    const limit = limits[key]
+    if (limit !== undefined) halved[key] = Math.max(1, Math.floor(limit * factor))
+  }
+  return halved
+}

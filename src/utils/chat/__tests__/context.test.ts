@@ -1,7 +1,7 @@
 import type { ModelMessage } from "ai"
 import { describe, expect, it } from "vitest"
 import {
-  appendPartialAnswer,
+  appendStoppedStep,
   clipToolResults,
   contextFingerprint,
   stripProviderState,
@@ -194,16 +194,92 @@ describe("truncateAfterLastUser", () => {
   })
 })
 
-describe("appendPartialAnswer", () => {
+describe("appendStoppedStep", () => {
   it("adds what was written as a plain answer", () => {
-    expect(appendPartialAnswer([user("q")], "Frogs are")).toEqual([
+    expect(appendStoppedStep([user("q")], { text: "Frogs are", calls: [] })).toEqual([
       user("q"),
       { role: "assistant", content: [{ type: "text", text: "Frogs are" }] },
     ])
   })
 
-  it("adds nothing for a step that had written nothing", () => {
-    expect(appendPartialAnswer([user("q")], "  \n")).toEqual([user("q")])
+  it("adds nothing for a step that had done nothing", () => {
+    expect(appendStoppedStep([user("q")], { text: "  \n", calls: [] })).toEqual([user("q")])
+  })
+
+  it("keeps the calls the step made: what a finished one returned, and that the other was cut off", () => {
+    const stopped = appendStoppedStep([user("Save frog")], {
+      text: "Saving it.",
+      calls: [
+        {
+          toolCallId: "call_1",
+          toolName: "create_notes",
+          input: { notes: [{ term: "frog" }] },
+          output: { type: "text", value: "Created 1 note." },
+        },
+        { toolCallId: "call_2", toolName: "delete_notes", input: { ids: ["n1"] } },
+      ],
+    })
+
+    expect(stopped.slice(1)).toEqual([
+      {
+        role: "assistant",
+        content: [
+          { type: "text", text: "Saving it." },
+          {
+            type: "tool-call",
+            toolCallId: "call_1",
+            toolName: "create_notes",
+            input: { notes: [{ term: "frog" }] },
+          },
+          {
+            type: "tool-call",
+            toolCallId: "call_2",
+            toolName: "delete_notes",
+            input: { ids: ["n1"] },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call_1",
+            toolName: "create_notes",
+            output: { type: "text", value: "Created 1 note." },
+          },
+          {
+            type: "tool-result",
+            toolCallId: "call_2",
+            toolName: "delete_notes",
+            output: {
+              type: "error-text",
+              value: expect.stringContaining("may or may not have taken effect"),
+            },
+          },
+        ],
+      },
+      // The turn is over: nothing is left for the model to answer in it.
+      { role: "assistant", content: [{ type: "text", text: expect.stringContaining("stopped") }] },
+    ])
+  })
+
+  it("gives a provider an object for a call whose input was not one", () => {
+    const stopped = appendStoppedStep([user("q")], {
+      text: "",
+      calls: [
+        {
+          toolCallId: "call_1",
+          toolName: "read_page",
+          input: '{"part":',
+          output: { type: "error-text", value: "Invalid input for tool read_page" },
+        },
+      ],
+    })
+    expect(stopped[1]).toEqual({
+      role: "assistant",
+      content: [{ type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: {} }],
+    })
   })
 })
 

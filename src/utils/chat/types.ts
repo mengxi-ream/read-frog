@@ -16,8 +16,8 @@ export interface ChatSelectionContext {
 /**
  * What happened to the earlier messages before this answer: while the model
  * writes the summary (`running`), and how it ended. `summary` is what the model
- * is given in their place; `trimmed` means the oldest turns were dropped
- * without one.
+ * is given in their place; `trimmed` means there is none, and the model's copy
+ * had tool results cut short or its oldest turns dropped to fit.
  */
 export interface ChatCompactionData {
   state: "running" | "done"
@@ -63,12 +63,15 @@ export const CHAT_PORT_NAME = "chat"
 interface ChatSendBase {
   type: "send"
   chatId: string
-  /** The tab whose page the message is about; null when the user left the page out. */
-  tabId: number | null
 }
 
 export type ChatSendRequest =
-  | (ChatSendBase & { trigger: "submit-message"; message: ChatUIMessage })
+  | (ChatSendBase & {
+      trigger: "submit-message"
+      message: ChatUIMessage
+      /** The tab whose page the message is about; null when the user left the page out. */
+      tabId: number | null
+    })
   /** Answer the last user message again, dropping any answer it already has. */
   | (ChatSendBase & { trigger: "regenerate-message" })
   /**

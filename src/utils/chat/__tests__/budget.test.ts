@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest"
 import {
   estimateTokens,
+  halveLimits,
   HOSTED_CHAT_LIMITS,
   measureContext,
   OWN_PROVIDER_CHAT_LIMITS,
@@ -97,6 +98,30 @@ describe("usedFraction", () => {
     expect(
       usedFraction(measureContext("", [user("short")]), OWN_PROVIDER_CHAT_LIMITS),
     ).toBeLessThan(0.001)
+  })
+})
+
+describe("halveLimits", () => {
+  const size = { messages: 0, chars: 0, optionChars: 0, jsonValues: 0, tokens: 0 }
+
+  it("is half of what the refused step held, for a model that takes less than was assumed", () => {
+    expect(halveLimits({ tokens: 80_000 }, { ...size, tokens: 30_000 })).toEqual({ tokens: 15_000 })
+  })
+
+  it("is half of the limit for a step that was over it", () => {
+    expect(halveLimits({ tokens: 5_000 }, { ...size, tokens: 9_000 })).toEqual({ tokens: 2_500 })
+  })
+
+  it("lowers every unit alike, so a step keeps room in the ones it had hardly used", () => {
+    // Refused at 80% of the characters, with 14 messages of the 200 allowed.
+    const refused = { ...size, messages: 14, chars: 76_800, optionChars: 300, jsonValues: 2_000 }
+    const halved = halveLimits(HOSTED_CHAT_LIMITS, refused)
+
+    expect(halved.chars).toBe(refused.chars / 2)
+    expect(halved.messages).toBe(80)
+    expect(halved.optionChars).toBe(25_600)
+    // The turn's own messages, which nothing can cut, still fit.
+    expect(usedFraction({ ...refused, chars: 0 }, halved)).toBeLessThan(0.5)
   })
 })
 

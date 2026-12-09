@@ -52,6 +52,33 @@ describe("getContextRecovery", () => {
     expect(getContextRecovery(new Error(message))).toBeNull()
   })
 
+  // Cutting a conversation does nothing for an account that is sending too
+  // much, and the turns it drops are gone for good.
+  it.each([
+    "Too many tokens, please wait before trying again.",
+    "Too many tokens per day, please wait before trying again.",
+    "Rate limit reached: token limit of 60000 per minute exceeded",
+  ])("does not compact for a provider that is throttling: %s", (message) => {
+    expect(getContextRecovery(new Error(message))).toBeNull()
+  })
+
+  it("does not compact for a 429, whatever it says", () => {
+    const throttled = Object.assign(new Error("Too many tokens"), {
+      name: "AI_APICallError",
+      statusCode: 429,
+    })
+    expect(getContextRecovery(throttled)).toBeNull()
+    expect(
+      getContextRecovery(
+        Object.assign(new Error("Failed after 3 attempts."), { lastError: throttled }),
+      ),
+    ).toBeNull()
+    // The same words from a request that was refused for its size.
+    expect(
+      getContextRecovery(Object.assign(new Error("Too many tokens"), { statusCode: 400 })),
+    ).toBe("shrink")
+  })
+
   it("leaves a failure that is not an error alone", () => {
     expect(getContextRecovery(undefined)).toBeNull()
     expect(getContextRecovery("prompt is too long")).toBeNull()

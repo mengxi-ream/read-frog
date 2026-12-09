@@ -21,10 +21,18 @@ export default class ChatConversation extends Entity {
   /** The model's side of the conversation, without the system prompt. */
   context!: ModelMessage[]
   /**
-   * A token limit learned from the user's own provider refusing a step as too
-   * long: what the conversation is kept within from then on.
+   * The tab the last user message was sent from, null when it came without its
+   * page: the tab its answer reads, also when the answer is started again with
+   * the panel beside another one. An id is another tab's once the browser was
+   * closed, so it is good only together with the page that message names.
    */
-  tokenLimit!: number | null
+  tabId!: number | null
+  /**
+   * A token limit learned from one of the user's own models refusing a step as
+   * too long: what the conversation is kept within while it runs on that
+   * model, named by `ChatModel.key`.
+   */
+  tokenLimit!: { model: string; tokens: number } | null
   /** `contextFingerprint` of what the reasoning in `context` was written under. */
   fingerprint!: string | null
   /** The last turn's failure, until another message is sent. */

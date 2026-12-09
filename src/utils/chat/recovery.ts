@@ -1,3 +1,5 @@
+import { classifyFailureReason } from "@/utils/analytics-failure-reason"
+
 /**
  * A step that does not fit what Built-in AI takes: the conversation has to be
  * compacted before it can go on. Told apart from every other refusal so the
@@ -43,6 +45,14 @@ const TOO_LONG =
 const STALE_PROVIDER_STATE =
   /bound to a different conversation|invalid `?signature`?|blocks? in the latest assistant message cannot be modified|provided without its required|item with id .{1,80} not found|encrypted content .{0,80}could not be|thought[_ ]?signature/i
 
+/**
+ * How a provider says the account is sending too much for now, which some word
+ * much as they word a conversation that is too long: Bedrock's "Too many
+ * tokens, please wait before trying again" and "Too many tokens per day". A
+ * shorter conversation would be refused as well, so it is not cut for these.
+ */
+const THROTTLED = /rate.?limit|throttl|please wait|per (?:minute|hour|day)/i
+
 const MAX_CAUSE_DEPTH = 5
 
 /** Everything the error and what caused it say, a provider's response body included. */
@@ -62,8 +72,10 @@ function errorText(error: unknown): string {
 
 export function getContextRecovery(error: unknown): ContextRecovery | null {
   if (error instanceof ChatContextOverflowError) return "shrink"
+  // A 429, whatever its words.
+  if (classifyFailureReason(error) === "rate_limited") return null
   const text = errorText(error)
   if (STALE_PROVIDER_STATE.test(text)) return "strip"
-  if (TOO_LONG.test(text)) return "shrink"
+  if (TOO_LONG.test(text) && !THROTTLED.test(text)) return "shrink"
   return null
 }

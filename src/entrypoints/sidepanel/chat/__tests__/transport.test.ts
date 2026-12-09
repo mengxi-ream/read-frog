@@ -103,16 +103,18 @@ describe("sending a message", () => {
     expect(background.posted[0]).toMatchObject({ tabId: null })
   })
 
-  it("asks for the last answer again without sending a message", async () => {
+  // The background kept the tab the question was sent from: the panel may be
+  // beside another one by now.
+  it("asks for the last answer again without sending a message or a tab", async () => {
     const background = fakeBackground()
     await portChatTransport.sendMessages({
       ...sendOptions,
       trigger: "regenerate-message",
       messages: [userMessage("Which frog is the largest?")],
-      metadata: { tabId: 7 },
+      metadata: undefined,
     })
     expect(background.posted).toEqual([
-      { type: "send", chatId: "chat-1", tabId: 7, trigger: "regenerate-message" },
+      { type: "send", chatId: "chat-1", trigger: "regenerate-message" },
     ])
   })
 
@@ -224,7 +226,7 @@ describe("coming back to a conversation", () => {
     const background = fakeBackground()
     const attached = portChatTransport.reconnectToStream({
       ...reconnectOptions,
-      metadata: { tabId: 7 },
+      metadata: undefined,
     })
     background.say({ type: "idle" })
     expect(await attached).toBeNull()
@@ -235,11 +237,9 @@ describe("coming back to a conversation", () => {
     const background = fakeBackground()
     const stream = await portChatTransport.reconnectToStream({
       ...reconnectOptions,
-      metadata: { tabId: 7, continueTurn: true },
+      metadata: { continueTurn: true },
     })
-    expect(background.posted).toEqual([
-      { type: "send", chatId: "chat-1", tabId: 7, trigger: "continue" },
-    ])
+    expect(background.posted).toEqual([{ type: "send", chatId: "chat-1", trigger: "continue" }])
     expect(stream).not.toBeNull()
   })
 })

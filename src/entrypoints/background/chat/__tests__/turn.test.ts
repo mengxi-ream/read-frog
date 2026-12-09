@@ -7,10 +7,13 @@ import type { ChatSendRequest, ChatUIMessage, ChatUIMessageChunk } from "@/utils
 import { dynamicTool, jsonSchema } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { HOSTED_CHAT_LIMITS } from "@/utils/chat/budget"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
+import { ChatContextOverflowError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { BackgroundStreamError } from "../../background-stream"
+import { createPageTools } from "../page-tools"
 import { startChatTurn } from "../turn"
 
 type StreamPart =
@@ -402,10 +405,8 @@ describe("startChatTurn", () => {
 
     it("cuts earlier tool results when one turn's reading fills the conversation", async () => {
       state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
-      const { prompts } = useModel(
-        [callsReadPage("call_1"), callsReadPage("call_2"), callsReadPage("call_3"), says("Read.")],
-        { limits: { tokens: 6_500 } },
-      )
+      const reads = Array.from({ length: 5 }, (_, index) => callsReadPage(`call_${index + 1}`))
+      const { prompts } = useModel([...reads, says("Read.")], { limits: { tokens: 6_500 } })
       const { chunks, failure } = await run(submit("Read all of it"))
 
       expect(failure).toBeNull()
@@ -417,9 +418,38 @@ describe("startChatTurn", () => {
       expect(results.at(-1)).toBeGreaterThan(9_000)
       expect(Math.max(...results.slice(0, -1))).toBeLessThan(2_300)
       expect(hasReasoning(lastSent)).toBe(false)
+      // Said once, though it was cut to fit again before each of the last steps.
       expect(
-        chunks.some((chunk) => chunk.type === "data-compaction" && chunk.data.kind === "trimmed"),
-      ).toBe(true)
+        chunks.filter((chunk) => chunk.type === "data-compaction" && chunk.data.kind === "trimmed"),
+      ).toHaveLength(1)
+    })
+
+    // Built-in AI's limits are in several units. Lowering each by what the
+    // refused step held of it would leave no room for the messages the turn
+    // already has, and every result would be cut to a stub from then on.
+    it("still gives the model what it has just read after a step was refused in a long turn", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => "p".repeat(12_000))
+      const reads = (from: number, count: number) =>
+        Array.from({ length: count }, (_, index) => callsReadPage(`call_${from + index}`))
+      const { prompts } = useModel(
+        [
+          ...reads(1, 6),
+          new ChatContextOverflowError("messages may hold at most 96000 characters in all"),
+          ...reads(7, 1),
+          says("Read."),
+        ],
+        { limits: HOSTED_CHAT_LIMITS },
+      )
+      const { failure } = await run(submit("Read all of it"))
+
+      expect(failure).toBeNull()
+      const results = prompts
+        .at(-1)!
+        .flatMap((message) => (message.role === "tool" ? message.content : []))
+        .map((part) => (part.type === "tool-result" ? JSON.stringify(part.output).length : 0))
+      expect(results).toHaveLength(7)
+      expect(results.at(-1)).toBeGreaterThan(12_000)
+      expect(Math.max(...results.slice(0, -1))).toBeLessThan(2_300)
     })
   })
 
@@ -450,7 +480,6 @@ describe("startChatTurn", () => {
       const { failure, record, chunks } = await run({
         type: "send",
         chatId: "chat-1",
-        tabId: 7,
         trigger: "continue",
       })
 
@@ -523,10 +552,72 @@ describe("startChatTurn", () => {
       const { failure, record } = await run(submit("question 5"))
 
       expect(failure).toBeNull()
-      expect(record.tokenLimit).toBeGreaterThan(1_000)
-      expect(record.tokenLimit).toBeLessThan(2_500)
+      expect(record.tokenLimit).toEqual({ model: "test-model", tokens: expect.any(Number) })
+      expect(record.tokenLimit!.tokens).toBeGreaterThan(1_000)
+      expect(record.tokenLimit!.tokens).toBeLessThan(2_500)
       expect(JSON.stringify(prompts[2])).toContain("[Summary of the conversation so far]\\nSUMMARY")
       expect(JSON.stringify(prompts[2]).length).toBeLessThan(JSON.stringify(prompts[0]).length / 2)
+    })
+
+    it("keeps to a learned limit on the model it was learned of, and not on another", async () => {
+      const tokenLimit = { model: "small-model", tokens: 2_000 }
+      seed(4, 2_800, { tokenLimit })
+      const small = useModel([says("SUMMARY"), says("A new answer.")], { key: "small-model" })
+      await run(submit("question 5"))
+      expect(small.prompts[0]!.at(-1)).toMatchObject({
+        content: [{ type: "text", text: SUMMARY_INSTRUCTION }],
+      })
+
+      // The same conversation on a model with room for all of it.
+      seed(4, 2_800, { tokenLimit })
+      const large = useModel([says("A new answer.")], { key: "large-model" })
+      const { failure, record } = await run(submit("question 5"))
+      expect(failure).toBeNull()
+      expect(JSON.stringify(large.prompts[0])).toContain("answer 1 ")
+      // Still there for when the conversation goes back to the small one.
+      expect(record.tokenLimit).toEqual(tokenLimit)
+    })
+
+    it("does not keep a limit that did not get the step through", async () => {
+      seed(4, 2_800)
+      const tooLong = new Error("This model's maximum context length is 4096 tokens.")
+      useModel(Array.from({ length: 8 }, () => tooLong))
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).not.toBeNull()
+      expect(record.tokenLimit).toBeNull()
+    })
+
+    // A provider that is throttling says "too many tokens" as well: cutting
+    // the conversation for it would lose turns and help nothing.
+    it("leaves the conversation as it is when the provider is only throttling", async () => {
+      seed(4, 2_800)
+      const before = structuredClone(stored().context)
+      const throttled = Object.assign(
+        new Error("Too many tokens, please wait before trying again."),
+        { name: "AI_APICallError", statusCode: 429 },
+      )
+      const { prompts } = useModel([throttled, says("unused")])
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).toMatchObject({ message: expect.stringContaining("Too many tokens") })
+      expect(prompts).toHaveLength(1)
+      expect(record.tokenLimit).toBeNull()
+      expect(record.context.slice(0, before.length)).toEqual(before)
+    })
+
+    it("counts the steps of a turn across a step that was sent again", async () => {
+      const reads = (from: number, count: number) =>
+        Array.from({ length: count }, (_, index) => callsReadPage(`call_${from + index}`))
+      const refusal = new Error("The block is bound to a different conversation.")
+      const { prompts } = useModel([...reads(1, 20), refusal, ...reads(21, 20)])
+      const { failure } = await run(submit("Read all of it"))
+
+      expect(failure).toBeNull()
+      // 20 steps, the one that was refused, and the 10 that were left of 30.
+      expect(prompts).toHaveLength(31)
+      await vi.waitFor(() => expect(mocks.captureFeatureUsed).toHaveBeenCalled())
+      expect(mocks.captureFeatureUsed.mock.calls[0]![0]).toMatchObject({ step_count: 30 })
     })
 
     it("gives up after the step was refused again and again", async () => {
@@ -567,6 +658,100 @@ describe("startChatTurn", () => {
     expect(JSON.stringify(record.messages.at(-1))).toContain("The goliath frog is")
   })
 
+  // What a tool did before the stop is done: a note that was saved stays
+  // saved, and the model has to know of it in the turns that follow.
+  it("keeps the tool calls a stopped step had made, for the model to know what was done", async () => {
+    const abort = new AbortController()
+    state.readPage = vi.fn<ReadPage>(async (input) => {
+      if ((input as { part?: number }).part !== 2) return "Part 1 of the page."
+      // Stopped while this call is still running.
+      setTimeout(() => abort.abort(), 20)
+      return await new Promise<string>(() => {})
+    })
+    useModel([
+      [
+        { type: "stream-start", warnings: [] },
+        { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+        { type: "tool-call", toolCallId: "call_2", toolName: "read_page", input: '{"part":2}' },
+        finish("tool-calls"),
+      ],
+    ])
+    const { chunks, failure, record } = await run(submit("Read it all"), abort.signal)
+
+    expect(failure).toBeNull()
+    expect(chunks.at(-1)).toMatchObject({ type: "abort" })
+    expect(roles(record.context)).toEqual(["user", "assistant", "tool", "assistant"])
+    expect(record.context[1]).toMatchObject({
+      content: [
+        { type: "tool-call", toolCallId: "call_1", input: {} },
+        { type: "tool-call", toolCallId: "call_2", input: { part: 2 } },
+      ],
+    })
+    expect(record.context[2]).toMatchObject({
+      content: [
+        { toolCallId: "call_1", output: { type: "text", value: "Part 1 of the page." } },
+        {
+          toolCallId: "call_2",
+          output: { type: "error-text", value: expect.stringContaining("stopped") },
+        },
+      ],
+    })
+
+    // The next turn sends it as it sends any turn that is over.
+    const next = useModel([says("Only the first part.")])
+    const second = await run(submit("What did you read?"))
+    expect(second.failure).toBeNull()
+    expect(roles(next.prompts[0]!)).toEqual([
+      "system",
+      "user",
+      "assistant",
+      "tool",
+      "assistant",
+      "user",
+    ])
+    expect(JSON.stringify(next.prompts[0])).toContain("Part 1 of the page.")
+  })
+
+  describe("the tab an answer reads", () => {
+    const ASKED_ABOUT = { title: "Frogs", url: "https://example.com/frogs" }
+
+    it("is the one a new message was sent from, read as it is", async () => {
+      useModel([says("Hi.")])
+      const { record } = await run(submit("Hello"))
+      expect(createPageTools).toHaveBeenLastCalledWith({ tabId: 7, expected: null })
+      expect(record.tabId).toBe(7)
+    })
+
+    // The panel may be beside another tab by then, or the tab on another page.
+    it("is still that one when the answer is started again, and only while it shows the message's page", async () => {
+      useModel([callsReadPage(), new Error("Rate limit reached")])
+      await run(submit("Which frog is the largest?"))
+
+      useModel([says("It is the goliath frog.")])
+      await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      expect(createPageTools).toHaveBeenLastCalledWith({ tabId: 7, expected: ASKED_ABOUT })
+
+      useModel([says("The goliath frog.")])
+      await run({ type: "send", chatId: "chat-1", trigger: "regenerate-message" })
+      expect(createPageTools).toHaveBeenLastCalledWith({ tabId: 7, expected: ASKED_ABOUT })
+    })
+
+    it("is none for a message sent without its page, whatever is open when it is answered again", async () => {
+      useModel([says("Hi.")])
+      await run({
+        type: "send",
+        chatId: "chat-1",
+        trigger: "submit-message",
+        message: { id: "u1", role: "user", parts: [{ type: "text", text: "Hello" }] },
+        tabId: null,
+      })
+
+      useModel([says("Hello.")])
+      await run({ type: "send", chatId: "chat-1", trigger: "regenerate-message" })
+      expect(createPageTools).toHaveBeenLastCalledWith({ tabId: null, expected: null })
+    })
+  })
+
   it("answers the last question again without its earlier answer", async () => {
     useModel([callsReadPage(), says("It is the goliath frog.")])
     await run(submit("Which frog is the largest?", "u1"))
@@ -577,7 +762,6 @@ describe("startChatTurn", () => {
     const { record } = await run({
       type: "send",
       chatId: "chat-1",
-      tabId: 7,
       trigger: "regenerate-message",
     })
 
@@ -650,7 +834,7 @@ describe("startChatTurn", () => {
       await reported()
       mocks.captureFeatureUsed.mockClear()
 
-      await run({ type: "send", chatId: "chat-1", tabId: 7, trigger: "continue" })
+      await run({ type: "send", chatId: "chat-1", trigger: "continue" })
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(mocks.captureFeatureUsed).not.toHaveBeenCalled()
     })

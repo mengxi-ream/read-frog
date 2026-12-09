@@ -1,6 +1,6 @@
 import type { ToolSet } from "ai"
 import type { ExtractedPage, ReadPageRequest } from "@/utils/chat/read-page"
-import type { ChatToolOutput } from "@/utils/chat/types"
+import type { ChatPageContext, ChatToolOutput } from "@/utils/chat/types"
 import { dynamicTool, jsonSchema } from "ai"
 import { browser } from "#imports"
 import { renderPageRead } from "@/utils/chat/read-page"
@@ -9,58 +9,80 @@ import { toToolModelOutput } from "./tool-output"
 
 const log = createLogger("background/chat/page-tools")
 
-/**
- * A page read a moment ago is not parsed again for the model's next part or
- * search: the parts keep their numbers, and the page is not walked each time.
- */
-const PAGE_CACHE_MS = 5 * 60_000
+/** The tab no longer shows the page the user's message names. */
+class PageGoneError extends Error {}
 
-const pageCache = new Map<number, { page: ExtractedPage; readAt: number }>()
-
-async function extractPage(tabId: number): Promise<ExtractedPage> {
-  const tab = await browser.tabs.get(tabId)
-  const cached = pageCache.get(tabId)
-  if (cached && cached.page.url === tab.url && Date.now() - cached.readAt < PAGE_CACHE_MS) {
-    return cached.page
-  }
-
-  const [injection] = await browser.scripting.executeScript({
-    target: { tabId },
-    files: ["/chat-page-reader.js"],
-  })
-  const page = injection?.result as ExtractedPage | undefined
-  if (!page || typeof page.markdown !== "string") {
-    throw new Error("The page returned nothing")
-  }
-  pageCache.set(tabId, { page, readAt: Date.now() })
-  return page
+/** Whether two addresses are of one page: what follows `#` names a place in it. */
+function isSamePage(url: string | undefined, other: string): boolean {
+  return url !== undefined && url.split("#")[0] === other.split("#")[0]
 }
 
-async function readPage(tabId: number | null, request: ReadPageRequest): Promise<ChatToolOutput> {
-  if (tabId === null) {
-    return {
-      text: "The user's message did not come with a page, so there is none to read. Ask them to open the page beside the chat and send the message with the page attached.",
-      isError: true,
-    }
-  }
-  try {
-    return renderPageRead(await extractPage(tabId), request)
-  } catch (error) {
-    // The browser's own pages, the web store, a PDF in the built-in viewer, a closed tab.
-    log.warn("Could not read the page", { error })
-    return {
-      text: "This page cannot be read: the browser does not let an extension into it, or the tab was closed. Say so, and answer from what the user tells you about the page.",
-      isError: true,
-    }
-  }
+interface PageToolsContext {
+  /** The tab the user's message was sent from; null when it came without its page. */
+  tabId: number | null
+  /**
+   * The page the tab has to show still. Given for an answer that is started
+   * again, which can be long after the question was asked: by then the tab may
+   * be on another page, or its id another tab's.
+   */
+  expected: ChatPageContext | null
 }
 
 /**
  * Chat's own tools, which run in the browser. The same tool on every page: a
  * tool list that changed with the page would send a provider's cached prompt
  * back to its start. What the page is decides only what the tool returns.
+ *
+ * Made anew for every turn, and a turn reads the page once: the model's next
+ * part or search is of the same text, so the parts keep their numbers. The
+ * next turn reads it again, since a page can change without its address.
  */
-export function createPageTools(context: { tabId: number | null }): ToolSet {
+export function createPageTools({ tabId, expected }: PageToolsContext): ToolSet {
+  let read: ExtractedPage | undefined
+
+  const extractPage = async (id: number): Promise<ExtractedPage> => {
+    const tab = await browser.tabs.get(id).catch(() => undefined)
+    if (expected && !isSamePage(tab?.url, expected.url)) throw new PageGoneError()
+    if (!tab) throw new Error("The tab is closed")
+    if (read && read.url === tab.url) return read
+
+    const [injection] = await browser.scripting.executeScript({
+      target: { tabId: id },
+      files: ["/chat-page-reader.js"],
+    })
+    const page = injection?.result as ExtractedPage | undefined
+    if (!page || typeof page.markdown !== "string") {
+      throw new Error("The page returned nothing")
+    }
+    read = page
+    return page
+  }
+
+  const readPage = async (request: ReadPageRequest): Promise<ChatToolOutput> => {
+    if (tabId === null) {
+      return {
+        text: "The user's message did not come with a page, so there is none to read. Ask them to open the page beside the chat and send the message with the page attached.",
+        isError: true,
+      }
+    }
+    try {
+      return renderPageRead(await extractPage(tabId), request)
+    } catch (error) {
+      if (error instanceof PageGoneError) {
+        return {
+          text: "The page this question was asked about is no longer open in its tab: the tab was closed, or it has gone to another page. Say so. Answer from what you have already read of the page, or ask the user to open it again and send the question once more.",
+          isError: true,
+        }
+      }
+      // The browser's own pages, the web store, a PDF in the built-in viewer, a closed tab.
+      log.warn("Could not read the page", { error })
+      return {
+        text: "This page cannot be read: the browser does not let an extension into it, or the tab was closed. Say so, and answer from what the user tells you about the page.",
+        isError: true,
+      }
+    }
+  }
+
   return {
     read_page: dynamicTool({
       description:
@@ -81,7 +103,7 @@ export function createPageTools(context: { tabId: number | null }): ToolSet {
         },
         additionalProperties: false,
       }),
-      execute: async (input) => await readPage(context.tabId, input as ReadPageRequest),
+      execute: async (input) => await readPage(input as ReadPageRequest),
       toModelOutput: toToolModelOutput,
     }),
   }

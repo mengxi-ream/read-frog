@@ -204,6 +204,25 @@ describe("compactContext", () => {
     expect(usedOf(limit)(result.context)).toBeLessThanOrEqual(0.5)
   })
 
+  // A step refused in the middle of a turn that has read a lot: the turn is
+  // no part of the request for the summary, so it must not make the request
+  // seem too long and have turns cut out of it before the model sums them up.
+  it("sends the whole conversation to be summarized, however much the open turn holds", async () => {
+    const open = [user("question 5"), ...toolStep("call_5", "p".repeat(40_000))]
+    const limit = chars(context) + chars(open)
+    const summarize = vi.fn<(request: ModelMessage[]) => Promise<string>>(async () => "summary")
+    const result = await compactContext(context, { summarize, used: usedOf(limit), open })
+
+    const [request] = summarize.mock.calls[0] as unknown as [ModelMessage[]]
+    expect(request.slice(0, -1)).toEqual(context)
+    // What it goes on with still leaves room for the open turn.
+    expect(usedOf(limit)([...result.context, ...open])).toBeGreaterThan(0.5)
+    expect(result.context.filter((message) => message.role === "user").map(textOf)).toEqual([
+      "[Summary of the conversation so far]\nsummary",
+      "question 4",
+    ])
+  })
+
   it("drops turns after the summary too when two turns are still too much", async () => {
     const big = [...turn("1"), ...turn("2"), ...turn("3"), ...turn("4")].map((message) =>
       message.role === "assistant" ? { ...message, content: "long ".repeat(400) } : message,

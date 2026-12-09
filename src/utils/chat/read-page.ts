@@ -194,7 +194,7 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
   const needle = query.trim().toLowerCase()
   const words = [...new Set(needle.split(/\s+/).filter(Boolean))]
   // A model searches with a handful of keywords as often as with a phrase, so
-  // a passage counts with most of the words, not only with all of them.
+  // a passage counts with half of the words or more, not only with all of them.
   const enoughWords = Math.ceil(words.length / 2)
   const exact: string[] = []
   const loose: { passage: string; words: number }[] = []

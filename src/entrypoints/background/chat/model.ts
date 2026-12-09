@@ -27,11 +27,12 @@ export interface ChatModel {
   instructions: (system: string) => Instructions
   /** What every step is called with besides the conversation. */
   settings: Partial<LocalGenerateTextParams>
-  /** What a step may carry. */
+  /** What a step may carry, before a conversation has learned otherwise of one of the user's own models. */
   limits: ContextLimits
   /**
    * Names the model and its settings for `contextFingerprint`: a conversation's
-   * reasoning goes back to the model only while this is the same.
+   * reasoning goes back to the model only while this is the same. A limit the
+   * conversation learned of the model is kept under it too.
    */
   key: string
   builtIn: boolean
@@ -48,15 +49,8 @@ const ANTHROPIC_AUTOMATIC_CACHE: Record<string, JSONValue> = {
   cacheControl: { type: "ephemeral" },
 }
 
-/**
- * Chat's model as the user set it, read when a turn starts. `tokenLimit` is
- * what the conversation learned of the user's own provider, if it refused a
- * step as too long.
- */
-export async function resolveChatModel(options: {
-  conversationId: string
-  tokenLimit: number | null
-}): Promise<ChatModel> {
+/** Chat's model as the user set it, read when a turn starts. */
+export async function resolveChatModel(options: { conversationId: string }): Promise<ChatModel> {
   const config = await getLocalConfig()
   const providerId = config?.chat.providerId
   if (!config || !providerId) {
@@ -107,7 +101,7 @@ export async function resolveChatModel(options: {
     // conversation reads the prompt and the tools back from the last one's.
     instructions: (system) => toModelInstructions([system], model) ?? system,
     settings,
-    limits: { tokens: options.tokenLimit ?? OWN_PROVIDER_CHAT_LIMITS.tokens },
+    limits: OWN_PROVIDER_CHAT_LIMITS,
     key: JSON.stringify([
       providerConfig.id,
       providerConfig.provider,

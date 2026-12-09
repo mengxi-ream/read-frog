@@ -60,12 +60,7 @@ function connect() {
 }
 
 const text = (delta: string): ChatUIMessageChunk => ({ type: "text-delta", id: "t1", delta })
-const send = (chatId: string): ChatSendRequest => ({
-  type: "send",
-  chatId,
-  tabId: 1,
-  trigger: "continue",
-})
+const send = (chatId: string): ChatSendRequest => ({ type: "send", chatId, trigger: "continue" })
 const settle = async () => {
   for (let index = 0; index < 20; index++) await Promise.resolve()
 }
@@ -151,7 +146,7 @@ describe("a Chat turn's port", () => {
     ])
   })
 
-  // Edge loads the panel anew on every tab switch: the turn must not notice.
+  // The panel is closed, or its page loaded anew: the turn must not notice.
   it("goes on when the panel goes away, and replays to the panel that comes back", async () => {
     const chatId = nextChatId()
     const turn = controlledTurn()

@@ -1,6 +1,7 @@
 import type { ModelMessage, ToolSet } from "ai"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
-import type { ContextLimits, ContextSize } from "@/utils/chat/budget"
+import type { ContextLimits } from "@/utils/chat/budget"
+import type { OpenStep } from "@/utils/chat/context"
 import type { ChatConversationRecord } from "@/utils/chat/store"
 import type {
   ChatErrorPayload,
@@ -14,7 +15,6 @@ import {
   asSchema,
   createUIMessageStream,
   InvalidToolInputError,
-  isStepCount,
   streamText,
   toUIMessageStream,
 } from "ai"
@@ -22,7 +22,7 @@ import { browser } from "#imports"
 import { buildFeatureUsedEventProperties } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
-import { measureContext, usedFraction } from "@/utils/chat/budget"
+import { halveLimits, measureContext, usedFraction } from "@/utils/chat/budget"
 import {
   COMPACT_AT,
   compactContext,
@@ -31,7 +31,7 @@ import {
   splitOpenTurn,
 } from "@/utils/chat/compaction"
 import {
-  appendPartialAnswer,
+  appendStoppedStep,
   contextFingerprint,
   stripProviderState,
   truncateAfterLastUser,
@@ -59,13 +59,15 @@ import { BackgroundStreamError } from "../background-stream"
 import { resolveChatModel } from "./model"
 import { createNotebookTools, listNotebookTools } from "./notebook-tools"
 import { createPageTools } from "./page-tools"
+import { toToolModelOutput } from "./tool-output"
 
 const log = createLogger("background/chat/turn")
 
 /**
- * The most model calls one turn makes. Reading a long page part by part takes
- * a call a part; a turn that is still calling tools after this many is stopped
- * rather than left to spend the user's quota.
+ * The most steps one turn finishes, however often they are started again after
+ * a refusal. Reading a long page part by part takes a step a part; a turn that
+ * is still calling tools after this many is stopped rather than left to spend
+ * the user's quota.
  */
 const MAX_STEPS = 30
 /** How often a turn starts a step again after a provider refused it for the conversation it was sent. */
@@ -147,6 +149,7 @@ function applyRequest(
         title: record.title || titleOf(message),
         messages: [...record.messages, message],
         context: [...record.context, toUserModelMessage(message)],
+        tabId: request.tabId,
       }
     }
     case "regenerate-message": {
@@ -171,7 +174,11 @@ function lastPageOf(messages: readonly ChatUIMessage[]): ChatPageContext | null 
   return part?.type === "data-page" ? part.data : null
 }
 
-/** The tools as a provider is told of them, in the order the AI SDK sends them: by name. */
+/**
+ * The tools as a provider is told of them, for measuring a step and for the
+ * conversation's fingerprint. Sorted by name, so the fingerprint does not
+ * change with the order the tools are listed in.
+ */
 async function describeTools(tools: ToolSet): Promise<unknown[]> {
   return await Promise.all(
     Object.entries(tools)
@@ -195,18 +202,6 @@ function withoutExecute(tools: ToolSet): ToolSet {
   )
 }
 
-/** Half of what a refused step held, or of the limit if that is less, in every unit that has a limit. */
-function halveLimits(limits: ContextLimits, refused: ContextSize): ContextLimits {
-  const halved: ContextLimits = {}
-  for (const key of Object.keys(limits) as (keyof ContextSize)[]) {
-    const limit = limits[key]
-    if (limit !== undefined) {
-      halved[key] = Math.max(1, Math.floor(Math.min(limit, refused[key]) / 2))
-    }
-  }
-  return halved
-}
-
 function withoutProviderMetadata(chunk: ChatUIMessageChunk): ChatUIMessageChunk {
   if (!("providerMetadata" in chunk)) return chunk
   // Thinking signatures and the like: the model's side of the conversation
@@ -218,8 +213,8 @@ function withoutProviderMetadata(chunk: ChatUIMessageChunk): ChatUIMessageChunk 
 /**
  * Answers a request: one turn of a conversation, from the user's message to
  * the model's last word, through as many model calls and tool calls as it
- * takes. It runs here in the background so that it goes on when the side panel
- * is reloaded, as Edge does on every tab switch.
+ * takes. It runs here in the background so that it goes on while the side
+ * panel is closed, or its page is loaded anew.
  *
  * The conversation is saved as the turn goes: the user's message before the
  * model is called, the model's side after every step, and the answer the
@@ -241,6 +236,8 @@ export async function startChatTurn(
   }
 
   const transcript = record.messages
+  /** The tab the last user message was sent from, which this turn answers. */
+  const { tabId } = record
   let failure: ChatErrorPayload | null = null
   /** The answer as of the last step that finished. */
   let settledAnswer: ChatUIMessage | undefined
@@ -255,10 +252,7 @@ export async function startChatTurn(
   /** One `feature_used` event a turn, as every other feature sends one a run. */
   const reportTurn = async () => {
     try {
-      const tab =
-        request.tabId === null
-          ? undefined
-          : await browser.tabs.get(request.tabId).catch(() => undefined)
+      const tab = tabId === null ? undefined : await browser.tabs.get(tabId).catch(() => undefined)
       if (!failure) void recordFeatureActiveDay()
       await captureFeatureUsedEventInBackground(
         buildFeatureUsedEventProperties({
@@ -313,22 +307,32 @@ export async function startChatTurn(
   })
 
   async function answer(write: (chunk: ChatUIMessageChunk) => void): Promise<void> {
-    const chatModel = await resolveChatModel({
-      conversationId: record.id,
-      tokenLimit: record.tokenLimit,
-    })
+    const chatModel = await resolveChatModel({ conversationId: record.id })
     provider = chatModel.provider
     write({ type: "start", messageMetadata: { model: chatModel.name } })
 
+    const page = lastPageOf(transcript)
     const tools: ToolSet = {
-      ...createPageTools({ tabId: request.tabId }),
-      ...createNotebookTools(await listNotebookTools(), { page: lastPageOf(transcript) }),
+      ...createPageTools({
+        tabId,
+        // A new message's tab is on its page. An answer started again reads the
+        // tab only while it still is: see `expected`.
+        expected: request.trigger === "submit-message" ? null : page,
+      }),
+      ...createNotebookTools(await listNotebookTools(), { page }),
     }
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools))
     const instructions = chatModel.instructions(system)
 
-    let limits = chatModel.limits
+    // What the conversation learned of one model's window says nothing of another's.
+    const learned = record.tokenLimit
+    let limits: ContextLimits =
+      !chatModel.builtIn && learned?.model === chatModel.key
+        ? { tokens: learned.tokens }
+        : chatModel.limits
+    /** A limit just learned, kept with the conversation once a step has gone through within it. */
+    let unkeptTokenLimit: number | null = null
     const measure = (messages: readonly ModelMessage[]) =>
       measureContext(system, messages, toolSpecs)
     const used = (messages: readonly ModelMessage[]) => usedFraction(measure(messages), limits)
@@ -370,10 +374,7 @@ export async function startChatTurn(
       if (!hasTurns(settled)) return
       const id = `compaction-${markers++}`
       write({ type: "data-compaction", id, data: { state: "running" } })
-      const result = await compactContext(settled, {
-        summarize,
-        used: (messages) => used([...messages, ...open]),
-      })
+      const result = await compactContext(settled, { summarize, used, open })
       if (signal.aborted) {
         write({ type: "data-compaction", id, data: { state: "done" } })
         return
@@ -393,26 +394,31 @@ export async function startChatTurn(
       })
     }
 
-    /** Whether a step has started and not finished, and the text it has written. */
-    let stepOpen = false
-    let partialText = ""
     let abortWritten = false
+    let trimmedMarked = false
     /** What the step that last started was sent. */
     let stepInput: ModelMessage[] = context
 
-    const runSteps = async (): Promise<unknown> => {
+    /**
+     * Runs the turn's steps from where the conversation stands, until the
+     * answer ends, the user stops it or a step fails. Resolves with the
+     * failure, and with the step that had started and not finished, if any.
+     */
+    const runSteps = async (): Promise<{ failure: unknown; openStep: OpenStep | null }> => {
       let stepFailure: unknown
       const noteFailure = (error: unknown) => {
         stepFailure ??= error
       }
+      let openStep: OpenStep | null = null
 
+      const stepsBefore = stepCount
       const result = streamText({
         model: chatModel.model,
         instructions,
         messages: context,
         tools,
         ...chatModel.settings,
-        stopWhen: isStepCount(MAX_STEPS),
+        stopWhen: ({ steps }) => stepsBefore + steps.length >= MAX_STEPS,
         abortSignal: signal,
         repairToolCall: async ({ toolCall, error }) => {
           if (!InvalidToolInputError.isInstance(error)) return null
@@ -427,11 +433,15 @@ export async function startChatTurn(
           const fitted = fitStep(messages, used)
           stepInput = fitted
           if (fitted === messages) return undefined
-          write({
-            type: "data-compaction",
-            id: `compaction-${markers++}`,
-            data: { state: "done", kind: "trimmed" },
-          })
+          // Said once an answer: a long page is cut to fit again every few steps.
+          if (!trimmedMarked) {
+            trimmedMarked = true
+            write({
+              type: "data-compaction",
+              id: `compaction-${markers++}`,
+              data: { state: "done", kind: "trimmed" },
+            })
+          }
           return { messages: fitted }
         },
         onStepEnd: async (step) => {
@@ -440,7 +450,12 @@ export async function startChatTurn(
           context = [...stepInput, ...step.response.messages]
           stepCount += 1
           toolCallCount += step.toolCalls.length
-          await save({ context })
+          const tokens = unkeptTokenLimit
+          unkeptTokenLimit = null
+          await save({
+            context,
+            ...(tokens !== null && { tokenLimit: { model: chatModel.key, tokens } }),
+          })
         },
         onError: ({ error }) => noteFailure(error),
       })
@@ -468,14 +483,36 @@ export async function startChatTurn(
             continue
           case "start-step":
             modelCalled = true
-            stepOpen = true
-            partialText = ""
+            openStep = { text: "", calls: [] }
             break
           case "text-delta":
-            partialText += value.delta
+            if (openStep) openStep.text += value.delta
             break
+          // What the step's tools have done, for the model to be told if the user stops here.
+          case "tool-input-available":
+          case "tool-input-error":
+            openStep?.calls.push({
+              toolCallId: value.toolCallId,
+              toolName: value.toolName,
+              input: value.input,
+              ...(value.type === "tool-input-error" && {
+                output: { type: "error-text", value: value.errorText },
+              }),
+            })
+            break
+          case "tool-output-available":
+          case "tool-output-error": {
+            const call = openStep?.calls.find(({ toolCallId }) => toolCallId === value.toolCallId)
+            if (call) {
+              call.output =
+                value.type === "tool-output-error"
+                  ? { type: "error-text", value: value.errorText }
+                  : toToolModelOutput({ output: value.output })
+            }
+            break
+          }
           case "finish-step":
-            stepOpen = false
+            openStep = null
             break
           case "abort":
             abortWritten = true
@@ -485,14 +522,19 @@ export async function startChatTurn(
         }
         write(withoutProviderMetadata(value))
       }
-      return stepFailure
+      return { failure: stepFailure, openStep }
     }
 
     if (used(context) > COMPACT_AT) await compact()
 
+    let stoppedStep: OpenStep | null = null
     for (let recoveries = 0; !signal.aborted; recoveries++) {
-      const stepFailure = await runSteps()
-      if (stepFailure === undefined || signal.aborted) break
+      const { failure: stepFailure, openStep } = await runSteps()
+      if (signal.aborted) {
+        stoppedStep = openStep
+        break
+      }
+      if (stepFailure === undefined) break
 
       const recovery = recoveries < MAX_RECOVERIES ? getContextRecovery(stepFailure) : null
       if (recovery === null) throw stepFailure
@@ -500,15 +542,14 @@ export async function startChatTurn(
         recovery,
         error: stepFailure,
       })
-      stepOpen = false
       if (recovery === "strip") {
         context = stripProviderState(context)
         await save({ context })
       } else {
         limits = halveLimits(limits, measure(stepInput))
         if (!chatModel.builtIn && limits.tokens !== undefined) {
-          limits = { tokens: Math.max(MIN_LEARNED_TOKEN_LIMIT, limits.tokens) }
-          await save({ tokenLimit: limits.tokens })
+          unkeptTokenLimit = Math.max(MIN_LEARNED_TOKEN_LIMIT, limits.tokens)
+          limits = { tokens: unkeptTokenLimit }
         }
         // With no earlier turn to summarize, `fitStep` cuts the open one to the new limits.
         await compact()
@@ -516,8 +557,8 @@ export async function startChatTurn(
     }
 
     if (signal.aborted) {
-      if (stepOpen) {
-        context = appendPartialAnswer(context, partialText)
+      if (stoppedStep) {
+        context = appendStoppedStep(context, stoppedStep)
         await save({ context })
       }
       if (!abortWritten) write({ type: "abort" })

@@ -97,7 +97,6 @@ function ChatSession({
   const selection = pageSelection === usedSelection ? "" : pageSelection
 
   const attachedPage = pageAttached ? page : null
-  const metadata: ChatRequestMetadata = { tabId: attachedPage?.tabId ?? null }
 
   const {
     messages,
@@ -136,7 +135,10 @@ function ChatSession({
       parts.push({ type: "data-selection", data: { text: selection } })
       setUsedSelection(selection)
     }
-    void sendChatMessage({ role: "user", parts }, { metadata })
+    void sendChatMessage(
+      { role: "user", parts },
+      { metadata: { tabId: attachedPage?.tabId ?? null } satisfies ChatRequestMetadata },
+    )
   }
 
   const stopTurn = () => {
@@ -153,9 +155,7 @@ function ChatSession({
     if (kept) setMessages(kept.messages)
     setKeptFailure(null)
     clearError()
-    void resumeStream({
-      metadata: { ...metadata, continueTurn: true } satisfies ChatRequestMetadata,
-    })
+    void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
   }
 
   const answerAgain = () => {
@@ -164,7 +164,7 @@ function ChatSession({
     setKeptFailure(null)
     // Everything after the question goes, as it does in the background's copy.
     setMessages(messages.slice(0, lastUser + 1))
-    void regenerate({ metadata })
+    void regenerate()
   }
 
   return (

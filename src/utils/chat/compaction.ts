@@ -12,7 +12,7 @@ import { clipToolResults, stripProviderState } from "./context"
 export const COMPACT_AT = 0.7
 /** How full it may be afterwards: room for the turns that follow. */
 const COMPACT_TO = 0.5
-/** A step is never sent fuller than this. */
+/** How full a step may be sent: a fuller one is first cut to this, as far as cutting goes (`fitStep`). */
 export const STEP_FITS_AT = 0.92
 
 /** The turns kept as they were said, after the summary. */
@@ -147,9 +147,16 @@ export async function compactContext(
     summarize: (request: ModelMessage[]) => Promise<string>
     /** How full the messages are, as a fraction of what a step may carry. */
     used: (messages: ModelMessage[]) => number
+    /**
+     * The turn that is open, when `context` is the turns before it. The steps
+     * that follow carry it too, so it counts toward what the compacted
+     * conversation may take. The request for the summary does not hold it.
+     */
+    open?: readonly ModelMessage[]
   },
 ): Promise<CompactionResult> {
-  const fits = (messages: ModelMessage[]) => options.used(messages) <= COMPACT_TO
+  const open = options.open ?? []
+  const fits = (messages: ModelMessage[]) => options.used([...messages, ...open]) <= COMPACT_TO
   let summary = ""
   try {
     // The request holds the whole conversation plus the instruction: one that
