@@ -655,6 +655,9 @@ options:
         cloudSync:
           title: "クラウド自動同期"
           description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
+        toolkit:
+          title: "ツールキット"
+          description: "フローティングボタンの上にツールキットボタンを追加します。パネルからどのツールでも開け、ページに表示するツールとその順番を選べます。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。
@@ -757,10 +760,26 @@ options:
     pageTranslationOff: "ページ翻訳はシンプルモードでオフになっています"
     tooltips:
       togglePageTranslation: ページ翻訳を切り替え
+      toggleSidePanel: "サイドパネルを切り替え"
       floatingButtonOptions: フローティングボタンのオプション
       lockPosition: 位置を固定
       unlockPosition: 位置の固定を解除
       settings: 設定
+    toolkit:
+      title: "ツールキット"
+      tools:
+        sidePanel: "サイドパネル"
+        difficultWords: "難しい単語"
+        translate: "ページを翻訳"
+      pin: "ページに固定"
+      unpin: "ページから外す"
+      keepOnScreen:
+        title: "ボタンを常に表示"
+        description: "画面の端に隠さず、ボタンを表示したままにします。"
+      frogClick:
+        title: "カエルをクリック"
+        translate: "ページを翻訳"
+        panel: "サイドパネルを開く"
   selectionToolbar:
     title: 選択ツールバー
     pageDescription: テキストを選択したときに表示するアクションと、ツールバーを表示するサイトを設定します。

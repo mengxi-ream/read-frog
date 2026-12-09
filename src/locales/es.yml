@@ -656,6 +656,9 @@ options:
         cloudSync:
           title: "Sincronización automática en la nube"
           description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+        toolkit:
+          title: "Herramientas"
+          description: "Añade un botón de herramientas encima del botón flotante. Abre cualquier herramienta desde su panel y elige cuáles se quedan en la página y en qué orden."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -758,10 +761,26 @@ options:
     pageTranslationOff: "La traducción de páginas está desactivada en el modo simple"
     tooltips:
       togglePageTranslation: Alternar traducción de página
+      toggleSidePanel: "Alternar panel lateral"
       floatingButtonOptions: Opciones del botón flotante
       lockPosition: Bloquear posición
       unlockPosition: Desbloquear posición
       settings: Ajustes
+    toolkit:
+      title: "Herramientas"
+      tools:
+        sidePanel: "Panel lateral"
+        difficultWords: "Palabras difíciles"
+        translate: "Traducir página"
+      pin: "Fijar en la página"
+      unpin: "Quitar de la página"
+      keepOnScreen:
+        title: "Mantener los botones en pantalla"
+        description: "Los botones quedan a la vista en lugar de ocultarse en el borde."
+      frogClick:
+        title: "Clic en la rana"
+        translate: "Traducir página"
+        panel: "Abrir panel lateral"
   selectionToolbar:
     title: Barra de selección
     pageDescription: Define qué acciones aparecen al seleccionar texto y dónde se muestra la barra.

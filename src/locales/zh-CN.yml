@@ -656,6 +656,9 @@ options:
         cloudSync:
           title: "云端自动同步"
           description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+        toolkit:
+          title: "工具箱"
+          description: "在悬浮按钮上方加一个工具箱按钮。在面板里打开任意工具，并选择哪些工具留在页面上、按什么顺序排列。"
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。
@@ -758,10 +761,26 @@ options:
     pageTranslationOff: "网页翻译已在简洁模式中关闭"
     tooltips:
       togglePageTranslation: 切换页面翻译
+      toggleSidePanel: "切换侧边栏"
       floatingButtonOptions: 悬浮按钮选项
       lockPosition: 锁定位置
       unlockPosition: 解锁位置
       settings: 设置
+    toolkit:
+      title: "工具箱"
+      tools:
+        sidePanel: "侧边栏"
+        difficultWords: "难词扫描"
+        translate: "翻译网页"
+      pin: "固定到页面上"
+      unpin: "从页面上取下"
+      keepOnScreen:
+        title: "按钮常驻屏幕"
+        description: "按钮一直显示，不收进屏幕边缘。"
+      frogClick:
+        title: "点击青蛙"
+        translate: "翻译网页"
+        panel: "打开侧边栏"
   selectionToolbar:
     title: 选择工具栏
     pageDescription: 设置选中文本时出现哪些操作，以及工具栏在哪些网站显示。
