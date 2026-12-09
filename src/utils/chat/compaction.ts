@@ -1,5 +1,6 @@
 import type { ModelMessage, UserModelMessage } from "ai"
 import { clipToolResults, stripProviderState } from "./context"
+import { estimateTokens } from "./tokens"
 
 /**
  * A conversation has no length limit: before the turn that would pass
@@ -17,12 +18,15 @@ export const STEP_FITS_AT = 0.92
 
 /** The turns kept as they were said, after the summary. */
 const KEPT_TURNS = 2
-/** What a kept turn's tool result is cut to. */
-const KEPT_TOOL_RESULT_CHARS = 2_000
+/**
+ * What a kept turn's tool result is cut to, in tokens as `estimateTokens`
+ * counts them: a sixth of a `read_page` part, some 2,000 characters of English.
+ */
+const KEPT_TOOL_RESULT_TOKENS = 650
 /** What an earlier tool result is cut to when one turn's reading fills the conversation. */
-const IN_TURN_TOOL_RESULT_CHARS = [2_000, 400] as const
+const IN_TURN_TOOL_RESULT_TOKENS = [650, 130] as const
 /** How close to the longest cut that fits the search for it stops. */
-const FIT_SEARCH_STEP_CHARS = 200
+const FIT_SEARCH_STEP_TOKENS = 65
 
 const SUMMARY_MARK = "[Summary of the conversation so far]"
 const TRIMMED_NOTE = `${SUMMARY_MARK}\nThe earliest messages of this conversation were removed to keep it within the model's limits. They are no longer available.`
@@ -104,7 +108,7 @@ export function compactWithSummary(
 ): ModelMessage[] {
   const starts = turnStarts(context)
   const keepFrom = starts.at(-KEPT_TURNS) ?? starts[0] ?? context.length
-  const kept = clipToolResults(stripProviderState(context.slice(keepFrom)), KEPT_TOOL_RESULT_CHARS)
+  const kept = clipToolResults(stripProviderState(context.slice(keepFrom)), KEPT_TOOL_RESULT_TOKENS)
   return [summaryMessage(`${SUMMARY_MARK}\n${summary.trim()}`), ...kept]
 }
 
@@ -174,7 +178,7 @@ export async function compactContext(
   }
 
   if (!summary) {
-    const clipped = clipToolResults(stripProviderState(context), KEPT_TOOL_RESULT_CHARS)
+    const clipped = clipToolResults(stripProviderState(context), KEPT_TOOL_RESULT_TOKENS)
     return { context: fits(clipped) ? clipped : dropOldestTurns(clipped, fits), kind: "trimmed" }
   }
   const compacted = compactWithSummary(context, summary)
@@ -191,7 +195,7 @@ function longestToolResult(messages: readonly ModelMessage[]): number {
     if (message.role !== "tool") continue
     for (const part of message.content) {
       if (part.type === "tool-result") {
-        longest = Math.max(longest, JSON.stringify(part.output)?.length ?? 0)
+        longest = Math.max(longest, estimateTokens(JSON.stringify(part.output) ?? ""))
       }
     }
   }
@@ -208,12 +212,12 @@ function clipResultsToFit(
   messages: readonly ModelMessage[],
   fits: (messages: ModelMessage[]) => boolean,
 ): ModelMessage[] {
-  let shortest: number = IN_TURN_TOOL_RESULT_CHARS.at(-1)!
+  let shortest: number = IN_TURN_TOOL_RESULT_TOKENS.at(-1)!
   let fitted = clipToolResults(messages, shortest)
   if (!fits(fitted)) return fitted
 
   let tooLong = longestToolResult(messages)
-  while (tooLong - shortest > FIT_SEARCH_STEP_CHARS) {
+  while (tooLong - shortest > FIT_SEARCH_STEP_TOKENS) {
     const middle = Math.floor((shortest + tooLong) / 2)
     const candidate = clipToolResults(messages, middle)
     if (fits(candidate)) {
@@ -240,8 +244,8 @@ export function fitStep(
   if (fits(messages as ModelMessage[])) return messages as ModelMessage[]
 
   let fitted = stripProviderState(messages)
-  for (const maxChars of IN_TURN_TOOL_RESULT_CHARS) {
-    fitted = clipToolResults(fitted, maxChars, { keepLastToolMessage: true })
+  for (const maxTokens of IN_TURN_TOOL_RESULT_TOKENS) {
+    fitted = clipToolResults(fitted, maxTokens, { keepLastToolMessage: true })
     if (fits(fitted)) return fitted
   }
   fitted = dropOldestTurns(fitted, fits)

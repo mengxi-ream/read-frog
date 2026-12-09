@@ -119,6 +119,16 @@ describe("compactWithSummary", () => {
       .map((part) => (part.type === "tool-result" ? JSON.stringify(part.output).length : 0))
     expect(Math.max(...result)).toBeLessThan(2_300)
   })
+
+  // A Chinese character is a token, three of English are: a kept result in
+  // Chinese that kept as many characters would weigh three times as much.
+  it("cuts a Chinese result of a kept turn to the tokens it cuts an English one to", () => {
+    const kept = compactWithSummary(
+      [...turn("1"), ...turn("2", "蛙".repeat(9_000))],
+      "The user asked about frogs.",
+    )
+    expect(JSON.stringify(kept).match(/蛙/g)).toHaveLength(650)
+  })
 })
 
 describe("dropOldestTurns", () => {

@@ -128,18 +128,28 @@ describe("clipToolResults", () => {
   const long = "x".repeat(5_000)
 
   it("cuts a long result and says the tool can be run again", () => {
-    const [, , tool] = clipToolResults([user("q"), ...toolTurn("call_1", long)], 2_000)
+    const [, , tool] = clipToolResults([user("q"), ...toolTurn("call_1", long)], 650)
     const output = (tool as Extract<ModelMessage, { role: "tool" }>).content[0]
     expect(output).toMatchObject({ type: "tool-result" })
     const value = (output as { output: { value: string } }).output.value
-    expect(value.startsWith("x".repeat(2_000))).toBe(true)
+    // 650 tokens of English.
+    expect(value.startsWith("x".repeat(1_950))).toBe(true)
     expect(value).toContain("Run the tool again if you need the rest")
     expect(value.length).toBeLessThan(2_200)
   })
 
+  it("cuts by tokens, so Chinese keeps a third of the characters English does", () => {
+    const chinese = "蛙".repeat(5_000)
+    const [, , tool] = clipToolResults([user("q"), ...toolTurn("call_1", chinese)], 650)
+    const value = (tool as { content: { output: { value: string } }[] }).content[0]!.output.value
+    expect(value.startsWith("蛙".repeat(650))).toBe(true)
+    expect(value.startsWith("蛙".repeat(651))).toBe(false)
+    expect(value).toContain("Run the tool again if you need the rest")
+  })
+
   it("leaves a short result as it is, the same object", () => {
     const messages = [user("q"), ...toolTurn("call_1", "short")]
-    const clipped = clipToolResults(messages, 2_000)
+    const clipped = clipToolResults(messages, 650)
     expect((clipped[2] as { content: unknown[] }).content[0]).toEqual(
       (messages[2] as { content: unknown[] }).content[0],
     )
@@ -147,7 +157,7 @@ describe("clipToolResults", () => {
 
   it("keeps the results the model has not read yet when asked to", () => {
     const messages = [user("q"), ...toolTurn("call_1", long), ...toolTurn("call_2", long)]
-    const clipped = clipToolResults(messages, 100, { keepLastToolMessage: true })
+    const clipped = clipToolResults(messages, 30, { keepLastToolMessage: true })
     const value = (index: number) =>
       (clipped[index] as { content: { output: { value: string } }[] }).content[0]!.output.value
     expect(value(2).length).toBeLessThan(300)

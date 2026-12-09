@@ -1,6 +1,6 @@
 import type { ModelMessage, ToolModelMessage } from "ai"
 import { sha256 } from "js-sha256"
-import { truncateText } from "@/utils/truncate-text"
+import { truncateToTokens } from "./tokens"
 
 /**
  * The model's side of a conversation is kept as the messages it was given and
@@ -76,23 +76,26 @@ function outputText(output: ToolResultOutput): string | null {
   }
 }
 
-function clipOutput(output: ToolResultOutput, maxChars: number): ToolResultOutput {
+function clipOutput(output: ToolResultOutput, maxTokens: number): ToolResultOutput {
   const text = outputText(output)
-  if (text === null || text.length <= maxChars) return output
-  const clipped = `${truncateText(text, maxChars)}${CLIPPED_NOTE}`
+  if (text === null) return output
+  const kept = truncateToTokens(text, maxTokens)
+  if (kept.length === text.length) return output
+  const clipped = `${kept}${CLIPPED_NOTE}`
   return output.type === "error-text" || output.type === "error-json"
     ? { type: "error-text", value: clipped }
     : { type: "text", value: clipped }
 }
 
 /**
- * The messages with each tool result longer than `maxChars` cut to that. With
- * `keepLastToolMessage`, the results of the step that just ran stay whole: the
- * model has not read them yet.
+ * The messages with each tool result of more than `maxTokens`, as
+ * `estimateTokens` counts them, cut to that. With `keepLastToolMessage`, the
+ * results of the step that just ran stay whole: the model has not read them
+ * yet.
  */
 export function clipToolResults(
   messages: readonly ModelMessage[],
-  maxChars: number,
+  maxTokens: number,
   options: { keepLastToolMessage?: boolean } = {},
 ): ModelMessage[] {
   const lastToolIndex = options.keepLastToolMessage
@@ -103,7 +106,9 @@ export function clipToolResults(
     return {
       ...message,
       content: message.content.map((part) =>
-        part.type === "tool-result" ? { ...part, output: clipOutput(part.output, maxChars) } : part,
+        part.type === "tool-result"
+          ? { ...part, output: clipOutput(part.output, maxTokens) }
+          : part,
       ),
     }
   })
