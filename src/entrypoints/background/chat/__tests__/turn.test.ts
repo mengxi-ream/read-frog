@@ -102,7 +102,14 @@ const usageOf = (counted: Counted | undefined) => ({
 })
 const SIGNATURE = { anthropic: { signature: "sig-1" } }
 
-type StepEnd = "stop" | "tool-calls" | "error" | "length" | "content-filter" | "other"
+type StepEnd =
+  | "stop"
+  | "tool-calls"
+  | "error"
+  | "interrupted"
+  | "length"
+  | "content-filter"
+  | "other"
 
 const finish = (unified: StepEnd, counted?: Counted): StreamPart => ({
   type: "finish",
@@ -462,6 +469,69 @@ describe("startChatTurn", () => {
       expect(roles(record.messages).slice(-2)).toEqual(["user", "assistant"])
       // The step went through without them, so they are gone for good.
       expect(JSON.stringify(record.context)).not.toContain("answer 1 ")
+    })
+
+    // The request for the summary went through and its answer did not come
+    // whole: what was written is the beginning of a summary, or none at all.
+    it.each<[string, StreamPart[]]>([
+      ["broke off on its provider's error", [{ type: "error", error: new Error("Overloaded") }]],
+      ["ended on a finish that says error", [finish("error")]],
+      ["broke off without a word", [finish("interrupted")]],
+      ["was cut by a filter", [finish("content-filter")]],
+      [
+        "went on to a tool call",
+        [
+          { type: "tool-call", toolCallId: "call_s", toolName: "read_page", input: "{}" },
+          finish("tool-calls"),
+        ],
+      ],
+    ])("drops the oldest turns instead when the summary %s", async (_how, ending) => {
+      seed(4, 2_800)
+      const { prompts } = useModel(
+        [
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: "The user asked about frogs, and" },
+            { type: "text-end", id: "t1" },
+            ...ending,
+          ],
+          says("A new answer."),
+        ],
+        { limits },
+      )
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).toBeNull()
+      expect(JSON.stringify(prompts[1])).not.toContain("The user asked about frogs, and")
+      expect(JSON.stringify(prompts[1])).toContain("earliest messages of this conversation")
+      expect(JSON.stringify(record.context)).not.toContain("The user asked about frogs, and")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed"])
+      expect(state.readPage).not.toHaveBeenCalled()
+    })
+
+    // It holds more of the turns it stands for than dropping them would leave.
+    it("keeps a summary that ran into the limit on a step's output", async () => {
+      seed(4, 2_800)
+      const { prompts } = useModel(
+        [
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: "SUMMARY AS FAR AS IT GOT" },
+            { type: "text-end", id: "t1" },
+            finish("length"),
+          ],
+          says("A new answer."),
+        ],
+        { limits },
+      )
+      const { failure } = await run(submit("question 5"))
+
+      expect(failure).toBeNull()
+      expect(JSON.stringify(prompts[1])).toContain(
+        "[Summary of the conversation so far]\\nSUMMARY AS FAR AS IT GOT",
+      )
     })
 
     // Offline, signed out or with the quota used up, the summary cannot be
@@ -941,26 +1011,33 @@ describe("startChatTurn", () => {
       expect(roles(record.context)).toEqual(["user"])
     })
 
-    it("fails a step that ended on an error its provider said nothing of", async () => {
-      useModel([
-        [
-          { type: "stream-start", warnings: [] },
-          { type: "text-start", id: "t1" },
-          { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
-          { type: "text-end", id: "t1" },
-          finish("error"),
-        ],
-      ])
-      const { failure, record } = await run(submit("Which frog is the largest?"))
+    // "interrupted" is what the providers' packages, and Built-in AI's server
+    // after the answer's first words, make of a stream that ended before the
+    // provider had said it was done.
+    it.each<StepEnd>(["error", "interrupted"])(
+      "fails a step whose answer broke off with nothing said of why (%s)",
+      async (reason) => {
+        useModel([
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
+            { type: "text-end", id: "t1" },
+            finish(reason),
+          ],
+        ])
+        const { failure, record } = await run(submit("Which frog is the largest?"))
 
-      expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
-      expect(roles(record.context)).toEqual(["user"])
+        expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
+        expect(roles(record.context)).toEqual(["user"])
+        expect(roles(record.messages)).toEqual(["user"])
 
-      const { prompts } = useModel([says("It is the goliath frog.")])
-      const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
-      expect(again.failure).toBeNull()
-      expect(prompts).toHaveLength(1)
-    })
+        const { prompts } = useModel([says("It is the goliath frog.")])
+        const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+        expect(again.failure).toBeNull()
+        expect(prompts).toHaveLength(1)
+      },
+    )
 
     // An error part is not always a stream's last word: a chunk the provider's
     // package could not read comes as one, and the answer goes on to its end.

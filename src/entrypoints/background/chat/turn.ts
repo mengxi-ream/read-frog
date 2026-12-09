@@ -93,9 +93,20 @@ export interface ChatTurn {
 }
 
 /**
+ * Whether a step's finish reason says its answer broke off: the provider's
+ * error, or a stream that ended before the provider had said it was done,
+ * which the providers' packages and Built-in AI's server report as
+ * "interrupted". Not "other": some gateways end a whole answer on it.
+ */
+function brokeOff(finishReason: string | undefined): boolean {
+  return finishReason === "error" || finishReason === "interrupted"
+}
+
+/**
  * A step that ended before it had finished and with no error of its provider's
- * to say why: on the output limit or a filter with tool calls written and not
- * run, or with nothing but a finish that says "error".
+ * to say why: an answer that broke off (`brokeOff`), or tool calls written and
+ * not run, because the step ended on the output limit, a filter or a gateway's
+ * own finish reason.
  */
 class ChatAnswerCutOffError extends Error {
   constructor(finishReason: string) {
@@ -441,10 +452,24 @@ export async function startChatTurn(
         tools: withoutExecute(tools),
         ...chatModel.settings,
         abortSignal: signal,
-        // `text` rejects with the error; without a handler the AI SDK logs it too.
+        // Without a handler the AI SDK logs the error; how the answer ended tells of it below.
         onError: () => {},
       })
-      return await result.text
+      // A stream that throws rejects here.
+      const [text, finishReason, toolCalls] = await Promise.all([
+        result.text,
+        result.finishReason,
+        result.toolCalls,
+      ])
+      // An answer that broke off does not reject: its text is the beginning of
+      // a summary. What a filter cut short, or what came before a tool call,
+      // is not the summary either, and the turns it would stand for are gone
+      // for good once it is saved. One that ran into the output limit is kept:
+      // it holds more of those turns than dropping them leaves.
+      if (brokeOff(finishReason) || finishReason === "content-filter" || toolCalls.length > 0) {
+        throw new Error(`The summary was not written to its end (${finishReason})`)
+      }
+      return text
     }
 
     let markers = 0
@@ -559,12 +584,14 @@ export async function startChatTurn(
         onStepEnd: async (step) => {
           // The AI SDK ends a step that was cut off like any other. One of the
           // user's own providers can end a stream with an error part in place
-          // of throwing, and a step that stops on the output limit or a filter
-          // may have written tool calls, which the SDK then does not run. Kept,
-          // the first would stand as the answer, and a call without a result
-          // has every provider refuse the conversation from then on. So nothing
-          // of such a step is kept, the turn fails, and trying again sends it anew.
-          if (step.finishReason === "error" || hasUnansweredToolCall(step.response.messages)) {
+          // of throwing, a connection that drops can end one with no word at
+          // all, and a step that stops on the output limit or a filter may
+          // have written tool calls, which the SDK then does not run. Kept, a
+          // broken-off step would stand as the answer, and a call without a
+          // result has every provider refuse the conversation from then on. So
+          // nothing of such a step is kept, the turn fails, and trying again
+          // sends it anew.
+          if (brokeOff(step.finishReason) || hasUnansweredToolCall(step.response.messages)) {
             log.warn("A Chat step was cut off", {
               finishReason: step.finishReason,
               rawFinishReason: step.rawFinishReason,
@@ -667,7 +694,7 @@ export async function startChatTurn(
           case "finish-step": {
             // A step that was cut off, as `onStepEnd` tells one: the answer is not settled on it.
             const cutOff =
-              stepEnds.shift() === "error" ||
+              brokeOff(stepEnds.shift()) ||
               openStep?.calls.some((call) => call.output === undefined)
             openStep = null
             if (cutOff) continue
