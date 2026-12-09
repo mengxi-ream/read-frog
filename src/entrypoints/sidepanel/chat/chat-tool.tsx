@@ -122,8 +122,17 @@ function ChatSession({
   const failure = toFailure(error) ?? keptFailure
   const busy = status === "submitted" || status === "streaming"
 
-  const send = (text: string) => {
-    setKeptFailure(null)
+  /**
+   * Shows the conversation as the background has it. What a failed step had
+   * written is still on screen, and the background dropped it: the model never
+   * had it, and what comes next goes after what was kept.
+   */
+  const showKept = async () => {
+    const kept = await sendMessage("chatLoad", { chatId }).catch(() => null)
+    if (kept) setMessages(kept.messages)
+  }
+
+  const send = async (text: string) => {
     const parts: ChatUIMessage["parts"] = [{ type: "text", text }]
     if (attachedPage) {
       parts.push({
@@ -135,6 +144,8 @@ function ChatSession({
       parts.push({ type: "data-selection", data: { text: selection } })
       setUsedSelection(selection)
     }
+    if (failure) await showKept()
+    setKeptFailure(null)
     void sendChatMessage(
       { role: "user", parts },
       { metadata: { tabId: attachedPage?.tabId ?? null } satisfies ChatRequestMetadata },
@@ -149,17 +160,16 @@ function ChatSession({
   }
 
   // The button stays until the conversation is read back and the turn shows
-  // as running. A second click in that time would ask for the turn again: the
-  // background stops the first for it and has nothing left to go on with.
+  // as running. A second click in that time would ask for the turn again, and
+  // the background stops the first for it. Where the failed turn had ended on
+  // tool results, that stop ends the answer, and the second has nothing left
+  // to go on with.
   const retrying = useRef(false)
   const retry = async () => {
     if (retrying.current) return
     retrying.current = true
     try {
-      // The background dropped what the failed step had written; show the
-      // conversation as it has it, and go on from there.
-      const kept = await sendMessage("chatLoad", { chatId }).catch(() => null)
-      if (kept) setMessages(kept.messages)
+      await showKept()
       setKeptFailure(null)
       clearError()
       await resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
@@ -183,7 +193,7 @@ function ChatSession({
         <ChatSuggestions
           hasPage={attachedPage !== null}
           hasSelection={selection !== ""}
-          onPick={send}
+          onPick={(text) => void send(text)}
         />
       ) : (
         <ChatMessages
@@ -196,7 +206,7 @@ function ChatSession({
       )}
       <ChatComposer
         busy={busy}
-        onSend={send}
+        onSend={(text) => void send(text)}
         onStop={stopTurn}
         page={page}
         pageAttached={pageAttached}

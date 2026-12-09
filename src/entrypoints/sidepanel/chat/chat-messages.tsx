@@ -93,7 +93,10 @@ function AssistantMessage({
     <Message>
       <MessageContent>
         {message.parts.map((part, index) => {
-          // oxlint-disable react/no-array-index-key -- a message's parts only ever grow at the end
+          // While an answer streams, its parts only grow at the end. Read back
+          // after a failure, it can have lost a marker that said nothing from
+          // between two steps, and the parts after that one mount anew.
+          // oxlint-disable react/no-array-index-key -- parts keep their places while an answer streams
           switch (part.type) {
             case "text":
               return part.text.trim() ? <ChatMarkdown key={index} text={part.text} /> : null
