@@ -14,6 +14,14 @@ export interface FrameMark extends LayerMark {
   id: number
 }
 
+/** The reader reading in a frame, which the top window does not hear. */
+export interface FrameActivity {
+  /** Where the pointer was last seen in the frame, in the top window's viewport. */
+  pointer: { x: number; y: number } | null
+  /** Whether text is selected in the frame, which has the selection toolbar up. */
+  selecting: boolean
+}
+
 /** What a frame's layer tells the session. */
 export type DifficultWordsFrameEvent =
   /** The frame can mark its words: once loaded, and whenever the session announces itself. */
@@ -30,6 +38,13 @@ export type DifficultWordsFrameEvent =
   | { kind: "gone" }
   /** The reader pressed the difficult-words key in the frame, which has the focus. */
   | { kind: "toggle" }
+  /**
+   * The reader pressed, scrolled or typed a key in the frame, or selected
+   * text or let it go, while the session may ask about words: its
+   * spot-check waits for the reader to settle, and hears only the top window.
+   * At most once a second, but at once when `selecting` changes.
+   */
+  | ({ kind: "active" } & FrameActivity)
 
 /** What the session tells a frame's layer. */
 export type DifficultWordsFrameCommand =

@@ -15,6 +15,7 @@ import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
 import { DocumentLayer } from "@/utils/difficult-words/layer"
 import { uuidv7 } from "@/utils/difficult-words/uuid"
+import { toTopViewport } from "@/utils/difficult-words/viewport"
 import { isReadFrogEbookSection } from "@/utils/ebook-section"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
@@ -28,6 +29,9 @@ const log = createLogger("host/ebook-section-difficult-words")
  * scrolled) are judged ahead of the reader, as a web page's are.
  */
 const SECTION_SCROLL_MARGIN = "100%"
+
+/** At most this often, the page hears that the reader is reading in the book. */
+const ACTIVITY_REPORT_MS = 1_000
 
 type StartCommand = Extract<DifficultWordsFrameCommand, { kind: "start" }>
 
@@ -52,7 +56,9 @@ function isOfficialEbookSection() {
  * says it, so marking carries on from chapter to chapter.
  *
  * With the focus in the book, the page's key for difficult words never
- * reaches the top frame: this frame passes it on.
+ * reaches the top frame: this frame passes it on. So it does the reader's
+ * presses, scrolls and keys while the page may ask about words: its
+ * spot-check waits for the reader to settle, and hears only the top frame.
  */
 export async function setupEbookSectionDifficultWords(): Promise<() => void> {
   return isOfficialEbookSection() ? await markEbookSection() : () => {}
@@ -182,6 +188,40 @@ export async function markEbookSection(): Promise<() => void> {
     }
   }
 
+  // ---- the reader reading in the book, for the page's spot-check
+  let pointer: { x: number; y: number } | null = null
+  let selecting = false
+  let reportedAt = Number.NEGATIVE_INFINITY
+
+  const reportActivity = (atOnce = false) => {
+    if (!layer || !asking) return
+    const at = performance.now()
+    if (!atOnce && at - reportedAt < ACTIVITY_REPORT_MS) return
+    reportedAt = at
+    tell({ kind: "active", pointer: pointer && toTopViewport(pointer), selecting })
+  }
+  const onPointerAt = (event: MouseEvent) => {
+    pointer = { x: event.clientX, y: event.clientY }
+  }
+  const onPress = (event: MouseEvent) => {
+    onPointerAt(event)
+    reportActivity()
+  }
+  const onKey = () => reportActivity()
+  const onSelectionChange = () => {
+    const selected = document.getSelection()?.isCollapsed === false
+    if (selected === selecting) return
+    selecting = selected
+    reportActivity(true)
+  }
+  // Capture: the reader may stop a press or key from going further.
+  const listening = { capture: true, passive: true } as const
+  window.addEventListener("pointermove", onPointerAt, listening)
+  window.addEventListener("pointerdown", onPress, listening)
+  window.addEventListener("wheel", onPress, listening)
+  window.addEventListener("keydown", onKey, listening)
+  document.addEventListener("selectionchange", onSelectionChange)
+
   const removeCommandListener = onMessage("difficultWordsFrameCommand", (message) => {
     const { instance: target, command } = message.data
     if (disposed || (target !== undefined && target !== instance)) return
@@ -257,6 +297,11 @@ export async function markEbookSection(): Promise<() => void> {
   return () => {
     disposed = true
     window.removeEventListener("pagehide", onPageHide)
+    window.removeEventListener("pointermove", onPointerAt, listening)
+    window.removeEventListener("pointerdown", onPress, listening)
+    window.removeEventListener("wheel", onPress, listening)
+    window.removeEventListener("keydown", onKey, listening)
+    document.removeEventListener("selectionchange", onSelectionChange)
     removeCommandListener()
     unwatchConfig()
     releaseShortcut()

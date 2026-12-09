@@ -6,6 +6,7 @@ import {
 } from "@read-frog/definitions"
 import { env } from "@/env"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
+import { getEbookReaderBookId } from "@/utils/ebook-section"
 
 interface NoteOriginPage {
   href: string
@@ -90,10 +91,6 @@ export function getEbookNoteOrigin(
   return parsed.success ? parsed.data : null
 }
 
-/** The reader's route: `/ebooks/<id>`, after the locale when the URL has one. */
-const EBOOK_READER_PATH =
-  /^(?:\/[^/]+)?\/ebooks\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i
-
 /**
  * The book open in the readfrog.app ebook reader, when this page is the
  * reader: for a word taken from one of its sections with no selection the
@@ -103,8 +100,7 @@ const EBOOK_READER_PATH =
 export function getEbookReaderNoteOrigin(
   location: Pick<Location, "origin" | "pathname"> | undefined = globalThis.location,
 ): NoteOriginInput | null {
-  if (!location || !env.WXT_OFFICIAL_SITE_ORIGINS.includes(location.origin)) return null
-  const ebookId = EBOOK_READER_PATH.exec(location.pathname)?.[1]
+  const ebookId = getEbookReaderBookId(location)
   return ebookId ? getEbookNoteOrigin({ ebookId }) : null
 }
 

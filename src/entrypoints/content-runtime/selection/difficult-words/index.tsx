@@ -316,7 +316,12 @@ function DifficultWordsRuntime() {
           onDismiss={session.dismissLevel}
         />
       )}
-      {view.spotCheckWaiting && <SpotCheckStart onSettled={session.startSpotCheck} />}
+      {view.spotCheckWaiting && (
+        <SpotCheckStart
+          onSettled={session.startSpotCheck}
+          subscribeActivity={session.subscribeFrameActivity}
+        />
+      )}
       {view.spotCheck && (
         <SpotCheck
           check={view.spotCheck}

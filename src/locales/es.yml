@@ -2209,8 +2209,8 @@ difficultWords:
   scan: Buscar palabras
   clear: Borrar
   clearCount: Borrar $1 palabras difíciles
-  scanTooltip: Resalta las palabras de esta página que probablemente no conoces
-  clearTooltip: Quita los resaltados de esta página
+  scanTooltip: Sigue resaltando palabras que quizá no conoces
+  clearTooltip: Quita los resaltados y se detiene
   translationOnlyUnavailable: No disponible en el modo «Solo traducción», que no deja texto original en la página
   unavailableHere: Read Frog no está activado en esta página
   unavailableHereHint: Si la página ya estaba abierta antes de instalar o actualizar Read Frog, recárgala y vuelve a intentarlo.

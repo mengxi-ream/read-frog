@@ -4,8 +4,16 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { Mock } from "vitest"
 import type { SelectionSession } from "../../selection-toolbar/atoms"
 import type { Config } from "@/types/config/config"
-import type { DifficultWordsFrameCommand, FrameMark } from "@/utils/difficult-words/frames"
-import type { DifficultWordMark, DifficultWordsScannerHost } from "@/utils/difficult-words/scanner"
+import type {
+  DifficultWordsFrameCommand,
+  FrameActivity,
+  FrameMark,
+} from "@/utils/difficult-words/frames"
+import type {
+  DifficultWordMark,
+  DifficultWordsScannerHost,
+  DifficultWordsScannerOptions,
+} from "@/utils/difficult-words/scanner"
 import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-words/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
@@ -45,6 +53,9 @@ const mocks = vi.hoisted(() => ({
   markAt: null as unknown,
   /** The words the server picked to ask about, as the scanner has them. */
   asks: [] as DifficultWordAsk[],
+  scannerOptions: null as DifficultWordsScannerOptions | null,
+  /** The book open, when the page is the ebook reader's. */
+  readerBookId: null as string | null,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -60,6 +71,7 @@ vi.mock("@/components/ui/selection-popover/inline-error", () => ({
 vi.mock("@/utils/custom-actions", () => ({
   resolveDifficultWordLookupAction: () => ({ id: "dictionary", enabled: true }),
 }))
+vi.mock("@/utils/ebook-section", () => ({ getEbookReaderBookId: () => mocks.readerBookId }))
 vi.mock("@/utils/difficult-words/scanner", () => ({
   DifficultWordsScanner: class {
     count = 0
@@ -88,9 +100,10 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     markForSelection = vi.fn<(range: Range, word: string) => DifficultWordMark | null>(() => null)
     asks = vi.fn<() => DifficultWordAsk[]>(() => mocks.asks)
 
-    constructor(host: DifficultWordsScannerHost) {
+    constructor(host: DifficultWordsScannerHost, options?: DifficultWordsScannerOptions) {
       mocks.host = host
       mocks.scanner = this
+      mocks.scannerOptions = options ?? null
     }
   },
 }))
@@ -958,6 +971,36 @@ describe("DifficultWordsSession", () => {
 })
 
 describe("the book sections of the ebook reader, frames marking their own words", () => {
+  afterEach(() => {
+    mocks.readerBookId = null
+  })
+
+  it("leaves the reader's own page alone, the words to mark being the book's", () => {
+    session = createSession()
+    const skipDocument = mocks.scannerOptions?.skipDocument
+    expect(skipDocument?.()).toBe(false)
+    // Asked each time: the site's app can move into the reader and out of it.
+    mocks.readerBookId = "33333333-3333-4333-8333-333333333333"
+    expect(skipDocument?.()).toBe(true)
+  })
+
+  it("passes on the reader reading in a section it started, for the spot-check", () => {
+    session = createSession()
+    const heard: FrameActivity[] = []
+    const unsubscribe = session.subscribeFrameActivity((activity) => heard.push(activity))
+
+    session.receiveFrameEvent(7, "a", { kind: "active", pointer: { x: 1, y: 2 }, selecting: false })
+    expect(heard).toEqual([])
+
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "active", pointer: { x: 1, y: 2 }, selecting: true })
+    expect(heard).toEqual([{ pointer: { x: 1, y: 2 }, selecting: true }])
+
+    unsubscribe()
+    session.receiveFrameEvent(7, "a", { kind: "active", pointer: null, selecting: false })
+    expect(heard).toHaveLength(1)
+  })
+
   /** A word marked in a section, as the frame names it. */
   function frameMark(id: number, word = "ubiquitous"): FrameMark {
     return { id, lang: "en", word, lemma: word, v: 1 }

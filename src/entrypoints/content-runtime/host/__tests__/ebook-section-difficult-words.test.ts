@@ -104,7 +104,10 @@ afterEach(() => {
   mocks.handlers.clear()
   mocks.keys.clear()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   vi.useRealTimers()
+  window.getSelection()?.removeAllRanges()
+  document.body.replaceChildren()
 })
 
 describe("a book section's marking", () => {
@@ -196,6 +199,51 @@ describe("a book section's marking", () => {
 
     command({ kind: "stop" }, instance)
     expect(layer.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells the page of the reader reading in the book, while the page may ask about words", async () => {
+    let now = 10_000
+    vi.spyOn(performance, "now").mockImplementation(() => now)
+    stop = await markEbookSection()
+    // Not marking: nothing to tell.
+    window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 5, clientY: 5 }))
+    expect(told("active")).toEqual([])
+
+    command(START)
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 30, clientY: 40 }))
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+    // This window is the top one here: the pointer's place is the same in both.
+    expect(told("active")).toEqual([
+      { kind: "active", pointer: { x: 30, y: 40 }, selecting: false },
+    ])
+
+    // At most once a second.
+    now += 500
+    window.dispatchEvent(new MouseEvent("wheel", { clientX: 50, clientY: 60 }))
+    expect(told("active")).toHaveLength(1)
+    now += 600
+    window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 70, clientY: 80 }))
+    expect(told("active")).toHaveLength(2)
+    expect(told("active")[1]).toEqual({
+      kind: "active",
+      pointer: { x: 70, y: 80 },
+      selecting: false,
+    })
+
+    // Text selected, or let go, is told at once: the selection toolbar is up for it.
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "A lucid cat."
+    document.body.append(paragraph)
+    window.getSelection()!.selectAllChildren(paragraph)
+    document.dispatchEvent(new Event("selectionchange"))
+    expect(told("active")).toHaveLength(3)
+    expect(told("active")[2]).toMatchObject({ selecting: true })
+
+    // The page asked about its words: it needs to hear no more.
+    command({ kind: "asking", asking: false })
+    now += 2_000
+    window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 1, clientY: 1 }))
+    expect(told("active")).toHaveLength(3)
   })
 
   it("says goodbye when the reader leaves the section", async () => {

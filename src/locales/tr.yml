@@ -2204,8 +2204,8 @@ difficultWords:
   scan: Kelimeleri tara
   clear: Temizle
   clearCount: $1 zor kelimeyi temizle
-  scanTooltip: Bu sayfada muhtemelen bilmediğiniz kelimeleri vurgular
-  clearTooltip: Bu sayfadaki vurguları kaldırır
+  scanTooltip: Muhtemelen bilmediğiniz kelimeleri sürekli vurgular
+  clearTooltip: Vurguları kaldırır ve durur
   translationOnlyUnavailable: Sayfada orijinal metin bırakmayan "Yalnızca çeviri" modunda kullanılamaz
   unavailableHere: Read Frog bu sayfada açık değil
   unavailableHereHint: Sayfa Read Frog yüklenmeden veya güncellenmeden önce açıldıysa yenileyip tekrar deneyin.

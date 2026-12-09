@@ -2202,8 +2202,8 @@ difficultWords:
   scan: Sözləri axtar
   clear: Təmizlə
   clearCount: $1 çətin sözü təmizlə
-  scanTooltip: Bu səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir
-  clearTooltip: Bu səhifədəki işarələri silir
+  scanTooltip: Yəqin ki, bilmədiyiniz sözləri daim işarələyir
+  clearTooltip: İşarələri silir və dayanır
   translationOnlyUnavailable: Səhifədə orijinal mətn saxlamayan "Yalnız tərcümə" rejimində əlçatan deyil
   unavailableHere: Read Frog bu səhifədə aktiv deyil
   unavailableHereHint: Bu səhifə Read Frog quraşdırılmadan və ya yenilənmədən əvvəl açılıbsa, onu yeniləyin və yenidən cəhd edin.

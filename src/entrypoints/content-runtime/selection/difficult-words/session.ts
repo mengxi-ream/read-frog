@@ -13,6 +13,7 @@ import type { Config } from "@/types/config/config"
 import type {
   DifficultWordsFrameCommand,
   DifficultWordsFrameEvent,
+  FrameActivity,
 } from "@/utils/difficult-words/frames"
 import type {
   DifficultWordsLayer,
@@ -35,6 +36,7 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { resolveDifficultWordLookupAction } from "@/utils/custom-actions"
 import { DocumentLayer } from "@/utils/difficult-words/layer"
 import { uuidv7 } from "@/utils/difficult-words/uuid"
+import { getEbookReaderBookId } from "@/utils/ebook-section"
 import { logInUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -234,6 +236,7 @@ export class DifficultWordsSession {
   }
 
   private readonly listeners = new Set<() => void>()
+  private readonly activityListeners = new Set<(activity: FrameActivity) => void>()
   /** The page's own words. */
   private readonly page: DocumentLayer
   /** The frames of the page that mark their own words, by frame id and instance. */
@@ -274,24 +277,29 @@ export class DifficultWordsSession {
   private disposed = false
 
   constructor(private readonly options: DifficultWordsSessionOptions) {
-    this.page = new DocumentLayer({
-      // The reader's own language, whose paragraphs are not judged, is the one the
-      // settings have now: a target changed while marking is on counts from the next request.
-      judge: (blocks, events) =>
-        sendMessage("judgeDifficultWords", {
-          own: this.options.getConfig().language.targetCode,
-          blocks,
-          events,
-          ask: this.wantsAsks(),
-        }),
-      record: (events) => {
-        void sendMessage("recordDifficultWordEvents", { events })
+    this.page = new DocumentLayer(
+      {
+        // The reader's own language, whose paragraphs are not judged, is the one the
+        // settings have now: a target changed while marking is on counts from the next request.
+        judge: (blocks, events) =>
+          sendMessage("judgeDifficultWords", {
+            own: this.options.getConfig().language.targetCode,
+            blocks,
+            events,
+            ask: this.wantsAsks(),
+          }),
+        record: (events) => {
+          void sendMessage("recordDifficultWordEvents", { events })
+        },
+        seen: (words) => {
+          void sendMessage("recordDifficultWordsSeen", { seen: words })
+        },
+        ...this.listenerFor<DifficultWordMark>(() => this.page, true),
       },
-      seen: (words) => {
-        void sendMessage("recordDifficultWordsSeen", { seen: words })
-      },
-      ...this.listenerFor<DifficultWordMark>(() => this.page, true),
-    })
+      // On the ebook reader's page, the words to mark are the book's, in its
+      // frames: the reader's own bar, contents and titles are left alone.
+      { skipDocument: () => getEbookReaderBookId() !== null },
+    )
   }
 
   /** How many different words are marked, in all the layers. */
@@ -306,6 +314,18 @@ export class DifficultWordsSession {
   }
 
   getView = () => this.view
+
+  /**
+   * Calls `listener` as the reader reads in the page's frames, the book
+   * sections of the ebook reader, where the top window hears nothing: the
+   * spot-check waits for the reader to settle.
+   */
+  subscribeFrameActivity = (listener: (activity: FrameActivity) => void) => {
+    this.activityListeners.add(listener)
+    return () => {
+      this.activityListeners.delete(listener)
+    }
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -341,6 +361,7 @@ export class DifficultWordsSession {
     this.watchFrames()
     toastManager.close(OFFLINE_TOAST_ID)
     this.listeners.clear()
+    this.activityListeners.clear()
     if (DifficultWordsSession.live === this) DifficultWordsSession.live = null
   }
 
@@ -577,6 +598,12 @@ export class DifficultWordsSession {
         if (known) this.dropFrame(key, known)
         return
       case "toggle":
+        return
+      case "active":
+        if (!known) return
+        for (const listener of this.activityListeners) {
+          listener({ pointer: event.pointer, selecting: event.selecting })
+        }
         return
       default:
         known?.receive(event)

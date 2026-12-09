@@ -336,6 +336,49 @@ describe("DifficultWordsScanner", () => {
     expect(host.onEmpty).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves a document it is told to skip unjudged, and judges what comes once that ends", async () => {
+    // The ebook reader's page, around a book whose words are in frames of their own.
+    let skipping = true
+    document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+    const host = createHost(judgeHard(["ubiquitous"]))
+    scanner = new DifficultWordsScanner(host, { skipDocument: () => skipping })
+    scanner.start()
+    await vi.advanceTimersByTimeAsync(50)
+    const observer = FakeIntersectionObserver.latest!
+    observer.fire([$("#a")])
+    await flush()
+
+    expect(host.judge).not.toHaveBeenCalled()
+    expect(painted()).toEqual([])
+    expect(host.onEmpty).not.toHaveBeenCalled()
+
+    // The site's app went on to a page of its own, past the reader.
+    skipping = false
+    const next = document.createElement("p")
+    next.id = "b"
+    next.textContent = "A ubiquitous mat."
+    document.body.append(next)
+    await vi.advanceTimersByTimeAsync(100)
+    observer.fire([$("#b")])
+    await flush()
+
+    expect(host.judge).toHaveBeenCalledTimes(1)
+    expect(host.judge.mock.calls[0]![0]).toEqual([
+      { id: "b2", text: "A ubiquitous mat.", group: expect.any(String) },
+    ])
+    expect(painted()).toEqual(["ubiquitous"])
+  })
+
+  it("does not call a document it skips empty", async () => {
+    document.body.innerHTML = "<pre>const x = 1</pre>"
+    const host = createHost(judgeHard([]))
+    scanner = new DifficultWordsScanner(host, { skipDocument: () => true })
+    scanner.start()
+    await vi.advanceTimersByTimeAsync(50)
+
+    expect(host.onEmpty).not.toHaveBeenCalled()
+  })
+
   it("groups neighbouring paragraphs, for the short ones to be detected together, the nearest first", async () => {
     document.body.innerHTML = "<ul><li id='a'>One cat</li><li id='b'>Two dogs</li></ul>"
     const host = createHost(judgeHard([]))

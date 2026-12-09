@@ -2204,8 +2204,8 @@ difficultWords:
   scan: Quét từ
   clear: Xóa
   clearCount: Xóa $1 từ khó
-  scanTooltip: Tô sáng những từ trên trang này mà có lẽ bạn chưa biết
-  clearTooltip: Bỏ tô sáng trên trang này
+  scanTooltip: Tiếp tục tô sáng những từ có lẽ bạn chưa biết
+  clearTooltip: Bỏ tô sáng và dừng quét
   translationOnlyUnavailable: Không dùng được ở chế độ "Chỉ bản dịch", vì chế độ này không giữ văn bản gốc trên trang
   unavailableHere: Read Frog không bật trên trang này
   unavailableHereHint: Nếu trang đã mở từ trước khi cài đặt hoặc cập nhật Read Frog, hãy tải lại trang rồi thử lại.

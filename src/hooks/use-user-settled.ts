@@ -8,16 +8,33 @@ export const TYPING_PAUSE_MS = 3_000
 
 const TICK_MS = 500
 
+/** Someone reading where the window does not hear it: in a frame of the page. */
+export interface ActivityElsewhere {
+  /** Where the pointer was last seen there, in this window's viewport. */
+  pointer: { x: number; y: number } | null
+  /** Whether text is selected there, which would have the selection toolbar up. */
+  selecting: boolean
+}
+
+export type SubscribeActivityElsewhere = (
+  listener: (activity: ActivityElsewhere) => void,
+) => () => void
+
 /**
  * Turns true once someone has settled on the page, and stays true: the page has been on
  * screen for 10 seconds in all and they have scrolled or clicked on it; and at that moment
  * they are not typing, nothing is selected (which would have the selection toolbar up),
  * nothing is fullscreen, and the pointer is not over `isAvoided`, where the card would go.
  * Checked twice a second while `active`.
+ *
+ * `elsewhere` tells of reading in frames of the page, which the window's own listeners
+ * never hear, as in the book of the ebook reader: it counts as scrolling or clicking on the
+ * page, and a selection there as one on the page.
  */
 export function useUserSettled(
   active: boolean,
   isAvoided: (x: number, y: number) => boolean,
+  elsewhere?: SubscribeActivityElsewhere,
 ): boolean {
   const [settled, setSettled] = useState(false)
 
@@ -30,6 +47,7 @@ export function useUserSettled(
     let interacted = false
     let lastKeyAt = Number.NEGATIVE_INFINITY
     let pointer: { x: number; y: number } | null = null
+    let selectingElsewhere = false
 
     const onInteract = () => {
       interacted = true
@@ -55,6 +73,11 @@ export function useUserSettled(
     window.addEventListener("keydown", onKeyDown, options)
     window.addEventListener("pointermove", onPointerAt, options)
     window.addEventListener("wheel", onPointerAt, options)
+    const unsubscribeElsewhere = elsewhere?.((activity) => {
+      interacted = true
+      if (activity.pointer) pointer = activity.pointer
+      selectingElsewhere = activity.selecting
+    })
 
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") {
@@ -67,6 +90,7 @@ export function useUserSettled(
         Date.now() - lastKeyAt >= TYPING_PAUSE_MS &&
         !document.fullscreenElement &&
         window.getSelection()?.isCollapsed !== false &&
+        !selectingElsewhere &&
         !(pointer && isAvoided(pointer.x, pointer.y))
       ) {
         setSettled(true)
@@ -80,8 +104,9 @@ export function useUserSettled(
       window.removeEventListener("keydown", onKeyDown, options)
       window.removeEventListener("pointermove", onPointerAt, options)
       window.removeEventListener("wheel", onPointerAt, options)
+      unsubscribeElsewhere?.()
     }
-  }, [active, settled, isAvoided])
+  }, [active, settled, isAvoided, elsewhere])
 
   return settled
 }

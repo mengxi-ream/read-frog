@@ -100,6 +100,13 @@ export interface DifficultWordsScannerOptions {
    * root margin alone never reaches.
    */
   scrollMargin?: string
+  /**
+   * Whether the document's own paragraphs are left unjudged now: the
+   * readfrog.app ebook reader's page, around a book whose words are in frames
+   * of their own. Asked as each paragraph comes near, as a single-page app
+   * can move into the reader and out of it.
+   */
+  skipDocument?: () => boolean
 }
 
 export interface DifficultWordsScannerHost {
@@ -336,10 +343,13 @@ export class DifficultWordsScanner {
     if (this.freshWhenShown) this.queueNew()
   }
 
+  private readonly skipDocument: (() => boolean) | undefined
+
   constructor(
     private readonly host: DifficultWordsScannerHost,
     options: DifficultWordsScannerOptions = {},
   ) {
+    this.skipDocument = options.skipDocument
     this.intersections = new IntersectionObserver((entries) => this.onIntersect(entries), {
       rootMargin: options.nearMargin ?? NEAR_MARGIN,
       ...(options.scrollMargin && { scrollMargin: options.scrollMargin }),
@@ -705,7 +715,8 @@ export class DifficultWordsScanner {
         return
       }
       this.discovery = null
-      if (this.blocks.size === 0) this.host.onEmpty()
+      // A page left alone is no page without words.
+      if (this.blocks.size === 0 && !this.skipDocument?.()) this.host.onEmpty()
     })
   }
 
@@ -827,8 +838,9 @@ export class DifficultWordsScanner {
     return batch
   }
 
-  /** Reads a paragraph into what is sent for it; `null` when it has no letters. */
+  /** Reads a paragraph into what is sent for it; `null` when it has no letters, or is left alone. */
   private prepare(block: ScanBlock): VocabJudgeBlock | null {
+    if (this.skipDocument?.()) return this.markEmpty(block)
     const read = readBlockText(block.element, this.resolver)
     if (block.payload && block.read?.text === read.text) {
       block.read = read
