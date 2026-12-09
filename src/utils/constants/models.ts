@@ -426,6 +426,7 @@ export const LLM_PROVIDER_MODELS = {
     "doubao-seed-1-6-251015",
   ],
   minimax: [
+    "MiniMax-M4",
     "MiniMax-M3.1-Flash",
     "MiniMax-M3",
     "MiniMax-M2.7",

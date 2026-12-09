@@ -482,6 +482,11 @@ describe("getProviderOptions", () => {
       })
     })
 
+    it("offers MiniMax-M4 without disabling its required thinking", () => {
+      expect(LLM_PROVIDER_MODELS.minimax).toContain("MiniMax-M4")
+      expect(getProviderOptions("MiniMax-M4", "minimax")).toEqual({})
+    })
+
     it("should never send thinking: disabled to MiniMax-M3.1-Flash, which errors on it", () => {
       expect(getProviderOptions("MiniMax-M3.1-Flash", "minimax")).toEqual({})
     })
