@@ -9,7 +9,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { createConversationRecord } from "@/utils/chat/store"
-import { CHAT_SYSTEM_PROMPT } from "@/utils/chat/system-prompt"
+import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { BackgroundStreamError } from "../../background-stream"
 import { startChatTurn } from "../turn"
 
@@ -139,7 +139,7 @@ function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string
   state.chatModel = {
     model: scripted.model,
     name: "Test model",
-    instructions: CHAT_SYSTEM_PROMPT,
+    instructions: (system) => system,
     settings: {},
     limits: options.limits ?? { tokens: 80_000 },
     key: options.key ?? "test-model",
@@ -238,6 +238,29 @@ describe("startChatTurn", () => {
     )
     // The second call was sent the page.
     expect(JSON.stringify(prompts[1])).toContain("The goliath frog is the largest frog.")
+  })
+
+  it("runs a tool call whose input ends with a closing bracket too many", async () => {
+    const calls = (input: string): StreamPart[] => [
+      { type: "stream-start", warnings: [] },
+      { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input },
+      finish("tool-calls"),
+    ]
+    useModel([calls('{"part":{"index":2}}}'), says("Read.")])
+    const { chunks, failure } = await run(submit("Read part 2"))
+
+    expect(failure).toBeNull()
+    expect(state.readPage).toHaveBeenCalledWith({ part: { index: 2 } })
+    expect(chunks.map((chunk) => chunk.type)).not.toContain("tool-input-error")
+
+    // An input that is wrong in another way still fails, and the model is told.
+    state.records.clear()
+    vi.mocked(state.readPage).mockClear()
+    const { prompts } = useModel([calls('{"part":'), says("Could not read.")])
+    const second = await run(submit("Read part 2"))
+    expect(state.readPage).not.toHaveBeenCalled()
+    expect(second.chunks.map((chunk) => chunk.type)).toContain("tool-input-error")
+    expect(JSON.stringify(prompts[1])).toContain("Invalid input for tool read_page")
   })
 
   it("keeps thinking signatures out of what the panel is sent", async () => {
@@ -639,8 +662,30 @@ describe("the conversation the model is sent", () => {
     const { prompts } = useModel([callsReadPage(), says("Done.")])
     await run(submit("Read it"))
     for (const prompt of prompts) {
-      expect(prompt[0]).toEqual({ role: "system", content: CHAT_SYSTEM_PROMPT })
+      expect(prompt[0]).toEqual({ role: "system", content: chatSystemPrompt(["read_page"]) })
     }
+  })
+
+  it("tells the model to create a first notebook only when it has the tool for it", async () => {
+    const { createNotebookTools } = await import("../notebook-tools")
+    const { prompts } = useModel([says("Saved."), says("Saved.")])
+
+    await run(submit("Save this word"))
+    expect(prompts[0]![0]).toMatchObject({
+      content: expect.stringContaining("You cannot create a notebook"),
+    })
+
+    vi.mocked(createNotebookTools).mockReturnValueOnce({
+      create_notebase: dynamicTool({
+        description: "Create a notebase.",
+        inputSchema: jsonSchema({ type: "object", properties: {} }),
+        execute: async () => ({ text: "{}" }),
+      }),
+    })
+    await run(submit("And this one"))
+    const system = (prompts[1]![0] as { content: string }).content
+    expect(system).toContain("create one first with create_notebase")
+    expect(system).not.toContain("You cannot create a notebook")
   })
 
   it("is saved after every step, so a turn cut off is not lost", async () => {

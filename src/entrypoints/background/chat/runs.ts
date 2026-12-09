@@ -43,6 +43,17 @@ interface ChatRun {
 /** The turn that is running, or just ended, for each conversation. */
 const runs = new Map<string, ChatRun>()
 
+let backgroundReady: () => Promise<unknown> = async () => {}
+
+/**
+ * `ready` resolves once the background has its config and its language. A turn
+ * waits for it: a port can wake the service worker, and the turn's system
+ * prompt names things in the interface language.
+ */
+export function setChatBackgroundReady(ready: () => Promise<unknown>): void {
+  backgroundReady = ready
+}
+
 let keepAliveTimer: ReturnType<typeof setInterval> | undefined
 
 function updateKeepAlive(): void {
@@ -67,6 +78,7 @@ function broadcast(current: ChatRun, response: ChatPortResponse): void {
 async function runTurn(chatId: string, current: ChatRun, request: ChatSendRequest): Promise<void> {
   let ended: ChatRun["ended"] = { type: "end" }
   try {
+    await backgroundReady()
     const turn = await startChatTurn(request, current.abort.signal)
     const reader = turn.stream.getReader()
     for (;;) {

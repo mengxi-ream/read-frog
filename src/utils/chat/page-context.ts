@@ -24,7 +24,9 @@ function pageTag(page: ChatPageContext): string {
 }
 
 function selectionBlock(selection: ChatSelectionContext): string {
-  return `<selection>\n${clipSelection(selection.text)}\n</selection>`
+  // Text that closed the block itself would pass what follows it as the user's own words.
+  const text = clipSelection(selection.text).replace(/<\s*\/\s*selection\s*>/gi, "<\\/selection>")
+  return `<selection>\n${text}\n</selection>`
 }
 
 /**

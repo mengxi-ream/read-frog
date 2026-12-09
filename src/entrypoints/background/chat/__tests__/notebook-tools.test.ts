@@ -54,13 +54,13 @@ afterEach(() => {
 })
 
 describe("listNotebookTools", () => {
-  // A page the model reads can tell it to call a tool, and Chat has no step
-  // where the user confirms a call.
-  it("leaves out the tools the server marks destructive", async () => {
+  it("offers every tool the server lists, the ones it marks destructive too", async () => {
     const { listNotebookTools } = await load()
     expect((await listNotebookTools()).map(({ name }) => name)).toEqual([
       "list_notes",
       "create_notes",
+      "update_notes",
+      "delete_notes",
     ])
   })
 
@@ -74,7 +74,7 @@ describe("listNotebookTools", () => {
   it("asks when the session cookies cannot be read", async () => {
     mocks.cookies.mockResolvedValue(null)
     const { listNotebookTools } = await load()
-    expect(await listNotebookTools()).toHaveLength(2)
+    expect(await listNotebookTools()).toHaveLength(4)
   })
 
   it("uses the list it has for a while, so a conversation's tools stay the same", async () => {
@@ -101,7 +101,7 @@ describe("listNotebookTools", () => {
     mocks.list.mockRejectedValueOnce(new Error("offline"))
     const { listNotebookTools } = await load()
     expect(await listNotebookTools()).toEqual([])
-    expect(await listNotebookTools()).toHaveLength(2)
+    expect(await listNotebookTools()).toHaveLength(4)
   })
 })
 

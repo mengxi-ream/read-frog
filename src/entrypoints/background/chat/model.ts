@@ -5,7 +5,6 @@ import type { LocalGenerateTextParams } from "@/utils/providers/generate-params"
 import { isLLMProviderConfig } from "@/types/config/provider"
 import { BUILT_IN_AI_FEATURE_PROVIDER, classifyProviderConfig } from "@/utils/analytics-provider"
 import { HOSTED_CHAT_LIMITS, OWN_PROVIDER_CHAT_LIMITS } from "@/utils/chat/budget"
-import { CHAT_SYSTEM_PROMPT } from "@/utils/chat/system-prompt"
 import { getProviderConfigById } from "@/utils/config/helpers"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
@@ -24,7 +23,8 @@ export interface ChatModel {
   model: LanguageModel
   /** The name shown under its answers. */
   name: string
-  instructions: Instructions
+  /** The system prompt as this model takes it. */
+  instructions: (system: string) => Instructions
   /** What every step is called with besides the conversation. */
   settings: Partial<LocalGenerateTextParams>
   /** What a step may carry. */
@@ -74,7 +74,7 @@ export async function resolveChatModel(options: {
       }),
       name: getHostedAiModelName(request.errorContext.models, builtInModelId),
       // The server sets Claude's cache breakpoints for a Built-in AI step.
-      instructions: CHAT_SYSTEM_PROMPT,
+      instructions: (system) => system,
       settings: {},
       limits: HOSTED_CHAT_LIMITS,
       key: JSON.stringify([providerId, request.fields.reasoning ?? null]),
@@ -105,7 +105,7 @@ export async function resolveChatModel(options: {
     name: providerConfig.name,
     // On Claude the system prompt gets a breakpoint of its own, so a new
     // conversation reads the prompt and the tools back from the last one's.
-    instructions: toModelInstructions([CHAT_SYSTEM_PROMPT], model) ?? CHAT_SYSTEM_PROMPT,
+    instructions: (system) => toModelInstructions([system], model) ?? system,
     settings,
     limits: { tokens: options.tokenLimit ?? OWN_PROVIDER_CHAT_LIMITS.tokens },
     key: JSON.stringify([

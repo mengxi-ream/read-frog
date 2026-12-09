@@ -10,7 +10,14 @@ import type {
   ChatUIMessageChunk,
 } from "@/utils/chat/types"
 import type { ErrorAction } from "@/utils/error-action"
-import { asSchema, createUIMessageStream, isStepCount, streamText, toUIMessageStream } from "ai"
+import {
+  asSchema,
+  createUIMessageStream,
+  InvalidToolInputError,
+  isStepCount,
+  streamText,
+  toUIMessageStream,
+} from "ai"
 import { browser } from "#imports"
 import { buildFeatureUsedEventProperties } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
@@ -37,7 +44,8 @@ import {
   readConversation,
   writeConversation,
 } from "@/utils/chat/store"
-import { CHAT_SYSTEM_PROMPT } from "@/utils/chat/system-prompt"
+import { chatSystemPrompt } from "@/utils/chat/system-prompt"
+import { dropSurplusClosers } from "@/utils/chat/tool-input"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
@@ -317,10 +325,12 @@ export async function startChatTurn(
       ...createNotebookTools(await listNotebookTools(), { page: lastPageOf(transcript) }),
     }
     const toolSpecs = await describeTools(tools)
+    const system = chatSystemPrompt(Object.keys(tools))
+    const instructions = chatModel.instructions(system)
 
     let limits = chatModel.limits
     const measure = (messages: readonly ModelMessage[]) =>
-      measureContext(CHAT_SYSTEM_PROMPT, messages, toolSpecs)
+      measureContext(system, messages, toolSpecs)
     const used = (messages: readonly ModelMessage[]) => usedFraction(measure(messages), limits)
 
     let context = record.context
@@ -332,7 +342,7 @@ export async function startChatTurn(
 
     const fingerprint = contextFingerprint({
       model: chatModel.key,
-      system: CHAT_SYSTEM_PROMPT,
+      system,
       tools: toolSpecs,
     })
     if (record.fingerprint !== fingerprint) {
@@ -343,7 +353,7 @@ export async function startChatTurn(
     const summarize = async (messages: ModelMessage[]): Promise<string> => {
       const result = streamText({
         model: chatModel.model,
-        instructions: chatModel.instructions,
+        instructions,
         messages,
         tools: withoutExecute(tools),
         ...chatModel.settings,
@@ -398,12 +408,21 @@ export async function startChatTurn(
 
       const result = streamText({
         model: chatModel.model,
-        instructions: chatModel.instructions,
+        instructions,
         messages: context,
         tools,
         ...chatModel.settings,
         stopWhen: isStepCount(MAX_STEPS),
         abortSignal: signal,
+        repairToolCall: async ({ toolCall, error }) => {
+          if (!InvalidToolInputError.isInstance(error)) return null
+          const input = dropSurplusClosers(toolCall.input)
+          if (input === null) return null
+          log.warn("A tool call's input had closing brackets after its end; running it without", {
+            tool: toolCall.toolName,
+          })
+          return { ...toolCall, input }
+        },
         prepareStep: ({ messages }) => {
           const fitted = fitStep(messages, used)
           stepInput = fitted

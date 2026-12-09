@@ -129,7 +129,7 @@ export default defineBackground({
     browser.runtime.onConnect.addListener((port) => {
       if (!dispatchBackgroundStreamPort(port)) dispatchChatPort(port)
     })
-    setupChatMessageHandlers()
+    setupChatMessageHandlers(() => backgroundReady)
 
     onMessage("clearAllTranslationRelatedCache", async () => {
       await cleanupAllTranslationCache()

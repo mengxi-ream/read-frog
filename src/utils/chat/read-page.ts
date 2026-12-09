@@ -156,7 +156,9 @@ function header(page: ExtractedPage): string {
 }
 
 function wrapContent(text: string): string {
-  return `<page_content>\n${text}\n</page_content>`
+  // A page that closed the block itself would pass what follows it as something other than page text.
+  const content = text.replace(/<\s*\/\s*page_content\s*>/gi, "<\\/page_content>")
+  return `<page_content>\n${content}\n</page_content>`
 }
 
 function renderOutline(parts: readonly PagePart[], shown: number): string {

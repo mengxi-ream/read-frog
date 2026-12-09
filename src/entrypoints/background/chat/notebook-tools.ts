@@ -42,20 +42,13 @@ function isUnauthorized(error: unknown): boolean {
 }
 
 /**
- * Whether Chat gives the model a tool the server offers. One the server marks
- * destructive (changing or deleting notes, suspending a card, undoing a
- * review) is left out: a page the model reads can tell it to call one, a
- * deleted note cannot be brought back, and Chat has no step yet where the user
- * confirms a call before it runs.
- */
-function isOffered(tool: ChatTool): boolean {
-  return tool.annotations?.destructiveHint !== true
-}
-
-/**
- * The notebook and review tools Chat offers this account, or none when nobody
- * is signed in: a signed-out Chat still answers about the page. Listed again
- * when the session changes, since the list is per account.
+ * The notebook and review tools the server offers this account, or none when
+ * nobody is signed in: a signed-out Chat still answers about the page. Listed
+ * again when the session changes, since the list is per account.
+ *
+ * Every tool is given to the model, the ones that change or delete notes
+ * among them, and a call runs without the user confirming it: the system
+ * prompt is what keeps a page from talking the model into one.
  */
 export async function listNotebookTools(): Promise<ChatTool[]> {
   const cookies = await readApiSessionCookies()
@@ -67,7 +60,7 @@ export async function listNotebookTools(): Promise<ChatTool[]> {
   }
   try {
     const { tools } = await chatTools.list()
-    cachedList = { session, tools: tools.filter(isOffered), listedAt: Date.now() }
+    cachedList = { session, tools, listedAt: Date.now() }
     return cachedList.tools
   } catch (error) {
     if (!isUnauthorized(error)) log.warn("Could not list the notebook tools", { error })

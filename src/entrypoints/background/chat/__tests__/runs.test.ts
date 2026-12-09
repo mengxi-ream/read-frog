@@ -1,7 +1,7 @@
 import type { ChatTurn } from "../turn"
 import type { ChatPortResponse, ChatSendRequest, ChatUIMessageChunk } from "@/utils/chat/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { handleChatPort, stopChatRun } from "../runs"
+import { handleChatPort, setChatBackgroundReady, stopChatRun } from "../runs"
 
 const mocks = vi.hoisted(() => ({
   startChatTurn: vi.fn<(request: unknown, signal: AbortSignal) => Promise<unknown>>(),
@@ -81,9 +81,32 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  setChatBackgroundReady(async () => {})
 })
 
 describe("a Chat turn's port", () => {
+  it("starts a turn only once the background has its config and language", async () => {
+    let ready!: () => void
+    setChatBackgroundReady(
+      () =>
+        new Promise<void>((resolve) => {
+          ready = resolve
+        }),
+    )
+    const turn = controlledTurn()
+    const panel = connect()
+    panel.send(send(nextChatId()))
+    await settle()
+    expect(mocks.startChatTurn).not.toHaveBeenCalled()
+
+    ready()
+    await settle()
+    expect(mocks.startChatTurn).toHaveBeenCalledOnce()
+    turn.end()
+    await settle()
+    expect(panel.received).toEqual([{ type: "end" }])
+  })
+
   it("streams the turn to the panel that asked for it, then says it is over", async () => {
     const chatId = nextChatId()
     const turn = controlledTurn()

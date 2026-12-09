@@ -2,9 +2,11 @@ import type { Browser } from "#imports"
 import { deleteConversation, listConversations, readConversation } from "@/utils/chat/store"
 import { CHAT_PORT_NAME } from "@/utils/chat/types"
 import { onMessage } from "@/utils/message"
-import { handleChatPort, stopChatRun } from "./runs"
+import { handleChatPort, setChatBackgroundReady, stopChatRun } from "./runs"
 
-export function setupChatMessageHandlers(): void {
+export function setupChatMessageHandlers(backgroundReady: () => Promise<unknown>): void {
+  setChatBackgroundReady(backgroundReady)
+
   onMessage("chatLoad", async ({ data }) => {
     const record = await readConversation(data.chatId)
     return record ? { id: record.id, messages: record.messages, lastError: record.lastError } : null
