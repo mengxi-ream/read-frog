@@ -25,14 +25,22 @@ export interface ReadConversion {
   releasedAt?: number
   /**
    * The value as this build reads it; undefined for no value. `record` is the
-   * record as the cloud has it, every field as written: a conversion may go by
-   * its id, by a field that never changes once the record is made (a
-   * provider's type), and by the old value; not by another field that can.
+   * record as the cloud has it, every field as written, with this build's
+   * defaults under it for a record every device starts with
+   * (`ConvertedRecord`): a conversion may go by its id, by a field that never
+   * changes once the record is made (a provider's type), and by the old
+   * value; not by another field that can.
    */
   convert: (value: SyncJson, record: ConvertedRecord) => SyncJson | undefined
 }
 
-/** A record as a conversion sees it: as the cloud has it. */
+/**
+ * A record as a conversion sees it: as the cloud has it. Of a record every
+ * device starts with (a built-in action, a default provider), the cloud keeps
+ * only what differs from the defaults, which leaves out what tells its fields
+ * (a default provider's type): `data` has this build's defaults under the
+ * cloud's values.
+ */
 export interface ConvertedRecord {
   id: string
   data: Readonly<Record<string, SyncJson>>
@@ -62,6 +70,12 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
 
 interface ConvertibleRecord extends ConvertedRecord {
   kind: string
+  /**
+   * Of a record every device starts with: this build's defaults, which a
+   * conversion sees under the cloud's values. Only the values the cloud has
+   * are converted.
+   */
+  defaults?: Readonly<Record<string, SyncJson>>
 }
 
 /**
@@ -79,6 +93,7 @@ export function readRecordData(
   { asMigrated = false }: { asMigrated?: boolean } = {},
 ): Record<string, SyncJson> {
   let data: Record<string, SyncJson> = record.data
+  const seen = record.defaults ? { ...record.defaults, ...record.data } : record.data
   for (const conversion of conversions) {
     if (conversion.kind !== record.kind || !Object.hasOwn(data, conversion.field)) continue
     if (conversion.releasedAt !== undefined && !asMigrated) {
@@ -88,7 +103,7 @@ export function readRecordData(
     }
     const converted = conversion.convert(data[conversion.field]!, {
       id: record.id,
-      data: record.data,
+      data: seen,
       fieldTimes: record.fieldTimes,
     })
     data = { ...data }
