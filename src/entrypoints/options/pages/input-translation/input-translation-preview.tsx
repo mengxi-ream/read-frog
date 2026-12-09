@@ -24,8 +24,8 @@ import {
 import { PREVIEW_CONVERSATIONS } from "./preview-conversation"
 
 // One 8-second loop: the reply is typed, the keys go down, the spinner turns, the translation
-// takes the reply's place and stays a while. Each element's resting style is the loop's last
-// state, which is what shows when motion is reduced.
+// takes the reply's place and stays a while. Each element's resting style is the frame the loop
+// holds, with the translation in the reply's place, which is what shows when motion is reduced.
 const LOOP = "8s linear infinite"
 const LOOP_CSS = `
 @keyframes rf-input-preview-type { 0%, 5% { clip-path: inset(0 100% 0 0) } 28%, 100% { clip-path: inset(0) } }
@@ -43,12 +43,13 @@ const loop = (name: string): CSSProperties => ({ animation: `rf-input-preview-${
 
 /**
  * The keys that run input translation, as the settings have them: three spaces pressed one after
- * another, or the shortcut's keys pressed together.
+ * another, or the shortcut's keys pressed together. A custom shortcut that was cleared runs
+ * nothing, so it draws no keys.
  */
 function TriggerKeys() {
   const { hotkey, shortcut } = useAtomValue(configFieldsAtomMap.inputTranslation)
   const shortcutParts =
-    hotkey === "custom" && !isShortcutEmpty(shortcut) ? formatHotkeyParts(shortcut) : null
+    hotkey === "custom" ? (isShortcutEmpty(shortcut) ? [] : formatHotkeyParts(shortcut)) : null
   const keys: Array<{ id: string; face: ReactNode; style: CSSProperties }> = shortcutParts
     ? shortcutParts.map((part) => ({ id: part, face: part, style: loop("key2") }))
     : [0, 1, 2].map((index) => ({
