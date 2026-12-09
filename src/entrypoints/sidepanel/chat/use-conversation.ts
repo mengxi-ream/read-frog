@@ -1,5 +1,5 @@
 import type { ChatConversationSnapshot } from "@/utils/chat/types"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { storage } from "#imports"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
@@ -9,11 +9,19 @@ const log = createLogger("sidepanel/chat/conversation")
 
 /**
  * Which conversation a window's panel shows. Kept for the browser session, by
- * window: Edge loads the panel anew on every tab switch, and it has to come
- * back to the conversation it was in.
+ * window: a panel closed and opened again is a new page, and it has to come
+ * back to the conversation it was in. Edge 158 and Chrome 158 keep the page
+ * across a tab switch; earlier versions of Edge have loaded some panels anew
+ * on one as well (MicrosoftEdge-Extensions #222).
  */
 function currentChatKey(windowId: number) {
   return `session:sidePanelChat:${windowId}` as const
+}
+
+function keepForWindow(windowId: number, chatId: string): void {
+  void storage.setItem(currentChatKey(windowId), chatId).catch((error: unknown) => {
+    log.warn("Could not keep the window's conversation", { error })
+  })
 }
 
 export interface CurrentConversation {
@@ -25,34 +33,40 @@ export interface CurrentConversation {
 
 export function useCurrentConversation(windowId: number | null): CurrentConversation {
   const [chatId, setChatId] = useState<string | null>(null)
+  /** The conversation shown, for a read of the window's that ends after another was opened. */
+  const shown = useRef<string | null>(null)
+
+  const show = useCallback((id: string) => {
+    shown.current = id
+    setChatId(id)
+  }, [])
 
   useEffect(() => {
     if (windowId === null) return undefined
     let cancelled = false
-    storage.getItem<string>(currentChatKey(windowId)).then(
-      (stored) => {
-        if (!cancelled) setChatId((current) => current ?? stored ?? getRandomUUID())
-      },
-      (error: unknown) => {
-        log.warn("Could not read the window's conversation", { error })
-        if (!cancelled) setChatId((current) => current ?? getRandomUUID())
-      },
-    )
+    const settle = (stored: string | null) => {
+      if (cancelled) return
+      const id = shown.current ?? stored ?? getRandomUUID()
+      // Kept as soon as it is made up: a panel that loads again before the
+      // window has one would start another, and leave this one's answer unseen.
+      if (id !== stored) keepForWindow(windowId, id)
+      show(id)
+    }
+    storage.getItem<string>(currentChatKey(windowId)).then(settle, (error: unknown) => {
+      log.warn("Could not read the window's conversation", { error })
+      settle(null)
+    })
     return () => {
       cancelled = true
     }
-  }, [windowId])
+  }, [windowId, show])
 
   const open = useCallback(
     (next: string) => {
-      setChatId(next)
-      if (windowId !== null) {
-        void storage.setItem(currentChatKey(windowId), next).catch((error: unknown) => {
-          log.warn("Could not keep the window's conversation", { error })
-        })
-      }
+      show(next)
+      if (windowId !== null) keepForWindow(windowId, next)
     },
-    [windowId],
+    [windowId, show],
   )
 
   const startNew = useCallback(() => open(getRandomUUID()), [open])
