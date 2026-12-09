@@ -11,19 +11,19 @@ import { getDetectedCodeStateKey, getTranslationStateKey } from "@/utils/constan
 import { shouldEnableAutoTranslation } from "@/utils/host/translate/auto-translation"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
-import { recordPageLanguage } from "@/utils/read-aloud/storage"
-import { getPageTranslationOriginScope } from "@/utils/url"
-import {
-  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
-  injectHostContentIntoTabIframes,
-} from "./iframe-injection"
 import {
   getPageTranslationEnabled,
   getPageTranslationState,
   isAutoTranslationSuppressed,
   isPageTranslationStateInUrlScope,
   setPageTranslationEnabled,
-} from "./page-translation-state"
+} from "@/utils/page-translation-state"
+import { recordPageLanguage } from "@/utils/read-aloud/storage"
+import { getPageTranslationOriginScope } from "@/utils/url"
+import {
+  injectHostContentIntoCurrentTabIframesAfterNodeTranslation,
+  injectHostContentIntoTabIframes,
+} from "./iframe-injection"
 import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/translation-signal")
@@ -97,11 +97,6 @@ async function publishAndRefreshActiveTab(tabId: number): Promise<void> {
 }
 
 export function translationMessage() {
-  onMessage("getEnablePageTranslationByTabId", async (msg) => {
-    const { tabId } = msg.data
-    return await getTranslationState(tabId)
-  })
-
   onMessage("getEnablePageTranslationFromContentScript", async (msg) => {
     const tabId = msg.sender?.tab?.id
     if (typeof tabId === "number") {

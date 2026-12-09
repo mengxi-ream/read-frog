@@ -403,7 +403,8 @@ These are how sync behaves today, accepted as they are.
   settings whose two values were both a default once
   (`pageTranslation.node.enabled`, `pageTranslation.page.range`,
   `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`,
-  `floatingButton.locked`), that is every value. Each device keeps what it has until the user changes the
+  `floatingButton.locked`, `videoSubtitles.style.translationPosition`), that
+  is every value. Each device keeps what it has until the user changes the
   setting with the Beta on.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list
