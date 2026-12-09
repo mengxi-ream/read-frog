@@ -13,6 +13,7 @@ import {
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
+  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatUiAlternatives } from "@/utils/i18n"
 
@@ -78,7 +79,7 @@ function status(
   models: HostedAiStatus["models"] = testHostedAiModels(),
 ): HostedAiStatus {
   const advance = tier({ modelRevision: "advance-r4" })
-  return {
+  return testHostedAiStatus({
     pools: [],
     models,
     features: {
@@ -86,7 +87,7 @@ function status(
       videoSubtitles: { normal, advance },
       languageDetection: { normal, advance },
     } as unknown as HostedAiStatus["features"],
-  }
+  })
 }
 
 /** A promise whose settlement the test controls, so overlap is deterministic. */

@@ -7,6 +7,7 @@ import {
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
+  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import {
   getUsableProviderIdsForCapability,
@@ -33,7 +34,7 @@ function statusWith(
   models: HostedAiStatus["models"] = testHostedAiModels(),
 ): HostedAiStatus {
   const entry = { normal, advance }
-  return {
+  return testHostedAiStatus({
     pools: [],
     models,
     features: {
@@ -45,7 +46,7 @@ function statusWith(
       inputTranslation: entry,
       languageDetection: entry,
     },
-  }
+  })
 }
 
 function providerById(id: string): ProviderConfig {

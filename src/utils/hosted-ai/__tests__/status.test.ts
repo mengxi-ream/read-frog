@@ -17,7 +17,7 @@ import {
   getHostedAiTierStatus,
   isHostedAiTierBlocked,
 } from "../status"
-import { testHostedAiModels } from "./test-models"
+import { testHostedAiModels, testHostedAiStatus } from "./test-models"
 
 const ALL_FEATURES: HostedAiFeature[] = ["pageTranslation", "customAction", "noteSuggestion"]
 
@@ -43,18 +43,18 @@ function featureMap(
 describe("hosted AI status presentation", () => {
   it("reports no tier status for a feature the status has no entry for", () => {
     // PDF translation draws on the credit pools but has no per-tier status.
-    const status: HostedAiStatus = {
+    const status: HostedAiStatus = testHostedAiStatus({
       pools: [],
       models: testHostedAiModels(),
       features: featureMap(() => ({ normal: tier(), advance: tier() })),
-    }
+    })
 
     expect(getHostedAiTierStatus(status, "pdfTranslation", "normal")).toBeUndefined()
     expect(getHostedAiTierStatus(status, "pageTranslation", "normal")).toEqual(tier())
   })
 
   it("shows one shared weekly credit for both model tiers", () => {
-    const status: HostedAiStatus = {
+    const status: HostedAiStatus = testHostedAiStatus({
       pools: [
         {
           periodKind: "weekly",
@@ -68,7 +68,7 @@ describe("hosted AI status presentation", () => {
         normal: tier(),
         advance: tier({ modelRevision: "advance-r4" }),
       })),
-    }
+    })
 
     const credit = getHostedAiCreditForFeature(status, "pageTranslation")
     const normalDescription = getHostedAiTierDescription(
@@ -94,7 +94,7 @@ describe("hosted AI status presentation", () => {
   })
 
   it("shows service unavailability without inventing credit for an unfunded page feature", () => {
-    const status: HostedAiStatus = {
+    const status: HostedAiStatus = testHostedAiStatus({
       pools: [
         {
           periodKind: "daily",
@@ -125,7 +125,7 @@ describe("hosted AI status presentation", () => {
               }),
             },
       ),
-    }
+    })
 
     // The daily pool funds Custom Action only, so page translation finds none.
     const credit = getHostedAiCreditForFeature(status, "pageTranslation")
@@ -156,11 +156,11 @@ describe("hosted AI status presentation", () => {
       resetAt: "2026-08-10T00:00:00.000Z",
       features: ["customAction" as const],
     }
-    const status: HostedAiStatus = {
+    const status: HostedAiStatus = testHostedAiStatus({
       pools: [daily, oneTime],
       models: testHostedAiModels(),
       features: featureMap(() => ({ normal: tier(), advance: tier() })),
-    }
+    })
 
     expect(getHostedAiPools(status)).toEqual([daily, oneTime])
     expect(getHostedAiCreditForFeature(status, "customAction")).toBe(daily)
@@ -189,14 +189,14 @@ describe("hosted AI model verdict", () => {
       advance?: HostedAiTierStatus
     } = {},
   ): HostedAiStatus {
-    return {
+    return testHostedAiStatus({
       pools: [],
       models: options.models ?? testHostedAiModels(),
       features: featureMap(() => ({
         normal: options.normal ?? tier(),
         advance: options.advance ?? tier({ modelRevision: "advance-r4" }),
       })),
-    }
+    })
   }
 
   const ULTRA_WALL = tier({

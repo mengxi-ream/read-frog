@@ -4,6 +4,7 @@ import type { HostedAiStatusResult } from "@/components/llm-providers/use-hosted
 import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { BuiltInAiUsage } from "@/entrypoints/options/pages/usage/built-in-ai-usage"
+import { testHostedAiStatus } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 
 const { hostedAiState } = vi.hoisted(() => {
@@ -41,7 +42,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           {
             periodKind: "weekly",
@@ -52,7 +53,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -86,7 +87,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           {
             periodKind: "daily",
@@ -97,7 +98,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -128,11 +129,11 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: false,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [{ periodKind: "daily", usedPercent: 0, resetAt: null, features: ["customAction"] }],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -146,7 +147,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: { pools: [], models: [], features: {} as never },
+      status: testHostedAiStatus({ pools: [], models: [], features: {} as never }),
     }
 
     render(<BuiltInAiUsage />)
@@ -159,14 +160,14 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           { periodKind: "daily", usedPercent: 10, resetAt: null, features: ["customAction"] },
           { periodKind: "weekly", usedPercent: 5, resetAt: null, features: ["pageTranslation"] },
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -182,7 +183,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           {
             periodKind: "weekly",
@@ -193,7 +194,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -208,7 +209,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           { periodKind: "daily", usedPercent: 40, resetAt: null, features: ["customAction"] },
           {
@@ -220,7 +221,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -246,7 +247,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           {
             periodKind: "once",
@@ -257,7 +258,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)
@@ -272,7 +273,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: {
+      status: testHostedAiStatus({
         pools: [
           {
             periodKind: "once",
@@ -283,7 +284,7 @@ describe("BuiltInAiUsage", () => {
         ],
         models: [],
         features: {} as never,
-      },
+      }),
     }
 
     render(<BuiltInAiUsage />)

@@ -8,6 +8,7 @@ import {
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
+  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import { isSystemProviderSelectorItem } from "@/utils/providers/provider-display"
 import {
@@ -32,7 +33,7 @@ function getProviderById(id: string): ProviderConfig {
 /** Every hosted feature reporting the same verdict on both tiers. */
 function statusWithAllTiers(tier: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal: tier, advance: tier }
-  return {
+  return testHostedAiStatus({
     pools: [],
     models: testHostedAiModels(),
     features: {
@@ -44,7 +45,7 @@ function statusWithAllTiers(tier: HostedAiTierStatus): HostedAiStatus {
       inputTranslation: entry,
       languageDetection: entry,
     },
-  }
+  })
 }
 
 describe("feature providers", () => {

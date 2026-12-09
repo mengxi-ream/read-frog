@@ -250,8 +250,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.46.0
-        version: 0.46.0
+        specifier: 0.48.0
+        version: 0.48.0
       '@read-frog/definitions':
         specifier: 0.27.0
         version: 0.27.0
@@ -259,8 +259,8 @@ importers:
         specifier: 0.9.0
         version: 0.9.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.30.1)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
       '@read-frog/providers':
-        specifier: 0.1.0
-        version: 0.1.0(ai@7.1.0(zod@4.6.7))(zod@4.6.7)
+        specifier: 0.1.1
+        version: 0.1.1(ai@7.1.0(zod@4.6.7))(zod@4.6.7)
       '@t3-oss/env-core':
         specifier: ^0.13.11
         version: 0.13.11(typescript@7.0.2)(zod@4.6.7)
@@ -2088,11 +2088,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.46.0':
-    resolution: {integrity: sha512-5rQftkKaew8SXFoddFiTOuY8guSu3DbgBicYnG1g+FVtw+2pdQa2P/J4XSnL0C9zGfB+8ZuOH0ekbNcqTH3Jeg==}
-
-  '@read-frog/api-contract@0.47.0':
-    resolution: {integrity: sha512-Kj+dqEVdrPcDrd5bGBiV8bKgjjHfVb/434vAOnUAQZyYcf5yQPwLm5H2l3inY27BLXn+WlTjV3TYDQFFY++5kw==}
+  '@read-frog/api-contract@0.48.0':
+    resolution: {integrity: sha512-VACpnB0a02tGITAI0gHrnXuBi+Fycd79WNpsOh87l7n5O47fC0MdTVRnr5YaWTf4pOh0V6jpmd3WgU6u3pULOw==}
 
   '@read-frog/definitions@0.27.0':
     resolution: {integrity: sha512-22azGAf9PAYn1BfehDtq5BO6aO1Wh5S5t4bYtDYK/yIkcMWpVTUIKq7F6Icnw8oCU9obHqaSBE0UCzs7dRS4cA==}
@@ -2127,8 +2124,8 @@ packages:
       temml:
         optional: true
 
-  '@read-frog/providers@0.1.0':
-    resolution: {integrity: sha512-8b+23CQUYnmYawDlMqlNo73xs/+F7FDy6Osr0fHJpd6vSz8/Lxt/dj2+VMZTbMyE8yUVloAG/nHBe3QxaPAe9g==}
+  '@read-frog/providers@0.1.1':
+    resolution: {integrity: sha512-tlC9krPdg6wheOhhhA4mTJ44C1gK4Xwwxul41OmuLrbvEeu9XXHF38+1flyrycaZLqdEX4DP5URGSpGDEcZKVw==}
     peerDependencies:
       ai: ^7.1.0
       zod: ^4.6.7
@@ -7824,15 +7821,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.46.0':
-    dependencies:
-      '@orpc/contract': 1.17.3
-      '@read-frog/definitions': 0.27.0
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@opentelemetry/api'
-
-  '@read-frog/api-contract@0.47.0':
+  '@read-frog/api-contract@0.48.0':
     dependencies:
       '@orpc/contract': 1.17.3
       '@read-frog/definitions': 0.27.0
@@ -7858,7 +7847,7 @@ snapshots:
       react: 19.3.1
       temml: 0.14.0
 
-  '@read-frog/providers@0.1.0(ai@7.1.0(zod@4.6.7))(zod@4.6.7)':
+  '@read-frog/providers@0.1.1(ai@7.1.0(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@ai-sdk/alibaba': 2.0.99(zod@4.6.7)
       '@ai-sdk/amazon-bedrock': 5.0.154(zod@4.6.7)
@@ -7882,7 +7871,7 @@ snapshots:
       '@ai-sdk/replicate': 3.0.91(zod@4.6.7)
       '@ai-sdk/togetherai': 3.0.102(zod@4.6.7)
       '@ai-sdk/xai': 5.0.57(zod@4.6.7)
-      '@read-frog/api-contract': 0.47.0
+      '@read-frog/api-contract': 0.48.0
       '@read-frog/definitions': 0.27.0
       ai: 7.1.0(zod@4.6.7)
       ai-sdk-ollama: 4.6.5(ai@7.1.0(zod@4.6.7))(zod@4.6.7)

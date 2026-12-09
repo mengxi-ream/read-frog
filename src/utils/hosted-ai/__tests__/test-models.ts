@@ -1,4 +1,4 @@
-import type { HostedAiModelStatus } from "@/utils/hosted-ai/types"
+import type { HostedAiModelStatus, HostedAiStatus } from "@/utils/hosted-ai/types"
 
 /**
  * `hostedAi.status.models` as the server's catalog first shipped it, in its
@@ -69,3 +69,14 @@ export function testHostedAiModels(
 export const HAIKU_PROVIDER_ID = "read-frog-ai:claude-haiku-5-5"
 export const LUNA_PROVIDER_ID = "read-frog-ai:gpt-6-luna"
 export const SOL_PROVIDER_ID = "read-frog-ai:gpt-6.2-sol"
+
+/**
+ * A `hostedAi.status` answer built from its deprecated `pools` and `features`,
+ * which the extension still reads, with `creditPools` and `featureStatus`
+ * holding the same entries, as the server fills both.
+ */
+export function testHostedAiStatus(
+  status: Omit<HostedAiStatus, "creditPools" | "featureStatus">,
+): HostedAiStatus {
+  return { ...status, creditPools: status.pools, featureStatus: status.features }
+}
