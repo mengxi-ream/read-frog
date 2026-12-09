@@ -150,7 +150,10 @@ setting the schema lets name anything (an action, a provider) lands as it is.
        stay as they were, unconverted.
      - Too late overrides values users chose on the new build.
    - `convert(value, record)` gets the old value and the record as the cloud
-     has it (`{ id, data, fieldTimes }`, every field as written). A
+     has it (`{ id, data, fieldTimes }`, every field as written). Of a
+     built-in action or a default provider, the cloud keeps only what differs
+     from the defaults, so `data` has this build's defaults under the cloud's
+     values: a default provider's type is there too. A
      conversion may go by the record's id, by a field that never changes once
      the record is made (a provider's `provider` type), and by the old value.
      Not by another field that can change: another device can change that
@@ -255,29 +258,55 @@ keeps which such records each kind had to the build that last synced.)
 ## Changing the default of a synced field
 
 For a setting, see "Changing a setting's default" above. For a field of a
-record, changing the default in the code alone is not enough. Write a
-migration too.
+record (the model of a built-in action or of a default provider, say), a new
+default is a choice of who moves to it. Each of the three is written
+differently, and scenario tests cover them ("a built-in action's default
+model changing").
 
-- **A built-in action or a default provider** syncs a field only where it
-  differs from this build's default. With a new default and no migration, the
-  old default that every stored config holds differs from it, reads as the
-  user's choice, and goes up from every device that updates. Each device that
-  takes it then keeps it as the user's, and never gets the new default. A
-  migration that moves a stored old default to the new one makes it the
-  default here, and nothing goes up.
-- **A record the user made**, whose field has a schema default: where the
-  cloud's record has no value for the field, it reads as the new default (see
-  "Adding a field to a synced record"), so a stored old default differs from
-  it and goes up. The same migration moves it. As that replaces a value, it
-  also needs a read conversion with `releasedAt`, or the old default the
-  cloud's records hold would read as a change.
+1. **Only new installs move: change the default, and write no migration.**
+   Existing users stay on the old value, and with cloud sync that holds for
+   the account, not the device:
+   - A built-in action or a default provider syncs a field only where it
+     differs from this build's default. The old default a stored config
+     holds now differs from it, so it reads as the user's choice and goes up
+     from the first device that updates, dated when the user last changed a
+     synced part there. The account's other browsers take it, a new install
+     too, and keep it until the user picks another value.
+   - A new install starts on the new default when nothing in the account
+     holds the old one, or while it does not sync.
+   - A record the user made, whose field has a schema default, goes the same
+     way: where the cloud's record has no value for the field, it reads as
+     the new default (see "Adding a field to a synced record"), so a stored
+     old default differs from it, goes up, and the account keeps it.
+   - A setting differs: its old defaults are listed and not sent at a first
+     sync, so each device keeps its own (see "Changing a setting's default").
+2. **Everyone moves, as the old value is gone** (a model the provider shut
+   down): write a migration that moves the stored old value, and a read
+   conversion without `releasedAt`, so that the cloud's old value reads as
+   the new one whenever it was written. A device that updates sends nothing,
+   one not updated yet keeps the old value until it updates, and every device
+   of the account ends on the new one. See "Moving providers off a removed
+   model".
+3. **Everyone moves, though the old value still works**: the same migration,
+   with a read conversion that has `releasedAt`. A user who picks the old
+   value again on an updated build keeps it, on every device. One narrow
+   exception is accepted: a browser not yet updated that first syncs after
+   `releasedAt`, with a change of its user's made after it, sends the old
+   value dated after `releasedAt`. That reads as a choice made on the new
+   build, and the account stays on the old value, as in 1.
+
+A migration moves a value whoever set it: a user who picked the old value
+themselves moves too.
 
 ## Moving providers off a removed model
 
 A migration that moves providers off a model the provider shut down (like
 `v137-to-v138`) registers a read conversion for the `model` field, as any
 replaced value does: the new model goes by the old one and the provider's
-type, which never changes.
+type, which never changes. A default provider's record in the cloud has no
+type of its own, as it equals the default, but the record the conversion
+gets has it (see `convert` under "What a migration that touches a synced
+value must do").
 
 The same migration drops the `providerOptions` that "apply recommended" saved
 for the removed model. That part cannot be a read conversion: whether a
@@ -309,9 +338,10 @@ the `model` field only.
   field to a synced record").
 - Does it add a default provider? Add it at its defaults; the engine keeps
   another device's deletion of it (see "Adding a default provider").
-- Does the change give a field of a record a new default? Add the migration
-  that moves the stored old default (see "Changing the default of a synced
-  field").
+- Does the change give a field of a record a new default? Decide who moves
+  to it, and write that as "Changing the default of a synced field" says: no
+  migration for new installs only, a migration and its read conversion for
+  everyone.
 - A new kind of value that older builds would misread (not just a new field,
   which older builds keep as it is) needs two things together:
   `CONFIG_SYNC_FORMAT` raised in `src/utils/config-sync/constants.ts`, and
