@@ -1,8 +1,12 @@
 import type { ProviderConfig } from "@/types/config/provider"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
+import {
+  buildFeatureProviderPatch,
+  getAvailableFeatureKeys,
+  getShownFeatureKeys,
+} from "@/utils/constants/feature-providers"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   LUNA_PROVIDER_ID,
@@ -93,6 +97,45 @@ describe("feature providers", () => {
             },
           },
         },
+      })
+    })
+  })
+
+  describe("the features a provider can be assigned to", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    const sidePanelOn = {
+      ...DEFAULT_CONFIG,
+      betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel: true },
+    }
+
+    it("has Chat only while the side panel is switched on", () => {
+      expect(getAvailableFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
+      expect(getShownFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
+      expect(getAvailableFeatureKeys(sidePanelOn)).toContain("chat")
+      expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
+    })
+
+    it("has no Chat in a browser without a side panel, whatever the switch says", () => {
+      vi.stubEnv("BROWSER", "safari")
+      expect(getAvailableFeatureKeys(sidePanelOn)).not.toContain("chat")
+    })
+
+    it("keeps a feature that is switched off, which only the shown list drops", () => {
+      const subtitlesOff = {
+        ...sidePanelOn,
+        videoSubtitles: { ...sidePanelOn.videoSubtitles, enabled: false },
+      }
+      expect(getAvailableFeatureKeys(subtitlesOff)).toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).not.toContain("videoSubtitles")
+      expect(getShownFeatureKeys(subtitlesOff)).toContain("chat")
+    })
+
+    it("writes Chat's provider where the message box's model menu reads it", () => {
+      expect(buildFeatureProviderPatch({ chat: LUNA_PROVIDER_ID })).toEqual({
+        chat: { providerId: LUNA_PROVIDER_ID },
       })
     })
   })
@@ -271,6 +314,23 @@ describe("feature providers", () => {
       ])
 
       expect(fallbacks).toEqual({ noteSuggestion: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+    })
+
+    it("moves Chat off a deleted provider, to another of the user's LLM providers first", () => {
+      const config = { ...DEFAULT_CONFIG, chat: { providerId: "deleted-provider" } }
+
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+          getProviderById("openai-default"),
+        ]),
+      ).toEqual({ chat: "openai-default" })
+      // A translator cannot chat: with no LLM provider left, Chat goes back to Built-in AI.
+      expect(
+        computeProviderFallbacksAfterDeletion("deleted-provider", config, [
+          getProviderById("google-translate-default"),
+        ]),
+      ).toEqual({ chat: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
     })
   })
 

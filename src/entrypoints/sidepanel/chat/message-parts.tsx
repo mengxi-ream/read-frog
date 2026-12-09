@@ -24,6 +24,7 @@ import {
   TraceTitle,
 } from "@/components/ui/base-ui/trace"
 import { i18n } from "@/utils/i18n"
+import { notebookToolTitle } from "./notebook-tool-titles"
 
 type TraceStatus = "running" | "error" | undefined
 
@@ -92,7 +93,7 @@ export function ToolTrace({ part, live }: { part: DynamicToolUIPart; live: boole
 
   const title = isReadPage
     ? readPageTitle(part.input, running)
-    : (part.title ?? part.toolName.replaceAll("_", " "))
+    : notebookToolTitle(part.toolName, part.title)
 
   const line = (
     <TraceLine status={status}>

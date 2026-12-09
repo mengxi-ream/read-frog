@@ -23,7 +23,7 @@ export {
 } from "@/utils/constants/provider-ids"
 export const BUILT_IN_AI_PROVIDER_LOGO = readFrogLogo
 
-export type ProviderCapability = FeatureKey | "customAction" | "languageDetection" | "chat"
+export type ProviderCapability = FeatureKey | "customAction" | "languageDetection"
 type ProviderConfigPredicate<T extends ProviderConfig = ProviderConfig> = (
   provider: ProviderConfig,
 ) => provider is T

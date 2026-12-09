@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "Đang đọc trang"
       searchedPage: "Đã tìm “$1” trên trang"
       searchingPage: "Đang tìm “$1” trên trang"
+      notebook:
+        listNotebases: "Xem danh sách Notebase"
+        getNotebaseSchema: "Xem các trường của Notebase"
+        listNotes: "Tìm ghi chú"
+        getNote: "Xem ghi chú"
+        listCards: "Xem danh sách thẻ"
+        getCard: "Xem thẻ"
+        getStudyStats: "Xem thống kê học tập"
+        getReviewBacklog: "Xem các lượt ôn tập tồn đọng"
+        listReviewHistory: "Xem lịch sử ôn tập"
+        getStudySettings: "Xem cài đặt học tập"
+        createNotebase: "Tạo Notebase"
+        createNotes: "Lưu ghi chú"
+        updateNotes: "Sửa ghi chú"
+        deleteNotes: "Xóa ghi chú"
+        setCardSuspended: "Tạm dừng hoặc tiếp tục thẻ"
+        recordReview: "Ghi lại lượt ôn tập"
+        undoReview: "Hoàn tác lượt ôn tập"
     compaction:
       running: "Đang tóm tắt các tin nhắn trước"
       summarized: "Các tin nhắn trước đã được tóm tắt"
@@ -448,12 +466,14 @@ options:
         inputTranslation: Dịch đầu vào
         videoSubtitles: Phụ đề video
         noteSuggestion: Gợi ý ghi chú
+        chat: Trò chuyện
       descriptions:
         pageTranslation: Dịch toàn bộ trang ở chế độ song ngữ hoặc thay thế bản gốc.
         selectionTranslation: "Dịch văn bản bạn chọn; nghĩa của chú thích từ cũng lấy từ đây."
         inputTranslation: Dịch nội dung bạn gõ trong ô nhập trước khi gửi.
         videoSubtitles: Dịch phụ đề hiện ra trong trình phát video.
         noteSuggestion: Gợi ý các từ đáng lưu vào Notebase sau khi dịch vùng chọn.
+        chat: "Trả lời những gì bạn hỏi về trang trong mục Trò chuyện của bảng điều khiển bên."
     languageDetection:
       title: Phát hiện ngôn ngữ
       description: Ảnh hưởng đến phát hiện ngôn ngữ tự động dịch và độ chính xác chọn giọng nói.

@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "Reading the page"
       searchedPage: "Searched the page for “$1”"
       searchingPage: "Searching the page for “$1”"
+      notebook:
+        listNotebases: "List Notebases"
+        getNotebaseSchema: "Look up a Notebase's fields"
+        listNotes: "List or search notes"
+        getNote: "Look up a note"
+        listCards: "List cards"
+        getCard: "Look up a card"
+        getStudyStats: "Check study statistics"
+        getReviewBacklog: "Check overdue reviews"
+        listReviewHistory: "List review history"
+        getStudySettings: "Check study settings"
+        createNotebase: "Create a Notebase"
+        createNotes: "Save notes"
+        updateNotes: "Edit notes"
+        deleteNotes: "Delete notes"
+        setCardSuspended: "Suspend or resume a card"
+        recordReview: "Record a review"
+        undoReview: "Undo a review"
     compaction:
       running: "Summarizing earlier messages"
       summarized: "Earlier messages were summarized"
@@ -449,12 +467,14 @@ options:
         inputTranslation: Input translation
         videoSubtitles: Video subtitles
         noteSuggestion: Note suggestions
+        chat: Chat
       descriptions:
         pageTranslation: Translates the whole page in bilingual or replace mode.
         selectionTranslation: "Translates the text you select; word annotations use it too."
         inputTranslation: Translates what you type into an input box before you send it.
         videoSubtitles: Translates subtitles as they appear in a video player.
         noteSuggestion: Suggests words worth saving to your Notebase after a selection translation.
+        chat: "Answers what you ask about the page in the side panel's Chat."
     languageDetection:
       title: Language detection
       description: Affects auto-translate language detection and Speaking voice selection accuracy.

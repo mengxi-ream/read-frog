@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react"
 import { useState } from "react"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
+import { useFeatureProvider } from "@/components/llm-providers/use-feature-providers"
 import {
   Attachment,
   AttachmentAction,
@@ -24,12 +25,11 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/base-ui/input-group"
 import { i18n } from "@/utils/i18n"
-import { useChatProvider } from "./use-chat-provider"
 
 const CHIP_CLASS_NAME = "min-w-0 max-w-full shrink"
 
 function ChatModelSelect() {
-  const { providers, providerId, setProviderId } = useChatProvider()
+  const { providers, providerId, setProviderId } = useFeatureProvider("chat")
   return (
     <ProviderSelector
       providers={providers}

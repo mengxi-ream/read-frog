@@ -17,7 +17,7 @@ export const SIDE_PANEL_TOOLS = [
 ] as const satisfies readonly SidePanelTool[]
 
 /** The tool the panel opens on. */
-export const DEFAULT_SIDE_PANEL_TOOL_ID: SidePanelToolId = "translate"
+export const DEFAULT_SIDE_PANEL_TOOL_ID: SidePanelToolId = "chat"
 
 /** The tools to show. Translate is the Translation Hub, so it leaves when simple mode turns that off. */
 export function getSidePanelTools(config: Config): SidePanelTool[] {

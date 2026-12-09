@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "Leyendo la página"
       searchedPage: "Buscó «$1» en la página"
       searchingPage: "Buscando «$1» en la página"
+      notebook:
+        listNotebases: "Ver las Notebases"
+        getNotebaseSchema: "Ver los campos de la Notebase"
+        listNotes: "Buscar notas"
+        getNote: "Ver una nota"
+        listCards: "Ver las tarjetas"
+        getCard: "Ver una tarjeta"
+        getStudyStats: "Ver las estadísticas de estudio"
+        getReviewBacklog: "Ver los repasos atrasados"
+        listReviewHistory: "Ver el historial de repasos"
+        getStudySettings: "Ver la configuración de estudio"
+        createNotebase: "Crear una Notebase"
+        createNotes: "Guardar notas"
+        updateNotes: "Modificar notas"
+        deleteNotes: "Eliminar notas"
+        setCardSuspended: "Suspender o reanudar una tarjeta"
+        recordReview: "Registrar un repaso"
+        undoReview: "Deshacer un repaso"
     compaction:
       running: "Resumiendo los mensajes anteriores"
       summarized: "Se resumieron los mensajes anteriores"
@@ -449,12 +467,14 @@ options:
         inputTranslation: Traducción de entrada
         videoSubtitles: Subtítulos de video
         noteSuggestion: Sugerencias de notas
+        chat: Chat
       descriptions:
         pageTranslation: Traduce la página completa en modo bilingüe o de reemplazo.
         selectionTranslation: "Traduce el texto que seleccionas; también da el significado de las anotaciones."
         inputTranslation: Traduce lo que escribes en un campo de texto antes de enviarlo.
         videoSubtitles: Traduce los subtítulos que aparecen en el reproductor de video.
         noteSuggestion: Sugiere palabras que vale la pena guardar en tu Notebase después de traducir una selección.
+        chat: "Responde a lo que preguntas sobre la página en el Chat del panel lateral."
     languageDetection:
       title: Detección de idioma
       description: Afecta la detección de idioma para traducción automática y la precisión de selección de voz.

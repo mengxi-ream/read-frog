@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "ページを読んでいます"
       searchedPage: "ページ内で「$1」を検索しました"
       searchingPage: "ページ内で「$1」を検索しています"
+      notebook:
+        listNotebases: "Notebase の一覧を確認"
+        getNotebaseSchema: "Notebase のフィールドを確認"
+        listNotes: "ノートを検索"
+        getNote: "ノートを確認"
+        listCards: "カードの一覧を確認"
+        getCard: "カードを確認"
+        getStudyStats: "学習の統計を確認"
+        getReviewBacklog: "たまっている復習を確認"
+        listReviewHistory: "復習履歴を確認"
+        getStudySettings: "学習設定を確認"
+        createNotebase: "Notebase を作成"
+        createNotes: "ノートを保存"
+        updateNotes: "ノートを変更"
+        deleteNotes: "ノートを削除"
+        setCardSuspended: "カードを一時停止または再開"
+        recordReview: "復習を記録"
+        undoReview: "復習を取り消す"
     compaction:
       running: "これまでのメッセージを要約しています"
       summarized: "これまでのメッセージを要約しました"
@@ -448,12 +466,14 @@ options:
         inputTranslation: 入力翻訳
         videoSubtitles: 動画字幕
         noteSuggestion: ノートの提案
+        chat: チャット
       descriptions:
         pageTranslation: ページ全体を対訳または置き換えで翻訳します。
         selectionTranslation: "選択したテキストを翻訳します。単語注釈の意味にも使われます。"
         inputTranslation: 入力欄に書いた文章を、送信する前に翻訳します。
         videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。
         noteSuggestion: 選択テキストを翻訳した後、Notebase に保存する価値のある単語を提案します。
+        chat: "サイドパネルのチャットで、ページについての質問に答えます。"
     languageDetection:
       title: 言語検出
       description: 自動翻訳の言語検出と読み上げの音声選択精度に影響します。

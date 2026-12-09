@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "Sayfa okunuyor"
       searchedPage: "Sayfada “$1” arandı"
       searchingPage: "Sayfada “$1” aranıyor"
+      notebook:
+        listNotebases: "Notebase listeleme"
+        getNotebaseSchema: "Notebase alanlarını görüntüleme"
+        listNotes: "Not arama"
+        getNote: "Not görüntüleme"
+        listCards: "Kart listeleme"
+        getCard: "Kart görüntüleme"
+        getStudyStats: "Çalışma istatistiklerini görüntüleme"
+        getReviewBacklog: "Biriken tekrarları görüntüleme"
+        listReviewHistory: "Tekrar geçmişini görüntüleme"
+        getStudySettings: "Çalışma ayarlarını görüntüleme"
+        createNotebase: "Notebase oluşturma"
+        createNotes: "Not kaydetme"
+        updateNotes: "Not değiştirme"
+        deleteNotes: "Not silme"
+        setCardSuspended: "Kartı askıya alma veya sürdürme"
+        recordReview: "Tekrar kaydetme"
+        undoReview: "Tekrarı geri alma"
     compaction:
       running: "Önceki mesajlar özetleniyor"
       summarized: "Önceki mesajlar özetlendi"
@@ -448,12 +466,14 @@ options:
         inputTranslation: Giriş çevirisi
         videoSubtitles: Video altyazıları
         noteSuggestion: Not önerileri
+        chat: Sohbet
       descriptions:
         pageTranslation: Sayfanın tamamını iki dilli ya da değiştirme modunda çevirir.
         selectionTranslation: "Seçtiğiniz metni çevirir; sözcük notlarının anlamı da buradan gelir."
         inputTranslation: Bir metin kutusuna yazdıklarınızı göndermeden önce çevirir.
         videoSubtitles: Video oynatıcıda görünen altyazıları çevirir.
         noteSuggestion: Seçim çevirisinden sonra Notebase'inize kaydetmeye değer kelimeler önerir.
+        chat: "Yan paneldeki Sohbet'te sayfa hakkında sorduklarınızı yanıtlar."
     languageDetection:
       title: Dil algılama
       description: Otomatik çeviri dil algılama ve Konuşma ses seçimi doğruluğunu etkiler.

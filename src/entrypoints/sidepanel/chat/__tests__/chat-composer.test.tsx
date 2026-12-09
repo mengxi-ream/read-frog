@@ -4,8 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { ChatComposer } from "../chat-composer"
 
-vi.mock("../use-chat-provider", () => ({
-  useChatProvider: () => ({ providers: [], providerId: "p1", setProviderId: () => {} }),
+vi.mock("@/components/llm-providers/use-feature-providers", () => ({
+  useFeatureProvider: () => ({ providers: [], providerId: "p1", setProviderId: () => {} }),
 }))
 
 vi.mock("@/components/llm-providers/provider-selector", () => ({ default: () => null }))

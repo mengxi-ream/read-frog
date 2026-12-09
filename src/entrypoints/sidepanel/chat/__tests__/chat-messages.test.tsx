@@ -54,6 +54,15 @@ const answer: ChatUIMessage = {
       output: { text: "The server refused.", isError: true },
     },
     {
+      type: "dynamic-tool",
+      toolName: "merge_notebases",
+      title: "Merge notebases",
+      toolCallId: "call_2b",
+      state: "output-available",
+      input: {},
+      output: { text: "Merged." },
+    },
+    {
       type: "data-compaction",
       id: "c0",
       data: { state: "done", kind: "summary", summary: "So far…" },
@@ -90,8 +99,10 @@ describe("ChatMessages", () => {
     renderMessages()
     expect(screen.getByText("thinking.complete")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.chat.tools.searchedPage(ephemeral)")).toBeInTheDocument()
-    // The server's tools come with their own titles.
-    expect(screen.getByText("Create notes")).toBeInTheDocument()
+    // The server's titles are in English: a tool this version knows gets its own, a newer one the server's.
+    expect(screen.getByText("sidePanel.chat.tools.notebook.createNotes")).toBeInTheDocument()
+    expect(screen.queryByText("Create notes")).not.toBeInTheDocument()
+    expect(screen.getByText("Merge notebases")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.chat.compaction.summarized")).toBeInTheDocument()
     expect(screen.getByText("short-lived").tagName).toBe("STRONG")
     expect(screen.getByText("Claude Haiku 5.5")).toBeInTheDocument()
@@ -122,7 +133,7 @@ describe("ChatMessages", () => {
     )
     const status = (title: string) =>
       screen.getByText(title).closest('[data-slot="trace-line"]')?.getAttribute("data-status")
-    expect(status("Create notes")).toBe("error")
+    expect(status("sidePanel.chat.tools.notebook.createNotes")).toBe("error")
     expect(status("sidePanel.chat.tools.readingPage")).toBe("running")
     unmount()
 

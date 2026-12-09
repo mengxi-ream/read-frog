@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "正在讀網頁"
       searchedPage: "在網頁中搜尋了「$1」"
       searchingPage: "正在網頁中搜尋「$1」"
+      notebook:
+        listNotebases: "列出筆記庫"
+        getNotebaseSchema: "查看筆記庫欄位"
+        listNotes: "查找筆記"
+        getNote: "查看筆記"
+        listCards: "列出卡片"
+        getCard: "查看卡片"
+        getStudyStats: "查看學習統計"
+        getReviewBacklog: "查看積壓的複習"
+        listReviewHistory: "查看複習紀錄"
+        getStudySettings: "查看學習設定"
+        createNotebase: "建立筆記庫"
+        createNotes: "儲存筆記"
+        updateNotes: "修改筆記"
+        deleteNotes: "刪除筆記"
+        setCardSuspended: "暫停或恢復卡片"
+        recordReview: "記錄複習"
+        undoReview: "復原複習"
     compaction:
       running: "正在總結先前的訊息"
       summarized: "先前的訊息已總結"
@@ -449,12 +467,14 @@ options:
         inputTranslation: 輸入翻譯
         videoSubtitles: 影片字幕
         noteSuggestion: 猜你想存
+        chat: 對話
       descriptions:
         pageTranslation: 翻譯整個網頁，雙語對照或直接取代原文。
         selectionTranslation: "翻譯你選取的文字；劃詞標註的釋義也由它產生。"
         inputTranslation: 在送出前翻譯你寫在輸入框裡的內容。
         videoSubtitles: 翻譯影片播放器中隨播放出現的字幕。
         noteSuggestion: 選取文字翻譯後，推薦值得存入筆記庫的詞條。
+        chat: "在側邊欄的對話裡回答你關於網頁的提問。"
     languageDetection:
       title: 語言偵測
       description: 影響自動翻譯語言偵測和朗讀語音選擇的準確性。

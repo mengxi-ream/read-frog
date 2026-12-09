@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "페이지를 읽는 중"
       searchedPage: "페이지에서 “$1” 검색함"
       searchingPage: "페이지에서 “$1” 검색 중"
+      notebook:
+        listNotebases: "Notebase 목록 보기"
+        getNotebaseSchema: "Notebase 필드 확인"
+        listNotes: "노트 찾기"
+        getNote: "노트 보기"
+        listCards: "카드 목록 보기"
+        getCard: "카드 보기"
+        getStudyStats: "학습 통계 확인"
+        getReviewBacklog: "밀린 복습 확인"
+        listReviewHistory: "복습 기록 보기"
+        getStudySettings: "학습 설정 확인"
+        createNotebase: "Notebase 만들기"
+        createNotes: "노트 저장"
+        updateNotes: "노트 수정"
+        deleteNotes: "노트 삭제"
+        setCardSuspended: "카드 일시 중지 또는 재개"
+        recordReview: "복습 결과 기록"
+        undoReview: "복습 되돌리기"
     compaction:
       running: "이전 메시지를 요약하는 중"
       summarized: "이전 메시지를 요약했습니다"
@@ -448,12 +466,14 @@ options:
         inputTranslation: 입력 번역
         videoSubtitles: 비디오 자막
         noteSuggestion: 노트 제안
+        chat: 채팅
       descriptions:
         pageTranslation: 페이지 전체를 대역 또는 원문 대체 방식으로 번역합니다.
         selectionTranslation: "선택한 텍스트를 번역합니다. 단어 주석의 뜻에도 사용됩니다."
         inputTranslation: 입력창에 쓴 내용을 보내기 전에 번역합니다.
         videoSubtitles: 동영상 플레이어에 표시되는 자막을 번역합니다.
         noteSuggestion: 선택 번역 후 Notebase에 저장할 만한 단어를 제안합니다.
+        chat: "사이드 패널의 채팅에서 페이지에 대한 질문에 답합니다."
     languageDetection:
       title: 언어 감지
       description: 자동 번역 언어 감지 및 읽기 음성 선택 정확도에 영향을 줍니다.

@@ -62,6 +62,24 @@ sidePanel:
       readingPage: "正在读网页"
       searchedPage: "在网页里搜索了“$1”"
       searchingPage: "正在网页里搜索“$1”"
+      notebook:
+        listNotebases: "列出笔记库"
+        getNotebaseSchema: "查看笔记库字段"
+        listNotes: "查找笔记"
+        getNote: "查看笔记"
+        listCards: "列出卡片"
+        getCard: "查看卡片"
+        getStudyStats: "查看学习统计"
+        getReviewBacklog: "查看积压的复习"
+        listReviewHistory: "查看复习记录"
+        getStudySettings: "查看学习设置"
+        createNotebase: "新建笔记库"
+        createNotes: "保存笔记"
+        updateNotes: "修改笔记"
+        deleteNotes: "删除笔记"
+        setCardSuspended: "暂停或恢复卡片"
+        recordReview: "记录复习"
+        undoReview: "撤销复习"
     compaction:
       running: "正在总结之前的消息"
       summarized: "之前的消息已总结"
@@ -449,12 +467,14 @@ options:
         inputTranslation: 输入翻译
         videoSubtitles: 视频字幕
         noteSuggestion: 猜你想存
+        chat: 对话
       descriptions:
         pageTranslation: 翻译整个网页，双语对照或直接替换原文。
         selectionTranslation: "翻译你选中的文本；划词标注的释义也由它生成。"
         inputTranslation: 在发送前翻译你写在输入框里的内容。
         videoSubtitles: 翻译视频播放器中随播放出现的字幕。
         noteSuggestion: 划词翻译后，推荐值得存入笔记库的词条。
+        chat: "在侧边栏的对话里回答你关于网页的提问。"
     languageDetection:
       title: 语言检测
       description: 影响自动翻译语言检测和朗读语音选择的准确性。
