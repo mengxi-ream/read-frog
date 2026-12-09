@@ -16,7 +16,10 @@ export const ANALYTICS_FEATURE = {
   GLOSSARY: "glossary",
   WORD_ANNOTATION: "word_annotation",
   DIFFICULT_WORDS: "difficult_words",
-  /** The side panel's Chat: one event a turn. */
+  /**
+   * The side panel's Chat. A turn sends one event; under the daily throttle a
+   * day's first success and its first failure of each kind are recorded.
+   */
   CHAT: "chat",
 } as const
 
@@ -34,7 +37,7 @@ export const ANALYTICS_SURFACE = {
   SELECTION_TOOLBAR: "selection_toolbar",
   INPUT_TRANSLATION: "input_translation",
   TRANSLATION_HUB: "translation_hub",
-  /** The Translate tool in the browser's side panel (Chrome, Edge) or sidebar (Firefox). */
+  /** The tools in the browser's side panel (Chrome, Edge) or sidebar (Firefox): Translate and Chat. */
   SIDE_PANEL: "side_panel",
   VIDEO_SUBTITLES: "video_subtitles",
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",

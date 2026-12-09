@@ -129,14 +129,20 @@ const FEATURES_BYPASSING_DAILY_FEATURE_CACHE = new Set<AnalyticsFeature>([
 ])
 
 /**
- * Custom actions keep the daily throttle per outcome and failure reason rather
- * than per feature: a day's first success would otherwise hide every later
- * failure, while one event per attempt would send a hostname for every run.
+ * Custom actions and Chat keep the daily throttle per outcome and failure
+ * reason rather than per feature: a day's first success would otherwise hide
+ * every later failure, while one event per attempt would send a hostname for
+ * every run.
  */
+const FEATURES_THROTTLED_BY_OUTCOME = new Set<AnalyticsFeature>([
+  ANALYTICS_FEATURE.CUSTOM_AI_ACTION,
+  ANALYTICS_FEATURE.CHAT,
+])
+
 function getDailyFeatureCacheKey(
   properties: BackgroundFeatureUsedEventProperties,
 ): FeatureUsageCacheKey {
-  if (properties.feature !== ANALYTICS_FEATURE.CUSTOM_AI_ACTION) {
+  if (!FEATURES_THROTTLED_BY_OUTCOME.has(properties.feature)) {
     return properties.feature
   }
 

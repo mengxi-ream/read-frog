@@ -657,6 +657,47 @@ describe("background analytics", () => {
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", rateLimited)
   })
 
+  // A turn's event names the site it was about, so one event a turn would
+  // send a hostname for every question. Kept to a day's first turn, a quota
+  // used up later that day would never show.
+  it("records each Chat outcome and failure reason once a day", async () => {
+    mockEnabledAnalyticsStorage()
+    const { cache } = createMemoryFeatureUsageCache()
+    const { captureFeatureUsedEventInBackground } = createAnalytics({
+      featureUsageCache: cache,
+    })
+    const turn = {
+      feature: "chat" as const,
+      surface: "side_panel" as const,
+      latency_ms: 4200,
+      provider: "read-frog-built-in-ai" as const,
+      backend_kind: "llm" as const,
+      built_in_ai_model: "gpt-6-luna",
+      step_count: 2,
+      tool_call_count: 1,
+    }
+    const quotaUsedUp = {
+      ...turn,
+      outcome: "failure" as const,
+      failure_reason: "quota_exceeded" as const,
+    }
+    const offline = { ...quotaUsedUp, failure_reason: "network" as const }
+
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success" })
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success", step_count: 5 })
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(offline)
+
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", {
+      ...turn,
+      outcome: "success",
+    })
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(2, "feature_used", quotaUsedUp)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", offline)
+  })
+
   it("keeps a failure reason only on failures and only when it is a known reason", async () => {
     mockEnabledAnalyticsStorage()
     const { captureFeatureUsedEventInBackground } = createAnalytics()
