@@ -370,6 +370,37 @@ describe("Read aloud in", () => {
     expect(tts.play).not.toHaveBeenCalled()
   })
 
+  it("keeps More languages open while the pointer moves on, or rests on the chevron again", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    const menu = await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // Into the menu, as a pointer on its way to a row.
+    fireEvent.mouseLeave(chevron, { relatedTarget: menu })
+    fireEvent.mouseEnter(menu)
+    fireEvent.mouseMove(menu)
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    await screen.findByPlaceholderText("translationHub.searchLanguages")
+
+    // Base UI still tracks the pointer for the menu the list replaced: moving
+    // away would close the list, and resting on the chevron again would open
+    // the menu over it.
+    fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
+  })
+
   it("goes back to Auto from the menu", async () => {
     tts.isPlaying = false
     const store = createStore()

@@ -204,8 +204,9 @@ function ReadAloudLanguageButton() {
       >
         <PopoverTrigger
           ref={triggerRef}
-          // The chevron only opens the menu, so hovering it is enough; a press
-          // still opens it, and keeps it open.
+          // The chevron only opens the menu, so resting on it is enough. A press
+          // opens it too; once a hover-opened menu has been up for half a
+          // second, a press closes it, as on the ⋮ menu.
           openOnHover
           delay={100}
           closeDelay={200}
