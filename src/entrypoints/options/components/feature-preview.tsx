@@ -35,10 +35,14 @@ export function PreviewBackdrop({ className, style, ...props }: ComponentProps<"
 /**
  * A fixed-size scene on the backdrop, for previews drawn as a browser window with the feature in it.
  * Nothing in it is a real control, so it takes no pointer events and its text can't be selected.
+ * It is inert as well: a shadow root's `:host { all: initial }` reset turns pointer events and
+ * selection back on, and a production card drawn in one (the PDF preview's Dictionary) would
+ * otherwise keep its buttons and catch the page's wheel scrolling.
  */
 export function PreviewStage({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
+      inert
       className={cn(
         "pointer-events-none relative h-[330px] w-[720px] shrink-0 select-none",
         PREVIEW_ZOOM_STEPS,

@@ -135,7 +135,7 @@ options:
   pdf:
     title: "PDF"
     pageDescription: "Traduce PDF, o léelos con las herramientas de Read Frog, en el sitio web de Read Frog."
-    demoImageAlt: "El visor de PDF del navegador, con el botón «Abrir en Read Frog» arriba a la derecha"
+    demoImageAlt: "Un PDF y su traducción lado a lado en el sitio web de Read Frog, con una palabra buscada en el Diccionario"
     open: "Abrir"
     translate:
       title: "Traducir PDF"
@@ -711,6 +711,7 @@ options:
   inputTranslation:
     title: "Texto que escribes"
     pageDescription: Traduce lo que escribes en los campos de texto antes de enviarlo.
+    demoImageAlt: "Un chat con un cliente: la respuesta que escribes en tu idioma pasa al idioma del cliente antes de enviarla"
     trigger:
       title: Activación
       description: Pulsa la barra espaciadora tres veces seguidas en cualquier campo de entrada para traducir lo que has escrito.
