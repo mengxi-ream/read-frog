@@ -114,6 +114,18 @@ export function clipToolResults(
   })
 }
 
+/** Whether a tool result in the messages was cut short (`clipToolResults`). */
+export function hasClippedToolResult(messages: readonly ModelMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      message.role === "tool" &&
+      message.content.some(
+        (part) =>
+          part.type === "tool-result" && outputText(part.output)?.endsWith(CLIPPED_NOTE) === true,
+      ),
+  )
+}
+
 /** The conversation up to and including the user's last message, for answering it again. */
 export function truncateAfterLastUser(messages: readonly ModelMessage[]): ModelMessage[] {
   const index = messages.findLastIndex((message) => message.role === "user")

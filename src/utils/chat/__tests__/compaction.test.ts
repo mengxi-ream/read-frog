@@ -7,6 +7,7 @@ import {
   dropOldestTurns,
   fitStep,
   hasTurns,
+  holdsEveryTurn,
   splitOpenTurn,
   SUMMARY_INSTRUCTION,
 } from "../compaction"
@@ -298,6 +299,37 @@ describe("compactContext", () => {
       "[Summary of the conversation so far]\nsummary",
       "question 4",
     ])
+  })
+})
+
+describe("holdsEveryTurn", () => {
+  const context = [...turn("1"), ...turn("2"), user("question 3")]
+
+  it("is so of a conversation as it was said", () => {
+    expect(holdsEveryTurn(context, 3)).toBe(true)
+  })
+
+  it("is not so once turns were dropped, with a summary of them or without", () => {
+    expect(
+      holdsEveryTurn(
+        dropOldestTurns(context, () => false),
+        3,
+      ),
+    ).toBe(false)
+    const summarized = [...compactWithSummary([...context, answer("answer 3")], "summary")]
+    expect(holdsEveryTurn(summarized, 3)).toBe(false)
+  })
+
+  it("is not so once a tool result was cut short", () => {
+    const read = [...turn("1", "p".repeat(9_000)), user("question 2")]
+    expect(holdsEveryTurn(read, 2)).toBe(true)
+    expect(holdsEveryTurn(fitStep(read, usedOf(chars(read) * 0.9)), 2)).toBe(false)
+  })
+
+  // A summary written of two turns keeps both as they were said, beside it.
+  it("is so of a conversation that has a summary and still every turn", () => {
+    const summarized = compactWithSummary([...turn("1"), ...turn("2")], "summary")
+    expect(holdsEveryTurn(summarized, 2)).toBe(true)
   })
 })
 

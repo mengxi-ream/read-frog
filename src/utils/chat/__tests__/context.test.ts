@@ -5,6 +5,7 @@ import {
   contextFingerprint,
   endStoppedTurn,
   endUnfinishedTurn,
+  hasClippedToolResult,
   hasUnansweredToolCall,
   stripProviderState,
   truncateAfterLastUser,
@@ -184,6 +185,34 @@ describe("clipToolResults", () => {
     expect((tool as { content: { output: { type: string } }[] }).content[0]!.output.type).toBe(
       "error-text",
     )
+  })
+})
+
+describe("hasClippedToolResult", () => {
+  const messages = [user("first"), ...toolTurn("call_1", "page ".repeat(2_000)), user("second")]
+
+  it("tells a conversation with a tool result that was cut from one with every result whole", () => {
+    expect(hasClippedToolResult(messages)).toBe(false)
+    expect(hasClippedToolResult(clipToolResults(messages, 650))).toBe(true)
+    // Short enough to stay as it is.
+    expect(hasClippedToolResult(clipToolResults(messages, 4_000))).toBe(false)
+  })
+
+  it("finds a failed call's result that was cut too", () => {
+    const failed = messages.map((message) =>
+      message.role === "tool"
+        ? {
+            ...message,
+            content: message.content.map((part) =>
+              part.type === "tool-result"
+                ? { ...part, output: { type: "error-text" as const, value: "no ".repeat(3_000) } }
+                : part,
+            ),
+          }
+        : message,
+    )
+    expect(hasClippedToolResult(failed)).toBe(false)
+    expect(hasClippedToolResult(clipToolResults(failed, 650))).toBe(true)
   })
 })
 

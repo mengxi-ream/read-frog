@@ -183,6 +183,7 @@ function ChatSession({
     if (lastUser === -1) return
     setKeptFailure(null)
     // Everything after the question goes, as it does in the background's copy.
+    // The lines that tell of a summary or a cut come back with the new answer.
     setMessages(messages.slice(0, lastUser + 1))
     void regenerate()
   }

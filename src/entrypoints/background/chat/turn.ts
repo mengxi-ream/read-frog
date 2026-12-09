@@ -35,6 +35,7 @@ import {
   compactContext,
   fitStep,
   hasTurns,
+  holdsEveryTurn,
   splitOpenTurn,
 } from "@/utils/chat/compaction"
 import {
@@ -163,6 +164,39 @@ function titleOf(message: ChatUIMessage): string {
   return truncateText(getMessageText(message).replace(/\s+/g, " "), TITLE_MAX_CHARS)
 }
 
+type CompactionPart = Extract<ChatUIMessage["parts"][number], { type: "data-compaction" }>
+
+/**
+ * What stays of a question's answers when it is answered again: the lines
+ * that tell of a summary or a cut the model's side still has. The summary and
+ * whatever was cut of the turns before stay with it, and the conversation then
+ * fits, so nothing would write the lines again.
+ *
+ * Of the summaries the last is the one the model is given. A cut gets one
+ * line, as in any answer, and none when every turn is whole again: only what
+ * the answer itself had read was cut, and that went with the answer.
+ */
+function markersToKeep(
+  answers: readonly ChatUIMessage[],
+  /** `cut`: whether a turn up to the question is not whole on the model's side. */
+  options: { cut: boolean },
+): CompactionPart[] {
+  const said = answers
+    .flatMap((answer) => answer.parts)
+    .filter(
+      (part): part is CompactionPart =>
+        part.type === "data-compaction" && part.data.kind !== undefined,
+    )
+  const summary = said.findLast((part) => part.data.kind === "summary")
+  const cut = options.cut ? said.find((part) => part.data.kind === "trimmed") : undefined
+  return (
+    said
+      .filter((part) => part === summary || part === cut)
+      // Numbered as the turn numbers its own, which go on from these.
+      .map((part, index) => ({ ...part, id: `compaction-${index}` }))
+  )
+}
+
 /** The conversation as the request leaves it, before it is answered. */
 function applyRequest(
   record: ChatConversationRecord,
@@ -182,11 +216,21 @@ function applyRequest(
     }
     case "regenerate-message": {
       const lastUser = record.messages.findLastIndex((message) => message.role === "user")
+      const messages = record.messages.slice(0, lastUser + 1)
+      // Only the end goes, so what a provider tied to the earlier messages still holds.
+      const context = truncateAfterLastUser(record.context)
+      const turns = messages.filter((message) => message.role === "user").length
+      const markers = markersToKeep(record.messages.slice(lastUser + 1), {
+        cut: !holdsEveryTurn(context, turns),
+      })
       return {
         ...base,
-        messages: record.messages.slice(0, lastUser + 1),
-        // Only the end goes, so what a provider tied to the earlier messages still holds.
-        context: truncateAfterLastUser(record.context),
+        // The new answer begins as these lines: see `begun`.
+        messages:
+          markers.length > 0
+            ? [...messages, { id: getRandomUUID(), role: "assistant", parts: markers }]
+            : messages,
+        context,
       }
     }
     default:
@@ -305,7 +349,18 @@ export async function startChatTurn(
     await writeConversation(record)
   }
 
-  const transcript = record.messages
+  /**
+   * The answer as the request left it begun: the lines kept of an answer that
+   * is written again. The turn goes on writing this message, so the lines are
+   * saved from the first and stay if the turn fails before it has written a
+   * thing.
+   */
+  const lastMessage = record.messages.at(-1)
+  const begun =
+    request.trigger === "regenerate-message" && lastMessage?.role === "assistant"
+      ? lastMessage
+      : undefined
+  const transcript = begun ? record.messages.slice(0, -1) : record.messages
   /** The tab the last user message was sent from, which this turn answers. */
   const { tabId } = record
   let failure: ChatErrorPayload | null = null
@@ -344,6 +399,7 @@ export async function startChatTurn(
 
   const stream = createUIMessageStream<ChatUIMessage>({
     generateId: getRandomUUID,
+    originalMessages: begun && [begun],
     execute: async ({ writer }) => {
       try {
         await answer((chunk) => writer.write(chunk))
@@ -380,6 +436,9 @@ export async function startChatTurn(
     const chatModel = await resolveChatModel({ conversationId: record.id })
     provider = chatModel.provider
     write({ type: "start", messageMetadata: { model: chatModel.name } })
+    // The panel took the lines down with the answer that is being written again.
+    const keptMarkers = (begun?.parts ?? []).filter((part) => part.type === "data-compaction")
+    for (const { id, data } of keptMarkers) write({ type: "data-compaction", id, data })
 
     const page = lastPageOf(transcript)
     const notebookTools = await listNotebookTools(signal)
@@ -465,7 +524,7 @@ export async function startChatTurn(
       return text
     }
 
-    let markers = 0
+    let markers = keptMarkers.length
     /**
      * The marker of a cut that is in `context` and not saved yet. It is given
      * what it says when `keepContext` saves the cut. A step cut to fit is saved
@@ -478,7 +537,7 @@ export async function startChatTurn(
      */
     let unkeptTrim: string | null = null
     /** Every cut is told of in the same words, so an answer gets one such marker at most. */
-    let cutMarked = false
+    let cutMarked = keptMarkers.some((part) => part.data.kind === "trimmed")
     /** Saves the model's side of the conversation as it now is, and tells the panel of a cut in it. */
     const keepContext = async (patch: Partial<ChatConversationRecord> = {}) => {
       await save({ ...patch, context })

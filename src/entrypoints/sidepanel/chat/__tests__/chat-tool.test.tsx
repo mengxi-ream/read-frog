@@ -203,3 +203,72 @@ describe("a new message after a turn that failed", () => {
     expect(mocks.sendMessage).not.toHaveBeenCalled()
   })
 })
+
+describe("an answer written again after earlier messages were summarized", () => {
+  const SUMMARIZED = "sidePanel.chat.compaction.summarized"
+  const question = failed.messages[0]!
+  const line = {
+    type: "data-compaction",
+    id: "compaction-0",
+    data: { state: "done", kind: "summary", summary: "SUMMARY OF TURNS" },
+  } as const
+  /** The new answer as the background streams it: the line it kept, then the answer. */
+  const newAnswer: UIMessageChunk[] = [
+    { type: "start", messageId: "a2" },
+    line,
+    { type: "start-step" },
+    { type: "text-start", id: "t1" },
+    { type: "text-delta", id: "t1", delta: "It is the goliath frog." },
+    { type: "text-end", id: "t1" },
+    { type: "finish-step" },
+    { type: "finish" },
+  ]
+  const streamOf = (chunks: UIMessageChunk[]) =>
+    new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+
+  // The panel takes the line down with the answer it was in.
+  it("shows the line again above the new answer", async () => {
+    mocks.snapshot = {
+      id: "chat-1",
+      lastError: null,
+      messages: [
+        question,
+        {
+          id: "a1",
+          role: "assistant",
+          parts: [line, { type: "step-start" }, { type: "text", text: "Probably a toad." }],
+        },
+      ],
+    } satisfies ChatConversationSnapshot
+    mocks.sendTurn.mockImplementationOnce(async () => streamOf(newAnswer))
+    render(<ChatTool windowId={1} shown />)
+    expect(await screen.findByText(SUMMARIZED)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "action.regenerate" }))
+
+    expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
+    expect(screen.queryByText("Probably a toad.")).not.toBeInTheDocument()
+    expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+    expect(mocks.sendTurn.mock.calls[0]![0]).toMatchObject({ trigger: "regenerate-message" })
+  })
+
+  // The background saved the line as the beginning of the new answer, and
+  // replays that answer under the same id to a panel that comes back.
+  it("shows the line once in a panel that was loaded anew while the answer was written", async () => {
+    mocks.snapshot = {
+      id: "chat-1",
+      lastError: null,
+      messages: [question, { id: "a2", role: "assistant", parts: [line] }],
+    } satisfies ChatConversationSnapshot
+    mocks.reconnect.mockImplementationOnce(async () => streamOf(newAnswer) as never)
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
+    expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+  })
+})

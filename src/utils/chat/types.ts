@@ -72,7 +72,10 @@ export type ChatSendRequest =
       /** The tab whose page the message is about; null when the user left the page out. */
       tabId: number | null
     })
-  /** Answer the last user message again, dropping any answer it already has. */
+  /**
+   * Answer the last user message again, dropping any answer it already has.
+   * The lines that tell of a summary or a cut stay, at the head of the new one.
+   */
   | (ChatSendBase & { trigger: "regenerate-message" })
   /**
    * Go on with a turn that failed or was cut off, from the last step it

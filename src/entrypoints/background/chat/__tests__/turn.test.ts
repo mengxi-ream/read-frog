@@ -724,6 +724,188 @@ describe("startChatTurn", () => {
       expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed", "summary"])
     })
 
+    describe("when its answer is written again", () => {
+      const again: ChatSendRequest = {
+        type: "send",
+        chatId: "chat-1",
+        trigger: "regenerate-message",
+      }
+
+      // The answer that held the line goes, and the model still has the
+      // summary in place of the first turns. Nothing would write the line
+      // again: the conversation fits as it is.
+      it("still says that earlier messages were summarized, with the summary to open", async () => {
+        seed(4, 2_800)
+        useModel([says("SUMMARY OF TURNS"), says("A new answer.")], { limits })
+        await run(submit("question 5"))
+        expect(savedMarkers(stored().messages.at(-1))).toEqual(["summary"])
+
+        // What is saved while the answer is still to come.
+        let whileAnswering: ChatUIMessage | undefined
+        const { prompts } = useModel(
+          [
+            () => {
+              whileAnswering = stored().messages.at(-1)
+              return new ReadableStream<StreamPart>({
+                start(controller) {
+                  for (const part of says("Another answer.")) controller.enqueue(part)
+                  controller.close()
+                },
+              })
+            },
+          ],
+          { limits },
+        )
+        const { chunks, failure, record } = await run(again)
+
+        expect(failure).toBeNull()
+        expect(prompts).toHaveLength(1)
+        expect(JSON.stringify(prompts[0])).toContain("SUMMARY OF TURNS")
+        expect(JSON.stringify(prompts[0])).not.toContain("answer 1 ")
+        const answer = record.messages.at(-1)!
+        // Saved from the first, as the beginning of the answer that then came.
+        expect(whileAnswering).toMatchObject({ id: answer.id, role: "assistant" })
+        expect(savedMarkers(whileAnswering)).toEqual(["summary"])
+        expect(whileAnswering!.parts).toHaveLength(1)
+
+        expect(roles(record.messages).slice(-2)).toEqual(["user", "assistant"])
+        expect(answer.parts.map((part) => part.type)).toEqual([
+          "data-compaction",
+          "step-start",
+          "text",
+        ])
+        expect(answer.parts[0]).toMatchObject({
+          data: { state: "done", kind: "summary", summary: "SUMMARY OF TURNS" },
+        })
+        expect(JSON.stringify(record.messages)).toContain("Another answer.")
+        expect(JSON.stringify(record.messages)).not.toContain("A new answer.")
+        // The panel dropped the line with the answer, and is sent it with the new one.
+        expect(chunks.slice(0, 2)).toMatchObject([
+          { type: "start", messageId: answer.id },
+          { type: "data-compaction", data: { kind: "summary", summary: "SUMMARY OF TURNS" } },
+        ])
+      })
+
+      it("still says that turns were dropped", async () => {
+        seed(4, 2_800)
+        useModel([new Error("overloaded"), says("A new answer.")], { limits })
+        await run(submit("question 5"))
+        expect(savedMarkers(stored().messages.at(-1))).toEqual(["trimmed"])
+
+        const { prompts } = useModel([says("Another answer.")], { limits })
+        const { record } = await run(again)
+
+        expect(JSON.stringify(prompts[0])).toContain("earliest messages of this conversation")
+        expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed"])
+      })
+
+      // The second turn's reading had the first turn's result cut, and that
+      // result stays cut when the second turn's answer goes.
+      it("still says that an earlier turn's tool results were cut", async () => {
+        state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+        // One result fits with room to spare, and two are past what a step may carry.
+        const room = { limits: { tokens: 7_000 } }
+        useModel([callsReadPage("call_1"), says("It is long.")], room)
+        await run(submit("Read the first part", "u1"))
+        useModel([callsReadPage("call_2"), says("Read.")], room)
+        await run(submit("Read the second part", "u2"))
+        expect(stored().messages.map(savedMarkers)).toEqual([[], [], [], ["trimmed"]])
+
+        // Written again, the answer reads twice, and is cut to fit once more.
+        const { prompts } = useModel(
+          [callsReadPage("call_3"), callsReadPage("call_4"), says("Read again.")],
+          room,
+        )
+        const { failure, record } = await run(again)
+
+        expect(failure).toBeNull()
+        expect(JSON.stringify(prompts[0])).toContain("cut to save space")
+        // Said once, by the line that stayed.
+        expect(record.messages.map(savedMarkers)).toEqual([[], [], [], ["trimmed"]])
+        expect(record.messages.at(-1)!.parts[0]).toMatchObject({ type: "data-compaction" })
+        const lastSent = JSON.stringify(prompts.at(-1))
+        expect(lastSent.split("cut to save space")).toHaveLength(3)
+      })
+
+      // One turn read more than fits, and only its own results were cut. With
+      // its answer they are gone, and the conversation is the question again.
+      it("says nothing of a cut that was only of what the answer itself had read", async () => {
+        state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+        const reads = Array.from({ length: 5 }, (_, index) => callsReadPage(`call_${index + 1}`))
+        useModel([...reads, says("Read.")], { limits: { tokens: 7_800 } })
+        await run(submit("Read all of it"))
+        expect(savedMarkers(stored().messages.at(-1))).toEqual(["trimmed"])
+
+        const { prompts } = useModel([says("In short: frogs.")], { limits: { tokens: 7_800 } })
+        const { record } = await run(again)
+
+        expect(roles(prompts[0]!)).toEqual(["system", "user"])
+        expect(savedMarkers(record.messages.at(-1))).toEqual([])
+      })
+
+      // The provider refused the step after the first summary, and a second
+      // was written of the first and the turns kept beside it.
+      it("keeps the summary the model is given, of two written in the answer", async () => {
+        seed(4, 2_800)
+        const tooLong = new Error(
+          "This model's maximum context length is 4096 tokens. However, your messages resulted in 4200 tokens.",
+        )
+        useModel([says("SUMMARY ONE"), tooLong, says("SUMMARY TWO"), says("A new answer.")], {
+          limits,
+        })
+        const first = await run(submit("question 5"))
+        expect(first.failure).toBeNull()
+        const written = first.record.messages
+          .at(-1)!
+          .parts.flatMap((part) =>
+            part.type === "data-compaction" ? [part.data.summary ?? part.data.kind] : [],
+          )
+        expect(written).toEqual(["SUMMARY ONE", "trimmed", "SUMMARY TWO"])
+
+        const { prompts } = useModel([says("Another answer.")], { limits })
+        const { record } = await run(again)
+
+        expect(JSON.stringify(prompts[0])).toContain("SUMMARY TWO")
+        expect(JSON.stringify(prompts[0])).not.toContain("SUMMARY ONE")
+        const kept = record.messages
+          .at(-1)!
+          .parts.flatMap((part) =>
+            part.type === "data-compaction" ? [[part.id, part.data.summary ?? part.data.kind]] : [],
+          )
+        expect(kept).toEqual([
+          ["compaction-0", "trimmed"],
+          ["compaction-1", "SUMMARY TWO"],
+        ])
+      })
+
+      // Signed out, or with no model set: the turn fails before it has an answer to write to.
+      it("keeps the line when the answer cannot be started, and through trying again", async () => {
+        seed(4, 2_800)
+        useModel([says("SUMMARY OF TURNS"), says("A new answer.")], { limits })
+        await run(submit("question 5"))
+
+        const { resolveChatModel } = await import("../model")
+        vi.mocked(resolveChatModel).mockRejectedValueOnce(new Error("Log in to use this provider"))
+        const failed = await run(again)
+
+        expect(failed.failure).toMatchObject({ message: "Log in to use this provider" })
+        expect(failed.chunks).toEqual([])
+        expect(roles(failed.record.messages).slice(-2)).toEqual(["user", "assistant"])
+        expect(savedMarkers(failed.record.messages.at(-1))).toEqual(["summary"])
+
+        useModel([says("Another answer.")], { limits })
+        const { failure, record } = await run({
+          type: "send",
+          chatId: "chat-1",
+          trigger: "continue",
+        })
+
+        expect(failure).toBeNull()
+        expect(record.messages.flatMap(savedMarkers)).toEqual(["summary"])
+        expect(JSON.stringify(record.messages.at(-1))).toContain("Another answer.")
+      })
+    })
+
     // Built-in AI's limits are in several units. Lowering each by what the
     // refused step held of it would leave no room for the messages the turn
     // already has, and every result would be cut to a stub from then on.

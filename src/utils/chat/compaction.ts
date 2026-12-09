@@ -1,5 +1,5 @@
 import type { ModelMessage, UserModelMessage } from "ai"
-import { clipToolResults, stripProviderState } from "./context"
+import { clipToolResults, hasClippedToolResult, stripProviderState } from "./context"
 import { estimateTokens } from "./tokens"
 
 /**
@@ -90,6 +90,14 @@ export function splitOpenTurn(context: readonly ModelMessage[]): {
 /** Whether there is a turn in the messages to summarize or drop. */
 export function hasTurns(messages: readonly ModelMessage[]): boolean {
   return turnStarts(messages).length > 0
+}
+
+/**
+ * Whether the messages hold each of a conversation's `turns` turns as it was
+ * said: none summarized away or dropped, and no tool result cut short.
+ */
+export function holdsEveryTurn(messages: readonly ModelMessage[], turns: number): boolean {
+  return turnStarts(messages).length >= turns && !hasClippedToolResult(messages)
 }
 
 /** The conversation with the request for a summary at its end. */
