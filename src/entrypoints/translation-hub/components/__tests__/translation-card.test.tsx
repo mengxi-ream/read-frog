@@ -720,4 +720,22 @@ describe("TranslationCard header", () => {
     expect(card.className).not.toMatch(/\boverflow-hidden\b/)
     expect(card.className).toMatch(/\boverflow-clip\b/)
   })
+
+  it("scrolls a focused button in the card out from under its sticky header", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const body = header.nextElementSibling!
+
+    expect(body).toContainElement(speakButton)
+    // Wider than the 36px header, so the focus ring clears it too.
+    expect(body.className).toContain("[&_button]:scroll-mt-10")
+  })
 })

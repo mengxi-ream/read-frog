@@ -373,7 +373,10 @@ export function TranslationCard({
       </div>
 
       {hasContent && isExpanded && (
-        <div className="px-3 pt-2.5 pb-3">
+        // When a card's end is near the top of the view, its header stays stuck over it. The
+        // scroll margin makes the browser scroll a focused button out from under the header
+        // (36px) instead of leaving it there.
+        <div className="px-3 pt-2.5 pb-3 [&_button]:scroll-mt-10">
           {mutation.isError ? (
             <div>
               <div className="mb-1 flex items-center gap-1.5 text-destructive">
