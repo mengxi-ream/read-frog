@@ -194,10 +194,21 @@ function ReadAloudLanguageButton() {
     <>
       <Popover
         open={open === "menu"}
-        onOpenChange={(nextOpen) => changeOpen(nextOpen ? "menu" : null)}
+        onOpenChange={(nextOpen) => {
+          // While the full list is open, Base UI still tracks the pointer for
+          // the menu the list replaced: it would close the list, or open the
+          // menu over it.
+          if (open === "more") return
+          changeOpen(nextOpen ? "menu" : null)
+        }}
       >
         <PopoverTrigger
           ref={triggerRef}
+          // The chevron only opens the menu, so hovering it is enough; a press
+          // still opens it, and keeps it open.
+          openOnHover
+          delay={100}
+          closeDelay={200}
           aria-label={label}
           render={
             <button
