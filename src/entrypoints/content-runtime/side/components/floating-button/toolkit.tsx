@@ -1,4 +1,4 @@
-import type { DragEndEvent } from "@dnd-kit/core"
+import type { DragEndEvent, KeyboardSensorOptions, SensorProps } from "@dnd-kit/core"
 import type { RefObject } from "react"
 import type { FloatingButtonToolView } from "./use-floating-button-tools"
 import type {
@@ -99,15 +99,14 @@ export function ToolkitButton({
   const closeWithButton = useEffectEvent(() => onOpenChange(false))
   useEffect(() => () => closeWithButton(), [])
 
+  // While a row is dragged, no click or key closes the panel, and Escape goes
+  // on to the drag, which it cancels.
   const isDraggingRowRef = useRef(false)
 
   return (
     <Popover
       open={open}
       onOpenChange={(nextOpen, details) => {
-        // A row being dragged keeps the panel open. dnd-kit's keyboard drag
-        // listens on the document and would outlive the panel, and Escape,
-        // which the panel would take and stop, is what cancels that drag.
         if (!nextOpen && isDraggingRowRef.current) {
           details.cancel()
           if (details.reason === "escape-key") details.allowPropagation()
@@ -149,6 +148,10 @@ export function ToolkitButton({
         anchor={panelAnchor}
         side={side === "right" ? "left" : "right"}
         align="start"
+        // Where the panel doesn't fit below the column's top, it moves up to
+        // fit, rather than lining up with the column's bottom, which moves
+        // down with every tool pinned.
+        collisionAvoidance={{ align: "shift" }}
         sideOffset={8}
         positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
         className="max-h-[min(28rem,var(--available-height))] w-64 gap-0 p-1"
@@ -157,6 +160,7 @@ export function ToolkitButton({
         <ToolkitPanel
           tools={tools}
           onRun={(tool) => {
+            if (isDraggingRowRef.current) return
             onOpenChange(false)
             tool.run()
           }}
@@ -283,6 +287,29 @@ function PanelSeparator() {
   return <Separator className="-mx-1 my-1 shrink-0 data-[orientation=horizontal]:w-auto" />
 }
 
+interface EndableKeyboardSensorOptions extends KeyboardSensorOptions {
+  onStart: (drag: EndableKeyboardSensor) => void
+}
+
+/**
+ * dnd-kit's keyboard drag listens on the document until a key ends it, so if
+ * the rows go first it keeps taking the page's arrow keys, and saves a stale
+ * order on the next Space or Enter. This one can also be ended from outside.
+ */
+class EndableKeyboardSensor extends KeyboardSensor {
+  constructor(props: SensorProps<EndableKeyboardSensorOptions>) {
+    super(props)
+    props.options.onStart(this)
+  }
+
+  /** Ends the drag as Escape does, with no key event that the page would get too. */
+  cancel() {
+    // Private in dnd-kit's types, not in its code.
+    const internals = this as unknown as { handleCancel: (event: Event) => void }
+    internals.handleCancel(new Event("cancel"))
+  }
+}
+
 function ToolRows({
   tools,
   onRun,
@@ -296,14 +323,33 @@ function ToolRows({
   onPinChange: (tool: FloatingButtonToolView, pinned: boolean) => void
   onReorder: (orderedIds: FloatingButtonToolId[]) => void
 }) {
+  const keyboardDragRef = useRef<EndableKeyboardSensor | null>(null)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(EndableKeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      onStart: (drag) => {
+        keyboardDragRef.current = drag
+      },
+    }),
   )
   const ids = tools.map((tool) => tool.id)
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+  const endDrag = () => {
+    keyboardDragRef.current = null
     onDraggingChange(false)
+  }
+
+  // The rows can still go in the middle of a drag, without the panel having a
+  // say: the frog dragged, the beta turned off.
+  const cancelDragOnUnmount = useEffectEvent(() => {
+    keyboardDragRef.current?.cancel()
+    endDrag()
+  })
+  useEffect(() => () => cancelDragOnUnmount(), [])
+
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    endDrag()
     if (!over || active.id === over.id) return
     const from = ids.indexOf(active.id as FloatingButtonToolId)
     const to = ids.indexOf(over.id as FloatingButtonToolId)
@@ -320,7 +366,7 @@ function ToolRows({
       accessibility={{ container: shadowWrapper ?? undefined }}
       onDragStart={() => onDraggingChange(true)}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => onDraggingChange(false)}
+      onDragCancel={endDrag}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul className="min-h-0 overflow-y-auto select-none">

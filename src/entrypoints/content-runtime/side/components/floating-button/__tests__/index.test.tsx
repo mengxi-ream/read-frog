@@ -1141,6 +1141,24 @@ describe("toolkit", () => {
     expect(screen.getByTestId("floating-button-container")).toHaveClass("pointer-events-none")
   })
 
+  async function startKeyboardDrag(panel: HTMLElement, name: string) {
+    const grip = within(rowOf(panel, name)).getByRole("button", { name: "action.dragToReorder" })
+    grip.focus()
+    fireEvent.keyDown(grip, { code: "Space", key: " " })
+    // dnd-kit starts listening on the document a tick after the drag starts.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    return grip
+  }
+
+  /** Whether something took a key the page was pressed with. */
+  function isKeyTakenFromPage(code: string, key: string) {
+    const event = new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  const DEFAULT_ORDER = ["sidePanel", "difficultWords", "translate"]
+
   it("cancels a keyboard reorder on Escape and keeps the panel open", async () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
@@ -1148,32 +1166,63 @@ describe("toolkit", () => {
       { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
     )
     const panel = openToolkit()
-    const grip = within(
-      rowOf(panel, "options.floatingButton.toolkit.tools.difficultWords"),
-    ).getByRole("button", { name: "action.dragToReorder" })
-
-    grip.focus()
-    fireEvent.keyDown(grip, { code: "Space", key: " " })
-    // dnd-kit starts listening on the document a tick after the drag starts.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    const grip = await startKeyboardDrag(
+      panel,
+      "options.floatingButton.toolkit.tools.difficultWords",
+    )
     fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })
 
     expect(screen.getByRole("dialog", { name: TOOLKIT })).toBeInTheDocument()
-    const arrow = new KeyboardEvent("keydown", {
-      code: "ArrowDown",
-      key: "ArrowDown",
-      bubbles: true,
-      cancelable: true,
-    })
-    document.body.dispatchEvent(arrow)
-    expect(arrow.defaultPrevented).toBe(false)
-    expect(getFloatingButtonConfig(store).order).toEqual([
-      "sidePanel",
-      "difficultWords",
-      "translate",
-    ])
+    expect(isKeyTakenFromPage("ArrowDown", "ArrowDown")).toBe(false)
+    expect(getFloatingButtonConfig(store).order).toEqual(DEFAULT_ORDER)
 
     fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
+  })
+
+  it("does not run a tool clicked during a keyboard reorder, and closes once it ends", async () => {
+    difficultWordsAccessMock.data = "allowed"
+    renderFloatingButton(
+      { clickAction: "panel" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+    const panel = openToolkit()
+    const grip = await startKeyboardDrag(
+      panel,
+      "options.floatingButton.toolkit.tools.difficultWords",
+    )
+
+    fireEvent.click(within(panel).getByText("options.floatingButton.toolkit.tools.translate"))
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(screen.getByRole("dialog", { name: TOOLKIT })).toBeInTheDocument()
+
+    fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })
+    fireEvent.click(screen.getByRole("button", { name: TOOLKIT }))
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
+  })
+
+  it("ends a keyboard reorder when a drag of the frog takes the panel away", async () => {
+    difficultWordsAccessMock.data = "allowed"
+    const { store } = renderFloatingButton(
+      { clickAction: "translate", side: "right", position: 0.5 },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+    const panel = openToolkit()
+    await startKeyboardDrag(panel, "options.floatingButton.toolkit.tools.difficultWords")
+
+    const frog = getMainButton()
+    const pointer = { pointerId: 1, pointerType: "mouse", button: 0, clientY: 400 }
+    fireEvent.pointerDown(frog, { ...pointer, clientX: 1000 })
+    fireEvent.pointerMove(frog, { ...pointer, clientX: 300 })
+    expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
+
+    expect(isKeyTakenFromPage("ArrowDown", "ArrowDown")).toBe(false)
+    expect(isKeyTakenFromPage("Space", " ")).toBe(false)
+    fireEvent.pointerUp(frog, { ...pointer, clientX: 300 })
+    expect(getFloatingButtonConfig(store)).toMatchObject({ side: "left", order: DEFAULT_ORDER })
+
+    openToolkit()
+    fireEvent.click(screen.getByRole("button", { name: TOOLKIT }))
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
   })
 
