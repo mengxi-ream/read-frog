@@ -3,7 +3,7 @@ import type { LanguageModelV4 } from "../hosted-model"
 import { HOSTED_AI_CHAT_MAX_CHARS, HOSTED_AI_CHAT_MAX_TOOLS } from "@read-frog/api-contract"
 import { dynamicTool, isStepCount, jsonSchema, streamText } from "ai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ChatContextOverflowError } from "@/utils/chat/recovery"
+import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { BackgroundStreamError } from "../../background-stream"
 import { createHostedChatModel } from "../hosted-model"
@@ -388,6 +388,60 @@ describe("createHostedChatModel", () => {
       const { stream } = await model().doStream(call())
       const failure = await failed(readAll(stream))
       expect(failure).toBeInstanceOf(Error)
+      expect(getBuiltInAiRequestId(failure)).toBe(mocks.streamStep.mock.calls[0]![0].requestId)
+    })
+
+    // The server ends the stream once the step is settled, after the finish.
+    // What fails in between (the step's usage not recorded, the connection
+    // dropping) fails the step: with its tools already run, the note one saved
+    // is saved again when the user tries again.
+    it("runs no tool of a step that fails after its finish", async () => {
+      mocks.streamStep.mockResolvedValue(
+        (async function* () {
+          yield { type: "tool-call", toolCallId: "call_1", toolName: "create_notes", input: "{}" }
+          yield {
+            type: "finish",
+            finishReason: { unified: "tool-calls", raw: "tool_use" },
+            usage: USAGE,
+          }
+          throw Object.assign(new Error("Internal server error"), { code: "INTERNAL_SERVER_ERROR" })
+        })(),
+      )
+      const execute = vi.fn<() => Promise<string>>(async () => "Saved.")
+      const result = streamText({
+        model: model(),
+        messages: [{ role: "user", content: "Save this word." }],
+        tools: {
+          create_notes: dynamicTool({
+            description: "Save notes.",
+            inputSchema: jsonSchema({ type: "object" }),
+            execute,
+          }),
+        },
+        stopWhen: isStepCount(3),
+        onError: () => {},
+      })
+      const failure = await failed(readAll(result.stream))
+
+      expect(execute).not.toHaveBeenCalled()
+      expect(mocks.streamStep).toHaveBeenCalledTimes(1)
+      expect(failure).toMatchObject({ message: "Internal server error" })
+      expect(getBuiltInAiRequestId(failure)).toBe(mocks.streamStep.mock.calls[0]![0].requestId)
+    })
+
+    // Ended as if it were whole, with part of an answer: closed here, the AI
+    // SDK would end the step as one that finished.
+    it("fails a step whose stream ended with no finish, as an answer that was cut off", async () => {
+      mocks.streamStep.mockResolvedValue(
+        parts(
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
+        ),
+      )
+      const { stream } = await model().doStream(call())
+      const failure = await failed(readAll(stream))
+
+      expect(failure).toBeInstanceOf(ChatAnswerCutOffError)
       expect(getBuiltInAiRequestId(failure)).toBe(mocks.streamStep.mock.calls[0]![0].requestId)
     })
 

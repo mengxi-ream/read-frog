@@ -13,6 +13,20 @@ export class ChatContextOverflowError extends Error {
 }
 
 /**
+ * A step that ended before it had finished, with no error of its provider's
+ * to say why: an answer that broke off, tool calls written and not run (the
+ * step ended on the output limit, a filter or a gateway's own finish reason),
+ * or Built-in AI's stream ending with no finish for the step. `how` says
+ * which, for the log.
+ */
+export class ChatAnswerCutOffError extends Error {
+  constructor(how: string) {
+    super(`The answer was cut off before it finished (${how})`)
+    this.name = "ChatAnswerCutOffError"
+  }
+}
+
+/**
  * What a turn can do about a step a provider refused because of the
  * conversation it was sent, and then send the step again:
  * - `shrink`: the conversation is longer than the model takes, so compact it;

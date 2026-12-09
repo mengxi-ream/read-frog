@@ -9,7 +9,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { hostedChatLimits } from "@/utils/chat/budget"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
-import { ChatContextOverflowError } from "@/utils/chat/recovery"
+import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { BackgroundStreamError } from "../../background-stream"
@@ -1009,6 +1009,42 @@ describe("startChatTurn", () => {
       expect(failure).toMatchObject({ message: "sidePanel.chat.errors.cutOff" })
       expect(state.readPage).not.toHaveBeenCalled()
       expect(roles(record.context)).toEqual(["user"])
+    })
+
+    // What Built-in AI's model makes of a stream of the server's that ended
+    // with no finish for the step.
+    it("says that the answer was cut off when the model's stream ends as one, with the id to report", async () => {
+      const requestId = "0f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f"
+      // One part a read: an error at once would take the parts not yet read with it.
+      const parts: StreamPart[] = [
+        { type: "stream-start", warnings: [] },
+        { type: "text-start", id: "t1" },
+        { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
+      ]
+      useModel([
+        () =>
+          new ReadableStream<StreamPart>({
+            pull(controller) {
+              const part = parts.shift()
+              if (part) controller.enqueue(part)
+              else {
+                controller.error(
+                  Object.assign(new ChatAnswerCutOffError("the stream ended with no finish"), {
+                    builtInAiRequestId: requestId,
+                  }),
+                )
+              }
+            },
+          }),
+      ])
+      const { failure, record } = await run(submit("Which frog is the largest?"))
+
+      expect(failure).toMatchObject({
+        message: "sidePanel.chat.errors.cutOff",
+        builtInAiRequestId: requestId,
+      })
+      expect(roles(record.context)).toEqual(["user"])
+      expect(roles(record.messages)).toEqual(["user"])
     })
 
     // "interrupted" is what the providers' packages, and Built-in AI's server

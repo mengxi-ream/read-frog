@@ -46,7 +46,11 @@ import {
   truncateAfterLastUser,
 } from "@/utils/chat/context"
 import { clipSelection, getMessageText, toUserModelMessage } from "@/utils/chat/page-context"
-import { ChatContextOverflowError, getContextRecovery } from "@/utils/chat/recovery"
+import {
+  ChatAnswerCutOffError,
+  ChatContextOverflowError,
+  getContextRecovery,
+} from "@/utils/chat/recovery"
 import {
   createConversationRecord,
   pruneConversations,
@@ -100,19 +104,6 @@ export interface ChatTurn {
  */
 function brokeOff(finishReason: string | undefined): boolean {
   return finishReason === "error" || finishReason === "interrupted"
-}
-
-/**
- * A step that ended before it had finished and with no error of its provider's
- * to say why: an answer that broke off (`brokeOff`), or tool calls written and
- * not run, because the step ended on the output limit, a filter or a gateway's
- * own finish reason.
- */
-class ChatAnswerCutOffError extends Error {
-  constructor(finishReason: string) {
-    super(`The answer was cut off before it finished (${finishReason})`)
-    this.name = "ChatAnswerCutOffError"
-  }
 }
 
 /** What the user can do about a failure: what the error names, or the way past a plan's wall. */

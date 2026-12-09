@@ -2,7 +2,7 @@ import type { HostedAiChatStepInput, HostedAiChatStreamPart } from "@read-frog/a
 import type { LanguageModel } from "ai"
 import type { HostedModelRequest } from "../background-stream"
 import { HostedAiChatStepInputSchema } from "@read-frog/api-contract"
-import { ChatContextOverflowError } from "@/utils/chat/recovery"
+import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
@@ -243,6 +243,13 @@ export function createHostedChatModel(options: {
         throw fail(error)
       }
 
+      // The server sends the step's finish when the model is done, and ends
+      // the stream once the step is settled. The AI SDK runs the step's tools
+      // on the finish, so it is held back until the stream has ended: a
+      // failure in between then fails the step before a tool has run. Passed
+      // on at once, the note was saved, the step failed and was not kept, and
+      // trying again saved the note a second time.
+      let finish: StreamPart | null = null
       return {
         stream: new ReadableStream<StreamPart>({
           start(controller) {
@@ -253,12 +260,19 @@ export function createHostedChatModel(options: {
               for (;;) {
                 const next = await parts.next()
                 if (next.done) {
+                  // A stream that ended as if whole, and is not: what came is
+                  // part of an answer. Closed here, the AI SDK would end the
+                  // step as a finished one.
+                  if (!finish) throw new ChatAnswerCutOffError("the stream ended with no finish")
+                  controller.enqueue(finish)
                   controller.close()
                   return
                 }
                 warnOfDroppedBlocks(next.value)
                 const part = toStreamPart(next.value)
-                if (part) {
+                if (part?.type === "finish") {
+                  finish = part
+                } else if (part) {
                   controller.enqueue(part)
                   return
                 }
