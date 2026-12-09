@@ -11,12 +11,12 @@ import {
 } from "@/utils/content-runtime/parts"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
+import { getPageTranslationEnabled } from "@/utils/page-translation-state"
 import { isSiteEnabled, SITE_CONTROL_URL_WINDOW_KEY } from "@/utils/site-control"
 import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
 import { getEffectiveSiteRule } from "@/utils/site-rules/effective"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import { isSameOriginIframeSender, resolveSiteControlUrl } from "./iframe-injection-utils"
-import { getPageTranslationEnabled } from "./page-translation-state"
 import { isSelectionToolbarHiddenInTab } from "./selection-toolbar-hidden"
 import { getTabWithoutAccessPrompt } from "./tabs-without-access-prompt"
 

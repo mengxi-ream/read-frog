@@ -1,0 +1,80 @@
+import type { Browser } from "wxt/browser"
+import type { Config } from "@/types/config/config"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { configSchema } from "@/types/config/config"
+import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { sendMessage } from "@/utils/message"
+import { setPageTranslationEnabled } from "@/utils/page-translation-state"
+import { sitePatternForHost } from "@/utils/url-pattern"
+import { readPopupStartupState } from "../startup"
+
+vi.mock("@/utils/message", () => ({
+  sendMessage: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  onMessage: vi.fn<(...args: unknown[]) => void>(),
+}))
+
+const TAB = { id: 7, url: "https://example.com/articles/1" } as Browser.tabs.Tab
+
+function storedConfig(): Config {
+  const config = configSchema.parse(structuredClone(DEFAULT_CONFIG))
+  config.uiLanguage = "ja"
+  config.pageTranslation.page.autoTranslatePatterns = [sitePatternForHost("example.com")]
+  config.siteControl.blacklistPatterns = [sitePatternForHost("example.com")]
+  return config
+}
+
+beforeEach(async () => {
+  fakeBrowser.reset()
+  vi.restoreAllMocks()
+  vi.mocked(sendMessage).mockClear()
+  await storage.setItem("local:config", storedConfig())
+  await storage.setMeta("local:config", { schemaVersion: CONFIG_SCHEMA_VERSION })
+  vi.spyOn(fakeBrowser.tabs, "query").mockResolvedValue([TAB] as any)
+})
+
+describe("readPopupStartupState", () => {
+  it("reads the tab's state from storage, without a message the background would have to wake up for", async () => {
+    await setPageTranslationEnabled(TAB.id!, true, TAB.url)
+    const runtimeSend = vi.spyOn(fakeBrowser.runtime, "sendMessage")
+
+    const state = await readPopupStartupState()
+
+    expect(state).toMatchObject({
+      isPageTranslated: true,
+      isInPatterns: true,
+      isInBlacklist: true,
+      isInWhitelist: false,
+      isIgnoreTab: false,
+    })
+    expect(state.config.uiLanguage).toBe("ja")
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(runtimeSend).not.toHaveBeenCalled()
+  })
+
+  it("takes a tab it cannot read as no tab, and still reads the config", async () => {
+    vi.spyOn(fakeBrowser.tabs, "query").mockRejectedValue(new Error("tabs unavailable"))
+
+    const state = await readPopupStartupState()
+
+    expect(state).toMatchObject({
+      isPageTranslated: false,
+      isInPatterns: false,
+      isInBlacklist: false,
+      isInWhitelist: false,
+    })
+    expect(state.config.uiLanguage).toBe("ja")
+  })
+
+  it("takes storage it cannot read as the defaults", async () => {
+    vi.spyOn(fakeBrowser.storage.local, "get").mockRejectedValue(new Error("storage unavailable"))
+    vi.spyOn(fakeBrowser.storage.session, "get").mockRejectedValue(new Error("storage unavailable"))
+
+    const state = await readPopupStartupState()
+
+    expect(state.config).toEqual(DEFAULT_CONFIG)
+    expect(state.themeMode).toBe("system")
+    expect(state.isPageTranslated).toBe(false)
+  })
+})
