@@ -94,6 +94,8 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
         "subtitles-translation text-xl leading-tight",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
+        // In em so it hides the text equally at every subtitle size.
+        style.blurTranslation && "blur-[0.25em] transition-[filter] hover:blur-none",
         className,
       )}
       style={textStyleVars}

@@ -1657,6 +1657,7 @@ options:
         title: Posición de la traducción
         above: Arriba
         below: Abajo
+      blurTranslation: Difuminar traducción
       generalSettings: General
       mainSubtitle: Subtítulo principal
       translationSubtitle: Subtítulo de traducción
