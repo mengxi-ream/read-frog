@@ -98,7 +98,7 @@ const usageOf = (counted: Counted | undefined) => ({
 })
 const SIGNATURE = { anthropic: { signature: "sig-1" } }
 
-const finish = (unified: "stop" | "tool-calls", counted?: Counted): StreamPart => ({
+const finish = (unified: "stop" | "tool-calls" | "error", counted?: Counted): StreamPart => ({
   type: "finish",
   finishReason: { unified, raw: unified },
   usage: usageOf(counted),
@@ -209,6 +209,11 @@ function stored(): ChatConversationRecord {
 }
 
 const roles = (messages: readonly { role: string }[]) => messages.map((message) => message.role)
+/** What the markers of a saved answer say, in order. One that says nothing shows as its state. */
+const savedMarkers = (message: ChatUIMessage | undefined) =>
+  (message?.parts ?? []).flatMap((part) =>
+    part.type === "data-compaction" ? [part.data.kind ?? part.data.state] : [],
+  )
 const hasReasoning = (value: unknown) => JSON.stringify(value).includes('"reasoning"')
 
 /** A conversation that already holds `turns` turns, each `chars` characters of answer. */
@@ -473,6 +478,74 @@ describe("startChatTurn", () => {
       expect(types.filter((type) => type === "compaction:trimmed")).toHaveLength(1)
     })
 
+    // The step that went through saved the conversation without the dropped
+    // turns. The answer as of that step was taken before its marker said so.
+    it("still says that turns were dropped when a later step of the turn fails", async () => {
+      seed(4, 2_800)
+      useModel([new Error("overloaded"), callsReadPage(), new Error("Rate limit reached")], {
+        limits,
+      })
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).toMatchObject({ message: "Rate limit reached" })
+      expect(JSON.stringify(record.context)).not.toContain("answer 1 ")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed"])
+    })
+
+    // The summary is written of what the first cut left, so the turns that cut
+    // dropped are in neither the conversation nor the summary.
+    it("says that turns were dropped when a summary is written later in the turn", async () => {
+      seed(4, 2_800)
+      const tooLong = new Error(
+        "This model's maximum context length is 4096 tokens. However, your messages resulted in 4200 tokens.",
+      )
+      const { prompts } = useModel(
+        [new Error("overloaded"), tooLong, says("SUMMARY"), says("A new answer.")],
+        { limits },
+      )
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).toBeNull()
+      expect(JSON.stringify(prompts[2])).not.toContain("answer 1 ")
+      expect(JSON.stringify(record.context)).toContain("SUMMARY")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed", "summary"])
+    })
+
+    it("says once that turns were dropped when no summary can be written the second time either", async () => {
+      seed(4, 2_800)
+      const tooLong = new Error(
+        "This model's maximum context length is 4096 tokens. However, your messages resulted in 4200 tokens.",
+      )
+      const { prompts } = useModel(
+        [new Error("overloaded"), tooLong, new Error("overloaded"), says("A new answer.")],
+        { limits },
+      )
+      const { failure, record } = await run(submit("question 5"))
+
+      expect(failure).toBeNull()
+      // Turns were dropped both times: the answer came with the last turn alone.
+      expect(JSON.stringify(prompts[1])).toContain("answer 4 ")
+      expect(JSON.stringify(prompts[3])).not.toContain("answer 4 ")
+      expect(savedMarkers(record.messages.at(-1))).toEqual(["trimmed", "done"])
+    })
+
+    it("says nothing of a cut to fit when the step it was made for does not go through", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
+      const reads = Array.from({ length: 3 }, (_, index) => callsReadPage(`call_${index + 1}`))
+      // Three results are past what a step may carry: the fourth step is cut to fit.
+      useModel([...reads, new Error("Rate limit reached")], { limits: { tokens: 7_800 } })
+      await run(submit("Read all of it"))
+      const before = structuredClone(stored().context)
+
+      // Tried again, the turn's first step is cut to fit, and fails too.
+      useModel([new Error("Rate limit reached")], { limits: { tokens: 7_800 } })
+      const { failure, record } = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+
+      expect(failure).toMatchObject({ message: "Rate limit reached" })
+      expect(record.context).toEqual(before)
+      expect(record.messages.flatMap(savedMarkers)).toEqual([])
+    })
+
     it("cuts earlier tool results when one turn's reading fills the conversation", async () => {
       state.readPage = vi.fn<ReadPage>(async () => "p".repeat(9_000))
       const reads = Array.from({ length: 5 }, (_, index) => callsReadPage(`call_${index + 1}`))
@@ -692,6 +765,63 @@ describe("startChatTurn", () => {
       expect(record.messages[2]!.id).not.toBe(record.messages[1]!.id)
       expect(chunks[0]).toMatchObject({ type: "start", messageId: record.messages[2]!.id })
       expect(roles(record.context)).toEqual(["user", "assistant", "tool", "assistant"])
+    })
+
+    // One of the user's own providers can end a stream with an error of its own
+    // in place of throwing: Anthropic's `error` event when it is overloaded,
+    // OpenAI's `response.failed`. The AI SDK ends that step like any other.
+    it.each<[string, StreamPart[]]>([
+      ["and nothing after it", []],
+      ["and a finish that says so", [finish("error")]],
+    ])("keeps nothing of a step its provider cut off with an error %s", async (_shape, ending) => {
+      useModel([
+        callsReadPage(),
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "The largest one is the gol" },
+          { type: "error", error: new Error("Overloaded") },
+          ...ending,
+        ],
+      ])
+      const { failure, record } = await run(submit("Which frog is the largest?"))
+
+      expect(failure).toMatchObject({ message: "Overloaded" })
+      // The step that read the page finished. The one cut off did not.
+      expect(roles(record.context)).toEqual(["user", "assistant", "tool"])
+      expect(JSON.stringify(record.messages)).not.toContain("The largest one is the gol")
+      await vi.waitFor(() => expect(mocks.captureFeatureUsed).toHaveBeenCalled())
+      expect(mocks.captureFeatureUsed.mock.calls[0]![0]).toMatchObject({ step_count: 1 })
+
+      // Trying again asks the model again, in place of taking the cut-off text for the answer.
+      const { prompts } = useModel([says("It is the goliath frog.")])
+      const again = await run({ type: "send", chatId: "chat-1", trigger: "continue" })
+      expect(again.failure).toBeNull()
+      expect(prompts).toHaveLength(1)
+      expect(roles(again.record.context)).toEqual(["user", "assistant", "tool", "assistant"])
+      expect(JSON.stringify(again.record.context)).toContain("It is the goliath frog.")
+    })
+
+    // The call was written out in full, and the error came before its tool ran.
+    it("leaves no tool call without a result when a provider's error follows the call", async () => {
+      useModel([
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+          { type: "error", error: new Error("Overloaded") },
+        ],
+      ])
+      const { failure, record } = await run(submit("Which frog is the largest?"))
+
+      expect(failure).toMatchObject({ message: "Overloaded" })
+      expect(state.readPage).not.toHaveBeenCalled()
+      expect(roles(record.context)).toEqual(["user"])
+
+      // A provider refuses a conversation that holds a call and no result for it.
+      const { prompts } = useModel([says("About 3.3 kg.")])
+      const next = await run(submit("How heavy is it?"))
+      expect(next.failure).toBeNull()
+      expect(roles(prompts[0]!)).toEqual(["system", "user", "user"])
     })
 
     // The failed answer's tool results stay at the end for trying again. A new

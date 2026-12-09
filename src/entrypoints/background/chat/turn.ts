@@ -229,6 +229,32 @@ function countedTokens(usage: LanguageModelUsage): number | null {
   return usage.inputTokens + (usage.outputTokens ?? 0)
 }
 
+/**
+ * What a failed turn leaves of its answer: the answer as of the last step that
+ * finished. What the failed step had written goes: trying again continues from
+ * the last step that finished, and would write it a second time. Every marker
+ * that says something stays, those written after that step too: a marker is
+ * given what it says once the summary or the cut it tells of is saved.
+ */
+function answerOfFailedTurn(
+  settled: ChatUIMessage | undefined,
+  written: ChatUIMessage,
+): ChatUIMessage {
+  const said = new Map<string, ChatUIMessage["parts"][number]>()
+  for (const part of written.parts) {
+    if (part.type === "data-compaction" && part.id !== undefined && part.data.kind !== undefined) {
+      said.set(part.id, part)
+    }
+  }
+  const parts = (settled?.parts ?? []).flatMap((part) => {
+    if (part.type !== "data-compaction") return [part]
+    const latest = part.id === undefined ? undefined : said.get(part.id)
+    if (part.id !== undefined) said.delete(part.id)
+    return latest ? [latest] : []
+  })
+  return { ...(settled ?? written), parts: [...parts, ...said.values()] }
+}
+
 function withoutProviderMetadata(chunk: ChatUIMessageChunk): ChatUIMessageChunk {
   if (!("providerMetadata" in chunk)) return chunk
   // Thinking signatures and the like: the model's side of the conversation
@@ -315,17 +341,7 @@ export async function startChatTurn(
       await save({ messages: [...transcript, responseMessage] })
     },
     onEnd: async ({ responseMessage }) => {
-      // What a failed step had written goes: trying again continues from the
-      // last step that finished, and would write it a second time. A marker
-      // stays when it says something: the summary it tells of was written.
-      const kept = failure
-        ? (settledAnswer ?? {
-            ...responseMessage,
-            parts: responseMessage.parts.filter(
-              (part) => part.type === "data-compaction" && part.data.kind !== undefined,
-            ),
-          })
-        : responseMessage
+      const kept = failure ? answerOfFailedTurn(settledAnswer, responseMessage) : responseMessage
       await save({
         messages: kept.parts.length > 0 ? [...transcript, kept] : transcript,
         lastError: failure,
@@ -408,15 +424,19 @@ export async function startChatTurn(
 
     let markers = 0
     /**
-     * The marker of turns that were cut or dropped for want of a summary, while
-     * the conversation is still saved with them. They went only to get a step
-     * through, and what kept the summary from being written may fail that step
-     * too: no network, no session, a quota used up. So they stay saved, and the
-     * panel is told nothing, until the conversation is saved again: after a
-     * step that went through without them, or when the user stops one.
+     * The marker of a cut that is in `context` and not saved yet. It is given
+     * what it says when `keepContext` saves the cut. A step cut to fit is saved
+     * as it ends. Turns cut or dropped for want of a summary wait for a step to
+     * go through without them: what kept the summary from being written may
+     * fail that step too (no network, no session, a quota used up), and the
+     * conversation then stays saved whole. They are saved sooner when the user
+     * stops the turn, when a refused step is sent again without its provider's
+     * state, or with a summary written later in the turn.
      */
     let unkeptTrim: string | null = null
-    /** Saves the model's side of the conversation as it now is. */
+    /** Every cut is told of in the same words, so an answer gets one such marker at most. */
+    let cutMarked = false
+    /** Saves the model's side of the conversation as it now is, and tells the panel of a cut in it. */
     const keepContext = async (patch: Partial<ChatConversationRecord> = {}) => {
       await save({ ...patch, context })
       if (unkeptTrim === null) return
@@ -438,13 +458,16 @@ export async function startChatTurn(
       // answers in the open one no longer holds either.
       context = [...result.context, ...stripProviderState(open)]
       if (result.summary === undefined) {
-        unkeptTrim = id
+        if (!cutMarked) {
+          cutMarked = true
+          unkeptTrim = id
+        }
         write({ type: "data-compaction", id, data: { state: "done" } })
         return
       }
-      // A summary takes in whatever was dropped before it.
-      unkeptTrim = null
-      await save({ context })
+      // Turns dropped earlier in this turn are not in the summary, which was
+      // written of what was left: their marker is written with it.
+      await keepContext()
       write({
         type: "data-compaction",
         id,
@@ -453,9 +476,9 @@ export async function startChatTurn(
     }
 
     let abortWritten = false
-    let trimmedMarked = false
-    /** What the step that last started was sent. */
+    /** What the step that last started was sent, and whether that was the conversation cut to fit. */
     let stepInput: ModelMessage[] = context
+    let stepFitted = false
 
     /**
      * Runs the turn's steps from where the conversation stands, until the
@@ -490,22 +513,23 @@ export async function startChatTurn(
         prepareStep: ({ messages }) => {
           const fitted = fitStep(messages, used)
           stepInput = fitted
-          if (fitted === messages) return undefined
-          // Said once an answer: a long page is cut to fit again every few steps.
-          if (!trimmedMarked) {
-            trimmedMarked = true
-            write({
-              type: "data-compaction",
-              id: `compaction-${markers++}`,
-              data: { state: "done", kind: "trimmed" },
-            })
-          }
-          return { messages: fitted }
+          stepFitted = fitted !== messages
+          return stepFitted ? { messages: fitted } : undefined
         },
         onStepEnd: async (step) => {
+          // One of the user's own providers can end a stream with an error part
+          // in place of throwing. The AI SDK ends that step like any other, with
+          // the text it had got to and with calls whose tools never ran. It did
+          // not finish: nothing of it is kept, and trying again sends it anew.
+          if (stepFailure !== undefined) return
           // Exactly what the step was sent and what it answered: the next step,
           // and the next turn, send the same again with more at the end.
           context = [...stepInput, ...step.response.messages]
+          // A long page is cut to fit again every few steps.
+          if (stepFitted && !cutMarked) {
+            cutMarked = true
+            unkeptTrim = `compaction-${markers++}`
+          }
           stepCount += 1
           toolCallCount += step.toolCalls.length
           const tokens = unkeptTokenLimit
@@ -581,6 +605,8 @@ export async function startChatTurn(
           }
           case "finish-step":
             openStep = null
+            // A step cut off by its provider's error: the answer is not settled on it.
+            if (stepFailure !== undefined) continue
             break
           case "abort":
             abortWritten = true
