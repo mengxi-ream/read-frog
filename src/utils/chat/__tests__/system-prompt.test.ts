@@ -27,4 +27,28 @@ describe("chatSystemPrompt", () => {
     expect(withLines).toHaveLength(withoutLines!.length)
     expect(withLines!.filter((line, index) => line !== withoutLines![index])).toHaveLength(1)
   })
+
+  // With no notebook tools and no word of why, a model takes it that nobody is
+  // signed in, and tells a user who is to sign in.
+  describe("when the notebook tools could not be listed", () => {
+    const UNREACHABLE = chatSystemPrompt(["read_page"], { notebooksUnreachable: true })
+
+    it("has the model say that the notebooks cannot be reached, and not to sign in", () => {
+      expect(UNREACHABLE).toContain("Read Frog's server could not be reached")
+      expect(UNREACHABLE).toContain("Do not tell them to sign in.")
+      expect(UNREACHABLE).not.toContain("needs signing in")
+    })
+
+    it("leaves the prompt of every other turn as it was", () => {
+      expect(chatSystemPrompt(["read_page"], { notebooksUnreachable: false })).toBe(WITHOUT)
+      expect(WITHOUT).toContain("If you have none, say that saving and looking up notes needs")
+      expect(WITHOUT).not.toContain("could not be reached")
+    })
+
+    it("differs from it in that one line only", () => {
+      const [lines, signedOutLines] = [UNREACHABLE, WITHOUT].map((prompt) => prompt.split("\n"))
+      expect(lines).toHaveLength(signedOutLines!.length)
+      expect(lines!.filter((line, index) => line !== signedOutLines![index])).toHaveLength(1)
+    })
+  })
 })

@@ -34,7 +34,7 @@ const state = vi.hoisted(() => ({
   chatModel: undefined as unknown,
   readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
   /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
-  listTools: undefined as ((signal: AbortSignal) => Promise<unknown[]>) | undefined,
+  listTools: undefined as ((signal: AbortSignal) => Promise<unknown[] | null>) | undefined,
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -62,8 +62,8 @@ vi.mock("../model", () => ({
 }))
 
 vi.mock("../notebook-tools", () => ({
-  listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[]>>(
-    async (signal) => (await state.listTools?.(signal)) ?? [],
+  listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[] | null>>(async (signal) =>
+    state.listTools ? await state.listTools(signal) : [],
   ),
   createNotebookTools: vi.fn<() => object>(() => ({})),
 }))
@@ -1569,6 +1569,18 @@ describe("the conversation the model is sent", () => {
     for (const prompt of prompts) {
       expect(prompt[0]).toEqual({ role: "system", content: chatSystemPrompt(["read_page"]) })
     }
+  })
+
+  // Told only that it has no notebook tools, the model tells a user who is
+  // signed in to sign in.
+  it("tells the model when the notebook tools could not be listed, which is not being signed out", async () => {
+    state.listTools = async () => null
+    const { prompts } = useModel([says("Their server cannot be reached just now.")])
+    await run(submit("Save this word"))
+
+    const system = chatSystemPrompt(["read_page"], { notebooksUnreachable: true })
+    expect(prompts[0]![0]).toEqual({ role: "system", content: system })
+    expect(system).not.toBe(chatSystemPrompt(["read_page"]))
   })
 
   it("tells the model to create a first notebook only when it has the tool for it", async () => {

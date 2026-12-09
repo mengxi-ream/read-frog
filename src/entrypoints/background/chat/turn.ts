@@ -406,10 +406,12 @@ export async function startChatTurn(
         // tab only while it still is: see `expected`.
         expected: request.trigger === "submit-message" ? null : page,
       }),
-      ...createNotebookTools(notebookTools, { page }),
+      ...createNotebookTools(notebookTools ?? [], { page }),
     }
     const toolSpecs = await describeTools(tools)
-    const system = chatSystemPrompt(Object.keys(tools))
+    const system = chatSystemPrompt(Object.keys(tools), {
+      notebooksUnreachable: notebookTools === null,
+    })
     const instructions = chatModel.instructions(system)
 
     // What the conversation learned of one model's window says nothing of another's.

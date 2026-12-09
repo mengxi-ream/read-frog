@@ -67,7 +67,7 @@ afterEach(() => {
 describe("listNotebookTools", () => {
   it("offers every tool the server lists, the ones it marks destructive too", async () => {
     const { listNotebookTools } = await load()
-    expect((await listNotebookTools(running)).map(({ name }) => name)).toEqual([
+    expect((await listNotebookTools(running))?.map(({ name }) => name)).toEqual([
       "list_notes",
       "create_notes",
       "update_notes",
@@ -108,10 +108,11 @@ describe("listNotebookTools", () => {
     expect(mocks.list).toHaveBeenCalledTimes(2)
   })
 
-  it("has no tools when the listing fails, and asks again the next turn", async () => {
+  // Null is not the empty list of somebody signed out: the turn tells the two apart.
+  it("has no list when the listing fails, and asks again the next turn", async () => {
     mocks.list.mockRejectedValueOnce(new Error("offline"))
     const { listNotebookTools } = await load()
-    expect(await listNotebookTools(running)).toEqual([])
+    expect(await listNotebookTools(running)).toBeNull()
     expect(await listNotebookTools(running)).toHaveLength(4)
   })
 
@@ -121,7 +122,7 @@ describe("listNotebookTools", () => {
     const { listNotebookTools } = await load()
     const listed = listNotebookTools(running)
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(await listed).toEqual([])
+    expect(await listed).toBeNull()
     expect(await listNotebookTools(running)).toHaveLength(4)
   })
 
@@ -132,7 +133,61 @@ describe("listNotebookTools", () => {
     const listed = listNotebookTools(turn.signal)
     await vi.advanceTimersByTimeAsync(100)
     turn.abort()
-    expect(await listed).toEqual([])
+    expect(await listed).toBeNull()
+  })
+
+  describe("with a list the account had before", () => {
+    async function listedBefore() {
+      const { listNotebookTools } = await load()
+      await listNotebookTools(running)
+      await vi.advanceTimersByTimeAsync(11 * 60_000)
+      return listNotebookTools
+    }
+
+    it("uses that list when the listing fails, and asks again the next turn", async () => {
+      const listNotebookTools = await listedBefore()
+      mocks.list.mockRejectedValueOnce(new Error("offline"))
+
+      expect(await listNotebookTools(running)).toHaveLength(4)
+      expect(mocks.list).toHaveBeenCalledTimes(2)
+      await listNotebookTools(running)
+      expect(mocks.list).toHaveBeenCalledTimes(3)
+    })
+
+    it("uses that list when the list does not come in time", async () => {
+      const listNotebookTools = await listedBefore()
+      mocks.list.mockImplementationOnce(neverAnswers)
+
+      const listed = listNotebookTools(running)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(await listed).toHaveLength(4)
+    })
+
+    it("does not use it for another account", async () => {
+      const listNotebookTools = await listedBefore()
+      mocks.cookies.mockResolvedValue([{ value: "session-b" }])
+      mocks.list.mockRejectedValueOnce(new Error("offline"))
+
+      expect(await listNotebookTools(running)).toBeNull()
+    })
+
+    // The cookies are still there and the server no longer takes them.
+    it("has no tools, and forgets that list, once the server says nobody is signed in", async () => {
+      const listNotebookTools = await listedBefore()
+      const unauthorized = Object.assign(new Error("Unauthorized"), { code: "UNAUTHORIZED" })
+      mocks.list.mockRejectedValueOnce(unauthorized).mockRejectedValueOnce(new Error("offline"))
+
+      expect(await listNotebookTools(running)).toEqual([])
+      expect(await listNotebookTools(running)).toBeNull()
+    })
+  })
+
+  it("has no tools, as for nobody signed in, when the server refuses the session", async () => {
+    mocks.list.mockRejectedValueOnce(
+      Object.assign(new Error("Unauthorized"), { code: "UNAUTHORIZED" }),
+    )
+    const { listNotebookTools } = await load()
+    expect(await listNotebookTools(running)).toEqual([])
   })
 })
 
