@@ -1,5 +1,6 @@
 import type { Config } from "@/types/config/config"
 import { env } from "@/env"
+import { CHATGPT_DIRECTORY_URL, CLAUDE_DIRECTORY_URL } from "@/utils/constants/mcp"
 import { hasNotebaseConnection } from "@/utils/notebase/connection"
 
 /**
@@ -47,11 +48,6 @@ function websiteLink(path: string, id: SiteIntroId) {
   url.searchParams.set("from", `site_intro_${id}`)
   return url.toString()
 }
-
-// The directory pages the website's MCP page links to (apps/www/src/lib/mcp/directory-links.ts).
-const CHATGPT_DIRECTORY_URL =
-  "https://chatgpt.com/plugins/plugin_asdk_app_6a9e3034e4e48191b7588522549c6e8d"
-const CLAUDE_DIRECTORY_URL = "https://claude.ai/directory/read-frog"
 
 const isAcademicSite = (hostname: string) =>
   domains(

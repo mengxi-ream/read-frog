@@ -130,6 +130,7 @@ options:
     toggle: 切换侧边栏
     readAndTranslate: "阅读与翻译"
     tools: "工具"
+    learn: "学习"
     settings: 设置
     product: 产品
   pdf:
@@ -164,6 +165,64 @@ options:
     translation:
       title: "书里的翻译"
       description: "阅读器里的段落翻译和划词翻译，用的是和网页相同的设置。"
+  notebase:
+    title: "笔记库"
+    pageDescription: "读的时候存下的生词和讲解都在笔记库里。陪读蛙会把它们做成卡片，按遗忘规律安排复习。"
+    demoImageAlt: "陪读蛙网站上的笔记库，存着从文章里保存的生词，旁边是其中一个词的复习卡片"
+    yours:
+      title: "你的笔记库"
+    review:
+      title: "复习"
+      description: "所有笔记库的卡片一起复习。"
+      dueOne: "今天有 $1 张卡片要复习。"
+      dueOther: "今天有 $1 张卡片要复习。"
+      start: "开始复习"
+    manage:
+      title: "管理笔记库"
+      description: "查看存下的词，新建笔记库、改字段和卡片模板。"
+      open: "打开"
+    save:
+      title: "怎么存词"
+      selection:
+        title: "划词时保存"
+        description: "词典、长难句分析等 AI 指令的结果卡片上有「保存到笔记库」，点一下就存进来。"
+      assistant:
+        title: "让 AI 助手保存"
+        description: "连接 ChatGPT、Claude 后，发一篇文章给它，让它把难词存进来。"
+  mcp:
+    title: "连接 AI 助手"
+    pageDescription: "让 ChatGPT、Claude 等 AI 助手读写你的陪读蛙笔记库：存生词、出题、安排复习。这项功能叫 MCP，所有方案都能用。"
+    demoImageAlt: "AI 助手把一篇文章里的难词存进陪读蛙笔记库"
+    connect:
+      title: "连接"
+      chatgpt:
+        description: "陪读蛙已上架 ChatGPT 应用目录。添加后按提示登录陪读蛙账号。"
+        action: "在 ChatGPT 中连接"
+      claude:
+        description: "陪读蛙已上架 Claude 连接器目录。添加后按提示登录陪读蛙账号。"
+        action: "在 Claude 中连接"
+      other:
+        title: "其他客户端"
+        description: "Codex、Claude Code、Cursor 等支持远程 MCP 的客户端，添加这个服务器地址，第一次使用时登录授权。"
+        serverUrl: "MCP 服务器地址"
+        guide: "连接教程"
+    prompts:
+      title: "试试这样问"
+      saveWords: "把这篇文章里的难词存进陪读蛙"
+      quiz: "用我这周存的单词出 5 道选择题考我"
+      dueToday: "今天有多少要复习的？大概要花多久？"
+      needs: "需要授权：$1"
+      grantSeparator: "、"
+      grants:
+        notebasesRead: "笔记库与字段 · 读取"
+        notesWrite: "笔记内容 · 读写"
+        notesRead: "笔记内容 · 读取"
+        studyRead: "复习与学习记录 · 读取"
+      more: "更多用法"
+    manage:
+      title: "管理"
+      description: "已连接的应用、它们的权限和今天的调用次数都在网站上，也可以在那里撤销连接。"
+      open: "打开"
   tools:
     translationHub: 翻译中心
   helpAndCommunity:
@@ -1662,6 +1721,7 @@ options:
         title: 译文位置
         above: 原文上方
         below: 原文下方
+      blurTranslation: 模糊译文
       generalSettings: 通用设置
       mainSubtitle: 主字幕
       translationSubtitle: 翻译字幕

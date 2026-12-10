@@ -130,6 +130,7 @@ options:
     toggle: 사이드바 전환
     readAndTranslate: "읽기 및 번역"
     tools: "도구"
+    learn: "학습"
     settings: 설정
     product: 제품
   pdf:
@@ -164,6 +165,64 @@ options:
     translation:
       title: "책 속 번역"
       description: "리더의 단락 번역과 선택 영역 번역은 웹 페이지와 같은 설정을 사용합니다."
+  notebase:
+    title: "Notebase"
+    pageDescription: "읽으면서 저장한 단어와 설명은 Notebase에 모입니다. Read Frog가 이를 카드로 만들고, 잊기 전에 복습하도록 일정을 잡아 줍니다."
+    demoImageAlt: "Read Frog 웹사이트의 Notebase에 기사에서 저장한 단어들이 있고, 그중 한 단어의 복습 카드가 옆에 있는 모습"
+    yours:
+      title: "내 Notebase"
+    review:
+      title: "복습"
+      description: "모든 Notebase의 카드를 함께 복습합니다."
+      dueOne: "오늘 복습할 카드가 $1장 있습니다."
+      dueOther: "오늘 복습할 카드가 $1장 있습니다."
+      start: "복습 시작"
+    manage:
+      title: "Notebase 관리"
+      description: "저장한 단어를 보고, Notebase를 만들고, 필드와 카드 템플릿을 편집합니다."
+      open: "열기"
+    save:
+      title: "단어를 저장하는 방법"
+      selection:
+        title: "읽으면서 저장"
+        description: "사전, 문장 구조 분석 같은 AI 액션의 결과 카드에 'Notebase에 저장'이 있어 한 번에 저장할 수 있습니다."
+      assistant:
+        title: "AI 어시스턴트에게 맡기기"
+        description: "ChatGPT나 Claude를 연결한 뒤 기사를 보내고 어려운 단어를 저장해 달라고 하세요."
+  mcp:
+    title: "AI 어시스턴트 연결"
+    pageDescription: "ChatGPT, Claude 등 AI 어시스턴트가 내 Read Frog Notebase를 읽고 쓸 수 있게 합니다. 단어 저장, 퀴즈, 복습 계획에 쓸 수 있어요. 이 기능은 MCP로 동작하며 모든 요금제에서 사용할 수 있습니다."
+    demoImageAlt: "AI 어시스턴트가 기사의 어려운 단어를 Read Frog Notebase에 저장하는 모습"
+    connect:
+      title: "연결"
+      chatgpt:
+        description: "Read Frog는 ChatGPT 앱 디렉터리에 등록되어 있습니다. 추가한 뒤 안내에 따라 Read Frog 계정에 로그인하세요."
+        action: "ChatGPT에서 연결"
+      claude:
+        description: "Read Frog는 Claude 커넥터 디렉터리에 등록되어 있습니다. 추가한 뒤 안내에 따라 Read Frog 계정에 로그인하세요."
+        action: "Claude에서 연결"
+      other:
+        title: "기타 클라이언트"
+        description: "Codex, Claude Code, Cursor 등 원격 MCP 서버를 지원하는 클라이언트에서는 이 서버 주소를 추가하고, 처음 사용할 때 로그인해 권한을 허용하세요."
+        serverUrl: "MCP 서버 주소"
+        guide: "연결 가이드"
+    prompts:
+      title: "이렇게 물어보세요"
+      saveWords: "이 기사에서 어려운 단어를 Read Frog에 저장해 줘"
+      quiz: "이번 주에 저장한 단어로 객관식 문제 5개 내 줘"
+      dueToday: "오늘 복습할 카드가 몇 장이야? 시간은 얼마나 걸려?"
+      needs: "필요한 권한: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "노트베이스 및 필드 · 읽기"
+        notesWrite: "노트 내용 · 읽기 및 쓰기"
+        notesRead: "노트 내용 · 읽기"
+        studyRead: "복습 및 학습 기록 · 읽기"
+      more: "더 많은 활용법"
+    manage:
+      title: "관리"
+      description: "연결된 앱과 각 앱의 권한, 오늘의 도구 호출 횟수는 웹사이트에서 볼 수 있고, 연결 해제도 거기서 할 수 있습니다."
+      open: "열기"
   tools:
     translationHub: 번역 허브
   helpAndCommunity:
@@ -1652,6 +1711,7 @@ options:
         title: 번역 위치
         above: 위
         below: 아래
+      blurTranslation: 번역문 흐리게
       generalSettings: 일반 설정
       mainSubtitle: 메인 자막
       translationSubtitle: 번역 자막
