@@ -43,9 +43,9 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
 
   // A still from a video in a player-like frame, dark along the bottom like most footage, so the
   // subtitles read against what they will be read against: white text with no background shows.
-  // Both sample lines stay on one line at the default size (the original runs to about 730px): the
-  // box may take the frame's whole width rather than the 90% the overlay allows on a video, so the
-  // card stays narrow enough for the backdrop.
+  // Both sample lines stay on one line at the default size (the English sentence, original or
+  // translation, runs to about 730px): the box may take the frame's whole width rather than the 90%
+  // the overlay allows on a video, so the card stays narrow enough for the backdrop.
   return (
     <PreviewBackdrop className="py-9">
       <div

@@ -7,8 +7,9 @@ import { langCodeOfLocale } from "@/utils/layout-host/labels"
 // language, not the language settings. A UI in any language but English is taken to be learning
 // English: what is read is English, and what explains or translates it is in the UI's language. An
 // English UI is taken to be reading French. Most English-UI installs translate into Chinese, but
-// the previews were to show them another language, and French led both what they translate pages
-// from into English and what else they translate into (PostHog, December 2026).
+// the previews were to show them another language. After Chinese, French is what they translate
+// pages from into English most, and among the languages they translate into it is second only to
+// Vietnamese, which mostly Vietnamese speakers learning English pick (PostHog, December 2026).
 
 /** The top of a page in the language being read, as the reading previews show it. */
 export interface PreviewPassage {
@@ -60,7 +61,6 @@ const FRENCH_PASSAGE: PreviewPassage = {
   word: "Méticuleux",
 }
 
-/** The passage's first sentence, which its first two lines hold. */
 export function passageSentence(passage: PreviewPassage): string {
   return `${passage.lines[0]} ${passage.lines[1]}`
 }
