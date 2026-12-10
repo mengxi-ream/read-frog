@@ -79,7 +79,8 @@ describe("McpPage", () => {
   it("copies a prompt as it is written, and lists every permission it needs", async () => {
     render(<McpPage />)
 
-    // Saving needs the notebase's id and field ids, which only reading notebases gives.
+    // Saving picks the notebase by name and learns its fields with list_notebases and
+    // get_notebase_schema, which need notebases:read; notes:write doesn't cover them.
     expect(
       screen.getByText(
         "options.mcp.prompts.needs(options.mcp.prompts.grants.notebasesRead + options.mcp.prompts.grants.notesWrite)",
