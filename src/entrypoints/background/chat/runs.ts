@@ -91,8 +91,6 @@ async function runTurn(chatId: string, current: ChatRun, request: ChatSendReques
       current.chunks.push(chunk)
       broadcast(current, { type: "chunk", chunk })
     }
-    const failure = turn.failure()
-    if (failure) ended = { type: "error", error: failure }
   } catch (error) {
     log.error("A Chat turn could not run", { error })
     ended = { type: "error", error: toErrorPayload(error) }
@@ -106,13 +104,28 @@ async function runTurn(chatId: string, current: ChatRun, request: ChatSendReques
   }, ENDED_RUN_KEPT_MS)
 }
 
+/** Whether a turn is running for the conversation: only then is its answer one still being written. */
+export function isChatRunning(chatId: string): boolean {
+  return runs.get(chatId)?.ended === null
+}
+
 /**
- * Starts a turn. One conversation runs one turn at a time: a turn still
- * running for it is stopped first, and this one waits until that one has saved
- * what it had, since both write the same conversation.
+ * Starts a turn, or returns the one that is running. One conversation runs
+ * one turn at a time. A request to go on with a turn, or to answer again,
+ * that finds one running is that turn asked for twice, and is given it: a
+ * second one would stop the first. A new message does stop the turn that is
+ * running, and waits until that one has saved what it had, since both write
+ * the same conversation; so does any request that finds a turn being stopped.
  */
 function startRun(request: ChatSendRequest): ChatRun {
   const previous = runs.get(request.chatId)
+  if (
+    previous?.ended === null &&
+    !previous.abort.signal.aborted &&
+    request.trigger !== "submit-message"
+  ) {
+    return previous
+  }
   const current: ChatRun = {
     chunks: [],
     listeners: new Set(),
@@ -155,7 +168,7 @@ export async function stopChatRun(chatId: string): Promise<void> {
  * The side panel's end of a turn. A port that closes only detaches: the turn
  * runs on, and the panel attaches again when it is back (`reconnect`). What
  * stops a turn is asked for apart: the stop button and deleting its
- * conversation (`stopChatRun`), and another turn starting for the same
+ * conversation (`stopChatRun`), and a new message sent to the same
  * conversation (`startRun`).
  */
 export function handleChatPort(port: Browser.runtime.Port): void {

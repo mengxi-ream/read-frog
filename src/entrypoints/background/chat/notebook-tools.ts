@@ -1,18 +1,16 @@
 import type { ContractRouterClient } from "@orpc/contract"
 import type { ChatTool, chatToolsContract } from "@read-frog/api-contract"
 import type { NoteOriginInput } from "@read-frog/definitions"
-import type { ToolSet } from "ai"
-import type { ChatPageContext, ChatToolOutput } from "@/utils/chat/types"
+import type { JSONSchema7 } from "ai"
+import type { ChatToolEntry } from "./tools"
+import type { ChatPageContext } from "@/utils/chat/types"
 import type { ExtensionORPCClientContext } from "@/utils/orpc/client-context"
 import { toNoteOriginUrl } from "@read-frog/definitions"
-import { dynamicTool, jsonSchema } from "ai"
 import { digestSessionCookies, readApiSessionCookies } from "@/utils/auth/api-session"
 import { PAGE_PART_MAX_TOKENS } from "@/utils/chat/read-page"
 import { truncateToTokens } from "@/utils/chat/tokens"
-import { toToolArguments } from "@/utils/chat/tool-input"
 import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
-import { toToolModelOutput } from "./tool-output"
 
 const log = createLogger("background/chat/notebook-tools")
 
@@ -112,7 +110,7 @@ function resultText(content: readonly { type: string; text?: unknown }[]): strin
 }
 
 /**
- * The server's tools as the AI SDK runs them: each call goes to
+ * The server's tools as a turn gives them to its model: each call goes to
  * `chatTools.call` with the user's session. `page` is the page the message
  * came from, which the server records as the origin of the notes a call
  * creates; the model cannot set it.
@@ -120,34 +118,31 @@ function resultText(content: readonly { type: string; text?: unknown }[]): strin
 export function createNotebookTools(
   definitions: readonly ChatTool[],
   context: { page: ChatPageContext | null },
-): ToolSet {
+): ChatToolEntry[] {
   const origin = toNoteOrigin(context.page)
-  const tools: ToolSet = {}
-  for (const definition of definitions) {
-    tools[definition.name] = dynamicTool({
-      description: definition.description,
-      title: definition.annotations?.title ?? definition.title,
-      inputSchema: jsonSchema(definition.inputSchema),
-      execute: async (input, { abortSignal }): Promise<ChatToolOutput> => {
-        try {
-          const result = await chatTools.call(
-            { name: definition.name, arguments: toToolArguments(input), origin },
-            { signal: abortSignal },
-          )
-          return { text: resultText(result.content), ...(result.isError && { isError: true }) }
-        } catch (error) {
-          if (abortSignal?.aborted) throw error
-          log.warn("A notebook tool failed", { tool: definition.name, error })
-          return {
-            text: isUnauthorized(error)
-              ? "The user is not signed in to Read Frog, so their notebooks cannot be reached. Tell them to sign in from the side panel's account button."
-              : "The call did not reach Read Frog's server. Tell the user it failed, and offer to try again.",
-            isError: true,
-          }
+  return definitions.map((definition) => ({
+    name: definition.name,
+    description: definition.description,
+    title: definition.annotations?.title ?? definition.title,
+    readOnly: definition.annotations?.readOnlyHint === true,
+    inputSchema: definition.inputSchema as JSONSchema7,
+    run: async (args, { abortSignal }) => {
+      try {
+        const result = await chatTools.call(
+          { name: definition.name, arguments: args, origin },
+          { signal: abortSignal },
+        )
+        return { text: resultText(result.content), ...(result.isError && { isError: true }) }
+      } catch (error) {
+        if (abortSignal?.aborted) throw error
+        log.warn("A notebook tool failed", { tool: definition.name, error })
+        return {
+          text: isUnauthorized(error)
+            ? "The user is not signed in to Read Frog, so their notebooks cannot be reached. Tell them to sign in from the side panel's account button."
+            : "The call did not reach Read Frog's server. Tell the user it failed, and offer to try again.",
+          isError: true,
         }
-      },
-      toModelOutput: toToolModelOutput,
-    })
-  }
-  return tools
+      }
+    },
+  }))
 }

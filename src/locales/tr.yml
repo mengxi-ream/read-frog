@@ -88,6 +88,7 @@ sidePanel:
       noModel: "Önce sohbet için bir model seç."
       tooLong: "Bu sohbet model için çok uzun. Yeni bir sohbet başlat."
       cutOff: "Modelin yanıtı tamamlanmadan kesildi. Tekrar dene veya bir seferde daha azını iste."
+      tooManySteps: "Yanıt çok fazla adım gerektirdi ve durduruldu. Devam etmesi için tekrar dene veya tek seferde daha azını iste."
       disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
   reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
   tooNarrow:

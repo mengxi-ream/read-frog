@@ -6,11 +6,11 @@ import {
 } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import {
-  halveLimits,
   hostedChatLimits,
   isHostedChatPlan,
   measureContext,
   OWN_PROVIDER_CHAT_LIMITS,
+  tokenRoom,
   tokenScale,
   usedFraction,
   withTokenScale,
@@ -106,34 +106,26 @@ describe("usedFraction", () => {
   })
 })
 
-describe("halveLimits", () => {
-  const size = { messages: 0, chars: 0, optionChars: 0, jsonValues: 0, tokens: 0 }
-
-  it("is half of what the refused step held, for a model that takes less than was assumed", () => {
-    expect(halveLimits({ tokens: 80_000 }, { ...size, tokens: 30_000 })).toEqual({ tokens: 15_000 })
+describe("tokenRoom", () => {
+  const size = (tokens: number) => ({
+    messages: 1,
+    chars: 0,
+    optionChars: 0,
+    jsonValues: 0,
+    tokens,
   })
 
-  it("is half of the limit for a step that was over it", () => {
-    expect(halveLimits({ tokens: 5_000 }, { ...size, tokens: 9_000 })).toEqual({ tokens: 2_500 })
+  it("is what is left of the fraction of the token limit, in tokens as they are estimated", () => {
+    expect(tokenRoom(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 1 })).toBe(8_000)
   })
 
-  it("lowers every unit alike, so a step keeps room in the ones it had hardly used", () => {
-    // Refused at 80% of the characters, with 14 messages of the 200 allowed.
-    const refused = {
-      messages: 14,
-      chars: 76_800,
-      optionChars: 300,
-      jsonValues: 2_000,
-      tokens: 25_600,
-    }
-    const halved = halveLimits(hostedChatLimits("pro"), refused)
+  it("is less for a model that counts more tokens than are estimated", () => {
+    // The limit is the model's count: at two of its tokens an estimated one, half fit.
+    expect(tokenRoom(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 2 })).toBe(3_500)
+  })
 
-    expect(halved.chars).toBe(refused.chars / 2)
-    expect(halved.messages).toBe(80)
-    expect(halved.optionChars).toBe(25_600)
-    expect(halved.tokens).toBe(36_000)
-    // The turn's own messages, which nothing can cut, still fit.
-    expect(usedFraction({ ...refused, chars: 0, tokens: 0 }, halved)).toBeLessThan(0.5)
+  it("is below nothing for a conversation that is already past the fraction", () => {
+    expect(tokenRoom(size(9_500), { tokens: 10_000 }, { fraction: 0.9, scale: 1 })).toBeLessThan(0)
   })
 })
 

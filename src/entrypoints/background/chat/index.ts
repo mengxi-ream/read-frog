@@ -2,14 +2,19 @@ import type { Browser } from "#imports"
 import { deleteConversation, listConversations, readConversation } from "@/utils/chat/store"
 import { CHAT_PORT_NAME } from "@/utils/chat/types"
 import { onMessage } from "@/utils/message"
-import { handleChatPort, setChatBackgroundReady, stopChatRun } from "./runs"
+import { handleChatPort, isChatRunning, setChatBackgroundReady, stopChatRun } from "./runs"
+import { readSettledConversation } from "./turn"
 
 export function setupChatMessageHandlers(backgroundReady: () => Promise<unknown>): void {
   setChatBackgroundReady(backgroundReady)
 
   onMessage("chatLoad", async ({ data }) => {
-    const record = await readConversation(data.chatId)
-    return record ? { id: record.id, messages: record.messages, lastError: record.lastError } : null
+    // With no turn running, an answer that says it is being written is one
+    // the browser cut short, and is ended before it is shown.
+    const record = isChatRunning(data.chatId)
+      ? await readConversation(data.chatId)
+      : await readSettledConversation(data.chatId)
+    return record ? { id: record.id, messages: record.messages } : null
   })
 
   onMessage("chatList", async () => await listConversations())

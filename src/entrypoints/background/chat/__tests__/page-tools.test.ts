@@ -5,6 +5,7 @@ import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import { createPageTools } from "../page-tools"
+import { toToolSet } from "../tools"
 
 type StreamPart =
   Awaited<ReturnType<LanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -25,7 +26,7 @@ let executeScript: ReturnType<typeof vi.spyOn>
 
 /** The tools of one turn: for a new message, or for an answer to `expected` that is started again. */
 const turnTools = (tabId: number | null, expected: typeof ASKED_ABOUT | null = null) =>
-  createPageTools({ tabId, expected })
+  toToolSet(createPageTools({ tabId, expected }), (output) => output)
 
 async function read(tools: ToolSet, input: unknown = {}) {
   return (await tools.read_page!.execute!(input, callOptions)) as {

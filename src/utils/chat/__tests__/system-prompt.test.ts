@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { CLEARED_RESULT_NOTE } from "../context"
 import { chatSystemPrompt } from "../system-prompt"
 
 const WITHOUT = chatSystemPrompt(["read_page", "list_notebases", "create_notes"])
@@ -20,6 +21,12 @@ describe("chatSystemPrompt", () => {
     expect(WITHOUT).toContain("You cannot create a notebook")
     // A tool the model does not have is not named to it.
     expect(WITHOUT).not.toContain("create_notebase")
+  })
+
+  // The line the model is told of is the one `projectContext` leaves for a
+  // result: told of another, Claude Haiku 5.5 took the line for the tool's answer.
+  it("names the line that stands for a tool result left out of the conversation", () => {
+    expect(WITHOUT).toContain(`may read "${CLEARED_RESULT_NOTE}"`)
   })
 
   it("differs between the two in that one line only", () => {

@@ -1,4 +1,5 @@
 import type { ChatStatus } from "ai"
+import type { ReactNode } from "react"
 import type { ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import {
   IconAlertCircle,
@@ -8,6 +9,8 @@ import {
   IconRefresh,
   IconSparkles,
 } from "@tabler/icons-react"
+import { isToolUIPart } from "ai"
+import { Fragment } from "react"
 import { BuiltInAiRequestId, useCopyFeedback } from "@/components/built-in-ai-request-id"
 import { Alert, AlertDescription } from "@/components/ui/base-ui/alert"
 import { Bubble, BubbleContent } from "@/components/ui/base-ui/bubble"
@@ -77,6 +80,40 @@ function CopyAnswerButton({ text }: { text: string }) {
   )
 }
 
+type AnswerPart = ChatUIMessage["parts"][number]
+
+/** What an answer's part is drawn with: whether the answer is being written, and the part's place in it. */
+interface AnswerPartProps<Part> {
+  part: Part
+  live: boolean
+  message: ChatUIMessage
+}
+
+/**
+ * How each kind of part of an answer is drawn, a tool call apart: its kind is
+ * named after its tool. A kind without a row is not drawn: a step's start,
+ * and whatever a later version keeps that this one does not know.
+ */
+const ANSWER_PART_VIEWS: {
+  [Type in AnswerPart["type"]]?: (
+    props: AnswerPartProps<Extract<AnswerPart, { type: Type }>>,
+  ) => ReactNode
+} = {
+  text: ({ part }) => (part.text.trim() ? <ChatMarkdown text={part.text} /> : null),
+  reasoning: ({ part, live }) => <ReasoningTrace part={part} live={live} />,
+  "data-compaction": ({ part, message }) =>
+    // Every cut is told of in the same words, so an answer says it once.
+    part.data.kind === "trimmed" && part !== firstCutOf(message) ? null : (
+      <CompactionMarker data={part.data} />
+    ),
+}
+
+function firstCutOf(message: ChatUIMessage): AnswerPart | undefined {
+  return message.parts.find(
+    (part) => part.type === "data-compaction" && part.data.kind === "trimmed",
+  )
+}
+
 function AssistantMessage({
   message,
   live,
@@ -93,26 +130,14 @@ function AssistantMessage({
     <Message>
       <MessageContent>
         {message.parts.map((part, index) => {
-          // While an answer streams, its parts only grow at the end. Read back
-          // after a failure, it can have lost a marker that said nothing from
-          // between two steps. Each part after it then moves down a key: it
-          // mounts anew, or, where the part before it was drawn the same way,
-          // takes that part's state, as one thinking trace takes whether the
-          // one before it was open. Tool traces are keyed by call and keep theirs.
-          // oxlint-disable react/no-array-index-key -- parts keep their places while an answer streams
-          switch (part.type) {
-            case "text":
-              return part.text.trim() ? <ChatMarkdown key={index} text={part.text} /> : null
-            case "reasoning":
-              return <ReasoningTrace key={index} part={part} live={live} />
-            case "dynamic-tool":
-              return <ToolTrace key={part.toolCallId} part={part} live={live} />
-            case "data-compaction":
-              return <CompactionMarker key={index} data={part.data} />
-            default:
-              return null
+          if (isToolUIPart(part)) {
+            return <ToolTrace key={part.toolCallId} part={part} live={live} />
           }
-          // oxlint-enable react/no-array-index-key
+          const view = ANSWER_PART_VIEWS[part.type] as
+            | ((props: AnswerPartProps<AnswerPart>) => ReactNode)
+            | undefined
+          // oxlint-disable-next-line react/no-array-index-key -- an answer's parts only grow at the end
+          return view ? <Fragment key={index}>{view({ part, live, message })}</Fragment> : null
         })}
         {!live && (text || onRegenerate) && (
           <MessageFooter className="-ml-1 gap-0.5 px-0">
@@ -138,7 +163,16 @@ function AssistantMessage({
   )
 }
 
-function TurnFailure({ failure, onRetry }: { failure: ChatErrorPayload; onRetry: () => void }) {
+function TurnFailure({
+  failure,
+  onRetry,
+  onNewChat,
+}: {
+  failure: ChatErrorPayload
+  /** Missing where trying again would only fail the same way. */
+  onRetry?: () => void
+  onNewChat?: () => void
+}) {
   const { action, builtInAiRequestId } = failure
   return (
     <Alert variant="destructive">
@@ -157,9 +191,16 @@ function TurnFailure({ failure, onRetry }: { failure: ChatErrorPayload; onRetry:
               {action.label}
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={onRetry}>
-            {i18n.t("sidePanel.chat.retry")}
-          </Button>
+          {onRetry && (
+            <Button size="sm" variant="outline" onClick={onRetry}>
+              {i18n.t("sidePanel.chat.retry")}
+            </Button>
+          )}
+          {onNewChat && (
+            <Button size="sm" variant="outline" onClick={onNewChat}>
+              {i18n.t("sidePanel.chat.newChat")}
+            </Button>
+          )}
         </div>
       </AlertDescription>
     </Alert>
@@ -174,17 +215,34 @@ function hasVisibleParts(message: ChatUIMessage | undefined): boolean {
   )
 }
 
+/**
+ * Whether an answer that is over shows nothing at all: a turn that failed
+ * before it had written a thing leaves one, to say how it ended.
+ */
+function isBlank(message: ChatUIMessage): boolean {
+  return (
+    message.role === "assistant" &&
+    !message.parts.some(
+      (part) =>
+        (part.type !== "step-start" && part.type !== "data-compaction") ||
+        (part.type === "data-compaction" && part.data.kind !== "state"),
+    )
+  )
+}
+
 export function ChatMessages({
   messages,
   status,
   failure,
   onRetry,
+  onNewChat,
   onRegenerate,
 }: {
   messages: ChatUIMessage[]
   status: ChatStatus
   failure: ChatErrorPayload | null
-  onRetry: () => void
+  onRetry?: () => void
+  onNewChat?: () => void
   onRegenerate: () => void
 }) {
   const busy = status === "submitted" || status === "streaming"
@@ -199,6 +257,8 @@ export function ChatMessages({
           <MessageScrollerContent className="mx-auto w-full max-w-[640px] gap-5 px-4 pt-1 pb-4">
             {messages.map((message, index) => {
               const isLast = index === messages.length - 1
+              const live = busy && isLast
+              if (!live && isBlank(message)) return null
               return (
                 <MessageScrollerItem
                   key={message.id}
@@ -210,7 +270,7 @@ export function ChatMessages({
                   ) : (
                     <AssistantMessage
                       message={message}
-                      live={busy && isLast}
+                      live={live}
                       onRegenerate={isLast && !busy && !failure ? onRegenerate : undefined}
                     />
                   )}
@@ -231,7 +291,7 @@ export function ChatMessages({
             )}
             {failure && !busy && (
               <MessageScrollerItem>
-                <TurnFailure failure={failure} onRetry={onRetry} />
+                <TurnFailure failure={failure} onRetry={onRetry} onNewChat={onNewChat} />
               </MessageScrollerItem>
             )}
           </MessageScrollerContent>

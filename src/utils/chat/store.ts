@@ -7,33 +7,11 @@ const KEPT_CONVERSATIONS = 100
 
 export type ChatConversationRecord = Pick<
   ChatConversation,
-  | "id"
-  | "title"
-  | "createdAt"
-  | "updatedAt"
-  | "messages"
-  | "context"
-  | "tabId"
-  | "tokenLimit"
-  | "tokenScale"
-  | "fingerprint"
-  | "lastError"
+  "id" | "title" | "createdAt" | "updatedAt" | "messages"
 >
 
 export function createConversationRecord(id: string, now = Date.now()): ChatConversationRecord {
-  return {
-    id,
-    title: "",
-    createdAt: now,
-    updatedAt: now,
-    messages: [],
-    context: [],
-    tabId: null,
-    tokenLimit: null,
-    tokenScale: null,
-    fingerprint: null,
-    lastError: null,
-  }
+  return { id, title: "", createdAt: now, updatedAt: now, messages: [] }
 }
 
 export async function readConversation(id: string): Promise<ChatConversationRecord | undefined> {

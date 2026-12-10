@@ -18,7 +18,6 @@ import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { resolveHostedModelRequest } from "../background-stream"
 import { createHostedChatModel } from "./hosted-model"
 import { readChatPlan } from "./plan"
-import { withSendableToolNames } from "./tool-names"
 
 /** The model a Chat turn runs on, with everything about it that stays the same for the turn. */
 export interface ChatModel {
@@ -29,12 +28,12 @@ export interface ChatModel {
   instructions: (system: string) => Instructions
   /** What every step is called with besides the conversation. */
   settings: Partial<LocalGenerateTextParams>
-  /** What a step may carry, before a conversation has learned otherwise of one of the user's own models. */
+  /** What a step may carry. */
   limits: ContextLimits
   /**
    * Names the model and its settings for `contextFingerprint`: a conversation's
-   * reasoning goes back to the model only while this is the same. A limit the
-   * conversation learned of the model is kept under it too.
+   * reasoning goes back to the model only while this is the same. How the
+   * model counts tokens, as the conversation learned it, is kept under it too.
    */
   key: string
   builtIn: boolean
@@ -100,7 +99,7 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
     : params
 
   return {
-    model: withSendableToolNames(model),
+    model,
     name: providerConfig.name,
     // On Claude the system prompt gets a breakpoint of its own, so a new
     // conversation reads the prompt and the tools back from the last one's.

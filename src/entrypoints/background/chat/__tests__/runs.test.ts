@@ -1,7 +1,7 @@
 import type { ChatTurn } from "../turn"
 import type { ChatPortResponse, ChatSendRequest, ChatUIMessageChunk } from "@/utils/chat/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { handleChatPort, setChatBackgroundReady, stopChatRun } from "../runs"
+import { handleChatPort, isChatRunning, setChatBackgroundReady, stopChatRun } from "../runs"
 
 const mocks = vi.hoisted(() => ({
   startChatTurn: vi.fn<(request: unknown, signal: AbortSignal) => Promise<unknown>>(),
@@ -12,7 +12,6 @@ vi.mock("../turn", () => ({ startChatTurn: mocks.startChatTurn }))
 /** A turn the test writes by hand: `push` streams a chunk, `end` finishes it. */
 function controlledTurn() {
   let controller!: ReadableStreamDefaultController<ChatUIMessageChunk>
-  let failure: ChatTurn["failure"] = () => null
   let signal!: AbortSignal
   const turn: ChatTurn = {
     stream: new ReadableStream({
@@ -20,7 +19,6 @@ function controlledTurn() {
         controller = streamController
       },
     }),
-    failure: () => failure(),
   }
   mocks.startChatTurn.mockImplementationOnce(async (_request, turnSignal) => {
     signal = turnSignal
@@ -31,10 +29,6 @@ function controlledTurn() {
   return {
     push: (chunk: ChatUIMessageChunk) => controller.enqueue(chunk),
     end: () => controller.close(),
-    fail: (message: string) => {
-      failure = () => ({ message })
-      controller.close()
-    },
     get signal() {
       return signal
     },
@@ -61,6 +55,13 @@ function connect() {
 
 const text = (delta: string): ChatUIMessageChunk => ({ type: "text-delta", id: "t1", delta })
 const send = (chatId: string): ChatSendRequest => ({ type: "send", chatId, trigger: "continue" })
+const submit = (chatId: string): ChatSendRequest => ({
+  type: "send",
+  chatId,
+  trigger: "submit-message",
+  tabId: null,
+  message: { id: "u1", role: "user", parts: [{ type: "text", text: "Hi" }] },
+})
 const settle = async () => {
   for (let index = 0; index < 20; index++) await Promise.resolve()
 }
@@ -120,20 +121,25 @@ describe("a Chat turn's port", () => {
     ])
   })
 
-  it("reports a failed turn once, after everything it streamed", async () => {
+  // How a turn ended is kept on its answer, which the panel reads back: a
+  // turn that failed ends its stream as any other does.
+  it("says only that the turn is over, however it ended", async () => {
     const chatId = nextChatId()
     const turn = controlledTurn()
     const panel = connect()
     panel.send(send(chatId))
     await settle()
-    turn.push(text("The"))
-    turn.fail("Rate limit reached")
+    const failed: ChatUIMessageChunk = {
+      type: "finish",
+      messageMetadata: {
+        turn: { status: "failed", kind: "error", error: { message: "Rate limit reached" } },
+      },
+    }
+    turn.push(failed)
+    turn.end()
     await settle()
 
-    expect(panel.received).toEqual([
-      { type: "chunk", chunk: text("The") },
-      { type: "error", error: { message: "Rate limit reached" } },
-    ])
+    expect(panel.received).toEqual([{ type: "chunk", chunk: failed }, { type: "end" }])
   })
 
   it("reports a turn that could not start", async () => {
@@ -214,7 +220,7 @@ describe("a Chat turn's port", () => {
     expect(panel.received.at(-1)).toEqual({ type: "end" })
   })
 
-  it("runs one turn at a time for a conversation: a new one stops the one running and waits for it", async () => {
+  it("runs one turn at a time for a conversation: a new message stops the one running and waits for it", async () => {
     const chatId = nextChatId()
     const first = controlledTurn()
     const panel = connect()
@@ -224,7 +230,7 @@ describe("a Chat turn's port", () => {
     await settle()
 
     const second = controlledTurn()
-    panel.send(send(chatId))
+    panel.send(submit(chatId))
     await settle()
     expect(first.signal.aborted).toBe(true)
     expect(mocks.startChatTurn).toHaveBeenCalledTimes(2)
@@ -238,6 +244,75 @@ describe("a Chat turn's port", () => {
       { type: "chunk", chunk: text("new") },
       { type: "end" },
     ])
+  })
+
+  // "Try again" clicked twice: the second click must not stop what the first started.
+  it("gives a turn asked for a second time the one that is running", async () => {
+    const chatId = nextChatId()
+    const turn = controlledTurn()
+    const panel = connect()
+    panel.send(send(chatId))
+    await settle()
+    turn.push(text("The goliath"))
+    await settle()
+
+    const again = connect()
+    again.send(send(chatId))
+    await settle()
+    expect(turn.signal.aborted).toBe(false)
+    expect(mocks.startChatTurn).toHaveBeenCalledOnce()
+
+    turn.push(text(" frog."))
+    turn.end()
+    await settle()
+    expect(again.received).toEqual([
+      { type: "chunk", chunk: text("The goliath") },
+      { type: "chunk", chunk: text(" frog.") },
+      { type: "end" },
+    ])
+  })
+
+  it("waits for a turn that is being stopped, and then runs the one asked for", async () => {
+    const chatId = nextChatId()
+    let closeFirst!: () => void
+    mocks.startChatTurn.mockImplementationOnce(async () => ({
+      // A turn that takes a while to save what it had once it is stopped.
+      stream: new ReadableStream<ChatUIMessageChunk>({
+        start(controller) {
+          closeFirst = () => controller.close()
+        },
+      }),
+    }))
+    const panel = connect()
+    panel.send(send(chatId))
+    await settle()
+    void stopChatRun(chatId)
+
+    const second = controlledTurn()
+    panel.send(send(chatId))
+    await settle()
+    expect(mocks.startChatTurn).toHaveBeenCalledOnce()
+
+    closeFirst()
+    await settle()
+    expect(mocks.startChatTurn).toHaveBeenCalledTimes(2)
+    second.end()
+    await settle()
+    expect(panel.received).toEqual([{ type: "end" }])
+  })
+
+  it("knows whether a turn is running for a conversation", async () => {
+    const chatId = nextChatId()
+    expect(isChatRunning(chatId)).toBe(false)
+    const turn = controlledTurn()
+    connect().send(send(chatId))
+    await settle()
+    expect(isChatRunning(chatId)).toBe(true)
+
+    turn.end()
+    await settle()
+    // Still there to attach to, and no longer running.
+    expect(isChatRunning(chatId)).toBe(false)
   })
 
   it("ignores pings", async () => {

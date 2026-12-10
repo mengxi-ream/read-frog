@@ -88,6 +88,7 @@ sidePanel:
       noModel: "Əvvəlcə söhbət üçün model seçin."
       tooLong: "Bu söhbət model üçün çox uzundur. Yeni söhbət başladın."
       cutOff: "Modelin cavabı tamamlanmadan kəsildi. Yenidən cəhd edin və ya bir dəfəyə daha az şey istəyin."
+      tooManySteps: "Cavab həddən çox addım tələb etdi və dayandırıldı. Davam etməsi üçün yenidən cəhd edin və ya hər dəfə daha az soruşun."
       disconnected: "Read Frog ilə əlaqə kəsildi. Yenidən cəhd edin."
   reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
   tooNarrow:

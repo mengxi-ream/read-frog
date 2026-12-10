@@ -1,5 +1,6 @@
 import type { ChatTool } from "@read-frog/api-contract"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toToolSet } from "../tools"
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn<
@@ -196,7 +197,7 @@ describe("createNotebookTools", () => {
 
   async function createTools(context: { page: typeof page | null } = { page }) {
     const { createNotebookTools } = await load()
-    return createNotebookTools(SERVER_TOOLS.slice(0, 2), context)
+    return toToolSet(createNotebookTools(SERVER_TOOLS.slice(0, 2), context), (output) => output)
   }
 
   it("names each tool as the server does, with its title for the panel", async () => {
@@ -284,16 +285,13 @@ describe("createNotebookTools", () => {
     expect(output.text).toContain("did not reach")
   })
 
+  // The turn's tools answer such a call as one that was stopped (`toToolSet`).
   it("lets a stopped turn's call end as stopped", async () => {
     const abort = new AbortController()
     abort.abort()
     mocks.call.mockRejectedValue(new DOMException("stopped", "AbortError"))
-    const tools = await createTools()
-    await expect(
-      tools.list_notes!.execute!({}, {
-        ...(callOptions as object),
-        abortSignal: abort.signal,
-      } as never),
-    ).rejects.toThrow("stopped")
+    const { createNotebookTools } = await load()
+    const [listNotes] = createNotebookTools(SERVER_TOOLS.slice(0, 2), { page })
+    await expect(listNotes!.run({}, { abortSignal: abort.signal })).rejects.toThrow("stopped")
   })
 })

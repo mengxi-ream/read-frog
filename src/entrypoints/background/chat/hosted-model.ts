@@ -10,7 +10,6 @@ import { createLogger } from "@/utils/logging/logger"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 import { isAnalyticsEnabled } from "@/utils/orpc/client-context"
 import { BackgroundStreamError, normalizeHostedAiError } from "../background-stream"
-import { sendableToolName } from "./tool-names"
 
 const log = createLogger("background/chat/hosted-model")
 
@@ -48,7 +47,7 @@ function toHostedToolResult(
   return {
     type: "tool-result",
     toolCallId: part.toolCallId,
-    toolName: sendableToolName(part.toolName),
+    toolName: part.toolName,
     output:
       output.type === "content"
         ? {
@@ -85,7 +84,7 @@ function toHostedMessage(message: CallOptions["prompt"][number]): HostedMessage 
                 {
                   type: "tool-call",
                   toolCallId: part.toolCallId,
-                  toolName: sendableToolName(part.toolName),
+                  toolName: part.toolName,
                   input: part.input as never,
                   ...carriedOptions(part),
                 },

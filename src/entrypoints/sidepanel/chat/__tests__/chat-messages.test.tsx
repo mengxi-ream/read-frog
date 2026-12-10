@@ -142,6 +142,57 @@ describe("ChatMessages", () => {
     expect(status("sidePanel.chat.tools.readPage")).not.toBe("running")
   })
 
+  // A provider that streams a call's input has the AI SDK keep such a call by its name.
+  it("shows a call to a tool that is not there as a call that failed", () => {
+    const madeUp: ChatUIMessage = {
+      id: "a3",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-functions.read_page",
+          toolCallId: "call_4",
+          state: "output-error",
+          input: {},
+          errorText: "No such tool.",
+        },
+      ],
+    }
+    renderMessages({ messages: [question, madeUp] })
+    const line = screen.getByText("functions.read page").closest('[data-slot="trace-line"]')
+    expect(line?.getAttribute("data-status")).toBe("error")
+  })
+
+  it("says once in an answer that earlier results were cut, however often they were", () => {
+    const cut = (id: string) =>
+      ({ type: "data-compaction", id, data: { state: "done", kind: "trimmed" } }) as const
+    const shortened: ChatUIMessage = {
+      id: "a4",
+      role: "assistant",
+      parts: [
+        cut("c0"),
+        { type: "text", text: "First." },
+        cut("c1"),
+        // Leaves out only what the panel never showed.
+        { type: "data-compaction", id: "c2", data: { state: "done", kind: "state" } },
+        { type: "text", text: "Second." },
+      ],
+    }
+    renderMessages({ messages: [question, shortened] })
+    expect(screen.getAllByText("sidePanel.chat.compaction.trimmed")).toHaveLength(1)
+  })
+
+  it("shows nothing for an answer that ended before it had written a thing", () => {
+    const blank: ChatUIMessage = {
+      id: "a5",
+      role: "assistant",
+      metadata: { model: "Claude Haiku 5.5", turn: { status: "stopped" } },
+      parts: [{ type: "step-start" }],
+    }
+    renderMessages({ messages: [question, blank] })
+    expect(screen.queryByText("Claude Haiku 5.5")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
+  })
+
   it("offers to answer again under the last answer only, once it is over", () => {
     const { onRegenerate } = renderMessages({ messages: [question, answer, question, answer] })
     const buttons = screen.getAllByRole("button", { name: "action.regenerate" })
@@ -182,5 +233,20 @@ describe("ChatMessages", () => {
     expect(onRetry).toHaveBeenCalledOnce()
     // Nothing to answer again: the turn did not finish.
     expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
+    expect(alert.queryByRole("button", { name: "sidePanel.chat.newChat" })).toBeNull()
+  })
+
+  it("offers only what the failure leaves to do", () => {
+    const onNewChat = vi.fn<() => void>()
+    renderMessages({
+      messages: [question],
+      failure: { message: "Too long" },
+      onRetry: undefined,
+      onNewChat,
+    })
+    const alert = within(screen.getByRole("alert"))
+    expect(alert.queryByRole("button", { name: "sidePanel.chat.retry" })).toBeNull()
+    fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.newChat" }))
+    expect(onNewChat).toHaveBeenCalledOnce()
   })
 })

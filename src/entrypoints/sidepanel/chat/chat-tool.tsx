@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { lastTurnOf } from "@/utils/chat/types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -78,16 +79,19 @@ function ChatSuggestions({
 /**
  * One conversation, from the moment the background's copy of it is read. The
  * turns run in the background: this shows what they stream, and attaches again
- * to one still running when the panel comes back (`resume`).
+ * to one still running when the panel comes back (`resume`). The conversation
+ * is the background's: once a turn is over, what it kept is what is shown.
  */
 function ChatSession({
   chatId,
   snapshot,
   page,
+  onNewChat,
 }: {
   chatId: string
   snapshot: ChatConversationSnapshot | null
   page: ActivePage | null
+  onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
   const pageSelection = usePageSelection(page)
@@ -97,6 +101,11 @@ function ChatSession({
   const selection = pageSelection === usedSelection ? "" : pageSelection
 
   const attachedPage = pageAttached ? page : null
+
+  /** Resolves once the background has saved what the turn that was stopped last had. */
+  const stopped = useRef<Promise<void>>(Promise.resolve())
+  /** How many turns were asked for: one read back late is not shown over a later one. */
+  const asked = useRef(0)
 
   const {
     messages,
@@ -114,25 +123,33 @@ function ChatSession({
     transport: portChatTransport,
     generateId: getRandomUUID,
     resume: true,
+    // However the turn ended. What a step that was not kept had written is
+    // still on screen, and the model never had it: what comes next goes after
+    // what was kept. An answer the browser cut short is read back as failed.
+    onFinish: () => {
+      const turn = asked.current
+      void stopped.current
+        .then(async () => await sendMessage("chatLoad", { chatId }))
+        .then(
+          (kept) => {
+            if (kept && asked.current === turn) setMessages(kept.messages)
+          },
+          (loadError: unknown) => {
+            log.warn("Could not read the conversation back", { error: loadError })
+          },
+        )
+    },
   })
 
-  // The last turn's failure as the background kept it, for a panel that was
-  // not there to see it; until the next thing the user does.
-  const [keptFailure, setKeptFailure] = useState(snapshot?.lastError ?? null)
-  const failure = toFailure(error) ?? keptFailure
   const busy = status === "submitted" || status === "streaming"
+  const turn = lastTurnOf(messages)
+  // The chat's own error is of the request made last: a turn that could not
+  // be reached at all, the background having gone away. Otherwise the answer
+  // says how its turn failed.
+  const failure = toFailure(error) ?? (turn?.status === "failed" ? turn.error : null)
+  const full = turn?.status === "failed" && turn.kind === "full"
 
-  /**
-   * Shows the conversation as the background has it. What a failed step had
-   * written is still on screen, and the background dropped it: the model never
-   * had it, and what comes next goes after what was kept.
-   */
-  const showKept = async () => {
-    const kept = await sendMessage("chatLoad", { chatId }).catch(() => null)
-    if (kept) setMessages(kept.messages)
-  }
-
-  const send = async (text: string) => {
+  const send = (text: string) => {
     const parts: ChatUIMessage["parts"] = [{ type: "text", text }]
     if (attachedPage) {
       parts.push({
@@ -144,8 +161,7 @@ function ChatSession({
       parts.push({ type: "data-selection", data: { text: selection } })
       setUsedSelection(selection)
     }
-    if (failure) await showKept()
-    setKeptFailure(null)
+    asked.current += 1
     void sendChatMessage(
       { role: "user", parts },
       { metadata: { tabId: attachedPage?.tabId ?? null } satisfies ChatRequestMetadata },
@@ -153,37 +169,27 @@ function ChatSession({
   }
 
   const stopTurn = () => {
-    void sendMessage("chatStop", { chatId }).catch((stopError: unknown) => {
-      log.warn("Could not stop the turn", { error: stopError })
-    })
+    stopped.current = sendMessage("chatStop", { chatId }).then(
+      () => {},
+      (stopError: unknown) => {
+        log.warn("Could not stop the turn", { error: stopError })
+      },
+    )
+    // Only stops reading, so that the panel is free at once: see `onFinish`.
     void stop()
   }
 
-  // The button stays until the conversation is read back and the turn shows
-  // as running. A second click in that time would ask for the turn again, and
-  // the background stops the first for it. Where the failed turn had ended on
-  // tool results, that stop ends the answer, and the second has nothing left
-  // to go on with.
-  const retrying = useRef(false)
-  const retry = async () => {
-    if (retrying.current) return
-    retrying.current = true
-    try {
-      await showKept()
-      setKeptFailure(null)
-      clearError()
-      await resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
-    } finally {
-      retrying.current = false
-    }
+  const retry = () => {
+    asked.current += 1
+    clearError()
+    void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
   }
 
   const answerAgain = () => {
     const lastUser = messages.findLastIndex((message) => message.role === "user")
     if (lastUser === -1) return
-    setKeptFailure(null)
+    asked.current += 1
     // Everything after the question goes, as it does in the background's copy.
-    // The lines that tell of a summary or a cut come back with the new answer.
     setMessages(messages.slice(0, lastUser + 1))
     void regenerate()
   }
@@ -194,20 +200,22 @@ function ChatSession({
         <ChatSuggestions
           hasPage={attachedPage !== null}
           hasSelection={selection !== ""}
-          onPick={(text) => void send(text)}
+          onPick={send}
         />
       ) : (
         <ChatMessages
           messages={messages}
           status={status}
           failure={failure}
-          onRetry={() => void retry()}
+          // A conversation that is full stays full: trying again would fail the same way.
+          onRetry={full ? undefined : retry}
+          onNewChat={full ? onNewChat : undefined}
           onRegenerate={answerAgain}
         />
       )}
       <ChatComposer
         busy={busy}
-        onSend={(text) => void send(text)}
+        onSend={send}
         onStop={stopTurn}
         page={page}
         pageAttached={pageAttached}
@@ -262,6 +270,7 @@ export function ChatTool({ windowId, shown }: { windowId: number | null; shown: 
           chatId={conversation.chatId}
           snapshot={snapshot}
           page={page}
+          onNewChat={conversation.startNew}
         />
       )}
     </div>

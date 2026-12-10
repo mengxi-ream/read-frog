@@ -1,4 +1,5 @@
-import type { DynamicToolUIPart, ReasoningUIPart } from "ai"
+import type { DynamicToolUIPart, ReasoningUIPart, ToolUIPart } from "ai"
+import type { ReactNode } from "react"
 import type {
   ChatCompactionData,
   ChatPageContext,
@@ -13,6 +14,7 @@ import {
   IconSearch,
   IconSparkles,
 } from "@tabler/icons-react"
+import { getToolName } from "ai"
 import { Marker, MarkerContent } from "@/components/ui/base-ui/marker"
 import {
   Trace,
@@ -68,7 +70,38 @@ function readPageTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readPage")
 }
 
-function toolOutput(part: DynamicToolUIPart): ChatToolOutput | null {
+/**
+ * A tool call as the AI SDK keeps it. Every call of a turn's own tools is the
+ * first; the second is a call to a name the model made up, from a provider
+ * that streamed the call's input.
+ */
+type ToolCallPart = DynamicToolUIPart | ToolUIPart
+
+function findsInPage(part: ToolCallPart): boolean {
+  return typeof (part.input as { find?: unknown } | undefined)?.find === "string"
+}
+
+/** How a tool's calls are shown in a line: what the call did, and the icon beside it. */
+interface ToolView {
+  title: (part: ToolCallPart, running: boolean) => string
+  icon: (part: ToolCallPart) => ReactNode
+}
+
+/** The tools that are shown their own way, by name. */
+const TOOL_VIEWS: Record<string, ToolView> = {
+  read_page: {
+    title: (part, running) => readPageTitle(part.input, running),
+    icon: (part) => (findsInPage(part) ? <IconSearch /> : <IconFileText />),
+  },
+}
+
+/** Every other tool is one of the notebook's, which the server lists. */
+const NOTEBOOK_TOOL_VIEW: ToolView = {
+  title: (part) => notebookToolTitle(getToolName(part), part.title),
+  icon: () => <IconBook2 />,
+}
+
+function toolOutput(part: ToolCallPart): ChatToolOutput | null {
   if (part.state === "output-error") return { text: part.errorText, isError: true }
   if (part.state !== "output-available") return null
   const output = part.output as Partial<ChatToolOutput> | null | undefined
@@ -82,33 +115,18 @@ function toolOutput(part: DynamicToolUIPart): ChatToolOutput | null {
  * folded under it. `live` is whether the answer it belongs to is still being
  * written: a call without a result in an answer that is over was cut off.
  */
-export function ToolTrace({ part, live }: { part: DynamicToolUIPart; live: boolean }) {
+export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean }) {
   const output = toolOutput(part)
   const running = output === null && live
   const failed = output?.isError === true
   const status: TraceStatus = running ? "running" : failed ? "error" : undefined
-  const isReadPage = part.toolName === "read_page"
-  const findsInPage =
-    isReadPage && typeof (part.input as { find?: unknown } | undefined)?.find === "string"
-
-  const title = isReadPage
-    ? readPageTitle(part.input, running)
-    : notebookToolTitle(part.toolName, part.title)
+  const name = getToolName(part)
+  const view = Object.hasOwn(TOOL_VIEWS, name) ? TOOL_VIEWS[name]! : NOTEBOOK_TOOL_VIEW
 
   const line = (
     <TraceLine status={status}>
-      <TraceIcon>
-        {failed ? (
-          <IconAlertTriangle />
-        ) : findsInPage ? (
-          <IconSearch />
-        ) : isReadPage ? (
-          <IconFileText />
-        ) : (
-          <IconBook2 />
-        )}
-      </TraceIcon>
-      <TraceTitle>{title}</TraceTitle>
+      <TraceIcon>{failed ? <IconAlertTriangle /> : view.icon(part)}</TraceIcon>
+      <TraceTitle>{view.title(part, running)}</TraceTitle>
     </TraceLine>
   )
 
@@ -136,7 +154,8 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
       </Marker>
     )
   }
-  if (data.kind === undefined) return null
+  // A record that says nothing, or that only left out what the panel never showed.
+  if (data.kind === undefined || data.kind === "state") return null
   if (data.kind === "trimmed" || !data.summary) {
     return (
       <Marker variant="separator">

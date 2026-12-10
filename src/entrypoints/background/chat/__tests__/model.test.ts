@@ -98,44 +98,4 @@ describe("resolveChatModel", () => {
     expect(own.limits).toEqual({ tokens: 80_000 })
     expect(state.readPlan).not.toHaveBeenCalled()
   })
-
-  // A model's call to a tool that is not there stays in the conversation under
-  // the name the model used. OpenAI's chat completions, behind most of the
-  // user's own gateways, refuse a request that carries `multi_tool_use.parallel`
-  // as a function's name, and so every later one.
-  it("sends one of the user's own models a made-up tool's name as its provider takes one", async () => {
-    state.config = withOwnProvider()
-
-    const own = await resolveChatModel({ conversationId: "c1" })
-    await (own.model as LanguageModelV4).doStream({
-      prompt: [
-        {
-          role: "assistant",
-          content: [
-            {
-              type: "tool-call",
-              toolCallId: "call_1",
-              toolName: "multi_tool_use.parallel",
-              input: {},
-            },
-          ],
-        },
-      ],
-    })
-
-    expect(state.sent).toHaveLength(1)
-    expect(state.sent[0]!.prompt).toEqual([
-      {
-        role: "assistant",
-        content: [
-          {
-            type: "tool-call",
-            toolCallId: "call_1",
-            toolName: "multi_tool_use_parallel",
-            input: {},
-          },
-        ],
-      },
-    ])
-  })
 })

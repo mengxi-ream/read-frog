@@ -88,6 +88,7 @@ sidePanel:
       noModel: "Elige primero un modelo para el chat."
       tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
       cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
+      tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
       disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
   reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
   tooNarrow:

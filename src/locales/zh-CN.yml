@@ -88,6 +88,7 @@ sidePanel:
       noModel: "请先为对话选择一个模型。"
       tooLong: "这段对话对模型来说太长了，请开始新对话。"
       cutOff: "模型的回答还没写完就被截断了。请重试，或者一次少要求一些。"
+      tooManySteps: "这次回答用的步骤太多，已停下。请重试让它接着做，或者一次少要求一些。"
       disconnected: "与陪读蛙的连接断开了，请重试。"
   reviewDescription: "查看哪些单词该复习了，以及已经掌握了多少。"
   tooNarrow:

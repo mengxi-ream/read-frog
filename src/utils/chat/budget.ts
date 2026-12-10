@@ -65,8 +65,10 @@ export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
  * The user's own providers say nothing of their models' context windows, which
  * run from a few thousand tokens to a million. This fits the 128,000-token
  * windows most current models have, with room for the tools and the answer. A
- * smaller window refuses the request first, and that refusal compacts the
- * conversation too (`getContextRecovery`).
+ * model with a smaller window refuses the step: the turn then leaves the
+ * earlier tool results that are large out and sends it once more, and fails
+ * when that is refused too (`getContextRecovery`). The limit itself stays as
+ * it is.
  */
 export const OWN_PROVIDER_CHAT_LIMITS: ContextLimits = { tokens: 80_000 }
 
@@ -177,20 +179,15 @@ export function usedFraction(size: ContextSize, limits: ContextLimits): number {
 }
 
 /**
- * The limits to keep to once a step was refused as too long: every one of them
- * lowered alike. A step that was at the limits or over them halves them. One
- * refused while still under them, by a provider whose window is smaller than
- * was assumed, lowers them further: the unit that step was fullest in comes to
- * half of what the step held. Each unit is not halved by its own count: a step
- * refused for its characters would leave no room for its few messages, which
- * nothing can cut.
+ * How many more tokens, as `estimateTokens` counts them, fit before a step is
+ * fuller than `fraction` of its token limit. `size` is as estimated, and
+ * `scale` the `tokenScale` its model counts by.
  */
-export function halveLimits(limits: ContextLimits, refused: ContextSize): ContextLimits {
-  const factor = Math.min(1, usedFraction(refused, limits)) / 2
-  const halved: ContextLimits = {}
-  for (const key of Object.keys(limits) as (keyof ContextSize)[]) {
-    const limit = limits[key]
-    if (limit !== undefined) halved[key] = Math.max(1, Math.floor(limit * factor))
-  }
-  return halved
+export function tokenRoom(
+  size: ContextSize,
+  limits: ContextLimits,
+  options: { fraction: number; scale: number },
+): number {
+  if (limits.tokens === undefined) return Number.POSITIVE_INFINITY
+  return Math.floor((limits.tokens * options.fraction) / options.scale - size.tokens)
 }

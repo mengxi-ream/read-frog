@@ -1,9 +1,8 @@
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 
 /**
- * A step that does not fit what Built-in AI takes: the conversation has to be
- * compacted before it can go on. Told apart from every other refusal so the
- * turn can compact and send it again.
+ * A step that does not fit what Built-in AI takes. Told apart from every
+ * other refusal so the turn can cut what it holds and send it again.
  */
 export class ChatContextOverflowError extends Error {
   constructor(message: string) {
@@ -28,10 +27,11 @@ export class ChatAnswerCutOffError extends Error {
 
 /**
  * What a turn can do about a step a provider refused because of the
- * conversation it was sent, and then send the step again:
- * - `shrink`: the conversation is longer than the model takes, so compact it;
+ * conversation it was sent, and then send the step again, once:
+ * - `shrink`: the conversation is longer than the model takes, so leave the
+ *   earlier tool results that are large out of it;
  * - `strip`: the provider no longer takes back what it attached to its earlier
- *   answers, so remove that (`stripProviderState`).
+ *   answers, so leave that out (`stripProviderState`).
  */
 export type ContextRecovery = "shrink" | "strip"
 
