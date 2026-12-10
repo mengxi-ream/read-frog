@@ -1,7 +1,7 @@
 import type { ModelMessage, ToolSet, UserModelMessage } from "ai"
 import type { ChatCompactionData, ChatUIMessage } from "./types"
 import { convertToModelMessages, dynamicTool, getToolName, isToolUIPart, jsonSchema } from "ai"
-import { leaveOutLargeToolResults, stripProviderState } from "./context"
+import { leaveOutLargeToolResults, stripProviderState, SUMMARY_MARK } from "./context"
 import { toUserModelMessage } from "./page-context"
 import { sendableToolName } from "./tool-names"
 import { toToolModelOutput } from "./tool-output"
@@ -31,7 +31,6 @@ import { toToolModelOutput } from "./tool-output"
  */
 export const KEPT_TOOL_RESULT_MAX_TOKENS = 650
 
-const SUMMARY_MARK = "[Summary of the conversation so far]"
 const STOPPED_ANSWER_NOTE = "(The user stopped this answer here.)"
 const UNFINISHED_ANSWER_NOTE = "(This answer ended here, before it was finished.)"
 

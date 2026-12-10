@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CLEARED_RESULT_NOTE } from "../context"
+import { CLEARED_RESULT_NOTE, SUMMARY_MARK } from "../context"
 import { chatSystemPrompt } from "../system-prompt"
 
 const WITHOUT = chatSystemPrompt(["read_page", "list_notebases", "create_notes"])
@@ -27,6 +27,11 @@ describe("chatSystemPrompt", () => {
   // result: told of another, Claude Haiku 5.5 took the line for the tool's answer.
   it("names the line that stands for a tool result left out of the conversation", () => {
     expect(WITHOUT).toContain(`may read "${CLEARED_RESULT_NOTE}"`)
+  })
+
+  it("names the line a summary begins with, and says the summary is this conversation's start", () => {
+    expect(WITHOUT).toContain(`a message that starts "${SUMMARY_MARK}"`)
+    expect(WITHOUT).toContain("before the messages that follow it")
   })
 
   it("differs between the two in that one line only", () => {

@@ -23,6 +23,15 @@ import { estimateTokens } from "./tokens"
  */
 export const CLEARED_RESULT_NOTE = "[Old tool result content cleared]"
 
+/**
+ * What a summary begins with, where it stands for the start of a conversation.
+ * The system prompt says what it means (`chatSystemPrompt`): without that,
+ * Claude Haiku 5.5 took the messages after a summary for the whole
+ * conversation in 7 of 16 answers, and named the first of them when asked what
+ * the user had asked for first.
+ */
+export const SUMMARY_MARK = "[Summary of the conversation so far]"
+
 type ToolResultPart = Extract<ToolModelMessage["content"][number], { type: "tool-result" }>
 type ToolResultOutput = ToolResultPart["output"]
 
