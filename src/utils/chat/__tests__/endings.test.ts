@@ -6,7 +6,7 @@ import {
   INTERRUPTED_CALL_NOTE,
   settleStep,
   STOPPED_CALL_NOTE,
-  withoutLastStep,
+  withoutCutOffText,
 } from "../endings"
 
 type Part = ChatUIMessage["parts"][number]
@@ -255,13 +255,44 @@ describe("answerOpenCalls", () => {
   })
 })
 
-describe("withoutLastStep", () => {
-  it("drops what the last step wrote and keeps the steps before it", () => {
+describe("withoutCutOffText", () => {
+  const RECORD: Part = {
+    type: "data-compaction",
+    id: "compaction-0",
+    data: { state: "done", kind: "trimmed" },
+  }
+
+  it("drops the text the cut-off step showed and keeps the steps before it", () => {
     const first = [START, answered("call_1")]
-    expect(withoutLastStep([...first, START, text("Frogs are")])).toEqual(first)
+    expect(withoutCutOffText([...first, START, text("Frogs are")])).toEqual(first)
   })
 
   it("leaves nothing of an answer that was one step", () => {
-    expect(withoutLastStep([START, text("Frogs are")])).toEqual([])
+    expect(withoutCutOffText([START, text("Frogs are")])).toEqual([])
+  })
+
+  it("keeps a step that ran its tools when the step cut off after it showed nothing", () => {
+    const kept = [START, THINKING, answered("call_1")]
+    expect(withoutCutOffText(kept)).toEqual(kept)
+    expect(withoutCutOffText([START, answered("call_1"), ...kept])).toEqual([
+      START,
+      answered("call_1"),
+      ...kept,
+    ])
+  })
+
+  it("keeps a step that wrote before it called its tools", () => {
+    const kept = [START, text("Let me read it."), answered("call_1")]
+    expect(withoutCutOffText(kept)).toEqual(kept)
+  })
+
+  it("keeps a record written after the last step that ran its tools", () => {
+    const kept = [START, answered("call_1"), RECORD]
+    expect(withoutCutOffText(kept)).toEqual(kept)
+    expect(withoutCutOffText([...kept, START, text("Frogs are")])).toEqual(kept)
+  })
+
+  it("keeps the records of an answer whose only step showed nothing", () => {
+    expect(withoutCutOffText([RECORD])).toEqual([RECORD])
   })
 })

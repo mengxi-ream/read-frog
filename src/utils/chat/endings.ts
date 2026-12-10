@@ -142,8 +142,15 @@ export function settleStep(run: StepRun): StepEnding {
   return { end: "done", parts: [...run.parts] }
 }
 
-/** The answer's parts without its last step: what a cut-off step wrote, for writing it anew. */
-export function withoutLastStep(parts: readonly Part[]): Part[] {
+/**
+ * A cut-off answer's parts without the text its cut-off step showed, for
+ * writing that step anew. A step cut off before it showed any left nothing
+ * (`shownText`): the answer then ends on a step that ran its tools, which
+ * stays with whatever was written after it.
+ */
+export function withoutCutOffText(parts: readonly Part[]): Part[] {
   const start = parts.findLastIndex((part) => part.type === "step-start")
-  return start === -1 ? [...parts] : parts.slice(0, start)
+  if (start === -1) return [...parts]
+  const isShownText = parts.slice(start + 1).every((part) => part.type === "text")
+  return isShownText ? parts.slice(0, start) : [...parts]
 }

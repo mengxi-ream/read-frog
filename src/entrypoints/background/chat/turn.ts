@@ -60,7 +60,7 @@ import {
   isAnsweredCall,
   MODEL_ENDED,
   settleStep,
-  withoutLastStep,
+  withoutCutOffText,
 } from "@/utils/chat/endings"
 import { clipSelection, getMessageText } from "@/utils/chat/page-context"
 import { projectContext } from "@/utils/chat/projection"
@@ -251,7 +251,7 @@ function openTurn(
       if (!failed || turn?.status !== "failed") return null
       // What a cut-off step wrote would stand before the new answer as if the
       // model had already begun it. The step is written anew instead.
-      const parts = turn.kind === "cut_off" ? withoutLastStep(failed.parts) : failed.parts
+      const parts = turn.kind === "cut_off" ? withoutCutOffText(failed.parts) : failed.parts
       const earlier = record.messages.slice(0, -1)
       return opened(parts.length > 0 ? [...earlier, { ...failed, parts }] : earlier)
     }

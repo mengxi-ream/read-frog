@@ -614,6 +614,55 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "cut_off" })
     })
 
+    // A step's output limit counts its thinking and the input of the calls it writes: a
+    // step after one that saved notes can end on the limit before it has shown a word.
+    it.each([
+      [
+        "while it thought",
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "reasoning-start", id: "r1" },
+          { type: "reasoning-delta", id: "r1", delta: "Now I should" },
+          { type: "reasoning-end", id: "r1" },
+          finish("length"),
+        ],
+      ],
+      [
+        "while it wrote a call",
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_2", toolName: "read_page", input: "{}" },
+          finish("length"),
+        ],
+      ],
+    ] as [string, StreamPart[]][])(
+      "keeps the steps before one cut off %s, and tries again without running their tools again",
+      async (_name, cutOff) => {
+        useModel([callsReadPage("call_1"), cutOff])
+        await run(submit("Read it and tell me"))
+        expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "cut_off" })
+        expect(partTypes(lastAnswer())).toEqual(["step-start", "reasoning", "dynamic-tool"])
+
+        const { prompts } = useModel([says("It is about frogs.")])
+        const { record } = await run(goOn)
+
+        expect(prompts[0]!.map((message) => message.role)).toEqual([
+          "system",
+          "user",
+          "assistant",
+          "tool",
+        ])
+        expect(state.readPage).toHaveBeenCalledTimes(1)
+        expect(record.messages.map((message) => message.role)).toEqual([
+          "user",
+          "assistant",
+          "assistant",
+        ])
+        expect(partTypes(record.messages[1]!)).toEqual(["step-start", "reasoning", "dynamic-tool"])
+        expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+      },
+    )
+
     it.each([
       ["the model's call fails", new Error("No network")],
       ["the provider ends the step on an error", says("Frogs are", "error")],
