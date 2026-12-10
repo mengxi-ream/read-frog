@@ -1,5 +1,11 @@
 import type { WebPageContext } from "@/types/content"
-import { CONTENT_WRAPPER_CLASS, TRANSLATION_ONLY_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import {
+  CONTENT_WRAPPER_CLASS,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+  TRANSLATION_MODE_ATTRIBUTE,
+  TRANSLATION_ONLY_ATTRIBUTE,
+} from "@/utils/constants/dom-labels"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
 import { createLogger } from "@/utils/logging/logger"
@@ -13,7 +19,9 @@ declare global {
      * `restoreSourceInCopy` (dom/translation-cleanup), put here by the content runtime's
      * host part. What page translation replaced is on record in that runtime's memory
      * only, and a script injected to read the page (entrypoints/chat-page-reader) is a
-     * bundle of its own: the two share nothing but the extension's isolated world.
+     * bundle of its own: the two share nothing but the extension's isolated world. After
+     * an extension update they do not share that: the script runs in a new world, where
+     * this is not set, on a page the old runtime's translations are still on.
      */
     __READ_FROG_RESTORE_SOURCE_IN_COPY__?: (live: Node, copy: Node) => void
   }
@@ -44,9 +52,25 @@ function createDefuddleSnapshotDocument(html: string) {
 }
 
 /**
+ * Whether a wrapper's copy is all the copy has of what the page said there. A translation
+ * that translationOnly cannot write into the paragraph's own text goes into a wrapper, and
+ * the paragraph's nodes leave the page. `restoreSourceInCopy` has taken out the copy of
+ * every translationOnly wrapper the page's content runtime made, their nodes back in the
+ * copy; one still there is from a content runtime that is gone, and unless it never got
+ * as far as its translation, nothing can say what it displaced.
+ */
+function holdsDisplacedText(wrapper: Element): boolean {
+  return (
+    wrapper.getAttribute(TRANSLATION_MODE_ATTRIBUTE) === "translationOnly" &&
+    !wrapper.querySelector(`.${SPINNER_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`)
+  )
+}
+
+/**
  * The document's markup as it was before page translation: the text translationOnly
- * replaced is back, and no translation wrapper is left. Null when page translation has left
- * nothing in the document, which is then read as it stands.
+ * replaced is back, and no translation wrapper is left beside what it translates. Where
+ * nothing can put the page's own text back, its translation is read in its place. Null
+ * when page translation has left nothing in the document, which is then read as it stands.
  */
 function serializeSourceDocument(): string | null {
   if (!document.querySelector(`.${CONTENT_WRAPPER_CLASS},[${TRANSLATION_ONLY_ATTRIBUTE}]`)) {
@@ -63,7 +87,9 @@ function serializeSourceDocument(): string | null {
   } catch (error) {
     log.warn("Failed to put the page's own text back in its copy", { error })
   }
-  for (const wrapper of copy.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)) wrapper.remove()
+  for (const wrapper of copy.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)) {
+    if (!holdsDisplacedText(wrapper)) wrapper.remove()
+  }
   // With no window the copy has scripting off, and serializes a noscript's text escaped:
   // parsed again, the markup that text holds would be words on the page. Parsed into
   // elements here, it is written out as the page's own document writes it.

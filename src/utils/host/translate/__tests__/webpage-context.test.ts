@@ -371,6 +371,24 @@ describe("extractPageMarkdown without page translation", () => {
     )
   })
 
+  // After an extension update a script injected into the tab runs in a new world, where no
+  // restore is set, on a page the runtime that is gone has left its translations on.
+  it("reads a translation in place of the text it displaced when nothing puts that back", async () => {
+    const only = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="translationOnly">`
+    const bilingual = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="bilingual">`
+    document.body.innerHTML =
+      `<main><p>Page body${bilingual}页面正文</span></p><p>${only}只剩译文的一段</span></p>` +
+      `<p>Still waiting${only}<span class="read-frog-spinner"></span></span></p>` +
+      `<p>Failed${only}<span class="read-frog-translation-error-container"></span></span></p></main>`
+    const { extractPageMarkdown } = await loadModule()
+
+    await extractPageMarkdown(100, { withoutPageTranslation: true })
+
+    expect(parsedDocument().body.innerHTML).toBe(
+      `<main><p>Page body</p><p>${only}只剩译文的一段</span></p><p>Still waiting</p><p>Failed</p></main>`,
+    )
+  })
+
   it("gives the page's own title while the tab shows its translation", async () => {
     const { extractPageMarkdown } = await loadModule()
     const { setAppliedDocumentTitleTranslation } = await import("@/utils/content/document-title")

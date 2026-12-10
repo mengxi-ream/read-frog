@@ -27,6 +27,7 @@ import {
   getVirtualParagraphGroupForSource,
   getVirtualParagraphGroupForWrapper,
   holdsSwappedText,
+  isOwnTranslationOnlyWrapper,
   isTranslationOnlySwapRecordDead,
   markExtensionDrivenCharacterData,
   markExtensionDrivenNodeRemoval,
@@ -442,10 +443,13 @@ function writeAttribute(element: Element, name: string, value: string | null): v
  * Writes into `copy`, a deep copy of `live` that still matches it node for node, what `live`
  * read before translationOnly changed it, as the restores above put it back on the page: a
  * swapped text node or attribute gets its original (`restoreSwapRecord`), an anchor the
- * `dir` and `lang` it had, and the nodes a fallback wrapper displaced go in before the
- * wrapper's copy (`restoreTranslationOnlyWrapper`). `live` is left as it is. So are the
- * copies of the wrappers, bilingual ones among them: whoever made the copy takes them out,
- * as it has to on a page this content runtime is gone from.
+ * `dir` and `lang` it had, and the nodes a fallback wrapper displaced go in where the
+ * wrapper's copy was (`restoreTranslationOnlyWrapper`). The copy of every translationOnly
+ * wrapper this content runtime made goes, whatever it holds yet: what the page says there
+ * is on the page beside it, or has just gone back in. `live` is left as it is. So is the
+ * copy of any other wrapper, a bilingual one or one a content runtime that is gone left
+ * behind: whoever made the copy deals with those, as it has to on a page with no content
+ * runtime to ask.
  */
 export function restoreSourceInCopy(live: Node, copy: Node): void {
   const sourceTexts = new Map<Node, string>()
@@ -461,6 +465,7 @@ export function restoreSourceInCopy(live: Node, copy: Node): void {
     if (isHTMLElement(liveNode)) {
       const copyElement = copyNode as HTMLElement
       if (isTranslatedWrapperNode(liveNode)) {
+        if (!isOwnTranslationOnlyWrapper(liveNode)) return
         for (const original of getTranslationOnlyOriginals(liveNode) ?? []) {
           if (original.isConnected) continue
           const restored = copyElement.ownerDocument.importNode(original, true)
@@ -469,6 +474,7 @@ export function restoreSourceInCopy(live: Node, copy: Node): void {
           copyElement.before(restored)
           restore(original, restored)
         }
+        copyElement.remove()
         return
       }
 
@@ -495,12 +501,14 @@ export function restoreSourceInCopy(live: Node, copy: Node): void {
       }
     }
 
-    for (
-      let liveChild = liveNode.firstChild, copyChild = copyNode.firstChild;
-      liveChild && copyChild;
-      liveChild = liveChild.nextSibling, copyChild = copyChild.nextSibling
-    ) {
+    let liveChild = liveNode.firstChild
+    let copyChild = copyNode.firstChild
+    while (liveChild && copyChild) {
+      // Read before the child is restored: a wrapper's copy leaves the tree there.
+      const nextCopyChild = copyChild.nextSibling
       restore(liveChild, copyChild)
+      liveChild = liveChild.nextSibling
+      copyChild = nextCopyChild
     }
   }
 

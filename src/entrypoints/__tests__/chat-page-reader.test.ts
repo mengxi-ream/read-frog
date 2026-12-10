@@ -325,6 +325,49 @@ describe("the chat page reader", () => {
     }
   })
 
+  // After an extension update the tab still shows what the old content runtime translated,
+  // and a script injected into it runs in a new world: it finds no restore, or the restore
+  // of a runtime started since, which has none of the old one's records.
+  describe("on a page a content runtime that is gone translated in translationOnly mode", () => {
+    const pending = "Bullfrogs leap two metres."
+
+    it.each([
+      [
+        "with no restore to call",
+        async () => {
+          delete window.__READ_FROG_RESTORE_SOURCE_IN_COPY__
+        },
+      ],
+      [
+        "with the restore of a runtime started since",
+        async () => {
+          vi.resetModules()
+          const started = await import("@/utils/host/translate/dom/translation-cleanup")
+          window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = started.restoreSourceInCopy
+        },
+      ],
+    ])("reads the translation of a paragraph whose own text is gone, %s", async (_name, lose) => {
+      mockTranslateTextForPage.mockImplementation((source: string) =>
+        source === pending ? new Promise<string>(() => {}) : Promise.resolve(toChinese(source)),
+      )
+      const manager = await translatePage("translationOnly", [pending])
+      try {
+        await lose()
+
+        const { markdown } = await readPage()
+
+        // Its nodes left the page for a wrapper: the translation is all there is of it.
+        expect(countOf("先阅读蝌蚪的部分。", markdown)).toBe(1)
+        // Written into the paragraph's own text, which nothing here can write back.
+        expect(countOf("青蛙在起跳前把能量储存在肌腱里。", markdown)).toBe(1)
+        // Still waiting: the page has its own text, and the wrapper only a spinner.
+        expect(countOf(pending, markdown)).toBe(1)
+      } finally {
+        manager.stop()
+      }
+    })
+  })
+
   it("reads the number the site has written since, in a translation that took it in", async () => {
     mockTranslateTextForPage.mockImplementation(async (source: string) =>
       source

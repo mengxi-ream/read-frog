@@ -558,15 +558,15 @@ describe("the page's own text in a copy of it (restoreSourceInCopy)", () => {
   })
 
   /**
-   * Copies the translated page as a reader does and drops the wrappers, then has the page
-   * itself restored: the copy must read as the page does then, and making it must have
-   * left the page as it was.
+   * Copies the translated page as a reader does, then has the page itself restored: the
+   * copy must read as the page does then, with the copy of every wrapper that displaced
+   * its originals gone from it, and making it must have left the page as it was.
    */
   function expectCopyToReadAsTheRestoredPage(): void {
     const shown = document.body.innerHTML
     const copy = document.body.cloneNode(true) as HTMLElement
     restoreSourceInCopy(document.body, copy)
-    getWrappers(copy).forEach((wrapper) => wrapper.remove())
+    expect(getWrappers(copy)).toEqual([])
     expect(document.body.innerHTML).toBe(shown)
 
     removeAllTranslatedWrapperNodes(document)
@@ -641,6 +641,83 @@ describe("the page's own text in a copy of it (restoreSourceInCopy)", () => {
 
     expectCopyToReadAsTheRestoredPage()
     expect(p.innerHTML).toBe("Original sentence")
+  })
+
+  it("reads what follows a wrapper in its parent, the wrapper's copy gone from before it", async () => {
+    const container = document.createElement("div")
+    const bold = document.createElement("b")
+    bold.textContent = "Bold lead"
+    const tail = document.createTextNode(" tail text")
+    const p = document.createElement("p")
+    p.textContent = "Original sentence"
+    container.append(bold, tail, p)
+    document.body.append(container)
+    const originalHTML = document.body.innerHTML
+
+    await translateNodeTranslationOnlyMode([bold, tail], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    expect(getWrappers(container).length).toBe(1)
+    expect(p.textContent).toBe("中文译文")
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(document.body.innerHTML).toBe(originalHTML)
+  })
+
+  it("takes out the copy of its own wrapper before the wrapper has displaced a thing", async () => {
+    const p = document.createElement("p")
+    const bold = document.createElement("b")
+    bold.textContent = "Bold lead"
+    p.append(bold, document.createTextNode(" tail text"))
+    document.body.append(p)
+    const originalHTML = document.body.innerHTML
+    const copyOfPage = () => {
+      const copy = document.body.cloneNode(true) as HTMLElement
+      restoreSourceInCopy(document.body, copy)
+      return copy.innerHTML
+    }
+
+    let resolveTranslation!: (value: string) => void
+    mockTranslateTextForPage.mockReturnValue(
+      new Promise<string>((resolve) => {
+        resolveTranslation = resolve
+      }),
+    )
+    const translation = translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    await vi.waitFor(() => {
+      flushBatchedOperations()
+      expect(getWrappers(p).length).toBe(1)
+    })
+    // Waiting for its translation: a spinner beside the paragraph's own nodes.
+    expect(copyOfPage()).toBe(originalHTML)
+
+    resolveTranslation("中文译文")
+    await translation
+    // For the length of a DOM batch the translation stands beside the nodes it displaces.
+    expect(getWrappers(p)[0]!.textContent).toBe("中文译文")
+    expect(bold.isConnected).toBe(true)
+    expect(copyOfPage()).toBe(originalHTML)
+
+    flushBatchedOperations()
+    expect(bold.isConnected).toBe(false)
+    expect(copyOfPage()).toBe(originalHTML)
+  })
+
+  it("leaves the copy of a wrapper this content runtime did not make to whoever made the copy", () => {
+    // What a content runtime that is gone left on the page.
+    const p = document.createElement("p")
+    const wrapper = document.createElement("span")
+    wrapper.className = CONTENT_WRAPPER_CLASS
+    wrapper.setAttribute("data-read-frog-translation-mode", "translationOnly")
+    wrapper.textContent = "别处的译文"
+    p.append(wrapper, document.createTextNode(" and what follows it"))
+    document.body.append(p)
+
+    const copy = document.body.cloneNode(true) as HTMLElement
+    restoreSourceInCopy(document.body, copy)
+
+    expect(copy.innerHTML).toBe(document.body.innerHTML)
   })
 
   it("reads the attributes the provider translated as the page wrote them", async () => {

@@ -63,6 +63,20 @@ export const translatingNodes = new WeakSet<ChildNode>()
 // retained originals instead of pinning them for the page's lifetime.
 const translationOnlyOriginalNodes = new WeakMap<HTMLElement, ChildNode[]>()
 
+// The translationOnly wrappers this content runtime has made, from when each is made: a
+// wrapper holds a spinner, then for the length of a DOM batch the translation beside the
+// nodes it is about to displace, then the translation alone. What a wrapper holds does
+// not tell these from the wrappers a content runtime that is gone left on the page.
+const translationOnlyWrappers = new WeakSet<HTMLElement>()
+
+export function registerTranslationOnlyWrapper(wrapper: HTMLElement): void {
+  translationOnlyWrappers.add(wrapper)
+}
+
+export function isOwnTranslationOnlyWrapper(wrapper: HTMLElement): boolean {
+  return translationOnlyWrappers.has(wrapper) || translationOnlyOriginalNodes.has(wrapper)
+}
+
 export function registerTranslationOnlyOriginals(wrapper: HTMLElement, nodes: ChildNode[]): void {
   translationOnlyOriginalNodes.set(wrapper, nodes)
 }

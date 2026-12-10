@@ -32,8 +32,10 @@ export async function bootstrapHostContent(
 ) {
   ensurePresetStyles(document)
 
-  // Not taken back when the context is invalidated: the translations stay on the page
-  // then, and only this runtime can still say what they replaced.
+  // Never taken back: a newer instance of this runtime in the same world puts its own in
+  // its place, and taking this one back on invalidation could take that one. After an
+  // extension update a script injected to read the page runs in a new world and finds
+  // none: `serializeSourceDocument` (host/translate/webpage-context) reads the page then.
   window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = restoreSourceInCopy
 
   // No toast surface of its own: the selection UI renders the content
