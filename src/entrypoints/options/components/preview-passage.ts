@@ -77,7 +77,7 @@ const ENGLISH_SENTENCE_TRANSLATIONS: Record<Exclude<SupportedUiLocale, "en">, st
   az: "Kamiya bəy dünyaya qarşı deyil, dünyanın diqqətini çəkə biləcək şeylərə qarşı mübarizə aparır.",
 }
 
-/** What the reading previews show a reader of `locale`, the UI language by default. */
+/** What the reading previews show a reader of `locale`. */
 export function getPreviewReading(locale: SupportedUiLocale = getUiLocale()): PreviewReading {
   if (locale === "en") {
     return {

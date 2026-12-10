@@ -88,6 +88,7 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
                 <Activity mode={showTranslation ? "visible" : "hidden"}>
                   <TranslationSubtitle
                     content={translation.text}
+                    contentLanguage={translation.lang}
                     className={cn("text-sm", translationAbove ? "order-1" : "order-2")}
                   />
                 </Activity>

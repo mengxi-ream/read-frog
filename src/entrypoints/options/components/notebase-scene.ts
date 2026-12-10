@@ -399,7 +399,6 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
   },
 }
 
-/** The scene for the UI language. */
 export function getNotebaseScene(): NotebaseScene {
   return NOTEBASE_SCENES[getUiLocale()]
 }
