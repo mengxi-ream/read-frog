@@ -371,8 +371,8 @@ describe("extractPageMarkdown without page translation", () => {
     )
   })
 
-  // After an extension update a script injected into the tab runs in a new world, where no
-  // restore is set, on a page the runtime that is gone has left its translations on.
+  // After an extension update a script injected into the tab runs in a new world, which on
+  // Chrome has no restore set, on a page the runtime that is gone has left its translations on.
   it("reads a translation in place of the text it displaced when nothing puts that back", async () => {
     const only = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="translationOnly">`
     const bilingual = `<span class="notranslate read-frog-translated-content-wrapper" data-read-frog-translation-mode="bilingual">`

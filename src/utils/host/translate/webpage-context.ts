@@ -20,8 +20,10 @@ declare global {
      * host part. What page translation replaced is on record in that runtime's memory
      * only, and a script injected to read the page (entrypoints/chat-page-reader) is a
      * bundle of its own: the two share nothing but the extension's isolated world. After
-     * an extension update they do not share that: the script runs in a new world, where
-     * this is not set, on a page the old runtime's translations are still on.
+     * an extension update the old runtime's translations are still on the page and the
+     * script runs in a new world. There this is not set (Chrome), or is the restore of a
+     * runtime the new version started (Firefox runs an extension's content scripts in the
+     * tabs that are open when it starts), which has no record of those translations.
      */
     __READ_FROG_RESTORE_SOURCE_IN_COPY__?: (live: Node, copy: Node) => void
   }

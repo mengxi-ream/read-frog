@@ -20,7 +20,7 @@ export interface ChatSelectionContext {
  * the record is given all of it once more.
  *
  * `running` while the model writes a summary. Done with no `kind`, the record
- * says nothing: the summary was not written.
+ * says nothing: no summary was written, or the one written was not kept.
  * - `summary`: the model is given `summary` in place of every message before
  *   the one `keptFrom` names.
  * - `trimmed`: the large tool results of the turns before the one it was

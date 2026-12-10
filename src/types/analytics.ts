@@ -176,7 +176,10 @@ export interface ObservedByFeature {
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }
   difficult_words: { target_language: LanguageTag }
-  /** A turn: the model calls that finished in it, and the tool calls they made. */
+  /**
+   * A turn: the steps that finished in it, and the tool calls in them. A stopped
+   * or cut-off step is not counted, nor the call that writes a summary.
+   */
   chat: { step_count: number; tool_call_count: number }
 }
 
