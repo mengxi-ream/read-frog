@@ -1,14 +1,13 @@
 import type { SupportedUiLocale } from "@/utils/i18n/locales"
-import { useAtomValue } from "jotai"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { contentLocaleFor } from "@/utils/layout-host/labels"
+import { getUiLocale } from "@/utils/i18n"
 
 /**
- * The words in the previews of the Notebase and Connect AI assistants pages. A student saves the
- * hard words of an English article about polar bears, and later reviews them. The words stay in
- * English, as in the article; what explains them is in the reader's language. The website's own
- * labels (tabs, buttons, ratings) are the website's wording in that language (apps/www/messages in
- * the monorepo); the website has no Azerbaijani, so its English stands in.
+ * The words in the previews of the Notebase and Connect AI assistants pages: a student saves the
+ * hard words of an article about polar bears, and later reviews them. The words stay in the
+ * article's language, English, or French for an English UI (see preview-passage.ts); what explains
+ * them is in the UI's language. The website's own labels (tabs, buttons, ratings) are the website's
+ * wording in that language (apps/www/messages in the monorepo); the website has no Azerbaijani, so
+ * its English stands in.
  */
 export interface NotebaseScene {
   /** The notebase the words are saved to. */
@@ -17,13 +16,15 @@ export interface NotebaseScene {
   notebaseLabel: string
   wordField: string
   meaningField: string
-  meanings: Record<"abandon" | "habitat" | "decline" | "sustainable", string>
-  /** The answer on habitat's card, a little fuller than its cell. */
-  habitatAnswer: string
+  /** The notes, the first saved before; the AI client adds the other three. */
+  notes: readonly [Note, Note, Note, Note]
+  /** One of the notes as a review card shows it. */
+  card: ReviewCard
   /** The card template's name, as the review card's tag shows it. */
   template: string
 
   /** The AI client's chat: the article sent to it, the request, the tool call and the reply. */
+  articleName: string
   articleMeta: string
   request: string
   productName: string
@@ -43,6 +44,46 @@ export interface NotebaseScene {
   intervals: [string, string, string, string]
 }
 
+interface Note {
+  term: string
+  meaning: string
+}
+
+interface ReviewCard {
+  term: string
+  /** The sentence the word was saved from, split where the word goes. */
+  sentence: [before: string, after: string]
+  phonetic: string
+  partOfSpeech: string
+  level: string
+  /** A little fuller than the note's meaning. */
+  answer: string
+}
+
+/** The notes and card of an English article, explained in the UI's language. */
+function englishWords(
+  meanings: Record<"abandon" | "habitat" | "decline" | "sustainable", string>,
+  habitatAnswer: string,
+): Pick<NotebaseScene, "notes" | "card" | "articleName"> {
+  return {
+    notes: [
+      { term: "abandon", meaning: meanings.abandon },
+      { term: "habitat", meaning: meanings.habitat },
+      { term: "decline", meaning: meanings.decline },
+      { term: "sustainable", meaning: meanings.sustainable },
+    ],
+    card: {
+      term: "habitat",
+      sentence: ["Polar bears are losing their ", "."],
+      phonetic: "/ˈhæbɪtæt/",
+      partOfSpeech: "noun",
+      level: "B2",
+      answer: habitatAnswer,
+    },
+    articleName: "Unit 5 Reading.pdf",
+  }
+}
+
 const WEBSITE_EN = {
   notesTab: "Notes",
   templatesTab: "Templates & Cards",
@@ -57,23 +98,31 @@ const WEBSITE_EN = {
 
 export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
   en: {
-    notebaseName: "Vocabulary",
+    notebaseName: "French vocabulary",
     notebaseLabel: "Notebase",
     wordField: "Word",
     meaningField: "Meaning",
-    meanings: {
-      abandon: "to give up",
-      habitat: "natural home",
-      decline: "to decrease",
-      sustainable: "able to last",
+    notes: [
+      { term: "abandonner", meaning: "to give up" },
+      { term: "banquise", meaning: "sea ice" },
+      { term: "diminuer", meaning: "to decrease" },
+      { term: "durable", meaning: "sustainable" },
+    ],
+    card: {
+      term: "banquise",
+      sentence: ["Les ours polaires perdent leur ", "."],
+      phonetic: "/bɑ̃.kiz/",
+      partOfSpeech: "noun",
+      level: "B2",
+      answer: "sea ice; the frozen surface of the polar seas",
     },
-    habitatAnswer: "the natural home of an animal or plant",
     template: "Word → Meaning",
-    articleMeta: "English article · 4 pages",
+    articleName: "Unité 5 – Lecture.pdf",
+    articleMeta: "French article · 4 pages",
     request: "Save the hard words in this article to Read Frog",
     productName: "Read Frog",
     toolResult: "Created 3 notes",
-    reply: "Saved to “Vocabulary”. They’ll come up in tomorrow’s review.",
+    reply: "Saved to “French vocabulary”. They’ll come up in tomorrow’s review.",
     replyPlaceholder: "Reply…",
     ...WEBSITE_EN,
   },
@@ -82,13 +131,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "笔记库",
     wordField: "单词",
     meaningField: "释义",
-    meanings: {
-      abandon: "放弃",
-      habitat: "栖息地",
-      decline: "减少；衰退",
-      sustainable: "可持续的",
-    },
-    habitatAnswer: "栖息地；生活环境",
+    ...englishWords(
+      {
+        abandon: "放弃",
+        habitat: "栖息地",
+        decline: "减少；衰退",
+        sustainable: "可持续的",
+      },
+      "栖息地；生活环境",
+    ),
     template: "单词 → 释义",
     articleMeta: "英语文章 · 4 页",
     request: "把这篇文章里的难词存进陪读蛙",
@@ -111,13 +162,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "筆記庫",
     wordField: "單字",
     meaningField: "釋義",
-    meanings: {
-      abandon: "放棄",
-      habitat: "棲息地",
-      decline: "減少；衰退",
-      sustainable: "可持續的",
-    },
-    habitatAnswer: "棲息地；生活環境",
+    ...englishWords(
+      {
+        abandon: "放棄",
+        habitat: "棲息地",
+        decline: "減少；衰退",
+        sustainable: "可持續的",
+      },
+      "棲息地；生活環境",
+    ),
     template: "單字 → 釋義",
     articleMeta: "英文文章 · 4 頁",
     request: "把這篇文章裡的難詞存進陪讀蛙",
@@ -140,13 +193,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "単語",
     meaningField: "意味",
-    meanings: {
-      abandon: "あきらめる",
-      habitat: "生息地",
-      decline: "減少する",
-      sustainable: "持続可能な",
-    },
-    habitatAnswer: "生息地；すみか",
+    ...englishWords(
+      {
+        abandon: "あきらめる",
+        habitat: "生息地",
+        decline: "減少する",
+        sustainable: "持続可能な",
+      },
+      "生息地；すみか",
+    ),
     template: "単語 → 意味",
     articleMeta: "英語の記事 · 4 ページ",
     request: "この記事の難しい単語を Read Frog に保存して",
@@ -169,13 +224,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "단어",
     meaningField: "뜻",
-    meanings: {
-      abandon: "포기하다",
-      habitat: "서식지",
-      decline: "감소하다",
-      sustainable: "지속 가능한",
-    },
-    habitatAnswer: "서식지; 사는 곳",
+    ...englishWords(
+      {
+        abandon: "포기하다",
+        habitat: "서식지",
+        decline: "감소하다",
+        sustainable: "지속 가능한",
+      },
+      "서식지; 사는 곳",
+    ),
     template: "단어 → 뜻",
     articleMeta: "영어 기사 · 4페이지",
     request: "이 기사에서 어려운 단어를 Read Frog에 저장해 줘",
@@ -198,13 +255,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "Слово",
     meaningField: "Значение",
-    meanings: {
-      abandon: "бросить",
-      habitat: "среда обитания",
-      decline: "сокращаться",
-      sustainable: "устойчивый",
-    },
-    habitatAnswer: "среда обитания; родные места",
+    ...englishWords(
+      {
+        abandon: "бросить",
+        habitat: "среда обитания",
+        decline: "сокращаться",
+        sustainable: "устойчивый",
+      },
+      "среда обитания; родные места",
+    ),
     template: "Слово → Значение",
     articleMeta: "Статья на английском · 4 стр.",
     request: "Сохрани трудные слова из этой статьи в Read Frog",
@@ -227,13 +286,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "Kelime",
     meaningField: "Anlam",
-    meanings: {
-      abandon: "vazgeçmek",
-      habitat: "yaşam alanı",
-      decline: "azalmak",
-      sustainable: "sürdürülebilir",
-    },
-    habitatAnswer: "yaşam alanı; doğal ortam",
+    ...englishWords(
+      {
+        abandon: "vazgeçmek",
+        habitat: "yaşam alanı",
+        decline: "azalmak",
+        sustainable: "sürdürülebilir",
+      },
+      "yaşam alanı; doğal ortam",
+    ),
     template: "Kelime → Anlam",
     articleMeta: "İngilizce makale · 4 sayfa",
     request: "Bu makaledeki zor kelimeleri Read Frog'a kaydet",
@@ -256,13 +317,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "Từ",
     meaningField: "Nghĩa",
-    meanings: {
-      abandon: "từ bỏ",
-      habitat: "môi trường sống",
-      decline: "suy giảm",
-      sustainable: "bền vững",
-    },
-    habitatAnswer: "môi trường sống; nơi cư trú",
+    ...englishWords(
+      {
+        abandon: "từ bỏ",
+        habitat: "môi trường sống",
+        decline: "suy giảm",
+        sustainable: "bền vững",
+      },
+      "môi trường sống; nơi cư trú",
+    ),
     template: "Từ → Nghĩa",
     articleMeta: "Bài báo tiếng Anh · 4 trang",
     request: "Lưu các từ khó trong bài này vào Read Frog",
@@ -285,13 +348,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "Palabra",
     meaningField: "Significado",
-    meanings: {
-      abandon: "abandonar",
-      habitat: "hábitat",
-      decline: "disminuir",
-      sustainable: "sostenible",
-    },
-    habitatAnswer: "hábitat; entorno natural",
+    ...englishWords(
+      {
+        abandon: "abandonar",
+        habitat: "hábitat",
+        decline: "disminuir",
+        sustainable: "sostenible",
+      },
+      "hábitat; entorno natural",
+    ),
     template: "Palabra → Significado",
     articleMeta: "Artículo en inglés · 4 páginas",
     request: "Guarda en Read Frog las palabras difíciles de este artículo",
@@ -314,13 +379,15 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
     notebaseLabel: "Notebase",
     wordField: "Söz",
     meaningField: "Məna",
-    meanings: {
-      abandon: "imtina etmək",
-      habitat: "yaşayış mühiti",
-      decline: "azalmaq",
-      sustainable: "davamlı",
-    },
-    habitatAnswer: "yaşayış mühiti; təbii mühit",
+    ...englishWords(
+      {
+        abandon: "imtina etmək",
+        habitat: "yaşayış mühiti",
+        decline: "azalmaq",
+        sustainable: "davamlı",
+      },
+      "yaşayış mühiti; təbii mühit",
+    ),
     template: "Söz → Məna",
     articleMeta: "İngiliscə məqalə · 4 səhifə",
     request: "Bu məqalədəki çətin sözləri Read Frog-a saxla",
@@ -332,8 +399,6 @@ export const NOTEBASE_SCENES: Record<SupportedUiLocale, NotebaseScene> = {
   },
 }
 
-/** The scene in the reader's language, as the input translation preview picks its conversation. */
-export function useNotebaseScene(): NotebaseScene {
-  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
-  return NOTEBASE_SCENES[contentLocaleFor(targetCode)]
+export function getNotebaseScene(): NotebaseScene {
+  return NOTEBASE_SCENES[getUiLocale()]
 }

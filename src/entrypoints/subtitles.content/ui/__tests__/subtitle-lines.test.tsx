@@ -73,6 +73,20 @@ describe("subtitle lines", () => {
     expect(line).toHaveAttribute("lang", "en")
   })
 
+  it("tags content with its own language over the target language", () => {
+    const store = createStoreWithLanguage("zh-Hans")
+
+    render(
+      <Provider store={store}>
+        <TranslationSubtitle content="مرحبًا" contentLanguage="ar" />
+      </Provider>,
+    )
+
+    const line = screen.getByText("مرحبًا")
+    expect(line).toHaveAttribute("dir", "rtl")
+    expect(line).toHaveAttribute("lang", "ar")
+  })
+
   it("keeps main subtitle line without forced dir/lang attributes", () => {
     const store = createStoreWithLanguage("en")
 

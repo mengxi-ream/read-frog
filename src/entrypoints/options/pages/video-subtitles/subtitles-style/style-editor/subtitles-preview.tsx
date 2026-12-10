@@ -9,6 +9,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_BOX_CLASS, SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
 import { PreviewBackdrop } from "../../../../components/feature-preview"
+import { getPreviewReading, passageSentence } from "../../../../components/preview-passage"
 import { ShadowPreviewFrame } from "./shadow-preview-frame"
 
 /**
@@ -30,9 +31,7 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const { displayMode, translationPosition, container } = style
 
-  const sampleOriginal =
-    "Mr. Kamiya is not fighting against the world, but against things that could make the world take notice."
-  const sampleTranslation = "神谷先生不是在对抗世界，而是在对抗可能让世界为之侧目的事物。"
+  const { passage, translation } = getPreviewReading()
 
   const translationAbove = translationPosition === "above"
   const showMain = displayMode !== "translationOnly"
@@ -44,9 +43,9 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
 
   // A still from a video in a player-like frame, dark along the bottom like most footage, so the
   // subtitles read against what they will be read against: white text with no background shows.
-  // Both sample lines stay on one line at the default size (the original runs to about 730px): the
-  // box may take the frame's whole width rather than the 90% the overlay allows on a video, so the
-  // card stays narrow enough for the backdrop.
+  // Both sample lines stay on one line at the default size (the English sentence, original or
+  // translation, runs to about 730px): the box may take the frame's whole width rather than the 90%
+  // the overlay allows on a video, so the card stays narrow enough for the backdrop.
   return (
     <PreviewBackdrop className="py-9">
       <div
@@ -81,14 +80,15 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
               >
                 <Activity mode={showMain ? "visible" : "hidden"}>
                   <MainSubtitle
-                    content={sampleOriginal}
+                    content={passageSentence(passage)}
                     className={cn("text-sm", translationAbove ? "order-2" : "order-1")}
                   />
                 </Activity>
 
                 <Activity mode={showTranslation ? "visible" : "hidden"}>
                   <TranslationSubtitle
-                    content={sampleTranslation}
+                    content={translation.text}
+                    contentLanguage={translation.lang}
                     className={cn("text-sm", translationAbove ? "order-1" : "order-2")}
                   />
                 </Activity>
