@@ -1086,6 +1086,83 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
+    // A summary stands for what came before the question being answered, and for no more
+    // of a turn that keeps what it read. Try again after a first turn that read five parts
+    // of a page and failed had one written: a model call paid for, nothing replaced, and
+    // the summary in front of every step after.
+    it("asks for no summary when nothing came before the question being answered", async () => {
+      const limits = limitFor(0.75, 3_000)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("Read it and tell me"))
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+
+      const { prompts } = useModel([says("It is about frogs.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_000)])
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("asks for no summary when too little came before the question for one to give room back", async () => {
+      seed(1, 100)
+      const limits = limitFor(0.75, 3_100)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("question 2", "u2"))
+
+      const { prompts } = useModel([says("It is about frogs.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(JSON.stringify(prompts[0])).toContain("question 1")
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("has a summary written on Try again when much came before the question", async () => {
+      seed(4, 1_000)
+      const limits = limitFor(0.8, 5_000)
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("question 5", "u5"))
+
+      const { prompts } = useModel([says("The user asked four questions."), says("Answer five.")], {
+        limits,
+      })
+      await run(goOn)
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([
+        {
+          state: "done",
+          kind: "summary",
+          summary: "The user asked four questions.",
+          keptFrom: "u4",
+        },
+      ])
+      expect(JSON.stringify(prompts[1])).not.toContain("question 3")
+      // The turn being answered keeps what it read.
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(1_000)])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does not keep a summary that leaves the conversation no smaller", async () => {
+      seed(2, 800)
+      const { prompts } = useModel([says(page(2_000)), says("Answer three.")], {
+        limits: limitFor(0.75, 1_600),
+      })
+      await run(submit("question 3", "u3"))
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done" }])
+      expect(JSON.stringify(prompts[1])).toContain("question 1")
+      expect(JSON.stringify(prompts[1])).not.toContain(page(2_000))
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
     it("gives the conversation whole again to an answer written without the summary", async () => {
       seed(6, 1_000)
       useModel([says("The user asked six questions."), says("Answer seven.")], {

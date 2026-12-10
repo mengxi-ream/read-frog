@@ -8,8 +8,11 @@ import type { ChatCompactionData, ChatUIMessage } from "./types"
  * (`projectContext`): first without what the provider attached to its earlier
  * answers, then without the earlier tool results that are large, and only
  * then with a summary the model writes, each tried only when the one before
- * does not bring the conversation to `COMPACT_TO`. A conversation that cannot be
- * brought under what a step carries ends its turn, and the user starts a new one.
+ * does not bring the conversation to `COMPACT_TO`. A summary stands for what
+ * came before the question being answered and no more, so one is asked for
+ * only where that is much (`SUMMARY_FREES_AT_LEAST`). A conversation that
+ * cannot be brought under what a step carries ends its turn, and the user
+ * starts a new one.
  */
 
 /** How full a conversation gets before a turn makes room in it. */
@@ -18,6 +21,15 @@ export const COMPACT_AT = 0.7
 export const COMPACT_TO = 0.5
 /** How full a step is sent without leaving out the large tool results before it. */
 export const STEP_FITS_AT = 0.92
+/**
+ * What a summary has to be able to give back to be asked for, were it to take
+ * no room itself: as much as making room is for. A summary is a model call
+ * that is paid for, written of the whole conversation, the turn being answered
+ * included: after a turn that read five parts of a page and failed, Try again
+ * had one written that took a tenth of a Free account's step, where the
+ * question was the conversation's first and there was nothing for it to stand for.
+ */
+export const SUMMARY_FREES_AT_LEAST = COMPACT_AT - COMPACT_TO
 
 /** The turns given as they were said, after the summary. */
 const KEPT_TURNS = 2

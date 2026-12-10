@@ -51,6 +51,7 @@ import {
   COMPACT_TO,
   keptFromCandidates,
   STEP_FITS_AT,
+  SUMMARY_FREES_AT_LEAST,
   withRecord,
 } from "@/utils/chat/compaction"
 import { contextFingerprint } from "@/utils/chat/context"
@@ -565,34 +566,41 @@ export async function startChatTurn(
      * Makes room before the turn's first step, in a conversation that has
      * grown past `COMPACT_AT`: by the least that brings it to `COMPACT_TO`.
      * A summary costs a model call and stands for what was said, so what
-     * loses nothing the user saw is tried first. With no summary to be had
-     * the turn goes on as it is, and the steps cut what they must.
+     * loses nothing the user saw is tried first. With no summary to be had,
+     * or none that would give room back, the turn goes on as it is, and the
+     * steps cut what they must.
      */
     const makeRoom = async () => {
       const context = await project()
-      if (used(context) <= COMPACT_AT) return
+      const full = used(context)
+      if (full <= COMPACT_AT) return
       for (const kind of ["state", "trimmed"] as const) {
         if ((await usedWith({ state: "done", kind })) <= COMPACT_TO) {
           writeRecord({ state: "done", kind })
           return
         }
       }
+      const candidates = keptFromCandidates(conversation())
+      const summarized = (summary: string, keptFrom = candidates.at(-1)) =>
+        ({ state: "done", kind: "summary", summary, keptFrom }) as const
+      if (full - (await usedWith(summarized(""))) < SUMMARY_FREES_AT_LEAST) return
+
       const id = writeRecord({ state: "running" })
       const summary = await writeSummary(context)
       if (summary === null || signal.aborted) {
         writeRecord({ state: "done" }, id)
         return
       }
-      const candidates = keptFromCandidates(conversation())
-      let keptFrom = candidates.at(-1)
-      for (const candidate of candidates) {
-        const data = { state: "done", kind: "summary", summary, keptFrom: candidate } as const
-        if ((await usedWith(data)) <= COMPACT_TO) {
-          keptFrom = candidate
+      let data: ChatCompactionData = summarized(summary)
+      for (const keptFrom of candidates) {
+        const kept = summarized(summary, keptFrom)
+        if ((await usedWith(kept)) <= COMPACT_TO) {
+          data = kept
           break
         }
       }
-      writeRecord({ state: "done", kind: "summary", summary, keptFrom }, id)
+      // One that took more room than what it stands for gave back is not kept.
+      writeRecord((await usedWith(data)) < full ? data : { state: "done" }, id)
     }
 
     /**
