@@ -1,10 +1,12 @@
 import type { HostedModelRequest } from "../../background-stream"
 import type { LanguageModelV4 } from "../hosted-model"
+import type { LogRecord } from "@/utils/logging/logger"
 import { HOSTED_AI_CHAT_MAX_CHARS, HOSTED_AI_CHAT_MAX_TOOLS } from "@read-frog/api-contract"
 import { dynamicTool, isStepCount, jsonSchema, streamText } from "ai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
+import { resetLogging, setupLogging } from "@/utils/logging/logger"
 import { BackgroundStreamError } from "../../background-stream"
 import { createHostedChatModel } from "../hosted-model"
 
@@ -187,6 +189,42 @@ describe("createHostedChatModel", () => {
       finishReason: { unified: "tool-calls", raw: "tool_use" },
       usage: USAGE,
       providerMetadata: { anthropic: { cacheCreationInputTokens: 0 } },
+    })
+  })
+
+  describe("thinking blocks Claude dropped from what a step sent", () => {
+    async function warningsOf(inputTransformations: unknown): Promise<LogRecord[]> {
+      const warnings: LogRecord[] = []
+      setupLogging([{ minLevel: "warn", write: (record) => warnings.push(record) }])
+      mocks.streamStep.mockResolvedValue(
+        parts({
+          type: "finish",
+          finishReason: { unified: "stop", raw: "end_turn" },
+          usage: USAGE,
+          providerMetadata: { anthropic: { inputTransformations } },
+        }),
+      )
+      try {
+        const { stream } = await model().doStream(call())
+        await readAll(stream)
+      } finally {
+        resetLogging()
+      }
+      return warnings
+    }
+
+    it("are logged: the history was changed and kept thinking it should have lost", async () => {
+      const dropped = [
+        { type: "thinking_dropped", reason: "signature_invalid", path: "messages.3.content.0" },
+      ]
+
+      expect(await warningsOf(dropped)).toMatchObject([
+        { level: "warn", scope: "background/chat/hosted-model", fields: { dropped } },
+      ])
+    })
+
+    it("are not logged when the list is empty, which is what a step that dropped none reports", async () => {
+      expect(await warningsOf([])).toEqual([])
     })
   })
 

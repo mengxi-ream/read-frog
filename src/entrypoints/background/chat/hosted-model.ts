@@ -161,12 +161,13 @@ function toStreamPart(part: HostedAiChatStreamPart): StreamPart | null {
  * drop them, which the step's finish part reports. It means this conversation's
  * history was changed without `stripProviderState`: the step still answers, at
  * the price of thinking again and of the prompt cache from the dropped block
- * on. Never expected, so it is logged for whoever broke the rule.
+ * on. Never expected, so it is logged for whoever broke the rule. A step that
+ * dropped none reports an empty list, not no list.
  */
 function warnOfDroppedBlocks(part: HostedAiChatStreamPart): void {
   if (part.type !== "finish") return
   const dropped = part.providerMetadata?.anthropic?.inputTransformations
-  if (dropped !== undefined) {
+  if (Array.isArray(dropped) && dropped.length > 0) {
     log.warn("Claude dropped thinking blocks: the conversation's history was changed", { dropped })
   }
 }
