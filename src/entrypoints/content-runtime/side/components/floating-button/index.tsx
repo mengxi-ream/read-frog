@@ -253,7 +253,7 @@ export default function FloatingButton() {
 
   const tools = useFloatingButtonTools({
     toggleSidePanel,
-    sidePanelShortcut: sidePanelShortcut?.shortcut,
+    sidePanelShortcut,
   })
 
   const handleFloatingButtonClick = () => {
@@ -510,7 +510,7 @@ export default function FloatingButton() {
                 className={restingClassName}
                 icon={<tool.Icon className="size-5" />}
                 label={tool.label}
-                shortcut={tool.shortcut}
+                shortcutParts={tool.shortcutParts}
                 onClick={tool.run}
               >
                 {tool.on && (

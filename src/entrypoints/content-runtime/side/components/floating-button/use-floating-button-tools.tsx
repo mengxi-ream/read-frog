@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 import type { FloatingButtonToolId } from "@/types/config/floating-button"
+import type { BrowserShortcut } from "@/utils/side-panel-shortcuts"
 import { IconHighlight, IconLayoutSidebarRight } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
 import { TranslateIcon } from "@/components/icons/translate-icon"
@@ -13,6 +14,7 @@ import {
 import { getFloatingButtonTools } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { getBrowserShortcutParts } from "@/utils/side-panel-shortcuts"
 import { enablePageTranslationAtom } from "../../atoms"
 
 export interface FloatingButtonToolView {
@@ -22,8 +24,8 @@ export interface FloatingButtonToolView {
   name: string
   /** Its button above the frog: what a click does now. */
   label: string
-  /** Keys that do the same, shown after the label. */
-  shortcut?: string
+  /** Keys that do the same, as key caps shown after the label. */
+  shortcutParts?: string[]
   Icon: ComponentType<{ className?: string }>
   /** Switched on in this tab, which its button marks with a check. */
   on: boolean
@@ -36,7 +38,7 @@ export function useFloatingButtonTools({
   sidePanelShortcut,
 }: {
   toggleSidePanel: () => void
-  sidePanelShortcut?: string
+  sidePanelShortcut?: BrowserShortcut
 }): FloatingButtonToolView[] {
   const config = useAtomValue(configAtom)
   const translationState = useAtomValue(enablePageTranslationAtom)
@@ -52,7 +54,7 @@ export function useFloatingButtonTools({
           ...tool,
           name: i18n.t("options.floatingButton.toolkit.tools.sidePanel"),
           label: i18n.t("options.floatingButton.tooltips.toggleSidePanel"),
-          shortcut: sidePanelShortcut,
+          shortcutParts: getBrowserShortcutParts(sidePanelShortcut),
           Icon: IconLayoutSidebarRight,
           on: false,
           run: toggleSidePanel,

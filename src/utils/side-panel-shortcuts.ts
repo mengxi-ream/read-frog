@@ -2,7 +2,7 @@ import type { SidePanelCommandId } from "./constants/side-panel-commands"
 import type { HotkeyPlatform } from "./shortcut"
 import { useEffect, useState } from "react"
 import { SIDE_PANEL_COMMANDS } from "./constants/side-panel-commands"
-import { formatHotkey } from "./os"
+import { formatHotkey, formatHotkeyParts } from "./os"
 import { normalizeShortcut } from "./shortcut"
 
 /** A side panel command's key as the browser has it now. */
@@ -29,8 +29,10 @@ const MAC_MODIFIER_SYMBOLS: Record<string, string> = {
   "⌘": "Meta",
 }
 
-// The manifest's names, which Firefox gives back as they are, and Chrome elsewhere than on a
-// Mac. A manifest's "Ctrl" is Command on a Mac, as Read Frog's "Mod" is; "MacCtrl" is Control.
+// The manifest's names, which Firefox gives back as they are. Chrome off a Mac names the keys
+// in its interface language, so these only in English; another language's names ("Umschalt")
+// are kept as the browser's text. A manifest's "Ctrl" is Command on a Mac, as Read Frog's
+// "Mod" is; "MacCtrl" is Control.
 const MODIFIER_NAMES: Record<string, string> = {
   ctrl: "Mod",
   command: "Meta",
@@ -97,6 +99,12 @@ export function parseBrowserShortcut(
   const parts = splitMacSymbols(trimmed) ?? splitNames(trimmed)
   const shortcut = parts ? normalizeShortcut(parts.join("+"), platform) : null
   return { shortcut: shortcut ?? "", text: trimmed }
+}
+
+/** The keys as key caps: as Read Frog writes keys when it can read them, else the browser's text. */
+export function getBrowserShortcutParts(shortcut: BrowserShortcut | undefined): string[] {
+  if (shortcut?.shortcut) return formatHotkeyParts(shortcut.shortcut)
+  return shortcut?.text ? [shortcut.text] : []
 }
 
 /** The keys as one line of text: as Read Frog writes keys when it can read them. */

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { SIDE_PANEL_COMMANDS } from "../constants/side-panel-commands"
-import { parseBrowserShortcut, readSidePanelShortcuts } from "../side-panel-shortcuts"
+import { formatHotkeyParts } from "../os"
+import {
+  getBrowserShortcutParts,
+  parseBrowserShortcut,
+  readSidePanelShortcuts,
+} from "../side-panel-shortcuts"
 
 describe("parseBrowserShortcut", () => {
   // As Chrome 158 on a Mac gives them from commands.getAll() for the manifest's
@@ -62,5 +67,16 @@ describe("readSidePanelShortcuts", () => {
       panel: { shortcut: "", text: "" },
       translate: { shortcut: "", text: "" },
     })
+  })
+})
+
+describe("getBrowserShortcutParts", () => {
+  it("makes key caps of keys it reads, one of the browser's text otherwise, none without a key", () => {
+    expect(getBrowserShortcutParts({ shortcut: "Alt+Shift+S", text: "⌥⇧S" })).toEqual(
+      formatHotkeyParts("Alt+Shift+S"),
+    )
+    expect(getBrowserShortcutParts({ shortcut: "", text: "Alt+Maj+S" })).toEqual(["Alt+Maj+S"])
+    expect(getBrowserShortcutParts({ shortcut: "", text: "" })).toEqual([])
+    expect(getBrowserShortcutParts(undefined)).toEqual([])
   })
 })

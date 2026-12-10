@@ -1066,6 +1066,19 @@ describe("toolkit", () => {
     )
   })
 
+  it("shows the browser's own text for keys it can't read", async () => {
+    answerSidePanelCommands("Alt+Umschalttaste+S")
+    renderFloatingButton(
+      { clickAction: "translate" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
+    await waitFor(async () =>
+      expect(keyCaps(await openTooltip(SIDE_PANEL))).toEqual(["Alt+Umschalttaste+S"]),
+    )
+  })
+
   it("keeps keys out of the translate button's tooltip", async () => {
     answerSidePanelCommands("Alt+Shift+S")
     renderFloatingButton(

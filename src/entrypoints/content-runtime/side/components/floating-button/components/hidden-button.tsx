@@ -24,7 +24,7 @@ export function getHiddenButtonClassName({
 export default function HiddenButton({
   icon,
   label,
-  shortcut,
+  shortcutParts,
   onClick,
   children,
   className,
@@ -33,8 +33,8 @@ export default function HiddenButton({
 }: {
   icon: React.ReactNode
   label: string
-  /** Its keys, shown after the label in the tooltip. */
-  shortcut?: string
+  /** Its keys as key caps, shown after the label in the tooltip. */
+  shortcutParts?: string[]
   onClick: () => void
   children?: React.ReactNode
   className?: string
@@ -43,7 +43,7 @@ export default function HiddenButton({
 }) {
   return (
     <FloatingButtonTooltip
-      content={<ShortcutTooltipLabel label={label} shortcut={shortcut} />}
+      content={<ShortcutTooltipLabel label={label} parts={shortcutParts} />}
       side={side}
       render={
         <button
