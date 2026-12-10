@@ -632,4 +632,110 @@ describe("TranslationCard header", () => {
     ).toHaveAttribute("aria-disabled", "true")
     expect(screen.getByRole("menuitem", { name: "translationHub.deleteCard" })).toBeInTheDocument()
   })
+
+  it("puts copy in the header and leaves read aloud under the text", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const copyButtons = screen.getAllByRole("button", { name: "translationHub.copyTranslation" })
+    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
+
+    expect(copyButtons).toHaveLength(1)
+    expect(header).toContainElement(copyButtons[0]!)
+    expect(header).not.toContainElement(speakButton)
+  })
+
+  it("offers copy on a folded card", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded={false}
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    expect(
+      screen.getByRole("button", { name: "translationHub.copyTranslation" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "translationHub.speakTranslation" })).toBeNull()
+  })
+
+  it("offers copy only once there is a translation", () => {
+    useMutationMock.current.data = undefined
+    const { rerender } = render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+    const rerenderCard = () =>
+      rerender(
+        <TranslationCard
+          providerId="provider-1"
+          isExpanded
+          onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+        />,
+      )
+    const copyButton = () =>
+      screen.queryByRole("button", { name: "translationHub.copyTranslation" })
+
+    expect(copyButton()).toBeNull()
+
+    useMutationMock.current.data = "Translated text"
+    useMutationMock.current.isPending = true
+    rerenderCard()
+    expect(copyButton()).toBeNull()
+
+    useMutationMock.current.data = undefined
+    useMutationMock.current.isPending = false
+    useMutationMock.current.isError = true
+    useMutationMock.current.error = new Error("Provider failed")
+    rerenderCard()
+    expect(copyButton()).toBeNull()
+  })
+
+  it("keeps the header in view while a long card scrolls under it", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const card = header.parentElement!
+
+    expect(header.className).toMatch(/\bsticky\b/)
+    expect(header.className).toMatch(/\btop-0\b/)
+    // A card with overflow hidden is a scroll container of its own, and its header would
+    // stick inside it, which never scrolls, instead of to the page's view.
+    expect(card.className).not.toMatch(/\boverflow-hidden\b/)
+    expect(card.className).toMatch(/\boverflow-clip\b/)
+  })
+
+  it("scrolls a focused button in the card out from under its sticky header", () => {
+    render(
+      <TranslationCard
+        providerId="provider-1"
+        isExpanded
+        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
+      />,
+    )
+
+    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
+    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
+    const body = header.nextElementSibling!
+
+    expect(body).toContainElement(speakButton)
+    // Wider than the 36px header, so the focus ring clears it too.
+    expect(body.className).toContain("[&_button]:scroll-mt-10")
+  })
 })

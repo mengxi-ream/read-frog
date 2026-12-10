@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { setFeatureOn } from "@/utils/features"
+import { LearnNav } from "../learn-nav"
 import { ReadAndTranslateNav } from "../read-and-translate-nav"
 import { SettingsNav } from "../settings-nav"
 import { ToolsNav } from "../tools-nav"
@@ -119,6 +120,26 @@ describe("Tools", () => {
 
     expect(screen.queryByText("options.overlayTools.title")).not.toBeInTheDocument()
     expect(screen.getByText("options.tts.title")).toBeInTheDocument()
+  })
+})
+
+describe("Learn", () => {
+  it("lists the notebase page and the page for connecting AI assistants", () => {
+    renderAt("/preference", <LearnNav />)
+
+    expect(linkTargets()).toEqual(["/notebase", "/mcp"])
+  })
+
+  it("lights the row of the page that is open", () => {
+    renderAt("/mcp", <LearnNav />)
+
+    expect(screen.getByRole("link", { name: /options\.mcp\.title/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    expect(screen.getByRole("link", { name: "options.notebase.title" })).not.toHaveAttribute(
+      "aria-current",
+    )
   })
 })
 

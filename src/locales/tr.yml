@@ -187,12 +187,13 @@ options:
     toggle: Kenar çubuğunu aç/kapat
     readAndTranslate: "Okuma ve Çeviri"
     tools: "Araçlar"
+    learn: "Öğren"
     settings: Ayarlar
     product: Ürün
   pdf:
     title: "PDF'ler"
     pageDescription: "PDF'leri Read Frog web sitesinde çevirin ya da Read Frog araçlarıyla okuyun."
-    demoImageAlt: 'Tarayıcının kendi PDF görüntüleyicisi, sağ üstte "Read Frog''da aç" düğmesiyle'
+    demoImageAlt: "Read Frog web sitesinde yan yana bir PDF ve çevirisi, seçilen bir kelime Sözlük'te açık"
     open: "Aç"
     translate:
       title: "PDF çevir"
@@ -221,6 +222,64 @@ options:
     translation:
       title: "Kitaptaki çeviri"
       description: "Okuyucudaki paragraf çevirisi ve seçili metin çevirisi, web sayfalarıyla aynı ayarları kullanır."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Okurken kaydettiğiniz kelimeler ve açıklamalar Notebase'e gider. Read Frog bunları kartlara dönüştürür ve unutmadan önce tekrar etmeniz için planlar."
+    demoImageAlt: "Read Frog web sitesinde bir makaleden kaydedilen kelimelerin bulunduğu Notebase ve yanında bunlardan birinin tekrar kartı"
+    yours:
+      title: "Notebase'leriniz"
+    review:
+      title: "Tekrar"
+      description: "Tüm Notebase'lerdeki kartlar birlikte tekrar edilir."
+      dueOne: "Bugün tekrar edilecek $1 kart var."
+      dueOther: "Bugün tekrar edilecek $1 kart var."
+      start: "Tekrara başla"
+    manage:
+      title: "Notebase'leri yönet"
+      description: "Kaydettiğiniz kelimeleri görün, Notebase oluşturun, alanları ve kart şablonlarını düzenleyin."
+      open: "Aç"
+    save:
+      title: "Kelimeler nasıl eklenir"
+      selection:
+        title: "Okurken kaydet"
+        description: "Sözlük ve Cümle Analizi gibi AI eylemlerinin sonuç kartında “Notebase'e Kaydet” vardır; tek tıkla kaydedilir."
+      assistant:
+        title: "Bir AI asistanına kaydettir"
+        description: "ChatGPT'yi veya Claude'u bağlayın, ona bir makale gönderin ve zor kelimeleri kaydetmesini isteyin."
+  mcp:
+    title: "AI Asistanlarını Bağla"
+    pageDescription: "ChatGPT, Claude ve diğer AI asistanları Read Frog Notebase'lerinizi okuyup yazabilsin: kelime kaydetsin, sizi sınasın, tekrarlarınızı planlasın. Bu özellik MCP ile çalışır ve tüm planlarda kullanılabilir."
+    demoImageAlt: "Bir AI asistanı, bir makaledeki zor kelimeleri Read Frog Notebase'ine kaydediyor"
+    connect:
+      title: "Bağla"
+      chatgpt:
+        description: "Read Frog, ChatGPT uygulama dizininde yer alıyor. Oradan ekleyin ve istendiğinde Read Frog hesabınızla giriş yapın."
+        action: "ChatGPT'de bağla"
+      claude:
+        description: "Read Frog, Claude bağlayıcı dizininde yer alıyor. Oradan ekleyin ve istendiğinde Read Frog hesabınızla giriş yapın."
+        action: "Claude'da bağla"
+      other:
+        title: "Diğer istemciler"
+        description: "Codex, Claude Code, Cursor gibi uzak MCP sunucularını destekleyen istemcilerde bu sunucu adresini ekleyin ve ilk kullanımda giriş yapın."
+        serverUrl: "MCP sunucu adresi"
+        guide: "Kurulum rehberi"
+    prompts:
+      title: "Şunları sorabilirsiniz"
+      saveWords: "Bu makaledeki zor kelimeleri Read Frog'a kaydet"
+      quiz: "Bu hafta kaydettiğim kelimelerden 5 çoktan seçmeli soru sor"
+      dueToday: "Bugün kaç kart tekrar etmem gerekiyor, ne kadar sürer?"
+      needs: "Gereken izin: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Not tabanları ve alanlar · Okuma"
+        notesWrite: "Not içeriği · Okuma ve yazma"
+        notesRead: "Not içeriği · Okuma"
+        studyRead: "Tekrarlar ve öğrenme geçmişi · Okuma"
+      more: "Daha fazla fikir"
+    manage:
+      title: "Yönet"
+      description: "Bağlı uygulamalar, her birinin erişimi ve bugünkü araç çağrıları web sitesinde; bağlantıları da oradan kaldırabilirsiniz."
+      open: "Aç"
   tools:
     translationHub: Çeviri Merkezi
   helpAndCommunity:
@@ -769,6 +828,7 @@ options:
   inputTranslation:
     title: "Yazdığınız Metin"
     pageDescription: Giriş kutularına yazdıklarınızı göndermeden önce çevirin.
+    demoImageAlt: "Bir müşteriyle sohbet: kendi dilinizde yazdığınız yanıt, göndermeden önce müşterinin diline çevrilir"
     trigger:
       title: Tetikleme
       description: Herhangi bir giriş alanında boşluk tuşuna hızlıca üç kez basarak yazdıklarınızı çevirin.
@@ -1710,6 +1770,7 @@ options:
         title: Çeviri konumu
         above: Üstte
         below: Altta
+      blurTranslation: Çeviriyi bulanıklaştır
       generalSettings: Genel
       mainSubtitle: Ana altyazı
       translationSubtitle: Çeviri altyazısı

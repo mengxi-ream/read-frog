@@ -2,31 +2,38 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v145-to-v146"
 
 describe("v145-to-v146 migration", () => {
-  it("adds the model Chat runs on, and keeps everything else", () => {
-    const config = { uiLanguage: "auto", sidePanel: { followSelection: true } }
+  it("adds blur translation, off", () => {
+    const oldConfig = {
+      videoSubtitles: { enabled: true, style: { displayMode: "bilingual", customCSS: null } },
+    }
+    const snapshot = structuredClone(oldConfig)
 
-    expect(migrate(config)).toEqual({
-      uiLanguage: "auto",
-      sidePanel: { followSelection: true },
-      chat: { providerId: "read-frog-ai:gpt-6-luna" },
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({
+      videoSubtitles: {
+        enabled: true,
+        style: { displayMode: "bilingual", customCSS: null, blurTranslation: false },
+      },
     })
-    // The stored config is not changed in place.
-    expect(config).not.toHaveProperty("chat")
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
   })
 
-  it("returns a config that already names a model, or is not a config, as it is", () => {
-    const chosen = { chat: { providerId: "openai-default" } }
+  it("keeps a choice the reader already made", () => {
+    const config = { videoSubtitles: { style: { blurTranslation: true } } }
 
-    expect(migrate(chosen)).toBe(chosen)
+    expect(migrate(config)).toBe(config)
+  })
+
+  it("leaves malformed config shapes unchanged", () => {
     expect(migrate(null)).toBeNull()
-  })
-
-  it("replaces a model that is not a provider id", () => {
-    expect(migrate({ chat: { providerId: "" } })).toEqual({
-      chat: { providerId: "read-frog-ai:gpt-6-luna" },
-    })
-    expect(migrate({ chat: "haiku" })).toEqual({
-      chat: { providerId: "read-frog-ai:gpt-6-luna" },
+    expect(migrate([])).toEqual([])
+    expect(migrate({})).toEqual({})
+    expect(migrate({ videoSubtitles: null })).toEqual({ videoSubtitles: null })
+    expect(migrate({ videoSubtitles: [] })).toEqual({ videoSubtitles: [] })
+    expect(migrate({ videoSubtitles: { style: null } })).toEqual({
+      videoSubtitles: { style: null },
     })
   })
 })

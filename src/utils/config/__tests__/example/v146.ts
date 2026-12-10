@@ -5,8 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v145 would
  * silently change what v146 asserts.
  *
- * Delta from v145: `chat.providerId`, the model the side panel's Chat runs
- * on, starts on Built-in AI's GPT-6 Luna in every series.
+ * Delta from v145: `videoSubtitles.style.blurTranslation` is added, off.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -464,6 +463,7 @@ export const testSeries: TestSeriesObject = {
         style: {
           displayMode: "bilingual",
           translationPosition: "above",
+          blurTranslation: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -543,9 +543,6 @@ export const testSeries: TestSeriesObject = {
       },
       sidePanel: {
         followSelection: false,
-      },
-      chat: {
-        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -947,6 +944,7 @@ export const testSeries: TestSeriesObject = {
         style: {
           displayMode: "bilingual",
           translationPosition: "above",
+          blurTranslation: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1026,9 +1024,6 @@ export const testSeries: TestSeriesObject = {
       },
       sidePanel: {
         followSelection: false,
-      },
-      chat: {
-        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -1524,6 +1519,7 @@ export const testSeries: TestSeriesObject = {
         style: {
           displayMode: "bilingual",
           translationPosition: "above",
+          blurTranslation: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1612,9 +1608,6 @@ export const testSeries: TestSeriesObject = {
       },
       sidePanel: {
         followSelection: false,
-      },
-      chat: {
-        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -2015,6 +2008,7 @@ export const testSeries: TestSeriesObject = {
         style: {
           displayMode: "bilingual",
           translationPosition: "above",
+          blurTranslation: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2094,9 +2088,6 @@ export const testSeries: TestSeriesObject = {
       },
       sidePanel: {
         followSelection: false,
-      },
-      chat: {
-        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },
@@ -2553,6 +2544,7 @@ export const testSeries: TestSeriesObject = {
         style: {
           displayMode: "bilingual",
           translationPosition: "above",
+          blurTranslation: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2632,9 +2624,6 @@ export const testSeries: TestSeriesObject = {
       },
       sidePanel: {
         followSelection: false,
-      },
-      chat: {
-        providerId: "read-frog-ai:gpt-6-luna",
       },
     },
   },

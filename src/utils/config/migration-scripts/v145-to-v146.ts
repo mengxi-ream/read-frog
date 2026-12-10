@@ -1,14 +1,11 @@
 /**
- * Migration script from v145 to v146.
+ * Migration script from v145 to v146
+ * - Adds `videoSubtitles.style.blurTranslation`, whether the translated line
+ *   stays blurred until the pointer is on it. Off.
  *
- * Adds `chat.providerId`: the model the side panel's Chat runs on. Every
- * config starts on Built-in AI's GPT-6 Luna, as a fresh install does.
+ * Idempotent: a config that already has the field is returned by identity.
  *
- * Added only where it is missing: a UI context that loaded ahead of this
- * migration and saved a setting has stored it already, with the config still
- * marked v145. A config that has it is returned by identity.
- *
- * IMPORTANT: The provider id is hardcoded inline. Migration scripts are frozen
+ * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
  * snapshots - never import constants, helpers, or shared types.
  */
 
@@ -17,14 +14,21 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isPlainObject(oldConfig)) {
+  const style = oldConfig?.videoSubtitles?.style
+  if (
+    !isPlainObject(oldConfig) ||
+    !isPlainObject(oldConfig.videoSubtitles) ||
+    !isPlainObject(style) ||
+    typeof style.blurTranslation === "boolean"
+  ) {
     return oldConfig
   }
 
-  const chat = isPlainObject(oldConfig.chat) ? oldConfig.chat : {}
-  if (typeof chat.providerId === "string" && chat.providerId !== "") {
-    return oldConfig
+  return {
+    ...oldConfig,
+    videoSubtitles: {
+      ...oldConfig.videoSubtitles,
+      style: { ...style, blurTranslation: false },
+    },
   }
-
-  return { ...oldConfig, chat: { ...chat, providerId: "read-frog-ai:gpt-6-luna" } }
 }

@@ -245,7 +245,9 @@ export const DEFAULT_BACKGROUND_OPACITY = 75
 export const DEFAULT_FONT_FAMILY = "system" as const
 export const DEFAULT_SUBTITLE_COLOR = "#FFFFFF"
 export const DEFAULT_DISPLAY_MODE = "bilingual" as const
-export const DEFAULT_TRANSLATION_POSITION = "above" as const
+// The original on top, where people select a word or click one to look it up. Installs from
+// before this default kept "above": no migration moves them.
+export const DEFAULT_TRANSLATION_POSITION = "below" as const
 export const DEFAULT_CONTROLS_HEIGHT = 60
 export const MAX_CONTROLS_HEIGHT_RATIO = 0.25
 export const DEFAULT_SUBTITLE_POSITION = { percent: 10, anchor: "bottom" } as const

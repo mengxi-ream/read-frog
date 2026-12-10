@@ -13,6 +13,7 @@ import { i18n } from "@/utils/i18n"
 import { getCommandPaletteShortcutHint } from "@/utils/os"
 import { commandPaletteOpenAtom } from "../command-palette/atoms"
 import { CollapseToggle } from "./collapse-toggle"
+import { LearnNav } from "./learn-nav"
 import { ProductNav } from "./product-nav"
 import { ReadAndTranslateNav } from "./read-and-translate-nav"
 import { SettingsNav } from "./settings-nav"
@@ -44,6 +45,7 @@ export function AppSidebar() {
       <SidebarContent className="transition-all group-data-[state=expanded]:px-2">
         <ReadAndTranslateNav />
         <ToolsNav />
+        <LearnNav />
         <SettingsNav />
         <ProductNav />
       </SidebarContent>

@@ -11,6 +11,12 @@ export const BUILT_IN_AI_PROVIDER_ID_PREFIX = "read-frog-ai:"
  * the server stops offering it, it shows as unavailable like any other model.
  * Changing it moves only new installs: a stored config keeps the model it
  * names, so existing users stay where they are unless a migration moves them.
+ * With cloud sync, the three built-in actions' model goes by the account: the
+ * old model goes up from a device that holds it as the user's choice, and a
+ * new install of that account takes it. Moving existing users takes a
+ * migration and its read conversion (SYNC.md, "Changing the default of a
+ * synced field"). The features' providers it also starts are settings, where
+ * any Built-in AI model may be no one's choice: each device keeps its own.
  */
 export const DEFAULT_BUILT_IN_AI_MODEL_ID = "claude-haiku-5-5"
 

@@ -249,7 +249,7 @@ const sidePanelSchema = z
   })
   .default({ followSelection: false })
 
-// The AI Chat in the side panel. `.default()` lets a config stored before v146
+// The AI Chat in the side panel. `.default()` lets a config stored before v147
 // parse in UI contexts that load ahead of the background migration.
 const chatSchema = z
   .object({

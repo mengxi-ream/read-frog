@@ -13,7 +13,7 @@ const SOL = "read-frog-ai:gpt-6.2-sol"
 const SONNET = "read-frog-ai:claude-sonnet-5-5"
 
 /**
- * The config without Chat's model, which v146 adds and starts on Luna: it is
+ * The config without Chat's model, which v147 adds and starts on Luna: it is
  * none of the features v131 moved off Luna.
  */
 function withoutChat<T extends { chat?: unknown }>(config: T): Omit<T, "chat"> {

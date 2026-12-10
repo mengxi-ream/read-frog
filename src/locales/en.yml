@@ -187,12 +187,13 @@ options:
     toggle: Toggle sidebar
     readAndTranslate: "Read & Translate"
     tools: "Tools"
+    learn: "Learn"
     settings: Settings
     product: Product
   pdf:
     title: "PDFs"
     pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
-    demoImageAlt: 'The browser''s own PDF viewer, with the "Open in Read Frog" button at its top right'
+    demoImageAlt: "A PDF and its translation side by side on the Read Frog website, with a word looked up in the Dictionary"
     open: "Open"
     translate:
       title: "Translate PDF"
@@ -221,6 +222,64 @@ options:
     translation:
       title: "Translation in the book"
       description: "Paragraph translation and selection translation in the reader use the same settings as web pages."
+  notebase:
+    title: "Notebase"
+    pageDescription: "The words and explanations you save while reading go into your notebases. Read Frog turns them into cards and schedules each review before you would forget."
+    demoImageAlt: "A notebase of words saved from an article on the Read Frog website, beside one of them as a review card"
+    yours:
+      title: "Your notebases"
+    review:
+      title: "Review"
+      description: "Review the cards from all your notebases together."
+      dueOne: "You have $1 card to review today."
+      dueOther: "You have $1 cards to review today."
+      start: "Start review"
+    manage:
+      title: "Manage notebases"
+      description: "See the words you saved, create notebases, and edit their fields and card templates."
+      open: "Open"
+    save:
+      title: "How words get in"
+      selection:
+        title: "Save as you read"
+        description: "AI actions such as Dictionary and Sentence Analysis have “Save to Notebase” on their result card. One click saves it."
+      assistant:
+        title: "Let an AI assistant save them"
+        description: "Connect ChatGPT or Claude, send it an article, and ask it to save the hard words."
+  mcp:
+    title: "Connect AI Assistants"
+    pageDescription: "Let ChatGPT, Claude and other AI assistants read and add to your Read Frog notebases: save words, quiz you and plan your reviews. This works over MCP, on every plan."
+    demoImageAlt: "An AI assistant saving the hard words of an article to a Read Frog notebase"
+    connect:
+      title: "Connect"
+      chatgpt:
+        description: "Read Frog is in ChatGPT's app directory. Add it there and sign in to your Read Frog account when asked."
+        action: "Connect in ChatGPT"
+      claude:
+        description: "Read Frog is in Claude's connector directory. Add it there and sign in to your Read Frog account when asked."
+        action: "Connect in Claude"
+      other:
+        title: "Other clients"
+        description: "In Codex, Claude Code, Cursor or any client that supports remote MCP servers, add this server address and sign in the first time you use it."
+        serverUrl: "MCP server address"
+        guide: "Setup guide"
+    prompts:
+      title: "Things to ask"
+      saveWords: "Save the hard words in this article to Read Frog"
+      quiz: "Quiz me with 5 multiple-choice questions on the words I saved this week"
+      dueToday: "How many cards do I have to review today, and how long will it take?"
+      needs: "Needs: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Notebases and fields · Read"
+        notesWrite: "Note content · Read and write"
+        notesRead: "Note content · Read"
+        studyRead: "Reviews and learning history · Read"
+      more: "More ideas"
+    manage:
+      title: "Manage"
+      description: "Your connected apps, what each one can access and today's tool calls are on the website, where you can also disconnect them."
+      open: "Open"
   tools:
     translationHub: Translation Hub
   helpAndCommunity:
@@ -770,6 +829,7 @@ options:
   inputTranslation:
     title: "Text You Type"
     pageDescription: Translate what you type in input boxes before you send it.
+    demoImageAlt: "A chat with a client: a reply written in your language becomes the client's language before you send it"
     trigger:
       title: Trigger
       description: Press the space bar three times quickly in any input box to translate what you typed there.
@@ -1857,6 +1917,7 @@ options:
         title: Translation position
         above: Above
         below: Below
+      blurTranslation: Blur translation
       generalSettings: General
       mainSubtitle: Main subtitle
       translationSubtitle: Translation subtitle

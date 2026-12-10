@@ -495,6 +495,45 @@ export const SEARCH_ITEMS: SearchItem[] = [
     pageKey: "options.ebooks.title",
   },
 
+  // Notebase page
+  {
+    sectionId: "notebase-review",
+    route: "/notebase",
+    titleKey: "options.notebase.review.title",
+    descriptionKey: "options.notebase.pageDescription",
+    pageKey: "options.notebase.title",
+  },
+  {
+    sectionId: "notebase-save",
+    route: "/notebase",
+    titleKey: "options.notebase.save.title",
+    descriptionKey: "options.notebase.save.selection.description",
+    pageKey: "options.notebase.title",
+  },
+
+  // Connect AI assistants page: its description names MCP, ChatGPT and Claude, so a search for
+  // any of them finds it.
+  {
+    sectionId: "mcp-connect",
+    route: "/mcp",
+    titleKey: "options.mcp.connect.title",
+    descriptionKey: "options.mcp.pageDescription",
+    pageKey: "options.mcp.title",
+  },
+  {
+    sectionId: "mcp-other-clients",
+    route: "/mcp",
+    titleKey: "options.mcp.connect.other.title",
+    descriptionKey: "options.mcp.connect.other.description",
+    pageKey: "options.mcp.title",
+  },
+  {
+    sectionId: "mcp-prompts",
+    route: "/mcp",
+    titleKey: "options.mcp.prompts.title",
+    pageKey: "options.mcp.title",
+  },
+
   // Floating Button page
   {
     sectionId: "floating-button-visible",
