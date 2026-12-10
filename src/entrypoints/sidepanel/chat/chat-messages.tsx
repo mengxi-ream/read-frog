@@ -222,10 +222,11 @@ function hasVisibleParts(message: ChatUIMessage | undefined): boolean {
 function isBlank(message: ChatUIMessage): boolean {
   return (
     message.role === "assistant" &&
-    !message.parts.some(
-      (part) =>
-        (part.type !== "step-start" && part.type !== "data-compaction") ||
-        (part.type === "data-compaction" && part.data.kind !== "state"),
+    !message.parts.some((part) =>
+      part.type === "data-compaction"
+        ? // As `CompactionMarker` draws them once the answer is over.
+          part.data.kind === "trimmed" || part.data.kind === "summary"
+        : part.type !== "step-start",
     )
   )
 }

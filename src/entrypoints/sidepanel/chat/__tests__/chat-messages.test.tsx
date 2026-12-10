@@ -193,6 +193,39 @@ describe("ChatMessages", () => {
     expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
   })
 
+  // A summary that could not be written, or that the user stopped, leaves a record that
+  // says nothing; one the browser cut short leaves it still saying it is being written.
+  it.each([
+    ["was not written", { state: "done" }],
+    ["was still being written", { state: "running" }],
+    ["only left out what the panel never showed", { state: "done", kind: "state" }],
+  ] as const)(
+    "shows nothing for an answer that holds only a record whose summary %s",
+    (_name, data) => {
+      const blank: ChatUIMessage = {
+        id: "a6",
+        role: "assistant",
+        metadata: { model: "Claude Haiku 5.5", turn: { status: "stopped" } },
+        parts: [{ type: "data-compaction", id: "c0", data }],
+      }
+      renderMessages({ messages: [question, blank] })
+      expect(document.querySelectorAll('[data-slot="message"]')).toHaveLength(1)
+      expect(screen.queryByText("Claude Haiku 5.5")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
+    },
+  )
+
+  it("shows an answer that holds only the line of a cut or a summary", () => {
+    const cut: ChatUIMessage = {
+      id: "a7",
+      role: "assistant",
+      metadata: { turn: { status: "stopped" } },
+      parts: [{ type: "data-compaction", id: "c0", data: { state: "done", kind: "trimmed" } }],
+    }
+    renderMessages({ messages: [question, cut] })
+    expect(screen.getByText("sidePanel.chat.compaction.trimmed")).toBeInTheDocument()
+  })
+
   it("offers to answer again under the last answer only, once it is over", () => {
     const { onRegenerate } = renderMessages({ messages: [question, answer, question, answer] })
     const buttons = screen.getAllByRole("button", { name: "action.regenerate" })
