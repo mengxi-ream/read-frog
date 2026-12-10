@@ -40,7 +40,7 @@ import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import {
   measureContext,
-  tokenRoom,
+  roomLeft,
   tokenScale,
   usedFraction,
   withTokenScale,
@@ -733,7 +733,7 @@ export async function startChatTurn(
       // result before them is left out, as the next step does if it has to.
       const settled = await project(conversation(), { cutAll: true })
       const roomBy = (stepScale: number, written: ModelMessage[] = []) =>
-        tokenRoom(size([...settled, ...written]), limits, {
+        roomLeft(size([...settled, ...written]), limits, {
           fraction: STEP_FITS_AT,
           scale: stepScale,
         })

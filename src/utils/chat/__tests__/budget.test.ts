@@ -9,8 +9,8 @@ import {
   hostedChatLimits,
   isHostedChatPlan,
   measureContext,
+  roomLeft,
   OWN_PROVIDER_CHAT_LIMITS,
-  tokenRoom,
   tokenScale,
   usedFraction,
   withTokenScale,
@@ -106,26 +106,46 @@ describe("usedFraction", () => {
   })
 })
 
-describe("tokenRoom", () => {
-  const size = (tokens: number) => ({
+describe("roomLeft", () => {
+  const size = (tokens: number, chars = 0) => ({
     messages: 1,
-    chars: 0,
+    chars,
     optionChars: 0,
     jsonValues: 0,
     tokens,
   })
+  const NO_END = Number.POSITIVE_INFINITY
 
   it("is what is left of the fraction of the token limit, in tokens as they are estimated", () => {
-    expect(tokenRoom(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 1 })).toBe(8_000)
+    expect(roomLeft(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 1 })).toEqual({
+      tokens: 8_000,
+      chars: NO_END,
+    })
   })
 
   it("is less for a model that counts more tokens than are estimated", () => {
     // The limit is the model's count: at two of its tokens an estimated one, half fit.
-    expect(tokenRoom(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 2 })).toBe(3_500)
+    expect(roomLeft(size(1_000), { tokens: 10_000 }, { fraction: 0.9, scale: 2 }).tokens).toBe(
+      3_500,
+    )
   })
 
   it("is below nothing for a conversation that is already past the fraction", () => {
-    expect(tokenRoom(size(9_500), { tokens: 10_000 }, { fraction: 0.9, scale: 1 })).toBeLessThan(0)
+    expect(
+      roomLeft(size(9_500), { tokens: 10_000 }, { fraction: 0.9, scale: 1 }).tokens,
+    ).toBeLessThan(0)
+  })
+
+  // A Built-in AI step is held to a number of characters as well. GPT-6 Luna counts a
+  // token per five characters of English, so its characters run out before its tokens.
+  it("is also what is left of the fraction of the character limit, which no scale changes", () => {
+    expect(
+      roomLeft(
+        size(1_000, 20_000),
+        { tokens: 30_000, chars: 96_000 },
+        { fraction: 0.5, scale: 0.5 },
+      ),
+    ).toEqual({ tokens: 29_000, chars: 28_000 })
   })
 })
 

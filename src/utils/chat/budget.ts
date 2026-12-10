@@ -178,16 +178,32 @@ export function usedFraction(size: ContextSize, limits: ContextLimits): number {
   return used
 }
 
+/** What a step's tool results may add, in each unit a result takes room in. */
+export interface ResultRoom {
+  /** Tokens as `estimateTokens` counts them. */
+  tokens: number
+  /** Characters as a Built-in AI step counts them (`ContextSize.chars`). */
+  chars: number
+}
+
 /**
- * How many more tokens, as `estimateTokens` counts them, fit before a step is
- * fuller than `fraction` of its token limit. `size` is as estimated, and
- * `scale` the `tokenScale` its model counts by.
+ * How much more fits before a step is fuller than `fraction` of a limit: of
+ * its tokens, where `size` is as estimated and `scale` the `tokenScale` its
+ * model counts by, and of its characters. Without end where nothing limits.
  */
-export function tokenRoom(
+export function roomLeft(
   size: ContextSize,
   limits: ContextLimits,
   options: { fraction: number; scale: number },
-): number {
-  if (limits.tokens === undefined) return Number.POSITIVE_INFINITY
-  return Math.floor((limits.tokens * options.fraction) / options.scale - size.tokens)
+): ResultRoom {
+  return {
+    tokens:
+      limits.tokens === undefined
+        ? Number.POSITIVE_INFINITY
+        : Math.floor((limits.tokens * options.fraction) / options.scale - size.tokens),
+    chars:
+      limits.chars === undefined
+        ? Number.POSITIVE_INFINITY
+        : Math.floor(limits.chars * options.fraction - size.chars),
+  }
 }

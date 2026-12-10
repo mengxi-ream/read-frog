@@ -1135,6 +1135,27 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
+    // Built-in AI holds a step to 96,000 characters on every plan, and GPT-6 Luna
+    // counts a token per five characters of English: on a Free account its
+    // characters run out before its tokens. Ten parts read in a first question
+    // were taken in by the tokens alone, and the turn ended as full.
+    it("takes in a step's results by the characters a step carries, too", async () => {
+      const limits = { tokens: 1_000_000, chars: Math.round((SYSTEM.length + 4_600) / 0.92) }
+      // 3,000 characters a part.
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [callsReadPage(["call_1", "call_2", "call_3"]), says("That is as far as I could read.")],
+        { limits },
+      )
+      await run(submit("Read three parts"))
+
+      const [first, second, third] = toolResultsIn(prompts[1]!)
+      expect(first).toBe(page(1_000))
+      expect(second).toContain("this answer has no room for the rest")
+      expect(third).toContain("There is no room left")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
     it("ends the turn on a conversation that no cut brings under what a step carries", async () => {
       seed(3, 2_000)
       const { prompts } = useModel([], { limits: { tokens: BASE_TOKENS + 3_000 } })
