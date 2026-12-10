@@ -332,6 +332,34 @@ describe("background analytics", () => {
     })
   })
 
+  it("reports a Chat turn with what it took and the site it was about", async () => {
+    storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
+    const event = {
+      feature: "chat",
+      surface: "side_panel",
+      outcome: "success",
+      latency_ms: 4200,
+      provider: "read-frog-built-in-ai",
+      backend_kind: "llm",
+      built_in_ai_model: "claude-haiku-5-5",
+      step_count: 3,
+      tool_call_count: 2,
+    } as const
+
+    const { captureFeatureUsedEventInBackground } = createAnalytics()
+    await captureFeatureUsedEventInBackground(event, { id: 42, url: "https://example.com/post" })
+    await captureFeatureUsedEventInBackground(
+      { ...event, step_count: "many" } as unknown as typeof event,
+      { id: 42, url: "https://example.com/post" },
+    )
+
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(1)
+    expect(posthogCaptureMock).toHaveBeenCalledWith("feature_used", {
+      ...event,
+      site_domain: "example.com",
+    })
+  })
+
   it("reports no site domain for non-web tabs", async () => {
     storageGetItemMock.mockResolvedValueOnce(true).mockResolvedValueOnce("install-123")
 
@@ -627,6 +655,47 @@ describe("background analytics", () => {
     })
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(2, "feature_used", missingKey)
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", rateLimited)
+  })
+
+  // A turn's event names the site it was about, so one event a turn would
+  // send a hostname for every question. Kept to a day's first turn, a quota
+  // used up later that day would never show.
+  it("records each Chat outcome and failure reason once a day", async () => {
+    mockEnabledAnalyticsStorage()
+    const { cache } = createMemoryFeatureUsageCache()
+    const { captureFeatureUsedEventInBackground } = createAnalytics({
+      featureUsageCache: cache,
+    })
+    const turn = {
+      feature: "chat" as const,
+      surface: "side_panel" as const,
+      latency_ms: 4200,
+      provider: "read-frog-built-in-ai" as const,
+      backend_kind: "llm" as const,
+      built_in_ai_model: "gpt-6-luna",
+      step_count: 2,
+      tool_call_count: 1,
+    }
+    const quotaUsedUp = {
+      ...turn,
+      outcome: "failure" as const,
+      failure_reason: "quota_exceeded" as const,
+    }
+    const offline = { ...quotaUsedUp, failure_reason: "network" as const }
+
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success" })
+    await captureFeatureUsedEventInBackground({ ...turn, outcome: "success", step_count: 5 })
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(quotaUsedUp)
+    await captureFeatureUsedEventInBackground(offline)
+
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", {
+      ...turn,
+      outcome: "success",
+    })
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(2, "feature_used", quotaUsedUp)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", offline)
   })
 
   it("keeps a failure reason only on failures and only when it is a known reason", async () => {

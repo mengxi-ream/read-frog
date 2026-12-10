@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react"
 import { configAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { ChatTool } from "./chat/chat-tool"
 import { ComingSoonTool } from "./components/coming-soon-tool"
 import { NarrowNotice } from "./components/narrow-notice"
 import { SidePanelRail } from "./components/rail"
@@ -54,18 +55,12 @@ export function SidePanelApp() {
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Translate stays mounted under another tool, while simple mode turns it off and
               while the panel is too narrow: mounted afresh, its cards would send the last text
-              to every service again. */}
+              to every service again. Chat stays mounted too, to keep its place. */}
           <TranslateTool
             windowId={windowId}
             shown={!narrow && hasTranslate && activeTool.id === "translate"}
           />
-          {activeTool.id === "chat" && (
-            <ComingSoonTool
-              title={i18n.t("sidePanel.tools.chat")}
-              icon={activeTool.icon}
-              description={i18n.t("sidePanel.chatDescription")}
-            />
-          )}
+          <ChatTool windowId={windowId} shown={!narrow && activeTool.id === "chat"} />
           {activeTool.id === "review" && (
             <ComingSoonTool
               title={i18n.t("sidePanel.tools.review")}

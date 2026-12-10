@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "ページで選択したテキストを翻訳"
   comingSoon: "近日公開"
   chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  chat:
+    newChat: "新しいチャット"
+    history: "履歴"
+    historyEmpty: "まだ会話はありません"
+    deleteConversation: "会話を削除"
+    placeholder: "このページについて質問"
+    placeholderNoPage: "なんでも質問"
+    send: "送信"
+    stop: "停止"
+    retry: "再試行"
+    model: "モデル"
+    scrollToEnd: "最新のメッセージへスクロール"
+    empty:
+      title: "何を読んでいますか？"
+    suggestions:
+      summarize: "このページを要約して"
+      explainSelection: "選択したテキストを説明して"
+      keyWords: "このページから覚える価値のある単語を選んで"
+      reviewNotes: "最近保存した単語をクイズにして"
+    context:
+      attachPage: "このページを添付"
+      detachPage: "このページを添付しない"
+      detachSelection: "選択したテキストを添付しない"
+    tools:
+      readPage: "ページを読みました"
+      readPagePart: "ページのパート $1 を読みました"
+      readingPage: "ページを読んでいます"
+      searchedPage: "ページ内で「$1」を検索しました"
+      searchingPage: "ページ内で「$1」を検索しています"
+      notebook:
+        listNotebases: "Notebase の一覧を確認"
+        getNotebaseSchema: "Notebase のフィールドを確認"
+        listNotes: "ノートを検索"
+        getNote: "ノートを確認"
+        listCards: "カードの一覧を確認"
+        getCard: "カードを確認"
+        getStudyStats: "学習の統計を確認"
+        getReviewBacklog: "たまっている復習を確認"
+        listReviewHistory: "復習履歴を確認"
+        getStudySettings: "学習設定を確認"
+        createNotebase: "Notebase を作成"
+        createNotes: "ノートを保存"
+        updateNotes: "ノートを変更"
+        deleteNotes: "ノートを削除"
+        setCardSuspended: "カードを一時停止または再開"
+        recordReview: "復習を記録"
+        undoReview: "復習を取り消す"
+    compaction:
+      running: "これまでのメッセージを要約しています"
+      summarized: "これまでのメッセージを要約しました"
+      trimmed: "モデルに収まるよう、これまでのメッセージを短くしました"
+    errors:
+      noModel: "先にチャットのモデルを選択してください。"
+      tooLong: "この会話はモデルには長すぎます。新しいチャットを始めてください。"
+      cutOff: "モデルの回答が途中で打ち切られました。もう一度試すか、一度に頼む量を減らしてください。"
+      tooManySteps: "この回答は手順が多すぎたため停止しました。もう一度試すと続きから進みます。一度に頼む量を減らすこともできます。"
+      disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
   reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
   tooNarrow:
     title: "パネルの幅が狭すぎます"
@@ -470,12 +527,14 @@ options:
         inputTranslation: 入力翻訳
         videoSubtitles: 動画字幕
         noteSuggestion: ノートの提案
+        chat: チャット
       descriptions:
         pageTranslation: ページ全体を対訳または置き換えで翻訳します。
         selectionTranslation: "選択したテキストを翻訳します。単語注釈の意味にも使われます。"
         inputTranslation: 入力欄に書いた文章を、送信する前に翻訳します。
         videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。
         noteSuggestion: 選択テキストを翻訳した後、Notebase に保存する価値のある単語を提案します。
+        chat: "サイドパネルのチャットで、ページについての質問に答えます。"
     languageDetection:
       title: 言語検出
       description: 自動翻訳の言語検出と読み上げの音声選択精度に影響します。

@@ -8,7 +8,7 @@ import {
   PreviewBrowserWindow,
   PreviewStage,
 } from "../../components/feature-preview"
-import { useNotebaseScene } from "../../components/notebase-scene"
+import { getNotebaseScene } from "../../components/notebase-scene"
 
 // One 8-second loop: the article and the request, the tool call working and done, the new notes
 // coming into the notebase, the reply. With reduced motion the animations are dropped and each
@@ -54,14 +54,10 @@ function ToolCall({ name, children }: { name: string; children: ReactNode }) {
  * be saved, and they come into the notebase beside it.
  */
 export function McpPreview() {
-  const scene = useNotebaseScene()
+  const scene = getNotebaseScene()
   const row =
     "grid grid-cols-[1fr_0.8fr] gap-3 border-t border-[#f0f0f0] px-4 py-[7px] dark:border-neutral-800"
-  const saved = (["abandon"] as const).map((term) => ({ term, meaning: scene.meanings[term] }))
-  const added = (["habitat", "decline", "sustainable"] as const).map((term) => ({
-    term,
-    meaning: scene.meanings[term],
-  }))
+  const [saved, ...added] = scene.notes
 
   return (
     <PreviewBackdrop
@@ -80,7 +76,7 @@ export function McpPreview() {
                     <IconFileText className="size-3.5" />
                   </span>
                   <span className="flex flex-col leading-[14px]">
-                    <span className="font-medium">Unit 5 Reading.pdf</span>
+                    <span className="font-medium">{scene.articleName}</span>
                     <span className="text-neutral-400">{scene.articleMeta}</span>
                   </span>
                 </div>
@@ -117,14 +113,12 @@ export function McpPreview() {
               <span>{scene.wordField}</span>
               <span>{scene.meaningField}</span>
             </div>
-            {saved.map((note) => (
-              <div key={note.term} className={row}>
-                <span className="font-medium">{note.term}</span>
-                <span className="truncate text-neutral-500 dark:text-neutral-400">
-                  {note.meaning}
-                </span>
-              </div>
-            ))}
+            <div className={row}>
+              <span className="font-medium">{saved.term}</span>
+              <span className="truncate text-neutral-500 dark:text-neutral-400">
+                {saved.meaning}
+              </span>
+            </div>
             {added.map((note, index) => (
               <div key={note.term} className={cn(row, "bg-accent/15")} style={loop(`row-${index}`)}>
                 <span className="font-medium">{note.term}</span>

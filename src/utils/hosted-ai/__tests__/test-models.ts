@@ -1,4 +1,4 @@
-import type { HostedAiModelStatus } from "@/utils/hosted-ai/types"
+import type { HostedAiModelStatus, HostedAiStatus } from "@/utils/hosted-ai/types"
 
 /**
  * `hostedAi.status.models` as the server's catalog first shipped it, in its
@@ -69,3 +69,30 @@ export function testHostedAiModels(
 export const HAIKU_PROVIDER_ID = "read-frog-ai:claude-haiku-5-5"
 export const LUNA_PROVIDER_ID = "read-frog-ai:gpt-6-luna"
 export const SOL_PROVIDER_ID = "read-frog-ai:gpt-6.2-sol"
+
+const WALLED_OFF = {
+  accessAllowed: false,
+  available: false,
+  unavailableReason: "ultra_required",
+  upgradeTo: "ultra",
+  modelRevision: "deprecated",
+} as const
+
+/**
+ * The half of a status response the extension no longer reads: `pools` and
+ * `features`, which the server keeps for extensions up to v1.66.0. No pool,
+ * and every feature walled off, so code that still read them would find no
+ * credit and no access.
+ */
+export const DEPRECATED_STATUS_FIELDS: Pick<HostedAiStatus, "pools" | "features"> = {
+  pools: [],
+  features: {
+    pageTranslation: { normal: WALLED_OFF, advance: WALLED_OFF },
+    customAction: { normal: WALLED_OFF, advance: WALLED_OFF },
+    noteSuggestion: { normal: WALLED_OFF, advance: WALLED_OFF },
+    selectionTranslation: { normal: WALLED_OFF, advance: WALLED_OFF },
+    videoSubtitles: { normal: WALLED_OFF, advance: WALLED_OFF },
+    inputTranslation: { normal: WALLED_OFF, advance: WALLED_OFF },
+    languageDetection: { normal: WALLED_OFF, advance: WALLED_OFF },
+  },
+}

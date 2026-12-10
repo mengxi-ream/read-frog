@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "Dịch văn bản tôi chọn trên trang"
   comingSoon: "Sắp ra mắt"
   chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  chat:
+    newChat: "Cuộc trò chuyện mới"
+    history: "Lịch sử"
+    historyEmpty: "Chưa có cuộc trò chuyện nào"
+    deleteConversation: "Xóa cuộc trò chuyện"
+    placeholder: "Hỏi về trang này"
+    placeholderNoPage: "Hỏi bất cứ điều gì"
+    send: "Gửi"
+    stop: "Dừng"
+    retry: "Thử lại"
+    model: "Mô hình"
+    scrollToEnd: "Cuộn đến tin nhắn mới nhất"
+    empty:
+      title: "Bạn đang đọc gì?"
+    suggestions:
+      summarize: "Tóm tắt trang này"
+      explainSelection: "Giải thích đoạn văn bản tôi đã chọn"
+      keyWords: "Chọn ra những từ đáng học trên trang này"
+      reviewNotes: "Kiểm tra tôi về những từ tôi mới lưu"
+    context:
+      attachPage: "Đính kèm trang này"
+      detachPage: "Không đính kèm trang này"
+      detachSelection: "Không đính kèm phần đã chọn"
+    tools:
+      readPage: "Đã đọc trang"
+      readPagePart: "Đã đọc phần $1 của trang"
+      readingPage: "Đang đọc trang"
+      searchedPage: "Đã tìm “$1” trên trang"
+      searchingPage: "Đang tìm “$1” trên trang"
+      notebook:
+        listNotebases: "Xem danh sách Notebase"
+        getNotebaseSchema: "Xem các trường của Notebase"
+        listNotes: "Tìm ghi chú"
+        getNote: "Xem ghi chú"
+        listCards: "Xem danh sách thẻ"
+        getCard: "Xem thẻ"
+        getStudyStats: "Xem thống kê học tập"
+        getReviewBacklog: "Xem các lượt ôn tập tồn đọng"
+        listReviewHistory: "Xem lịch sử ôn tập"
+        getStudySettings: "Xem cài đặt học tập"
+        createNotebase: "Tạo Notebase"
+        createNotes: "Lưu ghi chú"
+        updateNotes: "Sửa ghi chú"
+        deleteNotes: "Xóa ghi chú"
+        setCardSuspended: "Tạm dừng hoặc tiếp tục thẻ"
+        recordReview: "Ghi lại lượt ôn tập"
+        undoReview: "Hoàn tác lượt ôn tập"
+    compaction:
+      running: "Đang tóm tắt các tin nhắn trước"
+      summarized: "Các tin nhắn trước đã được tóm tắt"
+      trimmed: "Các tin nhắn trước đã được rút gọn cho vừa với mô hình"
+    errors:
+      noModel: "Hãy chọn một mô hình cho Trò chuyện trước."
+      tooLong: "Cuộc trò chuyện này quá dài đối với mô hình. Hãy bắt đầu cuộc trò chuyện mới."
+      cutOff: "Câu trả lời của mô hình bị cắt trước khi hoàn tất. Hãy thử lại hoặc yêu cầu ít hơn mỗi lần."
+      tooManySteps: "Câu trả lời cần quá nhiều bước nên đã dừng lại. Hãy thử lại để tiếp tục, hoặc hỏi ít hơn mỗi lần."
+      disconnected: "Mất kết nối với Read Frog. Hãy thử lại."
   reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
   tooNarrow:
     title: "Bảng bên quá hẹp"
@@ -470,12 +527,14 @@ options:
         inputTranslation: Dịch đầu vào
         videoSubtitles: Phụ đề video
         noteSuggestion: Gợi ý ghi chú
+        chat: Trò chuyện
       descriptions:
         pageTranslation: Dịch toàn bộ trang ở chế độ song ngữ hoặc thay thế bản gốc.
         selectionTranslation: "Dịch văn bản bạn chọn; nghĩa của chú thích từ cũng lấy từ đây."
         inputTranslation: Dịch nội dung bạn gõ trong ô nhập trước khi gửi.
         videoSubtitles: Dịch phụ đề hiện ra trong trình phát video.
         noteSuggestion: Gợi ý các từ đáng lưu vào Notebase sau khi dịch vùng chọn.
+        chat: "Trả lời những gì bạn hỏi về trang trong mục Trò chuyện của bảng điều khiển bên."
     languageDetection:
       title: Phát hiện ngôn ngữ
       description: Ảnh hưởng đến phát hiện ngôn ngữ tự động dịch và độ chính xác chọn giọng nói.

@@ -16,6 +16,11 @@ export const ANALYTICS_FEATURE = {
   GLOSSARY: "glossary",
   WORD_ANNOTATION: "word_annotation",
   DIFFICULT_WORDS: "difficult_words",
+  /**
+   * The side panel's Chat. A turn sends one event; under the daily throttle a
+   * day's first success and its first failure of each kind are recorded.
+   */
+  CHAT: "chat",
 } as const
 
 export type AnalyticsFeature = (typeof ANALYTICS_FEATURE)[keyof typeof ANALYTICS_FEATURE]
@@ -32,7 +37,7 @@ export const ANALYTICS_SURFACE = {
   SELECTION_TOOLBAR: "selection_toolbar",
   INPUT_TRANSLATION: "input_translation",
   TRANSLATION_HUB: "translation_hub",
-  /** The Translate tool in the browser's side panel (Chrome, Edge) or sidebar (Firefox). */
+  /** The tools in the browser's side panel (Chrome, Edge) or sidebar (Firefox): Translate and Chat. */
   SIDE_PANEL: "side_panel",
   VIDEO_SUBTITLES: "video_subtitles",
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",
@@ -130,6 +135,7 @@ export interface SurfaceByFeature {
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
   word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
   difficult_words: "popup" | "floating_button" | "shortcut"
+  chat: "side_panel"
 }
 
 export type FeatureUsageContext<F extends AnalyticsFeature = AnalyticsFeature> = {
@@ -170,6 +176,11 @@ export interface ObservedByFeature {
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }
   difficult_words: { target_language: LanguageTag }
+  /**
+   * A turn: the steps that finished in it, and the tool calls in them. A stopped
+   * or cut-off step is not counted, nor the call that writes a summary.
+   */
+  chat: { step_count: number; tool_call_count: number }
 }
 
 export interface FeatureUsedEventBase extends FeatureProviderAnalytics {

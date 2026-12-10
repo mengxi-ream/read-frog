@@ -11,8 +11,7 @@ import {
 import { useAtomValue } from "jotai"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { i18n } from "@/utils/i18n"
-import { contentLocaleFor } from "@/utils/layout-host/labels"
+import { getUiLocale, i18n } from "@/utils/i18n"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 import { cn } from "@/utils/styles/utils"
@@ -113,8 +112,7 @@ function ChatHeader() {
  * is typed in the reader's language, and after the keys it is in the client's.
  */
 export function InputTranslationPreview() {
-  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
-  const conversation = PREVIEW_CONVERSATIONS[contentLocaleFor(targetCode)]
+  const conversation = PREVIEW_CONVERSATIONS[getUiLocale()]
   return (
     <PreviewBackdrop
       role="img"

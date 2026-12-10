@@ -4,6 +4,7 @@ import type { HostedAiStatusResult } from "@/components/llm-providers/use-hosted
 import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { BuiltInAiUsage } from "@/entrypoints/options/pages/usage/built-in-ai-usage"
+import { DEPRECATED_STATUS_FIELDS } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 
 const { hostedAiState } = vi.hoisted(() => {
@@ -42,7 +43,8 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           {
             periodKind: "weekly",
             usedPercent: 37.6,
@@ -51,7 +53,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -87,7 +89,8 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           {
             periodKind: "daily",
             usedPercent: 120,
@@ -96,7 +99,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -129,9 +132,12 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [{ periodKind: "daily", usedPercent: 0, resetAt: null, features: ["customAction"] }],
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
+          { periodKind: "daily", usedPercent: 0, resetAt: null, features: ["customAction"] },
+        ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -146,7 +152,7 @@ describe("BuiltInAiUsage", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: { pools: [], models: [], features: {} as never },
+      status: { ...DEPRECATED_STATUS_FIELDS, creditPools: [], models: [], featureStatus: {} },
     }
 
     render(<BuiltInAiUsage />)
@@ -160,12 +166,13 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           { periodKind: "daily", usedPercent: 10, resetAt: null, features: ["customAction"] },
           { periodKind: "weekly", usedPercent: 5, resetAt: null, features: ["pageTranslation"] },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -183,7 +190,8 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           {
             periodKind: "weekly",
             usedPercent: 0,
@@ -192,7 +200,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -203,13 +211,51 @@ describe("BuiltInAiUsage", () => {
     ).toBeInTheDocument()
   })
 
+  // The server names the features a pool pays for as strings, so that one it
+  // adds later needs no release of the extension to keep working.
+  it("leaves out a feature this build does not know, and a pool that pays for nothing else", () => {
+    hostedAiState.value = {
+      isSignedIn: true,
+      isPending: false,
+      isError: false,
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
+          {
+            periodKind: "weekly",
+            usedPercent: 20,
+            resetAt: null,
+            features: ["chat", "aFeatureOfNextYear"],
+          },
+          { periodKind: "daily", usedPercent: 0, resetAt: null, features: ["aFeatureOfNextYear"] },
+        ],
+        models: [],
+        featureStatus: {},
+      },
+    }
+
+    render(<BuiltInAiUsage />)
+
+    const bars = screen.getAllByRole("progressbar")
+    expect(bars).toHaveLength(1)
+    expect(bars[0]).toHaveAttribute("aria-valuenow", "80")
+    expect(
+      screen.getByText("options.apiProviders.builtInAiUsage.supportedFeatures:1"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("options.apiProviders.builtInAiUsage.features.chat"),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/aFeatureOfNextYear/)).not.toBeInTheDocument()
+  })
+
   it("lists a one-time pool after the recurring ones, with its expiry instead of a reset", () => {
     hostedAiState.value = {
       isSignedIn: true,
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           { periodKind: "daily", usedPercent: 40, resetAt: null, features: ["customAction"] },
           {
             periodKind: "once",
@@ -219,7 +265,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -247,7 +293,8 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           {
             periodKind: "once",
             usedPercent: 100,
@@ -256,7 +303,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 
@@ -273,7 +320,8 @@ describe("BuiltInAiUsage", () => {
       isPending: false,
       isError: false,
       status: {
-        pools: [
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
           {
             periodKind: "once",
             usedPercent: 0,
@@ -282,7 +330,7 @@ describe("BuiltInAiUsage", () => {
           },
         ],
         models: [],
-        features: {} as never,
+        featureStatus: {},
       },
     }
 

@@ -310,6 +310,7 @@ export const SETTING_IDS: readonly string[] = [
   "pdf.viewerButton",
   "siteIntros.enabled",
   "sidePanel.followSelection",
+  "chat.providerId",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to

@@ -1,0 +1,375 @@
+// @vitest-environment jsdom
+
+import type { UIMessageChunk } from "ai"
+import type {
+  ChatConversationSnapshot,
+  ChatFailureKind,
+  ChatTurnState,
+  ChatUIMessage,
+} from "@/utils/chat/types"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { ChatTool } from "../chat-tool"
+import { ChatTurnError } from "../transport"
+
+const mocks = vi.hoisted(() => ({
+  sendMessage: vi.fn<(type: string, data: unknown) => Promise<unknown>>(),
+  reconnect:
+    vi.fn<(options: { metadata?: unknown }) => Promise<ReadableStream<UIMessageChunk> | null>>(),
+  sendTurn:
+    vi.fn<(options: { messages: ChatUIMessage[] }) => Promise<ReadableStream<UIMessageChunk>>>(),
+  startNew: vi.fn<() => void>(),
+  snapshot: null as unknown,
+  questions: 0,
+}))
+
+vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
+
+vi.mock("@/utils/i18n", () => ({
+  i18n: { t: (key: string) => key },
+  getUiLocale: () => "en",
+}))
+
+// The background's end of a turn.
+vi.mock("../transport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../transport")>()),
+  portChatTransport: {
+    resumeStreamIsReplay: true,
+    sendMessages: mocks.sendTurn,
+    reconnectToStream: mocks.reconnect,
+  },
+}))
+
+vi.mock("../use-conversation", () => ({
+  useCurrentConversation: () => ({ chatId: "chat-1", open: () => {}, startNew: mocks.startNew }),
+  useConversationSnapshot: () => mocks.snapshot,
+}))
+
+vi.mock("../use-active-page", () => ({
+  useActivePage: () => null,
+  usePageSelection: () => "",
+}))
+
+// The message box, as the one button it has at a time: send a message, or stop the answer.
+vi.mock("../chat-composer", () => ({
+  ChatComposer: ({
+    busy,
+    onSend,
+    onStop,
+  }: {
+    busy: boolean
+    onSend: (text: string) => void
+    onStop: () => void
+  }) =>
+    busy ? (
+      <button type="button" onClick={onStop}>
+        stop
+      </button>
+    ) : (
+      <button type="button" onClick={() => onSend(`Question ${(mocks.questions += 1)}`)}>
+        send
+      </button>
+    ),
+}))
+vi.mock("../chat-history", () => ({ ChatHistory: () => null }))
+vi.mock("../../components/tool-header", () => ({ SidePanelToolHeader: () => null }))
+
+const RETRY = "sidePanel.chat.retry"
+
+const question: ChatUIMessage = {
+  id: "u1",
+  role: "user",
+  parts: [{ type: "text", text: "Which frog is the largest?" }],
+}
+
+function answer(id: string, text: string, turn: ChatTurnState = { status: "done" }): ChatUIMessage {
+  return {
+    id,
+    role: "assistant",
+    metadata: { turn },
+    parts: text ? [{ type: "step-start" }, { type: "text", text }] : [],
+  }
+}
+
+function failed(message: string, kind: ChatFailureKind = "error"): ChatTurnState {
+  return { status: "failed", kind, error: { message } }
+}
+
+const conversation = (...messages: ChatUIMessage[]): ChatConversationSnapshot => ({
+  id: "chat-1",
+  messages,
+})
+
+/** An answer as the background streams it. Without `turn` the stream is left open: the answer is being written. */
+function turnStream(
+  id: string,
+  text: string,
+  turn?: ChatTurnState,
+): ReadableStream<UIMessageChunk> {
+  const chunks: UIMessageChunk[] = [
+    { type: "start", messageId: id, messageMetadata: { turn: { status: "running" } } },
+    { type: "start-step" },
+    { type: "text-start", id: "t1" },
+    { type: "text-delta", id: "t1", delta: text },
+  ]
+  return new ReadableStream<UIMessageChunk>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk)
+      if (!turn) return
+      controller.enqueue({ type: "finish", messageMetadata: { turn } })
+      controller.close()
+    },
+  })
+}
+
+/** What the background answers when it is asked for the conversation as it kept it. */
+function keeps(kept: ChatConversationSnapshot) {
+  mocks.sendMessage.mockImplementation(async (type) => (type === "chatLoad" ? kept : undefined))
+}
+
+/** The background's answers to `type`, each given when the test says so. */
+function held(type: string) {
+  const answers: ((value?: unknown) => void)[] = []
+  mocks.sendMessage.mockImplementation(async (asked) =>
+    asked === type ? await new Promise((resolve) => answers.push(resolve)) : undefined,
+  )
+  return answers
+}
+
+/** How often the background was asked to go on with the turn. */
+const continued = () =>
+  mocks.reconnect.mock.calls.filter(
+    ([options]) => (options.metadata as { continueTurn?: boolean } | undefined)?.continueTurn,
+  )
+
+/** The background, asked to go on with the turn, streams each of `streams` in turn; nothing runs otherwise. */
+function goesOnWith(...streams: ReadableStream<UIMessageChunk>[]) {
+  mocks.reconnect.mockImplementation(async ({ metadata }) =>
+    (metadata as { continueTurn?: boolean } | undefined)?.continueTurn
+      ? (streams.shift() ?? null)
+      : null,
+  )
+}
+
+beforeEach(() => {
+  mocks.sendMessage.mockReset().mockResolvedValue(undefined)
+  mocks.reconnect.mockReset().mockResolvedValue(null)
+  mocks.sendTurn.mockReset()
+  mocks.startNew.mockReset()
+  mocks.snapshot = conversation(question)
+  mocks.questions = 0
+})
+
+describe("a turn that failed", () => {
+  const rateLimited = answer("a1", "The goliath", failed("Rate limit reached"))
+
+  it("says how under what it kept, and asks the background for nothing while no turn runs", async () => {
+    mocks.snapshot = conversation(question, rateLimited)
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("The goliath")).toBeInTheDocument()
+    expect(screen.getByText("Rate limit reached")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument()
+    await waitFor(() => expect(mocks.reconnect).toHaveBeenCalledOnce())
+    expect(mocks.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it("goes on in a new answer under the failed one", async () => {
+    mocks.snapshot = conversation(question, rateLimited)
+    const kept = conversation(question, rateLimited, answer("a2", "frog is the largest."))
+    keeps(kept)
+    goesOnWith(turnStream("a2", "frog is the largest.", { status: "done" }))
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: RETRY }))
+
+    expect(await screen.findByText("frog is the largest.")).toBeInTheDocument()
+    expect(screen.getByText("The goliath")).toBeInTheDocument()
+    expect(continued()).toHaveLength(1)
+    await waitFor(() => expect(screen.queryByText("Rate limit reached")).not.toBeInTheDocument())
+    expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument()
+  })
+
+  it("can be tried again once it has failed again", async () => {
+    mocks.snapshot = conversation(question, rateLimited)
+    goesOnWith(
+      turnStream("a2", "frog", failed("Rate limit reached again")),
+      turnStream("a3", "is the largest.", { status: "done" }),
+    )
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: RETRY }))
+    expect(await screen.findByText("Rate limit reached again")).toBeInTheDocument()
+    expect(screen.queryByText("Rate limit reached")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: RETRY }))
+    expect(await screen.findByText("is the largest.")).toBeInTheDocument()
+    expect(continued()).toHaveLength(2)
+  })
+
+  // Trying again would be refused the same way: the conversation is as full as it was.
+  it("offers a new conversation in place of another try once the conversation is full", async () => {
+    mocks.snapshot = conversation(question, answer("a1", "", failed("Too long", "full")))
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("Too long")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.newChat" }))
+    expect(mocks.startNew).toHaveBeenCalledOnce()
+  })
+
+  it("says what the chat itself met when the turn could not be reached", async () => {
+    mocks.sendTurn.mockImplementationOnce(
+      async () =>
+        new ReadableStream<UIMessageChunk>({
+          start(controller) {
+            controller.error(new ChatTurnError({ message: "The background went away" }))
+          },
+        }),
+    )
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+
+    expect(await screen.findByText("The background went away")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument()
+  })
+})
+
+describe("the conversation once a turn is over", () => {
+  const asked: ChatUIMessage = {
+    id: "u2",
+    role: "user",
+    parts: [{ type: "text", text: "Question 1" }],
+  }
+
+  // The panel still shows what the failed step had written. The background
+  // did not keep it, so the model never had it.
+  it("is what the background kept, and a new message goes after that", async () => {
+    const loads = held("chatLoad")
+    mocks.sendTurn.mockImplementationOnce(async () =>
+      turnStream("a1", "Up to 3.3 kilograms, which", failed("Rate limit reached")),
+    )
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    expect(await screen.findByText(/Up to 3\.3 kilograms/)).toBeInTheDocument()
+    expect(await screen.findByText("Rate limit reached")).toBeInTheDocument()
+    await waitFor(() => expect(loads).toHaveLength(1))
+
+    const kept = conversation(question, asked, answer("a1", "", failed("Rate limit reached")))
+    await act(async () => loads[0]!(kept))
+    await waitFor(() => expect(screen.queryByText(/Up to 3\.3 kilograms/)).not.toBeInTheDocument())
+    expect(screen.getByText("Rate limit reached")).toBeInTheDocument()
+
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a2", "Heavier than a cat."))
+    fireEvent.click(screen.getByRole("button", { name: "send" }))
+    expect(await screen.findByText("Heavier than a cat.")).toBeInTheDocument()
+    expect(mocks.sendTurn.mock.calls[1]![0].messages.map(({ id }) => id)).toEqual([
+      "u1",
+      "u2",
+      "a1",
+      expect.any(String),
+    ])
+    expect(screen.queryByText("Rate limit reached")).not.toBeInTheDocument()
+  })
+
+  // The stop button frees the panel at once, while the background is still
+  // saving what the turn had.
+  it("is read back only once a turn that was stopped has been saved", async () => {
+    const stops = held("chatStop")
+    mocks.sendTurn.mockImplementationOnce(async () =>
+      turnStream("a1", "Up to 3.3 kilograms, which"),
+    )
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    expect(await screen.findByText(/Up to 3\.3 kilograms/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "stop" }))
+
+    expect(await screen.findByRole("button", { name: "send" })).toBeInTheDocument()
+    expect(stops).toHaveLength(1)
+    expect(mocks.sendMessage.mock.calls.map(([type]) => type)).toEqual(["chatStop"])
+
+    keeps(conversation(question, asked, answer("a1", "Up to 3.3 kilograms", { status: "stopped" })))
+    await act(async () => stops[0]!())
+    expect(await screen.findByText("Up to 3.3 kilograms")).toBeInTheDocument()
+    expect(mocks.sendMessage.mock.calls.map(([type]) => type)).toEqual(["chatStop", "chatLoad"])
+  })
+
+  // The conversation as it was when the first turn ended has no word of the second.
+  it("is not put over a turn that was asked for while it was read", async () => {
+    const loads = held("chatLoad")
+    mocks.sendTurn
+      .mockImplementationOnce(async () => turnStream("a1", "First answer.", { status: "done" }))
+      .mockImplementationOnce(async () => turnStream("a2", "Second answer"))
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(loads).toHaveLength(1))
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    expect(await screen.findByText("Second answer")).toBeInTheDocument()
+
+    await act(async () => loads[0]!(conversation(question, asked, answer("a1", "First answer."))))
+
+    expect(screen.getByText("Question 2")).toBeInTheDocument()
+    expect(screen.getByText("Second answer")).toBeInTheDocument()
+  })
+})
+
+describe("an answer written again after earlier messages were summarized", () => {
+  const SUMMARIZED = "sidePanel.chat.compaction.summarized"
+  const line = {
+    type: "data-compaction",
+    id: "compaction-0",
+    data: { state: "done", kind: "summary", summary: "SUMMARY OF TURNS" },
+  } as const
+  /** The new answer as the background streams it: the line it kept, then the answer. */
+  const newAnswer: UIMessageChunk[] = [
+    { type: "start", messageId: "a2" },
+    line,
+    { type: "start-step" },
+    { type: "text-start", id: "t1" },
+    { type: "text-delta", id: "t1", delta: "It is the goliath frog." },
+    { type: "text-end", id: "t1" },
+    { type: "finish-step" },
+    { type: "finish" },
+  ]
+  const streamOf = (chunks: UIMessageChunk[]) =>
+    new ReadableStream<UIMessageChunk>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk)
+        controller.close()
+      },
+    })
+
+  // The panel takes the line down with the answer it was in.
+  it("shows the line again above the new answer", async () => {
+    mocks.snapshot = conversation(question, {
+      id: "a1",
+      role: "assistant",
+      parts: [line, { type: "step-start" }, { type: "text", text: "Probably a toad." }],
+    })
+    mocks.sendTurn.mockImplementationOnce(async () => streamOf(newAnswer))
+    render(<ChatTool windowId={1} shown />)
+    expect(await screen.findByText(SUMMARIZED)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "action.regenerate" }))
+
+    expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
+    expect(screen.queryByText("Probably a toad.")).not.toBeInTheDocument()
+    expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+    expect(mocks.sendTurn.mock.calls[0]![0]).toMatchObject({ trigger: "regenerate-message" })
+  })
+
+  // The background saved the line as the beginning of the new answer, and
+  // replays that answer under the same id to a panel that comes back.
+  it("shows the line once in a panel that was loaded anew while the answer was written", async () => {
+    mocks.snapshot = conversation(question, { id: "a2", role: "assistant", parts: [line] })
+    mocks.reconnect.mockImplementationOnce(async () => streamOf(newAnswer))
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
+    expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+  })
+})

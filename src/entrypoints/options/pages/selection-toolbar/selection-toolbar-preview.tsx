@@ -20,6 +20,7 @@ import {
   PreviewStage,
   PreviewTextLines,
 } from "../../components/feature-preview"
+import { getPreviewReading } from "../../components/preview-passage"
 
 // The toolbar's own classes (content-runtime/selection/selection-toolbar), less the interaction states.
 const BUTTON_CLASS_NAME = "relative flex h-7 shrink-0 items-center justify-center px-2"
@@ -53,8 +54,11 @@ export function SelectionToolbarPreview() {
   const toolbarRef = useRef<HTMLSpanElement>(null)
   const closeRef = useRef<HTMLSpanElement>(null)
   const [shift, setShift] = useState(0)
+  const { passage } = getPreviewReading()
+  const [firstLine, selectionLine, ...restLines] = passage.lines
+  const selectionAt = selectionLine.indexOf(passage.selection)
 
-  // Centred over the selection, which sits near the page's right edge, the toolbar runs out of the
+  // Centred over the selection, which can sit near the page's right edge, the toolbar runs out of the
   // page as pinned items widen it. Like the real toolbar, which keeps inside the viewport, it moves
   // back in: again whenever its width changes, and once the font is in, since where the selection
   // falls depends on it. The shift is in the page's own pixels, which the zoom steps don't change.
@@ -94,16 +98,16 @@ export function SelectionToolbarPreview() {
     <PreviewBackdrop role="img" aria-label={i18n.t("options.selectionToolbar.demoImageAlt")}>
       <PreviewStage>
         <PreviewBrowserWindow className="inset-x-[90px] top-[38px]">
-          <div ref={pageRef} className="px-8 pt-[22px]">
+          <div ref={pageRef} className="px-8 pt-[22px]" lang={passage.lang}>
             <div className="mb-3 text-xl font-semibold tracking-[-0.01em] text-neutral-950 dark:text-neutral-100">
-              The quiet craft of Mr. Kamiya
+              {passage.title}
             </div>
             <div className="text-[15px] leading-[26px] whitespace-nowrap">
-              <div>Mr. Kamiya is not fighting against the world, but</div>
+              <div>{firstLine}</div>
               <div>
-                against things that could make the world{" "}
+                {selectionLine.slice(0, selectionAt)}
                 <span className={PREVIEW_SELECTION_CLASS_NAME}>
-                  take notice
+                  {passage.selection}
                   <span
                     ref={toolbarRef}
                     className="absolute bottom-[calc(100%+7px)] left-1/2 -translate-x-1/2"
@@ -155,10 +159,11 @@ export function SelectionToolbarPreview() {
                     </span>
                   </span>
                 </span>
-                .
+                {selectionLine.slice(selectionAt + passage.selection.length)}
               </div>
-              <div>He keeps a notebook of small failures, and reads</div>
-              <div>it every morning before the shop opens.</div>
+              {restLines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
             </div>
             <PreviewTextLines widths={[94, 88, 70]} className="pt-[18px]" />
           </div>
