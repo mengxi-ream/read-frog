@@ -130,7 +130,11 @@ const finish = (unified: StepEnd, counted?: Counted): StreamPart => ({
 })
 
 /** A step that thinks, then calls read_page, once for each id. */
-const callsReadPage = (ids: string | string[] = "call_1", signature = SIGNATURE): StreamPart[] => [
+const callsReadPage = (
+  ids: string | string[] = "call_1",
+  signature = SIGNATURE,
+  counted?: Counted,
+): StreamPart[] => [
   { type: "stream-start", warnings: [] },
   { type: "reasoning-start", id: "r1" },
   { type: "reasoning-delta", id: "r1", delta: "I should read the page." },
@@ -141,7 +145,7 @@ const callsReadPage = (ids: string | string[] = "call_1", signature = SIGNATURE)
     toolName: "read_page",
     input: "{}",
   })),
-  finish("tool-calls"),
+  finish("tool-calls", counted),
 ]
 
 /** A step that answers, ending as `end` says. */
@@ -1100,6 +1104,34 @@ describe("startChatTurn", () => {
       expect(first).toBe(page(1_000))
       expect(second).toContain("this answer has no room for the rest")
       expect(third).toContain("There is no room left in this answer")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // A conversation's first step has no count before it. On a Free account's
+    // first question, Claude Haiku 5.5 read ten parts of a page in one step: all
+    // were taken in by the estimate, and by its own count the turn was then full.
+    it("takes in a step's results by what its model counted for that same step", async () => {
+      // By the estimate four parts fit, and by a count twice the estimate, one and a half.
+      const limits = { tokens: Math.round((BASE_TOKENS * 2 + 3_060) / 0.92) }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [
+          callsReadPage(["call_1", "call_2", "call_3", "call_4"], SIGNATURE, {
+            input: BASE_TOKENS * 2,
+            output: 0,
+          }),
+          says("That is as far as I could read."),
+        ],
+        { limits },
+      )
+      await run(submit("Read four parts"))
+
+      const [first, second, third, fourth] = toolResultsIn(prompts[1]!)
+      expect(first).toBe(page(1_000))
+      expect(second).toContain("this answer has no room for the rest")
+      expect(
+        [third, fourth].every((result) => (result ?? "").includes("There is no room left")),
+      ).toBe(true)
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 

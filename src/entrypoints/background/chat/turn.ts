@@ -1,4 +1,11 @@
-import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai"
+import type {
+  AssistantModelMessage,
+  ContentPart,
+  FinishReason,
+  LanguageModelUsage,
+  ModelMessage,
+  ToolSet,
+} from "ai"
 import type { ChatModel } from "./model"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { StepRun } from "@/utils/chat/endings"
@@ -306,9 +313,38 @@ function lastTokenScale(messages: readonly ChatUIMessage[], model: string): numb
   return counted?.metadata?.tokenScale?.scale ?? 1
 }
 
-/** What a step did, with what its model reported of it. */
+type WrittenPart = Exclude<AssistantModelMessage["content"], string>[number]
+
+/** What a model call wrote, as the message a later step is sent it in: for measuring it. */
+function toWrittenMessage(content: ReadonlyArray<ContentPart<ToolSet>>): ModelMessage {
+  return {
+    role: "assistant",
+    content: content.flatMap((part): WrittenPart[] => {
+      switch (part.type) {
+        case "text":
+          return [{ type: "text", text: part.text }]
+        case "reasoning":
+          return [{ type: "reasoning", text: part.text }]
+        case "tool-call":
+          return [
+            {
+              type: "tool-call",
+              toolCallId: part.toolCallId,
+              toolName: part.toolName,
+              input: part.input,
+            },
+          ]
+        default:
+          return []
+      }
+    }),
+  }
+}
+
+/** What a step did, with how its model counted it. */
 interface StepResult extends StepRun {
-  usage: LanguageModelUsage | undefined
+  /** The step's `tokenScale`, or null when its model reported no count. */
+  scale: number | null
 }
 
 /**
@@ -559,8 +595,15 @@ export async function startChatTurn(
       writeRecord({ state: "done", kind: "summary", summary, keptFrom }, id)
     }
 
-    /** Runs one step on `context`: one model call, and the tools it calls. */
-    const runStep = async (context: ModelMessage[]): Promise<StepResult> => {
+    /**
+     * Runs one step on `context`: one model call, and the tools it calls.
+     * `onCounted` is told how the model counted the step as its call ends,
+     * which is before any of its tools runs, with what the call wrote.
+     */
+    const runStep = async (
+      context: ModelMessage[],
+      onCounted: (stepScale: number, written: ModelMessage) => void,
+    ): Promise<StepResult> => {
       /** The answer's parts before the step: what the step writes follows them. */
       const kept = answer.parts
       let error: unknown
@@ -568,7 +611,7 @@ export async function startChatTurn(
         error ??= stepError
       }
       let modelFinish: FinishReason | undefined
-      let usage: LanguageModelUsage | undefined
+      let stepScale: number | null = null
 
       modelCalled = true
       const result = streamText({
@@ -592,7 +635,13 @@ export async function startChatTurn(
         },
         onLanguageModelCallEnd: (event) => {
           modelFinish = event.finishReason
-          usage = event.usage
+          const counted = countedTokens(event.usage)
+          if (counted === null) return
+          // The model counted what it was sent and what it wrote. What its
+          // tools return comes after, and is estimated.
+          const written = toWrittenMessage(event.content)
+          stepScale = tokenScale(counted, size([...context, written]).tokens)
+          onCounted(stepScale, written)
         },
         onError: ({ error: streamError }) => noteError(streamError),
       })
@@ -644,7 +693,7 @@ export async function startChatTurn(
         noteError(streamError)
       }
       answer = { ...answer, parts: kept }
-      return { parts, modelFinish, error, aborted: signal.aborted, usage }
+      return { parts, modelFinish, error, aborted: signal.aborted, scale: stepScale }
     }
 
     await makeRoom()
@@ -682,14 +731,21 @@ export async function startChatTurn(
       }
       // What the step's results may take is what is left once every large
       // result before them is left out, as the next step does if it has to.
-      admit = admitToolOutputs(
-        tokenRoom(size(await project(conversation(), { cutAll: true })), limits, {
+      const settled = await project(conversation(), { cutAll: true })
+      const roomBy = (stepScale: number, written: ModelMessage[] = []) =>
+        tokenRoom(size([...settled, ...written]), limits, {
           fraction: STEP_FITS_AT,
-          scale,
-        }),
-      )
+          scale: stepScale,
+        })
+      admit = admitToolOutputs(roomBy(scale))
 
-      const step = await runStep(context)
+      const step = await runStep(context, (stepScale, written) => {
+        // By the step's own count, not the one before it. A conversation's
+        // first step has none before it, and Claude Haiku 5.5 counts Built-in
+        // AI's tool definitions at 1.5 times the estimate: ten parts of a page
+        // read in that step were all taken in, and the turn ended as full.
+        admit = admitToolOutputs(roomBy(stepScale, [written]))
+      })
       const ending = settleStep(step)
 
       if (ending.end === "broke_off") {
@@ -724,14 +780,8 @@ export async function startChatTurn(
       recovered = false
       stepCount += 1
       toolCallCount += ending.parts.filter(isToolUIPart).length
-      const counted = countedTokens(step.usage)
-      if (counted !== null) {
-        // The model counted what it was sent and what it wrote. What its
-        // tools returned came after, and is estimated.
-        const written = (await project())
-          .slice(context.length)
-          .filter(({ role }) => role === "assistant")
-        scale = tokenScale(counted, size([...context, ...written]).tokens)
+      if (step.scale !== null) {
+        scale = step.scale
         update({ tokenScale: { model: chatModel.key, scale } })
       }
       await save()
