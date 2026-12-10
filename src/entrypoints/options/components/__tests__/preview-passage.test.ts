@@ -22,10 +22,10 @@ describe("preview reading", () => {
     })
   }
 
-  it("keeps the name and the selection where the previews select them", () => {
+  it("keeps the selection and the word where the previews select them", () => {
     for (const { passage } of SUPPORTED_UI_LOCALES.map((locale) => getPreviewReading(locale))) {
-      expect(passage.lines[0].startsWith(passage.name)).toBe(true)
       expect(passage.lines[1]).toContain(passage.selection)
+      expect(passage.lines[2].startsWith(passage.word)).toBe(true)
     }
   })
 })

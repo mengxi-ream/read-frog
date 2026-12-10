@@ -15,14 +15,17 @@ export interface PreviewPassage {
   lang: LanguageTag
   title: string
   /**
-   * The text as the page breaks it into lines. The first two are one sentence: the first line
-   * starts with `name`, and the second holds `selection`.
+   * The text as the page breaks it into lines. The first two are one sentence, and the second
+   * holds `selection`. The third starts the next sentence with `word`.
    */
   lines: readonly [string, string, string, string]
-  /** What the context menu preview selects. */
-  name: string
   /** What the selection toolbar preview selects. */
   selection: string
+  /**
+   * What the context menu preview selects: a word worth looking up. It is short, since the menus
+   * open from its end and have to stay on the stage.
+   */
+  word: string
 }
 
 export interface PreviewReading {
@@ -37,11 +40,11 @@ const ENGLISH_PASSAGE: PreviewPassage = {
   lines: [
     "Mr. Kamiya is not fighting against the world, but",
     "against things that could make the world take notice.",
-    "He keeps a notebook of small failures, and reads",
-    "it every morning before the shop opens.",
+    "Meticulous to a fault, he notes every small failure",
+    "and rereads the list before the shop opens.",
   ],
-  name: "Mr. Kamiya",
   selection: "take notice",
+  word: "Meticulous",
 }
 
 const FRENCH_PASSAGE: PreviewPassage = {
@@ -50,11 +53,11 @@ const FRENCH_PASSAGE: PreviewPassage = {
   lines: [
     "M. Kamiya ne se bat pas contre le monde, mais",
     "contre ce qui pourrait attirer l’attention du monde.",
-    "Il tient un carnet de ses petits échecs, qu’il relit",
-    "chaque matin avant l’ouverture de la boutique.",
+    "Méticuleux à l’extrême, il note chaque petit échec",
+    "et relit la liste avant l’ouverture de la boutique.",
   ],
-  name: "M. Kamiya",
   selection: "attirer l’attention",
+  word: "Méticuleux",
 }
 
 /** The passage's first sentence, which its first two lines hold. */

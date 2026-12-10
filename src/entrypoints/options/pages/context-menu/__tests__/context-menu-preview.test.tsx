@@ -28,7 +28,7 @@ vi.mock("jotai", () => ({
 
 vi.mock("@/utils/atoms/config", () => ({ configAtom }))
 
-const selected = getPreviewReading().passage.name
+const selected = getPreviewReading().passage.word
 
 describe("context menu preview", () => {
   beforeEach(() => {
