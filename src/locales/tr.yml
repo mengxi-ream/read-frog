@@ -212,7 +212,9 @@ options:
       quiz: "Bu hafta kaydettiğim kelimelerden 5 çoktan seçmeli soru sor"
       dueToday: "Bugün kaç kart tekrar etmem gerekiyor, ne kadar sürer?"
       needs: "Gereken izin: $1"
+      grantSeparator: ", "
       grants:
+        notebasesRead: "Not tabanları ve alanlar · Okuma"
         notesWrite: "Not içeriği · Okuma ve yazma"
         notesRead: "Not içeriği · Okuma"
         studyRead: "Tekrarlar ve öğrenme geçmişi · Okuma"

@@ -212,7 +212,9 @@ options:
       quiz: "Hazme 5 preguntas de opción múltiple con las palabras que guardé esta semana"
       dueToday: "¿Cuántas tarjetas tengo que repasar hoy y cuánto tardaré?"
       needs: "Necesita: $1"
+      grantSeparator: ", "
       grants:
+        notebasesRead: "Bases de notas y campos · Lectura"
         notesWrite: "Contenido de las notas · Lectura y escritura"
         notesRead: "Contenido de las notas · Lectura"
         studyRead: "Repasos e historial de aprendizaje · Lectura"

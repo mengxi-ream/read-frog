@@ -212,7 +212,9 @@ options:
       quiz: "今週保存した単語で 4 択問題を 5 問出して"
       dueToday: "今日復習するカードは何枚？どれくらい時間がかかる？"
       needs: "必要な権限：$1"
+      grantSeparator: "、"
       grants:
+        notebasesRead: "ノートベースとフィールド · 読み取り"
         notesWrite: "ノートの内容 · 読み取りと書き込み"
         notesRead: "ノートの内容 · 読み取り"
         studyRead: "復習と学習履歴 · 読み取り"

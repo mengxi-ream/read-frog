@@ -212,7 +212,9 @@ options:
       quiz: "用我这周存的单词出 5 道选择题考我"
       dueToday: "今天有多少要复习的？大概要花多久？"
       needs: "需要授权：$1"
+      grantSeparator: "、"
       grants:
+        notebasesRead: "笔记库与字段 · 读取"
         notesWrite: "笔记内容 · 读写"
         notesRead: "笔记内容 · 读取"
         studyRead: "复习与学习记录 · 读取"

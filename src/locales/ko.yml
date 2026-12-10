@@ -212,7 +212,9 @@ options:
       quiz: "이번 주에 저장한 단어로 객관식 문제 5개 내 줘"
       dueToday: "오늘 복습할 카드가 몇 장이야? 시간은 얼마나 걸려?"
       needs: "필요한 권한: $1"
+      grantSeparator: ", "
       grants:
+        notebasesRead: "노트베이스 및 필드 · 읽기"
         notesWrite: "노트 내용 · 읽기 및 쓰기"
         notesRead: "노트 내용 · 읽기"
         studyRead: "복습 및 학습 기록 · 읽기"

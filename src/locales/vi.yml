@@ -212,7 +212,9 @@ options:
       quiz: "Ra 5 câu trắc nghiệm từ những từ tôi đã lưu tuần này"
       dueToday: "Hôm nay tôi cần ôn bao nhiêu thẻ, mất khoảng bao lâu?"
       needs: "Cần quyền: $1"
+      grantSeparator: ", "
       grants:
+        notebasesRead: "Bộ ghi chú và trường · Đọc"
         notesWrite: "Nội dung ghi chú · Đọc và ghi"
         notesRead: "Nội dung ghi chú · Đọc"
         studyRead: "Ôn tập và lịch sử học tập · Đọc"

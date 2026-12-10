@@ -97,22 +97,33 @@ function ServerUrlField() {
   )
 }
 
-/** Each prompt with the permission it needs, in the words the website's consent page uses. */
+/**
+ * Each prompt with every permission it needs, in the words the website's consent page uses. Saving
+ * also reads notebases: new notes go into a notebase by id, with values keyed by its field ids, and
+ * a write permission only covers reading its own group.
+ */
 const PROMPTS = [
-  { prompt: "options.mcp.prompts.saveWords", grant: "options.mcp.prompts.grants.notesWrite" },
-  { prompt: "options.mcp.prompts.quiz", grant: "options.mcp.prompts.grants.notesRead" },
-  { prompt: "options.mcp.prompts.dueToday", grant: "options.mcp.prompts.grants.studyRead" },
+  {
+    prompt: "options.mcp.prompts.saveWords",
+    grants: ["options.mcp.prompts.grants.notebasesRead", "options.mcp.prompts.grants.notesWrite"],
+  },
+  { prompt: "options.mcp.prompts.quiz", grants: ["options.mcp.prompts.grants.notesRead"] },
+  { prompt: "options.mcp.prompts.dueToday", grants: ["options.mcp.prompts.grants.studyRead"] },
 ] as const
 
-function PromptRow({ prompt, grant }: (typeof PROMPTS)[number]) {
+function PromptRow({ prompt, grants }: (typeof PROMPTS)[number]) {
   const { copied, copy } = useCopyFeedback()
   const text = i18n.t(prompt)
+  // Not formatUiList: its "and" (y, 및) would run into the "and" inside the labels themselves.
+  const needed = grants
+    .map((grant) => i18n.t(grant))
+    .join(i18n.t("options.mcp.prompts.grantSeparator"))
   return (
     <Item variant="muted" size="sm">
       <ItemContent className="min-w-0">
         <ItemTitle className="font-normal">{text}</ItemTitle>
         <ItemDescription className="text-xs">
-          {i18n.t("options.mcp.prompts.needs", [i18n.t(grant)])}
+          {i18n.t("options.mcp.prompts.needs", [needed])}
         </ItemDescription>
       </ItemContent>
       <ItemActions>

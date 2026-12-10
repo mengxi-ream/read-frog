@@ -12,7 +12,14 @@ vi.mock("@/env", () => ({
 }))
 
 vi.mock("@/utils/i18n", () => ({
-  i18n: { t: (key: string, args?: unknown[]) => (args ? `${key}(${args.join(",")})` : key) },
+  i18n: {
+    t: (key: string, args?: unknown[]) =>
+      key === "options.mcp.prompts.grantSeparator"
+        ? " + "
+        : args
+          ? `${key}(${args.join(",")})`
+          : key,
+  },
 }))
 
 vi.mock("@/components/providers/theme-provider", () => ({
@@ -69,11 +76,17 @@ describe("McpPage", () => {
     expect(fireEvent.mouseUp(field)).toBe(true)
   })
 
-  it("copies a prompt as it is written, and says which permission it needs", async () => {
+  it("copies a prompt as it is written, and lists every permission it needs", async () => {
     render(<McpPage />)
 
+    // Saving needs the notebase's id and field ids, which only reading notebases gives.
     expect(
-      screen.getByText("options.mcp.prompts.needs(options.mcp.prompts.grants.notesWrite)"),
+      screen.getByText(
+        "options.mcp.prompts.needs(options.mcp.prompts.grants.notebasesRead + options.mcp.prompts.grants.notesWrite)",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("options.mcp.prompts.needs(options.mcp.prompts.grants.notesRead)"),
     ).toBeInTheDocument()
 
     const row = screen.getByText("options.mcp.prompts.quiz").closest("[data-slot=item]")!

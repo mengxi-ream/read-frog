@@ -212,7 +212,9 @@ options:
       quiz: "用我這週存的單字出 5 道選擇題考我"
       dueToday: "今天有多少要複習的？大概要花多久？"
       needs: "需要授權：$1"
+      grantSeparator: "、"
       grants:
+        notebasesRead: "筆記庫與欄位 · 讀取"
         notesWrite: "筆記內容 · 讀寫"
         notesRead: "筆記內容 · 讀取"
         studyRead: "複習與學習紀錄 · 讀取"

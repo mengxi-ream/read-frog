@@ -212,7 +212,9 @@ options:
       quiz: "Quiz me with 5 multiple-choice questions on the words I saved this week"
       dueToday: "How many cards do I have to review today, and how long will it take?"
       needs: "Needs: $1"
+      grantSeparator: ", "
       grants:
+        notebasesRead: "Notebases and fields · Read"
         notesWrite: "Note content · Read and write"
         notesRead: "Note content · Read"
         studyRead: "Reviews and learning history · Read"
