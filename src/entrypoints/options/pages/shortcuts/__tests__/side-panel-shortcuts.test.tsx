@@ -2,6 +2,7 @@
 import type { Config } from "@/types/config/config"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
+import { MemoryRouter } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
@@ -45,11 +46,13 @@ async function renderRows(config: Config, keys: { panel?: string; translate?: st
     { name: SIDE_PANEL_COMMANDS.translate, shortcut: keys.translate ?? "" },
   ])
   render(
-    <Provider store={store}>
-      <SidePanelShortcutsContext value={shortcuts}>
-        <SidePanelShortcutRows />
-      </SidePanelShortcutsContext>
-    </Provider>,
+    <MemoryRouter>
+      <Provider store={store}>
+        <SidePanelShortcutsContext value={shortcuts}>
+          <SidePanelShortcutRows />
+        </SidePanelShortcutsContext>
+      </Provider>
+    </MemoryRouter>,
   )
 }
 
@@ -131,9 +134,35 @@ describe("the side panel's shortcuts", () => {
     ).toHaveTextContent("options.shortcuts.clash:options.shortcuts.pageTranslation.title")
   })
 
-  it("is left out while the side panel beta is off", async () => {
+  function turnOnLink(id: string) {
+    return within(row(id)).queryByRole("link", { name: /options\.shortcuts\.turnOn/ })
+  }
+
+  it("stays while the side panel beta is off, and offers to turn it on where that stops the keys", async () => {
     await renderRows(sidePanelConfig({ beta: false }), { panel: "Alt+Shift+S" })
 
-    expect(screen.queryByText("options.shortcuts.sidePanel.title")).toBeNull()
+    expect(screen.getByText("options.shortcuts.sidePanel.title")).toBeInTheDocument()
+    for (const id of ["side-panel-shortcut", "side-panel-translate-shortcut"]) {
+      expect(turnOnLink(id)).toHaveAttribute("href", "/preference?section=beta-feature-sidePanel")
+    }
+  })
+
+  it("has nothing to turn on in Firefox, whose sidebar keeps working with the beta off", async () => {
+    vi.stubEnv("BROWSER", "firefox")
+    await renderRows(sidePanelConfig({ beta: false }), { panel: "Alt+Shift+S" })
+
+    expect(turnOnLink("side-panel-shortcut")).toBeNull()
+    expect(turnOnLink("side-panel-translate-shortcut")).toBeNull()
+  })
+
+  it("offers to turn the Translation Hub on for the Translate key while simple mode has it off", async () => {
+    const config = sidePanelConfig()
+    config.translationHub.enabled = false
+    await renderRows(config, { panel: "Alt+Shift+S", translate: "Alt+Shift+L" })
+
+    expect(turnOnLink("side-panel-shortcut")).toBeNull()
+    expect(turnOnLink("side-panel-translate-shortcut")?.getAttribute("href")).toMatch(
+      /^\/advanced\/simple-mode\?section=simple-mode-translationHub/,
+    )
   })
 })

@@ -1,3 +1,5 @@
+import type { To } from "react-router"
+import type { Config } from "@/types/config/config"
 import type { SidePanelCommandId } from "@/utils/constants/side-panel-commands"
 import type { BrowserShortcut, SidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { useAtomValue } from "jotai"
@@ -6,19 +8,25 @@ import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { configAtom } from "@/utils/atoms/config"
+import { getBetaFeatureById } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
-import { formatHotkeyParts } from "@/utils/os"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { hasSidePanel, isSidePanelEnabled } from "@/utils/side-panel"
+import { getBrowserShortcutParts } from "@/utils/side-panel-shortcuts"
+import { buildSectionLink } from "../../command-palette/section-scroll"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
+import { buildTurnOnLink } from "../advanced/simple-mode/links"
 import { useIsDifficultWordsOpen } from "../difficult-words/access"
 import {
   findShortcutOwner,
   getShortcutBindings,
   SIDE_PANEL_SHORTCUT_IDS,
 } from "./shortcut-bindings"
+import { ShortcutTitle } from "./shortcut-title"
 
-/** The side panel commands' keys, read once for the whole Shortcuts page. */
+const SIDE_PANEL_BETA_SECTION_ID = getBetaFeatureById("sidePanel")!.sectionId
+
+/** The side panel commands' keys, read in one place for the whole Shortcuts page. */
 export const SidePanelShortcutsContext = createContext<SidePanelShortcuts | null>(null)
 
 export function useSidePanelShortcutsContext() {
@@ -47,16 +55,16 @@ function openShortcutSettings() {
 }
 
 function ShortcutKeys({ shortcut }: { shortcut: BrowserShortcut | undefined }) {
-  if (shortcut?.shortcut) {
+  const parts = getBrowserShortcutParts(shortcut)
+  if (parts.length > 0) {
     return (
       <KbdGroup>
-        {formatHotkeyParts(shortcut.shortcut).map((part) => (
+        {parts.map((part) => (
           <Kbd key={part}>{part}</Kbd>
         ))}
       </KbdGroup>
     )
   }
-  if (shortcut?.text) return <Kbd>{shortcut.text}</Kbd>
   return (
     <span className="text-sm text-muted-foreground">
       {i18n.t("options.shortcuts.sidePanel.notSet")}
@@ -81,7 +89,23 @@ const ROWS = [
   description: string
 }>
 
-/** The browser's keys for the side panel, shown here and changed in the browser's settings. */
+/**
+ * Where a row's "Turn on" goes while its key does nothing. Chrome and Edge turn their panel off
+ * with the side panel beta (`syncSidePanelEnabled`); Firefox's sidebar stays, and its keys with
+ * it. Without the Translation Hub the panel has no Translate, and that key opens it on Chat.
+ */
+function getTurnOnLink(config: Config, command: SidePanelCommandId): To | undefined {
+  if (!isSidePanelEnabled(config) && import.meta.env.BROWSER !== "firefox") {
+    return buildSectionLink("/preference", SIDE_PANEL_BETA_SECTION_ID)
+  }
+  return command === "translate" ? buildTurnOnLink(config, "translationHub") : undefined
+}
+
+/**
+ * The browser's keys for the side panel, shown here and changed in the browser's settings.
+ * Shown whatever the beta says: the browser has the keys either way, and takes them before
+ * the page, so the other rows' clash check names these.
+ */
 export function SidePanelShortcutRows() {
   const config = useAtomValue(configAtom)
   const shortcuts = useSidePanelShortcutsContext()
@@ -89,7 +113,7 @@ export function SidePanelShortcutRows() {
     difficultWords: useIsDifficultWordsOpen(),
     sidePanel: shortcuts,
   })
-  if (!isSidePanelEnabled(config)) return null
+  if (!hasSidePanel()) return null
 
   return (
     <ConfigSection id="side-panel-shortcuts" title={i18n.t("options.shortcuts.sidePanel.title")}>
@@ -104,7 +128,12 @@ export function SidePanelShortcutRows() {
           <ConfigItem
             key={row.command}
             id={id}
-            title={i18n.t(row.title)}
+            title={
+              <ShortcutTitle
+                title={i18n.t(row.title)}
+                turnOn={getTurnOnLink(config, row.command)}
+              />
+            }
             description={
               <>
                 {i18n.t(row.description)}
