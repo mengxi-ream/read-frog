@@ -1,5 +1,11 @@
 # @read-frog/extension
 
+## 1.68.1
+
+### Patch Changes
+
+- [#2712](https://github.com/mengxi-ream/read-frog/pull/2712) [`65b7dee`](https://github.com/mengxi-ream/read-frog/commit/65b7deec7a8a52eb6013820c57c1c4ca33fa5e4f) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(i18n): use Taiwan wording in the Traditional Chinese interface instead of mainland terms, such as 登出, 浮動按鈕, 點選, 範本, 提供者 and AI 助理
+
 ## 1.68.0
 
 ### Minor Changes
