@@ -183,6 +183,9 @@ function ReadAloudLanguageButton() {
   const [open, setOpen] = useState<"menu" | "more" | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverActionsRef = useRef<PopoverRoot.Actions | null>(null)
+  // Whether hovering opened the menu that is up. A press after that, within
+  // half a second, takes it over.
+  const openedByHoverRef = useRef(false)
   const label = i18n.t("speak.readAloudIn")
 
   const changeOpen = (next: "menu" | "more" | null) => {
@@ -192,16 +195,33 @@ function ReadAloudLanguageButton() {
     window.dispatchEvent(new CustomEvent(DropEvent, { detail: { open: next !== null } }))
   }
 
+  // Leaves the menu for the full list ("more") or for good (null). A menu
+  // hovering opened is closed by the `open` prop alone: closing it through Base
+  // UI would hand focus to the chevron, which hovering never took. A menu a
+  // press opened is closed through Base UI, or Base UI keeps believing a press
+  // opened it, and resting on the chevron would never open it again. That
+  // close reaches `onOpenChange`, which updates `open`.
+  const leaveMenu = (next: "more" | null) => {
+    if (openedByHoverRef.current) {
+      changeOpen(next)
+      return
+    }
+    popoverActionsRef.current?.close()
+    // After the close, so the list wins over the menu's own close.
+    if (next) changeOpen(next)
+  }
+
   return (
     <>
       <Popover
         open={open === "menu"}
         actionsRef={popoverActionsRef}
-        onOpenChange={(nextOpen) => {
+        onOpenChange={(nextOpen, { reason }) => {
           // While the full list is open, Base UI still tracks the pointer for
           // the menu the list replaced: it would close the list, or open the
           // menu over it.
           if (open === "more") return
+          if (nextOpen) openedByHoverRef.current = reason === "trigger-hover"
           changeOpen(nextOpen ? "menu" : null)
         }}
       >
@@ -237,19 +257,11 @@ function ReadAloudLanguageButton() {
             resolveAuto={selection.resolveAuto}
             picked={selection.picked}
             origin={selection.source.origin}
-            // Closed through Base UI, not only by the `open` prop: a menu a press
-            // opened, closed by the prop alone, leaves Base UI believing it is
-            // still press-opened, and resting on the chevron would never open
-            // it again. The close reaches `onOpenChange`, which updates `open`.
             onPick={(language) => {
-              popoverActionsRef.current?.close()
+              leaveMenu(null)
               readIn(language)
             }}
-            onMore={() => {
-              // Closed first, so the list wins over the menu's own close.
-              popoverActionsRef.current?.close()
-              changeOpen("more")
-            }}
+            onMore={() => leaveMenu("more")}
           />
         </PopoverContent>
       </Popover>
