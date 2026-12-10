@@ -223,33 +223,44 @@ describe("a book section's marking", () => {
     expect(layer.dispose).toHaveBeenCalledTimes(1)
   })
 
-  it("tells the page of the reader reading in the book, while the page may ask about words", async () => {
-    let now = 10_000
-    vi.spyOn(performance, "now").mockImplementation(() => now)
+  it("tells the page of the reader reading in the book, and where the pointer rests, while the page may ask about words", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now())
     stop = await markEbookSection()
     // Not marking: nothing to tell.
     window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 5, clientY: 5 }))
     expect(told("active")).toEqual([])
 
     command(START)
-    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 30, clientY: 40 }))
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+    window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 30, clientY: 40 }))
     // This window is the top one here: the pointer's place is the same in both.
     expect(told("active")).toEqual([
-      { kind: "active", pointer: { x: 30, y: 40 }, selecting: false },
+      { kind: "active", pointer: { x: 30, y: 40 }, selecting: false, interacted: true },
     ])
 
-    // At most once a second.
-    now += 500
-    window.dispatchEvent(new MouseEvent("wheel", { clientX: 50, clientY: 60 }))
+    // At most once a second: what came meanwhile goes once the second is up,
+    // a key pressed counted and the pointer where it rests.
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 900, clientY: 60 }))
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 950, clientY: 70 }))
+    await vi.advanceTimersByTimeAsync(999)
     expect(told("active")).toHaveLength(1)
-    now += 600
-    window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 70, clientY: 80 }))
-    expect(told("active")).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(1)
     expect(told("active")[1]).toEqual({
       kind: "active",
-      pointer: { x: 70, y: 80 },
+      pointer: { x: 950, y: 70 },
       selecting: false,
+      interacted: true,
+    })
+
+    // The pointer moved, and nothing more: where it rests, but no reading.
+    await vi.advanceTimersByTimeAsync(5_000)
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 980, clientY: 30 }))
+    expect(told("active")[2]).toEqual({
+      kind: "active",
+      pointer: { x: 980, y: 30 },
+      selecting: false,
+      interacted: false,
     })
 
     // Text selected, or let go, is told at once: the selection toolbar is up for it.
@@ -258,14 +269,15 @@ describe("a book section's marking", () => {
     document.body.append(paragraph)
     window.getSelection()!.selectAllChildren(paragraph)
     document.dispatchEvent(new Event("selectionchange"))
-    expect(told("active")).toHaveLength(3)
-    expect(told("active")[2]).toMatchObject({ selecting: true })
+    expect(told("active")).toHaveLength(4)
+    expect(told("active")[3]).toMatchObject({ selecting: true, interacted: true })
 
-    // The page asked about its words: it needs to hear no more.
+    // The page asked about its words: it needs to hear no more, what waited included.
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 1, clientY: 1 }))
     command({ kind: "asking", asking: false })
-    now += 2_000
+    await vi.advanceTimersByTimeAsync(2_000)
     window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 1, clientY: 1 }))
-    expect(told("active")).toHaveLength(3)
+    expect(told("active")).toHaveLength(4)
   })
 
   it("says which word was looked up when it has it selected, its layer counting a marked one seen", async () => {

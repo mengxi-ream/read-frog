@@ -989,15 +989,30 @@ describe("the book sections of the ebook reader, frames marking their own words"
     const heard: FrameActivity[] = []
     const unsubscribe = session.subscribeFrameActivity((activity) => heard.push(activity))
 
-    session.receiveFrameEvent(7, "a", { kind: "active", pointer: { x: 1, y: 2 }, selecting: false })
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: { x: 1, y: 2 },
+      selecting: false,
+      interacted: true,
+    })
     expect(heard).toEqual([])
 
     session.receiveFrameEvent(7, "a", { kind: "hello" })
-    session.receiveFrameEvent(7, "a", { kind: "active", pointer: { x: 1, y: 2 }, selecting: true })
-    expect(heard).toEqual([{ pointer: { x: 1, y: 2 }, selecting: true }])
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: { x: 1, y: 2 },
+      selecting: true,
+      interacted: false,
+    })
+    expect(heard).toEqual([{ pointer: { x: 1, y: 2 }, selecting: true, interacted: false }])
 
     unsubscribe()
-    session.receiveFrameEvent(7, "a", { kind: "active", pointer: null, selecting: false })
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: null,
+      selecting: false,
+      interacted: true,
+    })
     expect(heard).toHaveLength(1)
   })
 

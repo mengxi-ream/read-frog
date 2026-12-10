@@ -14,6 +14,8 @@ export interface ActivityElsewhere {
   pointer: { x: number; y: number } | null
   /** Whether text is selected there, which would have the selection toolbar up. */
   selecting: boolean
+  /** Whether they pressed, scrolled or typed there, not only moved the pointer. */
+  interacted: boolean
 }
 
 export type SubscribeActivityElsewhere = (
@@ -28,8 +30,9 @@ export type SubscribeActivityElsewhere = (
  * Checked twice a second while `active`.
  *
  * `elsewhere` tells of reading in frames of the page, which the window's own listeners
- * never hear, as in the book of the ebook reader: it counts as scrolling or clicking on the
- * page, and a selection there as one on the page.
+ * never hear, as in the book of the ebook reader: a press, scroll or key there counts as
+ * scrolling or clicking on the page, a pointer moved there as one moved on the page, and a
+ * selection there as one on the page.
  */
 export function useUserSettled(
   active: boolean,
@@ -74,7 +77,7 @@ export function useUserSettled(
     window.addEventListener("pointermove", onPointerAt, options)
     window.addEventListener("wheel", onPointerAt, options)
     const unsubscribeElsewhere = elsewhere?.((activity) => {
-      interacted = true
+      if (activity.interacted) interacted = true
       if (activity.pointer) pointer = activity.pointer
       selectingElsewhere = activity.selecting
     })

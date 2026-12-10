@@ -59,7 +59,7 @@ describe("useUserSettled", () => {
     await pass(SETTLE_VISIBLE_MS)
     expect(result.current).toBe(false)
 
-    elsewhere.tell({ pointer: { x: 200, y: 300 }, selecting: false })
+    elsewhere.tell({ pointer: { x: 200, y: 300 }, selecting: false, interacted: true })
     await pass(500)
     expect(result.current).toBe(true)
     // Settled for good: nothing more to hear.
@@ -69,11 +69,30 @@ describe("useUserSettled", () => {
   it("waits while text is selected there, which has the selection toolbar up", async () => {
     const elsewhere = createElsewhere()
     const { result } = renderHook(() => useUserSettled(true, notAvoided, elsewhere.subscribe))
-    elsewhere.tell({ pointer: null, selecting: true })
+    elsewhere.tell({ pointer: null, selecting: true, interacted: true })
     await pass(SETTLE_VISIBLE_MS * 2)
     expect(result.current).toBe(false)
 
-    elsewhere.tell({ pointer: null, selecting: false })
+    elsewhere.tell({ pointer: null, selecting: false, interacted: true })
+    await pass(500)
+    expect(result.current).toBe(true)
+  })
+
+  it("keeps its card off a pointer that only moved there, the move counting as no reading", async () => {
+    const elsewhere = createElsewhere()
+    const isAvoided = (x: number) => x > 1000
+    const { result } = renderHook(() => useUserSettled(true, isAvoided, elsewhere.subscribe))
+    elsewhere.tell({ pointer: { x: 300, y: 400 }, selecting: false, interacted: false })
+    await pass(SETTLE_VISIBLE_MS * 2)
+    expect(result.current).toBe(false)
+
+    elsewhere.tell({ pointer: { x: 300, y: 400 }, selecting: false, interacted: true })
+    // Then rests where the card would go.
+    elsewhere.tell({ pointer: { x: 1100, y: 40 }, selecting: false, interacted: false })
+    await pass(SETTLE_VISIBLE_MS)
+    expect(result.current).toBe(false)
+
+    elsewhere.tell({ pointer: { x: 300, y: 400 }, selecting: false, interacted: false })
     await pass(500)
     expect(result.current).toBe(true)
   })
@@ -82,11 +101,11 @@ describe("useUserSettled", () => {
     const elsewhere = createElsewhere()
     const isAvoided = (x: number) => x > 1000
     const { result } = renderHook(() => useUserSettled(true, isAvoided, elsewhere.subscribe))
-    elsewhere.tell({ pointer: { x: 1100, y: 40 }, selecting: false })
+    elsewhere.tell({ pointer: { x: 1100, y: 40 }, selecting: false, interacted: true })
     await pass(SETTLE_VISIBLE_MS * 2)
     expect(result.current).toBe(false)
 
-    elsewhere.tell({ pointer: { x: 300, y: 400 }, selecting: false })
+    elsewhere.tell({ pointer: { x: 300, y: 400 }, selecting: false, interacted: true })
     await pass(500)
     expect(result.current).toBe(true)
   })

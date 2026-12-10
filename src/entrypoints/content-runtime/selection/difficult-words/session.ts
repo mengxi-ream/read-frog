@@ -610,7 +610,11 @@ export class DifficultWordsSession {
       case "active":
         if (!known) return
         for (const listener of this.activityListeners) {
-          listener({ pointer: event.pointer, selecting: event.selecting })
+          listener({
+            pointer: event.pointer,
+            selecting: event.selecting,
+            interacted: event.interacted,
+          })
         }
         return
       default:

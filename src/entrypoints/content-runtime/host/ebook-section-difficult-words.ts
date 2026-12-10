@@ -32,8 +32,9 @@ const log = createLogger("host/ebook-section-difficult-words")
 const SECTION_SCROLL_MARGIN = "100%"
 
 /**
- * At most this often, the page hears that the reader is reading in the book;
- * text selected or let go is told at once, whenever it happens.
+ * At most this often, the page hears that the reader is reading in the book,
+ * or where the pointer is there: what came since is sent once the time is up.
+ * Text selected or let go is told at once, whenever it happens.
  */
 const ACTIVITY_REPORT_MS = 1_000
 
@@ -234,32 +235,51 @@ export async function markEbookSection(): Promise<() => void> {
   // ---- the reader reading in the book, for the page's spot-check
   let pointer: { x: number; y: number } | null = null
   let selecting = false
+  /** Whether the reader pressed, scrolled or typed since the page last heard; `null`, nothing new. */
+  let interactedSince: boolean | null = null
   let reportedAt = Number.NEGATIVE_INFINITY
+  let reportTimer: ReturnType<typeof setTimeout> | null = null
 
-  const reportActivity = (atOnce = false) => {
+  const sendActivity = () => {
+    if (reportTimer) clearTimeout(reportTimer)
+    reportTimer = null
+    const interacted = interactedSince
+    interactedSince = null
+    if (interacted === null || !layer || !asking) return
+    reportedAt = performance.now()
+    tell({ kind: "active", pointer: pointer && toTopViewport(pointer), selecting, interacted })
+  }
+  /** `interacted`: the reader pressed, scrolled or typed, not only moved the pointer. */
+  const reportActivity = (interacted: boolean, atOnce = false) => {
     if (!layer || !asking) return
-    const at = performance.now()
-    if (!atOnce && at - reportedAt < ACTIVITY_REPORT_MS) return
-    reportedAt = at
-    tell({ kind: "active", pointer: pointer && toTopViewport(pointer), selecting })
+    interactedSince = interacted || interactedSince === true
+    const wait = ACTIVITY_REPORT_MS - (performance.now() - reportedAt)
+    if (atOnce || wait <= 0) sendActivity()
+    else reportTimer ??= setTimeout(sendActivity, wait)
   }
   const onPointerAt = (event: MouseEvent) => {
     pointer = { x: event.clientX, y: event.clientY }
   }
+  // The page keeps its card from coming up under the pointer, so where it
+  // rests in the book is news too, though moving it is no reading.
+  const onPointerMove = (event: MouseEvent) => {
+    onPointerAt(event)
+    reportActivity(false)
+  }
   const onPress = (event: MouseEvent) => {
     onPointerAt(event)
-    reportActivity()
+    reportActivity(true)
   }
-  const onKey = () => reportActivity()
+  const onKey = () => reportActivity(true)
   const onSelectionChange = () => {
     const selected = document.getSelection()?.isCollapsed === false
     if (selected === selecting) return
     selecting = selected
-    reportActivity(true)
+    reportActivity(true, true)
   }
   // Capture: the reader may stop a press or key from going further.
   const listening = { capture: true, passive: true } as const
-  window.addEventListener("pointermove", onPointerAt, listening)
+  window.addEventListener("pointermove", onPointerMove, listening)
   window.addEventListener("pointerdown", onPress, listening)
   window.addEventListener("wheel", onPress, listening)
   window.addEventListener("keydown", onKey, listening)
@@ -361,11 +381,12 @@ export async function markEbookSection(): Promise<() => void> {
     disposed = true
     window.removeEventListener("pagehide", onPageHide)
     window.removeEventListener("focus", onFocus)
-    window.removeEventListener("pointermove", onPointerAt, listening)
+    window.removeEventListener("pointermove", onPointerMove, listening)
     window.removeEventListener("pointerdown", onPress, listening)
     window.removeEventListener("wheel", onPress, listening)
     window.removeEventListener("keydown", onKey, listening)
     document.removeEventListener("selectionchange", onSelectionChange)
+    if (reportTimer) clearTimeout(reportTimer)
     removeCommandListener()
     unwatchConfig()
     releaseShortcut()

@@ -20,6 +20,8 @@ export interface FrameActivity {
   pointer: { x: number; y: number } | null
   /** Whether text is selected in the frame, which has the selection toolbar up. */
   selecting: boolean
+  /** Whether the reader pressed, scrolled or typed there since it last said, not only moved the pointer. */
+  interacted: boolean
 }
 
 /** What a frame's layer tells the session. */
@@ -41,10 +43,12 @@ export type DifficultWordsFrameEvent =
   /** The word the session was told was looked up is the one selected here (see `lookup`). */
   | { kind: "lookedUp"; word: LookedUpWord }
   /**
-   * The reader pressed, scrolled or typed a key in the frame, or selected
-   * text or let it go, while the session may ask about words: its
-   * spot-check waits for the reader to settle, and hears only the top window.
-   * At most once a second, but at once when `selecting` changes.
+   * The reader pressed, scrolled or typed a key in the frame, selected text
+   * or let it go, or moved the pointer there, while the session may ask
+   * about words: its spot-check waits for the reader to settle, away from
+   * where its card shows, and hears only the top window. At most once a
+   * second, what came since sent once the second is up; at once when
+   * `selecting` changes.
    */
   | ({ kind: "active" } & FrameActivity)
 
