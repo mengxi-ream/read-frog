@@ -68,9 +68,12 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
     lastFrameRef.current = { start: subtitle?.start, pending }
   })
 
+  // The two branches are keyed apart so the resolved line mounts fresh. Reusing the placeholder's
+  // node would run the blur's filter transition from sharp, showing the translation for a moment.
   if (pending) {
     return (
       <div
+        key="pending"
         className={cn(
           "subtitles-translation flex min-h-[1.25em] items-center justify-center leading-tight",
           className,
@@ -90,12 +93,14 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
 
   return (
     <div
+      key="translation"
       className={cn(
         "subtitles-translation text-xl leading-tight",
         // oxlint-disable-next-line react/refs -- compares this frame against the last one to fire the fade exactly once
         justResolved && "animate-subtitle-fade-in",
-        // In em so it hides the text equally at every subtitle size.
-        style.blurTranslation && "blur-[0.25em] transition-[filter] hover:blur-none",
+        // In em so it hides the text equally at every subtitle size. `[&:hover]` rather than
+        // `hover:`, which Tailwind puts behind `@media (hover: hover)`: a tap must reveal it too.
+        style.blurTranslation && "blur-[0.25em] transition-[filter] [&:hover]:blur-none",
         className,
       )}
       style={textStyleVars}

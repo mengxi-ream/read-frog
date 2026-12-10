@@ -166,13 +166,17 @@ describe("subtitle lines", () => {
       </Provider>,
     )
 
-    expect(container.querySelector("[data-pending='true']")).not.toHaveClass("blur-[0.25em]")
+    const placeholder = container.querySelector("[data-pending='true']")
+    expect(placeholder).not.toHaveClass("blur-[0.25em]")
 
     act(() => {
       store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000, translation: "你好" })
     })
 
-    expect(screen.getByText("你好")).toHaveClass("blur-[0.25em]", "hover:blur-none")
+    const line = screen.getByText("你好")
+    expect(line).toHaveClass("blur-[0.25em]", "[&:hover]:blur-none")
+    // A new node, so the blur starts on and its transition does not run from sharp.
+    expect(line).not.toBe(placeholder)
   })
 
   it("leaves the translation sharp when blur translation is off", () => {
