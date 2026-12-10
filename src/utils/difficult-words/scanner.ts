@@ -686,6 +686,15 @@ export class DifficultWordsScanner {
     this.queueNew()
   }
 
+  /**
+   * No requests until `resume()`, or another account: the page ran into
+   * `failure` elsewhere, as a book section opened after the page was signed
+   * out would at once.
+   */
+  halt(failure: DifficultWordsFailure) {
+    this.halted = failure
+  }
+
   /** Requests may go out again: the reader signed in, or a new day began. */
   resume() {
     if (this.disposed) return

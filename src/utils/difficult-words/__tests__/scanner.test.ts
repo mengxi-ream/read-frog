@@ -1196,6 +1196,24 @@ describe("DifficultWordsScanner", () => {
       expect(host.onRecovered).toHaveBeenCalledTimes(1)
     })
 
+    it("asks nothing when halted from the start, as a section opened while signed out is, until resumed", async () => {
+      document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
+      const host = createHost(judgeHard(["ubiquitous"]))
+      scanner = new DifficultWordsScanner(host)
+      scanner.halt({ kind: "signedOut" })
+      scanner.start()
+      await vi.advanceTimersByTimeAsync(50)
+      FakeIntersectionObserver.latest!.fire([$("#a")])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(host.judge).not.toHaveBeenCalled()
+
+      scanner.resume()
+      await settle()
+
+      expect(host.judge).toHaveBeenCalledTimes(1)
+      expect(painted()).toEqual(["ubiquitous", "ubiquitous"])
+    })
+
     it("tries again on its own when offline, waiting longer each time", async () => {
       document.body.innerHTML = `<p id="a">${PARAGRAPH}</p>`
       const host = createHost(failing({ kind: "offline" }))

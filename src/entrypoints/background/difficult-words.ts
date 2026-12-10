@@ -522,6 +522,28 @@ async function getTabMarking(tabId: number): Promise<TabMarking | null> {
   }
 }
 
+/** The last step taken on each tab's marking, while one is under way. */
+const tabMarkingSteps = new Map<number, Promise<void>>()
+
+/**
+ * Runs `step` on a tab's marking once the steps before it are done. A page
+ * and a navigation of the tab can come at once: going Back to a page the
+ * browser kept, the page says it still marks as the tab's commit is cleaned
+ * up, and the cleanup must not read the record before and remove it after.
+ */
+function inTabOrder<T>(tabId: number, step: () => Promise<T>): Promise<T> {
+  const result = (tabMarkingSteps.get(tabId) ?? Promise.resolve()).then(step)
+  const done = result.then(
+    () => {},
+    () => {},
+  )
+  tabMarkingSteps.set(tabId, done)
+  void done.then(() => {
+    if (tabMarkingSteps.get(tabId) === done) tabMarkingSteps.delete(tabId)
+  })
+  return result
+}
+
 let accessInflight: Promise<DifficultWordsAccess> | null = null
 let activeOutbox: DifficultWordsOutbox | null = null
 let activeVersions: ThresholdVersions | null = null
@@ -746,21 +768,23 @@ function setupTabMarking() {
   onMessage("getDifficultWordsTabMarking", async (message) => {
     const tabId = message.sender?.tab?.id
     if (tabId === undefined || message.sender?.frameId !== 0) return false
-    return (await getTabMarking(tabId)) !== null
+    return inTabOrder(tabId, async () => (await getTabMarking(tabId)) !== null)
   })
 
   onMessage("setDifficultWordsTabMarking", async (message) => {
     const tabId = message.sender?.tab?.id
     if (tabId === undefined || message.sender?.frameId !== 0) return
     const key = tabMarkingKey(tabId)
+    const url = message.sender?.url ?? message.sender?.tab?.url
     try {
-      if (!message.data.enabled) {
-        await storage.removeItem(key)
-        return
-      }
-      const url = message.sender?.url ?? message.sender?.tab?.url
-      await storage.setItem<TabMarking>(key, {
-        origin: url ? getPageTranslationOriginScope(url) : null,
+      await inTabOrder(tabId, async () => {
+        if (!message.data.enabled) {
+          await storage.removeItem(key)
+          return
+        }
+        await storage.setItem<TabMarking>(key, {
+          origin: url ? getPageTranslationOriginScope(url) : null,
+        })
       })
     } catch (error) {
       log.warn("Failed to save the tab's marking", { error })
@@ -768,15 +792,16 @@ function setupTabMarking() {
   })
 
   browser.tabs.onRemoved.addListener((tabId) => {
-    void storage.removeItem(tabMarkingKey(tabId)).catch(() => {})
+    void inTabOrder(tabId, () => storage.removeItem(tabMarkingKey(tabId))).catch(() => {})
   })
 
   browser.webNavigation?.onCommitted.addListener((details) => {
     if (details.frameId !== 0) return
-    void getTabMarking(details.tabId).then(async (marking) => {
+    void inTabOrder(details.tabId, async () => {
+      const marking = await getTabMarking(details.tabId)
       if (!marking || isTabMarkingInScope(marking, details.url)) return
       await storage.removeItem(tabMarkingKey(details.tabId))
-    })
+    }).catch((error) => log.warn("Failed to clear the tab's marking", { error }))
   })
 }
 

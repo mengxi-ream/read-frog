@@ -250,7 +250,15 @@ function DifficultWordsRuntime() {
       if (lookup) sessionRef.current?.onSelectionLookup(lookup)
     })
     // On in this tab before the page loaded, or before this UI was mounted again.
-    void restore()
+    // A page Chrome prerenders runs this before it is shown, while the tab
+    // does not count it as its page yet: it asks once shown.
+    const onShown = () => void restore()
+    // Not in TypeScript's DOM types yet.
+    if ((document as Document & { prerendering?: boolean }).prerendering === true) {
+      document.addEventListener("prerenderingchange", onShown, { once: true })
+    } else {
+      void restore()
+    }
     // Back from the back/forward cache, still marking: the tab forgot it as it
     // left the site, and the pages it opens next on it mark too.
     const onPageShow = (event: PageTransitionEvent) => {
@@ -261,6 +269,7 @@ function DifficultWordsRuntime() {
       uninstall()
       for (const remove of removeListeners) remove()
       unsubscribeLookups()
+      document.removeEventListener("prerenderingchange", onShown)
       window.removeEventListener("pageshow", onPageShow)
       disable(true)
     }

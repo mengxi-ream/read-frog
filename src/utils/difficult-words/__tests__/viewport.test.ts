@@ -56,7 +56,19 @@ function readerFrame() {
 
 afterEach(() => {
   document.body.replaceChildren()
+  for (const element of [document.body, document.documentElement]) {
+    element.removeAttribute("style")
+    for (const key of ["getBoundingClientRect", "clientWidth", "clientHeight"]) {
+      Reflect.deleteProperty(element, key)
+    }
+  }
 })
+
+/** Hides what overflows `element`, both ways. */
+function hideOverflow(element: HTMLElement) {
+  element.style.overflowX = "hidden"
+  element.style.overflowY = "hidden"
+}
 
 describe("visibleViewport", () => {
   it("is the window's viewport in the top window", () => {
@@ -84,5 +96,25 @@ describe("visibleViewport", () => {
 
     place(iframe, rect(1200, 50, 1800, 700))
     expect(visibleViewport(child)).toBeNull()
+  })
+
+  // The reader's frame document, as readfrog.app serves it: overflow hidden on
+  // a body as tall as its scripts, and the book in a fixed box over it all.
+  it("is not clipped by a body whose overflow is the viewport's", () => {
+    hideOverflow(document.body)
+    place(document.body, rect(0, 0, 1000, 0), { width: 1000, height: 0 })
+    const { child } = readerFrame()
+
+    expect(visibleViewport(child)).toEqual({ left: 600, top: 0, right: 1200, bottom: 700 })
+  })
+
+  it("is clipped by a body that keeps its own overflow, the root hiding the viewport's", () => {
+    hideOverflow(document.documentElement)
+    hideOverflow(document.body)
+    place(document.body, rect(0, 0, 1000, 400), { width: 1000, height: 400 })
+    const { child } = readerFrame()
+
+    // The clipping box's page, down to the body's bottom at y 400 (frame y 350).
+    expect(visibleViewport(child)).toEqual({ left: 600, top: 0, right: 1200, bottom: 350 })
   })
 })

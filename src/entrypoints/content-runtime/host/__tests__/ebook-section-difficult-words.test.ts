@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
     options?: DifficultWordsScannerOptions
     start: ReturnType<typeof vi.fn>
     dispose: ReturnType<typeof vi.fn>
+    halt: ReturnType<typeof vi.fn>
+    lookup: ReturnType<typeof vi.fn>
     hideLemma: ReturnType<typeof vi.fn>
     showLemma: ReturnType<typeof vi.fn>
     noteSeen: ReturnType<typeof vi.fn>
@@ -55,6 +57,8 @@ vi.mock("@/utils/difficult-words/layer", () => ({
   DocumentLayer: class {
     start = vi.fn<() => void>()
     dispose = vi.fn<() => void>()
+    halt = vi.fn<() => void>()
+    lookup = vi.fn<(range: Range, word: string) => unknown>(() => null)
     hideLemma = vi.fn<() => void>()
     showLemma = vi.fn<() => void>()
     noteSeen = vi.fn<() => void>()
@@ -88,7 +92,12 @@ function command(sent: DifficultWordsFrameCommand, instance?: string) {
   })
 }
 
-const START: DifficultWordsFrameCommand = { kind: "start", asking: true, hidden: [["en", "lucid"]] }
+const START: DifficultWordsFrameCommand = {
+  kind: "start",
+  asking: true,
+  hidden: [["en", "lucid"]],
+  signedOut: false,
+}
 
 let stop: (() => void) | null = null
 
@@ -128,6 +137,18 @@ describe("a book section's marking", () => {
     expect(layer!.options).toEqual({ scrollMargin: "100%" })
     // The words said known in the page so far stay unmarked here too.
     expect(layer!.hideLemma).toHaveBeenCalledWith("en", "lucid")
+  })
+
+  it("asks nothing once started after the page was refused as signed out, until resumed", async () => {
+    stop = await markEbookSection()
+
+    command({ ...START, signedOut: true })
+
+    const layer = mocks.layers[0]!
+    expect(layer.halt).toHaveBeenCalledWith({ kind: "signedOut" })
+    expect(layer.halt.mock.invocationCallOrder[0]).toBeLessThan(
+      layer.start.mock.invocationCallOrder[0]!,
+    )
   })
 
   it("judges with the page's choice of asking, and the reader's own language", async () => {
@@ -245,6 +266,32 @@ describe("a book section's marking", () => {
     now += 2_000
     window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 1, clientY: 1 }))
     expect(told("active")).toHaveLength(3)
+  })
+
+  it("says which word was looked up when it has it selected, its layer counting a marked one seen", async () => {
+    stop = await markEbookSection()
+    command(START)
+    const layer = mocks.layers[0]!
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "A lucid cat."
+    document.body.append(paragraph)
+    const range = document.createRange()
+    range.setStart(paragraph.firstChild!, 2)
+    range.setEnd(paragraph.firstChild!, 7)
+    window.getSelection()!.addRange(range)
+    // The mark, with its place in this document.
+    layer.lookup.mockReturnValue({ lang: "en", word: "lucid", lemma: "lucid", v: 2, range })
+
+    command({ kind: "lookup", word: "lucid" })
+    // Not the word selected here.
+    command({ kind: "lookup", word: "cat" })
+
+    expect(layer.lookup).toHaveBeenCalledTimes(1)
+    expect(layer.lookup.mock.calls[0]![1]).toBe("lucid")
+    expect((layer.lookup.mock.calls[0]![0] as Range).toString()).toBe("lucid")
+    expect(told("lookedUp")).toEqual([
+      { kind: "lookedUp", word: { lang: "en", word: "lucid", lemma: "lucid", v: 2 } },
+    ])
   })
 
   it("says goodbye when the reader leaves the section", async () => {

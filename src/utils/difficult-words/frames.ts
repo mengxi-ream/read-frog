@@ -1,5 +1,5 @@
 import type { VocabEvent, VocabLang, VocabLangVersion } from "@read-frog/api-contract"
-import type { LayerCheck, LayerMark, OpenedMark } from "./layer"
+import type { LayerCheck, LayerMark, LookedUpWord, OpenedMark } from "./layer"
 import type { DifficultWordAsk, DifficultWordsFailure } from "./types"
 
 // What a book section of the readfrog.app ebook reader and the page's
@@ -38,6 +38,8 @@ export type DifficultWordsFrameEvent =
   | { kind: "gone" }
   /** The reader pressed the difficult-words key in the frame, which has the focus. */
   | { kind: "toggle" }
+  /** The word the session was told was looked up is the one selected here (see `lookup`). */
+  | { kind: "lookedUp"; word: LookedUpWord }
   /**
    * The reader pressed, scrolled or typed a key in the frame, or selected
    * text or let it go, while the session may ask about words: its
@@ -59,9 +61,15 @@ export type DifficultWordsFrameCommand =
   /**
    * Mark the words: `hidden` are the words the reader said they know that the
    * server may not have counted yet; `asking`, whether requests ask the
-   * server to pick words for the spot-check.
+   * server to pick words for the spot-check; `signedOut`, whether the server
+   * refused the page as signed out, when the frame asks nothing until `resume`.
    */
-  | { kind: "start"; asking: boolean; hidden: Array<[VocabLang, string]> }
+  | {
+      kind: "start"
+      asking: boolean
+      hidden: Array<[VocabLang, string]>
+      signedOut: boolean
+    }
   | { kind: "stop" }
   | { kind: "asking"; asking: boolean }
   | { kind: "hideLemma"; lang: VocabLang; lemma: string }
@@ -73,5 +81,11 @@ export type DifficultWordsFrameCommand =
   | { kind: "resetAccount" }
   | { kind: "resume" }
   | { kind: "noteSeen"; mark: LayerMark }
+  /**
+   * The reader looked up `word`, which the ebook reader relayed from a frame
+   * as text alone: the frame it is selected in counts it seen, if marked, and
+   * says which word it is (`lookedUp`).
+   */
+  | { kind: "lookup"; word: string }
   | { kind: "checkPointer"; over: boolean }
   | { kind: "dropCheck" }

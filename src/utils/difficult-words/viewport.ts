@@ -102,8 +102,20 @@ function clips(overflow: string | undefined) {
   return overflow !== undefined && overflow !== "" && overflow !== "visible"
 }
 
-function clipsOverflow(style: CSSStyleDeclaration) {
-  return clips(style.overflowX) || clips(style.overflowY) || (style.contain ?? "").includes("paint")
+/**
+ * Whether `element` clips what overflows it. The body's overflow is the
+ * viewport's instead while the root leaves its own visible (CSS Overflow 3,
+ * §3.3): the ebook reader's frame document hides overflow on a body no taller
+ * than its scripts, and shows the book in a fixed box over the whole viewport.
+ */
+function clipsOverflow(element: Element, view: Window) {
+  const style = view.getComputedStyle(element)
+  if ((style.contain ?? "").includes("paint")) return true
+  if (!clips(style.overflowX) && !clips(style.overflowY)) return false
+  const { body, documentElement } = element.ownerDocument
+  if (element !== body) return true
+  const root = view.getComputedStyle(documentElement)
+  return clips(root.overflowX) || clips(root.overflowY)
 }
 
 /** `rect`, in the frame element's document, clipped by the boxes around the frame that clip what overflows them. */
@@ -115,7 +127,7 @@ function clipByAncestors(frameElement: Element, rect: ViewportRect): ViewportRec
   for (let element = composedParent(frameElement); element; element = composedParent(element)) {
     // The root's overflow is the viewport's, clipped below.
     if (element === root) break
-    if (!clipsOverflow(view.getComputedStyle(element))) continue
+    if (!clipsOverflow(element, view)) continue
     const box = element.getBoundingClientRect()
     const left = box.left + element.clientLeft
     const top = box.top + element.clientTop

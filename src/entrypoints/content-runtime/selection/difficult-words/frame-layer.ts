@@ -27,14 +27,18 @@ export class FrameLayer implements DifficultWordsLayer {
     private readonly listener: LayerListener<FrameMark>,
   ) {}
 
-  /** Starts it marking: `hidden`, the words said known that the server may not have yet. */
-  begin(asking: boolean, hidden: Array<[VocabLang, string]>) {
+  /**
+   * Starts it marking: `hidden`, the words said known that the server may not
+   * have yet; `signedOut`, the server refused the page as signed out, so it
+   * asks nothing until resumed.
+   */
+  begin(asking: boolean, hidden: Array<[VocabLang, string]>, signedOut: boolean) {
     this.asking = asking
-    this.send({ kind: "start", asking, hidden })
+    this.send({ kind: "start", asking, hidden, signedOut })
   }
 
   start() {
-    this.begin(false, [])
+    this.begin(false, [], false)
   }
 
   dispose() {
@@ -113,10 +117,16 @@ export class FrameLayer implements DifficultWordsLayer {
     this.send({ kind: "dropCheck" })
   }
 
+  /** The reader looked up `word`, relayed from a frame as text: this one says if it has it selected. */
+  lookup(word: string) {
+    this.send({ kind: "lookup", word })
+  }
+
   /**
    * What the frame said of its marks, ✓, card and requests. The session takes
    * the rest itself: its hello and goodbye (`gone`), the reader reading in it
-   * (`active`), and its key (`toggle`), which the page takes before that.
+   * (`active`), a word looked up in it (`lookedUp`), and its key (`toggle`),
+   * which the page takes before that.
    */
   receive(event: DifficultWordsFrameEvent) {
     switch (event.kind) {

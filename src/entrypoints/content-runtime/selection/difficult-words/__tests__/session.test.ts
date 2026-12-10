@@ -1026,13 +1026,15 @@ describe("the book sections of the ebook reader, frames marking their own words"
 
     session.receiveFrameEvent(7, "a", { kind: "hello" })
     session.receiveFrameEvent(7, "a", { kind: "hello" })
-    expect(sentTo(7)).toEqual([{ kind: "start", asking: true, hidden: [["en", "ubiquitous"]] }])
+    expect(sentTo(7)).toEqual([
+      { kind: "start", asking: true, hidden: [["en", "ubiquitous"]], signedOut: false },
+    ])
 
     // The frame shows another section now: a new one starts, the last one is gone.
     session.receiveFrameEvent(7, "b", { kind: "hello" })
     expect(frameCommands.at(-1)).toEqual({
       target: { frameId: 7, instance: "b" },
-      command: { kind: "start", asking: true, hidden: [["en", "ubiquitous"]] },
+      command: { kind: "start", asking: true, hidden: [["en", "ubiquitous"]], signedOut: false },
     })
     // Another frame saying hello: the ones before are looked for, as the reader
     // turning to the next chapter takes the last one away without a word.
@@ -1040,6 +1042,71 @@ describe("the book sections of the ebook reader, frames marking their own words"
     expect(pingsTo(7)).toBe(1)
     // Anything from a section not started is from before.
     session.receiveFrameEvent(7, "a", { kind: "recovered" })
+  })
+
+  it("asks the sections which word was looked up when the ebook reader relays it, and records the one they name", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    /** A selection the ebook reader relayed from a book section, as text alone. */
+    const relayed = (text: string): SelectionSession => ({
+      id: 1,
+      createdAt: Date.now(),
+      selectionSnapshot: { text, ranges: [], fromOtherFrame: true },
+      contextSnapshot: { text, paragraphs: [] },
+      noteOrigin: null,
+    })
+
+    session.onSelectionLookup(relayed(" ubiquitous "))
+    // More than one word.
+    session.onSelectionLookup(relayed("ubiquitous cat"))
+    expect(sentTo(7).filter(({ kind }) => kind === "lookup")).toEqual([
+      { kind: "lookup", word: "ubiquitous" },
+    ])
+    expect(recorded()).toEqual([])
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "lookedUp",
+      word: { lang: "en", word: "ubiquitous", lemma: "ubiquitous", v: 1 },
+    })
+    // From a section not started: from before.
+    session.receiveFrameEvent(9, "z", { kind: "lookedUp", word: { lang: "en", word: "cat" } })
+
+    expect(recorded()).toHaveLength(1)
+    expect(recorded()[0]).toMatchObject({
+      kind: "lookup",
+      lang: "en",
+      word: "ubiquitous",
+      lemma: "ubiquitous",
+      hl: 1,
+    })
+  })
+
+  it("starts a section opened after a refusal as signed out asking nothing, until the reader is back", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "failure", failure: { kind: "signedOut" } })
+
+    // The next chapter, while the page is signed out.
+    session.receiveFrameEvent(8, "b", { kind: "hello" })
+    expect(sentTo(8)).toEqual([{ kind: "start", asking: true, hidden: [], signedOut: true }])
+
+    // Back signed in: every section asks again, the one started meanwhile too.
+    setVisibility("visible")
+    return vi.waitFor(() => {
+      expect(sentTo(8).at(-1)).toEqual({ kind: "resume" })
+      expect(sentTo(7).at(-1)).toEqual({ kind: "resume" })
+    })
+  })
+
+  it("starts sections as usual once another account signed in, its own answers saying the rest", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "failure", failure: { kind: "signedOut" } })
+
+    session.applyThresholdChange({ kind: "account" })
+    session.receiveFrameEvent(8, "b", { kind: "hello" })
+
+    expect(sentTo(8)).toEqual([{ kind: "start", asking: true, hidden: [], signedOut: false }])
   })
 
   it("shows a section's ✓ and card where it says, and records what the reader does with its words", async () => {
@@ -1142,7 +1209,7 @@ describe("the book sections of the ebook reader, frames marking their own words"
     expect(session.getView().check).toBeNull()
     // Gone, it hears nothing more.
     session.applyLemmaChange({ lang: "en", lemma: "lucid", known: true })
-    expect(sentTo(7).at(-1)).toEqual({ kind: "start", asking: true, hidden: [] })
+    expect(sentTo(7).at(-1)).toEqual({ kind: "start", asking: true, hidden: [], signedOut: false })
   })
 
   it("asks about the words a section picked, and tells the sections when not to pick any", async () => {

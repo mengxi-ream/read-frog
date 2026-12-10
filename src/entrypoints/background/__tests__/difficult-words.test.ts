@@ -1063,6 +1063,24 @@ describe("difficult words handlers", () => {
       await vi.waitFor(() => expect(store.has(KEY)).toBe(false))
     })
 
+    // Back to a page the browser kept, from another site the tab marked too: the
+    // page says it marks as the commit that brought it back is cleaned up.
+    it("keeps what a page says as the tab comes back to it, whatever the cleanup read before", async () => {
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://b.example/1"))
+
+      const cleanup = fakeBrowser.webNavigation.onCommitted.trigger(
+        committed("https://a.example/1"),
+      )
+      await ask("setDifficultWordsTabMarking", { enabled: true }, from("https://a.example/1"))
+      await cleanup
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.get(KEY)).toEqual({ origin: "https://a.example" })
+      expect(await ask("getDifficultWordsTabMarking", undefined, from("https://a.example/2"))).toBe(
+        true,
+      )
+    })
+
     it("on a page with no site, a local file, lasts until the tab loads another page", async () => {
       await ask("setDifficultWordsTabMarking", { enabled: true }, from("file:///tmp/book.html"))
       expect(

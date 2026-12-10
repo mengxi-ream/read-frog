@@ -63,6 +63,9 @@ export interface LayerMark {
   v: number
 }
 
+/** A word the reader looked up: a marked one, or one in a judged paragraph, by its language. */
+export type LookedUpWord = LayerMark | { lang: VocabLang; word: string }
+
 /** The ✓ over a marked word the pointer rests on, at the top right of its last line. */
 export interface LayerCheck<M extends LayerMark = LayerMark> {
   mark: M
@@ -91,7 +94,7 @@ export interface LayerListener<M extends LayerMark = LayerMark> {
   onMarksChange: () => void
   /** The whole document was read, and there is nothing in it to judge. */
   onEmpty: () => void
-  /** An answer picked words to ask the reader about: `asks()` has them. */
+  /** The words picked to ask the reader about may have changed: `asks()` has them now, perhaps none. */
   onAsks: () => void
   /** The ✓ to show, or none. */
   onCheck: (check: LayerCheck<M> | null) => void
@@ -233,8 +236,28 @@ export class DocumentLayer implements DifficultWordsLayer {
     this.scanner.resume()
   }
 
+  /** No requests until `resume()`: the page ran into `failure` elsewhere. */
+  halt(failure: DifficultWordsFailure) {
+    this.scanner.halt(failure)
+  }
+
   noteSeen(mark: LayerMark) {
     this.scanner.noteSeen(mark)
+  }
+
+  /**
+   * The reader looked up `word`, selected at `range`: the marked word it is,
+   * counted seen, or the word in its judged paragraph's language; `null`
+   * outside the paragraphs judged.
+   */
+  lookup(range: Range, word: string): LookedUpWord | null {
+    const mark = this.scanner.markForSelection(range, word)
+    if (mark) {
+      this.scanner.noteSeen(mark)
+      return mark
+    }
+    const lang = this.scanner.languageAt(range.startContainer)
+    return lang ? { lang, word } : null
   }
 
   /** The marked word at a point of this document's viewport, if any. */

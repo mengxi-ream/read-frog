@@ -5,6 +5,7 @@ import type {
   DifficultWordsFrameEvent,
   FrameMark,
 } from "@/utils/difficult-words/frames"
+import type { LookedUpWord } from "@/utils/difficult-words/layer"
 import type { DifficultWordMark } from "@/utils/difficult-words/scanner"
 import { HotkeyManager } from "@tanstack/hotkeys"
 import { storage } from "#imports"
@@ -37,6 +38,21 @@ const SECTION_SCROLL_MARGIN = "100%"
 const ACTIVITY_REPORT_MS = 1_000
 
 type StartCommand = Extract<DifficultWordsFrameCommand, { kind: "start" }>
+
+/** A word looked up, as the page hears it: a mark without its place in this document. */
+function plainWord(word: LookedUpWord): LookedUpWord {
+  return "lemma" in word
+    ? { lang: word.lang, word: word.word, lemma: word.lemma, v: word.v }
+    : { lang: word.lang, word: word.word }
+}
+
+/** The one range selected in the document, if it reads as `word`. */
+function selectionOf(word: string): Range | null {
+  const selection = document.getSelection()
+  if (selection?.rangeCount !== 1) return null
+  const range = selection.getRangeAt(0)
+  return range.toString().trim() === word ? range : null
+}
 
 /** Whether this frame is a book section of the readfrog.app ebook reader. */
 function isOfficialEbookSection() {
@@ -106,7 +122,7 @@ export async function markEbookSection(): Promise<() => void> {
     }, 0)
   }
 
-  const start = ({ asking: asks, hidden }: StartCommand) => {
+  const start = ({ asking: asks, hidden, signedOut }: StartCommand) => {
     asking = asks
     if (!layer) {
       layer = new DocumentLayer(
@@ -142,6 +158,8 @@ export async function markEbookSection(): Promise<() => void> {
         },
         { scrollMargin: SECTION_SCROLL_MARGIN },
       )
+      // The page was refused as signed out: nothing is asked until it resumes the layers.
+      if (signedOut) layer.halt({ kind: "signedOut" })
       layer.start()
       void bindShortcut()
     }
@@ -201,6 +219,13 @@ export async function markEbookSection(): Promise<() => void> {
       case "dropCheck":
         current.dropCheck()
         break
+      case "lookup": {
+        // Relayed to the page as text alone, by the ebook reader.
+        const range = selectionOf(command.word)
+        const looked = range && current.lookup(range, command.word)
+        if (looked) tell({ kind: "lookedUp", word: plainWord(looked) })
+        break
+      }
       default:
         break
     }

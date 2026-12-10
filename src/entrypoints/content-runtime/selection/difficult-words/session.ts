@@ -527,6 +527,8 @@ export class DifficultWordsSession {
       for (const layer of this.layers()) layer.noteLevel(change.lang, change.v)
     } else {
       this.hiddenLemmas.clear()
+      // Another account: its own first answer says whether it is signed in.
+      this.signedOut = false
       for (const layer of this.layers()) layer.resetAccount()
     }
   }
@@ -534,31 +536,31 @@ export class DifficultWordsSession {
   /**
    * A selection was looked up: a word in a judged paragraph counts against
    * knowing it. The server finds the word's lemma, and drops a selection that
-   * is no single word it knows. Only a selection on the page's own document
-   * comes with its place; one the ebook reader relays from a book section
-   * comes as text alone.
+   * is no single word it knows. A selection on the page's own document comes
+   * with its place; one the ebook reader relays from a book section comes as
+   * text alone, and the section it is selected in says which word it is
+   * (`lookedUp`, in `receiveFrameEvent`).
    */
   onSelectionLookup(session: SelectionSession) {
     const snapshot = session.selectionSnapshot
-    const rangeSnapshot = snapshot.ranges[0]
-    if (!rangeSnapshot || snapshot.ranges.length !== 1 || snapshot.textControl) return
+    if (snapshot.textControl) return
     const word = snapshot.text.trim()
     // More than one word, or none.
     if (/\s/u.test(word) || !/\p{L}/u.test(word)) return
+    if (snapshot.fromOtherFrame && snapshot.ranges.length === 0) {
+      for (const frame of this.frames.values()) frame.lookup(word)
+      return
+    }
+    const rangeSnapshot = snapshot.ranges[0]
+    if (!rangeSnapshot || snapshot.ranges.length !== 1) return
     let range: Range
     try {
       range = toLiveRange(rangeSnapshot)
     } catch {
       return
     }
-    const mark = this.page.scanner.markForSelection(range, word)
-    if (mark) {
-      this.page.noteSeen(mark)
-      this.record(mark, "lookup")
-      return
-    }
-    const lang = this.page.scanner.languageAt(range.startContainer)
-    if (lang) this.record({ lang, word }, "lookup")
+    const looked = this.page.lookup(range, word)
+    if (looked) this.record(looked, "lookup")
   }
 
   // ---- the frames that mark their own words
@@ -590,7 +592,9 @@ export class DifficultWordsSession {
           this.listenerFor(() => layer, false),
         )
         this.frames.set(key, layer)
-        layer.begin(this.wantsAsks(), [...this.hiddenLemmas.values()])
+        // Signed out, the page asks nothing until the reader is back signed
+        // in; nor does a section opened meanwhile.
+        layer.begin(this.wantsAsks(), [...this.hiddenLemmas.values()], this.signedOut)
         this.watchFrames()
         return
       }
@@ -598,6 +602,9 @@ export class DifficultWordsSession {
         if (known) this.dropFrame(key, known)
         return
       case "toggle":
+        return
+      case "lookedUp":
+        if (known) this.record(event.word, "lookup")
         return
       case "active":
         if (!known) return

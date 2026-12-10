@@ -255,6 +255,25 @@ describe("DifficultWords", () => {
       second.unmount()
     })
 
+    it("asks the tab only once a page Chrome prerendered in it is shown", async () => {
+      mocks.tabMarking = true
+      Object.defineProperty(document, "prerendering", { value: true, configurable: true })
+      try {
+        const { unmount } = render(marking(createStore()))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        // The tab does not count the page as its own yet, and would say no.
+        expect(mocks.sendMessage).not.toHaveBeenCalledWith("getDifficultWordsTabMarking", undefined)
+
+        Object.defineProperty(document, "prerendering", { value: false, configurable: true })
+        document.dispatchEvent(new Event("prerenderingchange"))
+
+        await waitFor(() => expect(difficultWordsTab.getState().enabled).toBe(true))
+        unmount()
+      } finally {
+        Reflect.deleteProperty(document, "prerendering")
+      }
+    })
+
     it("remembers it for the tab again as the page comes back marking from the back/forward cache", async () => {
       const { unmount } = render(marking(createStore()))
       // Not marking: nothing to remember.
