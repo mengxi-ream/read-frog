@@ -1652,6 +1652,7 @@ options:
         title: 翻訳の位置
         above: 上
         below: 下
+      blurTranslation: 訳文をぼかす
       generalSettings: 一般設定
       mainSubtitle: メイン字幕
       translationSubtitle: 翻訳字幕

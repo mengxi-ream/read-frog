@@ -1652,6 +1652,7 @@ options:
         title: Позиция перевода
         above: Сверху
         below: Снизу
+      blurTranslation: Размыть перевод
       generalSettings: Общие настройки
       mainSubtitle: Основные субтитры
       translationSubtitle: Перевод субтитров

@@ -1657,6 +1657,7 @@ options:
         title: Tərcümənin mövqeyi
         above: Yuxarıda
         below: Aşağıda
+      blurTranslation: Tərcüməni bulanıqlaşdır
       generalSettings: Ümumi
       mainSubtitle: Əsas subtitr
       translationSubtitle: Tərcümə subtitri
