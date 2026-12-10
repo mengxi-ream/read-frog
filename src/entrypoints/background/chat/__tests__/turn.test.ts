@@ -1091,6 +1091,56 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
+    // Claude signs each step's thinking with over a thousand characters, and Built-in AI
+    // carries 64,000 of them a step: a turn of many steps fills those long before its text.
+    it("leaves only what the provider attached out of a step when that alone makes room", async () => {
+      const limits = { tokens: 1_000_000, optionChars: 1_000 }
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), says("It is the goliath frog.")], { limits })
+      await run(submit("Which frog is the largest?"))
+
+      const signature = { anthropic: { signature: "s".repeat(900) } }
+      const { prompts } = useModel([callsReadPage("call_2", signature), says("In Cameroon.")], {
+        limits,
+      })
+      await run(submit("Where does it live?"))
+
+      expect(hasReasoning(prompts[0])).toBe(true)
+      expect(hasReasoning(prompts[1])).toBe(false)
+      // What the earlier turn read is large, and is still given whole.
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(3_000), page(3_000)])
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // For a record of results left out, the panel says "Earlier messages were shortened to fit
+    // the model".
+    it("does not record results as left out of a full step that holds none from earlier turns", async () => {
+      const limits = limitFor(0.94, 1_950)
+      const { prompts } = useModel(
+        [
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "reasoning-start", id: "r1" },
+            { type: "reasoning-delta", id: "r1", delta: "I should read the page." },
+            { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: page(1_900) },
+            { type: "text-end", id: "t1" },
+            { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+            finish("tool-calls"),
+          ],
+          says("That is all of it."),
+        ],
+        { limits },
+      )
+      await run(submit("Tell me about frogs, then read the page"))
+
+      expect(hasReasoning(prompts[1])).toBe(false)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
     it("cuts a step's results to the room there is, and tells the model when there is none", async () => {
       const limits = { tokens: Math.round((BASE_TOKENS + 1_600) / 0.92) }
       state.readPage = vi.fn<ReadPage>(async () => page(1_000))
