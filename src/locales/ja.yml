@@ -2323,8 +2323,8 @@ difficultWords:
   scan: 単語をスキャン
   clear: クリア
   clearCount: 難しい単語 $1 件をクリア
-  scanTooltip: このページで知らない可能性が高い単語をハイライトします
-  clearTooltip: このページのハイライトを消します
+  scanTooltip: 知らなそうな単語をハイライトし続けます
+  clearTooltip: ハイライトを消して停止します
   translationOnlyUnavailable: 「翻訳のみ」モードではページに原文が残らないため、使えません
   unavailableHere: このページでは Read Frog が有効になっていません
   unavailableHereHint: Read Frog のインストールや更新より前から開いていたページなら、再読み込みしてもう一度お試しください。

@@ -5,7 +5,12 @@ import {
   clearAppliedDocumentTitleTranslation,
   setAppliedDocumentTitleTranslation,
 } from "@/utils/content/document-title"
-import { getEbookNoteOrigin, getPageNoteOrigin, getVideoNoteOrigin } from "../note-origin"
+import {
+  getEbookNoteOrigin,
+  getEbookReaderNoteOrigin,
+  getPageNoteOrigin,
+  getVideoNoteOrigin,
+} from "../note-origin"
 
 const mockOfficialOrigins = vi.hoisted(() => ({ value: [] as string[] }))
 
@@ -239,5 +244,24 @@ describe("in Read Frog's PDF reader", () => {
       title: "PDF Reader - Read Frog",
       seconds: 4,
     })
+  })
+})
+
+describe("getEbookReaderNoteOrigin", () => {
+  afterEach(() => {
+    mockOfficialOrigins.value = []
+  })
+
+  it("is the book open in the website's reader, with or without a locale before it", () => {
+    mockOfficialOrigins.value = ["https://readfrog.app"]
+    const at = (pathname: string, origin = "https://readfrog.app") =>
+      getEbookReaderNoteOrigin({ origin, pathname })
+
+    expect(at(`/zh/ebooks/${EBOOK_ID}`)).toEqual({ kind: "ebook", ebookId: EBOOK_ID })
+    expect(at(`/ebooks/${EBOOK_ID}/`)).toEqual({ kind: "ebook", ebookId: EBOOK_ID })
+    // Another page of the website, or the same path on any other site.
+    expect(at("/ebooks/free")).toBeNull()
+    expect(at(`/zh/ebooks/${EBOOK_ID}/notes`)).toBeNull()
+    expect(at(`/zh/ebooks/${EBOOK_ID}`, "https://example.com")).toBeNull()
   })
 })

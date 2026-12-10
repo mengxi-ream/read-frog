@@ -1,5 +1,35 @@
 # @read-frog/extension
 
+## 1.68.1
+
+### Patch Changes
+
+- [#2712](https://github.com/mengxi-ream/read-frog/pull/2712) [`65b7dee`](https://github.com/mengxi-ream/read-frog/commit/65b7deec7a8a52eb6013820c57c1c4ca33fa5e4f) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(i18n): use Taiwan wording in the Traditional Chinese interface instead of mainland terms, such as 登出, 浮動按鈕, 點選, 範本, 提供者 and AI 助理
+
+## 1.68.0
+
+### Minor Changes
+
+- [#2711](https://github.com/mengxi-ream/read-frog/pull/2711) [`b8e50b9`](https://github.com/mengxi-ream/read-frog/commit/b8e50b939defc1014f727a8264297b471d103a32) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): a new Learn group in the options sidebar with two pages. Notebase shows how many cards are due today, opens review and your notebases on the website, and points to the two ways words get saved. Connect AI Assistants explains how ChatGPT, Claude and other MCP clients can read and save your notes, links the ChatGPT and Claude directories, gives other clients the server address to copy, and suggests a few prompts to try
+
+### Patch Changes
+
+- [#2709](https://github.com/mengxi-ream/read-frog/pull/2709) [`4b9b930`](https://github.com/mengxi-ream/read-frog/commit/4b9b9309317a9082d8c9df51a30435eb63dd2f99) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(difficult-words): scan in the ebook reader, and stay on across pages until turned off. In the readfrog.app ebook reader the book's words are marked, not the reader's own title or bar, and the next page is marked before you turn to it, in every chapter. Reading in the book lets the spot-check ask about a word there too. Like page translation, turning difficult words on keeps them on in that tab as you scroll, follow links and reload on the same site, until you turn them off; going to another site turns them off. The tooltips are shorter, and say that it keeps going.
+
+- [#2702](https://github.com/mengxi-ream/read-frog/pull/2702) [`6c74f01`](https://github.com/mengxi-ream/read-frog/commit/6c74f01823bc49cac65c1c1483bd10d532a79299) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(deps): in the sentence-analysis card, a grammar tip no longer makes a scrollbar appear
+
+- [#2698](https://github.com/mengxi-ream/read-frog/pull/2698) [`11b5483`](https://github.com/mengxi-ream/read-frog/commit/11b54837853676bc4336439046a611070820e251) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(options): show a preview on the PDF and input translation pages in every browser
+
+- [#2705](https://github.com/mengxi-ream/read-frog/pull/2705) [`a1d7075`](https://github.com/mengxi-ream/read-frog/commit/a1d7075e251b003c09e928f619ccad1a4ff442fd) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(popup): open at once instead of as a small empty square while the background is starting up or busy
+
+- [#2708](https://github.com/mengxi-ream/read-frog/pull/2708) [`092d236`](https://github.com/mengxi-ream/read-frog/commit/092d23629f9f65b3c43534c607525a3b27a8b032) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(selection-toolbar): open "Read aloud in" by hovering the arrow beside the speaker
+
+- [#2710](https://github.com/mengxi-ream/read-frog/pull/2710) [`1a721e1`](https://github.com/mengxi-ream/read-frog/commit/1a721e1aa420235b76f0fedd63ebc4ebcc09e51b) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(subtitles): add a Blur translation switch to the subtitle settings on the video and to Videos → Subtitle style in the options. The translated line stays blurred until you point at it, so you can listen first and check the translation when you need it
+
+- [#2707](https://github.com/mengxi-ream/read-frog/pull/2707) [`4f4a0a8`](https://github.com/mengxi-ream/read-frog/commit/4f4a0a866a035cc3402ab897543ed8a1d1841107) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(subtitles): new installs show the original subtitle on top and the translation below it, so the line you select or click words in to look them up comes first. If you already use Read Frog, your subtitles keep the order they have; change it with Translation position, under Videos → Subtitle style in the options or in the subtitle settings on the video
+
+- [#2701](https://github.com/mengxi-ream/read-frog/pull/2701) [`9d96fcb`](https://github.com/mengxi-ream/read-frog/commit/9d96fcb6d8e229fc5003ccb34002b74051b0f165) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(translation-hub): move copy to the card header, which stays in view while you scroll
+
 ## 1.67.0
 
 ### Minor Changes
