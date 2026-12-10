@@ -10,9 +10,13 @@ import { flushBatchedOperations } from "../../../dom/batch-dom"
 import {
   removeAllTranslatedWrapperNodes,
   removeTranslatedWrapperWithRestore,
+  restoreSourceInCopy,
 } from "../../dom/translation-cleanup"
 import { translateNodesBilingualMode, translateNodeTranslationOnlyMode } from "../translation-modes"
-import { findStaleTranslationOnlyAnchor } from "../translation-state"
+import {
+  findStaleTranslationOnlyAnchor,
+  registerTranslationOnlyOriginals,
+} from "../translation-state"
 
 const { mockShouldFilterSmallParagraph, mockTranslateTextForPage, mockShouldSkipAsTargetLanguage } =
   vi.hoisted(() => ({
@@ -540,5 +544,153 @@ describe("translationOnly node-identity restore (#1846)", () => {
     removeAllTranslatedWrapperNodes(document)
     flushBatchedOperations()
     expect(p.textContent).toBe("Original sentence")
+  })
+})
+
+// A script that reads the page copies it and has the copy's source restored. The restore
+// that "show original" does on the page says what the copy has to read.
+describe("the page's own text in a copy of it (restoreSourceInCopy)", () => {
+  beforeEach(() => {
+    document.body.replaceChildren()
+    mockShouldFilterSmallParagraph.mockReset().mockResolvedValue(false)
+    mockShouldSkipAsTargetLanguage.mockReset().mockResolvedValue(false)
+    mockTranslateTextForPage.mockReset().mockResolvedValue("中文译文")
+  })
+
+  /**
+   * Copies the translated page as a reader does and drops the wrappers, then has the page
+   * itself restored: the copy must read as the page does then, and making it must have
+   * left the page as it was.
+   */
+  function expectCopyToReadAsTheRestoredPage(): void {
+    const shown = document.body.innerHTML
+    const copy = document.body.cloneNode(true) as HTMLElement
+    restoreSourceInCopy(document.body, copy)
+    getWrappers(copy).forEach((wrapper) => wrapper.remove())
+    expect(document.body.innerHTML).toBe(shown)
+
+    removeAllTranslatedWrapperNodes(document)
+    flushBatchedOperations()
+    expect(copy.innerHTML).toBe(document.body.innerHTML)
+  }
+
+  it("reads a run swapped in place beside one a wrapper displaced", async () => {
+    const container = document.createElement("div")
+    const introText = document.createTextNode("Intro paragraph text. ")
+    const ul = document.createElement("ul")
+    const li = document.createElement("li")
+    const bold = document.createElement("b")
+    bold.textContent = "Keep any of them"
+    li.append(bold, document.createTextNode(" by setting its key to false"))
+    ul.append(li)
+    container.append(introText, ul)
+    document.body.append(container)
+    const originalHTML = document.body.innerHTML
+
+    await translateNodeTranslationOnlyMode([introText], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    await translateNodeTranslationOnlyMode([li], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    expect(container.hasAttribute(TRANSLATION_ONLY_ATTRIBUTE)).toBe(true)
+    expect(getWrappers(container).length).toBe(1)
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(document.body.innerHTML).toBe(originalHTML)
+  })
+
+  it("reads the originals of a wrapper inside the originals another wrapper displaced", async () => {
+    const container = document.createElement("div")
+    const ul = document.createElement("ul")
+    const li = document.createElement("li")
+    const bold = document.createElement("b")
+    bold.textContent = "Keep any of them"
+    li.append(bold, document.createTextNode(" by setting its key to false"))
+    ul.append(li)
+    container.append(document.createTextNode("Intro paragraph text. "), ul)
+    document.body.append(container)
+    const originalHTML = document.body.innerHTML
+
+    // The list item's own walk displaces its children, then a later walk of the whole
+    // container displaces the list with that wrapper inside it.
+    await translateNodeTranslationOnlyMode([li], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    await translateNodeTranslationOnlyMode([container], "walk-2", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    expect(getWrappers(container).length).toBe(1)
+    expect(container.textContent).toBe("中文译文")
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(document.body.innerHTML).toBe(originalHTML)
+  })
+
+  it("reads the originals of a displaced node that is itself an older wrapper", () => {
+    // No walk leaves this behind today; restoreTranslationOnlyWrapper allows for it, so
+    // the records are made by hand.
+    const createWrapper = (translation: string, originals: ChildNode[]) => {
+      const wrapper = document.createElement("span")
+      wrapper.className = CONTENT_WRAPPER_CLASS
+      wrapper.setAttribute("data-read-frog-translation-mode", "translationOnly")
+      wrapper.textContent = translation
+      registerTranslationOnlyOriginals(wrapper, originals)
+      return wrapper
+    }
+    const p = document.createElement("p")
+    const older = createWrapper("旧译文", [document.createTextNode("Original sentence")])
+    p.append(createWrapper("新译文", [older]))
+    document.body.append(p)
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(p.innerHTML).toBe("Original sentence")
+  })
+
+  it("reads the attributes the provider translated as the page wrote them", async () => {
+    mockTranslateTextForPage.mockResolvedValue('前缀 <a href="/x" title="城市">链接</a> 后缀')
+    const p = document.createElement("p")
+    const link = document.createElement("a")
+    link.setAttribute("href", "/x")
+    link.setAttribute("title", "City")
+    link.textContent = "link"
+    p.append(document.createTextNode("prefix "), link, document.createTextNode(" suffix"))
+    document.body.append(p)
+    const originalHTML = document.body.innerHTML
+
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    expect(link.getAttribute("title")).toBe("城市")
+    expect(p.getAttribute("lang")).toBe("zh-Hans")
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(document.body.innerHTML).toBe(originalHTML)
+  })
+
+  it("reads text the site rewrote after the swap as the site wrote it", async () => {
+    const p = document.createElement("p")
+    p.textContent = "Original sentence"
+    const text = p.firstChild as Text
+    document.body.append(p)
+
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    text.data = "Fresh host content"
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(p.textContent).toBe("Fresh host content")
+  })
+
+  it("reads an original the site put back itself once", async () => {
+    const p = document.createElement("p")
+    const bold = document.createElement("b")
+    bold.textContent = "Bold lead"
+    const tail = document.createTextNode(" tail text")
+    p.append(bold, tail)
+    document.body.append(p)
+
+    await translateNodeTranslationOnlyMode([p], "walk-1", DEFAULT_CONFIG)
+    flushBatchedOperations()
+    expect(getWrappers(p).length).toBe(1)
+    p.append(tail)
+
+    expectCopyToReadAsTheRestoredPage()
+    expect(p.innerHTML).toBe("<b>Bold lead</b> tail text")
   })
 })

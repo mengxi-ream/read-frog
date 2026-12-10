@@ -67,6 +67,12 @@ export function registerTranslationOnlyOriginals(wrapper: HTMLElement, nodes: Ch
   translationOnlyOriginalNodes.set(wrapper, nodes)
 }
 
+export function getTranslationOnlyOriginals(
+  wrapper: HTMLElement,
+): readonly ChildNode[] | undefined {
+  return translationOnlyOriginalNodes.get(wrapper)
+}
+
 export function takeTranslationOnlyOriginals(wrapper: HTMLElement): ChildNode[] | undefined {
   const nodes = translationOnlyOriginalNodes.get(wrapper)
   if (nodes) translationOnlyOriginalNodes.delete(wrapper)

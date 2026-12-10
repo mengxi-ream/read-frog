@@ -11,12 +11,16 @@ import { setupContentScriptLogging } from "@/utils/logging/setup"
  * the page, and gets what it returns. Injected on demand, so it works in a tab
  * that was open before the extension was installed, and a page nobody asks
  * about is never parsed.
+ *
+ * It reads the page without page translation's changes: the words worth
+ * learning and a saved note's source sentence are the page's own, not the
+ * translation the user reads beside it or in its place.
  */
 export default defineUnlistedScript(async (): Promise<ExtractedPage> => {
   setupContentScriptLogging()
   return {
     title: getSourceDocumentTitle(),
     url: window.location.href,
-    markdown: await extractPageMarkdown(PAGE_MAX_CHARS),
+    markdown: await extractPageMarkdown(PAGE_MAX_CHARS, { withoutPageTranslation: true }),
   }
 })

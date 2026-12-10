@@ -9,6 +9,7 @@ import {
 } from "@/utils/content/detected-page-language"
 import { detectPageLanguageLightweight } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
+import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
@@ -30,6 +31,10 @@ export async function bootstrapHostContent(
   initialConfig: Config | null,
 ) {
   ensurePresetStyles(document)
+
+  // Not taken back when the context is invalidated: the translations stay on the page
+  // then, and only this runtime can still say what they replaced.
+  window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = restoreSourceInCopy
 
   // No toast surface of its own: the selection UI renders the content
   // runtime's toasts (see content-runtime/selection/app.tsx).
