@@ -15,8 +15,9 @@ import { Sha256Hex } from "@/utils/hash"
 export const SUBTITLE_POSITION_EXPERIMENT = "subtitle-position"
 
 /**
- * The end of 2027-03-31 UTC. From then on every install gets `control`, whatever the API
- * says, and the API is no longer asked: forgetting to stop the experiment can't keep it on.
+ * The end of 2027-03-31 UTC. From then on no video gets an arm, whatever the API says, and
+ * the API is no longer asked: the subtitles stay as they were (as in control), with no
+ * exposure and no counts. Forgetting to stop the experiment can't keep it on.
  */
 export const SUBTITLE_POSITION_EXPERIMENT_ENDS_AT = Date.UTC(2027, 3, 1)
 

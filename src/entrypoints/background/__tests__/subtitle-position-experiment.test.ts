@@ -4,12 +4,17 @@ import { storage } from "#imports"
 
 type Handler = (message: { data: unknown }) => unknown
 
+interface CapturedEvent {
+  event: string
+  properties: Record<string, unknown>
+  timestamp?: Date
+}
+
 const handlers = new Map<string, Handler>()
 const analytics = vi.hoisted(() => ({
   enabled: true,
   installId: "install-6",
-  capture:
-    vi.fn<(input: { event: string; properties: Record<string, unknown> }) => Promise<void>>(),
+  capture: vi.fn<(input: CapturedEvent) => Promise<void>>(),
 }))
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -23,10 +28,7 @@ vi.mock("@/utils/message", () => ({
 vi.mock("../analytics", () => ({
   isAnalyticsEnabled: async () => analytics.enabled,
   getAnalyticsInstallId: async () => analytics.installId,
-  captureExperimentEventInBackground: (input: {
-    event: string
-    properties: Record<string, unknown>
-  }) => analytics.capture(input),
+  captureExperimentEventInBackground: (input: CapturedEvent) => analytics.capture(input),
 }))
 
 const HOUR = 60 * 60 * 1000
@@ -204,13 +206,16 @@ describe("subtitle daily stats", () => {
     await flushSubtitleDailyStats(() => T0 + DAY + HOUR)
     await flushSubtitleDailyStats(() => T0 + 2 * DAY)
 
+    // Sent a day later, it names the day counted and is stamped with that day's last counts.
     expect(captured("subtitle_daily_stats")).toEqual([
       [
         {
           event: "subtitle_daily_stats",
+          timestamp: new Date(T0 + HOUR),
           properties: {
             variant: "test",
             "$feature/subtitle-position": "test",
+            day: "2026-12-10",
             watch_seconds: 75,
             word_lookups: 2,
             notes_saved: 1,
@@ -233,9 +238,11 @@ describe("subtitle daily stats", () => {
 
     expect(captured("subtitle_daily_stats")).toHaveLength(1)
     expect(captured("subtitle_daily_stats")[0]![0].properties).toMatchObject({
+      day: "2026-12-10",
       drags: 1,
       turned_off: 0,
     })
+    expect(captured("subtitle_daily_stats")[0]![0].timestamp).toEqual(new Date(T0))
     expect(await storage.getItem("local:subtitleDailyStats")).toMatchObject({
       counts: { drags: 0, turned_off: 1 },
     })

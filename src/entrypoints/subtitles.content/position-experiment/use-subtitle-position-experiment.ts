@@ -16,7 +16,7 @@ import { subtitlesHeldAtom, wordLookupAtom } from "../learning/atoms"
 import { useSubtitlesUI } from "../ui/subtitles-ui-context"
 import {
   currentSubtitlePositionSessionAtom,
-  stableSubtitlePositionAtom,
+  shownControlsHeightAtom,
   subtitlePositionSessionAtom,
 } from "./atoms"
 import { addSubtitleWatchTime, countSubtitleUse, flushSubtitleUse } from "./stats"
@@ -77,7 +77,7 @@ export function useSubtitlePositionExperiment() {
   const { anchor } = useAtomValue(subtitlesPositionAtom)
   const session = useAtomValue(currentSubtitlePositionSessionAtom)
   const showContent = useAtomValue(subtitlesShowContentAtom)
-  const stable = useAtomValue(stableSubtitlePositionAtom)
+  const controlsSeen = useAtomValue(shownControlsHeightAtom) !== null
 
   useEffect(() => {
     if (!visible || !videoId || store.get(subtitlePositionSessionAtom)?.videoId === videoId) {
@@ -105,14 +105,15 @@ export function useSubtitlePositionExperiment() {
   }, [anchor, store, subtitlePositionExperiment, videoId, visible])
 
   // The test arm counts as shown only once it can keep the subtitles above the controls:
-  // until their height is known, its subtitles are placed as in control.
+  // until their height is known, its subtitles are placed as in control. Control waits for
+  // the same, so both arms count the same stretches of viewing.
   const exposureDue =
     session !== null &&
     session.variant !== null &&
     !session.exposed &&
     showContent &&
     anchor === "bottom" &&
-    (session.variant === "control" || stable)
+    controlsSeen
 
   useEffect(() => {
     if (!exposureDue) {
@@ -168,23 +169,37 @@ export function useSubtitlePositionExperiment() {
     })
 
     // Our own pauses (a lookup, or resting on the subtitles with pause-on-hover) hold the
-    // subtitles, and the ones the ad or the end make aren't the reader's.
+    // subtitles, and the ones the ad or the end make aren't the reader's. With our subtitles
+    // off there is no word to miss. A seek from the progress bar pauses, seeks and plays
+    // within milliseconds: that is moving through the video, not a missed word.
     let pausedAt: number | null = null
     const onPause = (event: Event) => {
       const video = getVideoElement()
       if (!video || event.target !== video) return
-      const ours = video.ended || store.get(subtitlesHeldAtom) || store.get(adPlayingAtom)
-      pausedAt = ours ? null : Date.now()
+      const counts =
+        store.get(subtitlesVisibleAtom) &&
+        !video.ended &&
+        !store.get(subtitlesHeldAtom) &&
+        !store.get(adPlayingAtom)
+      pausedAt = counts ? Date.now() : null
+    }
+    const onSeeking = (event: Event) => {
+      if (event.target === getVideoElement()) pausedAt = null
     }
     const onPlay = (event: Event) => {
       if (event.target !== getVideoElement()) return
-      if (pausedAt !== null && Date.now() - pausedAt <= QUICK_RESUME_MS) {
+      if (
+        pausedAt !== null &&
+        Date.now() - pausedAt <= QUICK_RESUME_MS &&
+        !store.get(adPlayingAtom)
+      ) {
         countSubtitleUse("quick_pause_resume")
       }
       pausedAt = null
     }
     // Media events don't bubble, so they are caught on their way down.
     document.addEventListener("pause", onPause, true)
+    document.addEventListener("seeking", onSeeking, true)
     document.addEventListener("play", onPlay, true)
 
     const flushTimer = window.setInterval(flushSubtitleUse, FLUSH_INTERVAL_MS)
@@ -200,6 +215,7 @@ export function useSubtitlePositionExperiment() {
       stopLookups()
       stopSaves()
       document.removeEventListener("pause", onPause, true)
+      document.removeEventListener("seeking", onSeeking, true)
       document.removeEventListener("play", onPlay, true)
       document.removeEventListener("visibilitychange", onVisibilityChange)
       window.removeEventListener("pagehide", flushSubtitleUse)

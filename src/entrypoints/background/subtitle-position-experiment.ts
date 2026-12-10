@@ -33,8 +33,9 @@ const log = createLogger("background/subtitle-position-experiment")
 /**
  * The background's half of the subtitle-position experiment
  * (utils/experiments/subtitle-position.ts): which arm a video's subtitles get, the one
- * exposure event, and the daily use counts. Only an install with analytics on takes part;
- * with analytics off it is never asked about, gets `control`, and sends nothing.
+ * exposure event, and the daily use counts. Only an install with analytics on takes part.
+ * With analytics off our API is never asked, its videos get no arm (null: the subtitles
+ * stay as they were, as in control), and nothing is sent.
  */
 
 /** Each experiment an install has been exposed to, with its arm. Local storage. */
@@ -59,6 +60,8 @@ const dailyStatsSchema = z.object({
   /** The day the counts are for, as `analytics-feature-cache` names days. */
   day: z.string(),
   counts: countsSchema,
+  /** When the day's last counts came in, in ms: the time the day's event is sent with. */
+  lastReportedAt: z.number().optional(),
 })
 
 type DailyStats = z.infer<typeof dailyStatsSchema>
@@ -165,8 +168,12 @@ function emptyCounts(): SubtitleDailyStatsCounts {
   ) as SubtitleDailyStatsCounts
 }
 
-/** Sends a past day's counts once: they are cleared first, so a day can't go out twice. */
-async function sendDailyStats(stats: DailyStats): Promise<void> {
+/**
+ * Sends a past day's counts once: they are cleared first, so a day can't go out twice. They
+ * go out a day or more late, so the event names its day and carries the time of the day's
+ * last counts, rather than landing on the day it happens to be sent.
+ */
+async function sendDailyStats(stats: DailyStats, now: () => number): Promise<void> {
   await storage.removeItem(DAILY_STATS_STORAGE_KEY)
   if (!(await isAnalyticsEnabled())) {
     return
@@ -174,7 +181,13 @@ async function sendDailyStats(stats: DailyStats): Promise<void> {
   const variant = await getVariant()
   await captureExperimentEventInBackground({
     event: ANALYTICS_SUBTITLE_DAILY_STATS_EVENT,
-    properties: { variant, "$feature/subtitle-position": variant, ...stats.counts },
+    properties: {
+      variant,
+      "$feature/subtitle-position": variant,
+      day: stats.day,
+      ...stats.counts,
+    },
+    timestamp: new Date(stats.lastReportedAt ?? now()),
   })
 }
 
@@ -197,14 +210,18 @@ export function recordSubtitleDailyStats(
     const today = getFeatureUsageDay(new Date(now()))
     let stats = await readDailyStats()
     if (stats && stats.day !== today) {
-      await sendDailyStats(stats)
+      await sendDailyStats(stats, now)
       stats = null
     }
     const total = stats?.counts ?? emptyCounts()
     for (const [count, value] of Object.entries(counts) as [SubtitleDailyStatsCount, number][]) {
       total[count] += value
     }
-    await storage.setItem<DailyStats>(DAILY_STATS_STORAGE_KEY, { day: today, counts: total })
+    await storage.setItem<DailyStats>(DAILY_STATS_STORAGE_KEY, {
+      day: today,
+      counts: total,
+      lastReportedAt: now(),
+    })
   })
 }
 
@@ -216,7 +233,7 @@ export function flushSubtitleDailyStats(now: () => number = Date.now): Promise<v
   return serially(async () => {
     const stats = await readDailyStats()
     if (stats && stats.day !== getFeatureUsageDay(new Date(now()))) {
-      await sendDailyStats(stats)
+      await sendDailyStats(stats, now)
     }
   })
 }

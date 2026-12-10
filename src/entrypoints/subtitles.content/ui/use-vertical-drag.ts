@@ -16,6 +16,9 @@ import { useControlsInfo } from "./use-controls-visible"
 const BASE_FONT_RATIO = 0.03
 const MAX_LAYOUT_RETRY_FRAMES = 120
 
+/** A drag that ends closer than this to where the box was seen moved nothing, in percent. */
+const SAME_PLACE_PERCENT = 0.01
+
 interface SubtitleWindowStyle {
   width: number
   height: number
@@ -120,6 +123,7 @@ export function useVerticalDrag() {
   const startYRef = useRef(0)
   const startPositionRef = useRef<SubtitlePosition>(DEFAULT_SUBTITLE_POSITION)
   const dragOriginRef = useRef<SubtitlePosition>(DEFAULT_SUBTITLE_POSITION)
+  const dragStartSeenRef = useRef<SubtitlePosition>(DEFAULT_SUBTITLE_POSITION)
   const [position, setPosition] = useAtom(subtitlesPositionAtom)
   const [isDragging, setIsDragging] = useState(false)
   const [windowStyle, setWindowStyle] = useState<SubtitleWindowStyle>({
@@ -137,6 +141,13 @@ export function useVerticalDrag() {
           playerHeight: windowStyle.height,
         })
       : null
+
+  /** Where the box is seen, as a position: in the test arm it may be above the one saved. */
+  function getSeenPosition(): SubtitlePosition {
+    return stableBottomPercent === null
+      ? { ...position }
+      : { anchor: "bottom", percent: stableBottomPercent }
+  }
 
   const updateWindowStyle = useEffectEvent(() => {
     const rects = getRects(containerRef)
@@ -160,10 +171,8 @@ export function useVerticalDrag() {
     dragOriginRef.current = { ...position }
     // Held above the controls, the box may sit higher than the position saved: the drag
     // starts from where it is seen.
-    startPositionRef.current =
-      stableBottomPercent === null
-        ? { ...position }
-        : { anchor: "bottom", percent: stableBottomPercent }
+    startPositionRef.current = getSeenPosition()
+    dragStartSeenRef.current = getSeenPosition()
     e.preventDefault()
     e.stopPropagation()
   })
@@ -227,11 +236,20 @@ export function useVerticalDrag() {
     isDraggingRef.current = false
     setIsDragging(false)
 
-    const origin = dragOriginRef.current
-    if (origin.anchor !== position.anchor || origin.percent !== position.percent) {
+    // A drag that leaves the box where it was seen keeps the position the reader saved. In
+    // the test arm that may be below where the box shows, and a push down against the
+    // controls, or a twitch, would otherwise save the spot just above them in its place,
+    // which outlives the experiment and is too high for the control rule.
+    const seen = getSeenPosition()
+    const start = dragStartSeenRef.current
+    const moved =
+      seen.anchor !== start.anchor || Math.abs(seen.percent - start.percent) >= SAME_PLACE_PERCENT
+    if (moved) {
       countSubtitleUse("drags")
+    } else {
+      setPosition(dragOriginRef.current)
     }
-    void setVideoSubtitles({ position })
+    void setVideoSubtitles({ position: moved ? position : dragOriginRef.current })
   })
 
   const clampPosition = useEffectEvent(() => {
@@ -309,23 +327,29 @@ export function useVerticalDrag() {
         }
 
   // For the experiment's counts: each time the controls came up, and each time the box
-  // moved because they came or went. Both count only while the experiment counts use.
-  const lastLiveControlsVisibleRef = useRef(liveControlsVisible)
+  // moved because they came or went. Both count only while the experiment counts use, and
+  // only from the first render with the player and its controls measured: a box mounting
+  // (subtitles turned back on) goes from unmeasured to measured with nothing on screen
+  // showing or moving, as it is invisible until then.
+  const measured = windowStyle.height > 0 && controlsHeight > 0
+  const lastLiveControlsVisibleRef = useRef<boolean | null>(null)
   useEffect(() => {
-    if (liveControlsVisible && !lastLiveControlsVisibleRef.current) {
+    if (!measured) return
+    if (liveControlsVisible && lastLiveControlsVisibleRef.current === false) {
       countSubtitleUse("control_shows")
     }
     lastLiveControlsVisibleRef.current = liveControlsVisible
-  }, [liveControlsVisible])
+  }, [liveControlsVisible, measured])
 
-  const lastPlacementRef = useRef({ controlsVisible, bottom: positionStyle.bottom })
+  const lastPlacementRef = useRef<{ controlsVisible: boolean; bottom?: string } | null>(null)
   useEffect(() => {
+    if (!measured) return
     const last = lastPlacementRef.current
-    if (last.controlsVisible !== controlsVisible && last.bottom !== positionStyle.bottom) {
+    if (last && last.controlsVisible !== controlsVisible && last.bottom !== positionStyle.bottom) {
       countSubtitleUse("moves")
     }
     lastPlacementRef.current = { controlsVisible, bottom: positionStyle.bottom }
-  }, [controlsVisible, positionStyle.bottom])
+  }, [controlsVisible, measured, positionStyle.bottom])
 
   return {
     refs: { window: windowRef, container: containerRef, handle: handleRef },

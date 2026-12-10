@@ -326,4 +326,9 @@ export type SubtitleDailyStatsCounts = Record<SubtitleDailyStatsCount, number>
 export interface SubtitleDailyStatsEventProperties extends SubtitleDailyStatsCounts {
   variant: ExperimentVariant
   "$feature/subtitle-position": ExperimentVariant
+  /**
+   * The day counted, `YYYY-MM-DD` in Asia/Shanghai like the daily `feature_used` throttle:
+   * the event is sent a day or more later.
+   */
+  day: string
 }

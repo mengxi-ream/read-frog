@@ -2,7 +2,7 @@
 import { act, render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { currentVideoIdAtom, subtitlesPositionAtom } from "../../atoms"
 import { subtitlesHoveredAtom } from "../../learning/atoms"
 import { subtitlePositionSessionAtom } from "../../position-experiment/atoms"
@@ -11,11 +11,16 @@ import { useVerticalDrag } from "../use-vertical-drag"
 
 vi.mock("@/utils/atoms/config", async () => {
   const { atom } = await import("jotai")
+  // Imported here: the test reads this module's atom, so the factory runs before the
+  // file's own imports are ready.
+  const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
   return { configFieldsAtomMap: { videoSubtitles: atom(DEFAULT_CONFIG.videoSubtitles) } }
 })
 
 const controls = vi.hoisted(() => ({
   initiallyVisible: true,
+  // Like the real hook: nothing measured on the first render, the controls right after.
+  measureOnMount: false,
   setVisible: (_visible: boolean) => {},
 }))
 const countSubtitleUse = vi.hoisted(() => vi.fn<(use: string) => void>())
@@ -24,13 +29,21 @@ vi.mock("../../position-experiment/stats", () => ({ countSubtitleUse }))
 
 // Controls 50px tall that start out shown, in a 500px player: 10% of its height.
 vi.mock("../use-controls-visible", async () => {
-  const { useState } = await import("react")
+  const { useEffect, useState } = await import("react")
+  const measuredInfo = (controlsVisible: boolean) => ({ controlsVisible, controlsHeight: 50 })
   return {
     useControlsInfo: () => {
-      const [controlsVisible, setVisible] = useState(controls.initiallyVisible)
+      const [info, setInfo] = useState(() =>
+        controls.measureOnMount
+          ? { controlsVisible: false, controlsHeight: 0 }
+          : measuredInfo(controls.initiallyVisible),
+      )
+      useEffect(() => {
+        if (controls.measureOnMount) setInfo(measuredInfo(controls.initiallyVisible))
+      }, [])
       // oxlint-disable-next-line react/globals -- test double hands its setter to the test
-      controls.setVisible = setVisible
-      return { controlsVisible, controlsHeight: 50 }
+      controls.setVisible = (visible) => setInfo(measuredInfo(visible))
+      return info
     },
   }
 })
@@ -89,6 +102,7 @@ describe("useVerticalDrag", () => {
     vi.unstubAllGlobals()
     document.body.replaceChildren()
     controls.initiallyVisible = true
+    controls.measureOnMount = false
     countSubtitleUse.mockReset()
   })
 
@@ -160,6 +174,7 @@ describe("useVerticalDrag in the subtitle-position experiment's test arm", () =>
     vi.unstubAllGlobals()
     document.body.replaceChildren()
     controls.initiallyVisible = true
+    controls.measureOnMount = false
     countSubtitleUse.mockReset()
   })
 
@@ -217,11 +232,18 @@ describe("useVerticalDrag in the subtitle-position experiment's test arm", () =>
     const handle = box.firstElementChild as HTMLElement
     handle.setPointerCapture = () => {}
 
-    // Down 100px (20%): it stops just above the controls.
+    // Down 100px (20%): it stops just above the controls, where it already was. Nothing
+    // moved, so the reader's 10% stays saved and no drag counts.
     pointer(handle, "pointerdown", 300)
     pointer(handle, "pointermove", 400)
     expect(box.style.bottom).toBe("11.6%")
     pointer(handle, "pointerup", 400)
+    expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 10 })
+    expect(store.get(configFieldsAtomMap.videoSubtitles).position).toEqual({
+      anchor: "bottom",
+      percent: 10,
+    })
+    expect(uses("drags")).toBe(0)
 
     // Up 100px from there: 20% above where it was seen, not where it was saved.
     pointer(handle, "pointerdown", 300)
@@ -232,6 +254,47 @@ describe("useVerticalDrag in the subtitle-position experiment's test arm", () =>
     pointer(handle, "pointerup", 200)
 
     expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 31.6 })
-    expect(uses("drags")).toBe(2)
+    expect(store.get(configFieldsAtomMap.videoSubtitles).position).toEqual({
+      anchor: "bottom",
+      percent: 31.6,
+    })
+    expect(uses("drags")).toBe(1)
+  })
+
+  it("keeps the saved position through a twitch of the handle", () => {
+    const store = storeInArm("test")
+    const box = renderBox(store, { subtitlePositionExperiment: true })
+    box.getBoundingClientRect = () =>
+      ({ top: 400, bottom: 440, height: 40, left: 0, right: 800, width: 800 }) as DOMRect
+    const handle = box.firstElementChild as HTMLElement
+    handle.setPointerCapture = () => {}
+
+    pointer(handle, "pointerdown", 300)
+    pointer(handle, "pointermove", 300)
+    pointer(handle, "pointerup", 300)
+
+    expect(box.style.bottom).toBe("11.6%")
+    expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 10 })
+    expect(uses("drags")).toBe(0)
+  })
+
+  it("counts no controls shown and no move when the box mounts with the controls up", () => {
+    // Turning the subtitles back on from the controls: the box mounts unmeasured, then
+    // measures the controls already up.
+    for (const variant of ["control", "test"] as const) {
+      controls.measureOnMount = true
+      const store = storeInArm(variant)
+      const box = renderBox(store, { subtitlePositionExperiment: true })
+      expect(box.style.bottom).toBe(variant === "test" ? "11.6%" : "20%")
+      expect(uses("control_shows")).toBe(0)
+      expect(uses("moves")).toBe(0)
+
+      act(() => controls.setVisible(false))
+      act(() => controls.setVisible(true))
+      expect(uses("control_shows")).toBe(1)
+      expect(uses("moves")).toBe(variant === "test" ? 0 : 2)
+      document.body.replaceChildren()
+      countSubtitleUse.mockReset()
+    }
   })
 })

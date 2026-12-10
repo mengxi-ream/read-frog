@@ -5,6 +5,7 @@ import { Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
+  adPlayingAtom,
   currentVideoIdAtom,
   sourceTrackAtom,
   subtitlesPositionAtom,
@@ -86,6 +87,7 @@ beforeEach(() => {
   subtitlesStore.set(subtitlesPositionAtom, { anchor: "bottom", percent: 10 })
   subtitlesStore.set(wordLookupAtom, null)
   subtitlesStore.set(subtitlesHoveredAtom, false)
+  subtitlesStore.set(adPlayingAtom, false)
   document.body.append(video)
 })
 
@@ -163,6 +165,7 @@ describe("useSubtitlePositionExperiment", () => {
 
   it("is exposed once the control arm's subtitles show", async () => {
     background.arm = "control"
+    subtitlesStore.set(shownControlsHeightAtom, 59)
     renderExperiment()
     subtitlesOn("video-1")
     await settle()
@@ -174,16 +177,21 @@ describe("useSubtitlePositionExperiment", () => {
     expect(subtitlesStore.get(subtitlePositionSessionAtom)?.exposed).toBe(true)
   })
 
-  it("waits for the test arm to know the controls' height before it counts as shown", async () => {
-    renderExperiment()
-    subtitlesOn("video-1", { showing: true })
-    await settle()
-    expect(sent("reportSubtitlePositionExposure")).toHaveLength(0)
+  // The test arm places its subtitles as control does until it knows the controls' height,
+  // so neither arm counts as shown before then: both count the same stretches of viewing.
+  for (const variant of ["control", "test"] as const) {
+    it(`waits for the controls' height before the ${variant} arm counts as shown`, async () => {
+      background.arm = variant
+      renderExperiment()
+      subtitlesOn("video-1", { showing: true })
+      await settle()
+      expect(sent("reportSubtitlePositionExposure")).toHaveLength(0)
 
-    act(() => subtitlesStore.set(shownControlsHeightAtom, 59))
-    await settle()
-    expect(sent("reportSubtitlePositionExposure")).toHaveLength(1)
-  })
+      act(() => subtitlesStore.set(shownControlsHeightAtom, 59))
+      await settle()
+      expect(sent("reportSubtitlePositionExposure")).toHaveLength(1)
+    })
+  }
 
   it("counts nothing before the exposure, and the video's use after it", async () => {
     background.arm = null
@@ -194,6 +202,7 @@ describe("useSubtitlePositionExperiment", () => {
     countSubtitleUse("drags")
 
     background.arm = "control"
+    act(() => subtitlesStore.set(shownControlsHeightAtom, 59))
     subtitlesOn("video-2", { showing: true })
     await settle()
     expect(sent("reportSubtitlePositionExposure")).toHaveLength(1)
@@ -213,6 +222,19 @@ describe("useSubtitlePositionExperiment", () => {
     video.dispatchEvent(new Event("play"))
     act(() => subtitlesStore.set(subtitlesHoveredAtom, false))
     countSubtitleUse("turned_off")
+    // A seek from the progress bar pauses, seeks and plays: moving through the video.
+    video.dispatchEvent(new Event("pause"))
+    video.dispatchEvent(new Event("seeking"))
+    video.dispatchEvent(new Event("play"))
+    // Played again as an ad starts: not the reader's.
+    video.dispatchEvent(new Event("pause"))
+    act(() => subtitlesStore.set(adPlayingAtom, true))
+    video.dispatchEvent(new Event("play"))
+    act(() => subtitlesStore.set(adPlayingAtom, false))
+    // With our subtitles off there is no word to miss.
+    act(() => subtitlesStore.set(subtitlesVisibleAtom, false))
+    video.dispatchEvent(new Event("pause"))
+    video.dispatchEvent(new Event("play"))
 
     unmount()
     expect(sent("recordSubtitleDailyStats")).toEqual([
