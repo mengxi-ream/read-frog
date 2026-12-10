@@ -49,7 +49,8 @@ import { FrameLayer } from "./frame-layer"
 const UNDO_MS = 5_000
 /**
  * How often the frames marking their own words are looked for, while there
- * are any: the reader can leave the book with no word from its sections.
+ * are any and the page shows: the reader can leave the book with no word
+ * from its sections. A page shown again looks for them at once.
  */
 const FRAME_PING_MS = 5_000
 /** How many words a page asks the reader about at most, one after another. */
@@ -643,6 +644,9 @@ export class DifficultWordsSession {
       return
     }
     this.framePingTimer = setInterval(() => {
+      // Hidden, the reader leaves no book, and each ping would keep the
+      // background awake for nothing.
+      if (document.visibilityState !== "visible") return
       for (const frame of this.frames.values()) frame.ping()
     }, FRAME_PING_MS)
   }
@@ -984,7 +988,10 @@ export class DifficultWordsSession {
   // carries on if the reader signed in there.
   private onVisibilityChange = () => {
     if (this.view.spotCheck) this.restartSpotCheckTimer()
-    if (!this.signedOut || document.visibilityState !== "visible") return
+    if (document.visibilityState !== "visible") return
+    // A section that went while the page was hidden is found gone now.
+    for (const frame of this.frames.values()) frame.ping()
+    if (!this.signedOut) return
     void sendMessage("getDifficultWordsAccess", undefined)
       .then((access) => {
         if (this.disposed || !this.signedOut || access === "signedOut") return

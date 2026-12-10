@@ -1044,6 +1044,23 @@ describe("the book sections of the ebook reader, frames marking their own words"
     session.receiveFrameEvent(7, "a", { kind: "recovered" })
   })
 
+  it("looks for its sections only while the page shows, and at once when it shows again", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(pingsTo(7)).toBe(1)
+
+    // Hidden, the reader leaves no book: no ping to keep the background awake.
+    setVisibility("hidden")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(pingsTo(7)).toBe(1)
+
+    setVisibility("visible")
+    expect(pingsTo(7)).toBe(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(pingsTo(7)).toBe(3)
+  })
+
   it("asks the sections which word was looked up when the ebook reader relays it, and records the one they name", () => {
     session = createSession()
     session.receiveFrameEvent(7, "a", { kind: "hello" })
