@@ -1,5 +1,6 @@
 import type { VocabEvent, VocabJudgeBlock, VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
+import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./difficult-words/frames"
 import type {
   DifficultWordLemmaChange,
   DifficultWordSeen,
@@ -271,6 +272,31 @@ interface ProtocolMap {
   difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void
   getDifficultWordsState: () => DifficultWordsTabState
   setDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  // Marking stays on in a tab, as the page translation does, while it stays on
+  // the site it was switched on for: the top frame of each page it loads asks.
+  getDifficultWordsTabMarking: () => boolean
+  setDifficultWordsTabMarking: (data: { enabled: boolean }) => void
+  // A book section of the readfrog.app ebook reader, a frame, marks its own
+  // words for the page's marking in the top frame (utils/difficult-words/frames.ts).
+  // The background passes on what each says, naming the frame to the page.
+  sendDifficultWordsFrameEvent: (data: {
+    instance: string
+    event: DifficultWordsFrameEvent
+  }) => void
+  difficultWordsFrameEvent: (data: {
+    frameId: number
+    instance: string
+    event: DifficultWordsFrameEvent
+  }) => void
+  // `target` null: to every frame of the tab.
+  sendDifficultWordsFrameCommand: (data: {
+    target: { frameId: number; instance: string } | null
+    command: DifficultWordsFrameCommand
+  }) => void
+  difficultWordsFrameCommand: (data: {
+    instance?: string
+    command: DifficultWordsFrameCommand
+  }) => void
   // cloud sync of the config. The background does all of it; the popup and the
   // options page pass the plan they just read, when they have one.
   configSyncOpened: (data: { plan?: ConfigSyncPlan | null }) => void

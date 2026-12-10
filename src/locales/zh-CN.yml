@@ -2274,8 +2274,8 @@ difficultWords:
   scan: 扫描难词
   clear: 清除难词
   clearCount: 清除难词 $1
-  scanTooltip: 标出这页上你可能不认识的词
-  clearTooltip: 清除这页上标出的难词
+  scanTooltip: 持续标出你可能不认识的词
+  clearTooltip: 清除标记并停止扫描
   translationOnlyUnavailable: 「仅显示翻译」模式下页面上没有原文，无法扫描难词
   unavailableHere: 陪读蛙在这个页面上没有启用
   unavailableHereHint: 如果这个页面是在安装或更新陪读蛙之前打开的，请刷新后再试。

@@ -2264,8 +2264,8 @@ difficultWords:
   scan: 단어 스캔
   clear: 지우기
   clearCount: 어려운 단어 $1개 지우기
-  scanTooltip: 이 페이지에서 모를 가능성이 높은 단어를 강조 표시합니다
-  clearTooltip: 이 페이지의 강조 표시를 지웁니다
+  scanTooltip: 모를 만한 단어를 계속 강조 표시합니다
+  clearTooltip: 강조 표시를 지우고 멈춥니다
   translationOnlyUnavailable: "'번역만' 모드에서는 페이지에 원문이 남지 않아 사용할 수 없습니다"
   unavailableHere: 이 페이지에서는 Read Frog가 켜져 있지 않습니다
   unavailableHereHint: Read Frog를 설치하거나 업데이트하기 전부터 열려 있던 페이지라면 새로고침한 뒤 다시 시도하세요.

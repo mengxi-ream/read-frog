@@ -24,6 +24,7 @@ import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { backgroundOrpcClient } from "@/utils/orpc/background-client"
+import { getPageTranslationOriginScope } from "@/utils/url"
 
 // The server side of difficult words, for every tab: whether the account may
 // use them, and the queue of what the reader did with marked words.
@@ -46,6 +47,15 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 //
 // The reader's answers to spot-checks, the words a page asks them about, are
 // records like the rest, and go the same way.
+//
+// Marking stays on in a tab, as page translation does: each page the tab
+// loads on the site it was switched on for starts marking again, until the
+// reader switches it off or the tab leaves the site.
+//
+// And the background passes on what the page's marking, in the top frame, and
+// the book sections of the readfrog.app ebook reader, frames of the page that
+// mark their own words, say to each other: content scripts in two frames of a
+// tab cannot message each other directly.
 
 const log = createLogger("background/difficult-words")
 
@@ -56,6 +66,7 @@ const ACCESS_CACHE_KEY = "session:difficultWordsAccess" as const
 const ACCOUNT_KEY = "local:difficultWordsAccount" as const
 /** Every page the content runtime runs in, local files included. */
 const PAGE_URLS = ["http://*/*", "https://*/*", "file:///*"]
+const TAB_MARKING_KEY_PREFIX = "session:difficultWordsMarking" as const
 
 /**
  * Every page with the floating button asks, and so does the popup each time it
@@ -488,6 +499,51 @@ export class ThresholdVersions {
   }
 }
 
+/** Marking on in a tab: the site it was switched on for, none for a page with no origin (a local file). */
+interface TabMarking {
+  origin: string | null
+}
+
+function tabMarkingKey(tabId: number): `${typeof TAB_MARKING_KEY_PREFIX}.${number}` {
+  return `${TAB_MARKING_KEY_PREFIX}.${tabId}`
+}
+
+/** Whether marking switched on for `marking`'s site stays on at `url`: a page with no origin keeps it only until the tab loads another. */
+export function isTabMarkingInScope(marking: TabMarking, url: string) {
+  return marking.origin !== null && marking.origin === getPageTranslationOriginScope(url)
+}
+
+async function getTabMarking(tabId: number): Promise<TabMarking | null> {
+  try {
+    return await storage.getItem<TabMarking>(tabMarkingKey(tabId))
+  } catch (error) {
+    log.warn("Failed to read the tab's marking", { error })
+    return null
+  }
+}
+
+/** The last step taken on each tab's marking, while one is under way. */
+const tabMarkingSteps = new Map<number, Promise<void>>()
+
+/**
+ * Runs `step` on a tab's marking once the steps before it are done. A page
+ * and a navigation of the tab can come at once: going Back to a page the
+ * browser kept, the page says it still marks as the tab's commit is cleaned
+ * up, and the cleanup must not read the record before and remove it after.
+ */
+function inTabOrder<T>(tabId: number, step: () => Promise<T>): Promise<T> {
+  const result = (tabMarkingSteps.get(tabId) ?? Promise.resolve()).then(step)
+  const done = result.then(
+    () => {},
+    () => {},
+  )
+  tabMarkingSteps.set(tabId, done)
+  void done.then(() => {
+    if (tabMarkingSteps.get(tabId) === done) tabMarkingSteps.delete(tabId)
+  })
+  return result
+}
+
 let accessInflight: Promise<DifficultWordsAccess> | null = null
 let activeOutbox: DifficultWordsOutbox | null = null
 let activeVersions: ThresholdVersions | null = null
@@ -696,5 +752,104 @@ export function setupDifficultWordsHandlers() {
   // A level picked, in a page or the settings, marks its language anew in every page.
   onMessage("broadcastDifficultWordsLevel", async (message) => {
     await tellPages({ kind: "level", ...message.data })
+  })
+
+  setupTabMarking()
+  setupFrameRelay((events) => outbox.add(events))
+}
+
+/**
+ * Marking on in a tab stays on for the pages it loads on the same site, as
+ * page translation does: the top frame of each asks, and starts marking again.
+ * Switched off by the reader, or the tab gone to another site or closed, it
+ * is forgotten.
+ */
+function setupTabMarking() {
+  onMessage("getDifficultWordsTabMarking", async (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return false
+    return inTabOrder(tabId, async () => (await getTabMarking(tabId)) !== null)
+  })
+
+  onMessage("setDifficultWordsTabMarking", async (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return
+    const key = tabMarkingKey(tabId)
+    const url = message.sender?.url ?? message.sender?.tab?.url
+    try {
+      await inTabOrder(tabId, async () => {
+        if (!message.data.enabled) {
+          await storage.removeItem(key)
+          return
+        }
+        await storage.setItem<TabMarking>(key, {
+          origin: url ? getPageTranslationOriginScope(url) : null,
+        })
+      })
+    } catch (error) {
+      log.warn("Failed to save the tab's marking", { error })
+    }
+  })
+
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void inTabOrder(tabId, () => storage.removeItem(tabMarkingKey(tabId))).catch(() => {})
+  })
+
+  browser.webNavigation?.onCommitted.addListener((details) => {
+    if (details.frameId !== 0) return
+    void inTabOrder(details.tabId, async () => {
+      const marking = await getTabMarking(details.tabId)
+      if (!marking || isTabMarkingInScope(marking, details.url)) return
+      await storage.removeItem(tabMarkingKey(details.tabId))
+    }).catch((error) => log.warn("Failed to clear the tab's marking", { error }))
+  })
+}
+
+/**
+ * Passes on what the page's marking, in a tab's top frame, and the book
+ * sections that mark their own words, frames of it, say to each other (see
+ * utils/difficult-words/frames.ts). A frame the page names that is no longer
+ * there is gone: the page hears so, in case the frame's own goodbye was lost.
+ * An undo sent with a word marked again in it is recorded here instead, as
+ * the reader may undo "I know it" just after leaving the section.
+ */
+function setupFrameRelay(record: (events: VocabEvent[]) => Promise<void>) {
+  onMessage("sendDifficultWordsFrameEvent", (message) => {
+    const tabId = message.sender?.tab?.id
+    const frameId = message.sender?.frameId
+    if (tabId === undefined || frameId === undefined || frameId === 0) return
+    void sendMessage(
+      "difficultWordsFrameEvent",
+      { frameId, ...message.data },
+      { tabId, frameId: 0 },
+    ).catch(() => {})
+  })
+
+  onMessage("sendDifficultWordsFrameCommand", (message) => {
+    const tabId = message.sender?.tab?.id
+    if (tabId === undefined || message.sender?.frameId !== 0) return
+    const { target, command } = message.data
+    if (!target) {
+      void sendMessage("difficultWordsFrameCommand", { command }, tabId).catch(() => {})
+      return
+    }
+    void sendMessage(
+      "difficultWordsFrameCommand",
+      { instance: target.instance, command },
+      { tabId, frameId: target.frameId },
+    ).catch(() => {
+      const events =
+        command.kind === "showLemma" || command.kind === "refreshVisible"
+          ? command.events
+          : undefined
+      if (events?.length) {
+        record(events).catch((error) => log.warn("Failed to record an undo", { error }))
+      }
+      void sendMessage(
+        "difficultWordsFrameEvent",
+        { ...target, event: { kind: "gone" } },
+        { tabId, frameId: 0 },
+      ).catch(() => {})
+    })
   })
 }

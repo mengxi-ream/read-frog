@@ -1,5 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { SpotCheckView } from "./session"
+import type { SubscribeActivityElsewhere } from "@/hooks/use-user-settled"
 import { IconX } from "@tabler/icons-react"
 import { useEffect, useEffectEvent, useId } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -33,9 +34,17 @@ function isOverSpotCheck(x: number, y: number): boolean {
  * Mounted while words wait to be asked about: calls `onSettled` once the
  * reader has settled on the page (`useUserSettled`). A card that came up
  * under the pointer could be answered by a press meant for the page.
+ * `subscribeActivity` tells of reading in the book of the ebook reader,
+ * frames of the page the window does not hear.
  */
-export function SpotCheckStart({ onSettled }: { onSettled: () => void }) {
-  const settled = useUserSettled(true, isOverSpotCheck)
+export function SpotCheckStart({
+  onSettled,
+  subscribeActivity,
+}: {
+  onSettled: () => void
+  subscribeActivity?: SubscribeActivityElsewhere
+}) {
+  const settled = useUserSettled(true, isOverSpotCheck, subscribeActivity)
   const start = useEffectEvent(onSettled)
   useEffect(() => {
     if (settled) start()

@@ -2411,8 +2411,8 @@ difficultWords:
   scan: Scan words
   clear: Clear
   clearCount: Clear $1 difficult words
-  scanTooltip: Highlight the words on this page you probably don't know
-  clearTooltip: Remove the highlights from this page
+  scanTooltip: Keep highlighting words you may not know
+  clearTooltip: Remove the highlights and stop
   translationOnlyUnavailable: Not available in "Translation only" mode, which leaves no original text on the page
   unavailableHere: Read Frog isn't on for this page
   unavailableHereHint: If the page was open before Read Frog was installed or updated, refresh it and try again.
