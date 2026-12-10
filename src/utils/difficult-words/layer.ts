@@ -142,6 +142,8 @@ export function lastLineRect(range: Range): DOMRect {
 export class DocumentLayer implements DifficultWordsLayer {
   readonly scanner: DifficultWordsScanner
   private pointer: { x: number; y: number } | null = null
+  /** Where the frame was as the pointer was last seen: its place here holds while the frame stays. */
+  private pointerPlacement = ""
   private frame = 0
   private hovered: DifficultWordMark | null = null
   /** The paragraph wearing the pointer cursor. */
@@ -313,6 +315,12 @@ export class DocumentLayer implements DifficultWordsLayer {
   private showCheck(mark: DifficultWordMark) {
     this.showCheckTimer = null
     if (this.hovered !== mark) return
+    // The frame moved since the pointer was seen, as when a page of the book
+    // turns: the word is no longer under the pointer, which heard nothing of it.
+    if (framePlacement() !== this.pointerPlacement) {
+      this.onScroll()
+      return
+    }
     // An answer may have painted the word again meanwhile.
     const current = this.scanner.currentMark(mark)
     if (!current) return
@@ -351,6 +359,7 @@ export class DocumentLayer implements DifficultWordsLayer {
   private onPointerMove = (event: PointerEvent) => {
     if (event.pointerType === "touch") return
     this.pointer = { x: event.clientX, y: event.clientY }
+    this.pointerPlacement = framePlacement()
     if (!this.frame) this.frame = requestAnimationFrame(this.updateHover)
   }
 

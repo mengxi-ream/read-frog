@@ -78,8 +78,9 @@ function isOfficialEbookSection() {
  *
  * With the focus in the book, the page's key for difficult words never
  * reaches the top frame: this frame passes it on. So it does the reader's
- * presses, scrolls and keys while the page may ask about words: its
- * spot-check waits for the reader to settle, and hears only the top frame.
+ * presses, scrolls and keys, and where the pointer is, while the page may ask
+ * about words: its spot-check waits for the reader to settle, away from the
+ * pointer, and hears only the top frame.
  */
 export async function setupEbookSectionDifficultWords(): Promise<() => void> {
   return isOfficialEbookSection() ? await markEbookSection() : () => {}
@@ -234,6 +235,11 @@ export async function markEbookSection(): Promise<() => void> {
   }
 
   // ---- the reader reading in the book, for the page's spot-check
+  /**
+   * Where the pointer was last seen here, in the top window's viewport as it
+   * was then: a page turned moves this frame under a pointer at rest, and
+   * nothing here hears of it. `null` once the pointer left.
+   */
   let pointer: { x: number; y: number } | null = null
   let selecting = false
   /** Whether the reader pressed, scrolled or typed since the page last heard; `null`, nothing new. */
@@ -248,7 +254,7 @@ export async function markEbookSection(): Promise<() => void> {
     interactedSince = null
     if (interacted === null || !layer || !asking) return
     reportedAt = performance.now()
-    tell({ kind: "active", pointer: pointer && toTopViewport(pointer), selecting, interacted })
+    tell({ kind: "active", pointer, selecting, interacted })
   }
   /** `interacted`: the reader pressed, scrolled or typed, not only moved the pointer. */
   const reportActivity = (interacted: boolean, atOnce = false) => {
@@ -259,7 +265,7 @@ export async function markEbookSection(): Promise<() => void> {
     else reportTimer ??= setTimeout(sendActivity, wait)
   }
   const onPointerAt = (event: MouseEvent) => {
-    pointer = { x: event.clientX, y: event.clientY }
+    pointer = toTopViewport({ x: event.clientX, y: event.clientY })
   }
   // The page keeps its card from coming up under the pointer, so where it
   // rests in the book is news too, though moving it is no reading.
@@ -267,10 +273,15 @@ export async function markEbookSection(): Promise<() => void> {
     onPointerAt(event)
     reportActivity(false)
   }
-  // No relatedTarget: the pointer left this document. What waits goes now, or
-  // it would come after the page heard the pointer itself, and put it back here.
+  // No relatedTarget: the pointer left this document, for the page or for the
+  // reader around the book, which the page does not hear either. What waits
+  // goes now, not up to a second later, though it may still reach the page
+  // after the page heard the pointer itself. Then the pointer is forgotten:
+  // a key pressed here afterwards says nothing of where it is.
   const onPointerOut = (event: MouseEvent) => {
-    if (!event.relatedTarget) sendActivity()
+    if (event.relatedTarget) return
+    sendActivity()
+    pointer = null
   }
   const onPress = (event: MouseEvent) => {
     onPointerAt(event)

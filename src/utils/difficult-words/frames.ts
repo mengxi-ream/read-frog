@@ -16,7 +16,11 @@ export interface FrameMark extends LayerMark {
 
 /** The reader reading in a frame, which the top window does not hear. */
 export interface FrameActivity {
-  /** Where the pointer was last seen in the frame, in the top window's viewport. */
+  /**
+   * Where the pointer was last seen in the frame, in the top window's viewport
+   * as it was then, which holds as the frame moves under it; `null` once the
+   * pointer left the frame, or before it came.
+   */
   pointer: { x: number; y: number } | null
   /** Whether text is selected in the frame, which has the selection toolbar up. */
   selecting: boolean

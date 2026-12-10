@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
     asks: ReturnType<typeof vi.fn>
   }>,
   keys: new Map<string, () => void>(),
+  /** How far this window's viewport is from the top window's: a page turned moves it. */
+  offset: { x: 0, y: 0 },
 }))
 
 vi.mock("@/utils/message", () => ({
@@ -52,6 +54,12 @@ vi.mock("@tanstack/hotkeys", async (importOriginal) => ({
       },
     }),
   },
+}))
+vi.mock("@/utils/difficult-words/viewport", () => ({
+  toTopViewport: ({ x, y }: { x: number; y: number }) => ({
+    x: x + mocks.offset.x,
+    y: y + mocks.offset.y,
+  }),
 }))
 vi.mock("@/utils/difficult-words/layer", () => ({
   DocumentLayer: class {
@@ -113,6 +121,7 @@ afterEach(() => {
   mocks.layers.length = 0
   mocks.handlers.clear()
   mocks.keys.clear()
+  mocks.offset = { x: 0, y: 0 }
   vi.clearAllMocks()
   vi.restoreAllMocks()
   vi.useRealTimers()
@@ -233,7 +242,7 @@ describe("a book section's marking", () => {
 
     command(START)
     window.dispatchEvent(new MouseEvent("pointerdown", { clientX: 30, clientY: 40 }))
-    // This window is the top one here: the pointer's place is the same in both.
+    // The frame at the top window's corner: the pointer's place is the same in both.
     expect(told("active")).toEqual([
       { kind: "active", pointer: { x: 30, y: 40 }, selecting: false, interacted: true },
     ])
@@ -280,7 +289,31 @@ describe("a book section's marking", () => {
     expect(told("active")).toHaveLength(4)
   })
 
-  it("sends what waits as the pointer leaves the book, before the page hears the pointer itself", async () => {
+  it("tells where the pointer rests as the reader turns pages under it", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now())
+    stop = await markEbookSection()
+    command(START)
+    mocks.offset = { x: 100, y: 48 }
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 1000, clientY: 60 }))
+
+    for (const turn of [1, 2, 3]) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+      // The reader turns the page once the key is heard here: the frame moves a
+      // page to the left under the pointer, which hears nothing of it.
+      mocks.offset = { x: 100 - 800 * turn, y: 48 }
+      await vi.advanceTimersByTimeAsync(1_000)
+    }
+    const resting = { kind: "active", pointer: { x: 1100, y: 108 }, selecting: false }
+    expect(told("active")).toEqual([
+      { ...resting, interacted: false },
+      { ...resting, interacted: true },
+      { ...resting, interacted: true },
+      { ...resting, interacted: true },
+    ])
+  })
+
+  it("sends what waits as the pointer leaves the book, and no place for it after", async () => {
     vi.useFakeTimers()
     vi.spyOn(performance, "now").mockImplementation(() => Date.now())
     stop = await markEbookSection()
@@ -306,6 +339,15 @@ describe("a book section's marking", () => {
     })
     await vi.advanceTimersByTimeAsync(2_000)
     expect(told("active")).toHaveLength(2)
+
+    // A key pressed in the book, which keeps the focus: the pointer is elsewhere.
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+    expect(told("active")[2]).toEqual({
+      kind: "active",
+      pointer: null,
+      selecting: false,
+      interacted: true,
+    })
   })
 
   it("says which word was looked up when it has it selected, its layer counting a marked one seen", async () => {

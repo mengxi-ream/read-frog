@@ -97,6 +97,21 @@ describe("useUserSettled", () => {
     expect(result.current).toBe(true)
   })
 
+  it("keeps where it heard the pointer itself while none is seen there", async () => {
+    const elsewhere = createElsewhere()
+    const isAvoided = (x: number) => x > 1000
+    const { result } = renderHook(() => useUserSettled(true, isAvoided, elsewhere.subscribe))
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 1100, clientY: 40 }))
+    // A key pressed there, the pointer having left.
+    elsewhere.tell({ pointer: null, selecting: false, interacted: true })
+    await pass(SETTLE_VISIBLE_MS * 2)
+    expect(result.current).toBe(false)
+
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 300, clientY: 400 }))
+    await pass(500)
+    expect(result.current).toBe(true)
+  })
+
   it("waits while the pointer there is where the card would go", async () => {
     const elsewhere = createElsewhere()
     const isAvoided = (x: number) => x > 1000

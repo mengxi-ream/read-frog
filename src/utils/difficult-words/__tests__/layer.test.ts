@@ -151,6 +151,31 @@ describe("DocumentLayer", () => {
     expect(created.host.onCheck).toHaveBeenLastCalledWith(null)
   })
 
+  it("shows no ✓ for a word its frame moved from under the pointer, as a page turned", async () => {
+    mocks.placement = "0,0"
+    const created = createLayer()
+    layer = created.layer
+    const word = mark()
+
+    // The page turns before the ✓ is due, and the pointer hears nothing of it.
+    await hover(word)
+    mocks.placement = "-600,0"
+    await vi.advanceTimersByTimeAsync(1_000)
+    // Or as the pointer moves, before the word under it is looked for.
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 20, clientY: 20 }))
+    mocks.placement = "0,0"
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(created.host.onCheck).not.toHaveBeenCalled()
+
+    // Its next move finds the word under it again.
+    await hover(word)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(created.host.onCheck).toHaveBeenLastCalledWith({
+      mark: word,
+      rect: { right: 60, top: 10 },
+    })
+  })
+
   it("forgets a ✓ the session took away, without telling it back", async () => {
     const created = createLayer()
     layer = created.layer

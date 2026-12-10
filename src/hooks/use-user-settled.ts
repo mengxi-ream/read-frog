@@ -10,7 +10,10 @@ const TICK_MS = 500
 
 /** Someone reading where the window does not hear it: in a frame of the page. */
 export interface ActivityElsewhere {
-  /** Where the pointer was last seen there, in this window's viewport. */
+  /**
+   * Where the pointer was last seen there, in this window's viewport; `null`
+   * when none is seen there, and the window keeps what it knows.
+   */
   pointer: { x: number; y: number } | null
   /** Whether text is selected there, which would have the selection toolbar up. */
   selecting: boolean
