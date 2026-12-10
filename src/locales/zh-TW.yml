@@ -5,8 +5,8 @@ uninstallSurveyUrl: https://tally.so/r/3E9XDL
 account:
   login: 登入
   webApp: 網頁應用程式
-  logout: 退出登入
-  logoutError: 退出登入失敗，請重試
+  logout: 登出
+  logoutError: 登出失敗，請重試
   grantAccess: 授予存取權限
   grantAccessHint: 需要存取 readfrog.app
   grantAccessError: 授予存取權限失敗，請重試
@@ -32,7 +32,7 @@ sidePanel:
   openFullPage: "在完整頁面中開啟"
   followSelection: "翻譯我在網頁上選取的文字"
   comingSoon: "即將推出"
-  chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生詞。"
+  chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生字。"
   reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
   tooNarrow:
     title: "側邊欄太窄了"
@@ -43,12 +43,12 @@ popup:
   sourceLang: 來源語言
   targetLang: 目標語言
   providers:
-    title: 提供商
-    description: 為每個功能選擇使用的提供商
-    open: 打開提供商設定
+    title: 提供者
+    description: 為每個功能選擇使用的提供者
+    open: 開啟提供者設定
   translate: 翻譯
   showOriginal: 顯示原文
-  enabledFloatingButton: 啟用懸浮按鈕
+  enabledFloatingButton: 啟用浮動按鈕
   enabledSelectionToolbar: 啟用選取工具列
   alwaysTranslate: 總是翻譯這個網站
   addToWhitelist: 在此網站啟用擴充功能
@@ -143,7 +143,7 @@ options:
       description: "整份翻譯，公式、表格和圖片留在原位，線上左右對照閱讀。"
     read:
       title: "閱讀 PDF"
-      description: "在陪讀蛙 PDF 閱讀器裡開啟電腦上的 PDF，選取文字就能翻譯。PDF 只保存在你的瀏覽器裡，不會上傳。"
+      description: "在陪讀蛙 PDF 閱讀器裡開啟電腦上的 PDF，選取文字就能翻譯。PDF 只存放在你的瀏覽器裡，不會上傳。"
       viewerButton:
         title: "在瀏覽器內建的 PDF 閱讀器裡顯示「在陪讀蛙開啟」按鈕"
         description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
@@ -167,8 +167,8 @@ options:
       description: "閱讀器裡的段落翻譯和選取文字翻譯，用的是和網頁相同的設定。"
   notebase:
     title: "筆記庫"
-    pageDescription: "閱讀時存下的生詞和講解都在筆記庫裡。陪讀蛙會把它們做成卡片，按遺忘規律安排複習。"
-    demoImageAlt: "陪讀蛙網站上的筆記庫，存著從文章裡儲存的生詞，旁邊是其中一個詞的複習卡片"
+    pageDescription: "閱讀時存下的生字和講解都在筆記庫裡。陪讀蛙會把它們做成卡片，按遺忘規律安排複習。"
+    demoImageAlt: "陪讀蛙網站上的筆記庫，存著從文章裡儲存的生字，旁邊是其中一個詞的複習卡片"
     yours:
       title: "你的筆記庫"
     review:
@@ -179,33 +179,33 @@ options:
       start: "開始複習"
     manage:
       title: "管理筆記庫"
-      description: "查看存下的詞，新增筆記庫、修改欄位和卡片模板。"
+      description: "查看存下的詞，新增筆記庫、修改欄位和卡片範本。"
       open: "開啟"
     save:
       title: "怎麼存詞"
       selection:
-        title: "劃詞時儲存"
-        description: "字典、長難句分析等 AI 指令的結果卡片上有「儲存到筆記庫」，點一下就存進來。"
+        title: "選取文字時儲存"
+        description: "字典、句構分析等 AI 指令的結果卡片上有「儲存到筆記庫」，點一下就存進來。"
       assistant:
-        title: "讓 AI 助手儲存"
-        description: "連接 ChatGPT、Claude 後，傳一篇文章給它，讓它把難詞存進來。"
+        title: "讓 AI 助理儲存"
+        description: "連結 ChatGPT、Claude 後，傳一篇文章給它，讓它把難詞存進來。"
   mcp:
-    title: "連接 AI 助手"
-    pageDescription: "讓 ChatGPT、Claude 等 AI 助手讀寫你的陪讀蛙筆記庫：存生詞、出題、安排複習。這項功能叫 MCP，所有方案都能用。"
-    demoImageAlt: "AI 助手把一篇文章裡的難詞存進陪讀蛙筆記庫"
+    title: "連結 AI 助理"
+    pageDescription: "讓 ChatGPT、Claude 等 AI 助理讀寫你的陪讀蛙筆記庫：存生字、出題、安排複習。這項功能叫 MCP，所有方案都能用。"
+    demoImageAlt: "AI 助理把一篇文章裡的難詞存進陪讀蛙筆記庫"
     connect:
-      title: "連接"
+      title: "連結"
       chatgpt:
         description: "陪讀蛙已上架 ChatGPT 應用程式目錄。新增後依提示登入陪讀蛙帳號。"
-        action: "在 ChatGPT 中連接"
+        action: "在 ChatGPT 中連結"
       claude:
         description: "陪讀蛙已上架 Claude 連接器目錄。新增後依提示登入陪讀蛙帳號。"
-        action: "在 Claude 中連接"
+        action: "在 Claude 中連結"
       other:
         title: "其他用戶端"
         description: "Codex、Claude Code、Cursor 等支援遠端 MCP 的用戶端，加入這個伺服器位址，第一次使用時登入授權。"
         serverUrl: "MCP 伺服器位址"
-        guide: "連接教學"
+        guide: "連結教學"
     prompts:
       title: "試試這樣問"
       saveWords: "把這篇文章裡的難詞存進陪讀蛙"
@@ -221,7 +221,7 @@ options:
       more: "更多用法"
     manage:
       title: "管理"
-      description: "已連接的應用程式、它們的權限和今天的呼叫次數都在網站上，也可以在那裡撤銷連接。"
+      description: "已連結的應用程式、它們的權限和今天的呼叫次數都在網站上，也可以在那裡撤銷連結。"
       open: "開啟"
   tools:
     translationHub: 翻譯中心
@@ -249,7 +249,7 @@ options:
       title: "疑難排解"
     diagnostics:
       title: "匯出診斷資訊"
-      description: "儲存最近的日誌和設定（不含 API 金鑰），附在問題回報中"
+      description: "儲存最近的記錄和設定（不含 API 金鑰），附在問題回報中"
       exportSuccess: "診斷資訊已儲存"
       exportFailed: "無法匯出診斷資訊"
     community:
@@ -288,7 +288,7 @@ options:
       loadError: 無法載入已登入的瀏覽器。
   apiProviders:
     title: API 提供者
-    pageDescription: 使用 Read Frog 內建模型或接入第三方 AI 服務，並為每項功能指定使用哪一個。
+    pageDescription: 使用 Read Frog 內建模型或串接第三方 AI 服務，並為每項功能指定使用哪一個。
     description: 使用 Read Frog 內建模型，或新增第三方提供者。已預設 20 多個常見提供者，也可以新增相容 Chat Completions 的自訂 API 和 Open Responses 自訂 API。
     configTitle: 提供者設定
     addProvider: 新增提供者
@@ -314,7 +314,7 @@ options:
       title: 內建 AI 額度
       remaining: "剩餘 $1%"
       supportedFeatures: "支援 $1 項功能"
-      resetsAt: "$1 重置"
+      resetsAt: "$1 重設"
       daily: 每日額度
       weekly: 每週額度
       oneTime: 贈送額度
@@ -432,8 +432,8 @@ options:
         ifapi: GPT、Claude、Gemini 等主流模型，最低官方價 1 折
         siliconflow: 針對中國和國際模型的高效能推理平台
         tensdaq: 革命性競價 AI MaaS 平台，價格由市場供需決定，告別高成本固定定價
-        openaiCompatible: 連接與 OpenAI Chat Completions API 相容的自訂端點
-        openResponses: 連接與 Open Responses API 相容的自訂端點
+        openaiCompatible: 連線到與 OpenAI Chat Completions API 相容的自訂端點
+        openResponses: 連線到與 Open Responses API 相容的自訂端點
         deeplx: 非官方 DeepL API
         deepl: 官方 DeepL API
         bedrock: AWS 託管的企業級基礎模型服務
@@ -473,7 +473,7 @@ options:
         noteSuggestion: 猜你想存
       descriptions:
         pageTranslation: 翻譯整個網頁，雙語對照或直接取代原文。
-        selectionTranslation: "翻譯你選取的文字；劃詞標註的釋義也由它產生。"
+        selectionTranslation: "翻譯你選取的文字；單字標註的釋義也由它產生。"
         inputTranslation: 在送出前翻譯你寫在輸入框裡的內容。
         videoSubtitles: 翻譯影片播放器中隨播放出現的字幕。
         noteSuggestion: 選取文字翻譯後，推薦值得存入筆記庫的詞條。
@@ -498,7 +498,7 @@ options:
       llmProviderConfigured: 已為 $1 選擇 LLM 提供者
       llmProviderNotConfigured: 沒有為 $1 選擇 LLM 提供者
   patterns:
-    duplicate: 該模式已在列表中
+    duplicate: 此模式已在清單中
     gluedWildcard: '"*" 必須代表位址中完整的一段，例如 *.example.com 或 example.*'
     unsupported: 無法比對這個位址。不支援連接埠，也不支援 http 與 https 以外的協定。
   preference:
@@ -543,7 +543,7 @@ options:
       title: 設定
       cloudSync:
         title: "雲端自動同步"
-        description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+        description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
         signInHint: "登入後可用。"
         signIn: "登入"
         upgradeTooltip: "雲端自動同步需要 Pro 或更高的方案"
@@ -595,7 +595,7 @@ options:
           useRemote: 使用遠端
           useAllLocal: 全選本機
           useAllRemote: 全選遠端
-          reset: 撤銷選擇
+          reset: 清除選擇
           progress: 已解決 $1/$2 個變更
           confirm: 確認同步
           cancel: 取消
@@ -711,13 +711,13 @@ options:
       features:
         sidePanel:
           title: 側邊欄
-          description: 透過懸浮按鈕在瀏覽器側邊欄中開啟陪讀蛙
+          description: 透過浮動按鈕在瀏覽器側邊欄中開啟陪讀蛙
         cloudSync:
           title: "雲端自動同步"
-          description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 供應商。API key 只留在這台裝置上，不會上傳。"
+          description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
         toolkit:
           title: "工具箱"
-          description: "在懸浮按鈕上方加一個工具箱按鈕。在面板中開啟任意工具，並選擇哪些工具留在頁面上、按什麼順序排列。"
+          description: "在浮動按鈕上方加一個工具箱按鈕。在面板中開啟任意工具，並選擇哪些工具留在頁面上、按什麼順序排列。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -753,7 +753,7 @@ options:
       title: "選取文字朗讀"
       description: "朗讀選取的文字，再按一次停止。"
     selectionAnnotation:
-      title: "劃詞標註"
+      title: "單字標註"
       description: "為選取的文字加上底線，並在行間顯示釋義。"
     selectionAnnotationMode:
       title: "標註模式"
@@ -766,7 +766,7 @@ options:
     clash: "與「$1」的快速鍵相同，請修改其中一個。"
     taken: "$1 已被「$2」使用。"
   overlayTools:
-    title: 懸浮工具
+    title: 浮動工具
   inputTranslation:
     title: "輸入框"
     pageDescription: 在送出之前，把你在輸入框裡寫的內容翻譯好。
@@ -792,37 +792,37 @@ options:
         title: 每次翻譯時交換方向
         description: 每次觸發都會交換這兩種語言，再觸發一次就能把文字換回你輸入時的語言。
   floatingButton:
-    title: 懸浮按鈕
-    pageDescription: 設定懸浮按鈕停在哪一側、點擊後做什麼，以及在哪些網站不顯示。
-    pageDescriptionWithoutClickAction: 設定懸浮按鈕停在哪一側，以及在哪些網站不顯示。
-    demoImageAlt: 懸浮按鈕示範
+    title: 浮動按鈕
+    pageDescription: 設定浮動按鈕停在哪一側、點選後做什麼，以及在哪些網站不顯示。
+    pageDescriptionWithoutClickAction: 設定浮動按鈕停在哪一側，以及在哪些網站不顯示。
+    demoImageAlt: 浮動按鈕示範
     display:
       title: 顯示
       visible:
-        title: "顯示懸浮按鈕"
-        description: "在網頁邊緣顯示懸浮按鈕"
+        title: "顯示浮動按鈕"
+        description: "在網頁邊緣顯示浮動按鈕"
       side:
         title: 按鈕位置
-        description: 選擇懸浮按鈕停靠在頁面的哪一側
+        description: 選擇浮動按鈕停靠在頁面的哪一側
         left: 左側
         right: 右側
       disabledSites:
         title: 停用網站
-        description: 設定需要停用懸浮按鈕的網站
+        description: 設定需要停用浮動按鈕的網站
         enterUrlPattern: 輸入網址模式
         urlPattern: URL 模式
     clickAction:
       title: 點選行為
-      description: 選擇點選懸浮按鈕時執行的操作
+      description: 選擇點選浮動按鈕時執行的操作
       panel: 開啟側邊欄
       translate: 切換頁面翻譯
     closeMenu:
-      title: 隱藏懸浮按鈕
+      title: 隱藏浮動按鈕
     pageTranslationOff: "網頁翻譯已在簡潔模式中關閉"
     tooltips:
       togglePageTranslation: 切換頁面翻譯
       toggleSidePanel: "切換側邊欄"
-      floatingButtonOptions: 懸浮按鈕選項
+      floatingButtonOptions: 浮動按鈕選項
       lockPosition: 鎖定位置
       unlockPosition: 解鎖位置
       settings: 設定
@@ -838,7 +838,7 @@ options:
         title: "按鈕常駐螢幕"
         description: "按鈕一直顯示，不收進螢幕邊緣。"
       frogClick:
-        title: "點擊青蛙"
+        title: "點選青蛙"
         translate: "翻譯網頁"
         panel: "開啟側邊欄"
   selectionToolbar:
@@ -846,7 +846,7 @@ options:
     pageDescription: 設定選取文字時出現哪些操作，以及工具列在哪些網站顯示。
     demoImageAlt: 選取工具列示範
     annotation:
-      title: "劃詞標註"
+      title: "單字標註"
       enable:
         title: "啟用"
         description: "為選取的詞或短語加上底線，並在行間寫出釋義"
@@ -860,7 +860,7 @@ options:
       speak:
         description: 在工具列中顯示朗讀按鈕，用於朗讀選取的文字
       noteSuggestion:
-        description: 使用 AI 供應商進行劃詞翻譯後，推薦可存入筆記庫的詞條
+        description: 使用 AI 提供者翻譯選取的文字後，推薦可存入筆記庫的詞條
         action: 指令
         actionDescription: 用於產生「猜你想存」的指令
         provider: 提供者
@@ -869,7 +869,7 @@ options:
       title: 顯示
       visible:
         title: "顯示工具列"
-        description: "選取文字時彈出工具列。關閉後，快捷鍵和右鍵選單仍可使用"
+        description: "選取文字時彈出工具列。關閉後，快速鍵和右鍵選單仍可使用"
       placement:
         title: 位置
         description: 工具列出現在選取文字的哪一側。選定的一側沒有空間時，會改到另一側顯示
@@ -897,7 +897,7 @@ options:
       providerUnavailable: 所選提供者無法使用
     customActions:
       title: 自訂 AI 指令
-      pageDescription: 撰寫自己的提示詞，從劃詞工具列對選取的文字執行。指令產生結果的資料、樣式和互動都可以自訂。
+      pageDescription: 撰寫自己的提示詞，從選取工具列對選取的文字執行。指令產生結果的資料、樣式和互動都可以自訂。
       description: 為選取文字新增自訂的結構化 AI 指令
       configTitle: 指令設定
       introVideo:
@@ -1185,8 +1185,8 @@ options:
           fieldDifficulty: 難度
           fieldDifficultyDescription: 預估 CEFR 難度等級 A1、A2、B1、B2、C1 或 C2。
         sentenceAnalysis:
-          name: "長難句分析"
-          description: "像老師一樣批註長難句：主幹、子句和難點一目了然"
+          name: "句構分析"
+          description: "像老師一樣批註難懂的長句：主幹、子句和難點一目了然"
           fieldSentence: "原句"
           fieldAnnotations: "標註"
           fieldTranslation: "譯文"
@@ -1259,7 +1259,7 @@ options:
           fieldImproved: "修改後"
           fieldSummary: "總評"
           types:
-            spelling: "拼寫"
+            spelling: "拼字"
             grammar: "文法"
             punctuation: "標點"
             wordChoice: "用詞"
@@ -1306,7 +1306,7 @@ options:
         analytics:
           title: 幫助改進使用者體驗
           tooltip: 開啟後，陪讀蛙會傳送匿名的產品使用訊號，用於發現 bug、驗證功能是否穩定、最佳化效能與互動細節，並協助決定接下來優先投入的方向。
-          description: 透過協助我們定位 bug、最佳化介面配置等改善陪讀蛙
+          description: 協助我們找出 bug、改善介面，讓陪讀蛙變得更好
     glossary:
       title: 術語庫
       pageDescription: 為你在意的詞語指定固定的譯文，並決定每份清單在哪些網站生效。
@@ -1418,12 +1418,12 @@ options:
     pageDescription: 在網頁上標出你可能不認識的詞。點一下看釋義；認識的詞點「認識」，以後就不再標。
     enable:
       title: 啟用難詞掃描
-      description: 在彈出視窗和懸浮按鈕上顯示「掃描難詞」，並啟用它的快速鍵
+      description: 在彈出視窗和浮動按鈕上顯示「掃描難詞」，並啟用它的快速鍵
     usage:
       title: 使用
     lookupAction:
-      title: 點開難詞時執行
-      description: 點開標出的詞時開啟的 AI 指令，預設是內建的字典
+      title: 點選難詞時執行
+      description: 點選標出的詞時開啟的 AI 指令，預設是內建的字典
     levels:
       title: 我的閱讀程度
       description: 每種語言分開計算。第一次掃描某種語言的頁面時會問你，之後根據你標「認識」的詞自動調整。
@@ -1447,7 +1447,7 @@ options:
           bilingual: 雙語對照
           translationOnly: 僅顯示翻譯
         switched: 翻譯模式：$1
-        providerNotSupported: $1 不支援僅譯文模式，若想開啟請切換其他提供商。
+        providerNotSupported: $1 不支援僅譯文模式，若想開啟請切換其他提供者。
       translateRange:
         title: 翻譯範圍
         description: 選擇是僅翻譯主要內容還是翻譯頁面上的所有內容。
@@ -1633,7 +1633,7 @@ options:
         valid: 規則有效
         syntaxError: JSON 存在語法錯誤
         notArray: JSON 頂層必須是規則陣列
-        tooLong: 規則文件過長
+        tooLong: 規則內容過長
         tooMany: 規則數量過多
         duplicateIds: 規則 id 重複
         schemaErrors: 部分規則無效
@@ -1682,7 +1682,7 @@ options:
       title: 基礎設定
       enable:
         title: 開啟影片字幕
-        description: "依網站選擇：關閉、手動開啟（點播放器裡的翻譯按鈕），或打開影片時自動開啟。"
+        description: "依網站選擇：關閉、手動開啟（點播放器裡的翻譯按鈕），或播放影片時自動開啟。"
         mode:
           off: "關閉"
           manual: "手動開啟"
@@ -1692,10 +1692,10 @@ options:
         description: 讓 AI 把字幕重新切成完整句子，會增加翻譯回應時間。需要較強的 LLM，弱模型可能漏句或錯位。
       wordLookupAction:
         title: 點詞查詢指令
-        description: 點擊字幕裡的單字時執行的 AI 指令。預設是詞典，也可以換成你自己的指令。
+        description: 點選字幕裡的單字時執行的 AI 指令。預設是字典，也可以換成你自己的指令。
       pauseOnHover:
-        title: 懸停暫停
-        description: 滑鼠在字幕上停留片刻時暫停影片，移開後繼續播放。點擊單字查詢時一律會暫停。
+        title: 停留時暫停
+        description: 滑鼠在字幕上停留片刻時暫停影片，移開後繼續播放。點選單字查詢時一律會暫停。
     aiQuota:
       title: AI 字幕額度
       description: AI 利用語音轉文字技術取得任何影片的準確字幕
@@ -1703,7 +1703,7 @@ options:
       pools:
         subscription: 每月額度
         launchBonus: 上線贈送
-      resetsOn: $1 重置
+      resetsOn: $1 重設
       expiresOn: $1 過期
       loadError: 無法載入額度，請稍後重試。
       remainingOf: 剩餘 $1 / $2 分鐘
@@ -1726,7 +1726,7 @@ options:
       mainSubtitle: 主字幕
       translationSubtitle: 翻譯字幕
       fontFamily: 字型
-      fontScale: 字號
+      fontScale: 字型大小
       color: 顏色
       fontWeight: 字重
       backgroundOpacity: 背景透明度
@@ -1734,9 +1734,9 @@ options:
       customCSS:
         title: 自訂 CSS
         description: 在上面的字型和顏色之上，為字幕行追加 CSS
-        presetTemplate: 預設模板
-        presetTemplateDescription: 快速套用預設模板，例如暫時遮住譯文用於聽力訓練學習的模糊效果
-        presetPlaceholder: 選擇模板
+        presetTemplate: 預設範本
+        presetTemplateDescription: 快速套用預設範本，例如暫時遮住譯文用於聽力訓練學習的模糊效果
+        presetPlaceholder: 選擇範本
         presets:
           blurTranslation: 模糊譯文
           dashedTranslation: 虛線譯文
@@ -1818,7 +1818,7 @@ options:
       title: "功能"
       customActions:
         title: "自訂 AI 指令"
-        description: "選取工具列和右鍵選單裡的 AI 指令，包括內建的字典、長難句分析"
+        description: "選取工具列和右鍵選單裡的 AI 指令，包括內建的字典、句構分析"
       pageTranslation:
         title: "網頁翻譯"
         description: "翻譯整個網頁"
@@ -1832,20 +1832,20 @@ options:
         title: "輸入翻譯"
         description: "在任何輸入欄位中快速連按 3 次空白鍵（或按你設定的快速鍵），即可翻譯你輸入的內容"
       floatingButton:
-        title: "懸浮按鈕"
-        description: "在網頁上顯示懸浮按鈕，快速存取陪讀蛙功能"
+        title: "浮動按鈕"
+        description: "在網頁上顯示浮動按鈕，快速存取陪讀蛙功能"
       selectionToolbar:
         title: "選取工具列"
         description: "在網頁上選取文字時顯示工具列，快速翻譯、朗讀和使用 AI 指令"
         annotation:
-          title: "劃詞標註"
+          title: "單字標註"
           description: "為選取的詞或短語加上底線，並在行間寫出釋義"
         translate:
           title: "選取文字翻譯"
           description: "在工具列中顯示翻譯按鈕"
           noteSuggestion:
             title: "猜你想存"
-            description: "使用 AI 供應商進行劃詞翻譯後，推薦可存入筆記庫的詞條"
+            description: "使用 AI 提供者翻譯選取的文字後，推薦可存入筆記庫的詞條"
         speak:
           title: "朗讀"
           description: "在工具列中顯示朗讀按鈕，用於朗讀選取的文字"
@@ -1869,7 +1869,7 @@ options:
     nextSlots: "$1起開放新一年的名額"
     dialog:
       title: "送朋友一個月 Pro"
-      description: "你是年付會員，今年能送 $1 位朋友。"
+      description: "你是年繳會員，今年能送 $1 位朋友。"
       friendLabel: "朋友"
       friendValue: "免費用 1 個月 Pro 試用"
       friendNote: "領取時綁一張卡"
@@ -1897,12 +1897,12 @@ options:
       trialingNoDate: "試用中"
       paid: "已付款 · 你得到了 1000 萬 token"
       canceled: "試用期取消了 · 名額不退回"
-      friendDeleted: "已註銷的帳號"
+      friendDeleted: "已刪除的帳號"
       copy: "複製連結"
       copied: "已複製"
     how:
       title: "朋友怎麼領"
-      step1: "打開你發的連結，登入陪讀蛙"
+      step1: "開啟你傳的連結，登入陪讀蛙"
       step2: "綁一張卡，開始一個月免費 Pro 試用"
       step3: "到期前取消不扣錢，到期付款則贈送你 1000 萬 token 額度"
       eligibility: "只限沒訂閱過 Pro 或 Ultra 的帳號"
@@ -1947,7 +1947,7 @@ noAPIKeyConfig:
     page: 頁
 configReference:
   reselect: 請重新選擇
-  reselectProvider: 請在設定頁為它重新選擇一個提供商。
+  reselectProvider: 請在設定頁為它重新選擇一個提供者。
   actionNeedsFix: 需要修改
 languageDetection:
   llmFailed: LLM 語言偵測失敗，已改用基礎偵測
@@ -1975,9 +1975,9 @@ pageDiagnosis:
     emptyResult: "翻譯服務沒有傳回內容"
     error: "翻譯失敗"
 annotation:
-  annotate: "劃詞標註"
+  annotate: "單字標註"
   enterMode: "進入標註模式"
-  exitMode: "退出標註模式"
+  exitMode: "結束標註模式"
   modeLabel: "標註模式"
   noTextSelected: "沒有選取文字"
   tooLong: "請選擇一個詞或短語來標註"
@@ -1998,7 +1998,7 @@ speak:
   playingAudio: 正在播放音訊…
   failedToGenerateSpeech: 語音產生失敗
   failedToPlaySound: 無法播放聲音
-  playbackBlocked: Safari 只在點擊頁面後的片刻內允許播放聲音，請再試一次。
+  playbackBlocked: Safari 只在點選頁面後的片刻內允許播放聲音，請再試一次。
   useReadFrogVoice: 改用 Read Frog 語音
   readFrogVoiceDailyLimit: Read Frog 語音今天的朗讀次數已用完。請稍後再試，或在「文字轉語音」設定中關閉它。
   readFrogVoiceUnavailable: Read Frog 語音暫時無法使用。請重試，或在「文字轉語音」設定中關閉它。
@@ -2010,19 +2010,19 @@ pdfViewerButton:
   opening: "正在開啟…"
   hide: "在此頁隱藏"
   openReader: "開啟 PDF 閱讀器"
-  readerHint: "在陪讀蛙 PDF 閱讀器裡，選取文字就能翻譯、查字典、做長難句分析、朗讀。"
+  readerHint: "在陪讀蛙 PDF 閱讀器裡，選取文字就能翻譯、查字典、做句構分析、朗讀。"
   failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
   tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
 siteIntro:
   close: "關閉"
   neverShow: "不再提示"
   mcpChatgpt:
-    title: "讓 ChatGPT 幫你管生詞本"
-    description: "連線陪讀蛙後，ChatGPT 能讀寫你的筆記庫：整理生詞、出題、做成閃卡。"
+    title: "讓 ChatGPT 幫你管單字本"
+    description: "連結陪讀蛙後，ChatGPT 能讀寫你的筆記庫：整理生字、出題、做成閃卡。"
     action: "在 ChatGPT 中連線"
   mcpClaude:
-    title: "讓 Claude 幫你管生詞本"
-    description: "連線陪讀蛙後，Claude 能讀寫你的筆記庫：整理生詞、出題、做成閃卡。"
+    title: "讓 Claude 幫你管單字本"
+    description: "連結陪讀蛙後，Claude 能讀寫你的筆記庫：整理生字、出題、做成閃卡。"
     action: "在 Claude 中連線"
   paper:
     title: "論文 PDF，可以整份翻譯"
@@ -2105,7 +2105,7 @@ thinking:
   label: 思考中
   complete: 思考完成
   expand: 展開思考
-  collapse: 收起思考
+  collapse: 收合思考
 shortcutKeySelector:
   placeholder: 請輸入快速鍵
 subtitles:
@@ -2165,14 +2165,14 @@ subtitles:
     aiAuthFailed: API 認證失敗，請檢查 API 金鑰
     aiServiceUnavailable: 翻譯服務暫時無法使用
     aiQuotaExceeded: 本月 AI 字幕額度已用完
-    aiQuotaExceededWithReset: 本月 AI 字幕額度已用完，$1 重置
+    aiQuotaExceededWithReset: 本月 AI 字幕額度已用完，$1 重設
     aiLoginRequired: 登入後查看你的 AI 字幕額度
     aiSubscriptionRequired: AI 字幕需要 Pro 或 Ultra 訂閱
     aiPaymentRequired: 請更新付款方式後繼續產生 AI 字幕
     aiVideoTooLong: 影片過長，暫不支援產生 AI 字幕
     aiVideoMismatch: 影片與所在貼文不相符，請開啟貼文頁面後重試
-    aiLiveReplayUnsupported: 暫不支援為直播及直播回放產生 AI 字幕
-    aiLiveStreamUnsupported: 直播進行中暫不支援 AI 字幕，回放上線後再請求
+    aiLiveReplayUnsupported: 暫不支援為直播及直播重播產生 AI 字幕
+    aiLiveStreamUnsupported: 直播進行中暫不支援 AI 字幕，直播結束、重播可以觀看後再試
     aiStillProcessing: 轉錄仍在進行中，幾分鐘後再點一次即可繼續取得
     aiRequestFailed: AI 字幕請求失敗，請稍後重試
     aiNoResponse: AI 服務未回應，使用原文顯示
@@ -2181,8 +2181,8 @@ subtitles:
     translatedExportSameLanguage: 來源語言和目標語言相同
 hostedAi:
   planBadge:
-    pro: 需開通 Pro 或 Ultra 方案 · 點擊徽章獲取方案
-    ultra: 需開通 Ultra 方案 · 點擊徽章獲取方案
+    pro: 需要 Pro 或 Ultra 方案 · 點選徽章取得方案
+    ultra: 需要 Ultra 方案 · 點選徽章取得方案
   availability:
     authenticationRequired: 登入後可使用
     ultraRequired: 需要 Ultra 方案
@@ -2190,7 +2190,7 @@ hostedAi:
     quotaExhausted: 額度已用完
     serviceUnavailable: 暫時無法使用
     usedPercent: "額度已使用 $1%"
-    resetsAt: "$1 重置"
+    resetsAt: "$1 重設"
   requestId:
     label: "請求 ID："
     copy: "複製請求 ID"
@@ -2219,7 +2219,7 @@ hostedAi:
     switched: "$1已改用 $2"
     switchFailed: "無法切換到機器翻譯，請再試一次"
     upgradeToPro: "升級 Pro"
-    sharedQuotaNote: "所有內建 AI 功能共用這份額度，每 7 天重置。數量以只用這一個功能估算。"
+    sharedQuotaNote: "所有內建 AI 功能共用這份額度，每 7 天重設。數量以只用這一個功能估算。"
     upgradeFirst:
       videoSubtitles:
         description: "升級 Pro，字幕馬上接著用 AI 翻譯。"
@@ -2232,8 +2232,8 @@ hostedAi:
         benefit2: "PDF 翻譯每月約 5,000 頁，公式和表格留在原位"
         benefit3: "筆記不限量，閃卡複習不限次"
       selectionTranslation:
-        description: "升級 Pro，劃詞馬上接著用 AI 翻譯。"
-        benefit1: "每月約 6 萬次劃詞翻譯，免費版約 1,000 次"
+        description: "升級 Pro，選取文字後馬上接著用 AI 翻譯。"
+        benefit1: "每月約 6 萬次選取翻譯，免費版約 1,000 次"
         benefit2: "劃過的詞存進筆記不限量，閃卡複習不限次"
         benefit3: "自訂 AI 指令每月約 1.3 萬次"
       inputTranslation:
@@ -2300,7 +2300,7 @@ difficultWords:
   level:
     title: 你的$1閱讀程度大概是？
     description: 選最接近的一項，用來決定一開始標出哪些詞
-    footer: 之後會根據你的點擊自動調整
+    footer: 之後會根據你的點選自動調整
     later: 以後再說
     unsure: 不確定
     saveFailed: 沒能儲存程度，請稍後再試
