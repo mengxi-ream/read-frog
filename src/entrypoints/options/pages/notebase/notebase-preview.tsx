@@ -18,12 +18,13 @@ import {
 import { useNotebaseScene } from "../../components/notebase-scene"
 
 // One 8-second loop on the review card: the answer is hidden, it opens and the ratings take the
-// place of Reveal Answer, Good is pressed. Each element rests on the loop's last frame, which is
-// what shows when motion is reduced.
+// place of Reveal Answer, Good is pressed, then the answer fades out and the hidden card fades
+// back, so the loop starts where it ended. With reduced motion the animations are dropped and each
+// element shows its own style: the opened answer and the ratings.
 const LOOP = "8s ease-out infinite"
 const LOOP_CSS = `
-@keyframes rf-notebase-hidden { 0%, 26% { opacity: 1 } 28%, 100% { opacity: 0 } }
-@keyframes rf-notebase-answer { 0%, 26% { opacity: 0 } 30%, 92% { opacity: 1 } 97%, 100% { opacity: 0 } }
+@keyframes rf-notebase-hidden { 0%, 26% { opacity: 1 } 28%, 96% { opacity: 0 } 100% { opacity: 1 } }
+@keyframes rf-notebase-answer { 0%, 26% { opacity: 0 } 30%, 92% { opacity: 1 } 96%, 100% { opacity: 0 } }
 @keyframes rf-notebase-press { 0%, 54% { transform: none } 56%, 60% { transform: scale(0.95) } 63%, 100% { transform: none } }
 @media (prefers-reduced-motion: reduce) { .rf-notebase-preview * { animation: none !important } .rf-notebase-hidden { opacity: 0 } }
 `

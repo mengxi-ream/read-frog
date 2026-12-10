@@ -52,6 +52,23 @@ describe("McpPage", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://api.readfrog.app/api/mcp"))
   })
 
+  it("selects the whole address on focus, and keeps it through the click that focused it", () => {
+    render(<McpPage />)
+    const field = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "options.mcp.connect.other.serverUrl",
+    })
+
+    // Safari collapses the selection when the focusing click ends, unless that mouseup is cancelled.
+    expect(fireEvent.mouseDown(field)).toBe(true)
+    field.focus()
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length])
+    expect(fireEvent.mouseUp(field)).toBe(false)
+
+    // Once focused, clicks are left alone so they can place the caret.
+    fireEvent.mouseDown(field)
+    expect(fireEvent.mouseUp(field)).toBe(true)
+  })
+
   it("copies a prompt as it is written, and says which permission it needs", async () => {
     render(<McpPage />)
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { MCP_BASE_PATH } from "@read-frog/definitions"
 import { IconCheck, IconCopy, IconExternalLink } from "@tabler/icons-react"
+import { useRef } from "react"
 import { useCopyFeedback } from "@/components/built-in-ai-request-id"
 import ProviderIcon from "@/components/provider-icon"
 import { useTheme } from "@/components/providers/theme-provider"
@@ -58,8 +59,14 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   )
 }
 
+/**
+ * The address, selected whole when the field gets focus, beside a copy button. Safari ends the
+ * click that focused the field by collapsing that selection to a caret, so the mouseup of that one
+ * click is cancelled; later clicks place the caret as usual.
+ */
 function ServerUrlField() {
   const { copied, copy } = useCopyFeedback()
+  const focusedByMouse = useRef(false)
   return (
     <InputGroup>
       <InputGroupInput
@@ -67,7 +74,15 @@ function ServerUrlField() {
         value={MCP_SERVER_URL}
         aria-label={i18n.t("options.mcp.connect.other.serverUrl")}
         className="font-mono text-[12.5px]"
+        onMouseDown={(event) => {
+          focusedByMouse.current = document.activeElement !== event.currentTarget
+        }}
         onFocus={(event) => event.currentTarget.select()}
+        onMouseUp={(event) => {
+          if (!focusedByMouse.current) return
+          focusedByMouse.current = false
+          event.preventDefault()
+        }}
       />
       <InputGroupAddon align="inline-end">
         <InputGroupButton

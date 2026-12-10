@@ -11,8 +11,8 @@ import {
 import { useNotebaseScene } from "../../components/notebase-scene"
 
 // One 8-second loop: the article and the request, the tool call working and done, the new notes
-// coming into the notebase, the reply. Each element rests on the loop's last frame, which is what
-// shows when motion is reduced.
+// coming into the notebase, the reply. With reduced motion the animations are dropped and each
+// element shows its own style: the finished scene, as the loop holds it before fading out.
 const LOOP = "8s ease-out infinite"
 const LOOP_CSS = `
 @keyframes rf-mcp-in-0 { 0%, 2% { opacity: 0; transform: translateY(6px) } 7%, 92% { opacity: 1; transform: none } 97%, 100% { opacity: 0 } }
@@ -22,6 +22,7 @@ const LOOP_CSS = `
 @keyframes rf-mcp-row-1 { 0%, 34% { opacity: 0; transform: translateX(14px) } 39%, 92% { opacity: 1; transform: none } 97%, 100% { opacity: 0 } }
 @keyframes rf-mcp-row-2 { 0%, 38% { opacity: 0; transform: translateX(14px) } 43%, 92% { opacity: 1; transform: none } 97%, 100% { opacity: 0 } }
 @keyframes rf-mcp-busy { 0%, 18% { opacity: 1 } 30%, 100% { opacity: 0 } }
+@keyframes rf-mcp-spin { to { transform: rotate(1turn) } }
 @keyframes rf-mcp-done { 0%, 29% { opacity: 0 } 31%, 100% { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .rf-mcp-preview * { animation: none !important } .rf-mcp-busy { opacity: 0 } }
 `
@@ -37,7 +38,7 @@ function ToolCall({ name, children }: { name: string; children: ReactNode }) {
       <span className="relative ml-1 size-3.5">
         <span
           className="rf-mcp-busy absolute inset-0 rounded-full border-2 border-neutral-200 border-t-neutral-500 dark:border-neutral-700 dark:border-t-neutral-300"
-          style={{ animation: `rf-mcp-busy ${LOOP} both` }}
+          style={{ animation: `rf-mcp-busy ${LOOP} both, rf-mcp-spin 0.8s linear infinite` }}
         />
         <IconCheck
           className="absolute inset-0 size-3.5 text-[#3f9a4a]"

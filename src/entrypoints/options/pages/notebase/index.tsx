@@ -28,9 +28,10 @@ function reviewDescription(count: number) {
 }
 
 /**
- * Notebases live on the website, so the page leads there: into today's review, which takes every
- * notebase's cards together, and to the notebases themselves. Below, the two ways words get into
- * a notebase: saving from a selection, and an AI assistant connected over MCP.
+ * Notebases live on the website, so the page leads there: into today's review, which takes the
+ * cards of every notebase that isn't asleep together, and to the notebases themselves. Below, the
+ * two ways words get into a notebase: saving from a selection, and an AI assistant connected over
+ * MCP.
  */
 export function NotebasePage() {
   const dueCount = useReviewDueCount()
