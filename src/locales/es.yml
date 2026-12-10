@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "Traducir lo que selecciono en la página"
   comingSoon: "Próximamente"
   chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
+  chat:
+    newChat: "Nuevo chat"
+    history: "Historial"
+    historyEmpty: "Aún no hay conversaciones"
+    deleteConversation: "Eliminar conversación"
+    placeholder: "Pregunta sobre esta página"
+    placeholderNoPage: "Pregunta lo que quieras"
+    send: "Enviar"
+    stop: "Detener"
+    retry: "Reintentar"
+    model: "Modelo"
+    scrollToEnd: "Ir al último mensaje"
+    empty:
+      title: "¿Qué estás leyendo?"
+    suggestions:
+      summarize: "Resume esta página"
+      explainSelection: "Explica el texto que he seleccionado"
+      keyWords: "Elige las palabras de esta página que vale la pena aprender"
+      reviewNotes: "Hazme un test con las palabras que guardé hace poco"
+    context:
+      attachPage: "Adjuntar esta página"
+      detachPage: "No adjuntar esta página"
+      detachSelection: "No adjuntar la selección"
+    tools:
+      readPage: "Leyó la página"
+      readPagePart: "Leyó la parte $1 de la página"
+      readingPage: "Leyendo la página"
+      searchedPage: "Buscó «$1» en la página"
+      searchingPage: "Buscando «$1» en la página"
+      notebook:
+        listNotebases: "Ver las Notebases"
+        getNotebaseSchema: "Ver los campos de la Notebase"
+        listNotes: "Buscar notas"
+        getNote: "Ver una nota"
+        listCards: "Ver las tarjetas"
+        getCard: "Ver una tarjeta"
+        getStudyStats: "Ver las estadísticas de estudio"
+        getReviewBacklog: "Ver los repasos atrasados"
+        listReviewHistory: "Ver el historial de repasos"
+        getStudySettings: "Ver la configuración de estudio"
+        createNotebase: "Crear una Notebase"
+        createNotes: "Guardar notas"
+        updateNotes: "Modificar notas"
+        deleteNotes: "Eliminar notas"
+        setCardSuspended: "Suspender o reanudar una tarjeta"
+        recordReview: "Registrar un repaso"
+        undoReview: "Deshacer un repaso"
+    compaction:
+      running: "Resumiendo los mensajes anteriores"
+      summarized: "Se resumieron los mensajes anteriores"
+      trimmed: "Se acortaron los mensajes anteriores para que quepan en el modelo"
+    errors:
+      noModel: "Elige primero un modelo para el chat."
+      tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
+      cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
+      tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
+      disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
   reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
   tooNarrow:
     title: "El panel es demasiado estrecho"
@@ -471,12 +528,14 @@ options:
         inputTranslation: Traducción de entrada
         videoSubtitles: Subtítulos de video
         noteSuggestion: Sugerencias de notas
+        chat: Chat
       descriptions:
         pageTranslation: Traduce la página completa en modo bilingüe o de reemplazo.
         selectionTranslation: "Traduce el texto que seleccionas; también da el significado de las anotaciones."
         inputTranslation: Traduce lo que escribes en un campo de texto antes de enviarlo.
         videoSubtitles: Traduce los subtítulos que aparecen en el reproductor de video.
         noteSuggestion: Sugiere palabras que vale la pena guardar en tu Notebase después de traducir una selección.
+        chat: "Responde a lo que preguntas sobre la página en el Chat del panel lateral."
     languageDetection:
       title: Detección de idioma
       description: Afecta la detección de idioma para traducción automática y la precisión de selección de voz.

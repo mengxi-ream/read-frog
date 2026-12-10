@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "Sayfada seçtiğim metni çevir"
   comingSoon: "Yakında"
   chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
+  chat:
+    newChat: "Yeni sohbet"
+    history: "Geçmiş"
+    historyEmpty: "Henüz sohbet yok"
+    deleteConversation: "Sohbeti sil"
+    placeholder: "Bu sayfa hakkında sor"
+    placeholderNoPage: "Bir şey sor"
+    send: "Gönder"
+    stop: "Durdur"
+    retry: "Tekrar dene"
+    model: "Model"
+    scrollToEnd: "Son mesaja git"
+    empty:
+      title: "Ne okuyorsun?"
+    suggestions:
+      summarize: "Bu sayfayı özetle"
+      explainSelection: "Seçtiğim metni açıkla"
+      keyWords: "Bu sayfada öğrenmeye değer kelimeleri seç"
+      reviewNotes: "Son kaydettiğim kelimelerden beni sına"
+    context:
+      attachPage: "Bu sayfayı ekle"
+      detachPage: "Bu sayfayı ekleme"
+      detachSelection: "Seçimi ekleme"
+    tools:
+      readPage: "Sayfa okundu"
+      readPagePart: "Sayfanın $1. bölümü okundu"
+      readingPage: "Sayfa okunuyor"
+      searchedPage: "Sayfada “$1” arandı"
+      searchingPage: "Sayfada “$1” aranıyor"
+      notebook:
+        listNotebases: "Notebase listeleme"
+        getNotebaseSchema: "Notebase alanlarını görüntüleme"
+        listNotes: "Not arama"
+        getNote: "Not görüntüleme"
+        listCards: "Kart listeleme"
+        getCard: "Kart görüntüleme"
+        getStudyStats: "Çalışma istatistiklerini görüntüleme"
+        getReviewBacklog: "Biriken tekrarları görüntüleme"
+        listReviewHistory: "Tekrar geçmişini görüntüleme"
+        getStudySettings: "Çalışma ayarlarını görüntüleme"
+        createNotebase: "Notebase oluşturma"
+        createNotes: "Not kaydetme"
+        updateNotes: "Not değiştirme"
+        deleteNotes: "Not silme"
+        setCardSuspended: "Kartı askıya alma veya sürdürme"
+        recordReview: "Tekrar kaydetme"
+        undoReview: "Tekrarı geri alma"
+    compaction:
+      running: "Önceki mesajlar özetleniyor"
+      summarized: "Önceki mesajlar özetlendi"
+      trimmed: "Önceki mesajlar modele sığması için kısaltıldı"
+    errors:
+      noModel: "Önce sohbet için bir model seç."
+      tooLong: "Bu sohbet model için çok uzun. Yeni bir sohbet başlat."
+      cutOff: "Modelin yanıtı tamamlanmadan kesildi. Tekrar dene veya bir seferde daha azını iste."
+      tooManySteps: "Yanıt çok fazla adım gerektirdi ve durduruldu. Devam etmesi için tekrar dene veya tek seferde daha azını iste."
+      disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
   reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
   tooNarrow:
     title: "Panel çok dar"
@@ -470,12 +527,14 @@ options:
         inputTranslation: Giriş çevirisi
         videoSubtitles: Video altyazıları
         noteSuggestion: Not önerileri
+        chat: Sohbet
       descriptions:
         pageTranslation: Sayfanın tamamını iki dilli ya da değiştirme modunda çevirir.
         selectionTranslation: "Seçtiğiniz metni çevirir; sözcük notlarının anlamı da buradan gelir."
         inputTranslation: Bir metin kutusuna yazdıklarınızı göndermeden önce çevirir.
         videoSubtitles: Video oynatıcıda görünen altyazıları çevirir.
         noteSuggestion: Seçim çevirisinden sonra Notebase'inize kaydetmeye değer kelimeler önerir.
+        chat: "Yan paneldeki Sohbet'te sayfa hakkında sorduklarınızı yanıtlar."
     languageDetection:
       title: Dil algılama
       description: Otomatik çeviri dil algılama ve Konuşma ses seçimi doğruluğunu etkiler.

@@ -11,6 +11,7 @@ import {
   type BuiltInAiProviderId,
   DEFAULT_BUILT_IN_AI_MODEL_ID,
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_CHAT_PROVIDER_ID,
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
 } from "@/utils/constants/provider-ids"
@@ -41,6 +42,7 @@ const BUILT_IN_AI_CAPABILITIES: readonly ProviderCapability[] = [
   "noteSuggestion",
   "customAction",
   "languageDetection",
+  "chat",
 ]
 
 export interface LocalProviderRef<T extends ProviderConfig = ProviderConfig> {
@@ -72,6 +74,7 @@ const LOCAL_PROVIDER_CAPABILITY_PREDICATES = {
   noteSuggestion: isLLMProviderConfig,
   customAction: isLLMProviderConfig,
   languageDetection: isLLMProviderConfig,
+  chat: isLLMProviderConfig,
 } as const satisfies Record<ProviderCapability, ProviderConfigPredicate>
 
 export type ProviderConfigForCapability<C extends ProviderCapability> =
@@ -191,10 +194,15 @@ export function isLocalProviderConfigCompatibleWithCapability<C extends Provider
   return getLocalProviderPredicateForCapability(capability)(providerConfig)
 }
 
+/** The Built-in AI model a fresh install runs a capability on: Chat has its own. */
+export function getDefaultBuiltInAiProviderId(capability: ProviderCapability): BuiltInAiProviderId {
+  return capability === "chat" ? DEFAULT_CHAT_PROVIDER_ID : DEFAULT_BUILT_IN_AI_PROVIDER_ID
+}
+
 /**
  * The Built-in AI provider ids that can run a capability: one per model in the
- * list, or, with no list at hand, the default model's, so a caller that only
- * needs "some Built-in AI" still has one to offer.
+ * list, or, with no list at hand, the capability's default model's, so a
+ * caller that only needs "some Built-in AI" still has one to offer.
  */
 export function getSystemProviderIdsForCapability(
   capability: ProviderCapability,
@@ -205,7 +213,7 @@ export function getSystemProviderIdsForCapability(
   }
   return models
     ? models.map((model) => getBuiltInAiProviderId(model.id))
-    : [DEFAULT_BUILT_IN_AI_PROVIDER_ID]
+    : [getDefaultBuiltInAiProviderId(capability)]
 }
 
 /**

@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "페이지에서 선택한 텍스트 번역"
   comingSoon: "곧 출시 예정"
   chatDescription: "읽고 있는 페이지에 대해 AI에게 묻고, 읽으면서 단어를 저장하세요."
+  chat:
+    newChat: "새 채팅"
+    history: "기록"
+    historyEmpty: "아직 대화가 없습니다"
+    deleteConversation: "대화 삭제"
+    placeholder: "이 페이지에 대해 질문하기"
+    placeholderNoPage: "무엇이든 물어보세요"
+    send: "보내기"
+    stop: "중지"
+    retry: "다시 시도"
+    model: "모델"
+    scrollToEnd: "최신 메시지로 스크롤"
+    empty:
+      title: "무엇을 읽고 있나요?"
+    suggestions:
+      summarize: "이 페이지 요약해 줘"
+      explainSelection: "선택한 텍스트 설명해 줘"
+      keyWords: "이 페이지에서 배울 만한 단어를 골라 줘"
+      reviewNotes: "최근에 저장한 단어로 퀴즈 내 줘"
+    context:
+      attachPage: "이 페이지 첨부"
+      detachPage: "이 페이지 첨부 안 함"
+      detachSelection: "선택한 텍스트 첨부 안 함"
+    tools:
+      readPage: "페이지를 읽음"
+      readPagePart: "페이지의 $1번째 부분을 읽음"
+      readingPage: "페이지를 읽는 중"
+      searchedPage: "페이지에서 “$1” 검색함"
+      searchingPage: "페이지에서 “$1” 검색 중"
+      notebook:
+        listNotebases: "Notebase 목록 보기"
+        getNotebaseSchema: "Notebase 필드 확인"
+        listNotes: "노트 찾기"
+        getNote: "노트 보기"
+        listCards: "카드 목록 보기"
+        getCard: "카드 보기"
+        getStudyStats: "학습 통계 확인"
+        getReviewBacklog: "밀린 복습 확인"
+        listReviewHistory: "복습 기록 보기"
+        getStudySettings: "학습 설정 확인"
+        createNotebase: "Notebase 만들기"
+        createNotes: "노트 저장"
+        updateNotes: "노트 수정"
+        deleteNotes: "노트 삭제"
+        setCardSuspended: "카드 일시 중지 또는 재개"
+        recordReview: "복습 결과 기록"
+        undoReview: "복습 되돌리기"
+    compaction:
+      running: "이전 메시지를 요약하는 중"
+      summarized: "이전 메시지를 요약했습니다"
+      trimmed: "모델에 맞도록 이전 메시지를 줄였습니다"
+    errors:
+      noModel: "먼저 채팅에 사용할 모델을 선택하세요."
+      tooLong: "이 대화는 모델이 처리하기에 너무 깁니다. 새 채팅을 시작하세요."
+      cutOff: "모델의 답변이 끝나기 전에 끊겼습니다. 다시 시도하거나 한 번에 요청하는 양을 줄여 보세요."
+      tooManySteps: "이 답변은 단계가 너무 많아 중단되었습니다. 다시 시도하면 이어서 진행하며, 한 번에 요청하는 양을 줄일 수도 있습니다."
+      disconnected: "Read Frog와의 연결이 끊어졌습니다. 다시 시도하세요."
   reviewDescription: "복습할 단어와 익힌 단어 수를 확인하세요."
   tooNarrow:
     title: "패널이 너무 좁습니다"
@@ -470,12 +527,14 @@ options:
         inputTranslation: 입력 번역
         videoSubtitles: 비디오 자막
         noteSuggestion: 노트 제안
+        chat: 채팅
       descriptions:
         pageTranslation: 페이지 전체를 대역 또는 원문 대체 방식으로 번역합니다.
         selectionTranslation: "선택한 텍스트를 번역합니다. 단어 주석의 뜻에도 사용됩니다."
         inputTranslation: 입력창에 쓴 내용을 보내기 전에 번역합니다.
         videoSubtitles: 동영상 플레이어에 표시되는 자막을 번역합니다.
         noteSuggestion: 선택 번역 후 Notebase에 저장할 만한 단어를 제안합니다.
+        chat: "사이드 패널의 채팅에서 페이지에 대한 질문에 답합니다."
     languageDetection:
       title: 언어 감지
       description: 자동 번역 언어 감지 및 읽기 음성 선택 정확도에 영향을 줍니다.

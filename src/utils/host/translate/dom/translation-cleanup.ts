@@ -1,6 +1,7 @@
 import type {
   TextSplitRecord,
   TranslationOnlyAnchorState,
+  TranslationOnlySwapAttributeItem,
   TranslationOnlySwapRecord,
   VirtualParagraphGroup,
 } from "../core/translation-state"
@@ -13,7 +14,7 @@ import {
   VIRTUAL_PARAGRAPH_ATTRIBUTE,
 } from "../../../constants/dom-labels"
 import { removeReactShadowHost } from "../../../react-shadow-host/create-shadow-host"
-import { isHTMLElement, isTranslatedWrapperNode } from "../../dom/filter"
+import { isHTMLElement, isTextNode, isTranslatedWrapperNode } from "../../dom/filter"
 import { deepQueryAllSelector, deepQueryTopLevelSelector } from "../../dom/find"
 import { restoreLatexmlTextBoxes } from "../../dom/latexml-text-box"
 import {
@@ -22,8 +23,11 @@ import {
   getPendingBilingualTranslationStates,
   getPendingVirtualParagraphGroups,
   getTranslationOnlyAnchorState,
+  getTranslationOnlyOriginals,
   getVirtualParagraphGroupForSource,
   getVirtualParagraphGroupForWrapper,
+  holdsSwappedText,
+  isOwnTranslationOnlyWrapper,
   isTranslationOnlySwapRecordDead,
   markExtensionDrivenCharacterData,
   markExtensionDrivenNodeRemoval,
@@ -428,4 +432,85 @@ export function removeAllTranslatedWrapperNodes(root: Document | ShadowRoot = do
   )
   swapAnchors.forEach((anchor) => restoreTranslationOnlySwapsForAnchor(anchor))
   restoreLatexmlTextBoxes(root)
+}
+
+function writeAttribute(element: Element, name: string, value: string | null): void {
+  if (value === null) element.removeAttribute(name)
+  else element.setAttribute(name, value)
+}
+
+/**
+ * Writes into `copy`, a deep copy of `live` that still matches it node for node, what `live`
+ * read before translationOnly changed it, as the restores above put it back on the page: a
+ * swapped text node or attribute gets its original (`restoreSwapRecord`), an anchor the
+ * `dir` and `lang` it had, and the nodes a fallback wrapper displaced go in where the
+ * wrapper's copy was (`restoreTranslationOnlyWrapper`). The copy of every translationOnly
+ * wrapper this content runtime made goes, whatever it holds yet: what the page says there
+ * is on the page beside it, or has just gone back in. `live` is left as it is. So is the
+ * copy of any other wrapper, a bilingual one or one a content runtime that is gone left
+ * behind: whoever made the copy deals with those, as it has to on a page with no content
+ * runtime to ask.
+ */
+export function restoreSourceInCopy(live: Node, copy: Node): void {
+  const sourceTexts = new Map<Node, string>()
+  const swappedAttributes = new Map<Node, TranslationOnlySwapAttributeItem[]>()
+
+  const restore = (liveNode: Node, copyNode: Node): void => {
+    if (isTextNode(liveNode)) {
+      const sourceText = sourceTexts.get(liveNode)
+      if (sourceText !== undefined) (copyNode as Text).data = sourceText
+      return
+    }
+
+    if (isHTMLElement(liveNode)) {
+      const copyElement = copyNode as HTMLElement
+      if (isTranslatedWrapperNode(liveNode)) {
+        if (!isOwnTranslationOnlyWrapper(liveNode)) return
+        for (const original of getTranslationOnlyOriginals(liveNode) ?? []) {
+          if (original.isConnected) continue
+          const restored = copyElement.ownerDocument.importNode(original, true)
+          // Into the tree before it is walked: an original that is a wrapper from an older
+          // walk puts its own originals in before itself.
+          copyElement.before(restored)
+          restore(original, restored)
+        }
+        copyElement.remove()
+        return
+      }
+
+      // An anchor comes before the nodes its swaps wrote, which are inside it.
+      const anchorState = getTranslationOnlyAnchorState(liveNode)
+      for (const record of anchorState?.swaps ?? []) {
+        for (const item of record.items) {
+          if (holdsSwappedText(item)) sourceTexts.set(item.node, item.originalValue)
+        }
+        for (const item of record.attributeItems) {
+          swappedAttributes.set(item.element, [
+            ...(swappedAttributes.get(item.element) ?? []),
+            item,
+          ])
+        }
+      }
+      for (const { name, previousValue } of anchorState?.attributeAdjustments ?? []) {
+        writeAttribute(copyElement, name, previousValue)
+      }
+      for (const item of swappedAttributes.get(liveNode) ?? []) {
+        if (liveNode.getAttribute(item.name) === item.translatedValue) {
+          writeAttribute(copyElement, item.name, item.originalValue)
+        }
+      }
+    }
+
+    let liveChild = liveNode.firstChild
+    let copyChild = copyNode.firstChild
+    while (liveChild && copyChild) {
+      // Read before the child is restored: a wrapper's copy leaves the tree there.
+      const nextCopyChild = copyChild.nextSibling
+      restore(liveChild, copyChild)
+      liveChild = liveChild.nextSibling
+      copyChild = nextCopyChild
+    }
+  }
+
+  restore(live, copy)
 }

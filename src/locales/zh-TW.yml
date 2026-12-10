@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "翻譯我在網頁上選取的文字"
   comingSoon: "即將推出"
   chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生字。"
+  chat:
+    newChat: "新對話"
+    history: "歷史紀錄"
+    historyEmpty: "還沒有對話"
+    deleteConversation: "刪除對話"
+    placeholder: "針對這個網頁提問"
+    placeholderNoPage: "問點什麼"
+    send: "傳送"
+    stop: "停止"
+    retry: "重試"
+    model: "模型"
+    scrollToEnd: "捲動到最新訊息"
+    empty:
+      title: "你在讀什麼？"
+    suggestions:
+      summarize: "總結這個網頁"
+      explainSelection: "解釋我選取的文字"
+      keyWords: "挑出這個網頁上值得學的單字"
+      reviewNotes: "考考我最近儲存的單字"
+    context:
+      attachPage: "附上這個網頁"
+      detachPage: "不附上這個網頁"
+      detachSelection: "不附上選取的文字"
+    tools:
+      readPage: "讀了網頁"
+      readPagePart: "讀了網頁的第 $1 部分"
+      readingPage: "正在讀網頁"
+      searchedPage: "在網頁中搜尋了「$1」"
+      searchingPage: "正在網頁中搜尋「$1」"
+      notebook:
+        listNotebases: "列出筆記庫"
+        getNotebaseSchema: "查看筆記庫欄位"
+        listNotes: "搜尋筆記"
+        getNote: "查看筆記"
+        listCards: "列出卡片"
+        getCard: "查看卡片"
+        getStudyStats: "查看學習統計"
+        getReviewBacklog: "查看積壓的複習"
+        listReviewHistory: "查看複習紀錄"
+        getStudySettings: "查看學習設定"
+        createNotebase: "建立筆記庫"
+        createNotes: "儲存筆記"
+        updateNotes: "修改筆記"
+        deleteNotes: "刪除筆記"
+        setCardSuspended: "暫停或恢復卡片"
+        recordReview: "記錄複習"
+        undoReview: "復原複習"
+    compaction:
+      running: "正在總結先前的訊息"
+      summarized: "先前的訊息已總結"
+      trimmed: "先前的訊息已縮短，以符合模型的限制"
+    errors:
+      noModel: "請先為對話選擇一個模型。"
+      tooLong: "這段對話對模型來說太長了，請開始新對話。"
+      cutOff: "模型的回答還沒寫完就被截斷了。請重試，或者一次少要求一些。"
+      tooManySteps: "這次回答用的步驟太多，已停下。請重試讓它接著做，或者一次少要求一些。"
+      disconnected: "與陪讀蛙的連線中斷了，請重試。"
   reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
   tooNarrow:
     title: "側邊欄太窄了"
@@ -471,12 +528,14 @@ options:
         inputTranslation: 輸入翻譯
         videoSubtitles: 影片字幕
         noteSuggestion: 猜你想存
+        chat: 對話
       descriptions:
         pageTranslation: 翻譯整個網頁，雙語對照或直接取代原文。
         selectionTranslation: "翻譯你選取的文字；單字標註的釋義也由它產生。"
         inputTranslation: 在送出前翻譯你寫在輸入框裡的內容。
         videoSubtitles: 翻譯影片播放器中隨播放出現的字幕。
         noteSuggestion: 選取文字翻譯後，推薦值得存入筆記庫的詞條。
+        chat: "在側邊欄的對話裡回答你關於網頁的提問。"
     languageDetection:
       title: 語言偵測
       description: 影響自動翻譯語言偵測和朗讀語音選擇的準確性。

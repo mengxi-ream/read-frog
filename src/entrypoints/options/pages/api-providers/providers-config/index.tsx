@@ -30,8 +30,8 @@ import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
 import { configSyncLockedAtom, isLockedProvider } from "@/utils/config-sync/locked"
 import { getAPIProvidersConfig, getProviderConfigById } from "@/utils/config/helpers"
 import {
-  FEATURE_KEYS,
   FEATURE_PROVIDER_DEFS,
+  getAvailableFeatureKeys,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
 import { type BuiltInAiProviderId, getBuiltInAiModelId } from "@/utils/constants/provider-ids"
@@ -170,10 +170,14 @@ export function ProvidersConfig() {
 /**
  * Every Built-in AI provider id the config points at, so a model the server
  * stopped listing still gets a card (marked unavailable) while something uses it.
+ * A feature that is not available here uses none: Chat's model is set in every
+ * config, and without the side panel nothing on this page could move it.
  */
 function getAssignedBuiltInAiProviderIds(config: Config): string[] {
   return [
-    ...FEATURE_KEYS.map((key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config)),
+    ...getAvailableFeatureKeys(config).map((key) =>
+      FEATURE_PROVIDER_DEFS[key].getProviderId(config),
+    ),
     ...getSelectionToolbarActions(config.selectionToolbar).map((action) => action.providerId),
     ...(config.languageDetection.mode === "llm" && config.languageDetection.providerId
       ? [config.languageDetection.providerId]
@@ -191,13 +195,18 @@ function getAlternativeModelNames(
   status: HostedAiStatus | undefined,
   exceptModelId: string,
 ): string[] {
+  // A server older than a feature answers without it. That says nothing about
+  // the plan, so only the features a status lists can open a model.
+  const listed: Partial<Record<string, unknown>> | undefined = status?.featureStatus
   return (models ?? [])
     .filter(
       (model) =>
         model.id !== exceptModelId &&
         model.available &&
         BUILT_IN_HOSTED_FEATURES.some(
-          (feature) => !isPlanWalledTier(getHostedAiTierStatus(status, feature, model.tier)),
+          (feature) =>
+            (listed === undefined || listed[feature] !== undefined) &&
+            !isPlanWalledTier(getHostedAiTierStatus(status, feature, model.tier)),
         ),
     )
     .map((model) => model.name)
@@ -386,9 +395,9 @@ function useProviderAssignments(providerId: string): ProviderAssignment[] {
   const { languageDetection } = config
 
   return [
-    ...FEATURE_KEYS.filter(
-      (key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config) === providerId,
-    ).map((key) => ({ key: `feature:${key}`, label: i18n.t(getFeatureLabelI18nKey(key)) })),
+    ...getAvailableFeatureKeys(config)
+      .filter((key) => FEATURE_PROVIDER_DEFS[key].getProviderId(config) === providerId)
+      .map((key) => ({ key: `feature:${key}`, label: i18n.t(getFeatureLabelI18nKey(key)) })),
     ...(languageDetection.mode === "llm" && languageDetection.providerId === providerId
       ? [
           {
@@ -481,6 +490,7 @@ const BUILT_IN_FEATURE_KEYS = [
   "selectionTranslation",
   "inputTranslation",
   "noteSuggestion",
+  "chat",
 ] as const
 
 /** Every feature the built-in editor can assign a model to. */
@@ -491,6 +501,7 @@ const BUILT_IN_HOSTED_FEATURES = [
 ] as const satisfies readonly HostedAiFeature[]
 
 function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId }) {
+  const availableFeatureKeys = getAvailableFeatureKeys(useAtomValue(configAtom))
   const { status } = useHostedAiStatus()
   const { models } = useBuiltInAiModels()
   const modelId = getBuiltInAiModelId(providerId)
@@ -507,7 +518,8 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
           ? null
           : "temporary"
 
-  // Both cards list every hosted-capable feature. Rows lock with the same
+  // Both cards list every hosted-capable feature available here, which leaves
+  // Chat out where there is no side panel. Rows lock with the same
   // predicate as the provider dropdowns (`isPlanWalledTier`): only behind a
   // plan this account lacks, never on what signing in or waiting fixes (a
   // guest, exhausted quota, open circuit, unconfigured model) — those surface
@@ -549,13 +561,15 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
             )}
           </div>
           <ProviderEditor.Assignments defaultOpen>
-            {BUILT_IN_FEATURE_KEYS.map((featureKey) => (
-              <ProviderEditor.FeatureAssignment
-                key={featureKey}
-                featureKey={featureKey}
-                {...getAssignmentStatus(featureKey)}
-              />
-            ))}
+            {BUILT_IN_FEATURE_KEYS.filter((key) => availableFeatureKeys.includes(key)).map(
+              (featureKey) => (
+                <ProviderEditor.FeatureAssignment
+                  key={featureKey}
+                  featureKey={featureKey}
+                  {...getAssignmentStatus(featureKey)}
+                />
+              ),
+            )}
             <ProviderEditor.LanguageDetectionAssignment
               {...getAssignmentStatus("languageDetection")}
             />

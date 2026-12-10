@@ -11,6 +11,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
@@ -125,9 +126,10 @@ function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
 function statusWith(normal: HostedAiTierStatus, advance: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal, advance }
   return {
-    pools: [],
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models: testHostedAiModels(),
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,

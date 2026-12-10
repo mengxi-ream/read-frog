@@ -1,10 +1,33 @@
 import type { WebPageContext } from "@/types/content"
+import {
+  CONTENT_WRAPPER_CLASS,
+  SPINNER_CLASS,
+  TRANSLATION_ERROR_CONTAINER_CLASS,
+  TRANSLATION_MODE_ATTRIBUTE,
+  TRANSLATION_ONLY_ATTRIBUTE,
+} from "@/utils/constants/dom-labels"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
 import { createLogger } from "@/utils/logging/logger"
 import { truncateWebPageContent, WEB_PAGE_CONTENT_CHAR_LIMIT } from "./webpage-content"
 
 const log = createLogger("host/translate/webpage-context")
+
+declare global {
+  interface Window {
+    /**
+     * `restoreSourceInCopy` (dom/translation-cleanup), put here by the content runtime's
+     * host part. What page translation replaced is on record in that runtime's memory
+     * only, and a script injected to read the page (entrypoints/chat-page-reader) is a
+     * bundle of its own: the two share nothing but the extension's isolated world. After
+     * an extension update the old runtime's translations are still on the page and the
+     * script runs in a new world. There this is not set (Chrome), or is the restore of a
+     * runtime the new version started (Firefox runs an extension's content scripts in the
+     * tabs that are open when it starts), which has no record of those translations.
+     */
+    __READ_FROG_RESTORE_SOURCE_IN_COPY__?: (live: Node, copy: Node) => void
+  }
+}
 
 export interface CachedWebPageContext extends WebPageContext {
   url: string
@@ -24,10 +47,58 @@ let cachedWebPageContext: CachedWebPageContext | null = null
  */
 let pendingWebPageContext: { url: string; promise: Promise<CachedWebPageContext> } | null = null
 
-function createDefuddleSnapshotDocument() {
+function createDefuddleSnapshotDocument(html: string) {
   const clonedDoc = document.implementation.createHTMLDocument(document.title)
-  clonedDoc.documentElement.innerHTML = document.documentElement.outerHTML
+  clonedDoc.documentElement.innerHTML = html
   return clonedDoc
+}
+
+/**
+ * Whether a wrapper's copy is all the copy has of what the page said there. A translation
+ * that translationOnly cannot write into the paragraph's own text goes into a wrapper, and
+ * the paragraph's nodes leave the page. `restoreSourceInCopy` has taken out the copy of
+ * every translationOnly wrapper the page's content runtime made, their nodes back in the
+ * copy; one still there is from a content runtime that is gone, and unless it never got
+ * as far as its translation, nothing can say what it displaced.
+ */
+function holdsDisplacedText(wrapper: Element): boolean {
+  return (
+    wrapper.getAttribute(TRANSLATION_MODE_ATTRIBUTE) === "translationOnly" &&
+    !wrapper.querySelector(`.${SPINNER_CLASS}, .${TRANSLATION_ERROR_CONTAINER_CLASS}`)
+  )
+}
+
+/**
+ * The document's markup as it was before page translation: the text translationOnly
+ * replaced is back, and no translation wrapper is left beside what it translates. Where
+ * nothing can put the page's own text back, its translation is read in its place. Null
+ * when page translation has left nothing in the document, which is then read as it stands.
+ */
+function serializeSourceDocument(): string | null {
+  if (!document.querySelector(`.${CONTENT_WRAPPER_CLASS},[${TRANSLATION_ONLY_ATTRIBUTE}]`)) {
+    return null
+  }
+
+  // Made in a document with no window. A copy made in the page's own document would have
+  // the page construct every custom element in it.
+  const copy = document.implementation
+    .createHTMLDocument()
+    .importNode(document.documentElement, true)
+  try {
+    window.__READ_FROG_RESTORE_SOURCE_IN_COPY__?.(document.documentElement, copy)
+  } catch (error) {
+    log.warn("Failed to put the page's own text back in its copy", { error })
+  }
+  for (const wrapper of copy.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`)) {
+    if (!holdsDisplacedText(wrapper)) wrapper.remove()
+  }
+  // With no window the copy has scripting off, and serializes a noscript's text escaped:
+  // parsed again, the markup that text holds would be words on the page. Parsed into
+  // elements here, it is written out as the page's own document writes it.
+  for (const noscript of copy.querySelectorAll("noscript")) {
+    if (!noscript.firstElementChild) noscript.innerHTML = noscript.textContent ?? ""
+  }
+  return copy.outerHTML
 }
 
 function keepLeadingText(node: Node, budget: number) {
@@ -62,29 +133,51 @@ function flattenNestedTables(root: Element) {
   }
 }
 
-function prepareMarkdownSource(html: string): string {
+function prepareMarkdownSource(html: string, charLimit: number): string {
   const doc = new DOMParser().parseFromString(html, "text/html")
-  keepLeadingText(doc.body, WEB_PAGE_CONTENT_CHAR_LIMIT)
+  keepLeadingText(doc.body, charLimit)
   flattenNestedTables(doc.body)
   return doc.body.innerHTML
 }
 
-async function extractWebpageContent(): Promise<string> {
+/**
+ * The page's main content as Markdown, from about its first `charLimit`
+ * characters of text: the whole body's text where the page cannot be parsed.
+ * With `withoutPageTranslation`, the page as it was before page translation
+ * changed it, for a reader that wants what the page itself says.
+ */
+export async function extractPageMarkdown(
+  charLimit: number,
+  { withoutPageTranslation = false }: { withoutPageTranslation?: boolean } = {},
+): Promise<string> {
+  let sourceHtml: string | null = null
   try {
     const { default: Defuddle, createMarkdownContent } = await import("defuddle/full")
-    const snapshotDoc = createDefuddleSnapshotDocument()
+    if (withoutPageTranslation) sourceHtml = serializeSourceDocument()
+    const snapshotDoc = createDefuddleSnapshotDocument(
+      sourceHtml ?? document.documentElement.outerHTML,
+    )
+    if (withoutPageTranslation) {
+      // Defuddle drops the first heading when it repeats the title.
+      const sourceTitle = getSourceDocumentTitle()
+      if (sourceTitle !== document.title) snapshotDoc.title = sourceTitle
+    }
     const result = new Defuddle(snapshotDoc, {
       url: window.location.href,
       useAsync: false,
     }).parse()
 
     if (result.content) {
-      return createMarkdownContent(prepareMarkdownSource(result.content), window.location.href)
+      return createMarkdownContent(
+        prepareMarkdownSource(result.content, charLimit),
+        window.location.href,
+      )
     }
   } catch (error) {
     log.warn("Defuddle parsing failed, falling back to body text", { error })
   }
-  return document.body?.textContent || ""
+  const body = sourceHtml === null ? document.body : createDefuddleSnapshotDocument(sourceHtml).body
+  return body?.textContent || ""
 }
 
 function splitUrlFragment(url: string): [base: string, fragment: string] {
@@ -174,6 +267,6 @@ async function buildWebPageContext(url: string): Promise<CachedWebPageContext> {
     url,
     webTitle: getSourceDocumentTitle(),
     webDescription: getDocumentDescription(document),
-    webContent: truncateWebPageContent(await extractWebpageContent()),
+    webContent: truncateWebPageContent(await extractPageMarkdown(WEB_PAGE_CONTENT_CHAR_LIMIT)),
   }
 }

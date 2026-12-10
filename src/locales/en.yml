@@ -33,6 +33,63 @@ sidePanel:
   followSelection: "Translate what I select on the page"
   comingSoon: "Coming soon"
   chatDescription: "Ask AI about the page you're reading, and save words as you go."
+  chat:
+    newChat: "New chat"
+    history: "History"
+    historyEmpty: "No conversations yet"
+    deleteConversation: "Delete conversation"
+    placeholder: "Ask about this page"
+    placeholderNoPage: "Ask anything"
+    send: "Send"
+    stop: "Stop"
+    retry: "Try again"
+    model: "Model"
+    scrollToEnd: "Scroll to the latest message"
+    empty:
+      title: "What are you reading?"
+    suggestions:
+      summarize: "Summarize this page"
+      explainSelection: "Explain the text I selected"
+      keyWords: "Pick out the words worth learning on this page"
+      reviewNotes: "Quiz me on words I saved recently"
+    context:
+      attachPage: "Attach this page"
+      detachPage: "Don't attach this page"
+      detachSelection: "Don't attach the selection"
+    tools:
+      readPage: "Read the page"
+      readPagePart: "Read part $1 of the page"
+      readingPage: "Reading the page"
+      searchedPage: "Searched the page for “$1”"
+      searchingPage: "Searching the page for “$1”"
+      notebook:
+        listNotebases: "List Notebases"
+        getNotebaseSchema: "Look up a Notebase's fields"
+        listNotes: "List or search notes"
+        getNote: "Look up a note"
+        listCards: "List cards"
+        getCard: "Look up a card"
+        getStudyStats: "Check study statistics"
+        getReviewBacklog: "Check overdue reviews"
+        listReviewHistory: "List review history"
+        getStudySettings: "Check study settings"
+        createNotebase: "Create a Notebase"
+        createNotes: "Save notes"
+        updateNotes: "Edit notes"
+        deleteNotes: "Delete notes"
+        setCardSuspended: "Suspend or resume a card"
+        recordReview: "Record a review"
+        undoReview: "Undo a review"
+    compaction:
+      running: "Summarizing earlier messages"
+      summarized: "Earlier messages were summarized"
+      trimmed: "Earlier messages were shortened to fit the model"
+    errors:
+      noModel: "Choose a model for Chat first."
+      tooLong: "This conversation is too long for the model. Start a new chat."
+      cutOff: "The model's answer was cut off before it finished. Try again, or ask for less at a time."
+      tooManySteps: "The answer took too many steps and was stopped. Try again to let it go on, or ask for less at a time."
+      disconnected: "The connection to Read Frog was lost. Try again."
   reviewDescription: "See which words are due and how many you've mastered."
   tooNarrow:
     title: "The panel is too narrow"
@@ -471,12 +528,14 @@ options:
         inputTranslation: Input translation
         videoSubtitles: Video subtitles
         noteSuggestion: Note suggestions
+        chat: Chat
       descriptions:
         pageTranslation: Translates the whole page in bilingual or replace mode.
         selectionTranslation: "Translates the text you select; word annotations use it too."
         inputTranslation: Translates what you type into an input box before you send it.
         videoSubtitles: Translates subtitles as they appear in a video player.
         noteSuggestion: Suggests words worth saving to your Notebase after a selection translation.
+        chat: "Answers what you ask about the page in the side panel's Chat."
     languageDetection:
       title: Language detection
       description: Affects auto-translate language detection and Speaking voice selection accuracy.

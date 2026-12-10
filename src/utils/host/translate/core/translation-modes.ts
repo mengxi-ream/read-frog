@@ -84,6 +84,7 @@ import {
   MAX_WRAPPER_TAMPER_REPAIRS,
   registerBilingualTranslationState,
   registerTranslationOnlyOriginals,
+  registerTranslationOnlyWrapper,
   registerVirtualParagraphGroup,
   registerVirtualParagraphWrapper,
   resetWrapperTamperRepairs,
@@ -1058,6 +1059,7 @@ async function translateTranslationOnlyRun(
       "translationOnly" satisfies TranslationMode,
     )
     translatedWrapperNode.setAttribute(WALKED_ATTRIBUTE, walkId)
+    registerTranslationOnlyWrapper(translatedWrapperNode)
     translatedWrapperNode.style.display = "contents"
     setTranslationDirAndLang(translatedWrapperNode, config)
     const spinner = createSpinnerInside(translatedWrapperNode)

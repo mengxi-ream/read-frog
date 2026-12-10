@@ -155,27 +155,46 @@ vi.mock("@/utils/config/helpers", () => ({
     providers.find((provider) => provider.id === id),
 }))
 
-vi.mock("@/utils/constants/feature-providers", () => ({
-  FEATURE_KEYS: [
+// Chat is a feature only where there is a side panel and it is switched on;
+// tests set this per case (default: off, so Chat is in no list). Its model is
+// in the config either way; a test sets the one a new config has.
+const { sidePanelState, chatModelState } = vi.hoisted(() => ({
+  sidePanelState: { enabled: false },
+  chatModelState: { providerId: null as string | null },
+}))
+
+vi.mock("@/utils/constants/feature-providers", () => {
+  const FEATURE_KEYS = [
     "pageTranslation",
     "videoSubtitles",
     "selectionTranslation",
     "inputTranslation",
     "noteSuggestion",
-  ],
-  FEATURE_PROVIDER_DEFS: {
-    pageTranslation: { getProviderId: () => providerConfig.id },
-    selectionTranslation: { getProviderId: () => "unassigned-provider" },
-    // Mirrors the shipped default: note suggestion runs on the OpenAI default
-    // provider, so no built-in card starts with a feature assignment.
-    noteSuggestion: { getProviderId: () => "openai-default" },
-    // Both default to Microsoft, so neither starts assigned to a built-in.
-    videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
-    inputTranslation: { getProviderId: () => "microsoft-translate-default" },
-  },
-  buildFeatureProviderPatch: () => ({}),
-  getFeatureLabelI18nKey: (key: string) => `feature.${key}`,
-}))
+    "chat",
+  ]
+  return {
+    FEATURE_KEYS,
+    FEATURE_PROVIDER_DEFS: {
+      pageTranslation: { getProviderId: () => providerConfig.id },
+      selectionTranslation: { getProviderId: () => "unassigned-provider" },
+      // Mirrors the shipped default: note suggestion runs on the OpenAI default
+      // provider, so no built-in card starts with a feature assignment.
+      noteSuggestion: { getProviderId: () => "openai-default" },
+      // Both default to Microsoft, so neither starts assigned to a built-in.
+      videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
+      inputTranslation: { getProviderId: () => "microsoft-translate-default" },
+      // Chat is set to the other features' default Built-in AI model here, so
+      // that model's card starts with one more feature when the side panel is on.
+      chat: {
+        getProviderId: () => chatModelState.providerId ?? DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      },
+    },
+    getAvailableFeatureKeys: () =>
+      FEATURE_KEYS.filter((key) => key !== "chat" || sidePanelState.enabled),
+    buildFeatureProviderPatch: () => ({}),
+    getFeatureLabelI18nKey: (key: string) => `feature.${key}`,
+  }
+})
 
 // The built-in panel gates Ultra assignment rows on the live plan; tests set
 // hostedAiState.value per case (default: settled error, i.e. status unknown).
@@ -216,8 +235,8 @@ function makeUltraAccessStatus(accessAllowed: boolean) {
     ? { accessAllowed: true, available: true, unavailableReason: null }
     : { accessAllowed: false, available: false, unavailableReason: "ultra_required" as const }
   return {
-    pools: [],
-    features: {
+    creditPools: [],
+    featureStatus: {
       pageTranslation: { advance },
       selectionTranslation: { advance },
       noteSuggestion: { advance },
@@ -334,6 +353,8 @@ describe("ProvidersConfig", () => {
     config.builtInAi = { models: {} }
     hostedAiState.value = { status: undefined, isPending: false, isError: true }
     builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
+    sidePanelState.enabled = false
+    chatModelState.providerId = null
   })
 
   it("anchors an in-use disable error to the corresponding provider switch", () => {
@@ -448,6 +469,25 @@ describe("ProvidersConfig", () => {
       .map((card) => card.getAttribute("data-provider-id"))
       .filter((id) => id?.startsWith("read-frog-ai:"))
     expect(builtInIds).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
+  })
+
+  // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
+  // too, where no Chat row could move it off a model the server dropped.
+  it("gives a model no card for being Chat's where Chat is not available", () => {
+    chatModelState.providerId = LUNA_PROVIDER_ID
+    builtInAiModelsState.models = null
+    const builtInIds = (container: HTMLElement) =>
+      [...container.querySelectorAll("[data-provider-id]")]
+        .map((card) => card.getAttribute("data-provider-id"))
+        .filter((id) => id?.startsWith("read-frog-ai:"))
+
+    const withoutPanel = renderProvidersConfig()
+    expect(builtInIds(withoutPanel.container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
+    withoutPanel.unmount()
+
+    sidePanelState.enabled = true
+    const { container } = renderProvidersConfig()
+    expect(builtInIds(container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID, LUNA_PROVIDER_ID])
   })
 
   it("renders the Ultra editor with its own attribution and all three feature assignments", () => {
@@ -579,6 +619,29 @@ describe("ProvidersConfig", () => {
     ).not.toBeInTheDocument()
   })
 
+  it("lists Chat among a Built-in AI model's features, and counts it, only with the side panel on", () => {
+    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
+
+    const withoutPanel = renderProvidersConfig()
+    expect(screen.queryByRole("switch", { name: "feature.chat" })).not.toBeInTheDocument()
+    expect(
+      within(getCard(withoutPanel.container, DEFAULT_BUILT_IN_AI_PROVIDER_ID)).getByText(
+        "options.apiProviders.badges.featureCount:3",
+      ),
+    ).toBeInTheDocument()
+    withoutPanel.unmount()
+
+    sidePanelState.enabled = true
+    const { container } = renderProvidersConfig()
+    // Chat is set to this model here, so its row starts switched on.
+    expect(screen.getByRole("switch", { name: "feature.chat" })).toBeChecked()
+    expect(
+      within(getCard(container, DEFAULT_BUILT_IN_AI_PROVIDER_ID)).getByText(
+        "options.apiProviders.badges.featureCount:4",
+      ),
+    ).toBeInTheDocument()
+  })
+
   it("counts language detection on the assigned Built-in AI card badge", () => {
     config.languageDetection = {
       mode: "llm",
@@ -648,6 +711,8 @@ describe("ProvidersConfig", () => {
   })
 
   it("suggests only models the account can use instead of an unavailable one", () => {
+    // This status lists no Chat, as a server older than Chat answers: a feature
+    // it does not list must not make the Ultra models look open.
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({ "gpt-6-luna": { available: false } }),
     )
