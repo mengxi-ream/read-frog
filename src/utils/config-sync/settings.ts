@@ -158,6 +158,7 @@ const SETTINGS: readonly Setting[] = [
   at("videoSubtitles.providerId"),
   at("videoSubtitles.style.displayMode"),
   at("videoSubtitles.style.translationPosition"),
+  at("videoSubtitles.style.blurTranslation"),
   at("videoSubtitles.style.main.fontFamily"),
   at("videoSubtitles.style.main.fontScale"),
   at("videoSubtitles.style.main.color"),

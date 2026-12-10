@@ -1652,6 +1652,7 @@ options:
         title: Çeviri konumu
         above: Üstte
         below: Altta
+      blurTranslation: Çeviriyi bulanıklaştır
       generalSettings: Genel
       mainSubtitle: Ana altyazı
       translationSubtitle: Çeviri altyazısı

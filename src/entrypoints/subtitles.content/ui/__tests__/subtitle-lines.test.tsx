@@ -149,4 +149,45 @@ describe("subtitle lines", () => {
     const line = screen.getByText("你好")
     expect(line).not.toHaveClass("animate-subtitle-fade-in")
   })
+
+  it("blurs the translation until pointed at when blur translation is on, but not the pending label", () => {
+    const store = createStoreWithLanguage("en")
+    store.set(mockedAtoms.videoSubtitlesAtom, {
+      ...DEFAULT_CONFIG.videoSubtitles,
+      style: { ...DEFAULT_CONFIG.videoSubtitles.style, blurTranslation: true },
+    })
+    store.set(currentTimeMsAtom, 500)
+    store.set(currentSubtitleAtom, null)
+    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+
+    const { container } = render(
+      <Provider store={store}>
+        <TranslationSubtitle />
+      </Provider>,
+    )
+
+    const placeholder = container.querySelector("[data-pending='true']")
+    expect(placeholder).not.toHaveClass("blur-[0.25em]")
+
+    act(() => {
+      store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000, translation: "你好" })
+    })
+
+    const line = screen.getByText("你好")
+    expect(line).toHaveClass("blur-[0.25em]", "[&:hover]:blur-none")
+    // A new node, so the blur starts on and its transition does not run from sharp.
+    expect(line).not.toBe(placeholder)
+  })
+
+  it("leaves the translation sharp when blur translation is off", () => {
+    const store = createStoreWithLanguage("en")
+
+    render(
+      <Provider store={store}>
+        <TranslationSubtitle content="你好" />
+      </Provider>,
+    )
+
+    expect(screen.getByText("你好")).not.toHaveClass("blur-[0.25em]")
+  })
 })
