@@ -35,7 +35,7 @@ sidePanel:
   chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生字。"
   chat:
     newChat: "新對話"
-    history: "歷史記錄"
+    history: "歷史紀錄"
     historyEmpty: "還沒有對話"
     deleteConversation: "刪除對話"
     placeholder: "針對這個網頁提問"
@@ -65,7 +65,7 @@ sidePanel:
       notebook:
         listNotebases: "列出筆記庫"
         getNotebaseSchema: "查看筆記庫欄位"
-        listNotes: "查找筆記"
+        listNotes: "搜尋筆記"
         getNote: "查看筆記"
         listCards: "列出卡片"
         getCard: "查看卡片"
