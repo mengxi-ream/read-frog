@@ -130,6 +130,7 @@ options:
     toggle: Alternar barra lateral
     readAndTranslate: "Leer y traducir"
     tools: "Herramientas"
+    learn: "Aprender"
     settings: Configuración
     product: Producto
   pdf:
@@ -164,6 +165,64 @@ options:
     translation:
       title: "Traducción en el libro"
       description: "La traducción de párrafos y de texto seleccionado en el lector usa la misma configuración que las páginas web."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Las palabras y explicaciones que guardas al leer van a tus Notebase. Read Frog las convierte en tarjetas y programa los repasos para que no las olvides."
+    demoImageAlt: "Un Notebase en el sitio web de Read Frog con palabras guardadas de un artículo y, al lado, la tarjeta de repaso de una de ellas"
+    yours:
+      title: "Tus Notebase"
+    review:
+      title: "Repaso"
+      description: "Repasa juntas las tarjetas de todos tus Notebase."
+      dueOne: "Hoy tienes $1 tarjeta para repasar."
+      dueOther: "Hoy tienes $1 tarjetas para repasar."
+      start: "Empezar el repaso"
+    manage:
+      title: "Gestionar Notebase"
+      description: "Mira las palabras guardadas, crea Notebase y edita sus campos y plantillas de tarjetas."
+      open: "Abrir"
+    save:
+      title: "Cómo se guardan las palabras"
+      selection:
+        title: "Guardar al leer"
+        description: "Las acciones de IA como Diccionario y Análisis de oraciones tienen «Guardar en Notebase» en su tarjeta de resultado: se guarda con un clic."
+      assistant:
+        title: "Que un asistente de IA las guarde"
+        description: "Conecta ChatGPT o Claude, envíale un artículo y pídele que guarde las palabras difíciles."
+  mcp:
+    title: "Conectar asistentes de IA"
+    pageDescription: "Permite que ChatGPT, Claude y otros asistentes de IA lean y escriban en tus Notebase de Read Frog: guardar palabras, hacerte preguntas y planificar tus repasos. Funciona con MCP y en todos los planes."
+    demoImageAlt: "Un asistente de IA guarda las palabras difíciles de un artículo en un Notebase de Read Frog"
+    connect:
+      title: "Conectar"
+      chatgpt:
+        description: "Read Frog está en el directorio de apps de ChatGPT. Añádelo allí e inicia sesión con tu cuenta de Read Frog cuando te lo pida."
+        action: "Conectar en ChatGPT"
+      claude:
+        description: "Read Frog está en el directorio de conectores de Claude. Añádelo allí e inicia sesión con tu cuenta de Read Frog cuando te lo pida."
+        action: "Conectar en Claude"
+      other:
+        title: "Otros clientes"
+        description: "En Codex, Claude Code, Cursor o cualquier cliente compatible con servidores MCP remotos, añade esta dirección de servidor e inicia sesión la primera vez que lo uses."
+        serverUrl: "Dirección del servidor MCP"
+        guide: "Guía de conexión"
+    prompts:
+      title: "Prueba a pedirle"
+      saveWords: "Guarda en Read Frog las palabras difíciles de este artículo"
+      quiz: "Hazme 5 preguntas de opción múltiple con las palabras que guardé esta semana"
+      dueToday: "¿Cuántas tarjetas tengo que repasar hoy y cuánto tardaré?"
+      needs: "Necesita: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Bases de notas y campos · Lectura"
+        notesWrite: "Contenido de las notas · Lectura y escritura"
+        notesRead: "Contenido de las notas · Lectura"
+        studyRead: "Repasos e historial de aprendizaje · Lectura"
+      more: "Más ideas"
+    manage:
+      title: "Gestionar"
+      description: "Tus apps conectadas, a qué puede acceder cada una y las llamadas de herramientas de hoy están en el sitio web, donde también puedes desconectarlas."
+      open: "Abrir"
   tools:
     translationHub: Centro de traducción
   helpAndCommunity:

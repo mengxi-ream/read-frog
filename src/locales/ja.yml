@@ -130,6 +130,7 @@ options:
     toggle: サイドバーを切り替え
     readAndTranslate: "閲覧と翻訳"
     tools: "ツール"
+    learn: "学習"
     settings: 設定
     product: 製品
   pdf:
@@ -164,6 +165,64 @@ options:
     translation:
       title: "本の中の翻訳"
       description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"
+  notebase:
+    title: "Notebase"
+    pageDescription: "読みながら保存した単語や解説は Notebase に入ります。Read Frog がそれをカードにして、忘れる前に復習できるよう予定を組みます。"
+    demoImageAlt: "Read Frog のウェブサイトにある、記事から保存した単語の Notebase と、そのうち 1 語の復習カード"
+    yours:
+      title: "あなたの Notebase"
+    review:
+      title: "復習"
+      description: "すべての Notebase のカードをまとめて復習します。"
+      dueOne: "今日復習するカードが $1 枚あります。"
+      dueOther: "今日復習するカードが $1 枚あります。"
+      start: "復習を始める"
+    manage:
+      title: "Notebase を管理"
+      description: "保存した単語を見たり、Notebase を作ったり、フィールドやカードテンプレートを編集したりできます。"
+      open: "開く"
+    save:
+      title: "単語の保存方法"
+      selection:
+        title: "読みながら保存"
+        description: "辞書や構文解析などの AI アクションの結果カードに「Notebase に保存」があり、ワンクリックで保存できます。"
+      assistant:
+        title: "AI アシスタントに保存してもらう"
+        description: "ChatGPT や Claude を接続して記事を送り、難しい単語を保存するよう頼めます。"
+  mcp:
+    title: "AI アシスタントを接続"
+    pageDescription: "ChatGPT や Claude などの AI アシスタントが、Read Frog の Notebase を読み書きできるようになります。単語の保存、クイズ、復習の計画に使えます。この機能は MCP で動き、どのプランでも使えます。"
+    demoImageAlt: "AI アシスタントが記事の難しい単語を Read Frog の Notebase に保存している様子"
+    connect:
+      title: "接続"
+      chatgpt:
+        description: "Read Frog は ChatGPT のアプリディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "ChatGPT で接続"
+      claude:
+        description: "Read Frog は Claude のコネクタディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "Claude で接続"
+      other:
+        title: "その他のクライアント"
+        description: "Codex、Claude Code、Cursor などリモート MCP サーバーに対応したクライアントでは、このサーバーアドレスを追加し、初めて使うときにログインして許可します。"
+        serverUrl: "MCP サーバーアドレス"
+        guide: "接続ガイド"
+    prompts:
+      title: "こんなふうに頼んでみる"
+      saveWords: "この記事の難しい単語を Read Frog に保存して"
+      quiz: "今週保存した単語で 4 択問題を 5 問出して"
+      dueToday: "今日復習するカードは何枚？どれくらい時間がかかる？"
+      needs: "必要な権限：$1"
+      grantSeparator: "、"
+      grants:
+        notebasesRead: "ノートベースとフィールド · 読み取り"
+        notesWrite: "ノートの内容 · 読み取りと書き込み"
+        notesRead: "ノートの内容 · 読み取り"
+        studyRead: "復習と学習履歴 · 読み取り"
+      more: "ほかの使い方"
+    manage:
+      title: "管理"
+      description: "接続済みのアプリ、それぞれの権限、今日のツール呼び出し回数はウェブサイトで確認でき、接続の解除もそこでできます。"
+      open: "開く"
   tools:
     translationHub: 翻訳ハブ
   helpAndCommunity:
