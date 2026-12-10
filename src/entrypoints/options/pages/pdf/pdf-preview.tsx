@@ -1,14 +1,16 @@
+import type { DictionarySlot } from "@read-frog/layout-engine/presets"
+import type { SelectionToolbarCustomActionSampleData } from "@/types/config/selection-toolbar"
+import type { SupportedUiLocale } from "@/utils/i18n/locales"
 import { IconPin, IconX } from "@tabler/icons-react"
-import { useAtomValue } from "jotai"
 import { useMemo } from "react"
 import { Icon } from "@/components/icon"
 import { CustomActionLayoutView } from "@/components/layout-host/custom-action-layout-view"
 import { useTheme } from "@/components/providers/theme-provider"
 import { Button } from "@/components/ui/base-ui/button"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { createDefaultDictionaryAction } from "@/utils/constants/config"
-import { i18n } from "@/utils/i18n"
+import { getUiLocale, i18n } from "@/utils/i18n"
+import { langCodeOfLocale } from "@/utils/layout-host/labels"
 import { createLayoutSampleData, layoutSampleValues } from "@/utils/layout-host/sample"
 import { getDictionarySlots } from "@/utils/layout-host/slots"
 import { cn } from "@/utils/styles/utils"
@@ -22,14 +24,48 @@ import {
 import { LayoutPreviewFrame } from "../custom-actions/action-config-form/layout-preview-frame"
 
 /**
- * The built-in Dictionary's answer that its layout preview shows, in the reader's language: the
- * looked-up word's sentence is the original's text, and its translation the translated page's.
+ * A French word looked up by an English reader, for an English UI, which reads French
+ * (preview-passage.ts). The layout preview's samples, which the other languages use, follow the
+ * target language and give an English reader a Chinese word.
+ */
+const FRENCH_LOOKUP: { selection: string; values: Record<DictionarySlot, string> } = {
+  selection: "éphémère",
+  values: {
+    term: "éphémère",
+    phonetic: "/e.fe.mɛʁ/",
+    partOfSpeech: "adjective",
+    definition: "short-lived; lasting only a very short time",
+    context: "La beauté éphémère des cerisiers en fleurs nous rappelle de chérir chaque instant.",
+    contextTerm: '[{"text":"éphémère"}]',
+    contextTranslation:
+      "The fleeting beauty of cherry blossoms reminds us to cherish every moment.",
+    difficulty: "C1",
+    memoryTips:
+      "Origin: from Greek ephēmeros, “lasting a day”, like English ephemeral\nCollocation: un succès éphémère = a short-lived success",
+  },
+}
+
+function dictionarySampleData(
+  outputSchema: Parameters<typeof getDictionarySlots>[0],
+  locale: SupportedUiLocale,
+): SelectionToolbarCustomActionSampleData {
+  if (locale !== "en") return createLayoutSampleData(outputSchema, langCodeOfLocale(locale))
+  const values: Record<string, string> = {}
+  for (const [slot, field] of Object.entries(getDictionarySlots(outputSchema))) {
+    if (field) values[field.id] = FRENCH_LOOKUP.values[slot as DictionarySlot]
+  }
+  return { selection: FRENCH_LOOKUP.selection, targetCode: "en", values }
+}
+
+/**
+ * The built-in Dictionary's answer for a reader of the UI language: the looked-up word's sentence
+ * is the original's text, and its translation the translated page's.
  */
 function useDictionarySample() {
-  const { targetCode } = useAtomValue(configFieldsAtomMap.language)
+  const locale = getUiLocale()
   return useMemo(() => {
     const action = createDefaultDictionaryAction()
-    const sampleData = createLayoutSampleData(action.outputSchema, targetCode)
+    const sampleData = dictionarySampleData(action.outputSchema, locale)
     const slots = getDictionarySlots(action.outputSchema)
     const valueOf = (id: string | undefined) => (id ? (sampleData.values[id] ?? "") : "")
     return {
@@ -39,7 +75,7 @@ function useDictionarySample() {
       sentence: valueOf(slots.context?.id),
       sentenceTranslation: valueOf(slots.contextTranslation?.id),
     }
-  }, [targetCode])
+  }, [locale])
 }
 
 type DictionarySample = ReturnType<typeof useDictionarySample>

@@ -9,6 +9,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUBTITLES_BOX_CLASS, SUBTITLES_VIEW_CLASS } from "@/utils/constants/subtitles"
 import { cn } from "@/utils/styles/utils"
 import { PreviewBackdrop } from "../../../../components/feature-preview"
+import { getPreviewReading, passageSentence } from "../../../../components/preview-passage"
 import { ShadowPreviewFrame } from "./shadow-preview-frame"
 
 /**
@@ -30,9 +31,7 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const { displayMode, translationPosition, container } = style
 
-  const sampleOriginal =
-    "Mr. Kamiya is not fighting against the world, but against things that could make the world take notice."
-  const sampleTranslation = "神谷先生不是在对抗世界，而是在对抗可能让世界为之侧目的事物。"
+  const { passage, translation } = getPreviewReading()
 
   const translationAbove = translationPosition === "above"
   const showMain = displayMode !== "translationOnly"
@@ -81,14 +80,14 @@ export function SubtitlesPreview({ previewCSS }: SubtitlesPreviewProps) {
               >
                 <Activity mode={showMain ? "visible" : "hidden"}>
                   <MainSubtitle
-                    content={sampleOriginal}
+                    content={passageSentence(passage)}
                     className={cn("text-sm", translationAbove ? "order-2" : "order-1")}
                   />
                 </Activity>
 
                 <Activity mode={showTranslation ? "visible" : "hidden"}>
                   <TranslationSubtitle
-                    content={sampleTranslation}
+                    content={translation.text}
                     className={cn("text-sm", translationAbove ? "order-1" : "order-2")}
                   />
                 </Activity>

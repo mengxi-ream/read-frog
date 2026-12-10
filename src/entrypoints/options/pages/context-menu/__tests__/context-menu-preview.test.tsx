@@ -7,6 +7,7 @@ import { browser } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
+import { getPreviewReading } from "../../../components/preview-passage"
 import { ContextMenuPreview } from "../context-menu-preview"
 
 const { configAtom, testState } = vi.hoisted(() => ({
@@ -26,6 +27,8 @@ vi.mock("jotai", () => ({
 }))
 
 vi.mock("@/utils/atoms/config", () => ({ configAtom }))
+
+const selected = getPreviewReading().passage.name
 
 describe("context menu preview", () => {
   beforeEach(() => {
@@ -69,8 +72,8 @@ describe("context menu preview", () => {
     render(<ContextMenuPreview />)
 
     const preview = screen.getByRole("img")
-    expect(preview).toHaveTextContent('Translate "Mr. Kamiya"')
-    expect(preview).toHaveTextContent('Read aloud "Mr. Kamiya"')
+    expect(preview).toHaveTextContent(`Translate "${selected}"`)
+    expect(preview).toHaveTextContent(`Read aloud "${selected}"`)
     expect(preview).not.toHaveTextContent("%s")
   })
 
@@ -98,7 +101,7 @@ describe("context menu preview", () => {
     render(<ContextMenuPreview />)
 
     const preview = screen.getByRole("img")
-    expect(preview).toHaveTextContent('Translate "Mr. Kamiya"')
+    expect(preview).toHaveTextContent(`Translate "${selected}"`)
     expect(preview).not.toHaveTextContent(
       findSelectionToolbarAction(testState.config!.selectionToolbar, "default-dictionary")!.name,
     )

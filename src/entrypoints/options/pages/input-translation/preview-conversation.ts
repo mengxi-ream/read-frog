@@ -13,21 +13,21 @@ export interface PreviewConversation {
 const ENGLISH_CLIENT_MESSAGE = "Hi, what's your best price for 500 units to Hamburg?"
 const ENGLISH_REPLY =
   "Sure. It's $12.80 per unit, CIF Hamburg, shipped within 25 days of your deposit."
-const CHINESE_REPLY = "没问题，每件 12.80 美元，CIF 汉堡，收到定金后 25 天内发货。"
 
 function toEnglishClient(reply: string): PreviewConversation {
   return { clientMessage: ENGLISH_CLIENT_MESSAGE, reply, translatedReply: ENGLISH_REPLY }
 }
 
-// The client writes in English, and to someone reading in English, in Chinese, as the layout
-// preview's samples do (utils/layout-host/sample.ts).
+// The client writes in English, and to an English UI in French (see preview-passage.ts). French
+// puts a no-break space before "?" and ":".
 export const PREVIEW_CONVERSATIONS: Record<SupportedUiLocale, PreviewConversation> = {
   en: {
-    clientMessage: "你好，500 件发到汉堡，最低什么价？",
+    clientMessage: "Bonjour, votre meilleur prix pour 500 unités à Hambourg\u00A0?",
     reply: ENGLISH_REPLY,
-    translatedReply: CHINESE_REPLY,
+    translatedReply:
+      "Bien sûr\u00A0: 12,80\u00A0$ l’unité, CIF Hambourg, expédition sous 25 jours après l’acompte.",
   },
-  "zh-CN": toEnglishClient(CHINESE_REPLY),
+  "zh-CN": toEnglishClient("没问题，每件 12.80 美元，CIF 汉堡，收到定金后 25 天内发货。"),
   "zh-TW": toEnglishClient("沒問題，每件 12.80 美元，CIF 漢堡，收到訂金後 25 天內出貨。"),
   ja: toEnglishClient(
     "承知しました。1 個 12.80 ドル（CIF ハンブルク）で、前金の受領後 25 日以内に出荷します。",

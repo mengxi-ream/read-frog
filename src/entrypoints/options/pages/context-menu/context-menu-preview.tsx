@@ -14,8 +14,7 @@ import {
   PreviewStage,
   PreviewTextLines,
 } from "../../components/feature-preview"
-
-const SAMPLE_SELECTION = "Mr. Kamiya"
+import { getPreviewReading } from "../../components/preview-passage"
 
 // The menu itself is the browser's and looks different on every platform; this is a neutral one.
 const MENU_CLASS_NAME = cn(
@@ -57,6 +56,8 @@ export function ContextMenuPreview() {
   // The browser names the submenu after the extension in the browser's language, which needn't be
   // the one Read Frog's settings are in. WXT types `getMessage` for the predefined messages only.
   const extensionName = (browser.i18n.getMessage as (messageName: string) => string)("extName")
+  const { passage } = getPreviewReading()
+  const [firstLine, ...restLines] = passage.lines
 
   return (
     <PreviewBackdrop role="img" aria-label={i18n.t("options.contextMenu.demoImageAlt")}>
@@ -74,7 +75,7 @@ export function ContextMenuPreview() {
             <div className="text-[15px] leading-[26px] whitespace-nowrap">
               <div>
                 <span className={PREVIEW_SELECTION_CLASS_NAME}>
-                  {SAMPLE_SELECTION}
+                  {passage.name}
                   <span className="absolute top-[calc(100%+2px)] left-[calc(100%-4px)] flex items-start text-[13px] leading-[22px] text-[#1d1d1f] dark:text-neutral-100">
                     <span className={MENU_CLASS_NAME}>
                       <BrowserMenuItem className="w-10" />
@@ -104,19 +105,19 @@ export function ContextMenuPreview() {
                           )}
                         >
                           <span className="max-w-52 truncate">
-                            {item.title.replaceAll("%s", SAMPLE_SELECTION)}
+                            {item.title.replaceAll("%s", passage.name)}
                           </span>
                           {index === 0 && <PreviewPointer className="top-2.5 right-6" />}
                         </span>
                       ))}
                     </span>
                   </span>
-                </span>{" "}
-                is not fighting against the world, but
+                </span>
+                {firstLine.slice(passage.name.length)}
               </div>
-              <div>against things that could make the world take notice.</div>
-              <div>He keeps a notebook of small failures, and reads</div>
-              <div>it every morning before the shop opens.</div>
+              {restLines.map((line) => (
+                <div key={line}>{line}</div>
+              ))}
             </div>
             <PreviewTextLines widths={[94, 88, 70, 84, 56]} className="pt-[18px]" />
           </div>

@@ -15,7 +15,7 @@ import {
   PreviewBrowserWindow,
   PreviewStage,
 } from "../../components/feature-preview"
-import { useNotebaseScene } from "../../components/notebase-scene"
+import { getNotebaseScene } from "../../components/notebase-scene"
 
 // One 8-second loop on the review card: the answer is hidden, it opens and the ratings take the
 // place of Reveal Answer, Good is pressed, then the answer fades out and the hidden card fades
@@ -51,11 +51,9 @@ function Key({ children, onFilled }: { children: ReactNode; onFilled?: boolean }
   )
 }
 
-const NOTES = ["abandon", "habitat", "decline", "sustainable"] as const
-
 /** The website's notebase page: its name and Review button, its tabs, the notes as a table. */
 function NotesWindow() {
-  const scene = useNotebaseScene()
+  const scene = getNotebaseScene()
   const cell = cn("truncate border-r px-2.5 py-[5px] last:border-r-0", LINE)
   const tab = "flex shrink-0 items-center gap-1 px-2 py-[3px]"
   return (
@@ -100,10 +98,10 @@ function NotesWindow() {
             </span>
           ))}
         </div>
-        {NOTES.map((term) => (
+        {scene.notes.map(({ term, meaning }) => (
           <div key={term} className={cn("grid grid-cols-2 border-b", LINE)}>
             <span className={cell}>{term}</span>
-            <span className={cell}>{scene.meanings[term]}</span>
+            <span className={cell}>{meaning}</span>
           </div>
         ))}
         <span className={cn("flex items-center gap-1.5 px-2.5 py-1.5 text-[11px]", MUTED)}>
@@ -121,7 +119,8 @@ function NotesWindow() {
  * it would set above it.
  */
 function ReviewWindow() {
-  const scene = useNotebaseScene()
+  const scene = getNotebaseScene()
+  const { card } = scene
   return (
     <PreviewBrowserWindow className="top-[26px] right-[24px] z-10 w-[372px]">
       <div className="flex h-full flex-col px-4 pt-5">
@@ -131,13 +130,14 @@ function ReviewWindow() {
           </span>
           <div className="flex flex-col items-center gap-1.5 px-5 pt-5 pb-3.5 text-center">
             <span className="flex items-center gap-1.5">
-              <span className="text-[20px] leading-none font-bold">habitat</span>
+              <span className="text-[20px] leading-none font-bold">{card.term}</span>
               <IconVolume className={cn("size-3.5", MUTED)} />
             </span>
             <span className={cn("flex items-center gap-1 text-[11px] leading-[15px]", MUTED)}>
               <span>
-                Polar bears are losing their{" "}
-                <b className="text-neutral-900 dark:text-neutral-100">habitat</b>.
+                {card.sentence[0]}
+                <b className="text-neutral-900 dark:text-neutral-100">{card.term}</b>
+                {card.sentence[1]}
               </span>
               <IconVolume className="size-3 shrink-0" />
             </span>
@@ -157,12 +157,12 @@ function ReviewWindow() {
               style={loop("answer")}
             >
               <span className={cn("flex items-center gap-1.5 text-[11px]", MUTED)}>
-                /ˈhæbɪtæt/ <i>noun</i>
+                {card.phonetic} <i>{card.partOfSpeech}</i>
                 <span className="rounded-full border border-[#e3e3e3] px-1.5 text-[9.5px] not-italic dark:border-neutral-700">
-                  B2
+                  {card.level}
                 </span>
               </span>
-              <span className="text-[13px] font-semibold">{scene.habitatAnswer}</span>
+              <span className="text-[13px] font-semibold">{card.answer}</span>
             </div>
           </div>
         </div>
