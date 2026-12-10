@@ -174,13 +174,14 @@ function warnOfDroppedBlocks(part: HostedAiChatStreamPart): void {
 
 /**
  * A Built-in AI model as an AI SDK language model: each `doStream` is one
- * `hostedAi.chat.streamStep`, a single model call on the server. The AI SDK
- * runs the tool loop around it here, as it does around the user's own
- * providers, so both kinds share one loop. The prompt and the stream are the
- * AI SDK's own provider-level shapes on both sides, so they pass through; what
- * a provider attached to a part of its answer (`providerMetadata`, such as a
- * thinking signature) comes back from the AI SDK as that part's
- * `providerOptions` and goes back to the server unchanged.
+ * `hostedAi.chat.streamStep`, a single model call on the server. The tool
+ * loop around it runs here, in `startChatTurn`, one AI SDK step at a time, as
+ * it does around the user's own providers, so both kinds share one loop. The
+ * prompt and the stream are the AI SDK's own provider-level shapes on both
+ * sides, so they pass through; what a provider attached to a part of its
+ * answer (`providerMetadata`, such as a thinking signature) comes back from
+ * the AI SDK as that part's `providerOptions` and goes back to the server
+ * unchanged.
  */
 export function createHostedChatModel(options: {
   providerId: string

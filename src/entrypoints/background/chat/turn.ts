@@ -108,8 +108,9 @@ type Part = ChatUIMessage["parts"][number]
 
 export interface ChatTurn {
   /**
-   * The answer as the side panel's chat reads it. It ends the same way however
-   * the turn did: the answer's `turn` says how.
+   * The answer as the side panel's chat reads it. It never ends on an error
+   * part: a stopped turn ends with `abort`, any other with `finish`, and the
+   * answer's `turn` says how it ended.
    */
   stream: ReadableStream<ChatUIMessageChunk>
 }
@@ -391,7 +392,10 @@ export async function startChatTurn(
 
   const startedAt = Date.now()
   let provider: FeatureProviderAnalytics = UNKNOWN_FEATURE_PROVIDER
-  /** Whether the model was called at all, the steps that were kept, and the tool calls in them. */
+  /**
+   * Whether the model was called at all, and the steps that finished with the
+   * tool calls in them: one that was stopped or cut off is kept, not counted.
+   */
   let modelCalled = false
   let stepCount = 0
   let toolCallCount = 0

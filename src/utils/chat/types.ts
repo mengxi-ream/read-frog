@@ -23,7 +23,8 @@ export interface ChatSelectionContext {
  * says nothing: the summary was not written.
  * - `summary`: the model is given `summary` in place of every message before
  *   the one `keptFrom` names.
- * - `trimmed`: the large tool results before it are left out.
+ * - `trimmed`: the large tool results of the turns before the one it was
+ *   written in are left out.
  * - `state`: only what the provider attached to its earlier answers is left
  *   out, which the panel never showed.
  */
