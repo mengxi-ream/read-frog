@@ -733,7 +733,7 @@ export function setupDifficultWordsHandlers() {
   })
 
   setupTabMarking()
-  setupFrameRelay()
+  setupFrameRelay((events) => outbox.add(events))
 }
 
 /**
@@ -785,8 +785,10 @@ function setupTabMarking() {
  * sections that mark their own words, frames of it, say to each other (see
  * utils/difficult-words/frames.ts). A frame the page names that is no longer
  * there is gone: the page hears so, in case the frame's own goodbye was lost.
+ * An undo sent with a word marked again in it is recorded here instead, as
+ * the reader may undo "I know it" just after leaving the section.
  */
-function setupFrameRelay() {
+function setupFrameRelay(record: (events: VocabEvent[]) => Promise<void>) {
   onMessage("sendDifficultWordsFrameEvent", (message) => {
     const tabId = message.sender?.tab?.id
     const frameId = message.sender?.frameId
@@ -811,6 +813,13 @@ function setupFrameRelay() {
       { instance: target.instance, command },
       { tabId, frameId: target.frameId },
     ).catch(() => {
+      const events =
+        command.kind === "showLemma" || command.kind === "refreshVisible"
+          ? command.events
+          : undefined
+      if (events?.length) {
+        record(events).catch((error) => log.warn("Failed to record an undo", { error }))
+      }
       void sendMessage(
         "difficultWordsFrameEvent",
         { ...target, event: { kind: "gone" } },

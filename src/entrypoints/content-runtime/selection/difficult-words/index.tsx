@@ -251,10 +251,17 @@ function DifficultWordsRuntime() {
     })
     // On in this tab before the page loaded, or before this UI was mounted again.
     void restore()
+    // Back from the back/forward cache, still marking: the tab forgot it as it
+    // left the site, and the pages it opens next on it mark too.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && sessionRef.current) rememberForTab(true)
+    }
+    window.addEventListener("pageshow", onPageShow)
     return () => {
       uninstall()
       for (const remove of removeListeners) remove()
       unsubscribeLookups()
+      window.removeEventListener("pageshow", onPageShow)
       disable(true)
     }
   }, [])

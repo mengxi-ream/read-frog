@@ -119,7 +119,10 @@ export interface DifficultWordsLayer {
   noteSeen: (mark: LayerMark) => void
   checkPointerEnter: () => void
   checkPointerLeave: () => void
-  /** The session took the ✓ away (it was pressed, or its word opened). */
+  /**
+   * The session took the ✓ away, with no word back: it was pressed, or
+   * another layer's ✓ showed. A word opened takes the layer's ✓ away itself.
+   */
   dropCheck: () => void
 }
 

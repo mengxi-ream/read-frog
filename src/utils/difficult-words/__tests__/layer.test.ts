@@ -57,7 +57,10 @@ function createLayer() {
   return { layer, host }
 }
 
-/** Rests the pointer on `marked` (or on no mark) until its ✓ shows. */
+/**
+ * Moves the pointer onto `marked` (or off any mark) and lets one frame pass:
+ * a ✓ shows `CHECK_DELAY_MS` (300 ms) after, so the caller waits that long.
+ */
 async function hover(marked: DifficultWordMark | null) {
   mocks.markAt = marked
   window.dispatchEvent(new MouseEvent("pointermove", { clientX: 20, clientY: 20 }))

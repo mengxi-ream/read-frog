@@ -30,7 +30,10 @@ const log = createLogger("host/ebook-section-difficult-words")
  */
 const SECTION_SCROLL_MARGIN = "100%"
 
-/** At most this often, the page hears that the reader is reading in the book. */
+/**
+ * At most this often, the page hears that the reader is reading in the book;
+ * text selected or let go is told at once, whenever it happens.
+ */
 const ACTIVITY_REPORT_MS = 1_000
 
 type StartCommand = Extract<DifficultWordsFrameCommand, { kind: "start" }>
@@ -72,6 +75,10 @@ export async function markEbookSection(): Promise<() => void> {
   let asking = false
   let marksTimer: ReturnType<typeof setTimeout> | null = null
   let shortcut: HotkeyRegistrationHandle | null = null
+  /** The key `shortcut` is taken for. */
+  let shortcutKey = ""
+  /** Bumped by each `bindShortcut`: an older one's late answer is dropped. */
+  let binding = 0
   let disposed = false
   const markIds = new WeakMap<DifficultWordMark, number>()
   let nextMarkId = 0
@@ -136,6 +143,7 @@ export async function markEbookSection(): Promise<() => void> {
         { scrollMargin: SECTION_SCROLL_MARGIN },
       )
       layer.start()
+      void bindShortcut()
     }
     for (const [lang, lemma] of hidden) layer.hideLemma(lang, lemma)
   }
@@ -143,8 +151,18 @@ export async function markEbookSection(): Promise<() => void> {
   const stop = () => {
     if (marksTimer) clearTimeout(marksTimer)
     marksTimer = null
-    layer?.dispose()
+    if (!layer) return
+    layer.dispose()
     layer = null
+    if (!disposed) void bindShortcut()
+  }
+
+  // An undo comes with the word marked again: one for a section no longer
+  // marking, as when the reader just left it, is still recorded.
+  const recordUnapplied = (command: DifficultWordsFrameCommand) => {
+    const events =
+      command.kind === "showLemma" || command.kind === "refreshVisible" ? command.events : undefined
+    if (events?.length) void sendMessage("recordDifficultWordEvents", { events }).catch(() => {})
   }
 
   const apply = (current: DocumentLayer, command: DifficultWordsFrameCommand) => {
@@ -242,32 +260,50 @@ export async function markEbookSection(): Promise<() => void> {
         break
       default:
         if (layer) apply(layer, command)
+        else recordUnapplied(command)
     }
   })
 
   const releaseShortcut = () => {
     shortcut?.unregister()
     shortcut = null
+    shortcutKey = ""
   }
 
-  // Taken only while the account may use difficult words, as the page takes it.
+  // Taken as the page takes it: while the page marks here, as on, it can
+  // always be switched off, whatever became of the account; and while the
+  // account may use difficult words. Looked at again as marking starts or
+  // stops here, the settings change, and the reader comes back to the book,
+  // as the page asks again for its own key.
   const bindShortcut = async () => {
+    binding += 1
+    const run = binding
+    const key = config?.difficultWords.enabled
+      ? getDifficultWordsShortcut(config.difficultWords)
+      : ""
+    let wanted = !isShortcutEmpty(key) && isValidShortcut(key)
+    if (wanted && !layer) {
+      const access = await sendMessage("getDifficultWordsAccess", undefined).catch(
+        () => "unknown" as const,
+      )
+      // Looked at again meanwhile: the later look decides.
+      if (disposed || run !== binding) return
+      wanted = access === "allowed" || access === "unknown"
+    }
+    if (wanted && shortcut && shortcutKey === key) return
     releaseShortcut()
-    if (!config?.difficultWords.enabled) return
-    const key = getDifficultWordsShortcut(config.difficultWords)
-    if (isShortcutEmpty(key) || !isValidShortcut(key)) return
-    const access = await sendMessage("getDifficultWordsAccess", undefined).catch(
-      () => "unknown" as const,
-    )
-    if (disposed || (access !== "allowed" && access !== "unknown")) return
-    // Bound again meanwhile, by a later change.
-    releaseShortcut()
+    if (!wanted) return
     shortcut = HotkeyManager.getInstance().register(
       key as HotkeyChord,
       () => tell({ kind: "toggle" }),
       { ignoreInputs: true, preventDefault: true, stopPropagation: true },
     )
+    shortcutKey = key
   }
+  const onFocus = () => {
+    void bindShortcut().catch((error) => log.warn("Failed to bind the shortcut", { error }))
+  }
+  window.addEventListener("focus", onFocus)
 
   const unwatchConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (next) => {
     const previous = config
@@ -283,8 +319,10 @@ export async function markEbookSection(): Promise<() => void> {
   // The reader left the section: its marks go, and the page forgets them.
   // Chrome drops what a frame removed from the page sends, so the page also
   // looks for its frames itself (see `ping` in utils/difficult-words/frames.ts).
-  const onPageHide = () => {
-    if (!layer) return
+  // A page kept for going back to (the back/forward cache) is only frozen,
+  // with the page's marking: the section keeps marking for when it is back.
+  const onPageHide = (event: PageTransitionEvent) => {
+    if (!layer || event.persisted) return
     tell({ kind: "gone" })
     stop()
   }
@@ -297,6 +335,7 @@ export async function markEbookSection(): Promise<() => void> {
   return () => {
     disposed = true
     window.removeEventListener("pagehide", onPageHide)
+    window.removeEventListener("focus", onFocus)
     window.removeEventListener("pointermove", onPointerAt, listening)
     window.removeEventListener("pointerdown", onPress, listening)
     window.removeEventListener("wheel", onPress, listening)

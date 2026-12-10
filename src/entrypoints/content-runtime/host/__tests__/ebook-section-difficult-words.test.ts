@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { VocabEvent } from "@read-frog/api-contract"
 import type { DifficultWordsFrameCommand } from "@/utils/difficult-words/frames"
 import type { DocumentLayerHost } from "@/utils/difficult-words/layer"
 import type {
@@ -256,6 +257,42 @@ describe("a book section's marking", () => {
     expect(mocks.layers[0]!.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it("keeps marking when the page is only kept for going back to", async () => {
+    stop = await markEbookSection()
+    command(START)
+
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
+
+    expect(told("gone")).toEqual([])
+    expect(mocks.layers[0]!.dispose).not.toHaveBeenCalled()
+  })
+
+  it("records an undo sent once it no longer marks, as just after the reader left it", async () => {
+    const undo = (id: string): VocabEvent => ({
+      id,
+      lang: "en",
+      kind: "undo",
+      target: `${id}-record`,
+      at: "2026-12-09T00:00:00.000Z",
+    })
+    const recorded = () =>
+      mocks.sendMessage.mock.calls
+        .filter(([type]) => type === "recordDifficultWordEvents")
+        .map(([, data]) => data)
+    stop = await markEbookSection()
+    command(START)
+    // While it marks, the layer sends it with the paragraphs it judges again.
+    command({ kind: "showLemma", lang: "en", lemma: "lucid", events: [undo("a")] })
+    expect(mocks.layers[0]!.showLemma).toHaveBeenCalledWith("en", "lucid", [undo("a")])
+    command({ kind: "stop" })
+
+    command({ kind: "showLemma", lang: "en", lemma: "lucid", events: [undo("b")] })
+    command({ kind: "refreshVisible", events: [undo("c")] })
+    command({ kind: "showLemma", lang: "en", lemma: "cat" })
+
+    expect(recorded()).toEqual([{ events: [undo("b")] }, { events: [undo("c")] }])
+  })
+
   it("passes the difficult-words key on to the page, for an account that may use them", async () => {
     stop = await markEbookSection()
     await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(true))
@@ -274,5 +311,49 @@ describe("a book section's marking", () => {
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mocks.keys.has("Alt+Shift+V")).toBe(false)
+  })
+
+  it("holds the key while it marks, whatever became of the account, as the page holds its own", async () => {
+    const answers: Array<(access: string) => void> = []
+    mocks.sendMessage.mockImplementation((type) =>
+      type === "getDifficultWordsAccess"
+        ? new Promise((resolve) => answers.push(resolve))
+        : Promise.resolve(undefined),
+    )
+    stop = await markEbookSection()
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+
+    // Started before the account's answer: taken at once, and kept whatever it is.
+    command(START)
+    expect(mocks.keys.has("Alt+Shift+V")).toBe(true)
+    answers[0]!("signedOut")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    mocks.keys.get("Alt+Shift+V")!()
+    expect(told("toggle")).toHaveLength(1)
+
+    // Stopped: kept only for an account that may use difficult words.
+    command({ kind: "stop" })
+    expect(answers).toHaveLength(2)
+    answers[1]!("signedOut")
+    await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(false))
+  })
+
+  it("looks again whether to take the key as the reader comes back to the book", async () => {
+    let access = "signedOut"
+    mocks.sendMessage.mockImplementation(async (type) =>
+      type === "getDifficultWordsAccess" ? access : undefined,
+    )
+    stop = await markEbookSection()
+    await vi.waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsAccess", undefined),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mocks.keys.has("Alt+Shift+V")).toBe(false)
+
+    // Signed in meanwhile, in another tab.
+    access = "allowed"
+    window.dispatchEvent(new FocusEvent("focus"))
+
+    await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(true))
   })
 })

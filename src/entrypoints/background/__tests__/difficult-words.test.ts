@@ -1130,5 +1130,39 @@ describe("difficult words handlers", () => {
         ),
       )
     })
+
+    // The reader said "I know it" in a section, then left it before pressing Undo.
+    it("records the undo it could not take to a section, which goes with the word marked again", async () => {
+      vi.useFakeTimers()
+      judgeMock.mockImplementation(async (input: VocabJudgeInput) => ({
+        acked: input.events?.map((entry) => entry.id) ?? [],
+        blocks: [],
+        needsLevel: [],
+      }))
+      const target = { frameId: 12, instance: "a" }
+      const [shown, refreshed] = [undoOf(event()), undoOf(event())]
+      const commands = [
+        { kind: "showLemma", lang: "en", lemma: "ubiquitous", events: [shown] },
+        { kind: "refreshVisible", events: [refreshed] },
+      ]
+
+      for (const command of commands) {
+        sendMessageMock.mockRejectedValueOnce(new Error("Could not establish connection."))
+        await ask("sendDifficultWordsFrameCommand", { target, command }, top)
+        await vi.advanceTimersByTimeAsync(300)
+      }
+
+      expect(judgeMock.mock.calls.map(([input]) => input)).toEqual([
+        { events: [shown] },
+        { events: [refreshed] },
+      ])
+      // The page hears it is gone all the same.
+      const gone = sendMessageMock.mock.calls.filter(
+        ([type, data]) =>
+          type === "difficultWordsFrameEvent" &&
+          (data as { event: { kind: string } }).event.kind === "gone",
+      )
+      expect(gone).toHaveLength(2)
+    })
   })
 })

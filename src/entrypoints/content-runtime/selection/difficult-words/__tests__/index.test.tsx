@@ -255,6 +255,25 @@ describe("DifficultWords", () => {
       second.unmount()
     })
 
+    it("remembers it for the tab again as the page comes back marking from the back/forward cache", async () => {
+      const { unmount } = render(marking(createStore()))
+      // Not marking: nothing to remember.
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      expect(remembered()).toEqual([])
+
+      await act(async () => {
+        difficultWordsTab.setEnabled(true, "popup")
+      })
+      await waitFor(() => expect(remembered()).toEqual([true]))
+      // A page loaded afresh was remembered as it started.
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }))
+      expect(remembered()).toEqual([true])
+      // Back from the cache: the tab forgot it as it left the site.
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      expect(remembered()).toEqual([true, true])
+      unmount()
+    })
+
     it("stops marking the tab when a page it loads can't mark, saying why once", async () => {
       mocks.tabMarking = true
       mocks.access = "signedOut"

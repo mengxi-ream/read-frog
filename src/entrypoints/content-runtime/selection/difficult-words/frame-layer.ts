@@ -113,7 +113,11 @@ export class FrameLayer implements DifficultWordsLayer {
     this.send({ kind: "dropCheck" })
   }
 
-  /** What the frame said, but its hello and goodbye, which the session takes itself. */
+  /**
+   * What the frame said of its marks, ✓, card and requests. The session takes
+   * the rest itself: its hello and goodbye (`gone`), the reader reading in it
+   * (`active`), and its key (`toggle`), which the page takes before that.
+   */
   receive(event: DifficultWordsFrameEvent) {
     switch (event.kind) {
       case "marks": {
