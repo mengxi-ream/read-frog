@@ -33,8 +33,9 @@ const SECTION_SCROLL_MARGIN = "100%"
 
 /**
  * At most this often, the page hears that the reader is reading in the book,
- * or where the pointer is there: what came since is sent once the time is up.
- * Text selected or let go is told at once, whenever it happens.
+ * or where the pointer is there: what came since is sent once the time is up,
+ * or as the pointer leaves the book. Text selected or let go is told at once,
+ * whenever it happens.
  */
 const ACTIVITY_REPORT_MS = 1_000
 
@@ -266,6 +267,11 @@ export async function markEbookSection(): Promise<() => void> {
     onPointerAt(event)
     reportActivity(false)
   }
+  // No relatedTarget: the pointer left this document. What waits goes now, or
+  // it would come after the page heard the pointer itself, and put it back here.
+  const onPointerOut = (event: MouseEvent) => {
+    if (!event.relatedTarget) sendActivity()
+  }
   const onPress = (event: MouseEvent) => {
     onPointerAt(event)
     reportActivity(true)
@@ -280,6 +286,7 @@ export async function markEbookSection(): Promise<() => void> {
   // Capture: the reader may stop a press or key from going further.
   const listening = { capture: true, passive: true } as const
   window.addEventListener("pointermove", onPointerMove, listening)
+  window.addEventListener("pointerout", onPointerOut, listening)
   window.addEventListener("pointerdown", onPress, listening)
   window.addEventListener("wheel", onPress, listening)
   window.addEventListener("keydown", onKey, listening)
@@ -382,6 +389,7 @@ export async function markEbookSection(): Promise<() => void> {
     window.removeEventListener("pagehide", onPageHide)
     window.removeEventListener("focus", onFocus)
     window.removeEventListener("pointermove", onPointerMove, listening)
+    window.removeEventListener("pointerout", onPointerOut, listening)
     window.removeEventListener("pointerdown", onPress, listening)
     window.removeEventListener("wheel", onPress, listening)
     window.removeEventListener("keydown", onKey, listening)

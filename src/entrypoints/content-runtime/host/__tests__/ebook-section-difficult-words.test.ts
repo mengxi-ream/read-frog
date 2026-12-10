@@ -280,6 +280,34 @@ describe("a book section's marking", () => {
     expect(told("active")).toHaveLength(4)
   })
 
+  it("sends what waits as the pointer leaves the book, before the page hears the pointer itself", async () => {
+    vi.useFakeTimers()
+    vi.spyOn(performance, "now").mockImplementation(() => Date.now())
+    stop = await markEbookSection()
+    command(START)
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 600, clientY: 300 }))
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 700, clientY: 60 }))
+    expect(told("active")).toHaveLength(1)
+
+    // From one part of the book to another: it waits.
+    const paragraph = document.createElement("p")
+    document.body.append(paragraph)
+    paragraph.dispatchEvent(
+      new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+    )
+    expect(told("active")).toHaveLength(1)
+
+    paragraph.dispatchEvent(new MouseEvent("pointerout", { bubbles: true }))
+    expect(told("active")[1]).toEqual({
+      kind: "active",
+      pointer: { x: 700, y: 60 },
+      selecting: false,
+      interacted: false,
+    })
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(told("active")).toHaveLength(2)
+  })
+
   it("says which word was looked up when it has it selected, its layer counting a marked one seen", async () => {
     stop = await markEbookSection()
     command(START)

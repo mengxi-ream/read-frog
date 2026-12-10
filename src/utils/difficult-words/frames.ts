@@ -48,7 +48,7 @@ export type DifficultWordsFrameEvent =
    * about words: its spot-check waits for the reader to settle, away from
    * where its card shows, and hears only the top window. At most once a
    * second, what came since sent once the second is up; at once when
-   * `selecting` changes.
+   * `selecting` changes or the pointer leaves the frame.
    */
   | ({ kind: "active" } & FrameActivity)
 
