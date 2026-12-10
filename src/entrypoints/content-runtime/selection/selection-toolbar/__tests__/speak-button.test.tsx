@@ -454,7 +454,45 @@ describe("Read aloud in", () => {
     expect(document.activeElement).toBe(document.body)
   })
 
-  it("keeps More languages open while the pointer moves on, or rests on the chevron again", async () => {
+  it("leaves focus where it is when Escape closes a hover-opened menu", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("hands focus back to the chevron when Escape closes a menu a press took over", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // A press within half a second makes it a press-opened menu, which takes
+    // focus into itself, so focus has somewhere to come back from.
+    fireEvent.click(chevron)
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(document.activeElement).toBe(chevron)
+  })
+
+  it("keeps More languages open while the pointer passes over the chevron, or rests on it again", async () => {
     tts.isPlaying = false
     const store = createStore()
     selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
@@ -471,16 +509,17 @@ describe("Read aloud in", () => {
     fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
     await screen.findByPlaceholderText("translationHub.searchLanguages")
 
-    // The hover-opened menu was closed by the `open` prop, so Base UI still
-    // tracks the pointer for it: moving away would close the list, and resting
-    // on the chevron again would open the menu over it.
-    fireEvent.mouseMove(document.body, { clientX: 500, clientY: 500 })
-    await new Promise((resolve) => setTimeout(resolve, 400))
+    // The chevron's hover is still live: a pointer that passes over it and
+    // leaves makes Base UI close the menu the list replaced, which would close
+    // the list; resting on it again would open the menu over the list.
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseLeave(chevron, { relatedTarget: document.body })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
     expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
 
     fireEvent.mouseEnter(chevron)
     fireEvent.mouseMove(chevron)
-    await new Promise((resolve) => setTimeout(resolve, 600))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
     expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
   })
