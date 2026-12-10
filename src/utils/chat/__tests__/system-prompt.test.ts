@@ -25,8 +25,10 @@ describe("chatSystemPrompt", () => {
 
   // The line the model is told of is the one `projectContext` leaves for a
   // result: told of another, Claude Haiku 5.5 took the line for the tool's answer.
-  it("names the line that stands for a tool result left out of the conversation", () => {
+  it("names the line that stands for a tool result left out of the conversation, and says no answer is taken back for it", () => {
     expect(WITHOUT).toContain(`may read "${CLEARED_RESULT_NOTE}"`)
+    expect(WITHOUT).toContain("can no longer tell what it held")
+    expect(WITHOUT).toContain("Everything in your earlier answers stands")
   })
 
   it("names the line a summary begins with, and says the summary is this conversation's start", () => {

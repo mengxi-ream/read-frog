@@ -20,6 +20,11 @@ import { estimateTokens } from "./tokens"
  * the rest, and wrote that into the summary. A line of our own saying the
  * result had been taken out it took for what the tool had answered. These are
  * the words Claude's own tools leave for a cleared result.
+ *
+ * The prompt also says that the model can no longer tell what a cleared
+ * result held. Told only that its answers from one stand, it took back in 3
+ * of 7 runs what an answer had said from a page's outline, which it no
+ * longer saw; told this as well, in 1 of 17.
  */
 export const CLEARED_RESULT_NOTE = "[Old tool result content cleared]"
 
