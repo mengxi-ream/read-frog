@@ -47,6 +47,7 @@ import { setupSelectionToolbarHiddenUntilReload } from "./selection-toolbar-hidd
 import { setupSidePanelMessageHandler, syncSidePanelEnabled } from "./side-panel"
 import { setupSiteIntroHandlers } from "./site-intro"
 import { setUpSiteRulesUpdate } from "./site-rules-update"
+import { setupSubtitlePositionExperimentHandlers } from "./subtitle-position-experiment"
 import { setupSubtitlesTranslationHandlers } from "./subtitles-translation"
 import { translationMessage } from "./translation-signal"
 import { setupTTSPlaybackMessageHandlers } from "./tts-playback"
@@ -196,6 +197,8 @@ export default defineBackground({
     setupSelectionToolbarHiddenUntilReload()
     setupPdfReaderHandoff()
     setupSiteIntroHandlers()
+    // Also sends yesterday's subtitle counts, if any; it never asks our API at startup.
+    setupSubtitlePositionExperimentHandlers()
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The

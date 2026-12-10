@@ -54,7 +54,23 @@ export function createNoteSaveCompletedEvent(
     : { ...event, outcome: "success" }
 }
 
+const completionListeners = new Set<(completion: NoteSaveCompletion) => void>()
+
+/**
+ * Hears every save that finishes in this content script, as the subtitles' daily counts do
+ * for notes saved from a subtitle lookup. Returns the unsubscribe.
+ */
+export function onNoteSaveCompleted(listener: (completion: NoteSaveCompletion) => void) {
+  completionListeners.add(listener)
+  return () => {
+    completionListeners.delete(listener)
+  }
+}
+
 /** For saves that finish in a content script; the background reports its own. */
 export function trackNoteSaveCompleted(completion: NoteSaveCompletion): void {
   void trackFeatureUsed(createNoteSaveCompletedEvent(completion))
+  for (const listener of completionListeners) {
+    listener(completion)
+  }
 }

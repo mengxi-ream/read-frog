@@ -1099,6 +1099,87 @@ describe("background analytics", () => {
     expect(cache.getLastReportedDay).not.toHaveBeenCalled()
   })
 
+  it("sends experiment events with the arm where PostHog's experiment reads it", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureExperimentEventInBackground } = createAnalytics()
+
+    const exposed = {
+      experiment: "subtitle-position",
+      variant: "test",
+      "$feature/subtitle-position": "test",
+    } as const
+    const dailyStats = {
+      variant: "control",
+      "$feature/subtitle-position": "control",
+      watch_seconds: 1800,
+      word_lookups: 4,
+      notes_saved: 1,
+      control_shows: 30,
+      moves: 60,
+      drags: 1,
+      turned_off: 0,
+      quick_pause_resume: 2,
+    } as const
+    await captureExperimentEventInBackground({ event: "experiment_exposed", properties: exposed })
+    await captureExperimentEventInBackground({
+      event: "subtitle_daily_stats",
+      properties: dailyStats,
+    })
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["experiment_exposed", exposed],
+      ["subtitle_daily_stats", dailyStats],
+    ])
+    // The client runs before_send after capture: every property, `$feature/…` too, has to
+    // get past the filter to reach PostHog.
+    for (const [event, properties] of posthogCaptureMock.mock.calls as [string, object][]) {
+      const filtered = filterAnalyticsCaptureResult({
+        event,
+        properties,
+        timestamp: new Date("2026-12-10T19:02:43.960Z"),
+        uuid: "test-uuid",
+      } as unknown as CaptureResult)?.properties
+      expect(filtered).toEqual(properties)
+    }
+  })
+
+  it("does not send experiment events when analytics is disabled", async () => {
+    storageGetItemMock.mockResolvedValue(false)
+
+    const { captureExperimentEventInBackground } = createAnalytics()
+    await captureExperimentEventInBackground({
+      event: "experiment_exposed",
+      properties: {
+        experiment: "subtitle-position",
+        variant: "control",
+        "$feature/subtitle-position": "control",
+      },
+    })
+
+    expect(posthogInitMock).not.toHaveBeenCalled()
+    expect(posthogCaptureMock).not.toHaveBeenCalled()
+  })
+
+  it("keeps PostHog's flags off", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureExperimentEventInBackground } = createAnalytics()
+    await captureExperimentEventInBackground({
+      event: "experiment_exposed",
+      properties: {
+        experiment: "subtitle-position",
+        variant: "control",
+        "$feature/subtitle-position": "control",
+      },
+    })
+
+    // The extension never asks PostHog for flags: a request per service worker wake once
+    // cost about $1,000 a month. Experiments get their arm from the install ID instead.
+    expect(posthogInitMock).toHaveBeenCalledWith(
+      "phc_test",
+      expect.objectContaining({ advanced_disable_flags: true }),
+    )
+  })
+
   it("does not record site intro events when analytics is disabled", async () => {
     storageGetItemMock.mockResolvedValue(false)
 

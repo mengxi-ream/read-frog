@@ -4,9 +4,11 @@ import type {
   AnalyticsFailureReason,
   AnalyticsFeature,
   BuiltInAiPromptEvent,
+  ExperimentExposedEventProperties,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
   SiteIntroEvent,
+  SubtitleDailyStatsEventProperties,
   SurfaceByFeature,
 } from "@/types/analytics"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
@@ -30,8 +32,10 @@ import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
   ANALYTICS_ENABLED_STORAGE_KEY,
+  ANALYTICS_EXPERIMENT_EXPOSED_EVENT,
   ANALYTICS_FEATURE_USED_EVENT,
   ANALYTICS_INSTALL_ID_STORAGE_KEY,
+  ANALYTICS_SUBTITLE_DAILY_STATS_EVENT,
   DEFAULT_ANALYTICS_ENABLED,
 } from "@/utils/constants/analytics"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
@@ -895,10 +899,41 @@ export function createBackgroundAnalytics(
     }
   }
 
+  /**
+   * An experiment's events: `experiment_exposed` and `subtitle_daily_stats`. Their callers
+   * decide when one is due (background/subtitle-position-experiment.ts); this only sends,
+   * and not with analytics off.
+   */
+  async function captureExperimentEventInBackground(
+    input:
+      | {
+          event: typeof ANALYTICS_EXPERIMENT_EXPOSED_EVENT
+          properties: ExperimentExposedEventProperties
+        }
+      | {
+          event: typeof ANALYTICS_SUBTITLE_DAILY_STATS_EVENT
+          properties: SubtitleDailyStatsEventProperties
+        },
+  ): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    try {
+      const client = await getPostHogClient()
+      client?.capture(input.event, input.properties)
+    } catch (error) {
+      runtime.warn(`Failed to capture ${input.event} in background`, { error })
+    }
+  }
+
   return {
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
+    captureExperimentEventInBackground,
+    isAnalyticsEnabled,
+    getAnalyticsInstallId,
   }
 }
 
@@ -908,4 +943,7 @@ export const {
   captureFeatureUsedEventInBackground,
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
+  captureExperimentEventInBackground,
+  isAnalyticsEnabled,
+  getAnalyticsInstallId,
 } = backgroundAnalytics
