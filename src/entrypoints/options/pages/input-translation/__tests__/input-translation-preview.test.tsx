@@ -7,9 +7,8 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { formatHotkeyParts } from "@/utils/os"
 import { InputTranslationPreview } from "../input-translation-preview"
 
-const { inputTranslationAtom, languageAtom, testState } = vi.hoisted(() => ({
+const { inputTranslationAtom, testState } = vi.hoisted(() => ({
   inputTranslationAtom: {},
-  languageAtom: {},
   testState: {
     inputTranslation: null as Config["inputTranslation"] | null,
   },
@@ -18,7 +17,6 @@ const { inputTranslationAtom, languageAtom, testState } = vi.hoisted(() => ({
 vi.mock("jotai", () => ({
   useAtomValue: (atom: object) => {
     if (atom === inputTranslationAtom) return testState.inputTranslation
-    if (atom === languageAtom) return DEFAULT_CONFIG.language
     throw new Error("Unexpected atom")
   },
 }))
@@ -26,7 +24,6 @@ vi.mock("jotai", () => ({
 vi.mock("@/utils/atoms/config", () => ({
   configFieldsAtomMap: {
     inputTranslation: inputTranslationAtom,
-    language: languageAtom,
   },
 }))
 

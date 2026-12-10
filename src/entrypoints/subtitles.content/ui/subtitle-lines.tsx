@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { CSSProperties } from "react"
 import type { SubtitleTextStyle } from "@/types/config/subtitles"
 import { useAtomValue } from "jotai"
@@ -44,13 +45,22 @@ export function MainSubtitle({ content, className }: SubtitleLineProps) {
   )
 }
 
-export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
+interface TranslationSubtitleProps extends SubtitleLineProps {
+  /** The language `content` is in, when that isn't the target language, as in a sample. */
+  contentLanguage?: LanguageTag
+}
+
+export function TranslationSubtitle({
+  content,
+  contentLanguage,
+  className,
+}: TranslationSubtitleProps) {
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
   const pending = content === undefined && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
-  const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
+  const { dir, lang } = getLanguageDirectionAndLang(contentLanguage ?? language.targetCode)
   const textStyleVars = getTextStyleVars(style.translation)
   const lastFrameRef = useRef<{ start?: number; pending: boolean }>({
     start: undefined,
