@@ -19,3 +19,12 @@ export const DEFAULT_SIDE_PANEL_COMMAND_KEYS: Record<SidePanelCommandId, string>
   panel: "Alt+Shift+S",
   translate: "Alt+Shift+L",
 }
+
+/**
+ * A command's suggested keys, on Windows, macOS and Linux only. ChromeOS keeps Alt+Shift+S and
+ * Alt+Shift+L for itself (see BUILT_IN_ACTION_DEFAULT_SHORTCUTS), and with no `default` a
+ * Chromebook starts these commands with no key, which the user sets in Chrome's settings.
+ */
+export function getSidePanelSuggestedKeys(key: string) {
+  return { windows: key, mac: key, linux: key }
+}

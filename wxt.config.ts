@@ -12,6 +12,7 @@ import {
 } from "./src/env/shared"
 import {
   DEFAULT_SIDE_PANEL_COMMAND_KEYS,
+  getSidePanelSuggestedKeys,
   SIDE_PANEL_COMMANDS,
 } from "./src/utils/constants/side-panel-commands"
 
@@ -76,11 +77,11 @@ export default defineConfig({
     ...(browser !== "safari" && {
       commands: {
         [SIDE_PANEL_COMMANDS.panel]: {
-          suggested_key: { default: DEFAULT_SIDE_PANEL_COMMAND_KEYS.panel },
+          suggested_key: getSidePanelSuggestedKeys(DEFAULT_SIDE_PANEL_COMMAND_KEYS.panel),
           description: "__MSG_sidePanel_commands_panel__",
         },
         [SIDE_PANEL_COMMANDS.translate]: {
-          suggested_key: { default: DEFAULT_SIDE_PANEL_COMMAND_KEYS.translate },
+          suggested_key: getSidePanelSuggestedKeys(DEFAULT_SIDE_PANEL_COMMAND_KEYS.translate),
           description: "__MSG_sidePanel_commands_translate__",
         },
       },
