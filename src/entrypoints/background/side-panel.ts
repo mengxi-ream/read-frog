@@ -1,5 +1,7 @@
 import type { browser } from "#imports"
+import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
 import type { onMessage } from "@/utils/message"
+import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { createLogger } from "@/utils/logging/logger"
 
 const log = createLogger("background/side-panel")
@@ -265,38 +267,146 @@ export async function syncSidePanelEnabled({
   }
 }
 
+interface CommandTab {
+  windowId?: number
+}
+
+/** Long enough for a panel to load and ask, short enough not to steer a later opening. */
+const TOOL_REQUEST_TTL_MS = 10_000
+
+/**
+ * The tool a shortcut asked the panel to show. The panel takes it when it loads, or at once
+ * when it is already open and told so; only the panel of the window the key was pressed in.
+ */
+export function createSidePanelToolRequests(now: () => number = Date.now) {
+  let request: { tool: SidePanelToolId; windowId: number | undefined; at: number } | null = null
+
+  return {
+    request(tool: SidePanelToolId, windowId: number | undefined) {
+      request = { tool, windowId, at: now() }
+    },
+    take(windowId: number): SidePanelToolId | null {
+      if (!request || now() - request.at > TOOL_REQUEST_TTL_MS) {
+        request = null
+        return null
+      }
+      if (request.windowId !== undefined && request.windowId !== windowId) return null
+      const { tool } = request
+      request = null
+      return tool
+    },
+  }
+}
+
+function openFirefoxSidebarFromCommand(api: FirefoxSidebarActionApi, toggle: boolean) {
+  const run =
+    toggle && typeof api.toggle === "function"
+      ? () => api.toggle?.()
+      : typeof api.open === "function"
+        ? () => api.open?.()
+        : null
+  if (!run) {
+    log.warn("Firefox sidebar open API is unavailable in this browser")
+    return
+  }
+  try {
+    Promise.resolve(run()).catch((error) => {
+      log.error("Failed to open Firefox sidebar from a shortcut", { error })
+    })
+  } catch (error) {
+    log.error("Failed to open Firefox sidebar from a shortcut", { error })
+  }
+}
+
+/**
+ * Runs the side panel's keyboard shortcuts. The panel opens before anything is awaited: Chrome
+ * and Firefox both count the key press as the user's only while this listener runs.
+ */
+export function createSidePanelCommandHandler({
+  getApi,
+  windowState,
+  toolRequests,
+  notifyToolRequested,
+}: {
+  getApi: () => BrowserSidePanelApi | null
+  windowState: ReturnType<typeof createSidePanelWindowState>
+  toolRequests: ReturnType<typeof createSidePanelToolRequests>
+  notifyToolRequested: () => void
+}) {
+  const toggle = createToggleSidePanelHandler({ getApi, windowState })
+
+  return (command: string, tab: CommandTab | undefined): void => {
+    if (command !== SIDE_PANEL_COMMANDS.panel && command !== SIDE_PANEL_COMMANDS.translate) return
+    const browserSidePanel = getApi()
+    if (!browserSidePanel) {
+      log.warn("Side panel API is unavailable in this browser")
+      return
+    }
+
+    if (command === SIDE_PANEL_COMMANDS.panel) {
+      if (browserSidePanel.kind === "firefox-sidebar-action") {
+        openFirefoxSidebarFromCommand(browserSidePanel.api, true)
+      } else {
+        void toggle({ data: { source: "extension-user-action" }, sender: { tab } })
+      }
+      return
+    }
+
+    toolRequests.request("translate", tab?.windowId)
+    if (browserSidePanel.kind === "firefox-sidebar-action") {
+      openFirefoxSidebarFromCommand(browserSidePanel.api, false)
+    } else {
+      const windowId = tab?.windowId
+      if (typeof windowId !== "number") {
+        log.warn("Cannot open the side panel without the shortcut's window")
+        return
+      }
+      try {
+        Promise.resolve(browserSidePanel.api.open({ windowId })).then(
+          () => windowState.markOpened({ windowId }),
+          (error) => log.error("Failed to open side panel from a shortcut", { error }),
+        )
+      } catch (error) {
+        log.error("Failed to open side panel from a shortcut", { error })
+      }
+    }
+    // A panel that is already open shows Translate now; one that is opening asks as it loads.
+    notifyToolRequested()
+  }
+}
+
 export function setupSidePanelMessageHandler({
   extensionBrowser,
   registerMessageHandler,
+  notifyToolRequested = () => {},
 }: {
   extensionBrowser: typeof browser
   registerMessageHandler: typeof onMessage
+  notifyToolRequested?: () => void
 }) {
   const windowState = createSidePanelWindowState()
-  const sidePanel = getSidePanelApi(extensionBrowser)
-  if (sidePanel?.kind !== "chromium-side-panel") {
-    registerMessageHandler(
-      "toggleSidePanel",
-      createToggleSidePanelHandler({
-        getApi: () => getSidePanelApi(extensionBrowser),
-        windowState,
-      }),
-    )
-    return
+  const toolRequests = createSidePanelToolRequests()
+  const getApi = () => getSidePanelApi(extensionBrowser)
+  const sidePanel = getApi()
+  if (sidePanel?.kind === "chromium-side-panel") {
+    sidePanel.api.onOpened?.addListener((info) => {
+      windowState.markOpened(info)
+    })
+    sidePanel.api.onClosed?.addListener((info) => {
+      windowState.markClosed(info)
+    })
   }
 
-  sidePanel.api.onOpened?.addListener((info) => {
-    windowState.markOpened(info)
-  })
-  sidePanel.api.onClosed?.addListener((info) => {
-    windowState.markClosed(info)
+  registerMessageHandler("toggleSidePanel", createToggleSidePanelHandler({ getApi, windowState }))
+  registerMessageHandler("takeSidePanelTool", (message) => toolRequests.take(message.data.windowId))
+  registerMessageHandler("getSidePanelCommands", async () => {
+    const commands = (await extensionBrowser.commands?.getAll()) ?? []
+    return commands.map(({ name, shortcut }) => ({ name, shortcut }))
   })
 
-  registerMessageHandler(
-    "toggleSidePanel",
-    createToggleSidePanelHandler({
-      getApi: () => getSidePanelApi(extensionBrowser),
-      windowState,
-    }),
-  )
+  if (sidePanel) {
+    extensionBrowser.commands?.onCommand.addListener(
+      createSidePanelCommandHandler({ getApi, windowState, toolRequests, notifyToolRequested }),
+    )
+  }
 }

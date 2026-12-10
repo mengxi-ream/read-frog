@@ -22,6 +22,8 @@ export interface FloatingButtonToolView {
   name: string
   /** Its button above the frog: what a click does now. */
   label: string
+  /** Keys that do the same, shown after the label. */
+  shortcut?: string
   Icon: ComponentType<{ className?: string }>
   /** Switched on in this tab, which its button marks with a check. */
   on: boolean
@@ -31,8 +33,10 @@ export interface FloatingButtonToolView {
 /** The floating button's tools as they show on this page, top to bottom. */
 export function useFloatingButtonTools({
   toggleSidePanel,
+  sidePanelShortcut,
 }: {
   toggleSidePanel: () => void
+  sidePanelShortcut?: string
 }): FloatingButtonToolView[] {
   const config = useAtomValue(configAtom)
   const translationState = useAtomValue(enablePageTranslationAtom)
@@ -48,6 +52,7 @@ export function useFloatingButtonTools({
           ...tool,
           name: i18n.t("options.floatingButton.toolkit.tools.sidePanel"),
           label: i18n.t("options.floatingButton.tooltips.toggleSidePanel"),
+          shortcut: sidePanelShortcut,
           Icon: IconLayoutSidebarRight,
           on: false,
           run: toggleSidePanel,

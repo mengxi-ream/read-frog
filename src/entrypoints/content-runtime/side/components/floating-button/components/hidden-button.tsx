@@ -1,5 +1,6 @@
 import type { FloatingButtonSide } from "@/types/config/floating-button"
 import { cn } from "@/utils/styles/utils"
+import { ShortcutTooltipLabel } from "../../../../selection/selection-toolbar/shortcut-hint"
 import { FloatingButtonTooltip } from "./floating-button-tooltip"
 
 /** A round button of the floating button's column, slid out from the edge or tucked into it. */
@@ -23,6 +24,7 @@ export function getHiddenButtonClassName({
 export default function HiddenButton({
   icon,
   label,
+  shortcut,
   onClick,
   children,
   className,
@@ -31,6 +33,8 @@ export default function HiddenButton({
 }: {
   icon: React.ReactNode
   label: string
+  /** Its keys, shown after the label in the tooltip. */
+  shortcut?: string
   onClick: () => void
   children?: React.ReactNode
   className?: string
@@ -39,7 +43,7 @@ export default function HiddenButton({
 }) {
   return (
     <FloatingButtonTooltip
-      content={label}
+      content={<ShortcutTooltipLabel label={label} shortcut={shortcut} />}
       side={side}
       render={
         <button

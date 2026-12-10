@@ -10,6 +10,7 @@ import type {
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
+import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
@@ -45,6 +46,7 @@ import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
+import type { BrowserCommand } from "@/utils/side-panel-shortcuts"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
@@ -68,6 +70,12 @@ interface ProtocolMap {
           | "requires-extension-user-action"
       }
   >
+  /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
+  getSidePanelCommands: () => BrowserCommand[]
+  /** The tool a shortcut asked this window's panel to show, if it still waits; it is then gone. */
+  takeSidePanelTool: (data: { windowId: number }) => SidePanelToolId | null
+  /** To an open panel: a shortcut asked for a tool, to take with `takeSidePanelTool`. */
+  sidePanelToolRequested: () => void
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this

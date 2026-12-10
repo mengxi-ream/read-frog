@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { captureLogs } from "@/utils/logging/testing"
 import {
+  createSidePanelCommandHandler,
+  createSidePanelToolRequests,
   createSidePanelWindowState,
   createToggleSidePanelHandler,
   getSidePanelApi,
@@ -339,5 +342,122 @@ describe("background side panel", () => {
     await expect(
       syncSidePanelEnabled({ extensionBrowser: { sidebarAction } as any, enabled: false }),
     ).resolves.toBeUndefined()
+  })
+})
+
+describe("side panel keyboard shortcuts", () => {
+  const commandTab = { id: 123, windowId: 456 }
+
+  function setup(api: NonNullable<ReturnType<typeof getSidePanelApi>>) {
+    const windowState = createSidePanelWindowState()
+    const toolRequests = createSidePanelToolRequests()
+    const notifyToolRequested = vi.fn<() => void>()
+    const handle = createSidePanelCommandHandler({
+      getApi: () => api,
+      windowState,
+      toolRequests,
+      notifyToolRequested,
+    })
+    return { handle, windowState, toolRequests, notifyToolRequested }
+  }
+
+  it("opens Chrome's panel in the key's window before anything is awaited, and closes it next time", async () => {
+    const sidePanel = {
+      open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+      close: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+    }
+    const { handle, windowState, notifyToolRequested } = setup(chromiumSidePanel(sidePanel))
+
+    handle(SIDE_PANEL_COMMANDS.panel, commandTab)
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+    await vi.waitFor(() => expect(windowState.isOpen(456)).toBe(true))
+
+    handle(SIDE_PANEL_COMMANDS.panel, commandTab)
+    expect(sidePanel.close).toHaveBeenCalledWith({ windowId: 456 })
+    expect(notifyToolRequested).not.toHaveBeenCalled()
+  })
+
+  it("opens Chrome's panel on Translate for the key's window only", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const { handle, windowState, toolRequests, notifyToolRequested } = setup(
+      chromiumSidePanel(sidePanel),
+    )
+
+    handle(SIDE_PANEL_COMMANDS.translate, commandTab)
+
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+    expect(notifyToolRequested).toHaveBeenCalledOnce()
+    expect(toolRequests.take(789)).toBeNull()
+    expect(toolRequests.take(456)).toBe("translate")
+    expect(toolRequests.take(456)).toBeNull()
+    await vi.waitFor(() => expect(windowState.isOpen(456)).toBe(true))
+  })
+
+  it("toggles Firefox's sidebar on the panel key and opens it on the Translate key, in the listener", () => {
+    const sidebarAction = {
+      open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+      toggle: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+    }
+    const { handle, toolRequests, notifyToolRequested } = setup(firefoxSidebarAction(sidebarAction))
+
+    handle(SIDE_PANEL_COMMANDS.panel, commandTab)
+    expect(sidebarAction.toggle).toHaveBeenCalledOnce()
+    expect(sidebarAction.open).not.toHaveBeenCalled()
+
+    handle(SIDE_PANEL_COMMANDS.translate, commandTab)
+    expect(sidebarAction.open).toHaveBeenCalledOnce()
+    expect(sidebarAction.toggle).toHaveBeenCalledOnce()
+    expect(notifyToolRequested).toHaveBeenCalledOnce()
+    expect(toolRequests.take(456)).toBe("translate")
+  })
+
+  it("leaves other commands alone", () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>() }
+    const { handle, notifyToolRequested } = setup(chromiumSidePanel(sidePanel))
+
+    handle("_execute_action", commandTab)
+
+    expect(sidePanel.open).not.toHaveBeenCalled()
+    expect(notifyToolRequested).not.toHaveBeenCalled()
+  })
+
+  it("forgets a tool request no panel took in time", () => {
+    let now = 1_000
+    const toolRequests = createSidePanelToolRequests(() => now)
+
+    toolRequests.request("translate", 456)
+    now += 10_001
+
+    expect(toolRequests.take(456)).toBeNull()
+  })
+
+  it("listens for the keys and tells pages what they are", async () => {
+    const listeners: Array<(command: string, tab?: { windowId?: number }) => void> = []
+    const handlers = new Map<string, (message: any) => unknown>()
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const commands = {
+      getAll: vi
+        .fn<() => Promise<unknown[]>>()
+        .mockResolvedValue([
+          { name: SIDE_PANEL_COMMANDS.panel, shortcut: "⌥⇧S", description: "Open" },
+        ]),
+      onCommand: {
+        addListener: vi.fn<(listener: any) => void>((listener) => listeners.push(listener)),
+      },
+    }
+
+    setupSidePanelMessageHandler({
+      extensionBrowser: { sidePanel, commands } as any,
+      registerMessageHandler: ((type: string, handler: (message: any) => unknown) => {
+        handlers.set(type, handler)
+      }) as any,
+    })
+
+    await expect(handlers.get("getSidePanelCommands")?.({})).resolves.toEqual([
+      { name: SIDE_PANEL_COMMANDS.panel, shortcut: "⌥⇧S" },
+    ])
+    listeners[0]?.(SIDE_PANEL_COMMANDS.translate, commandTab)
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+    expect(handlers.get("takeSidePanelTool")?.({ data: { windowId: 456 } })).toBe("translate")
   })
 })

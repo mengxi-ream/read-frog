@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: 원문 보기
 sidePanel:
   firefoxUserActionHint: Firefox에서는 브라우저 사이드바에서 Read Frog를 열어 주세요.
+  firefoxUserActionShortcutHint: "Firefox에서는 브라우저 사이드바에서 Read Frog를 열거나 $1 키를 누르세요."
+  commands:
+    panel: "사이드 패널 열기/닫기"
+    translate: "사이드 패널에서 번역 열기"
   firefoxUserActionHelpText: Firefox 사이드바 여는 방법 보기
   firefoxUserActionHelpUrl: https://support.mozilla.org/ko/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -819,6 +823,17 @@ options:
     actions:
       title: "AI 액션"
       description: "선택한 텍스트에 AI 액션을 실행합니다. 커스텀 액션은 처음에 단축키가 없으니 여기서 설정하세요."
+    sidePanel:
+      title: "사이드 패널"
+      description: "브라우저의 단축키이므로 브라우저의 단축키 설정에서 변경합니다."
+      panel:
+        title: "사이드 패널 열기"
+        description: "사이드 패널을 채팅 화면으로 엽니다. 다시 누르면 닫힙니다."
+      translate:
+        title: "사이드 패널에서 번역"
+        description: "사이드 패널을 번역 화면으로 엽니다."
+      change: "변경"
+      notSet: "설정 안 됨"
     turnedOff: "이 기능이 꺼져 있어 다시 켤 때까지 이 키는 동작하지 않습니다."
     turnOn: "켜기"
     clash: "“$1”과(와) 같은 키입니다. 하나를 바꾸세요."
