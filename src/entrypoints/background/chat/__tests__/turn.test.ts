@@ -1163,6 +1163,47 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
+    // A summary's record leaves the earlier large results out as well, so their room is
+    // not a summary's to give. Try again on a turn that had read three parts of a page,
+    // two more read in the turn before it, had a summary written for the room of those
+    // two: it left the conversation larger than leaving them out would have, and stood
+    // in for the first exchange.
+    it("asks for no summary where one would give no more room than leaving earlier results out", async () => {
+      const limits = limitFor(0.8, 9_600)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_400))
+      useModel([callsReadPage("call_1"), says("It is about frogs.")], { limits })
+      await run(submit("question 1", "u1"))
+      state.readPage = vi.fn<ReadPage>(async () => page(6_200))
+      useModel([callsReadPage("call_2"), new Error("No network")], { limits })
+      await run(submit("question 2", "u2"))
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+
+      const { prompts } = useModel([says("They eat insects.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_400), page(6_200)])
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does not keep a summary that takes more room than the messages it stands for", async () => {
+      const limits = limitFor(0.8, 4_500)
+      state.readPage = vi.fn<ReadPage>(async () => page(1_500))
+      useModel([callsReadPage("call_1"), says("answer 1 ".padEnd(3_000 * 3, "x"))], { limits })
+      await run(submit("question 1", "u1"))
+
+      // Longer than the first exchange, shorter than that with what it read.
+      const { prompts } = useModel([says(page(3_600)), says("Answer two.")], { limits })
+      await run(submit("question 2", "u2"))
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done" }])
+      expect(JSON.stringify(prompts[1])).toContain("question 1")
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(1_500)])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
     it("gives the conversation whole again to an answer written without the summary", async () => {
       seed(6, 1_000)
       useModel([says("The user asked six questions."), says("Answer seven.")], {

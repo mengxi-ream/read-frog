@@ -576,10 +576,13 @@ export async function startChatTurn(
      */
     const makeRoom = async () => {
       const context = await project()
-      const full = used(context)
-      if (full <= COMPACT_AT) return
+      // How full the conversation is without a summary: as it stands, then with
+      // all left out that costs no model call.
+      let withoutSummary = used(context)
+      if (withoutSummary <= COMPACT_AT) return
       for (const kind of ["state", "trimmed"] as const) {
-        if ((await usedWith({ state: "done", kind })) <= COMPACT_TO) {
+        withoutSummary = await usedWith({ state: "done", kind })
+        if (withoutSummary <= COMPACT_TO) {
           writeRecord({ state: "done", kind })
           return
         }
@@ -587,7 +590,9 @@ export async function startChatTurn(
       const candidates = keptFromCandidates(conversation())
       const summarized = (summary: string, keptFrom = candidates.at(-1)) =>
         ({ state: "done", kind: "summary", summary, keptFrom }) as const
-      if (full - (await usedWith(summarized(""))) < SUMMARY_FREES_AT_LEAST) return
+      // A summary's record leaves the same out, so what a summary gives is
+      // counted from there, not from the conversation as it stands.
+      if (withoutSummary - (await usedWith(summarized(""))) < SUMMARY_FREES_AT_LEAST) return
 
       const id = writeRecord({ state: "running" })
       const summary = await writeSummary(context)
@@ -604,7 +609,7 @@ export async function startChatTurn(
         }
       }
       // One that took more room than what it stands for gave back is not kept.
-      writeRecord((await usedWith(data)) < full ? data : { state: "done" }, id)
+      writeRecord((await usedWith(data)) < withoutSummary ? data : { state: "done" }, id)
     }
 
     /**

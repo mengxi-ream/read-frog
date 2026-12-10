@@ -23,8 +23,10 @@ export const COMPACT_TO = 0.5
 export const STEP_FITS_AT = 0.92
 /**
  * What a summary has to be able to give back to be asked for, were it to take
- * no room itself: as much as making room is for. A summary is a model call
- * that is paid for, written of the whole conversation, the turn being answered
+ * no room itself: as much as making room is for. It is counted over what
+ * leaving the earlier large tool results out gives, which costs nothing and
+ * which a summary's record does as well. A summary is a model call that is
+ * paid for, written of the whole conversation, the turn being answered
  * included: after a turn that read five parts of a page and failed, Try again
  * had one written that took a tenth of a Free account's step, where the
  * question was the conversation's first and there was nothing for it to stand for.
