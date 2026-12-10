@@ -220,7 +220,7 @@ export function useVerticalDrag() {
       controlsHeight,
     })
 
-    // If anchor changed, update start position and reset drag origin
+    // If the anchor changed, restart the drag from here in the new anchor
     if (newAnchorPosition.anchor !== startPositionRef.current.anchor) {
       startPositionRef.current = newAnchorPosition
       startYRef.current = e.clientY
