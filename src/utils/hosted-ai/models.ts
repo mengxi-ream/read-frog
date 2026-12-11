@@ -12,6 +12,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
+/**
+ * Local, so the last list survives the browser restarting: the options page,
+ * the provider menus and the config migration's choices keep their model names
+ * while status cannot be fetched.
+ */
 const STORED_MODELS_KEY = "local:hostedAiModels" as const
 
 interface StoredHostedAiModels {
