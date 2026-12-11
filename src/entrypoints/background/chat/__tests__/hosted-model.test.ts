@@ -1,7 +1,7 @@
 import type { HostedModelRequest } from "../../background-stream"
 import type { LanguageModelV4 } from "../hosted-model"
 import type { LogRecord } from "@/utils/logging/logger"
-import { HOSTED_AI_CHAT_MAX_CHARS, HOSTED_AI_CHAT_MAX_TOOLS } from "@read-frog/api-contract"
+import { HOSTED_AI_CHAT_MAX_TOOLS, HOSTED_AI_CHAT_STEP_LIMITS } from "@read-frog/api-contract"
 import { dynamicTool, isStepCount, jsonSchema, streamText } from "ai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
@@ -248,7 +248,10 @@ describe("createHostedChatModel", () => {
     it("is told apart as too long, and never sent, when the conversation is over a limit", async () => {
       const tooLong: Prompt = [
         ...PROMPT,
-        { role: "user", content: [{ type: "text", text: "x".repeat(HOSTED_AI_CHAT_MAX_CHARS) }] },
+        {
+          role: "user",
+          content: [{ type: "text", text: "x".repeat(HOSTED_AI_CHAT_STEP_LIMITS.free.chars) }],
+        },
       ]
       await expect(model().doStream(call({ prompt: tooLong }))).rejects.toBeInstanceOf(
         ChatContextOverflowError,

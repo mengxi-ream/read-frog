@@ -1,7 +1,12 @@
 import type { HostedAiChatStepInput, HostedAiChatStreamPart } from "@read-frog/api-contract"
 import type { LanguageModel } from "ai"
 import type { HostedModelRequest } from "../background-stream"
-import { HostedAiChatStepInputSchema } from "@read-frog/api-contract"
+import {
+  HOSTED_AI_CHAT_STEP_LIMITS,
+  HostedAiChatStepInputSchema,
+  hostedAiChatStepLimitsExceeded,
+  measureHostedAiChatStep,
+} from "@read-frog/api-contract"
 import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
@@ -228,6 +233,16 @@ export function createHostedChatModel(options: {
           : new BackgroundStreamError("invalid_request", "Invalid hosted AI request", {
               cause: input.error,
             })
+      }
+      // The schema holds a step to the most any plan takes. Every plan's
+      // conversation is kept within Free's limits (`hostedChatLimits`), so a
+      // step past them is one to compact, not to send.
+      const overFree = hostedAiChatStepLimitsExceeded(
+        measureHostedAiChatStep(input.data),
+        HOSTED_AI_CHAT_STEP_LIMITS.free,
+      )
+      if (overFree.length > 0) {
+        throw new ChatContextOverflowError(`Over the step limits: ${overFree.join(", ")}`)
       }
 
       const fail = (error: unknown) =>

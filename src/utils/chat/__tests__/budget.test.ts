@@ -1,8 +1,9 @@
 import type { ModelMessage } from "ai"
 import {
-  HOSTED_AI_CHAT_MAX_CHARS,
-  HOSTED_AI_CHAT_MAX_MESSAGES,
+  HOSTED_AI_CHAT_STEP_LIMITS,
   HostedAiChatStepInputSchema,
+  hostedAiChatStepLimitsExceeded,
+  measureHostedAiChatStep,
 } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import {
@@ -65,11 +66,12 @@ describe("measureContext", () => {
     )
   })
 
-  // The numbers Built-in AI refuses a step by are the contract's; a count that
-  // ran under them would send steps the server then refuses.
+  // The numbers Built-in AI refuses a step by are the contract's, at Free's
+  // limits, which every plan's conversation is kept within; a count that ran
+  // under them would send steps the server then refuses.
   it("never counts fewer characters than the contract's own check allows", () => {
     const system = "s".repeat(1_000)
-    const fill = HOSTED_AI_CHAT_MAX_CHARS - 1_000
+    const fill = HOSTED_AI_CHAT_STEP_LIMITS.free.chars - 1_000
     const fits = [user("u".repeat(fill))]
     const over = [user("u".repeat(fill + 1))]
     const toStep = (messages: ModelMessage[]) => ({
@@ -80,16 +82,24 @@ describe("measureContext", () => {
       messages: [{ role: "system", content: system }, ...messages],
     })
 
-    expect(measureContext(system, fits).chars).toBe(HOSTED_AI_CHAT_MAX_CHARS)
-    expect(HostedAiChatStepInputSchema.safeParse(toStep(fits)).success).toBe(true)
-    expect(measureContext(system, over).chars).toBe(HOSTED_AI_CHAT_MAX_CHARS + 1)
-    expect(HostedAiChatStepInputSchema.safeParse(toStep(over)).success).toBe(false)
+    const overFree = (messages: ModelMessage[]) =>
+      hostedAiChatStepLimitsExceeded(
+        measureHostedAiChatStep(HostedAiChatStepInputSchema.parse(toStep(messages))),
+        HOSTED_AI_CHAT_STEP_LIMITS.free,
+      )
+
+    expect(measureContext(system, fits).chars).toBe(HOSTED_AI_CHAT_STEP_LIMITS.free.chars)
+    expect(overFree(fits)).toEqual([])
+    expect(measureContext(system, over).chars).toBe(HOSTED_AI_CHAT_STEP_LIMITS.free.chars + 1)
+    expect(overFree(over)).toEqual(["chars"])
   })
 })
 
 describe("usedFraction", () => {
   it("is the fullest of the limits", () => {
-    const messages = Array.from({ length: HOSTED_AI_CHAT_MAX_MESSAGES / 2 - 1 }, () => user("hi"))
+    const messages = Array.from({ length: HOSTED_AI_CHAT_STEP_LIMITS.free.messages / 2 - 1 }, () =>
+      user("hi"),
+    )
     // Half the messages a step may carry, and next to none of its characters.
     expect(usedFraction(measureContext("s", messages), hostedChatLimits("free"))).toBeCloseTo(
       0.5,
@@ -165,8 +175,8 @@ describe("hostedChatLimits", () => {
     const { tokens: _ultra, ...ultra } = hostedChatLimits("ultra")
     expect(ultra).toEqual(free)
     expect(free).toEqual({
-      messages: HOSTED_AI_CHAT_MAX_MESSAGES,
-      chars: HOSTED_AI_CHAT_MAX_CHARS,
+      messages: HOSTED_AI_CHAT_STEP_LIMITS.free.messages,
+      chars: HOSTED_AI_CHAT_STEP_LIMITS.free.chars,
       optionChars: 64_000,
       jsonValues: 16_384,
     })

@@ -1,11 +1,5 @@
 import type { ModelMessage } from "ai"
-import {
-  HOSTED_AI_CHAT_MAX_CHARS,
-  HOSTED_AI_CHAT_MAX_JSON_VALUES,
-  HOSTED_AI_CHAT_MAX_MESSAGES,
-  HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
-  hostedAiChatJsonValues,
-} from "@read-frog/api-contract"
+import { HOSTED_AI_CHAT_STEP_LIMITS, hostedAiChatJsonValues } from "@read-frog/api-contract"
 import { estimateTokens } from "./tokens"
 
 /** How much of a conversation a model step would carry, in every unit something limits. */
@@ -42,8 +36,9 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
 }
 
 /**
- * What one Built-in AI step may carry on a plan. The server refuses a step
- * past any of the other limits, whatever the plan (`HostedAiChatStepInputSchema`).
+ * What one Built-in AI step may carry on a plan. Every plan's step stays
+ * within Free's limits (`HOSTED_AI_CHAT_STEP_LIMITS.free`), which the server
+ * takes from any plan: only the tokens differ by plan.
  *
  * A plan that could not be read (null) is sized as the largest. Sized too
  * large, a conversation costs its account one larger turn, within what the
@@ -52,10 +47,10 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
  */
 export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
   return {
-    messages: HOSTED_AI_CHAT_MAX_MESSAGES,
-    chars: HOSTED_AI_CHAT_MAX_CHARS,
-    optionChars: HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
-    jsonValues: HOSTED_AI_CHAT_MAX_JSON_VALUES,
+    messages: HOSTED_AI_CHAT_STEP_LIMITS.free.messages,
+    chars: HOSTED_AI_CHAT_STEP_LIMITS.free.chars,
+    optionChars: HOSTED_AI_CHAT_STEP_LIMITS.free.providerOptionsChars,
+    jsonValues: HOSTED_AI_CHAT_STEP_LIMITS.free.jsonValues,
     tokens:
       plan === null ? Math.max(...Object.values(HOSTED_CHAT_TOKENS)) : HOSTED_CHAT_TOKENS[plan],
   }
