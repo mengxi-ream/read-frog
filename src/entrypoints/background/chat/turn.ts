@@ -779,8 +779,10 @@ export async function startChatTurn(
             recovery,
             error: stepError,
           })
-          // The conversation is cut to the limits the server named, here and
-          // at the top of the loop, and every later step of the turn is held to them.
+          // Every later step of the turn is held to the limits the server named.
+          // The record below leaves out only what earlier turns read; when the
+          // conversation is still past those limits, the top of the loop ends
+          // the turn as full. Nothing is summarized after the first step.
           if (stepError instanceof ChatStepTooLargeError)
             limits = { ...limits, ...stepError.limits }
           writeRecord({ state: "done", kind: recovery === "strip" ? "state" : "trimmed" })

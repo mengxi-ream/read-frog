@@ -62,9 +62,14 @@ export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits 
  * when it does (`HOSTED_AI_CHAT_STEP_TOO_LARGE`).
  *
  * A plan that could not be read (null) is sized as the largest. Sized too
- * large, a Free conversation is refused once, and the turn then fits it to the
- * limits the refusal names. Sized too small, a paid plan's conversation is
- * summarized for a size it never had to fit, and nothing brings it back.
+ * large, a Free account may get one turn larger than its plan. In a script
+ * counted at a token a character (Chinese, Japanese, Korean), the largest
+ * plan's tokens end the conversation before Free's characters do, and nothing
+ * is refused. In others, a step past Free's limits is refused: the turn then
+ * leaves out what earlier turns read and sends it again, and ends as full when
+ * that is not enough, since it summarizes only before its first step. Sized
+ * too small, a paid plan's conversation is summarized for a size it never had
+ * to fit, and nothing brings it back.
  */
 export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
   return {
