@@ -159,7 +159,7 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   const finishedResult = !isRunning && !error ? result : null
   const noteEdits = useNoteEdits(finishedResult)
   const savedFields = useMemo(() => (action ? getSavedNoteFields(action) : []), [action])
-  const editableFields = finishedResult ? getEditableNoteFields(savedFields, finishedResult) : []
+  const editableFields = finishedResult ? getEditableNoteFields(savedFields) : []
   const editedNote = finishedResult
     ? applyNoteEdits(finishedResult, noteEdits.edits, editableFields)
     : null

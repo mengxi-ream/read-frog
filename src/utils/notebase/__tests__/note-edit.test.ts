@@ -4,7 +4,6 @@ import {
   applyNoteEdits,
   getEditableNoteFields,
   getSavedNoteFields,
-  isCardDataValue,
   noteValueToText,
 } from "../note-edit"
 
@@ -72,35 +71,14 @@ describe("getSavedNoteFields", () => {
   })
 })
 
-describe("isCardDataValue", () => {
-  it("is a JSON array or object written into a string", () => {
-    expect(isCardDataValue('[{"text":"桜"}]')).toBe(true)
-    expect(isCardDataValue(' {"a": 1} ')).toBe(true)
-    expect(isCardDataValue("[]")).toBe(true)
-  })
-
-  it("is not text, even text in brackets", () => {
-    expect(isCardDataValue("【桜】が咲いた")).toBe(false)
-    expect(isCardDataValue("[1] a footnote")).toBe(false)
-    expect(isCardDataValue("42")).toBe(false)
-    expect(isCardDataValue(42)).toBe(false)
-    expect(isCardDataValue(null)).toBe(false)
-  })
-})
-
 describe("getEditableNoteFields", () => {
-  it("leaves out the fields whose value is card data", () => {
+  it("offers every field the model writes, JSON ones too", () => {
     const fields = getSavedNoteFields(createAction())
-    const note = {
-      Term: "桜",
-      Sentence: "桜（さくら）が咲いた。",
-      "Term in Sentence": '[{"text":"桜"}]',
-      Difficulty: 2,
-    }
 
-    expect(getEditableNoteFields(fields, note).map((field) => field.name)).toEqual([
+    expect(getEditableNoteFields(fields).map((field) => field.name)).toEqual([
       "Term",
       "Sentence",
+      "Term in Sentence",
       "Difficulty",
     ])
   })
@@ -121,11 +99,7 @@ describe("getEditableNoteFields", () => {
       }),
     )
 
-    expect(
-      getEditableNoteFields(fields, { Original: "I goes.", Revised: "I go." }).map(
-        (field) => field.name,
-      ),
-    ).toEqual(["Revised"])
+    expect(getEditableNoteFields(fields).map((field) => field.name)).toEqual(["Revised"])
   })
 })
 

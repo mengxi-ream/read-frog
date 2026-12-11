@@ -285,13 +285,17 @@ describe("editing an action's answer before saving it", () => {
     expect(shownCard()).toEqual(ANSWER)
   })
 
-  it("does not offer the card's data for editing", async () => {
+  it("offers the fields holding JSON for editing too", async () => {
     await renderPanel()
 
     fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Term in Sentence"), { target: { value: '[{"text":"桜が"}]' } })
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
 
-    expect(screen.getAllByRole("textbox")).toHaveLength(2)
-    expect(screen.queryByRole("textbox", { name: "Term in Sentence" })).not.toBeInTheDocument()
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save.mock.calls[0]?.[0]?.results).toEqual([
+      { ...ANSWER, "Term in Sentence": '[{"text":"桜が"}]' },
+    ])
   })
 
   it("does not offer the fields holding the selection", async () => {

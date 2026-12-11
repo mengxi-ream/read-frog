@@ -55,42 +55,13 @@ export function getSavedNoteFields(action: SelectionToolbarCustomAction): NoteEd
 }
 
 /**
- * Whether a value is data the card reads rather than text: a JSON array or
- * object written into a string field, such as where the term stands in the
- * sentence or a sentence's annotations. Edited by hand it would break the card,
- * so it is saved as it is and not offered for editing.
+ * The saved fields a reader can edit: all but the fields holding the
+ * selection. Those come from the run, and the card shows them from it; the
+ * selection is fixed above the card and run again with Regenerate, which also
+ * redoes what the answer says about it.
  */
-export function isCardDataValue(value: unknown): boolean {
-  if (typeof value !== "string") {
-    return false
-  }
-
-  const text = value.trim()
-  if (!text.startsWith("[") && !text.startsWith("{")) {
-    return false
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return typeof parsed === "object" && parsed !== null
-  } catch {
-    return false
-  }
-}
-
-/**
- * The saved fields of `note` a reader can edit: all but its card data and the
- * fields holding the selection. Those come from the run, and the card shows
- * them from it; the selection is fixed above the card and run again with
- * Regenerate, which also redoes what the answer says about it.
- */
-export function getEditableNoteFields(
-  fields: readonly NoteEditField[],
-  note: NoteValues,
-): NoteEditField[] {
-  return fields.filter(
-    (field) => field.source !== "selection" && !isCardDataValue(note[field.name]),
-  )
+export function getEditableNoteFields(fields: readonly NoteEditField[]): NoteEditField[] {
+  return fields.filter((field) => field.source !== "selection")
 }
 
 /** A value as the editor shows it. */
