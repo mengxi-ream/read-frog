@@ -2,41 +2,31 @@ import type { NoteEdits, NoteValues } from "@/utils/notebase/note-edit"
 import { useCallback, useState } from "react"
 
 interface NoteEditsState {
-  notes: readonly NoteValues[] | null
-  edits: ReadonlyArray<NoteEdits | undefined>
-  editingIndex: number | null
+  note: NoteValues | null
+  edits: NoteEdits | undefined
+  open: boolean
 }
 
 /**
- * What the reader typed over `notes` before saving them, by note index, and
- * which note's editor is open. Edits belong to the notes they were typed over:
- * other notes (a new run, another suggestion) start with none and no editor
- * open, so pass the same array while the notes stay the same.
+ * What the reader typed over `note` before saving it, and whether its editor
+ * is open. Edits belong to the note they were typed over: another note (a new
+ * run, another word) starts with none and the editor closed.
  */
-export function useNoteEdits(notes: readonly NoteValues[] | null) {
-  const [state, setState] = useState<NoteEditsState>({ notes, edits: [], editingIndex: null })
+export function useNoteEdits(note: NoteValues | null) {
+  const [state, setState] = useState<NoteEditsState>({ note, edits: undefined, open: false })
   let current = state
-  if (state.notes !== notes) {
-    current = { notes, edits: [], editingIndex: null }
+  if (state.note !== note) {
+    current = { note, edits: undefined, open: false }
     setState(current)
   }
 
-  const setEdits = useCallback((index: number, edits: NoteEdits | undefined) => {
-    setState((prev) => {
-      const next = [...prev.edits]
-      next[index] = edits
-      return { ...prev, edits: next }
-    })
+  const setEdits = useCallback((edits: NoteEdits | undefined) => {
+    setState((prev) => ({ ...prev, edits }))
   }, [])
 
-  const setEditingIndex = useCallback((editingIndex: number | null) => {
-    setState((prev) => ({ ...prev, editingIndex }))
+  const setOpen = useCallback((open: boolean) => {
+    setState((prev) => ({ ...prev, open }))
   }, [])
 
-  return {
-    edits: current.edits,
-    editingIndex: current.editingIndex,
-    setEdits,
-    setEditingIndex,
-  }
+  return { edits: current.edits, open: current.open, setEdits, setOpen }
 }

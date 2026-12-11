@@ -185,16 +185,10 @@ export function NoteFieldsEditor({
 /** Opens and closes a note's editor; closing it keeps what was typed. */
 export function EditNoteButton({
   pressed,
-  disabled,
   onPressedChange,
-  className,
-  size = "icon-sm",
 }: {
   pressed: boolean
-  disabled?: boolean
   onPressedChange: (pressed: boolean) => void
-  className?: string
-  size?: "icon-sm" | "icon-xs"
 }) {
   const {
     handlePress,
@@ -217,11 +211,9 @@ export function EditNoteButton({
         <button
           type="button"
           className={cn(
-            buttonVariants({ variant: "ghost-secondary", size }),
+            buttonVariants({ variant: "ghost-secondary", size: "icon-sm" }),
             "aria-pressed:bg-secondary aria-pressed:text-foreground",
-            className,
           )}
-          disabled={disabled}
           aria-pressed={pressed}
           aria-label={label}
           title={label}

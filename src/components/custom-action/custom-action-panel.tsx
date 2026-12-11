@@ -152,12 +152,11 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   const result = executionContext ? execution.result : null
   // Only a finished answer is saved, so only it can be edited first.
   const finishedResult = !isRunning && !error ? result : null
-  const finishedNotes = useMemo(() => (finishedResult ? [finishedResult] : null), [finishedResult])
-  const noteEdits = useNoteEdits(finishedNotes)
+  const noteEdits = useNoteEdits(finishedResult)
   const savedFields = useMemo(() => (action ? getSavedNoteFields(action) : []), [action])
   const editableFields = finishedResult ? getEditableNoteFields(savedFields, finishedResult) : []
   const editedNote = finishedResult
-    ? applyNoteEdits(finishedResult, noteEdits.edits[0], editableFields)
+    ? applyNoteEdits(finishedResult, noteEdits.edits, editableFields)
     : null
   // The Save button's press, for Enter in the editor: the footer holds the
   // button, the body the editor.
@@ -182,10 +181,10 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     status: isRunning ? ("streaming" as const) : error ? ("error" as const) : ("done" as const),
     noteEditor: {
       fields: editableFields,
-      edits: noteEdits.edits[0],
-      setEdits: (edits: Parameters<typeof noteEdits.setEdits>[1]) => noteEdits.setEdits(0, edits),
-      open: noteEdits.editingIndex === 0,
-      setOpen: (isOpen: boolean) => noteEdits.setEditingIndex(isOpen ? 0 : null),
+      edits: noteEdits.edits,
+      setEdits: noteEdits.setEdits,
+      open: noteEdits.open,
+      setOpen: noteEdits.setOpen,
       /** The answer as it will be saved: with the reader's edits, once it is finished. */
       note: editedNote?.values ?? result,
       edited: editedNote?.edited ?? false,

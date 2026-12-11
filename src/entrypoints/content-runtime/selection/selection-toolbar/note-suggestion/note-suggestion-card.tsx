@@ -1,11 +1,9 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
 import type { NoteSuggestionSessionResult } from "./use-note-suggestion"
-import type { NoteEditField, NoteEdits, NoteValues } from "@/utils/notebase/note-edit"
+import type { NoteSuggestionNoteRecord } from "@/utils/note-suggestion/types"
 import { IconBookmarkPlus } from "@tabler/icons-react"
 import { useAtom } from "jotai"
-import { useEffect, useId, useMemo, useRef, useState } from "react"
-import { EditNoteButton, NoteFieldsEditor } from "@/components/custom-action/note-fields-editor"
-import { useNoteEdits } from "@/components/custom-action/use-note-edits"
+import { useEffect, useId, useRef, useState } from "react"
 import { useSaveToNotebase } from "@/components/custom-action/use-save-to-notebase"
 import { Button } from "@/components/ui/base-ui/button"
 import { Checkbox } from "@/components/ui/base-ui/checkbox"
@@ -23,112 +21,56 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { trackNoteSuggestionEvent } from "@/utils/note-suggestion/analytics"
-import {
-  applyNoteEdits,
-  getEditableNoteFields,
-  getSavedNoteFields,
-} from "@/utils/notebase/note-edit"
 import { getOutputSchemaFingerprint } from "@/utils/notebase/pending-save"
 
-function formatNoteValue(value: unknown): string | null {
-  if (typeof value === "number") {
-    return String(value)
+function formatNoteValue(value: string | number | null): string | null {
+  if (value === null) {
+    return null
   }
 
-  const text = typeof value === "string" ? value.trim() : ""
+  const text = typeof value === "number" ? String(value) : value.trim()
   return text.length > 0 ? text : null
 }
 
 function NoteRow({
   note,
-  editedValues,
-  editableFields,
-  edits,
-  invalidFieldNames,
-  editing,
   checkboxId,
   checked,
   disabled,
   primaryFieldName,
   secondaryFieldNames,
   onCheckedChange,
-  onEditingChange,
-  onEditsChange,
-  onSubmit,
 }: {
-  note: NoteValues
-  /** The note with the reader's edits, as the row shows it and Save keeps it. */
-  editedValues: NoteValues
-  editableFields: NoteEditField[]
-  edits: NoteEdits | undefined
-  invalidFieldNames: string[]
-  editing: boolean
+  note: NoteSuggestionNoteRecord
   checkboxId: string
   checked: boolean
   disabled: boolean
   primaryFieldName: string
   secondaryFieldNames: string[]
   onCheckedChange: (checked: boolean) => void
-  onEditingChange: (editing: boolean) => void
-  onEditsChange: (edits: NoteEdits | undefined) => void
-  onSubmit: () => void
 }) {
-  const primaryValue = formatNoteValue(editedValues[primaryFieldName])
+  const primaryValue = formatNoteValue(note[primaryFieldName] ?? null)
   const secondaryValue = secondaryFieldNames
-    .map((fieldName) => formatNoteValue(editedValues[fieldName]))
+    .map((fieldName) => formatNoteValue(note[fieldName] ?? null))
     .find((value) => value !== null)
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-start gap-1">
-        <FieldLabel htmlFor={checkboxId} className="min-w-0 flex-1">
-          <Field
-            orientation="horizontal"
-            data-disabled={disabled || undefined}
-            className="gap-2 p-2!"
-          >
-            <Checkbox
-              id={checkboxId}
-              checked={checked}
-              disabled={disabled}
-              onCheckedChange={onCheckedChange}
-            />
-            <FieldContent className="min-w-0 gap-0.5">
-              <FieldTitle className="break-words">{primaryValue}</FieldTitle>
-              {secondaryValue && (
-                <FieldDescription className="text-xs break-words">
-                  {secondaryValue}
-                </FieldDescription>
-              )}
-            </FieldContent>
-          </Field>
-        </FieldLabel>
-        {editableFields.length > 0 && (
-          <EditNoteButton
-            size="icon-xs"
-            className="mt-1.5"
-            pressed={editing}
-            disabled={disabled}
-            onPressedChange={onEditingChange}
-          />
-        )}
-      </div>
-      {editing && (
-        <NoteFieldsEditor
-          className="rounded-lg border bg-background p-3"
-          fields={editableFields}
-          note={note}
-          edits={edits}
-          invalidFieldNames={invalidFieldNames}
-          onEditsChange={onEditsChange}
-          onSubmit={onSubmit}
-          onCancel={(editsWhenOpened) => {
-            onEditsChange(editsWhenOpened)
-            onEditingChange(false)
-          }}
+    <FieldLabel htmlFor={checkboxId}>
+      <Field orientation="horizontal" data-disabled={disabled || undefined} className="gap-2 p-2!">
+        <Checkbox
+          id={checkboxId}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onCheckedChange}
         />
-      )}
-    </div>
+        <FieldContent className="min-w-0 gap-0.5">
+          <FieldTitle>{primaryValue}</FieldTitle>
+          {secondaryValue && (
+            <FieldDescription className="text-xs">{secondaryValue}</FieldDescription>
+          )}
+        </FieldContent>
+      </Field>
+    </FieldLabel>
   )
 }
 
@@ -145,12 +87,6 @@ export function NoteSuggestionCard({
   const { sessionKey, validated, actionSnapshot, firedAt, analyticsProvider } = suggestion
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
   const { save, isSaving } = useSaveToNotebase()
-  const noteEdits = useNoteEdits(validated.notes)
-  // The fields the save writes are the live action's: its connection decides
-  // them, and Save goes through it.
-  const liveActionForFields =
-    findSelectionToolbarAction(selectionToolbar, actionSnapshot.id) ?? actionSnapshot
-  const savedFields = useMemo(() => getSavedNoteFields(liveActionForFields), [liveActionForFields])
   const [saveState, setSaveState] = useState<"idle" | "saved" | "stale">("idle")
   // Save re-enables after a failed save or a dismissed dialog; a retry is not
   // another acceptance.
@@ -191,28 +127,7 @@ export function NoteSuggestionCard({
       (field) => field.name !== aiSummaryFieldName && !field.id.includes("definition"),
     ),
   ].map((field) => field.name)
-  const notes = validated.notes.map((note, index) => {
-    const editableFields = getEditableNoteFields(savedFields, note)
-    return {
-      note,
-      editableFields,
-      ...applyNoteEdits(note, noteEdits.edits[index], editableFields),
-    }
-  })
-  const selectedNotes = notes.filter((_note, index) => selectedNoteIndexes.has(index))
-  const hasInvalidEdit = selectedNotes.some((note) => note.invalidFieldNames.length > 0)
-
-  const setNoteSelected = (index: number, selected: boolean) => {
-    setSelectedNoteIndexes((currentIndexes) => {
-      const nextIndexes = new Set(currentIndexes)
-      if (selected) {
-        nextIndexes.add(index)
-      } else {
-        nextIndexes.delete(index)
-      }
-      return nextIndexes
-    })
-  }
+  const selectedNotes = validated.notes.filter((_note, index) => selectedNoteIndexes.has(index))
 
   const handleSave = async () => {
     const liveAction = findSelectionToolbarAction(selectionToolbar, actionSnapshot.id)
@@ -239,21 +154,17 @@ export function NoteSuggestionCard({
     }
     const outcome = await save({
       action: liveAction,
-      results: selectedNotes.map((note) => note.values),
-      editedNoteCount: selectedNotes.filter((note) => note.edited).length,
+      results: selectedNotes,
       analyticsSource: "note_suggestion",
       origin: noteOrigin,
     })
-    if (outcome !== "failed") {
-      noteEdits.setEditingIndex(null)
-    }
     if (outcome === "saved") {
       setSaveState("saved")
     }
   }
 
   const isInteractionDisabled = isSaving || saveState !== "idle"
-  const isButtonDisabled = isInteractionDisabled || selectedNotes.length === 0 || hasInvalidEdit
+  const isButtonDisabled = isInteractionDisabled || selectedNotes.length === 0
   const buttonLabel = isSaving
     ? i18n.t("action.saveToNotebaseSaving")
     : saveState === "saved"
@@ -291,30 +202,26 @@ export function NoteSuggestionCard({
       </div>
       <p className="text-xs text-muted-foreground">{i18n.t("noteSuggestion.description")}</p>
       <div className="space-y-1">
-        {notes.map((note, index) => (
+        {validated.notes.map((note, index) => (
           <NoteRow
             // oxlint-disable-next-line react/no-array-index-key -- notes are a stable per-session snapshot
             key={index}
-            note={note.note}
-            editedValues={note.values}
-            editableFields={note.editableFields}
-            edits={noteEdits.edits[index]}
-            invalidFieldNames={note.invalidFieldNames}
-            editing={noteEdits.editingIndex === index && !isInteractionDisabled}
+            note={note}
             checkboxId={`${checkboxBaseId}-${index}`}
             checked={selectedNoteIndexes.has(index)}
             disabled={isInteractionDisabled}
             primaryFieldName={primaryFieldName}
             secondaryFieldNames={secondaryFieldNames}
-            onCheckedChange={(checked) => setNoteSelected(index, checked)}
-            onEditingChange={(editing) => {
-              // A note worth fixing is one to save.
-              if (editing) setNoteSelected(index, true)
-              noteEdits.setEditingIndex(editing ? index : null)
-            }}
-            onEditsChange={(edits) => noteEdits.setEdits(index, edits)}
-            onSubmit={() => {
-              if (!isButtonDisabled) void handleSave()
+            onCheckedChange={(checked) => {
+              setSelectedNoteIndexes((currentIndexes) => {
+                const nextIndexes = new Set(currentIndexes)
+                if (checked) {
+                  nextIndexes.add(index)
+                } else {
+                  nextIndexes.delete(index)
+                }
+                return nextIndexes
+              })
             }}
           />
         ))}
