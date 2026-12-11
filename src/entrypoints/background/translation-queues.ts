@@ -19,6 +19,7 @@ import { Sha256Hex } from "@/utils/hash"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import { withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
+import { logFirstBuiltInAiRetry } from "@/utils/hosted-ai/retry-log"
 import { requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { createLogger } from "@/utils/logging/logger"
 import { getSubtitlesTranslatePrompt, SUBTITLE_BATCH_FORMAT } from "@/utils/prompts/subtitles"
@@ -406,6 +407,7 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
       return requestQueue
         .enqueue(batchThunk, earliestScheduleAt, hash, meta.scopes, {
           extraTimeoutMs: getBatchExtraTimeoutMs(totalCharacters),
+          onRetry: logFirstBuiltInAiRetry(queueLog, hostedRequestId),
         })
         .catch(rethrowWithHostedRequestId(hostedRequestId))
     },
@@ -432,7 +434,9 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
         })
       }
       return requestQueue
-        .enqueue(thunk, scheduleAt, hash, scope ? [scope] : undefined)
+        .enqueue(thunk, scheduleAt, hash, scope ? [scope] : undefined, {
+          onRetry: logFirstBuiltInAiRetry(queueLog, hostedRequestId),
+        })
         .catch(rethrowWithHostedRequestId(hostedRequestId))
     },
     onError: (error, context) => {

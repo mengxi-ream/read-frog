@@ -375,7 +375,8 @@ function withRequestErrorMeta<T extends Error>(
   meta: {
     statusCode?: number
     isRetryable: boolean
-    kind: "rate-limit" | "bad-request" | "access-denied" | "output-length-limit"
+    kind?: "rate-limit" | "bad-request" | "access-denied" | "output-length-limit" | "in-flight"
+    retryAfterMs?: number
   },
 ): T {
   // Keep enumerable top-level fields as well as the symbol metadata. This is
@@ -462,6 +463,41 @@ function getHostedAiRateLimitAction(
 ): ErrorAction | undefined {
   const alternative = data?.model ? data.alternatives?.[0] : undefined
   return alternative ? chooseHostedAiModelAction(alternative) : undefined
+}
+
+/**
+ * What a server that holds a request id says when that id comes again while its
+ * first send is still being answered (REA-99): how long to wait before asking
+ * again.
+ * The contract does not declare it, so it is read here; anything else in
+ * `data`, such as the request id, is left alone.
+ */
+const HostedAiRequestInFlightDataSchema = z.object({
+  reason: z.literal("in_flight"),
+  retryAfterMs: z.number().nonnegative(),
+})
+
+/**
+ * A request id the server has seen before. Sending it again gets the same 409,
+ * so the queue stops here, unless the server is still answering the earlier
+ * send: then it waits as long as the server says and asks again under the same
+ * id. A server that predates `reason` never says that.
+ */
+function withHostedAiConflictMeta(error: Error): Error {
+  const inFlight = HostedAiRequestInFlightDataSchema.safeParse(
+    isRecord(error) ? error.data : undefined,
+  )
+  return withRequestErrorMeta(
+    error,
+    inFlight.success
+      ? {
+          statusCode: 409,
+          isRetryable: true,
+          kind: "in-flight",
+          retryAfterMs: inFlight.data.retryAfterMs,
+        }
+      : { statusCode: 409, isRetryable: false },
+  )
 }
 
 // Pinned with `satisfies` so a code renamed in the contract fails this build
@@ -597,6 +633,11 @@ export function normalizeHostedAiError(
         ),
         { isRetryable: false, kind: "access-denied" },
       )
+    case "CONFLICT":
+      if (error instanceof Error) {
+        return withHostedAiConflictMeta(error)
+      }
+      break
     default:
       break
   }
