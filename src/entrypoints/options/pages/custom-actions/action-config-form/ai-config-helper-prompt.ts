@@ -25,6 +25,7 @@ import {
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
 import { i18n, translateIn } from "@/utils/i18n"
+import { CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS } from "@/utils/layout-host/host"
 import { langCodeOfLocale } from "@/utils/layout-host/labels"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 
@@ -121,18 +122,9 @@ function quoteList(values: readonly string[]) {
   return values.map((value) => `\`${value}\``).join(", ")
 }
 
-// Filters that do nothing in a custom action's layout, which the assistant is
-// not told about: it draws no media (`media`, `strip_media_refs`) and takes no
-// typed answers (`type_answer`, `type_compare`).
-const UNUSED_LAYOUT_FILTERS: ReadonlySet<(typeof LAYOUT_FILTER_NAMES)[number]> = new Set([
-  "media",
-  "strip_media_refs",
-  "type_answer",
-  "type_compare",
-])
-
+// The assistant is told only the filters that do something in a custom action.
 const CUSTOM_ACTION_LAYOUT_FILTERS = LAYOUT_FILTER_NAMES.filter(
-  (name) => !UNUSED_LAYOUT_FILTERS.has(name),
+  (name) => !CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS.has(name),
 )
 
 const FORM = "options.selectionToolbar.customActions.form"

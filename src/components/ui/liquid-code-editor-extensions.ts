@@ -1,8 +1,8 @@
 /**
  * CodeMirror extensions for the custom action Layout editor: the layout
- * engine's Liquid + HTML language, linter and field pills
- * (@read-frog/layout-engine/codemirror) in the extension's words, and the
- * length cap.
+ * engine's Liquid + HTML completion, linter and field pills
+ * (@read-frog/layout-engine/codemirror) in the extension's words and for what
+ * a custom action draws, and the length cap.
  *
  * Only liquid-code-editor.tsx (lazy-loaded on the options page) and its tests
  * import this: @codemirror/lang-liquid drags in lang-html, lang-css and
@@ -10,6 +10,7 @@
  */
 
 import type { Extension } from "@codemirror/state"
+import type { LayoutCompletionSource } from "@read-frog/layout-engine/codemirror"
 import type {
   LayoutCssBudgetLimit,
   LayoutField,
@@ -17,18 +18,23 @@ import type {
 } from "@read-frog/layout-engine/contract"
 import type { LayoutDiagnostic } from "@read-frog/layout-engine/editor"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
+import { closePercentBrace, liquid } from "@codemirror/lang-liquid"
 import { linter } from "@codemirror/lint"
 import { EditorState } from "@codemirror/state"
 import {
+  createLayoutCompletionSource,
   fieldPills,
-  layoutLanguage,
   toLayoutEditorDiagnostics,
 } from "@read-frog/layout-engine/codemirror"
 import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
 import { analyzeLayout, lintLayout } from "@read-frog/layout-engine/editor"
 import { ExternalChange } from "@uiw/react-codemirror"
 import { i18n } from "@/utils/i18n"
-import { createCustomActionLayoutHost, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
+import {
+  createCustomActionLayoutHost,
+  CUSTOM_ACTION_LAYOUT_HOST,
+  CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS,
+} from "@/utils/layout-host/host"
 
 // A custom action output field, as the editor completes and lints it.
 export interface LiquidEditorField extends LayoutField {
@@ -42,8 +48,39 @@ function describeField(field: LayoutField): string {
   return i18n.t(`dataTypes.${field.type as SelectionToolbarCustomActionOutputType}`)
 }
 
+// The engine's completion, without the filters that do nothing in a custom
+// action (CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS).
+function customActionCompletionSource(
+  getFields: () => readonly LiquidEditorField[],
+): LayoutCompletionSource {
+  const complete = createLayoutCompletionSource({
+    host: CUSTOM_ACTION_LAYOUT_HOST,
+    getFields,
+    describeField,
+  })
+  return (context) => {
+    const result = complete(context)
+    if (!result) return result
+    const options = result.options.filter(
+      (option) =>
+        option.type !== "function" ||
+        !(CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS as ReadonlySet<string>).has(option.label),
+    )
+    return options.length > 0 ? { ...result, options } : null
+  }
+}
+
+// lang-liquid with that completion in place of its stock one, as the engine's
+// layoutLanguage puts its own: by position in liquid()'s support.
 export function liquidLayoutLanguage(getFields: () => readonly LiquidEditorField[]): Extension {
-  return layoutLanguage({ host: CUSTOM_ACTION_LAYOUT_HOST, getFields, describeField })
+  const support = liquid()
+  const completion = support.language.data.of({
+    autocomplete: customActionCompletionSource(getFields),
+  })
+  const parts = support.support
+  return Array.isArray(parts) && parts.length === 4 && parts[3] === closePercentBrace
+    ? [support.language, parts[0], completion, parts[2], parts[3]]
+    : [support, completion]
 }
 
 // ---------------------------------------------------------------------------

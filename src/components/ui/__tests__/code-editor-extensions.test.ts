@@ -37,7 +37,10 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { cssLinter } from "@/utils/css/lint-css"
 import { i18n } from "@/utils/i18n"
-import { CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
+import {
+  CUSTOM_ACTION_LAYOUT_HOST,
+  CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS,
+} from "@/utils/layout-host/host"
 import {
   layoutLengthLimit,
   liquidLayoutFieldPills,
@@ -114,11 +117,11 @@ describe("codeMirror extension sets resolve with a single @codemirror/state inst
 })
 
 describe("liquid layout language", () => {
-  // The layout engine's layoutLanguage swaps lang-liquid's stock completion
-  // source by position, and lang-liquid is a peer dependency: the version
-  // installed here is the one it gets. This fails first when an upgrade
-  // reshapes liquid()'s support.
-  it("still finds lang-liquid's support in the shape the layout engine swaps the completion into", () => {
+  // liquidLayoutLanguage, like the layout engine's layoutLanguage, swaps
+  // lang-liquid's stock completion source by position, and lang-liquid is a
+  // peer dependency: the version installed here is the one both get. This
+  // fails first when an upgrade reshapes liquid()'s support.
+  it("still finds lang-liquid's support in the shape the completion is swapped into", () => {
     const parts = liquid().support
     expect(Array.isArray(parts)).toBe(true)
     expect(parts).toHaveLength(4)
@@ -143,7 +146,7 @@ describe("liquid layout language", () => {
         return match ? { from: pos - match[0].length, to: pos, text: match[0] } : null
       },
     }
-    // The layout engine's source replaces lang-liquid's stock one.
+    // The custom action's source replaces lang-liquid's stock one.
     const [source, ...others] = state.languageDataAt<LayoutCompletionSource>("autocomplete", pos)
     expect(others).toEqual([])
     return source!(context as unknown as Parameters<LayoutCompletionSource>[0])
@@ -157,6 +160,15 @@ describe("liquid layout language", () => {
     expect(complete("{{ ctx.")?.options.map((option) => option.label)).toEqual(
       CUSTOM_ACTION_LAYOUT_HOST.ctxKeys,
     )
+  })
+
+  it("leaves out the filters that do nothing in a custom action, and offers the others", () => {
+    const labels = complete("{{ Term | type_")?.options.map((option) => option.label) ?? []
+
+    expect(labels).not.toContain("type_answer")
+    expect(labels).not.toContain("type_compare")
+    for (const name of CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS) expect(labels).not.toContain(name)
+    expect(labels).toEqual(expect.arrayContaining(["upcase", "newline_to_br", "math"]))
   })
 
   it("rejects typing past the length cap but lets an oversized text shrink", () => {
