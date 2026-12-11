@@ -2177,6 +2177,8 @@ pageDiagnosis:
   hint: "Click a reason to outline its paragraphs on the page."
   close: "Close"
   unavailable: "Read Frog isn't running on this page"
+  refreshNeeded: "Refresh this page to start Read Frog on it"
+  refresh: "Refresh"
   reasons:
     noProse: "No words to translate"
     tooShort: "Too short to translate"

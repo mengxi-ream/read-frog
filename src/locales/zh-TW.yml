@@ -2040,6 +2040,8 @@ pageDiagnosis:
   hint: "點選原因，在頁面上框出對應段落。"
   close: "關閉"
   unavailable: "陪讀蛙無法在此頁面執行"
+  refreshNeeded: "重新整理此頁面後，陪讀蛙就能在這裡執行"
+  refresh: "重新整理"
   reasons:
     noProse: "沒有可翻譯的文字"
     tooShort: "太短，不翻譯"

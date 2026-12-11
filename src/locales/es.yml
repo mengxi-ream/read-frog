@@ -2035,6 +2035,8 @@ pageDiagnosis:
   hint: "Haz clic en un motivo para resaltar sus párrafos en la página."
   close: "Cerrar"
   unavailable: "Read Frog no puede ejecutarse en esta página"
+  refreshNeeded: "Actualiza esta página para que Read Frog funcione en ella"
+  refresh: "Actualizar"
   reasons:
     noProse: "No hay palabras que traducir"
     tooShort: "Demasiado corto para traducir"

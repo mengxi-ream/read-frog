@@ -2035,6 +2035,8 @@ pageDiagnosis:
   hint: "Abzaslarını səhifədə işarələmək üçün bir səbəbə klikləyin."
   close: "Bağla"
   unavailable: "Read Frog bu səhifədə işləyə bilmir"
+  refreshNeeded: "Read Frog-un bu səhifədə işləməsi üçün səhifəni yeniləyin"
+  refresh: "Yenilə"
   reasons:
     noProse: "Tərcümə ediləcək söz yoxdur"
     tooShort: "Tərcümə üçün çox qısadır"

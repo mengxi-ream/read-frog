@@ -2040,6 +2040,8 @@ pageDiagnosis:
   hint: "点击原因，在页面上框出对应段落。"
   close: "关闭"
   unavailable: "陪读蛙无法在此页面运行"
+  refreshNeeded: "刷新此页面后，陪读蛙就能在这里运行"
+  refresh: "刷新"
   reasons:
     noProse: "没有可翻译的文字"
     tooShort: "太短，不翻译"
