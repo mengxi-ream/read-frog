@@ -40,6 +40,9 @@ export const subtitleContainerStyleSchema = z.object({
 export const subtitlesStyleSchema = z.object({
   displayMode: subtitlesDisplayModeSchema,
   translationPosition: subtitlesTranslationPositionSchema,
+  // `.default()` is load-bearing: it lets configs stored before this field existed still parse
+  // during the upgrade window, before the v146 migration runs.
+  blurTranslation: z.boolean().default(false),
   main: subtitleTextStyleSchema,
   translation: subtitleTextStyleSchema,
   container: subtitleContainerStyleSchema,

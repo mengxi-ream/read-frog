@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: 原文を表示
 sidePanel:
   firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
+  firefoxUserActionShortcutHint: "Firefox では、ブラウザーのサイドバーから Read Frog を開くか、$1 を押してください。"
+  commands:
+    panel: "サイドパネルを開く・閉じる"
+    translate: "サイドパネルで翻訳を開く"
   firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
   firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "ページで選択したテキストを翻訳"
   comingSoon: "近日公開"
   chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  chat:
+    newChat: "新しいチャット"
+    history: "履歴"
+    historyEmpty: "まだ会話はありません"
+    deleteConversation: "会話を削除"
+    placeholder: "このページについて質問"
+    placeholderNoPage: "なんでも質問"
+    send: "送信"
+    stop: "停止"
+    retry: "再試行"
+    model: "モデル"
+    scrollToEnd: "最新のメッセージへスクロール"
+    empty:
+      title: "何を読んでいますか？"
+    suggestions:
+      summarize: "このページを要約して"
+      explainSelection: "選択したテキストを説明して"
+      keyWords: "このページから覚える価値のある単語を選んで"
+      reviewNotes: "最近保存した単語をクイズにして"
+    context:
+      attachPage: "このページを添付"
+      detachPage: "このページを添付しない"
+      detachSelection: "選択したテキストを添付しない"
+    tools:
+      readPage: "ページを読みました"
+      readPagePart: "ページのパート $1 を読みました"
+      readingPage: "ページを読んでいます"
+      searchedPage: "ページ内で「$1」を検索しました"
+      searchingPage: "ページ内で「$1」を検索しています"
+      notebook:
+        listNotebases: "Notebase の一覧を確認"
+        getNotebaseSchema: "Notebase のフィールドを確認"
+        listNotes: "ノートを検索"
+        getNote: "ノートを確認"
+        listCards: "カードの一覧を確認"
+        getCard: "カードを確認"
+        getStudyStats: "学習の統計を確認"
+        getReviewBacklog: "たまっている復習を確認"
+        listReviewHistory: "復習履歴を確認"
+        getStudySettings: "学習設定を確認"
+        createNotebase: "Notebase を作成"
+        createNotes: "ノートを保存"
+        updateNotes: "ノートを変更"
+        deleteNotes: "ノートを削除"
+        setCardSuspended: "カードを一時停止または再開"
+        recordReview: "復習を記録"
+        undoReview: "復習を取り消す"
+    compaction:
+      running: "これまでのメッセージを要約しています"
+      summarized: "これまでのメッセージを要約しました"
+      trimmed: "モデルに収まるよう、これまでのメッセージを短くしました"
+    errors:
+      noModel: "先にチャットのモデルを選択してください。"
+      tooLong: "この会話はモデルには長すぎます。新しいチャットを始めてください。"
+      cutOff: "モデルの回答が途中で打ち切られました。もう一度試すか、一度に頼む量を減らしてください。"
+      tooManySteps: "この回答は手順が多すぎたため停止しました。もう一度試すと続きから進みます。一度に頼む量を減らすこともできます。"
+      disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
   reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
   tooNarrow:
     title: "パネルの幅が狭すぎます"
@@ -130,12 +191,13 @@ options:
     toggle: サイドバーを切り替え
     readAndTranslate: "閲覧と翻訳"
     tools: "ツール"
+    learn: "学習"
     settings: 設定
     product: 製品
   pdf:
     title: "PDF"
     pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
-    demoImageAlt: "ブラウザ内蔵の PDF ビューアー。右上に「Read Frog で開く」ボタンがあります"
+    demoImageAlt: "Read Frog のウェブサイトで PDF の原文と翻訳を左右に並べて表示し、選択した単語を辞書で調べているところ"
     open: "開く"
     translate:
       title: "PDF を翻訳"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "本の中の翻訳"
       description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"
+  notebase:
+    title: "Notebase"
+    pageDescription: "読みながら保存した単語や解説は Notebase に入ります。Read Frog がそれをカードにして、忘れる前に復習できるよう予定を組みます。"
+    demoImageAlt: "Read Frog のウェブサイトにある、記事から保存した単語の Notebase と、そのうち 1 語の復習カード"
+    yours:
+      title: "あなたの Notebase"
+    review:
+      title: "復習"
+      description: "すべての Notebase のカードをまとめて復習します。"
+      dueOne: "今日復習するカードが $1 枚あります。"
+      dueOther: "今日復習するカードが $1 枚あります。"
+      start: "復習を始める"
+    manage:
+      title: "Notebase を管理"
+      description: "保存した単語を見たり、Notebase を作ったり、フィールドやカードテンプレートを編集したりできます。"
+      open: "開く"
+    save:
+      title: "単語の保存方法"
+      selection:
+        title: "読みながら保存"
+        description: "辞書や構文解析などの AI アクションの結果カードに「Notebase に保存」があり、ワンクリックで保存できます。"
+      assistant:
+        title: "AI アシスタントに保存してもらう"
+        description: "ChatGPT や Claude を接続して記事を送り、難しい単語を保存するよう頼めます。"
+  mcp:
+    title: "AI アシスタントを接続"
+    pageDescription: "ChatGPT や Claude などの AI アシスタントが、Read Frog の Notebase を読み書きできるようになります。単語の保存、クイズ、復習の計画に使えます。この機能は MCP で動き、どのプランでも使えます。"
+    demoImageAlt: "AI アシスタントが記事の難しい単語を Read Frog の Notebase に保存している様子"
+    connect:
+      title: "接続"
+      chatgpt:
+        description: "Read Frog は ChatGPT のアプリディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "ChatGPT で接続"
+      claude:
+        description: "Read Frog は Claude のコネクタディレクトリに掲載されています。追加したら、案内に従って Read Frog アカウントにログインしてください。"
+        action: "Claude で接続"
+      other:
+        title: "その他のクライアント"
+        description: "Codex、Claude Code、Cursor などリモート MCP サーバーに対応したクライアントでは、このサーバーアドレスを追加し、初めて使うときにログインして許可します。"
+        serverUrl: "MCP サーバーアドレス"
+        guide: "接続ガイド"
+    prompts:
+      title: "こんなふうに頼んでみる"
+      saveWords: "この記事の難しい単語を Read Frog に保存して"
+      quiz: "今週保存した単語で 4 択問題を 5 問出して"
+      dueToday: "今日復習するカードは何枚？どれくらい時間がかかる？"
+      needs: "必要な権限：$1"
+      grantSeparator: "、"
+      grants:
+        notebasesRead: "ノートベースとフィールド · 読み取り"
+        notesWrite: "ノートの内容 · 読み取りと書き込み"
+        notesRead: "ノートの内容 · 読み取り"
+        studyRead: "復習と学習履歴 · 読み取り"
+      more: "ほかの使い方"
+    manage:
+      title: "管理"
+      description: "接続済みのアプリ、それぞれの権限、今日のツール呼び出し回数はウェブサイトで確認でき、接続の解除もそこでできます。"
+      open: "開く"
   tools:
     translationHub: 翻訳ハブ
   helpAndCommunity:
@@ -411,12 +531,14 @@ options:
         inputTranslation: 入力翻訳
         videoSubtitles: 動画字幕
         noteSuggestion: ノートの提案
+        chat: チャット
       descriptions:
         pageTranslation: ページ全体を対訳または置き換えで翻訳します。
         selectionTranslation: "選択したテキストを翻訳します。単語注釈の意味にも使われます。"
         inputTranslation: 入力欄に書いた文章を、送信する前に翻訳します。
         videoSubtitles: 動画プレーヤーに表示される字幕を翻訳します。
         noteSuggestion: 選択テキストを翻訳した後、Notebase に保存する価値のある単語を提案します。
+        chat: "サイドパネルのチャットで、ページについての質問に答えます。"
     languageDetection:
       title: 言語検出
       description: 自動翻訳の言語検出と読み上げの音声選択精度に影響します。
@@ -701,6 +823,17 @@ options:
     actions:
       title: "AI アクション"
       description: "選択したテキストに AI アクションを実行します。カスタムアクションには最初はショートカットがないので、ここで設定してください。"
+    sidePanel:
+      title: "サイドパネル"
+      description: "これらはブラウザーのショートカットなので、変更はブラウザーのショートカット設定で行います。"
+      panel:
+        title: "サイドパネルを開く"
+        description: "サイドパネルをチャットで開きます。もう一度押すと閉じます。"
+      translate:
+        title: "サイドパネルで翻訳"
+        description: "サイドパネルを翻訳で開きます。"
+      change: "変更"
+      notSet: "未設定"
     turnedOff: "この機能はオフのため、オンに戻すまでこのキーは何もしません。"
     turnOn: "オンにする"
     clash: "「$1」と同じキーです。どちらかを変更してください。"
@@ -710,6 +843,7 @@ options:
   inputTranslation:
     title: "入力欄"
     pageDescription: 入力欄に書いた内容を、送信する前に翻訳します。
+    demoImageAlt: "顧客とのチャット：自分の言語で書いた返信が、送信前に顧客の言語に変わります"
     trigger:
       title: トリガー
       description: 任意の入力欄でスペースキーを素早く3回押すと、入力した内容を翻訳します。
@@ -1651,6 +1785,7 @@ options:
         title: 翻訳の位置
         above: 上
         below: 下
+      blurTranslation: 訳文をぼかす
       generalSettings: 一般設定
       mainSubtitle: メイン字幕
       translationSubtitle: 翻訳字幕
@@ -2203,8 +2338,8 @@ difficultWords:
   scan: 単語をスキャン
   clear: クリア
   clearCount: 難しい単語 $1 件をクリア
-  scanTooltip: このページで知らない可能性が高い単語をハイライトします
-  clearTooltip: このページのハイライトを消します
+  scanTooltip: 知らなそうな単語をハイライトし続けます
+  clearTooltip: ハイライトを消して停止します
   translationOnlyUnavailable: 「翻訳のみ」モードではページに原文が残らないため、使えません
   unavailableHere: このページでは Read Frog が有効になっていません
   unavailableHereHint: Read Frog のインストールや更新より前から開いていたページなら、再読み込みしてもう一度お試しください。

@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Показать оригинал
 sidePanel:
   firefoxUserActionHint: В Firefox откройте Read Frog из боковой панели браузера.
+  firefoxUserActionShortcutHint: "В Firefox откройте Read Frog из боковой панели браузера или нажмите $1."
+  commands:
+    panel: "Открыть или закрыть боковую панель"
+    translate: "Открыть «Перевод» в боковой панели"
   firefoxUserActionHelpText: Как открыть боковую панель Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/ru/kb/ispolzovanije-bokovoi-paneli-dostup-instrumenty-i-vertikalnyje-vkladki
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "Переводить выделенный на странице текст"
   comingSoon: "Скоро"
   chatDescription: "Спрашивайте ИИ о странице, которую читаете, и сохраняйте слова по ходу чтения."
+  chat:
+    newChat: "Новый чат"
+    history: "История"
+    historyEmpty: "Пока нет диалогов"
+    deleteConversation: "Удалить диалог"
+    placeholder: "Спросите об этой странице"
+    placeholderNoPage: "Спросите что угодно"
+    send: "Отправить"
+    stop: "Остановить"
+    retry: "Повторить"
+    model: "Модель"
+    scrollToEnd: "Перейти к последнему сообщению"
+    empty:
+      title: "Что вы читаете?"
+    suggestions:
+      summarize: "Кратко перескажи эту страницу"
+      explainSelection: "Объясни выделенный текст"
+      keyWords: "Выбери на этой странице слова, которые стоит выучить"
+      reviewNotes: "Проверь меня по недавно сохранённым словам"
+    context:
+      attachPage: "Прикрепить эту страницу"
+      detachPage: "Не прикреплять эту страницу"
+      detachSelection: "Не прикреплять выделенный текст"
+    tools:
+      readPage: "Страница прочитана"
+      readPagePart: "Прочитана часть $1 страницы"
+      readingPage: "Читаю страницу"
+      searchedPage: "Поиск по странице: «$1»"
+      searchingPage: "Ищу на странице «$1»"
+      notebook:
+        listNotebases: "Список Notebase"
+        getNotebaseSchema: "Поля Notebase"
+        listNotes: "Поиск заметок"
+        getNote: "Просмотр заметки"
+        listCards: "Список карточек"
+        getCard: "Просмотр карточки"
+        getStudyStats: "Статистика обучения"
+        getReviewBacklog: "Просроченные повторения"
+        listReviewHistory: "История повторений"
+        getStudySettings: "Настройки обучения"
+        createNotebase: "Создание Notebase"
+        createNotes: "Сохранение заметок"
+        updateNotes: "Изменение заметок"
+        deleteNotes: "Удаление заметок"
+        setCardSuspended: "Приостановка или возобновление карточки"
+        recordReview: "Запись повторения"
+        undoReview: "Отмена повторения"
+    compaction:
+      running: "Подвожу итог предыдущих сообщений"
+      summarized: "Предыдущие сообщения кратко пересказаны"
+      trimmed: "Предыдущие сообщения сокращены, чтобы уместиться в модель"
+    errors:
+      noModel: "Сначала выберите модель для чата."
+      tooLong: "Этот диалог слишком длинный для модели. Начните новый чат."
+      cutOff: "Ответ модели оборвался, не дойдя до конца. Попробуйте ещё раз или просите меньше за один раз."
+      tooManySteps: "Ответ потребовал слишком много шагов и был остановлен. Повторите попытку, чтобы он продолжился, или спрашивайте меньше за один раз."
+      disconnected: "Соединение с Read Frog потеряно. Попробуйте ещё раз."
   reviewDescription: "Смотрите, какие слова пора повторить и сколько вы уже выучили."
   tooNarrow:
     title: "Панель слишком узкая"
@@ -130,12 +191,13 @@ options:
     toggle: Переключить боковую панель
     readAndTranslate: "Чтение и перевод"
     tools: "Инструменты"
+    learn: "Обучение"
     settings: Настройки
     product: Продукт
   pdf:
     title: "PDF"
     pageDescription: "Переводите PDF или читайте их с инструментами Read Frog на сайте Read Frog."
-    demoImageAlt: "Встроенный PDF-просмотрщик браузера с кнопкой «Открыть в Read Frog» справа вверху"
+    demoImageAlt: "PDF и его перевод рядом на сайте Read Frog, выделенное слово открыто в Словаре"
     open: "Открыть"
     translate:
       title: "Перевести PDF"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "Перевод в книге"
       description: "Перевод абзацев и выделенного текста в читалке использует те же настройки, что и для веб-страниц."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Слова и объяснения, которые вы сохраняете во время чтения, попадают в Notebase. Read Frog превращает их в карточки и назначает повторения, чтобы вы их не забыли."
+    demoImageAlt: "Notebase на сайте Read Frog со словами, сохранёнными из статьи, и рядом карточка для повторения одного из них"
+    yours:
+      title: "Ваши Notebase"
+    review:
+      title: "Повторение"
+      description: "Карточки из всех Notebase повторяются вместе."
+      dueOne: "Сегодня нужно повторить $1 карточку."
+      dueOther: "Карточек для повторения сегодня: $1."
+      start: "Начать повторение"
+    manage:
+      title: "Управление Notebase"
+      description: "Смотрите сохранённые слова, создавайте Notebase, меняйте поля и шаблоны карточек."
+      open: "Открыть"
+    save:
+      title: "Как слова попадают в Notebase"
+      selection:
+        title: "Сохранять при чтении"
+        description: "На карточке с результатом AI-действий вроде «Словарь» и «Разбор предложения» есть кнопка «Сохранить в Notebase»: сохранение в один клик."
+      assistant:
+        title: "Поручить ИИ-ассистенту"
+        description: "Подключите ChatGPT или Claude, отправьте ему статью и попросите сохранить трудные слова."
+  mcp:
+    title: "Подключить ИИ-ассистентов"
+    pageDescription: "ChatGPT, Claude и другие ИИ-ассистенты смогут читать ваши Notebase в Read Frog и добавлять в них записи: сохранять слова, проверять вас и планировать повторения. Работает через MCP на любом тарифе."
+    demoImageAlt: "ИИ-ассистент сохраняет трудные слова из статьи в Notebase Read Frog"
+    connect:
+      title: "Подключение"
+      chatgpt:
+        description: "Read Frog есть в каталоге приложений ChatGPT. Добавьте его там и по запросу войдите в аккаунт Read Frog."
+        action: "Подключить в ChatGPT"
+      claude:
+        description: "Read Frog есть в каталоге коннекторов Claude. Добавьте его там и по запросу войдите в аккаунт Read Frog."
+        action: "Подключить в Claude"
+      other:
+        title: "Другие клиенты"
+        description: "В Codex, Claude Code, Cursor и других клиентах с поддержкой удалённых MCP-серверов добавьте этот адрес сервера и войдите при первом использовании."
+        serverUrl: "Адрес MCP-сервера"
+        guide: "Инструкция"
+    prompts:
+      title: "Что можно попросить"
+      saveWords: "Сохрани трудные слова из этой статьи в Read Frog"
+      quiz: "Устрой мне тест из 5 вопросов по словам, которые я сохранил на этой неделе"
+      dueToday: "Сколько карточек мне сегодня повторять и сколько это займёт времени?"
+      needs: "Нужен доступ: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Базы заметок и поля · Чтение"
+        notesWrite: "Содержимое заметок · Чтение и запись"
+        notesRead: "Содержимое заметок · Чтение"
+        studyRead: "Повторения и история обучения · Чтение"
+      more: "Другие идеи"
+    manage:
+      title: "Управление"
+      description: "Подключённые приложения, их доступ и сегодняшние вызовы инструментов показаны на сайте. Там же их можно отключить."
+      open: "Открыть"
   tools:
     translationHub: Центр переводов
   helpAndCommunity:
@@ -411,12 +531,14 @@ options:
         inputTranslation: Перевод ввода
         videoSubtitles: Субтитры видео
         noteSuggestion: Подсказки для заметок
+        chat: Чат
       descriptions:
         pageTranslation: Переводит страницу целиком — в двуязычном режиме или с заменой оригинала.
         selectionTranslation: "Переводит выделенный текст; аннотации слов тоже берут значение отсюда."
         inputTranslation: Переводит то, что вы набрали в поле ввода, перед отправкой.
         videoSubtitles: Переводит субтитры, которые появляются в видеоплеере.
         noteSuggestion: Предлагает слова, которые стоит сохранить в Notebase, после перевода выделенного текста.
+        chat: "Отвечает на ваши вопросы о странице в чате боковой панели."
     languageDetection:
       title: Определение языка
       description: Влияет на точность определения языка для автоперевода и выбора голоса озвучивания.
@@ -701,6 +823,17 @@ options:
     actions:
       title: "AI-действия"
       description: "Запустить AI-действие для выделенного текста. У пользовательских действий нет сочетания клавиш, пока вы не зададите его здесь."
+    sidePanel:
+      title: "Боковая панель"
+      description: "Это сочетания клавиш браузера, поэтому они меняются в его настройках сочетаний клавиш."
+      panel:
+        title: "Открыть боковую панель"
+        description: "Открывает боковую панель на вкладке «Чат». Нажмите ещё раз, чтобы закрыть."
+      translate:
+        title: "Перевод в боковой панели"
+        description: "Открывает боковую панель на вкладке «Перевод»."
+      change: "Изменить"
+      notSet: "Не задано"
     turnedOff: "Функция выключена, поэтому сочетание ничего не делает, пока вы её снова не включите."
     turnOn: "Включить"
     clash: "То же сочетание, что у «$1». Измените одно из них."
@@ -710,6 +843,7 @@ options:
   inputTranslation:
     title: "Вводимый текст"
     pageDescription: Переводите текст в полях ввода до того, как отправить его.
+    demoImageAlt: "Чат с клиентом: ответ, написанный на вашем языке, перед отправкой переводится на язык клиента"
     trigger:
       title: Срабатывание
       description: Быстро нажмите пробел три раза в любом поле ввода, чтобы перевести набранный текст.
@@ -1651,6 +1785,7 @@ options:
         title: Позиция перевода
         above: Сверху
         below: Снизу
+      blurTranslation: Размыть перевод
       generalSettings: Общие настройки
       mainSubtitle: Основные субтитры
       translationSubtitle: Перевод субтитров
@@ -2203,8 +2338,8 @@ difficultWords:
   scan: Найти слова
   clear: Убрать
   clearCount: Убрать сложные слова ($1)
-  scanTooltip: Выделяет слова на этой странице, которые вы, вероятно, не знаете
-  clearTooltip: Убирает выделение с этой страницы
+  scanTooltip: Продолжает выделять слова, которые вы можете не знать
+  clearTooltip: Убирает выделение и останавливается
   translationOnlyUnavailable: Недоступно в режиме «Только перевод», при котором на странице не остаётся исходного текста
   unavailableHere: Read Frog не включён на этой странице
   unavailableHereHint: Если страница была открыта до установки или обновления Read Frog, обновите её и попробуйте снова.

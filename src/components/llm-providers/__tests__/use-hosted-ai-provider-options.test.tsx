@@ -7,9 +7,9 @@ import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   testHostedAiModels,
-  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import { createBuiltInAiSelectorItem } from "@/utils/providers/provider-registry"
 
@@ -70,8 +70,8 @@ function unfundedTiers(): { normal: HostedAiTierStatus; advance: HostedAiTierSta
 
 /** Every hosted feature at fully-available tiers; override per case. */
 function allFeatures(
-  overrides: Partial<HostedAiStatus["features"]> = {},
-): HostedAiStatus["features"] {
+  overrides: Partial<HostedAiStatus["featureStatus"]> = {},
+): HostedAiStatus["featureStatus"] {
   return {
     pageTranslation: { normal: tier(), advance: tier() },
     customAction: { normal: tier(), advance: tier() },
@@ -114,10 +114,11 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           customAction: {
             normal: tier(),
             advance: tier({
@@ -127,7 +128,7 @@ describe("useHostedAiProviderOptions", () => {
             }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("customAction", PROVIDERS))
@@ -143,10 +144,11 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: false,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           pageTranslation: {
             normal: tier({
               accessAllowed: false,
@@ -161,7 +163,7 @@ describe("useHostedAiProviderOptions", () => {
             }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("pageTranslation", PROVIDERS))
@@ -178,16 +180,17 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           customAction: {
             normal: tier({ upgradeTo: "pro" }),
             advance: tier({ upgradeTo: "ultra" }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("customAction", PROVIDERS))
@@ -205,11 +208,12 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures(),
-      }),
+        featureStatus: allFeatures(),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("customAction", PROVIDERS))
@@ -226,12 +230,13 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
+      status: {
         // A free plan funds customAction only — pageTranslation has no pool.
-        pools: [customActionDailyCredit()],
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({ pageTranslation: unfundedTiers() }),
-      }),
+        featureStatus: allFeatures({ pageTranslation: unfundedTiers() }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("pageTranslation", PROVIDERS))
@@ -244,10 +249,11 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [dailyCredit(["selectionTranslation"])],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [dailyCredit(["selectionTranslation"])],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           selectionTranslation: {
             normal: tier(),
             advance: tier({
@@ -257,7 +263,7 @@ describe("useHostedAiProviderOptions", () => {
             }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() =>
@@ -272,11 +278,12 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({ selectionTranslation: unfundedTiers() }),
-      }),
+        featureStatus: allFeatures({ selectionTranslation: unfundedTiers() }),
+      },
     }
 
     const { result } = renderHook(() =>
@@ -291,10 +298,11 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [dailyCredit(["noteSuggestion"])],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [dailyCredit(["noteSuggestion"])],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           noteSuggestion: {
             normal: tier(),
             advance: tier({
@@ -305,7 +313,7 @@ describe("useHostedAiProviderOptions", () => {
             }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("noteSuggestion", PROVIDERS))
@@ -320,11 +328,12 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({ noteSuggestion: unfundedTiers() }),
-      }),
+        featureStatus: allFeatures({ noteSuggestion: unfundedTiers() }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("noteSuggestion", PROVIDERS))
@@ -337,16 +346,17 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit(100)],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit(100)],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           customAction: {
             normal: tier({ available: false, unavailableReason: "quota_exhausted" }),
             advance: tier({ available: false, unavailableReason: "service_unavailable" }),
           },
         }),
-      }),
+      },
     }
 
     const { result } = renderHook(() => useHostedAiProviderOptions("customAction", PROVIDERS))
@@ -384,10 +394,11 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [customActionDailyCredit()],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [customActionDailyCredit()],
         models: testHostedAiModels(),
-        features: allFeatures({
+        featureStatus: allFeatures({
           customAction: {
             normal: tier({ upgradeTo: null }),
             advance: tier({
@@ -398,7 +409,7 @@ describe("useHostedAiProviderOptions", () => {
             }),
           },
         }),
-      }),
+      },
     }
     const options = MODELS!.map(createBuiltInAiSelectorItem)
 
@@ -419,11 +430,12 @@ describe("useHostedAiProviderOptions", () => {
       isSignedIn: true,
       isPending: false,
       isError: false,
-      status: testHostedAiStatus({
-        pools: [],
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [],
         models: testHostedAiModels(),
-        features: allFeatures({ customAction: unfundedTiers() }),
-      }),
+        featureStatus: allFeatures({ customAction: unfundedTiers() }),
+      },
     }
     const unlisted: ProviderSelectorOption = {
       kind: "system",

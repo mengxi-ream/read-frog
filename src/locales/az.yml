@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Orijinalı göstər
 sidePanel:
   firefoxUserActionHint: Firefox brauzerində Read Frog genişlənməsini yan paneldən açın.
+  firefoxUserActionShortcutHint: "Firefox brauzerində Read Frog genişlənməsini yan paneldən açın və ya $1 düymələrini basın."
+  commands:
+    panel: "Yan paneli aç və ya bağla"
+    translate: "Yan paneldə Tərcüməni aç"
   firefoxUserActionHelpText: Firefox yan panelini açmağı öyrənin
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "Səhifədə seçdiyim mətni tərcümə et"
   comingSoon: "Tezliklə"
   chatDescription: "Oxuduğunuz səhifə haqqında süni intellektdən soruşun və sözləri oxuduqca yadda saxlayın."
+  chat:
+    newChat: "Yeni söhbət"
+    history: "Tarixçə"
+    historyEmpty: "Hələ söhbət yoxdur"
+    deleteConversation: "Söhbəti sil"
+    placeholder: "Bu səhifə haqqında soruşun"
+    placeholderNoPage: "İstənilən sualı verin"
+    send: "Göndər"
+    stop: "Dayandır"
+    retry: "Yenidən cəhd et"
+    model: "Model"
+    scrollToEnd: "Son mesaja keç"
+    empty:
+      title: "Nə oxuyursunuz?"
+    suggestions:
+      summarize: "Bu səhifəni xülasə et"
+      explainSelection: "Seçdiyim mətni izah et"
+      keyWords: "Bu səhifədə öyrənməyə dəyər sözləri seç"
+      reviewNotes: "Son saxladığım sözlər üzrə məni yoxla"
+    context:
+      attachPage: "Bu səhifəni əlavə et"
+      detachPage: "Bu səhifəni əlavə etmə"
+      detachSelection: "Seçilmiş mətni əlavə etmə"
+    tools:
+      readPage: "Səhifə oxundu"
+      readPagePart: "Səhifənin $1 nömrəli hissəsi oxundu"
+      readingPage: "Səhifə oxunur"
+      searchedPage: "Səhifədə “$1” axtarıldı"
+      searchingPage: "Səhifədə “$1” axtarılır"
+      notebook:
+        listNotebases: "Notebase siyahısı"
+        getNotebaseSchema: "Notebase sahələri"
+        listNotes: "Qeydlərin axtarışı"
+        getNote: "Qeydə baxış"
+        listCards: "Kartların siyahısı"
+        getCard: "Karta baxış"
+        getStudyStats: "Öyrənmə statistikası"
+        getReviewBacklog: "Gecikmiş təkrarlar"
+        listReviewHistory: "Təkrar tarixçəsi"
+        getStudySettings: "Öyrənmə parametrləri"
+        createNotebase: "Notebase yaradılması"
+        createNotes: "Qeydlərin saxlanması"
+        updateNotes: "Qeydlərin dəyişdirilməsi"
+        deleteNotes: "Qeydlərin silinməsi"
+        setCardSuspended: "Kartın dayandırılması və ya davam etdirilməsi"
+        recordReview: "Təkrarın qeydə alınması"
+        undoReview: "Təkrarın geri qaytarılması"
+    compaction:
+      running: "Əvvəlki mesajlar xülasə edilir"
+      summarized: "Əvvəlki mesajlar xülasə edildi"
+      trimmed: "Əvvəlki mesajlar modelə sığması üçün qısaldıldı"
+    errors:
+      noModel: "Əvvəlcə söhbət üçün model seçin."
+      tooLong: "Bu söhbət model üçün çox uzundur. Yeni söhbət başladın."
+      cutOff: "Modelin cavabı tamamlanmadan kəsildi. Yenidən cəhd edin və ya bir dəfəyə daha az şey istəyin."
+      tooManySteps: "Cavab həddən çox addım tələb etdi və dayandırıldı. Davam etməsi üçün yenidən cəhd edin və ya hər dəfə daha az soruşun."
+      disconnected: "Read Frog ilə əlaqə kəsildi. Yenidən cəhd edin."
   reviewDescription: "Hansı sözlərin təkrar vaxtının çatdığını və neçəsini öyrəndiyinizi görün."
   tooNarrow:
     title: "Panel çox dardır"
@@ -130,12 +191,13 @@ options:
     toggle: Yan paneli aç və ya bağla
     readAndTranslate: "Oxu və tərcümə"
     tools: "Alətlər"
+    learn: "Öyrən"
     settings: Parametrlər
     product: Məhsul
   pdf:
     title: "PDF-lər"
     pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
-    demoImageAlt: 'Brauzerin öz PDF baxıcısı, sağ yuxarıda "Read Frog-da aç" düyməsi ilə'
+    demoImageAlt: "Read Frog saytında yan-yana PDF və onun tərcüməsi, seçilmiş söz Lüğətdə açıqdır"
     open: "Aç"
     translate:
       title: "PDF tərcümə et"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "Kitabdakı tərcümə"
       description: "Oxuyucudakı abzas tərcüməsi və seçilmiş mətnin tərcüməsi veb səhifələrlə eyni ayarlardan istifadə edir."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Oxuyarkən saxladığınız sözlər və izahlar Notebase-ə düşür. Read Frog onları kartlara çevirir və unutmamağınız üçün təkrarları planlaşdırır."
+    demoImageAlt: "Read Frog saytında məqalədən saxlanmış sözlərlə Notebase və yanında onlardan birinin təkrar kartı"
+    yours:
+      title: "Notebase-ləriniz"
+    review:
+      title: "Təkrar"
+      description: "Bütün Notebase-lərin kartları birlikdə təkrar olunur."
+      dueOne: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      dueOther: "Bu gün təkrar etməli olduğunuz $1 kart var."
+      start: "Təkrara başla"
+    manage:
+      title: "Notebase-ləri idarə et"
+      description: "Saxladığınız sözlərə baxın, Notebase yaradın, sahələri və kart şablonlarını redaktə edin."
+      open: "Aç"
+    save:
+      title: "Sözlər necə əlavə olunur"
+      selection:
+        title: "Oxuyarkən saxla"
+        description: "Lüğət və Cümlə təhlili kimi süni intellekt əməliyyatlarının nəticə kartında “Notebase daxilində yadda saxla” düyməsi var; bir kliklə saxlanılır."
+      assistant:
+        title: "Süni intellekt köməkçisinə saxlat"
+        description: "ChatGPT və ya Claude-u qoşun, ona məqalə göndərin və çətin sözləri saxlamasını xahiş edin."
+  mcp:
+    title: "Süni intellekt köməkçilərini qoş"
+    pageDescription: "ChatGPT, Claude və digər süni intellekt köməkçiləri Read Frog Notebase-lərinizi oxuyub yaza bilsin: söz saxlasın, sizi yoxlasın, təkrarlarınızı planlaşdırsın. Bu funksiya MCP ilə işləyir və bütün planlarda var."
+    demoImageAlt: "Süni intellekt köməkçisi məqalədəki çətin sözləri Read Frog Notebase-ə saxlayır"
+    connect:
+      title: "Qoş"
+      chatgpt:
+        description: "Read Frog ChatGPT-nin tətbiq kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "ChatGPT-də qoş"
+      claude:
+        description: "Read Frog Claude-un konnektor kataloqundadır. Oradan əlavə edin və soruşulduqda Read Frog hesabınıza daxil olun."
+        action: "Claude-da qoş"
+      other:
+        title: "Digər müştərilər"
+        description: "Codex, Claude Code, Cursor və ya uzaq MCP serverlərini dəstəkləyən istənilən müştəridə bu server ünvanını əlavə edin və ilk istifadədə daxil olun."
+        serverUrl: "MCP server ünvanı"
+        guide: "Qoşulma bələdçisi"
+    prompts:
+      title: "Belə soruşmağa çalışın"
+      saveWords: "Bu məqalədəki çətin sözləri Read Frog-a saxla"
+      quiz: "Bu həftə saxladığım sözlərdən 5 çoxseçimli sual ver"
+      dueToday: "Bu gün neçə kart təkrar etməliyəm və nə qədər vaxt aparacaq?"
+      needs: "Lazım olan icazə: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Notebases and fields · Read"
+        notesWrite: "Note content · Read and write"
+        notesRead: "Note content · Read"
+        studyRead: "Reviews and learning history · Read"
+      more: "Daha çox ideya"
+    manage:
+      title: "İdarə et"
+      description: "Qoşulmuş tətbiqlər, hər birinin icazələri və bugünkü alət çağırışları saytdadır; bağlantını da oradan kəsə bilərsiniz."
+      open: "Aç"
   tools:
     translationHub: Tərcümə mərkəzi
   helpAndCommunity:
@@ -412,12 +532,14 @@ options:
         inputTranslation: Daxil edilən mətnin tərcüməsi
         videoSubtitles: Video subtitrləri
         noteSuggestion: Qeyd təklifləri
+        chat: Söhbət
       descriptions:
         pageTranslation: Bütün səhifəni ikidilli və ya əvəzetmə rejimində tərcümə edir.
         selectionTranslation: "Seçdiyiniz mətni tərcümə edir; söz qeydlərinin mənası da buradan gəlir."
         inputTranslation: Mətn sahəsinə yazdığınızı göndərməzdən əvvəl tərcümə edir.
         videoSubtitles: Subtitrləri video pleyerdə göründükcə tərcümə edir.
         noteSuggestion: Seçilmiş mətn tərcümə edildikdən sonra Notebase daxilində saxlamağa dəyər sözlər təklif edir.
+        chat: "Yan paneldəki Söhbət bölməsində səhifə haqqında suallarınıza cavab verir."
     languageDetection:
       title: Dilin aşkarlanması
       description: Avtomatik tərcümədə dilin aşkarlanmasına və səsləndirmə üçün səs seçiminin dəqiqliyinə təsir edir.
@@ -702,6 +824,17 @@ options:
     actions:
       title: "Süni intellekt əməliyyatları"
       description: "Seçilmiş mətn üzərində süni intellekt əməliyyatı işə salın. Fərdi əməliyyatların burada təyin edənə qədər qısayolu olmur."
+    sidePanel:
+      title: "Yan panel"
+      description: "Bunlar brauzerin qısayollarıdır, ona görə onları brauzerin qısayol ayarlarında dəyişirsiniz."
+      panel:
+        title: "Yan paneli aç"
+        description: "Yan paneli Söhbət bölməsində açır. Bağlamaq üçün yenidən basın."
+      translate:
+        title: "Yan paneldə tərcümə"
+        description: "Yan paneli Tərcümə bölməsində açır."
+      change: "Dəyişdir"
+      notSet: "Təyin edilməyib"
     turnedOff: "Bu funksiya söndürülüb, yenidən yandırana qədər bu qısayol heç nə etmir."
     turnOn: "Aktiv et"
     clash: "“$1” ilə eyni qısayol. Birini dəyişin."
@@ -711,6 +844,7 @@ options:
   inputTranslation:
     title: "Yazdığınız mətn"
     pageDescription: Mətn sahələrinə yazdıqlarınızı göndərməzdən əvvəl tərcümə edin.
+    demoImageAlt: "Müştəri ilə söhbət: öz dilinizdə yazdığınız cavab göndərilməzdən əvvəl müştərinin dilinə çevrilir"
     trigger:
       title: İşə salma
       description: İstənilən mətn sahəsində yazdığınızı tərcümə etmək üçün boşluq düyməsini sürətlə üç dəfə basın.
@@ -1656,6 +1790,7 @@ options:
         title: Tərcümənin mövqeyi
         above: Yuxarıda
         below: Aşağıda
+      blurTranslation: Tərcüməni bulanıqlaşdır
       generalSettings: Ümumi
       mainSubtitle: Əsas subtitr
       translationSubtitle: Tərcümə subtitri
@@ -2201,8 +2336,8 @@ difficultWords:
   scan: Sözləri axtar
   clear: Təmizlə
   clearCount: $1 çətin sözü təmizlə
-  scanTooltip: Bu səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir
-  clearTooltip: Bu səhifədəki işarələri silir
+  scanTooltip: Yəqin ki, bilmədiyiniz sözləri daim işarələyir
+  clearTooltip: İşarələri silir və dayanır
   translationOnlyUnavailable: Səhifədə orijinal mətn saxlamayan "Yalnız tərcümə" rejimində əlçatan deyil
   unavailableHere: Read Frog bu səhifədə aktiv deyil
   unavailableHereHint: Bu səhifə Read Frog quraşdırılmadan və ya yenilənmədən əvvəl açılıbsa, onu yeniləyin və yenidən cəhd edin.

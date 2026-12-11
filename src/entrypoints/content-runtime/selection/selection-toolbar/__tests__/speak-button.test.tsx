@@ -355,6 +355,175 @@ describe("Read aloud in", () => {
     }
   })
 
+  it("opens by hovering the chevron, with no press", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+    // Hovering only opens the menu: nothing is read until a language is picked.
+    expect(tts.play).not.toHaveBeenCalled()
+  })
+
+  it("still opens by hovering after a press opened the menu and a language was picked", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    // Base UI keeps hover from opening a menu while it thinks a press opened it
+    // last, so the pick has to close the menu through Base UI too.
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+  })
+
+  it("still opens by hovering after a press opened the menu and More languages picked one", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    await openMenu()
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    const search = await screen.findByPlaceholderText("translationHub.searchLanguages")
+    fireEvent.change(search, { target: { value: "German" } })
+    const german = await screen.findByRole("option", { name: /^German/ })
+    fireEvent.pointerDown(german)
+    fireEvent.click(german)
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText("translationHub.searchLanguages")).toBeNull(),
+    )
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+  })
+
+  it("still opens by hovering after a press took over the hover-opened menu and a language was picked", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // A press within half a second keeps the menu open and makes it press-opened.
+    fireEvent.click(chevron)
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
+  })
+
+  it("leaves focus where it is when a language is picked from a hover-opened menu", async () => {
+    tts.isPlaying = false
+    await storage.setItem("local:readAloudRecentPicks", ["nl"])
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    // The page's text is selected and focus is on the page, as after a drag.
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    fireEvent.click(await screen.findByRole("button", { name: "Dutch" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    // Hovering never took focus, so closing must not hand any to the chevron:
+    // the next Space or Enter would press it and open the menu again.
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("leaves focus where it is when Escape closes a hover-opened menu", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    expect(document.activeElement).toBe(document.body)
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("hands focus back to the chevron when Escape closes a menu a press took over", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // A press within half a second makes it a press-opened menu, which takes
+    // focus into itself, so focus has somewhere to come back from.
+    fireEvent.click(chevron)
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+
+    expect(document.activeElement).toBe(chevron)
+  })
+
+  it("keeps More languages open while the pointer passes over the chevron, or rests on it again", async () => {
+    tts.isPlaying = false
+    const store = createStore()
+    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
+    renderSpeech(store)
+
+    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    const menu = await screen.findByRole("dialog", { name: "speak.readAloudIn" })
+    // Into the menu, as a pointer on its way to a row.
+    fireEvent.mouseLeave(chevron, { relatedTarget: menu })
+    fireEvent.mouseEnter(menu)
+    fireEvent.mouseMove(menu)
+    fireEvent.click(await screen.findByRole("button", { name: "speak.moreLanguages" }))
+    await screen.findByPlaceholderText("translationHub.searchLanguages")
+
+    // The chevron's hover is still live: a pointer that passes over it and
+    // leaves makes Base UI close the menu the list replaced, which would close
+    // the list; resting on it again would open the menu over the list.
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseLeave(chevron, { relatedTarget: document.body })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+
+    fireEvent.mouseEnter(chevron)
+    fireEvent.mouseMove(chevron)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+    expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
+  })
+
   it("goes back to Auto from the menu", async () => {
     tts.isPlaying = false
     const store = createStore()

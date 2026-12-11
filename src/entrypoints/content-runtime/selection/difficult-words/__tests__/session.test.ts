@@ -4,7 +4,16 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { Mock } from "vitest"
 import type { SelectionSession } from "../../selection-toolbar/atoms"
 import type { Config } from "@/types/config/config"
-import type { DifficultWordMark, DifficultWordsScannerHost } from "@/utils/difficult-words/scanner"
+import type {
+  DifficultWordsFrameCommand,
+  FrameActivity,
+  FrameMark,
+} from "@/utils/difficult-words/frames"
+import type {
+  DifficultWordMark,
+  DifficultWordsScannerHost,
+  DifficultWordsScannerOptions,
+} from "@/utils/difficult-words/scanner"
 import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-words/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
@@ -27,6 +36,7 @@ interface FakeScanner {
   markForSelection: Mock<(range: Range, word: string) => DifficultWordMark | null>
   languageAt: Mock<(node: Node) => VocabLang | null>
   currentMark: Mock<(mark: DifficultWordMark) => DifficultWordMark | null>
+  markedLemmas: Mock<() => string[]>
 }
 
 const mocks = vi.hoisted(() => ({
@@ -43,6 +53,9 @@ const mocks = vi.hoisted(() => ({
   markAt: null as unknown,
   /** The words the server picked to ask about, as the scanner has them. */
   asks: [] as DifficultWordAsk[],
+  scannerOptions: null as DifficultWordsScannerOptions | null,
+  /** The book open, when the page is the ebook reader's. */
+  readerBookId: null as string | null,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -58,9 +71,11 @@ vi.mock("@/components/ui/selection-popover/inline-error", () => ({
 vi.mock("@/utils/custom-actions", () => ({
   resolveDifficultWordLookupAction: () => ({ id: "dictionary", enabled: true }),
 }))
+vi.mock("@/utils/ebook-section", () => ({ getEbookReaderBookId: () => mocks.readerBookId }))
 vi.mock("@/utils/difficult-words/scanner", () => ({
   DifficultWordsScanner: class {
     count = 0
+    markedLemmas = vi.fn<() => string[]>(() => [])
     start = vi.fn<() => void>()
     dispose = vi.fn<() => void>()
     resume = vi.fn<() => void>()
@@ -85,9 +100,10 @@ vi.mock("@/utils/difficult-words/scanner", () => ({
     markForSelection = vi.fn<(range: Range, word: string) => DifficultWordMark | null>(() => null)
     asks = vi.fn<() => DifficultWordAsk[]>(() => mocks.asks)
 
-    constructor(host: DifficultWordsScannerHost) {
+    constructor(host: DifficultWordsScannerHost, options?: DifficultWordsScannerOptions) {
       mocks.host = host
       mocks.scanner = this
+      mocks.scannerOptions = options ?? null
     }
   },
 }))
@@ -131,14 +147,22 @@ function selectionOf(element: Element, start: number, text: string): SelectionSe
 /** The target language in the settings, as `getConfig` reads it. */
 let targetCode: LanguageTag = "zh-Hans"
 
+/** What the session sent to the frames marking their own words, and to which. */
+let frameCommands: Array<{
+  target: { frameId: number; instance: string } | null
+  command: DifficultWordsFrameCommand
+}> = []
+const onCountChange = vi.fn<(count: number) => void>()
+
 function createSession(setRequest = vi.fn<(request: unknown) => void>()) {
   const session = new DifficultWordsSession({
     getConfig: () => ({ language: { targetCode } }) as Config,
+    frames: { send: (target, command) => frameCommands.push({ target, command }) },
     setRequest,
     isAnnotationMode: () => false,
     annotate: () => false,
     onRestricted: vi.fn<() => void>(),
-    onCountChange: vi.fn<(count: number) => void>(),
+    onCountChange,
   })
   session.start()
   return session
@@ -221,6 +245,7 @@ beforeEach(() => {
 afterEach(() => {
   session?.dispose()
   session = null
+  frameCommands = []
   mocks.markAt = null
   mocks.asks = []
   vi.restoreAllMocks()
@@ -415,7 +440,7 @@ describe("DifficultWordsSession", () => {
 
       results[id] = {
         prevented: click.defaultPrevented,
-        opened: session.getView().card?.mark.block === target,
+        opened: (session.getView().card?.mark as DifficultWordMark | undefined)?.block === target,
       }
     }
 
@@ -942,5 +967,392 @@ describe("DifficultWordsSession", () => {
 
     await hover(null)
     expect(block.hasAttribute(DIFFICULT_WORD_HOVER_ATTRIBUTE)).toBe(false)
+  })
+})
+
+describe("the book sections of the ebook reader, frames marking their own words", () => {
+  afterEach(() => {
+    mocks.readerBookId = null
+  })
+
+  it("leaves the reader's own page alone, the words to mark being the book's", () => {
+    session = createSession()
+    const skipDocument = mocks.scannerOptions?.skipDocument
+    expect(skipDocument?.()).toBe(false)
+    // Asked each time: the site's app can move into the reader and out of it.
+    mocks.readerBookId = "33333333-3333-4333-8333-333333333333"
+    expect(skipDocument?.()).toBe(true)
+  })
+
+  it("passes on the reader reading in a section it started, for the spot-check", () => {
+    session = createSession()
+    const heard: FrameActivity[] = []
+    const unsubscribe = session.subscribeFrameActivity((activity) => heard.push(activity))
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: { x: 1, y: 2 },
+      selecting: false,
+      interacted: true,
+    })
+    expect(heard).toEqual([])
+
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: { x: 1, y: 2 },
+      selecting: true,
+      interacted: false,
+    })
+    expect(heard).toEqual([{ pointer: { x: 1, y: 2 }, selecting: true, interacted: false }])
+
+    unsubscribe()
+    session.receiveFrameEvent(7, "a", {
+      kind: "active",
+      pointer: null,
+      selecting: false,
+      interacted: true,
+    })
+    expect(heard).toHaveLength(1)
+  })
+
+  /** A word marked in a section, as the frame names it. */
+  function frameMark(id: number, word = "ubiquitous"): FrameMark {
+    return { id, lang: "en", word, lemma: word, v: 1 }
+  }
+
+  /** What the session sent to one frame, with no pings among it. */
+  function sentTo(frameId: number) {
+    return frameCommands
+      .filter(({ target, command }) => target?.frameId === frameId && command.kind !== "ping")
+      .map(({ command }) => command)
+  }
+
+  function pingsTo(frameId: number) {
+    return frameCommands.filter(
+      ({ target, command }) => target?.frameId === frameId && command.kind === "ping",
+    ).length
+  }
+
+  it("calls on the sections already there, and starts each that says hello with the words said known so far", () => {
+    session = createSession()
+    expect(frameCommands).toEqual([{ target: null, command: { kind: "announce" } }])
+    session.applyLemmaChange({ lang: "en", lemma: "ubiquitous", known: true })
+
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    expect(sentTo(7)).toEqual([
+      { kind: "start", asking: true, hidden: [["en", "ubiquitous"]], signedOut: false },
+    ])
+
+    // The frame shows another section now: a new one starts, the last one is gone.
+    session.receiveFrameEvent(7, "b", { kind: "hello" })
+    expect(frameCommands.at(-1)).toEqual({
+      target: { frameId: 7, instance: "b" },
+      command: { kind: "start", asking: true, hidden: [["en", "ubiquitous"]], signedOut: false },
+    })
+    // Another frame saying hello: the ones before are looked for, as the reader
+    // turning to the next chapter takes the last one away without a word.
+    session.receiveFrameEvent(9, "c", { kind: "hello" })
+    expect(pingsTo(7)).toBe(1)
+    // Anything from a section not started is from before.
+    session.receiveFrameEvent(7, "a", { kind: "recovered" })
+  })
+
+  it("looks for its sections only while the page shows, and at once when it shows again", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(pingsTo(7)).toBe(1)
+
+    // Hidden, the reader leaves no book: no ping to keep the background awake.
+    setVisibility("hidden")
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(pingsTo(7)).toBe(1)
+
+    setVisibility("visible")
+    expect(pingsTo(7)).toBe(2)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(pingsTo(7)).toBe(3)
+  })
+
+  it("asks the sections which word was looked up when the ebook reader relays it, and records the one they name", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    /** A selection the ebook reader relayed from a book section, as text alone. */
+    const relayed = (text: string): SelectionSession => ({
+      id: 1,
+      createdAt: Date.now(),
+      selectionSnapshot: { text, ranges: [], fromOtherFrame: true },
+      contextSnapshot: { text, paragraphs: [] },
+      noteOrigin: null,
+    })
+
+    session.onSelectionLookup(relayed(" ubiquitous "))
+    // More than one word.
+    session.onSelectionLookup(relayed("ubiquitous cat"))
+    expect(sentTo(7).filter(({ kind }) => kind === "lookup")).toEqual([
+      { kind: "lookup", word: "ubiquitous" },
+    ])
+    expect(recorded()).toEqual([])
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "lookedUp",
+      word: { lang: "en", word: "ubiquitous", lemma: "ubiquitous", v: 1 },
+    })
+    // From a section not started: from before.
+    session.receiveFrameEvent(9, "z", { kind: "lookedUp", word: { lang: "en", word: "cat" } })
+
+    expect(recorded()).toHaveLength(1)
+    expect(recorded()[0]).toMatchObject({
+      kind: "lookup",
+      lang: "en",
+      word: "ubiquitous",
+      lemma: "ubiquitous",
+      hl: 1,
+    })
+  })
+
+  it("starts a section opened after a refusal as signed out asking nothing, until the reader is back", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "failure", failure: { kind: "signedOut" } })
+
+    // The next chapter, while the page is signed out.
+    session.receiveFrameEvent(8, "b", { kind: "hello" })
+    expect(sentTo(8)).toEqual([{ kind: "start", asking: true, hidden: [], signedOut: true }])
+
+    // Back signed in: every section asks again, the one started meanwhile too.
+    setVisibility("visible")
+    return vi.waitFor(() => {
+      expect(sentTo(8).at(-1)).toEqual({ kind: "resume" })
+      expect(sentTo(7).at(-1)).toEqual({ kind: "resume" })
+    })
+  })
+
+  it("starts sections as usual once another account signed in, its own answers saying the rest", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "failure", failure: { kind: "signedOut" } })
+
+    session.applyThresholdChange({ kind: "account" })
+    session.receiveFrameEvent(8, "b", { kind: "hello" })
+
+    expect(sentTo(8)).toEqual([{ kind: "start", asking: true, hidden: [], signedOut: false }])
+  })
+
+  it("shows a section's ✓ and card where it says, and records what the reader does with its words", async () => {
+    const setRequest = vi.fn<(request: unknown) => void>()
+    session = createSession(setRequest)
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "check",
+      check: { mark: frameMark(1), rect: { right: 300, top: 120 } },
+    })
+    expect(session.getView().check).toEqual({
+      mark: frameMark(1),
+      rect: { right: 300, top: 120 },
+    })
+    session.checkPointerEnter()
+    expect(sentTo(7).at(-1)).toEqual({ kind: "checkPointer", over: true })
+
+    session.markCheckKnown()
+    expect(session.getView().check).toBeNull()
+    expect(sentTo(7).slice(-3)).toEqual([
+      { kind: "dropCheck" },
+      { kind: "noteSeen", mark: { lang: "en", word: "ubiquitous", lemma: "ubiquitous", v: 1 } },
+      { kind: "hideLemma", lang: "en", lemma: "ubiquitous" },
+    ])
+    // The page's own words lose it too.
+    expect(mocks.scanner!.hideLemma).toHaveBeenCalledWith("en", "ubiquitous")
+    expect(recorded()).toEqual([
+      expect.objectContaining({ kind: "known", word: "ubiquitous", hl: 1 }),
+    ])
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "open",
+      opened: {
+        mark: frameMark(2, "ephemeral"),
+        anchor: { x: 40, y: 200 },
+        paragraph: "An ephemeral cat.",
+      },
+    })
+    expect(session.getView().card).toMatchObject({
+      mark: frameMark(2, "ephemeral"),
+      anchor: { x: 40, y: 200 },
+    })
+    expect(setRequest.mock.lastCall?.[0]).toMatchObject({
+      selectionText: "ephemeral",
+      contextText: "An ephemeral cat.",
+    })
+    expect(sentTo(7).at(-1)).toEqual({
+      kind: "noteSeen",
+      mark: { lang: "en", word: "ephemeral", lemma: "ephemeral", v: 1 },
+    })
+
+    // The same word named again is the same mark: no "open" for the card it replaces.
+    session.receiveFrameEvent(7, "a", {
+      kind: "open",
+      opened: { mark: frameMark(2, "ephemeral"), anchor: { x: 40, y: 200 }, paragraph: "" },
+    })
+    expect(recorded().filter((event) => event.kind === "open")).toEqual([])
+  })
+
+  it("shows one ✓ at a time: a section's takes the place of the page's, and goes when the section takes it away", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    const mark = markIn(document.querySelector("#a")!)
+    await hover(mark)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(session.getView().check?.mark).toBe(mark)
+
+    session.receiveFrameEvent(7, "a", {
+      kind: "check",
+      check: { mark: frameMark(1), rect: { right: 300, top: 120 } },
+    })
+    expect(session.getView().check?.mark).toEqual(frameMark(1))
+    // The page's own ✓ was taken away without a word back.
+    await hover(null)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(session.getView().check?.mark).toEqual(frameMark(1))
+
+    session.receiveFrameEvent(7, "a", { kind: "check", check: null })
+    expect(session.getView().check).toBeNull()
+  })
+
+  it("counts each word once, in the page and its sections, and forgets a section that went", () => {
+    session = createSession()
+    mocks.scanner!.markedLemmas.mockReturnValue(["en\u0000ubiquitous"])
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", {
+      kind: "marks",
+      lemmas: ["en\u0000ubiquitous", "en\u0000ephemeral"],
+      asks: [],
+    })
+    expect(onCountChange).toHaveBeenLastCalledWith(2)
+    session.receiveFrameEvent(7, "a", {
+      kind: "check",
+      check: { mark: frameMark(1), rect: { right: 300, top: 120 } },
+    })
+
+    session.receiveFrameEvent(7, "a", { kind: "gone" })
+    expect(onCountChange).toHaveBeenLastCalledWith(1)
+    expect(session.getView().check).toBeNull()
+    // Gone, it hears nothing more.
+    session.applyLemmaChange({ lang: "en", lemma: "lucid", known: true })
+    expect(sentTo(7).at(-1)).toEqual({ kind: "start", asking: true, hidden: [], signedOut: false })
+  })
+
+  it("asks about the words a section picked, and tells the sections when not to pick any", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", { kind: "marks", lemmas: [], asks: [askOf("lucid")] })
+    expect(session.getView().spotCheckWaiting).toBe(true)
+
+    session.startSpotCheck()
+    expect(session.getView().spotCheck?.word.word).toBe("lucid")
+    expect(sentTo(7).at(-1)).toEqual({ kind: "asking", asking: false })
+    await reply(false)
+    // Over: the page asks no more, and the sections pick none.
+    expect(session.getView().spotCheck).toBeNull()
+    expect(sentTo(7).filter((command) => command.kind === "asking")).toEqual([
+      { kind: "asking", asking: false },
+    ])
+  })
+
+  it("takes back an Undo in the section the word was said known in, with what it judged since", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", {
+      kind: "check",
+      check: { mark: frameMark(1), rect: { right: 300, top: 120 } },
+    })
+    session.markCheckKnown()
+    const [known] = recorded()
+
+    undoLast()
+
+    const undo = expect.objectContaining({ kind: "undo", target: known!.id })
+    expect(sentTo(7).at(-1)).toEqual({
+      kind: "showLemma",
+      lang: "en",
+      lemma: "ubiquitous",
+      events: [undo],
+    })
+    // The page's own words only mark it again.
+    expect(mocks.scanner!.showLemma).toHaveBeenLastCalledWith("en", "ubiquitous", undefined)
+    expect(mocks.scanner!.refreshVisible).not.toHaveBeenCalled()
+  })
+
+  it("takes back an Undo with the screen of the section shown last, once the one it came from is gone", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    session.receiveFrameEvent(7, "a", {
+      kind: "check",
+      check: { mark: frameMark(1), rect: { right: 300, top: 120 } },
+    })
+    session.markCheckKnown()
+    const [known] = recorded()
+    session.receiveFrameEvent(7, "a", { kind: "gone" })
+    session.receiveFrameEvent(8, "b", { kind: "hello" })
+
+    undoLast()
+
+    expect(sentTo(8).slice(-2)).toEqual([
+      { kind: "showLemma", lang: "en", lemma: "ubiquitous" },
+      {
+        kind: "refreshVisible",
+        events: [expect.objectContaining({ kind: "undo", target: known!.id })],
+      },
+    ])
+  })
+
+  it("passes on to the sections the thresholds, the words from other tabs and the end of marking", () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+
+    session.applyThresholdChange({ kind: "versions", versions: [{ lang: "en", v: 3 }] })
+    session.applyThresholdChange({ kind: "level", lang: "en", v: 4 })
+    session.applyLemmaChange({ lang: "en", lemma: "lucid", known: false })
+    session.applyThresholdChange({ kind: "account" })
+    session.dispose()
+    session = null
+
+    expect(sentTo(7).slice(1)).toEqual([
+      { kind: "noteVersions", versions: [{ lang: "en", v: 3 }] },
+      { kind: "retryLevel", lang: "en" },
+      { kind: "noteLevel", lang: "en", v: 4 },
+      { kind: "showLemma", lang: "en", lemma: "lucid" },
+      { kind: "resetAccount" },
+      { kind: "stop" },
+    ])
+  })
+
+  it("asks a section's level and needs it from a request sent before the level was saved, on the wall clock", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    const sentBefore = performance.timeOrigin + performance.now()
+    session.receiveFrameEvent(7, "a", { kind: "needsLevel", langs: ["de"], sentAt: sentBefore })
+    expect(session.getView().levelLang).toBe("de")
+    await vi.advanceTimersByTimeAsync(10)
+    await session.pickLevel("B1")
+    expect(sentTo(7).at(-1)).toEqual({ kind: "retryLevel", lang: "de" })
+
+    // Found by a request sent before the level was saved: judged again, not asked.
+    session.receiveFrameEvent(7, "a", { kind: "needsLevel", langs: ["de"], sentAt: sentBefore })
+    expect(session.getView().levelLang).toBeNull()
+    expect(sentTo(7).filter((command) => command.kind === "retryLevel")).toHaveLength(2)
+  })
+
+  it("looks for its sections every few seconds while there are any", async () => {
+    session = createSession()
+    session.receiveFrameEvent(7, "a", { kind: "hello" })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(pingsTo(7)).toBe(1)
+
+    session.receiveFrameEvent(7, "a", { kind: "gone" })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(pingsTo(7)).toBe(1)
   })
 })

@@ -271,6 +271,7 @@ export const SETTING_IDS: readonly string[] = [
   "videoSubtitles.providerId",
   "videoSubtitles.style.displayMode",
   "videoSubtitles.style.translationPosition",
+  "videoSubtitles.style.blurTranslation",
   "videoSubtitles.style.main.fontFamily",
   "videoSubtitles.style.main.fontScale",
   "videoSubtitles.style.main.color",
@@ -309,6 +310,7 @@ export const SETTING_IDS: readonly string[] = [
   "pdf.viewerButton",
   "siteIntros.enabled",
   "sidePanel.followSelection",
+  "chat.providerId",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to

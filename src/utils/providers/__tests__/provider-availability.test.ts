@@ -4,10 +4,10 @@ import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
-  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import {
   getUsableProviderIdsForCapability,
@@ -34,10 +34,11 @@ function statusWith(
   models: HostedAiStatus["models"] = testHostedAiModels(),
 ): HostedAiStatus {
   const entry = { normal, advance }
-  return testHostedAiStatus({
-    pools: [],
+  return {
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models,
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -46,7 +47,7 @@ function statusWith(
       inputTranslation: entry,
       languageDetection: entry,
     },
-  })
+  }
 }
 
 function providerById(id: string): ProviderConfig {

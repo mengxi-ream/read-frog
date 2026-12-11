@@ -7,6 +7,7 @@ import type {
 import type { PageTranslateRange } from "@/types/config/translate"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import {
+  DEFAULT_CHAT_PROVIDER_ID,
   DEFAULT_PROVIDER_CONFIG,
   DEFAULT_PROVIDER_CONFIG_LIST,
   MICROSOFT_TRANSLATE_PROVIDER_ID,
@@ -80,7 +81,7 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 145
+export const CONFIG_SCHEMA_VERSION = 147
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -327,6 +328,7 @@ export const DEFAULT_CONFIG: Config = {
     style: {
       displayMode: DEFAULT_DISPLAY_MODE,
       translationPosition: DEFAULT_TRANSLATION_POSITION,
+      blurTranslation: false,
       main: {
         fontFamily: DEFAULT_FONT_FAMILY,
         fontScale: DEFAULT_FONT_SCALE,
@@ -388,6 +390,7 @@ export const DEFAULT_CONFIG: Config = {
   pdf: { viewerButton: true },
   siteIntros: { enabled: true },
   sidePanel: { followSelection: false },
+  chat: { providerId: DEFAULT_CHAT_PROVIDER_ID },
 }
 
 /**

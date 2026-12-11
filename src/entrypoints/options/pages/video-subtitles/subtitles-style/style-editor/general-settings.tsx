@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
@@ -31,9 +32,11 @@ export function GeneralSettings() {
   const [videoSubtitlesConfig, setVideoSubtitlesConfig] = useAtom(
     configFieldsAtomMap.videoSubtitles,
   )
-  const { displayMode, translationPosition, container } = videoSubtitlesConfig.style
+  const { displayMode, translationPosition, blurTranslation, container } =
+    videoSubtitlesConfig.style
   const displayModeId = "video-subtitles-display-mode"
   const translationPositionId = "video-subtitles-translation-position"
+  const blurTranslationId = "video-subtitles-blur-translation"
   const [draftBackgroundOpacity, setDraftBackgroundOpacity] = useState(container.backgroundOpacity)
 
   useEffect(() => {
@@ -53,6 +56,12 @@ export function GeneralSettings() {
     )
   }
 
+  const handleBlurTranslationChange = (checked: boolean) => {
+    void setVideoSubtitlesConfig(
+      deepmerge(videoSubtitlesConfig, { style: { blurTranslation: checked } }),
+    )
+  }
+
   const handleContainerChange = (style: Partial<typeof container>) => {
     void setVideoSubtitlesConfig(deepmerge(videoSubtitlesConfig, { style: { container: style } }))
   }
@@ -63,6 +72,7 @@ export function GeneralSettings() {
         style: {
           displayMode: DEFAULT_DISPLAY_MODE,
           translationPosition: DEFAULT_TRANSLATION_POSITION,
+          blurTranslation: false,
           container: {
             backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
           },
@@ -143,6 +153,19 @@ export function GeneralSettings() {
                 </SelectGroup>
               </SelectContent>
             </Select>
+          </Field>
+        )}
+
+        {displayMode !== "originalOnly" && (
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor={blurTranslationId}>
+              {i18n.t("options.videoSubtitles.style.blurTranslation")}
+            </FieldLabel>
+            <Switch
+              id={blurTranslationId}
+              checked={blurTranslation}
+              onCheckedChange={handleBlurTranslationChange}
+            />
           </Field>
         )}
 

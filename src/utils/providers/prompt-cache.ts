@@ -16,7 +16,7 @@ const ANTHROPIC_CACHE_BREAKPOINT = {
 } satisfies SystemModelMessage["providerOptions"]
 
 /** The AI SDK's Anthropic provider, direct or behind an Anthropic-compatible base URL. */
-function isAnthropicModel(model: LanguageModel): boolean {
+export function isAnthropicModel(model: LanguageModel): boolean {
   return typeof model !== "string" && model.provider.split(".")[0] === "anthropic"
 }
 

@@ -8,6 +8,7 @@ import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { formatHotkey, formatHotkeyParts } from "@/utils/os"
 import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -121,6 +122,11 @@ afterEach(() => {
   window.history.replaceState({}, "", "/")
   setViewport(1024, 768)
 })
+
+/** What the button asked the background to do; reading the side panel's keys is not an action. */
+function actionMessages() {
+  return vi.mocked(sendMessage).mock.calls.filter(([type]) => type !== "getSidePanelCommands")
+}
 
 /** The test setup's `t` returns the bare key; this spells out the place in the hint. */
 function spellOutRestoreHint() {
@@ -611,6 +617,40 @@ describe("floatingButton controls", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer")
   })
 
+  it("names the side panel's keys in the Firefox sidebar help", async () => {
+    const spy = vi
+      .spyOn(i18n, "t")
+      .mockImplementation((key: string, substitutions?: unknown[]) =>
+        substitutions ? `${key}: ${substitutions.join(" | ")}` : key,
+      )
+    onTestFinished(() => spy.mockRestore())
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "getSidePanelCommands"
+        ? [{ name: "open-side-panel", shortcut: "Alt+Shift+S" }]
+        : { ok: false, reason: "requires-extension-user-action" }) as any)
+    renderFloatingButton({ clickAction: "panel" })
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    const mainButton = getMainButton()
+    const pointer = { pointerId: 1, pointerType: "mouse", button: 0, clientX: 900, clientY: 500 }
+    fireEvent.pointerDown(mainButton, pointer)
+    fireEvent.pointerUp(mainButton, pointer)
+    await waitFor(() => expect(toastAddMock).toHaveBeenCalled())
+
+    render(<>{toastAddMock.mock.calls[0]?.[0]?.title}</>)
+    expect(
+      screen.getByText(`sidePanel.firefoxUserActionShortcutHint: ${formatHotkey("Alt+Shift+S")}`, {
+        exact: false,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "sidePanel.firefoxUserActionHelpText" }),
+    ).toBeInTheDocument()
+  })
+
   it("places Firefox sidebar help to the right of a left-side floating button", async () => {
     vi.useFakeTimers()
     vi.mocked(sendMessage).mockResolvedValue({
@@ -714,7 +754,7 @@ describe("floatingButton controls", () => {
     })
 
     // Neither translates nor opens the panel instead.
-    expect(sendMessage).not.toHaveBeenCalled()
+    expect(actionMessages()).toEqual([])
     expect(toastAddMock).toHaveBeenCalledExactlyOnceWith({
       id: "page-translation-off",
       positionerProps: {
@@ -730,9 +770,9 @@ describe("floatingButton controls", () => {
     toastAddMock.mock.calls[0]?.[0]?.actionProps.onClick()
 
     expect(toastCloseMock).toHaveBeenCalledExactlyOnceWith("page-translation-off")
-    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("openOptionsPage", {
-      route: "/advanced/simple-mode?section=simple-mode-pageTranslation",
-    })
+    expect(actionMessages()).toEqual([
+      ["openOptionsPage", { route: "/advanced/simple-mode?section=simple-mode-pageTranslation" }],
+    ])
     // The choice stays saved for when page translation comes back.
     expect(getFloatingButtonConfig(store).clickAction).toBe("translate")
   })
@@ -766,7 +806,7 @@ describe("floatingButton controls", () => {
       clientX: 900,
       clientY: 500,
     })
-    expect(sendMessage).not.toHaveBeenCalled()
+    expect(actionMessages()).toEqual([])
   })
 
   it("starts dragging before the long-press delay after enough pointer movement", () => {
@@ -800,7 +840,7 @@ describe("floatingButton controls", () => {
       clientX: 908,
       clientY: 500,
     })
-    expect(sendMessage).not.toHaveBeenCalled()
+    expect(actionMessages()).toEqual([])
   })
 
   it("persists the left side and vertical position after dragging to the left half", () => {
@@ -992,6 +1032,71 @@ describe("toolkit", () => {
   function rowOf(panel: HTMLElement, name: string) {
     return within(panel).getByText(name).closest("li")!
   }
+
+  function answerSidePanelCommands(shortcut: string) {
+    vi.mocked(sendMessage).mockImplementation(async (type: string) =>
+      type === "getSidePanelCommands" ? [{ name: "open-side-panel", shortcut }] : undefined,
+    )
+  }
+
+  async function openTooltip(name: string) {
+    fireEvent.focus(screen.getByRole("button", { name }))
+    let popup: HTMLElement | null = null
+    await waitFor(() => {
+      popup = document.querySelector<HTMLElement>('[data-slot="tooltip-content"][data-open]')
+      expect(popup).toHaveTextContent(name)
+    })
+    return popup!
+  }
+
+  function keyCaps(popup: HTMLElement) {
+    return [...popup.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)
+  }
+
+  it("shows the side panel's keys after its label", async () => {
+    answerSidePanelCommands("Alt+Shift+S")
+    renderFloatingButton(
+      { clickAction: "translate" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
+    await waitFor(async () =>
+      expect(keyCaps(await openTooltip(SIDE_PANEL))).toEqual(formatHotkeyParts("Alt+Shift+S")),
+    )
+  })
+
+  it("shows the browser's own text for keys it can't read", async () => {
+    answerSidePanelCommands("Alt+Umschalttaste+S")
+    renderFloatingButton(
+      { clickAction: "translate" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
+    await waitFor(async () =>
+      expect(keyCaps(await openTooltip(SIDE_PANEL))).toEqual(["Alt+Umschalttaste+S"]),
+    )
+  })
+
+  it("keeps keys out of the translate button's tooltip", async () => {
+    answerSidePanelCommands("Alt+Shift+S")
+    renderFloatingButton(
+      { clickAction: "panel" },
+      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+    )
+
+    const popup = await openTooltip(TRANSLATE)
+
+    expect(keyCaps(popup)).toEqual([])
+  })
+
+  it("does not ask for the side panel's keys while its beta is off", () => {
+    answerSidePanelCommands("Alt+Shift+S")
+    renderFloatingButton({ clickAction: "translate" }, { sidePanelBetaEnabled: false })
+
+    expect(sendMessage).not.toHaveBeenCalledWith("getSidePanelCommands", undefined)
+  })
 
   it("has no toolkit button while its beta is off, and keeps the buttons from before it", () => {
     renderFloatingButton({ clickAction: "translate" }, { toolkitBetaEnabled: false })
@@ -1193,7 +1298,7 @@ describe("toolkit", () => {
     )
 
     fireEvent.click(within(panel).getByText("options.floatingButton.toolkit.tools.translate"))
-    expect(sendMessage).not.toHaveBeenCalled()
+    expect(actionMessages()).toEqual([])
     expect(screen.getByRole("dialog", { name: TOOLKIT })).toBeInTheDocument()
 
     fireEvent.keyDown(grip, { code: "Escape", key: "Escape" })

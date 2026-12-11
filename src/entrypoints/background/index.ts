@@ -9,7 +9,7 @@ import { initI18n, setUiLanguage } from "@/utils/i18n"
 import { ensureInstalledAtRecorded } from "@/utils/install-time"
 import { createLogger } from "@/utils/logging/logger"
 import { setupBackgroundLogging } from "@/utils/logging/setup-background"
-import { onMessage } from "@/utils/message"
+import { onMessage, sendMessage } from "@/utils/message"
 import { openOptionsPage } from "@/utils/navigation"
 import { SessionCacheGroupRegistry } from "@/utils/session-cache/session-cache-group-registry"
 import { isSidePanelEnabled } from "@/utils/side-panel"
@@ -18,6 +18,7 @@ import { runAiSegmentSubtitles } from "./ai-segmentation"
 import { dispatchBackgroundStreamPort } from "./background-stream"
 import { initializeActionIcons, registerActionIconListeners } from "./browser-action-icon"
 import { claimBuiltInAiAutoPrompt } from "./built-in-ai-auto-prompt"
+import { dispatchChatPort, setupChatMessageHandlers } from "./chat"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
@@ -114,6 +115,10 @@ export default defineBackground({
     setupSidePanelMessageHandler({
       extensionBrowser: browser,
       registerMessageHandler: onMessage,
+      // Only an open panel answers; with none open the send fails and is dropped.
+      notifyToolRequested: () => {
+        void sendMessage("sidePanelToolRequested", undefined).catch(() => {})
+      },
     })
 
     onMessage("aiSegmentSubtitles", async (message) => {
@@ -126,8 +131,9 @@ export default defineBackground({
     })
 
     browser.runtime.onConnect.addListener((port) => {
-      dispatchBackgroundStreamPort(port)
+      if (!dispatchBackgroundStreamPort(port)) dispatchChatPort(port)
     })
+    setupChatMessageHandlers(() => backgroundReady)
 
     onMessage("clearAllTranslationRelatedCache", async () => {
       await cleanupAllTranslationCache()

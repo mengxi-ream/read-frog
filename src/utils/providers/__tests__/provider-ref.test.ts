@@ -10,10 +10,10 @@ import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
-  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatUiAlternatives } from "@/utils/i18n"
 
@@ -79,15 +79,16 @@ function status(
   models: HostedAiStatus["models"] = testHostedAiModels(),
 ): HostedAiStatus {
   const advance = tier({ modelRevision: "advance-r4" })
-  return testHostedAiStatus({
-    pools: [],
+  return {
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models,
-    features: {
+    featureStatus: {
       pageTranslation: { normal, advance },
       videoSubtitles: { normal, advance },
       languageDetection: { normal, advance },
-    } as unknown as HostedAiStatus["features"],
-  })
+    },
+  }
 }
 
 /** A promise whose settlement the test controls, so overlap is deterministic. */
@@ -337,9 +338,9 @@ describe("serializeProviderRef per model", () => {
     })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         pageTranslation: { normal: tier(), advance: wall },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
 
     await expect(checkProviderAvailability(SOL_PROVIDER, "pageTranslation")).resolves.toEqual({
@@ -360,9 +361,9 @@ describe("serializeProviderRef per model", () => {
     })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         pageTranslation: { normal: guestWall, advance: guestWall },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
 
     await expect(checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")).resolves.toEqual({
@@ -378,9 +379,9 @@ describe("serializeProviderRef per model", () => {
     const spent = tier({ available: false, unavailableReason: "quota_exhausted" })
     hostedAiStatus.mockResolvedValue({
       ...status(),
-      features: {
+      featureStatus: {
         [feature]: { normal: spent, advance: spent },
-      } as unknown as HostedAiStatus["features"],
+      },
     })
   }
 

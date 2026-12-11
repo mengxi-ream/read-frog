@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: 显示原文
 sidePanel:
   firefoxUserActionHint: 在 Firefox 中，请从浏览器侧边栏打开陪读蛙。
+  firefoxUserActionShortcutHint: "在 Firefox 中，请从浏览器侧边栏打开陪读蛙，或按 $1。"
+  commands:
+    panel: "打开或关闭侧边栏"
+    translate: "在侧边栏中打开翻译"
   firefoxUserActionHelpText: 查看 Firefox 侧边栏说明
   firefoxUserActionHelpUrl: https://support.mozilla.org/zh-CN/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "翻译我在网页上选中的文字"
   comingSoon: "即将推出"
   chatDescription: "就正在读的网页向 AI 提问，边读边保存生词。"
+  chat:
+    newChat: "新对话"
+    history: "历史记录"
+    historyEmpty: "还没有对话"
+    deleteConversation: "删除对话"
+    placeholder: "就这个网页提问"
+    placeholderNoPage: "问点什么"
+    send: "发送"
+    stop: "停止"
+    retry: "重试"
+    model: "模型"
+    scrollToEnd: "滚动到最新消息"
+    empty:
+      title: "你在读什么？"
+    suggestions:
+      summarize: "总结这个网页"
+      explainSelection: "解释我选中的文字"
+      keyWords: "挑出这个网页上值得学的词"
+      reviewNotes: "考考我最近保存的词"
+    context:
+      attachPage: "附上这个网页"
+      detachPage: "不附上这个网页"
+      detachSelection: "不附上选中的文字"
+    tools:
+      readPage: "读了网页"
+      readPagePart: "读了网页的第 $1 部分"
+      readingPage: "正在读网页"
+      searchedPage: "在网页里搜索了“$1”"
+      searchingPage: "正在网页里搜索“$1”"
+      notebook:
+        listNotebases: "列出笔记库"
+        getNotebaseSchema: "查看笔记库字段"
+        listNotes: "查找笔记"
+        getNote: "查看笔记"
+        listCards: "列出卡片"
+        getCard: "查看卡片"
+        getStudyStats: "查看学习统计"
+        getReviewBacklog: "查看积压的复习"
+        listReviewHistory: "查看复习记录"
+        getStudySettings: "查看学习设置"
+        createNotebase: "新建笔记库"
+        createNotes: "保存笔记"
+        updateNotes: "修改笔记"
+        deleteNotes: "删除笔记"
+        setCardSuspended: "暂停或恢复卡片"
+        recordReview: "记录复习"
+        undoReview: "撤销复习"
+    compaction:
+      running: "正在总结之前的消息"
+      summarized: "之前的消息已总结"
+      trimmed: "之前的消息已缩短，以适应模型"
+    errors:
+      noModel: "请先为对话选择一个模型。"
+      tooLong: "这段对话对模型来说太长了，请开始新对话。"
+      cutOff: "模型的回答还没写完就被截断了。请重试，或者一次少要求一些。"
+      tooManySteps: "这次回答用的步骤太多，已停下。请重试让它接着做，或者一次少要求一些。"
+      disconnected: "与陪读蛙的连接断开了，请重试。"
   reviewDescription: "查看哪些单词该复习了，以及已经掌握了多少。"
   tooNarrow:
     title: "侧边栏太窄了"
@@ -130,12 +191,13 @@ options:
     toggle: 切换侧边栏
     readAndTranslate: "阅读与翻译"
     tools: "工具"
+    learn: "学习"
     settings: 设置
     product: 产品
   pdf:
     title: "PDF"
     pageDescription: "在陪读蛙网站上翻译 PDF，或用陪读蛙的工具阅读 PDF。"
-    demoImageAlt: "浏览器自带的 PDF 阅读器，右上角有「在陪读蛙打开」按钮"
+    demoImageAlt: "陪读蛙网站上左右对照的 PDF 原文和译文，选中的词打开了词典"
     open: "打开"
     translate:
       title: "翻译 PDF"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "书里的翻译"
       description: "阅读器里的段落翻译和划词翻译，用的是和网页相同的设置。"
+  notebase:
+    title: "笔记库"
+    pageDescription: "读的时候存下的生词和讲解都在笔记库里。陪读蛙会把它们做成卡片，按遗忘规律安排复习。"
+    demoImageAlt: "陪读蛙网站上的笔记库，存着从文章里保存的生词，旁边是其中一个词的复习卡片"
+    yours:
+      title: "你的笔记库"
+    review:
+      title: "复习"
+      description: "所有笔记库的卡片一起复习。"
+      dueOne: "今天有 $1 张卡片要复习。"
+      dueOther: "今天有 $1 张卡片要复习。"
+      start: "开始复习"
+    manage:
+      title: "管理笔记库"
+      description: "查看存下的词，新建笔记库、改字段和卡片模板。"
+      open: "打开"
+    save:
+      title: "怎么存词"
+      selection:
+        title: "划词时保存"
+        description: "词典、长难句分析等 AI 指令的结果卡片上有「保存到笔记库」，点一下就存进来。"
+      assistant:
+        title: "让 AI 助手保存"
+        description: "连接 ChatGPT、Claude 后，发一篇文章给它，让它把难词存进来。"
+  mcp:
+    title: "连接 AI 助手"
+    pageDescription: "让 ChatGPT、Claude 等 AI 助手读写你的陪读蛙笔记库：存生词、出题、安排复习。这项功能叫 MCP，所有方案都能用。"
+    demoImageAlt: "AI 助手把一篇文章里的难词存进陪读蛙笔记库"
+    connect:
+      title: "连接"
+      chatgpt:
+        description: "陪读蛙已上架 ChatGPT 应用目录。添加后按提示登录陪读蛙账号。"
+        action: "在 ChatGPT 中连接"
+      claude:
+        description: "陪读蛙已上架 Claude 连接器目录。添加后按提示登录陪读蛙账号。"
+        action: "在 Claude 中连接"
+      other:
+        title: "其他客户端"
+        description: "Codex、Claude Code、Cursor 等支持远程 MCP 的客户端，添加这个服务器地址，第一次使用时登录授权。"
+        serverUrl: "MCP 服务器地址"
+        guide: "连接教程"
+    prompts:
+      title: "试试这样问"
+      saveWords: "把这篇文章里的难词存进陪读蛙"
+      quiz: "用我这周存的单词出 5 道选择题考我"
+      dueToday: "今天有多少要复习的？大概要花多久？"
+      needs: "需要授权：$1"
+      grantSeparator: "、"
+      grants:
+        notebasesRead: "笔记库与字段 · 读取"
+        notesWrite: "笔记内容 · 读写"
+        notesRead: "笔记内容 · 读取"
+        studyRead: "复习与学习记录 · 读取"
+      more: "更多用法"
+    manage:
+      title: "管理"
+      description: "已连接的应用、它们的权限和今天的调用次数都在网站上，也可以在那里撤销连接。"
+      open: "打开"
   tools:
     translationHub: 翻译中心
   helpAndCommunity:
@@ -412,12 +532,14 @@ options:
         inputTranslation: 输入翻译
         videoSubtitles: 视频字幕
         noteSuggestion: 猜你想存
+        chat: 对话
       descriptions:
         pageTranslation: 翻译整个网页，双语对照或直接替换原文。
         selectionTranslation: "翻译你选中的文本；划词标注的释义也由它生成。"
         inputTranslation: 在发送前翻译你写在输入框里的内容。
         videoSubtitles: 翻译视频播放器中随播放出现的字幕。
         noteSuggestion: 划词翻译后，推荐值得存入笔记库的词条。
+        chat: "在侧边栏的对话里回答你关于网页的提问。"
     languageDetection:
       title: 语言检测
       description: 影响自动翻译语言检测和朗读语音选择的准确性。
@@ -702,6 +824,17 @@ options:
     actions:
       title: "AI 指令"
       description: "对选中的文本运行 AI 指令。自定义指令默认没有快捷键，在这里设置即可。"
+    sidePanel:
+      title: "侧边栏"
+      description: "这些是浏览器的快捷键，要到浏览器的快捷键设置里修改。"
+      panel:
+        title: "打开侧边栏"
+        description: "打开侧边栏并显示对话，再按一次关闭。"
+      translate:
+        title: "侧边栏翻译"
+        description: "打开侧边栏并显示翻译。"
+      change: "修改"
+      notSet: "未设置"
     turnedOff: "该功能已关闭，重新开启前快捷键不会生效。"
     turnOn: "去开启"
     clash: "与「$1」的快捷键相同，请修改其中一个。"
@@ -711,6 +844,7 @@ options:
   inputTranslation:
     title: "输入框"
     pageDescription: 在发送之前，把你在输入框里写的内容翻译好。
+    demoImageAlt: "和客户的聊天：用你的语言写的回复，在发送前变成客户的语言"
     trigger:
       title: 触发方式
       description: 在任意输入框中快速连按 3 次空格键，即可翻译你输入的内容。
@@ -1661,6 +1795,7 @@ options:
         title: 译文位置
         above: 原文上方
         below: 原文下方
+      blurTranslation: 模糊译文
       generalSettings: 通用设置
       mainSubtitle: 主字幕
       translationSubtitle: 翻译字幕
@@ -2213,8 +2348,8 @@ difficultWords:
   scan: 扫描难词
   clear: 清除难词
   clearCount: 清除难词 $1
-  scanTooltip: 标出这页上你可能不认识的词
-  clearTooltip: 清除这页上标出的难词
+  scanTooltip: 持续标出你可能不认识的词
+  clearTooltip: 清除标记并停止扫描
   translationOnlyUnavailable: 「仅显示翻译」模式下页面上没有原文，无法扫描难词
   unavailableHere: 陪读蛙在这个页面上没有启用
   unavailableHereHint: 如果这个页面是在安装或更新陪读蛙之前打开的，请刷新后再试。

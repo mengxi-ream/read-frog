@@ -10,6 +10,11 @@ import {
   LOCAL_PACKAGES_DEDUPE,
   resolveExtensionEnv,
 } from "./src/env/shared"
+import {
+  DEFAULT_SIDE_PANEL_COMMAND_KEYS,
+  getSidePanelSuggestedKeys,
+  SIDE_PANEL_COMMANDS,
+} from "./src/utils/constants/side-panel-commands"
 
 const WXT_API_KEY_PATTERN = /^WXT_.*API_KEY/
 // entrypoints/content-runtime, the ES module behind every page's content scripts
@@ -70,6 +75,18 @@ export default defineConfig({
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame
     ],
+    ...(browser !== "safari" && {
+      commands: {
+        [SIDE_PANEL_COMMANDS.panel]: {
+          suggested_key: getSidePanelSuggestedKeys(DEFAULT_SIDE_PANEL_COMMAND_KEYS.panel),
+          description: "__MSG_sidePanel_commands_panel__",
+        },
+        [SIDE_PANEL_COMMANDS.translate]: {
+          suggested_key: getSidePanelSuggestedKeys(DEFAULT_SIDE_PANEL_COMMAND_KEYS.translate),
+          description: "__MSG_sidePanel_commands_translate__",
+        },
+      },
+    }),
     // Allow images/SVGs referenced by content-script UI <img> tags to be loaded from
     // moz-extension:// URLs on regular pages. Firefox enforces this more strictly.
     web_accessible_resources: [

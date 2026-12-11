@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Show Original
 sidePanel:
   firefoxUserActionHint: In Firefox, open Read Frog from the browser sidebar.
+  firefoxUserActionShortcutHint: "In Firefox, open Read Frog from the browser sidebar, or press $1."
+  commands:
+    panel: "Open or close the side panel"
+    translate: "Open Translate in the side panel"
   firefoxUserActionHelpText: Learn how to open the Firefox sidebar
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "Translate what I select on the page"
   comingSoon: "Coming soon"
   chatDescription: "Ask AI about the page you're reading, and save words as you go."
+  chat:
+    newChat: "New chat"
+    history: "History"
+    historyEmpty: "No conversations yet"
+    deleteConversation: "Delete conversation"
+    placeholder: "Ask about this page"
+    placeholderNoPage: "Ask anything"
+    send: "Send"
+    stop: "Stop"
+    retry: "Try again"
+    model: "Model"
+    scrollToEnd: "Scroll to the latest message"
+    empty:
+      title: "What are you reading?"
+    suggestions:
+      summarize: "Summarize this page"
+      explainSelection: "Explain the text I selected"
+      keyWords: "Pick out the words worth learning on this page"
+      reviewNotes: "Quiz me on words I saved recently"
+    context:
+      attachPage: "Attach this page"
+      detachPage: "Don't attach this page"
+      detachSelection: "Don't attach the selection"
+    tools:
+      readPage: "Read the page"
+      readPagePart: "Read part $1 of the page"
+      readingPage: "Reading the page"
+      searchedPage: "Searched the page for “$1”"
+      searchingPage: "Searching the page for “$1”"
+      notebook:
+        listNotebases: "List Notebases"
+        getNotebaseSchema: "Look up a Notebase's fields"
+        listNotes: "List or search notes"
+        getNote: "Look up a note"
+        listCards: "List cards"
+        getCard: "Look up a card"
+        getStudyStats: "Check study statistics"
+        getReviewBacklog: "Check overdue reviews"
+        listReviewHistory: "List review history"
+        getStudySettings: "Check study settings"
+        createNotebase: "Create a Notebase"
+        createNotes: "Save notes"
+        updateNotes: "Edit notes"
+        deleteNotes: "Delete notes"
+        setCardSuspended: "Suspend or resume a card"
+        recordReview: "Record a review"
+        undoReview: "Undo a review"
+    compaction:
+      running: "Summarizing earlier messages"
+      summarized: "Earlier messages were summarized"
+      trimmed: "Earlier messages were shortened to fit the model"
+    errors:
+      noModel: "Choose a model for Chat first."
+      tooLong: "This conversation is too long for the model. Start a new chat."
+      cutOff: "The model's answer was cut off before it finished. Try again, or ask for less at a time."
+      tooManySteps: "The answer took too many steps and was stopped. Try again to let it go on, or ask for less at a time."
+      disconnected: "The connection to Read Frog was lost. Try again."
   reviewDescription: "See which words are due and how many you've mastered."
   tooNarrow:
     title: "The panel is too narrow"
@@ -130,12 +191,13 @@ options:
     toggle: Toggle sidebar
     readAndTranslate: "Read & Translate"
     tools: "Tools"
+    learn: "Learn"
     settings: Settings
     product: Product
   pdf:
     title: "PDFs"
     pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
-    demoImageAlt: 'The browser''s own PDF viewer, with the "Open in Read Frog" button at its top right'
+    demoImageAlt: "A PDF and its translation side by side on the Read Frog website, with a word looked up in the Dictionary"
     open: "Open"
     translate:
       title: "Translate PDF"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "Translation in the book"
       description: "Paragraph translation and selection translation in the reader use the same settings as web pages."
+  notebase:
+    title: "Notebase"
+    pageDescription: "The words and explanations you save while reading go into your notebases. Read Frog turns them into cards and schedules each review before you would forget."
+    demoImageAlt: "A notebase of words saved from an article on the Read Frog website, beside one of them as a review card"
+    yours:
+      title: "Your notebases"
+    review:
+      title: "Review"
+      description: "Review the cards from all your notebases together."
+      dueOne: "You have $1 card to review today."
+      dueOther: "You have $1 cards to review today."
+      start: "Start review"
+    manage:
+      title: "Manage notebases"
+      description: "See the words you saved, create notebases, and edit their fields and card templates."
+      open: "Open"
+    save:
+      title: "How words get in"
+      selection:
+        title: "Save as you read"
+        description: "AI actions such as Dictionary and Sentence Analysis have “Save to Notebase” on their result card. One click saves it."
+      assistant:
+        title: "Let an AI assistant save them"
+        description: "Connect ChatGPT or Claude, send it an article, and ask it to save the hard words."
+  mcp:
+    title: "Connect AI Assistants"
+    pageDescription: "Let ChatGPT, Claude and other AI assistants read and add to your Read Frog notebases: save words, quiz you and plan your reviews. This works over MCP, on every plan."
+    demoImageAlt: "An AI assistant saving the hard words of an article to a Read Frog notebase"
+    connect:
+      title: "Connect"
+      chatgpt:
+        description: "Read Frog is in ChatGPT's app directory. Add it there and sign in to your Read Frog account when asked."
+        action: "Connect in ChatGPT"
+      claude:
+        description: "Read Frog is in Claude's connector directory. Add it there and sign in to your Read Frog account when asked."
+        action: "Connect in Claude"
+      other:
+        title: "Other clients"
+        description: "In Codex, Claude Code, Cursor or any client that supports remote MCP servers, add this server address and sign in the first time you use it."
+        serverUrl: "MCP server address"
+        guide: "Setup guide"
+    prompts:
+      title: "Things to ask"
+      saveWords: "Save the hard words in this article to Read Frog"
+      quiz: "Quiz me with 5 multiple-choice questions on the words I saved this week"
+      dueToday: "How many cards do I have to review today, and how long will it take?"
+      needs: "Needs: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Notebases and fields · Read"
+        notesWrite: "Note content · Read and write"
+        notesRead: "Note content · Read"
+        studyRead: "Reviews and learning history · Read"
+      more: "More ideas"
+    manage:
+      title: "Manage"
+      description: "Your connected apps, what each one can access and today's tool calls are on the website, where you can also disconnect them."
+      open: "Open"
   tools:
     translationHub: Translation Hub
   helpAndCommunity:
@@ -412,12 +532,14 @@ options:
         inputTranslation: Input translation
         videoSubtitles: Video subtitles
         noteSuggestion: Note suggestions
+        chat: Chat
       descriptions:
         pageTranslation: Translates the whole page in bilingual or replace mode.
         selectionTranslation: "Translates the text you select; word annotations use it too."
         inputTranslation: Translates what you type into an input box before you send it.
         videoSubtitles: Translates subtitles as they appear in a video player.
         noteSuggestion: Suggests words worth saving to your Notebase after a selection translation.
+        chat: "Answers what you ask about the page in the side panel's Chat."
     languageDetection:
       title: Language detection
       description: Affects auto-translate language detection and Speaking voice selection accuracy.
@@ -702,6 +824,17 @@ options:
     actions:
       title: "AI actions"
       description: "Run an AI action on the text you selected. Custom actions have no key until you set one here."
+    sidePanel:
+      title: "Side panel"
+      description: "These are your browser's shortcuts, so you change them in its shortcut settings."
+      panel:
+        title: "Open side panel"
+        description: "Opens the side panel on Chat. Press again to close it."
+      translate:
+        title: "Translate in side panel"
+        description: "Opens the side panel on Translate."
+      change: "Change"
+      notSet: "Not set"
     turnedOff: "Turned off, so this key does nothing until you turn it back on."
     turnOn: "Turn on"
     clash: "Same key as “$1”. Change one of them."
@@ -711,6 +844,7 @@ options:
   inputTranslation:
     title: "Text You Type"
     pageDescription: Translate what you type in input boxes before you send it.
+    demoImageAlt: "A chat with a client: a reply written in your language becomes the client's language before you send it"
     trigger:
       title: Trigger
       description: Press the space bar three times quickly in any input box to translate what you typed there.
@@ -1798,6 +1932,7 @@ options:
         title: Translation position
         above: Above
         below: Below
+      blurTranslation: Blur translation
       generalSettings: General
       mainSubtitle: Main subtitle
       translationSubtitle: Translation subtitle
@@ -2350,8 +2485,8 @@ difficultWords:
   scan: Scan words
   clear: Clear
   clearCount: Clear $1 difficult words
-  scanTooltip: Highlight the words on this page you probably don't know
-  clearTooltip: Remove the highlights from this page
+  scanTooltip: Keep highlighting words you may not know
+  clearTooltip: Remove the highlights and stop
   translationOnlyUnavailable: Not available in "Translation only" mode, which leaves no original text on the page
   unavailableHere: Read Frog isn't on for this page
   unavailableHereHint: If the page was open before Read Frog was installed or updated, refresh it and try again.

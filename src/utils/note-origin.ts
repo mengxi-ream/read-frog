@@ -6,6 +6,7 @@ import {
 } from "@read-frog/definitions"
 import { env } from "@/env"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
+import { getEbookReaderBookId } from "@/utils/ebook-section"
 
 interface NoteOriginPage {
   href: string
@@ -88,6 +89,19 @@ export function getEbookNoteOrigin(
     ...(payload.cfi ? { cfi: payload.cfi } : {}),
   })
   return parsed.success ? parsed.data : null
+}
+
+/**
+ * The book open in the readfrog.app ebook reader, when this page is the
+ * reader: for a word taken from one of its sections with no selection the
+ * reader relayed (a difficult word clicked), which tells no place in the book.
+ * Null on any other page.
+ */
+export function getEbookReaderNoteOrigin(
+  location: Pick<Location, "origin" | "pathname"> | undefined = globalThis.location,
+): NoteOriginInput | null {
+  const ebookId = getEbookReaderBookId(location)
+  return ebookId ? getEbookNoteOrigin({ ebookId }) : null
 }
 
 function isVideoSeconds(seconds: number | undefined): seconds is number {

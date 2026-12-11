@@ -1,0 +1,1458 @@
+import type { LLMProviderConfig } from "@read-frog/providers"
+import type { LanguageModelV4 } from "../hosted-model"
+import type { ChatModel } from "../model"
+import type { ChatToolEntry } from "../tools"
+import type { ContextLimits } from "@/utils/chat/budget"
+import type { ChatConversationRecord } from "@/utils/chat/store"
+import type {
+  ChatCompactionData,
+  ChatSendRequest,
+  ChatUIMessage,
+  ChatUIMessageChunk,
+} from "@/utils/chat/types"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
+import { isStepCount, streamText } from "ai"
+import { MockLanguageModelV4 } from "ai/test"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
+import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
+import { INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
+import { toUserModelMessage } from "@/utils/chat/page-context"
+import { ChatContextOverflowError } from "@/utils/chat/recovery"
+import { createConversationRecord } from "@/utils/chat/store"
+import { chatSystemPrompt } from "@/utils/chat/system-prompt"
+import { estimateTokens } from "@/utils/chat/tokens"
+import { BackgroundStreamError } from "../../background-stream"
+import { createPageTools } from "../page-tools"
+import { toToolSet } from "../tools"
+import { readSettledConversation, startChatTurn } from "../turn"
+
+type StreamPart =
+  Awaited<ReturnType<LanguageModelV4["doStream"]>>["stream"] extends ReadableStream<infer Chunk>
+    ? Chunk
+    : never
+type Prompt = Parameters<LanguageModelV4["doStream"]>[0]["prompt"]
+type Part = ChatUIMessage["parts"][number]
+
+type ReadPage = (input: unknown) => Promise<string>
+
+const mocks = vi.hoisted(() => ({
+  captureFeatureUsed: vi.fn<(properties: unknown, tab?: unknown) => Promise<void>>(async () => {}),
+  recordActiveDay: vi.fn<() => Promise<void>>(async () => {}),
+}))
+
+const state = vi.hoisted(() => ({
+  records: new Map<string, unknown>(),
+  chatModel: undefined as unknown,
+  readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
+  /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
+  listTools: undefined as ((signal: AbortSignal) => Promise<unknown[] | null>) | undefined,
+}))
+
+vi.mock("@/utils/chat/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/chat/store")>()
+  return {
+    ...actual,
+    readConversation: vi.fn<(id: string) => Promise<unknown>>(async (id) =>
+      structuredClone(state.records.get(id)),
+    ),
+    writeConversation: vi.fn<(record: { id: string }) => Promise<void>>(async (record) => {
+      state.records.set(record.id, structuredClone(record))
+    }),
+    pruneConversations: vi.fn<() => Promise<void>>(async () => {}),
+  }
+})
+
+vi.mock("../../analytics", () => ({
+  captureFeatureUsedEventInBackground: mocks.captureFeatureUsed,
+}))
+
+vi.mock("@/utils/feature-active-days", () => ({ recordFeatureActiveDay: mocks.recordActiveDay }))
+
+vi.mock("../model", () => ({
+  resolveChatModel: vi.fn<() => Promise<unknown>>(async () => {
+    if (state.chatModel instanceof Error) throw state.chatModel
+    return state.chatModel
+  }),
+}))
+
+vi.mock("../notebook-tools", () => ({
+  listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[] | null>>(async (signal) =>
+    state.listTools ? await state.listTools(signal) : [],
+  ),
+  createNotebookTools: vi.fn<() => unknown[]>(() => []),
+}))
+
+const READ_PAGE_SCHEMA = { type: "object", properties: {}, additionalProperties: true } as const
+
+vi.mock("../page-tools", () => ({
+  createPageTools: vi.fn<() => ChatToolEntry[]>(() => [
+    {
+      name: "read_page",
+      readOnly: true,
+      description: "Read the page.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: true },
+      run: async (args) => ({ text: await state.readPage(args) }),
+    },
+  ]),
+}))
+
+/** What a step's model says it counted. A provider that counts nothing says so with no totals. */
+interface Counted {
+  input: number
+  /** All of the output, the thinking in it included. */
+  output: number
+}
+
+const usageOf = (counted: Counted | undefined) => ({
+  inputTokens: {
+    total: counted?.input,
+    noCache: counted?.input,
+    cacheRead: undefined,
+    cacheWrite: undefined,
+  },
+  outputTokens: { total: counted?.output, text: counted?.output, reasoning: undefined },
+})
+const SIGNATURE = { anthropic: { signature: "sig-1" } }
+
+type StepEnd =
+  | "stop"
+  | "tool-calls"
+  | "error"
+  | "interrupted"
+  | "length"
+  | "content-filter"
+  | "other"
+
+const finish = (unified: StepEnd, counted?: Counted): StreamPart => ({
+  type: "finish",
+  finishReason: { unified, raw: unified },
+  usage: usageOf(counted),
+})
+
+/** A step that thinks, then calls read_page, once for each id. */
+const callsReadPage = (
+  ids: string | string[] = "call_1",
+  signature = SIGNATURE,
+  counted?: Counted,
+): StreamPart[] => [
+  { type: "stream-start", warnings: [] },
+  { type: "reasoning-start", id: "r1" },
+  { type: "reasoning-delta", id: "r1", delta: "I should read the page." },
+  { type: "reasoning-end", id: "r1", providerMetadata: signature },
+  ...[ids].flat().map((id): StreamPart => ({
+    type: "tool-call",
+    toolCallId: id,
+    toolName: "read_page",
+    input: "{}",
+  })),
+  finish("tool-calls", counted),
+]
+
+/** A step that answers, ending as `end` says. */
+const says = (text: string, end: StepEnd = "stop", counted?: Counted): StreamPart[] => [
+  { type: "stream-start", warnings: [] },
+  { type: "text-start", id: "t1" },
+  { type: "text-delta", id: "t1", delta: text },
+  { type: "text-end", id: "t1" },
+  finish(end, counted),
+]
+
+type Step = StreamPart[] | Error | ((signal: AbortSignal | undefined) => ReadableStream<StreamPart>)
+
+/** A step that writes `parts` and then waits, until the turn is stopped. */
+const hangsAfter =
+  (parts: StreamPart[]): Step =>
+  (signal) =>
+    new ReadableStream<StreamPart>({
+      start(controller) {
+        for (const part of parts) controller.enqueue(part)
+        signal?.addEventListener("abort", () =>
+          controller.error(new DOMException("The turn was stopped", "AbortError")),
+        )
+      },
+    })
+
+/** A model that plays `steps` in order, one a call, and keeps what each call was sent. */
+function scriptModel(steps: Step[]) {
+  const queue = [...steps]
+  const prompts: Prompt[] = []
+  const model = new MockLanguageModelV4({
+    provider: "test",
+    modelId: "test-model",
+    doStream: async (options) => {
+      prompts.push(structuredClone(options.prompt))
+      const step = queue.shift()
+      if (step === undefined)
+        throw new Error("The model was called more often than the test scripted")
+      if (step instanceof Error) throw step
+      if (typeof step === "function") return { stream: step(options.abortSignal) }
+      return {
+        stream: new ReadableStream<StreamPart>({
+          start(controller) {
+            for (const part of step) controller.enqueue(part)
+            controller.close()
+          },
+        }),
+      }
+    },
+  })
+  return { model, prompts }
+}
+
+function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string } = {}) {
+  const scripted = scriptModel(steps)
+  state.chatModel = {
+    model: scripted.model,
+    name: "Test model",
+    instructions: (system) => system,
+    settings: {},
+    limits: options.limits ?? { tokens: 80_000 },
+    key: options.key ?? "test-model",
+    builtIn: false,
+    provider: { provider: "openai", backend_kind: "llm" },
+  } satisfies ChatModel
+  return scripted
+}
+
+const SYSTEM = chatSystemPrompt(["read_page"])
+/** What every step carries besides the conversation: the system prompt and the tools. */
+const BASE_TOKENS =
+  estimateTokens(SYSTEM) +
+  estimateTokens(
+    JSON.stringify([
+      { name: "read_page", description: "Read the page.", inputSchema: READ_PAGE_SCHEMA },
+    ]),
+  )
+/** The token limit at which a conversation of `tokens` is `fraction` full. */
+const limitFor = (fraction: number, tokens: number): ContextLimits => ({
+  tokens: Math.round((BASE_TOKENS + tokens) / fraction),
+})
+
+function userMessage(id: string, text: string): ChatUIMessage {
+  return {
+    id,
+    role: "user",
+    parts: [
+      { type: "text", text },
+      { type: "data-page", data: { title: "Frogs", url: "https://example.com/frogs" } },
+    ],
+  }
+}
+
+const submit = (text: string, id = `u-${text}`): ChatSendRequest => ({
+  type: "send",
+  chatId: "chat-1",
+  tabId: 7,
+  trigger: "submit-message",
+  message: userMessage(id, text),
+})
+const goOn: ChatSendRequest = { type: "send", chatId: "chat-1", trigger: "continue" }
+const answerAgain: ChatSendRequest = {
+  type: "send",
+  chatId: "chat-1",
+  trigger: "regenerate-message",
+}
+
+/** Starts a turn and reads it: `chunks` fills as it runs, and `done` resolves when it is over. */
+function start(request: ChatSendRequest, signal = new AbortController().signal) {
+  const chunks: ChatUIMessageChunk[] = []
+  const done = (async () => {
+    const turn = await startChatTurn(request, signal)
+    const reader = turn.stream.getReader()
+    for (;;) {
+      const { done: over, value } = await reader.read()
+      if (over) break
+      // As the run registry reads it: a copy of each chunk as it was sent.
+      chunks.push(structuredClone(value))
+    }
+  })()
+  return { chunks, done }
+}
+
+async function run(request: ChatSendRequest, signal?: AbortSignal) {
+  const { chunks, done } = start(request, signal)
+  await done
+  return { chunks, record: stored() }
+}
+
+function stored(): ChatConversationRecord {
+  return state.records.get("chat-1") as ChatConversationRecord
+}
+
+const lastAnswer = () => stored().messages.at(-1)!
+const partTypes = (message: ChatUIMessage) => message.parts.map((part) => part.type)
+const recordsOf = (message: ChatUIMessage): ChatCompactionData[] =>
+  message.parts.flatMap((part) => (part.type === "data-compaction" ? [part.data] : []))
+const hasReasoning = (value: unknown) => JSON.stringify(value).includes('"reasoning"')
+/** The line that stands for a large tool result once a record has left it out. */
+const LEFT_OUT = CLEARED_RESULT_NOTE
+const toolResultsIn = (prompt: Prompt): string[] =>
+  prompt.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result" &&
+          (part.output.type === "text" || part.output.type === "error-text")
+            ? [part.output.value]
+            : [],
+        )
+      : [],
+  )
+/** The text of the last message a step was sent. */
+const lastTextOf = (prompt: Prompt): string => {
+  const last = prompt.at(-1)!
+  return typeof last.content === "string"
+    ? last.content
+    : last.content.map((part) => (part.type === "text" ? part.text : "")).join("")
+}
+
+/** A conversation that already holds `turns` turns, each answered in `tokens` tokens of text. */
+function seed(turns: number, tokens: number) {
+  const record = createConversationRecord("chat-1")
+  for (let index = 1; index <= turns; index++) {
+    record.messages.push(
+      { ...userMessage(`u${index}`, `question ${index}`), metadata: { tabId: 7 } },
+      {
+        id: `a${index}`,
+        role: "assistant",
+        metadata: { turn: { status: "done" } },
+        parts: [
+          { type: "step-start" },
+          { type: "text", text: `answer ${index} `.padEnd(tokens * 3, "x"), state: "done" },
+        ],
+      },
+    )
+  }
+  state.records.set("chat-1", record)
+}
+
+const page = (tokens: number) => "frog ".repeat(Math.ceil((tokens * 3) / 5))
+
+beforeEach(() => {
+  mocks.captureFeatureUsed.mockClear()
+  mocks.recordActiveDay.mockClear()
+  vi.mocked(createPageTools).mockClear()
+  state.records.clear()
+  state.readPage = vi.fn<ReadPage>(async () => "The goliath frog is the largest frog.")
+  state.listTools = undefined
+})
+
+describe("startChatTurn", () => {
+  describe("a turn that ends whole", () => {
+    it("runs the tool loop and streams it as one answer", async () => {
+      const { prompts } = useModel([callsReadPage(), says("It is the goliath frog.")])
+      const { chunks, record } = await run(submit("Which frog is the largest?"))
+
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      const answer = record.messages[1]!
+      expect(chunks[0]).toEqual({
+        type: "start",
+        messageId: answer.id,
+        messageMetadata: { turn: { status: "running" } },
+      })
+      expect(chunks[1]).toEqual({
+        type: "message-metadata",
+        messageMetadata: { model: "Test model" },
+      })
+      expect(chunks.at(-1)).toEqual({
+        type: "finish",
+        messageMetadata: { turn: { status: "done" } },
+      })
+      expect(
+        chunks.filter((chunk) => chunk.type === "start" || chunk.type === "finish"),
+      ).toHaveLength(2)
+      expect(chunks.map((chunk) => chunk.type)).toEqual(
+        expect.arrayContaining([
+          "reasoning-delta",
+          "tool-input-available",
+          "tool-output-available",
+          "text-delta",
+        ]),
+      )
+      // The second call was sent the page.
+      expect(toolResultsIn(prompts[1]!)).toEqual(["The goliath frog is the largest frog."])
+    })
+
+    it("keeps the conversation once, as the messages the panel shows, each with how it stands", async () => {
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      const { record } = await run(submit("Which frog is the largest?", "u1"))
+
+      expect(Object.keys(record).sort()).toEqual([
+        "createdAt",
+        "id",
+        "messages",
+        "title",
+        "updatedAt",
+      ])
+      expect(record.title).toBe("Which frog is the largest?")
+      const [question, answer] = record.messages
+      expect(question).toMatchObject({ id: "u1", role: "user", metadata: { tabId: 7 } })
+      expect(answer!.metadata).toEqual({
+        turn: { status: "done" },
+        model: "Test model",
+        fingerprint: expect.any(String) as string,
+      })
+      expect(partTypes(answer!)).toEqual([
+        "step-start",
+        "reasoning",
+        "dynamic-tool",
+        "step-start",
+        "text",
+      ])
+      // What the provider attached to its thinking stays with it, to go back with it.
+      expect(answer!.parts[1]).toMatchObject({ providerMetadata: SIGNATURE })
+    })
+
+    it("sends each step what the AI SDK's own loop sends it", async () => {
+      const script = (): Step[] => [
+        callsReadPage("call_1"),
+        callsReadPage(["call_2", "call_3"]),
+        says("It is the goliath frog."),
+      ]
+      const ours = useModel(script())
+      await run(submit("Which frog is the largest?"))
+
+      const theirs = scriptModel(script())
+      const tools = toToolSet(createPageTools({ tabId: 7, expected: null }), (output) => output)
+      const result = streamText({
+        model: theirs.model,
+        instructions: SYSTEM,
+        messages: [toUserModelMessage(userMessage("u", "Which frog is the largest?"))],
+        tools,
+        stopWhen: isStepCount(5),
+      })
+      await result.consumeStream()
+
+      expect(ours.prompts).toHaveLength(3)
+      expect(ours.prompts).toEqual(theirs.prompts)
+    })
+
+    it("sends the next turn the last one's conversation with only more at its end", async () => {
+      const first = useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+      const second = useModel([says("In Cameroon.")])
+      await run(submit("Where does it live?"))
+
+      const before = first.prompts.at(-1)!
+      const after = second.prompts[0]!
+      expect(after.slice(0, before.length)).toEqual(before)
+      expect(after.slice(before.length).map((message) => message.role)).toEqual([
+        "assistant",
+        "user",
+      ])
+      expect(hasReasoning(after)).toBe(true)
+    })
+
+    it("leaves what a provider attached to its answers out for another model", async () => {
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+      const { prompts } = useModel([says("In Cameroon.")], { key: "another-model" })
+      await run(submit("Where does it live?"))
+
+      expect(hasReasoning(prompts[0])).toBe(false)
+      expect(JSON.stringify(prompts[0])).not.toContain("sig-1")
+      // The conversation keeps it: the first model takes it back.
+      expect(JSON.stringify(stored().messages)).toContain("sig-1")
+    })
+
+    it("runs a tool call whose input ends with a closing bracket too many", async () => {
+      const calls = (input: string): StreamPart[] => [
+        { type: "stream-start", warnings: [] },
+        { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input },
+        finish("tool-calls"),
+      ]
+      useModel([calls('{"part":{"index":2}}}'), says("Read.")])
+      await run(submit("Read part 2"))
+
+      expect(state.readPage).toHaveBeenCalledWith({ part: { index: 2 } })
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("answers a call to a tool the model made up, and sends it on under a name providers take", async () => {
+      const madeUp: StreamPart[] = [
+        { type: "stream-start", warnings: [] },
+        {
+          type: "tool-call",
+          toolCallId: "call_1",
+          toolName: "multi_tool_use.parallel",
+          input: "{}",
+        },
+        finish("tool-calls"),
+      ]
+      const { prompts } = useModel([madeUp, says("Sorry.")])
+      await run(submit("Read it"))
+
+      expect(lastAnswer().parts[1]).toMatchObject({
+        toolName: "multi_tool_use.parallel",
+        state: "output-error",
+      })
+      const names = prompts[1]!.flatMap((message) =>
+        message.role === "assistant" || message.role === "tool"
+          ? message.content.flatMap((part) => ("toolName" in part ? [part.toolName] : []))
+          : [],
+      )
+      expect(names).toEqual(["multi_tool_use_parallel", "multi_tool_use_parallel"])
+    })
+
+    // OpenAI's chat completions, behind most of the user's own gateways,
+    // refuse a request that carries such a name, and so every later one.
+    it("goes on with such a turn on an OpenAI-compatible provider, which is sent the name it takes", async () => {
+      const requests: { messages: { role: string; tool_calls?: unknown[] }[] }[] = []
+      const chunk = (delta: object, finishReason: string | null) =>
+        `data: ${JSON.stringify({
+          id: "chatcmpl-1",
+          object: "chat.completion.chunk",
+          created: 1,
+          model: "test-model",
+          choices: [{ index: 0, delta, finish_reason: finishReason }],
+        })}\n\n`
+      const call = {
+        index: 0,
+        id: "call_1",
+        type: "function",
+        function: { name: "multi_tool_use.parallel", arguments: "{}" },
+      }
+      const answers = [
+        chunk({ role: "assistant", tool_calls: [call] }, null) + chunk({}, "tool_calls"),
+        chunk({ role: "assistant", content: "The goliath frog." }, null) + chunk({}, "stop"),
+      ]
+      // A custom Chat Completions provider, made as the extension makes it. The
+      // AI SDK reads the global fetch when it sends a request.
+      vi.stubGlobal("fetch", async (_url: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(JSON.parse(init!.body as string))
+        return new Response(`${answers[requests.length - 1]}data: [DONE]\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        })
+      })
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      const config: LLMProviderConfig = {
+        ...DEFAULT_PROVIDER_CONFIG["openai-compatible"],
+        baseURL: "https://gateway.test/v1",
+        apiKey: "test-key",
+        model: { model: "use-custom-model", isCustomModel: true, customModel: "test-model" },
+      }
+      useModel([])
+      ;(state.chatModel as ChatModel).model = getLanguageModelForConfig(config, {
+        websiteUrl: "https://example.com",
+      })
+      await run(submit("Which frog is the largest?"))
+
+      expect(requests).toHaveLength(2)
+      expect(requests[1]!.messages.find(({ role }) => role === "assistant")!.tool_calls).toEqual([
+        {
+          id: "call_1",
+          type: "function",
+          function: { name: "multi_tool_use_parallel", arguments: "{}" },
+        },
+      ])
+      // The conversation that is kept names the call as the model made it. A
+      // provider that streams a call's input has the AI SDK keep it by its name.
+      expect(lastAnswer().parts[1]).toMatchObject({
+        type: "tool-multi_tool_use.parallel",
+        state: "output-error",
+      })
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("reports the turn once, with what it took", async () => {
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+
+      await vi.waitFor(() => expect(mocks.captureFeatureUsed).toHaveBeenCalledTimes(1))
+      expect(mocks.captureFeatureUsed.mock.calls[0]![0]).toMatchObject({
+        feature: "chat",
+        outcome: "success",
+        step_count: 2,
+        tool_call_count: 1,
+      })
+      expect(mocks.recordActiveDay).toHaveBeenCalledTimes(1)
+    })
+
+    it("keeps how its model counts tokens with the answer, for the turns that follow", async () => {
+      useModel([says("It is the goliath frog.", "stop", { input: BASE_TOKENS * 2, output: 20 })])
+      await run(submit("Which frog is the largest?"))
+
+      const scale = lastAnswer().metadata?.tokenScale
+      expect(scale?.model).toBe("test-model")
+      expect(scale?.scale).toBeGreaterThan(1.5)
+      expect(scale?.scale).toBeLessThan(2.5)
+    })
+  })
+
+  describe("a step that does not end whole", () => {
+    it("keeps the text of a step cut off on the output limit, and says the turn failed", async () => {
+      useModel([says("Frogs are", "length")])
+      const { chunks } = await run(submit("Tell me about frogs"))
+
+      const answer = lastAnswer()
+      expect(answer.metadata?.turn).toMatchObject({ status: "failed", kind: "cut_off" })
+      expect(answer.parts).toEqual([
+        { type: "step-start" },
+        { type: "text", text: "Frogs are", state: "done" },
+      ])
+      expect(chunks.at(-1)).toMatchObject({
+        type: "finish",
+        messageMetadata: { turn: { status: "failed", kind: "cut_off" } },
+      })
+    })
+
+    it("writes a cut-off step anew when asked to try again, in place of going on after it", async () => {
+      useModel([says("Frogs are", "length")])
+      await run(submit("Tell me about frogs"))
+      const { prompts } = useModel([says("Frogs are amphibians.")])
+      const { record } = await run(goOn)
+
+      expect(prompts[0]!.map((message) => message.role)).toEqual(["system", "user"])
+      expect(record.messages.map((message) => message.role)).toEqual(["user", "assistant"])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does not run the calls of a step that was cut off, and keeps none of them", async () => {
+      const cutOff: StreamPart[] = [
+        { type: "stream-start", warnings: [] },
+        { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+        finish("length"),
+      ]
+      useModel([cutOff])
+      await run(submit("Read it"))
+
+      expect(state.readPage).not.toHaveBeenCalled()
+      expect(lastAnswer().parts).toEqual([])
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "cut_off" })
+    })
+
+    // A step's output limit counts its thinking and the input of the calls it writes: a
+    // step after one that saved notes can end on the limit before it has shown a word.
+    it.each([
+      [
+        "while it thought",
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "reasoning-start", id: "r1" },
+          { type: "reasoning-delta", id: "r1", delta: "Now I should" },
+          { type: "reasoning-end", id: "r1" },
+          finish("length"),
+        ],
+      ],
+      [
+        "while it wrote a call",
+        [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "call_2", toolName: "read_page", input: "{}" },
+          finish("length"),
+        ],
+      ],
+    ] as [string, StreamPart[]][])(
+      "keeps the steps before one cut off %s, and tries again without running their tools again",
+      async (_name, cutOff) => {
+        useModel([callsReadPage("call_1"), cutOff])
+        await run(submit("Read it and tell me"))
+        expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "cut_off" })
+        expect(partTypes(lastAnswer())).toEqual(["step-start", "reasoning", "dynamic-tool"])
+
+        const { prompts } = useModel([says("It is about frogs.")])
+        const { record } = await run(goOn)
+
+        expect(prompts[0]!.map((message) => message.role)).toEqual([
+          "system",
+          "user",
+          "assistant",
+          "tool",
+        ])
+        expect(state.readPage).toHaveBeenCalledTimes(1)
+        expect(record.messages.map((message) => message.role)).toEqual([
+          "user",
+          "assistant",
+          "assistant",
+        ])
+        expect(partTypes(record.messages[1]!)).toEqual(["step-start", "reasoning", "dynamic-tool"])
+        expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+      },
+    )
+
+    it.each([
+      ["the model's call fails", new Error("No network")],
+      ["the provider ends the step on an error", says("Frogs are", "error")],
+      ["the stream ends before the provider said it was done", says("Frogs are", "interrupted")],
+    ] as [string, Step][])("keeps nothing of a step when %s", async (_name, step) => {
+      useModel([step])
+      const { chunks } = await run(submit("Tell me about frogs"))
+
+      const answer = lastAnswer()
+      expect(answer.parts).toEqual([])
+      expect(answer.metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+      expect(chunks.at(-1)).toMatchObject({ type: "finish" })
+      await vi.waitFor(() => expect(mocks.captureFeatureUsed).toHaveBeenCalledTimes(1))
+      expect(mocks.captureFeatureUsed.mock.calls[0]![0]).toMatchObject({ outcome: "failure" })
+    })
+
+    it("says what the user can do about a failure the server names a way past", async () => {
+      useModel([
+        new BackgroundStreamError("HOSTED_AI_TIER_RESTRICTED", "Upgrade to use this model"),
+      ])
+      await run(submit("Tell me about frogs"))
+
+      const turn = lastAnswer().metadata?.turn
+      expect(turn).toMatchObject({ status: "failed", kind: "error" })
+      expect(turn?.status === "failed" && turn.error.action).toBeTruthy()
+    })
+
+    it("goes on from the steps that were kept when asked to try again, running no tool twice", async () => {
+      useModel([callsReadPage(), new Error("No network")])
+      await run(submit("Which frog is the largest?"))
+      expect(partTypes(lastAnswer())).toEqual(["step-start", "reasoning", "dynamic-tool"])
+
+      const { prompts } = useModel([says("It is the goliath frog.")])
+      const { record } = await run(goOn)
+
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(prompts[0]!.map((message) => message.role)).toEqual([
+        "system",
+        "user",
+        "assistant",
+        "tool",
+      ])
+      // The answer that failed stays as it was, and the new one follows it.
+      expect(record.messages.map((message) => message.metadata?.turn?.status)).toEqual([
+        undefined,
+        "failed",
+        "done",
+      ])
+    })
+
+    it("keeps a step whose tools ran although its provider sent an error, and fails the turn after it", async () => {
+      const withError: StreamPart[] = [
+        { type: "stream-start", warnings: [] },
+        { type: "error", error: new Error("A warning from the provider") },
+        { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+        finish("tool-calls"),
+      ]
+      useModel([withError, says("It is about frogs.")])
+      await run(submit("Read it"))
+
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(lastAnswer().parts.at(-1)).toMatchObject({ state: "output-available" })
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+
+      // Trying again reads what the tool did, and does not run it a second time.
+      await run(goOn)
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // Kept with the turn failed, the answer would end what the next try is
+    // sent, and Claude refuses a conversation that ends on its own words
+    // while it thinks.
+    it("keeps nothing of an answer whose provider sent an error, and writes it anew when asked to try again", async () => {
+      const withError: StreamPart[] = [
+        { type: "stream-start", warnings: [] },
+        { type: "text-start", id: "t1" },
+        { type: "text-delta", id: "t1", delta: "It is about" },
+        { type: "text-end", id: "t1" },
+        { type: "error", error: new Error("Overloaded") },
+        finish("stop"),
+      ]
+      const { prompts } = useModel([withError, says("It is about frogs.")])
+      await run(submit("What is it about?"))
+
+      expect(lastAnswer().parts.filter((part) => part.type === "text")).toEqual([])
+      expect(lastAnswer().metadata?.turn).toMatchObject({
+        status: "failed",
+        kind: "error",
+        error: { message: "Overloaded" },
+      })
+
+      await run(goOn)
+      expect(prompts[1]!.at(-1)).toMatchObject({ role: "user" })
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("has nothing to go on with once a turn has ended", async () => {
+      useModel([says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+      const before = structuredClone(stored())
+
+      const { prompts } = useModel([])
+      const { chunks, record } = await run(goOn)
+
+      expect(chunks).toEqual([])
+      expect(prompts).toEqual([])
+      expect(record).toEqual(before)
+    })
+
+    it("fails before the model is asked when no model can be had, and says so on the answer", async () => {
+      state.chatModel = new Error("Choose a model for Chat first.")
+      const { chunks } = await run(submit("Hi"))
+
+      expect(lastAnswer().metadata?.turn).toEqual({
+        status: "failed",
+        kind: "error",
+        error: expect.objectContaining({ message: "Choose a model for Chat first." }) as object,
+      })
+      expect(chunks.map((chunk) => chunk.type)).toEqual(["start", "finish"])
+    })
+
+    it("ends a turn that takes every step one may, and goes on when asked to", async () => {
+      const steps = Array.from({ length: 31 }, (_, index) => callsReadPage(`call_${index}`))
+      const first = useModel(steps)
+      await run(submit("Read all of it"))
+
+      expect(first.prompts).toHaveLength(30)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "steps" })
+
+      const second = useModel([says("That was all.")])
+      await run(goOn)
+      expect(second.prompts).toHaveLength(1)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+  })
+
+  describe("a turn the user stops", () => {
+    it("keeps the text that was shown, and tells the model where the answer was stopped", async () => {
+      useModel([
+        hangsAfter([
+          { type: "stream-start", warnings: [] },
+          { type: "reasoning-start", id: "r1" },
+          { type: "reasoning-delta", id: "r1", delta: "Let me think." },
+          { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
+          { type: "text-start", id: "t1" },
+          { type: "text-delta", id: "t1", delta: "Frogs are" },
+        ]),
+      ])
+      const stop = new AbortController()
+      const { chunks, done } = start(submit("Tell me about frogs"), stop.signal)
+      await vi.waitFor(() => expect(chunks.some((chunk) => chunk.type === "text-delta")).toBe(true))
+      stop.abort()
+      await done
+
+      const answer = lastAnswer()
+      expect(answer.metadata?.turn).toEqual({ status: "stopped" })
+      // No thinking: a block cut short has no signature.
+      expect(answer.parts).toEqual([
+        { type: "step-start" },
+        { type: "text", text: "Frogs are", state: "done" },
+      ])
+      expect(chunks.slice(-2)).toEqual([
+        { type: "message-metadata", messageMetadata: { turn: { status: "stopped" } } },
+        { type: "abort" },
+      ])
+      expect(chunks.filter((chunk) => chunk.type === "abort")).toHaveLength(1)
+
+      const { prompts } = useModel([says("Amphibians.")])
+      await run(submit("Go on"))
+      expect(JSON.stringify(prompts[0])).toContain("(The user stopped this answer here.)")
+    })
+
+    it("keeps a step whose tools were running, and marks the call that was cut short", async () => {
+      const stop = new AbortController()
+      state.readPage = vi.fn<ReadPage>(
+        async () =>
+          await new Promise((_resolve, reject) => {
+            stop.signal.addEventListener("abort", () => reject(new Error("The request was cut")))
+          }),
+      )
+      useModel([callsReadPage()])
+      const { done } = start(submit("Read it"), stop.signal)
+      await vi.waitFor(() => expect(state.readPage).toHaveBeenCalled())
+      stop.abort()
+      await done
+
+      const answer = lastAnswer()
+      expect(answer.metadata?.turn).toEqual({ status: "stopped" })
+      expect(partTypes(answer)).toEqual(["step-start", "reasoning", "dynamic-tool"])
+      expect(answer.parts.at(-1)).toMatchObject({
+        state: "output-error",
+        errorText: STOPPED_CALL_NOTE,
+      })
+    })
+
+    it("stops before the model is asked when it is stopped while the tools are listed", async () => {
+      const stop = new AbortController()
+      state.listTools = async (signal) =>
+        await new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)))
+      const { prompts } = useModel([])
+      const { done } = start(submit("Hi"), stop.signal)
+      await vi.waitFor(() => expect(stored()).toBeDefined())
+      stop.abort()
+      await done
+
+      expect(prompts).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "stopped" })
+    })
+  })
+
+  describe("a turn the browser cut short", () => {
+    const interrupted = (parts: Part[]) => {
+      const record = createConversationRecord("chat-1")
+      record.messages.push(
+        { ...userMessage("u1", "Save the word"), metadata: { tabId: 7 } },
+        { id: "a1", role: "assistant", metadata: { turn: { status: "running" } }, parts },
+      )
+      state.records.set("chat-1", record)
+    }
+    const openStep: Part[] = [
+      { type: "step-start" },
+      {
+        type: "dynamic-tool",
+        toolCallId: "call_1",
+        toolName: "read_page",
+        state: "output-available",
+        input: {},
+        output: { text: "Frogs." },
+      },
+      {
+        type: "dynamic-tool",
+        toolCallId: "call_2",
+        toolName: "read_page",
+        state: "input-available",
+        input: {},
+      },
+    ]
+
+    it("is read back as failed, each call that was not seen to finish saying so", async () => {
+      interrupted(openStep)
+      const record = await readSettledConversation("chat-1")
+
+      const answer = record!.messages.at(-1)!
+      expect(answer.metadata?.turn).toMatchObject({ status: "failed", kind: "interrupted" })
+      expect(answer.parts[1]).toMatchObject({ state: "output-available" })
+      expect(answer.parts[2]).toMatchObject({
+        state: "output-error",
+        errorText: INTERRUPTED_CALL_NOTE,
+      })
+      expect(stored()).toEqual(record)
+    })
+
+    it("goes on from what its tools had done when asked to try again", async () => {
+      interrupted(openStep)
+      const { prompts } = useModel([says("Saved.")])
+      await run(goOn)
+
+      expect(state.readPage).not.toHaveBeenCalled()
+      expect(toolResultsIn(prompts[0]!)).toEqual(["Frogs.", INTERRUPTED_CALL_NOTE])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("keeps each call's answer as it comes, before the step has ended", async () => {
+      let release!: (text: string) => void
+      state.readPage = vi
+        .fn<ReadPage>()
+        .mockResolvedValueOnce("The first part.")
+        .mockImplementationOnce(async () => await new Promise((resolve) => (release = resolve)))
+      useModel([callsReadPage(["call_1", "call_2"]), says("Done.")])
+      const { done } = start(submit("Read two parts"))
+
+      await vi.waitFor(() => {
+        const calls = lastAnswer().parts.filter((part) => part.type === "dynamic-tool")
+        expect(calls.map((part) => part.state)).toEqual(["output-available", "input-available"])
+      })
+      // The model's part of the step is kept with it, whole.
+      expect(lastAnswer().parts[1]).toMatchObject({
+        type: "reasoning",
+        providerMetadata: SIGNATURE,
+      })
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "running" })
+
+      release("The second part.")
+      await done
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+  })
+
+  describe("answering again", () => {
+    it("drops every answer the question has and reads the tab it was asked on", async () => {
+      useModel([callsReadPage(), new Error("No network")])
+      await run(submit("Which frog is the largest?", "u1"))
+      useModel([says("It is the goliath frog.")])
+      await run(goOn)
+      expect(stored().messages).toHaveLength(3)
+
+      vi.mocked(createPageTools).mockClear()
+      const { prompts } = useModel([says("The goliath frog.")])
+      const { record } = await run(answerAgain)
+
+      expect(record.messages.map((message) => message.role)).toEqual(["user", "assistant"])
+      expect(prompts[0]!.map((message) => message.role)).toEqual(["system", "user"])
+      // The panel may be beside another tab by now: the page has to be the question's still.
+      expect(createPageTools).toHaveBeenCalledWith({
+        tabId: 7,
+        expected: { title: "Frogs", url: "https://example.com/frogs" },
+      })
+    })
+
+    it("has nothing to answer in a conversation with no question", async () => {
+      const { prompts } = useModel([])
+      const { chunks } = await run(answerAgain)
+      expect(chunks).toEqual([])
+      expect(prompts).toEqual([])
+    })
+  })
+
+  describe("a conversation that has grown long", () => {
+    it("leaves out what the provider attached when that alone makes room, and asks for no summary", async () => {
+      const limits = { tokens: 1_000_000, optionChars: 1_000 }
+      const signature = { anthropic: { signature: "s".repeat(800) } }
+      useModel([callsReadPage("call_1", signature), says("It is the goliath frog.")], { limits })
+      await run(submit("Which frog is the largest?"))
+
+      const { prompts } = useModel([says("In Cameroon.")], { limits })
+      const { chunks } = await run(submit("Where does it live?"))
+
+      expect(prompts).toHaveLength(1)
+      expect(hasReasoning(prompts[0])).toBe(false)
+      // Nothing the user saw was cut.
+      expect(toolResultsIn(prompts[0]!)).toEqual(["The goliath frog is the largest frog."])
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+      expect(chunks).toContainEqual({
+        type: "data-compaction",
+        id: "compaction-0",
+        data: { state: "done", kind: "state" },
+      })
+    })
+
+    it("leaves the earlier large tool results out when that makes room, and asks for no summary", async () => {
+      const limits = limitFor(0.75, 3_000)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage(), says("It is the goliath frog.")], { limits })
+      await run(submit("Which frog is the largest?"))
+
+      const { prompts } = useModel([says("In Cameroon.")], { limits })
+      await run(submit("Where does it live?"))
+
+      expect(prompts).toHaveLength(1)
+      expect(toolResultsIn(prompts[0]!)[0]).toBe(LEFT_OUT)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "trimmed" }])
+      // The conversation itself keeps every result whole.
+      expect(JSON.stringify(stored().messages[1])).toContain(page(3_000))
+    })
+
+    it("has the model write a summary when cutting does not make room, and goes on from it", async () => {
+      seed(6, 1_000)
+      const { prompts } = useModel([says("The user asked six questions."), says("Answer seven.")], {
+        limits: limitFor(0.8, 6_000),
+      })
+      const { chunks } = await run(submit("question 7", "u7"))
+
+      // The summary is asked for at the end of the conversation as it stands.
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(prompts[0]!.filter((message) => message.role === "user")).toHaveLength(8)
+
+      expect(recordsOf(lastAnswer())).toEqual([
+        {
+          state: "done",
+          kind: "summary",
+          summary: "The user asked six questions.",
+          keptFrom: "u5",
+        },
+      ])
+      expect(chunks.filter((chunk) => chunk.type === "data-compaction")).toEqual([
+        { type: "data-compaction", id: "compaction-0", data: { state: "running" } },
+        expect.objectContaining({
+          id: "compaction-0",
+          data: expect.objectContaining({ kind: "summary" }) as object,
+        }),
+      ])
+
+      const answered = prompts[1]!
+      expect(JSON.stringify(answered[1])).toContain("The user asked six questions.")
+      expect(JSON.stringify(answered)).not.toContain("question 4")
+      expect(JSON.stringify(answered)).toContain("question 5")
+      expect(lastTextOf(answered)).toContain("question 7")
+      // The panel still has every message.
+      expect(stored().messages).toHaveLength(14)
+    })
+
+    it("gives the next turn the summary too, and the turns since", async () => {
+      seed(6, 1_000)
+      const limits = limitFor(0.8, 6_000)
+      useModel([says("The user asked six questions."), says("Answer seven.")], { limits })
+      await run(submit("question 7", "u7"))
+      const { prompts } = useModel([says("Answer eight.")], { limits })
+      await run(submit("question 8", "u8"))
+
+      expect(prompts).toHaveLength(1)
+      expect(JSON.stringify(prompts[0]![1])).toContain("The user asked six questions.")
+      expect(JSON.stringify(prompts[0])).toContain("Answer seven.")
+      expect(JSON.stringify(prompts[0])).not.toContain("question 4")
+    })
+
+    it.each([
+      ["the model's call fails", new Error("No network")],
+      ["the model calls a tool in place of writing it", callsReadPage()],
+      ["a filter cuts it short", says("The user", "content-filter")],
+      ["it breaks off", says("The user", "interrupted")],
+    ] as [string, Step][])("goes on without a summary when %s", async (_name, step) => {
+      seed(6, 1_000)
+      const { prompts } = useModel([step, says("Answer seven.")], { limits: limitFor(0.8, 6_000) })
+      await run(submit("question 7", "u7"))
+
+      expect(state.readPage).not.toHaveBeenCalled()
+      // A record that says nothing: the model is given the conversation whole.
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done" }])
+      expect(JSON.stringify(prompts[1])).toContain("question 1")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // A summary stands for what came before the question being answered, and for no more
+    // of a turn that keeps what it read. Try again after a first turn that read five parts
+    // of a page and failed had one written: a model call paid for, nothing replaced, and
+    // the summary in front of every step after.
+    it("asks for no summary when nothing came before the question being answered", async () => {
+      const limits = limitFor(0.75, 3_000)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("Read it and tell me"))
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+
+      const { prompts } = useModel([says("It is about frogs.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_000)])
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("asks for no summary when too little came before the question for one to give room back", async () => {
+      seed(1, 100)
+      const limits = limitFor(0.75, 3_100)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("question 2", "u2"))
+
+      const { prompts } = useModel([says("It is about frogs.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(JSON.stringify(prompts[0])).toContain("question 1")
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("has a summary written on Try again when much came before the question", async () => {
+      seed(4, 1_000)
+      const limits = limitFor(0.8, 5_000)
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      useModel([callsReadPage("call_1"), new Error("No network")], { limits })
+      await run(submit("question 5", "u5"))
+
+      const { prompts } = useModel([says("The user asked four questions."), says("Answer five.")], {
+        limits,
+      })
+      await run(goOn)
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([
+        {
+          state: "done",
+          kind: "summary",
+          summary: "The user asked four questions.",
+          keptFrom: "u4",
+        },
+      ])
+      expect(JSON.stringify(prompts[1])).not.toContain("question 3")
+      // The turn being answered keeps what it read.
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(1_000)])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does not keep a summary that leaves the conversation no smaller", async () => {
+      seed(2, 800)
+      const { prompts } = useModel([says(page(2_000)), says("Answer three.")], {
+        limits: limitFor(0.75, 1_600),
+      })
+      await run(submit("question 3", "u3"))
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done" }])
+      expect(JSON.stringify(prompts[1])).toContain("question 1")
+      expect(JSON.stringify(prompts[1])).not.toContain(page(2_000))
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // A summary's record leaves the earlier large results out as well, so their room is
+    // not a summary's to give. Try again on a turn that had read three parts of a page,
+    // two more read in the turn before it, had a summary written for the room of those
+    // two: it left the conversation larger than leaving them out would have, and stood
+    // in for the first exchange.
+    it("asks for no summary where one would give no more room than leaving earlier results out", async () => {
+      const limits = limitFor(0.8, 9_600)
+      state.readPage = vi.fn<ReadPage>(async () => page(3_400))
+      useModel([callsReadPage("call_1"), says("It is about frogs.")], { limits })
+      await run(submit("question 1", "u1"))
+      state.readPage = vi.fn<ReadPage>(async () => page(6_200))
+      useModel([callsReadPage("call_2"), new Error("No network")], { limits })
+      await run(submit("question 2", "u2"))
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+
+      const { prompts } = useModel([says("They eat insects.")], { limits })
+      await run(goOn)
+
+      expect(prompts).toHaveLength(1)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_400), page(6_200)])
+      expect(recordsOf(lastAnswer())).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does not keep a summary that takes more room than the messages it stands for", async () => {
+      const limits = limitFor(0.8, 4_500)
+      state.readPage = vi.fn<ReadPage>(async () => page(1_500))
+      useModel([callsReadPage("call_1"), says("answer 1 ".padEnd(3_000 * 3, "x"))], { limits })
+      await run(submit("question 1", "u1"))
+
+      // Longer than the first exchange, shorter than that with what it read.
+      const { prompts } = useModel([says(page(3_600)), says("Answer two.")], { limits })
+      await run(submit("question 2", "u2"))
+
+      expect(lastTextOf(prompts[0]!)).toBe(SUMMARY_INSTRUCTION)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done" }])
+      expect(JSON.stringify(prompts[1])).toContain("question 1")
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(1_500)])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("gives the conversation whole again to an answer written without the summary", async () => {
+      seed(6, 1_000)
+      useModel([says("The user asked six questions."), says("Answer seven.")], {
+        limits: limitFor(0.8, 6_000),
+      })
+      await run(submit("question 7", "u7"))
+
+      const { prompts } = useModel([says("Answer seven, again.")])
+      await run(answerAgain)
+      expect(JSON.stringify(prompts[0])).toContain("question 1")
+      expect(recordsOf(lastAnswer())).toEqual([])
+    })
+
+    // The model has said nothing from them yet: Claude Haiku 5.5, finding a
+    // part it had read gone in the middle of a turn, read the page again.
+    it("keeps what a turn has read until it has answered, and tells the model when the answer holds no more", async () => {
+      const limits = { tokens: Math.round((BASE_TOKENS + 2_150) / 0.92) }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [callsReadPage("call_1"), callsReadPage("call_2"), callsReadPage("call_3"), says("Read.")],
+        { limits },
+      )
+      await run(submit("Read all of it"))
+
+      const [first, second, third] = toolResultsIn(prompts[3]!)
+      expect([first, second]).toEqual([page(1_000), page(1_000)])
+      expect(third).toMatch(/no room/)
+      expect(third!.length).toBeLessThan(page(1_000).length / 2)
+      expect(recordsOf(lastAnswer()).filter(({ kind }) => kind === "trimmed")).toEqual([])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("makes room for a turn's reading by leaving out what earlier turns read", async () => {
+      const limits = { tokens: Math.round((BASE_TOKENS + 2_600) / 0.92) }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      useModel([callsReadPage("call_1"), says("It is about frogs.")], { limits })
+      await run(submit("Read the first part"))
+
+      const { prompts } = useModel(
+        [callsReadPage("call_2"), callsReadPage("call_3"), says("And toads.")],
+        { limits },
+      )
+      await run(submit("Read the next two"))
+
+      // The second part fits beside the first. The third does not: the first,
+      // which the model has answered from, goes for it.
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(1_000), page(1_000)])
+      const [first, second, third] = toolResultsIn(prompts[2]!)
+      expect(first).toBe(LEFT_OUT)
+      expect([second, third]).toEqual([page(1_000), page(1_000)])
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "trimmed" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // Claude signs each step's thinking with over a thousand characters, and Built-in AI
+    // carries 64,000 of them a step: a turn of many steps fills those long before its text.
+    it("leaves only what the provider attached out of a step when that alone makes room", async () => {
+      const limits = { tokens: 1_000_000, optionChars: 1_000 }
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage("call_1"), says("It is the goliath frog.")], { limits })
+      await run(submit("Which frog is the largest?"))
+
+      const signature = { anthropic: { signature: "s".repeat(900) } }
+      const { prompts } = useModel([callsReadPage("call_2", signature), says("In Cameroon.")], {
+        limits,
+      })
+      await run(submit("Where does it live?"))
+
+      expect(hasReasoning(prompts[0])).toBe(true)
+      expect(hasReasoning(prompts[1])).toBe(false)
+      // What the earlier turn read is large, and is still given whole.
+      expect(toolResultsIn(prompts[1]!)).toEqual([page(3_000), page(3_000)])
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // For a record of results left out, the panel says "Earlier messages were shortened to fit
+    // the model".
+    it("does not record results as left out of a full step that holds none from earlier turns", async () => {
+      const limits = limitFor(0.94, 1_950)
+      const { prompts } = useModel(
+        [
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "reasoning-start", id: "r1" },
+            { type: "reasoning-delta", id: "r1", delta: "I should read the page." },
+            { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
+            { type: "text-start", id: "t1" },
+            { type: "text-delta", id: "t1", delta: page(1_900) },
+            { type: "text-end", id: "t1" },
+            { type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: "{}" },
+            finish("tool-calls"),
+          ],
+          says("That is all of it."),
+        ],
+        { limits },
+      )
+      await run(submit("Tell me about frogs, then read the page"))
+
+      expect(hasReasoning(prompts[1])).toBe(false)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("cuts a step's results to the room there is, and tells the model when there is none", async () => {
+      const limits = { tokens: Math.round((BASE_TOKENS + 1_600) / 0.92) }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [callsReadPage(["call_1", "call_2", "call_3"]), says("That is all I could read.")],
+        { limits },
+      )
+      await run(submit("Read three parts"))
+
+      const [first, second, third] = toolResultsIn(prompts[1]!)
+      expect(first).toBe(page(1_000))
+      expect(second).toContain("this answer has no room for the rest")
+      expect(third).toContain("There is no room left in this answer")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // A conversation's first step has no count before it. On a Free account's
+    // first question, Claude Haiku 5.5 read ten parts of a page in one step: all
+    // were taken in by the estimate, and by its own count the turn was then full.
+    it("takes in a step's results by what its model counted for that same step", async () => {
+      // By the estimate four parts fit, and by a count twice the estimate, one and a half.
+      const limits = { tokens: Math.round((BASE_TOKENS * 2 + 3_060) / 0.92) }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [
+          callsReadPage(["call_1", "call_2", "call_3", "call_4"], SIGNATURE, {
+            input: BASE_TOKENS * 2,
+            output: 0,
+          }),
+          says("That is as far as I could read."),
+        ],
+        { limits },
+      )
+      await run(submit("Read four parts"))
+
+      const [first, second, third, fourth] = toolResultsIn(prompts[1]!)
+      expect(first).toBe(page(1_000))
+      expect(second).toContain("this answer has no room for the rest")
+      expect(
+        [third, fourth].every((result) => (result ?? "").includes("There is no room left")),
+      ).toBe(true)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // Built-in AI holds a step to 96,000 characters on every plan, and GPT-6 Luna
+    // counts a token per five characters of English: on a Free account its
+    // characters run out before its tokens. Ten parts read in a first question
+    // were taken in by the tokens alone, and the turn ended as full.
+    it("takes in a step's results by the characters a step carries, too", async () => {
+      const limits = { tokens: 1_000_000, chars: Math.round((SYSTEM.length + 4_600) / 0.92) }
+      // 3,000 characters a part.
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      const { prompts } = useModel(
+        [callsReadPage(["call_1", "call_2", "call_3"]), says("That is as far as I could read.")],
+        { limits },
+      )
+      await run(submit("Read three parts"))
+
+      const [first, second, third] = toolResultsIn(prompts[1]!)
+      expect(first).toBe(page(1_000))
+      expect(second).toContain("this answer has no room for the rest")
+      expect(third).toContain("There is no room left")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("ends the turn on a conversation that no cut brings under what a step carries", async () => {
+      seed(3, 2_000)
+      const { prompts } = useModel([], { limits: { tokens: BASE_TOKENS + 3_000 } })
+      // Too long for a summary to be asked for, too.
+      await run(submit("question 4", "u4"))
+
+      expect(prompts).toEqual([])
+      const turn = lastAnswer().metadata?.turn
+      expect(turn).toMatchObject({ status: "failed", kind: "full" })
+      expect(turn?.status === "failed" && turn.error.message).toBe("sidePanel.chat.errors.tooLong")
+    })
+  })
+
+  describe("a step its provider refuses for the conversation it was sent", () => {
+    const TOO_LONG = new Error("This model's maximum context length is 8192 tokens.")
+
+    it("is sent again once without the earlier large tool results when it was too long", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+
+      const { prompts } = useModel([TOO_LONG, says("In Cameroon.")])
+      await run(submit("Where does it live?"))
+
+      expect(prompts).toHaveLength(2)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_000)])
+      expect(toolResultsIn(prompts[1]!)[0]).toBe(LEFT_OUT)
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "trimmed" }])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("fails the turn as full when the step is refused as too long a second time", async () => {
+      const { prompts } = useModel([TOO_LONG, TOO_LONG, says("Never asked.")])
+      await run(submit("Which frog is the largest?"))
+
+      expect(prompts).toHaveLength(2)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "full" })
+    })
+
+    it("takes Built-in AI's own limits for a conversation that is too long", async () => {
+      const { prompts } = useModel([
+        new ChatContextOverflowError("Too many messages"),
+        says("Hello."),
+      ])
+      await run(submit("Hi"))
+      expect(prompts).toHaveLength(2)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("is sent again once without what the provider attached when that is what it refused", async () => {
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+
+      const { prompts } = useModel([
+        new Error("Invalid `signature` in `thinking` block"),
+        says("In Cameroon."),
+      ])
+      await run(submit("Where does it live?"))
+
+      expect(hasReasoning(prompts[0])).toBe(true)
+      expect(hasReasoning(prompts[1])).toBe(false)
+      expect(toolResultsIn(prompts[1]!)).toEqual(["The goliath frog is the largest frog."])
+      expect(recordsOf(lastAnswer())).toEqual([{ state: "done", kind: "state" }])
+    })
+
+    it("does not send a step again for a refusal that is not about the conversation", async () => {
+      const { prompts } = useModel([new Error("Invalid API key"), says("Never asked.")])
+      await run(submit("Hi"))
+      expect(prompts).toHaveLength(1)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+    })
+  })
+})

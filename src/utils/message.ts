@@ -1,5 +1,6 @@
 import type { VocabEvent, VocabJudgeBlock, VocabLang } from "@read-frog/api-contract"
 import type { LanguageTag } from "@read-frog/definitions"
+import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./difficult-words/frames"
 import type {
   DifficultWordLemmaChange,
   DifficultWordSeen,
@@ -9,6 +10,7 @@ import type {
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
+import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
@@ -31,6 +33,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
+import type { ChatConversationSnapshot, ChatConversationSummary } from "@/utils/chat/types"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
@@ -43,6 +46,7 @@ import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
+import type { BrowserCommand } from "@/utils/side-panel-shortcuts"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 import { defineExtensionMessaging } from "@webext-core/messaging"
 
@@ -66,6 +70,12 @@ interface ProtocolMap {
           | "requires-extension-user-action"
       }
   >
+  /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
+  getSidePanelCommands: () => BrowserCommand[]
+  /** The tool a shortcut asked this window's panel to show, if it still waits; it is then gone. */
+  takeSidePanelTool: (data: { windowId: number }) => SidePanelToolId | null
+  /** To an open panel: a shortcut asked for a tool, to take with `takeSidePanelTool`. */
+  sidePanelToolRequested: () => void
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this
@@ -88,7 +98,6 @@ interface ProtocolMap {
     targetLang: LanguageTag
   }) => Promise<GlossarySnapshot>
   // translation state
-  getEnablePageTranslationByTabId: (data: { tabId: number }) => boolean | undefined
   getEnablePageTranslationFromContentScript: () => Promise<boolean>
   tryToSetEnablePageTranslationByTabId: (data: {
     tabId: number
@@ -272,6 +281,31 @@ interface ProtocolMap {
   difficultWordsThresholdChanged: (data: DifficultWordsThresholdChange) => void
   getDifficultWordsState: () => DifficultWordsTabState
   setDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  // Marking stays on in a tab, as the page translation does, while it stays on
+  // the site it was switched on for: the top frame of each page it loads asks.
+  getDifficultWordsTabMarking: () => boolean
+  setDifficultWordsTabMarking: (data: { enabled: boolean }) => void
+  // A book section of the readfrog.app ebook reader, a frame, marks its own
+  // words for the page's marking in the top frame (utils/difficult-words/frames.ts).
+  // The background passes on what each says, naming the frame to the page.
+  sendDifficultWordsFrameEvent: (data: {
+    instance: string
+    event: DifficultWordsFrameEvent
+  }) => void
+  difficultWordsFrameEvent: (data: {
+    frameId: number
+    instance: string
+    event: DifficultWordsFrameEvent
+  }) => void
+  // `target` null: to every frame of the tab.
+  sendDifficultWordsFrameCommand: (data: {
+    target: { frameId: number; instance: string } | null
+    command: DifficultWordsFrameCommand
+  }) => void
+  difficultWordsFrameCommand: (data: {
+    instance?: string
+    command: DifficultWordsFrameCommand
+  }) => void
   // cloud sync of the config. The background does all of it; the popup and the
   // options page pass the plan they just read, when they have one.
   configSyncOpened: (data: { plan?: ConfigSyncPlan | null }) => void
@@ -328,6 +362,13 @@ interface ProtocolMap {
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
+  // The side panel's Chat conversations, which the background keeps
+  // (background/chat). A turn itself streams over a port (utils/chat/types.ts).
+  chatLoad: (data: { chatId: string }) => ChatConversationSnapshot | null
+  chatList: () => ChatConversationSummary[]
+  chatDelete: (data: { chatId: string }) => void
+  /** The stop button. Answers once the turn has saved what it had written. */
+  chatStop: (data: { chatId: string }) => void
 }
 
 export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>()

@@ -12,10 +12,10 @@ import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
-  testHostedAiStatus,
 } from "@/utils/hosted-ai/__tests__/test-models"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
@@ -125,10 +125,11 @@ function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
 /** Every feature at the same pair of tiers. */
 function statusWith(normal: HostedAiTierStatus, advance: HostedAiTierStatus): HostedAiStatus {
   const entry = { normal, advance }
-  return testHostedAiStatus({
-    pools: [],
+  return {
+    ...DEPRECATED_STATUS_FIELDS,
+    creditPools: [],
     models: testHostedAiModels(),
-    features: {
+    featureStatus: {
       pageTranslation: entry,
       customAction: entry,
       noteSuggestion: entry,
@@ -137,7 +138,7 @@ function statusWith(normal: HostedAiTierStatus, advance: HostedAiTierStatus): Ho
       inputTranslation: entry,
       languageDetection: entry,
     },
-  })
+  }
 }
 
 afterEach(() => {

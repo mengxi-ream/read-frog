@@ -85,14 +85,14 @@ const VALIDATED_SUGGESTION = {
 
 function createHostedStatus(available: boolean, models = testHostedAiModels()) {
   return {
-    features: {
+    featureStatus: {
       noteSuggestion: {
         normal: available
           ? { available: true }
           : { available: false, unavailableReason: "quota_exhausted" },
       },
     },
-    pools: [],
+    creditPools: [],
     models,
   }
 }

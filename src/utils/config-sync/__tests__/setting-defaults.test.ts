@@ -101,6 +101,14 @@ describe("a device nobody set up", () => {
     expect(unchosenAt("manual")).toEqual(platforms)
     expect(unchosenAt("auto")).toEqual([])
   })
+
+  // New installs put the original on top. Installs from before kept the
+  // translation on top, with no migration: each device keeps its own order.
+  it("holds nothing a user chose with the translation on top or below, as installs from before and after the change started", () => {
+    const id = "videoSubtitles.style.translationPosition"
+    expect(isUnchosenSetting(id, "above")).toBe(true)
+    expect(isUnchosenSetting(id, "below")).toBe(true)
+  })
 })
 
 describe("a value the user chose", () => {

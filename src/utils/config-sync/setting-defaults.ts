@@ -128,7 +128,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "videoSubtitles.toggleShortcut": ["Alt+Shift+C", "", "Alt+C"],
   "videoSubtitles.providerId": ["microsoft-translate-default"],
   "videoSubtitles.style.displayMode": ["bilingual"],
-  "videoSubtitles.style.translationPosition": ["above"],
+  "videoSubtitles.style.translationPosition": ["above", "below"],
+  "videoSubtitles.style.blurTranslation": [false],
   "videoSubtitles.style.main.fontFamily": ["system"],
   "videoSubtitles.style.main.fontScale": [100],
   "videoSubtitles.style.main.color": ["#FFFFFF"],
@@ -171,6 +172,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "pdf.viewerButton": [true],
   "siteIntros.enabled": [true],
   "sidePanel.followSelection": [false],
+  "chat.providerId": ["read-frog-ai:gpt-6-luna"],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */
@@ -211,6 +213,7 @@ const PROVIDER_SETTINGS: ReadonlySet<string> = new Set([
   "selectionToolbar.features.translate.providerId",
   "selectionToolbar.noteSuggestion.providerId",
   "languageDetection.providerId",
+  "chat.providerId",
 ])
 
 const STARTING_PROVIDER_IDS: ReadonlySet<string> = new Set(

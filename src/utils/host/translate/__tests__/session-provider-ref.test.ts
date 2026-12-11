@@ -3,6 +3,7 @@ import type { SystemProviderRef } from "@/utils/providers/provider-registry"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import {
+  DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
@@ -46,9 +47,10 @@ const tier = {
 }
 
 const STATUS = {
-  pools: [],
+  ...DEPRECATED_STATUS_FIELDS,
+  creditPools: [],
   models: testHostedAiModels(),
-  features: { pageTranslation: { normal: tier, advance: tier } },
+  featureStatus: { pageTranslation: { normal: tier, advance: tier } },
 }
 
 async function storeReasoning(model: string, reasoning: string | undefined) {

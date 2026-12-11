@@ -1,5 +1,6 @@
 import type { SyncFormatContext } from "../changes"
 import type { RecordKind, SyncFields } from "../format"
+import type { ReadConversion } from "../read-conversions"
 import type { Config } from "@/types/config/config"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -45,6 +46,11 @@ function pushedKeys(device: Device, since = 0): string[] {
           )
         : [],
     )
+}
+
+/** The model of the default OpenAI provider, to read or set. */
+function openAiModel(config: Config): { model: string } {
+  return (findProvider(config, "openai-default") as unknown as { model: { model: string } }).model
 }
 
 function actionIdsOf(device: Device): string[] {
@@ -1746,6 +1752,154 @@ describe("crashes and migrations", () => {
     expect(pushedKeys(b, since)).toEqual([])
     expect(findAction(b.config, "x")!.icon).toBe("old-icon")
   })
+
+  it("moves a default provider off a model by a conversion that goes by the provider's type", async () => {
+    const a = new Device("A", cloud)
+    const b = new Device("B", cloud)
+    await a.edit((config) => {
+      openAiModel(config).model = "gpt-5.4-mini"
+    })
+    await settle(a, b)
+    // The cloud keeps of a default provider only what differs from the
+    // defaults: its model, and not its type.
+    expect(Object.keys(a.server().record("provider", "openai-default")!.data)).toEqual(["model"])
+
+    // Both update to a build whose migration moves OpenAI off the model.
+    const upgraded: SyncFormatContext = {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [
+        {
+          kind: "provider",
+          field: "model",
+          convert: (value, record) =>
+            record.data.provider === "openai" &&
+            (value as { model?: unknown } | null)?.model === "gpt-5.4-mini"
+              ? { ...(value as object), model: "gpt-6-luna" }
+              : value,
+        },
+      ],
+    }
+    for (const device of [a, b]) {
+      device.writeUnnoted((config) => {
+        if (openAiModel(config).model === "gpt-5.4-mini") openAiModel(config).model = "gpt-6-luna"
+      })
+      device.restart(upgraded)
+    }
+    const since = a.server().requests.length
+    await settle(a, b)
+
+    expect(pushedKeys(a, since)).toEqual([])
+    for (const device of [a, b]) expect(openAiModel(device.config).model).toBe("gpt-6-luna")
+    const c = new Device("C", cloud, { context: upgraded })
+    await c.sync()
+    expect(openAiModel(c.config).model).toBe("gpt-6-luna")
+  })
+})
+
+describe("a built-in action's default model changing", () => {
+  // SYNC.md, "Changing the default of a synced field": a new default with no
+  // migration leaves the account where it is; a migration with its read
+  // conversion moves every device of it.
+  const OLD = DEFAULT_BUILT_IN_AI_PROVIDER_ID
+  const NEW = "read-frog-ai:next-default-model"
+
+  /** A build whose built-in actions start on `NEW`. */
+  function newDefaultBuild(conversions: ReadConversion[] = []): SyncFormatContext {
+    return {
+      ...DEFAULT_FORMAT_CONTEXT,
+      conversions: [...DEFAULT_FORMAT_CONTEXT.conversions, ...conversions],
+      kinds: DEFAULT_FORMAT_CONTEXT.kinds.map((kind) =>
+        kind.kind === "builtin_action"
+          ? {
+              ...kind,
+              isDefault: (id, field, value) =>
+                field === "providerId" ? value === NEW : kind.isDefault(id, field, value),
+              defaultValue: (id, field) =>
+                field === "providerId" ? NEW : kind.defaultValue(id, field),
+              defaultFields: (id) => ({ ...kind.defaultFields(id), providerId: NEW }),
+            }
+          : kind,
+      ),
+    }
+  }
+
+  function freshInstall(): Config {
+    const config = defaultConfig()
+    for (const action of Object.values(config.selectionToolbar.builtInActions)) {
+      action.providerId = NEW
+    }
+    return config
+  }
+
+  function moveOffOld(config: Config) {
+    for (const action of Object.values(config.selectionToolbar.builtInActions)) {
+      if (action.providerId === OLD) action.providerId = NEW
+    }
+  }
+
+  const dictionaryModel = (device: Device) =>
+    device.config.selectionToolbar.builtInActions.dictionary.providerId
+
+  /**
+   * A device installed before the change and a new install, both on the build
+   * that changed the default with no migration.
+   */
+  async function changedWithoutMigration() {
+    const a = new Device("A", cloud)
+    await a.sync()
+    const c = new Device("C", cloud, { config: freshInstall(), context: newDefaultBuild() })
+    await c.sync()
+    expect(dictionaryModel(c)).toBe(NEW)
+    a.restart(newDefaultBuild())
+    await settle(a, c)
+    return { a, c }
+  }
+
+  it("keeps the account on the old model when the default changes with no migration", async () => {
+    const { a, c } = await changedWithoutMigration()
+
+    expect(
+      a.server().record("builtin_action", BUILT_IN_DICTIONARY_ACTION_ID)!.data.providerId,
+    ).toBe(OLD)
+    for (const device of [a, c]) expect(dictionaryModel(device)).toBe(OLD)
+    const later = new Device("D", cloud, { config: freshInstall(), context: newDefaultBuild() })
+    await later.sync()
+    expect(dictionaryModel(later)).toBe(OLD)
+  })
+
+  for (const withReleasedAt of [false, true]) {
+    it(`moves every device with a migration and a read conversion ${withReleasedAt ? "with" : "without"} releasedAt, though the cloud holds the old model`, async () => {
+      const { a, c } = await changedWithoutMigration()
+      const releasedAt = clock.now()
+      clock.advance(60_000)
+      const migrated = newDefaultBuild([
+        {
+          kind: "builtin_action",
+          field: "providerId",
+          ...(withReleasedAt ? { releasedAt } : {}),
+          convert: (value) => (value === OLD ? NEW : value),
+        },
+      ])
+
+      a.writeUnnoted(moveOffOld)
+      a.restart(migrated)
+      const since = a.server().requests.length
+      await settle(a, c)
+      expect(pushedKeys(a, since)).toEqual([])
+      expect(dictionaryModel(a)).toBe(NEW)
+      // Not updated yet: keeps the old model until it is.
+      expect(dictionaryModel(c)).toBe(OLD)
+
+      c.writeUnnoted(moveOffOld)
+      c.restart(migrated)
+      await settle(a, c)
+      const later = new Device("D", cloud, { config: freshInstall(), context: migrated })
+      await later.sync()
+
+      expect(pushedKeys(a, since)).toEqual([])
+      for (const device of [a, c, later]) expect(dictionaryModel(device)).toBe(NEW)
+    })
+  }
 })
 
 describe("deletes from elsewhere", () => {

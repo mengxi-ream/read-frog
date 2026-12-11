@@ -3,6 +3,7 @@ import type { Config } from "@/types/config/config"
 import type { FeatureTag } from "@/utils/features"
 import { isLLMProvider, isTranslateProvider } from "@read-frog/providers"
 import { isShown } from "@/utils/features"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { mergeWithArrayOverwrite } from "../atoms/config"
 import { getProviderConfigById } from "../config/helpers"
 
@@ -12,6 +13,7 @@ export const FEATURE_KEYS = [
   "selectionTranslation",
   "inputTranslation",
   "noteSuggestion",
+  "chat",
 ] as const
 
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
@@ -26,6 +28,11 @@ export interface FeatureProviderDef {
    * word annotation and the context menu all translate with it.
    */
   feature?: FeatureTag
+  /**
+   * Whether the feature is there at all, where no simple mode switch says so. One that is
+   * not has no provider picker anywhere.
+   */
+  isAvailable?: (config: Config) => boolean
 }
 
 export const FEATURE_PROVIDER_DEFS = {
@@ -58,11 +65,25 @@ export const FEATURE_PROVIDER_DEFS = {
     configPath: ["selectionToolbar", "noteSuggestion", "providerId"],
     feature: "selectionToolbar.translate.noteSuggestion",
   },
+  chat: {
+    isProvider: isLLMProvider,
+    getProviderId: (c: Config) => c.chat.providerId,
+    configPath: ["chat", "providerId"],
+    // Chat lives in the side panel, which a browser may lack and a Beta switch turns on.
+    isAvailable: isSidePanelEnabled,
+  },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
+
+/** The features this browser and config have, switched on or not: the ones a provider can be assigned to. */
+export function getAvailableFeatureKeys(config: Config): FeatureKey[] {
+  return FEATURE_KEYS.filter(
+    (key) => (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).isAvailable?.(config) ?? true,
+  )
+}
 
 /** The features whose provider pickers show: a feature that is off takes its picker with it. */
 export function getShownFeatureKeys(config: Config): FeatureKey[] {
-  return FEATURE_KEYS.filter((key) =>
+  return getAvailableFeatureKeys(config).filter((key) =>
     isShown(config, (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).feature),
   )
 }
@@ -74,6 +95,7 @@ export const FEATURE_KEY_I18N_MAP = {
   selectionTranslation: "selectionTranslation",
   inputTranslation: "inputTranslation",
   noteSuggestion: "noteSuggestion",
+  chat: "chat",
 } as const satisfies Record<FeatureKey, string>
 
 export type FeatureLabelI18nKey =

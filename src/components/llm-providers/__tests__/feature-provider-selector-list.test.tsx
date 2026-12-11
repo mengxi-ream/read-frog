@@ -71,6 +71,22 @@ describe("featureProviderSelectorList feature rows", () => {
   })
 })
 
+describe("featureProviderSelectorList Chat row", () => {
+  const chatLabel = "options.apiProviders.featureProviders.features.chat"
+
+  it("has no Chat row while the side panel is switched off", () => {
+    renderWithConfig(cloneConfig(DEFAULT_CONFIG))
+    expect(screen.queryByText(chatLabel)).not.toBeInTheDocument()
+  })
+
+  it("has a Chat row once the side panel is switched on", () => {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    config.betaExperience.sidePanel = true
+    renderWithConfig(config)
+    expect(screen.getByText(chatLabel)).toBeInTheDocument()
+  })
+})
+
 describe("featureProviderSelectorList custom action filtering", () => {
   afterEach(() => {
     fakeBrowser.reset()

@@ -270,15 +270,22 @@ export function TranslationCard({
   }
 
   const canRetry = !mutation.isPending && Boolean(request?.inputText.trim())
+  // Copy sits in the header, so a long result can be copied from anywhere in it: the
+  // header stays in view while its card scrolls. It shows once there is a result, folded or
+  // not.
+  const canCopy = !mutation.isPending && !mutation.isError && Boolean(mutation.data)
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    // `overflow-clip` rounds the corners like `overflow-hidden`, but doesn't make the card a
+    // scroll container, which would keep its header from sticking to the page's view.
+    <div className="overflow-clip rounded-lg border bg-card">
       {/* The header is the card's label: a tinted strip that names the provider and folds
-          the card. Retry and remove sit in its menu, so a narrow card has room for a long
-          name. */}
+          the card, with copy and a menu for retry and remove, so a narrow card has room for
+          a long name. It sticks to the top of the view while its card scrolls under it, so
+          its fill is opaque: the tint mixed with the card. */}
       <div
         className={cn(
-          "flex h-9 items-center gap-1 bg-muted/60 pr-1 pl-2",
+          "sticky top-0 z-10 flex h-9 items-center gap-1 bg-[color-mix(in_oklab,var(--color-muted)_60%,var(--color-card))] pr-1 pl-2",
           hasContent && isExpanded && "border-b",
         )}
       >
@@ -325,6 +332,18 @@ export function TranslationCard({
         {mutation.isPending && (
           <IconLoader2 className="mr-1.5 size-3.5 shrink-0 animate-spin text-muted-foreground" />
         )}
+        {canCopy && (
+          <Button
+            ref={copyButtonRef}
+            variant="ghost-secondary"
+            size="icon-sm"
+            onClick={handleCopy}
+            title={i18n.t("translationHub.copyTranslation")}
+            aria-label={i18n.t("translationHub.copyTranslation")}
+          >
+            <IconCopy className="size-3.5" />
+          </Button>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -353,7 +372,10 @@ export function TranslationCard({
       </div>
 
       {hasContent && isExpanded && (
-        <div className="px-3 pt-2.5 pb-3">
+        // When a card's end is near the top of the view, its header stays stuck over it. The
+        // scroll margin makes the browser scroll a focused button out from under the header
+        // (36px) instead of leaving it there.
+        <div className="px-3 pt-2.5 pb-3 [&_button]:scroll-mt-10">
           {mutation.isError ? (
             <div>
               <div className="mb-1 flex items-center gap-1.5 text-destructive">
@@ -387,19 +409,9 @@ export function TranslationCard({
               >
                 {mutation.data}
               </p>
-              {/* Actions on the text sit under it, as in the selection popover. */}
+              {/* Read aloud sits under the text, as in the selection popover. */}
               {!mutation.isPending && (
-                <div className="mt-1 -mb-1.5 -ml-1.5 flex items-center gap-0.5">
-                  <Button
-                    ref={copyButtonRef}
-                    variant="ghost-secondary"
-                    size="icon-sm"
-                    onClick={handleCopy}
-                    title={i18n.t("translationHub.copyTranslation")}
-                    aria-label={i18n.t("translationHub.copyTranslation")}
-                  >
-                    <IconCopy className="size-3.5" />
-                  </Button>
+                <div className="mt-1 -mb-1.5 -ml-1.5 flex items-center">
                   <Button
                     variant="ghost-secondary"
                     size="icon-sm"

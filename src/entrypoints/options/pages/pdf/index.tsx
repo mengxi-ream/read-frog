@@ -26,7 +26,7 @@ export function PdfPage() {
       description={i18n.t("options.pdf.pageDescription")}
       innerClassName="flex flex-col gap-10"
     >
-      {hasPdfViewerButton() && <PdfPreview />}
+      <PdfPreview />
       <ConfigSection id="pdf-translate" title={i18n.t("options.pdf.translate.title")}>
         <ConfigItem description={i18n.t("options.pdf.translate.description")}>
           <WebsiteLink path={PDF_TRANSLATION_PATH}>{i18n.t("options.pdf.open")}</WebsiteLink>

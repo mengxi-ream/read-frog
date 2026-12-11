@@ -1,0 +1,710 @@
+import type { ModelMessage } from "ai"
+import type { ChatCompactionData, ChatTurnState, ChatUIMessage } from "../types"
+import { describe, expect, it } from "vitest"
+import { CLEARED_RESULT_NOTE } from "../context"
+import { KEPT_TOOL_RESULT_MAX_TOKENS, projectContext } from "../projection"
+import { estimateTokens } from "../tokens"
+
+type Part = ChatUIMessage["parts"][number]
+
+const FINGERPRINT = "model-a"
+const SIGNATURE = { anthropic: { signature: "sig" } }
+const ITEM = { openai: { itemId: "fc_1" } }
+
+const question = (id: string, text: string): ChatUIMessage => ({
+  id,
+  role: "user",
+  metadata: { tabId: 7 },
+  parts: [{ type: "text", text }],
+})
+
+const answer = (
+  id: string,
+  parts: Part[],
+  metadata: { turn?: ChatTurnState; fingerprint?: string } = {},
+): ChatUIMessage => ({
+  id,
+  role: "assistant",
+  metadata: { turn: { status: "done" }, fingerprint: FINGERPRINT, ...metadata },
+  parts,
+})
+
+/** A step that thinks, then reads the page. */
+const reads = (callId: string, page: string, toolName = "read_page"): Part[] => [
+  { type: "step-start" },
+  {
+    type: "reasoning",
+    text: "I should read the page.",
+    state: "done",
+    providerMetadata: SIGNATURE,
+  },
+  {
+    type: "dynamic-tool",
+    toolCallId: callId,
+    toolName,
+    state: "output-available",
+    input: {},
+    output: { text: page },
+    callProviderMetadata: ITEM,
+  },
+]
+
+/** A step that answers. */
+const says = (text: string): Part[] => [
+  { type: "step-start" },
+  { type: "text", text, state: "done", providerMetadata: { openai: { itemId: "msg_1" } } },
+]
+
+const record = (data: ChatCompactionData, id = "compaction-0"): Part => ({
+  type: "data-compaction",
+  id,
+  data,
+})
+
+const project = async (log: ChatUIMessage[], options: { cutAll?: boolean } = {}) =>
+  await projectContext(log, { fingerprint: FINGERPRINT, ...options })
+
+const LONG_PAGE = "frog ".repeat(4_000)
+
+function toolResults(messages: ModelMessage[]): string[] {
+  return messages.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result" &&
+          (part.output.type === "text" || part.output.type === "error-text")
+            ? [part.output.value]
+            : [],
+        )
+      : [],
+  )
+}
+
+function reasonings(messages: ModelMessage[]): number {
+  return messages.filter(
+    (message) =>
+      message.role === "assistant" &&
+      typeof message.content !== "string" &&
+      message.content.some((part) => part.type === "reasoning"),
+  ).length
+}
+
+describe("projectContext", () => {
+  it("gives the model the conversation as it was said, step by step", async () => {
+    const messages = await project([
+      question("u1", "What is on the page?"),
+      answer("a1", [...reads("call_1", "The page is about frogs."), ...says("It is about frogs.")]),
+    ])
+
+    expect(messages).toEqual([
+      { role: "user", content: [{ type: "text", text: "What is on the page?" }] },
+      {
+        role: "assistant",
+        content: [
+          { type: "reasoning", text: "I should read the page.", providerOptions: SIGNATURE },
+          {
+            type: "tool-call",
+            toolCallId: "call_1",
+            toolName: "read_page",
+            input: {},
+            providerOptions: ITEM,
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call_1",
+            toolName: "read_page",
+            output: { type: "text", value: "The page is about frogs." },
+            providerOptions: ITEM,
+          },
+        ],
+      },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "text",
+            text: "It is about frogs.",
+            providerOptions: { openai: { itemId: "msg_1" } },
+          },
+        ],
+      },
+    ])
+  })
+
+  it("gives a failed call's result as a failure", async () => {
+    const messages = await project([
+      question("u1", "Read it"),
+      answer("a1", [
+        { type: "step-start" },
+        {
+          type: "dynamic-tool",
+          toolCallId: "call_1",
+          toolName: "read_page",
+          state: "output-available",
+          input: {},
+          output: { text: "This page cannot be read.", isError: true },
+        },
+        {
+          type: "dynamic-tool",
+          toolCallId: "call_2",
+          toolName: "read_page",
+          state: "output-error",
+          input: {},
+          errorText: "The call was stopped.",
+        },
+      ]),
+    ])
+
+    const results = messages.flatMap((message) => (message.role === "tool" ? message.content : []))
+    expect(results.map((part) => part.type === "tool-result" && part.output)).toEqual([
+      { type: "error-text", value: "This page cannot be read." },
+      { type: "error-text", value: "The call was stopped." },
+    ])
+  })
+
+  it("adds to the end of what it gave before, whatever is added to the conversation", async () => {
+    const first = [question("u1", "What is on the page?"), answer("a1", reads("call_1", "Frogs."))]
+    const second = [
+      first[0]!,
+      answer("a1", [...reads("call_1", "Frogs."), ...reads("call_2", "More frogs.")]),
+    ]
+    const third = [
+      first[0]!,
+      answer("a1", [
+        ...reads("call_1", "Frogs."),
+        ...reads("call_2", "More frogs."),
+        ...says("It is about frogs."),
+      ]),
+    ]
+    const fourth = [...third, question("u2", "And toads?"), answer("a2", [])]
+
+    const requests = await Promise.all(
+      [first, second, third, fourth].map(async (log) => project(log)),
+    )
+    for (let index = 1; index < requests.length; index++) {
+      const before = requests[index - 1]!
+      expect(requests[index]!.slice(0, before.length)).toEqual(before)
+    }
+  })
+
+  it("reads a tool's result the same whichever tools the turn has, a made-up one's too", async () => {
+    const messages = await project([
+      question("u1", "Save it"),
+      answer("a1", reads("call_1", "Saved 1 note.", "create_notes")),
+    ])
+    expect(toolResults(messages)).toEqual(["Saved 1 note."])
+  })
+
+  it("sends a call to a name no provider takes under one they do, with its result", async () => {
+    const messages = await project([
+      question("u1", "Read it"),
+      answer("a1", [
+        { type: "step-start" },
+        {
+          type: "dynamic-tool",
+          toolCallId: "call_1",
+          toolName: "multi_tool_use.parallel",
+          state: "output-error",
+          // The model's own text: it could not be read as JSON.
+          input: "{broken",
+          errorText: "No such tool.",
+        },
+      ]),
+    ])
+
+    expect(messages.slice(1)).toEqual([
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: "call_1",
+            toolName: "multi_tool_use_parallel",
+            input: {},
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call_1",
+            toolName: "multi_tool_use_parallel",
+            output: { type: "error-text", value: "No such tool." },
+          },
+        ],
+      },
+    ])
+  })
+
+  // A provider that streams a call's input has the AI SDK keep the call by its name.
+  it("sends a made-up call that was kept by its name the same way", async () => {
+    const messages = await project([
+      question("u1", "Read it"),
+      answer("a1", [
+        { type: "step-start" },
+        {
+          type: "tool-functions.read_page",
+          toolCallId: "call_1",
+          state: "output-error",
+          input: {},
+          errorText: "No such tool.",
+        },
+      ]),
+    ])
+    expect(messages.slice(1)).toEqual([
+      {
+        role: "assistant",
+        content: [
+          { type: "tool-call", toolCallId: "call_1", toolName: "functions_read_page", input: {} },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call_1",
+            toolName: "functions_read_page",
+            output: { type: "error-text", value: "No such tool." },
+          },
+        ],
+      },
+    ])
+  })
+
+  it("leaves out a call that nothing answered", async () => {
+    const messages = await project([
+      question("u1", "Read it"),
+      answer("a1", [
+        { type: "step-start" },
+        { type: "text", text: "Reading.", state: "done" },
+        {
+          type: "dynamic-tool",
+          toolCallId: "call_1",
+          toolName: "read_page",
+          state: "input-available",
+          input: {},
+        },
+      ]),
+    ])
+    expect(messages.slice(1)).toEqual([
+      { role: "assistant", content: [{ type: "text", text: "Reading." }] },
+    ])
+  })
+
+  describe("what a provider attached to its answers", () => {
+    it("goes back with an answer written under the same model, prompt and tools", async () => {
+      const messages = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", "Frogs.")),
+      ])
+      expect(JSON.stringify(messages)).toContain("sig")
+    })
+
+    it("is left out of an answer written under another, and of that one only", async () => {
+      const messages = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", "Frogs."), { fingerprint: "model-b" }),
+        question("u2", "Again"),
+        answer("a2", reads("call_2", "Toads.")),
+      ])
+
+      expect(reasonings(messages)).toBe(1)
+      expect(messages[1]).toEqual({
+        role: "assistant",
+        content: [{ type: "tool-call", toolCallId: "call_1", toolName: "read_page", input: {} }],
+      })
+      expect(toolResults(messages)).toEqual(["Frogs.", "Toads."])
+    })
+
+    it("is left out before a record, and goes back after it", async () => {
+      const messages = await project([
+        question("u1", "Read it"),
+        answer("a1", [
+          ...reads("call_1", LONG_PAGE),
+          record({ state: "done", kind: "state" }),
+          ...reads("call_2", "Toads."),
+        ]),
+      ])
+
+      expect(reasonings(messages)).toBe(1)
+      expect(messages[3]).toMatchObject({
+        role: "assistant",
+        content: [{ type: "reasoning" }, { type: "tool-call", toolCallId: "call_2" }],
+      })
+      // Nothing the user saw is cut for it.
+      expect(toolResults(messages)).toEqual([LONG_PAGE, "Toads."])
+    })
+  })
+
+  describe("a record that cuts", () => {
+    /** Whether a line stands where the page's text was. */
+    const leftOut = (text: string) => text === CLEARED_RESULT_NOTE
+
+    // The model has said nothing from them yet: without them it reads the page again.
+    it("leaves the results of the turn it was written in as they were", async () => {
+      const messages = await project([
+        question("u1", "Read it all"),
+        answer("a1", [
+          ...reads("call_1", LONG_PAGE),
+          ...reads("call_2", LONG_PAGE),
+          record({ state: "done", kind: "trimmed" }),
+          ...reads("call_3", LONG_PAGE),
+        ]),
+      ])
+
+      expect(toolResults(messages)).toEqual([LONG_PAGE, LONG_PAGE, LONG_PAGE])
+      // What came before the turn may have changed, so nothing the provider
+      // tied to the steps before the record goes back.
+      expect(reasonings(messages)).toBe(1)
+    })
+
+    // What a notebook tool answered, such as what was saved, stays to be read.
+    it("gives a result that is not large as it was", async () => {
+      const small = "x".repeat(KEPT_TOOL_RESULT_MAX_TOKENS * 3)
+      expect(estimateTokens(small)).toBe(KEPT_TOOL_RESULT_MAX_TOKENS)
+      const messages = await project([
+        question("u1", "Save it"),
+        answer("a1", [...reads("call_1", small), ...reads("call_2", `${small}xxx`)]),
+        question("u2", "And now?"),
+        answer("a2", [record({ state: "done", kind: "trimmed" })]),
+      ])
+      const [first, second] = toolResults(messages)
+      expect(first).toBe(small)
+      expect(second).not.toContain("x")
+    })
+
+    it("leaves out the large results of every turn before the one it was written in", async () => {
+      const messages = await project([
+        question("u1", "Read it"),
+        answer("a1", [...reads("call_1", LONG_PAGE), ...says("Frogs.")]),
+        question("u2", "And now?"),
+        answer("a2", [record({ state: "done", kind: "trimmed" }), ...reads("call_2", LONG_PAGE)]),
+      ])
+
+      const [first, second] = toolResults(messages)
+      expect(leftOut(first!)).toBe(true)
+      expect(second).toBe(LONG_PAGE)
+    })
+
+    it("leaves whole what a failed answer read, for the answer that goes on after it", async () => {
+      const messages = await project([
+        question("u0", "Read the other page"),
+        answer("a0", [...reads("call_0", LONG_PAGE), ...says("Toads.")]),
+        question("u1", "Read it"),
+        answer("a1", [...reads("call_1", LONG_PAGE), ...reads("call_2", LONG_PAGE)], {
+          turn: { status: "failed", kind: "error", error: { message: "No network" } },
+        }),
+        answer("a2", [record({ state: "done", kind: "trimmed" })], { turn: { status: "running" } }),
+      ])
+
+      const [earlier, first, second] = toolResults(messages)
+      expect(leftOut(earlier!)).toBe(true)
+      expect(first).toBe(LONG_PAGE)
+      expect(second).toBe(LONG_PAGE)
+    })
+
+    it("says nothing while it is being written, or when it came to nothing", async () => {
+      const whole = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", LONG_PAGE)),
+      ])
+      for (const data of [{ state: "running" }, { state: "done" }] as const) {
+        const messages = await project([
+          question("u1", "Read it"),
+          answer("a1", [...reads("call_1", LONG_PAGE), record(data)]),
+        ])
+        expect(messages).toEqual(whole)
+      }
+    })
+
+    it("leaves out everything there is to leave out when asked what the conversation could come to", async () => {
+      const messages = await project(
+        [
+          question("u1", "Read it"),
+          answer("a1", [...reads("call_1", LONG_PAGE), ...says("Frogs.")]),
+          question("u2", "Read the next part"),
+          answer("a2", reads("call_2", LONG_PAGE)),
+        ],
+        { cutAll: true },
+      )
+      const [first, second] = toolResults(messages)
+      expect(leftOut(first!)).toBe(true)
+      // The turn being answered has yet to say anything from what it read.
+      expect(second).toBe(LONG_PAGE)
+      expect(reasonings(messages)).toBe(0)
+    })
+  })
+
+  describe("a summary", () => {
+    const earlier = [
+      question("u1", "First question"),
+      answer("a1", [...reads("call_1", LONG_PAGE), ...says("First answer.")]),
+      question("u2", "Second question"),
+      answer("a2", [...reads("call_2", LONG_PAGE), ...says("Second answer.")]),
+      question("u3", "Third question"),
+    ]
+    const summarized = (keptFrom: string | undefined) => [
+      ...earlier,
+      answer("a3", [
+        record({ state: "done", kind: "summary", summary: " The user asked twice. ", keptFrom }),
+        ...says("Third answer."),
+      ]),
+    ]
+
+    it("stands for every message before the one it keeps from", async () => {
+      const messages = await project(summarized("u2"))
+
+      expect(messages[0]).toEqual({
+        role: "user",
+        content: [
+          { type: "text", text: "[Summary of the conversation so far]\nThe user asked twice." },
+        ],
+      })
+      expect(messages[1]).toEqual({
+        role: "user",
+        content: [{ type: "text", text: "Second question" }],
+      })
+      expect(JSON.stringify(messages)).not.toContain("First")
+    })
+
+    it("gives the turns it keeps without their large tool results and with nothing a provider tied to them", async () => {
+      const messages = await project(summarized("u2"))
+      expect(toolResults(messages)[0]).toBe(CLEARED_RESULT_NOTE)
+      expect(reasonings(messages)).toBe(0)
+      expect(messages.at(-1)).toEqual({
+        role: "assistant",
+        content: [
+          { type: "text", text: "Third answer.", providerOptions: { openai: { itemId: "msg_1" } } },
+        ],
+      })
+    })
+
+    it("always gives the question being answered as it was asked", async () => {
+      for (const keptFrom of [undefined, "gone", "a3"]) {
+        const messages = await project(summarized(keptFrom))
+        expect(messages[1]).toEqual({
+          role: "user",
+          content: [{ type: "text", text: "Third question" }],
+        })
+        expect(messages).toHaveLength(3)
+      }
+    })
+
+    it("gives the conversation whole again to an answer written without the record", async () => {
+      const withoutTheAnswer = await project([...earlier, answer("a3", [])])
+      expect(JSON.stringify(withoutTheAnswer)).toContain("First question")
+      expect(toolResults(withoutTheAnswer)).toEqual([LONG_PAGE, LONG_PAGE])
+    })
+
+    it("is the last one written that counts", async () => {
+      const messages = await project([
+        ...summarized("u2"),
+        question("u4", "Fourth question"),
+        answer("a4", [
+          record({ state: "done", kind: "summary", summary: "Three questions.", keptFrom: "u4" }),
+        ]),
+      ])
+      expect(messages).toEqual([
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "[Summary of the conversation so far]\nThree questions." },
+          ],
+        },
+        { role: "user", content: [{ type: "text", text: "Fourth question" }] },
+      ])
+    })
+  })
+
+  describe("an answer that did not end", () => {
+    const stopped: ChatTurnState = { status: "stopped" }
+    const failed: ChatTurnState = {
+      status: "failed",
+      kind: "error",
+      error: { message: "No network" },
+    }
+
+    it("is closed, after what it wrote, before the user's next message", async () => {
+      const messages = await project([
+        question("u1", "Tell me"),
+        answer("a1", [{ type: "step-start" }, { type: "text", text: "Frogs are", state: "done" }], {
+          turn: stopped,
+        }),
+        question("u2", "Go on"),
+      ])
+      expect(messages[1]).toEqual({
+        role: "assistant",
+        content: [
+          { type: "text", text: "Frogs are" },
+          { type: "text", text: "(The user stopped this answer here.)" },
+        ],
+      })
+    })
+
+    it("is closed in a line of its own after tool results, which would read as a turn still running", async () => {
+      const messages = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", "Frogs."), { turn: failed }),
+        question("u2", "Go on"),
+      ])
+      expect(messages.slice(3)).toEqual([
+        {
+          role: "assistant",
+          content: [{ type: "text", text: "(This answer ended here, before it was finished.)" }],
+        },
+        { role: "user", content: [{ type: "text", text: "Go on" }] },
+      ])
+    })
+
+    it("is closed even when it wrote nothing", async () => {
+      const messages = await project([
+        question("u1", "Tell me"),
+        answer("a1", [], { turn: failed }),
+        question("u2", "Go on"),
+      ])
+      expect(messages.map((message) => message.role)).toEqual(["user", "assistant", "user"])
+    })
+
+    it("is left open for the answer that goes on from it, and when it is the last message", async () => {
+      const goingOn = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", "Frogs."), { turn: failed }),
+        answer("a2", [], { turn: { status: "running" } }),
+      ])
+      expect(goingOn.at(-1)?.role).toBe("tool")
+
+      const last = await project([
+        question("u1", "Read it"),
+        answer("a1", reads("call_1", "Frogs."), { turn: stopped }),
+      ])
+      expect(last.at(-1)?.role).toBe("tool")
+    })
+
+    it("closes no answer that ended, nor one kept before answers said how they ended", async () => {
+      const messages = await project([
+        question("u1", "Tell me"),
+        { id: "a1", role: "assistant", parts: says("Frogs.") },
+        question("u2", "Go on"),
+      ])
+      expect(JSON.stringify(messages)).not.toContain("ended here")
+    })
+  })
+
+  // Conversations made at random, by a generator that always makes the same ones.
+  describe("of any conversation", () => {
+    function generator(seed: number) {
+      let state = seed
+      return (below: number) => {
+        state = (state * 1_103_515_245 + 12_345) % 2_147_483_648
+        return state % below
+      }
+    }
+
+    function randomLog(seed: number): ChatUIMessage[] {
+      const next = generator(seed)
+      const log: ChatUIMessage[] = []
+      let call = 0
+      const turns = 1 + next(5)
+      for (let turn = 0; turn < turns; turn++) {
+        log.push(question(`u${turn}`, `Question ${turn}`))
+        const answers = 1 + next(2)
+        for (let index = 0; index < answers; index++) {
+          const parts: Part[] = []
+          if (next(4) === 0) {
+            const kinds = ["state", "trimmed", "summary", undefined] as const
+            const kind = kinds[next(kinds.length)]
+            parts.push(
+              record({
+                state: "done",
+                ...(kind && { kind }),
+                ...(kind === "summary" && {
+                  summary: `Summary ${turn}`,
+                  keptFrom: `u${next(turn + 1)}`,
+                }),
+              }),
+            )
+          }
+          const steps = next(4)
+          for (let step = 0; step < steps; step++) {
+            const toolName = next(5) === 0 ? "functions.read page" : "read_page"
+            parts.push(...reads(`call_${call++}`, "frog ".repeat(next(3_000)), toolName))
+            if (next(5) === 0) parts.push(record({ state: "done", kind: "trimmed" }, `r${call}`))
+          }
+          if (next(3) > 0) parts.push(...says(`Answer ${turn}`))
+          if (next(6) === 0) {
+            parts.push({
+              type: "dynamic-tool",
+              toolCallId: `call_${call++}`,
+              toolName: "read_page",
+              state: "input-available",
+              input: {},
+            })
+          }
+          const statuses = [
+            { status: "done" },
+            { status: "stopped" },
+            { status: "failed", kind: "error", error: { message: "x" } },
+          ] as const
+          log.push(
+            answer(`a${turn}-${index}`, parts, {
+              turn: statuses[next(statuses.length)],
+              fingerprint: next(4) === 0 ? "model-b" : FINGERPRINT,
+            }),
+          )
+        }
+      }
+      return log
+    }
+
+    const SEEDS = Array.from({ length: 200 }, (_, index) => index + 1)
+
+    /** What a provider would refuse the messages for. */
+    function faultsOf(messages: ModelMessage[]): string[] {
+      const faults: string[] = []
+      const open = new Set<string>()
+      for (const message of messages) {
+        if (typeof message.content === "string") continue
+        if (message.content.length === 0) faults.push(`an empty ${message.role} message`)
+        for (const part of message.content) {
+          if (part.type === "tool-call") {
+            open.add(part.toolCallId)
+            if (!/^[\w-]{1,64}$/.test(part.toolName)) faults.push(`the tool name ${part.toolName}`)
+          } else if (part.type === "tool-result" && !open.delete(part.toolCallId)) {
+            faults.push(`a result with no call before it: ${part.toolCallId}`)
+          }
+        }
+        // A call is answered by the message that follows it.
+        if (message.role === "tool" && open.size > 0) faults.push("a call not answered at once")
+      }
+      if (open.size > 0) faults.push("a call never answered")
+      return faults
+    }
+
+    it("gives a conversation every provider takes", async () => {
+      for (const seed of SEEDS) {
+        expect(faultsOf(await project(randomLog(seed))), `seed ${seed}`).toEqual([])
+      }
+    })
+
+    it("adds to the end of what it gave when a step is added to the last answer", async () => {
+      for (const seed of SEEDS) {
+        const log = randomLog(seed)
+        const last = log.at(-1)!
+        const longer = [
+          ...log.slice(0, -1),
+          { ...last, parts: [...last.parts, ...reads("call_new", "A new part.")] },
+        ]
+        const before = await project(log)
+        const after = await project(longer)
+        expect(after.slice(0, before.length), `seed ${seed}`).toEqual(before)
+      }
+    })
+  })
+})

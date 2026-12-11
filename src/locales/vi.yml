@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Hiển thị bản gốc
 sidePanel:
   firefoxUserActionHint: Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt.
+  firefoxUserActionShortcutHint: "Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt hoặc nhấn $1."
+  commands:
+    panel: "Mở hoặc đóng bảng bên"
+    translate: "Mở Dịch trong bảng bên"
   firefoxUserActionHelpText: Xem cách mở thanh bên Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/vi/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "Dịch văn bản tôi chọn trên trang"
   comingSoon: "Sắp ra mắt"
   chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  chat:
+    newChat: "Cuộc trò chuyện mới"
+    history: "Lịch sử"
+    historyEmpty: "Chưa có cuộc trò chuyện nào"
+    deleteConversation: "Xóa cuộc trò chuyện"
+    placeholder: "Hỏi về trang này"
+    placeholderNoPage: "Hỏi bất cứ điều gì"
+    send: "Gửi"
+    stop: "Dừng"
+    retry: "Thử lại"
+    model: "Mô hình"
+    scrollToEnd: "Cuộn đến tin nhắn mới nhất"
+    empty:
+      title: "Bạn đang đọc gì?"
+    suggestions:
+      summarize: "Tóm tắt trang này"
+      explainSelection: "Giải thích đoạn văn bản tôi đã chọn"
+      keyWords: "Chọn ra những từ đáng học trên trang này"
+      reviewNotes: "Kiểm tra tôi về những từ tôi mới lưu"
+    context:
+      attachPage: "Đính kèm trang này"
+      detachPage: "Không đính kèm trang này"
+      detachSelection: "Không đính kèm phần đã chọn"
+    tools:
+      readPage: "Đã đọc trang"
+      readPagePart: "Đã đọc phần $1 của trang"
+      readingPage: "Đang đọc trang"
+      searchedPage: "Đã tìm “$1” trên trang"
+      searchingPage: "Đang tìm “$1” trên trang"
+      notebook:
+        listNotebases: "Xem danh sách Notebase"
+        getNotebaseSchema: "Xem các trường của Notebase"
+        listNotes: "Tìm ghi chú"
+        getNote: "Xem ghi chú"
+        listCards: "Xem danh sách thẻ"
+        getCard: "Xem thẻ"
+        getStudyStats: "Xem thống kê học tập"
+        getReviewBacklog: "Xem các lượt ôn tập tồn đọng"
+        listReviewHistory: "Xem lịch sử ôn tập"
+        getStudySettings: "Xem cài đặt học tập"
+        createNotebase: "Tạo Notebase"
+        createNotes: "Lưu ghi chú"
+        updateNotes: "Sửa ghi chú"
+        deleteNotes: "Xóa ghi chú"
+        setCardSuspended: "Tạm dừng hoặc tiếp tục thẻ"
+        recordReview: "Ghi lại lượt ôn tập"
+        undoReview: "Hoàn tác lượt ôn tập"
+    compaction:
+      running: "Đang tóm tắt các tin nhắn trước"
+      summarized: "Các tin nhắn trước đã được tóm tắt"
+      trimmed: "Các tin nhắn trước đã được rút gọn cho vừa với mô hình"
+    errors:
+      noModel: "Hãy chọn một mô hình cho Trò chuyện trước."
+      tooLong: "Cuộc trò chuyện này quá dài đối với mô hình. Hãy bắt đầu cuộc trò chuyện mới."
+      cutOff: "Câu trả lời của mô hình bị cắt trước khi hoàn tất. Hãy thử lại hoặc yêu cầu ít hơn mỗi lần."
+      tooManySteps: "Câu trả lời cần quá nhiều bước nên đã dừng lại. Hãy thử lại để tiếp tục, hoặc hỏi ít hơn mỗi lần."
+      disconnected: "Mất kết nối với Read Frog. Hãy thử lại."
   reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
   tooNarrow:
     title: "Bảng bên quá hẹp"
@@ -130,12 +191,13 @@ options:
     toggle: Bật/tắt thanh bên
     readAndTranslate: "Đọc và dịch"
     tools: "Công cụ"
+    learn: "Học"
     settings: Cài đặt
     product: Sản phẩm
   pdf:
     title: "PDF"
     pageDescription: "Dịch PDF, hoặc đọc PDF bằng các công cụ của Read Frog, trên trang web Read Frog."
-    demoImageAlt: 'Trình xem PDF có sẵn của trình duyệt, với nút "Mở trong Read Frog" ở góc trên bên phải'
+    demoImageAlt: "PDF và bản dịch đặt cạnh nhau trên trang web Read Frog, một từ được chọn đang mở trong Từ điển"
     open: "Mở"
     translate:
       title: "Dịch PDF"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "Dịch trong sách"
       description: "Dịch đoạn văn và dịch văn bản được chọn trong trình đọc dùng cùng cài đặt như trang web."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Từ vựng và giải thích bạn lưu khi đọc đều nằm trong Notebase. Read Frog biến chúng thành thẻ và lên lịch ôn tập để bạn không quên."
+    demoImageAlt: "Notebase trên trang web Read Frog với các từ đã lưu từ một bài báo, bên cạnh là thẻ ôn tập của một từ trong đó"
+    yours:
+      title: "Notebase của bạn"
+    review:
+      title: "Ôn tập"
+      description: "Thẻ của mọi Notebase được ôn tập cùng nhau."
+      dueOne: "Hôm nay bạn có $1 thẻ cần ôn tập."
+      dueOther: "Hôm nay bạn có $1 thẻ cần ôn tập."
+      start: "Bắt đầu ôn tập"
+    manage:
+      title: "Quản lý Notebase"
+      description: "Xem các từ đã lưu, tạo Notebase, sửa trường và mẫu thẻ."
+      open: "Mở"
+    save:
+      title: "Cách lưu từ"
+      selection:
+        title: "Lưu khi đọc"
+        description: "Thẻ kết quả của các hành động AI như Từ điển và Phân tích câu có nút “Lưu vào Notebase”, chỉ cần một cú nhấp."
+      assistant:
+        title: "Nhờ trợ lý AI lưu"
+        description: "Kết nối ChatGPT hoặc Claude, gửi cho nó một bài báo và nhờ lưu các từ khó."
+  mcp:
+    title: "Kết nối trợ lý AI"
+    pageDescription: "Cho ChatGPT, Claude và các trợ lý AI khác đọc và ghi vào Notebase Read Frog của bạn: lưu từ, ra câu hỏi kiểm tra, lên lịch ôn tập. Tính năng này hoạt động qua MCP và có ở mọi gói."
+    demoImageAlt: "Một trợ lý AI lưu các từ khó trong một bài báo vào Notebase của Read Frog"
+    connect:
+      title: "Kết nối"
+      chatgpt:
+        description: "Read Frog đã có trong thư mục ứng dụng của ChatGPT. Thêm ở đó rồi đăng nhập tài khoản Read Frog khi được hỏi."
+        action: "Kết nối trong ChatGPT"
+      claude:
+        description: "Read Frog đã có trong thư mục trình kết nối của Claude. Thêm ở đó rồi đăng nhập tài khoản Read Frog khi được hỏi."
+        action: "Kết nối trong Claude"
+      other:
+        title: "Ứng dụng khác"
+        description: "Trong Codex, Claude Code, Cursor hoặc ứng dụng nào hỗ trợ máy chủ MCP từ xa, hãy thêm địa chỉ máy chủ này và đăng nhập ở lần dùng đầu tiên."
+        serverUrl: "Địa chỉ máy chủ MCP"
+        guide: "Hướng dẫn kết nối"
+    prompts:
+      title: "Thử hỏi như thế này"
+      saveWords: "Lưu các từ khó trong bài này vào Read Frog"
+      quiz: "Ra 5 câu trắc nghiệm từ những từ tôi đã lưu tuần này"
+      dueToday: "Hôm nay tôi cần ôn bao nhiêu thẻ, mất khoảng bao lâu?"
+      needs: "Cần quyền: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Bộ ghi chú và trường · Đọc"
+        notesWrite: "Nội dung ghi chú · Đọc và ghi"
+        notesRead: "Nội dung ghi chú · Đọc"
+        studyRead: "Ôn tập và lịch sử học tập · Đọc"
+      more: "Thêm ý tưởng"
+    manage:
+      title: "Quản lý"
+      description: "Các ứng dụng đã kết nối, quyền của từng ứng dụng và số lần gọi công cụ hôm nay đều ở trên trang web, nơi bạn cũng có thể ngắt kết nối."
+      open: "Mở"
   tools:
     translationHub: Trung tâm Dịch thuật
   helpAndCommunity:
@@ -411,12 +531,14 @@ options:
         inputTranslation: Dịch đầu vào
         videoSubtitles: Phụ đề video
         noteSuggestion: Gợi ý ghi chú
+        chat: Trò chuyện
       descriptions:
         pageTranslation: Dịch toàn bộ trang ở chế độ song ngữ hoặc thay thế bản gốc.
         selectionTranslation: "Dịch văn bản bạn chọn; nghĩa của chú thích từ cũng lấy từ đây."
         inputTranslation: Dịch nội dung bạn gõ trong ô nhập trước khi gửi.
         videoSubtitles: Dịch phụ đề hiện ra trong trình phát video.
         noteSuggestion: Gợi ý các từ đáng lưu vào Notebase sau khi dịch vùng chọn.
+        chat: "Trả lời những gì bạn hỏi về trang trong mục Trò chuyện của bảng điều khiển bên."
     languageDetection:
       title: Phát hiện ngôn ngữ
       description: Ảnh hưởng đến phát hiện ngôn ngữ tự động dịch và độ chính xác chọn giọng nói.
@@ -701,6 +823,17 @@ options:
     actions:
       title: "Hành động AI"
       description: "Chạy một hành động AI trên văn bản đã chọn. Hành động tùy chỉnh chưa có phím tắt cho đến khi bạn đặt ở đây."
+    sidePanel:
+      title: "Bảng bên"
+      description: "Đây là phím tắt của trình duyệt, nên bạn đổi chúng trong phần cài đặt phím tắt của trình duyệt."
+      panel:
+        title: "Mở bảng bên"
+        description: "Mở bảng bên ở mục Trò chuyện. Nhấn lần nữa để đóng."
+      translate:
+        title: "Dịch trong bảng bên"
+        description: "Mở bảng bên ở mục Dịch."
+      change: "Đổi"
+      notSet: "Chưa đặt"
     turnedOff: "Tính năng đang tắt nên phím tắt này không có tác dụng cho đến khi bạn bật lại."
     turnOn: "Bật"
     clash: "Trùng phím tắt với “$1”. Hãy đổi một trong hai."
@@ -710,6 +843,7 @@ options:
   inputTranslation:
     title: "Văn bản bạn nhập"
     pageDescription: Dịch nội dung bạn gõ trong ô nhập trước khi gửi đi.
+    demoImageAlt: "Trò chuyện với khách hàng: câu trả lời viết bằng ngôn ngữ của bạn được chuyển sang ngôn ngữ của khách trước khi gửi"
     trigger:
       title: Kích hoạt
       description: Nhấn phím cách nhanh ba lần trong bất kỳ ô nhập nào để dịch nội dung bạn vừa gõ.
@@ -1651,6 +1785,7 @@ options:
         title: Vị trí bản dịch
         above: Phía trên
         below: Phía dưới
+      blurTranslation: Làm mờ bản dịch
       generalSettings: Cài đặt chung
       mainSubtitle: Phụ đề chính
       translationSubtitle: Phụ đề dịch
@@ -2203,8 +2338,8 @@ difficultWords:
   scan: Quét từ
   clear: Xóa
   clearCount: Xóa $1 từ khó
-  scanTooltip: Tô sáng những từ trên trang này mà có lẽ bạn chưa biết
-  clearTooltip: Bỏ tô sáng trên trang này
+  scanTooltip: Tiếp tục tô sáng những từ có lẽ bạn chưa biết
+  clearTooltip: Bỏ tô sáng và dừng quét
   translationOnlyUnavailable: Không dùng được ở chế độ "Chỉ bản dịch", vì chế độ này không giữ văn bản gốc trên trang
   unavailableHere: Read Frog không bật trên trang này
   unavailableHereHint: Nếu trang đã mở từ trước khi cài đặt hoặc cập nhật Read Frog, hãy tải lại trang rồi thử lại.

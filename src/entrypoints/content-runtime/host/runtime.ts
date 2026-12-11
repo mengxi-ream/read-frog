@@ -9,6 +9,7 @@ import {
 } from "@/utils/content/detected-page-language"
 import { detectPageLanguageLightweight } from "@/utils/content/page-language"
 import { isFeatureOn } from "@/utils/features"
+import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import { ensurePresetStyles } from "@/utils/host/translate/ui/style-injector"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
@@ -30,6 +31,15 @@ export async function bootstrapHostContent(
   initialConfig: Config | null,
 ) {
   ensurePresetStyles(document)
+
+  // Never taken back: a newer instance of this runtime in the same world puts its own in
+  // its place, and taking this one back on invalidation could take that one. After an
+  // extension update a script injected to read the page runs in a new world. It finds
+  // none there (Chrome), or the one of a runtime the new version started (Firefox runs an
+  // extension's content scripts in the tabs that are open when it starts), which has no
+  // record of what the old runtime translated: `serializeSourceDocument`
+  // (host/translate/webpage-context) reads the page then.
+  window.__READ_FROG_RESTORE_SOURCE_IN_COPY__ = restoreSourceInCopy
 
   // No toast surface of its own: the selection UI renders the content
   // runtime's toasts (see content-runtime/selection/app.tsx).

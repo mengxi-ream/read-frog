@@ -21,11 +21,39 @@ const REASON_I18N_KEYS = {
 } as const satisfies Record<HostedAiUnavailableReason, string>
 
 /**
+ * The features this build knows. A Record, so a feature the contract adds
+ * fails the build here until it is listed.
+ */
+const KNOWN_FEATURES: Record<HostedAiFeature, true> = {
+  pageTranslation: true,
+  customAction: true,
+  noteSuggestion: true,
+  selectionTranslation: true,
+  videoSubtitles: true,
+  inputTranslation: true,
+  languageDetection: true,
+  pdfTranslation: true,
+  chat: true,
+}
+
+function isKnownFeature(feature: string): feature is HostedAiFeature {
+  return Object.hasOwn(KNOWN_FEATURES, feature)
+}
+
+/**
  * Every pool that can pay for Built-in AI, in the order the server draws on
  * them: the plan's recurring pools, then one-time pools.
+ *
+ * The server names a pool's features as strings, so that one it adds later
+ * needs no release of this extension. A name this build does not know is left
+ * out, and with it a pool that pays for nothing else: there would be no label
+ * to show for it.
  */
 export function getHostedAiPools(status: HostedAiStatus | undefined): HostedAiCreditPoolStatus[] {
-  return status?.pools ?? []
+  return (status?.creditPools ?? []).flatMap((pool): HostedAiCreditPoolStatus[] => {
+    const features = pool.features.filter(isKnownFeature)
+    return features.length > 0 ? [{ ...pool, features }] : []
+  })
 }
 
 /**
@@ -105,8 +133,7 @@ export function getHostedAiTierStatus(
 ): HostedAiTierStatus | undefined {
   // Not every feature has a status entry: PDF translation draws on the credit
   // pools but has no per-tier status, so it reads as undefined here.
-  const features: Partial<Record<HostedAiFeature, HostedAiFeatureStatus>> | undefined =
-    status?.features
+  const features: Partial<Record<string, HostedAiFeatureStatus>> | undefined = status?.featureStatus
   return features?.[feature]?.[tier]
 }
 

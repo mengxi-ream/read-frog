@@ -35,8 +35,8 @@ import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/
 import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import {
   buildFeatureProviderPatch,
-  FEATURE_KEYS,
   FEATURE_PROVIDER_DEFS,
+  getAvailableFeatureKeys,
   getFeatureLabelI18nKey,
 } from "@/utils/constants/feature-providers"
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
@@ -445,30 +445,32 @@ function CompatibleFeatureAssignments() {
     return null
   }
 
-  return FEATURE_KEYS.filter(
-    (featureKey) =>
-      FEATURE_PROVIDER_DEFS[featureKey].isProvider(providerType) &&
-      // While translationOnly page mode is active, providers without markup
-      // support cannot take the page-translate assignment (translation-only-gate.ts).
-      !(
-        featureKey === "pageTranslation" &&
-        config.pageTranslation.mode === "translationOnly" &&
-        !providerSupportsTranslationOnlyMode(providerType)
-      ),
-  ).map((featureKey) => {
-    const isAssigned = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config) === providerId
-    return (
-      <AssignmentRow
-        key={featureKey}
-        checked={isAssigned}
-        onCheckedChange={(checked) => {
-          if (checked) void actions.assignFeature(featureKey)
-        }}
-      >
-        {i18n.t(getFeatureLabelI18nKey(featureKey))}
-      </AssignmentRow>
+  return getAvailableFeatureKeys(config)
+    .filter(
+      (featureKey) =>
+        FEATURE_PROVIDER_DEFS[featureKey].isProvider(providerType) &&
+        // While translationOnly page mode is active, providers without markup
+        // support cannot take the page-translate assignment (translation-only-gate.ts).
+        !(
+          featureKey === "pageTranslation" &&
+          config.pageTranslation.mode === "translationOnly" &&
+          !providerSupportsTranslationOnlyMode(providerType)
+        ),
     )
-  })
+    .map((featureKey) => {
+      const isAssigned = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config) === providerId
+      return (
+        <AssignmentRow
+          key={featureKey}
+          checked={isAssigned}
+          onCheckedChange={(checked) => {
+            if (checked) void actions.assignFeature(featureKey)
+          }}
+        >
+          {i18n.t(getFeatureLabelI18nKey(featureKey))}
+        </AssignmentRow>
+      )
+    })
 }
 
 function LanguageDetectionAssignment({

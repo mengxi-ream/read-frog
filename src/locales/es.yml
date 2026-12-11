@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Mostrar original
 sidePanel:
   firefoxUserActionHint: En Firefox, abre Read Frog desde la barra lateral del navegador.
+  firefoxUserActionShortcutHint: "En Firefox, abre Read Frog desde la barra lateral del navegador o pulsa $1."
+  commands:
+    panel: "Abrir o cerrar el panel lateral"
+    translate: "Abrir Traducir en el panel lateral"
   firefoxUserActionHelpText: Aprende a abrir la barra lateral de Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -33,6 +37,63 @@ sidePanel:
   followSelection: "Traducir lo que selecciono en la página"
   comingSoon: "Próximamente"
   chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
+  chat:
+    newChat: "Nuevo chat"
+    history: "Historial"
+    historyEmpty: "Aún no hay conversaciones"
+    deleteConversation: "Eliminar conversación"
+    placeholder: "Pregunta sobre esta página"
+    placeholderNoPage: "Pregunta lo que quieras"
+    send: "Enviar"
+    stop: "Detener"
+    retry: "Reintentar"
+    model: "Modelo"
+    scrollToEnd: "Ir al último mensaje"
+    empty:
+      title: "¿Qué estás leyendo?"
+    suggestions:
+      summarize: "Resume esta página"
+      explainSelection: "Explica el texto que he seleccionado"
+      keyWords: "Elige las palabras de esta página que vale la pena aprender"
+      reviewNotes: "Hazme un test con las palabras que guardé hace poco"
+    context:
+      attachPage: "Adjuntar esta página"
+      detachPage: "No adjuntar esta página"
+      detachSelection: "No adjuntar la selección"
+    tools:
+      readPage: "Leyó la página"
+      readPagePart: "Leyó la parte $1 de la página"
+      readingPage: "Leyendo la página"
+      searchedPage: "Buscó «$1» en la página"
+      searchingPage: "Buscando «$1» en la página"
+      notebook:
+        listNotebases: "Ver las Notebases"
+        getNotebaseSchema: "Ver los campos de la Notebase"
+        listNotes: "Buscar notas"
+        getNote: "Ver una nota"
+        listCards: "Ver las tarjetas"
+        getCard: "Ver una tarjeta"
+        getStudyStats: "Ver las estadísticas de estudio"
+        getReviewBacklog: "Ver los repasos atrasados"
+        listReviewHistory: "Ver el historial de repasos"
+        getStudySettings: "Ver la configuración de estudio"
+        createNotebase: "Crear una Notebase"
+        createNotes: "Guardar notas"
+        updateNotes: "Modificar notas"
+        deleteNotes: "Eliminar notas"
+        setCardSuspended: "Suspender o reanudar una tarjeta"
+        recordReview: "Registrar un repaso"
+        undoReview: "Deshacer un repaso"
+    compaction:
+      running: "Resumiendo los mensajes anteriores"
+      summarized: "Se resumieron los mensajes anteriores"
+      trimmed: "Se acortaron los mensajes anteriores para que quepan en el modelo"
+    errors:
+      noModel: "Elige primero un modelo para el chat."
+      tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
+      cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
+      tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
+      disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
   reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
   tooNarrow:
     title: "El panel es demasiado estrecho"
@@ -130,12 +191,13 @@ options:
     toggle: Alternar barra lateral
     readAndTranslate: "Leer y traducir"
     tools: "Herramientas"
+    learn: "Aprender"
     settings: Configuración
     product: Producto
   pdf:
     title: "PDF"
     pageDescription: "Traduce PDF, o léelos con las herramientas de Read Frog, en el sitio web de Read Frog."
-    demoImageAlt: "El visor de PDF del navegador, con el botón «Abrir en Read Frog» arriba a la derecha"
+    demoImageAlt: "Un PDF y su traducción lado a lado en el sitio web de Read Frog, con una palabra buscada en el Diccionario"
     open: "Abrir"
     translate:
       title: "Traducir PDF"
@@ -164,6 +226,64 @@ options:
     translation:
       title: "Traducción en el libro"
       description: "La traducción de párrafos y de texto seleccionado en el lector usa la misma configuración que las páginas web."
+  notebase:
+    title: "Notebase"
+    pageDescription: "Las palabras y explicaciones que guardas al leer van a tus Notebase. Read Frog las convierte en tarjetas y programa los repasos para que no las olvides."
+    demoImageAlt: "Un Notebase en el sitio web de Read Frog con palabras guardadas de un artículo y, al lado, la tarjeta de repaso de una de ellas"
+    yours:
+      title: "Tus Notebase"
+    review:
+      title: "Repaso"
+      description: "Repasa juntas las tarjetas de todos tus Notebase."
+      dueOne: "Hoy tienes $1 tarjeta para repasar."
+      dueOther: "Hoy tienes $1 tarjetas para repasar."
+      start: "Empezar el repaso"
+    manage:
+      title: "Gestionar Notebase"
+      description: "Mira las palabras guardadas, crea Notebase y edita sus campos y plantillas de tarjetas."
+      open: "Abrir"
+    save:
+      title: "Cómo se guardan las palabras"
+      selection:
+        title: "Guardar al leer"
+        description: "Las acciones de IA como Diccionario y Análisis de oraciones tienen «Guardar en Notebase» en su tarjeta de resultado: se guarda con un clic."
+      assistant:
+        title: "Que un asistente de IA las guarde"
+        description: "Conecta ChatGPT o Claude, envíale un artículo y pídele que guarde las palabras difíciles."
+  mcp:
+    title: "Conectar asistentes de IA"
+    pageDescription: "Permite que ChatGPT, Claude y otros asistentes de IA lean y escriban en tus Notebase de Read Frog: guardar palabras, hacerte preguntas y planificar tus repasos. Funciona con MCP y en todos los planes."
+    demoImageAlt: "Un asistente de IA guarda las palabras difíciles de un artículo en un Notebase de Read Frog"
+    connect:
+      title: "Conectar"
+      chatgpt:
+        description: "Read Frog está en el directorio de apps de ChatGPT. Añádelo allí e inicia sesión con tu cuenta de Read Frog cuando te lo pida."
+        action: "Conectar en ChatGPT"
+      claude:
+        description: "Read Frog está en el directorio de conectores de Claude. Añádelo allí e inicia sesión con tu cuenta de Read Frog cuando te lo pida."
+        action: "Conectar en Claude"
+      other:
+        title: "Otros clientes"
+        description: "En Codex, Claude Code, Cursor o cualquier cliente compatible con servidores MCP remotos, añade esta dirección de servidor e inicia sesión la primera vez que lo uses."
+        serverUrl: "Dirección del servidor MCP"
+        guide: "Guía de conexión"
+    prompts:
+      title: "Prueba a pedirle"
+      saveWords: "Guarda en Read Frog las palabras difíciles de este artículo"
+      quiz: "Hazme 5 preguntas de opción múltiple con las palabras que guardé esta semana"
+      dueToday: "¿Cuántas tarjetas tengo que repasar hoy y cuánto tardaré?"
+      needs: "Necesita: $1"
+      grantSeparator: ", "
+      grants:
+        notebasesRead: "Bases de notas y campos · Lectura"
+        notesWrite: "Contenido de las notas · Lectura y escritura"
+        notesRead: "Contenido de las notas · Lectura"
+        studyRead: "Repasos e historial de aprendizaje · Lectura"
+      more: "Más ideas"
+    manage:
+      title: "Gestionar"
+      description: "Tus apps conectadas, a qué puede acceder cada una y las llamadas de herramientas de hoy están en el sitio web, donde también puedes desconectarlas."
+      open: "Abrir"
   tools:
     translationHub: Centro de traducción
   helpAndCommunity:
@@ -412,12 +532,14 @@ options:
         inputTranslation: Traducción de entrada
         videoSubtitles: Subtítulos de video
         noteSuggestion: Sugerencias de notas
+        chat: Chat
       descriptions:
         pageTranslation: Traduce la página completa en modo bilingüe o de reemplazo.
         selectionTranslation: "Traduce el texto que seleccionas; también da el significado de las anotaciones."
         inputTranslation: Traduce lo que escribes en un campo de texto antes de enviarlo.
         videoSubtitles: Traduce los subtítulos que aparecen en el reproductor de video.
         noteSuggestion: Sugiere palabras que vale la pena guardar en tu Notebase después de traducir una selección.
+        chat: "Responde a lo que preguntas sobre la página en el Chat del panel lateral."
     languageDetection:
       title: Detección de idioma
       description: Afecta la detección de idioma para traducción automática y la precisión de selección de voz.
@@ -702,6 +824,17 @@ options:
     actions:
       title: "Acciones AI"
       description: "Ejecuta una acción AI sobre el texto seleccionado. Las acciones personalizadas no tienen atajo hasta que les asignes uno aquí."
+    sidePanel:
+      title: "Panel lateral"
+      description: "Son atajos de tu navegador, así que se cambian en su configuración de atajos."
+      panel:
+        title: "Abrir panel lateral"
+        description: "Abre el panel lateral en Chat. Vuelve a pulsarlo para cerrarlo."
+      translate:
+        title: "Traducir en el panel lateral"
+        description: "Abre el panel lateral en Traducir."
+      change: "Cambiar"
+      notSet: "Sin asignar"
     turnedOff: "Está desactivado, así que este atajo no hace nada hasta que lo vuelvas a activar."
     turnOn: "Activar"
     clash: "Mismo atajo que «$1». Cambia uno de ellos."
@@ -711,6 +844,7 @@ options:
   inputTranslation:
     title: "Texto que escribes"
     pageDescription: Traduce lo que escribes en los campos de texto antes de enviarlo.
+    demoImageAlt: "Un chat con un cliente: la respuesta que escribes en tu idioma pasa al idioma del cliente antes de enviarla"
     trigger:
       title: Activación
       description: Pulsa la barra espaciadora tres veces seguidas en cualquier campo de entrada para traducir lo que has escrito.
@@ -1656,6 +1790,7 @@ options:
         title: Posición de la traducción
         above: Arriba
         below: Abajo
+      blurTranslation: Difuminar traducción
       generalSettings: General
       mainSubtitle: Subtítulo principal
       translationSubtitle: Subtítulo de traducción
@@ -2208,8 +2343,8 @@ difficultWords:
   scan: Buscar palabras
   clear: Borrar
   clearCount: Borrar $1 palabras difíciles
-  scanTooltip: Resalta las palabras de esta página que probablemente no conoces
-  clearTooltip: Quita los resaltados de esta página
+  scanTooltip: Sigue resaltando palabras que quizá no conoces
+  clearTooltip: Quita los resaltados y se detiene
   translationOnlyUnavailable: No disponible en el modo «Solo traducción», que no deja texto original en la página
   unavailableHere: Read Frog no está activado en esta página
   unavailableHereHint: Si la página ya estaba abierta antes de instalar o actualizar Read Frog, recárgala y vuelve a intentarlo.

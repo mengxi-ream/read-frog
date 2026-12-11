@@ -107,6 +107,7 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
   glossary: ["page_translation", "video_subtitles", "selection_toolbar", "input_translation"],
   word_annotation: ["selection_toolbar", "shortcut", "annotation_mode"],
   difficult_words: ["popup", "floating_button", "shortcut"],
+  chat: ["side_panel"],
 })
 
 /** The tab a feature was used in, as reported by the message sender. */
@@ -128,14 +129,20 @@ const FEATURES_BYPASSING_DAILY_FEATURE_CACHE = new Set<AnalyticsFeature>([
 ])
 
 /**
- * Custom actions keep the daily throttle per outcome and failure reason rather
- * than per feature: a day's first success would otherwise hide every later
- * failure, while one event per attempt would send a hostname for every run.
+ * Custom actions and Chat keep the daily throttle per outcome and failure
+ * reason rather than per feature: a day's first success would otherwise hide
+ * every later failure, while one event per attempt would send a hostname for
+ * every run.
  */
+const FEATURES_THROTTLED_BY_OUTCOME = new Set<AnalyticsFeature>([
+  ANALYTICS_FEATURE.CUSTOM_AI_ACTION,
+  ANALYTICS_FEATURE.CHAT,
+])
+
 function getDailyFeatureCacheKey(
   properties: BackgroundFeatureUsedEventProperties,
 ): FeatureUsageCacheKey {
-  if (properties.feature !== ANALYTICS_FEATURE.CUSTOM_AI_ACTION) {
+  if (!FEATURES_THROTTLED_BY_OUTCOME.has(properties.feature)) {
     return properties.feature
   }
 
@@ -602,6 +609,17 @@ function normalizeFeatureUsedEvent(
         surface: event.surface,
         char_count: event.char_count,
         target_language: event.target_language,
+      }
+    })
+    .with({ feature: "chat" }, (event) => {
+      if (!isCharCount(event.step_count) || !isCharCount(event.tool_call_count)) return null
+      return {
+        ...common,
+        ...siteProperties,
+        feature: event.feature,
+        surface: event.surface,
+        step_count: event.step_count,
+        tool_call_count: event.tool_call_count,
       }
     })
     .with({ feature: "text_to_speech" }, (event) => ({

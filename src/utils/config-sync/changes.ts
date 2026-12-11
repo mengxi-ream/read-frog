@@ -179,12 +179,18 @@ function baseValues(
   const base = state.base[key]
   if (!base || isTombstone(base)) return {}
   const { kind, id } = parseRecordKey(key)
+  const recordKind = kindOf(context, key)?.recordKind
   const data = readRecordData(
-    { kind, id, data: base.data, fieldTimes: base.fieldTimes },
+    {
+      kind,
+      id,
+      data: base.data,
+      fieldTimes: base.fieldTimes,
+      defaults: recordKind?.isFixed(id) ? recordKind.defaultFields(id) : undefined,
+    },
     context.conversions,
     options,
   )
-  const recordKind = kindOf(context, key)?.recordKind
   if (!recordKind?.isFixed(id)) return data
   return Object.fromEntries(
     Object.entries(data).filter(([field, value]) => !recordKind.isDefault(id, field, value)),
@@ -1288,7 +1294,13 @@ export function landRecords(
       continue
     }
     const data = readRecordData(
-      { kind: known.kind, id, data: base.data, fieldTimes: base.fieldTimes },
+      {
+        kind: known.kind,
+        id,
+        data: base.data,
+        fieldTimes: base.fieldTimes,
+        defaults: recordKind.isFixed(id) ? recordKind.defaultFields(id) : undefined,
+      },
       context.conversions,
     )
 

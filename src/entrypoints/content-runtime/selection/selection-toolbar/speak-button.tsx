@@ -1,3 +1,4 @@
+import type { PopoverRoot } from "@base-ui/react/popover"
 import type { LanguageTag } from "@read-frog/definitions"
 import type { ReactNode } from "react"
 import { IconChevronDown, IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
@@ -181,6 +182,10 @@ function ReadAloudLanguageButton() {
   const { selection, readIn } = useSelectionSpeech()
   const [open, setOpen] = useState<"menu" | "more" | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverActionsRef = useRef<PopoverRoot.Actions | null>(null)
+  // Whether hovering opened the menu that is up. A press after that, within
+  // half a second, takes it over.
+  const [openedByHover, setOpenedByHover] = useState(false)
   const label = i18n.t("speak.readAloudIn")
 
   const changeOpen = (next: "menu" | "more" | null) => {
@@ -194,10 +199,24 @@ function ReadAloudLanguageButton() {
     <>
       <Popover
         open={open === "menu"}
-        onOpenChange={(nextOpen) => changeOpen(nextOpen ? "menu" : null)}
+        actionsRef={popoverActionsRef}
+        onOpenChange={(nextOpen, { reason }) => {
+          // While the full list is open, Base UI still tracks the pointer for
+          // the menu the list replaced: it would close the list, or open the
+          // menu over it.
+          if (open === "more") return
+          if (nextOpen) setOpenedByHover(reason === "trigger-hover")
+          changeOpen(nextOpen ? "menu" : null)
+        }}
       >
         <PopoverTrigger
           ref={triggerRef}
+          // The chevron only opens the menu, so resting on it is enough. A press
+          // opens it too; once a hover-opened menu has been up for half a
+          // second, a press closes it, as on the ⋮ menu.
+          openOnHover
+          delay={100}
+          closeDelay={200}
           aria-label={label}
           render={
             <button
@@ -216,17 +235,30 @@ function ReadAloudLanguageButton() {
           className="w-56 gap-0 p-1"
           aria-label={label}
           onMouseDown={keepFocusOnPress}
+          // A menu hovering opened never took focus, so closing it (Escape, a
+          // pick) must not hand any to the chevron: the next Space or Enter would
+          // press it. A boolean, not a function: Base UI takes a function for an
+          // explicit return target and skips its check that focus moved elsewhere.
+          finalFocus={!openedByHover}
         >
           <ReadAloudLanguageMenu
             text={selection.source.text}
             resolveAuto={selection.resolveAuto}
             picked={selection.picked}
             origin={selection.source.origin}
+            // Closed through Base UI, not only by the `open` prop: a menu a press
+            // opened, closed by the prop alone, leaves Base UI believing it is
+            // still press-opened, and resting on the chevron would never open it
+            // again. The close reaches `onOpenChange`, which updates `open`.
             onPick={(language) => {
-              changeOpen(null)
+              popoverActionsRef.current?.close()
               readIn(language)
             }}
-            onMore={() => changeOpen("more")}
+            onMore={() => {
+              // Closed first, so the list wins over the menu's own close.
+              popoverActionsRef.current?.close()
+              changeOpen("more")
+            }}
           />
         </PopoverContent>
       </Popover>
