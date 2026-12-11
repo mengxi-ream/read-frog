@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MockInstance } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -566,16 +567,17 @@ describe("selectionPopover", () => {
   })
 
   describe("pointer capture", () => {
-    const setPointerCapture = vi.fn<(pointerId: number) => void>()
+    let setPointerCapture: MockInstance<Element["setPointerCapture"]>
 
     beforeEach(() => {
-      setPointerCapture.mockReset()
-      Element.prototype.setPointerCapture = setPointerCapture
+      // jsdom's own refuses every pointer but its mouse (id 1).
+      setPointerCapture = vi
+        .spyOn(Element.prototype, "setPointerCapture")
+        .mockImplementation(() => {})
     })
 
     afterEach(() => {
-      // jsdom has no pointer capture of its own.
-      delete (Element.prototype as Partial<Element>).setPointerCapture
+      setPointerCapture.mockRestore()
     })
 
     it("captures the pointer when a drag starts on the header", () => {
