@@ -100,7 +100,7 @@ describe("dEFAULT_CONFIG", () => {
       expect.objectContaining({
         baseURL: "https://cn.ifapi.org/v1",
         model: {
-          model: "gpt-6-luna",
+          model: "claude-haiku-5-5",
           isCustomModel: false,
           customModel: null,
         },
