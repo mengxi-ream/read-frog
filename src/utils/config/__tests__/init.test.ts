@@ -1,9 +1,8 @@
 import type { Config } from "@/types/config/config"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, isAPIProviderConfig } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { isAPIProviderConfig } from "@/types/config/provider"
 import { buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { CONFIG_SCHEMA_VERSION, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 
 const getItemMock = vi.fn<(...args: any[]) => any>()
 const getMetaMock = vi.fn<(...args: any[]) => any>()

@@ -1,6 +1,6 @@
 import type { AnalyticsFailureReason } from "@/types/analytics"
+import { PROVIDER_SETUP_ERROR_NAME } from "@read-frog/providers"
 import { ANALYTICS_FAILURE_REASONS } from "@/types/analytics"
-import { PROVIDER_SETUP_ERROR_NAME } from "@/utils/providers/provider-setup-error"
 
 const FAILURE_REASONS: ReadonlySet<string> = new Set(ANALYTICS_FAILURE_REASONS)
 

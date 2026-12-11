@@ -1,13 +1,11 @@
+import { GOOGLE_TRANSLATE_PROVIDER_ID, MICROSOFT_TRANSLATE_PROVIDER_ID } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
-import {
-  GOOGLE_TRANSLATE_PROVIDER_ID,
-  MICROSOFT_TRANSLATE_PROVIDER_ID,
-} from "@/utils/constants/providers"
 
 const isGoogleTranslateReachableMock = vi.fn<() => Promise<boolean>>()
 
-vi.mock("@/utils/host/translate/api/google", () => ({
+vi.mock("@read-frog/providers/translate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@read-frog/providers/translate")>()),
   isGoogleTranslateReachable: isGoogleTranslateReachableMock,
 }))
 

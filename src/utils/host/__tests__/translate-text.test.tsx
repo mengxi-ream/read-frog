@@ -33,15 +33,10 @@ vi.mock("@/utils/message", () => ({
   sendMessage: vi.fn<(...args: any[]) => any>(),
 }))
 
-vi.mock("@/utils/host/translate/api/google", () => ({
+vi.mock("@read-frog/providers/translate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@read-frog/providers/translate")>()),
   googleTranslate: vi.fn<(...args: any[]) => any>(),
-}))
-
-vi.mock("@/utils/host/translate/api/deepl", () => ({
   deeplTranslate: vi.fn<(...args: any[]) => any>(),
-}))
-
-vi.mock("@/utils/host/translate/api/deeplx", () => ({
   deeplxTranslate: vi.fn<(...args: any[]) => any>(),
 }))
 
@@ -77,15 +72,10 @@ describe("translate-text", () => {
     document.title = "Document Title"
     document.body.innerHTML = "<main>Body content</main>"
     mockSendMessage = vi.mocked((await import("@/utils/message")).sendMessage)
-    mockGoogleTranslate = vi.mocked(
-      (await import("@/utils/host/translate/api/google")).googleTranslate,
-    )
-    mockDeepLTranslate = vi.mocked(
-      (await import("@/utils/host/translate/api/deepl")).deeplTranslate,
-    )
-    mockDeepLXTranslate = vi.mocked(
-      (await import("@/utils/host/translate/api/deeplx")).deeplxTranslate,
-    )
+    const translateClients = await import("@read-frog/providers/translate")
+    mockGoogleTranslate = vi.mocked(translateClients.googleTranslate)
+    mockDeepLTranslate = vi.mocked(translateClients.deeplTranslate)
+    mockDeepLXTranslate = vi.mocked(translateClients.deeplxTranslate)
     mockGetConfigFromStorage = vi.mocked((await import("@/utils/config/storage")).getLocalConfig)
     mockGetTranslatePrompt = vi.mocked(
       (await import("@/utils/prompts/translate")).getTranslatePrompt,

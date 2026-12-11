@@ -1,5 +1,5 @@
+import { ProviderSetupError } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
-import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { classifyFailureReason } from "../analytics-failure-reason"
 
 function namedError(name: string, extra: Record<string, unknown> = {}) {

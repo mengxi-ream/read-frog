@@ -1,5 +1,5 @@
+import type { ProvidersConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProvidersConfig } from "@/types/config/provider"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import type { BuiltInAiModelList, ProviderCapability } from "@/utils/providers/provider-registry"
 import { useAtomValue } from "jotai"

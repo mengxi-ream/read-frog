@@ -17,12 +17,6 @@ Nothing checks a comment, so a wrong one stays wrong, and agents act on it.
 - Add a rule to this file only when agents get it wrong without one and the
   code cannot show it. A check that fails is better than a rule.
 
-## Testing Notes
-
-- `src/utils/host/translate/api/__tests__/free-api.test.ts` depends on live external translation services.
-- When running tests locally as an AI agent, set `SKIP_FREE_API=true`.
-- If `SKIP_FREE_API=true` is set, treat `free-api.test.ts` as intentionally skipped during local validation.
-
 ## Site Rules Notes
 
 - `src/utils/site-rules/built-in/rules.json` is also published to installed extensions on every merge to `main` that changes it (`.github/workflows/publish-site-rules.yml`), and they pick it up within about six hours. Code still only ships with a release.

@@ -2,13 +2,12 @@
 
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, GOOGLE_TRANSLATE_PROVIDER_ID } from "@read-frog/providers"
 import { renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
-import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   closeBuiltInAiPrompt,
   useBuiltInAiPrompt,

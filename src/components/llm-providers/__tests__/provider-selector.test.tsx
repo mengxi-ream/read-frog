@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
@@ -10,7 +11,6 @@ import {
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { getBuiltInAiSelectorItems } from "@/utils/providers/provider-registry"
 import ProviderSelector from "../provider-selector"
 

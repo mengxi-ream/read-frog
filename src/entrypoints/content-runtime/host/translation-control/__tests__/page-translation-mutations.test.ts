@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { GIANT_SPLIT_STRANDED_TEXT_MAX_UNITS } from "@/utils/constants/translate"
 import {
   collectSourceTextExcludingWrappers,

@@ -1,5 +1,5 @@
+import { resolveModelId } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
-import { resolveModelId } from "@/utils/providers/model-id"
 import { migrateConfigWithRepairs } from "../../migration"
 import { migrate } from "../../migration-scripts/v090-to-v091"
 import { testSeries as v090TestSeries } from "../example/v090"

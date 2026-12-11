@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_CHAT_PROVIDER_ID } from "@read-frog/providers"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
@@ -7,10 +8,6 @@ import { afterEach, describe, expect, it } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import {
-  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-  DEFAULT_CHAT_PROVIDER_ID,
-} from "@/utils/constants/provider-ids"
 import { useFeatureProvider } from "../use-feature-providers"
 
 describe("useFeatureProvider", () => {

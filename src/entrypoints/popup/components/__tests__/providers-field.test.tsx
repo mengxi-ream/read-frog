@@ -2,6 +2,7 @@
 import type { ComponentProps, ReactNode } from "react"
 import type { Config } from "@/types/config/config"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -16,7 +17,6 @@ import {
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,
   getBuiltInAiProviderId,

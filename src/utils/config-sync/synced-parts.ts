@@ -1,6 +1,6 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { RecordKind, SyncFields } from "./format"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
 import { dequal } from "dequal"
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
 import { RECORD_KINDS, recordKey } from "./format"

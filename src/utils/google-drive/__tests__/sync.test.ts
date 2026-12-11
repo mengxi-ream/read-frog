@@ -5,6 +5,7 @@ import type {
   LastSyncedConfigMeta,
   LastSyncedConfigValueAndMeta,
 } from "@/types/config/meta"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
@@ -19,7 +20,6 @@ import {
 } from "@/utils/config/storage"
 import { getLastSyncedConfigAndMeta, setLastSyncConfigAndMeta } from "@/utils/config/sync"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { sendMessage } from "@/utils/message"
 import { getGoogleUserInfo, GoogleAccountChangedError, getValidAccessToken } from "../auth"
 import { getRemoteConfigAndMetaWithUserEmail, setRemoteConfigAndMeta } from "../storage"

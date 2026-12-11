@@ -1,5 +1,6 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, sanitizeHostedAiModels } from "@read-frog/providers"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
@@ -7,14 +8,12 @@ import {
   getAvailableFeatureKeys,
   getShownFeatureKeys,
 } from "@/utils/constants/feature-providers"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   DEPRECATED_STATUS_FIELDS,
   LUNA_PROVIDER_ID,
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { isSystemProviderSelectorItem } from "@/utils/providers/provider-display"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,

@@ -1,10 +1,7 @@
+import type { APIProviderConfig, APIProviderTypes } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { APIProviderConfig, APIProviderTypes } from "@/types/config/provider"
-import {
-  DEFAULT_PROVIDER_CONFIG,
-  getDefaultProviderDescription,
-  getProviderItemName,
-} from "@/utils/constants/providers"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
+import { getDefaultProviderDescription, getProviderItemName } from "@/utils/constants/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { getUniqueName } from "@/utils/name"
 

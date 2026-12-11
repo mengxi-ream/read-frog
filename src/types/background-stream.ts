@@ -1,10 +1,14 @@
 import type { HostedAiFeature } from "@read-frog/api-contract"
+import type {
+  AISDKReasoning,
+  BuiltInAiProviderId,
+  HostedAiReasoning,
+  LLMProviderConfig,
+} from "@read-frog/providers"
 import type { JSONValue, StreamTextOnErrorCallback } from "ai"
 import type { Browser } from "#imports"
 import type { AnalyticsFailureReason } from "@/types/analytics"
-import type { AISDKReasoning, LLMProviderConfig } from "@/types/config/provider"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
-import type { BuiltInAiProviderId, HostedAiReasoning } from "@/utils/constants/provider-ids"
 import type { ErrorAction } from "@/utils/error-action"
 import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
 import type { NoteSuggestionEnvelope } from "@/utils/note-suggestion/types"

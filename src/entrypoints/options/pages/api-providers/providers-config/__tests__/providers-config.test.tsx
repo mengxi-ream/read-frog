@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactElement, ReactNode } from "react"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { cloneElement } from "react"
 import { MemoryRouter } from "react-router"
@@ -11,7 +12,6 @@ import {
   SOL_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/providers/provider-registry"
 
 const {

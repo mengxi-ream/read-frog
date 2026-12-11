@@ -1,6 +1,6 @@
+import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { GOOGLE_TRANSLATE_PROVIDER_ID } from "@/utils/constants/providers"
 import {
   getTranslationOnlyBlockedReason,
   providerSupportsTranslationOnlyMode,

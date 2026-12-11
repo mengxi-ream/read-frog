@@ -1,20 +1,23 @@
+import type { LocalGenerateTextParams } from "@read-frog/providers"
 import type { Instructions, JSONValue, LanguageModel } from "ai"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { ContextLimits } from "@/utils/chat/budget"
-import type { LocalGenerateTextParams } from "@/utils/providers/generate-params"
-import { isLLMProviderConfig } from "@/types/config/provider"
+import {
+  buildLocalGenerateTextParams,
+  getBuiltInAiModelId,
+  getHostedAiModelName,
+  isLLMProviderConfig,
+  ProviderSetupError,
+  resolveModelId,
+} from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { BUILT_IN_AI_FEATURE_PROVIDER, classifyProviderConfig } from "@/utils/analytics-provider"
 import { hostedChatLimits, OWN_PROVIDER_CHAT_LIMITS } from "@/utils/chat/budget"
 import { getProviderConfigById } from "@/utils/config/helpers"
 import { getLocalConfig } from "@/utils/config/storage"
-import { getBuiltInAiModelId } from "@/utils/constants/provider-ids"
-import { getHostedAiModelName } from "@/utils/hosted-ai/models"
+import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
-import { buildLocalGenerateTextParams } from "@/utils/providers/generate-params"
-import { getLanguageModelForConfig } from "@/utils/providers/model"
-import { resolveModelId } from "@/utils/providers/model-id"
 import { isAnthropicModel, toModelInstructions } from "@/utils/providers/prompt-cache"
-import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { resolveHostedModelRequest } from "../background-stream"
 import { createHostedChatModel } from "./hosted-model"
 import { readChatPlan } from "./plan"
@@ -86,7 +89,7 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
     throw new ProviderSetupError(i18n.t("sidePanel.chat.errors.noModel"))
   }
 
-  const model = getLanguageModelForConfig(providerConfig)
+  const model = getLanguageModelForConfig(providerConfig, PROVIDER_ATTRIBUTION)
   const params = buildLocalGenerateTextParams(providerConfig)
   const settings: LocalGenerateTextParams = isAnthropicModel(model)
     ? {

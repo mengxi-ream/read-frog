@@ -1,9 +1,8 @@
 import { HostedAiOutputFieldTypeSchema } from "@read-frog/api-contract"
+import { LEGACY_BUILT_IN_AI_PROVIDER_ID, storedProviderIdSchema } from "@read-frog/providers"
 import { z } from "zod"
 import { isBuiltInActionId } from "@/utils/constants/custom-action"
-import { LEGACY_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { storedLanguageTagSchema } from "./language-tag"
-import { storedProviderIdSchema } from "./provider-id"
 import { shortcutSchema } from "./shortcut"
 
 // Upper bound (UTF-16 code units) of a custom action's HTML layout. NEVER lower

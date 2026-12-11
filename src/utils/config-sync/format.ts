@@ -1,13 +1,18 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { ProviderConfig } from "@/types/config/provider"
 import type {
   SelectionToolbarBuiltInActionState,
   SelectionToolbarCustomAction,
   SelectionToolbarCustomActionNotebaseAccount,
   SelectionToolbarCustomActionNotebaseConnection,
 } from "@/types/config/selection-toolbar"
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG_LIST,
+  providerConfigItemSchema,
+  providerConfigSchemaList,
+} from "@read-frog/providers"
 import { dequal } from "dequal"
-import { providerConfigItemSchema, providerConfigSchemaList } from "@/types/config/provider"
 import {
   selectionToolbarBuiltInActionStateSchema,
   selectionToolbarCustomActionSchema,
@@ -17,8 +22,6 @@ import {
   BUILT_IN_ACTION_KEYS,
   isBuiltInActionId,
 } from "@/utils/constants/custom-action"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
-import { DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/constants/providers"
 import { defaultProviderDescriptions } from "./default-descriptions"
 import { builtInAiModelKind, pagePromptKind, siteRuleKind, subtitlePromptKind } from "./item-kinds"
 import { settingKind } from "./settings"

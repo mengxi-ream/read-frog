@@ -1,11 +1,16 @@
 import { langLevel } from "@read-frog/definitions"
+import {
+  DEFAULT_CHAT_PROVIDER_ID,
+  providersConfigSchema,
+  storedProviderIdListSchema,
+  storedProviderIdSchema,
+} from "@read-frog/providers"
 import { z } from "zod"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import {
   DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
   INPUT_TRANSLATION_HOTKEYS,
 } from "@/utils/constants/input-translation"
-import { DEFAULT_CHAT_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import {
   MAX_SELECTION_OVERLAY_OPACITY,
   MIN_SELECTION_OVERLAY_OPACITY,
@@ -19,8 +24,6 @@ import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
 import { storedLanguageTagSchema } from "./language-tag"
-import { providersConfigSchema } from "./provider"
-import { storedProviderIdListSchema, storedProviderIdSchema } from "./provider-id"
 import {
   selectionToolbarBuiltInActionsSchema,
   selectionToolbarCustomActionsSchema,

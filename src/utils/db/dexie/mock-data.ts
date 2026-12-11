@@ -1,9 +1,9 @@
 import { faker } from "@faker-js/faker"
+import { LLM_PROVIDER_MODELS, LLM_PROVIDER_TYPES } from "@read-frog/providers"
 import {
   REQUEST_RECORD_MAX_AGE_DAYS,
   REQUEST_RECORD_MAX_COUNT,
 } from "@/entrypoints/background/db-cleanup"
-import { LLM_PROVIDER_MODELS, LLM_PROVIDER_TYPES } from "@/types/config/provider"
 import { createLogger } from "@/utils/logging/logger"
 import { db } from "./db"
 

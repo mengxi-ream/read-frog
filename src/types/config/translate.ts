@@ -1,3 +1,4 @@
+import { storedProviderIdSchema } from "@read-frog/providers"
 import { z } from "zod"
 import { DEFAULT_NODE_TRANSLATION_SHORTCUT_KEY, HOTKEYS } from "@/utils/constants/hotkeys"
 import {
@@ -21,7 +22,6 @@ import {
 } from "@/utils/constants/translate"
 import { TRANSLATION_NODE_STYLE } from "@/utils/constants/translation-node-style"
 import { storedLanguageTagSchema } from "./language-tag"
-import { storedProviderIdSchema } from "./provider-id"
 import { shortcutSchema } from "./shortcut"
 
 export const requestQueueConfigSchema = z.object({

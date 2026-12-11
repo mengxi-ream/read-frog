@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import { DEFAULT_CHAT_PROVIDER_ID } from "@read-frog/providers"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
@@ -7,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_CHAT_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { FeatureProvidersConfig } from ".."
 
 // The picker as a button that shows the provider it holds and picks another when clicked.

@@ -2,6 +2,7 @@
 import type { HostedAiStatusResult } from "@/components/llm-providers/use-hosted-ai-status"
 import type { HostedAiFeature, HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { findHostedAiModel, sanitizeHostedAiModels } from "@read-frog/providers"
 import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
@@ -10,7 +11,6 @@ import {
   LUNA_PROVIDER_ID,
   testHostedAiModels,
 } from "@/utils/hosted-ai/__tests__/test-models"
-import { findHostedAiModel, sanitizeHostedAiModels } from "@/utils/hosted-ai/models"
 import { createBuiltInAiSelectorItem } from "@/utils/providers/provider-registry"
 
 const { hostedAiState } = vi.hoisted(() => {

@@ -1,7 +1,10 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import {
+  isDedicatedLLMProvider,
+  isOpenResponsesLLMProviderConfig,
+  PROVIDER_URL_PLACEHOLDERS,
+} from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
-import { isDedicatedLLMProvider, isOpenResponsesLLMProviderConfig } from "@/types/config/provider"
-import { PROVIDER_URL_PLACEHOLDERS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 import { ConnectionTestButton } from "./components/connection-button"
 import { withForm } from "./form"
