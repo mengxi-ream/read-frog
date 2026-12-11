@@ -2,12 +2,14 @@ import type { SyncFormatContext } from "../changes"
 import type { RecordKind, SyncFields } from "../format"
 import type { ReadConversion } from "../read-conversions"
 import type { Config } from "@/types/config/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@read-frog/providers"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
+import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
 import { ConfigChangedDuringSyncError } from "../errors"
+import { READ_CONVERSIONS } from "../read-conversions"
 import {
   accountOf,
   compatibleProvider,
@@ -1793,6 +1795,62 @@ describe("crashes and migrations", () => {
     const c = new Device("C", cloud, { context: upgraded })
     await c.sync()
     expect(openAiModel(c.config).model).toBe("gpt-6-luna")
+  })
+})
+
+describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
+  // The build before: nothing read a provider's model another way.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  /** The model of an IF API provider, to read or set. */
+  function ifapiModel(config: Config, id: string): { model: string } {
+    return (findProvider(config, id) as unknown as { model: { model: string } }).model
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted(migrateV147ToV148)
+    device.restart()
+  }
+
+  it("moves every device off it, on the default IF API provider and an added one, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      ifapiModel(config, "ifapi-default").model = "gpt-6-luna"
+      config.providersConfig.push({
+        ...structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi),
+        id: "ifapi-mine",
+        name: "My IF API",
+        model: { model: "gpt-6-luna", isCustomModel: false, customModel: null },
+      })
+    })
+    await settle(a, b)
+
+    update(b)
+    const sinceB = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, sinceB)).toEqual([])
+    for (const id of ["ifapi-default", "ifapi-mine"]) {
+      expect(ifapiModel(b.config, id).model).toBe("claude-haiku-5-5")
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: "gpt-6-luna" })
+    }
+
+    update(a)
+    const sinceA = a.server().requests.length
+    await settle(a, b)
+    expect(pushedKeys(a, sinceA)).toEqual([])
+
+    const c = new Device("C", cloud)
+    await c.sync()
+    for (const id of ["ifapi-default", "ifapi-mine"]) {
+      expect(ifapiModel(c.config, id).model).toBe("claude-haiku-5-5")
+    }
   })
 })
 
