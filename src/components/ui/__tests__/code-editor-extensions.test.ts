@@ -17,20 +17,30 @@ import type { LiquidEditorField } from "../liquid-code-editor-extensions"
 import { css } from "@codemirror/lang-css"
 import { json, jsonParseLinter } from "@codemirror/lang-json"
 import { closePercentBrace, liquid } from "@codemirror/lang-liquid"
-import { linter, lintGutter } from "@codemirror/lint"
+import {
+  diagnosticCount,
+  forceLinting,
+  forEachDiagnostic,
+  linter,
+  lintGutter,
+} from "@codemirror/lint"
 import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 import { refreshFieldPills } from "@read-frog/layout-engine/codemirror"
+import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { color } from "@uiw/codemirror-extensions-color"
 import {
   getDefaultExtensions,
   EditorState as ReactCodeMirrorEditorState,
 } from "@uiw/react-codemirror"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { cssLinter } from "@/utils/css/lint-css"
 import { i18n } from "@/utils/i18n"
-import { CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
+import {
+  CUSTOM_ACTION_LAYOUT_HOST,
+  CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS,
+} from "@/utils/layout-host/host"
 import {
   layoutLengthLimit,
   liquidLayoutFieldPills,
@@ -107,11 +117,11 @@ describe("codeMirror extension sets resolve with a single @codemirror/state inst
 })
 
 describe("liquid layout language", () => {
-  // The layout engine's layoutLanguage swaps lang-liquid's stock completion
-  // source by position, and lang-liquid is a peer dependency: the version
-  // installed here is the one it gets. This fails first when an upgrade
-  // reshapes liquid()'s support.
-  it("still finds lang-liquid's support in the shape the layout engine swaps the completion into", () => {
+  // liquidLayoutLanguage, like the layout engine's layoutLanguage, swaps
+  // lang-liquid's stock completion source by position, and lang-liquid is a
+  // peer dependency: the version installed here is the one both get. This
+  // fails first when an upgrade reshapes liquid()'s support.
+  it("still finds lang-liquid's support in the shape the completion is swapped into", () => {
     const parts = liquid().support
     expect(Array.isArray(parts)).toBe(true)
     expect(parts).toHaveLength(4)
@@ -136,7 +146,7 @@ describe("liquid layout language", () => {
         return match ? { from: pos - match[0].length, to: pos, text: match[0] } : null
       },
     }
-    // The layout engine's source replaces lang-liquid's stock one.
+    // The custom action's source replaces lang-liquid's stock one.
     const [source, ...others] = state.languageDataAt<LayoutCompletionSource>("autocomplete", pos)
     expect(others).toEqual([])
     return source!(context as unknown as Parameters<LayoutCompletionSource>[0])
@@ -150,6 +160,15 @@ describe("liquid layout language", () => {
     expect(complete("{{ ctx.")?.options.map((option) => option.label)).toEqual(
       CUSTOM_ACTION_LAYOUT_HOST.ctxKeys,
     )
+  })
+
+  it("leaves out the filters that do nothing in a custom action, and offers the others", () => {
+    const labels = complete("{{ Term | type_")?.options.map((option) => option.label) ?? []
+
+    expect(labels).not.toContain("type_answer")
+    expect(labels).not.toContain("type_compare")
+    for (const name of CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS) expect(labels).not.toContain(name)
+    expect(labels).toEqual(expect.arrayContaining(["upcase", "newline_to_br", "math"]))
   })
 
   it("rejects typing past the length cap but lets an oversized text shrink", () => {
@@ -199,5 +218,84 @@ describe("liquid layout field pills", () => {
     fields = fields.slice(0, 1)
     refreshFieldPills(view)
     expect(pillLabels()).toEqual(["the term"])
+  })
+})
+
+describe("liquid layout linter messages", () => {
+  const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
+  const CSS_LIMIT_KEY = "options.selectionToolbar.customActions.form.layout.cssLimit"
+  const fields: LiquidEditorField[] = [{ id: "f1", name: "Term", type: "string", description: "" }]
+  const depth = LAYOUT_CSS_BUDGET.blockDepth + 1
+  let view: EditorView | null = null
+
+  afterEach(() => {
+    view?.destroy()
+    view = null
+    vi.restoreAllMocks()
+  })
+
+  async function lintMessages(doc: string): Promise<string[]> {
+    // The mocked i18n.t returns the key alone; keep the params too, to see
+    // what each message is given.
+    vi.spyOn(i18n, "t").mockImplementation((key: string, params?: string[]) =>
+      params ? `${key}(${params.join(", ")})` : key,
+    )
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        extensions: [liquidLayoutLinter({ getFields: () => fields, maxLength: 32768 })],
+      }),
+    })
+    forceLinting(view)
+    await vi.waitFor(() => expect(diagnosticCount(view!.state)).toBeGreaterThan(0))
+    const messages: string[] = []
+    forEachDiagnostic(view.state, (diagnostic) => messages.push(diagnostic.message))
+    return messages
+  }
+
+  // The codes layout-engine 0.10.0 added, each in a layout that reports it.
+  const cases = [
+    {
+      code: "cssTooComplex",
+      doc: `<style>${"a{".repeat(depth)}${"}".repeat(depth)}</style>{{ Term }}`,
+      message: `${LINT_KEY}.cssTooComplex(${CSS_LIMIT_KEY}.blockDepth(${LAYOUT_CSS_BUDGET.blockDepth}))`,
+    },
+    {
+      code: "typeAnswerFilterNotLast",
+      doc: "{{ Term | type_answer | upcase }}",
+      message: `${LINT_KEY}.typeAnswerFilterNotLast`,
+    },
+    {
+      code: "typeAnswerFilterInAttribute",
+      doc: '<p title="{{ Term | type_answer }}">{{ Term }}</p>',
+      message: `${LINT_KEY}.typeAnswerFilterInAttribute`,
+    },
+    {
+      code: "typeAnswerUnsupported",
+      doc: '{{ "word" | type_answer }}{{ Term }}',
+      message: `${LINT_KEY}.typeAnswerUnsupported`,
+    },
+  ]
+
+  for (const { code, doc, message } of cases) {
+    it(`words ${code} in the extension's own message`, async () => {
+      expect(await lintMessages(doc)).toContain(message)
+    })
+  }
+
+  // A custom action takes no typed answers: right after a field, where the
+  // engine leaves it to the host, type_answer draws nothing too.
+  it("reports type_answer right after a field once, where it draws nothing", async () => {
+    const unsupported = `${LINT_KEY}.typeAnswerUnsupported`
+    const messages = await lintMessages(
+      '{{ Term | type_answer }}{{ ["Term"] | type_answer: "exact" }}',
+    )
+    expect(messages.filter((message) => message === unsupported)).toHaveLength(2)
+
+    view?.destroy()
+    // Where the engine reports it itself, it is reported once.
+    const engineOnly = await lintMessages('{{ "word" | type_answer }}{{ Term }}')
+    expect(engineOnly.filter((message) => message === unsupported)).toHaveLength(1)
   })
 })

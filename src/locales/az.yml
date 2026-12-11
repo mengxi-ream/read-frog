@@ -1083,7 +1083,7 @@ options:
             loop: Hər sahə üçün ardıcıl təkrarlanır. f.name, f.value və f.type istifadə edilə bilər.
             speak: data-speak olan istənilən element cavab hazır olduqda dəyəri (dəyər boşdursa, öz mətnini) səsli oxuyur.
             speakLang: data-speak-lang oxunuş dilini göstərir (es və ya en-US kimi kod), beləliklə həmin dilin səsi istifadə olunur. Göstərilməsə, mətn seçilmiş mətnin dilində oxunur. Yalnız hədəf dilin yazısı ilə yazıla bilən mətn, yaxud 30 və daha çox simvoldan (seçilmiş mətnin dili bilinmirsə, 200 və daha çox simvoldan) ibarət olub hədəf dildə aşkarlanan mətn hədəf dildə oxunur.
-            speakAutoplay: data-speak-autoplay olan element cavab hazır olduqda özü səsli oxunur. Yalnız ilk belə element səslənir.
+            speakAutoplay: data-speak-autoplay olan element cavab hazır olduqda özü səsli oxunur. Belə elementlər bir neçədirsə, sıra ilə bir-birinin ardınca səslənir.
             status: Vəziyyətə görə üslub verir. Konteynerin data-status dəyəri streaming, done və ya error olur.
             filters: newline_to_br sətir keçidlərini saxlayır (sonda istifadə edin); lines mətni sətir siyahısına bölür.
             styles: <style> blokundakı CSS yalnız bu nəticənin daxilində tətbiq olunur. --rf-* rəngləri açıq və tünd temaya uyğunlaşır.
@@ -1103,9 +1103,25 @@ options:
             mathFilterInAttribute: $1 filtrini atribut dəyərinin içində istifadə etməyin. Onun çəkdiyi düsturlardakı dırnaqlar atributu bağlayır.
             mediaFilterNotLast: media yalnız çıxışın son filtri olduqda işləyir.
             mediaFilterInAttribute: media filtrini atribut dəyərinin içində istifadə etməyin. Onun çəkdiyi şəkil və ya səsdəki dırnaqlar atributu bağlayır.
+            cssTooComplex: "Bu CSS tətbiq olunmaq üçün çox mürəkkəbdir: $1. Tərtibatın <style> daxilindəki CSS-in heç biri tətbiq olunmur."
+            typeAnswerFilterNotLast: type_answer yalnız çıxışın son filtri olduqda işləyir.
+            typeAnswerFilterInAttribute: type_answer filtrini atribut dəyərinin içində istifadə etməyin. Onun çəkdiyi cavab sahəsindəki dırnaqlar atributu bağlayır.
+            typeAnswerUnsupported: type_answer burada heç nə göstərmir. Bu tərtibatda cavab yazmaq olmur.
             tooLong: Bu tərtibat $1 simvoldan uzundur və yadda saxlanıla bilməz.
             fieldNotShown: '"$1" bu tərtibatda göstərilmir.'
             reservedFieldName: '"$1" sahə adı tərtibatlarda ehtiyatda saxlanılır. Sahənin adını dəyişin.'
+          cssLimit:
+            blockDepth: bloklar $1 səviyyədən dərin iç-içə yerləşib
+            parenDepth: mötərizələr $1 səviyyədən dərin iç-içə yerləşib
+            selectorProduct: iç-içə bir qayda $1 seçicidən çoxuna çoxalır
+            nestedSelectors: iç-içə qaydalar cəmi $1 seçicidən çoxuna çoxalır
+            stringLength: bir bəyanda dırnaq içində $1 simvoldan çox var
+            counters: counters() $1 dəfədən çox istifadə olunur
+            has: ":has() $1 dəfədən çox istifadə olunur"
+            nthOf: ":nth-child(… of …) $1 dəfədən çox istifadə olunur"
+            shadowLayers: bir kölgədə $1 qatdan çox var
+            filterFunctions: bir filtrdə $1 funksiyadan çox var
+            keyframeSelectors: açar kadrlarda cəmi $1 addımdan çox var
         notebase:
           title: Notebase qoşulması
           description: Bu əməliyyatın strukturlaşdırılmış nəticələrini uzaqdakı Notebase daxilində saxlayın.

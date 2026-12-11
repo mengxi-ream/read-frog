@@ -43,8 +43,9 @@ interface CustomActionLayoutViewProps {
   status: LayoutStatus
   theme: "light" | "dark"
   speakSurface?: SurfaceByFeature["text_to_speech"]
-  // Reads the trigger the layout marks `data-speak-autoplay` once the answer
-  // is done. Off in the options preview, which only shows the layout.
+  // Reads the triggers the layout marks `data-speak-autoplay`, one after
+  // another in order, once the answer is done. Off in the options preview,
+  // which only shows the layout.
   autoplay?: boolean
   className?: string
   onRenderInfo?: (info: CustomActionLayoutRenderInfo) => void
