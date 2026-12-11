@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Orijinali Göster
 sidePanel:
   firefoxUserActionHint: Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın.
+  firefoxUserActionShortcutHint: "Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın veya $1 tuşlarına basın."
+  commands:
+    panel: "Yan paneli aç veya kapat"
+    translate: "Yan panelde Çevir'i aç"
   firefoxUserActionHelpText: Firefox kenar çubuğunu açmayı öğrenin
   firefoxUserActionHelpUrl: https://support.mozilla.org/tr/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -819,6 +823,17 @@ options:
     actions:
       title: "AI eylemleri"
       description: "Seçili metin üzerinde bir AI eylemi çalıştırır. Özel eylemlerin, burada atayana kadar kısayolu yoktur."
+    sidePanel:
+      title: "Yan panel"
+      description: "Bunlar tarayıcınızın kısayolları, bu yüzden tarayıcının kısayol ayarlarından değiştirilir."
+      panel:
+        title: "Yan paneli aç"
+        description: "Yan paneli Sohbet'te açar. Kapatmak için tekrar basın."
+      translate:
+        title: "Yan panelde çeviri"
+        description: "Yan paneli Çevir'de açar."
+      change: "Değiştir"
+      notSet: "Ayarlanmadı"
     turnedOff: "Kapalı olduğu için bu kısayol, tekrar açılana kadar hiçbir şey yapmaz."
     turnOn: "Aç"
     clash: "“$1” ile aynı kısayol. Birini değiştirin."

@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: 顯示原文
 sidePanel:
   firefoxUserActionHint: 在 Firefox 中，請從瀏覽器側邊欄開啟陪讀蛙。
+  firefoxUserActionShortcutHint: "在 Firefox 中，請從瀏覽器側邊欄開啟陪讀蛙，或按 $1。"
+  commands:
+    panel: "開啟或關閉側邊欄"
+    translate: "在側邊欄中開啟翻譯"
   firefoxUserActionHelpText: 檢視 Firefox 側邊欄說明
   firefoxUserActionHelpUrl: https://support.mozilla.org/zh-TW/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -820,6 +824,17 @@ options:
     actions:
       title: "AI 指令"
       description: "對選取的文字執行 AI 指令。自訂指令預設沒有快速鍵，在這裡設定即可。"
+    sidePanel:
+      title: "側邊欄"
+      description: "這些是瀏覽器的快速鍵，要到瀏覽器的快速鍵設定裡修改。"
+      panel:
+        title: "開啟側邊欄"
+        description: "開啟側邊欄並顯示對話，再按一次關閉。"
+      translate:
+        title: "側邊欄翻譯"
+        description: "開啟側邊欄並顯示翻譯。"
+      change: "修改"
+      notSet: "未設定"
     turnedOff: "此功能已關閉，重新開啟前快速鍵不會生效。"
     turnOn: "去開啟"
     clash: "與「$1」的快速鍵相同，請修改其中一個。"

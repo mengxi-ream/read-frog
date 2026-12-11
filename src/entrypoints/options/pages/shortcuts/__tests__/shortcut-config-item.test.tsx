@@ -6,8 +6,14 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import {
+  DEFAULT_SIDE_PANEL_COMMAND_KEYS,
+  SIDE_PANEL_COMMANDS,
+} from "@/utils/constants/side-panel-commands"
+import { readSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { findShortcutOwner, getActionShortcutId, getShortcutBindings } from "../shortcut-bindings"
 import { ShortcutConfigItem } from "../shortcut-config-item"
+import { SidePanelShortcutsContext } from "../side-panel-shortcuts"
 
 const toastAdd = vi.hoisted(() => vi.fn<(toast: unknown) => void>())
 const difficultWordsOpen = vi.hoisted(() => ({ value: true }))
@@ -32,10 +38,17 @@ afterEach(() => {
   fakeBrowser.reset()
 })
 
+/** The side panel's keys as the browser has them by default. */
+const defaultSidePanelShortcuts = readSidePanelShortcuts([
+  { name: SIDE_PANEL_COMMANDS.panel, shortcut: DEFAULT_SIDE_PANEL_COMMAND_KEYS.panel },
+  { name: SIDE_PANEL_COMMANDS.translate, shortcut: DEFAULT_SIDE_PANEL_COMMAND_KEYS.translate },
+])
+
 async function renderItem(
   config: Config,
   shortcut: string,
   onChange = vi.fn<(shortcut: string) => void>(),
+  sidePanel: ReturnType<typeof readSidePanelShortcuts> | null = null,
 ) {
   // The config atom reloads from storage once mounted.
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
@@ -43,13 +56,15 @@ async function renderItem(
   store.set(configAtom, config)
   render(
     <Provider store={store}>
-      <ShortcutConfigItem
-        id="selection-speak-shortcut"
-        title="Speak"
-        description="Reads aloud"
-        shortcut={shortcut}
-        onChange={onChange}
-      />
+      <SidePanelShortcutsContext value={sidePanel}>
+        <ShortcutConfigItem
+          id="selection-speak-shortcut"
+          title="Speak"
+          description="Reads aloud"
+          shortcut={shortcut}
+          onChange={onChange}
+        />
+      </SidePanelShortcutsContext>
     </Provider>,
   )
   return onChange
@@ -128,11 +143,17 @@ describe("shortcut bindings", () => {
     })
   })
 
-  it("starts the custom shortcuts on keys no other default has", () => {
+  it("starts the custom shortcuts and the side panel's on keys no other default has", () => {
     const config = structuredClone(DEFAULT_CONFIG)
     config.pageTranslation.node.hotkey = "custom"
     config.inputTranslation.hotkey = "custom"
-    const bindings = getShortcutBindings(config, { difficultWords: true })
+    const bindings = getShortcutBindings(config, {
+      difficultWords: true,
+      sidePanel: defaultSidePanelShortcuts,
+    })
+    expect(bindings.map((binding) => binding.id)).toEqual(
+      expect.arrayContaining(["side-panel-shortcut", "side-panel-translate-shortcut"]),
+    )
 
     for (const binding of bindings) {
       expect(findShortcutOwner(bindings, binding.id, binding.shortcut)).toBeUndefined()
@@ -205,6 +226,26 @@ describe("ShortcutConfigItem", () => {
       expect(onChange).toHaveBeenCalledWith("Alt+Shift+V")
     })
     expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("turns down the side panel's key, which the browser takes before the page", async () => {
+    const onChange = await renderItem(
+      structuredClone(DEFAULT_CONFIG),
+      "Alt+Shift+R",
+      undefined,
+      defaultSidePanelShortcuts,
+    )
+
+    record({ key: "s", altKey: true, shiftKey: true, code: "KeyS" })
+
+    await waitFor(() => {
+      expect(toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: expect.stringMatching(/\|options\.shortcuts\.sidePanel\.panel\.title$/),
+        }),
+      )
+    })
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it("flags a clash saved before the check existed", async () => {

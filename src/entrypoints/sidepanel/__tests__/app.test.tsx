@@ -38,6 +38,9 @@ vi.mock("../panel-api", () => ({
   usePanelSide: () => "right",
 }))
 
+// Its own test covers it; here it would reach for the extension's messaging.
+vi.mock("../use-requested-tool", () => ({ useRequestedTool: () => {} }))
+
 vi.mock("@/components/user-account-menu", () => ({
   UserAccountMenuSidePanel: () => null,
 }))

@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Orijinalı göstər
 sidePanel:
   firefoxUserActionHint: Firefox brauzerində Read Frog genişlənməsini yan paneldən açın.
+  firefoxUserActionShortcutHint: "Firefox brauzerində Read Frog genişlənməsini yan paneldən açın və ya $1 düymələrini basın."
+  commands:
+    panel: "Yan paneli aç və ya bağla"
+    translate: "Yan paneldə Tərcüməni aç"
   firefoxUserActionHelpText: Firefox yan panelini açmağı öyrənin
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -820,6 +824,17 @@ options:
     actions:
       title: "Süni intellekt əməliyyatları"
       description: "Seçilmiş mətn üzərində süni intellekt əməliyyatı işə salın. Fərdi əməliyyatların burada təyin edənə qədər qısayolu olmur."
+    sidePanel:
+      title: "Yan panel"
+      description: "Bunlar brauzerin qısayollarıdır, ona görə onları brauzerin qısayol ayarlarında dəyişirsiniz."
+      panel:
+        title: "Yan paneli aç"
+        description: "Yan paneli Söhbət bölməsində açır. Bağlamaq üçün yenidən basın."
+      translate:
+        title: "Yan paneldə tərcümə"
+        description: "Yan paneli Tərcümə bölməsində açır."
+      change: "Dəyişdir"
+      notSet: "Təyin edilməyib"
     turnedOff: "Bu funksiya söndürülüb, yenidən yandırana qədər bu qısayol heç nə etmir."
     turnOn: "Aktiv et"
     clash: "“$1” ilə eyni qısayol. Birini dəyişin."

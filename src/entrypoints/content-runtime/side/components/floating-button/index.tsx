@@ -22,6 +22,8 @@ import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
+import { isSidePanelEnabled } from "@/utils/side-panel"
+import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -78,10 +80,17 @@ const floatingButtonControlOffsetClassNames = {
   },
 } satisfies Record<FloatingButtonSide, { collapsed: string; expanded: string }>
 
-function FirefoxSidebarHelpToast() {
+function getSidePanelCommands() {
+  return sendMessage("getSidePanelCommands", undefined)
+}
+
+/** `keys` is the side panel's keyboard shortcut, which opens it in Firefox too; empty when unset. */
+function FirefoxSidebarHelpToast({ keys }: { keys: string }) {
   return (
     <span>
-      {i18n.t("sidePanel.firefoxUserActionHint")}{" "}
+      {keys
+        ? i18n.t("sidePanel.firefoxUserActionShortcutHint", [keys])
+        : i18n.t("sidePanel.firefoxUserActionHint")}{" "}
       <a
         href={i18n.t("sidePanel.firefoxUserActionHelpUrl")}
         target="_blank"
@@ -148,6 +157,10 @@ export default function FloatingButton() {
   const pendingDragRef = useRef<PendingDragState | null>(null)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
+  const sidePanelShortcut = useSidePanelShortcuts(
+    getSidePanelCommands,
+    isSidePanelEnabled(config),
+  )?.panel
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
   const isFloatingButtonExpanded = isHitAreaExpanded || isDropdownOpen || isToolkitOpen
   const isMainButtonAttached = isFloatingButtonLocked || isFloatingButtonExpanded
@@ -232,13 +245,16 @@ export default function FloatingButton() {
             sideOffset: 8,
           },
           type: "info",
-          title: <FirefoxSidebarHelpToast />,
+          title: <FirefoxSidebarHelpToast keys={formatBrowserShortcut(sidePanelShortcut)} />,
         })
       }
     })
   }
 
-  const tools = useFloatingButtonTools({ toggleSidePanel })
+  const tools = useFloatingButtonTools({
+    toggleSidePanel,
+    sidePanelShortcut,
+  })
 
   const handleFloatingButtonClick = () => {
     if (getFrogClickAction(config) === "panel") {
@@ -494,6 +510,7 @@ export default function FloatingButton() {
                 className={restingClassName}
                 icon={<tool.Icon className="size-5" />}
                 label={tool.label}
+                shortcutParts={tool.shortcutParts}
                 onClick={tool.run}
               >
                 {tool.on && (

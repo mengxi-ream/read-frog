@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: 原文を表示
 sidePanel:
   firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
+  firefoxUserActionShortcutHint: "Firefox では、ブラウザーのサイドバーから Read Frog を開くか、$1 を押してください。"
+  commands:
+    panel: "サイドパネルを開く・閉じる"
+    translate: "サイドパネルで翻訳を開く"
   firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
   firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -819,6 +823,17 @@ options:
     actions:
       title: "AI アクション"
       description: "選択したテキストに AI アクションを実行します。カスタムアクションには最初はショートカットがないので、ここで設定してください。"
+    sidePanel:
+      title: "サイドパネル"
+      description: "これらはブラウザーのショートカットなので、変更はブラウザーのショートカット設定で行います。"
+      panel:
+        title: "サイドパネルを開く"
+        description: "サイドパネルをチャットで開きます。もう一度押すと閉じます。"
+      translate:
+        title: "サイドパネルで翻訳"
+        description: "サイドパネルを翻訳で開きます。"
+      change: "変更"
+      notSet: "未設定"
     turnedOff: "この機能はオフのため、オンに戻すまでこのキーは何もしません。"
     turnOn: "オンにする"
     clash: "「$1」と同じキーです。どちらかを変更してください。"

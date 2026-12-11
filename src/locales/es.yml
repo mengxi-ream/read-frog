@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Mostrar original
 sidePanel:
   firefoxUserActionHint: En Firefox, abre Read Frog desde la barra lateral del navegador.
+  firefoxUserActionShortcutHint: "En Firefox, abre Read Frog desde la barra lateral del navegador o pulsa $1."
+  commands:
+    panel: "Abrir o cerrar el panel lateral"
+    translate: "Abrir Traducir en el panel lateral"
   firefoxUserActionHelpText: Aprende a abrir la barra lateral de Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -820,6 +824,17 @@ options:
     actions:
       title: "Acciones AI"
       description: "Ejecuta una acción AI sobre el texto seleccionado. Las acciones personalizadas no tienen atajo hasta que les asignes uno aquí."
+    sidePanel:
+      title: "Panel lateral"
+      description: "Son atajos de tu navegador, así que se cambian en su configuración de atajos."
+      panel:
+        title: "Abrir panel lateral"
+        description: "Abre el panel lateral en Chat. Vuelve a pulsarlo para cerrarlo."
+      translate:
+        title: "Traducir en el panel lateral"
+        description: "Abre el panel lateral en Traducir."
+      change: "Cambiar"
+      notSet: "Sin asignar"
     turnedOff: "Está desactivado, así que este atajo no hace nada hasta que lo vuelvas a activar."
     turnOn: "Activar"
     clash: "Mismo atajo que «$1». Cambia uno de ellos."
