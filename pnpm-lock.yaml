@@ -313,8 +313,8 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.48.0
-        version: 0.48.0
+        specifier: 0.49.0
+        version: 0.49.0
       '@read-frog/definitions':
         specifier: 0.27.0
         version: 0.27.0
@@ -2157,8 +2157,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.48.0':
-    resolution: {integrity: sha512-VACpnB0a02tGITAI0gHrnXuBi+Fycd79WNpsOh87l7n5O47fC0MdTVRnr5YaWTf4pOh0V6jpmd3WgU6u3pULOw==}
+  '@read-frog/api-contract@0.49.0':
+    resolution: {integrity: sha512-hNCTzvMFwvHNR7Z64b+HoGp25qpvxqd4jltG36uLlBq62FQr7x2RFpYWhZvXusq9P6s4opFFQq5RGc0lbaw53A==}
 
   '@read-frog/definitions@0.27.0':
     resolution: {integrity: sha512-22azGAf9PAYn1BfehDtq5BO6aO1Wh5S5t4bYtDYK/yIkcMWpVTUIKq7F6Icnw8oCU9obHqaSBE0UCzs7dRS4cA==}
@@ -7949,7 +7949,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.48.0':
+  '@read-frog/api-contract@0.49.0':
     dependencies:
       '@orpc/contract': 1.17.3
       '@read-frog/definitions': 0.27.0

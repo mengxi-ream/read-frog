@@ -76,7 +76,7 @@
     "@orpc/contract": "^1.17.3",
     "@orpc/tanstack-query": "^1.17.3",
     "@radix-ui/react-slot": "^1.5.0",
-    "@read-frog/api-contract": "0.48.0",
+    "@read-frog/api-contract": "0.49.0",
     "@read-frog/definitions": "0.27.0",
     "@read-frog/layout-engine": "0.9.1",
     "@shadcn/react": "^0.3.1",

@@ -68,6 +68,7 @@ import { projectContext } from "@/utils/chat/projection"
 import {
   ChatAnswerCutOffError,
   ChatContextOverflowError,
+  ChatStepTooLargeError,
   getContextRecovery,
 } from "@/utils/chat/recovery"
 import {
@@ -490,7 +491,11 @@ export async function startChatTurn(
     const fingerprint = contextFingerprint({ model: chatModel.key, system, tools: toolSpecs })
     update({ fingerprint })
 
-    const { limits } = chatModel
+    /**
+     * What a step may carry. Built-in AI's are the plan's the turn read, until
+     * the server refuses a step and names its caller's (`ChatStepTooLargeError`).
+     */
+    let { limits } = chatModel
     /**
      * How the model's count of the last step it finished compares with the
      * estimate of that step. The conversation is measured as that model counts
@@ -774,6 +779,10 @@ export async function startChatTurn(
             recovery,
             error: stepError,
           })
+          // The conversation is cut to the limits the server named, here and
+          // at the top of the loop, and every later step of the turn is held to them.
+          if (stepError instanceof ChatStepTooLargeError)
+            limits = { ...limits, ...stepError.limits }
           writeRecord({ state: "done", kind: recovery === "strip" ? "state" : "trimmed" })
           await save()
           continue
