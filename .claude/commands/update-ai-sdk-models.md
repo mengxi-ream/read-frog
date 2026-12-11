@@ -1,6 +1,6 @@
 Update AI SDK provider models by scraping the latest data from Vercel AI SDK docs and syncing with `LLM_PROVIDER_MODELS`.
 
-The model lists live in `@read-frog/providers`, in the read-frog-monorepo checkout (`packages/providers/`), so Steps 2–6 edit that package and need its release before this extension can use them. The config migration in Step 7 stays in this repo.
+The model lists live in `@read-frog/providers`, in the read-frog-monorepo checkout (`packages/providers/`), so Steps 2–6 edit that package and need its release before this extension can use them; Step 8 moves this repo onto the release. The config migration in Step 7 stays in this repo.
 
 Work through the steps below in order. Where a step says to ask the user, stop and wait for their answer rather than deciding yourself.
 
@@ -150,13 +150,18 @@ Follow the existing test pattern in `src/utils/config/__tests__/example/`. Creat
 
 ## Step 8: Verify
 
-Run type checking:
+This repo type-checks and tests against the installed `@read-frog/providers`, whose config schema accepts only the model ids its `LLM_PROVIDER_MODELS` lists. So a Step 7 migration to a new model id fails until the installed package has it. Once the package is released, set `@read-frog/providers` in `package.json` to the new exact version, and `@read-frog/api-contract` and `@read-frog/definitions` to the exact versions it depends on (`npm view @read-frog/providers@<version> dependencies`), so the lockfile keeps one copy of each. Then run `pnpm install`.
+
+To check before the release, `WXT_USE_LOCAL_PACKAGES=true pnpm exec wxt prepare` points the type check at the monorepo checkout's source (`../read-frog-monorepo`, or `WXT_MONOREPO_PATH`; see `wxt.config.ts`), and `WXT_USE_LOCAL_PACKAGES=true pnpm test` runs the tests against it. This aliases every `@read-frog/*` package, so errors can also come from their other unreleased changes. Run `pnpm exec wxt prepare` without the flag afterwards.
+
+Run type checking and the tests:
 
 ```bash
 pnpm type-check
+pnpm test
 ```
 
-If there are errors related to the changes, fix them. Re-run until clean.
+`pnpm test` includes `src/utils/config/__tests__/migration-scripts/all-migrations.test.ts`, which parses every config in the latest `src/utils/config/__tests__/example/` file (Step 7d) with the config schema, so a migrated model id the package does not list fails there. If there are errors related to the changes, fix them. Re-run until clean.
 
 ## Step 9: Summary
 
