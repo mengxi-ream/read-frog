@@ -324,6 +324,18 @@ describe("built-in site rules", () => {
     )
   })
 
+  // The headline sits on one nowrap line in a dark pill with a fixed 20px
+  // height, so without both rules the translation is clipped out of sight.
+  it("lets translated X link-card headlines wrap inside their pill", () => {
+    const x = resolveSiteRule("https://x.com/nytimes", BUILT_IN_SITE_RULES, [], [])
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+    )
+    expect(x.injectedCss).toContain(
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}",
+    )
+  })
+
   it("lets JavDB titles and their inline translations wrap instead of clipping", () => {
     const resolved = resolveSiteRule("https://javdb.com/", BUILT_IN_SITE_RULES, [], [])
     expect(resolved.injectedCss).toContain("white-space: normal !important")

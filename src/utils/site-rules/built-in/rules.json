@@ -150,21 +150,24 @@
     ],
     "includeSelectors": [
       "[data-testid='tweetText']",
-      "[style*='-webkit-line-clamp']",
+      "[style*='-webkit-line-clamp']:not([data-testid=socialContext])",
       ".tweet-text",
       "[data-testid='tweet'] [class='css-175oi2r r-13awgt0 r-eqz5dr r-iphfwy r-3o4zer r-ttdzmv']",
-      "[data-testid='tweet'] .css-175oi2r span",
+      "[data-testid='article-cover-image'] + div [dir=auto]",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]",
+      "[data-testid='cardPoll'] [role=radio] div[dir=ltr]",
       ".js-quoted-tweet-text",
       "[data-testid='card.layoutSmall.detail'] > div:nth-child(2)",
       "[data-testid='developerBuiltCardContainer'] > div:nth-child(2)",
       "[data-testid='card.layoutLarge.detail'] > div:nth-child(2)",
-      "[data-testid='cellInnerDiv'] div[data-testid='UserCell'] > div> div:nth-child(2)",
+      "[data-testid='UserCell'] > div > div:nth-child(2) > [dir=auto]",
       "[data-testid='UserDescription']",
       "[data-testid='HoverCard'] div[dir=auto]",
       "[data-testid='HoverCard'] span[dir=auto]",
       "[data-testid='HoverCard'] [role='dialog'] div[dir=ltr]",
       "[data-testid='birdwatch-pivot'] div[dir=ltr]",
-      "[data-testid='twitterArticleReadView']",
+      "[data-testid='twitter-article-title']",
+      "[data-testid='twitterArticleRichTextView']",
       "[aria-label='Grok']",
       "[role=dialog]",
       "[class='css-175oi2r r-1awozwy r-13awgt0 r-1rnoaur r-13qz1uu']",
@@ -211,6 +214,7 @@
       "[data-testid=videoComponent]",
       "[dir=auto].whitespace-pre-wrap > button",
       ".x-article-code",
+      "[data-testid='markdown-code-block']",
       "[data-article-part='body'] article .x-middot-group",
       "[data-article-part='body'] article [data-engagement-action]"
     ],
@@ -231,7 +235,9 @@
       "[role=dialog] [style*='webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
       ".r-h9hxbl{width:unset;}",
       "[aria-label=Grok] [data-testid=ScrollSnap-SwipeableList] [role=presentation] > div > div { max-height: unset !important; }",
-      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}"
+      "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div[dir=ltr]:has(.read-frog-translated-content-wrapper) {white-space: normal!important;}",
+      "[data-testid='card.layoutLarge.media'] a[role=link]:not([data-testid]) div:has(> div[dir=ltr] .read-frog-translated-content-wrapper) {height: auto!important;}"
     ]
   },
   {
