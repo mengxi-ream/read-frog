@@ -1088,7 +1088,7 @@ options:
             loop: 按顺序对每个字段重复一次，可使用 f.name、f.value 和 f.type。
             speak: 带 data-speak 的任意元素会在回答完成后朗读该值（值为空时朗读元素自身的文字）。
             speakLang: data-speak-lang 指定朗读语言（如 es、en-US），会用该语言的声音朗读；不写时，按所选文字的语言朗读。只有目标语言的文字系统能写出的文字，或 30 个字符以上（所选文字的语言未知时为 200 个）且检测为目标语言的文字，按目标语言朗读。
-            speakAutoplay: 带 data-speak-autoplay 的元素会在回答完成后自动朗读，只有第一个这样的元素会播放。
+            speakAutoplay: 带 data-speak-autoplay 的元素会在回答完成后自动朗读，有多个这样的元素时按顺序依次播放。
             status: 按状态设置样式，宿主的 data-status 为 streaming、done 或 error。
             filters: newline_to_br 保留换行（需放在最后）；lines 把文本拆成按行的列表。
             styles: <style> 中的 CSS 只作用于此结果。--rf-* 颜色会跟随浅色和深色主题。
@@ -1108,9 +1108,25 @@ options:
             mathFilterInAttribute: 不要在属性值里使用 $1，它画出的公式含有引号，会提前结束属性。
             mediaFilterNotLast: media 只有作为输出的最后一个过滤器才有效。
             mediaFilterInAttribute: 不要在属性值里使用 media，它画出的图片或音频含有引号，会提前结束属性。
+            cssTooComplex: 这段 CSS 太复杂，无法应用（$1），版式 <style> 里的 CSS 都不会生效。
+            typeAnswerFilterNotLast: type_answer 只有作为输出的最后一个过滤器才有效。
+            typeAnswerFilterInAttribute: 不要在属性值里使用 type_answer，它画出的答题框含有引号，会提前结束属性。
+            typeAnswerUnsupported: type_answer 在这里不会显示任何内容，这个版式不支持输入答案。
             tooLong: 版式超过 $1 个字符，无法保存。
             fieldNotShown: 「$1」未在此版式中显示。
             reservedFieldName: 字段名「$1」是版式保留名，请重命名该字段。
+          cssLimit:
+            blockDepth: 块嵌套超过 $1 层
+            parenDepth: 括号嵌套超过 $1 层
+            selectorProduct: 一条嵌套规则会展开成超过 $1 个选择器
+            nestedSelectors: 嵌套规则总共会展开成超过 $1 个选择器
+            stringLength: 一条声明里引号内的字符超过 $1 个
+            counters: counters() 用了超过 $1 次
+            has: ":has() 用了超过 $1 次"
+            nthOf: ":nth-child(… of …) 用了超过 $1 次"
+            shadowLayers: 一个阴影超过 $1 层
+            filterFunctions: 一个滤镜超过 $1 个函数
+            keyframeSelectors: 关键帧总共超过 $1 个步骤
         notebase:
           title: 笔记库连接
           description: 将这个指令的结构化结果保存到远程笔记库。

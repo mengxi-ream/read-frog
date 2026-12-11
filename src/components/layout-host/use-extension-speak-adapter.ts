@@ -79,8 +79,9 @@ export interface ExtensionSpeak {
 
 interface ExtensionSpeakAdapterOptions {
   surface?: SurfaceByFeature["text_to_speech"]
-  // Reads the trigger the layout marks `data-speak-autoplay` once the layout
-  // is done. Where a layout is only previewed, it stays off.
+  // Reads the triggers the layout marks `data-speak-autoplay`, one after
+  // another in order, once the layout is done. Where a layout is only
+  // previewed, it stays off.
   autoplay?: boolean
   /** The selection the answer is about. */
   selection: ReadAloudSelection

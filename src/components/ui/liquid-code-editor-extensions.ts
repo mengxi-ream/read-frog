@@ -10,11 +10,16 @@
  */
 
 import type { Extension } from "@codemirror/state"
-import type { LayoutField, LayoutLintCode } from "@read-frog/layout-engine/contract"
+import type {
+  LayoutCssBudgetLimit,
+  LayoutField,
+  LayoutLintCode,
+} from "@read-frog/layout-engine/contract"
 import type { LayoutDiagnostic } from "@read-frog/layout-engine/editor"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
 import { EditorState } from "@codemirror/state"
 import { fieldPills, layoutLanguage, layoutLinter } from "@read-frog/layout-engine/codemirror"
+import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
 import { ExternalChange } from "@uiw/react-codemirror"
 import { i18n } from "@/utils/i18n"
 import { createCustomActionLayoutHost, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
@@ -54,6 +59,15 @@ const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
 
 const CTX_KEYS = CUSTOM_ACTION_LAYOUT_HOST.ctxKeys
 
+// The complexity limit CSS went over (cssTooComplex's params), in words.
+function describeCssLimit(limit: string, max: string): string {
+  if (!Object.hasOwn(LAYOUT_CSS_BUDGET, limit)) return limit
+  return i18n.t(
+    `options.selectionToolbar.customActions.form.layout.cssLimit.${limit as LayoutCssBudgetLimit}`,
+    [max],
+  )
+}
+
 const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   parseError: ([message = ""]) => i18n.t(`${LINT_KEY}.parseError`, [message]),
   unknownField: ([name = ""]) => i18n.t(`${LINT_KEY}.unknownField`, [name]),
@@ -71,6 +85,11 @@ const LINT_MESSAGES: Record<LayoutLintCode, (params: string[]) => string> = {
   mathFilterInAttribute: ([filter = ""]) => i18n.t(`${LINT_KEY}.mathFilterInAttribute`, [filter]),
   mediaFilterNotLast: () => i18n.t(`${LINT_KEY}.mediaFilterNotLast`),
   mediaFilterInAttribute: () => i18n.t(`${LINT_KEY}.mediaFilterInAttribute`),
+  cssTooComplex: ([limit = "", max = ""]) =>
+    i18n.t(`${LINT_KEY}.cssTooComplex`, [describeCssLimit(limit, max)]),
+  typeAnswerFilterNotLast: () => i18n.t(`${LINT_KEY}.typeAnswerFilterNotLast`),
+  typeAnswerFilterInAttribute: () => i18n.t(`${LINT_KEY}.typeAnswerFilterInAttribute`),
+  typeAnswerUnsupported: () => i18n.t(`${LINT_KEY}.typeAnswerUnsupported`),
   tooLong: ([maxLength = ""]) => i18n.t(`${LINT_KEY}.tooLong`, [maxLength]),
   fieldNotShown: ([name = ""]) => i18n.t(`${LINT_KEY}.fieldNotShown`, [name]),
   reservedFieldName: ([name = ""]) => i18n.t(`${LINT_KEY}.reservedFieldName`, [name]),

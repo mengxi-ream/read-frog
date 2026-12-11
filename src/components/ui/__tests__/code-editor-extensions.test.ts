@@ -17,17 +17,24 @@ import type { LiquidEditorField } from "../liquid-code-editor-extensions"
 import { css } from "@codemirror/lang-css"
 import { json, jsonParseLinter } from "@codemirror/lang-json"
 import { closePercentBrace, liquid } from "@codemirror/lang-liquid"
-import { linter, lintGutter } from "@codemirror/lint"
+import {
+  diagnosticCount,
+  forceLinting,
+  forEachDiagnostic,
+  linter,
+  lintGutter,
+} from "@codemirror/lint"
 import { EditorState } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 import { refreshFieldPills } from "@read-frog/layout-engine/codemirror"
+import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
 import { DEFAULT_LAYOUT } from "@read-frog/layout-engine/presets"
 import { color } from "@uiw/codemirror-extensions-color"
 import {
   getDefaultExtensions,
   EditorState as ReactCodeMirrorEditorState,
 } from "@uiw/react-codemirror"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { cssLinter } from "@/utils/css/lint-css"
 import { i18n } from "@/utils/i18n"
 import { CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
@@ -200,4 +207,68 @@ describe("liquid layout field pills", () => {
     refreshFieldPills(view)
     expect(pillLabels()).toEqual(["the term"])
   })
+})
+
+describe("liquid layout linter messages", () => {
+  const LINT_KEY = "options.selectionToolbar.customActions.form.layout.lint"
+  const CSS_LIMIT_KEY = "options.selectionToolbar.customActions.form.layout.cssLimit"
+  const fields: LiquidEditorField[] = [{ id: "f1", name: "Term", type: "string", description: "" }]
+  const depth = LAYOUT_CSS_BUDGET.blockDepth + 1
+  let view: EditorView | null = null
+
+  afterEach(() => {
+    view?.destroy()
+    view = null
+    vi.restoreAllMocks()
+  })
+
+  async function lintMessages(doc: string): Promise<string[]> {
+    // The mocked i18n.t returns the key alone; keep the params too, to see
+    // what each message is given.
+    vi.spyOn(i18n, "t").mockImplementation((key: string, params?: string[]) =>
+      params ? `${key}(${params.join(", ")})` : key,
+    )
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        extensions: [liquidLayoutLinter({ getFields: () => fields, maxLength: 32768 })],
+      }),
+    })
+    forceLinting(view)
+    await vi.waitFor(() => expect(diagnosticCount(view!.state)).toBeGreaterThan(0))
+    const messages: string[] = []
+    forEachDiagnostic(view.state, (diagnostic) => messages.push(diagnostic.message))
+    return messages
+  }
+
+  // The codes layout-engine 0.10.0 added, each in a layout that reports it.
+  const cases = [
+    {
+      code: "cssTooComplex",
+      doc: `<style>${"a{".repeat(depth)}${"}".repeat(depth)}</style>{{ Term }}`,
+      message: `${LINT_KEY}.cssTooComplex(${CSS_LIMIT_KEY}.blockDepth(${LAYOUT_CSS_BUDGET.blockDepth}))`,
+    },
+    {
+      code: "typeAnswerFilterNotLast",
+      doc: "{{ Term | type_answer | upcase }}",
+      message: `${LINT_KEY}.typeAnswerFilterNotLast`,
+    },
+    {
+      code: "typeAnswerFilterInAttribute",
+      doc: '<p title="{{ Term | type_answer }}">{{ Term }}</p>',
+      message: `${LINT_KEY}.typeAnswerFilterInAttribute`,
+    },
+    {
+      code: "typeAnswerUnsupported",
+      doc: '{{ "word" | type_answer }}{{ Term }}',
+      message: `${LINT_KEY}.typeAnswerUnsupported`,
+    },
+  ]
+
+  for (const { code, doc, message } of cases) {
+    it(`words ${code} in the extension's own message`, async () => {
+      expect(await lintMessages(doc)).toContain(message)
+    })
+  }
 })

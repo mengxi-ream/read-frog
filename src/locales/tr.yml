@@ -1082,7 +1082,7 @@ options:
             loop: Her alan için sırayla tekrarlanır. f.name, f.value ve f.type kullanılabilir.
             speak: data-speak içeren her öğe, yanıt tamamlandığında değeri (değer boşsa kendi metnini) sesli okur.
             speakLang: data-speak-lang okuma dilini belirtir (es veya en-US gibi bir kod), böylece o dilin sesi kullanılır. Belirtilmezse metin, seçilen metnin dilinde okunur. Yalnızca hedef dilin yazısıyla yazılabilen metin ya da 30 veya daha fazla karakterli (seçilen metnin dili bilinmiyorsa 200) olup hedef dilde algılanan metin hedef dilde okunur.
-            speakAutoplay: data-speak-autoplay içeren öğe, yanıt tamamlandığında kendiliğinden sesli okunur. Yalnızca ilk böyle öğe çalınır.
+            speakAutoplay: data-speak-autoplay içeren öğe, yanıt tamamlandığında kendiliğinden sesli okunur. Böyle birden fazla öğe varsa sırayla, birbiri ardına çalınır.
             status: Duruma göre stil verir. Kapsayıcının data-status değeri streaming, done veya error olur.
             filters: newline_to_br satır sonlarını korur (en sona koyun); lines metni satır listesine böler.
             styles: <style> bloğundaki CSS yalnızca bu sonucun içinde geçerlidir. --rf-* renkleri açık ve koyu temayı izler.
@@ -1102,9 +1102,25 @@ options:
             mathFilterInAttribute: $1 filtresini bir öznitelik değerinin içinde kullanmayın. Çizdiği formüllerdeki tırnaklar özniteliği kapatır.
             mediaFilterNotLast: media yalnızca bir çıktının son filtresi olarak çalışır.
             mediaFilterInAttribute: media filtresini bir öznitelik değerinin içinde kullanmayın. Çizdiği görsel veya sesteki tırnaklar özniteliği kapatır.
+            cssTooComplex: "Bu CSS uygulanamayacak kadar karmaşık: $1. Düzenin <style> içindeki CSS'inin hiçbiri uygulanmaz."
+            typeAnswerFilterNotLast: type_answer yalnızca bir çıktının son filtresi olarak çalışır.
+            typeAnswerFilterInAttribute: type_answer filtresini bir öznitelik değerinin içinde kullanmayın. Çizdiği cevap kutusundaki tırnaklar özniteliği kapatır.
+            typeAnswerUnsupported: type_answer burada hiçbir şey göstermez. Bu düzende cevap yazılamaz.
             tooLong: Bu düzen $1 karakterden uzun ve kaydedilemez.
             fieldNotShown: '"$1" bu düzende gösterilmiyor.'
             reservedFieldName: '"$1" alan adı düzenlerde ayrılmıştır. Alanı yeniden adlandırın.'
+          cssLimit:
+            blockDepth: bloklar $1 düzeyden daha derin iç içe
+            parenDepth: parantezler $1 düzeyden daha derin iç içe
+            selectorProduct: iç içe bir kural $1 seçiciden fazlasına çoğalıyor
+            nestedSelectors: iç içe kurallar toplamda $1 seçiciden fazlasına çoğalıyor
+            stringLength: bir bildirimde tırnak içinde $1 karakterden fazla var
+            counters: counters() $1 kereden fazla kullanılıyor
+            has: ":has() $1 kereden fazla kullanılıyor"
+            nthOf: ":nth-child(… of …) $1 kereden fazla kullanılıyor"
+            shadowLayers: bir gölgede $1 katmandan fazla var
+            filterFunctions: bir filtrede $1 fonksiyondan fazla var
+            keyframeSelectors: anahtar karelerde toplam $1 adımdan fazla var
         notebase:
           title: Notebase bağlantısı
           description: Bu eylemin yapılandırılmış sonuçlarını uzak bir Notebase'e kaydedin.

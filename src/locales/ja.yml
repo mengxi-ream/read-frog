@@ -1082,7 +1082,7 @@ options:
             loop: すべてのフィールドについて順に繰り返します。f.name、f.value、f.type が使えます。
             speak: data-speak を付けた要素は、回答の完了後にその値（空なら要素自身のテキスト）を読み上げます。
             speakLang: data-speak-lang で読み上げる言語（es、en-US など）を指定すると、その言語の音声で読み上げます。指定しない場合は選択したテキストの言語で読み上げます。翻訳先の言語の文字でしか書けないテキストと、30 文字以上（選択したテキストの言語が不明な場合は 200 文字以上）で翻訳先の言語と判定されたテキストは、翻訳先の言語で読み上げます。
-            speakAutoplay: data-speak-autoplay を付けた要素は、回答の完了後に自動で読み上げます。再生されるのは最初の 1 つだけです。
+            speakAutoplay: data-speak-autoplay を付けた要素は、回答の完了後に自動で読み上げます。複数ある場合は並んでいる順に 1 つずつ再生されます。
             status: 状態ごとにスタイルを設定します。ホストの data-status は streaming、done、error のいずれかです。
             filters: newline_to_br は改行を保持します（最後に置いてください）。lines はテキストを行のリストに分けます。
             styles: <style> ブロックの CSS はこの結果の中だけに適用されます。--rf-* の色はライト／ダークテーマに追従します。
@@ -1102,9 +1102,25 @@ options:
             mathFilterInAttribute: 属性値の中では $1 を使わないでください。描画した数式に含まれる引用符で属性が終わってしまいます。
             mediaFilterNotLast: media は出力の最後のフィルターとしてのみ機能します。
             mediaFilterInAttribute: 属性値の中では media を使わないでください。描画した画像や音声に含まれる引用符で属性が終わってしまいます。
+            cssTooComplex: この CSS は複雑すぎて適用できません（$1）。レイアウトの <style> の CSS はすべて無効になります。
+            typeAnswerFilterNotLast: type_answer は出力の最後のフィルターとしてのみ機能します。
+            typeAnswerFilterInAttribute: 属性値の中では type_answer を使わないでください。描画する解答欄に含まれる引用符で属性が終わってしまいます。
+            typeAnswerUnsupported: ここでは type_answer は何も表示しません。このレイアウトでは解答を入力できません。
             tooLong: このレイアウトは $1 文字を超えているため保存できません。
             fieldNotShown: 「$1」はこのレイアウトに表示されません。
             reservedFieldName: フィールド名「$1」はレイアウトの予約名です。フィールドの名前を変更してください。
+          cssLimit:
+            blockDepth: ブロックの入れ子が $1 段を超えています
+            parenDepth: 括弧の入れ子が $1 段を超えています
+            selectorProduct: 入れ子のルールが $1 個を超えるセレクターに展開されます
+            nestedSelectors: 入れ子のルールが合計 $1 個を超えるセレクターに展開されます
+            stringLength: 1 つの宣言で引用符内の文字が $1 文字を超えています
+            counters: counters() が $1 回を超えて使われています
+            has: ":has() が $1 回を超えて使われています"
+            nthOf: ":nth-child(… of …) が $1 回を超えて使われています"
+            shadowLayers: 1 つの影のレイヤーが $1 個を超えています
+            filterFunctions: 1 つのフィルターの関数が $1 個を超えています
+            keyframeSelectors: キーフレームのステップが合計 $1 個を超えています
         notebase:
           title: Notebase 接続
           description: このアクションの構造化された結果をリモート Notebase に保存します。

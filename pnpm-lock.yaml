@@ -256,8 +256,8 @@ importers:
         specifier: 0.29.0
         version: 0.29.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
       '@read-frog/layout-engine':
-        specifier: 0.9.1
-        version: 0.9.1(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
+        specifier: 0.10.0
+        version: 0.10.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
       '@read-frog/providers':
         specifier: 0.1.4
         version: 0.1.4(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(ai@7.1.0(zod@4.6.7))(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)(zod@4.6.7)
@@ -2102,36 +2102,6 @@ packages:
 
   '@read-frog/layout-engine@0.10.0':
     resolution: {integrity: sha512-R0NuZUWLt5KJNkeJ1PHsX0fRq42AbXhZX9U2WAGcL+OcBq6x6lj73KpFCjqCw4qVU2Cmo8N0+IcSIgJgSmN3Cg==}
-    peerDependencies:
-      '@codemirror/lang-liquid': ^6.3.4
-      '@codemirror/lint': ^6.9.8
-      '@codemirror/state': ^6.7.6
-      '@codemirror/view': ^6.44.2
-      dompurify: ^3.5.1
-      liquidjs: ~10.31.0
-      morphdom: ^2.7.8
-      react: ^19.3.1
-      temml: 0.14.0
-    peerDependenciesMeta:
-      '@codemirror/lang-liquid':
-        optional: true
-      '@codemirror/lint':
-        optional: true
-      '@codemirror/state':
-        optional: true
-      '@codemirror/view':
-        optional: true
-      dompurify:
-        optional: true
-      morphdom:
-        optional: true
-      react:
-        optional: true
-      temml:
-        optional: true
-
-  '@read-frog/layout-engine@0.9.1':
-    resolution: {integrity: sha512-X7Yz0lnKf/5eDQ6HuQfzwm68g5fYP12PVIkXjKkdj8GBGplCqsD0hAo9mQAl1NHDQzsM1/vs6px+2NtKW/OxIw==}
     peerDependencies:
       '@codemirror/lang-liquid': ^6.3.4
       '@codemirror/lint': ^6.9.8
@@ -7956,19 +7926,6 @@ snapshots:
       - temml
 
   '@read-frog/layout-engine@0.10.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)':
-    dependencies:
-      liquidjs: 10.31.0
-    optionalDependencies:
-      '@codemirror/lang-liquid': 6.3.4
-      '@codemirror/lint': 6.9.8
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.2
-      dompurify: 3.5.1
-      morphdom: 2.7.8
-      react: 19.3.1
-      temml: 0.14.0
-
-  '@read-frog/layout-engine@0.9.1(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)':
     dependencies:
       liquidjs: 10.31.0
     optionalDependencies:
