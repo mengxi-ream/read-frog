@@ -8,8 +8,9 @@ export type RequestErrorKind =
   // same way, and a hosted server has already settled its id.
   | "output-length-limit"
   // A hosted server is still answering an earlier send of this request, under
-  // the same id. It says how long that send should take: the retry waits that
-  // long, so it gets the answer instead of another refusal.
+  // the same id. It says how long to wait before asking again (a poll, not the
+  // time the send has left). The retry counts against the ordinary retry
+  // limit: with none left, the request fails like any other.
   | "in-flight"
   | "unknown"
 

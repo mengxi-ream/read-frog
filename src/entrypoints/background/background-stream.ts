@@ -467,7 +467,8 @@ function getHostedAiRateLimitAction(
 
 /**
  * What a server that holds a request id says when that id comes again while its
- * first send is still being answered (REA-99): how long that send should take.
+ * first send is still being answered (REA-99): how long to wait before asking
+ * again.
  * The contract does not declare it, so it is read here; anything else in
  * `data`, such as the request id, is left alone.
  */
