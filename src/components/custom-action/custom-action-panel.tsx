@@ -3,9 +3,10 @@ import type { PrimitiveAtom } from "jotai"
 import type { ReactNode } from "react"
 import type { CustomActionRequest } from "./atoms"
 import type { SaveToNotebaseOutcome } from "./use-save-to-notebase"
+import type { NoteEdits } from "@/utils/notebase/note-edit"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { createContext, use, useEffect, useMemo, useRef } from "react"
+import { createContext, use, useEffect, useMemo, useRef, useState } from "react"
 import { Icon } from "@/components/icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
@@ -162,23 +163,42 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   const editedNote = finishedResult
     ? applyNoteEdits(finishedResult, noteEdits.edits, editableFields)
     : null
+  const invalidFieldNames = editedNote?.invalidFieldNames ?? []
   // The Save button's press, for Enter in the editor: the footer holds the
   // button, the body the editor.
   const submitSaveRef = useRef<(() => void) | null>(null)
+  // While a save runs the editor is read-only: the save took the note as it
+  // was when pressed, so later typing would show but not be saved.
+  const [saving, setSaving] = useState(false)
   // The reader's fix of the selected text, for Regenerate to run on. The
   // request is what the answer was made from, so a new request (a regenerate
   // or a new selection) drops the fix.
   const sourceEdit = useSourceTextEdit(request?.selectionText ?? null, request)
+  // The note editor closes with its edits kept, but for one Save cannot take
+  // (text in a number field): closed, nothing would show why Save is off.
+  const closeNoteEditor = () => {
+    if (noteEdits.edits && invalidFieldNames.length > 0) {
+      noteEdits.setEdits(
+        Object.fromEntries(
+          Object.entries(noteEdits.edits).filter(([name]) => !invalidFieldNames.includes(name)),
+        ),
+      )
+    }
+    noteEdits.setOpen(false)
+  }
   // One editor at a time, so Enter means one thing: confirm the fix, or save.
-  // The note editor closes with its edits kept; the text editor closes as if
-  // cancelled.
+  // The text editor closes as if cancelled.
   const setSourceEditing = (editing: boolean) => {
-    if (editing) noteEdits.setOpen(false)
+    if (editing) closeNoteEditor()
     sourceEdit.setEditing(editing)
   }
   const setNoteEditorOpen = (isOpen: boolean) => {
-    if (isOpen) sourceEdit.setEditing(false)
-    noteEdits.setOpen(isOpen)
+    if (!isOpen) {
+      closeNoteEditor()
+      return
+    }
+    sourceEdit.setEditing(false)
+    noteEdits.setOpen(true)
   }
 
   if (!request) {
@@ -205,10 +225,17 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       setEdits: noteEdits.setEdits,
       open: noteEdits.open,
       setOpen: setNoteEditorOpen,
+      /** Puts back the edits the editor opened with, and closes it. */
+      cancel: (editsWhenOpened: NoteEdits | undefined) => {
+        noteEdits.setEdits(editsWhenOpened)
+        noteEdits.setOpen(false)
+      },
+      saving,
+      setSaving,
       /** The answer as it will be saved: with the reader's edits, once it is finished. */
       note: editedNote?.values ?? result,
       edited: editedNote?.edited ?? false,
-      invalidFieldNames: editedNote?.invalidFieldNames ?? [],
+      invalidFieldNames,
       submitSaveRef,
     },
     titleText: (webPageContext?.webTitle ?? getSourceDocumentTitle()) || null,
@@ -229,9 +256,9 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       setRequest({
         ...request,
         // Runs on the reader's fix, when there is one.
-        ...(sourceEdit.draft === null
+        ...(sourceEdit.next === null
           ? {}
-          : { selectionText: sourceEdit.draft, cleanSelection: sourceEdit.draft }),
+          : { selectionText: sourceEdit.next, cleanSelection: sourceEdit.next }),
         rerunNonce: request.rerunNonce + 1,
       }),
   }
@@ -313,11 +340,9 @@ function Body() {
                 edits={noteEditor.edits}
                 invalidFieldNames={noteEditor.invalidFieldNames}
                 onEditsChange={noteEditor.setEdits}
+                readOnly={noteEditor.saving}
                 onSubmit={() => noteEditor.submitSaveRef.current?.()}
-                onCancel={(editsWhenOpened) => {
-                  noteEditor.setEdits(editsWhenOpened)
-                  noteEditor.setOpen(false)
-                }}
+                onCancel={noteEditor.cancel}
               />
             ) : null
           }
@@ -360,7 +385,7 @@ function Footer({
       titleText={titleText}
       onRegenerate={regenerate}
       regenerateClassName={
-        sourceEdit.draft === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
+        sourceEdit.next === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
       }
     >
       {action && (
@@ -376,6 +401,7 @@ function Footer({
             edited={noteEditor.edited}
             invalid={noteEditor.invalidFieldNames.length > 0}
             submitRef={noteEditor.submitSaveRef}
+            onSavingChange={noteEditor.setSaving}
             surface={cardSurface}
             getNoteOrigin={getNoteOrigin ?? (() => request.noteOrigin)}
             onSave={(outcome) => {

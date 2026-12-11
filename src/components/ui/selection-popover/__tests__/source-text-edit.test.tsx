@@ -23,14 +23,15 @@ describe("useSourceTextEdit", () => {
   it("shows the run's text until a fix is confirmed", () => {
     const { result } = renderHook(() => useSourceTextEdit("桜。", "run-1"))
     expect(result.current.text).toBe("桜。")
-    expect(result.current.draft).toBeNull()
+    expect(result.current.next).toBeNull()
 
     act(() => result.current.setEditing(true))
     expect(result.current.editing).toBe(true)
+    expect(result.current.typed).toBe("桜。")
     act(() => result.current.commit("  桜 \n"))
 
     expect(result.current.text).toBe("桜")
-    expect(result.current.draft).toBe("桜")
+    expect(result.current.next).toBe("桜")
     expect(result.current.editing).toBe(false)
   })
 
@@ -39,7 +40,28 @@ describe("useSourceTextEdit", () => {
 
     act(() => result.current.commit(" 桜 "))
 
-    expect(result.current.draft).toBeNull()
+    expect(result.current.next).toBeNull()
+  })
+
+  it("gives Regenerate what the open editor holds, over the confirmed fix", () => {
+    const { result } = renderHook(() => useSourceTextEdit("runnin.", "run-1"))
+    act(() => result.current.commit("runnin"))
+    act(() => result.current.setEditing(true))
+    // The editor reopens on the confirmed fix.
+    expect(result.current.typed).toBe("runnin")
+
+    act(() => result.current.setTyped(" running "))
+    expect(result.current.next).toBe("running")
+    // The text on show stays the confirmed one until ✓.
+    expect(result.current.text).toBe("runnin")
+
+    // Typed back to the run's text: nothing to run on in its place.
+    act(() => result.current.setTyped("runnin."))
+    expect(result.current.next).toBeNull()
+
+    // An emptied editor is no text: the confirmed fix stands.
+    act(() => result.current.setTyped("  "))
+    expect(result.current.next).toBe("runnin")
   })
 
   it("drops the fix and closes the editor for another run", () => {
@@ -52,7 +74,7 @@ describe("useSourceTextEdit", () => {
     rerender({ text: "桜", runKey: "run-2" })
 
     expect(result.current.text).toBe("桜")
-    expect(result.current.draft).toBeNull()
+    expect(result.current.next).toBeNull()
     expect(result.current.editing).toBe(false)
   })
 })
@@ -62,7 +84,7 @@ function Harness({ runText }: { runText: string }) {
   return (
     <>
       <EditableSelectionSource edit={edit} />
-      <output data-testid="draft">{edit.draft ?? ""}</output>
+      <output data-testid="next">{edit.next ?? ""}</output>
     </>
   )
 }
@@ -120,7 +142,7 @@ describe("EditableSelectionSource", () => {
 
     expect(screen.queryByRole("textbox")).toBeNull()
     expect(shownText()).toBe("桜")
-    expect(screen.getByTestId("draft").textContent).toBe("桜")
+    expect(screen.getByTestId("next").textContent).toBe("桜")
   })
 
   it("confirms on Enter, and starts a new line on Shift+Enter", () => {
@@ -160,7 +182,7 @@ describe("EditableSelectionSource", () => {
 
     expect(screen.queryByRole("textbox")).toBeNull()
     expect(shownText()).toBe("桜。")
-    expect(screen.getByTestId("draft").textContent).toBe("")
+    expect(screen.getByTestId("next").textContent).toBe("")
   })
 
   it("cannot confirm an empty text", () => {

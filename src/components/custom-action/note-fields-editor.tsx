@@ -31,6 +31,7 @@ function FieldTextarea({
   field,
   text,
   invalid,
+  readOnly,
   describedBy,
   onTextChange,
   ref,
@@ -38,6 +39,7 @@ function FieldTextarea({
   field: NoteEditField
   text: string
   invalid: boolean
+  readOnly: boolean
   describedBy: string
   onTextChange: (text: string) => void
   ref?: React.Ref<HTMLTextAreaElement>
@@ -56,6 +58,7 @@ function FieldTextarea({
         inputMode={field.type === "number" ? "decimal" : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        readOnly={readOnly}
         className="max-h-40"
         onChange={(event) => onTextChange(event.target.value)}
       />
@@ -73,6 +76,7 @@ export function NoteFieldsEditor({
   note,
   edits,
   invalidFieldNames,
+  readOnly = false,
   onEditsChange,
   onSubmit,
   onCancel,
@@ -83,6 +87,8 @@ export function NoteFieldsEditor({
   note: NoteValues
   edits: NoteEdits | undefined
   invalidFieldNames: readonly string[]
+  /** While the note is being saved: what is typed then would not be saved. */
+  readOnly?: boolean
   onEditsChange: (edits: NoteEdits) => void
   onSubmit: () => void
   /** With the edits the editor opened with, to put back. */
@@ -110,6 +116,7 @@ export function NoteFieldsEditor({
           field={field}
           text={edits?.[field.name] ?? noteValueToText(note[field.name])}
           invalid={invalidFieldNames.includes(field.name)}
+          readOnly={readOnly}
           describedBy={hintId}
           onTextChange={(text) => onEditsChange({ ...edits, [field.name]: text })}
         />

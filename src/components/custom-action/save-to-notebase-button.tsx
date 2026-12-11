@@ -21,6 +21,7 @@ export function SaveToNotebaseButton({
   edited = false,
   invalid = false,
   submitRef,
+  onSavingChange,
   surface,
   getNoteOrigin,
   onSave,
@@ -37,6 +38,8 @@ export function SaveToNotebaseButton({
   invalid?: boolean
   /** Set to the press while the button can be pressed, for a save by key. */
   submitRef?: RefObject<(() => void) | null>
+  /** Told when a save starts and ends, for what must wait for it. */
+  onSavingChange?: (saving: boolean) => void
   surface: SurfaceByFeature["note_save"]
   /** Where the note came from, read when the save starts. */
   getNoteOrigin?: () => NoteOriginInput | null
@@ -73,6 +76,10 @@ export function SaveToNotebaseButton({
       (isAuthenticated && !hasCurrentAccount) ||
       isSaving
     : isSessionPending || isRunning || failed || !result || invalid
+
+  useEffect(() => {
+    onSavingChange?.(isSaving)
+  }, [isSaving, onSavingChange])
 
   useEffect(() => {
     if (!submitRef) return undefined

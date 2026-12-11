@@ -190,8 +190,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   // regenerate bumps rerunNonce). Keying only on popoverSessionKey would leave a
   // stale old-language suggestion rendered after the new translation.
   const noteSuggestionSessionKey = `${popoverSessionKey}:${translateRequestKey}:${rerunNonce}`
-  // A fix belongs to the run it was typed over: a regenerate runs it, and a
-  // new selection or popover drops it.
+  // The reader's fix of the selected text ends with a regenerate (which runs
+  // it) or a new selection or popover. Unlike the note suggestion's key, this
+  // one leaves out translateRequestKey: a language or provider change reruns
+  // the old text and keeps the fix.
   const sourceEdit = useSourceTextEdit(
     selectionText,
     `${popoverSessionKey}:${rerunNonce}:${activeSession?.id ?? ""}`,
@@ -277,13 +279,13 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     [setConfig],
   )
 
-  const sourceDraft = sourceEdit.draft
+  const nextSourceText = sourceEdit.next
   const handleRegenerate = useCallback(() => {
     cancelCurrentTranslation()
     // Runs on the reader's fix, when there is one.
-    if (sourceDraft !== null) setSourceText(sourceDraft)
+    if (nextSourceText !== null) setSourceText(nextSourceText)
     setRerunNonce((prev) => prev + 1)
-  }, [cancelCurrentTranslation, sourceDraft])
+  }, [cancelCurrentTranslation, nextSourceText])
 
   const runTranslation = useCallback(
     async (runId: number) => {
@@ -667,7 +669,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
             titleText={titleText}
             onRegenerate={handleRegenerate}
             regenerateClassName={
-              sourceDraft === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
+              nextSourceText === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
             }
           />
         </SelectionPopover.Content>

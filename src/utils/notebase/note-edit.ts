@@ -16,6 +16,8 @@ export interface NoteEditField {
   /** The column the value is saved to, by the name it had when the action was connected. */
   label: string
   type: SelectionToolbarCustomActionOutputType
+  /** "selection" for a field holding the text the run was made from. */
+  source?: "selection"
 }
 
 /**
@@ -34,6 +36,7 @@ export function getSavedNoteFields(action: SelectionToolbarCustomAction): NoteEd
       name: field.name,
       label: field.name,
       type: field.type,
+      source: field.source,
     }))
   }
 
@@ -45,7 +48,9 @@ export function getSavedNoteFields(action: SelectionToolbarCustomAction): NoteEd
   )
   return action.outputSchema.flatMap((field) => {
     const label = columnNames.get(field.id)
-    return label === undefined ? [] : [{ name: field.name, label, type: field.type }]
+    return label === undefined
+      ? []
+      : [{ name: field.name, label, type: field.type, source: field.source }]
   })
 }
 
@@ -73,12 +78,19 @@ export function isCardDataValue(value: unknown): boolean {
   }
 }
 
-/** The saved fields of `note` a reader can edit: all but its card data. */
+/**
+ * The saved fields of `note` a reader can edit: all but its card data and the
+ * fields holding the selection. Those come from the run, and the card shows
+ * them from it; the selection is fixed above the card and run again with
+ * Regenerate, which also redoes what the answer says about it.
+ */
 export function getEditableNoteFields(
   fields: readonly NoteEditField[],
   note: NoteValues,
 ): NoteEditField[] {
-  return fields.filter((field) => !isCardDataValue(note[field.name]))
+  return fields.filter(
+    (field) => field.source !== "selection" && !isCardDataValue(note[field.name]),
+  )
 }
 
 /** A value as the editor shows it. */

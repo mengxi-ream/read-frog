@@ -29,7 +29,11 @@ interface ExecutionMock {
 
 const mocks = vi.hoisted(() => {
   const execution: ExecutionMock = { error: null, isRunning: false, result: null, thinking: null }
-  return { save: vi.fn<(...args: any[]) => Promise<string>>(), execution }
+  return {
+    save: vi.fn<(...args: any[]) => Promise<string>>(),
+    execution,
+    saving: { value: false },
+  }
 })
 
 vi.mock("@/components/ui/selection-popover", async (importOriginal) => {
@@ -89,6 +93,7 @@ vi.mock("../custom-action-content", () => ({
       text: string | null
       editing: boolean
       setEditing: (editing: boolean) => void
+      setTyped: (text: string) => void
       commit: (text: string) => void
     }
     noteEditor?: ReactNode
@@ -98,6 +103,9 @@ vi.mock("../custom-action-content", () => ({
       <output data-testid="source-editing">{String(sourceEdit.editing)}</output>
       <button type="button" onClick={() => sourceEdit.setEditing(true)}>
         edit-source
+      </button>
+      <button type="button" onClick={() => sourceEdit.setTyped("さくら")}>
+        type-source
       </button>
       <button type="button" onClick={() => sourceEdit.commit("さくら")}>
         confirm-source
@@ -110,7 +118,7 @@ vi.mock("../custom-action-content", () => ({
 vi.mock("../use-save-to-notebase", () => ({
   useSaveToNotebase: () => ({
     save: mocks.save,
-    isSaving: false,
+    isSaving: mocks.saving.value,
     isAuthenticated: true,
     hasCurrentAccount: true,
   }),
@@ -148,9 +156,9 @@ const request: CustomActionRequest = {
   rerunNonce: 0,
 }
 
-async function renderPanel() {
+async function renderPanel(panelAction: SelectionToolbarCustomAction = action) {
   const config: Config = structuredClone(DEFAULT_CONFIG)
-  config.selectionToolbar.customActions = [action]
+  config.selectionToolbar.customActions = [panelAction]
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
@@ -181,6 +189,7 @@ function shownCard() {
 describe("editing an action's answer before saving it", () => {
   beforeEach(() => {
     mocks.save.mockResolvedValue("saved")
+    mocks.saving.value = false
     mocks.execution.error = null
     mocks.execution.isRunning = false
     mocks.execution.result = ANSWER
@@ -262,6 +271,54 @@ describe("editing an action's answer before saving it", () => {
     expect(screen.queryByRole("textbox", { name: "Term in Sentence" })).not.toBeInTheDocument()
   })
 
+  it("does not offer the fields holding the selection", async () => {
+    // The card shows those from the run; the selection is fixed above it.
+    await renderPanel({
+      ...action,
+      outputSchema: [
+        ...action.outputSchema,
+        { id: "original", name: "Original", type: "string", description: "", source: "selection" },
+      ],
+    })
+
+    fireEvent.click(editButton()!)
+
+    expect(textbox("Term")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Original" })).toBeNull()
+  })
+
+  it("drops an edit Save cannot take when the editor closes", async () => {
+    mocks.execution.result = { ...ANSWER, Difficulty: 2 }
+    await renderPanel({
+      ...action,
+      outputSchema: [
+        ...action.outputSchema,
+        { id: "difficulty", name: "Difficulty", type: "number", description: "" },
+      ],
+    })
+    const saveButton = () => screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Sentence"), { target: { value: "桜が咲いた。" } })
+    fireEvent.change(textbox("Difficulty"), { target: { value: "hard" } })
+    expect(saveButton()).toBeDisabled()
+
+    fireEvent.click(editButton()!)
+
+    expect(saveButton()).toBeEnabled()
+    fireEvent.click(editButton()!)
+    expect(textbox("Difficulty").value).toBe("2")
+    expect(textbox("Sentence").value).toBe("桜が咲いた。")
+  })
+
+  it("keeps the fields read-only while a save runs", async () => {
+    mocks.saving.value = true
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+
+    await waitFor(() => expect(textbox("Sentence")).toHaveAttribute("readonly"))
+  })
+
   it("cannot be edited until the answer is finished", async () => {
     mocks.execution.isRunning = true
     await renderPanel()
@@ -292,6 +349,7 @@ describe("editing an action's answer before saving it", () => {
 describe("fixing the selected text", () => {
   beforeEach(() => {
     mocks.save.mockResolvedValue("saved")
+    mocks.saving.value = false
     mocks.execution.error = null
     mocks.execution.isRunning = false
     mocks.execution.result = ANSWER
@@ -335,6 +393,22 @@ describe("fixing the selected text", () => {
     })
     expect(screen.getByTestId("source").textContent).toBe("さくら")
     expect(regenerateButton()).not.toHaveAttribute("data-highlighted")
+  })
+
+  it("runs Regenerate on what the open editor holds", async () => {
+    const { store } = await renderPanel()
+    fireEvent.click(screen.getByRole("button", { name: "edit-source" }))
+    fireEvent.click(screen.getByRole("button", { name: "type-source" }))
+    expect(regenerateButton()).toHaveAttribute("data-highlighted")
+
+    fireEvent.click(regenerateButton())
+
+    expect(store.get(customActionRequestAtom)).toEqual({
+      ...request,
+      selectionText: "さくら",
+      cleanSelection: "さくら",
+      rerunNonce: 1,
+    })
   })
 
   it("runs Regenerate on the selection when nothing was fixed", async () => {

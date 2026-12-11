@@ -19,8 +19,8 @@ function fitHeight(textarea: HTMLTextAreaElement) {
 export function AutoFitTextarea({ ref, className, ...props }: ComponentProps<typeof Textarea>) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
-  // After every render: the text can change from outside (Escape puts the old
-  // text back), and so can the width it wraps in.
+  // After every render: the value is controlled, so each change of text comes
+  // with one. A resize of the card is not followed until the next render.
   useLayoutEffect(() => {
     if (textareaRef.current) fitHeight(textareaRef.current)
   })

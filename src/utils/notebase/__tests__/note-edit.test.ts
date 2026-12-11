@@ -104,6 +104,29 @@ describe("getEditableNoteFields", () => {
       "Difficulty",
     ])
   })
+
+  it("leaves out the fields holding the selection", () => {
+    const fields = getSavedNoteFields(
+      createAction({
+        outputSchema: [
+          {
+            id: "original",
+            name: "Original",
+            type: "string",
+            description: "",
+            source: "selection",
+          },
+          { id: "revised", name: "Revised", type: "string", description: "" },
+        ],
+      }),
+    )
+
+    expect(
+      getEditableNoteFields(fields, { Original: "I goes.", Revised: "I go." }).map(
+        (field) => field.name,
+      ),
+    ).toEqual(["Revised"])
+  })
 })
 
 describe("noteValueToText", () => {

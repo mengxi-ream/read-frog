@@ -9,10 +9,10 @@ import { SelectionPopoverTooltip, useSelectionTooltipState } from "./selection-t
 import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 
 // Fixing the selected text at the top of a selection card: a stray character
-// picked up with a word, a word cut short. The fix is what the next run works
-// on, and only Regenerate runs it: confirming the edit (✓) changes the text
-// on show, and the answer below stays the one made from the old text until
-// then. Regenerate is highlighted meanwhile.
+// picked up with a word, a word cut short. Only Regenerate runs a fix:
+// confirming it (✓) changes the text on show, and the answer below stays the
+// one made from the old text, with Regenerate highlighted, until then.
+// Regenerate pressed with the editor still open runs on what it holds.
 //
 // Apart from editing a note before it is saved: that one changes what an
 // answer saves, and never runs anything; this one changes what the next
@@ -20,60 +20,88 @@ import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 // run's until the next run.
 
 export interface SourceTextEdit {
-  /** The text to show, copy and read aloud: the edited text once confirmed. */
+  /** The text to show, copy and read aloud: the confirmed fix, else the run's text. */
   text: string | null
-  /** The confirmed edit, for Regenerate to run on; null when there is none. */
-  draft: string | null
+  /**
+   * The text Regenerate runs on in place of the run's: what the open editor
+   * holds, else the confirmed fix. Null when that reads as the run's text.
+   */
+  next: string | null
   editing: boolean
   setEditing: (editing: boolean) => void
-  /** Confirms the edit; text that reads as the run's is no edit. */
+  /** What the open editor holds. */
+  typed: string
+  setTyped: (text: string) => void
+  /** Confirms a fix and closes the editor; text that reads as the run's is no fix. */
   commit: (text: string) => void
+}
+
+// A fix as kept: trimmed, and null for no text or text that reads as the run's.
+function toFix(text: string, runText: string | null) {
+  const fixed = text.trim()
+  return fixed === "" || fixed === runText?.trim() ? null : fixed
 }
 
 interface SourceTextEditState {
   runKey: unknown
   draft: string | null
   editing: boolean
+  typed: string
 }
 
 /**
- * The reader's edit of `runText`, the text the card's answer was made from.
- * The edit belongs to one run: when `runKey` changes (a regenerate, which
- * runs on it, or a new selection), it is dropped and the editor closes.
+ * The reader's fix of `runText`, the text the card's answer was made from.
+ * A fix lasts until `runKey` changes: a regenerate (which runs it) or a new
+ * selection. Pass a key that only those change: a run on the old text for
+ * another reason, such as a new target language or provider, keeps the fix.
  */
 export function useSourceTextEdit(runText: string | null, runKey: unknown): SourceTextEdit {
   const [state, setState] = useState<SourceTextEditState>({
     runKey,
     draft: null,
     editing: false,
+    typed: "",
   })
   let current = state
   if (!Object.is(state.runKey, runKey)) {
-    current = { runKey, draft: null, editing: false }
+    current = { runKey, draft: null, editing: false, typed: "" }
     setState(current)
   }
 
-  const setEditing = useCallback((editing: boolean) => {
-    setState((prev) => ({ ...prev, editing }))
+  const setEditing = useCallback(
+    (editing: boolean) => {
+      setState((prev) => ({
+        ...prev,
+        editing,
+        // The editor opens on the text on show.
+        typed: editing ? (prev.draft ?? runText ?? "") : prev.typed,
+      }))
+    },
+    [runText],
+  )
+
+  const setTyped = useCallback((typed: string) => {
+    setState((prev) => ({ ...prev, typed }))
   }, [])
 
   const commit = useCallback(
     (text: string) => {
-      const edited = text.trim()
-      setState((prev) => ({
-        ...prev,
-        editing: false,
-        draft: edited === "" || edited === runText?.trim() ? null : edited,
-      }))
+      setState((prev) => ({ ...prev, editing: false, draft: toFix(text, runText) }))
     },
     [runText],
   )
 
   return {
     text: current.draft ?? runText,
-    draft: current.draft,
+    // An emptied editor is no text to run on: the confirmed fix stands.
+    next:
+      current.editing && current.typed.trim() !== ""
+        ? toFix(current.typed, runText)
+        : current.draft,
     editing: current.editing,
     setEditing,
+    typed: current.typed,
+    setTyped,
     commit,
   }
 }
@@ -129,15 +157,16 @@ function TooltipIconButton({
 
 /** The selected text in a box to fix, with cancel (✗, Escape) and confirm (✓, Enter). */
 export function SourceTextEditor({
-  text,
+  value,
+  onChange,
   onCommit,
   onCancel,
 }: {
-  text: string
+  value: string
+  onChange: (text: string) => void
   onCommit: (text: string) => void
   onCancel: () => void
 }) {
-  const [value, setValue] = useState(text)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const empty = value.trim() === ""
   const submit = () => {
@@ -159,7 +188,7 @@ export function SourceTextEditor({
         value={value}
         aria-label={i18n.t("sourceEdit.edit")}
         className="max-h-32"
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
       />
       <div className="flex items-center gap-1">
         <TooltipIconButton label={i18n.t("sourceEdit.cancel")} onClick={onCancel}>
@@ -197,7 +226,8 @@ export function EditableSelectionSource({
       editor={
         edit.editing ? (
           <SourceTextEditor
-            text={edit.text ?? ""}
+            value={edit.typed}
+            onChange={edit.setTyped}
             onCommit={edit.commit}
             onCancel={() => edit.setEditing(false)}
           />
