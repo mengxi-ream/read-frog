@@ -149,7 +149,7 @@ export function NoteFieldsEditor({
   )
 }
 
-/** Opens and closes a note's editor; closing it keeps what was typed. */
+/** Opens and closes a note's editor. What a close keeps is the host's to decide. */
 export function EditNoteButton({
   pressed,
   onPressedChange,

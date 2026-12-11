@@ -106,7 +106,7 @@ export function useSourceTextEdit(runText: string | null, runKey: unknown): Sour
   }
 }
 
-/** Regenerate's look while the text on show is not the one its answer was made from. */
+/** Regenerate's look while it would run on a text other than its answer's (`next` is set). */
 export const EDITED_SOURCE_REGENERATE_CLASS_NAME = buttonVariants({
   variant: "outline-accent",
   size: "icon-sm",
