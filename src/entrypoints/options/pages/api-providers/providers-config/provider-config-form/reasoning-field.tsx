@@ -1,4 +1,9 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import {
+  AI_SDK_REASONING_VALUES,
+  isLLMProviderConfig,
+  supportsTopLevelReasoning,
+} from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import {
   SelectContent,
@@ -7,11 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import {
-  AI_SDK_REASONING_VALUES,
-  isLLMProviderConfig,
-  supportsTopLevelReasoning,
-} from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
 import { withForm } from "./form"
 

@@ -56,8 +56,6 @@ jobs:
           pr-title: "chore(release): version packages"
           publish-script: pnpm run release
           create-github-releases: true
-        env:
-          SKIP_FREE_API: true
 
       - name: Send Discord Notification
         if: steps.changesets.outputs.published == 'true'

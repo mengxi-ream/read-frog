@@ -1,6 +1,6 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
+import { isAPIProviderConfig, isPureAPIProvider } from "@read-frog/providers"
 import { Link, useInRouterContext } from "react-router"
-import { isAPIProviderConfig, isPureAPIProvider } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
 import { buildProviderConfigRoute, openOptionsPage } from "@/utils/navigation"
 

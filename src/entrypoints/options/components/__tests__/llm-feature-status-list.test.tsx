@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
 import type { Config } from "@/types/config/config"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { MemoryRouter } from "react-router"
 import { describe, expect, it, vi } from "vitest"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { LlmFeatureStatusList } from "../llm-feature-status-list"
 
 vi.mock("@/utils/atoms/config", async () => {

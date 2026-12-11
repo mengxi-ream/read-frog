@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { render, screen } from "@testing-library/react"
 import { Provider, createStore } from "jotai"
 import { describe, expect, it, vi } from "vitest"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { LanguageDetectionConfig } from ".."
 
 vi.mock("@/utils/atoms/config", async () => {

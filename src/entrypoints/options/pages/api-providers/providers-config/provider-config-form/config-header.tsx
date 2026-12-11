@@ -1,14 +1,10 @@
-import type { APIProviderTypes } from "@/types/config/provider"
+import type { APIProviderTypes } from "@read-frog/providers"
+import { PROVIDER_GROUPS, SPECIFIC_TUTORIAL_PROVIDER_TYPES } from "@read-frog/providers"
 import ProviderIcon from "@/components/provider-icon"
 import { useTheme } from "@/components/providers/theme-provider"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { env } from "@/env"
-import {
-  PROVIDER_GROUPS,
-  PROVIDER_ITEMS,
-  SPECIFIC_TUTORIAL_PROVIDER_TYPES,
-  getProviderItemName,
-} from "@/utils/constants/providers"
+import { PROVIDER_ITEMS, getProviderItemName } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 

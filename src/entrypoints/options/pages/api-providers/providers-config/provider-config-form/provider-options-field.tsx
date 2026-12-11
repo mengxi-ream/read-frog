@@ -1,11 +1,13 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import {
+  getRecommendedProviderOptions,
+  isLLMProviderConfig,
+  resolveModelId,
+} from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { useCallback } from "react"
 import { HelpTooltip } from "@/components/help-tooltip"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getRecommendedProviderOptions } from "@/utils/providers/options"
 import { AutosavedJsonCodeEditorField } from "./components/autosaved-json-code-editor-field"
 import { withForm } from "./form"
 

@@ -1,5 +1,5 @@
+import type { APIProviderConfig } from "@read-frog/providers"
 import type { Config } from "@/types/config/config"
-import type { APIProviderConfig } from "@/types/config/provider"
 import { describe, expect, it, vi } from "vitest"
 import { initI18n } from "@/utils/i18n"
 import { addProvider, duplicateProvider } from "../utils"

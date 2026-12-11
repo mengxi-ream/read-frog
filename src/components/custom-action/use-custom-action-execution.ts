@@ -1,4 +1,5 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { AISDKReasoning } from "@read-frog/providers"
 import type { JSONValue } from "ai"
 import type { RefObject } from "react"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
@@ -8,7 +9,6 @@ import type {
   ThinkingSnapshot,
 } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
-import type { AISDKReasoning } from "@/types/config/provider"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
 import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
@@ -22,6 +22,11 @@ export interface SelectionToolbarCustomActionRequestSlice {
   needsUpdate?: boolean
 }
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import {
+  getProviderOptionsWithOverride,
+  getTopLevelReasoning,
+  resolveModelId,
+} from "@read-frog/providers"
 import { useEffect, useRef, useState } from "react"
 import {
   createSelectionToolbarPrecheckError,
@@ -49,9 +54,6 @@ import {
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
-import { resolveModelId } from "@/utils/providers/model-id"
-import { getProviderOptionsWithOverride } from "@/utils/providers/options"
-import { getTopLevelReasoning } from "@/utils/providers/reasoning"
 
 export interface CustomActionExecutionContext {
   action: SelectionToolbarCustomAction

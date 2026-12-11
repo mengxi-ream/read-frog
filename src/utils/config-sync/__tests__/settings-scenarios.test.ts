@@ -6,6 +6,7 @@ import {
   CONFIG_SYNC_PUSH_MAX_BYTES,
   configSyncJsonBytes,
 } from "@read-frog/api-contract"
+import { getBuiltInAiProviderId } from "@read-frog/providers"
 import { dequal } from "dequal"
 import { beforeEach, describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
@@ -13,7 +14,6 @@ import { migrate as migrateFallbackVoice } from "@/utils/config/migration-script
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
-import { getBuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import { reorderSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import {
   DEFAULT_FORMAT_CONTEXT,

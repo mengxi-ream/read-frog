@@ -1,4 +1,4 @@
-import type { APIProviderTypes } from "@/types/config/provider"
+import type { APIProviderTypes } from "@read-frog/providers"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { i18n } from "@/utils/i18n"

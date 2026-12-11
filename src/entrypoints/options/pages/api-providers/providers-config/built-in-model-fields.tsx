@@ -1,7 +1,8 @@
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
+import type { HostedAiModel } from "@read-frog/providers"
 import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import type { I18nKey } from "@/utils/i18n"
 import type { BuiltInAiUnavailability } from "@/utils/providers/provider-display"
+import { getEffectiveHostedAiReasoning } from "@read-frog/providers"
 import { IconAlertTriangle } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useId } from "react"
@@ -18,7 +19,6 @@ import {
 } from "@/components/ui/base-ui/select"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { formatHostedAiModelAlternatives } from "@/utils/hosted-ai/model-errors"
-import { getEffectiveHostedAiReasoning } from "@/utils/hosted-ai/models"
 import { i18n } from "@/utils/i18n"
 
 const REASONING_LEVEL_LABEL_KEYS = {

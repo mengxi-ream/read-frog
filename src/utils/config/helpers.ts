@@ -1,5 +1,3 @@
-import type { Config } from "@/types/config/config"
-import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type {
   APIProviderConfig,
   LLMProviderConfig,
@@ -8,7 +6,9 @@ import type {
   ProvidersConfig,
   PureAPIProviderConfig,
   TranslateProviderConfig,
-} from "@/types/config/provider"
+} from "@read-frog/providers"
+import type { Config } from "@/types/config/config"
+import type { LanguageDetectionMode } from "@/types/config/language-detection"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import {
@@ -17,7 +17,7 @@ import {
   isNonAPIProviderConfig,
   isPureAPIProviderConfig,
   isTranslateProviderConfig,
-} from "@/types/config/provider"
+} from "@read-frog/providers"
 import { isLockedAction } from "@/utils/config-sync/locked"
 import { FEATURE_KEYS, FEATURE_PROVIDER_DEFS } from "@/utils/constants/feature-providers"
 import { getSelectionToolbarActions, patchSelectionToolbarAction } from "@/utils/custom-actions"

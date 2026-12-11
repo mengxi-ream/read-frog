@@ -1,5 +1,5 @@
+import type { APIProviderTypes } from "@read-frog/providers"
 import type { FeatureId } from "./features"
-import type { APIProviderTypes } from "@/types/config/provider"
 import { browser } from "#imports"
 
 export interface OpenOptionsPageOptions {

@@ -1,9 +1,12 @@
+import type {
+  HostedAiModel,
+  LLMProviderConfig,
+  TranslateProviderConfig,
+} from "@read-frog/providers"
 import type { ResolvedProviderRef, SystemProviderRef } from "./provider-registry"
 import type { HostedAiTextStreamRoute } from "@/types/background-stream"
 import type { Config } from "@/types/config/config"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { ErrorAction } from "@/utils/error-action"
-import type { HostedAiModel } from "@/utils/hosted-ai/models"
 import type { HostedAiModelVerdict } from "@/utils/hosted-ai/status"
 import type {
   HostedAiFeature,
@@ -12,19 +15,18 @@ import type {
   HostedAiStatus,
   HostedAiUnavailableReason,
 } from "@/utils/hosted-ai/types"
-import { isLLMProviderConfig } from "@/types/config/provider"
+import {
+  findHostedAiModel,
+  getRequestedHostedAiReasoning,
+  isLLMProviderConfig,
+} from "@read-frog/providers"
 import { logInAction, upgradeAction } from "@/utils/error-action"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
 import {
   chooseHostedAiModelAction,
   getHostedAiModelUnavailableMessage,
 } from "@/utils/hosted-ai/model-errors"
-import {
-  findHostedAiModel,
-  getRequestedHostedAiReasoning,
-  readHostedAiReasoningChoice,
-  readStoredHostedAiModels,
-} from "@/utils/hosted-ai/models"
+import { readHostedAiReasoningChoice, readStoredHostedAiModels } from "@/utils/hosted-ai/models"
 import {
   getHostedAiCreditForFeature,
   getHostedAiModelVerdict,

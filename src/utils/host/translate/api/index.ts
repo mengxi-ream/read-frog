@@ -1,5 +1,7 @@
 export { aiTranslate } from "./ai"
-export { deeplTranslate } from "./deepl"
-export { deeplxTranslate } from "./deeplx"
-export { googleTranslate } from "./google"
-export { microsoftTranslate } from "./microsoft"
+export {
+  deeplTranslate,
+  deeplxTranslate,
+  googleTranslate,
+  microsoftTranslate,
+} from "@read-frog/providers/translate"

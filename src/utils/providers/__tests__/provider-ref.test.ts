@@ -1,10 +1,10 @@
+import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type {
   ProviderAvailability,
   PromptableProviderRef,
   SerializableProviderRef,
 } from "../provider-ref"
 import type { ResolvedProviderRef, SystemProviderRef } from "../provider-registry"
-import type { LLMProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
 import type { BuiltInAiUpgradePlanRead } from "@/utils/hosted-ai/upgrade-plan"
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest"

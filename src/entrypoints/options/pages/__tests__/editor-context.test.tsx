@@ -1,5 +1,6 @@
+import type { APIProviderConfig } from "@read-frog/providers"
 import type { Config as SeedConfig } from "@/types/config/config"
-import type { APIProviderConfig } from "@/types/config/provider"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, isAPIProviderConfig } from "@read-frog/providers"
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -7,13 +8,11 @@ import { createStore, Provider } from "jotai"
 import { describe, expect, it } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { ThemeProvider } from "@/components/providers/theme-provider"
-import { isAPIProviderConfig } from "@/types/config/provider"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "@/utils/config-sync/constants"
 import { configSyncLockedAtom } from "@/utils/config-sync/locked"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { getBuiltInDictionaryAction, getSelectionToolbarActions } from "@/utils/custom-actions"
 import {
   BuiltInProviderEditor,

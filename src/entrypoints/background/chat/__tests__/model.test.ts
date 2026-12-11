@@ -32,7 +32,7 @@ vi.mock("../hosted-model", () => ({
 }))
 
 // The user's own provider: it keeps what it is sent, and answers nothing.
-vi.mock("@/utils/providers/model", () => ({
+vi.mock("@read-frog/providers/ai-sdk", () => ({
   getLanguageModelForConfig: (): LanguageModelV4 => ({
     specificationVersion: "v4",
     provider: "openai.chat",

@@ -1,4 +1,4 @@
-import type { LLMProviderConfig } from "@/types/config/provider"
+import type { LLMProviderConfig } from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getRequestErrorMeta } from "@/utils/request/retry-policy"
 import { aiTranslate } from "../ai"
@@ -18,11 +18,9 @@ vi.mock("@/utils/providers/model", () => ({
   getModelById: mocks.getModelById,
 }))
 
-vi.mock("@/utils/providers/model-id", () => ({
+vi.mock("@read-frog/providers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@read-frog/providers")>()),
   resolveModelId: mocks.resolveModelId,
-}))
-
-vi.mock("@/utils/providers/options", () => ({
   getProviderOptionsWithOverride: mocks.getProviderOptionsWithOverride,
 }))
 
