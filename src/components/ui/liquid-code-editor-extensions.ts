@@ -17,9 +17,15 @@ import type {
 } from "@read-frog/layout-engine/contract"
 import type { LayoutDiagnostic } from "@read-frog/layout-engine/editor"
 import type { SelectionToolbarCustomActionOutputType } from "@/types/config/selection-toolbar"
+import { linter } from "@codemirror/lint"
 import { EditorState } from "@codemirror/state"
-import { fieldPills, layoutLanguage, layoutLinter } from "@read-frog/layout-engine/codemirror"
+import {
+  fieldPills,
+  layoutLanguage,
+  toLayoutEditorDiagnostics,
+} from "@read-frog/layout-engine/codemirror"
 import { LAYOUT_CSS_BUDGET } from "@read-frog/layout-engine/contract"
+import { analyzeLayout, lintLayout } from "@read-frog/layout-engine/editor"
 import { ExternalChange } from "@uiw/react-codemirror"
 import { i18n } from "@/utils/i18n"
 import { createCustomActionLayoutHost, CUSTOM_ACTION_LAYOUT_HOST } from "@/utils/layout-host/host"
@@ -103,19 +109,44 @@ function getLayoutDiagnosticMessage(diagnostic: LayoutDiagnostic): string {
 // next to the editor instead of a squiggle at offset 0.
 const OFF_TEXT_CODES: readonly LayoutLintCode[] = ["fieldNotShown"]
 
+// A custom action never takes a typed answer, so `type_answer` draws nothing
+// in its layout, even right after a field, where the engine leaves the report
+// to the host (it reports every other place itself).
+function lintTypeAnswerAfterField(source: string): LayoutDiagnostic[] {
+  const analysis = analyzeLayout(source)
+  if (analysis.parseError) return []
+  return analysis.values.flatMap((value): LayoutDiagnostic[] => {
+    const [first] = value.filters
+    if (value.kind !== "output" || value.field === null || first?.name !== "type_answer") {
+      return []
+    }
+    return [{ code: "typeAnswerUnsupported", severity: "warning", from: first.from, to: first.to }]
+  })
+}
+
 export function liquidLayoutLinter(options: {
   getFields: () => readonly LiquidEditorField[]
   maxLength: number
 }): Extension {
-  return layoutLinter({
-    host:
-      options.maxLength === CUSTOM_ACTION_LAYOUT_HOST.maxSourceLength
-        ? CUSTOM_ACTION_LAYOUT_HOST
-        : createCustomActionLayoutHost(options.maxLength),
-    getFields: options.getFields,
-    message: getLayoutDiagnosticMessage,
-    ignore: OFF_TEXT_CODES,
-  })
+  const host =
+    options.maxLength === CUSTOM_ACTION_LAYOUT_HOST.maxSourceLength
+      ? CUSTOM_ACTION_LAYOUT_HOST
+      : createCustomActionLayoutHost(options.maxLength)
+  // As the engine's layoutLinter, with the custom action's own type_answer report.
+  return linter(
+    (view) => {
+      const doc = view.state.doc.toString()
+      const diagnostics = [
+        ...lintLayout(doc, host, options.getFields()),
+        ...lintTypeAnswerAfterField(doc),
+      ].sort((a, b) => a.from - b.from || a.to - b.to)
+      return toLayoutEditorDiagnostics(diagnostics, doc.length, {
+        message: getLayoutDiagnosticMessage,
+        ignore: OFF_TEXT_CODES,
+      })
+    },
+    { delay: 300 },
+  )
 }
 
 // ---------------------------------------------------------------------------

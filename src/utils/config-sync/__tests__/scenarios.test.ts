@@ -1807,13 +1807,35 @@ describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
     ),
   }
 
+  const IFAPI_IDS = ["ifapi-default", "ifapi-mine"]
+
+  // This build's schema no longer takes GPT-6 Luna for IF API, so the build
+  // before is played with a model both builds list, which stands for it. Once
+  // the devices are in step, the stand-in becomes GPT-6 Luna wherever the
+  // build before kept it: in the cloud's records, in each device's base and in
+  // the config its update migrates.
+  const STAND_IN = "glm-5.3-flash"
+
+  function asWrittenBefore<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value).replaceAll(`"${STAND_IN}"`, '"gpt-6-luna"')) as T
+  }
+
+  function keptAsGpt6Luna(...devices: Device[]) {
+    const server = devices[0]!.server()
+    for (const id of IFAPI_IDS) {
+      const record = server.record("provider", id)!
+      record.data = asWrittenBefore(record.data)
+    }
+    for (const device of devices) device.storedState = asWrittenBefore(device.storedState)
+  }
+
   /** The model of an IF API provider, to read or set. */
   function ifapiModel(config: Config, id: string): { model: string } {
     return (findProvider(config, id) as unknown as { model: { model: string } }).model
   }
 
   function update(device: Device) {
-    device.writeUnnoted(migrateV147ToV148)
+    device.writeUnnoted((config) => migrateV147ToV148(asWrittenBefore(config)))
     device.restart()
   }
 
@@ -1821,22 +1843,29 @@ describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
     const a = new Device("A", cloud, { context: before })
     const b = new Device("B", cloud, { context: before })
     await a.edit((config) => {
-      ifapiModel(config, "ifapi-default").model = "gpt-6-luna"
+      ifapiModel(config, "ifapi-default").model = STAND_IN
       config.providersConfig.push({
         ...structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi),
         id: "ifapi-mine",
         name: "My IF API",
-        model: { model: "gpt-6-luna", isCustomModel: false, customModel: null },
+        model: { model: STAND_IN, isCustomModel: false, customModel: null },
       })
     })
     await settle(a, b)
+    keptAsGpt6Luna(a, b)
+    for (const id of IFAPI_IDS) {
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: "gpt-6-luna" })
+    }
 
     update(b)
     const sinceB = b.server().requests.length
     await b.sync()
 
     expect(pushedKeys(b, sinceB)).toEqual([])
-    for (const id of ["ifapi-default", "ifapi-mine"]) {
+    // The cloud's GPT-6 Luna lands as Claude Haiku 5.5: as it is, this build's
+    // schema would refuse it.
+    expect(b.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
       expect(ifapiModel(b.config, id).model).toBe("claude-haiku-5-5")
       expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: "gpt-6-luna" })
     }
@@ -1845,10 +1874,15 @@ describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
     const sinceA = a.server().requests.length
     await settle(a, b)
     expect(pushedKeys(a, sinceA)).toEqual([])
+    expect(a.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
+      expect(ifapiModel(a.config, id).model).toBe("claude-haiku-5-5")
+    }
 
     const c = new Device("C", cloud)
     await c.sync()
-    for (const id of ["ifapi-default", "ifapi-mine"]) {
+    expect(c.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
       expect(ifapiModel(c.config, id).model).toBe("claude-haiku-5-5")
     }
   })

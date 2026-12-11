@@ -271,4 +271,19 @@ describe("liquid layout linter messages", () => {
       expect(await lintMessages(doc)).toContain(message)
     })
   }
+
+  // A custom action takes no typed answers: right after a field, where the
+  // engine leaves it to the host, type_answer draws nothing too.
+  it("reports type_answer right after a field once, where it draws nothing", async () => {
+    const unsupported = `${LINT_KEY}.typeAnswerUnsupported`
+    const messages = await lintMessages(
+      '{{ Term | type_answer }}{{ ["Term"] | type_answer: "exact" }}',
+    )
+    expect(messages.filter((message) => message === unsupported)).toHaveLength(2)
+
+    view?.destroy()
+    // Where the engine reports it itself, it is reported once.
+    const engineOnly = await lintMessages('{{ "word" | type_answer }}{{ Term }}')
+    expect(engineOnly.filter((message) => message === unsupported)).toHaveLength(1)
+  })
 })
