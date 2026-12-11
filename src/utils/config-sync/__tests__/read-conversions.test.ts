@@ -1,6 +1,6 @@
 import type { ConvertedRecord, ReadConversion } from "../read-conversions"
 import { describe, expect, it } from "vitest"
-import { readRecordData } from "../read-conversions"
+import { READ_CONVERSIONS, readRecordData } from "../read-conversions"
 
 describe("read conversions", () => {
   it("gives each conversion the record as the cloud has it", () => {
@@ -76,5 +76,55 @@ describe("read conversions", () => {
         fieldTimes: record.fieldTimes,
       },
     ])
+  })
+})
+
+describe("the conversion v148 registers for IF API's GPT-6 Luna", () => {
+  const luna = { model: "gpt-6-luna", isCustomModel: false, customModel: null }
+  const haiku = { model: "claude-haiku-5-5", isCustomModel: false, customModel: null }
+  const fieldTimes = { model: "2026-11-02T00:00:00.000Z" }
+
+  it("reads the default IF API provider's GPT-6 Luna as Claude Haiku 5.5, by the type its defaults give", () => {
+    const record = {
+      kind: "provider",
+      id: "ifapi-default",
+      data: { model: luna },
+      fieldTimes,
+      defaults: { provider: "ifapi", model: haiku },
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS)).toEqual({ model: haiku })
+  })
+
+  it("reads a typed GPT-6 Luna as Claude Haiku 5.5 on the list", () => {
+    const record = {
+      kind: "provider",
+      id: "ifapi-2",
+      data: {
+        provider: "ifapi",
+        model: { model: "deepseek-v4.1-flash", isCustomModel: true, customModel: "GPT-6-Luna " },
+      },
+      fieldTimes,
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(haiku)
+  })
+
+  it("leaves GPT-6 Luna where it is still served, and IF API's other models", () => {
+    const openai = {
+      kind: "provider",
+      id: "my-openai",
+      data: { provider: "openai", model: luna },
+      fieldTimes,
+    }
+    const terra = {
+      kind: "provider",
+      id: "ifapi-3",
+      data: { provider: "ifapi", model: { ...luna, model: "gpt-6.1-terra" } },
+      fieldTimes,
+    }
+
+    expect(readRecordData(openai, READ_CONVERSIONS)).toEqual(openai.data)
+    expect(readRecordData(terra, READ_CONVERSIONS).model).toEqual(terra.data.model)
   })
 })

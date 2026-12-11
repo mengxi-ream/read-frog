@@ -66,7 +66,29 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
         ? "en-US-AndrewMultilingualNeural"
         : value,
   },
+  // v147-to-v148: IF API no longer serves GPT-6 Luna. No releasedAt: a model
+  // the provider no longer serves moves whenever it was written.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => {
+      if (record.data.provider !== "ifapi" || !isJsonObject(value)) return value
+      const typed = value.customModel
+      if (
+        value.isCustomModel === true &&
+        typeof typed === "string" &&
+        typed.trim().toLowerCase() === "gpt-6-luna"
+      ) {
+        return { ...value, model: "claude-haiku-5-5", isCustomModel: false, customModel: null }
+      }
+      return value.model === "gpt-6-luna" ? { ...value, model: "claude-haiku-5-5" } : value
+    },
+  },
 ]
+
+function isJsonObject(value: SyncJson): value is { [key: string]: SyncJson } {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
 
 interface ConvertibleRecord extends ConvertedRecord {
   kind: string
