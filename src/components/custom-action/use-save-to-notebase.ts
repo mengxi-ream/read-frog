@@ -60,6 +60,8 @@ export interface SaveToNotebaseRequest {
   action: SelectionToolbarCustomAction
   /** One record per note, keyed by output-field name. */
   results: Array<Record<string, unknown>>
+  /** How many of `results` the reader edited before saving. */
+  editedNoteCount?: number
   analyticsSource?: SaveToNotebaseAnalyticsSource
   surface?: SurfaceByFeature["note_save"]
   /**
@@ -344,7 +346,12 @@ export function useSaveToNotebase() {
 
     const startedAt = Date.now()
     const saveSource: NoteSaveSurface = analyticsSource ?? "custom_action"
-    trackNoteSaveRequested({ surface, saveSource, noteCount: results.length })
+    trackNoteSaveRequested({
+      surface,
+      saveSource,
+      noteCount: results.length,
+      editedNoteCount: request.editedNoteCount ?? 0,
+    })
 
     // A failure before the row write ends the request here, so it reports a
     // completion too: a request without one should only mean an abandoned login.
