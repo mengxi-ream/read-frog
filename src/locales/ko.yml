@@ -2030,6 +2030,8 @@ pageDiagnosis:
   hint: "이유를 클릭하면 해당 문단을 페이지에 표시합니다."
   close: "닫기"
   unavailable: "이 페이지에서는 Read Frog를 실행할 수 없습니다"
+  refreshNeeded: "이 페이지를 새로고침하면 Read Frog가 실행됩니다"
+  refresh: "새로고침"
   reasons:
     noProse: "번역할 텍스트가 없음"
     tooShort: "너무 짧아 번역하지 않음"

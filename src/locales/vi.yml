@@ -2030,6 +2030,8 @@ pageDiagnosis:
   hint: "Nhấp vào một lý do để khoanh các đoạn tương ứng trên trang."
   close: "Đóng"
   unavailable: "Read Frog không thể chạy trên trang này"
+  refreshNeeded: "Tải lại trang này để Read Frog chạy trên đó"
+  refresh: "Tải lại"
   reasons:
     noProse: "Không có chữ để dịch"
     tooShort: "Quá ngắn để dịch"

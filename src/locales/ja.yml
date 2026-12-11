@@ -2030,6 +2030,8 @@ pageDiagnosis:
   hint: "理由をクリックすると、該当する段落をページ上で囲んで表示します。"
   close: "閉じる"
   unavailable: "このページでは Read Frog を実行できません"
+  refreshNeeded: "このページを再読み込みすると Read Frog が動作します"
+  refresh: "再読み込み"
   reasons:
     noProse: "翻訳する文字がありません"
     tooShort: "短すぎるため翻訳しません"

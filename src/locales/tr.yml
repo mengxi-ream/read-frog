@@ -2030,6 +2030,8 @@ pageDiagnosis:
   hint: "Paragraflarını sayfada işaretlemek için bir nedene tıklayın."
   close: "Kapat"
   unavailable: "Read Frog bu sayfada çalışamıyor"
+  refreshNeeded: "Read Frog'un bu sayfada çalışması için sayfayı yenileyin"
+  refresh: "Yenile"
   reasons:
     noProse: "Çevrilecek kelime yok"
     tooShort: "Çevrilemeyecek kadar kısa"
