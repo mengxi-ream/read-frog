@@ -573,6 +573,9 @@ describe("selectionPopover", () => {
     expect(screen.getByText("Test Popover")).toBeInTheDocument()
     expect(latestRndProps?.bounds).toBe("window")
     expect(latestRndProps?.scale).toBe(1)
+    // Of the full-window overlay, so they stay the window on a zoomed page.
+    expect(latestRndProps?.maxWidth).toBe("100%")
+    expect(latestRndProps?.maxHeight).toBe("100%")
     expect(latestRndProps?.dragHandleClassName).toBe("rf-selection-popover-drag-handle")
     expect(latestRndProps?.enableResizing).toEqual({
       top: true,
@@ -1764,6 +1767,28 @@ describe("selectionPopover", () => {
       renderPopover()
 
       expect(latestRndProps?.scale).toBe(1.25)
+    })
+
+    it("gives Rnd the page's new zoom when a gesture starts after the page changed it", () => {
+      const { element } = renderPopover()
+
+      // Nothing renders the popover when the page changes its zoom.
+      zoomPage(1)
+      expect(latestRndProps?.scale).toBe(1.25)
+
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expect(latestRndProps?.scale).toBe(1)
+    })
+
+    it("stays where it is when the page changes its zoom before a gesture", () => {
+      const { element } = renderPopover({ triggerRect: buildTriggerRect({ left: 400, top: 200 }) })
+      expectLatestPosition({ x: 320, y: 160 })
+
+      zoomPage(1)
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expectLatestPosition({ x: 320, y: 160 })
     })
 
     it("opens at its anchor", () => {

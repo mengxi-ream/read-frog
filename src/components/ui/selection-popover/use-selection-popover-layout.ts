@@ -268,6 +268,10 @@ export function useSelectionPopoverLayout({
   const shownPositionRef = useRef<Position | null>(null)
   const [position, setPosition] = useState<Position | null>(null)
   const [isDragging, setDragging] = useReducer((_state: boolean, next: boolean) => next, false)
+  const scale = getPageScale()
+  /** The page's zoom when the popover last rendered, which is what Rnd has. */
+  const renderedScaleRef = useRef(scale)
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0)
 
   const cancelScheduledViewportLayout = useCallback(() => {
     if (resizeFrameRef.current === null) {
@@ -314,7 +318,13 @@ export function useSelectionPopoverLayout({
         }
 
         setPosition(nextPosition)
+        return
       }
+
+      // Already there, as when it first opens: keep the place all the same, so
+      // a later render doesn't work it out again from the anchor, which would
+      // move it once the page's zoom has changed.
+      setPosition((current) => current ?? nextPosition)
     },
     [],
   )
@@ -596,6 +606,13 @@ export function useSelectionPopoverLayout({
       return
     }
 
+    // Rnd reads `scale` as a drag or resize starts, in the mousedown that
+    // follows. A page can change its zoom while the popover sits open without
+    // rendering it, so render it again first; React does so before mousedown.
+    if (getPageScale() !== renderedScaleRef.current) {
+      renderAgain()
+    }
+
     const popover = event.currentTarget
     const handle =
       event.target.closest(`.${SELECTION_POPOVER_RESIZE_HANDLES_CLASS} > *`) ??
@@ -692,11 +709,12 @@ export function useSelectionPopoverLayout({
 
   useLayoutEffect(() => {
     shownPositionRef.current = shownPosition
+    renderedScaleRef.current = scale
   })
 
   return {
     rndRef,
-    scale: getPageScale(),
+    scale,
     isDragging,
     position: shownPosition,
     defaultLayout: startPlace

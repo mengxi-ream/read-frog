@@ -527,8 +527,11 @@ function SelectionPopoverShell({
       position={position}
       minWidth={minWidth}
       minHeight={minHeight}
-      maxWidth="100vw"
-      maxHeight="100vh"
+      // Of the full-window overlay the popover sits in: the window in the
+      // popover's own CSS pixels, which 100vw and 100vh are not on a page that
+      // zooms itself. Rnd and re-resizable read a percentage against it too.
+      maxWidth="100%"
+      maxHeight="100%"
       dragHandleClassName={SELECTION_POPOVER_DRAG_HANDLE_CLASS}
       cancel={SELECTION_POPOVER_NO_DRAG_SELECTOR}
       // react-draggable's hack clears the page's selection a frame after a drag
@@ -557,8 +560,8 @@ function SelectionPopoverShell({
         display: "flex",
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
-        maxWidth: "100vw",
-        maxHeight: "100vh",
+        maxWidth: "100%",
+        maxHeight: "100%",
       }}
       onDragStart={() => {
         handleDragStart()
