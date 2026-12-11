@@ -9,7 +9,6 @@ import {
   IconStethoscope,
 } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
-import { browser } from "#imports"
 import { Icon } from "@/components/icon"
 import {
   DropdownMenu,
@@ -20,42 +19,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { toastManager } from "@/components/ui/base-ui/toast"
 import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SUPPORT_EMAIL } from "@/utils/constants/app"
 import { buildFeaturebasePortalUrl } from "@/utils/featurebase"
 import { i18n } from "@/utils/i18n"
 import { resolveUiLocale } from "@/utils/i18n/locale-map"
-import { createLogger } from "@/utils/logging/logger"
-import { sendMessage } from "@/utils/message"
 import { openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { getReviewUrl } from "@/utils/utils"
+import { diagnoseCurrentPage } from "../diagnose-page"
 import { useLatestBlogPost } from "./use-latest-blog-post"
 
 const DISCORD_INVITE_URL = "https://discord.gg/ej45e3PezJ"
 const GITHUB_REPO_URL = "https://github.com/mengxi-ream/read-frog"
 const WECHAT_QR_URL = `${GITHUB_REPO_URL}/blob/main/assets/wechat-account.jpg`
 
-const log = createLogger("popup/more-menu")
-
 function openExternal(url: string) {
   void openInNewTab(url)
-}
-
-/** Opens the panel on the page itself, then gets out of its way. */
-async function diagnoseCurrentPage() {
-  try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
-    if (tab?.id === undefined) throw new Error("No active tab")
-    await sendMessage("togglePageTranslationDiagnostics", undefined, { tabId: tab.id, frameId: 0 })
-    window.close()
-  } catch (error) {
-    // Pages the extension cannot run on (browser pages, the store, disabled sites).
-    log.warn("Could not open the page diagnosis", { error })
-    toastManager.add({ type: "error", title: i18n.t("pageDiagnosis.unavailable") })
-  }
 }
 
 /** Marks a blog post the user has not opened yet, on the menu's trigger and on its item. */

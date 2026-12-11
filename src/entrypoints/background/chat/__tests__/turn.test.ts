@@ -1,3 +1,4 @@
+import type { LLMProviderConfig } from "@read-frog/providers"
 import type { LanguageModelV4 } from "../hosted-model"
 import type { ChatModel } from "../model"
 import type { ChatToolEntry } from "../tools"
@@ -9,10 +10,11 @@ import type {
   ChatUIMessage,
   ChatUIMessageChunk,
 } from "@/utils/chat/types"
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { isStepCount, streamText } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
 import { INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
@@ -515,19 +517,27 @@ describe("startChatTurn", () => {
         chunk({ role: "assistant", tool_calls: [call] }, null) + chunk({}, "tool_calls"),
         chunk({ role: "assistant", content: "The goliath frog." }, null) + chunk({}, "stop"),
       ]
-      const provider = createOpenAICompatible({
-        name: "gateway",
+      // A custom Chat Completions provider, made as the extension makes it. The
+      // AI SDK reads the global fetch when it sends a request.
+      vi.stubGlobal("fetch", async (_url: RequestInfo | URL, init?: RequestInit) => {
+        requests.push(JSON.parse(init!.body as string))
+        return new Response(`${answers[requests.length - 1]}data: [DONE]\n\n`, {
+          headers: { "content-type": "text/event-stream" },
+        })
+      })
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+      const config: LLMProviderConfig = {
+        ...DEFAULT_PROVIDER_CONFIG["openai-compatible"],
         baseURL: "https://gateway.test/v1",
         apiKey: "test-key",
-        fetch: async (_url, init) => {
-          requests.push(JSON.parse(init!.body as string))
-          return new Response(`${answers[requests.length - 1]}data: [DONE]\n\n`, {
-            headers: { "content-type": "text/event-stream" },
-          })
-        },
-      })
+        model: { model: "use-custom-model", isCustomModel: true, customModel: "test-model" },
+      }
       useModel([])
-      ;(state.chatModel as ChatModel).model = provider.languageModel("test-model")
+      ;(state.chatModel as ChatModel).model = getLanguageModelForConfig(config, {
+        websiteUrl: "https://example.com",
+      })
       await run(submit("Which frog is the largest?"))
 
       expect(requests).toHaveLength(2)

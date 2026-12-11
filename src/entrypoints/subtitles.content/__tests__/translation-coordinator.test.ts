@@ -1,9 +1,9 @@
 import type { SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
 import { configSchema } from "@/types/config/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import {
   FAILED_BATCH_RETRY_MS,
   PLAY_RETRY_SETTLE_MS,

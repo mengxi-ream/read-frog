@@ -1,5 +1,6 @@
 import type { ErrorAction } from "@/utils/error-action"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { findHostedAiModel, isLLMProviderConfig } from "@read-frog/providers"
 import {
   IconAlertCircle,
   IconChevronDown,
@@ -29,7 +30,6 @@ import {
 import { anchoredToastManager } from "@/components/ui/base-ui/toast"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytics"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -41,7 +41,6 @@ import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"

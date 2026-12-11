@@ -1082,7 +1082,7 @@ options:
             loop: Lặp lại cho từng trường theo thứ tự. Có thể dùng f.name, f.value và f.type.
             speak: Mọi phần tử có data-speak sẽ đọc to giá trị (hoặc văn bản của chính nó nếu giá trị trống) khi câu trả lời hoàn tất.
             speakLang: data-speak-lang chỉ định ngôn ngữ đọc (mã như es hoặc en-US) để dùng giọng của ngôn ngữ đó. Nếu không có, văn bản được đọc bằng ngôn ngữ của đoạn đã chọn. Văn bản chỉ viết được bằng chữ viết của ngôn ngữ đích, hoặc dài từ 30 ký tự (từ 200 nếu chưa biết ngôn ngữ của đoạn đã chọn) và được nhận diện là ngôn ngữ đích, sẽ được đọc bằng ngôn ngữ đích.
-            speakAutoplay: Phần tử có data-speak-autoplay sẽ tự đọc to khi câu trả lời hoàn tất. Chỉ phần tử đầu tiên như vậy được phát.
+            speakAutoplay: Phần tử có data-speak-autoplay sẽ tự đọc to khi câu trả lời hoàn tất. Nếu có nhiều phần tử như vậy, chúng được phát lần lượt theo thứ tự.
             status: Tạo kiểu theo trạng thái. data-status của phần tử chứa là streaming, done hoặc error.
             filters: newline_to_br giữ ngắt dòng (đặt ở cuối); lines tách văn bản thành danh sách dòng.
             styles: CSS trong khối <style> chỉ áp dụng bên trong kết quả này. Các màu --rf-* theo giao diện sáng và tối.
@@ -1102,9 +1102,25 @@ options:
             mathFilterInAttribute: Đừng dùng $1 trong giá trị thuộc tính. Công thức nó vẽ có dấu ngoặc kép, sẽ kết thúc thuộc tính.
             mediaFilterNotLast: media chỉ hoạt động khi là bộ lọc cuối cùng của một đầu ra.
             mediaFilterInAttribute: Đừng dùng media trong giá trị thuộc tính. Hình ảnh hoặc âm thanh nó vẽ có dấu ngoặc kép, sẽ kết thúc thuộc tính.
+            cssTooComplex: "CSS này quá phức tạp nên không áp dụng được: $1. Toàn bộ CSS trong <style> của bố cục sẽ không có hiệu lực."
+            typeAnswerFilterNotLast: type_answer chỉ hoạt động khi là bộ lọc cuối cùng của một đầu ra.
+            typeAnswerFilterInAttribute: Đừng dùng type_answer trong giá trị thuộc tính. Ô nhập đáp án nó vẽ có dấu ngoặc kép, sẽ kết thúc thuộc tính.
+            typeAnswerUnsupported: Ở đây type_answer không hiển thị gì. Bố cục này không nhận câu trả lời gõ vào.
             tooLong: Bố cục này dài hơn $1 ký tự và không thể lưu.
             fieldNotShown: '"$1" không được hiển thị trong bố cục này.'
             reservedFieldName: Tên trường "$1" là tên dành riêng trong bố cục. Hãy đổi tên trường.
+          cssLimit:
+            blockDepth: các khối lồng nhau sâu hơn $1 cấp
+            parenDepth: các dấu ngoặc lồng nhau sâu hơn $1 cấp
+            selectorProduct: một quy tắc lồng nhau nhân lên thành hơn $1 bộ chọn
+            nestedSelectors: các quy tắc lồng nhau nhân lên thành tổng cộng hơn $1 bộ chọn
+            stringLength: một khai báo có hơn $1 ký tự trong dấu ngoặc kép
+            counters: counters() được dùng hơn $1 lần
+            has: ":has() được dùng hơn $1 lần"
+            nthOf: ":nth-child(… of …) được dùng hơn $1 lần"
+            shadowLayers: một bóng đổ có hơn $1 lớp
+            filterFunctions: một bộ lọc có hơn $1 hàm
+            keyframeSelectors: các keyframe có tổng cộng hơn $1 bước
         notebase:
           title: Kết nối Notebase
           description: Lưu kết quả có cấu trúc của hành động này vào Notebase từ xa.
@@ -2030,6 +2046,8 @@ pageDiagnosis:
   hint: "Nhấp vào một lý do để khoanh các đoạn tương ứng trên trang."
   close: "Đóng"
   unavailable: "Read Frog không thể chạy trên trang này"
+  refreshNeeded: "Tải lại trang này để Read Frog chạy trên đó"
+  refresh: "Tải lại"
   reasons:
     noProse: "Không có chữ để dịch"
     tooShort: "Quá ngắn để dịch"

@@ -1,8 +1,8 @@
+import type { APIProviderConfig, BuiltInAiProviderId } from "@read-frog/providers"
 import type { AutosaveController } from "@/components/form/autosave-controller"
-import type { APIProviderConfig } from "@/types/config/provider"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
-import type { BuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import type { HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
+import { findHostedAiModel, isLLMProvider } from "@read-frog/providers"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -31,7 +31,6 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/base-ui/collapsible"
 import { Switch } from "@/components/ui/base-ui/switch"
-import { isLLMProvider } from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked"
 import {
@@ -42,7 +41,6 @@ import {
 } from "@/utils/constants/feature-providers"
 import { API_PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { getSelectionToolbarActions, patchSelectionToolbarAction } from "@/utils/custom-actions"
-import { findHostedAiModel } from "@/utils/hosted-ai/models"
 import { i18n } from "@/utils/i18n"
 import {
   BUILT_IN_AI_PROVIDER_LOGO,

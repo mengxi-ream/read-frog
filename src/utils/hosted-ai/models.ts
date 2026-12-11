@@ -1,149 +1,15 @@
-import type {
-  HostedAiModelStatus,
-  HostedAiModelTier,
-  HostedAiReasoning,
-  HostedAiStatus,
-} from "./types"
+import type { HostedAiModel } from "@read-frog/providers"
+import type { HostedAiReasoning } from "./types"
+import { isHostedAiReasoning, sanitizeHostedAiModels } from "@read-frog/providers"
 import { dequal } from "dequal"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config-storage-key"
-import { isBuiltInAiModelId } from "@/utils/constants/provider-ids"
 import { createLogger } from "@/utils/logging/logger"
 
 const log = createLogger("hosted-ai/models")
 
-// A record rather than a list so that a level or tier the contract gains and
-// these lack fails to compile.
-const REASONING_LEVEL_SET = {
-  none: true,
-  minimal: true,
-  low: true,
-  medium: true,
-  high: true,
-  xhigh: true,
-} as const satisfies Record<HostedAiReasoning, true>
-const MODEL_TIER_SET = { normal: true, advance: true } as const satisfies Record<
-  HostedAiModelTier,
-  true
->
-
-/** Every level this client can ask for, from the least reasoning to the most. */
-export const HOSTED_AI_REASONING_LEVELS = Object.keys(REASONING_LEVEL_SET) as HostedAiReasoning[]
-
-const HOSTED_AI_MODEL_TIERS = Object.keys(MODEL_TIER_SET) as HostedAiModelTier[]
-
-/**
- * One Built-in AI model as this client can use it: what `hostedAi.status.models`
- * lists, keeping only the reasoning levels this client knows. A level added on
- * the server before this client learns it cannot be asked for anyway (the
- * contract's input schema would refuse it before the request leaves), so it is
- * not offered, and a default nobody here knows reads as null.
- */
-export interface HostedAiModel extends Omit<HostedAiModelStatus, "reasoning"> {
-  reasoning: {
-    levels: HostedAiReasoning[]
-    default: HostedAiReasoning | null
-  }
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-export function isHostedAiReasoning(value: unknown): value is HostedAiReasoning {
-  return (HOSTED_AI_REASONING_LEVELS as readonly unknown[]).includes(value)
-}
-
-function isHostedAiModelTier(value: unknown): value is HostedAiModelTier {
-  return (HOSTED_AI_MODEL_TIERS as readonly unknown[]).includes(value)
-}
-
-function sanitizeHostedAiModel(entry: unknown): HostedAiModel | null {
-  if (!isRecord(entry)) {
-    return null
-  }
-  const { id, name, vendor, tier, modelRevision, reasoning, available } = entry
-  if (typeof id !== "string" || !isBuiltInAiModelId(id)) {
-    return null
-  }
-  // A tier this client does not know is a plan it cannot gate on, so the model
-  // is left out rather than offered to accounts that may not reach it.
-  if (!isHostedAiModelTier(tier)) {
-    return null
-  }
-  if (typeof modelRevision !== "string" || modelRevision.trim() === "") {
-    return null
-  }
-  // The contract has every model name its maker, so one that does not is
-  // malformed like one without a revision.
-  if (typeof vendor !== "string" || vendor.trim() === "") {
-    return null
-  }
-
-  const offeredLevels =
-    isRecord(reasoning) && Array.isArray(reasoning.levels) ? reasoning.levels : []
-  const levels = HOSTED_AI_REASONING_LEVELS.filter((level) => offeredLevels.includes(level))
-  const defaultLevel = isRecord(reasoning) ? reasoning.default : undefined
-
-  return {
-    id,
-    name: typeof name === "string" && name.trim() !== "" ? name.trim() : id,
-    vendor: vendor.trim(),
-    tier,
-    modelRevision,
-    reasoning: {
-      levels,
-      default:
-        isHostedAiReasoning(defaultLevel) && levels.includes(defaultLevel) ? defaultLevel : null,
-    },
-    // Fail open: a response without the flag says nothing against the model.
-    available: typeof available === "boolean" ? available : true,
-  }
-}
-
-/**
- * The models out of a `models` array, in the server's order. The status
- * response is not validated when it arrives, and a server can be newer than
- * this client, so malformed entries are dropped one by one instead of taking
- * the list with them. Null when there is no array at all: a server from before
- * models could be chosen, which is not the same as one offering none.
- */
-export function sanitizeHostedAiModels(value: unknown): HostedAiModel[] | null {
-  if (!Array.isArray(value)) {
-    return null
-  }
-  const seen = new Set<string>()
-  const models: HostedAiModel[] = []
-  for (const entry of value) {
-    const model = sanitizeHostedAiModel(entry)
-    if (model && !seen.has(model.id)) {
-      seen.add(model.id)
-      models.push(model)
-    }
-  }
-  return models
-}
-
-/** The models a status response lists, or null when it lists none at all. */
-export function getHostedAiModelsFromStatus(
-  status: HostedAiStatus | null | undefined,
-): HostedAiModel[] | null {
-  return sanitizeHostedAiModels((status as { models?: unknown } | null | undefined)?.models)
-}
-
-export function findHostedAiModel(
-  models: readonly HostedAiModel[] | null | undefined,
-  modelId: string,
-): HostedAiModel | undefined {
-  return models?.find((model) => model.id === modelId)
-}
-
-/** The model's display name, or its id when the list does not have it. */
-export function getHostedAiModelName(
-  models: readonly HostedAiModel[] | null | undefined,
-  modelId: string,
-): string {
-  return findHostedAiModel(models, modelId)?.name ?? modelId
 }
 
 /**
@@ -195,41 +61,6 @@ export function watchStoredHostedAiModels(
   return storage.watch<StoredHostedAiModels>(STORED_MODELS_KEY, (stored) => {
     callback(sanitizeHostedAiModels(stored?.models))
   })
-}
-
-/**
- * The level the model's reasoning control shows: the user's choice when the
- * model takes it, otherwise the model's default.
- */
-export function getEffectiveHostedAiReasoning(
-  model: HostedAiModel,
-  choice: string | undefined,
-): HostedAiReasoning | null {
-  return isHostedAiReasoning(choice) && model.reasoning.levels.includes(choice)
-    ? choice
-    : model.reasoning.default
-}
-
-/**
- * The `reasoning` a request carries: the level the model's control shows, so
- * the request runs what the user sees, and a cache entry is filed under the
- * level that wrote it. Language detection carries none: the server always runs
- * it at the default. When the list does not know the model, the user's choice
- * goes as it is (the server runs a level a model does not take at its
- * default), and with no choice either, nothing.
- */
-export function getRequestedHostedAiReasoning(
-  model: HostedAiModel | undefined,
-  choice: string | undefined,
-  options: { languageDetection: boolean },
-): HostedAiReasoning | undefined {
-  if (options.languageDetection) {
-    return undefined
-  }
-  if (model) {
-    return getEffectiveHostedAiReasoning(model, choice) ?? undefined
-  }
-  return isHostedAiReasoning(choice) ? choice : undefined
 }
 
 /**

@@ -2,12 +2,14 @@ import type { SyncFormatContext } from "../changes"
 import type { RecordKind, SyncFields } from "../format"
 import type { ReadConversion } from "../read-conversions"
 import type { Config } from "@/types/config/config"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { beforeEach, describe, expect, it } from "vitest"
+import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
 import { ConfigChangedDuringSyncError } from "../errors"
+import { READ_CONVERSIONS } from "../read-conversions"
 import {
   accountOf,
   compatibleProvider,
@@ -1793,6 +1795,96 @@ describe("crashes and migrations", () => {
     const c = new Device("C", cloud, { context: upgraded })
     await c.sync()
     expect(openAiModel(c.config).model).toBe("gpt-6-luna")
+  })
+})
+
+describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
+  // The build before: nothing read a provider's model another way.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  const IFAPI_IDS = ["ifapi-default", "ifapi-mine"]
+
+  // This build's schema no longer takes GPT-6 Luna for IF API, so the build
+  // before is played with a model both builds list, which stands for it. Once
+  // the devices are in step, the stand-in becomes GPT-6 Luna wherever the
+  // build before kept it: in the cloud's records, in each device's base and in
+  // the config its update migrates.
+  const STAND_IN = "glm-5.3-flash"
+
+  function asWrittenBefore<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value).replaceAll(`"${STAND_IN}"`, '"gpt-6-luna"')) as T
+  }
+
+  function keptAsGpt6Luna(...devices: Device[]) {
+    const server = devices[0]!.server()
+    for (const id of IFAPI_IDS) {
+      const record = server.record("provider", id)!
+      record.data = asWrittenBefore(record.data)
+    }
+    for (const device of devices) device.storedState = asWrittenBefore(device.storedState)
+  }
+
+  /** The model of an IF API provider, to read or set. */
+  function ifapiModel(config: Config, id: string): { model: string } {
+    return (findProvider(config, id) as unknown as { model: { model: string } }).model
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV147ToV148(asWrittenBefore(config)))
+    device.restart()
+  }
+
+  it("moves every device off it, on the default IF API provider and an added one, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      ifapiModel(config, "ifapi-default").model = STAND_IN
+      config.providersConfig.push({
+        ...structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi),
+        id: "ifapi-mine",
+        name: "My IF API",
+        model: { model: STAND_IN, isCustomModel: false, customModel: null },
+      })
+    })
+    await settle(a, b)
+    keptAsGpt6Luna(a, b)
+    for (const id of IFAPI_IDS) {
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: "gpt-6-luna" })
+    }
+
+    update(b)
+    const sinceB = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, sinceB)).toEqual([])
+    // The cloud's GPT-6 Luna lands as Claude Haiku 5.5: as it is, this build's
+    // schema would refuse it.
+    expect(b.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
+      expect(ifapiModel(b.config, id).model).toBe("claude-haiku-5-5")
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: "gpt-6-luna" })
+    }
+
+    update(a)
+    const sinceA = a.server().requests.length
+    await settle(a, b)
+    expect(pushedKeys(a, sinceA)).toEqual([])
+    expect(a.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
+      expect(ifapiModel(a.config, id).model).toBe("claude-haiku-5-5")
+    }
+
+    const c = new Device("C", cloud)
+    await c.sync()
+    expect(c.state.unlandable).toEqual({})
+    for (const id of IFAPI_IDS) {
+      expect(ifapiModel(c.config, id).model).toBe("claude-haiku-5-5")
+    }
   })
 })
 

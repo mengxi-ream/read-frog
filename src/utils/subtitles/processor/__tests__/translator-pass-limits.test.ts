@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG,
   getBuiltInAiProviderId,
-} from "@/utils/constants/provider-ids"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
+} from "@read-frog/providers"
+import { describe, expect, it } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { TRANSLATION_BATCH_SIZE } from "@/utils/constants/subtitles"
 import { getSubtitlesPassLimits } from "../translator"
 

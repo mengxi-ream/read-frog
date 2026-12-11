@@ -1,7 +1,7 @@
+import type { ProvidersConfig } from "@read-frog/providers"
 import type { ProviderCapability } from "./provider-registry"
-import type { ProvidersConfig } from "@/types/config/provider"
 import type { HostedAiFeature, HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { findHostedAiModel, getHostedAiModelsFromStatus } from "@/utils/hosted-ai/models"
+import { findHostedAiModel, getHostedAiModelsFromStatus } from "@read-frog/providers"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
 import {
   getBuiltInAiModelId,

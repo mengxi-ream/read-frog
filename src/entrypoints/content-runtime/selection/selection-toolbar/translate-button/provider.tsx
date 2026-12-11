@@ -5,6 +5,7 @@ import type { SelectionPopoverActions } from "@/components/ui/selection-popover"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
 import type { ThinkingSnapshot } from "@/types/background-stream"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { useAtomValue, useSetAtom } from "jotai"
 import {
   createContext,
@@ -41,7 +42,6 @@ import {
 } from "@/components/ui/selection-popover/source-text-edit"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"

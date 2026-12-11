@@ -1,8 +1,8 @@
 import type { core } from "zod"
 import type { Config } from "@/types/config/config"
+import { DEFAULT_PROVIDER_CONFIG, DEFAULT_PROVIDER_CONFIG_LIST } from "@read-frog/providers"
 import { configSchema } from "@/types/config/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG, DEFAULT_PROVIDER_CONFIG_LIST } from "@/utils/constants/providers"
 
 /**
  * Reading a stored config that fails the schema.

@@ -3,15 +3,17 @@ import { testSeries } from "@/utils/config/__tests__/example/v126"
 import { migrate as migrateToV127 } from "@/utils/config/migration-scripts/v126-to-v127"
 import { migrate as migrateToV131 } from "@/utils/config/migration-scripts/v130-to-v131"
 import { migrate as moveOffDroppedModels } from "@/utils/config/migration-scripts/v132-to-v133"
+import { migrate as moveIfapiOffLuna } from "@/utils/config/migration-scripts/v147-to-v148"
 import { configSchema } from "../config"
 
 const HAIKU = "read-frog-ai:claude-haiku-5-5"
 
 // The v126 fixtures use gemini-2.5-pro and deepseek-v4-flash, which v132-to-v133 moves off and
-// the model lists dropped in v138. Model ids are not what this file tests, so every fixture
-// starts on the models v132-to-v133 writes.
+// the model lists dropped in v138, and IF API on gpt-6-luna, which v147-to-v148 moves off and
+// @read-frog/providers 0.2.0 dropped. Model ids are not what this file tests, so every fixture
+// starts on the models those migrations write.
 function fixture(id: string) {
-  return moveOffDroppedModels(structuredClone(testSeries[id]!.config))
+  return moveIfapiOffLuna(moveOffDroppedModels(structuredClone(testSeries[id]!.config)))
 }
 
 /** What the migrations that move Built-in AI ids write: v127 tiers to Luna, then v131 Luna to Haiku. */

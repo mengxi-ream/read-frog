@@ -1,9 +1,9 @@
 import type { Config } from "@/types/config/config"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
 import { isCustomActionConsistent } from "@/types/config/selection-toolbar"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { parseConfig } from "../repair"
 

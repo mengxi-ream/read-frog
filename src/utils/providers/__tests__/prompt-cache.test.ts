@@ -1,8 +1,8 @@
-import { createAnthropic } from "@ai-sdk/anthropic"
-import { createDeepSeek } from "@ai-sdk/deepseek"
-import { createOpenAI } from "@ai-sdk/openai"
+import type { LLMProviderConfig } from "@read-frog/providers"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
+import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { generateText } from "ai"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { joinInstructions } from "@/utils/prompts/instructions"
 import { toModelInstructions } from "../prompt-cache"
 
@@ -41,9 +41,24 @@ function sentBody(fetch: ReturnType<typeof fakeFetch>) {
   return JSON.parse(fetch.mock.calls[0]![1]!.body as string)
 }
 
+/**
+ * A model as the extension makes it, from `@read-frog/providers`, so the tests
+ * also see the provider name `toModelInstructions` reads. `fetch`, when given,
+ * answers its requests: the AI SDK reads the global fetch when it sends one.
+ */
+function modelFor(provider: "anthropic" | "deepseek" | "openai", fetch?: typeof globalThis.fetch) {
+  if (fetch) vi.stubGlobal("fetch", fetch)
+  const config = { ...DEFAULT_PROVIDER_CONFIG[provider], apiKey: "test" } as LLMProviderConfig
+  return getLanguageModelForConfig(config, { websiteUrl: "https://example.com" })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe("toModelInstructions", () => {
-  const claude = createAnthropic({ apiKey: "test" })("claude-haiku-5-5")
-  const gpt = createOpenAI({ apiKey: "test" })("gpt-6-luna")
+  const claude = modelFor("anthropic")
+  const gpt = modelFor("openai")
 
   it("ends each block with a cache breakpoint on an Anthropic model", () => {
     expect(toModelInstructions(["Rules", "Page"], claude)).toEqual([
@@ -91,7 +106,7 @@ describe("toModelInstructions", () => {
 
   it("reaches Anthropic as system blocks that each carry cache_control", async () => {
     const fetch = fakeFetch("anthropic")
-    const model = createAnthropic({ apiKey: "test", fetch })("claude-haiku-5-5")
+    const model = modelFor("anthropic", fetch)
 
     await generateText({
       model,
@@ -110,7 +125,7 @@ describe("toModelInstructions", () => {
 
   it("reaches Anthropic with no cache_control on a block that changes with every request", async () => {
     const fetch = fakeFetch("anthropic")
-    const model = createAnthropic({ apiKey: "test", fetch })("claude-haiku-5-5")
+    const model = modelFor("anthropic", fetch)
 
     await generateText({
       model,
@@ -126,7 +141,7 @@ describe("toModelInstructions", () => {
 
   it("reaches DeepSeek as the one system message it always got", async () => {
     const fetch = fakeFetch("openai")
-    const model = createDeepSeek({ apiKey: "test", fetch })("deepseek-flash")
+    const model = modelFor("deepseek", fetch)
 
     await generateText({
       model,

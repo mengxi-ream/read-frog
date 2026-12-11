@@ -1,4 +1,4 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig } from "@read-frog/providers"
 import type { Theme } from "@/types/config/theme"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
 import { PROVIDER_ITEMS } from "@/utils/constants/providers"

@@ -25,6 +25,7 @@ import {
   SELECTION_TOOLBAR_CUSTOM_ACTION_TOKENS,
 } from "@/utils/constants/custom-action"
 import { i18n, translateIn } from "@/utils/i18n"
+import { CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS } from "@/utils/layout-host/host"
 import { langCodeOfLocale } from "@/utils/layout-host/labels"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 
@@ -120,6 +121,11 @@ function fence(text: string, lang = "") {
 function quoteList(values: readonly string[]) {
   return values.map((value) => `\`${value}\``).join(", ")
 }
+
+// The assistant is told only the filters that do something in a custom action.
+const CUSTOM_ACTION_LAYOUT_FILTERS = LAYOUT_FILTER_NAMES.filter(
+  (name) => !CUSTOM_ACTION_UNUSED_LAYOUT_FILTERS.has(name),
+)
 
 const FORM = "options.selectionToolbar.customActions.form"
 const TEMPLATES = "options.selectionToolbar.customActions.templates"
@@ -347,7 +353,7 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 
 ### Liquid
 - Tags: ${quoteList(LAYOUT_ALLOWED_TAGS.filter((tag) => tag !== "#"))} and \`{% # comment %}\`. Nothing else: no \`include\`, \`render\`, \`capture\`, \`echo\` or \`cycle\`.
-- Filters: ${quoteList(LAYOUT_FILTER_NAMES)}.
+- Filters: ${quoteList(CUSTOM_ACTION_LAYOUT_FILTERS)}.
 - Every output is HTML-escaped (\`raw\` and \`escape\` change nothing), so a value can never inject markup. Always quote attributes that contain output: \`title="{{ … }}"\`.
 - Filters written in a \`for\` or \`when\` tag are ignored: assign the filtered value first, then loop over the local.
 - \`parse_json\`: JSON text → data (nil when it isn't JSON; text over ${LAYOUT_PARSE_JSON_MAX_LENGTH.toLocaleString("en")} characters gives nil). For a JSON array cut off mid-stream it returns the items completed so far, so a list grows item by item while the answer streams.
@@ -370,7 +376,7 @@ A layout is HTML with Liquid (the liquidjs flavor of Shopify's template language
 - The host element carries \`data-status\` (\`streaming\` | \`done\` | \`error\`) and \`data-theme\` (\`light\` | \`dark\`): \`:host([data-status=streaming]) .skeleton{…}\`, \`:host([data-theme=dark]) .badge{…}\`.
 
 ### Built-in interactions (no JavaScript needed)
-- **Speak**: clicking an element with \`data-speak="text"\` reads the text aloud (an empty value reads the element's own text), once the answer is done. E.g. \`<button type="button" data-speak="{{ ["Word"] }}" aria-label="Speak">🔊</button>\`. Without \`data-speak-lang\`, text is read in the selected text's language, except text that only the target language's script can write, or text of 30 or more characters (200 when the selected text's language isn't known) detected as the target language, which is read in the target language. Add \`data-speak-lang\`, with a BCP 47 code (\`es\`, \`en-US\`), only for text that is always in one known language. \`data-speak-autoplay\` reads the element aloud on its own once the answer is done (only the first such element plays); add it only when the user asks for it.
+- **Speak**: clicking an element with \`data-speak="text"\` reads the text aloud (an empty value reads the element's own text), once the answer is done. E.g. \`<button type="button" data-speak="{{ ["Word"] }}" aria-label="Speak">🔊</button>\`. Without \`data-speak-lang\`, text is read in the selected text's language, except text that only the target language's script can write, or text of 30 or more characters (200 when the selected text's language isn't known) detected as the target language, which is read in the target language. Add \`data-speak-lang\`, with a BCP 47 code (\`es\`, \`en-US\`), only for text that is always in one known language. \`data-speak-autoplay\` reads the element aloud on its own once the answer is done (several such elements play one after another, in order); add it only when the user asks for it.
 - **Tips**: an element with \`data-tip="text"\` shows a bubble while hovered, focused or tapped. For rich content, put a hidden child \`<span data-tip-body>…</span>\` in it instead of the value. With \`data-tip-link="k"\` on it and \`data-tip-key="k"\` on other elements, arrows point from it to them while its tip shows; \`:host([data-tip-active])\` and \`[data-tip-state=active]\` / \`[data-tip-state=linked]\` let CSS dim everything else.
 - **Toggles**: pressing an element with \`data-toggle="name"\` switches \`name\` on and off in the host's \`data-toggles\`; style with \`:host([data-toggles~=name]) .more{display:block}\`. The toggle gets \`aria-pressed\`.
 - \`data-rf-key="unique-key"\` on larger blocks keeps them steady across streaming re-renders. Keys must be unique.

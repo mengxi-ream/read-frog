@@ -1,4 +1,10 @@
-import type { APIProviderConfig, ProvidersConfig } from "@/types/config/provider"
+import type { APIProviderConfig, ProvidersConfig } from "@read-frog/providers"
+import {
+  isAPIProviderConfig,
+  isLLMProvider,
+  isNonAPIProvider,
+  isTranslateProvider,
+} from "@read-frog/providers"
 import { dequal } from "dequal"
 import { useAtomValue, useSetAtom, useStore } from "jotai"
 import { useEffect, useState } from "react"
@@ -9,12 +15,6 @@ import {
 import { toAutosaveSession } from "@/components/form/use-autosave"
 import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-status"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import {
-  isAPIProviderConfig,
-  isLLMProvider,
-  isNonAPIProvider,
-  isTranslateProvider,
-} from "@/types/config/provider"
 import { configAtom, configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { patchProviderConfigAtom } from "@/utils/atoms/entity-config"
 import { providerConfigAtom } from "@/utils/atoms/provider"

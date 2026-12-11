@@ -1,6 +1,6 @@
+import type { APIProviderConfig } from "@read-frog/providers"
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
-import type { APIProviderConfig } from "@/types/config/provider"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

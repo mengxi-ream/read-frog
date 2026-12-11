@@ -1082,7 +1082,7 @@ options:
             loop: 모든 필드에 대해 순서대로 반복합니다. f.name, f.value, f.type을 사용할 수 있습니다.
             speak: data-speak가 있는 요소는 응답이 완료된 후 값(비어 있으면 요소 자신의 텍스트)을 읽어 줍니다.
             speakLang: data-speak-lang에 언어 코드(es, en-US 등)를 지정하면 그 언어의 음성으로 읽어 줍니다. 지정하지 않으면 선택한 텍스트의 언어로 읽습니다. 대상 언어의 문자로만 쓸 수 있는 텍스트나, 30자 이상(선택한 텍스트의 언어를 알 수 없으면 200자 이상)이면서 대상 언어로 감지된 텍스트는 대상 언어로 읽습니다.
-            speakAutoplay: data-speak-autoplay가 있는 요소는 응답이 완료되면 자동으로 읽어 줍니다. 이런 요소가 여러 개면 첫 번째만 재생됩니다.
+            speakAutoplay: data-speak-autoplay가 있는 요소는 응답이 완료되면 자동으로 읽어 줍니다. 이런 요소가 여러 개면 순서대로 하나씩 재생됩니다.
             status: 상태별로 스타일을 지정합니다. 호스트의 data-status는 streaming, done, error 중 하나입니다.
             filters: newline_to_br는 줄바꿈을 유지하고(마지막에 사용), lines는 텍스트를 줄 목록으로 나눕니다.
             styles: <style> 블록의 CSS는 이 결과 안에서만 적용됩니다. --rf-* 색상은 라이트/다크 테마를 따릅니다.
@@ -1102,9 +1102,25 @@ options:
             mathFilterInAttribute: 속성 값 안에서는 $1 필터를 쓰지 마세요. 그려진 수식에 들어 있는 따옴표가 속성을 끝내 버립니다.
             mediaFilterNotLast: media 필터는 출력의 마지막 필터일 때만 동작합니다.
             mediaFilterInAttribute: 속성 값 안에서는 media 필터를 쓰지 마세요. 그려진 이미지나 오디오에 들어 있는 따옴표가 속성을 끝내 버립니다.
+            cssTooComplex: 이 CSS는 너무 복잡해 적용할 수 없습니다($1). 레이아웃의 <style> CSS가 모두 적용되지 않습니다.
+            typeAnswerFilterNotLast: type_answer 필터는 출력의 마지막 필터일 때만 동작합니다.
+            typeAnswerFilterInAttribute: 속성 값 안에서는 type_answer 필터를 쓰지 마세요. 그려진 답 입력란에 들어 있는 따옴표가 속성을 끝내 버립니다.
+            typeAnswerUnsupported: 여기서는 type_answer가 아무것도 표시하지 않습니다. 이 레이아웃에서는 답을 입력할 수 없습니다.
             tooLong: 이 레이아웃은 $1자를 넘어 저장할 수 없습니다.
             fieldNotShown: "'$1'은(는) 이 레이아웃에 표시되지 않습니다."
             reservedFieldName: 필드 이름 '$1'은(는) 레이아웃 예약어입니다. 필드 이름을 바꾸세요.
+          cssLimit:
+            blockDepth: 블록이 $1단계보다 깊게 중첩되어 있습니다
+            parenDepth: 괄호가 $1단계보다 깊게 중첩되어 있습니다
+            selectorProduct: 중첩된 규칙이 $1개가 넘는 선택자로 늘어납니다
+            nestedSelectors: 중첩된 규칙이 모두 합쳐 $1개가 넘는 선택자로 늘어납니다
+            stringLength: 한 선언에 따옴표 안의 글자가 $1자를 넘습니다
+            counters: counters()를 $1번 넘게 사용합니다
+            has: ":has()를 $1번 넘게 사용합니다"
+            nthOf: ":nth-child(… of …)를 $1번 넘게 사용합니다"
+            shadowLayers: 그림자 하나에 레이어가 $1개를 넘습니다
+            filterFunctions: 필터 하나에 함수가 $1개를 넘습니다
+            keyframeSelectors: 키프레임 단계가 모두 합쳐 $1개를 넘습니다
         notebase:
           title: Notebase 연결
           description: 이 액션의 구조화된 결과를 원격 Notebase에 저장합니다.
@@ -2030,6 +2046,8 @@ pageDiagnosis:
   hint: "이유를 클릭하면 해당 문단을 페이지에 표시합니다."
   close: "닫기"
   unavailable: "이 페이지에서는 Read Frog를 실행할 수 없습니다"
+  refreshNeeded: "이 페이지를 새로고침하면 Read Frog가 실행됩니다"
+  refresh: "새로고침"
   reasons:
     noProse: "번역할 텍스트가 없음"
     tooShort: "너무 짧아 번역하지 않음"

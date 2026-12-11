@@ -1,6 +1,6 @@
 import type { ErrorAction } from "@/utils/error-action"
+import { getBuiltInAiProviderId } from "@read-frog/providers"
 import { browser } from "#imports"
-import { getBuiltInAiProviderId } from "@/utils/constants/provider-ids"
 import { formatUiAlternatives, i18n } from "@/utils/i18n"
 import { buildProviderConfigRoute } from "@/utils/navigation"
 

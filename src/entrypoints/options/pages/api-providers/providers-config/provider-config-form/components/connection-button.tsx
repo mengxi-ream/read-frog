@@ -1,4 +1,5 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import { getProviderConnectionURL } from "@read-frog/providers"
 import { IconCheck, IconHourglassLow, IconX } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -9,7 +10,6 @@ import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { i18n } from "@/utils/i18n"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
-import { getProviderConnectionURL } from "@/utils/providers/connection-url"
 
 const SLOW_CONNECTION_THRESHOLD_MS = 3_000
 const CONNECTION_TEST_FEEDBACK_DURATION_MS = 5_000

@@ -1088,7 +1088,7 @@ options:
             loop: Repeats for every field, in order. f.name, f.value and f.type are available.
             speak: Any element with data-speak reads the value aloud (or its own text if the value is empty) once the answer is done.
             speakLang: data-speak-lang names the language to read in (a code such as es or en-US), so it gets that language's voice. Without it, text is read in the selected text's language. Text is read in your target language instead when only that language's script can write it, or when it has 30 or more characters (200 if the selected text's language isn't known) and is detected as that language.
-            speakAutoplay: An element with data-speak-autoplay is read aloud on its own once the answer is done. Only the first such element plays.
+            speakAutoplay: An element with data-speak-autoplay is read aloud on its own once the answer is done. Several such elements play one after another, in order.
             status: Styles by state. The host's data-status is streaming, done or error.
             filters: newline_to_br keeps line breaks (use it last); lines splits text into a list of lines.
             styles: CSS in a <style> block only applies inside this result. The --rf-* colors follow the light and dark themes.
@@ -1108,9 +1108,25 @@ options:
             mathFilterInAttribute: Leave $1 out of an attribute value. The formulas it draws contain quotes, which end the attribute.
             mediaFilterNotLast: media only works as the last filter of an output.
             mediaFilterInAttribute: Leave media out of an attribute value. The image or audio it draws contains quotes, which end the attribute.
+            cssTooComplex: "This CSS is too complex to apply: $1. None of the layout's <style> CSS applies."
+            typeAnswerFilterNotLast: type_answer only works as the last filter of an output.
+            typeAnswerFilterInAttribute: Leave type_answer out of an attribute value. The answer field it draws contains quotes, which end the attribute.
+            typeAnswerUnsupported: type_answer shows nothing here. This layout can't take typed answers.
             tooLong: This layout is longer than $1 characters and can't be saved.
             fieldNotShown: “$1” isn't shown in this layout.
             reservedFieldName: The field name “$1” is reserved in layouts. Rename the field.
+          cssLimit:
+            blockDepth: blocks are nested more than $1 levels deep
+            parenDepth: brackets are nested more than $1 levels deep
+            selectorProduct: a nested rule multiplies into more than $1 selectors
+            nestedSelectors: nested rules multiply into more than $1 selectors in all
+            stringLength: one declaration has more than $1 characters in quotes
+            counters: counters() is used more than $1 times
+            has: ":has() is used more than $1 times"
+            nthOf: ":nth-child(… of …) is used more than $1 times"
+            shadowLayers: a shadow has more than $1 layers
+            filterFunctions: a filter has more than $1 functions
+            keyframeSelectors: keyframes have more than $1 steps in all
         notebase:
           title: Notebase connection
           description: Save this action's structured results to a remote notebase.
@@ -2177,6 +2193,8 @@ pageDiagnosis:
   hint: "Click a reason to outline its paragraphs on the page."
   close: "Close"
   unavailable: "Read Frog isn't running on this page"
+  refreshNeeded: "Refresh this page to start Read Frog on it"
+  refresh: "Refresh"
   reasons:
     noProse: "No words to translate"
     tooShort: "Too short to translate"

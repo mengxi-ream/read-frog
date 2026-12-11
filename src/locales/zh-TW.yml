@@ -1088,7 +1088,7 @@ options:
             loop: 依序對每個欄位重複一次，可使用 f.name、f.value 和 f.type。
             speak: 帶有 data-speak 的任何元素會在回答完成後朗讀該值（值為空時朗讀元素本身的文字）。
             speakLang: data-speak-lang 指定朗讀語言（如 es、en-US），會用該語言的聲音朗讀；未指定時，依所選文字的語言朗讀。只有目標語言的文字系統能寫出的文字，或 30 個字元以上（所選文字的語言未知時為 200 個）且偵測為目標語言的文字，依目標語言朗讀。
-            speakAutoplay: 帶有 data-speak-autoplay 的元素會在回答完成後自動朗讀，只有第一個這樣的元素會播放。
+            speakAutoplay: 帶有 data-speak-autoplay 的元素會在回答完成後自動朗讀，有多個這樣的元素時按順序依次播放。
             status: 依狀態設定樣式，宿主的 data-status 為 streaming、done 或 error。
             filters: newline_to_br 保留換行（需放在最後）；lines 將文字拆成逐行的清單。
             styles: <style> 中的 CSS 只作用於此結果。--rf-* 色彩會跟隨淺色和深色主題。
@@ -1108,9 +1108,25 @@ options:
             mathFilterInAttribute: 不要在屬性值裡使用 $1，它畫出的公式含有引號，會提前結束屬性。
             mediaFilterNotLast: media 只有作為輸出的最後一個篩選器才有效。
             mediaFilterInAttribute: 不要在屬性值裡使用 media，它畫出的圖片或音訊含有引號，會提前結束屬性。
+            cssTooComplex: 這段 CSS 太複雜，無法套用（$1），版面 <style> 裡的 CSS 都不會生效。
+            typeAnswerFilterNotLast: type_answer 只有作為輸出的最後一個篩選器才有效。
+            typeAnswerFilterInAttribute: 不要在屬性值裡使用 type_answer，它畫出的答題框含有引號，會提前結束屬性。
+            typeAnswerUnsupported: type_answer 在這裡不會顯示任何內容，這個版面不支援輸入答案。
             tooLong: 版面超過 $1 個字元，無法儲存。
             fieldNotShown: 「$1」未在此版面中顯示。
             reservedFieldName: 欄位名稱「$1」是版面保留名稱，請重新命名該欄位。
+          cssLimit:
+            blockDepth: 區塊巢狀超過 $1 層
+            parenDepth: 括號巢狀超過 $1 層
+            selectorProduct: 一條巢狀規則會展開成超過 $1 個選擇器
+            nestedSelectors: 巢狀規則總共會展開成超過 $1 個選擇器
+            stringLength: 一條宣告裡引號內的字元超過 $1 個
+            counters: counters() 用了超過 $1 次
+            has: ":has() 用了超過 $1 次"
+            nthOf: ":nth-child(… of …) 用了超過 $1 次"
+            shadowLayers: 一個陰影超過 $1 層
+            filterFunctions: 一個濾鏡超過 $1 個函式
+            keyframeSelectors: 關鍵影格總共超過 $1 個步驟
         notebase:
           title: 筆記庫連線
           description: 將這個指令的結構化結果儲存到遠端筆記庫。
@@ -2040,6 +2056,8 @@ pageDiagnosis:
   hint: "點選原因，在頁面上框出對應段落。"
   close: "關閉"
   unavailable: "陪讀蛙無法在此頁面執行"
+  refreshNeeded: "重新整理此頁面後，陪讀蛙就能在這裡執行"
+  refresh: "重新整理"
   reasons:
     noProse: "沒有可翻譯的文字"
     tooShort: "太短，不翻譯"

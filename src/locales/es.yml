@@ -1083,7 +1083,7 @@ options:
             loop: Se repite para cada campo, en orden. Puedes usar f.name, f.value y f.type.
             speak: Cualquier elemento con data-speak lee en voz alta el valor (o su propio texto si el valor está vacío) cuando la respuesta termina.
             speakLang: data-speak-lang indica el idioma de lectura (un código como es o en-US) para usar la voz de ese idioma. Sin él, el texto se lee en el idioma del texto seleccionado. Se lee en tu idioma de destino el texto que solo puede escribirse con la escritura de ese idioma, o el que tiene 30 caracteres o más (200 si no se conoce el idioma del texto seleccionado) y se detecta en ese idioma.
-            speakAutoplay: Un elemento con data-speak-autoplay se lee en voz alta por sí solo cuando la respuesta termina. Solo suena el primero.
+            speakAutoplay: Un elemento con data-speak-autoplay se lee en voz alta por sí solo cuando la respuesta termina. Si hay varios, suenan uno tras otro, en orden.
             status: Aplica estilos según el estado. El data-status del contenedor es streaming, done o error.
             filters: newline_to_br conserva los saltos de línea (úsalo al final); lines divide el texto en una lista de líneas.
             styles: El CSS de un bloque <style> solo se aplica dentro de este resultado. Los colores --rf-* siguen los temas claro y oscuro.
@@ -1103,9 +1103,25 @@ options:
             mathFilterInAttribute: No uses $1 dentro de un valor de atributo. Las fórmulas que dibuja llevan comillas, que cierran el atributo.
             mediaFilterNotLast: media solo funciona como último filtro de una salida.
             mediaFilterInAttribute: No uses media dentro de un valor de atributo. La imagen o el audio que dibuja llevan comillas, que cierran el atributo.
+            cssTooComplex: "Este CSS es demasiado complejo para aplicarlo: $1. No se aplica nada del CSS de los <style> del diseño."
+            typeAnswerFilterNotLast: type_answer solo funciona como último filtro de una salida.
+            typeAnswerFilterInAttribute: No uses type_answer dentro de un valor de atributo. El campo de respuesta que dibuja lleva comillas, que cierran el atributo.
+            typeAnswerUnsupported: type_answer no muestra nada aquí. Este diseño no admite respuestas escritas.
             tooLong: Este diseño supera los $1 caracteres y no se puede guardar.
             fieldNotShown: «$1» no aparece en este diseño.
             reservedFieldName: El nombre de campo «$1» está reservado en los diseños. Cambia el nombre del campo.
+          cssLimit:
+            blockDepth: hay bloques anidados a más de $1 niveles
+            parenDepth: hay paréntesis anidados a más de $1 niveles
+            selectorProduct: una regla anidada se multiplica en más de $1 selectores
+            nestedSelectors: las reglas anidadas se multiplican en más de $1 selectores en total
+            stringLength: una declaración tiene más de $1 caracteres entre comillas
+            counters: counters() se usa más de $1 veces
+            has: ":has() se usa más de $1 veces"
+            nthOf: ":nth-child(… of …) se usa más de $1 veces"
+            shadowLayers: una sombra tiene más de $1 capas
+            filterFunctions: un filtro tiene más de $1 funciones
+            keyframeSelectors: los keyframes tienen más de $1 pasos en total
         notebase:
           title: Conexión de Notebase
           description: Guarda los resultados estructurados de esta acción en una Notebase remota.
@@ -2035,6 +2051,8 @@ pageDiagnosis:
   hint: "Haz clic en un motivo para resaltar sus párrafos en la página."
   close: "Cerrar"
   unavailable: "Read Frog no puede ejecutarse en esta página"
+  refreshNeeded: "Actualiza esta página para que Read Frog funcione en ella"
+  refresh: "Actualizar"
   reasons:
     noProse: "No hay palabras que traducir"
     tooShort: "Demasiado corto para traducir"

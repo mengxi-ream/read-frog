@@ -1,7 +1,7 @@
-import type { APIProviderConfig } from "@/types/config/provider"
+import type { APIProviderConfig } from "@read-frog/providers"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import { useSelector } from "@tanstack/react-store"
 import { HelpTooltip } from "@/components/help-tooltip"
-import { isLLMProviderConfig } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
 import { withForm } from "./form"
 

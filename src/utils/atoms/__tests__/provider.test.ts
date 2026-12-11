@@ -1,11 +1,10 @@
+import type { ProviderConfig } from "@read-frog/providers"
 import type { PartialDeep } from "type-fest"
-import type { ProviderConfig } from "@/types/config/provider"
+import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { createStore } from "jotai"
 import { describe, expect, it } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID } from "@/utils/constants/provider-ids"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { featureProviderRefAtom, updateLLMProviderConfig, updateProviderConfig } from "../provider"
 
 type OpenAIProviderConfig = Extract<ProviderConfig, { provider: "openai" }>

@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react"
 import type { Theme } from "@/types/config/theme"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { isLLMProviderConfig, isPureTranslateProviderConfig } from "@read-frog/providers"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import {
@@ -12,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import { isLLMProviderConfig, isPureTranslateProviderConfig } from "@/types/config/provider"
 import { getHostedAiModelUnavailableReason } from "@/utils/hosted-ai/model-errors"
 import { i18n } from "@/utils/i18n"
 import {

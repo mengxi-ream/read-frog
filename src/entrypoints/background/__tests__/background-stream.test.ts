@@ -2,12 +2,15 @@ import type {
   BackgroundStructuredObjectStreamSnapshot,
   BackgroundTextStreamSnapshot,
 } from "@/types/background-stream"
+import {
+  DEFAULT_PROVIDER_CONFIG,
+  ProviderSetupError,
+  sanitizeHostedAiModels,
+} from "@read-frog/providers"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
-import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
-import { ProviderSetupError } from "@/utils/providers/provider-setup-error"
 import { defaultRequestRetryPolicy, isOutputLengthLimitError } from "@/utils/request/retry-policy"
 
 const streamTextMock = vi.fn<(...args: any[]) => any>()
@@ -51,6 +54,9 @@ vi.mock("ai", () => ({
 
 vi.mock("@/utils/providers/model", () => ({
   getModelById: getModelByIdMock,
+}))
+
+vi.mock("@read-frog/providers/ai-sdk", () => ({
   getLanguageModelForConfig: getLanguageModelForConfigMock,
 }))
 
@@ -128,7 +134,7 @@ function createMockPort(name: string) {
 
 /** The model list as the background keeps it after a status fetch. */
 async function storeTestModels() {
-  const { sanitizeHostedAiModels, storeHostedAiModels } = await import("@/utils/hosted-ai/models")
+  const { storeHostedAiModels } = await import("@/utils/hosted-ai/models")
   await storeHostedAiModels(sanitizeHostedAiModels(testHostedAiModels())!)
 }
 
@@ -906,7 +912,9 @@ describe("background-stream", () => {
     })
 
     expect(getModelByIdMock).not.toHaveBeenCalled()
-    expect(getLanguageModelForConfigMock).toHaveBeenCalledWith(providerConfig)
+    expect(getLanguageModelForConfigMock).toHaveBeenCalledWith(providerConfig, {
+      websiteUrl: env.WXT_WEBSITE_URL,
+    })
     expect(streamTextMock).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "snapshot-model",
