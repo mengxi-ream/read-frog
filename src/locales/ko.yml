@@ -2161,7 +2161,7 @@ action:
   addCustomAction: 커스텀 AI 액션 추가
 noteEdit:
   edit: 저장 전에 편집
-  hintSave: 저장
+  hintDone: 완료
   hintNewLine: 줄바꿈
   cancel: 취소
 sourceEdit:

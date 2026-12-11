@@ -2161,7 +2161,7 @@ action:
   addCustomAction: Thêm hành động AI tùy chỉnh
 noteEdit:
   edit: Chỉnh sửa trước khi lưu
-  hintSave: Lưu
+  hintDone: Xong
   hintNewLine: Xuống dòng
   cancel: Hủy
 sourceEdit:

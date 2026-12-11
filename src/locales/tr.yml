@@ -2161,7 +2161,7 @@ action:
   addCustomAction: Özel AI eylemi ekle
 noteEdit:
   edit: Kaydetmeden önce düzenle
-  hintSave: Kaydet
+  hintDone: Tamam
   hintNewLine: Yeni satır
   cancel: İptal
 sourceEdit:

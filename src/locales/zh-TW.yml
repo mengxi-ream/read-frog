@@ -2171,7 +2171,7 @@ action:
   addCustomAction: 新增自訂 AI 指令
 noteEdit:
   edit: 儲存前編輯
-  hintSave: 儲存
+  hintDone: 完成
   hintNewLine: 換行
   cancel: 取消
 sourceEdit:

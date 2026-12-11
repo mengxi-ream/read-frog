@@ -67,8 +67,9 @@ function FieldTextarea({
 }
 
 /**
- * A note's saved fields, to edit before it is saved. Enter saves (`onSubmit`),
- * Shift+Enter starts a new line, and Escape puts back the text the editor
+ * A note's saved fields, to edit before it is saved. Enter finishes editing
+ * (`onDone`): the card then shows the edits, and Save stays a press of its
+ * own. Shift+Enter starts a new line, and Escape puts back the text the editor
  * opened with (`onCancel`); see textEditKeyHandlers.
  */
 export function NoteFieldsEditor({
@@ -78,7 +79,7 @@ export function NoteFieldsEditor({
   invalidFieldNames,
   readOnly = false,
   onEditsChange,
-  onSubmit,
+  onDone,
   onCancel,
   className,
 }: {
@@ -90,7 +91,7 @@ export function NoteFieldsEditor({
   /** While the note is being saved: what is typed then would not be saved. */
   readOnly?: boolean
   onEditsChange: (edits: NoteEdits) => void
-  onSubmit: () => void
+  onDone: () => void
   /** With the edits the editor opened with, to put back. */
   onCancel: (editsWhenOpened: NoteEdits | undefined) => void
   className?: string
@@ -107,7 +108,7 @@ export function NoteFieldsEditor({
     <div
       data-slot="note-fields-editor"
       className={cn("flex flex-col gap-3", className)}
-      {...textEditKeyHandlers({ onSubmit, onCancel: () => onCancel(editsWhenOpened) })}
+      {...textEditKeyHandlers({ onDone, onCancel: () => onCancel(editsWhenOpened) })}
     >
       {fields.map((field, index) => (
         <FieldTextarea
@@ -128,7 +129,7 @@ export function NoteFieldsEditor({
         >
           <span className="inline-flex items-center gap-1.5">
             <Keys hotkey="Enter" />
-            {i18n.t("noteEdit.hintSave")}
+            {i18n.t("noteEdit.hintDone")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Keys hotkey="Shift+Enter" />

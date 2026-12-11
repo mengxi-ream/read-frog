@@ -2166,7 +2166,7 @@ action:
   addCustomAction: Añadir acción AI personalizada
 noteEdit:
   edit: Editar antes de guardar
-  hintSave: Guardar
+  hintDone: Listo
   hintNewLine: Nueva línea
   cancel: Cancelar
 sourceEdit:

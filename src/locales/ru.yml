@@ -2161,7 +2161,7 @@ action:
   addCustomAction: Добавить своё AI-действие
 noteEdit:
   edit: Изменить перед сохранением
-  hintSave: Сохранить
+  hintDone: Готово
   hintNewLine: Новая строка
   cancel: Отмена
 sourceEdit:

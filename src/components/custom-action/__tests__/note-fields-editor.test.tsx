@@ -18,13 +18,13 @@ function ignore() {}
 function Harness({
   initialEdits,
   invalidFieldNames = NO_INVALID_FIELDS,
-  onSubmit = ignore,
+  onDone = ignore,
   onCancel = ignore,
   onEditsChange = ignore,
 }: {
   initialEdits?: NoteEdits
   invalidFieldNames?: string[]
-  onSubmit?: () => void
+  onDone?: () => void
   onCancel?: (edits: NoteEdits | undefined) => void
   onEditsChange?: (edits: NoteEdits) => void
 }) {
@@ -39,7 +39,7 @@ function Harness({
         setEdits(next)
         onEditsChange(next)
       }}
-      onSubmit={onSubmit}
+      onDone={onDone}
       onCancel={onCancel}
     />
   )
@@ -79,35 +79,35 @@ describe("NoteFieldsEditor", () => {
     expect(onEditsChange).toHaveBeenLastCalledWith({ Sentence: "桜が咲いた。" })
   })
 
-  it("saves on Enter", () => {
-    const onSubmit = vi.fn<() => void>()
-    render(<Harness onSubmit={onSubmit} />)
+  it("finishes editing on Enter", () => {
+    const onDone = vi.fn<() => void>()
+    render(<Harness onDone={onDone} />)
 
     const enter = fireEvent.keyDown(field("例文"), { key: "Enter" })
 
-    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
     expect(enter).toBe(false)
   })
 
   it("leaves Shift+Enter to start a new line", () => {
-    const onSubmit = vi.fn<() => void>()
-    render(<Harness onSubmit={onSubmit} />)
+    const onDone = vi.fn<() => void>()
+    render(<Harness onDone={onDone} />)
 
     const shiftEnter = fireEvent.keyDown(field("例文"), { key: "Enter", shiftKey: true })
 
-    expect(onSubmit).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
     expect(shiftEnter).toBe(true)
   })
 
-  // Enter confirms a Japanese input method's conversion; it is not the reader's save.
-  it("does not save on the Enter that ends a composition", () => {
-    const onSubmit = vi.fn<() => void>()
-    render(<Harness onSubmit={onSubmit} />)
+  // Enter confirms a Japanese input method's conversion; the reader is not done.
+  it("does not finish on the Enter that ends a composition", () => {
+    const onDone = vi.fn<() => void>()
+    render(<Harness onDone={onDone} />)
 
     fireEvent.keyDown(field("例文"), { key: "Enter", isComposing: true })
     fireEvent.keyDown(field("例文"), { key: "Enter", keyCode: 229 })
 
-    expect(onSubmit).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it("puts back the text it opened with on Escape", () => {
@@ -131,14 +131,14 @@ describe("NoteFieldsEditor", () => {
   })
 
   it("leaves Enter on its Cancel button to the button", () => {
-    const onSubmit = vi.fn<() => void>()
-    render(<Harness onSubmit={onSubmit} />)
+    const onDone = vi.fn<() => void>()
+    render(<Harness onDone={onDone} />)
 
     const enter = fireEvent.keyDown(screen.getByRole("button", { name: /noteEdit\.cancel/ }), {
       key: "Enter",
     })
 
-    expect(onSubmit).not.toHaveBeenCalled()
+    expect(onDone).not.toHaveBeenCalled()
     expect(enter).toBe(true)
   })
 

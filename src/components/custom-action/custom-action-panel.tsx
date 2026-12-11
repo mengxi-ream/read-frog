@@ -164,9 +164,6 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     ? applyNoteEdits(finishedResult, noteEdits.edits, editableFields)
     : null
   const invalidFieldNames = editedNote?.invalidFieldNames ?? []
-  // The Save button's press, for Enter in the editor: the footer holds the
-  // button, the body the editor.
-  const submitSaveRef = useRef<(() => void) | null>(null)
   // While a save runs the editor is read-only: the save took the note as it
   // was when pressed, so later typing would show but not be saved.
   const [saving, setSaving] = useState(false)
@@ -186,8 +183,8 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     }
     noteEdits.setOpen(false)
   }
-  // One editor at a time, so Enter means one thing: confirm the fix, or save.
-  // The text editor closes as if cancelled.
+  // One editor at a time: Enter finishes the one in use. The text editor
+  // closes as if cancelled.
   const setSourceEditing = (editing: boolean) => {
     if (editing) closeNoteEditor()
     sourceEdit.setEditing(editing)
@@ -225,6 +222,14 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       setEdits: noteEdits.setEdits,
       open: noteEdits.open,
       setOpen: setNoteEditorOpen,
+      /**
+       * Enter: back to the card, which shows the edits; saving is the Save
+       * button's. An edit Save cannot take keeps the editor open, where its
+       * field is marked.
+       */
+      done: () => {
+        if (invalidFieldNames.length === 0) noteEdits.setOpen(false)
+      },
       /** Puts back the edits the editor opened with, and closes it. */
       cancel: (editsWhenOpened: NoteEdits | undefined) => {
         noteEdits.setEdits(editsWhenOpened)
@@ -236,7 +241,6 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       note: editedNote?.values ?? result,
       edited: editedNote?.edited ?? false,
       invalidFieldNames,
-      submitSaveRef,
     },
     titleText: (webPageContext?.webTitle ?? getSourceDocumentTitle()) || null,
     // Speech and Notebase saves count the card by where it sits: on video
@@ -341,7 +345,7 @@ function Body() {
                 invalidFieldNames={noteEditor.invalidFieldNames}
                 onEditsChange={noteEditor.setEdits}
                 readOnly={noteEditor.saving}
-                onSubmit={() => noteEditor.submitSaveRef.current?.()}
+                onDone={noteEditor.done}
                 onCancel={noteEditor.cancel}
               />
             ) : null
@@ -400,7 +404,6 @@ function Footer({
             result={noteEditor.note}
             edited={noteEditor.edited}
             invalid={noteEditor.invalidFieldNames.length > 0}
-            submitRef={noteEditor.submitSaveRef}
             onSavingChange={noteEditor.setSaving}
             surface={cardSurface}
             getNoteOrigin={getNoteOrigin ?? (() => request.noteOrigin)}

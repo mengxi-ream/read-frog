@@ -2166,7 +2166,7 @@ action:
   addCustomAction: Fərdi süni intellekt əməliyyatı əlavə et
 noteEdit:
   edit: Yadda saxlamazdan əvvəl redaktə et
-  hintSave: Yadda saxla
+  hintDone: Hazırdır
   hintNewLine: Yeni sətir
   cancel: Ləğv et
 sourceEdit:

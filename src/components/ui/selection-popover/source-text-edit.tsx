@@ -181,7 +181,7 @@ export function SourceTextEditor({
     <div
       data-slot="source-text-editor"
       className="space-y-2"
-      {...textEditKeyHandlers({ onSubmit: submit, onCancel })}
+      {...textEditKeyHandlers({ onDone: submit, onCancel })}
     >
       <AutoFitTextarea
         ref={textareaRef}

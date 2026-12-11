@@ -47,17 +47,17 @@ export function focusAtEnd(textarea: HTMLTextAreaElement | null) {
 }
 
 /**
- * Keys for an editor's container. Enter from a text box submits, Shift+Enter
- * starts a new line, Escape cancels. The Enter and Escape that confirm or
+ * Keys for an editor's container. Enter from a text box finishes the edit
+ * (`onDone`), Shift+Enter starts a new line, Escape cancels. The Enter and Escape that confirm or
  * close an input method's candidates do neither. Every key stops at the
  * editor: what is typed is the reader's text, so neither the popover (Escape
  * closes it) nor the page's shortcuts (a video player's) may act on it.
  */
 export function textEditKeyHandlers({
-  onSubmit,
+  onDone,
   onCancel,
 }: {
-  onSubmit: () => void
+  onDone: () => void
   onCancel: () => void
 }) {
   return {
@@ -73,7 +73,7 @@ export function textEditKeyHandlers({
       // From a text box only: Enter on a button presses that button.
       if (event.key === "Enter" && !event.shiftKey && event.target instanceof HTMLTextAreaElement) {
         event.preventDefault()
-        onSubmit()
+        onDone()
       }
     },
     onKeyUp: (event: KeyboardEvent<HTMLElement>) => event.stopPropagation(),

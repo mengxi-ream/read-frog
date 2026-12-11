@@ -229,15 +229,38 @@ describe("editing an action's answer before saving it", () => {
     await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument())
   })
 
-  it("saves on Enter in the editor, through the footer's button", async () => {
+  it("goes back to the card on Enter, showing the edits, without saving", async () => {
     await renderPanel()
 
     fireEvent.click(editButton()!)
     fireEvent.change(textbox("Term"), { target: { value: "さくら" } })
     fireEvent.keyDown(textbox("Term"), { key: "Enter" })
 
+    expect(screen.queryByRole("textbox")).toBeNull()
+    expect(shownCard()).toEqual({ ...ANSWER, Term: "さくら" })
+    expect(mocks.save).not.toHaveBeenCalled()
+
+    // Save is its own press, and takes the edits.
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
     expect(mocks.save.mock.calls[0]?.[0]?.results).toEqual([{ ...ANSWER, Term: "さくら" }])
+  })
+
+  it("stays in the editor on Enter while a field cannot be saved", async () => {
+    mocks.execution.result = { ...ANSWER, Difficulty: 2 }
+    await renderPanel({
+      ...action,
+      outputSchema: [
+        ...action.outputSchema,
+        { id: "difficulty", name: "Difficulty", type: "number", description: "" },
+      ],
+    })
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Difficulty"), { target: { value: "hard" } })
+
+    fireEvent.keyDown(textbox("Difficulty"), { key: "Enter" })
+
+    expect(textbox("Difficulty")).toHaveAttribute("aria-invalid", "true")
   })
 
   it("keeps the editor open after a failed save, to try again", async () => {
@@ -245,7 +268,7 @@ describe("editing an action's answer before saving it", () => {
     await renderPanel()
 
     fireEvent.click(editButton()!)
-    fireEvent.keyDown(textbox("Term"), { key: "Enter" })
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
 
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
     expect(textbox("Term")).toBeInTheDocument()

@@ -2161,7 +2161,7 @@ action:
   addCustomAction: カスタム AI アクションを追加
 noteEdit:
   edit: 保存前に編集
-  hintSave: 保存
+  hintDone: 完了
   hintNewLine: 改行
   cancel: キャンセル
 sourceEdit:

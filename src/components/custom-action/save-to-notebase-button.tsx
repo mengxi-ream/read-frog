@@ -1,5 +1,4 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
-import type { RefObject } from "react"
 import type { SaveToNotebaseOutcome } from "./use-save-to-notebase"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -20,7 +19,6 @@ export function SaveToNotebaseButton({
   result,
   edited = false,
   invalid = false,
-  submitRef,
   onSavingChange,
   surface,
   getNoteOrigin,
@@ -36,8 +34,6 @@ export function SaveToNotebaseButton({
   edited?: boolean
   /** An edit left a value the note cannot be saved with. */
   invalid?: boolean
-  /** Set to the press while the button can be pressed, for a save by key. */
-  submitRef?: RefObject<(() => void) | null>
   /** Told when a save starts and ends, for what must wait for it. */
   onSavingChange?: (saving: boolean) => void
   surface: SurfaceByFeature["note_save"]
@@ -80,14 +76,6 @@ export function SaveToNotebaseButton({
   useEffect(() => {
     onSavingChange?.(isSaving)
   }, [isSaving, onSavingChange])
-
-  useEffect(() => {
-    if (!submitRef) return undefined
-    submitRef.current = isDisabled ? null : handleClick
-    return () => {
-      submitRef.current = null
-    }
-  })
   const label =
     connection && isSaving ? i18n.t("action.saveToNotebaseSaving") : i18n.t("action.saveToNotebase")
 

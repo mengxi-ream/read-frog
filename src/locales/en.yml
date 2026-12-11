@@ -2308,7 +2308,7 @@ action:
   addCustomAction: Add custom AI action
 noteEdit:
   edit: Edit before saving
-  hintSave: Save
+  hintDone: Done
   hintNewLine: New line
   cancel: Cancel
 sourceEdit:
