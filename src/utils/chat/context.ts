@@ -1,4 +1,5 @@
 import type { ModelMessage, ToolModelMessage } from "ai"
+import { mapToolResults } from "ai"
 import { sha256 } from "js-sha256"
 import { estimateTokens } from "./tokens"
 
@@ -112,17 +113,12 @@ export function leaveOutLargeToolResults(
   messages: readonly ModelMessage[],
   maxTokens: number,
 ): ModelMessage[] {
-  return messages.map((message) => {
-    if (message.role !== "tool") return message
-    return {
-      ...message,
-      content: message.content.map((part) =>
-        part.type === "tool-result"
-          ? { ...part, output: leaveOutIfLarge(part.output, maxTokens) }
-          : part,
-      ),
-    }
-  })
+  // A result inside an answer came from a provider's own tool, which the
+  // provider reads back only in its own JSON shape (Anthropic drops any other
+  // with a warning). Only the results of Read Frog's tools are cleared.
+  return mapToolResults(messages, ({ role, output }) =>
+    role === "tool" ? leaveOutIfLarge(output, maxTokens) : undefined,
+  )
 }
 
 /**
