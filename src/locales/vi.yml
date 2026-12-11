@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Hiển thị bản gốc
 sidePanel:
   firefoxUserActionHint: Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt.
+  firefoxUserActionShortcutHint: "Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt hoặc nhấn $1."
+  commands:
+    panel: "Mở hoặc đóng bảng bên"
+    translate: "Mở Dịch trong bảng bên"
   firefoxUserActionHelpText: Xem cách mở thanh bên Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/vi/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
@@ -819,6 +823,17 @@ options:
     actions:
       title: "Hành động AI"
       description: "Chạy một hành động AI trên văn bản đã chọn. Hành động tùy chỉnh chưa có phím tắt cho đến khi bạn đặt ở đây."
+    sidePanel:
+      title: "Bảng bên"
+      description: "Đây là phím tắt của trình duyệt, nên bạn đổi chúng trong phần cài đặt phím tắt của trình duyệt."
+      panel:
+        title: "Mở bảng bên"
+        description: "Mở bảng bên ở mục Trò chuyện. Nhấn lần nữa để đóng."
+      translate:
+        title: "Dịch trong bảng bên"
+        description: "Mở bảng bên ở mục Dịch."
+      change: "Đổi"
+      notSet: "Chưa đặt"
     turnedOff: "Tính năng đang tắt nên phím tắt này không có tác dụng cho đến khi bạn bật lại."
     turnOn: "Bật"
     clash: "Trùng phím tắt với “$1”. Hãy đổi một trong hai."

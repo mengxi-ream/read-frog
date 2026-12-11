@@ -11,6 +11,7 @@ import { SidePanelRail } from "./components/rail"
 import { useCurrentWindowId, usePanelClose, usePanelSide } from "./panel-api"
 import { DEFAULT_SIDE_PANEL_TOOL_ID, getSidePanelTools, SIDE_PANEL_TOOLS } from "./tools"
 import { TranslateTool } from "./translate/translate-tool"
+import { useRequestedTool } from "./use-requested-tool"
 
 // Below 320 px the tools give way to a note. The browser decides how narrow the panel gets
 // (Firefox lets its sidebar shrink to 200 px), so this is the minimum the panel can set.
@@ -36,6 +37,7 @@ export function SidePanelApp() {
     tools.find((tool) => tool.id === toolId) ?? tools[0] ?? SIDE_PANEL_TOOLS[0]
   const hasTranslate = tools.some((tool) => tool.id === "translate")
   const windowId = useCurrentWindowId()
+  useRequestedTool(windowId, setToolId)
   const close = usePanelClose(windowId)
   const side = usePanelSide()
   const narrow = useIsNarrowPanel()

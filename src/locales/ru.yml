@@ -20,6 +20,10 @@ contextMenu:
   showOriginal: Показать оригинал
 sidePanel:
   firefoxUserActionHint: В Firefox откройте Read Frog из боковой панели браузера.
+  firefoxUserActionShortcutHint: "В Firefox откройте Read Frog из боковой панели браузера или нажмите $1."
+  commands:
+    panel: "Открыть или закрыть боковую панель"
+    translate: "Открыть «Перевод» в боковой панели"
   firefoxUserActionHelpText: Как открыть боковую панель Firefox
   firefoxUserActionHelpUrl: https://support.mozilla.org/ru/kb/ispolzovanije-bokovoi-paneli-dostup-instrumenty-i-vertikalnyje-vkladki
   tools:
@@ -819,6 +823,17 @@ options:
     actions:
       title: "AI-действия"
       description: "Запустить AI-действие для выделенного текста. У пользовательских действий нет сочетания клавиш, пока вы не зададите его здесь."
+    sidePanel:
+      title: "Боковая панель"
+      description: "Это сочетания клавиш браузера, поэтому они меняются в его настройках сочетаний клавиш."
+      panel:
+        title: "Открыть боковую панель"
+        description: "Открывает боковую панель на вкладке «Чат». Нажмите ещё раз, чтобы закрыть."
+      translate:
+        title: "Перевод в боковой панели"
+        description: "Открывает боковую панель на вкладке «Перевод»."
+      change: "Изменить"
+      notSet: "Не задано"
     turnedOff: "Функция выключена, поэтому сочетание ничего не делает, пока вы её снова не включите."
     turnOn: "Включить"
     clash: "То же сочетание, что у «$1». Измените одно из них."

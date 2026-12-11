@@ -26,6 +26,28 @@ function configWithUserRule(rule: Partial<SiteRule>): Config {
   return config
 }
 
+// X builds its user cards with React, which nests the follow <button> inside
+// the card's <button>. The HTML parser would close the outer button instead, so
+// fixtures write <x-button> and swap in real buttons through the DOM API.
+function upgradeXButtons(root: ParentNode) {
+  for (const placeholder of root.querySelectorAll("x-button")) {
+    const button = document.createElement("button")
+    for (const { name, value } of placeholder.attributes) button.setAttribute(name, value)
+    button.append(...placeholder.childNodes)
+    placeholder.replaceWith(button)
+  }
+}
+
+// The paragraph label can land on the selected element or on the block inside
+// it that holds the text.
+function hasLabeledText(id: string) {
+  const element = document.getElementById(id)!
+  return (
+    element.hasAttribute(PARAGRAPH_ATTRIBUTE) ||
+    element.querySelector(`[${PARAGRAPH_ATTRIBUTE}]`) !== null
+  )
+}
+
 describe("includeSelectors whitelist", () => {
   afterEach(() => {
     document.body.innerHTML = ""
@@ -489,6 +511,183 @@ describe("includeSelectors whitelist", () => {
     const embeddedText = extractTextContent(document.getElementById("embedded-post")!, config)
     expect(embeddedText).toContain("Being a great agentic engineer")
     expect(embeddedText).not.toContain("Show more")
+  })
+
+  // Logged-in x.com still renders the data-testid DOM, but user cards became
+  // <button>/<li> and the atomic class prefix moved from css-175oi2r to
+  // css-g5y9jx, so selectors tied to either stopped matching. Markup below is
+  // trimmed from the live logged-in pages (2026-12-10).
+  it("labels logged-in X user card bios but not names, handles or the follow button", () => {
+    setUrl("https://x.com/NASA/following")
+    document.body.innerHTML = `
+      <div data-testid="primaryColumn">
+        <div data-testid="cellInnerDiv">
+          <x-button data-testid="UserCell" role="button" type="button">
+            <div>
+              <div><div data-testid="UserAvatar-Container-NASAHubble"><a role="link" href="/NASAHubble"></a></div></div>
+              <div>
+                <div>
+                  <div>
+                    <a role="link" href="/NASAHubble"><div dir="ltr" id="cell-name"><span><span>Hubble</span></span></div></a>
+                    <a role="link" href="/NASAHubble"><div dir="ltr" id="cell-handle"><span>@NASAHubble</span></div></a>
+                  </div>
+                  <div>
+                    <x-button data-testid="14091091-follow" role="button" aria-label="Follow @NASAHubble"><div dir="ltr" id="cell-follow"><span><span>Follow</span></span></div></x-button>
+                  </div>
+                  <div dir="auto" style="display: none" id="cell-click-to-follow">Click to Follow NASAHubble</div>
+                </div>
+                <div dir="auto" id="cell-bio"><span>The official account for the Hubble Space Telescope, run by </span><a dir="ltr" role="link" href="/NASA">@NASA</a></div>
+              </div>
+            </div>
+          </x-button>
+        </div>
+      </div>
+    `
+    upgradeXButtons(document.body)
+    expect(document.querySelector("button[data-testid='UserCell'] #cell-bio")).not.toBeNull()
+    const config = structuredClone(DEFAULT_CONFIG)
+
+    walkAndLabelElement(document.body, "w1", config)
+
+    const bio = document.getElementById("cell-bio")!
+    expect(bio.hasAttribute(PARAGRAPH_ATTRIBUTE)).toBe(true)
+    expect(extractTextContent(bio, config)).toContain("@NASA")
+    const labeledChrome = [
+      "cell-name",
+      "cell-handle",
+      "cell-follow",
+      "cell-click-to-follow",
+    ].filter(hasLabeledText)
+    expect(labeledChrome).toEqual([])
+  })
+
+  it("labels logged-in X post cards: Article previews, large link cards and polls", () => {
+    setUrl("https://x.com/_philschmid")
+    document.body.innerHTML = `
+      <div data-testid="primaryColumn">
+        <article data-testid="tweet">
+          <div data-testid="socialContext" id="social-context" style="-webkit-line-clamp: 2; color: rgb(83, 100, 113);"><span>Pinned</span></div>
+          <div data-testid="User-Name"><div dir="ltr" id="post-author"><span><span>Philipp Schmid</span></span></div></div>
+          <div dir="auto" data-testid="tweetText" id="post-text"><span>A new pilot for coding agents starts today.</span></div>
+          <div>
+            <div data-testid="article-cover-image">
+              <div><div dir="ltr"><div role="img" aria-label="Article"><span dir="ltr" id="article-badge">Article</span></div></div></div>
+            </div>
+            <div>
+              <div><div dir="auto" id="article-card-title"><span>Try your Google AI Ultra plan in eligible coding agents</span></div></div>
+              <div dir="auto" id="article-card-description" style="-webkit-line-clamp: 4"><span>Starting today in a new pilot, Google AI Ultra subscribers get more.</span></div>
+            </div>
+          </div>
+        </article>
+        <article data-testid="tweet">
+          <div data-testid="card.wrapper">
+            <div data-testid="card.layoutLarge.media">
+              <a role="link" aria-label="nytimes.com Being a big fat sausage is no barrier" href="https://t.co/hVi5xau5ye">
+                <div><div></div></div>
+                <div><div><div dir="ltr" id="link-card-headline"><span>Being a big fat sausage is no barrier to heavyweight boxers</span></div></div></div>
+              </a>
+            </div>
+          </div>
+        </article>
+        <article data-testid="tweet">
+          <div data-testid="cardPoll">
+            <div dir="ltr" style="display: none" id="poll-notice"><span>When you make a selection it cannot be changed</span></div>
+            <div role="radiogroup" aria-label="Poll options">
+              <div role="radio"><div dir="ltr" id="poll-option-1"><div><span><span>Smallpox eradication</span></span></div></div></div>
+              <div role="radio"><div dir="ltr" id="poll-option-2"><div><span><span>First heart transplant</span></span></div></div></div>
+            </div>
+            <div dir="ltr" id="poll-meta"><div><span><span>120 votes</span></span><span><span>·</span></span><span><span>6 days left</span></span></div></div>
+          </div>
+        </article>
+      </div>
+    `
+
+    walkAndLabelElement(document.body, "w1", structuredClone(DEFAULT_CONFIG))
+
+    const unlabeled = [
+      "post-text",
+      "article-card-title",
+      "article-card-description",
+      "link-card-headline",
+      "poll-option-1",
+      "poll-option-2",
+    ].filter((id) => !hasLabeledText(id))
+    expect(unlabeled).toEqual([])
+    // "Pinned" carries its own line-clamp style, which used to match the
+    // line-clamp include and override the socialContext exclude.
+    const labeledChrome = [
+      "social-context",
+      "post-author",
+      "article-badge",
+      "poll-notice",
+      "poll-meta",
+    ].filter(hasLabeledText)
+    expect(labeledChrome).toEqual([])
+  })
+
+  it("labels a logged-in X Article's title, body and author bio but not its byline", () => {
+    setUrl("https://x.com/_philschmid/article/2125579472594223340")
+    document.body.innerHTML = `
+      <article data-testid="twitterArticleReadView" role="article">
+        <div>
+          <div><div data-testid="twitter-article-title" dir="auto" id="title"><span>5 Habits i changed when working with Gemini 4 Neon</span></div></div>
+          <div>
+            <a role="link" href="/_philschmid"><div dir="ltr" id="byline-name"><span><span>Philipp Schmid</span></span></div></a>
+            <a role="link" href="/_philschmid"><div dir="ltr" id="byline-handle"><span>@_philschmid</span></div></a>
+            <div dir="ltr"><span>·</span><div dir="ltr" aria-label="Nov 25"><time id="byline-date">Nov 25</time></div></div>
+            <x-button data-testid="1141052916570214400-follow" role="button" aria-label="Follow @_philschmid"><div dir="ltr" id="byline-follow"><span><span>Follow</span></span></div></x-button>
+          </div>
+          <div role="group" aria-label="197 replies, 223 reposts, 2253 likes">
+            <x-button data-testid="reply" role="button" aria-label="197 Replies. Reply"><span data-testid="app-text-transition-container"><span id="reply-count">197</span></span></x-button>
+          </div>
+        </div>
+        <div data-testid="twitterArticleRichTextView">
+          <div data-testid="longformRichTextComponent">
+            <div><div id="body-p"><span><span>When you use a coding agent every day, your prompt is only a small part.</span></span></div></div>
+            <div dir="ltr"><h2><div id="body-h2"><span><span>Remove strict rules</span></span></div></h2></div>
+            <section>
+              <div data-testid="markdown-code-block">
+                <div><div dir="ltr" id="code-lang"><span>markdown</span></div><div><x-button role="button" aria-label="Copy to clipboard"></x-button></div></div>
+                <pre><code id="code-body"><span>- Draft locally and show diffs before pushing</span></code></pre>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div role="separator"></div>
+        <li data-testid="UserCell" role="listitem">
+          <div>
+            <div><div data-testid="UserAvatar-Container-_philschmid"></div></div>
+            <div>
+              <div>
+                <a role="link" href="/_philschmid"><div dir="ltr" id="author-card-name"><span><span>Philipp Schmid</span></span></div></a>
+                <a role="link" href="/_philschmid"><div dir="ltr" id="author-card-handle"><span>@_philschmid</span></div></a>
+              </div>
+              <div dir="auto" id="author-card-bio"><span>Agents and Gemini API, sharing my own views and AI news</span></div>
+            </div>
+          </div>
+        </li>
+      </article>
+    `
+    upgradeXButtons(document.body)
+
+    walkAndLabelElement(document.body, "w1", structuredClone(DEFAULT_CONFIG))
+
+    const unlabeled = ["title", "body-p", "body-h2", "author-card-bio"].filter(
+      (id) => !hasLabeledText(id),
+    )
+    expect(unlabeled).toEqual([])
+    const labeledChrome = [
+      "byline-name",
+      "byline-handle",
+      "byline-date",
+      "byline-follow",
+      "reply-count",
+      "code-lang",
+      "code-body",
+      "author-card-name",
+      "author-card-handle",
+    ].filter(hasLabeledText)
+    expect(labeledChrome).toEqual([])
   })
 
   it("labels repository descriptions in GitHub's React org repository list (issue #2483)", () => {
