@@ -13,9 +13,11 @@ import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-
 import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
+  ExperimentVariant,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SiteIntroAction,
+  SubtitleDailyStatsCounts,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -156,6 +158,11 @@ interface ProtocolMap {
   // analytics
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
+  // The subtitle-position experiment (background/subtitle-position-experiment.ts). Asked
+  // only for subtitles it covers: on a YouTube watch page, in the lower half.
+  getSubtitlePositionVariant: () => ExperimentVariant | null
+  reportSubtitlePositionExposure: () => void
+  recordSubtitleDailyStats: (data: Partial<SubtitleDailyStatsCounts>) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean

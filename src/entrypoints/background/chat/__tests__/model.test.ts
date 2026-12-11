@@ -32,7 +32,7 @@ vi.mock("../hosted-model", () => ({
 }))
 
 // The user's own provider: it keeps what it is sent, and answers nothing.
-vi.mock("@/utils/providers/model", () => ({
+vi.mock("@read-frog/providers/ai-sdk", () => ({
   getLanguageModelForConfig: (): LanguageModelV4 => ({
     specificationVersion: "v4",
     provider: "openai.chat",
@@ -78,8 +78,8 @@ describe("resolveChatModel", () => {
 
     state.plan = "ultra"
     const ultra = await resolveChatModel({ conversationId: "c1" })
-    // Three times the tokens; a step still carries what the server takes of any plan.
-    expect(ultra.limits).toEqual({ ...free.limits, tokens: 90_000 })
+    // Three times the tokens, and what the server takes of an Ultra step.
+    expect(ultra.limits).toMatchObject({ tokens: 90_000, chars: 600_000 })
   })
 
   it("sizes a conversation whose plan could not be read as the largest plan's", async () => {
@@ -87,7 +87,7 @@ describe("resolveChatModel", () => {
     state.plan = null
 
     const unread = await resolveChatModel({ conversationId: "c1" })
-    expect(unread.limits).toMatchObject({ tokens: 90_000, chars: 96_000 })
+    expect(unread.limits).toMatchObject({ tokens: 90_000, chars: 600_000 })
   })
 
   it("sizes one of the user's own models without asking for the plan", async () => {

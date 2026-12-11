@@ -1978,6 +1978,7 @@ options:
   whatsNew:
     title: Novedades
     postType:
+      guide: Guía
       promotion: Promoción
       update: Actualización
   rateUs:

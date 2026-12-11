@@ -15,6 +15,9 @@ vi.mock("../../atoms", async () => {
   }
 })
 vi.mock("../../learning/word-lookup-card", () => ({ WordLookupCard: () => null }))
+vi.mock("../../position-experiment/use-subtitle-position-experiment", () => ({
+  useSubtitlePositionExperiment: () => {},
+}))
 vi.mock("../state-message", () => ({ StateMessage: () => null }))
 vi.mock("../subtitles-settings-panel", () => ({ SubtitlesSettingsPanel: () => null }))
 vi.mock("../subtitles-ui-context", () => ({ useSubtitlesUI: () => ({ embedded: false }) }))

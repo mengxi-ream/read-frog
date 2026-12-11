@@ -19,7 +19,7 @@ import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
 import { INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
 import { toUserModelMessage } from "@/utils/chat/page-context"
-import { ChatContextOverflowError } from "@/utils/chat/recovery"
+import { ChatContextOverflowError, ChatStepTooLargeError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
 import { chatSystemPrompt } from "@/utils/chat/system-prompt"
 import { estimateTokens } from "@/utils/chat/tokens"
@@ -1362,7 +1362,7 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
-    // Built-in AI holds a step to 96,000 characters on every plan, and GPT-6 Luna
+    // Built-in AI holds a Free step to 96,000 characters, and GPT-6 Luna
     // counts a token per five characters of English: on a Free account its
     // characters run out before its tokens. Ten parts read in a first question
     // were taken in by the tokens alone, and the turn ended as full.
@@ -1430,6 +1430,39 @@ describe("startChatTurn", () => {
       await run(submit("Hi"))
       expect(prompts).toHaveLength(2)
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    // The turn read a plan the caller no longer has, or none it could read:
+    // the server names its caller's plan's limits, and the rest of the turn
+    // is held to them.
+    it("holds the rest of the turn to the limits Built-in AI names when it refuses a step for the plan", async () => {
+      state.readPage = vi.fn<ReadPage>(async () => page(3_000))
+      useModel([callsReadPage(), says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+
+      // Room for the conversation once the page read before is left out, and
+      // not for that page, of some 9,000 characters, again.
+      const named = new ChatStepTooLargeError({ chars: SYSTEM.length + 4_000 })
+      const { prompts } = useModel([named, callsReadPage("call_2"), says("In Cameroon.")])
+      await run(submit("Where does it live?"))
+
+      expect(prompts).toHaveLength(3)
+      expect(toolResultsIn(prompts[0]!)).toEqual([page(3_000)])
+      expect(toolResultsIn(prompts[1]!)).toEqual([LEFT_OUT])
+      const [, read] = toolResultsIn(prompts[2]!)
+      expect(read).toMatch(/no room/)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("sends nothing more when not even the cut conversation fits the limits Built-in AI named", async () => {
+      const { prompts } = useModel([
+        new ChatStepTooLargeError({ chars: 100 }),
+        says("Never asked."),
+      ])
+      await run(submit("Hi"))
+
+      expect(prompts).toHaveLength(1)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "full" })
     })
 
     it("is sent again once without what the provider attached when that is what it refused", async () => {

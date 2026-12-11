@@ -1,6 +1,6 @@
 Add a new AI provider to the Read Frog extension: $ARGUMENTS.
 
-`git show 5a3d688f` (the Atlas Cloud provider) is the reference for every file an addition touches. Some of its code has moved since; the checklist below names where each piece lives now. Steps 2–7 edit `@read-frog/providers` in the read-frog-monorepo checkout (`packages/providers/`), which must be released before this extension can use the provider; the logo, options page, locales and migrations stay here.
+`git show 5a3d688f` (the Atlas Cloud provider) is the reference for every file an addition touches. Some of its code has moved since; the checklist below names where each piece lives now. Steps 2–7 edit `@read-frog/providers` in the read-frog-monorepo checkout (`packages/providers/`), which must be released before this extension can use the provider (step 11 moves this repo onto the release); the logo, options page, locales and migrations stay here.
 
 1. Parse the provider id from the arguments (e.g. "openrouter", "mistral") and check it is not already a key of `LLM_PROVIDER_MODELS`. If the arguments don't give the models, default model, base URL or description, ask the user.
 2. Decide how the provider is built:
@@ -20,4 +20,8 @@ Add a new AI provider to the Read Frog extension: $ARGUMENTS.
 8. Options page: the add-provider dialog and provider cards in `src/entrypoints/options/pages/api-providers/providers-config/` read from `PROVIDER_ITEMS` and `PROVIDER_GROUPS`, so most additions need no component changes. Atlas Cloud touched them only for its sponsor badge.
 9. Locales: add the description to every `src/locales/*.yml` under `options.apiProviders.providers.description.<camelCase id>`, the key `getDefaultProviderDescription` looks up.
 10. Tests: extend the existing suites. In the package, `src/__tests__/defaults.test.ts` lists the OpenAI-compatible provider types and checks URL placeholders and `src/__tests__/models.test.ts` covers `LLM_MODEL_OPTIONS`. Here, `src/utils/constants/__tests__/config.test.ts` covers the default provider list.
-11. Run `pnpm exec wxt prepare` to regenerate the i18n types, then `pnpm type-check` and `pnpm test`.
+11. This repo type-checks and tests against the installed `@read-frog/providers`, so `PROVIDER_LOGOS` (step 7) fails the type check until the installed package has the new provider. Once the package is released:
+    - In `package.json`, set `@read-frog/providers` to the new exact version, and `@read-frog/api-contract` and `@read-frog/definitions` to the exact versions it depends on (`npm view @read-frog/providers@<version> dependencies`), so the lockfile keeps one copy of each. Run `pnpm install`.
+    - Run `pnpm exec wxt prepare` to regenerate the i18n types, then `pnpm type-check` and `pnpm test`.
+
+    To check before the release, `WXT_USE_LOCAL_PACKAGES=true pnpm exec wxt prepare` points the type check at the monorepo checkout's source (`../read-frog-monorepo`, or `WXT_MONOREPO_PATH`; see `wxt.config.ts`), and `WXT_USE_LOCAL_PACKAGES=true pnpm test` runs the tests against it. This aliases every `@read-frog/*` package, so errors can also come from their other unreleased changes. Run `pnpm exec wxt prepare` without the flag afterwards.

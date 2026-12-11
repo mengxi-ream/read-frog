@@ -11,3 +11,8 @@ export function getDefaultAnalyticsEnabled(browser = import.meta.env.BROWSER): b
 }
 
 export const DEFAULT_ANALYTICS_ENABLED = getDefaultAnalyticsEnabled()
+
+/** An install saw its arm of an experiment: once per install and experiment. */
+export const ANALYTICS_EXPERIMENT_EXPOSED_EVENT = "experiment_exposed"
+/** A day's YouTube subtitle use, for the subtitle-position experiment. */
+export const ANALYTICS_SUBTITLE_DAILY_STATS_EVENT = "subtitle_daily_stats"
