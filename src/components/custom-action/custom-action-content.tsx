@@ -1,5 +1,6 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LayoutStatus } from "@read-frog/layout-engine/contract"
+import type { ReactNode } from "react"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { ThinkingSnapshot } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -23,6 +24,8 @@ interface CustomActionContentProps {
   value: Record<string, unknown> | null
   thinking: ThinkingSnapshot | null
   speakSurface: SurfaceByFeature["text_to_speech"]
+  /** Shown in the card's place while the reader edits what will be saved. */
+  editor?: ReactNode
 }
 
 export function CustomActionContent({
@@ -34,6 +37,7 @@ export function CustomActionContent({
   value,
   thinking,
   speakSurface,
+  editor,
 }: CustomActionContentProps) {
   // The selection content script always renders inside ThemeProvider; the
   // light fallback only covers harnesses that mount the popover without it.
@@ -59,21 +63,26 @@ export function CustomActionContent({
       <div className="space-y-4">
         <div className="space-y-2">
           {thinking && <Thinking status={thinking.status} content={thinking.text} />}
+          {editor}
           {showLayout && (
-            <CustomActionLayoutView
-              source={layoutSource}
-              outputSchema={action.outputSchema}
-              value={value}
-              selection={selection}
-              targetCode={targetCode}
-              status={status}
-              theme={theme}
-              speakSurface={speakSurface}
-              autoplay
-              onRenderInfo={(info) => setLayoutFellBack(info.fellBack)}
-            />
+            // Hidden rather than unmounted under the editor: mounted anew, the
+            // card would read its word aloud again (`autoplay`).
+            <div hidden={editor ? true : undefined}>
+              <CustomActionLayoutView
+                source={layoutSource}
+                outputSchema={action.outputSchema}
+                value={value}
+                selection={selection}
+                targetCode={targetCode}
+                status={status}
+                theme={theme}
+                speakSurface={speakSurface}
+                autoplay
+                onRenderInfo={(info) => setLayoutFellBack(info.fellBack)}
+              />
+            </div>
           )}
-          {showLayout && layoutFellBack && (
+          {!editor && showLayout && layoutFellBack && (
             <p
               role="status"
               className="flex items-start gap-1.5 text-xs text-muted-foreground"

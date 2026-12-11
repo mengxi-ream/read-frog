@@ -165,7 +165,13 @@ export interface ObservedByFeature {
     | { action_id: "suggestion_shown" }
     | { action_id: "suggestion_accepted"; action_name: string }
   note_save:
-    | { action_id: "save_requested"; save_source: NoteSaveSurface; note_count: number }
+    | {
+        action_id: "save_requested"
+        save_source: NoteSaveSurface
+        note_count: number
+        /** How many of the notes were edited before saving. */
+        edited_note_count: number
+      }
     | {
         action_id: "save_completed"
         save_source: NoteSaveSurface

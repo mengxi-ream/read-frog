@@ -572,7 +572,14 @@ function normalizeFeatureUsedEvent(
       }
     })
     .with({ feature: "note_save", action_id: "save_requested" }, (event) => {
-      if (!isNoteSaveSurface(event.save_source) || !isCharCount(event.note_count)) return null
+      if (
+        !isNoteSaveSurface(event.save_source) ||
+        !isCharCount(event.note_count) ||
+        !isCharCount(event.edited_note_count) ||
+        event.edited_note_count > event.note_count
+      ) {
+        return null
+      }
       return {
         ...common,
         ...siteProperties,
@@ -581,6 +588,7 @@ function normalizeFeatureUsedEvent(
         action_id: event.action_id,
         save_source: event.save_source,
         note_count: event.note_count,
+        edited_note_count: event.edited_note_count,
       }
     })
     .with({ feature: "note_save", action_id: "save_completed" }, (event) => {

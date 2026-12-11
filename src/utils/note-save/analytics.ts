@@ -21,13 +21,22 @@ export interface NoteSaveCompletion extends NoteSaveDetails {
 }
 
 /** The user asked to save; whether the notes reached the server is reported separately. */
-export function trackNoteSaveRequested({ surface, saveSource, noteCount }: NoteSaveDetails): void {
+export function trackNoteSaveRequested({
+  surface,
+  saveSource,
+  noteCount,
+  editedNoteCount,
+}: NoteSaveDetails & {
+  /** How many of the notes the user edited before saving. */
+  editedNoteCount: number
+}): void {
   void trackFeatureUsed({
     ...createFeatureUsageContext(ANALYTICS_FEATURE.NOTE_SAVE, surface),
     ...UNKNOWN_FEATURE_PROVIDER,
     action_id: "save_requested",
     save_source: saveSource,
     note_count: noteCount,
+    edited_note_count: editedNoteCount,
     outcome: "success",
   })
 }

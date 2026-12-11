@@ -2159,6 +2159,11 @@ action:
   unpinFromToolbar: 도구 모음에서 고정 해제
   dragToReorder: 드래그하여 순서 변경
   addCustomAction: 커스텀 AI 액션 추가
+noteEdit:
+  edit: 저장 전에 편집
+  hintSave: 저장
+  hintNewLine: 줄바꿈
+  cancel: 취소
 noteSuggestion:
   title: 저장 추천
   description: Notebase에 저장할 단어를 선택하고 언제든지 복습하세요.

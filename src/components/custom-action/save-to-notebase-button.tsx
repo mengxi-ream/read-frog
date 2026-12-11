@@ -1,8 +1,10 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
+import type { RefObject } from "react"
 import type { SaveToNotebaseOutcome } from "./use-save-to-notebase"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import { IconBookmarkPlus } from "@tabler/icons-react"
+import { useEffect } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { SELECTION_TOOLBAR_FOOTER_COMPACT_CLASSES } from "@/components/ui/selection-popover/selection-toolbar-footer-compact"
 import { authClient } from "@/utils/auth/auth-client"
@@ -16,6 +18,9 @@ export function SaveToNotebaseButton({
   failed,
   isRunning,
   result,
+  edited = false,
+  invalid = false,
+  submitRef,
   surface,
   getNoteOrigin,
   onSave,
@@ -24,7 +29,14 @@ export function SaveToNotebaseButton({
   /** The run ended in an error: `result` is only what streamed before it, so it is not saved. */
   failed: boolean
   isRunning: boolean
+  /** The note to save, with any edits the reader made. */
   result: Record<string, unknown> | null
+  /** Whether the reader changed `result` from the answer. */
+  edited?: boolean
+  /** An edit left a value the note cannot be saved with. */
+  invalid?: boolean
+  /** Set to the press while the button can be pressed, for a save by key. */
+  submitRef?: RefObject<(() => void) | null>
   surface: SurfaceByFeature["note_save"]
   /** Where the note came from, read when the save starts. */
   getNoteOrigin?: () => NoteOriginInput | null
@@ -43,9 +55,13 @@ export function SaveToNotebaseButton({
       return
     }
 
-    void save({ action, results: [result], surface, origin: getNoteOrigin?.() ?? null }).then(
-      (outcome) => onSave?.(outcome),
-    )
+    void save({
+      action,
+      results: [result],
+      editedNoteCount: edited ? 1 : 0,
+      surface,
+      origin: getNoteOrigin?.() ?? null,
+    }).then((outcome) => onSave?.(outcome))
   }
 
   const isDisabled = connection
@@ -53,9 +69,18 @@ export function SaveToNotebaseButton({
       isRunning ||
       failed ||
       !result ||
+      invalid ||
       (isAuthenticated && !hasCurrentAccount) ||
       isSaving
-    : isSessionPending || isRunning || failed || !result
+    : isSessionPending || isRunning || failed || !result || invalid
+
+  useEffect(() => {
+    if (!submitRef) return undefined
+    submitRef.current = isDisabled ? null : handleClick
+    return () => {
+      submitRef.current = null
+    }
+  })
   const label =
     connection && isSaving ? i18n.t("action.saveToNotebaseSaving") : i18n.t("action.saveToNotebase")
 

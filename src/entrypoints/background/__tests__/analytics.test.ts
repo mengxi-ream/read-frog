@@ -746,9 +746,11 @@ describe("background analytics", () => {
       action_id: "save_requested" as const,
       save_source: "note_suggestion" as const,
       note_count: 2,
+      edited_note_count: 1,
     }
+    const { edited_note_count: _editedNoteCount, ...requestedWithoutEdits } = requested
     const completed = {
-      ...requested,
+      ...requestedWithoutEdits,
       outcome: "failure" as const,
       latency_ms: 900,
       action_id: "save_completed" as const,
@@ -764,6 +766,12 @@ describe("background analytics", () => {
     await captureFeatureUsedEventInBackground({ ...requested, action_id: "save_maybe" as never })
     await captureFeatureUsedEventInBackground({ ...requested, surface: "video_subtitles" })
     await captureFeatureUsedEventInBackground({ ...requested, surface: "popup" as never })
+    // More notes edited than saved, or none counted at all, is not a real save.
+    await captureFeatureUsedEventInBackground({ ...requested, edited_note_count: 3 })
+    await captureFeatureUsedEventInBackground({ ...requested, edited_note_count: -1 })
+    await captureFeatureUsedEventInBackground({
+      ...requestedWithoutEdits,
+    } as unknown as typeof requested)
 
     expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", requested)

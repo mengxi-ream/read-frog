@@ -81,6 +81,7 @@ describe("setupFeatureUsedEventHandlers", () => {
         action_id: "save_requested",
         save_source: "custom_action",
         note_count: 1,
+        edited_note_count: 0,
         outcome: "success",
       },
     })

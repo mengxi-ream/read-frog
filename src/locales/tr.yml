@@ -2159,6 +2159,11 @@ action:
   unpinFromToolbar: Araç çubuğundan kaldır
   dragToReorder: Sıralamak için sürükleyin
   addCustomAction: Özel AI eylemi ekle
+noteEdit:
+  edit: Kaydetmeden önce düzenle
+  hintSave: Kaydet
+  hintNewLine: Yeni satır
+  cancel: İptal
 noteSuggestion:
   title: Kaydetmek isteyebilirsiniz
   description: Notebase'inize kaydetmek istediğiniz kelimeleri seçin ve dilediğiniz zaman tekrarlayın.

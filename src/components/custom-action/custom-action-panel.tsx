@@ -25,18 +25,25 @@ import { configSyncLockedAtom, isLockedAction } from "@/utils/config-sync/locked
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
 import {
+  applyNoteEdits,
+  getEditableNoteFields,
+  getSavedNoteFields,
+} from "@/utils/notebase/note-edit"
+import {
   getSelectableProvidersForCapability,
   resolveProviderRefForCapability,
 } from "@/utils/providers/provider-registry"
 import { customActionRequestAtom } from "./atoms"
 import { CustomActionContent } from "./custom-action-content"
 import { CustomActionToolButton } from "./custom-action-tool-button"
+import { EditNoteButton, NoteFieldsEditor } from "./note-fields-editor"
 import { SaveToNotebaseButton } from "./save-to-notebase-button"
 import {
   buildCustomActionExecutionPlan,
   useCustomActionExecution,
   useCustomActionWebPageContext,
 } from "./use-custom-action-execution"
+import { useNoteEdits } from "./use-note-edits"
 
 // The shared action card, in parts each host puts together:
 //
@@ -140,12 +147,26 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     })
   }, [action, precheckError, provider, request])
 
+  const error = execution.error ?? precheckError
+  const isRunning = webPageContext === undefined || (executionContext ? execution.isRunning : false)
+  const result = executionContext ? execution.result : null
+  // Only a finished answer is saved, so only it can be edited first.
+  const finishedResult = !isRunning && !error ? result : null
+  const finishedNotes = useMemo(() => (finishedResult ? [finishedResult] : null), [finishedResult])
+  const noteEdits = useNoteEdits(finishedNotes)
+  const savedFields = useMemo(() => (action ? getSavedNoteFields(action) : []), [action])
+  const editableFields = finishedResult ? getEditableNoteFields(savedFields, finishedResult) : []
+  const editedNote = finishedResult
+    ? applyNoteEdits(finishedResult, noteEdits.edits[0], editableFields)
+    : null
+  // The Save button's press, for Enter in the editor: the footer holds the
+  // button, the body the editor.
+  const submitSaveRef = useRef<(() => void) | null>(null)
+
   if (!request) {
     return null
   }
 
-  const error = execution.error ?? precheckError
-  const isRunning = webPageContext === undefined || (executionContext ? execution.isRunning : false)
   return {
     request,
     action,
@@ -154,11 +175,23 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     providers,
     bodyRef,
     targetCode: language.targetCode,
-    result: executionContext ? execution.result : null,
+    result,
     thinking: executionContext ? execution.thinking : null,
     error,
     isRunning,
     status: isRunning ? ("streaming" as const) : error ? ("error" as const) : ("done" as const),
+    noteEditor: {
+      fields: editableFields,
+      edits: noteEdits.edits[0],
+      setEdits: (edits: Parameters<typeof noteEdits.setEdits>[1]) => noteEdits.setEdits(0, edits),
+      open: noteEdits.editingIndex === 0,
+      setOpen: (isOpen: boolean) => noteEdits.setEditingIndex(isOpen ? 0 : null),
+      /** The answer as it will be saved: with the reader's edits, once it is finished. */
+      note: editedNote?.values ?? result,
+      edited: editedNote?.edited ?? false,
+      invalidFieldNames: editedNote?.invalidFieldNames ?? [],
+      submitSaveRef,
+    },
     titleText: (webPageContext?.webTitle ?? getSourceDocumentTitle()) || null,
     // Speech and Notebase saves count the card by where it sits: on video
     // subtitles, or by text on a page, however the card was opened.
@@ -219,8 +252,18 @@ function Header() {
 }
 
 function Body() {
-  const { action, bodyRef, cardSurface, error, request, result, status, targetCode, thinking } =
-    useCustomActionPanel()
+  const {
+    action,
+    bodyRef,
+    cardSurface,
+    error,
+    noteEditor,
+    request,
+    result,
+    status,
+    targetCode,
+    thinking,
+  } = useCustomActionPanel()
   return (
     <SelectionPopover.Body key={`${request.sessionKey}:${request.selectionText}`} ref={bodyRef}>
       <ReadAloudSourceContext value={request.readAloud}>
@@ -230,9 +273,26 @@ function Body() {
           selection={request.cleanSelection}
           targetCode={targetCode}
           selectionContent={request.selectionText}
-          value={result}
+          // The card shows what Save will keep, edits and all.
+          value={noteEditor.note}
           thinking={thinking}
           speakSurface={cardSurface}
+          editor={
+            noteEditor.open && result ? (
+              <NoteFieldsEditor
+                fields={noteEditor.fields}
+                note={result}
+                edits={noteEditor.edits}
+                invalidFieldNames={noteEditor.invalidFieldNames}
+                onEditsChange={noteEditor.setEdits}
+                onSubmit={() => noteEditor.submitSaveRef.current?.()}
+                onCancel={(editsWhenOpened) => {
+                  noteEditor.setEdits(editsWhenOpened)
+                  noteEditor.setOpen(false)
+                }}
+              />
+            ) : null
+          }
         />
       </ReadAloudSourceContext>
       <SelectionToolbarErrorAlert error={error} />
@@ -254,7 +314,7 @@ function Footer({
   getNoteOrigin?: () => NoteOriginInput | null
   onSave?: (outcome: SaveToNotebaseOutcome) => void
 }) {
-  const { action, cardSurface, error, isRunning, regenerate, request, result, titleText } =
+  const { action, cardSurface, error, isRunning, noteEditor, regenerate, request, titleText } =
     useCustomActionPanel()
   return (
     <SelectionToolbarFooterContent
@@ -265,14 +325,25 @@ function Footer({
     >
       {action && (
         <>
+          {noteEditor.fields.length > 0 && (
+            <EditNoteButton pressed={noteEditor.open} onPressedChange={noteEditor.setOpen} />
+          )}
           <SaveToNotebaseButton
             action={action}
             failed={!!error}
             isRunning={isRunning}
-            result={result}
+            result={noteEditor.note}
+            edited={noteEditor.edited}
+            invalid={noteEditor.invalidFieldNames.length > 0}
+            submitRef={noteEditor.submitSaveRef}
             surface={cardSurface}
             getNoteOrigin={getNoteOrigin ?? (() => request.noteOrigin)}
-            onSave={onSave}
+            onSave={(outcome) => {
+              // Saved, or on its way through a sign-in or a new Notebase: the
+              // editor's work is done. A failed save keeps it open to retry.
+              if (outcome !== "failed") noteEditor.setOpen(false)
+              onSave?.(outcome)
+            }}
           />
           <CustomActionToolButton action={action} />
         </>

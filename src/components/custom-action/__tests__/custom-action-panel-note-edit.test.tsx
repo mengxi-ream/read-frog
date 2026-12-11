@@ -1,0 +1,255 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react"
+import type { CustomActionRequest } from "../atoms"
+import type { Config } from "@/types/config/config"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { createStore, Provider } from "jotai"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { configAtom } from "@/utils/atoms/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { i18n } from "@/utils/i18n"
+import { customActionRequestAtom } from "../atoms"
+import { CustomActionPanel } from "../custom-action-panel"
+
+const ANSWER = {
+  Term: "桜",
+  Sentence: "【桜】が咲いた。",
+  "Term in Sentence": '[{"text":"桜"}]',
+}
+
+interface ExecutionMock {
+  error: { title: string; description: string } | null
+  isRunning: boolean
+  result: Record<string, unknown> | null
+  thinking: null
+}
+
+const mocks = vi.hoisted(() => {
+  const execution: ExecutionMock = { error: null, isRunning: false, result: null, thinking: null }
+  return { save: vi.fn<(...args: any[]) => Promise<string>>(), execution }
+})
+
+vi.mock("@/components/ui/selection-popover", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/selection-popover")>()
+  return {
+    ...actual,
+    SelectionPopover: {
+      ...actual.SelectionPopover,
+      Body: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+    },
+  }
+})
+vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", () => ({
+  SelectionToolbarFooterContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SelectionToolbarProviderSelect: () => null,
+}))
+vi.mock("@/components/llm-providers/use-hosted-ai-provider-options", () => ({
+  useHostedAiProviderOptions: (_capability: string, providers: unknown[]) => providers,
+}))
+vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
+  useBuiltInAiModels: () => ({ models: [], isLive: false }),
+}))
+vi.mock("../use-custom-action-execution", () => ({
+  buildCustomActionExecutionPlan: () => ({ executionContext: {}, error: null }),
+  useCustomActionExecution: () => mocks.execution,
+  useCustomActionWebPageContext: () => null,
+}))
+// The card itself is the layout engine's; here it only shows what it was given.
+vi.mock("../custom-action-content", () => ({
+  CustomActionContent: ({
+    value,
+    editor,
+  }: {
+    value: Record<string, unknown> | null
+    editor?: ReactNode
+  }) => (
+    <>
+      <output data-testid="card">{JSON.stringify(value)}</output>
+      {editor}
+    </>
+  ),
+}))
+vi.mock("../use-save-to-notebase", () => ({
+  useSaveToNotebase: () => ({
+    save: mocks.save,
+    isSaving: false,
+    isAuthenticated: true,
+    hasCurrentAccount: true,
+  }),
+}))
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: {
+    useSession: () => ({ isPending: false, data: { user: { id: "user" } } }),
+  },
+}))
+
+const action: SelectionToolbarCustomAction = {
+  id: "japanese",
+  name: "Japanese",
+  enabled: true,
+  icon: "tabler:book-2",
+  providerId: "provider",
+  systemPrompt: "",
+  prompt: "",
+  outputSchema: [
+    { id: "term", name: "Term", type: "string", description: "" },
+    { id: "sentence", name: "Sentence", type: "string", description: "" },
+    { id: "term-in-sentence", name: "Term in Sentence", type: "string", description: "" },
+  ],
+}
+
+const request: CustomActionRequest = {
+  actionId: action.id,
+  selectionText: "桜",
+  cleanSelection: "桜",
+  contextText: "",
+  surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+  noteOrigin: null,
+  readAloud: { key: "selection:1", text: "桜", origin: {} },
+  sessionKey: 1,
+  rerunNonce: 0,
+}
+
+async function renderPanel() {
+  const config: Config = structuredClone(DEFAULT_CONFIG)
+  config.selectionToolbar.customActions = [action]
+  await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+  const store = createStore()
+  store.set(configAtom, config)
+  store.set(customActionRequestAtom, request)
+  const view = render(
+    <Provider store={store}>
+      <CustomActionPanel.Root>
+        <CustomActionPanel.Body />
+        <CustomActionPanel.Footer />
+      </CustomActionPanel.Root>
+    </Provider>,
+  )
+  return { ...view, store }
+}
+
+function editButton() {
+  return screen.queryByRole("button", { name: i18n.t("noteEdit.edit") })
+}
+
+function textbox(label: string) {
+  return screen.getByRole<HTMLTextAreaElement>("textbox", { name: label })
+}
+
+function shownCard() {
+  return JSON.parse(screen.getByTestId("card").textContent ?? "null")
+}
+
+describe("editing an action's answer before saving it", () => {
+  beforeEach(() => {
+    mocks.save.mockResolvedValue("saved")
+    mocks.execution.error = null
+    mocks.execution.isRunning = false
+    mocks.execution.result = ANSWER
+  })
+
+  afterEach(async () => {
+    cleanup()
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+  })
+
+  it("saves the answer as it is with one press", async () => {
+    await renderPanel()
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save.mock.calls[0]?.[0]).toMatchObject({ results: [ANSWER], editedNoteCount: 0 })
+  })
+
+  it("saves what the reader fixed, and shows it on the card", async () => {
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+    expect(screen.getByTestId("card")).toBeInTheDocument()
+    fireEvent.change(textbox("Sentence"), { target: { value: "桜が咲いた。" } })
+    expect(shownCard()).toEqual({ ...ANSWER, Sentence: "桜が咲いた。" })
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save.mock.calls[0]?.[0]).toMatchObject({
+      action,
+      results: [{ ...ANSWER, Sentence: "桜が咲いた。" }],
+      editedNoteCount: 1,
+    })
+    // Saved: the editor has done its work.
+    await waitFor(() => expect(screen.queryByRole("textbox")).not.toBeInTheDocument())
+  })
+
+  it("saves on Enter in the editor, through the footer's button", async () => {
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Term"), { target: { value: "さくら" } })
+    fireEvent.keyDown(textbox("Term"), { key: "Enter" })
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save.mock.calls[0]?.[0]?.results).toEqual([{ ...ANSWER, Term: "さくら" }])
+  })
+
+  it("keeps the editor open after a failed save, to try again", async () => {
+    mocks.save.mockResolvedValue("failed")
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+    fireEvent.keyDown(textbox("Term"), { key: "Enter" })
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(textbox("Term")).toBeInTheDocument()
+  })
+
+  it("puts the answer back on Escape", async () => {
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Sentence"), { target: { value: "edited" } })
+    fireEvent.keyDown(textbox("Sentence"), { key: "Escape" })
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(shownCard()).toEqual(ANSWER)
+  })
+
+  it("does not offer the card's data for editing", async () => {
+    await renderPanel()
+
+    fireEvent.click(editButton()!)
+
+    expect(screen.getAllByRole("textbox")).toHaveLength(2)
+    expect(screen.queryByRole("textbox", { name: "Term in Sentence" })).not.toBeInTheDocument()
+  })
+
+  it("cannot be edited until the answer is finished", async () => {
+    mocks.execution.isRunning = true
+    await renderPanel()
+
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it("cannot be edited after the run failed", async () => {
+    mocks.execution.error = { title: "failed", description: "failed" }
+    await renderPanel()
+
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it("starts over for a new answer", async () => {
+    const { store } = await renderPanel()
+
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Sentence"), { target: { value: "edited" } })
+    mocks.execution.result = { ...ANSWER, Sentence: "新しい文。" }
+    act(() => store.set(customActionRequestAtom, { ...request, rerunNonce: 1 }))
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(shownCard()).toEqual({ ...ANSWER, Sentence: "新しい文。" })
+  })
+})
