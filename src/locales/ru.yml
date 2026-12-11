@@ -1973,6 +1973,7 @@ options:
   whatsNew:
     title: Что нового
     postType:
+      guide: Руководство
       promotion: Акция
       update: Обновление
   rateUs:

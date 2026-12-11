@@ -1973,6 +1973,7 @@ options:
   whatsNew:
     title: Có gì mới
     postType:
+      guide: Hướng dẫn
       promotion: Khuyến mãi
       update: Cập nhật
   rateUs:

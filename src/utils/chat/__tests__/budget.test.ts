@@ -1,13 +1,13 @@
 import type { ModelMessage } from "ai"
 import {
   HOSTED_AI_CHAT_STEP_LIMITS,
+  HOSTED_AI_CHAT_STEP_MAX_LIMITS,
   HostedAiChatStepInputSchema,
-  hostedAiChatStepLimitsExceeded,
-  measureHostedAiChatStep,
 } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
 import {
   hostedChatLimits,
+  hostedStepLimits,
   isHostedChatPlan,
   measureContext,
   roomLeft,
@@ -66,12 +66,12 @@ describe("measureContext", () => {
     )
   })
 
-  // The numbers Built-in AI refuses a step by are the contract's, at Free's
-  // limits, which every plan's conversation is kept within; a count that ran
-  // under them would send steps the server then refuses.
+  // The numbers Built-in AI refuses a step by are the contract's; a count that
+  // ran under them would send steps the server then refuses.
   it("never counts fewer characters than the contract's own check allows", () => {
     const system = "s".repeat(1_000)
-    const fill = HOSTED_AI_CHAT_STEP_LIMITS.free.chars - 1_000
+    const most = HOSTED_AI_CHAT_STEP_MAX_LIMITS.chars
+    const fill = most - 1_000
     const fits = [user("u".repeat(fill))]
     const over = [user("u".repeat(fill + 1))]
     const toStep = (messages: ModelMessage[]) => ({
@@ -82,16 +82,10 @@ describe("measureContext", () => {
       messages: [{ role: "system", content: system }, ...messages],
     })
 
-    const overFree = (messages: ModelMessage[]) =>
-      hostedAiChatStepLimitsExceeded(
-        measureHostedAiChatStep(HostedAiChatStepInputSchema.parse(toStep(messages))),
-        HOSTED_AI_CHAT_STEP_LIMITS.free,
-      )
-
-    expect(measureContext(system, fits).chars).toBe(HOSTED_AI_CHAT_STEP_LIMITS.free.chars)
-    expect(overFree(fits)).toEqual([])
-    expect(measureContext(system, over).chars).toBe(HOSTED_AI_CHAT_STEP_LIMITS.free.chars + 1)
-    expect(overFree(over)).toEqual(["chars"])
+    expect(measureContext(system, fits).chars).toBe(most)
+    expect(HostedAiChatStepInputSchema.safeParse(toStep(fits)).success).toBe(true)
+    expect(measureContext(system, over).chars).toBe(most + 1)
+    expect(HostedAiChatStepInputSchema.safeParse(toStep(over)).success).toBe(false)
   })
 })
 
@@ -170,16 +164,25 @@ describe("hostedChatLimits", () => {
     expect(hostedChatLimits(null)).toEqual(hostedChatLimits("ultra"))
   })
 
-  it("holds every plan to what the server takes in one step", () => {
+  it("holds each plan to what the server takes of its step", () => {
     const { tokens: _free, ...free } = hostedChatLimits("free")
-    const { tokens: _ultra, ...ultra } = hostedChatLimits("ultra")
-    expect(ultra).toEqual(free)
-    expect(free).toEqual({
-      messages: HOSTED_AI_CHAT_STEP_LIMITS.free.messages,
-      chars: HOSTED_AI_CHAT_STEP_LIMITS.free.chars,
-      optionChars: 64_000,
-      jsonValues: 16_384,
-    })
+    expect(free).toEqual({ messages: 200, chars: 96_000, optionChars: 64_000, jsonValues: 16_384 })
+    for (const plan of ["pro", "ultra"] as const) {
+      const { tokens: _paid, ...paid } = hostedChatLimits(plan)
+      expect(paid).toEqual(hostedStepLimits(HOSTED_AI_CHAT_STEP_LIMITS[plan]))
+      expect(paid.chars).toBeGreaterThan(free.chars!)
+    }
+  })
+
+  // By the estimate, 90,000 tokens of English are some 270,000 characters:
+  // past Free's 96,000 and short of a paid plan's 600,000, so a paid
+  // conversation is not cut by the characters a Free step is held to.
+  it("ends an English conversation on a paid plan by its tokens", () => {
+    const limits = hostedChatLimits("pro")
+    const english = measureContext("", [user("frog ".repeat(54_000))])
+    expect(english.tokens / limits.tokens!).toBeCloseTo(1, 2)
+    expect(english.chars / limits.chars!).toBeLessThan(0.5)
+    expect(usedFraction(english, limits)).toBeCloseTo(1, 2)
   })
 
   // English fills a step's characters at a third of them in tokens, Chinese at

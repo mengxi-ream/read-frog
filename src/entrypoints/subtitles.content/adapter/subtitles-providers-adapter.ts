@@ -9,6 +9,8 @@ export interface SubtitlesProvidersAdapter {
   readonly containerShrinkRatio: ((container: HTMLElement) => number | null) | undefined
   readonly supportsAiSubtitles: boolean
   getControlsConfig: () => ControlsConfig | undefined
+  /** Whether the subtitle-position experiment covers this player's subtitles. */
+  readonly subtitlePositionExperiment: boolean
   readonly supportsSidebar: boolean
   generateVideoSummary: (config: Config, videoId?: string | null) => Promise<string | null>
   hasSubtitlesAvailable: () => Promise<boolean>

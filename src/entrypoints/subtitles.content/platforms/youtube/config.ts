@@ -84,6 +84,8 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
       },
     },
     supportsSidebar: true,
+    // Its controls hide and show while the video plays; Shorts and embeds keep theirs.
+    subtitlePositionExperiment: true,
     getVideoId: getYoutubeVideoId,
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
