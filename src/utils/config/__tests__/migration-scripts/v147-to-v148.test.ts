@@ -49,7 +49,7 @@ describe("v147-to-v148 migration", () => {
     ])
   })
 
-  it("drops the options apply recommended saved for GPT-6 Luna, and keeps any others", () => {
+  it("keeps the options apply recommended saved for GPT-6 Luna, and any others, as they are", () => {
     const recommended = ifapi(
       { model: "gpt-6-luna" },
       { providerOptions: { reasoningEffort: "medium" } },
@@ -61,8 +61,9 @@ describe("v147-to-v148 migration", () => {
 
     const [moved, kept] = migrate({ providersConfig: [recommended, own] }).providersConfig
 
-    expect(moved).toEqual(ifapi({ model: "claude-haiku-5-5" }))
-    expect(moved).not.toHaveProperty("providerOptions")
+    expect(moved).toEqual(
+      ifapi({ model: "claude-haiku-5-5" }, { providerOptions: { reasoningEffort: "medium" } }),
+    )
     expect(kept.providerOptions).toEqual({ reasoningEffort: "high" })
     expect(kept.model.model).toBe("claude-haiku-5-5")
   })
@@ -78,7 +79,10 @@ describe("v147-to-v148 migration", () => {
     }
 
     expect(migrate(config).providersConfig).toEqual([
-      ifapi({ model: "claude-haiku-5-5", isCustomModel: false, customModel: null }),
+      ifapi(
+        { model: "claude-haiku-5-5", isCustomModel: false, customModel: null },
+        { providerOptions: { reasoningEffort: "medium" } },
+      ),
     ])
   })
 
