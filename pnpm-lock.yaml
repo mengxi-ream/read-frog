@@ -313,11 +313,11 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(@types/react@19.3.3)(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.49.0
-        version: 0.49.0
+        specifier: 0.50.0
+        version: 0.50.0
       '@read-frog/definitions':
-        specifier: 0.27.0
-        version: 0.27.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@read-frog/layout-engine':
         specifier: 0.9.1
         version: 0.9.1(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.0)
@@ -2157,11 +2157,11 @@ packages:
       '@types/react':
         optional: true
 
-  '@read-frog/api-contract@0.49.0':
-    resolution: {integrity: sha512-hNCTzvMFwvHNR7Z64b+HoGp25qpvxqd4jltG36uLlBq62FQr7x2RFpYWhZvXusq9P6s4opFFQq5RGc0lbaw53A==}
+  '@read-frog/api-contract@0.50.0':
+    resolution: {integrity: sha512-DYpnpP4C5sXIrMc0sN4gD8VZSizKgQnZ8zlRpeDHTVuRBO5XxHprg/LKRonZ0PfX7hOH8KdfAwSOnaJifqiseg==}
 
-  '@read-frog/definitions@0.27.0':
-    resolution: {integrity: sha512-22azGAf9PAYn1BfehDtq5BO6aO1Wh5S5t4bYtDYK/yIkcMWpVTUIKq7F6Icnw8oCU9obHqaSBE0UCzs7dRS4cA==}
+  '@read-frog/definitions@0.28.0':
+    resolution: {integrity: sha512-fM10Q3u/JZOsz7XSaL3ltNAUo+i3LLYOZVkJAK3jeGus30pBrELX7fTHtL0Pn+z13ZMDOPj7f+z+Lz4OPeG24g==}
 
   '@read-frog/layout-engine@0.9.1':
     resolution: {integrity: sha512-X7Yz0lnKf/5eDQ6HuQfzwm68g5fYP12PVIkXjKkdj8GBGplCqsD0hAo9mQAl1NHDQzsM1/vs6px+2NtKW/OxIw==}
@@ -7949,15 +7949,15 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@read-frog/api-contract@0.49.0':
+  '@read-frog/api-contract@0.50.0':
     dependencies:
       '@orpc/contract': 1.17.3
-      '@read-frog/definitions': 0.27.0
+      '@read-frog/definitions': 0.28.0
       zod: 4.6.7
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@read-frog/definitions@0.27.0':
+  '@read-frog/definitions@0.28.0':
     dependencies:
       temporal-polyfill: 1.0.9
       zod: 4.6.7

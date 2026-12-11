@@ -1,16 +1,17 @@
+import { ExtensionExperimentStatusOutputSchema } from "@read-frog/api-contract"
 import { z } from "zod"
 import { storage } from "#imports"
-import { env } from "@/env"
 import { createLogger } from "@/utils/logging/logger"
+import { anonymousBackgroundOrpcClient } from "@/utils/orpc/anonymous-background-client"
 
 const log = createLogger("background/extension-experiments")
 
-/**
- * Which of the extension's experiments are running, as our API last said. The extension
- * never asks PostHog itself (its SDK keeps `advanced_disable_flags`): the API reads the
- * experiments' flags as a server and answers for all of them at once.
+/*
+ * Which of the extension's experiments are running, as our API last said
+ * (`extensionExperiment.status`). The extension never asks PostHog itself (its SDK keeps
+ * `advanced_disable_flags`): the API reads the experiments' flags as a server and answers
+ * for all of them at once.
  */
-const EXPERIMENTS_PATH = "/extension-experiments"
 
 /** At most one ask an hour, whatever the answer was or whether there was one. */
 export const EXPERIMENTS_ASK_INTERVAL_MS = 60 * 60 * 1000
@@ -36,11 +37,6 @@ const stateSchema = z.object({
 
 type ExperimentsState = z.infer<typeof stateSchema>
 
-/** `{"experiments": {"subtitle-position": true}}`; a value that isn't a boolean means "don't know". */
-const responseSchema = z.object({
-  experiments: z.record(z.string(), z.unknown()),
-})
-
 async function readState(): Promise<ExperimentsState | null> {
   const parsed = stateSchema.safeParse(await storage.getItem(STATE_STORAGE_KEY))
   return parsed.success ? parsed.data : null
@@ -55,24 +51,21 @@ function isAskDue(state: ExperimentsState | null, now: number): boolean {
   return sinceAsked < 0 || sinceAsked >= EXPERIMENTS_ASK_INTERVAL_MS
 }
 
-/** The API's clear answers, or throws when there is none to take. No install ID, no cookies. */
+/**
+ * The API's clear answers, an experiment it left out being one it doesn't know of, or
+ * throws when there is none to take. No install ID, no cookies.
+ */
 async function askApi(): Promise<Record<string, boolean>> {
-  const response = await fetch(`${env.WXT_API_URL}${EXPERIMENTS_PATH}`, {
-    credentials: "omit",
-    signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
-  })
-  if (!response.ok) {
-    throw new Error(`The experiments endpoint answered ${response.status}`)
-  }
-  const parsed = responseSchema.safeParse(await response.json())
-  if (!parsed.success) {
-    throw new Error("The experiments endpoint answered in a shape this version doesn't read")
-  }
-  return Object.fromEntries(
-    Object.entries(parsed.data.experiments).filter(
-      (entry): entry is [string, boolean] => typeof entry[1] === "boolean",
-    ),
+  const answer: unknown = await anonymousBackgroundOrpcClient.extensionExperiment.status(
+    undefined,
+    { signal: AbortSignal.timeout(ASK_TIMEOUT_MS) },
   )
+  // The client takes an answer as the contract says it is; one that isn't must not be read.
+  const parsed = ExtensionExperimentStatusOutputSchema.safeParse(answer)
+  if (!parsed.success) {
+    throw new Error("The experiments procedure answered in a shape this version doesn't read")
+  }
+  return parsed.data.experiments
 }
 
 let pendingAsk: Promise<ExperimentsState | null> | null = null

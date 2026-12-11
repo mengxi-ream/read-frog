@@ -37,13 +37,15 @@ const DAY = 24 * HOUR
 const T0 = Date.UTC(2026, 11, 10, 2)
 const ENDS_AT = Date.UTC(2027, 3, 1)
 
+/** The API's answer, as oRPC's RPC protocol carries it. */
 function answerRunning(running: boolean | undefined) {
   fetchMock.mockImplementation(
     async () =>
       new Response(
         JSON.stringify({
-          experiments: running === undefined ? {} : { "subtitle-position": running },
+          json: { experiments: running === undefined ? {} : { "subtitle-position": running } },
         }),
+        { headers: { "content-type": "application/json" } },
       ),
   )
 }

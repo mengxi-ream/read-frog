@@ -1,3 +1,4 @@
+import { CLIENT_CONTEXT_HEADER, ORPC_PREFIX } from "@read-frog/definitions"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
@@ -7,8 +8,12 @@ const HOUR = 60 * 60 * 1000
 const T0 = Date.UTC(2026, 11, 10, 2)
 const fetchMock = vi.fn<typeof fetch>()
 
+/** The API's answer as oRPC's RPC protocol carries it. */
 function respond(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status })
+  return new Response(JSON.stringify({ json: body }), {
+    status,
+    headers: { "content-type": "application/json" },
+  })
 }
 
 function answerWith(body: unknown, status = 200) {
@@ -49,10 +54,15 @@ describe("isExtensionExperimentRunning", () => {
     expect(await isExtensionExperimentRunning("subtitle-position", () => T0)).toBe(true)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe(`${env.WXT_API_URL}/extension-experiments`)
+    const [request, init] = fetchMock.mock.calls[0]!
+    expect(request).toBeInstanceOf(Request)
+    const { url, headers } = request as Request
+    expect(url).toBe(`${env.WXT_API_URL}${ORPC_PREFIX}/extensionExperiment/status`)
     expect(init?.credentials).toBe("omit")
-    expect(init?.headers).toBeUndefined()
+    expect(headers.get("x-orpc-source")).toBe("extension")
+    for (const name of ["cookie", "authorization", CLIENT_CONTEXT_HEADER]) {
+      expect(headers.has(name)).toBe(false)
+    }
   })
 
   it("asks once in an hour, however often subtitles come on", async () => {
