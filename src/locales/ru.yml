@@ -2164,6 +2164,10 @@ noteEdit:
   hintSave: Сохранить
   hintNewLine: Новая строка
   cancel: Отмена
+sourceEdit:
+  edit: Изменить текст
+  done: Готово
+  cancel: Отмена
 noteSuggestion:
   title: Стоит сохранить
   description: Выберите слова для сохранения в Notebase и повторяйте их в любое время.

@@ -1,14 +1,17 @@
-import type { KeyboardEvent } from "react"
 import type { NoteEditField, NoteEdits, NoteValues } from "@/utils/notebase/note-edit"
 import { IconPencil } from "@tabler/icons-react"
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { Button, buttonVariants } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
-import { Textarea } from "@/components/ui/base-ui/textarea"
 import {
   SelectionPopoverTooltip,
   useSelectionTooltipState,
 } from "@/components/ui/selection-popover/selection-tooltip"
+import {
+  AutoFitTextarea,
+  focusAtEnd,
+  textEditKeyHandlers,
+} from "@/components/ui/selection-popover/text-edit"
 import { i18n } from "@/utils/i18n"
 import { noteValueToText } from "@/utils/notebase/note-edit"
 import { formatHotkeyParts } from "@/utils/os"
@@ -22,14 +25,6 @@ function Keys({ hotkey }: { hotkey: string }) {
       ))}
     </KbdGroup>
   )
-}
-
-// Grows with its text up to the cap in its class, then scrolls: a word takes
-// one line and a paragraph several, which `rows` cannot know.
-function fitHeight(textarea: HTMLTextAreaElement) {
-  textarea.style.height = "auto"
-  const border = textarea.offsetHeight - textarea.clientHeight
-  textarea.style.height = `${textarea.scrollHeight + border}px`
 }
 
 function FieldTextarea({
@@ -48,32 +43,20 @@ function FieldTextarea({
   ref?: React.Ref<HTMLTextAreaElement>
 }) {
   const id = useId()
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-
-  // After every render: the text can change from outside (Escape puts the old
-  // text back), and so can the width it wraps in.
-  useLayoutEffect(() => {
-    if (textareaRef.current) fitHeight(textareaRef.current)
-  })
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {field.label}
       </label>
-      <Textarea
-        ref={(node) => {
-          textareaRef.current = node
-          if (typeof ref === "function") ref(node)
-          else if (ref) ref.current = node
-        }}
+      <AutoFitTextarea
+        ref={ref}
         id={id}
-        rows={1}
         value={text}
         inputMode={field.type === "number" ? "decimal" : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className="max-h-40 min-h-8 resize-none py-1.5 leading-snug"
+        className="max-h-40"
         onChange={(event) => onTextChange(event.target.value)}
       />
     </div>
@@ -83,9 +66,7 @@ function FieldTextarea({
 /**
  * A note's saved fields, to edit before it is saved. Enter saves (`onSubmit`),
  * Shift+Enter starts a new line, and Escape puts back the text the editor
- * opened with (`onCancel`). Keys stop here: what is typed is the reader's
- * text, so neither the popover nor the page's shortcuts (a video player's)
- * may act on it.
+ * opened with (`onCancel`); see textEditKeyHandlers.
  */
 export function NoteFieldsEditor({
   fields,
@@ -113,35 +94,14 @@ export function NoteFieldsEditor({
   const firstFieldRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
-    const textarea = firstFieldRef.current
-    if (!textarea) return
-    textarea.focus()
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+    focusAtEnd(firstFieldRef.current)
   }, [])
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation()
-    // Enter and Escape also confirm or close an input method's candidates.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-
-    if (event.key === "Escape") {
-      event.preventDefault()
-      onCancel(editsWhenOpened)
-      return
-    }
-    // From a field only: Enter on the Cancel button presses it.
-    if (event.key === "Enter" && !event.shiftKey && event.target instanceof HTMLTextAreaElement) {
-      event.preventDefault()
-      onSubmit()
-    }
-  }
 
   return (
     <div
       data-slot="note-fields-editor"
       className={cn("flex flex-col gap-3", className)}
-      onKeyDown={handleKeyDown}
-      onKeyUp={(event) => event.stopPropagation()}
+      {...textEditKeyHandlers({ onSubmit, onCancel: () => onCancel(editsWhenOpened) })}
     >
       {fields.map((field, index) => (
         <FieldTextarea

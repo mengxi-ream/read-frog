@@ -2164,6 +2164,10 @@ noteEdit:
   hintSave: Kaydet
   hintNewLine: Yeni satır
   cancel: İptal
+sourceEdit:
+  edit: Metni düzenle
+  done: Tamam
+  cancel: İptal
 noteSuggestion:
   title: Kaydetmek isteyebilirsiniz
   description: Notebase'inize kaydetmek istediğiniz kelimeleri seçin ve dilediğiniz zaman tekrarlayın.

@@ -2169,6 +2169,10 @@ noteEdit:
   hintSave: Yadda saxla
   hintNewLine: Yeni sətir
   cancel: Ləğv et
+sourceEdit:
+  edit: Mətni redaktə et
+  done: Hazırdır
+  cancel: Ləğv et
 noteSuggestion:
   title: Saxlamağa dəyər
   description: Notebase daxilində saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın.

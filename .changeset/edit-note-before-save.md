@@ -2,4 +2,4 @@
 "@read-frog/extension": patch
 ---
 
-feat(notebase): edit a note before saving it from custom AI actions
+feat(selection-toolbar): fix the selected text before regenerating, and edit a note before saving it from custom AI actions

@@ -17,6 +17,10 @@ import {
   SelectionToolbarProviderSelect,
 } from "@/components/ui/selection-popover/selection-toolbar-footer-content"
 import { SelectionToolbarTitleContent } from "@/components/ui/selection-popover/selection-toolbar-title-content"
+import {
+  EDITED_SOURCE_REGENERATE_CLASS_NAME,
+  useSourceTextEdit,
+} from "@/components/ui/selection-popover/source-text-edit"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
@@ -161,6 +165,21 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
   // The Save button's press, for Enter in the editor: the footer holds the
   // button, the body the editor.
   const submitSaveRef = useRef<(() => void) | null>(null)
+  // The reader's fix of the selected text, for Regenerate to run on. The
+  // request is what the answer was made from, so a new request (a regenerate
+  // or a new selection) drops the fix.
+  const sourceEdit = useSourceTextEdit(request?.selectionText ?? null, request)
+  // One editor at a time, so Enter means one thing: confirm the fix, or save.
+  // The note editor closes with its edits kept; the text editor closes as if
+  // cancelled.
+  const setSourceEditing = (editing: boolean) => {
+    if (editing) noteEdits.setOpen(false)
+    sourceEdit.setEditing(editing)
+  }
+  const setNoteEditorOpen = (isOpen: boolean) => {
+    if (isOpen) sourceEdit.setEditing(false)
+    noteEdits.setOpen(isOpen)
+  }
 
   if (!request) {
     return null
@@ -179,12 +198,13 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     error,
     isRunning,
     status: isRunning ? ("streaming" as const) : error ? ("error" as const) : ("done" as const),
+    sourceEdit: { ...sourceEdit, setEditing: setSourceEditing },
     noteEditor: {
       fields: editableFields,
       edits: noteEdits.edits,
       setEdits: noteEdits.setEdits,
       open: noteEdits.open,
-      setOpen: noteEdits.setOpen,
+      setOpen: setNoteEditorOpen,
       /** The answer as it will be saved: with the reader's edits, once it is finished. */
       note: editedNote?.values ?? result,
       edited: editedNote?.edited ?? false,
@@ -205,7 +225,15 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
         }),
       })
     },
-    regenerate: () => setRequest({ ...request, rerunNonce: request.rerunNonce + 1 }),
+    regenerate: () =>
+      setRequest({
+        ...request,
+        // Runs on the reader's fix, when there is one.
+        ...(sourceEdit.draft === null
+          ? {}
+          : { selectionText: sourceEdit.draft, cleanSelection: sourceEdit.draft }),
+        rerunNonce: request.rerunNonce + 1,
+      }),
   }
 }
 
@@ -259,6 +287,7 @@ function Body() {
     noteEditor,
     request,
     result,
+    sourceEdit,
     status,
     targetCode,
     thinking,
@@ -271,12 +300,12 @@ function Body() {
           status={status}
           selection={request.cleanSelection}
           targetCode={targetCode}
-          selectionContent={request.selectionText}
+          sourceEdit={sourceEdit}
           // The card shows what Save will keep, edits and all.
           value={noteEditor.note}
           thinking={thinking}
           speakSurface={cardSurface}
-          editor={
+          noteEditor={
             noteEditor.open && result ? (
               <NoteFieldsEditor
                 fields={noteEditor.fields}
@@ -313,14 +342,26 @@ function Footer({
   getNoteOrigin?: () => NoteOriginInput | null
   onSave?: (outcome: SaveToNotebaseOutcome) => void
 }) {
-  const { action, cardSurface, error, isRunning, noteEditor, regenerate, request, titleText } =
-    useCustomActionPanel()
+  const {
+    action,
+    cardSurface,
+    error,
+    isRunning,
+    noteEditor,
+    regenerate,
+    request,
+    sourceEdit,
+    titleText,
+  } = useCustomActionPanel()
   return (
     <SelectionToolbarFooterContent
       start={children}
       paragraphsText={request.contextText}
       titleText={titleText}
       onRegenerate={regenerate}
+      regenerateClassName={
+        sourceEdit.draft === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
+      }
     >
       {action && (
         <>

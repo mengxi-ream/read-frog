@@ -2169,6 +2169,10 @@ noteEdit:
   hintSave: Guardar
   hintNewLine: Nueva línea
   cancel: Cancelar
+sourceEdit:
+  edit: Editar texto
+  done: Listo
+  cancel: Cancelar
 noteSuggestion:
   title: Quizás quieras guardar
   description: Elige qué palabras guardar en tu Notebase y repásalas cuando quieras.

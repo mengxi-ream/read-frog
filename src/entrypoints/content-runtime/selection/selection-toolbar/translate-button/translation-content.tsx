@@ -1,14 +1,16 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { SourceTextEdit } from "@/components/ui/selection-popover/source-text-edit"
 import type { ThinkingSnapshot } from "@/types/background-stream"
 import { IconLoader2 } from "@tabler/icons-react"
 import { Activity } from "react"
 import { Thinking } from "@/components/thinking"
 import { CopyButton } from "@/components/ui/selection-popover/copy-button"
-import { SelectionSourceContent } from "@/components/ui/selection-popover/selection-source-content"
+import { EditableSelectionSource } from "@/components/ui/selection-popover/source-text-edit"
 import { SpeakButton } from "@/components/ui/selection-popover/speak-button"
 
 interface TranslationContentProps {
-  selectionContent: string | null | undefined
+  /** The selected text, as shown and as the reader may fix it. */
+  sourceEdit: SourceTextEdit
   translatedText: string | undefined
   targetLanguage: LanguageTag
   isTranslating: boolean
@@ -16,7 +18,7 @@ interface TranslationContentProps {
 }
 
 export function TranslationContent({
-  selectionContent,
+  sourceEdit,
   translatedText,
   targetLanguage,
   isTranslating,
@@ -26,7 +28,7 @@ export function TranslationContent({
   const showStreamingIndicator = isTranslating && !thinking && translatedText
   return (
     <div className="p-4">
-      <SelectionSourceContent text={selectionContent} separatorClassName="mb-3" />
+      <EditableSelectionSource edit={sourceEdit} separatorClassName="mb-3" />
       <div className="space-y-2">
         {thinking && <Thinking status={thinking.status} content={thinking.text} />}
         <p className="text-sm [overflow-wrap:anywhere] break-words whitespace-pre-wrap">

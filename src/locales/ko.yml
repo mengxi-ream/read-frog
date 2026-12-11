@@ -2164,6 +2164,10 @@ noteEdit:
   hintSave: 저장
   hintNewLine: 줄바꿈
   cancel: 취소
+sourceEdit:
+  edit: 원문 편집
+  done: 완료
+  cancel: 취소
 noteSuggestion:
   title: 저장 추천
   description: Notebase에 저장할 단어를 선택하고 언제든지 복습하세요.

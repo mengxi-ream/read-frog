@@ -1,6 +1,7 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { LayoutStatus } from "@read-frog/layout-engine/contract"
 import type { ReactNode } from "react"
+import type { SourceTextEdit } from "@/components/ui/selection-popover/source-text-edit"
 import type { SurfaceByFeature } from "@/types/analytics"
 import type { ThinkingSnapshot } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -9,7 +10,7 @@ import { use, useMemo, useState } from "react"
 import { CustomActionLayoutView } from "@/components/layout-host/custom-action-layout-view"
 import { ThemeContext } from "@/components/providers/theme-provider"
 import { Thinking } from "@/components/thinking"
-import { SelectionSourceContent } from "@/components/ui/selection-popover/selection-source-content"
+import { EditableSelectionSource } from "@/components/ui/selection-popover/source-text-edit"
 import { i18n } from "@/utils/i18n"
 import { resolveActionLayout } from "@/utils/layout-host/resolve"
 
@@ -20,12 +21,13 @@ interface CustomActionContentProps {
   // language (ctx.targetLanguage, and the language of the card's own words).
   selection: string
   targetCode: LanguageTag
-  selectionContent: string | null | undefined
+  /** The selected text, as shown and as the reader may fix it. */
+  sourceEdit: SourceTextEdit
   value: Record<string, unknown> | null
   thinking: ThinkingSnapshot | null
   speakSurface: SurfaceByFeature["text_to_speech"]
   /** Shown in the card's place while the reader edits what will be saved. */
-  editor?: ReactNode
+  noteEditor?: ReactNode
 }
 
 export function CustomActionContent({
@@ -33,11 +35,11 @@ export function CustomActionContent({
   status,
   selection,
   targetCode,
-  selectionContent,
+  sourceEdit,
   value,
   thinking,
   speakSurface,
-  editor,
+  noteEditor,
 }: CustomActionContentProps) {
   // The selection content script always renders inside ThemeProvider; the
   // light fallback only covers harnesses that mount the popover without it.
@@ -54,20 +56,16 @@ export function CustomActionContent({
 
   return (
     <div className="p-4">
-      <SelectionSourceContent
-        text={selectionContent}
-        emptyPlaceholder="—"
-        separatorClassName="mb-4"
-      />
+      <EditableSelectionSource edit={sourceEdit} emptyPlaceholder="—" separatorClassName="mb-4" />
 
       <div className="space-y-4">
         <div className="space-y-2">
           {thinking && <Thinking status={thinking.status} content={thinking.text} />}
-          {editor}
+          {noteEditor}
           {showLayout && (
             // Hidden rather than unmounted under the editor: mounted anew, the
             // card would read its word aloud again (`autoplay`).
-            <div hidden={editor ? true : undefined}>
+            <div hidden={noteEditor ? true : undefined}>
               <CustomActionLayoutView
                 source={layoutSource}
                 outputSchema={action.outputSchema}
@@ -82,7 +80,7 @@ export function CustomActionContent({
               />
             </div>
           )}
-          {!editor && showLayout && layoutFellBack && (
+          {!noteEditor && showLayout && layoutFellBack && (
             <p
               role="status"
               className="flex items-start gap-1.5 text-xs text-muted-foreground"

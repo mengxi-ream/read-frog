@@ -2174,6 +2174,10 @@ noteEdit:
   hintSave: 保存
   hintNewLine: 换行
   cancel: 取消
+sourceEdit:
+  edit: 编辑原文
+  done: 完成
+  cancel: 取消
 noteSuggestion:
   title: 猜你想存
   description: 选择要存入笔记库的词，将来随时复习

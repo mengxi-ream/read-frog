@@ -43,7 +43,26 @@ vi.mock("@/components/ui/selection-popover", async (importOriginal) => {
   }
 })
 vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", () => ({
-  SelectionToolbarFooterContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SelectionToolbarFooterContent: ({
+    children,
+    onRegenerate,
+    regenerateClassName,
+  }: {
+    children?: ReactNode
+    onRegenerate: () => void
+    regenerateClassName?: string
+  }) => (
+    <div>
+      {children}
+      <button
+        type="button"
+        data-highlighted={regenerateClassName ? "" : undefined}
+        onClick={onRegenerate}
+      >
+        Regenerate
+      </button>
+    </div>
+  ),
   SelectionToolbarProviderSelect: () => null,
 }))
 vi.mock("@/components/llm-providers/use-hosted-ai-provider-options", () => ({
@@ -57,18 +76,34 @@ vi.mock("../use-custom-action-execution", () => ({
   useCustomActionExecution: () => mocks.execution,
   useCustomActionWebPageContext: () => null,
 }))
-// The card itself is the layout engine's; here it only shows what it was given.
+// The card itself is the layout engine's; here it only shows what it was
+// given, and its source text's edit controls (tested in source-text-edit).
 vi.mock("../custom-action-content", () => ({
   CustomActionContent: ({
     value,
-    editor,
+    sourceEdit,
+    noteEditor,
   }: {
     value: Record<string, unknown> | null
-    editor?: ReactNode
+    sourceEdit: {
+      text: string | null
+      editing: boolean
+      setEditing: (editing: boolean) => void
+      commit: (text: string) => void
+    }
+    noteEditor?: ReactNode
   }) => (
     <>
+      <output data-testid="source">{sourceEdit.text}</output>
+      <output data-testid="source-editing">{String(sourceEdit.editing)}</output>
+      <button type="button" onClick={() => sourceEdit.setEditing(true)}>
+        edit-source
+      </button>
+      <button type="button" onClick={() => sourceEdit.commit("さくら")}>
+        confirm-source
+      </button>
       <output data-testid="card">{JSON.stringify(value)}</output>
-      {editor}
+      {noteEditor}
     </>
   ),
 }))
@@ -251,5 +286,96 @@ describe("editing an action's answer before saving it", () => {
 
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
     expect(shownCard()).toEqual({ ...ANSWER, Sentence: "新しい文。" })
+  })
+})
+
+describe("fixing the selected text", () => {
+  beforeEach(() => {
+    mocks.save.mockResolvedValue("saved")
+    mocks.execution.error = null
+    mocks.execution.isRunning = false
+    mocks.execution.result = ANSWER
+  })
+
+  afterEach(() => {
+    cleanup()
+    fakeBrowser.reset()
+  })
+
+  function regenerateButton() {
+    return screen.getByRole("button", { name: "Regenerate" })
+  }
+
+  it("shows a confirmed fix and highlights Regenerate, without running again", async () => {
+    const { store } = await renderPanel()
+
+    fireEvent.click(screen.getByRole("button", { name: "edit-source" }))
+    expect(screen.getByTestId("source-editing").textContent).toBe("true")
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source" }))
+
+    expect(screen.getByTestId("source").textContent).toBe("さくら")
+    expect(screen.getByTestId("source-editing").textContent).toBe("false")
+    expect(regenerateButton()).toHaveAttribute("data-highlighted")
+    // The request, what the answer was made from, is as it was: nothing ran.
+    expect(store.get(customActionRequestAtom)).toBe(request)
+    expect(shownCard()).toEqual(ANSWER)
+  })
+
+  it("runs Regenerate on the fix", async () => {
+    const { store } = await renderPanel()
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source" }))
+
+    fireEvent.click(regenerateButton())
+
+    expect(store.get(customActionRequestAtom)).toEqual({
+      ...request,
+      selectionText: "さくら",
+      cleanSelection: "さくら",
+      rerunNonce: 1,
+    })
+    expect(screen.getByTestId("source").textContent).toBe("さくら")
+    expect(regenerateButton()).not.toHaveAttribute("data-highlighted")
+  })
+
+  it("runs Regenerate on the selection when nothing was fixed", async () => {
+    const { store } = await renderPanel()
+
+    fireEvent.click(regenerateButton())
+
+    expect(store.get(customActionRequestAtom)).toEqual({ ...request, rerunNonce: 1 })
+  })
+
+  it("drops the fix for a new selection", async () => {
+    const { store } = await renderPanel()
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source" }))
+
+    act(() => {
+      store.set(customActionRequestAtom, {
+        ...request,
+        selectionText: "梅",
+        cleanSelection: "梅",
+        sessionKey: 2,
+      })
+    })
+
+    expect(screen.getByTestId("source").textContent).toBe("梅")
+    expect(regenerateButton()).not.toHaveAttribute("data-highlighted")
+  })
+
+  it("opens one editor at a time, keeping the note's edits", async () => {
+    await renderPanel()
+    fireEvent.click(editButton()!)
+    fireEvent.change(textbox("Sentence"), { target: { value: "桜が咲いた。" } })
+
+    // Fixing the text closes the note's editor...
+    fireEvent.click(screen.getByRole("button", { name: "edit-source" }))
+    expect(screen.getByTestId("source-editing").textContent).toBe("true")
+    expect(screen.queryByRole("textbox", { name: "Sentence" })).toBeNull()
+
+    // ...and opening the note's editor again closes the text's, with the
+    // note's edits still there.
+    fireEvent.click(editButton()!)
+    expect(screen.getByTestId("source-editing").textContent).toBe("false")
+    expect(textbox("Sentence").value).toBe("桜が咲いた。")
   })
 })
