@@ -279,12 +279,14 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
     children,
     paragraphsText,
     onRegenerate,
+    regenerateClassName,
     start,
     titleText,
   }: {
     children?: ReactNode
     paragraphsText: string | null | undefined
     onRegenerate: () => void
+    regenerateClassName?: string
     start?: ReactNode
     titleText: string | null | undefined
   }) => (
@@ -292,7 +294,12 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
       <span data-testid="footer-title">{titleText}</span>
       <span data-testid="footer-paragraphs">{paragraphsText}</span>
       {children}
-      <button type="button" aria-label="Regenerate" onClick={onRegenerate}>
+      <button
+        type="button"
+        aria-label="Regenerate"
+        data-highlighted={regenerateClassName ? "" : undefined}
+        onClick={onRegenerate}
+      >
         Regenerate
       </button>
       {start}
@@ -337,18 +344,37 @@ vi.mock("../translate-button/translation-content", async () => {
     await import("@/components/read-aloud-language/use-read-aloud-selection")
   return {
     TranslationContent: ({
-      selectionContent,
+      sourceEdit,
       translatedText,
       targetLanguage,
       isTranslating,
     }: {
-      selectionContent: string | null | undefined
+      sourceEdit: {
+        text: string | null
+        setEditing: (editing: boolean) => void
+        setTyped: (text: string) => void
+        commit: (text: string) => void
+      }
       translatedText: string | undefined
       targetLanguage: string
       isTranslating: boolean
     }) => (
       <div data-testid="translation-content">
-        <span data-testid="translation-selection">{selectionContent}</span>
+        <span data-testid="translation-selection">{sourceEdit.text}</span>
+        {/* The source editor's ✓, with the text the reader fixed it to. */}
+        <button type="button" onClick={() => sourceEdit.commit("Fixed text")}>
+          confirm-source-edit
+        </button>
+        {/* The source editor opened and typed in, without ✓. */}
+        <button
+          type="button"
+          onClick={() => {
+            sourceEdit.setEditing(true)
+            sourceEdit.setTyped("Typed text")
+          }}
+        >
+          type-source-edit
+        </button>
         <span data-testid="translation-result">{translatedText ?? ""}</span>
         <span data-testid="translation-language">{targetLanguage}</span>
         <span data-testid="translation-status">{String(isTranslating)}</span>
@@ -864,6 +890,96 @@ describe("selection toolbar requests", () => {
       expect(screen.getByTestId("translation-result").textContent).toBe("fresh result")
     })
     expect(screen.getByTestId("translation-status").textContent).toBe("false")
+  })
+
+  it("translates the reader's fix of the selected text on Regenerate, not before", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    expect(screen.getByRole("button", { name: "Regenerate" })).not.toHaveAttribute(
+      "data-highlighted",
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source-edit" }))
+
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Fixed text")
+    expect(screen.getByRole("button", { name: "Regenerate" })).toHaveAttribute("data-highlighted")
+    // Confirming runs nothing: the translation stays the selection's.
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    expect(maybeFireNoteSuggestionMock).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+    expect(translateTextCoreMock.mock.calls[1]?.[0]).toMatchObject({ text: "Fixed text" })
+    expect(maybeFireNoteSuggestionMock.mock.calls[1]?.[0]).toMatchObject({
+      selectionText: "Fixed text",
+      savedSelectionText: "Fixed text",
+    })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Fixed text")
+    expect(screen.getByRole("button", { name: "Regenerate" })).not.toHaveAttribute(
+      "data-highlighted",
+    )
+  })
+
+  it("translates what the open source editor holds on Regenerate", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "type-source-edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+    expect(translateTextCoreMock.mock.calls[1]?.[0]).toMatchObject({ text: "Typed text" })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Typed text")
+  })
+
+  it("drops the fix of the selected text when the popover closes", async () => {
+    translateTextCoreMock.mockResolvedValue("translated")
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "confirm-source-edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(3)
+    })
+    expect(translateTextCoreMock.mock.calls[2]?.[0]).toMatchObject({ text: "Selected text" })
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Selected text")
   })
 
   it("keeps the original page selection session when selecting text inside the translation popover", async () => {

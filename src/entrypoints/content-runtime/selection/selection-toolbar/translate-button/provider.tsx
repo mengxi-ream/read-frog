@@ -36,6 +36,10 @@ import {
   SelectionToolbarProviderSelect,
 } from "@/components/ui/selection-popover/selection-toolbar-footer-content"
 import { SelectionToolbarTitleContent } from "@/components/ui/selection-popover/selection-toolbar-title-content"
+import {
+  EDITED_SOURCE_REGENERATE_CLASS_NAME,
+  useSourceTextEdit,
+} from "@/components/ui/selection-popover/source-text-edit"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
@@ -129,6 +133,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     | typeof ANALYTICS_SURFACE.SHORTCUT
   >(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
   const [activeSession, setActiveSession] = useState<SelectionSession | null>(null)
+  // The text the reader fixed and ran on Regenerate, in place of the
+  // selection's; null while it runs on the selection as selected.
+  const [sourceText, setSourceText] = useState<string | null>(null)
   const [readAloudSource, setReadAloudSource] = useState(() => getSelectionReadAloudSource(null))
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
@@ -145,15 +152,12 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const runIdRef = useRef(0)
   const { resolveContextMenuOpenRequest, resolveShortcutOpenRequest } =
     useSelectionOpenRequestResolver(selectionSession)
-  const selectionText = activeSession?.selectionSnapshot.text ?? null
+  const selectionText = sourceText ?? activeSession?.selectionSnapshot.text ?? null
   const paragraphsText = activeSession?.contextSnapshot.text ?? selectionText
+  // A fixed text keeps the passage only while the passage still holds it.
   const selectionContext = useMemo(
-    () =>
-      toSelectionPromptContext(
-        activeSession?.contextSnapshot.paragraphs,
-        activeSession?.selectionSnapshot.text ?? "",
-      ),
-    [activeSession],
+    () => toSelectionPromptContext(activeSession?.contextSnapshot.paragraphs, selectionText ?? ""),
+    [activeSession, selectionText],
   )
   const titleText = getSourceDocumentTitle() || null
   // This provider mounts on every page and in every frame, so status is asked
@@ -186,6 +190,14 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   // regenerate bumps rerunNonce). Keying only on popoverSessionKey would leave a
   // stale old-language suggestion rendered after the new translation.
   const noteSuggestionSessionKey = `${popoverSessionKey}:${translateRequestKey}:${rerunNonce}`
+  // The reader's fix of the selected text ends with a regenerate (which runs
+  // it) or a new selection or popover. Unlike the note suggestion's key, this
+  // one leaves out translateRequestKey: a language or provider change reruns
+  // the old text and keeps the fix.
+  const sourceEdit = useSourceTextEdit(
+    selectionText,
+    `${popoverSessionKey}:${rerunNonce}:${activeSession?.id ?? ""}`,
+  )
 
   const fireNoteSuggestion = useEffectEvent(
     (preparedText: string, provider: NoteSuggestionProviderRef) => {
@@ -205,6 +217,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
   const resetPopoverSession = useCallback((options?: { clearAnchor?: boolean }) => {
     setActiveSession(null)
+    setSourceText(null)
     setReadAloudSource(getSelectionReadAloudSource(null))
     if (options?.clearAnchor) {
       setAnchor(null)
@@ -243,6 +256,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
     const session = pendingRequest?.session ?? selectionSession
     setActiveSession(session)
+    setSourceText(null)
     // A shortcut reports the selection anew. While it is the toolbar's, it is
     // read aloud as that one, in the language picked for it, as the speak key
     // reads it.
@@ -265,10 +279,13 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     [setConfig],
   )
 
+  const nextSourceText = sourceEdit.next
   const handleRegenerate = useCallback(() => {
     cancelCurrentTranslation()
+    // Runs on the reader's fix, when there is one.
+    if (nextSourceText !== null) setSourceText(nextSourceText)
     setRerunNonce((prev) => prev + 1)
-  }, [cancelCurrentTranslation])
+  }, [cancelCurrentTranslation, nextSourceText])
 
   const runTranslation = useCallback(
     async (runId: number) => {
@@ -619,7 +636,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           <SelectionPopover.Body key={`${popoverSessionKey}:${activeSession?.id ?? 0}`}>
             <ReadAloudSourceContext value={readAloudSource}>
               <TranslationContent
-                selectionContent={selectionText}
+                sourceEdit={sourceEdit}
                 translatedText={translatedText}
                 targetLanguage={translateRequest.language.targetCode}
                 isTranslating={isTranslating}
@@ -651,6 +668,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
             paragraphsText={paragraphsText}
             titleText={titleText}
             onRegenerate={handleRegenerate}
+            regenerateClassName={
+              nextSourceText === null ? undefined : EDITED_SOURCE_REGENERATE_CLASS_NAME
+            }
           />
         </SelectionPopover.Content>
       </SelectionPopover.Root>

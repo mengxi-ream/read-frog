@@ -2177,6 +2177,15 @@ action:
   unpinFromToolbar: Bỏ ghim khỏi thanh công cụ
   dragToReorder: Kéo để sắp xếp lại
   addCustomAction: Thêm hành động AI tùy chỉnh
+noteEdit:
+  edit: Chỉnh sửa trước khi lưu
+  hintDone: Xong
+  hintNewLine: Xuống dòng
+  cancel: Hủy
+sourceEdit:
+  edit: Sửa văn bản
+  done: Xong
+  cancel: Hủy
 noteSuggestion:
   title: Có thể bạn muốn lưu
   description: Chọn những từ bạn muốn lưu vào Notebase để ôn tập bất cứ lúc nào.

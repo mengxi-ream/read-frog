@@ -128,9 +128,6 @@ describe("ColorPicker", () => {
         height: 100,
         toJSON: () => ({}),
       })
-      // jsdom has no pointer capture.
-      square.setPointerCapture = () => {}
-
       fireEvent.pointerDown(square, { pointerId: 1, button: 0, clientX: 50, clientY: 50 })
       // The drag ends without a pointerup on the square, e.g. a pointercancel.
       fireEvent.lostPointerCapture(square, { pointerId: 1 })

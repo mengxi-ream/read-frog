@@ -2182,6 +2182,15 @@ action:
   unpinFromToolbar: Quitar de la barra
   dragToReorder: Arrastra para reordenar
   addCustomAction: Añadir acción AI personalizada
+noteEdit:
+  edit: Editar antes de guardar
+  hintDone: Listo
+  hintNewLine: Nueva línea
+  cancel: Cancelar
+sourceEdit:
+  edit: Editar texto
+  done: Listo
+  cancel: Cancelar
 noteSuggestion:
   title: Quizás quieras guardar
   description: Elige qué palabras guardar en tu Notebase y repásalas cuando quieras.

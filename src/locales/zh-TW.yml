@@ -2187,6 +2187,15 @@ action:
   unpinFromToolbar: 從工具列取消釘選
   dragToReorder: 拖曳以排序
   addCustomAction: 新增自訂 AI 指令
+noteEdit:
+  edit: 儲存前編輯
+  hintDone: 完成
+  hintNewLine: 換行
+  cancel: 取消
+sourceEdit:
+  edit: 編輯原文
+  done: 完成
+  cancel: 取消
 noteSuggestion:
   title: 猜你想存
   description: 選擇要存入筆記庫的詞，將來隨時複習

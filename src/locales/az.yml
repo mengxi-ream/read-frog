@@ -2182,6 +2182,15 @@ action:
   unpinFromToolbar: Alətlər panelindən ayır
   dragToReorder: Sıralamaq üçün sürükləyin
   addCustomAction: Fərdi süni intellekt əməliyyatı əlavə et
+noteEdit:
+  edit: Yadda saxlamazdan əvvəl redaktə et
+  hintDone: Hazırdır
+  hintNewLine: Yeni sətir
+  cancel: Ləğv et
+sourceEdit:
+  edit: Mətni redaktə et
+  done: Hazırdır
+  cancel: Ləğv et
 noteSuggestion:
   title: Saxlamağa dəyər
   description: Notebase daxilində saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın.

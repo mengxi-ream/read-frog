@@ -183,6 +183,7 @@ export function SelectionToolbarFooterContent({
   className,
   paragraphsText,
   onRegenerate,
+  regenerateClassName,
   start,
   titleText,
 }: {
@@ -190,6 +191,7 @@ export function SelectionToolbarFooterContent({
   className?: string
   paragraphsText: string | null | undefined
   onRegenerate: () => void
+  regenerateClassName?: string
   start?: React.ReactNode
   titleText: string | null | undefined
 }) {
@@ -207,7 +209,7 @@ export function SelectionToolbarFooterContent({
       <div className="flex min-w-0 items-center gap-1">
         {children}
         <ContextDetailsButton titleText={titleText} paragraphsText={paragraphsText} />
-        <RegenerateButton onRegenerate={onRegenerate} />
+        <RegenerateButton className={regenerateClassName} onRegenerate={onRegenerate} />
       </div>
     </SelectionPopover.Footer>
   )
