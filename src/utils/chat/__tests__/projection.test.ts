@@ -1,5 +1,6 @@
 import type { ModelMessage } from "ai"
 import type { ChatCompactionData, ChatTurnState, ChatUIMessage } from "../types"
+import { validateModelMessages } from "ai"
 import { describe, expect, it } from "vitest"
 import { CLEARED_RESULT_NOTE } from "../context"
 import { KEPT_TOOL_RESULT_MAX_TOKENS, projectContext } from "../projection"
@@ -667,23 +668,23 @@ describe("projectContext", () => {
 
     /** What a provider would refuse the messages for. */
     function faultsOf(messages: ModelMessage[]): string[] {
-      const faults: string[] = []
+      const { issues } = validateModelMessages({ messages, allowTrailingPendingToolCalls: false })
+      const faults = issues.map((issue) => `${issue.code}: ${issue.message}`)
+      // Two that the AI SDK leaves to the providers: what a tool may be
+      // named, and that a call is answered by the message that follows it.
       const open = new Set<string>()
       for (const message of messages) {
         if (typeof message.content === "string") continue
-        if (message.content.length === 0) faults.push(`an empty ${message.role} message`)
         for (const part of message.content) {
           if (part.type === "tool-call") {
             open.add(part.toolCallId)
             if (!/^[\w-]{1,64}$/.test(part.toolName)) faults.push(`the tool name ${part.toolName}`)
-          } else if (part.type === "tool-result" && !open.delete(part.toolCallId)) {
-            faults.push(`a result with no call before it: ${part.toolCallId}`)
+          } else if (part.type === "tool-result") {
+            open.delete(part.toolCallId)
           }
         }
-        // A call is answered by the message that follows it.
         if (message.role === "tool" && open.size > 0) faults.push("a call not answered at once")
       }
-      if (open.size > 0) faults.push("a call never answered")
       return faults
     }
 

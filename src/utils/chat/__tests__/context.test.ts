@@ -1,4 +1,5 @@
 import type { ModelMessage } from "ai"
+import { validateModelMessages } from "ai"
 import { describe, expect, it } from "vitest"
 import {
   CLEARED_RESULT_NOTE,
@@ -147,9 +148,55 @@ describe("leaveOutLargeToolResults", () => {
   it("leaves a short result as it is, the same object", () => {
     const messages = [user("q"), ...toolTurn("call_1", "short")]
     const kept = leaveOutLargeToolResults(messages, 650)
-    expect((kept[2] as { content: unknown[] }).content[0]).toEqual(
-      (messages[2] as { content: unknown[] }).content[0],
-    )
+    expect(kept[2]).toBe(messages[2])
+  })
+
+  it("leaves a provider's own tool result in its answer as it is", () => {
+    const search: ModelMessage = {
+      role: "assistant",
+      content: [
+        {
+          type: "tool-call",
+          toolCallId: "srvtoolu_1",
+          toolName: "web_search",
+          input: { query: "frogs" },
+          providerExecuted: true,
+        },
+        {
+          type: "tool-result",
+          toolCallId: "srvtoolu_1",
+          toolName: "web_search",
+          output: { type: "json", value: [{ url: "https://frogs.example", title: long }] },
+        },
+        { type: "text", text: "Frogs are amphibians." },
+      ],
+    }
+    expect(leaveOutLargeToolResults([user("q"), search], 100)[1]).toBe(search)
+  })
+
+  it("keeps every call with its result, and changes nothing else", () => {
+    const messages = [
+      user("q"),
+      ...toolTurn("call_1", long),
+      answer("a"),
+      user("q2"),
+      ...toolTurn("call_2", "short"),
+    ]
+    const kept = leaveOutLargeToolResults(messages, 650)
+    expect(validateModelMessages({ messages: kept, previousMessages: messages }).issues).toEqual([])
+    expect(kept.filter((message, index) => message !== messages[index])).toEqual([
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId: "call_1",
+            toolName: "read_page",
+            output: { type: "text", value: CLEARED_RESULT_NOTE },
+          },
+        ],
+      },
+    ])
   })
 
   it("keeps a failed result a failure", () => {
