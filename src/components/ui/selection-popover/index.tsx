@@ -496,6 +496,7 @@ function SelectionPopoverShell({
   onMouseUp,
   position,
   rndRef,
+  scale,
   ref: forwardedRef,
   style,
   ...props
@@ -520,10 +521,8 @@ function SelectionPopoverShell({
   return (
     <Rnd
       ref={assignRndRef}
-      // react-rnd stays on 10.5.3. From 10.5.4 on, "window" bounds mix the
-      // popover's on-screen rect with its unscaled position, so on a page that
-      // zooms <html> or <body> it can be dragged past the top and left edges.
       bounds="window"
+      scale={scale}
       default={defaultLayout}
       position={position}
       minWidth={minWidth}
@@ -603,6 +602,7 @@ function SelectionPopoverContent({
 
   const {
     rndRef,
+    scale,
     isDragging,
     position,
     defaultLayout,
@@ -697,6 +697,7 @@ function SelectionPopoverContent({
       >
         <SelectionPopoverShell
           rndRef={rndRef}
+          scale={scale}
           isDragging={isDragging}
           position={position}
           defaultLayout={defaultLayout}

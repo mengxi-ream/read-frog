@@ -13,6 +13,8 @@ interface Size {
   height: number
 }
 
+type PopoverRect = Pick<DOMRect, "left" | "top" | "right" | "bottom" | "width" | "height">
+
 type VerticalLayoutMemory = { mode: "top"; offset: number } | { mode: "bottom"; offset: number }
 
 interface LayoutMemory {
@@ -40,6 +42,8 @@ interface UseSelectionPopoverLayoutOptions {
 
 interface UseSelectionPopoverLayoutResult {
   rndRef: React.RefObject<Rnd | null>
+  /** Screen pixels per CSS pixel of the popover, for Rnd's `scale`. */
+  scale: number
   isDragging: boolean
   position: Position
   defaultLayout: Position & { width: number; height: number | "auto" }
@@ -90,12 +94,33 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
 }
 
+/**
+ * How many screen pixels one CSS pixel of the popover covers: not 1 on a page
+ * that zooms <html> or <body> with CSS `zoom`, which the popover, mounted under
+ * <body>, takes on too. Rnd gets it as `scale`, its documented prop for a
+ * scaled canvas, and this layout works in the same units: the popover's own CSS
+ * pixels. The viewport, on-screen rects and anchors are in screen pixels, so
+ * they are divided by it as they are read.
+ */
+function getPageScale() {
+  const zoom = document.body?.currentCSSZoom
+  return typeof zoom === "number" && zoom > 0 ? zoom : 1
+}
+
+function getViewportWidth() {
+  return window.innerWidth / getPageScale()
+}
+
+function getViewportHeight() {
+  return window.innerHeight / getPageScale()
+}
+
 function getViewportMaxWidth() {
-  return Math.max(window.innerWidth, 0)
+  return Math.max(getViewportWidth(), 0)
 }
 
 function getViewportMaxHeight() {
-  return Math.max(window.innerHeight, 0)
+  return Math.max(getViewportHeight(), 0)
 }
 
 function getEffectiveMinWidth(maxWidth: number) {
@@ -113,18 +138,19 @@ function getInitialWidth(maxWidth: number) {
 function getInitialPosition(anchor: Position | null) {
   const maxWidth = getViewportMaxWidth()
   const initialWidth = getInitialWidth(maxWidth)
-  const maxX = Math.max(0, window.innerWidth - initialWidth)
-  const maxY = Math.max(0, window.innerHeight)
+  const maxX = Math.max(0, getViewportWidth() - initialWidth)
+  const maxY = Math.max(0, getViewportHeight())
+  const scale = getPageScale()
 
   return {
-    x: clamp(anchor?.x ?? 0, 0, maxX),
-    y: clamp(anchor?.y ?? 0, 0, maxY),
+    x: clamp((anchor?.x ?? 0) / scale, 0, maxX),
+    y: clamp((anchor?.y ?? 0) / scale, 0, maxY),
   }
 }
 
 function getBoundedPosition(x: number, y: number, width: number, height: number) {
-  const maxX = Math.max(window.innerWidth - width, 0)
-  const maxY = Math.max(window.innerHeight - height, 0)
+  const maxX = Math.max(getViewportWidth() - width, 0)
+  const maxY = Math.max(getViewportHeight() - height, 0)
 
   return {
     x: clamp(x, 0, maxX),
@@ -154,11 +180,11 @@ function createTopVerticalLayoutMemory(offset: number): VerticalLayoutMemory {
 }
 
 function isAtViewportBottom(bottom: number) {
-  return bottom >= window.innerHeight - BOTTOM_EDGE_TOLERANCE
+  return bottom >= getViewportHeight() - BOTTOM_EDGE_TOLERANCE
 }
 
 function getVerticalLayoutMemoryForPosition(top: number, height: number): VerticalLayoutMemory {
-  const bottomGap = window.innerHeight - (top + height)
+  const bottomGap = getViewportHeight() - (top + height)
 
   if (bottomGap <= BOTTOM_EDGE_TOLERANCE) {
     return {
@@ -170,14 +196,14 @@ function getVerticalLayoutMemoryForPosition(top: number, height: number): Vertic
   return createTopVerticalLayoutMemory(top)
 }
 
-function getBottomAnchoredLayoutMemory(rect: DOMRect): VerticalLayoutMemory | null {
+function getBottomAnchoredLayoutMemory(rect: PopoverRect): VerticalLayoutMemory | null {
   if (!isAtViewportBottom(rect.bottom)) {
     return null
   }
 
   return {
     mode: "bottom",
-    offset: Math.max(window.innerHeight - rect.bottom, 0),
+    offset: Math.max(getViewportHeight() - rect.bottom, 0),
   }
 }
 
@@ -199,15 +225,25 @@ function getViewportVerticalLayout(
   }
 }
 
+/** The popover's rect in its own CSS pixels, the units Rnd lays it out in. */
 function getPopoverRect(rndRef: React.RefObject<Rnd | null>) {
   const element = rndRef.current?.getSelfElement()
   if (!element) {
     return null
   }
 
+  const scale = getPageScale()
+  const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
   return {
     element,
-    rect: element.getBoundingClientRect(),
+    rect: {
+      left: left / scale,
+      top: top / scale,
+      right: right / scale,
+      bottom: bottom / scale,
+      width: width / scale,
+      height: height / scale,
+    },
   }
 }
 
@@ -266,7 +302,7 @@ export function useSelectionPopoverLayout({
   }, [])
 
   const updatePositionState = useCallback(
-    (nextPosition: Position, currentRect: DOMRect, immediate = false) => {
+    (nextPosition: Position, currentRect: PopoverRect, immediate = false) => {
       if (nextPosition.x !== currentRect.left || nextPosition.y !== currentRect.top) {
         if (immediate) {
           // ResizeObserver fires after layout; flush to avoid a visible overflow frame.
@@ -382,11 +418,11 @@ export function useSelectionPopoverLayout({
       const preferredWidth = manualSize?.width ?? popoverRect.rect.width
       const preferredHeight = manualSize?.height ?? popoverRect.rect.height
 
-      const nextHorizontal = getViewportAxisLayout(preferredX, preferredWidth, window.innerWidth)
+      const nextHorizontal = getViewportAxisLayout(preferredX, preferredWidth, getViewportWidth())
       const nextVertical = getViewportVerticalLayout(
         preferredVertical,
         preferredHeight,
-        window.innerHeight,
+        getViewportHeight(),
       )
 
       if (
@@ -473,7 +509,7 @@ export function useSelectionPopoverLayout({
           // (or pushed past the viewport) moves back before that frame paints.
           if (
             preferredLayoutRef.current.vertical?.mode === "bottom" ||
-            (currentPopoverRect?.rect.bottom ?? 0) > window.innerHeight + BOTTOM_EDGE_TOLERANCE
+            (currentPopoverRect?.rect.bottom ?? 0) > getViewportHeight() + BOTTOM_EDGE_TOLERANCE
           ) {
             cancelScheduledViewportLayout()
             applyViewportLayout({ immediate: true })
@@ -612,7 +648,7 @@ export function useSelectionPopoverLayout({
     if (anchor?.above) {
       preferredLayoutRef.current.vertical = {
         mode: "bottom",
-        offset: Math.max(window.innerHeight - anchor.y, 0),
+        offset: Math.max(getViewportHeight() - anchor.y / getPageScale(), 0),
       }
     } else {
       requestAnimationFrame(syncPreferredPositionFromElement)
@@ -660,6 +696,7 @@ export function useSelectionPopoverLayout({
 
   return {
     rndRef,
+    scale: getPageScale(),
     isDragging,
     position: shownPosition,
     defaultLayout: startPlace
