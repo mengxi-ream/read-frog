@@ -1,9 +1,8 @@
+import type { HostedAiChatStepLimits } from "@read-frog/api-contract"
 import type { ModelMessage } from "ai"
 import {
-  HOSTED_AI_CHAT_MAX_CHARS,
-  HOSTED_AI_CHAT_MAX_JSON_VALUES,
-  HOSTED_AI_CHAT_MAX_MESSAGES,
-  HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
+  HOSTED_AI_CHAT_STEP_LIMITS,
+  HOSTED_AI_CHAT_STEP_MAX_LIMITS,
   hostedAiChatJsonValues,
 } from "@read-frog/api-contract"
 import { estimateTokens } from "./tokens"
@@ -42,20 +41,41 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
 }
 
 /**
- * What one Built-in AI step may carry on a plan. The server refuses a step
- * past any of the other limits, whatever the plan (`HostedAiChatStepInputSchema`).
+ * The server's limits on one Built-in AI step, in the units `measureContext`
+ * counts. Not its JSON bytes: on every plan the characters and tokens end a
+ * conversation well before them, even one in a script of three bytes a
+ * character. The step's schema still holds it to the most bytes any plan
+ * takes, and a step past them is cut like one past a limit counted here.
+ */
+export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits {
+  return {
+    messages: limits.messages,
+    chars: limits.chars,
+    optionChars: limits.providerOptionsChars,
+    jsonValues: limits.jsonValues,
+  }
+}
+
+/**
+ * What one Built-in AI step may carry on a plan: the server refuses a step past
+ * its caller's plan's limits (`HOSTED_AI_CHAT_STEP_LIMITS`), and names them
+ * when it does (`HOSTED_AI_CHAT_STEP_TOO_LARGE`).
  *
  * A plan that could not be read (null) is sized as the largest. Sized too
- * large, a conversation costs its account one larger turn, within what the
- * server takes of any plan. Sized too small, a paid plan's conversation is
- * summarized for a size it never had to fit, and nothing brings it back.
+ * large, a Free account may get one turn larger than its plan. In a script
+ * counted at a token a character (Chinese, Japanese, Korean), the largest
+ * plan's tokens end the conversation before Free's characters do, and nothing
+ * is refused. In others, a step past Free's limits is refused: the turn then
+ * leaves out what earlier turns read and sends it again, and ends as full when
+ * that is not enough, since it summarizes only before its first step. Sized
+ * too small, a paid plan's conversation is summarized for a size it never had
+ * to fit, and nothing brings it back.
  */
 export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
   return {
-    messages: HOSTED_AI_CHAT_MAX_MESSAGES,
-    chars: HOSTED_AI_CHAT_MAX_CHARS,
-    optionChars: HOSTED_AI_CHAT_MAX_PROVIDER_OPTIONS_CHARS,
-    jsonValues: HOSTED_AI_CHAT_MAX_JSON_VALUES,
+    ...hostedStepLimits(
+      plan === null ? HOSTED_AI_CHAT_STEP_MAX_LIMITS : HOSTED_AI_CHAT_STEP_LIMITS[plan],
+    ),
     tokens:
       plan === null ? Math.max(...Object.values(HOSTED_CHAT_TOKENS)) : HOSTED_CHAT_TOKENS[plan],
   }

@@ -1,10 +1,18 @@
 import type { HostedModelRequest } from "../../background-stream"
 import type { LanguageModelV4 } from "../hosted-model"
 import type { LogRecord } from "@/utils/logging/logger"
-import { HOSTED_AI_CHAT_MAX_CHARS, HOSTED_AI_CHAT_MAX_TOOLS } from "@read-frog/api-contract"
+import {
+  HOSTED_AI_CHAT_MAX_TOOLS,
+  HOSTED_AI_CHAT_STEP_LIMITS,
+  HOSTED_AI_CHAT_STEP_MAX_LIMITS,
+} from "@read-frog/api-contract"
 import { dynamicTool, isStepCount, jsonSchema, streamText } from "ai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
+import {
+  ChatAnswerCutOffError,
+  ChatContextOverflowError,
+  ChatStepTooLargeError,
+} from "@/utils/chat/recovery"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { resetLogging, setupLogging } from "@/utils/logging/logger"
 import { BackgroundStreamError } from "../../background-stream"
@@ -245,16 +253,23 @@ describe("createHostedChatModel", () => {
   })
 
   describe("a step the server would refuse", () => {
+    // Past what any plan's step takes; the server holds a step to its caller's plan's, too.
     it("is told apart as too long, and never sent, when the conversation is over a limit", async () => {
       const tooLong: Prompt = [
         ...PROMPT,
-        { role: "user", content: [{ type: "text", text: "x".repeat(HOSTED_AI_CHAT_MAX_CHARS) }] },
+        {
+          role: "user",
+          content: [{ type: "text", text: "x".repeat(HOSTED_AI_CHAT_STEP_MAX_LIMITS.chars) }],
+        },
       ]
       await expect(model().doStream(call({ prompt: tooLong }))).rejects.toBeInstanceOf(
         ChatContextOverflowError,
       )
 
-      const tooMany: Prompt = Array.from({ length: 201 }, () => PROMPT[1]!)
+      const tooMany: Prompt = Array.from(
+        { length: HOSTED_AI_CHAT_STEP_MAX_LIMITS.messages + 1 },
+        () => PROMPT[1]!,
+      )
       await expect(model().doStream(call({ prompt: tooMany }))).rejects.toBeInstanceOf(
         ChatContextOverflowError,
       )
@@ -307,6 +322,39 @@ describe("createHostedChatModel", () => {
       expect((refusal as BackgroundStreamError).action).toBeDefined()
       // A refusal says what to do; there is nothing to report, so no id to quote.
       expect(getBuiltInAiRequestId(refusal)).toBeUndefined()
+    })
+
+    // The plan the turn read was not the caller's: the turn cuts the
+    // conversation to the limits the server names, and sends it again.
+    it("tells a step past the caller's plan's limits apart, with the limits the server named", async () => {
+      const data = { plan: "free", limits: HOSTED_AI_CHAT_STEP_LIMITS.free }
+      mocks.streamStep.mockRejectedValue(
+        Object.assign(new Error("Too large for this plan"), {
+          code: "HOSTED_AI_CHAT_STEP_TOO_LARGE",
+          status: 413,
+          data,
+        }),
+      )
+      const refusal = await failed(model().doStream(call()))
+      expect(refusal).toBeInstanceOf(ChatStepTooLargeError)
+      expect((refusal as ChatStepTooLargeError).limits).toEqual({
+        messages: 200,
+        chars: 96_000,
+        optionChars: 64_000,
+        jsonValues: 16_384,
+      })
+    })
+
+    it("still takes the refusal for a step too large when it cannot read the limits named", async () => {
+      mocks.streamStep.mockRejectedValue(
+        Object.assign(new Error("Too large for this plan"), {
+          code: "HOSTED_AI_CHAT_STEP_TOO_LARGE",
+          data: { plan: "team" },
+        }),
+      )
+      const refusal = await failed(model().doStream(call()))
+      expect(refusal).toBeInstanceOf(ChatContextOverflowError)
+      expect(refusal).not.toBeInstanceOf(ChatStepTooLargeError)
     })
 
     it("tags any other failure with the step's id, for the user to quote", async () => {

@@ -1973,6 +1973,7 @@ options:
   whatsNew:
     title: 新機能
     postType:
+      guide: ガイド
       promotion: キャンペーン
       update: アップデート
   rateUs:

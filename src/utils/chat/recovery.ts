@@ -1,3 +1,4 @@
+import type { ContextLimits } from "./budget"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 
 /**
@@ -5,9 +6,25 @@ import { classifyFailureReason } from "@/utils/analytics-failure-reason"
  * other refusal so the turn can cut what it holds and send it again.
  */
 export class ChatContextOverflowError extends Error {
-  constructor(message: string) {
-    super(message)
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
     this.name = "ChatContextOverflowError"
+  }
+}
+
+/**
+ * A step Built-in AI refused as larger than its caller's plan takes, with the
+ * limits it named (`HOSTED_AI_CHAT_STEP_TOO_LARGE`): the turn sized the
+ * conversation for another plan, one it could not read or that has changed
+ * since. The turn holds the rest of its steps to these.
+ */
+export class ChatStepTooLargeError extends ChatContextOverflowError {
+  readonly limits: ContextLimits
+
+  constructor(limits: ContextLimits, options?: ErrorOptions) {
+    super("The step is larger than the caller's plan takes", options)
+    this.name = "ChatStepTooLargeError"
+    this.limits = limits
   }
 }
 

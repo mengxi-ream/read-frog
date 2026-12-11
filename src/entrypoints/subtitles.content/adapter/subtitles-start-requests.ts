@@ -11,6 +11,7 @@ import { i18n } from "@/utils/i18n"
 import { ensureAiSubtitlesAccess } from "@/utils/subtitles/ai/access-guard"
 import { showAiSubtitlesWallToast } from "@/utils/subtitles/toast"
 import { subtitlesSidebarOpenAtom, subtitlesStore } from "../atoms"
+import { countSubtitleUse } from "../position-experiment/stats"
 import { createOperationGeneration } from "./operation-generation"
 
 type SubtitlesToggleSource = "manual" | "auto" | "shortcut"
@@ -90,7 +91,11 @@ export class SubtitlesStartRequests {
 
   toggleSubtitlesWithSource(enabled: boolean, source: SubtitlesToggleSource) {
     if (source !== "auto") this.cancelFirstPlayStart()
-    if (!enabled) this.turnOffGeneration.next()
+    if (!enabled) {
+      this.turnOffGeneration.next()
+      // Only the reader turns subtitles off; an automatic start never does.
+      countSubtitleUse("turned_off")
+    }
     this.subtitlesSwitch.handleToggleSubtitles(enabled, {
       analyticsContext: enabled
         ? createFeatureUsageContext(

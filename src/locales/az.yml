@@ -1978,6 +1978,7 @@ options:
   whatsNew:
     title: Yeniliklər
     postType:
+      guide: Bələdçi
       promotion: Kampaniya
       update: Yeniləmə
   rateUs:

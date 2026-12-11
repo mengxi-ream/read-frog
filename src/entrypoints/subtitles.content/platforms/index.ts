@@ -31,6 +31,12 @@ export interface PlatformConfig {
 
   controls?: ControlsConfig
 
+  /**
+   * Whether this player's subtitles take part in the subtitle-position experiment
+   * (utils/experiments/subtitle-position.ts): only the YouTube watch page's do.
+   */
+  subtitlePositionExperiment?: boolean
+
   /** Height of the translate button's box, for a controls row taller than the buttons it holds. */
   translateButtonHeight?: number
 

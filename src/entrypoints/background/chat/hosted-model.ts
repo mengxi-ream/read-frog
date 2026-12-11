@@ -1,8 +1,16 @@
 import type { HostedAiChatStepInput, HostedAiChatStreamPart } from "@read-frog/api-contract"
 import type { LanguageModel } from "ai"
 import type { HostedModelRequest } from "../background-stream"
-import { HostedAiChatStepInputSchema } from "@read-frog/api-contract"
-import { ChatAnswerCutOffError, ChatContextOverflowError } from "@/utils/chat/recovery"
+import {
+  HostedAiChatStepInputSchema,
+  HostedAiChatStepTooLargeDataSchema,
+} from "@read-frog/api-contract"
+import { hostedStepLimits } from "@/utils/chat/budget"
+import {
+  ChatAnswerCutOffError,
+  ChatContextOverflowError,
+  ChatStepTooLargeError,
+} from "@/utils/chat/recovery"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
@@ -22,6 +30,23 @@ type HostedMessage = HostedAiChatStepInput["messages"][number]
 type HostedAssistantPart = Extract<HostedMessage, { role: "assistant" }>["content"][number]
 type HostedToolPart = Extract<HostedMessage, { role: "tool" }>["content"][number]
 type HostedProviderOptions = NonNullable<HostedAssistantPart["providerOptions"]>
+
+/**
+ * The server's refusal of a step past its caller's plan's limits, with the
+ * limits it names, or null for any other error. One whose data this build
+ * cannot read is still a step too large: the turn cuts it and sends it again.
+ */
+function toStepTooLarge(error: unknown): ChatContextOverflowError | null {
+  if (typeof error !== "object" || error === null) return null
+  const { code, data } = error as { code?: unknown; data?: unknown }
+  if (code !== "HOSTED_AI_CHAT_STEP_TOO_LARGE") return null
+  const parsed = HostedAiChatStepTooLargeDataSchema.safeParse(data)
+  return parsed.success
+    ? new ChatStepTooLargeError(hostedStepLimits(parsed.data.limits), { cause: error })
+    : new ChatContextOverflowError("The step is larger than the caller's plan takes", {
+        cause: error,
+      })
+}
 
 function unsupported(what: string): never {
   throw new BackgroundStreamError("invalid_request", `Built-in AI Chat cannot send ${what}`)
@@ -231,7 +256,10 @@ export function createHostedChatModel(options: {
       }
 
       const fail = (error: unknown) =>
-        withBuiltInAiRequestId(normalizeHostedAiError(error, errorContext), requestId)
+        withBuiltInAiRequestId(
+          toStepTooLarge(error) ?? normalizeHostedAiError(error, errorContext),
+          requestId,
+        )
 
       let parts: AsyncIterator<HostedAiChatStreamPart>
       try {

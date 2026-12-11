@@ -7,6 +7,7 @@ import { cn } from "@/utils/styles/utils"
 
 /** A pale tint with deep text of the same hue, so the tag reads without outshouting the title. */
 const BLOG_POST_TYPE_TINT: Record<BlogPostType, string> = {
+  guide: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300",
   promotion: "bg-pink-100 text-pink-700 dark:bg-pink-400/15 dark:text-pink-300",
   update: "bg-blue-100 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300",
 }
