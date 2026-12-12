@@ -1204,6 +1204,153 @@ describe("background analytics", () => {
     expect(posthogCaptureMock).not.toHaveBeenCalled()
   })
 
+  describe("translation_succeeded", () => {
+    const SELECTION_SUCCESS: FeatureUsedEventProperties = {
+      feature: "selection_translation",
+      surface: "selection_toolbar",
+      outcome: "success",
+      latency_ms: 100,
+      ...DEFAULT_FEATURE_PROVIDER,
+      target_language: "zh-Hans",
+      char_count: 12,
+    }
+    const TRANSLATION_EVENT = {
+      feature: "selection_translation",
+      surface: "selection_toolbar",
+      provider_kind: "byok",
+    } as const
+
+    function mockMemoryStorage(initial: Record<string, unknown> = {}) {
+      const items = new Map<string, unknown>([
+        ["local:analyticsEnabled", true],
+        ["local:analyticsInstallId", "install-123"],
+        ...Object.entries(initial),
+      ])
+      storageGetItemMock.mockImplementation(async (key) => items.get(key))
+      storageSetItemMock.mockImplementation(async (key, value) => {
+        items.set(key, value)
+      })
+      return items
+    }
+
+    it("sends the install's first translation once, right away, and every later one as not first", async () => {
+      const items = mockMemoryStorage()
+      const { captureTranslationSucceededEventInBackground } = createAnalytics()
+
+      await captureTranslationSucceededEventInBackground(SELECTION_SUCCESS)
+      await captureTranslationSucceededEventInBackground(SELECTION_SUCCESS)
+
+      expect(posthogCaptureMock.mock.calls).toEqual([
+        ["translation_succeeded", { ...TRANSLATION_EVENT, is_first: true }],
+        [
+          "first_translation_succeeded",
+          { ...TRANSLATION_EVENT, is_first: true },
+          { send_instantly: true },
+        ],
+        ["translation_succeeded", { ...TRANSLATION_EVENT, is_first: false }],
+      ])
+      expect(items.get("local:analyticsFirstTranslationSucceeded")).toBe(true)
+    })
+
+    it("claims the first translation once when two finish together", async () => {
+      mockMemoryStorage()
+      const { captureTranslationSucceededEventInBackground } = createAnalytics()
+
+      await Promise.all([
+        captureTranslationSucceededEventInBackground(SELECTION_SUCCESS),
+        captureTranslationSucceededEventInBackground(SELECTION_SUCCESS),
+      ])
+
+      expect(posthogCaptureMock.mock.calls.map(([event]) => event)).toEqual([
+        "translation_succeeded",
+        "first_translation_succeeded",
+        "translation_succeeded",
+      ])
+    })
+
+    it("does not send the first translation again after the background restarts", async () => {
+      mockMemoryStorage({ "local:analyticsFirstTranslationSucceeded": true })
+      const { captureTranslationSucceededEventInBackground } = createAnalytics()
+
+      await captureTranslationSucceededEventInBackground(SELECTION_SUCCESS)
+
+      expect(posthogCaptureMock).toHaveBeenCalledExactlyOnceWith("translation_succeeded", {
+        ...TRANSLATION_EVENT,
+        is_first: false,
+      })
+    })
+
+    it("tells hosted and free translations apart", async () => {
+      mockMemoryStorage({ "local:analyticsFirstTranslationSucceeded": true })
+      const { captureTranslationSucceededEventInBackground } = createAnalytics()
+
+      await captureTranslationSucceededEventInBackground({
+        feature: "page_translation",
+        surface: "popup",
+        outcome: "success",
+        latency_ms: 100,
+        ...PAGE_EVENT_FIELDS,
+        provider: "read-frog-built-in-ai",
+      })
+      await captureTranslationSucceededEventInBackground({
+        feature: "video_subtitles",
+        surface: "video_subtitles_auto",
+        outcome: "success",
+        latency_ms: 100,
+        provider: "google-translate",
+        backend_kind: "non_llm",
+        target_language: "ja",
+      })
+
+      expect(posthogCaptureMock.mock.calls).toEqual([
+        [
+          "translation_succeeded",
+          {
+            feature: "page_translation",
+            surface: "popup",
+            provider_kind: "hosted",
+            is_first: false,
+          },
+        ],
+        [
+          "translation_succeeded",
+          {
+            feature: "video_subtitles",
+            surface: "video_subtitles_auto",
+            provider_kind: "free",
+            is_first: false,
+          },
+        ],
+      ])
+    })
+
+    it("sends nothing for a failed translation or a feature that does not translate", async () => {
+      const items = mockMemoryStorage()
+      const { captureTranslationSucceededEventInBackground } = createAnalytics()
+
+      await captureTranslationSucceededEventInBackground({
+        ...SELECTION_SUCCESS,
+        outcome: "failure",
+      })
+      await captureTranslationSucceededEventInBackground(TTS_EVENT)
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+      expect(items.has("local:analyticsFirstTranslationSucceeded")).toBe(false)
+    })
+
+    it("keeps the first translation for later when analytics is off or PostHog is not configured", async () => {
+      const items = mockMemoryStorage({ "local:analyticsEnabled": false })
+      await createAnalytics().captureTranslationSucceededEventInBackground(SELECTION_SUCCESS)
+      items.set("local:analyticsEnabled", true)
+      await createAnalytics({ apiKey: undefined }).captureTranslationSucceededEventInBackground(
+        SELECTION_SUCCESS,
+      )
+
+      expect(posthogCaptureMock).not.toHaveBeenCalled()
+      expect(items.has("local:analyticsFirstTranslationSucceeded")).toBe(false)
+    })
+  })
+
   it("keeps PostHog's flags off", async () => {
     mockEnabledAnalyticsStorage()
     const { captureExperimentEventInBackground } = createAnalytics()

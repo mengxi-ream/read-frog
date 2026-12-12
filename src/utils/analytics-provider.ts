@@ -3,6 +3,7 @@ import type {
   AnalyticsBackendKind,
   AnalyticsProvider,
   FeatureProviderAnalytics,
+  TranslationProviderKind,
 } from "@/types/analytics"
 import type { SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { ResolvedProviderRef } from "@/utils/providers/provider-registry"
@@ -11,6 +12,7 @@ import {
   isBuiltInAiModelId,
   isLLMProvider,
   isLLMProviderConfig,
+  isNonAPIProvider,
 } from "@read-frog/providers"
 import { ANALYTICS_PROVIDER } from "@/types/analytics"
 import { isBuiltInAiProviderId } from "@/utils/providers/provider-registry"
@@ -110,4 +112,14 @@ export function normalizeFeatureProviderAnalytics(
   }
 
   return UNKNOWN_FEATURE_PROVIDER
+}
+
+export function classifyTranslationProviderKind({
+  provider,
+}: FeatureProviderAnalytics): TranslationProviderKind {
+  if (provider === ANALYTICS_PROVIDER.BUILT_IN_AI) return "hosted"
+  if (provider === ANALYTICS_PROVIDER.UNKNOWN || provider === ANALYTICS_PROVIDER.EDGE_TTS) {
+    return "unknown"
+  }
+  return isNonAPIProvider(provider) ? "free" : "byok"
 }

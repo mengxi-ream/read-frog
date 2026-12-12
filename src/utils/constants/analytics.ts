@@ -16,3 +16,10 @@ export const DEFAULT_ANALYTICS_ENABLED = getDefaultAnalyticsEnabled()
 export const ANALYTICS_EXPERIMENT_EXPOSED_EVENT = "experiment_exposed"
 /** A day's YouTube subtitle use, for the subtitle-position experiment. */
 export const ANALYTICS_SUBTITLE_DAILY_STATS_EVENT = "subtitle_daily_stats"
+
+/** Every translation that worked, unthrottled: the count behind activation. */
+export const ANALYTICS_TRANSLATION_SUCCEEDED_EVENT = "translation_succeeded"
+/** An install's first translation that worked: once per install. */
+export const ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_EVENT = "first_translation_succeeded"
+export const ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_STORAGE_KEY =
+  "analyticsFirstTranslationSucceeded"

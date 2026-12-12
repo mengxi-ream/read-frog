@@ -12,6 +12,8 @@ const captureMock =
   vi.fn<
     (properties: FeatureUsedEventProperties, tab?: { id?: number; url?: string }) => Promise<void>
   >()
+const captureTranslationSucceededMock =
+  vi.fn<(properties: FeatureUsedEventProperties) => Promise<void>>()
 
 vi.mock("@/utils/message", () => ({
   onMessage: (key: string, handler: Handler) => {
@@ -28,6 +30,8 @@ vi.mock("../analytics", () => ({
     properties: FeatureUsedEventProperties,
     tab?: { id?: number; url?: string },
   ) => captureMock(properties, tab),
+  captureTranslationSucceededEventInBackground: (properties: FeatureUsedEventProperties) =>
+    captureTranslationSucceededMock(properties),
 }))
 
 const { setupFeatureUsedEventHandlers } = await import("../feature-used-event")
@@ -56,6 +60,7 @@ describe("setupFeatureUsedEventHandlers", () => {
     handlers.clear()
     recordFeatureActiveDayMock.mockReset().mockResolvedValue(undefined)
     captureMock.mockReset().mockResolvedValue(undefined)
+    captureTranslationSucceededMock.mockReset().mockResolvedValue(undefined)
     setupFeatureUsedEventHandlers()
   })
 
@@ -95,10 +100,14 @@ describe("setupFeatureUsedEventHandlers", () => {
     expect(captureMock).toHaveBeenCalledWith({ ...BASE_EVENT, outcome: "failure" }, undefined)
   })
 
-  it("fans the same event out to both consumers", async () => {
+  it("fans the same event out to every consumer", async () => {
     await send("success")
     expect(recordFeatureActiveDayMock).toHaveBeenCalledTimes(1)
     expect(captureMock).toHaveBeenCalledWith({ ...BASE_EVENT, outcome: "success" }, undefined)
+    expect(captureTranslationSucceededMock).toHaveBeenCalledExactlyOnceWith({
+      ...BASE_EVENT,
+      outcome: "success",
+    })
   })
 
   it("does not wait on the active-day write before reporting to analytics", async () => {

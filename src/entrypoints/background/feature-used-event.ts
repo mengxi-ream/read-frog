@@ -3,10 +3,11 @@ import { onMessage } from "@/utils/message"
 import {
   captureBuiltInAiPromptEventInBackground,
   captureFeatureUsedEventInBackground,
+  captureTranslationSucceededEventInBackground,
 } from "./analytics"
 
 /**
- * Sole subscriber to the feature-used event, fanning it out to the two consumers that
+ * Sole subscriber to the feature-used event, fanning it out to the consumers that
  * care about it. Sole is not a preference: `@webext-core/messaging` throws if a message
  * key is registered twice in one JS context.
  *
@@ -29,7 +30,10 @@ export function setupFeatureUsedEventHandlers(): void {
 
     // The sender's top-level tab, not anything from the payload, identifies the page:
     // it reflects the site the user is on even when the feature ran in an iframe.
-    await captureFeatureUsedEventInBackground(message.data, message.sender?.tab)
+    await Promise.all([
+      captureFeatureUsedEventInBackground(message.data, message.sender?.tab),
+      captureTranslationSucceededEventInBackground(message.data),
+    ])
   })
 
   onMessage("trackBuiltInAiPromptEvent", async (message) => {

@@ -10,6 +10,8 @@ import type {
   SiteIntroEvent,
   SubtitleDailyStatsEventProperties,
   SurfaceByFeature,
+  TranslationFeature,
+  TranslationSucceededEventProperties,
 } from "@/types/analytics"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
 import { posthog } from "posthog-js/dist/module.no-external"
@@ -27,15 +29,22 @@ import {
   BUILT_IN_AI_PROMPT_VARIANTS,
   NOTE_SAVE_PATHS,
   READ_ALOUD_LANGUAGE_SOURCES,
+  TRANSLATION_FEATURES,
 } from "@/types/analytics"
 import { translationModeSchema } from "@/types/config/translate"
-import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
+import {
+  classifyTranslationProviderKind,
+  normalizeFeatureProviderAnalytics,
+} from "@/utils/analytics-provider"
 import {
   ANALYTICS_ENABLED_STORAGE_KEY,
   ANALYTICS_EXPERIMENT_EXPOSED_EVENT,
   ANALYTICS_FEATURE_USED_EVENT,
+  ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_EVENT,
+  ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_STORAGE_KEY,
   ANALYTICS_INSTALL_ID_STORAGE_KEY,
   ANALYTICS_SUBTITLE_DAILY_STATS_EVENT,
+  ANALYTICS_TRANSLATION_SUCCEEDED_EVENT,
   DEFAULT_ANALYTICS_ENABLED,
 } from "@/utils/constants/analytics"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
@@ -651,6 +660,23 @@ function isOneOf<const T extends string>(values: readonly T[], value: unknown): 
   return typeof value === "string" && (values as readonly string[]).includes(value)
 }
 
+function isTranslationSuccess(
+  properties: BackgroundFeatureUsedEventProperties,
+): properties is Extract<BackgroundFeatureUsedEventProperties, { feature: TranslationFeature }> {
+  return properties.outcome === "success" && isOneOf(TRANSLATION_FEATURES, properties.feature)
+}
+
+function toTranslationSucceededEvent(
+  properties: BackgroundFeatureUsedEventProperties,
+): Omit<TranslationSucceededEventProperties, "is_first"> | null {
+  if (!isTranslationSuccess(properties)) return null
+  return {
+    feature: properties.feature,
+    surface: properties.surface,
+    provider_kind: classifyTranslationProviderKind(properties),
+  }
+}
+
 /**
  * Picks only the documented fields of a Built-in AI prompt event, and drops one with a
  * value this version doesn't know, such as from a newer content script. `variant` is
@@ -686,6 +712,7 @@ export function createBackgroundAnalytics(
   let clientPromise: Promise<BackgroundAnalyticsClient | null> | null = null
   let missingConfigWarned = false
   const featureCaptureQueues = new Map<AnalyticsFeature, Promise<void>>()
+  let translationSucceededQueue: Promise<void> = Promise.resolve()
 
   async function isAnalyticsEnabled(): Promise<boolean> {
     const enabled = await runtime.getStorageItem(`local:${ANALYTICS_ENABLED_STORAGE_KEY}`)
@@ -838,6 +865,48 @@ export function createBackgroundAnalytics(
     })
   }
 
+  async function captureTranslationSucceeded(
+    properties: Omit<TranslationSucceededEventProperties, "is_first">,
+  ): Promise<void> {
+    const client = await getPostHogClient()
+    if (!client) return
+
+    const storageKey = `local:${ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_STORAGE_KEY}` as const
+    const isFirst = (await runtime.getStorageItem(storageKey)) !== true
+    client.capture(ANALYTICS_TRANSLATION_SUCCEEDED_EVENT, { ...properties, is_first: isFirst })
+    if (!isFirst) return
+
+    // A service worker can stop before PostHog's batch flushes, and this one is sent only once.
+    client.capture(
+      ANALYTICS_FIRST_TRANSLATION_SUCCEEDED_EVENT,
+      { ...properties, is_first: true },
+      { send_instantly: true },
+    )
+    await runtime.setStorageItem(storageKey, true)
+  }
+
+  /**
+   * Every translation that worked, past `feature_used`'s daily throttle. One at a time, so two
+   * that finish together can't both find the first-translation flag unset.
+   */
+  async function captureTranslationSucceededEventInBackground(
+    properties: FeatureUsedEventProperties,
+  ): Promise<void> {
+    const normalizedProperties = normalizeFeatureUsedEvent(properties)
+    const event = normalizedProperties && toTranslationSucceededEvent(normalizedProperties)
+    if (!event || !(await isAnalyticsEnabled())) return
+
+    const capture = translationSucceededQueue.then(() =>
+      captureTranslationSucceeded(event).catch((error: unknown) => {
+        runtime.warn(`Failed to capture ${ANALYTICS_TRANSLATION_SUCCEEDED_EVENT} in background`, {
+          error,
+        })
+      }),
+    )
+    translationSucceededQueue = capture
+    await capture
+  }
+
   /**
    * Single entry point for `feature_used`. Callers report values they observed;
    * the background validates them and adds the sender tab's hostname.
@@ -958,6 +1027,7 @@ export function createBackgroundAnalytics(
 
   return {
     captureFeatureUsedEventInBackground,
+    captureTranslationSucceededEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
     captureExperimentEventInBackground,
@@ -970,6 +1040,7 @@ const backgroundAnalytics = createBackgroundAnalytics()
 
 export const {
   captureFeatureUsedEventInBackground,
+  captureTranslationSucceededEventInBackground,
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
   captureExperimentEventInBackground,

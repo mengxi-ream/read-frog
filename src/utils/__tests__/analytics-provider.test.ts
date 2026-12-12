@@ -5,6 +5,7 @@ import {
   classifyProviderConfig,
   classifyResolvedProvider,
   classifySerializedProvider,
+  classifyTranslationProviderKind,
   EDGE_TTS_FEATURE_PROVIDER,
   normalizeFeatureProviderAnalytics,
   UNKNOWN_FEATURE_PROVIDER,
@@ -31,6 +32,18 @@ const googleTranslateProvider = {
 } satisfies ProviderConfig
 
 describe("feature provider analytics", () => {
+  it("sorts a translation's provider into hosted, free, own key, or unknown", () => {
+    expect(classifyTranslationProviderKind(BUILT_IN_AI_FEATURE_PROVIDER)).toBe("hosted")
+    expect(classifyTranslationProviderKind(classifyProviderConfig(googleTranslateProvider))).toBe(
+      "free",
+    )
+    expect(classifyTranslationProviderKind(classifyProviderConfig(openAIProvider))).toBe("byok")
+    expect(classifyTranslationProviderKind({ provider: "deepl", backend_kind: "non_llm" })).toBe(
+      "byok",
+    )
+    expect(classifyTranslationProviderKind(UNKNOWN_FEATURE_PROVIDER)).toBe("unknown")
+  })
+
   it("classifies configured LLM providers using only their canonical provider type", () => {
     expect(classifyProviderConfig(openAIProvider)).toEqual({
       provider: "openai",

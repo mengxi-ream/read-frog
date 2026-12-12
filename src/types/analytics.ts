@@ -205,6 +205,28 @@ export type FeatureUsedEventProperties = {
   [F in AnalyticsFeature]: FeatureUsedEventPropertiesFor<F>
 }[AnalyticsFeature]
 
+/** The features that translate: a success of any of them is a translation that worked. */
+export const TRANSLATION_FEATURES = [
+  "page_translation",
+  "selection_translation",
+  "input_translation",
+  "translation_hub",
+  "video_subtitles",
+] as const satisfies readonly AnalyticsFeature[]
+
+export type TranslationFeature = (typeof TRANSLATION_FEATURES)[number]
+
+/** Who ran a translation: Built-in AI, a provider on the user's own key, or a free translator. */
+export type TranslationProviderKind = "hosted" | "byok" | "free" | "unknown"
+
+export interface TranslationSucceededEventProperties {
+  feature: TranslationFeature
+  surface: SurfaceByFeature[TranslationFeature]
+  provider_kind: TranslationProviderKind
+  /** Whether this is the install's first translation that worked. */
+  is_first: boolean
+}
+
 /**
  * The prompt someone gets when Built-in AI refuses a feature they ran: `log_in` for a
  * guest, `upgrade` for a spent pool. Ultra has no plan above it and gets no prompt.
