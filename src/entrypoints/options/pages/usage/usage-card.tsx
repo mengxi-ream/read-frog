@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/base-ui/card"
 import { Separator } from "@/components/ui/base-ui/separator"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
+import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
+import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
@@ -22,8 +24,6 @@ import {
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { billingUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
-import { AiSubtitlesUsage } from "./ai-subtitles-usage"
-import { BuiltInAiUsage } from "./built-in-ai-usage"
 import { SignedInBrowsersButton } from "./signed-in-browsers"
 
 type Account = ReturnType<typeof useUserAccountMenu>

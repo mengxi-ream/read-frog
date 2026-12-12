@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: Currently translation only
         action: Click to switch to bilingual
-  hub:
-    tooltip: Translate text with multiple models simultaneously
+  usage:
+    builtInAi: Built-in AI
+    aiSubtitles: AI subtitles
+    needsPro: Needs Pro
+    unavailable: Unavailable
+    openUsagePage: Open usage page
   blog:
     notification: What's new in Read Frog
   aiSmartContext: AI Smart Context

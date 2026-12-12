@@ -4,6 +4,12 @@ import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { cn } from "@/utils/styles/utils"
 
 /**
+ * The share left (0–100) at or below which a pool reads as nearly gone: its bar, and the popup's
+ * usage ring, turn red.
+ */
+export const NEAR_LIMIT_REMAINING_PERCENT = 10
+
+/**
  * One kind of quota inside the usage card. A sub-heading rather than a
  * ConfigSection: the card already frames the page, and a second rule-and-title
  * per group would box the bars in twice. The id is what `?section=` and the

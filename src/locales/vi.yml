@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: Hiện tại chỉ bản dịch
         action: Nhấp để chuyển sang song ngữ
-  hub:
-    tooltip: Dịch văn bản với nhiều mô hình đồng thời
+  usage:
+    builtInAi: AI tích hợp
+    aiSubtitles: Phụ đề AI
+    needsPro: Cần gói Pro
+    unavailable: Không khả dụng
+    openUsagePage: Mở trang mức sử dụng
   blog:
     notification: Có gì mới trong Read Frog
   aiSmartContext: Ngữ cảnh thông minh AI
