@@ -3,7 +3,9 @@
  *
  * Moves saved provider configs off models that are dropped from the built-in
  * model lists in @read-frog/providers this release:
- * - The models v137-to-v138 moved off. They stayed listed one more release,
+ * - The models v137-to-v138 moved off, except Google gemini-2.5-pro and
+ *   gemini-2.5-flash and DeepSeek deepseek-v4-flash, which v137-to-v138 had
+ *   already taken off the lists. The others stayed listed one more release,
  *   so they could be picked again; this moves anyone who did, onto the same
  *   replacements: OpenAI gpt-5, gpt-5-mini, gpt-5-nano and gpt-5-pro (shut
  *   down 2026-12-11), Google gemini-4-argon (shuts down 2026-12-15), and the

@@ -1890,7 +1890,8 @@ describe("IF API no longer serving GPT-6 Luna (v147-to-v148)", () => {
 })
 
 describe("models dropped from the lists (v148-to-v149)", () => {
-  // The build before: nothing read a provider's model another way.
+  // The build before: none of these models read another way. The filter also drops v148's
+  // IF API conversion, which no record here reaches.
   const before: SyncFormatContext = {
     ...DEFAULT_FORMAT_CONTEXT,
     conversions: READ_CONVERSIONS.filter(
