@@ -57,6 +57,7 @@ import {
   getBuiltInAiSelectorItems,
   isBuiltInAiProviderId,
 } from "@/utils/providers/provider-registry"
+import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { EntityEditor } from "../../../components/entity-editor"
 import { EntityEditorLayout } from "../../../components/entity-editor-layout"
@@ -458,27 +459,19 @@ function BuiltInProviderCard({
       onClick={() => setSelectedProviderId(providerId)}
     >
       <EntityListItem.Badges>
-        <>
-          {/* On the border like the count badge. From the line down, the card's fill (selected or
-              not) hides the line; above it the icon stays clear, so no box shows on the page. The
-              line is 7px down: -top-2 counts from inside the card's 1px border. */}
-          {unavailableReason && (
-            <ModelUnavailableIcon
-              reason={unavailableReason}
-              className="absolute -top-2 left-2 rounded-sm bg-linear-to-b from-transparent from-[7px] to-(--entity-item-fill) to-[7px] px-0.5"
-            />
-          )}
-          <FeatureCountBadge assignments={assignments} />
-        </>
+        <FeatureCountBadge assignments={assignments} />
       </EntityListItem.Badges>
       <EntityListItem.Content>
+        {/* Marked as in the model selector: a muted name, and the icon at the end of the row,
+            where an API provider's card has its switch. */}
         <ModelIcon
           vendor={item.vendor}
           name={item.name}
           theme={theme}
           size="base"
-          textClassName="text-sm"
+          textClassName={cn("text-sm", unavailableReason && "text-muted-foreground")}
         />
+        {unavailableReason && <ModelUnavailableIcon reason={unavailableReason} />}
       </EntityListItem.Content>
     </EntityListItem.Root>
   )

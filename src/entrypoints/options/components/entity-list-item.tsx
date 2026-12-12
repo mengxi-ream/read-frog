@@ -10,13 +10,11 @@ function Root({ children, className, selected, ...props }: RootProps) {
   return (
     <div
       className={cn(
-        // The fill is a variable so a mark sitting on the top edge can paint it over the line.
-        "relative cursor-pointer rounded-xl border bg-(--entity-item-fill) p-3 transition-colors [--entity-item-fill:var(--color-card)]",
+        "relative cursor-pointer rounded-xl border bg-card p-3 transition-colors",
         // A full-strength primary line is a hard white edge in dark mode. The fill does most of
         // the marking, the same neutral the options sidebar gives its selected row, so the line
         // can stay soft.
-        selected &&
-          "border-primary/30 [--entity-item-fill:var(--color-muted)] dark:border-primary/25",
+        selected && "border-primary/30 bg-muted dark:border-primary/25",
         className,
       )}
       {...props}
