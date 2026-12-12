@@ -58,6 +58,8 @@ popup:
     simulateOldLabel: 旧
     simulateNew: 回放已保存的流·新（定稿+暂定，开发）
     simulateNewLabel: 新
+    simulateAzure: 回放已保存的流·Azure 自带译文（开发）
+    simulateAzureLabel: Azure
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   blog:

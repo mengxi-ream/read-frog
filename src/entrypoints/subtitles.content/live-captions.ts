@@ -9,6 +9,7 @@ import { READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
 import {
+  createAzureBuiltinPipeline,
   createCommitThenTranslatePipeline,
   createTwoLayerPipeline,
 } from "@/utils/live-captions/caption-pipeline"
@@ -87,15 +88,25 @@ export function setupLiveCaptions() {
     holdTimer = setTimeout(() => show(null), FINAL_HOLD_MS)
   }
 
-  const makePipeline = (mode: LiveCaptionsMode): CaptionPipeline =>
-    mode === "twoLayer"
-      ? createTwoLayerPipeline({
+  const makePipeline = (mode: LiveCaptionsMode): CaptionPipeline => {
+    switch (mode) {
+      case "twoLayer":
+        return createTwoLayerPipeline({
           translate,
           onView,
           stableAfter: STABLE_AFTER,
           maxCommitChars: MAX_COMMIT_CHARS,
         })
-      : createCommitThenTranslatePipeline({ translate, onView, maxSegmentChars: MAX_SEGMENT_CHARS })
+      case "azureBuiltin":
+        return createAzureBuiltinPipeline({ onView })
+      default:
+        return createCommitThenTranslatePipeline({
+          translate,
+          onView,
+          maxSegmentChars: MAX_SEGMENT_CHARS,
+        })
+    }
+  }
 
   let pipeline = makePipeline(DEFAULT_MODE)
 
@@ -125,10 +136,10 @@ export function setupLiveCaptions() {
     onMessage("liveCaptionsSimulate", async ({ data }) => {
       cancelReplay?.()
       pipeline = makePipeline(data.mode)
-      const { SKY_NEWS_LIVE_REPLAY } =
-        await import("@/utils/live-captions/__fixtures__/sky-news-live.fixture")
+      const { LIVE_NEWS_SAMPLE_REPLAY } =
+        await import("@/utils/live-captions/__fixtures__/live-news-sample.fixture")
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
-      cancelReplay = replayLiveCaptions({ events: SKY_NEWS_LIVE_REPLAY, onEvent: handleEvent })
+      cancelReplay = replayLiveCaptions({ events: LIVE_NEWS_SAMPLE_REPLAY, onEvent: handleEvent })
     })
   }
 }

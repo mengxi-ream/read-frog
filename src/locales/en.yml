@@ -58,6 +58,8 @@ popup:
     simulateOldLabel: Old
     simulateNew: Replay a saved stream — new (committed + tentative, dev)
     simulateNewLabel: New
+    simulateAzure: Replay a saved stream — Azure built-in translation (dev)
+    simulateAzureLabel: Azure
   hub:
     tooltip: Translate text with multiple models simultaneously
   blog:

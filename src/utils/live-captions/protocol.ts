@@ -16,9 +16,11 @@ export type LiveCaptionsLocale = (typeof LIVE_CAPTIONS_LOCALES)[number]
 /**
  * How the overlay turns the recognizer stream into lines. `twoLayer` translates
  * the forming tail as a tentative line; `commitThenTranslate` translates only
- * whole sentences once they commit. Dev-only replay can pick either to compare.
+ * whole sentences once they commit; `azureBuiltin` shows the recognizer's own
+ * streaming translation untouched, for comparison. Dev-only replay can pick any
+ * of them to compare side by side.
  */
-export type LiveCaptionsMode = "twoLayer" | "commitThenTranslate"
+export type LiveCaptionsMode = "twoLayer" | "commitThenTranslate" | "azureBuiltin"
 
 export interface LiveCaptionsStartRequest {
   tabId: number
@@ -32,7 +34,9 @@ export type LiveCaptionsStartResponse = { ok: true } | { ok: false; error: strin
 /** What the capture tells the tab it listens to. */
 export type LiveCaptionsEvent =
   | { kind: "listening" }
-  | { kind: "partial" | "final"; text: string }
+  // `translation` rides along only when the recognizer itself translates (Azure
+  // built-in); the in-house pipelines ignore it and translate the text locally.
+  | { kind: "partial" | "final"; text: string; translation?: string }
   | { kind: "ended"; reason: string }
 
 export interface LagSummary {

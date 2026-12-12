@@ -1,12 +1,20 @@
 import type { CaptionPipeline, CaptionView } from "../caption-pipeline"
+import type { ReplayEvent } from "../replay"
 import { describe, expect, it } from "vitest"
-import { SKY_NEWS_LIVE_REPLAY } from "../__fixtures__/sky-news-live.fixture"
-import { createCommitThenTranslatePipeline, createTwoLayerPipeline } from "../caption-pipeline"
+import { LIVE_NEWS_SAMPLE_REPLAY } from "../__fixtures__/live-news-sample.fixture"
+import {
+  createAzureBuiltinPipeline,
+  createCommitThenTranslatePipeline,
+  createTwoLayerPipeline,
+} from "../caption-pipeline"
 
-// A deterministic stand-in for the translator: prefix-stable, so a growing tail
-// grows its "translation" by appending, and a rewritten word churns its prefix —
-// the same shape the real translation has, without the network or real words.
+// A deterministic stand-in for the local translator: prefix-stable, so a growing
+// tail grows its "translation" by appending, and a rewritten word churns its
+// prefix — the same shape the real translation has, without the network. Azure
+// built-in uses no local translator; it replays the recognizer's own zh-Hans.
 const fakeTranslate = (text: string) => Promise.resolve(text.toUpperCase())
+
+const REPLAY = LIVE_NEWS_SAMPLE_REPLAY
 
 const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0)
 const flush = async () => {
@@ -33,9 +41,11 @@ async function runPipeline(
     },
     onView: (view) => views.push({ at: now, ...view }),
   })
-  for (const event of SKY_NEWS_LIVE_REPLAY) {
+  for (const event of REPLAY) {
     now = event.atMs
-    pipeline.handleEvent({ kind: event.kind, text: event.text })
+    // Azure built-in reads the recognizer's translation off the event; the two
+    // in-house pipelines ignore it and translate the text locally.
+    pipeline.handleEvent({ kind: event.kind, text: event.text, translation: event.translation })
     await flush()
   }
   return { views, requests }
@@ -45,7 +55,7 @@ async function runPipeline(
 function sourceWordsSeenTimeline(): { at: number; seen: number }[] {
   let priorUtterances = 0
   let max = 0
-  return SKY_NEWS_LIVE_REPLAY.map((event) => {
+  return REPLAY.map((event: ReplayEvent) => {
     const seen = Math.max(max, priorUtterances + wordCount(event.text))
     max = seen
     if (event.kind === "final") priorUtterances += wordCount(event.text)
@@ -76,9 +86,14 @@ const firstReach = (series: { at: number; value: number }[], k: number): number 
 function percentile(values: number[], p: number): number | null {
   if (values.length === 0) return null
   const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))]!
+  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * values.length))]!
 }
 
+/**
+ * How long each source word waits between being seen and being covered by a
+ * shown translation — the peer's definition: count only words a translation
+ * actually covers on screen, not ones still waiting.
+ */
 function translationLatencies(views: TimedView[]): number[] {
   const seen = sourceWordsSeenTimeline().map((point) => ({ at: point.at, value: point.seen }))
   const covered = views.map((view) => ({ at: view.at, value: translatedWordsShown(view) }))
@@ -94,9 +109,9 @@ function translationLatencies(views: TimedView[]): number[] {
 
 /**
  * Chars the forming line showed and then rewrote in place, over the final
- * translation length. Growing the tail appends (prefix held, no churn); only a
- * corrected word churns. A forming line clearing to empty is a commit, not a
- * rewrite — its text moves to a committed line — so it is not counted.
+ * translation length. Growing a tail by appending holds the prefix (no churn);
+ * a corrected word, or Azure re-translating the whole line, churns the prefix.
+ * A forming line clearing to empty is a commit, not a rewrite, so it is skipped.
  */
 function churnRatio(views: TimedView[]): number {
   let churn = 0
@@ -139,14 +154,15 @@ const maxOnScreenLines = (views: TimedView[]) =>
 const maxFormingChars = (views: TimedView[]) =>
   Math.max(0, ...views.map((view) => view.lines.find((line) => line.tentative)?.text.length ?? 0))
 
-describe("live caption pipelines on the Sky News fixture", () => {
-  it("measures commit-then-translate (old) against two-layer (new)", async () => {
+describe("live caption pipelines on the live news sample (36 s, Azure built-in captured)", () => {
+  it("compares commit-then-translate (old), two-layer (new) and Azure built-in", async () => {
     const old = await runPipeline((deps) =>
       createCommitThenTranslatePipeline({ ...deps, maxSegmentChars: 80 }),
     )
     const next = await runPipeline((deps) =>
       createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160 }),
     )
+    const azure = await runPipeline(({ onView }) => createAzureBuiltinPipeline({ onView }))
 
     const report = (label: string, run: { views: TimedView[]; requests: number }) => {
       const latencies = translationLatencies(run.views)
@@ -162,28 +178,42 @@ describe("live caption pipelines on the Sky News fixture", () => {
     }
     const oldStats = report("old: commit-then-translate", old)
     const newStats = report("new: two-layer", next)
-    // Read these off the test output for the report; the fixture is thinned to one
-    // partial per ~2 s, so the absolute latencies are an upper bound (see report).
+    const azureStats = report("azure: built-in", azure)
+    // Read these off the test output for the report; the recognizer thins its own
+    // partials, so absolute latencies are an upper bound on a denser live stream.
 
-    console.table([oldStats, newStats])
+    console.table([oldStats, newStats, azureStats])
     if (process.env.METRICS_OUT) {
       const { writeFileSync } = await import("node:fs")
-      writeFileSync(process.env.METRICS_OUT, JSON.stringify([oldStats, newStats], null, 2))
+      writeFileSync(
+        process.env.METRICS_OUT,
+        JSON.stringify([oldStats, newStats, azureStats], null, 2),
+      )
     }
 
-    // Robust invariants only — the comparison itself is read from the table above.
+    // Robust invariants only — the three-way comparison itself is read above.
     expect(old.requests).toBeGreaterThan(0)
     expect(next.requests).toBeGreaterThan(0)
-    // The new mode covers speech with a tentative translation sooner than the old
-    // one, which waits for a sentence to commit.
+    // Azure spends no local translator calls: its translation is bundled by the
+    // recognizer (and paid for in Azure minutes on the server instead).
+    expect(azure.requests).toBe(0)
+    // Covering speech sooner, worst first: Azure built-in (bundled) ≤ two-layer
+    // (tentative tail) ≤ commit-then-translate (waits for a sentence).
+    expect(azureStats.latencyP50Ms!).toBeLessThanOrEqual(newStats.latencyP50Ms!)
     expect(newStats.latencyP50Ms!).toBeLessThanOrEqual(oldStats.latencyP50Ms!)
-    // Neither mode ever rewrites a committed translation once shown.
+    // No mode ever rewrites a committed translation once shown.
     expect(committedTranslationRewrites(old.views)).toBe(0)
     expect(committedTranslationRewrites(next.views)).toBe(0)
-    // The old mode shows only committed translations, so it rewrites nothing.
+    expect(committedTranslationRewrites(azure.views)).toBe(0)
+    // The old mode shows only committed translations, so it rewrites nothing in place.
     expect(oldStats.churnRatio).toBe(0)
-    // Both modes bound the forming line; the unbounded growth was the original bug.
+    // Azure built-in re-translates the whole growing line every partial: heavy
+    // in-place churn, the cost of its low latency.
+    expect(azureStats.churnRatio).toBeGreaterThan(newStats.churnRatio)
+    // Both in-house modes bound the forming line; Azure built-in lets it grow for
+    // the whole run-on utterance — the unbounded-line problem they were built to fix.
     expect(newStats.formingMaxChars).toBeLessThanOrEqual(220)
     expect(oldStats.formingMaxChars).toBeLessThanOrEqual(120)
+    expect(azureStats.formingMaxChars).toBeGreaterThan(newStats.formingMaxChars)
   })
 })

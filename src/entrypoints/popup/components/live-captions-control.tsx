@@ -97,6 +97,17 @@ export function LiveCaptionsControl() {
             <IconPlayerPlay />
             {i18n.t("popup.liveCaptions.simulateNewLabel")}
           </Button>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulateAzure")}
+            onClick={() =>
+              void sendMessage("liveCaptionsSimulate", { mode: "azureBuiltin" }, tabId)
+            }
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulateAzureLabel")}
+          </Button>
         </>
       )}
     </div>

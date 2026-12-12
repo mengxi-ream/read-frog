@@ -85,6 +85,45 @@ export function createCommitThenTranslatePipeline({
   }
 }
 
+/**
+ * Azure built-in: the recognizer already translates, so show its translation
+ * untouched — the forming partial as a tentative line, committed when the
+ * recognizer finalizes. No local translator and no segmentation, so a run-on
+ * speaker grows one unbounded line whose whole translation is rewritten on every
+ * partial; kept only to compare that against the two in-house pipelines.
+ */
+export function createAzureBuiltinPipeline({
+  onView,
+}: {
+  onView: (view: CaptionView) => void
+}): CaptionPipeline {
+  let committed: CaptionLine[] = []
+  let forming: CaptionLine | null = null
+
+  const emit = () => {
+    const lines = [...committed]
+    if (forming) lines.push({ ...forming, tentative: true })
+    onView({ lines })
+  }
+
+  return {
+    reset() {
+      committed = []
+      forming = null
+    },
+    handleEvent(event) {
+      const translation = event.translation ?? ""
+      if (event.kind === "final") {
+        committed = [...committed, { text: event.text, translation }]
+        forming = null
+      } else {
+        forming = { text: event.text, translation }
+      }
+      emit()
+    },
+  }
+}
+
 /** New behaviour: a tentative translation of the stable tail, locked when the sentence commits. */
 export function createTwoLayerPipeline({
   translate,

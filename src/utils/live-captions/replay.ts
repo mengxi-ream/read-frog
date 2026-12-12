@@ -5,6 +5,8 @@ export interface ReplayEvent {
   atMs: number
   kind: "partial" | "final"
   text: string
+  /** The recognizer's own translation, present only on streams captured with Azure built-in on. */
+  translation?: string
 }
 
 /** A short pause after the last result before the overlay is told the stream ended. */
@@ -27,8 +29,8 @@ export function replayLiveCaptions({
   const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms))
 
   onEvent({ kind: "listening" })
-  for (const { atMs, kind, text } of events) {
-    at(atMs, () => onEvent({ kind, text }))
+  for (const { atMs, kind, text, translation } of events) {
+    at(atMs, () => onEvent({ kind, text, translation }))
   }
   const lastAt = events.length > 0 ? events[events.length - 1]!.atMs : 0
   at(lastAt + REPLAY_TAIL_MS, () => onEvent({ kind: "ended", reason: "replay finished" }))
