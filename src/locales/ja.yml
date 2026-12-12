@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: 現在は翻訳のみ
         action: クリックしてバイリンガルへ切り替え
-  hub:
-    tooltip: 複数の翻訳モデルで同時にテキストを翻訳
+  usage:
+    builtInAi: 組み込み AI
+    aiSubtitles: AI字幕
+    needsPro: Pro が必要
+    unavailable: 取得できません
+    openUsagePage: 使用量ページを開く
   blog:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト

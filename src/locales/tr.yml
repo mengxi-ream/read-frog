@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: "Geçerli mod: Yalnızca çeviri"
         action: İki dilli moda geçmek için tıklayın
-  hub:
-    tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
+  usage:
+    builtInAi: Yerleşik AI
+    aiSubtitles: Yapay zekâ altyazıları
+    needsPro: Pro gerekir
+    unavailable: Kullanılamıyor
+    openUsagePage: Kullanım sayfasını aç
   blog:
     notification: Read Frog'da yenilikler
   aiSmartContext: AI Akıllı Bağlam

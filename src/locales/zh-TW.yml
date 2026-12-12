@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: 目前為僅譯文
         action: 點選切換為雙語對照
-  hub:
-    tooltip: 一次使用多個翻譯模型翻譯文字
+  usage:
+    builtInAi: 內建 AI
+    aiSubtitles: AI 字幕
+    needsPro: 需要 Pro
+    unavailable: 暫不可用
+    openUsagePage: 開啟用量頁
   blog:
     notification: 陪讀蛙更新動態
   aiSmartContext: AI 智慧上下文
