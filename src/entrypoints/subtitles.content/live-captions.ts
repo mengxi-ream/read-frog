@@ -1,10 +1,17 @@
-import type { LiveCaptionsEvent } from "@/utils/live-captions/protocol"
-import type { CaptionSegment, SegmenterSnapshot } from "@/utils/live-captions/segmenter"
+import type {
+  CaptionPipeline,
+  CaptionView,
+  TranslateFn,
+} from "@/utils/live-captions/caption-pipeline"
+import type { LiveCaptionsEvent, LiveCaptionsMode } from "@/utils/live-captions/protocol"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { READ_FROG_SUBTITLES_UI_HOST_ID } from "@/utils/constants/subtitles"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { i18n } from "@/utils/i18n"
-import { createSegmenter } from "@/utils/live-captions/segmenter"
+import {
+  createCommitThenTranslatePipeline,
+  createTwoLayerPipeline,
+} from "@/utils/live-captions/caption-pipeline"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { translateSubtitles } from "@/utils/subtitles/processor/translator"
@@ -14,36 +21,52 @@ const log = createLogger("subtitles.content/live-captions")
 
 /** A forming line is cut here when the speaker runs on without end punctuation. */
 const MAX_SEGMENT_CHARS = 80
+/** Two lines' worth: how long the stable tail may grow before it is force-committed. */
+const MAX_COMMIT_CHARS = 160
+/** How many partials in a row must agree on a word before it can be committed. */
+const STABLE_AFTER = 2
 /** At most this many lines on screen; older committed sentences scroll off the top. */
 const MAX_VISIBLE_LINES = 2
 /** How long the last caption stays once nothing follows it. */
 const FINAL_HOLD_MS = 6_000
+/**
+ * Marks the still-forming line's translation, which can still change — the
+ * minimal way to set it apart without touching the shared subtitle overlay. A
+ * proper dimmed style would need an overlay change; see the spike report.
+ */
+const TENTATIVE_PREFIX = "… "
 
-const EMPTY_SNAPSHOT: SegmenterSnapshot = { committed: [], pending: "", newlyCommitted: [] }
+/** The default for a real capture; dev replay overrides it to compare the two. */
+const DEFAULT_MODE: LiveCaptionsMode = "twoLayer"
 
 /**
  * Shows what the capture of this tab hears, in the frame that holds the
- * subtitles overlay. Partial results are split into sentences and each is
- * translated the moment it is committed, so a speaker who never pauses gets a
- * bounded, translated line instead of one that grows until a final arrives.
+ * subtitles overlay. A pipeline turns the recognizer stream into lines and asks
+ * the translator; this module only renders those lines into the live caption
+ * cue and frames them with the listening and ended states.
  */
 export function setupLiveCaptions() {
-  let segmenter = createSegmenter({ maxSegmentChars: MAX_SEGMENT_CHARS })
-  let snapshot = EMPTY_SNAPSHOT
-  const translations = new Map<number, string>()
   let holdTimer: ReturnType<typeof setTimeout> | undefined
 
   const show = (caption: SubtitlesFragment | null) => subtitlesStore.set(liveCaptionAtom, caption)
 
-  const reset = () => {
-    segmenter = createSegmenter({ maxSegmentChars: MAX_SEGMENT_CHARS })
-    snapshot = EMPTY_SNAPSHOT
-    translations.clear()
+  const translate: TranslateFn = async (text) => {
+    try {
+      const [fragment] = await translateSubtitles([{ text, start: 0, end: 0 }], {
+        videoTitle: getSourceDocumentTitle(),
+        subtitlesTextContent: "",
+      })
+      return fragment?.translation ?? ""
+    } catch (error) {
+      log.warn("translation failed", { error })
+      return ""
+    }
   }
 
-  const render = () => {
-    const pendingLine = snapshot.pending ? [{ id: -1, text: snapshot.pending }] : []
-    const lines = [...snapshot.committed, ...pendingLine].slice(-MAX_VISIBLE_LINES)
+  const onView = (view: CaptionView) => {
+    if (!document.getElementById(READ_FROG_SUBTITLES_UI_HOST_ID)) return
+    clearTimeout(holdTimer)
+    const lines = view.lines.slice(-MAX_VISIBLE_LINES)
     if (lines.length === 0) {
       show(null)
       return
@@ -54,60 +77,58 @@ export function setupLiveCaptions() {
       end: Date.now(),
       text: lines.map((line) => line.text).join("\n"),
       translation: lines
-        .map((line) =>
-          line.id === -1
-            ? ""
-            : (translations.get(line.id) ?? i18n.t("subtitles.state.translating")),
-        )
+        .map((line) => {
+          if (line.tentative)
+            return line.translation ? `${TENTATIVE_PREFIX}${line.translation}` : ""
+          return line.translation || i18n.t("subtitles.state.translating")
+        })
         .join("\n"),
     })
+    holdTimer = setTimeout(() => show(null), FINAL_HOLD_MS)
   }
 
-  const translateNewlyCommitted = async (segments: CaptionSegment[]) => {
-    const translated = await translateSubtitles(
-      segments.map((segment) => ({ text: segment.text, start: segment.id, end: segment.id })),
-      { videoTitle: getSourceDocumentTitle(), subtitlesTextContent: "" },
-    )
-    translated.forEach((fragment, index) => {
-      if (fragment.translation) translations.set(segments[index]!.id, fragment.translation)
-    })
-    render()
-  }
+  const makePipeline = (mode: LiveCaptionsMode): CaptionPipeline =>
+    mode === "twoLayer"
+      ? createTwoLayerPipeline({
+          translate,
+          onView,
+          stableAfter: STABLE_AFTER,
+          maxCommitChars: MAX_COMMIT_CHARS,
+        })
+      : createCommitThenTranslatePipeline({ translate, onView, maxSegmentChars: MAX_SEGMENT_CHARS })
+
+  let pipeline = makePipeline(DEFAULT_MODE)
 
   const handleEvent = (event: LiveCaptionsEvent) => {
     if (!document.getElementById(READ_FROG_SUBTITLES_UI_HOST_ID)) return
-    clearTimeout(holdTimer)
-
     if (event.kind === "listening") {
-      reset()
+      pipeline.reset()
+      clearTimeout(holdTimer)
       show({ start: 0, end: Date.now(), text: i18n.t("subtitles.state.listening") })
       return
     }
     if (event.kind === "ended") {
-      reset()
+      pipeline.reset()
+      clearTimeout(holdTimer)
       show(null)
       return
     }
-
-    snapshot = segmenter.push(event)
-    render()
-    if (snapshot.newlyCommitted.length > 0) {
-      void translateNewlyCommitted(snapshot.newlyCommitted).catch((error: unknown) =>
-        log.warn("translation failed", { error }),
-      )
-    }
-    holdTimer = setTimeout(() => show(null), FINAL_HOLD_MS)
+    pipeline.handleEvent(event)
   }
 
   onMessage("liveCaptionsEvent", ({ data }) => handleEvent(data))
 
-  // Dev only: replay a saved recognizer stream through the overlay, no capture.
+  // Dev only: replay a saved recognizer stream through the overlay, no capture,
+  // in either mode so the two can be compared side by side.
   if (import.meta.env.DEV) {
-    onMessage("liveCaptionsSimulate", async () => {
+    let cancelReplay: (() => void) | undefined
+    onMessage("liveCaptionsSimulate", async ({ data }) => {
+      cancelReplay?.()
+      pipeline = makePipeline(data.mode)
       const { SKY_NEWS_LIVE_REPLAY } =
         await import("@/utils/live-captions/__fixtures__/sky-news-live.fixture")
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
-      replayLiveCaptions({ events: SKY_NEWS_LIVE_REPLAY, onEvent: handleEvent })
+      cancelReplay = replayLiveCaptions({ events: SKY_NEWS_LIVE_REPLAY, onEvent: handleEvent })
     })
   }
 }

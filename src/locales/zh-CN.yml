@@ -54,7 +54,10 @@ popup:
     start: 实时字幕
     stop: 停止实时字幕
     transcribe: 转写
-    simulate: 回放已保存的流（开发）
+    simulateOld: 回放已保存的流·旧（切句后翻译，开发）
+    simulateOldLabel: 旧
+    simulateNew: 回放已保存的流·新（定稿+暂定，开发）
+    simulateNewLabel: 新
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   blog:

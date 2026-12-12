@@ -13,6 +13,13 @@ export const LIVE_CAPTIONS_LOCALES = [
 ] as const
 export type LiveCaptionsLocale = (typeof LIVE_CAPTIONS_LOCALES)[number]
 
+/**
+ * How the overlay turns the recognizer stream into lines. `twoLayer` translates
+ * the forming tail as a tentative line; `commitThenTranslate` translates only
+ * whole sentences once they commit. Dev-only replay can pick either to compare.
+ */
+export type LiveCaptionsMode = "twoLayer" | "commitThenTranslate"
+
 export interface LiveCaptionsStartRequest {
   tabId: number
   locale: LiveCaptionsLocale

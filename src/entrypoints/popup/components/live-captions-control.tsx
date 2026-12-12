@@ -76,14 +76,28 @@ export function LiveCaptionsControl() {
         {i18n.t(capturing ? "popup.liveCaptions.stop" : "popup.liveCaptions.start")}
       </Button>
       {import.meta.env.DEV && (
-        <Button
-          variant="outline"
-          className="min-w-0"
-          title={i18n.t("popup.liveCaptions.simulate")}
-          onClick={() => void sendMessage("liveCaptionsSimulate", undefined, tabId)}
-        >
-          <IconPlayerPlay />
-        </Button>
+        <>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulateOld")}
+            onClick={() =>
+              void sendMessage("liveCaptionsSimulate", { mode: "commitThenTranslate" }, tabId)
+            }
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulateOldLabel")}
+          </Button>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulateNew")}
+            onClick={() => void sendMessage("liveCaptionsSimulate", { mode: "twoLayer" }, tabId)}
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulateNewLabel")}
+          </Button>
+        </>
       )}
     </div>
   )

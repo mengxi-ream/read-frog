@@ -37,6 +37,7 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type {
   LiveCaptionsEvent,
+  LiveCaptionsMode,
   LiveCaptionsStartRequest,
   LiveCaptionsStartResponse,
   LiveCaptionsStats,
@@ -317,7 +318,7 @@ interface ProtocolMap {
   // to the tab being captured
   liveCaptionsEvent: (data: LiveCaptionsEvent) => void
   // dev only: replays a saved recognizer stream into the overlay, without capture
-  liveCaptionsSimulate: () => void
+  liveCaptionsSimulate: (data: { mode: LiveCaptionsMode }) => void
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>

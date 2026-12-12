@@ -54,7 +54,10 @@ popup:
     start: Live captions
     stop: Stop live captions
     transcribe: Transcribe
-    simulate: Replay a saved stream (dev)
+    simulateOld: Replay a saved stream — old (translate after segmenting, dev)
+    simulateOldLabel: Old
+    simulateNew: Replay a saved stream — new (committed + tentative, dev)
+    simulateNewLabel: New
   hub:
     tooltip: Translate text with multiple models simultaneously
   blog:
