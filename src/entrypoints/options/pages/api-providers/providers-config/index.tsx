@@ -459,11 +459,13 @@ function BuiltInProviderCard({
     >
       <EntityListItem.Badges>
         <>
-          {/* On the border like the count badge; the card's own background hides the line behind it. */}
+          {/* On the border like the count badge. From the line down, the card's fill (selected or
+              not) hides the line; above it the icon stays clear, so no box shows on the page. The
+              line is 7px down: -top-2 counts from inside the card's 1px border. */}
           {unavailableReason && (
             <ModelUnavailableIcon
               reason={unavailableReason}
-              className="absolute -top-2 left-2 rounded-sm bg-card px-0.5"
+              className="absolute -top-2 left-2 rounded-sm bg-linear-to-b from-transparent from-[7px] to-(--entity-item-fill) to-[7px] px-0.5"
             />
           )}
           <FeatureCountBadge assignments={assignments} />
