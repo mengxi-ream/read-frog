@@ -37,6 +37,8 @@ const DEFAULT_MODE: LiveCaptionsMode = "twoLayer"
 
 /** Dev replay only: a two-layer behaviour to compare side by side. */
 type TwoLayerVariant = "throttled" | "noThrottle" | "waitSentence"
+/** Dev replay only: which saved stream to replay. */
+type ReplayFixture = "sample" | "truetext" | "nopunct"
 
 /**
  * Shows what the capture of this tab hears, in the frame that holds the
@@ -172,22 +174,39 @@ export function setupLiveCaptions() {
   // popup, or by `globalThis.__rfSimulate(mode)` for a scripted measuring run.
   if (import.meta.env.DEV) {
     let cancelReplay: (() => void) | undefined
+    const loadFixture = async (fixture: ReplayFixture) => {
+      if (fixture === "truetext")
+        return (await import("@/utils/live-captions/__fixtures__/live-news-truetext.fixture"))
+          .LIVE_NEWS_TRUETEXT_REPLAY
+      if (fixture === "nopunct")
+        return (await import("@/utils/live-captions/__fixtures__/live-news-nopunct.fixture"))
+          .LIVE_NEWS_NOPUNCT_REPLAY
+      return (await import("@/utils/live-captions/__fixtures__/live-news-sample.fixture"))
+        .LIVE_NEWS_SAMPLE_REPLAY
+    }
     const startSimulate = async (
       mode: LiveCaptionsMode,
       variant: TwoLayerVariant = "throttled",
+      fixture: ReplayFixture = "sample",
     ) => {
       cancelReplay?.()
       pipeline = makePipeline(mode, variant)
-      const { LIVE_NEWS_SAMPLE_REPLAY } =
-        await import("@/utils/live-captions/__fixtures__/live-news-sample.fixture")
+      const events = await loadFixture(fixture)
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
-      cancelReplay = replayLiveCaptions({ events: LIVE_NEWS_SAMPLE_REPLAY, onEvent: handleEvent })
+      cancelReplay = replayLiveCaptions({ events, onEvent: handleEvent })
     }
-    onMessage("liveCaptionsSimulate", ({ data }) => void startSimulate(data.mode, data.variant))
+    onMessage(
+      "liveCaptionsSimulate",
+      ({ data }) => void startSimulate(data.mode, data.variant, data.fixture),
+    )
     ;(
       globalThis as unknown as {
-        __rfSimulate?: (mode: LiveCaptionsMode, variant?: TwoLayerVariant) => void
+        __rfSimulate?: (
+          mode: LiveCaptionsMode,
+          variant?: TwoLayerVariant,
+          fixture?: ReplayFixture,
+        ) => void
       }
-    ).__rfSimulate = (mode, variant) => void startSimulate(mode, variant)
+    ).__rfSimulate = (mode, variant, fixture) => void startSimulate(mode, variant, fixture)
   }
 }

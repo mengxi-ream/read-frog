@@ -323,6 +323,9 @@ interface ProtocolMap {
   liveCaptionsSimulate: (data: {
     mode: LiveCaptionsMode
     variant?: "throttled" | "noThrottle" | "waitSentence"
+    // Which saved stream to replay: the Azure-translated sample (default), or the
+    // punctuated TrueText / unpunctuated control captures used for segmentation tests.
+    fixture?: "sample" | "truetext" | "nopunct"
   }) => void
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>

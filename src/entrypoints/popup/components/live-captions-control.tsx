@@ -144,6 +144,21 @@ export function LiveCaptionsControl() {
             <IconPlayerPlay />
             {i18n.t("popup.liveCaptions.simulateAzureLabel")}
           </Button>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulatePunct")}
+            onClick={() =>
+              void sendMessage(
+                "liveCaptionsSimulate",
+                { mode: "twoLayer", variant: "waitSentence", fixture: "truetext" },
+                tabId,
+              )
+            }
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulatePunctLabel")}
+          </Button>
         </>
       )}
     </div>

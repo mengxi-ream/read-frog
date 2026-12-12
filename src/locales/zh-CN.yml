@@ -64,6 +64,8 @@ popup:
     simulateWaitSentenceLabel: 等整句
     simulateAzure: 回放已保存的流·Azure 自带译文（开发）
     simulateAzureLabel: Azure
+    simulatePunct: 回放 TrueText（带标点）流·等整句再译（开发）
+    simulatePunctLabel: 标点
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
   blog:

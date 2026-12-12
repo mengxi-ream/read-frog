@@ -64,6 +64,8 @@ popup:
     simulateWaitSentenceLabel: Sentence
     simulateAzure: Replay a saved stream — Azure built-in translation (dev)
     simulateAzureLabel: Azure
+    simulatePunct: Replay the TrueText (punctuated) stream — wait for sentence (dev)
+    simulatePunctLabel: Punct
   hub:
     tooltip: Translate text with multiple models simultaneously
   blog:
