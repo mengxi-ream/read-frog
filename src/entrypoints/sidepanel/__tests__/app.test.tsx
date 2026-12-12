@@ -112,7 +112,8 @@ describe("SidePanelApp", () => {
   })
 
   it("doesn't follow the page while the panel is too narrow for its tools, and keeps Translate mounted", () => {
-    // jsdom has no matchMedia: the panel's width, as the browser reports it.
+    // The panel's width, as the browser reports it: jsdom's own matchMedia
+    // measures a 1024-pixel window that never resizes.
     let narrow = false
     const onChanges = new Set<() => void>()
     const resize = (toNarrow: boolean) => {

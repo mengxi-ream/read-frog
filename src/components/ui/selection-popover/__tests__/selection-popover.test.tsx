@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MockInstance } from "vitest"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
@@ -12,6 +13,9 @@ const onOpenChangeSpy = vi.fn<(...args: any[]) => any>()
 let rafCallbacks = new Map<number, FrameRequestCallback>()
 let nextRafId = 1
 let mockRndOffset = { left: 0, top: 0 }
+// The page's CSS zoom: the mock lays the popover out at its position and size,
+// and reports its on-screen rect that many times larger, as a browser does.
+let mockPageZoom = 1
 let mockRndRect = {
   x: 120,
   y: 140,
@@ -39,6 +43,19 @@ function updateMockRect(rect: Partial<DOMRect>) {
     width,
     height,
   }
+}
+
+function mockScreenRect() {
+  const { left, top, right, bottom, width, height } = mockRndRect
+  const [l, t, r, b, w, h] = [left, top, right, bottom, width, height].map(
+    (value) => value * mockPageZoom,
+  )
+  return { x: l, y: t, left: l, top: t, right: r, bottom: b, width: w, height: h }
+}
+
+function zoomPage(zoom: number) {
+  mockPageZoom = zoom
+  Object.defineProperty(document.body, "currentCSSZoom", { configurable: true, get: () => zoom })
 }
 
 function flushRaf() {
@@ -96,7 +113,7 @@ vi.mock("react-rnd", async () => {
       Object.defineProperty(elementRef.current, "getBoundingClientRect", {
         configurable: true,
         value: () => ({
-          ...mockRndRect,
+          ...mockScreenRect(),
           toJSON: () => ({}),
         }),
       })
@@ -166,7 +183,7 @@ function mockRect(element: HTMLElement, rect: Partial<DOMRect>) {
   Object.defineProperty(element, "getBoundingClientRect", {
     configurable: true,
     value: () => ({
-      ...mockRndRect,
+      ...mockScreenRect(),
       toJSON: () => ({}),
     }),
   })
@@ -496,6 +513,7 @@ describe("selectionPopover", () => {
     rafCallbacks = new Map()
     nextRafId = 1
     mockRndOffset = { left: 0, top: 0 }
+    mockPageZoom = 1
     resizeObservers = []
     updateMockRect({
       left: 120,
@@ -532,6 +550,7 @@ describe("selectionPopover", () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    Reflect.deleteProperty(document.body, "currentCSSZoom")
     globalThis.ResizeObserver = originalResizeObserver
     window.requestAnimationFrame = originalRequestAnimationFrame
     window.cancelAnimationFrame = originalCancelAnimationFrame
@@ -552,6 +571,11 @@ describe("selectionPopover", () => {
     mockRect(element, { left: 120, top: 140, width: 500, height: 220 })
 
     expect(screen.getByText("Test Popover")).toBeInTheDocument()
+    expect(latestRndProps?.bounds).toBe("window")
+    expect(latestRndProps?.scale).toBe(1)
+    // Of the full-window overlay, so they stay the window on a zoomed page.
+    expect(latestRndProps?.maxWidth).toBe("100%")
+    expect(latestRndProps?.maxHeight).toBe("100%")
     expect(latestRndProps?.dragHandleClassName).toBe("rf-selection-popover-drag-handle")
     expect(latestRndProps?.enableResizing).toEqual({
       top: true,
@@ -566,16 +590,17 @@ describe("selectionPopover", () => {
   })
 
   describe("pointer capture", () => {
-    const setPointerCapture = vi.fn<(pointerId: number) => void>()
+    let setPointerCapture: MockInstance<Element["setPointerCapture"]>
 
     beforeEach(() => {
-      setPointerCapture.mockReset()
-      Element.prototype.setPointerCapture = setPointerCapture
+      // jsdom's own refuses every pointer but its mouse (id 1).
+      setPointerCapture = vi
+        .spyOn(Element.prototype, "setPointerCapture")
+        .mockImplementation(() => {})
     })
 
     afterEach(() => {
-      // jsdom has no pointer capture of its own.
-      delete (Element.prototype as Partial<Element>).setPointerCapture
+      setPointerCapture.mockRestore()
     })
 
     it("captures the pointer when a drag starts on the header", () => {
@@ -1729,6 +1754,72 @@ describe("selectionPopover", () => {
     })
 
     expectLatestPosition({ x: 120, y: 500 })
+  })
+
+  // The window is 1200 x 900 screen pixels: 960 x 720 of the popover's own CSS
+  // pixels once the page zooms by 1.25, the units Rnd and the layout work in.
+  describe("on a page that zooms <html> or <body>", () => {
+    beforeEach(() => {
+      zoomPage(1.25)
+    })
+
+    it("gives Rnd the page's zoom as its scale", () => {
+      renderPopover()
+
+      expect(latestRndProps?.scale).toBe(1.25)
+    })
+
+    it("gives Rnd the page's new zoom when a gesture starts after the page changed it", () => {
+      const { element } = renderPopover()
+
+      // Nothing renders the popover when the page changes its zoom.
+      zoomPage(1)
+      expect(latestRndProps?.scale).toBe(1.25)
+
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expect(latestRndProps?.scale).toBe(1)
+    })
+
+    it("stays where it is when the page changes its zoom before a gesture", () => {
+      const { element } = renderPopover({ triggerRect: buildTriggerRect({ left: 400, top: 200 }) })
+      expectLatestPosition({ x: 320, y: 160 })
+
+      zoomPage(1)
+      fireEvent.pointerDown(element, { button: 0 })
+
+      expectLatestPosition({ x: 320, y: 160 })
+    })
+
+    it("opens at its anchor", () => {
+      renderPopover({ triggerRect: buildTriggerRect({ left: 400, top: 200 }) })
+
+      expectLatestPosition({ x: 320, y: 160 })
+    })
+
+    it("stops a drag at the screen's right and bottom edges", () => {
+      renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 900, y: 700 })
+      })
+      flushRaf()
+
+      expectLatestPosition({ x: 460, y: 500 })
+    })
+
+    it("keeps a popover dragged to the bottom edge there as its content grows", () => {
+      const { element } = renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 120, y: 500 })
+      })
+      flushRaf()
+      mockRect(element, { left: 120, top: 500, width: 500, height: 300 })
+      triggerResizeObserver()
+
+      expectLatestPosition({ x: 120, y: 420 })
+    })
   })
 
   it("merges Base UI render props into a custom trigger element", () => {

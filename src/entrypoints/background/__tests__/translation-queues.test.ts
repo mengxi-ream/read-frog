@@ -310,6 +310,98 @@ describe("translation queue helpers", () => {
     expect(putBatchRequestRecordMock).not.toHaveBeenCalled()
   }, 5_000)
 
+  // REA-99, through the real queue and the real hosted error mapping: the
+  // server refuses a request id it has seen before with a 409 CONFLICT.
+  describe("a Built-in AI request id the server has seen before", () => {
+    const hostedRequest = (hash: string) => ({
+      data: {
+        text: "hello",
+        langConfig: DEFAULT_CONFIG.language,
+        providerRef: {
+          kind: "system",
+          providerId: "read-frog-ai:gpt-6-luna",
+          model: "gpt-6-luna",
+          modelTier: "normal",
+          modelRevision: "normal-r1",
+          reasoning: null,
+        },
+        scheduleAt: Date.now(),
+        hash,
+        hostedFeature: "pageTranslation",
+      },
+    })
+
+    async function conflict(data?: Record<string, unknown>) {
+      const { normalizeHostedAiError } =
+        await vi.importActual<typeof import("../background-stream")>("../background-stream")
+      return normalizeHostedAiError(
+        Object.assign(new Error("Hosted AI request ID has already been used."), {
+          code: "CONFLICT",
+          status: 409,
+          data,
+        }),
+      )
+    }
+
+    it("sends it once and fails when the server gives no reason", async () => {
+      vi.useFakeTimers()
+      const { captureLogs } = await import("@/utils/logging/testing")
+      const logs = captureLogs()
+      const refused = await conflict()
+      runStreamTextInBackgroundMock.mockRejectedValue(refused)
+
+      const { setupPageTranslationHandlers } = await import("../page-translation")
+      setupPageTranslationHandlers()
+      const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
+      const caught = await fastForward(handler(hostedRequest("hosted-409-hash"))).catch(
+        (error: unknown) => error,
+      )
+
+      expect(caught).toBe(refused)
+      expect(runStreamTextInBackgroundMock).toHaveBeenCalledOnce()
+      expect(logs.filter(({ message }) => message === "Built-in AI request sent again")).toEqual([])
+    }, 5_000)
+
+    it("waits while the server is still answering, asks again under the same id, and logs why", async () => {
+      vi.useFakeTimers()
+      vi.spyOn(Math, "random").mockReturnValue(0) // the server's wait, without jitter
+      const { captureLogs, logRecord } = await import("@/utils/logging/testing")
+      const logs = captureLogs()
+      runStreamTextInBackgroundMock
+        .mockRejectedValueOnce(await conflict({ reason: "in_flight", retryAfterMs: 4_000 }))
+        .mockResolvedValueOnce({
+          output: "hosted translation",
+          thinking: { status: "complete", text: "" },
+        })
+
+      const { setupPageTranslationHandlers } = await import("../page-translation")
+      setupPageTranslationHandlers()
+      const handler = getRegisteredMessageHandler("enqueueTranslateRequest")
+      const pending = handler(hostedRequest("hosted-in-flight-hash"))
+
+      // Not on the 1 s backoff: only once the server's 4 s are up.
+      await vi.advanceTimersByTimeAsync(3_900)
+      expect(runStreamTextInBackgroundMock).toHaveBeenCalledOnce()
+      await expect(fastForward(pending)).resolves.toBe("hosted translation")
+
+      expect(runStreamTextInBackgroundMock).toHaveBeenCalledTimes(2)
+      const [first, second] = runStreamTextInBackgroundMock.mock.calls.map(
+        ([payload]) => payload as { requestId: string },
+      )
+      expect(second!.requestId).toBe(first!.requestId)
+      expect(logs).toContainEqual(
+        logRecord("warn", "Built-in AI request sent again", {
+          queue: "webpage",
+          requestId: first!.requestId,
+          statusCode: 409,
+          kind: "in-flight",
+          errorCode: "CONFLICT",
+          delayMs: 4_000,
+        }),
+      )
+    }, 10_000)
+  })
+
   it("names the Built-in AI call a request timed out on, as its attempts sent it", async () => {
     vi.useFakeTimers()
     ensureInitializedConfigMock.mockResolvedValue({

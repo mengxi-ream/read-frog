@@ -2324,6 +2324,15 @@ action:
   unpinFromToolbar: Unpin from toolbar
   dragToReorder: Drag to reorder
   addCustomAction: Add custom AI action
+noteEdit:
+  edit: Edit before saving
+  hintDone: Done
+  hintNewLine: New line
+  cancel: Cancel
+sourceEdit:
+  edit: Edit text
+  done: Done
+  cancel: Cancel
 noteSuggestion:
   title: You might want to save
   description: Choose which words to save to your Notebase and review anytime.

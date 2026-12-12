@@ -2177,6 +2177,15 @@ action:
   unpinFromToolbar: ツールバーから固定解除
   dragToReorder: ドラッグして並べ替え
   addCustomAction: カスタム AI アクションを追加
+noteEdit:
+  edit: 保存前に編集
+  hintDone: 完了
+  hintNewLine: 改行
+  cancel: キャンセル
+sourceEdit:
+  edit: 原文を編集
+  done: 完了
+  cancel: キャンセル
 noteSuggestion:
   title: 保存におすすめ
   description: Notebase に保存したい単語を選んで、いつでも復習できます。
