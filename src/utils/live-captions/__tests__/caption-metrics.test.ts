@@ -8,47 +8,84 @@ import {
   createTwoLayerPipeline,
 } from "../caption-pipeline"
 
-// A deterministic stand-in for the local translator: prefix-stable, so a growing
-// tail grows its "translation" by appending, and a rewritten word churns its
-// prefix — the same shape the real translation has, without the network. Azure
-// built-in uses no local translator; it replays the recognizer's own zh-Hans.
-const fakeTranslate = (text: string) => Promise.resolve(text.toUpperCase())
+// A deterministic stand-in for the local translator: prefix-stable, so appending
+// to a tail appends to its "translation" and only a rewritten word churns — the
+// shape the real translation has, minus the network and the real words. The
+// delay is simulated time, so latency splits into the pipeline's own wait (0 ms)
+// and that plus a translator round-trip (600 ms). Azure built-in uses no local
+// translator; it replays the recognizer's own zh-Hans, bundled with each partial.
+const fakeTranslate = (text: string) => text.toUpperCase()
+const TRANSLATE_RTT_MS = 600
 
 const REPLAY = LIVE_NEWS_SAMPLE_REPLAY
 
 const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0)
-const flush = async () => {
-  for (let i = 0; i < 25; i++) await Promise.resolve()
-}
 
 interface TimedView extends CaptionView {
   at: number
 }
 
+interface RunResult {
+  views: TimedView[]
+  requests: number
+  discards: number
+}
+
+/**
+ * Drives a pipeline over the replay as a discrete-event simulation: replay
+ * events fire at their recorded time, and each translate call resolves `delayMs`
+ * of simulated time later. A view is stamped with the simulated time it is
+ * emitted, so latency measured off it includes the pipeline's wait and, when
+ * delayMs > 0, the translator round-trip.
+ */
 async function runPipeline(
   make: (deps: {
     translate: (text: string) => Promise<string>
     onView: (view: CaptionView) => void
+    onTentativeResolved: (used: boolean) => void
   }) => CaptionPipeline,
-): Promise<{ views: TimedView[]; requests: number }> {
+  delayMs: number,
+): Promise<RunResult> {
   const views: TimedView[] = []
   let now = 0
   let requests = 0
-  const pipeline = make({
-    translate: (text) => {
-      requests++
-      return fakeTranslate(text)
-    },
-    onView: (view) => views.push({ at: now, ...view }),
-  })
-  for (const event of REPLAY) {
-    now = event.atMs
-    // Azure built-in reads the recognizer's translation off the event; the two
-    // in-house pipelines ignore it and translate the text locally.
-    pipeline.handleEvent({ kind: event.kind, text: event.text, translation: event.translation })
-    await flush()
+  let discards = 0
+
+  const queue: { at: number; seq: number; run: () => void }[] = []
+  let seq = 0
+  const schedule = (at: number, run: () => void) => queue.push({ at, seq: seq++, run })
+
+  const translate = (text: string) => {
+    requests++
+    return new Promise<string>((resolve) =>
+      schedule(now + delayMs, () => resolve(fakeTranslate(text))),
+    )
   }
-  return { views, requests }
+  const pipeline = make({
+    translate,
+    onView: (view) => views.push({ at: now, ...view }),
+    onTentativeResolved: (used) => {
+      if (!used) discards++
+    },
+  })
+
+  for (const event of REPLAY) {
+    schedule(event.atMs, () =>
+      pipeline.handleEvent({ kind: event.kind, text: event.text, translation: event.translation }),
+    )
+  }
+
+  const drainMicrotasks = async () => {
+    for (let i = 0; i < 50; i++) await Promise.resolve()
+  }
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.at - b.at || a.seq - b.seq)
+    const event = queue.shift()!
+    now = event.at
+    event.run()
+    await drainMicrotasks()
+  }
+  return { views, requests, discards }
 }
 
 /** Words of all finished utterances plus the newest partial — how much speech is on screen. */
@@ -63,9 +100,17 @@ function sourceWordsSeenTimeline(): { at: number; seen: number }[] {
   })
 }
 
-/** Words whose translation is actually shown (committed, or tentative when non-empty). */
+/**
+ * Words a shown translation actually covers. Counts `translatedText` — the source
+ * span the translation belongs to — not the line's full `text`, so a two-layer
+ * tentative line's newer, still-untranslated words do not count as covered.
+ */
 function translatedWordsShown(view: CaptionView): number {
-  return view.lines.reduce((sum, line) => sum + (line.translation ? wordCount(line.text) : 0), 0)
+  return view.lines.reduce(
+    (sum, line) =>
+      sum + (line.translation && line.translatedText ? wordCount(line.translatedText) : 0),
+    0,
+  )
 }
 
 /** The forming line's translation — the only text that is ever rewritten in place. */
@@ -90,9 +135,9 @@ function percentile(values: number[], p: number): number | null {
 }
 
 /**
- * How long each source word waits between being seen and being covered by a
- * shown translation — the peer's definition: count only words a translation
- * actually covers on screen, not ones still waiting.
+ * How long each source word waits between being seen and being covered by a shown
+ * translation — the peer's definition: count only words a translation actually
+ * covers on screen (via `translatedText`), not ones still waiting.
  */
 function translationLatencies(views: TimedView[]): number[] {
   const seen = sourceWordsSeenTimeline().map((point) => ({ at: point.at, value: point.seen }))
@@ -107,11 +152,16 @@ function translationLatencies(views: TimedView[]): number[] {
   return latencies
 }
 
+/** When the first word of speech is first covered by a shown translation. */
+function firstTranslationAtMs(views: TimedView[]): number | null {
+  return views.find((view) => translatedWordsShown(view) > 0)?.at ?? null
+}
+
 /**
  * Chars the forming line showed and then rewrote in place, over the final
- * translation length. Growing a tail by appending holds the prefix (no churn);
- * a corrected word, or Azure re-translating the whole line, churns the prefix.
- * A forming line clearing to empty is a commit, not a rewrite, so it is skipped.
+ * translation length. Appending to a tail holds the prefix (no churn); a
+ * corrected word, or Azure re-translating the whole line, churns the prefix. A
+ * forming line clearing to empty is a commit, not a rewrite, so it is skipped.
  */
 function churnRatio(views: TimedView[]): number {
   let churn = 0
@@ -154,66 +204,97 @@ const maxOnScreenLines = (views: TimedView[]) =>
 const maxFormingChars = (views: TimedView[]) =>
   Math.max(0, ...views.map((view) => view.lines.find((line) => line.tentative)?.text.length ?? 0))
 
-describe("live caption pipelines on the live news sample (36 s, Azure built-in captured)", () => {
-  it("compares commit-then-translate (old), two-layer (new) and Azure built-in", async () => {
-    const old = await runPipeline((deps) =>
-      createCommitThenTranslatePipeline({ ...deps, maxSegmentChars: 80 }),
-    )
-    const next = await runPipeline((deps) =>
-      createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160 }),
-    )
-    const azure = await runPipeline(({ onView }) => createAzureBuiltinPipeline({ onView }))
+function report(label: string, run: RunResult) {
+  const latencies = translationLatencies(run.views)
+  return {
+    label,
+    firstTranslationMs: firstTranslationAtMs(run.views),
+    latencyP50Ms: percentile(latencies, 50),
+    latencyP90Ms: percentile(latencies, 90),
+    churnRatio: Number(churnRatio(run.views).toFixed(3)),
+    requests: run.requests,
+    discards: run.discards,
+    onScreenLines: maxOnScreenLines(run.views),
+    formingMaxChars: maxFormingChars(run.views),
+  }
+}
 
-    const report = (label: string, run: { views: TimedView[]; requests: number }) => {
-      const latencies = translationLatencies(run.views)
-      return {
-        label,
-        latencyP50Ms: percentile(latencies, 50),
-        latencyP90Ms: percentile(latencies, 90),
-        churnRatio: Number(churnRatio(run.views).toFixed(3)),
-        requests: run.requests,
-        onScreenLines: maxOnScreenLines(run.views),
-        formingMaxChars: maxFormingChars(run.views),
-      }
-    }
-    const oldStats = report("old: commit-then-translate", old)
-    const newStats = report("new: two-layer", next)
-    const azureStats = report("azure: built-in", azure)
+interface SimDeps {
+  translate: (text: string) => Promise<string>
+  onView: (view: CaptionView) => void
+  onTentativeResolved: (used: boolean) => void
+}
+const makeOld = (deps: SimDeps) =>
+  createCommitThenTranslatePipeline({
+    translate: deps.translate,
+    onView: deps.onView,
+    maxSegmentChars: 80,
+  })
+const makeNew = (deps: SimDeps) =>
+  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160 })
+const makeAzure = (deps: SimDeps) => createAzureBuiltinPipeline({ onView: deps.onView })
+
+describe("live caption pipelines on the live news sample (36 s, Azure built-in captured)", () => {
+  it("compares old, two-layer and Azure built-in, structural vs with a translator round-trip", async () => {
+    const oldStructural = await runPipeline(makeOld, 0)
+    const oldRtt = await runPipeline(makeOld, TRANSLATE_RTT_MS)
+    const newStructural = await runPipeline(makeNew, 0)
+    const newRtt = await runPipeline(makeNew, TRANSLATE_RTT_MS)
+    const azure = await runPipeline(makeAzure, 0)
+
+    const rows = [
+      report("old (fake, structural, delay 0ms)", oldStructural),
+      report(`old (fake, +${TRANSLATE_RTT_MS}ms RTT)`, oldRtt),
+      report("new (fake, structural, delay 0ms)", newStructural),
+      report(`new (fake, +${TRANSLATE_RTT_MS}ms RTT)`, newRtt),
+      report("azure built-in (real zh-Hans, bundled)", azure),
+    ]
     // Read these off the test output for the report; the recognizer thins its own
     // partials, so absolute latencies are an upper bound on a denser live stream.
 
-    console.table([oldStats, newStats, azureStats])
+    console.table(rows)
     if (process.env.METRICS_OUT) {
       const { writeFileSync } = await import("node:fs")
-      writeFileSync(
-        process.env.METRICS_OUT,
-        JSON.stringify([oldStats, newStats, azureStats], null, 2),
-      )
+      writeFileSync(process.env.METRICS_OUT, JSON.stringify(rows, null, 2))
     }
 
-    // Robust invariants only — the three-way comparison itself is read above.
-    expect(old.requests).toBeGreaterThan(0)
-    expect(next.requests).toBeGreaterThan(0)
+    const oldS = rows[0]!
+    const newS = rows[2]!
+    const newR = rows[3]!
+    const azureS = rows[4]!
+
     // Azure spends no local translator calls: its translation is bundled by the
     // recognizer (and paid for in Azure minutes on the server instead).
     expect(azure.requests).toBe(0)
-    // Covering speech sooner, worst first: Azure built-in (bundled) ≤ two-layer
-    // (tentative tail) ≤ commit-then-translate (waits for a sentence).
-    expect(azureStats.latencyP50Ms!).toBeLessThanOrEqual(newStats.latencyP50Ms!)
-    expect(newStats.latencyP50Ms!).toBeLessThanOrEqual(oldStats.latencyP50Ms!)
+    expect(oldStructural.requests).toBeGreaterThan(0)
+    expect(newStructural.requests).toBeGreaterThan(0)
+    // Structural latency is NOT zero: a word must survive `stableAfter` partials
+    // before it enters the stable tail that gets translated.
+    expect(newS.latencyP50Ms!).toBeGreaterThan(0)
+    // Two-layer still covers speech sooner than commit-then-translate.
+    expect(newS.latencyP50Ms!).toBeLessThanOrEqual(oldS.latencyP50Ms!)
+    // Azure built-in, translation bundled, is the lowest of all.
+    expect(azureS.latencyP50Ms!).toBeLessThanOrEqual(newS.latencyP50Ms!)
+    // A translator round-trip adds to latency on top of the structural wait.
+    expect(newR.latencyP50Ms!).toBeGreaterThan(newS.latencyP50Ms!)
+    // Dense partials (median ~0.5 s) arrive faster than a 600 ms round-trip, so the
+    // latest-wins guard drops some tentative translations.
+    expect(newR.discards).toBeGreaterThan(0)
     // No mode ever rewrites a committed translation once shown.
-    expect(committedTranslationRewrites(old.views)).toBe(0)
-    expect(committedTranslationRewrites(next.views)).toBe(0)
+    expect(committedTranslationRewrites(oldStructural.views)).toBe(0)
+    expect(committedTranslationRewrites(newStructural.views)).toBe(0)
     expect(committedTranslationRewrites(azure.views)).toBe(0)
     // The old mode shows only committed translations, so it rewrites nothing in place.
-    expect(oldStats.churnRatio).toBe(0)
+    expect(oldS.churnRatio).toBe(0)
     // Azure built-in re-translates the whole growing line every partial: heavy
-    // in-place churn, the cost of its low latency.
-    expect(azureStats.churnRatio).toBeGreaterThan(newStats.churnRatio)
+    // in-place churn, the cost of its low latency. (The fake translator is
+    // prefix-stable, so the in-house tail churn here is 0; the real-translator
+    // churn is measured separately in the report.)
+    expect(azureS.churnRatio).toBeGreaterThan(newS.churnRatio)
     // Both in-house modes bound the forming line; Azure built-in lets it grow for
     // the whole run-on utterance — the unbounded-line problem they were built to fix.
-    expect(newStats.formingMaxChars).toBeLessThanOrEqual(220)
-    expect(oldStats.formingMaxChars).toBeLessThanOrEqual(120)
-    expect(azureStats.formingMaxChars).toBeGreaterThan(newStats.formingMaxChars)
+    expect(newS.formingMaxChars).toBeLessThanOrEqual(220)
+    expect(oldS.formingMaxChars).toBeLessThanOrEqual(120)
+    expect(azureS.formingMaxChars).toBeGreaterThan(newS.formingMaxChars)
   })
 })

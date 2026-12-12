@@ -51,7 +51,23 @@ export function setupLiveCaptions() {
 
   const show = (caption: SubtitlesFragment | null) => subtitlesStore.set(liveCaptionAtom, caption)
 
+  // Dev-only: a structured record of every view and the translator traffic,
+  // read over CDP to measure a replay under the real translator. Reset at the
+  // start of each run. Never built into production.
+  interface DevMetrics {
+    views: { at: number; lines: CaptionView["lines"] }[]
+    requests: number
+    discards: number
+  }
+  const devMetrics: DevMetrics | null = import.meta.env.DEV
+    ? { views: [], requests: 0, discards: 0 }
+    : null
+  if (devMetrics) {
+    ;(globalThis as unknown as { __rfLiveCaptions?: DevMetrics }).__rfLiveCaptions = devMetrics
+  }
+
   const translate: TranslateFn = async (text) => {
+    if (devMetrics) devMetrics.requests++
     try {
       const [fragment] = await translateSubtitles([{ text, start: 0, end: 0 }], {
         videoTitle: getSourceDocumentTitle(),
@@ -66,6 +82,7 @@ export function setupLiveCaptions() {
 
   const onView = (view: CaptionView) => {
     if (!document.getElementById(READ_FROG_SUBTITLES_UI_HOST_ID)) return
+    if (devMetrics) devMetrics.views.push({ at: Date.now(), lines: view.lines })
     clearTimeout(holdTimer)
     const lines = view.lines.slice(-MAX_VISIBLE_LINES)
     if (lines.length === 0) {
@@ -96,6 +113,11 @@ export function setupLiveCaptions() {
           onView,
           stableAfter: STABLE_AFTER,
           maxCommitChars: MAX_COMMIT_CHARS,
+          onTentativeResolved: devMetrics
+            ? (used) => {
+                if (!used) devMetrics.discards++
+              }
+            : undefined,
         })
       case "azureBuiltin":
         return createAzureBuiltinPipeline({ onView })
@@ -114,6 +136,11 @@ export function setupLiveCaptions() {
     if (!document.getElementById(READ_FROG_SUBTITLES_UI_HOST_ID)) return
     if (event.kind === "listening") {
       pipeline.reset()
+      if (devMetrics) {
+        devMetrics.views = []
+        devMetrics.requests = 0
+        devMetrics.discards = 0
+      }
       clearTimeout(holdTimer)
       show({ start: 0, end: Date.now(), text: i18n.t("subtitles.state.listening") })
       return
@@ -130,16 +157,21 @@ export function setupLiveCaptions() {
   onMessage("liveCaptionsEvent", ({ data }) => handleEvent(data))
 
   // Dev only: replay a saved recognizer stream through the overlay, no capture,
-  // in either mode so the two can be compared side by side.
+  // in either mode so the three can be compared side by side. Triggered by the
+  // popup, or by `globalThis.__rfSimulate(mode)` for a scripted measuring run.
   if (import.meta.env.DEV) {
     let cancelReplay: (() => void) | undefined
-    onMessage("liveCaptionsSimulate", async ({ data }) => {
+    const startSimulate = async (mode: LiveCaptionsMode) => {
       cancelReplay?.()
-      pipeline = makePipeline(data.mode)
+      pipeline = makePipeline(mode)
       const { LIVE_NEWS_SAMPLE_REPLAY } =
         await import("@/utils/live-captions/__fixtures__/live-news-sample.fixture")
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
       cancelReplay = replayLiveCaptions({ events: LIVE_NEWS_SAMPLE_REPLAY, onEvent: handleEvent })
-    })
+    }
+    onMessage("liveCaptionsSimulate", ({ data }) => void startSimulate(data.mode))
+    ;(globalThis as unknown as { __rfSimulate?: (mode: LiveCaptionsMode) => void }).__rfSimulate = (
+      mode,
+    ) => void startSimulate(mode)
   }
 }

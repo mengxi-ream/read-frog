@@ -19,6 +19,13 @@ export type TranslateFn = (text: string) => Promise<string>
 export interface CaptionLine {
   text: string
   translation: string
+  /**
+   * The source span `translation` actually covers. On a committed line it is the
+   * whole `text`; on a two-layer tentative line it is only the stable tail that
+   * was sent to the translator, not the newer forming words still waiting — so a
+   * latency metric must count this, not `text`. Absent when there is no translation.
+   */
+  translatedText?: string
   /** A still-forming line whose translation may still change; the caller styles it apart. */
   tentative?: boolean
 }
@@ -49,10 +56,14 @@ export function createCommitThenTranslatePipeline({
   const translations = new Map<number, string>()
 
   const emit = () => {
-    const lines: CaptionLine[] = committed.map((segment) => ({
-      text: segment.text,
-      translation: translations.get(segment.id) ?? "",
-    }))
+    const lines: CaptionLine[] = committed.map((segment) => {
+      const translation = translations.get(segment.id) ?? ""
+      return {
+        text: segment.text,
+        translation,
+        translatedText: translation ? segment.text : undefined,
+      }
+    })
     if (pending) lines.push({ text: pending, translation: "", tentative: true })
     onView({ lines })
   }
@@ -113,11 +124,17 @@ export function createAzureBuiltinPipeline({
     },
     handleEvent(event) {
       const translation = event.translation ?? ""
+      // The recognizer translates the whole shown text, so the covered span is all of it.
+      const line = {
+        text: event.text,
+        translation,
+        translatedText: translation ? event.text : undefined,
+      }
       if (event.kind === "final") {
-        committed = [...committed, { text: event.text, translation }]
+        committed = [...committed, line]
         forming = null
       } else {
-        forming = { text: event.text, translation }
+        forming = line
       }
       emit()
     },
@@ -130,7 +147,17 @@ export function createTwoLayerPipeline({
   onView,
   stableAfter,
   maxCommitChars,
-}: PipelineDeps & { stableAfter: number; maxCommitChars: number }): CaptionPipeline {
+  onTentativeResolved,
+}: PipelineDeps & {
+  stableAfter: number
+  maxCommitChars: number
+  /**
+   * Fires once per finished tentative translation: `true` when it was shown,
+   * `false` when a newer tail had already arrived and the latest-wins guard
+   * dropped it. Lets dev/test count wasted translator round-trips.
+   */
+  onTentativeResolved?: (used: boolean) => void
+}): CaptionPipeline {
   let segmenter = createTwoLayerSegmenter({ stableAfter, maxCommitChars })
   let committed: CaptionSegment[] = []
   let forming = ""
@@ -143,14 +170,24 @@ export function createTwoLayerPipeline({
   let tentativeTranslation = ""
 
   const emit = () => {
-    const lines: CaptionLine[] = committed.map((segment) => ({
-      text: segment.text,
-      translation: committedTranslations.get(segment.id) ?? "",
-    }))
+    const lines: CaptionLine[] = committed.map((segment) => {
+      const translation = committedTranslations.get(segment.id) ?? ""
+      return {
+        text: segment.text,
+        translation,
+        translatedText: translation ? segment.text : undefined,
+      }
+    })
     if (forming) {
       // Only show the tentative translation when it still matches the shown tail.
       const translation = forming.startsWith(tentativeSource) ? tentativeTranslation : ""
-      lines.push({ text: forming, translation, tentative: true })
+      // The translation covers only the stable tail that was sent, not the whole forming line.
+      lines.push({
+        text: forming,
+        translation,
+        translatedText: translation ? tentativeSource : undefined,
+        tentative: true,
+      })
     }
     onView({ lines })
   }
@@ -162,11 +199,13 @@ export function createTwoLayerPipeline({
     void translate(text)
       .then((translation) => {
         inFlight = false
-        if (text === wanted) {
+        const used = text === wanted
+        if (used) {
           tentativeSource = text
           tentativeTranslation = translation
           emit()
         }
+        onTentativeResolved?.(used)
         if (wanted && wanted !== tentativeSource) kick() // a newer tail arrived meanwhile
       })
       .catch(() => {
