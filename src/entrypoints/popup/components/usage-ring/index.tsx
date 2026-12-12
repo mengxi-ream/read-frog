@@ -205,9 +205,10 @@ function formatReading(reading: UsageReading): string {
 }
 
 /**
- * What is LEFT, as on the usage page's bars: a full circle when the quota resets, emptying
- * clockwise from 12 o'clock. Nearly gone, track and arc turn red, so an empty ring still reads
- * as a warning rather than as "loading". Before any number arrives, only the track shows.
+ * What is LEFT, as on the usage page's bars: a full circle when the quota resets, drawn
+ * clockwise from 12 o'clock and shortening back toward it as the quota is spent. Nearly gone,
+ * track and arc turn red, so an empty ring still reads as a warning rather than as "loading".
+ * Before any number arrives, only the track shows.
  */
 function UsageRingGlyph({ percent }: { percent: number | null }) {
   const radius = (RING_SIZE - RING_STROKE) / 2

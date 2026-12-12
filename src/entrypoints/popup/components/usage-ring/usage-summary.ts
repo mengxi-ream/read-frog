@@ -37,9 +37,10 @@ export function readBuiltInAiUsage({
 }
 
 /**
- * AI subtitles' share left, read from the monthly subscription pool, never the launch gift, for
- * the same reason as Built-in AI's one-time pools. A free account (plan "free", or a pre-launch
- * server's 403) has no subtitles quota to show.
+ * AI subtitles' share left, read from the monthly subscription pool rather than the launch gift,
+ * for the same reason as Built-in AI's one-time pools. Usage with no subscription pool is read
+ * from the first. A free account (plan "free", or a pre-launch server's 403) has no subtitles
+ * quota to show.
  */
 export function readAiSubtitlesUsage({
   data,
