@@ -48,7 +48,9 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
   const subtitle = useAtomValue(displaySubtitleAtom)
   const { style } = useAtomValue(configFieldsAtomMap.videoSubtitles)
   const language = useAtomValue(configFieldsAtomMap.language)
-  const pending = content === undefined && isTranslationPending(subtitle)
+  // A forming tail's dimmed translation; shown even when the settled translation is still empty.
+  const tentative = content === undefined ? (subtitle?.tentativeTranslation ?? "") : ""
+  const pending = content === undefined && !tentative && isTranslationPending(subtitle)
   const text = content ?? subtitle?.translation ?? ""
   const { dir, lang } = getLanguageDirectionAndLang(language.targetCode)
   const textStyleVars = getTextStyleVars(style.translation)
@@ -101,6 +103,13 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
       lang={lang}
     >
       {text}
+      {tentative && (
+        // The still-forming tail, dimmed to read as not yet settled (replaces the old "… " prefix).
+        <span className="rf-tentative-translation opacity-60">
+          {text ? "\n" : ""}
+          {tentative}
+        </span>
+      )}
     </div>
   )
 }

@@ -141,33 +141,95 @@ export function createAzureBuiltinPipeline({
   }
 }
 
+/** A clock the pipeline can schedule on, injected so tests drive time deterministically. */
+export interface Clock {
+  now: () => number
+  setTimeout: (fn: () => void, ms: number) => unknown
+  clearTimeout: (handle: unknown) => void
+}
+
+const realClock: Clock = {
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
+}
+
+/**
+ * Trailing throttle for the tentative tail: how often it may be re-translated and
+ * how long a tail must be before it is worth translating. Modelled on what the
+ * open-source live-caption translators do (petercunha's 700 ms `PARTIAL_TRANSLATE_MS`,
+ * WhisperLiveKit's `max(0.5 s, 1.2× last call)`), so a burst of partials collapses
+ * into one request instead of one per update.
+ */
+export interface TentativeThrottle {
+  /** Floor between two tentative requests for the same forming line. */
+  minIntervalMs: number
+  /** Also wait this multiple of the last request's duration, to back off a slow translator. */
+  durationFactor: number
+  /** Skip a stable tail shorter than this many words. */
+  minTailWords: number
+  /** Skip a stable tail shorter than this many characters. */
+  minTailChars: number
+}
+
+export const DEFAULT_TENTATIVE_THROTTLE: TentativeThrottle = {
+  minIntervalMs: 700,
+  durationFactor: 1.2,
+  minTailWords: 2,
+  minTailChars: 10,
+}
+
+const NO_THROTTLE: TentativeThrottle = {
+  minIntervalMs: 0,
+  durationFactor: 0,
+  minTailWords: 0,
+  minTailChars: 0,
+}
+
+/**
+ * What became of a tentative tail update:
+ *   - "used": its translation was shown;
+ *   - "discarded": a request was sent but a newer tail had arrived, so it was dropped;
+ *   - "merged": the update never got its own request — the throttle coalesced it into a later one.
+ */
+export type TentativeOutcome = "used" | "discarded" | "merged"
+
 /** New behaviour: a tentative translation of the stable tail, locked when the sentence commits. */
 export function createTwoLayerPipeline({
   translate,
   onView,
   stableAfter,
   maxCommitChars,
-  onTentativeResolved,
+  tentative = true,
+  throttle,
+  clock = realClock,
+  onTentativeOutcome,
 }: PipelineDeps & {
   stableAfter: number
   maxCommitChars: number
-  /**
-   * Fires once per finished tentative translation: `true` when it was shown,
-   * `false` when a newer tail had already arrived and the latest-wins guard
-   * dropped it. Lets dev/test count wasted translator round-trips.
-   */
-  onTentativeResolved?: (used: boolean) => void
+  /** False = wait-for-sentence: the forming tail shows untranslated, translation only on commit. */
+  tentative?: boolean
+  /** Omitted = no throttle (translate every stable tail at once, the pre-throttle behaviour). */
+  throttle?: TentativeThrottle
+  clock?: Clock
+  /** Fires once per tentative tail update, so dev/test can count requests, drops and merges. */
+  onTentativeOutcome?: (outcome: TentativeOutcome) => void
 }): CaptionPipeline {
   let segmenter = createTwoLayerSegmenter({ stableAfter, maxCommitChars })
   let committed: CaptionSegment[] = []
   let forming = ""
   const committedTranslations = new Map<number, string>()
 
-  // Single-flight, latest-wins tentative translation of the stable tail.
+  // Single-flight, latest-wins tentative translation of the stable tail, trailing-throttled.
+  const th = throttle ?? NO_THROTTLE
   let wanted = "" // newest stable tail asked for
   let inFlight = false
   let tentativeSource = "" // the tail `tentativeTranslation` belongs to
   let tentativeTranslation = ""
+  let lastDispatchAt = Number.NEGATIVE_INFINITY
+  let lastDurationMs = 0
+  let timer: unknown = null // a scheduled trailing dispatch, waiting out the throttle gap
+  let pendingDispatch = false
 
   const emit = () => {
     const lines: CaptionLine[] = committed.map((segment) => {
@@ -192,35 +254,69 @@ export function createTwoLayerPipeline({
     onView({ lines })
   }
 
-  const kick = () => {
+  const wordCount = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0)
+  const tooShort = (t: string) => wordCount(t) < th.minTailWords || t.length < th.minTailChars
+  const minGapMs = () => Math.max(th.minIntervalMs, Math.round(th.durationFactor * lastDurationMs))
+
+  const dispatch = () => {
+    timer = null
+    pendingDispatch = false
     const text = wanted
     if (!text || text === tentativeSource || inFlight) return
     inFlight = true
+    const startedAt = clock.now()
+    lastDispatchAt = startedAt
     void translate(text)
       .then((translation) => {
         inFlight = false
+        lastDurationMs = clock.now() - startedAt
         const used = text === wanted
         if (used) {
           tentativeSource = text
           tentativeTranslation = translation
           emit()
         }
-        onTentativeResolved?.(used)
-        if (wanted && wanted !== tentativeSource) kick() // a newer tail arrived meanwhile
+        onTentativeOutcome?.(used ? "used" : "discarded")
+        scheduleTentative() // a newer tail may be waiting
       })
       .catch(() => {
         inFlight = false
+        lastDurationMs = clock.now() - startedAt
+        scheduleTentative()
       })
   }
 
+  // Dispatch now if the throttle gap has elapsed, else arm a trailing timer for the latest tail.
+  const scheduleTentative = () => {
+    if (!tentative || !wanted || wanted === tentativeSource || tooShort(wanted)) return
+    if (inFlight || pendingDispatch) return
+    const waitMs = lastDispatchAt + minGapMs() - clock.now()
+    if (waitMs <= 0) {
+      dispatch()
+    } else {
+      pendingDispatch = true
+      timer = clock.setTimeout(dispatch, waitMs)
+    }
+  }
+
+  const cancelPendingDispatch = () => {
+    if (timer !== null) clock.clearTimeout(timer)
+    timer = null
+    pendingDispatch = false
+  }
+
   const refreshTentative = (translatable: string) => {
+    if (!tentative) return // wait-for-sentence: forming tail stays untranslated until commit
+    // A new tail supersedes one that was waiting out the throttle gap but never sent: it merged.
+    if (translatable !== wanted && pendingDispatch) onTentativeOutcome?.("merged")
     wanted = translatable
     if (!translatable) {
+      cancelPendingDispatch()
       tentativeSource = ""
       tentativeTranslation = ""
       return
     }
-    kick()
+    scheduleTentative()
   }
 
   /** Lock a just-committed sentence, reusing the tentative translation when it is the same text. */
@@ -249,14 +345,19 @@ export function createTwoLayerPipeline({
       inFlight = false
       tentativeSource = ""
       tentativeTranslation = ""
+      cancelPendingDispatch()
+      lastDispatchAt = Number.NEGATIVE_INFINITY
+      lastDurationMs = 0
     },
     handleEvent(event) {
       const snapshot = segmenter.push(event)
       committed = snapshot.committed
       forming = snapshot.forming
-      if (snapshot.newlyCommitted.length > 0) lockCommitted(snapshot.newlyCommitted)
-      // A commit consumes the tentative tail; the next partial re-seeds it.
       if (snapshot.newlyCommitted.length > 0) {
+        lockCommitted(snapshot.newlyCommitted)
+        // A commit consumes the tentative tail; cancel a dispatch still waiting on the gap
+        // and drop the shown tentative so the next partial re-seeds it.
+        cancelPendingDispatch()
         tentativeSource = ""
         tentativeTranslation = ""
       }

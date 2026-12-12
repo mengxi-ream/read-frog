@@ -7,7 +7,8 @@ export function hasRenderableSubtitleByMode(
 ): boolean {
   if (!subtitle) return false
 
-  if (displayMode === "translationOnly") return !!subtitle.translation
+  if (displayMode === "translationOnly")
+    return !!subtitle.translation || !!subtitle.tentativeTranslation
 
   return true
 }

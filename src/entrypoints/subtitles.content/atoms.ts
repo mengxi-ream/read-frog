@@ -122,7 +122,11 @@ export const subtitlesDisplayAtom = atom((get) => {
 
   // translationOnly must never fall back to source-only original for "content".
   const contentSubtitle =
-    style.displayMode === "translationOnly" ? (subtitle?.translation ? subtitle : null) : subtitle
+    style.displayMode === "translationOnly"
+      ? subtitle?.translation || subtitle?.tentativeTranslation
+        ? subtitle
+        : null
+      : subtitle
 
   return {
     subtitle: contentSubtitle,

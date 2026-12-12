@@ -12,6 +12,7 @@ import {
   createAzureBuiltinPipeline,
   createCommitThenTranslatePipeline,
   createTwoLayerPipeline,
+  DEFAULT_TENTATIVE_THROTTLE,
 } from "@/utils/live-captions/caption-pipeline"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
@@ -30,15 +31,12 @@ const STABLE_AFTER = 2
 const MAX_VISIBLE_LINES = 2
 /** How long the last caption stays once nothing follows it. */
 const FINAL_HOLD_MS = 6_000
-/**
- * Marks the still-forming line's translation, which can still change — the
- * minimal way to set it apart without touching the shared subtitle overlay. A
- * proper dimmed style would need an overlay change; see the spike report.
- */
-const TENTATIVE_PREFIX = "… "
 
-/** The default for a real capture; dev replay overrides it to compare the two. */
+/** The default for a real capture; dev replay overrides it to compare the modes. */
 const DEFAULT_MODE: LiveCaptionsMode = "twoLayer"
+
+/** Dev replay only: a two-layer behaviour to compare side by side. */
+type TwoLayerVariant = "throttled" | "noThrottle" | "waitSentence"
 
 /**
  * Shows what the capture of this tab hears, in the frame that holds the
@@ -58,16 +56,25 @@ export function setupLiveCaptions() {
     views: { at: number; lines: CaptionView["lines"] }[]
     requests: number
     discards: number
+    merges: number
+    /** Wall-clock duration of each translate() call, to tell cache hits from real round-trips. */
+    durations: number[]
   }
-  const devMetrics: DevMetrics | null = import.meta.env.DEV
-    ? { views: [], requests: 0, discards: 0 }
-    : null
+  const emptyMetrics = (): DevMetrics => ({
+    views: [],
+    requests: 0,
+    discards: 0,
+    merges: 0,
+    durations: [],
+  })
+  const devMetrics: DevMetrics | null = import.meta.env.DEV ? emptyMetrics() : null
   if (devMetrics) {
     ;(globalThis as unknown as { __rfLiveCaptions?: DevMetrics }).__rfLiveCaptions = devMetrics
   }
 
   const translate: TranslateFn = async (text) => {
     if (devMetrics) devMetrics.requests++
+    const startedAt = Date.now()
     try {
       const [fragment] = await translateSubtitles([{ text, start: 0, end: 0 }], {
         videoTitle: getSourceDocumentTitle(),
@@ -77,6 +84,8 @@ export function setupLiveCaptions() {
     } catch (error) {
       log.warn("translation failed", { error })
       return ""
+    } finally {
+      if (devMetrics) devMetrics.durations.push(Date.now() - startedAt)
     }
   }
 
@@ -89,36 +98,42 @@ export function setupLiveCaptions() {
       show(null)
       return
     }
+    // Only the last line can be tentative; it renders dimmed, the rest settled.
+    const settled = lines.filter((line) => !line.tentative)
+    const tentativeLine = lines[lines.length - 1]?.tentative ? lines[lines.length - 1] : undefined
     show({
       // Start is constant so the overlay treats the running caption as one cue.
       start: 0,
       end: Date.now(),
       text: lines.map((line) => line.text).join("\n"),
-      translation: lines
-        .map((line) => {
-          if (line.tentative)
-            return line.translation ? `${TENTATIVE_PREFIX}${line.translation}` : ""
-          return line.translation || i18n.t("subtitles.state.translating")
-        })
+      translation: settled
+        .map((line) => line.translation || i18n.t("subtitles.state.translating"))
         .join("\n"),
+      tentativeTranslation: tentativeLine?.translation || undefined,
     })
     holdTimer = setTimeout(() => show(null), FINAL_HOLD_MS)
   }
 
-  const makePipeline = (mode: LiveCaptionsMode): CaptionPipeline => {
+  const makeTwoLayer = (variant: TwoLayerVariant): CaptionPipeline =>
+    createTwoLayerPipeline({
+      translate,
+      onView,
+      stableAfter: STABLE_AFTER,
+      maxCommitChars: MAX_COMMIT_CHARS,
+      tentative: variant !== "waitSentence",
+      throttle: variant === "noThrottle" ? undefined : DEFAULT_TENTATIVE_THROTTLE,
+      onTentativeOutcome: devMetrics
+        ? (outcome) => {
+            if (outcome === "discarded") devMetrics.discards++
+            else if (outcome === "merged") devMetrics.merges++
+          }
+        : undefined,
+    })
+
+  const makePipeline = (mode: LiveCaptionsMode, variant: TwoLayerVariant): CaptionPipeline => {
     switch (mode) {
       case "twoLayer":
-        return createTwoLayerPipeline({
-          translate,
-          onView,
-          stableAfter: STABLE_AFTER,
-          maxCommitChars: MAX_COMMIT_CHARS,
-          onTentativeResolved: devMetrics
-            ? (used) => {
-                if (!used) devMetrics.discards++
-              }
-            : undefined,
-        })
+        return makeTwoLayer(variant)
       case "azureBuiltin":
         return createAzureBuiltinPipeline({ onView })
       default:
@@ -130,17 +145,13 @@ export function setupLiveCaptions() {
     }
   }
 
-  let pipeline = makePipeline(DEFAULT_MODE)
+  let pipeline = makePipeline(DEFAULT_MODE, "throttled")
 
   const handleEvent = (event: LiveCaptionsEvent) => {
     if (!document.getElementById(READ_FROG_SUBTITLES_UI_HOST_ID)) return
     if (event.kind === "listening") {
       pipeline.reset()
-      if (devMetrics) {
-        devMetrics.views = []
-        devMetrics.requests = 0
-        devMetrics.discards = 0
-      }
+      if (devMetrics) Object.assign(devMetrics, emptyMetrics())
       clearTimeout(holdTimer)
       show({ start: 0, end: Date.now(), text: i18n.t("subtitles.state.listening") })
       return
@@ -161,17 +172,22 @@ export function setupLiveCaptions() {
   // popup, or by `globalThis.__rfSimulate(mode)` for a scripted measuring run.
   if (import.meta.env.DEV) {
     let cancelReplay: (() => void) | undefined
-    const startSimulate = async (mode: LiveCaptionsMode) => {
+    const startSimulate = async (
+      mode: LiveCaptionsMode,
+      variant: TwoLayerVariant = "throttled",
+    ) => {
       cancelReplay?.()
-      pipeline = makePipeline(mode)
+      pipeline = makePipeline(mode, variant)
       const { LIVE_NEWS_SAMPLE_REPLAY } =
         await import("@/utils/live-captions/__fixtures__/live-news-sample.fixture")
       const { replayLiveCaptions } = await import("@/utils/live-captions/replay")
       cancelReplay = replayLiveCaptions({ events: LIVE_NEWS_SAMPLE_REPLAY, onEvent: handleEvent })
     }
-    onMessage("liveCaptionsSimulate", ({ data }) => void startSimulate(data.mode))
-    ;(globalThis as unknown as { __rfSimulate?: (mode: LiveCaptionsMode) => void }).__rfSimulate = (
-      mode,
-    ) => void startSimulate(mode)
+    onMessage("liveCaptionsSimulate", ({ data }) => void startSimulate(data.mode, data.variant))
+    ;(
+      globalThis as unknown as {
+        __rfSimulate?: (mode: LiveCaptionsMode, variant?: TwoLayerVariant) => void
+      }
+    ).__rfSimulate = (mode, variant) => void startSimulate(mode, variant)
   }
 }

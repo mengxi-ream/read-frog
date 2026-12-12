@@ -56,8 +56,12 @@ popup:
     transcribe: 转写
     simulateOld: 回放已保存的流·旧（切句后翻译，开发）
     simulateOldLabel: 旧
-    simulateNew: 回放已保存的流·新（定稿+暂定，开发）
+    simulateNew: 回放已保存的流·两层·暂定节流（开发）
     simulateNewLabel: 新
+    simulateNoThrottle: 回放已保存的流·两层·不节流（开发）
+    simulateNoThrottleLabel: 新·原始
+    simulateWaitSentence: 回放已保存的流·两层·等整句再译（开发）
+    simulateWaitSentenceLabel: 等整句
     simulateAzure: 回放已保存的流·Azure 自带译文（开发）
     simulateAzureLabel: Azure
   hub:

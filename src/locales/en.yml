@@ -56,8 +56,12 @@ popup:
     transcribe: Transcribe
     simulateOld: Replay a saved stream — old (translate after segmenting, dev)
     simulateOldLabel: Old
-    simulateNew: Replay a saved stream — new (committed + tentative, dev)
+    simulateNew: Replay a saved stream — two-layer, throttled tentative (dev)
     simulateNewLabel: New
+    simulateNoThrottle: Replay a saved stream — two-layer, no throttle (dev)
+    simulateNoThrottleLabel: New·raw
+    simulateWaitSentence: Replay a saved stream — two-layer, wait for sentence (dev)
+    simulateWaitSentenceLabel: Sentence
     simulateAzure: Replay a saved stream — Azure built-in translation (dev)
     simulateAzureLabel: Azure
   hub:

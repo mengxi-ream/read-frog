@@ -92,10 +92,46 @@ export function LiveCaptionsControl() {
             variant="outline"
             className="min-w-0 whitespace-nowrap"
             title={i18n.t("popup.liveCaptions.simulateNew")}
-            onClick={() => void sendMessage("liveCaptionsSimulate", { mode: "twoLayer" }, tabId)}
+            onClick={() =>
+              void sendMessage(
+                "liveCaptionsSimulate",
+                { mode: "twoLayer", variant: "throttled" },
+                tabId,
+              )
+            }
           >
             <IconPlayerPlay />
             {i18n.t("popup.liveCaptions.simulateNewLabel")}
+          </Button>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulateNoThrottle")}
+            onClick={() =>
+              void sendMessage(
+                "liveCaptionsSimulate",
+                { mode: "twoLayer", variant: "noThrottle" },
+                tabId,
+              )
+            }
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulateNoThrottleLabel")}
+          </Button>
+          <Button
+            variant="outline"
+            className="min-w-0 whitespace-nowrap"
+            title={i18n.t("popup.liveCaptions.simulateWaitSentence")}
+            onClick={() =>
+              void sendMessage(
+                "liveCaptionsSimulate",
+                { mode: "twoLayer", variant: "waitSentence" },
+                tabId,
+              )
+            }
+          >
+            <IconPlayerPlay />
+            {i18n.t("popup.liveCaptions.simulateWaitSentenceLabel")}
           </Button>
           <Button
             variant="outline"

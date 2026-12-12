@@ -317,8 +317,13 @@ interface ProtocolMap {
   liveCaptionsRelay: (data: { tabId: number; event: LiveCaptionsEvent }) => void
   // to the tab being captured
   liveCaptionsEvent: (data: LiveCaptionsEvent) => void
-  // dev only: replays a saved recognizer stream into the overlay, without capture
-  liveCaptionsSimulate: (data: { mode: LiveCaptionsMode }) => void
+  // dev only: replays a saved recognizer stream into the overlay, without capture.
+  // `variant` picks a two-layer behaviour to compare: throttled tentative (default),
+  // the pre-throttle immediate retranslate, or wait-for-sentence (no tentative).
+  liveCaptionsSimulate: (data: {
+    mode: LiveCaptionsMode
+    variant?: "throttled" | "noThrottle" | "waitSentence"
+  }) => void
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>

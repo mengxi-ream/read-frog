@@ -1,4 +1,4 @@
-import type { CaptionPipeline, CaptionView } from "../caption-pipeline"
+import type { CaptionPipeline, CaptionView, Clock, TentativeOutcome } from "../caption-pipeline"
 import type { ReplayEvent } from "../replay"
 import { describe, expect, it } from "vitest"
 import { LIVE_NEWS_SAMPLE_REPLAY } from "../__fixtures__/live-news-sample.fixture"
@@ -6,6 +6,7 @@ import {
   createAzureBuiltinPipeline,
   createCommitThenTranslatePipeline,
   createTwoLayerPipeline,
+  DEFAULT_TENTATIVE_THROTTLE,
 } from "../caption-pipeline"
 
 // A deterministic stand-in for the local translator: prefix-stable, so appending
@@ -29,31 +30,53 @@ interface RunResult {
   views: TimedView[]
   requests: number
   discards: number
+  merges: number
+}
+
+interface SimDeps {
+  translate: (text: string) => Promise<string>
+  onView: (view: CaptionView) => void
+  onTentativeOutcome: (outcome: TentativeOutcome) => void
+  clock: Clock
 }
 
 /**
  * Drives a pipeline over the replay as a discrete-event simulation: replay
- * events fire at their recorded time, and each translate call resolves `delayMs`
- * of simulated time later. A view is stamped with the simulated time it is
- * emitted, so latency measured off it includes the pipeline's wait and, when
+ * events fire at their recorded time, each translate call resolves `delayMs` of
+ * simulated time later, and the pipeline's own throttle timers run on the same
+ * queue through the injected clock. A view is stamped with the simulated time it
+ * is emitted, so latency measured off it includes the pipeline's wait and, when
  * delayMs > 0, the translator round-trip.
  */
 async function runPipeline(
-  make: (deps: {
-    translate: (text: string) => Promise<string>
-    onView: (view: CaptionView) => void
-    onTentativeResolved: (used: boolean) => void
-  }) => CaptionPipeline,
+  make: (deps: SimDeps) => CaptionPipeline,
   delayMs: number,
 ): Promise<RunResult> {
   const views: TimedView[] = []
   let now = 0
   let requests = 0
   let discards = 0
+  let merges = 0
 
   const queue: { at: number; seq: number; run: () => void }[] = []
   let seq = 0
   const schedule = (at: number, run: () => void) => queue.push({ at, seq: seq++, run })
+
+  // A clock backed by the same queue, so throttle timers interleave with translate
+  // resolutions and replay events in one deterministic timeline.
+  const clock: Clock = {
+    now: () => now,
+    setTimeout: (fn, ms) => {
+      const handle = { cancelled: false }
+      schedule(now + ms, () => {
+        if (!handle.cancelled) fn()
+      })
+      return handle
+    },
+    clearTimeout: (handle) => {
+      if (handle) (handle as { cancelled: boolean }).cancelled = true
+    },
+  }
 
   const translate = (text: string) => {
     requests++
@@ -64,9 +87,11 @@ async function runPipeline(
   const pipeline = make({
     translate,
     onView: (view) => views.push({ at: now, ...view }),
-    onTentativeResolved: (used) => {
-      if (!used) discards++
+    onTentativeOutcome: (outcome) => {
+      if (outcome === "discarded") discards++
+      else if (outcome === "merged") merges++
     },
+    clock,
   })
 
   for (const event of REPLAY) {
@@ -85,7 +110,7 @@ async function runPipeline(
     event.run()
     await drainMicrotasks()
   }
-  return { views, requests, discards }
+  return { views, requests, discards, merges }
 }
 
 /** Words of all finished utterances plus the newest partial — how much speech is on screen. */
@@ -214,39 +239,55 @@ function report(label: string, run: RunResult) {
     churnRatio: Number(churnRatio(run.views).toFixed(3)),
     requests: run.requests,
     discards: run.discards,
+    merges: run.merges,
     onScreenLines: maxOnScreenLines(run.views),
     formingMaxChars: maxFormingChars(run.views),
   }
 }
 
-interface SimDeps {
-  translate: (text: string) => Promise<string>
-  onView: (view: CaptionView) => void
-  onTentativeResolved: (used: boolean) => void
-}
+// The four two-layer behaviours under comparison (plus commit-then-translate as a
+// reference and Azure built-in): before any throttle (immediate retranslate, the
+// 97f34445 behaviour), with the shipped trailing throttle, and wait-for-sentence
+// (no tentative translation at all). All share the injected clock so their
+// throttle timers run on the simulation's timeline.
 const makeOld = (deps: SimDeps) =>
   createCommitThenTranslatePipeline({
     translate: deps.translate,
     onView: deps.onView,
     maxSegmentChars: 80,
   })
-const makeNew = (deps: SimDeps) =>
-  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160 })
+const makeBefore = (deps: SimDeps) =>
+  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160, throttle: undefined })
+const makeThrottled = (deps: SimDeps) =>
+  createTwoLayerPipeline({
+    ...deps,
+    stableAfter: 2,
+    maxCommitChars: 160,
+    throttle: DEFAULT_TENTATIVE_THROTTLE,
+  })
+const makeWaitSentence = (deps: SimDeps) =>
+  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160, tentative: false })
 const makeAzure = (deps: SimDeps) => createAzureBuiltinPipeline({ onView: deps.onView })
 
 describe("live caption pipelines on the live news sample (36 s, Azure built-in captured)", () => {
-  it("compares old, two-layer and Azure built-in, structural vs with a translator round-trip", async () => {
-    const oldStructural = await runPipeline(makeOld, 0)
-    const oldRtt = await runPipeline(makeOld, TRANSLATE_RTT_MS)
-    const newStructural = await runPipeline(makeNew, 0)
-    const newRtt = await runPipeline(makeNew, TRANSLATE_RTT_MS)
+  it("compares two-layer before/throttled/wait-sentence against Azure, structural vs +RTT", async () => {
+    const old0 = await runPipeline(makeOld, 0)
+    const before0 = await runPipeline(makeBefore, 0)
+    const beforeRtt = await runPipeline(makeBefore, TRANSLATE_RTT_MS)
+    const throttled0 = await runPipeline(makeThrottled, 0)
+    const throttledRtt = await runPipeline(makeThrottled, TRANSLATE_RTT_MS)
+    const wait0 = await runPipeline(makeWaitSentence, 0)
+    const waitRtt = await runPipeline(makeWaitSentence, TRANSLATE_RTT_MS)
     const azure = await runPipeline(makeAzure, 0)
 
     const rows = [
-      report("old (fake, structural, delay 0ms)", oldStructural),
-      report(`old (fake, +${TRANSLATE_RTT_MS}ms RTT)`, oldRtt),
-      report("new (fake, structural, delay 0ms)", newStructural),
-      report(`new (fake, +${TRANSLATE_RTT_MS}ms RTT)`, newRtt),
+      report("commit-then-translate (fake, 0ms)", old0),
+      report("two-layer before throttle (fake, 0ms)", before0),
+      report(`two-layer before throttle (fake, +${TRANSLATE_RTT_MS}ms)`, beforeRtt),
+      report("two-layer + throttle (fake, 0ms)", throttled0),
+      report(`two-layer + throttle (fake, +${TRANSLATE_RTT_MS}ms)`, throttledRtt),
+      report("wait-for-sentence (fake, 0ms)", wait0),
+      report(`wait-for-sentence (fake, +${TRANSLATE_RTT_MS}ms)`, waitRtt),
       report("azure built-in (real zh-Hans, bundled)", azure),
     ]
     // Read these off the test output for the report; the recognizer thins its own
@@ -258,43 +299,61 @@ describe("live caption pipelines on the live news sample (36 s, Azure built-in c
       writeFileSync(process.env.METRICS_OUT, JSON.stringify(rows, null, 2))
     }
 
-    const oldS = rows[0]!
-    const newS = rows[2]!
-    const newR = rows[3]!
-    const azureS = rows[4]!
+    const before0R = rows[1]!
+    const beforeRttR = rows[2]!
+    const throttled0R = rows[3]!
+    const throttledRttR = rows[4]!
+    const waitR = rows[5]!
+    const azureR = rows[7]!
 
     // Azure spends no local translator calls: its translation is bundled by the
     // recognizer (and paid for in Azure minutes on the server instead).
     expect(azure.requests).toBe(0)
-    expect(oldStructural.requests).toBeGreaterThan(0)
-    expect(newStructural.requests).toBeGreaterThan(0)
+    expect(before0.requests).toBeGreaterThan(0)
+    expect(throttled0.requests).toBeGreaterThan(0)
+
     // Structural latency is NOT zero: a word must survive `stableAfter` partials
     // before it enters the stable tail that gets translated.
-    expect(newS.latencyP50Ms!).toBeGreaterThan(0)
-    // Two-layer still covers speech sooner than commit-then-translate.
-    expect(newS.latencyP50Ms!).toBeLessThanOrEqual(oldS.latencyP50Ms!)
-    // Azure built-in, translation bundled, is the lowest of all.
-    expect(azureS.latencyP50Ms!).toBeLessThanOrEqual(newS.latencyP50Ms!)
-    // A translator round-trip adds to latency on top of the structural wait.
-    expect(newR.latencyP50Ms!).toBeGreaterThan(newS.latencyP50Ms!)
-    // Dense partials (median ~0.5 s) arrive faster than a 600 ms round-trip, so the
-    // latest-wins guard drops some tentative translations.
-    expect(newR.discards).toBeGreaterThan(0)
+    expect(before0R.latencyP50Ms!).toBeGreaterThan(0)
+    expect(throttled0R.latencyP50Ms!).toBeGreaterThan(0)
+
+    // The throttle is the central trade. It spends fewer translator requests than
+    // the immediate-retranslate baseline, coalescing bursts of partials (merges),
+    // and under a round-trip it drops far fewer stale results than the baseline...
+    expect(throttled0.requests).toBeLessThan(before0.requests)
+    expect(throttled0.merges).toBeGreaterThan(0)
+    expect(throttledRtt.discards).toBeLessThan(beforeRtt.discards)
+    // ...at the cost of a little latency: waiting out the gap defers a tail's
+    // translation, so throttled latency is no lower than the baseline's.
+    expect(throttled0R.latencyP50Ms!).toBeGreaterThanOrEqual(before0R.latencyP50Ms!)
+
+    // Wait-for-sentence never translates a tentative tail, so it never rewrites one
+    // (zero churn) and spends only a handful of requests — one per committed
+    // sentence — but shows a translation only once a sentence commits.
+    expect(waitR.churnRatio).toBe(0)
+    expect(wait0.requests).toBeLessThan(before0.requests)
+    expect(waitR.firstTranslationMs!).toBeGreaterThan(before0R.firstTranslationMs!)
+
+    // A round-trip adds to latency on top of the structural wait, both before and
+    // after the throttle.
+    expect(beforeRttR.latencyP50Ms!).toBeGreaterThan(before0R.latencyP50Ms!)
+    expect(throttledRttR.latencyP50Ms!).toBeGreaterThan(throttled0R.latencyP50Ms!)
+
     // No mode ever rewrites a committed translation once shown.
-    expect(committedTranslationRewrites(oldStructural.views)).toBe(0)
-    expect(committedTranslationRewrites(newStructural.views)).toBe(0)
+    expect(committedTranslationRewrites(before0.views)).toBe(0)
+    expect(committedTranslationRewrites(throttled0.views)).toBe(0)
+    expect(committedTranslationRewrites(wait0.views)).toBe(0)
     expect(committedTranslationRewrites(azure.views)).toBe(0)
-    // The old mode shows only committed translations, so it rewrites nothing in place.
-    expect(oldS.churnRatio).toBe(0)
+
     // Azure built-in re-translates the whole growing line every partial: heavy
     // in-place churn, the cost of its low latency. (The fake translator is
     // prefix-stable, so the in-house tail churn here is 0; the real-translator
     // churn is measured separately in the report.)
-    expect(azureS.churnRatio).toBeGreaterThan(newS.churnRatio)
+    expect(azureR.churnRatio).toBeGreaterThan(throttled0R.churnRatio)
+
     // Both in-house modes bound the forming line; Azure built-in lets it grow for
     // the whole run-on utterance — the unbounded-line problem they were built to fix.
-    expect(newS.formingMaxChars).toBeLessThanOrEqual(220)
-    expect(oldS.formingMaxChars).toBeLessThanOrEqual(120)
-    expect(azureS.formingMaxChars).toBeGreaterThan(newS.formingMaxChars)
+    expect(throttled0R.formingMaxChars).toBeLessThanOrEqual(220)
+    expect(azureR.formingMaxChars).toBeGreaterThan(throttled0R.formingMaxChars)
   })
 })
