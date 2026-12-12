@@ -1,4 +1,5 @@
 import type { SyncJson } from "./format"
+import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scripts/v148-to-v149"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -84,7 +85,40 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
       return value.model === "gpt-6-luna" ? { ...value, model: "claude-haiku-5-5" } : value
     },
   },
+  // v148-to-v149: the models dropped from the lists that release, by the migration's own
+  // frozen table. No releasedAt: a model the provider shut down moves whenever it was written.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => moveOffRemovedModel(value, record, V149_REPLACEMENTS),
+  },
 ]
+
+// A provider's model read the way a migration that moves it off removed models rewrites it:
+// a typed custom model that names one goes back onto the list, and a listed one is replaced.
+function moveOffRemovedModel(
+  value: SyncJson,
+  record: ConvertedRecord,
+  replacements: Readonly<Record<string, Readonly<Record<string, string>>>>,
+): SyncJson {
+  const type = record.data.provider
+  if (typeof type !== "string" || !Object.hasOwn(replacements, type) || !isJsonObject(value)) {
+    return value
+  }
+  const moves = replacements[type]!
+  const typed = value.customModel
+  if (value.isCustomModel === true && typeof typed === "string") {
+    const id = typed.trim().toLowerCase()
+    const removed = Object.keys(moves).find((model) => model.toLowerCase() === id)
+    if (removed !== undefined) {
+      return { ...value, model: moves[removed]!, isCustomModel: false, customModel: null }
+    }
+  }
+  const listed = value.model
+  return typeof listed === "string" && Object.hasOwn(moves, listed)
+    ? { ...value, model: moves[listed]! }
+    : value
+}
 
 function isJsonObject(value: SyncJson): value is { [key: string]: SyncJson } {
   return value !== null && typeof value === "object" && !Array.isArray(value)
