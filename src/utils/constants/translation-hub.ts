@@ -1,5 +1,5 @@
 // The Translation Hub lives at its own extension page. Every entry point
-// (popup button, options sidebar, keyboard shortcut) opens this path.
+// (side panel, options sidebar, keyboard shortcut) opens this path.
 export const TRANSLATION_HUB_PAGE_PATH = "/translation-hub.html"
 
 // Three keys on purpose: the hub is opened far less often than the reading

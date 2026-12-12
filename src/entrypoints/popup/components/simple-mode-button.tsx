@@ -14,19 +14,13 @@ import {
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
 import { TOP_LEVEL_FEATURES } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
+import { setPopupMinHeight } from "../popup-height"
 
 /**
  * The browser sizes the popup window to its content, and the drawer is out of flow, so the
  * popup is held at this height while the drawer is open: enough for every switch.
  */
 const DRAWER_MIN_HEIGHT = "440px"
-
-function setPopupMinHeight(minHeight: string) {
-  const root = document.getElementById("root")
-  if (root) {
-    root.style.minHeight = minHeight
-  }
-}
 
 /**
  * Simple mode's top-level switches, a click away from the popup's header. The switches below

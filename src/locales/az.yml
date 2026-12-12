@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: Hazırda yalnız tərcümə göstərilir
         action: İkidilli rejimə keçmək üçün klikləyin
-  hub:
-    tooltip: Mətni eyni anda bir neçə modellə tərcümə edin
+  usage:
+    builtInAi: Daxili süni intellekt
+    aiSubtitles: Süni intellekt subtitrləri
+    needsPro: Pro tələb olunur
+    unavailable: Əlçatan deyil
+    openUsagePage: İstifadə səhifəsini aç
   blog:
     notification: Read Frog yenilikləri
   aiSmartContext: Süni intellektlə ağıllı kontekst

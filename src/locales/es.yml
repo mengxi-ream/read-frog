@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: Modo solo traducción actual
         action: Haz clic para cambiar a bilingüe
-  hub:
-    tooltip: Traduce texto con varios modelos al mismo tiempo
+  usage:
+    builtInAi: IA integrada
+    aiSubtitles: Subtítulos con IA
+    needsPro: Requiere Pro
+    unavailable: No disponible
+    openUsagePage: Abrir la página de uso
   blog:
     notification: Novedades de Read Frog
   aiSmartContext: Contexto inteligente de IA

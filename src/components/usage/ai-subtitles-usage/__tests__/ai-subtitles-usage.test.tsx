@@ -4,7 +4,7 @@ import { ORPCError } from "@orpc/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { AiSubtitlesUsage } from "@/entrypoints/options/pages/usage/ai-subtitles-usage"
+import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
 
 const state = vi.hoisted(() => ({
   signedIn: true,

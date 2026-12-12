@@ -58,8 +58,8 @@ export default function TranslateButton({ className }: { className?: string }) {
     </span>
   )
 
-  // The key sits in the tooltip, as on the Translation Hub button: on the
-  // button it left no room for the difficult-words button beside it.
+  // The key sits in the tooltip: on the button it left no room for the
+  // difficult-words button beside it.
   if (shortcutParts.length === 0) {
     return (
       <Button

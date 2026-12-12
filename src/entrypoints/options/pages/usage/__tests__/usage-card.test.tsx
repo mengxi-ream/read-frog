@@ -23,11 +23,11 @@ vi.mock("@/components/user-account-menu/shared", () => ({
   useUserAccountMenu: () => account.value,
 }))
 
-vi.mock("@/entrypoints/options/pages/usage/built-in-ai-usage", () => ({
+vi.mock("@/components/usage/built-in-ai-usage", () => ({
   BuiltInAiUsage: () => <div data-testid="built-in-ai-usage" />,
 }))
 
-vi.mock("@/entrypoints/options/pages/usage/ai-subtitles-usage", () => ({
+vi.mock("@/components/usage/ai-subtitles-usage", () => ({
   AiSubtitlesUsage: () => <div data-testid="ai-subtitles-usage" />,
 }))
 

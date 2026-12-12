@@ -125,8 +125,12 @@ popup:
       translationOnly:
         current: "Текущий режим: только перевод"
         action: Нажмите, чтобы переключиться на двуязычный
-  hub:
-    tooltip: Переводите текст несколькими моделями одновременно
+  usage:
+    builtInAi: Встроенный ИИ
+    aiSubtitles: ИИ-субтитры
+    needsPro: Нужен Pro
+    unavailable: Недоступно
+    openUsagePage: Открыть страницу использования
   blog:
     notification: Что нового в Read Frog
   aiSmartContext: Умный контекст ИИ
