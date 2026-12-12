@@ -1,5 +1,15 @@
 # @read-frog/extension
 
+## 1.68.3
+
+### Patch Changes
+
+- [#2733](https://github.com/mengxi-ream/read-frog/pull/2733) [`776da1c`](https://github.com/mengxi-ream/read-frog/commit/776da1c60242ca9e46d1c52dd9f3183cadaa0c11) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - feat(providers): add Cohere's North Small Translate, Aya Expanse 32B and Tiny Aya Global, and drop retired models from the menus
+  
+  Cohere's model menu adds North Small Translate, a model built for translation in more than 50 languages, and its multilingual Aya Expanse 32B and Tiny Aya Global. The model menus no longer offer the models their providers have shut down: OpenAI GPT-5, GPT-5 mini, GPT-5 nano and GPT-5 Pro, Gemini 4 Argon, Gemini 2.5 Flash-Lite Preview 06-17, and the retired Alibaba, Amazon Bedrock and Together AI models. Saved providers still on one of them move to its replacement, on every synced device.
+
+- [#2733](https://github.com/mengxi-ream/read-frog/pull/2733) [`776da1c`](https://github.com/mengxi-ream/read-frog/commit/776da1c60242ca9e46d1c52dd9f3183cadaa0c11) Thanks [@ananaBMaster](https://github.com/ananaBMaster)! - fix(layout): formulas in custom action layouts draw bold and sans-serif \phi as phi rather than a capital epsilon, and repeated primes as one glyph (`f''` as `f″`), with Temml 0.14.1 and `@read-frog/layout-engine` 0.10.1.
+
 ## 1.68.2
 
 ### Patch Changes
