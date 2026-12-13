@@ -11,19 +11,16 @@ import {
   ACCOUNT_STATE,
   AccountAvatar,
   AccountDetails,
-  AccountNameWithPlan,
   LogoutMenuItem,
   WebAppMenuItem,
   useUserAccountMenu,
 } from "./shared"
 
-function PopupAccountDropdownContent({
-  account,
-}: {
-  account: ReturnType<typeof useUserAccountMenu>
-}) {
+type AccountMenu = ReturnType<typeof useUserAccountMenu>
+
+function PopupAccountDropdownContent({ account }: { account: AccountMenu }) {
   return (
-    <DropdownMenuContent align="end" side="bottom" className="min-w-56">
+    <DropdownMenuContent align="start" side="bottom" className="min-w-56">
       <AccountDetails account={account} />
       <DropdownMenuSeparator />
       <WebAppMenuItem />
@@ -33,20 +30,40 @@ function PopupAccountDropdownContent({
   )
 }
 
+/**
+ * Just the avatar, and nothing on hover: beside the Translation Hub button, the usage ring and
+ * Simple mode, the 320px popup left a name a letter or two, and in Russian and Vietnamese not
+ * even the plan badge fit. A click opens the menu, which shows the name, plan and email.
+ */
+function PopupAccountMenu({ account }: { account: AccountMenu }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={account.displayName}
+            className="flex shrink-0 cursor-pointer items-center rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/70 data-[popup-open]:bg-muted"
+          />
+        }
+      >
+        <AccountAvatar account={account} />
+      </DropdownMenuTrigger>
+      <PopupAccountDropdownContent account={account} />
+    </DropdownMenu>
+  )
+}
+
 export function UserAccountMenuPopup() {
   const account = useUserAccountMenu()
-  const { displayName } = account
 
   const avatar = <AccountAvatar account={account} />
 
   return match(account.state)
     .with(ACCOUNT_STATE.LOADING, () => <div className="flex items-center gap-2">{avatar}</div>)
     .with(ACCOUNT_STATE.GUEST, () => (
-      // `min-w-0` + `truncate`: the popup header shares its row with the buttons on the
-      // right, and a long localized name gives way rather than pushing them out.
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex items-center gap-2">
         {avatar}
-        <span className="min-w-0 truncate text-sm text-muted-foreground">{displayName}</span>
         <Button
           ref={account.logInAnchorRef}
           size="xs"
@@ -59,21 +76,6 @@ export function UserAccountMenuPopup() {
         </Button>
       </div>
     ))
-    .with(ACCOUNT_STATE.AUTHED, () => (
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              className="group/account flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/70 data-[popup-open]:bg-muted"
-            />
-          }
-        >
-          {avatar}
-          <AccountNameWithPlan account={account} className="text-sm" />
-        </DropdownMenuTrigger>
-        <PopupAccountDropdownContent account={account} />
-      </DropdownMenu>
-    ))
+    .with(ACCOUNT_STATE.AUTHED, () => <PopupAccountMenu account={account} />)
     .exhaustive()
 }

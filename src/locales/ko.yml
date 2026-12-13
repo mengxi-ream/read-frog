@@ -125,6 +125,8 @@ popup:
       translationOnly:
         current: 현재 번역만 모드
         action: 클릭하여 이중 언어로 전환
+  hub:
+    tooltip: 여러 번역 모델로 동시에 텍스트 번역
   usage:
     builtInAi: 내장 AI
     aiSubtitles: AI 자막

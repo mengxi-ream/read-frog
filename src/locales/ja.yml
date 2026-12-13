@@ -125,6 +125,8 @@ popup:
       translationOnly:
         current: 現在は翻訳のみ
         action: クリックしてバイリンガルへ切り替え
+  hub:
+    tooltip: 複数の翻訳モデルで同時にテキストを翻訳
   usage:
     builtInAi: 組み込み AI
     aiSubtitles: AI字幕

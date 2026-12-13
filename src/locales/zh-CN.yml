@@ -125,6 +125,8 @@ popup:
       translationOnly:
         current: 当前为仅译文
         action: 点击切换为双语对照
+  hub:
+    tooltip: 一次性调用多个翻译模型翻译文本
   usage:
     builtInAi: 内置 AI
     aiSubtitles: AI 字幕

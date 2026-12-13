@@ -221,9 +221,8 @@ export function useResolvedAccountPlan(): Plan | null | undefined {
  * The account's name with its plan beside it. `min-w-0` is what makes the
  * truncation actually happen: a flex item defaults to `min-width: auto`, which
  * refuses to shrink below its content, so without it a long name pushes the
- * badge (and in the popup, the icon row) out of the container instead of
- * ellipsing. The badge itself never shrinks — a squashed "Ultra" is worse than
- * a shorter name.
+ * badge out of the container instead of ellipsing. The badge itself never
+ * shrinks — a squashed "Ultra" is worse than a shorter name.
  */
 export function AccountNameWithPlan({
   account,
