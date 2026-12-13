@@ -1,6 +1,4 @@
-import { useState } from "react"
 import { match } from "ts-pattern"
-import { PLAN_LABEL } from "@/components/badges/plan-badge"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   DropdownMenu,
@@ -8,7 +6,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { i18n } from "@/utils/i18n"
 import {
   ACCOUNT_STATE,
@@ -34,40 +31,24 @@ function PopupAccountDropdownContent({ account }: { account: AccountMenu }) {
 }
 
 /**
- * Just the avatar: beside the Translation Hub button, the usage ring and Simple mode, the 320px
- * popup left a name a letter or two, and in Russian and Vietnamese not even the plan badge fit.
- * Hovering names the account and its plan; the menu still opens on the name, plan and email.
+ * Just the avatar, and nothing on hover: beside the Translation Hub button, the usage ring and
+ * Simple mode, the 320px popup left a name a letter or two, and in Russian and Vietnamese not
+ * even the plan badge fit. A click opens the menu, which shows the name, plan and email.
  */
 function PopupAccountMenu({ account }: { account: AccountMenu }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [tooltipOpen, setTooltipOpen] = useState(false)
-
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-      {/* The tooltip steps aside while the menu is open: both would sit under the avatar. */}
-      <Tooltip open={tooltipOpen && !menuOpen} onOpenChange={setTooltipOpen}>
-        <TooltipTrigger
-          render={
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={account.displayName}
-                  className="flex shrink-0 cursor-pointer items-center rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/70 data-[popup-open]:bg-muted"
-                />
-              }
-            />
-          }
-        >
-          <AccountAvatar account={account} />
-        </TooltipTrigger>
-        {/* Below, not above: the avatar sits on the popup's top edge. The plan is plain text,
-            since the glass plan badge is made for light surfaces and blurs on the dark tooltip. */}
-        <TooltipContent side="bottom" align="start">
-          {account.displayName}
-          {account.plan && <span className="text-background/60">{PLAN_LABEL[account.plan]}</span>}
-        </TooltipContent>
-      </Tooltip>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={account.displayName}
+            className="flex shrink-0 cursor-pointer items-center rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted/70 data-[popup-open]:bg-muted"
+          />
+        }
+      >
+        <AccountAvatar account={account} />
+      </DropdownMenuTrigger>
       <PopupAccountDropdownContent account={account} />
     </DropdownMenu>
   )

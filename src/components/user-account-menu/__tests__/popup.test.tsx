@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { UserAccountMenuPopup } from "../popup"
@@ -51,18 +51,19 @@ afterEach(() => {
 })
 
 describe("UserAccountMenuPopup", () => {
-  it("shows just the avatar, and names the account and its plan on hover", async () => {
+  it("shows just the avatar, named for screen readers, and nothing on hover", async () => {
     renderMenu()
     const account = screen.getByRole("button", { name: NAME })
-    fireEvent.mouseEnter(account)
-    fireEvent.mouseMove(account)
-
-    const tooltip = (await screen.findByText(NAME)).closest<HTMLElement>(
-      "[data-slot=tooltip-content]",
-    )!
-    expect(await within(tooltip).findByText("Pro")).toBeInTheDocument()
     // The initials stand in for the missing picture: no name and no plan beside them.
     expect(account).toHaveTextContent(/^LF$/)
+
+    fireEvent.mouseEnter(account)
+    fireEvent.mouseMove(account)
+    // Long enough for a zero-delay tooltip to have opened, had there been one.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+    expect(document.querySelector("[data-slot=tooltip-content]")).toBeNull()
+    expect(screen.queryByText(NAME)).not.toBeInTheDocument()
   })
 
   it("opens the menu with the name, plan and email", async () => {
