@@ -1,7 +1,9 @@
 import { IconSettings } from "@tabler/icons-react"
+import { useState } from "react"
 import { ConfigSyncNotices, ConfigSyncOnOpen } from "@/components/config-sync/config-sync-notices"
 import { UserAccountMenuPopup } from "@/components/user-account-menu"
 import { useFeatureOn } from "@/hooks/use-feature-on"
+import { authClient } from "@/utils/auth/auth-client"
 import { i18n } from "@/utils/i18n"
 import { openOptionsPage } from "@/utils/navigation"
 import { version } from "../../../package.json"
@@ -21,9 +23,23 @@ import { TranslationHubButton } from "./components/translation-hub-button"
 import TranslationModeSelector from "./components/translation-mode-selector"
 import { UsageRing } from "./components/usage-ring"
 
+/**
+ * Whether the session has been read at least once. A signed-out session goes back to pending
+ * whenever it is fetched again, but by then the header has its final shape, so this stays true.
+ */
+function useSessionReadOnce() {
+  const { isPending } = authClient.useSession()
+  const [read, setRead] = useState(!isPending)
+  if (!isPending && !read) setRead(true)
+  return read
+}
+
 function App() {
   const pageTranslationOn = useFeatureOn("pageTranslation")
   const translationHubOn = useFeatureOn("translationHub")
+  // The usage ring mounts once the session is read, right of the hub. A hub already on screen
+  // would then jump 36px left, under a click aimed at it, so it waits for the session too.
+  const sessionRead = useSessionReadOnce()
 
   return (
     <>
@@ -35,7 +51,7 @@ function App() {
           <div className="flex items-center justify-between gap-2">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
-              {translationHubOn && <TranslationHubButton />}
+              {translationHubOn && sessionRead && <TranslationHubButton />}
               <UsageRing />
               <SimpleModeButton />
             </div>
