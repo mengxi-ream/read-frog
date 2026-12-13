@@ -188,11 +188,15 @@ const NO_THROTTLE: TentativeThrottle = {
 
 /**
  * What became of a tentative tail update:
- *   - "used": its translation was shown;
- *   - "discarded": a request was sent but a newer tail had arrived, so it was dropped;
+ *   - "used": its translation was shown and its source was still the newest tail;
+ *   - "staleUsed": shown, but a newer tail had arrived — its source is still a prefix
+ *     of the forming line, so the translation is valid for what it covers and a follow-up
+ *     request fills in the rest (adoptStaleTail only);
+ *   - "discarded": a request came back but its source is no longer a prefix of the forming
+ *     line (the tail was rewritten, or the span committed), so it was dropped;
  *   - "merged": the update never got its own request — the throttle coalesced it into a later one.
  */
-export type TentativeOutcome = "used" | "discarded" | "merged"
+export type TentativeOutcome = "used" | "staleUsed" | "discarded" | "merged"
 
 /** New behaviour: a tentative translation of the stable tail, locked when the sentence commits. */
 export function createTwoLayerPipeline({
@@ -203,6 +207,7 @@ export function createTwoLayerPipeline({
   tentative = true,
   throttle,
   clock = realClock,
+  adoptStaleTail = true,
   onTentativeOutcome,
 }: PipelineDeps & {
   stableAfter: number
@@ -212,6 +217,13 @@ export function createTwoLayerPipeline({
   /** Omitted = no throttle (translate every stable tail at once, the pre-throttle behaviour). */
   throttle?: TentativeThrottle
   clock?: Clock
+  /**
+   * True (default): when a translation returns and its source is still a prefix of the
+   * forming line, show it even if a newer tail has since arrived, then fetch the rest.
+   * False: the pre-change rule — show only when the source is still the exact newest tail,
+   * and discard otherwise (every slower-than-speech request is wasted).
+   */
+  adoptStaleTail?: boolean
   /** Fires once per tentative tail update, so dev/test can count requests, drops and merges. */
   onTentativeOutcome?: (outcome: TentativeOutcome) => void
 }): CaptionPipeline {
@@ -231,6 +243,17 @@ export function createTwoLayerPipeline({
   let timer: unknown = null // a scheduled trailing dispatch, waiting out the throttle gap
   let pendingDispatch = false
 
+  // Word-level prefix test, exact (the segmenter's own granularity): is `prefix` the
+  // leading whole words of `full`? Used both to gate the shown tentative and to decide
+  // a returned translation is still valid for the current forming line. Exact, not
+  // punctuation/case-normalized — normalizing would let a pulled-back period ("see." vs
+  // "see,") pass and reintroduce the false-commit the stable-prefix guard prevents.
+  const isWordPrefix = (prefix: string, full: string): boolean => {
+    if (!prefix) return false
+    if (prefix === full) return true
+    return full.startsWith(`${prefix} `)
+  }
+
   const emit = () => {
     const lines: CaptionLine[] = committed.map((segment) => {
       const translation = committedTranslations.get(segment.id) ?? ""
@@ -241,8 +264,8 @@ export function createTwoLayerPipeline({
       }
     })
     if (forming) {
-      // Only show the tentative translation when it still matches the shown tail.
-      const translation = forming.startsWith(tentativeSource) ? tentativeTranslation : ""
+      // Only show the tentative translation when its source is still a prefix of the tail.
+      const translation = isWordPrefix(tentativeSource, forming) ? tentativeTranslation : ""
       // The translation covers only the stable tail that was sent, not the whole forming line.
       lines.push({
         text: forming,
@@ -270,14 +293,20 @@ export function createTwoLayerPipeline({
       .then((translation) => {
         inFlight = false
         lastDurationMs = clock.now() - startedAt
-        const used = text === wanted
-        if (used) {
+        const latest = text === wanted
+        // Adopt the translation while its source is still a prefix of the forming line;
+        // only the exact-latest check when adoptStaleTail is off. A commit or a rewritten
+        // tail makes the source no longer a prefix, and then it is dropped.
+        const showable = adoptStaleTail ? isWordPrefix(text, forming) : latest
+        if (showable) {
           tentativeSource = text
           tentativeTranslation = translation
           emit()
+          onTentativeOutcome?.(latest ? "used" : "staleUsed")
+        } else {
+          onTentativeOutcome?.("discarded")
         }
-        onTentativeOutcome?.(used ? "used" : "discarded")
-        scheduleTentative() // a newer tail may be waiting
+        scheduleTentative() // fetch the newer tail, if any
       })
       .catch(() => {
         inFlight = false

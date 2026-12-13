@@ -250,6 +250,9 @@ function report(label: string, run: RunResult) {
 // 97f34445 behaviour), with the shipped trailing throttle, and wait-for-sentence
 // (no tentative translation at all). All share the injected clock so their
 // throttle timers run on the simulation's timeline.
+// These rows isolate the throttle, so they keep the pre-adopt discard rule
+// (adoptStaleTail: false); the stale-tail adoption is compared on its own in
+// caption-stale-tail.test.ts.
 const makeOld = (deps: SimDeps) =>
   createCommitThenTranslatePipeline({
     translate: deps.translate,
@@ -257,16 +260,29 @@ const makeOld = (deps: SimDeps) =>
     maxSegmentChars: 80,
   })
 const makeBefore = (deps: SimDeps) =>
-  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160, throttle: undefined })
+  createTwoLayerPipeline({
+    ...deps,
+    stableAfter: 2,
+    maxCommitChars: 160,
+    throttle: undefined,
+    adoptStaleTail: false,
+  })
 const makeThrottled = (deps: SimDeps) =>
   createTwoLayerPipeline({
     ...deps,
     stableAfter: 2,
     maxCommitChars: 160,
     throttle: DEFAULT_TENTATIVE_THROTTLE,
+    adoptStaleTail: false,
   })
 const makeWaitSentence = (deps: SimDeps) =>
-  createTwoLayerPipeline({ ...deps, stableAfter: 2, maxCommitChars: 160, tentative: false })
+  createTwoLayerPipeline({
+    ...deps,
+    stableAfter: 2,
+    maxCommitChars: 160,
+    tentative: false,
+    adoptStaleTail: false,
+  })
 const makeAzure = (deps: SimDeps) => createAzureBuiltinPipeline({ onView: deps.onView })
 
 describe("live caption pipelines on the live news sample (36 s, Azure built-in captured)", () => {

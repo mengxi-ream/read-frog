@@ -59,6 +59,8 @@ export function setupLiveCaptions() {
     requests: number
     discards: number
     merges: number
+    /** Adopted while still a prefix of the forming line, but a newer tail had arrived. */
+    staleUsed: number
     /** Wall-clock duration of each translate() call, to tell cache hits from real round-trips. */
     durations: number[]
   }
@@ -67,6 +69,7 @@ export function setupLiveCaptions() {
     requests: 0,
     discards: 0,
     merges: 0,
+    staleUsed: 0,
     durations: [],
   })
   const devMetrics: DevMetrics | null = import.meta.env.DEV ? emptyMetrics() : null
@@ -82,12 +85,17 @@ export function setupLiveCaptions() {
         videoTitle: getSourceDocumentTitle(),
         subtitlesTextContent: "",
       })
+      if (devMetrics) devMetrics.durations.push(Date.now() - startedAt)
+      // Dev-only: real translations are cache hits (~10 ms), so the stale-tail path
+      // never fires on replay. A measuring run sets __rfTranslateDelayMs to force a
+      // realistic round-trip and exercise it against the real translator's output.
+      const extraMs = (globalThis as unknown as { __rfTranslateDelayMs?: number })
+        .__rfTranslateDelayMs
+      if (extraMs) await new Promise((resolve) => setTimeout(resolve, extraMs))
       return fragment?.translation ?? ""
     } catch (error) {
       log.warn("translation failed", { error })
       return ""
-    } finally {
-      if (devMetrics) devMetrics.durations.push(Date.now() - startedAt)
     }
   }
 
@@ -124,10 +132,14 @@ export function setupLiveCaptions() {
       maxCommitChars: MAX_COMMIT_CHARS,
       tentative: variant !== "waitSentence",
       throttle: variant === "noThrottle" ? undefined : DEFAULT_TENTATIVE_THROTTLE,
+      // Dev-only: a measuring run sets __rfAdoptStaleTail=false to compare the pre-change rule.
+      adoptStaleTail:
+        (globalThis as unknown as { __rfAdoptStaleTail?: boolean }).__rfAdoptStaleTail ?? true,
       onTentativeOutcome: devMetrics
         ? (outcome) => {
             if (outcome === "discarded") devMetrics.discards++
             else if (outcome === "merged") devMetrics.merges++
+            else if (outcome === "staleUsed") devMetrics.staleUsed++
           }
         : undefined,
     })
