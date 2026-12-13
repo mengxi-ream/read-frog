@@ -22,6 +22,8 @@ export interface SubtitlesProvidersAdapter {
   toggleSubtitlesManually: (enabled: boolean) => void
   toggleSubtitlesByShortcut: (enabled: boolean) => void
   requestAiSubtitles: () => Promise<void>
+  /** Whether the AI request would turn the playing video away as live, by the platform's own check. */
+  isLiveContent: () => Promise<boolean>
   downloadSourceSubtitles: () => Promise<void>
   downloadTranslatedSubtitles: () => Promise<void>
 }

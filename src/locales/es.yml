@@ -2228,8 +2228,16 @@ subtitles:
       retry: Reintentar
       emptyTitle: No hay subtítulos que mostrar
       backToCurrent: Volver al actual
-  loadingAiSubtitles: Cargando subtítulos con IA… (estimado 3 min)
-  aiSubtitlesHint: Subtítulos precisos generados por reconocimiento de voz con IA avanzada, disponibles incluso sin subtítulos oficiales.
+  loadingAiSubtitles: "Generando subtítulos con IA…"
+  aiSubtitlesWait:
+    aboutSeconds: "Generando subtítulos con IA · unos $1 s"
+    aboutMinutes: "Generando subtítulos con IA · unos $1 min"
+    almostReady: "Generando subtítulos con IA · casi listos"
+    longerThanUsual: "Generando subtítulos con IA · está tardando más de lo habitual"
+  aiSubtitlesEstimate:
+    seconds: "~$1 s"
+    minutes: "~$1 min"
+  aiSubtitlesHint: "Subtítulos precisos generados por reconocimiento de voz con IA avanzada, disponibles incluso sin subtítulos oficiales. Puedes seguir viendo el vídeo mientras se generan; aparecerán solos."
   requestAiSubtitles: Solicitar subtítulos con IA
   usingAiSubtitles: Usando subtítulos con IA
   settings: Ajustes de subtítulos

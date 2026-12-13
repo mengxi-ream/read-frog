@@ -154,6 +154,66 @@ describe("aiSubtitlesFetcher", () => {
     await expect(fetcher.shouldUseSameTrack()).resolves.toBe(false)
   })
 
+  it("tells the player when a transcription starts and when it is done", async () => {
+    let resolveRequest: (value: unknown) => void = () => {}
+    requestAiSubtitles.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveRequest = resolve
+        }),
+    )
+    const onWaitChange = vi.fn<(wait: { startedAt: number } | null) => void>()
+    const fetcher = new AiSubtitlesFetcher(async () => contextFor("abc"), { onWaitChange })
+
+    const fetching = fetcher.fetch()
+    await vi.waitFor(() => expect(requestAiSubtitles).toHaveBeenCalled())
+    expect(onWaitChange).toHaveBeenLastCalledWith({ startedAt: expect.any(Number) })
+
+    resolveRequest({ segments: [{ text: "hi", start: 0, end: 100 }], detectedLanguage: "en" })
+    await fetching
+    expect(onWaitChange).toHaveBeenLastCalledWith(null)
+    expect(onWaitChange).toHaveBeenCalledTimes(2)
+  })
+
+  it("ends the wait when the transcription fails", async () => {
+    requestAiSubtitles.mockRejectedValue(new Error("service unavailable"))
+    const onWaitChange = vi.fn<(wait: { startedAt: number } | null) => void>()
+    const fetcher = new AiSubtitlesFetcher(async () => contextFor("abc"), { onWaitChange })
+
+    await expect(fetcher.fetch()).rejects.toThrow("service unavailable")
+    expect(onWaitChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it("ends the wait on cleanup, and a request it let go of does not end the next one's", async () => {
+    const pending: Array<(value: unknown) => void> = []
+    requestAiSubtitles.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve)
+        }),
+    )
+    let videoId = "abc"
+    const waits: Array<{ startedAt: number } | null> = []
+    const fetcher = new AiSubtitlesFetcher(async () => contextFor(videoId), {
+      onWaitChange: (wait) => waits.push(wait),
+    })
+
+    const first = fetcher.fetch()
+    await vi.waitFor(() => expect(pending).toHaveLength(1))
+    fetcher.cleanup()
+    expect(waits.at(-1)).toBeNull()
+
+    videoId = "def"
+    void fetcher.fetch()
+    await vi.waitFor(() => expect(pending).toHaveLength(2))
+    expect(waits.at(-1)).not.toBeNull()
+
+    // The first request settles after the second began: its result is dropped, and so is its say over the wait.
+    pending[0]!({ segments: [], detectedLanguage: "en" })
+    await expect(first).rejects.toMatchObject({ name: "AbortError" })
+    expect(waits.at(-1)).not.toBeNull()
+  })
+
   it("reflects context availability", async () => {
     const withCtx = new AiSubtitlesFetcher(async () => contextFor("abc"))
     const withoutCtx = new AiSubtitlesFetcher(async () => null)

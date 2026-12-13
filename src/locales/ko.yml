@@ -2223,8 +2223,16 @@ subtitles:
       retry: 다시 시도
       emptyTitle: 표시할 자막이 없습니다
       backToCurrent: 현재 위치로
-  loadingAiSubtitles: AI 자막 불러오는 중… (예상 3분)
-  aiSubtitlesHint: 첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다.
+  loadingAiSubtitles: "AI 자막 생성 중…"
+  aiSubtitlesWait:
+    aboutSeconds: "AI 자막 생성 중 · 약 $1초"
+    aboutMinutes: "AI 자막 생성 중 · 약 $1분"
+    almostReady: "AI 자막 생성 중 · 곧 완료"
+    longerThanUsual: "AI 자막 생성 중 · 평소보다 오래 걸리고 있어요"
+  aiSubtitlesEstimate:
+    seconds: "약 $1초"
+    minutes: "약 $1분"
+  aiSubtitlesHint: "첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다. 생성되는 동안 계속 시청하세요. 준비되면 자막이 자동으로 표시됩니다."
   requestAiSubtitles: AI 자막 요청
   usingAiSubtitles: AI 자막 사용 중
   settings: 자막 설정

@@ -2223,8 +2223,16 @@ subtitles:
       retry: Thử lại
       emptyTitle: Không có phụ đề để hiển thị
       backToCurrent: Về vị trí hiện tại
-  loadingAiSubtitles: Đang tải phụ đề AI… (dự kiến 3 phút)
-  aiSubtitlesHint: Phụ đề chính xác được tạo bằng công nghệ nhận dạng giọng nói AI tiên tiến, dùng được ngay cả khi không có phụ đề chính thức.
+  loadingAiSubtitles: "Đang tạo phụ đề AI…"
+  aiSubtitlesWait:
+    aboutSeconds: "Đang tạo phụ đề AI · khoảng $1 giây"
+    aboutMinutes: "Đang tạo phụ đề AI · khoảng $1 phút"
+    almostReady: "Đang tạo phụ đề AI · sắp xong"
+    longerThanUsual: "Đang tạo phụ đề AI · lâu hơn thường lệ"
+  aiSubtitlesEstimate:
+    seconds: "~$1 giây"
+    minutes: "~$1 phút"
+  aiSubtitlesHint: "Phụ đề chính xác được tạo bằng công nghệ nhận dạng giọng nói AI tiên tiến, dùng được ngay cả khi không có phụ đề chính thức. Bạn cứ tiếp tục xem video trong lúc tạo; phụ đề sẽ tự hiện khi xong."
   requestAiSubtitles: Yêu cầu phụ đề AI
   usingAiSubtitles: Đang dùng phụ đề AI
   settings: Cài đặt phụ đề
