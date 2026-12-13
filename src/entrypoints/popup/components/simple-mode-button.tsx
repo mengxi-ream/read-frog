@@ -11,7 +11,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/base-ui/drawer"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
 import { TOP_LEVEL_FEATURES } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -40,21 +39,10 @@ export function SimpleModeButton() {
         if (!open) setPopupMinHeight("")
       }}
     >
-      {/* Icon only, named in its tooltip: with its label beside the Translation Hub button and
-          the usage ring, the header left the account name a letter or less. */}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DrawerTrigger
-              render={<Button variant="outline" size="icon-xs" aria-label={title} />}
-            />
-          }
-        >
-          <IconLeaf />
-        </TooltipTrigger>
-        {/* Below, not above: the button sits on the popup's top edge. */}
-        <TooltipContent side="bottom">{title}</TooltipContent>
-      </Tooltip>
+      <DrawerTrigger render={<Button variant="outline" size="xs" />}>
+        <IconLeaf />
+        {title}
+      </DrawerTrigger>
       {/* The default top margin and 80vh cap are for a tall window; the popup is not one. */}
       <DrawerContent className="data-[swipe-direction=down]:mt-4 data-[swipe-direction=down]:max-h-[calc(100vh-1rem)]">
         <DrawerHeader className="pt-3 pb-3">

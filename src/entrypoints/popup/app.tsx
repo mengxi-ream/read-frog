@@ -29,9 +29,9 @@ function App() {
     <>
       <div className="relative">
         <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4">
-          {/* gap-2 + a non-shrinking icon rail is what bounds the account menu:
-              whatever is left of the 320px popup is its width, and a long display
-              name ellipses inside that instead of pushing the icons off. */}
+          {/* The account side is just the avatar (or the avatar and Log in), with the
+              name and plan in the avatar's tooltip and menu: a name beside these
+              buttons in the 320px popup was cut to a letter or two. */}
           <div className="flex items-center justify-between gap-2">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
