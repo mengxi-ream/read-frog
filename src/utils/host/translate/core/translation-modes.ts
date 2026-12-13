@@ -472,6 +472,31 @@ export async function translateNodesBilingualMode(
     const requestText = atomExtraction.requestText
     const diagnosis = diagnoseParagraph(transNodes, atomExtraction.filterText)
 
+    // Newline-preserving containers render single "\n" as real line breaks
+    // (an X tweet whose lines have no blank-line separators is ONE unit here,
+    // e.g. https://x.com/EpsteinJeffrey0/status/2083709421386080579 — five
+    // lines split by single "\n" that Google merged into one run-on line),
+    // so the provider must not collapse them. The FLOW CONTAINER's white-space
+    // governs how the run's newlines render: for an inline layout source
+    // (e.g. a GitHub inline <code> with its own break-spaces inside a normal
+    // paragraph) the parent's value is authoritative, not the element's own.
+    //
+    // Read before the await below, never after the wrapper goes in: the
+    // paragraphs of one intersection batch all come back from that await in the
+    // same task, so a style read after each insertion makes the browser
+    // recompute styles once per paragraph. On a page whose :has() rules make
+    // any insertion restyle the whole document, that froze the tab for
+    // seconds; read here, the batch's reads share one style pass. The display
+    // the translation's layout is picked by is read here for the same reason.
+    const flowContainer =
+      isHTMLElement(layoutSource) && isBlockTransNode(layoutSource)
+        ? layoutSource
+        : layoutSource.parentElement
+    const preserveLineBreaks = flowContainer ? isNewlinePreservingElement(flowContainer) : false
+    const layoutSourceDisplay = isHTMLElement(layoutSource)
+      ? window.getComputedStyle(layoutSource).display
+      : undefined
+
     let bilingualState: BilingualTranslationState | undefined
     if (isHTMLElement(layoutSource) && sourceTextBeforeFilter !== null) {
       bilingualState = {
@@ -562,20 +587,6 @@ export async function translateNodesBilingualMode(
         ? isBilingualTranslationStateCurrent(bilingualState)
         : translatedWrapperNode.isConnected
 
-    // Newline-preserving containers render single "\n" as real line breaks
-    // (an X tweet whose lines have no blank-line separators is ONE unit here,
-    // e.g. https://x.com/EpsteinJeffrey0/status/2083709421386080579 — five
-    // lines split by single "\n" that Google merged into one run-on line),
-    // so the provider must not collapse them. The FLOW CONTAINER's white-space
-    // governs how the run's newlines render: for an inline layout source
-    // (e.g. a GitHub inline <code> with its own break-spaces inside a normal
-    // paragraph) the parent's value is authoritative, not the element's own.
-    const flowContainer =
-      isHTMLElement(layoutSource) && isBlockTransNode(layoutSource)
-        ? layoutSource
-        : layoutSource.parentElement
-    const preserveLineBreaks = flowContainer ? isNewlinePreservingElement(flowContainer) : false
-
     const request = createPageTranslationRequest(atomExtraction, config, "plain", {
       preserveLineBreaks,
       forceRetranslation,
@@ -617,6 +628,7 @@ export async function translateNodesBilingualMode(
       {
         isCurrent,
         layoutSource,
+        layoutSourceDisplay,
         styleSources: transNodes,
         // Wrapper-content integrity snapshot (#1918): armed synchronously at
         // append time so a site rewrite landing during the decorate await can
