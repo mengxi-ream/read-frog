@@ -481,13 +481,18 @@ export async function translateNodesBilingualMode(
     // (e.g. a GitHub inline <code> with its own break-spaces inside a normal
     // paragraph) the parent's value is authoritative, not the element's own.
     //
-    // Read before the await below, never after the wrapper goes in: the
-    // paragraphs of one intersection batch all come back from that await in the
-    // same task, so a style read after each insertion makes the browser
-    // recompute styles once per paragraph. On a page whose :has() rules make
-    // any insertion restyle the whole document, that froze the tab for
-    // seconds; read here, the batch's reads share one style pass. The display
-    // the translation's layout is picked by is read here for the same reason.
+    // Read before the await below, never after the wrapper goes in. With no
+    // minimum word count, the paragraphs of one intersection batch all come
+    // back from that await in the same task, so a style read after each
+    // insertion makes the browser recompute styles once per paragraph. On a
+    // page whose :has() rules make any insertion restyle the whole document,
+    // that froze the tab for seconds; read here, the batch's reads share one
+    // style pass. A minimum word count (set by the X, Reddit, Stack Overflow
+    // and Amazon site rules, among others) makes the skip check ask the
+    // background once per paragraph, so each comes back in a task of its own,
+    // where a read after the insertion would still restyle whenever no frame
+    // has run since the previous paragraph's. The display the translation's
+    // layout is picked by is read here for the same reason.
     const flowContainer =
       isHTMLElement(layoutSource) && isBlockTransNode(layoutSource)
         ? layoutSource

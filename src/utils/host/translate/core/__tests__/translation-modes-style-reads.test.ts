@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
-// Bilingual page translation reads computed styles before it puts anything into
-// the page. The paragraphs of one intersection batch come back from the skip
+// Bilingual page translation reads the white-space and display that pick a
+// paragraph's layout before it puts anything into the page. With no minimum
+// word count, the paragraphs of one intersection batch come back from the skip
 // check in the same task, so a read after each paragraph's wrapper makes the
 // browser restyle once per paragraph. On a page whose :has() rules restyle the
 // whole document for any insertion (a long careers page, reported by a
 // customer), that held the main thread for seconds and Chrome called the page
-// unresponsive. (translationOnly queues its wrappers for the next frame, so
-// its reads never followed one.)
+// unresponsive. A minimum word count (set by the X, Reddit, Stack Overflow and
+// Amazon site rules, among others) makes the skip check ask the background
+// once per paragraph, so each comes back in a task of its own. Block layouts
+// still measure the inserted translation afterwards (its line height, and
+// whether a float pushed it down), so the read-order test uses short texts,
+// which take the inline layout. (translationOnly queues its wrappers for the
+// next frame, so its reads never followed one.)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
