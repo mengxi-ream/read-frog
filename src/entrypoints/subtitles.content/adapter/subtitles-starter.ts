@@ -70,7 +70,10 @@ export class SubtitlesStarter {
   // While an ad plays the player hands out the ad's audio track and caption tokens, so a native
   // load that overlapped one can fail for the video itself. It gets one more try after the ad.
   private adOverlappedLoad = false
-  private retryAfterAdOperationId: number | null = null
+  private retryAfterAd: {
+    operationId: number
+    analyticsContext?: FeatureUsageContext<"video_subtitles">
+  } | null = null
 
   constructor({
     config,
@@ -95,19 +98,21 @@ export class SubtitlesStarter {
   }
 
   runRetryAfterAd() {
-    const operationId = this.retryAfterAdOperationId
-    this.retryAfterAdOperationId = null
+    const retry = this.retryAfterAd
+    this.retryAfterAd = null
     // Anything newer, or subtitles turned off since, means the failed load no longer stands.
     if (
-      operationId === null ||
-      !this.lifecycle.switchGeneration.isCurrent(operationId) ||
+      retry === null ||
+      !this.lifecycle.switchGeneration.isCurrent(retry.operationId) ||
       this.lifecycle.destroyed ||
       !this.getScheduler()?.isActive()
     ) {
       return
     }
 
-    void this.subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE)
+    void this.subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
+      analyticsContext: retry.analyticsContext,
+    })
   }
 
   async startTranslation({ analyticsContext, quiet = false }: SubtitlesStartOptions = {}) {
@@ -217,16 +222,6 @@ export class SubtitlesStarter {
         return false
       }
 
-      if (analyticsContext && targetLanguage) {
-        void trackFeatureUsed({
-          ...analyticsContext,
-          ...providerAnalytics,
-          target_language: targetLanguage,
-          outcome: "failure",
-          failure_reason: classifyFailureReason(error),
-        })
-      }
-
       // A deliberate teardown — a superseded switch or a navigation — not a
       // failure the user should read about. Its message is the literal string
       // "Aborted", which would otherwise be painted onto the player untranslated.
@@ -236,17 +231,25 @@ export class SubtitlesStarter {
       // A newer start, a navigation reset or a leave owns what the reader sees and the retry slot.
       if (this.lifecycle.isSuperseded(operationId)) return false
 
-      if (
+      const retriesAfterAd =
         loadingSource &&
         this.subtitlesSwitch.source === SUBTITLES_SOURCE.NATIVE &&
         this.adOverlappedLoad
-      ) {
-        this.retryAfterAdOperationId = operationId
+      if (retriesAfterAd) {
+        this.retryAfterAd = { operationId, analyticsContext }
         // The ad already ended while this load was running, so retry now instead of reporting.
         if (!subtitlesStore.get(adPlayingAtom)) {
           this.runRetryAfterAd()
           return false
         }
+      } else if (analyticsContext && targetLanguage) {
+        void trackFeatureUsed({
+          ...analyticsContext,
+          ...providerAnalytics,
+          target_language: targetLanguage,
+          outcome: "failure",
+          failure_reason: classifyFailureReason(error),
+        })
       }
 
       const errorMessage = error instanceof Error ? error.message : String(error)

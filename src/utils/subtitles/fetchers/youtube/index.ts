@@ -24,7 +24,12 @@ import {
 } from "@/utils/constants/subtitles"
 import { i18n } from "@/utils/i18n"
 import { sleep } from "@/utils/sleep"
-import { NoSubtitlesError, OverlaySubtitlesError } from "@/utils/subtitles/errors"
+import {
+  NoSubtitlesError,
+  OverlaySubtitlesError,
+  SubtitlesTimeoutError,
+  VideoNotFoundError,
+} from "@/utils/subtitles/errors"
 import { postMessageRequest } from "@/utils/subtitles/fetchers/post-message-request"
 import { getYoutubeVideoId } from "@/utils/subtitles/video-id"
 import { detectFormat } from "./format-detector"
@@ -74,7 +79,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
   async fetch(): Promise<SubtitlesFragment[]> {
     const videoId = getYoutubeVideoId()
     if (!videoId) {
-      throw new OverlaySubtitlesError(i18n.t("subtitles.errors.videoNotFound"))
+      throw new VideoNotFoundError()
     }
 
     const currentHash = await this.computeTrackHash()
@@ -129,7 +134,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     const response = await this.waitForPlayerData(videoId)
     // A player that never answered for this video says nothing about its captions.
     if (!response.success || !response.data) {
-      throw new OverlaySubtitlesError(i18n.t("subtitles.errors.fetchSubTimeout"))
+      throw new SubtitlesTimeoutError()
     }
     return response.data.captionTracks.length > 0
   }
@@ -306,7 +311,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     const response = await this.requestPlayerData(videoId)
 
     if (!response.success || !response.data) {
-      throw new OverlaySubtitlesError(i18n.t("subtitles.errors.fetchSubTimeout"))
+      throw new SubtitlesTimeoutError()
     }
 
     let playerData = response.data
@@ -431,11 +436,17 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
           switch (status) {
             // Permanent errors - don't retry
             case 403:
-              throw new OverlaySubtitlesError(i18n.t("subtitles.errors.http403"))
+              throw new OverlaySubtitlesError(
+                i18n.t("subtitles.errors.http403"),
+                "track_load_failed",
+              )
             case 404:
-              throw new OverlaySubtitlesError(i18n.t("subtitles.errors.http404"))
+              throw new OverlaySubtitlesError(
+                i18n.t("subtitles.errors.http404"),
+                "track_load_failed",
+              )
             case 429:
-              throw new OverlaySubtitlesError(i18n.t("subtitles.errors.http429"))
+              throw new OverlaySubtitlesError(i18n.t("subtitles.errors.http429"), "rate_limited")
             // Retryable errors - throw and let retry logic handle
             case 500:
               throw new Error(i18n.t("subtitles.errors.http500"))
@@ -467,6 +478,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
 
     throw new OverlaySubtitlesError(
       lastError?.message ?? i18n.t("subtitles.errors.fetchSubTimeout"),
+      "track_load_failed",
     )
   }
 
