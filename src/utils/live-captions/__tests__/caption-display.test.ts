@@ -14,10 +14,11 @@ describe("selectLiveCaptionDisplay", () => {
     expect(selectLiveCaptionDisplay([])).toEqual({ original: null, translation: null })
   })
 
-  it("shows the only line for both rows", () => {
+  it("shows the only line for both rows under one cross-phase key", () => {
     const view = selectLiveCaptionDisplay([line("f0", "hello there", "你好")])
-    expect(view.original).toEqual({ key: "f0", text: "hello there" })
-    expect(view.translation).toEqual({ key: "f0", text: "你好" })
+    // A forming line `f0` and its committed form `c0` share the row identity `s0`.
+    expect(view.original).toEqual({ key: "s0", text: "hello there" })
+    expect(view.translation).toEqual({ key: "s0", text: "你好" })
   })
 
   it("keeps the previous sentence's translation while the newest has none yet", () => {
@@ -25,10 +26,8 @@ describe("selectLiveCaptionDisplay", () => {
       line("c0", "first sentence.", "第一句。"),
       line("f1", "second one forming", ""),
     ])
-    // Original follows the newest sentence immediately...
-    expect(view.original).toEqual({ key: "f1", text: "second one forming" })
-    // ...but the translation row holds the previous sentence until the new one is translated.
-    expect(view.translation).toEqual({ key: "c0", text: "第一句。" })
+    expect(view.original).toEqual({ key: "s1", text: "second one forming" })
+    expect(view.translation).toEqual({ key: "s0", text: "第一句。" })
   })
 
   it("moves the translation row to the newest sentence once it has a translation", () => {
@@ -36,7 +35,32 @@ describe("selectLiveCaptionDisplay", () => {
       line("c0", "first sentence.", "第一句。"),
       line("f1", "second one forming", "第二句"),
     ])
-    expect(view.translation).toEqual({ key: "f1", text: "第二句" })
+    expect(view.translation).toEqual({ key: "s1", text: "第二句" })
+  })
+
+  it("holds the shown translation, never regressing to an earlier sentence", () => {
+    const first = selectLiveCaptionDisplay([line("c0", "a.", "甲"), line("f1", "b forming", "乙")])
+    expect(first.translation).toEqual({ key: "s1", text: "乙" })
+    // The forming tail is re-worded and its tentative translation drops: do not fall back to s0.
+    const next = selectLiveCaptionDisplay(
+      [line("c0", "a.", "甲"), line("f1", "b reworded", "")],
+      first,
+    )
+    expect(next.translation).toEqual({ key: "s1", text: "乙" })
+  })
+
+  it("does not blank the translation row once it has shown something", () => {
+    const first = selectLiveCaptionDisplay([line("f0", "a forming", "你好")])
+    // The sentence commits and its final translation has not come back yet (empty).
+    const next = selectLiveCaptionDisplay([line("c0", "a.", "")], first)
+    expect(next.translation).toEqual({ key: "s0", text: "你好" })
+  })
+
+  it("resets the held translation on the listening placeholder", () => {
+    const prev = selectLiveCaptionDisplay([line("f0", "a", "你好")])
+    const view = selectLiveCaptionDisplay([line("listening", "Listening…", "")], prev)
+    expect(view.original).toEqual({ key: "listening", text: "Listening…" })
+    expect(view.translation).toBeNull()
   })
 })
 

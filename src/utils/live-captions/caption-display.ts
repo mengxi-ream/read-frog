@@ -23,27 +23,65 @@ export interface LiveCaptionDisplay {
   /** The latest sentence's source, always. */
   original: CaptionRow | null
   /**
-   * The newest translation there is: the latest sentence's once it has one, else
-   * the previous sentence's, so the translation row holds the last thing said
-   * while the newest sentence is still being translated.
+   * The furthest-forward sentence's translation. It only ever advances: once a
+   * sentence's translation has shown, the row never falls back to an earlier one,
+   * and it keeps the last translation it showed until a newer sentence has one, so
+   * it never blanks while a just-committed sentence is still being translated.
    */
   translation: CaptionRow | null
 }
 
+// A caption line's key is `f<n>` while forming and `c<n>` once committed, with the
+// same number across the two, so the sentence's ordinal is that number and the row
+// identity is one `s<n>` for both phases — the box rewrites in place instead of
+// treating a commit as a new sentence. "listening" and other non-sentence keys have
+// no ordinal.
+const SENTENCE_KEY_RE = /^[cfs](\d+)$/
+
+function sentenceOrdinal(key: string): number {
+  const match = SENTENCE_KEY_RE.exec(key)
+  return match ? Number(match[1]) : -1
+}
+
+function sentenceKey(key: string): string {
+  const match = SENTENCE_KEY_RE.exec(key)
+  return match ? `s${match[1]}` : key
+}
+
 /**
- * Picks the two rows from the committed-plus-forming lines. The original row is
- * the last line; the translation row is the last line when it has a translation
- * (or there is nothing earlier), otherwise the line before it.
+ * Picks the two rows from the committed-plus-forming lines, given what was shown
+ * last frame so the translation row can advance without ever going backward or
+ * blanking. The original row is always the latest sentence; the translation row is
+ * the latest sentence in view that has a translation, but never an earlier sentence
+ * than the one already shown, and never empty once something has shown — it holds
+ * the previous translation until a newer, non-empty one arrives.
  */
-export function selectLiveCaptionDisplay(lines: CaptionDisplayLine[]): LiveCaptionDisplay {
+export function selectLiveCaptionDisplay(
+  lines: CaptionDisplayLine[],
+  previous?: LiveCaptionDisplay,
+): LiveCaptionDisplay {
   const current = lines.at(-1)
-  if (!current) return { original: null, translation: null }
-  const previous = lines.at(-2)
-  const translated = current.translation || !previous ? current : previous
-  return {
-    original: { key: current.key, text: current.text },
-    translation: { key: translated.key, text: translated.translation },
+  if (!current) return { original: null, translation: previous?.translation ?? null }
+
+  const original: CaptionRow = { key: sentenceKey(current.key), text: current.text }
+
+  // A listening/placeholder line is a fresh start: show it and reset the held translation.
+  if (sentenceOrdinal(current.key) < 0) return { original, translation: null }
+
+  let candidate: CaptionDisplayLine | undefined
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i]!.translation) {
+      candidate = lines[i]
+      break
+    }
   }
+  const held = previous?.translation ?? null
+  const heldOrdinal = held ? sentenceOrdinal(held.key) : -1
+  const translation =
+    candidate && sentenceOrdinal(candidate.key) >= heldOrdinal
+      ? { key: sentenceKey(candidate.key), text: candidate.translation }
+      : held
+  return { original, translation }
 }
 
 /** Source text splits on whitespace into words; empty text is no units. */

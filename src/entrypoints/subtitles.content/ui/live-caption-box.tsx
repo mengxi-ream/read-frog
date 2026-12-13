@@ -1,4 +1,4 @@
-import type { CaptionRow } from "@/utils/live-captions/caption-display"
+import type { CaptionRow, LiveCaptionDisplay } from "@/utils/live-captions/caption-display"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -147,6 +147,8 @@ export function LiveCaptionBox() {
   }>({})
   const reducedRef = useRef(false)
   const silenceTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // What the last frame showed, so the translation row can advance without going back.
+  const shownRef = useRef<LiveCaptionDisplay>({ original: null, translation: null })
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -177,7 +179,12 @@ export function LiveCaptionBox() {
     if (zhHostRef.current && zhRowRef.current)
       animators.current.zh ??= createRowAnimator(zhHostRef.current, zhRowRef.current, "", isReduced)
 
-    const view = lines ? selectLiveCaptionDisplay(lines) : { original: null, translation: null }
+    // Only ended/silence (lines === null) clears the rows; otherwise the selection
+    // carries the last frame forward so the translation row holds and never regresses.
+    const view = lines
+      ? selectLiveCaptionDisplay(lines, shownRef.current)
+      : { original: null, translation: null }
+    shownRef.current = view
     if (showMain) animators.current.src?.sync(view.original)
     if (showTranslation) animators.current.zh?.sync(view.translation)
 

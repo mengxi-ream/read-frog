@@ -46,6 +46,16 @@ describe("createRowAnimator", () => {
     expect(faded.map((s) => s.textContent)).toEqual(["朋", "友", "们"])
   })
 
+  it("rewrites in place for the same sentence key without opening a new block", () => {
+    const { host, animator } = setup(" ")
+    animator.sync({ key: "s0", text: "hello world" })
+    expect(host.querySelectorAll(".rf-lc-blk")).toHaveLength(1)
+    // The same sentence commits, recased and with a word added: a rewrite, not a new block.
+    animator.sync({ key: "s0", text: "Hello world today" })
+    expect(host.querySelectorAll(".rf-lc-blk")).toHaveLength(1)
+    expect(text(host)).toBe("Hello world today")
+  })
+
   it("keeps at most the previous and current sentence block on a sentence change", () => {
     const { host, animator } = setup(" ")
     animator.sync({ key: "c0", text: "first sentence" })
