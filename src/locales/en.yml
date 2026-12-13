@@ -125,6 +125,8 @@ popup:
       translationOnly:
         current: Currently translation only
         action: Click to switch to bilingual
+  hub:
+    tooltip: Translate text with multiple models simultaneously
   usage:
     builtInAi: Built-in AI
     aiSubtitles: AI subtitles

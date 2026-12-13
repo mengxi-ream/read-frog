@@ -125,6 +125,8 @@ popup:
       translationOnly:
         current: Hiện tại chỉ bản dịch
         action: Nhấp để chuyển sang song ngữ
+  hub:
+    tooltip: Dịch văn bản với nhiều mô hình đồng thời
   usage:
     builtInAi: AI tích hợp
     aiSubtitles: Phụ đề AI
