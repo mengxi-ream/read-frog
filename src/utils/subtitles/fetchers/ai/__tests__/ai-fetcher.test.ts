@@ -162,15 +162,12 @@ describe("aiSubtitlesFetcher", () => {
           resolveRequest = resolve
         }),
     )
-    const onWaitChange = vi.fn<(wait: { startedAt: number; durationSec: number } | null) => void>()
+    const onWaitChange = vi.fn<(wait: { startedAt: number } | null) => void>()
     const fetcher = new AiSubtitlesFetcher(async () => contextFor("abc"), { onWaitChange })
 
     const fetching = fetcher.fetch()
     await vi.waitFor(() => expect(requestAiSubtitles).toHaveBeenCalled())
-    expect(onWaitChange).toHaveBeenLastCalledWith({
-      startedAt: expect.any(Number),
-      durationSec: 600,
-    })
+    expect(onWaitChange).toHaveBeenLastCalledWith({ startedAt: expect.any(Number) })
 
     resolveRequest({ segments: [{ text: "hi", start: 0, end: 100 }], detectedLanguage: "en" })
     await fetching
@@ -180,7 +177,7 @@ describe("aiSubtitlesFetcher", () => {
 
   it("ends the wait when the transcription fails", async () => {
     requestAiSubtitles.mockRejectedValue(new Error("service unavailable"))
-    const onWaitChange = vi.fn<(wait: { startedAt: number; durationSec: number } | null) => void>()
+    const onWaitChange = vi.fn<(wait: { startedAt: number } | null) => void>()
     const fetcher = new AiSubtitlesFetcher(async () => contextFor("abc"), { onWaitChange })
 
     await expect(fetcher.fetch()).rejects.toThrow("service unavailable")
@@ -196,7 +193,7 @@ describe("aiSubtitlesFetcher", () => {
         }),
     )
     let videoId = "abc"
-    const waits: Array<{ startedAt: number; durationSec: number } | null> = []
+    const waits: Array<{ startedAt: number } | null> = []
     const fetcher = new AiSubtitlesFetcher(async () => contextFor(videoId), {
       onWaitChange: (wait) => waits.push(wait),
     })

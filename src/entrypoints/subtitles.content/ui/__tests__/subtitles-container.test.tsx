@@ -22,7 +22,7 @@ vi.mock("../../position-experiment/use-subtitle-position-experiment", () => ({
 vi.mock("../state-message", () => ({ StateMessage: () => null }))
 vi.mock("../subtitles-settings-panel", () => ({ SubtitlesSettingsPanel: () => null }))
 vi.mock("../subtitles-ui-context", () => ({
-  useSubtitlesUI: () => ({ embedded: false, platform: "youtube" }),
+  useSubtitlesUI: () => ({ embedded: false, platform: "youtube", getVideoElement: () => null }),
 }))
 vi.mock("../subtitles-view", () => ({ SubtitlesView: () => null }))
 vi.mock("../use-subtitles-custom-css", () => ({ useSubtitlesCustomCSS: () => {} }))

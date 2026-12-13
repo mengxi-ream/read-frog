@@ -2,7 +2,7 @@
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { subtitlesSettingsPanelOpenAtom, subtitlesStore } from "../../../atoms"
+import { adPlayingAtom, subtitlesSettingsPanelOpenAtom, subtitlesStore } from "../../../atoms"
 import { SubtitlesProviders } from "../../subtitles-ui-context"
 import { RequestAiSubtitlesItem } from "../components/request-ai-subtitles-item"
 
@@ -44,21 +44,29 @@ function videoLasting(durationSec: number) {
   return video
 }
 
-function setDuration(video: HTMLVideoElement, durationSec: number) {
+// Lets the platform's live check, which the row waits for, answer.
+async function settle() {
+  await act(async () => {})
+}
+
+async function setDuration(video: HTMLVideoElement, durationSec: number) {
   Object.defineProperty(video, "duration", { value: durationSec, configurable: true })
   act(() => {
     video.dispatchEvent(new Event("durationchange"))
   })
+  await settle()
 }
 
-function renderRow({
+async function renderRow({
   platform = "youtube",
   video,
   requestAiSubtitles = vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
 }: {
   platform?: SubtitlesPlatform
   video: HTMLVideoElement | null
   requestAiSubtitles?: () => Promise<void>
+  isLiveContent?: () => Promise<boolean>
 }) {
   render(
     <SubtitlesProviders
@@ -71,12 +79,14 @@ function renderRow({
           getControlsConfig: () => undefined,
           getVideoElement: () => video,
           requestAiSubtitles,
+          isLiveContent,
         } as any
       }
     >
       <RequestAiSubtitlesItem />
     </SubtitlesProviders>,
   )
+  await settle()
   return screen.getByRole("button", { name: "subtitles.requestAiSubtitles" })
 }
 
@@ -96,69 +106,124 @@ describe("the Request AI subtitles row", () => {
   afterEach(() => {
     cleanup()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
+    subtitlesStore.set(adPlayingAtom, false)
   })
 
-  it("says how long a 20-min YouTube video would take", () => {
-    const button = renderRow({ video: videoLasting(20 * 60) })
+  it("says how long a 20-min YouTube video would take", async () => {
+    const button = await renderRow({ video: videoLasting(20 * 60) })
     expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 
-  it("says a short X clip's wait in seconds", () => {
-    const button = renderRow({ platform: "xcom", video: videoLasting(60) })
+  it("says a short X clip's wait in seconds", async () => {
+    const button = await renderRow({ platform: "xcom", video: videoLasting(60) })
     expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.seconds(10)")
   })
 
-  it("says nothing until the video's length is known, then follows it", () => {
+  it("says nothing until the video's length is known, then follows it", async () => {
     const video = videoLasting(Number.NaN)
-    const button = renderRow({ video })
+    const button = await renderRow({ video })
     expect(button.textContent).toBe("")
 
-    setDuration(video, 3 * 60)
+    await setDuration(video, 3 * 60)
     expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.seconds(45)")
   })
 
-  it("says nothing for a live stream or without a video", () => {
-    expect(renderRow({ video: videoLasting(Number.POSITIVE_INFINITY) }).textContent).toBe("")
+  it("says nothing for a live stream or without a video", async () => {
+    expect((await renderRow({ video: videoLasting(Number.POSITIVE_INFINITY) })).textContent).toBe(
+      "",
+    )
     cleanup()
-    expect(renderRow({ video: null }).textContent).toBe("")
+    expect((await renderRow({ video: null })).textContent).toBe("")
   })
 
-  it("shows a free account the plan it lacks instead of the wait", () => {
-    account.plan = "free"
-    const button = renderRow({ video: videoLasting(20 * 60) })
-    expect(button.textContent).toBe("Pro")
-  })
+  it("says nothing while an ad plays, whose length the video element has then", async () => {
+    act(() => subtitlesStore.set(adPlayingAtom, true))
+    const video = videoLasting(15)
+    const button = await renderRow({ video })
+    expect(button.textContent).toBe("")
 
-  it("shows a guest the plan it would still lack once signed in", () => {
-    Object.assign(account, { isSignedIn: false, plan: undefined })
-    expect(renderRow({ video: videoLasting(20 * 60) }).textContent).toBe("Pro")
-  })
-
-  it("shows a session the server has ended, or the old server's 403, the plan", () => {
-    Object.assign(account, { status: 401, plan: undefined })
-    expect(renderRow({ video: videoLasting(20 * 60) }).textContent).toBe("Pro")
-    cleanup()
-    Object.assign(account, { status: 403 })
-    expect(renderRow({ video: videoLasting(20 * 60) }).textContent).toBe("Pro")
-  })
-
-  it("shows nothing while the account is still being read, so no wait flashes before a badge", () => {
-    Object.assign(account, { plan: undefined, isFetching: true })
-    expect(renderRow({ video: videoLasting(20 * 60) }).textContent).toBe("")
-    cleanup()
-    Object.assign(account, { isSessionPending: true, isFetching: false, plan: "free" })
-    expect(renderRow({ video: videoLasting(20 * 60) }).textContent).toBe("")
-  })
-
-  it("falls back to the wait when the usage cannot be read", () => {
-    Object.assign(account, { plan: undefined, status: 500 })
-    const button = renderRow({ video: videoLasting(20 * 60) })
+    act(() => subtitlesStore.set(adPlayingAtom, false))
+    await setDuration(video, 20 * 60)
     expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 
-  it("reads the account only while the panel is open", () => {
+  it("says nothing for a video the click would refuse as live, such as a live stream's replay", async () => {
+    const button = await renderRow({
+      video: videoLasting(2 * 60 * 60),
+      isLiveContent: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    })
+    expect(button.textContent).toBe("")
+  })
+
+  it("says nothing until the live check answers, and shows the wait if it fails", async () => {
+    let answer: (live: boolean) => void = () => {}
+    const button = await renderRow({
+      video: videoLasting(20 * 60),
+      isLiveContent: () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+    })
+    expect(button.textContent).toBe("")
+
+    await act(async () => answer(false))
+    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
+    cleanup()
+
+    const failing = await renderRow({
+      video: videoLasting(20 * 60),
+      isLiveContent: vi.fn<() => Promise<boolean>>().mockRejectedValue(new Error("no player")),
+    })
+    expect(failing.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
+  })
+
+  it("asks again when the length changes, as an X broadcast still live grows", async () => {
+    const video = videoLasting(60)
+    const isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+    const button = await renderRow({ platform: "xcom", video, isLiveContent })
+    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.seconds(10)")
+
+    isLiveContent.mockResolvedValue(true)
+    await setDuration(video, 90)
+    expect(button.textContent).toBe("")
+  })
+
+  it("shows a free account the plan it lacks instead of the wait", async () => {
+    account.plan = "free"
+    const button = await renderRow({ video: videoLasting(20 * 60) })
+    expect(button.textContent).toBe("Pro")
+  })
+
+  it("shows a guest the plan it would still lack once signed in", async () => {
+    Object.assign(account, { isSignedIn: false, plan: undefined })
+    expect((await renderRow({ video: videoLasting(20 * 60) })).textContent).toBe("Pro")
+  })
+
+  it("shows a session the server has ended, or the old server's 403, the plan", async () => {
+    Object.assign(account, { status: 401, plan: undefined })
+    expect((await renderRow({ video: videoLasting(20 * 60) })).textContent).toBe("Pro")
+    cleanup()
+    Object.assign(account, { status: 403 })
+    expect((await renderRow({ video: videoLasting(20 * 60) })).textContent).toBe("Pro")
+  })
+
+  it("shows nothing while the account is still being read, so no wait flashes before a badge", async () => {
+    Object.assign(account, { plan: undefined, isFetching: true })
+    expect((await renderRow({ video: videoLasting(20 * 60) })).textContent).toBe("")
+    cleanup()
+    Object.assign(account, { isSessionPending: true, isFetching: false, plan: "free" })
+    expect((await renderRow({ video: videoLasting(20 * 60) })).textContent).toBe("")
+  })
+
+  it("falls back to the wait when the usage cannot be read", async () => {
+    Object.assign(account, { plan: undefined, status: 500 })
+    const button = await renderRow({ video: videoLasting(20 * 60) })
+    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
+  })
+
+  it("reads the account only while the panel is open", async () => {
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
-    renderRow({ video: videoLasting(20 * 60) })
+    await renderRow({ video: videoLasting(20 * 60) })
     expect(account.enabled).not.toContain(true)
 
     act(() => subtitlesStore.set(subtitlesSettingsPanelOpenAtom, true))
@@ -167,7 +232,7 @@ describe("the Request AI subtitles row", () => {
 
   it("swaps the estimate for the spinner once asked", async () => {
     let finish: () => void = () => {}
-    const button = renderRow({
+    const button = await renderRow({
       video: videoLasting(20 * 60),
       requestAiSubtitles: () =>
         new Promise<void>((resolve) => {

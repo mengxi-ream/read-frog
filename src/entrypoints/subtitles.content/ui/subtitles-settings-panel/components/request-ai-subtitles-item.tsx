@@ -92,7 +92,8 @@ function RequestAiSubtitlesRow() {
       >
         {pending && <IconLoader2 className="size-3.5 animate-spin" />}
         {shownHint?.kind === "estimate" && shownHint.text}
-        {/* Inert inside the button: a click asks, and the refusal's toast carries the upgrade. */}
+        {/* Inert inside the button: a click asks, and the refusal's toast offers the next step,
+            logging in or upgrading. */}
         {shownHint?.kind === "plan" && <PlanBadge plan={shownHint.plan} />}
       </Button>
     </SubtitlesSettingsItem>

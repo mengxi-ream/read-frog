@@ -7,10 +7,12 @@ import { requestAiSubtitles } from "../../ai/request-ai-subtitles"
 
 const abortError = () => new DOMException("Aborted", "AbortError")
 
-/** A transcription the reader is waiting on: when it was asked for, and the length the player claimed. */
+/**
+ * A transcription the reader is waiting on, by when it was asked for. Not the length the request
+ * claimed: on YouTube that can be an ad's, so the countdown reads the player's own length.
+ */
 export interface AiSubtitlesWaitStart {
   startedAt: number
-  durationSec: number
 }
 
 interface AiSubtitlesFetcherOptions {
@@ -62,7 +64,7 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     ctx: AiSubtitlesContext
     signal: AbortSignal
   }): Promise<SubtitlesFragment[]> {
-    const wait = { startedAt: Date.now(), durationSec: ctx.durationSec }
+    const wait = { startedAt: Date.now() }
     this.setWait(wait)
     try {
       const { segments, detectedLanguage } = await requestAiSubtitles(ctx, { signal })

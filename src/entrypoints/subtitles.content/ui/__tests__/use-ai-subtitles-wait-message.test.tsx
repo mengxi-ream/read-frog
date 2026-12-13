@@ -14,7 +14,22 @@ vi.mock("@/utils/i18n", () => ({
   },
 }))
 
-const ui = vi.hoisted(() => ({ platform: "youtube" as SubtitlesPlatform }))
+// The player's video, whose length the test sets as a page would, with durationchange.
+const video = document.createElement("video")
+let videoDurationSec = Number.NaN
+Object.defineProperty(video, "duration", { get: () => videoDurationSec })
+function setVideoDuration(durationSec: number) {
+  act(() => {
+    videoDurationSec = durationSec
+    video.dispatchEvent(new Event("durationchange"))
+  })
+}
+
+const ui = vi.hoisted(() => ({
+  platform: "youtube" as SubtitlesPlatform,
+  getVideoElement: (): HTMLVideoElement | null => null,
+}))
+ui.getVideoElement = () => video
 vi.mock("../subtitles-ui-context", () => ({ useSubtitlesUI: () => ui }))
 
 const MINUTE = 60
@@ -27,8 +42,9 @@ function renderWaitMessage(initiallyLoading = true) {
 }
 
 function startWait(durationSec: number) {
+  videoDurationSec = durationSec
   act(() => {
-    subtitlesStore.set(aiSubtitlesWaitAtom, { startedAt: Date.now(), durationSec })
+    subtitlesStore.set(aiSubtitlesWaitAtom, { startedAt: Date.now() })
   })
 }
 
@@ -92,6 +108,30 @@ describe("useAiSubtitlesWaitMessage", () => {
       subtitlesStore.set(aiSubtitlesWaitAtom, null)
     })
     expect(result.current).toBeUndefined()
+  })
+
+  it("counts from the video's own length once an ad the request was made during is over", async () => {
+    const { result, rerender } = renderWaitMessage(false)
+    // Asked during a 15 s pre-roll: the video element has the ad's length, and the player shows no message.
+    startWait(15)
+    await advance(0)
+    expect(result.current).toBeUndefined()
+
+    setVideoDuration(60 * MINUTE)
+    rerender({ loading: true })
+    await advance(0)
+    // 27.5 + 4.25 × 60 = 282.5 s, not the ~30 s a 15 s video would get.
+    expect(result.current).toBe("subtitles.aiSubtitlesWait.aboutMinutes(5)")
+  })
+
+  it("follows the length when it changes during the wait", async () => {
+    const { result } = renderWaitMessage()
+    startWait(15)
+    await advance(0)
+    expect(result.current).toBe("subtitles.aiSubtitlesWait.aboutSeconds(30)")
+
+    setVideoDuration(20 * MINUTE)
+    expect(result.current).toBe("subtitles.aiSubtitlesWait.aboutMinutes(2)")
   })
 
   it("has no estimate for a live stream", async () => {
