@@ -1,5 +1,11 @@
 import { ProviderSetupError } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
+import {
+  NoSubtitlesError,
+  SubtitlesTimeoutError,
+  TrackFileNotLoadedError,
+  VideoNotFoundError,
+} from "@/utils/subtitles/errors"
 import { classifyFailureReason } from "../analytics-failure-reason"
 
 function namedError(name: string, extra: Record<string, unknown> = {}) {
@@ -84,6 +90,10 @@ describe("classifyFailureReason", () => {
       }),
       "provider_auth",
     ],
+    ["a video without captions", new NoSubtitlesError(), "no_subtitles"],
+    ["a video the page swapped out", new VideoNotFoundError(), "video_not_found"],
+    ["a player that never sent its captions", new SubtitlesTimeoutError(), "timeout"],
+    ["a caption file that could not be read", new TrackFileNotLoadedError(), "track_load_failed"],
   ])("recognizes %s", (_scenario, error, expected) => {
     expect(classifyFailureReason(error)).toBe(expected)
   })
