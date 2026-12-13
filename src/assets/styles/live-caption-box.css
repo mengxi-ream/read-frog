@@ -1,0 +1,76 @@
+/**
+ * The live-caption overlay: a fixed box whose size never follows the text. Each
+ * row is a one-line-high window; the text wraps inside it and the host is shifted
+ * up with translateY so only the last line shows. Filling a line, or starting a
+ * new sentence, slides the host up one line. New words and rewritten translation
+ * tails fade in. Sizes are in em so a user's font scale carries through.
+ *
+ * Only the live-caption box uses these rules; normal video subtitles keep their
+ * own styling. Deliberately unlayered (like subtitle-lines.css) so custom CSS,
+ * injected later, still wins.
+ */
+
+.rf-live-caption-box {
+  width: 86%;
+  margin: 0 auto;
+  padding: 0.5em 0.8em;
+  border-radius: 0.5em;
+  text-align: left;
+  color: #fff;
+  /* Silence auto-collapse (RF_LIVE_CAPTION_SILENCE_MS) toggles data-idle. */
+  opacity: 1;
+  transition: opacity 380ms ease;
+}
+
+.rf-live-caption-box[data-idle="true"] {
+  opacity: 0;
+}
+
+.rf-live-caption-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+
+/* One line tall; the overflowing earlier lines are hidden above. */
+.rf-live-caption-row {
+  height: 1.3em;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.rf-live-caption-host {
+  display: block;
+  will-change: transform;
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* One sentence is one block; the box keeps at most two (previous + current). */
+.rf-lc-blk {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.rf-lc-w {
+  white-space: pre-wrap;
+}
+
+.rf-lc-w.rf-lc-in {
+  animation: rf-lc-fade-in 0.3s ease-out backwards;
+}
+
+@keyframes rf-lc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-live-caption-box,
+  .rf-live-caption-host {
+    transition: none;
+  }
+  .rf-lc-w.rf-lc-in {
+    animation: none;
+  }
+}

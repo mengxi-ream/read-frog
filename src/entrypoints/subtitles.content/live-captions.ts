@@ -1,3 +1,4 @@
+import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
 import type {
   CaptionPipeline,
   CaptionView,
@@ -17,7 +18,7 @@ import {
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { translateSubtitles } from "@/utils/subtitles/processor/translator"
-import { liveCaptionAtom, subtitlesStore } from "./atoms"
+import { liveCaptionAtom, liveCaptionDisplayAtom, subtitlesStore } from "./atoms"
 
 const log = createLogger("subtitles.content/live-captions")
 
@@ -49,7 +50,10 @@ type ReplayFixture = "sample" | "truetext" | "nopunct"
 export function setupLiveCaptions() {
   let holdTimer: ReturnType<typeof setTimeout> | undefined
 
-  const show = (caption: SubtitlesFragment | null) => subtitlesStore.set(liveCaptionAtom, caption)
+  const show = (caption: SubtitlesFragment | null, display: CaptionDisplayLine[] | null) => {
+    subtitlesStore.set(liveCaptionAtom, caption)
+    subtitlesStore.set(liveCaptionDisplayAtom, display)
+  }
 
   // Dev-only: a structured record of every view and the translator traffic,
   // read over CDP to measure a replay under the real translator. Reset at the
@@ -105,23 +109,32 @@ export function setupLiveCaptions() {
     clearTimeout(holdTimer)
     const lines = view.lines.slice(-MAX_VISIBLE_LINES)
     if (lines.length === 0) {
-      show(null)
+      show(null, null)
       return
     }
-    // Only the last line can be tentative; it renders dimmed, the rest settled.
+    // The fixed-box overlay reads the structured lines; the flat fragment stays only to
+    // gate visibility and carry the state the shared display atoms still need.
+    const display = lines.map((line) => ({
+      key: line.key,
+      text: line.text,
+      translation: line.translation,
+    }))
     const settled = lines.filter((line) => !line.tentative)
     const tentativeLine = lines[lines.length - 1]?.tentative ? lines[lines.length - 1] : undefined
-    show({
-      // Start is constant so the overlay treats the running caption as one cue.
-      start: 0,
-      end: Date.now(),
-      text: lines.map((line) => line.text).join("\n"),
-      translation: settled
-        .map((line) => line.translation || i18n.t("subtitles.state.translating"))
-        .join("\n"),
-      tentativeTranslation: tentativeLine?.translation || undefined,
-    })
-    holdTimer = setTimeout(() => show(null), FINAL_HOLD_MS)
+    show(
+      {
+        // Start is constant so the overlay treats the running caption as one cue.
+        start: 0,
+        end: Date.now(),
+        text: lines.map((line) => line.text).join("\n"),
+        translation: settled
+          .map((line) => line.translation || i18n.t("subtitles.state.translating"))
+          .join("\n"),
+        tentativeTranslation: tentativeLine?.translation || undefined,
+      },
+      display,
+    )
+    holdTimer = setTimeout(() => show(null, null), FINAL_HOLD_MS)
   }
 
   const makeTwoLayer = (variant: TwoLayerVariant): CaptionPipeline =>
@@ -167,13 +180,16 @@ export function setupLiveCaptions() {
       pipeline.reset()
       if (devMetrics) Object.assign(devMetrics, emptyMetrics())
       clearTimeout(holdTimer)
-      show({ start: 0, end: Date.now(), text: i18n.t("subtitles.state.listening") })
+      const listening = i18n.t("subtitles.state.listening")
+      show({ start: 0, end: Date.now(), text: listening }, [
+        { key: "listening", text: listening, translation: "" },
+      ])
       return
     }
     if (event.kind === "ended") {
       pipeline.reset()
       clearTimeout(holdTimer)
-      show(null)
+      show(null, null)
       return
     }
     pipeline.handleEvent(event)

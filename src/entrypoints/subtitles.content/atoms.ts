@@ -2,6 +2,7 @@ import type { LanguageTag } from "@read-frog/definitions"
 import type { ViewId } from "./ui/subtitles-settings-panel/views"
 import type { SectionId } from "./ui/subtitles-sidebar/sections"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
+import type { CaptionDisplayLine } from "@/utils/live-captions/caption-display"
 import type { StateData, SubtitlesFragment, SubtitlesState } from "@/utils/subtitles/types"
 import { atom, createStore } from "jotai"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -44,6 +45,14 @@ export const translatedTrackAtom = atom<SubtitlesFragment[]>([])
  * video's clock, so it has no place on a track; its start and end are wall-clock times.
  */
 export const liveCaptionAtom = atom<SubtitlesFragment | null>(null)
+
+/**
+ * The live caption as its own fixed-box overlay reads it: the last couple of sentences
+ * with stable keys, so the box can slide and fade only what changed. Set together with
+ * liveCaptionAtom; null when there is no live caption. Only the live-caption box reads it,
+ * so normal video subtitles are untouched.
+ */
+export const liveCaptionDisplayAtom = atom<CaptionDisplayLine[] | null>(null)
 
 /**
  * Display cue: a live caption first; else a translated scheduler cue; otherwise fall back

@@ -135,7 +135,7 @@ describe("subtitle lines", () => {
     expect(line).toHaveClass("animate-subtitle-fade-in")
   })
 
-  it("renders the forming tail's translation dimmed below the settled one, no ellipsis prefix", () => {
+  it("renders the forming tail's translation below the settled one, no ellipsis prefix", () => {
     const store = createStoreWithLanguage("en")
     store.set(liveCaptionAtom, {
       text: "first\nforming",
@@ -151,16 +151,17 @@ describe("subtitle lines", () => {
       </Provider>,
     )
 
-    const dim = container.querySelector(".rf-tentative-translation")
-    expect(dim).not.toBeNull()
-    expect(dim).toHaveClass("opacity-60")
-    expect(dim!.textContent).toContain("forming-zh")
+    const forming = container.querySelector(".rf-tentative-translation")
+    expect(forming).not.toBeNull()
+    // The class stays for custom CSS, but no longer dims by default.
+    expect(forming).not.toHaveClass("opacity-60")
+    expect(forming!.textContent).toContain("forming-zh")
     expect(container.textContent).toContain("settled")
-    // The dim style replaces the old "… " prefix entirely.
+    // The forming tail replaces the old "… " prefix entirely.
     expect(container.textContent).not.toContain("…")
   })
 
-  it("shows the dimmed tentative translation even before any sentence has settled", () => {
+  it("shows the tentative translation even before any sentence has settled", () => {
     const store = createStoreWithLanguage("en")
     store.set(liveCaptionAtom, {
       text: "forming",

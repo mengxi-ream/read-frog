@@ -17,6 +17,13 @@ import { createTwoLayerSegmenter } from "./word-segmenter"
 export type TranslateFn = (text: string) => Promise<string>
 
 export interface CaptionLine {
+  /**
+   * Stable per-sentence identity, so the overlay keeps a sentence's block as it
+   * grows and crosses from forming to committed: `c<id>` for a committed segment,
+   * `f<committed count>` for the one forming line (which changes only when a commit
+   * starts the next forming sentence).
+   */
+  key: string
   text: string
   translation: string
   /**
@@ -59,12 +66,14 @@ export function createCommitThenTranslatePipeline({
     const lines: CaptionLine[] = committed.map((segment) => {
       const translation = translations.get(segment.id) ?? ""
       return {
+        key: `c${segment.id}`,
         text: segment.text,
         translation,
         translatedText: translation ? segment.text : undefined,
       }
     })
-    if (pending) lines.push({ text: pending, translation: "", tentative: true })
+    if (pending)
+      lines.push({ key: `f${committed.length}`, text: pending, translation: "", tentative: true })
     onView({ lines })
   }
 
@@ -125,16 +134,24 @@ export function createAzureBuiltinPipeline({
     handleEvent(event) {
       const translation = event.translation ?? ""
       // The recognizer translates the whole shown text, so the covered span is all of it.
-      const line = {
-        text: event.text,
-        translation,
-        translatedText: translation ? event.text : undefined,
-      }
       if (event.kind === "final") {
-        committed = [...committed, line]
+        committed = [
+          ...committed,
+          {
+            key: `c${committed.length}`,
+            text: event.text,
+            translation,
+            translatedText: translation ? event.text : undefined,
+          },
+        ]
         forming = null
       } else {
-        forming = line
+        forming = {
+          key: `f${committed.length}`,
+          text: event.text,
+          translation,
+          translatedText: translation ? event.text : undefined,
+        }
       }
       emit()
     },
@@ -258,6 +275,7 @@ export function createTwoLayerPipeline({
     const lines: CaptionLine[] = committed.map((segment) => {
       const translation = committedTranslations.get(segment.id) ?? ""
       return {
+        key: `c${segment.id}`,
         text: segment.text,
         translation,
         translatedText: translation ? segment.text : undefined,
@@ -268,6 +286,7 @@ export function createTwoLayerPipeline({
       const translation = isWordPrefix(tentativeSource, forming) ? tentativeTranslation : ""
       // The translation covers only the stable tail that was sent, not the whole forming line.
       lines.push({
+        key: `f${committed.length}`,
         text: forming,
         translation,
         translatedText: translation ? tentativeSource : undefined,

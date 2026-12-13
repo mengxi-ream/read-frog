@@ -21,7 +21,7 @@ interface SubtitleLineProps {
  * turns them into real declarations; going through a variable is what lets custom CSS override a
  * colour or size without `!important`, since an inline `color` would outrank every stylesheet rule.
  */
-function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
+export function getTextStyleVars(textStyle: SubtitleTextStyle): CSSProperties {
   return {
     "--rf-subtitle-font-family":
       SUBTITLE_FONT_FAMILIES[textStyle.fontFamily] || SUBTITLE_FONT_FAMILIES.system,
@@ -104,8 +104,9 @@ export function TranslationSubtitle({ content, className }: SubtitleLineProps) {
     >
       {text}
       {tentative && (
-        // The still-forming tail, dimmed to read as not yet settled (replaces the old "… " prefix).
-        <span className="rf-tentative-translation opacity-60">
+        // The still-forming tail. The class stays for custom CSS to target; it no longer
+        // dims by default (the live-caption overlay now shows forming text as plain text).
+        <span className="rf-tentative-translation">
           {text ? "\n" : ""}
           {tentative}
         </span>
