@@ -2221,8 +2221,16 @@ subtitles:
       needsModel: Bu videonun xülasəsini almaq üçün subtitr parametrlərində LLM modeli seçin.
       openSettings: Parametrləri aç
       needsSubtitles: Bu videonun subtitrləri yoxdur. Əvvəlcə süni intellektlə subtitr yaratmağa çalışın.
-  loadingAiSubtitles: Süni intellekt subtitrləri yüklənir… (təxminən 3 dəqiqə)
-  aiSubtitlesHint: Təkmil süni intellektlə nitqin tanınması dəqiq subtitrlər yaradır. Rəsmi subtitrlər olmadıqda da əlçatandır.
+  loadingAiSubtitles: "Süni intellekt subtitrləri yaradılır…"
+  aiSubtitlesWait:
+    aboutSeconds: "Süni intellekt subtitrləri yaradılır · təxminən $1 san"
+    aboutMinutes: "Süni intellekt subtitrləri yaradılır · təxminən $1 dəq"
+    almostReady: "Süni intellekt subtitrləri yaradılır · az qalıb"
+    longerThanUsual: "Süni intellekt subtitrləri yaradılır · həmişəkindən uzun çəkir"
+  aiSubtitlesEstimate:
+    seconds: "~$1 san"
+    minutes: "~$1 dəq"
+  aiSubtitlesHint: "Təkmil süni intellektlə nitqin tanınması dəqiq subtitrlər yaradır. Rəsmi subtitrlər olmadıqda da əlçatandır. Yaradılarkən videoya baxmağa davam edin; subtitrlər hazır olanda özü görünəcək."
   requestAiSubtitles: Süni intellekt subtitrləri istə
   usingAiSubtitles: Süni intellekt subtitrlərindən istifadə olunur
   settings: Subtitr ayarları

@@ -9,6 +9,7 @@ import { SubtitlesContainer } from "../subtitles-container"
 vi.mock("../../atoms", async () => {
   const { atom } = await import("jotai")
   return {
+    aiSubtitlesWaitAtom: atom(null),
     subtitlesDisplayAtom: atom({ stateData: null, isVisible: false }),
     subtitlesShowContentAtom: atom(false),
     subtitlesShowStateAtom: atom(undefined),
@@ -20,7 +21,9 @@ vi.mock("../../position-experiment/use-subtitle-position-experiment", () => ({
 }))
 vi.mock("../state-message", () => ({ StateMessage: () => null }))
 vi.mock("../subtitles-settings-panel", () => ({ SubtitlesSettingsPanel: () => null }))
-vi.mock("../subtitles-ui-context", () => ({ useSubtitlesUI: () => ({ embedded: false }) }))
+vi.mock("../subtitles-ui-context", () => ({
+  useSubtitlesUI: () => ({ embedded: false, platform: "youtube" }),
+}))
 vi.mock("../subtitles-view", () => ({ SubtitlesView: () => null }))
 vi.mock("../use-subtitles-custom-css", () => ({ useSubtitlesCustomCSS: () => {} }))
 

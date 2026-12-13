@@ -2223,8 +2223,16 @@ subtitles:
       retry: Tekrar dene
       emptyTitle: Gösterilecek altyazı yok
       backToCurrent: Şu ana dön
-  loadingAiSubtitles: Yapay zeka altyazıları yükleniyor… (tahmini 3 dk)
-  aiSubtitlesHint: Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir.
+  loadingAiSubtitles: "Yapay zeka altyazıları oluşturuluyor…"
+  aiSubtitlesWait:
+    aboutSeconds: "Yapay zeka altyazıları oluşturuluyor · yaklaşık $1 sn"
+    aboutMinutes: "Yapay zeka altyazıları oluşturuluyor · yaklaşık $1 dk"
+    almostReady: "Yapay zeka altyazıları oluşturuluyor · neredeyse hazır"
+    longerThanUsual: "Yapay zeka altyazıları oluşturuluyor · her zamankinden uzun sürüyor"
+  aiSubtitlesEstimate:
+    seconds: "~$1 sn"
+    minutes: "~$1 dk"
+  aiSubtitlesHint: "Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir. Oluşturulurken izlemeye devam edebilirsiniz; altyazılar hazır olunca kendiliğinden görünür."
   requestAiSubtitles: Yapay zeka altyazısı iste
   usingAiSubtitles: Yapay zeka altyazısı kullanılıyor
   settings: Altyazı ayarları
