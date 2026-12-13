@@ -36,8 +36,11 @@ function videoInPlayer(player: string): string {
 
 function createYoutubeAiSubtitlesContext(videoSelector: string) {
   // The same video element plays the ads, so a request made during one claims the ad's length.
-  // The server never checks the claim against the transcript, and the wait shown to the reader
-  // reads the player's length once the ad is over, so the claim is harmless.
+  // Billing is untouched (the server bills the length it measures and never checks a YouTube
+  // claim), and the wait shown to the reader reads the player's length once the ad is over. The
+  // claim still sets the poll's deadline (`pollTimeoutMs`), and create's length and quota
+  // pre-checks see it, so during an ad a long video can time out early, and a refusal those
+  // checks would give comes later, as the job's failure.
   return async () =>
     resolveAiSubtitlesContext({
       url: location.href,

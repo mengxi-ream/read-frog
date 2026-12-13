@@ -29,13 +29,16 @@ function RequestAiSubtitlesRow() {
   const hint = useAiSubtitlesRowHint()
   const buttonId = "read-frog-request-ai-subtitles"
 
-  const usingAi = source === SUBTITLES_SOURCE.AI && isVisible && !pending
+  const aiSource = source === SUBTITLES_SOURCE.AI
+  const usingAi = aiSource && isVisible && !pending
   const label = usingAi
     ? i18n.t("subtitles.usingAiSubtitles")
     : i18n.t("subtitles.requestAiSubtitles")
   // Before the click the reader sees the plan the account lacks or what the wait would be; the
-  // spinner takes its place after.
-  const shownHint = pending || usingAi ? null : hint
+  // spinner takes its place after. The AI source outlives subtitles turned off: a new video or a
+  // failed request goes back to native, so while it holds, this video's AI subtitles are made or
+  // being made, and a click picks them up without that wait.
+  const shownHint = pending || aiSource ? null : hint
 
   const handleRequest = async () => {
     if (pending || usingAi) {

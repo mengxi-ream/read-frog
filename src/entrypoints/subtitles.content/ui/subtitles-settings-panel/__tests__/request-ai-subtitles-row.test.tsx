@@ -2,7 +2,14 @@
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { adPlayingAtom, subtitlesSettingsPanelOpenAtom, subtitlesStore } from "../../../atoms"
+import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
+import {
+  adPlayingAtom,
+  subtitlesSettingsPanelOpenAtom,
+  subtitlesSourceAtom,
+  subtitlesStore,
+  subtitlesVisibleAtom,
+} from "../../../atoms"
 import { SubtitlesProviders } from "../../subtitles-ui-context"
 import { RequestAiSubtitlesItem } from "../components/request-ai-subtitles-item"
 
@@ -107,6 +114,8 @@ describe("the Request AI subtitles row", () => {
     cleanup()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
     subtitlesStore.set(adPlayingAtom, false)
+    subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE)
+    subtitlesStore.set(subtitlesVisibleAtom, false)
   })
 
   it("says how long a 20-min YouTube video would take", async () => {
@@ -186,6 +195,19 @@ describe("the Request AI subtitles row", () => {
     isLiveContent.mockResolvedValue(true)
     await setDuration(video, 90)
     expect(button.textContent).toBe("")
+  })
+
+  it("says no wait once this video's AI subtitles are made, also with subtitles turned off", async () => {
+    act(() => {
+      subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.AI)
+      subtitlesStore.set(subtitlesVisibleAtom, false)
+    })
+    // Turned off, the row offers them again, and a click brings the made ones back at once.
+    const button = await renderRow({ video: videoLasting(20 * 60) })
+    expect(button.textContent).toBe("")
+
+    act(() => subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE))
+    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 
   it("shows a free account the plan it lacks instead of the wait", async () => {
