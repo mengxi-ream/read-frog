@@ -522,8 +522,10 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
   // plan this account lacks, never on what signing in or waiting fixes (a
   // guest, exhausted quota, open circuit, unconfigured model) — those surface
   // at run time. A row's badge is that missing plan (`upgradeTo`) and nothing
-  // more, as in the model menus: an account that can run the model sees no
-  // plan badge. The advanced model's card warns about its quota use itself.
+  // more, so an account that can run the model sees no badge here at all.
+  // Unlike the model menus, a row never shows the model's credit rate: every
+  // row on a card is the same model, so the rate would only repeat on each
+  // one, whereas a menu shows it to compare models.
   // Fail open while status is unknown so one failed fetch never locks the UI.
   const getAssignmentStatus = (feature: HostedAiFeature) => {
     const tierStatus =

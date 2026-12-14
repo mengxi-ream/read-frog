@@ -67,9 +67,10 @@ type PlanBadgeProps = useRender.ComponentProps<"span"> &
  *
  * Two jobs, one look: it names the plan an account is *on* (the account menus)
  * and the plan a feature *requires* (hosted-AI provider rows). A required plan
- * the account lacks is the interactive one — see `upgradeTooltip`. A Built-in
- * AI model the account can already run shows no plan, only how fast it uses
- * credit (`getProviderOptionBadge`).
+ * the account lacks is the interactive one — see `upgradeTooltip`. In a model
+ * menu, a Built-in AI model the account can already run shows no plan: only
+ * how fast it uses credit, when that is faster than the baseline
+ * (`getProviderOptionBadge`).
  */
 export function PlanBadge({
   plan,
