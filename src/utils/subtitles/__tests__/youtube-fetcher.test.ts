@@ -49,8 +49,34 @@ describe("youtube caption download", () => {
     const error = await result
 
     expect(error).toBeInstanceOf(OverlaySubtitlesError)
-    expect(error).toMatchObject({ message: "subtitles.errors.invalidResponse" })
+    expect(error).toMatchObject({
+      message: "subtitles.errors.invalidResponse",
+      reason: "track_load_failed",
+    })
     expect(fetchMock).toHaveBeenCalledTimes(MAX_FETCH_RETRIES)
+  })
+
+  it.each([
+    [
+      "a caption host that throttles us",
+      async () => new Response("", { status: 429 }),
+      "track_load_failed",
+    ],
+    [
+      "a dropped connection",
+      async (): Promise<Response> => {
+        throw new TypeError("Failed to fetch")
+      },
+      "network",
+    ],
+  ])("reports %s by its own reason", async (_scenario, respond, reason) => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(respond))
+    const fetcher = new YoutubeSubtitlesFetcher()
+
+    const result = (fetcher as any).fetchWithRetry(url).catch((error: unknown) => error)
+    await vi.runAllTimersAsync()
+
+    expect(await result).toMatchObject({ reason })
   })
 
   it("still retries an empty body and returns the events once a real one arrives", async () => {
@@ -127,7 +153,10 @@ describe("youtube subtitles availability lookup", () => {
     const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ message: "subtitles.errors.fetchSubTimeout" })
+    expect(await result).toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      reason: "track_load_failed",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_WAIT_ATTEMPTS)
   })
 
@@ -161,8 +190,24 @@ describe("youtube subtitles availability lookup", () => {
     const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
     await vi.runAllTimersAsync()
 
-    expect(await result).toMatchObject({ message: "subtitles.errors.fetchSubTimeout" })
+    expect(await result).toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      reason: "timeout",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(MAX_PLAYER_RESPONSE_WAIT_ATTEMPTS)
+  })
+
+  it("reports a page without a player as a missing video, not a timeout", async () => {
+    const fetcher = new YoutubeSubtitlesFetcher()
+    vi.spyOn(fetcher as any, "requestPlayerData").mockResolvedValue({
+      success: false,
+      error: "PLAYER_NOT_FOUND",
+    })
+
+    const result = fetcher.hasAvailableSubtitles().catch((error: unknown) => error)
+    await vi.runAllTimersAsync()
+
+    expect(await result).toMatchObject({ reason: "video_not_found" })
   })
 
   it("stops waiting once the fetcher is cleaned up", async () => {
@@ -188,9 +233,10 @@ describe("youtube subtitles availability lookup", () => {
       .spyOn(fetcher as any, "requestPlayerData")
       .mockResolvedValue({ success: false, error: "TIMEOUT" })
 
-    await expect(fetcher.hasAvailableSubtitles()).rejects.toThrow(
-      "subtitles.errors.fetchSubTimeout",
-    )
+    await expect(fetcher.hasAvailableSubtitles()).rejects.toMatchObject({
+      message: "subtitles.errors.fetchSubTimeout",
+      reason: "timeout",
+    })
     expect(requestPlayerDataSpy).toHaveBeenCalledTimes(1)
   })
 
