@@ -2289,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro 또는 Ultra 요금제 가입이 필요합니다 · 배지를 클릭해 요금제 받기
     ultra: Ultra 요금제 가입이 필요합니다 · 배지를 클릭해 요금제 받기
+  creditRate:
+    tooltip: "할당량을 $2의 $1배 속도로 소모합니다."
   availability:
     authenticationRequired: 로그인 후 사용할 수 있습니다
     ultraRequired: Ultra 요금제가 필요합니다

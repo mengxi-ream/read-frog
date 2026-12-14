@@ -522,8 +522,8 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
   // plan this account lacks, never on what signing in or waiting fixes (a
   // guest, exhausted quota, open circuit, unconfigured model) — those surface
   // at run time. A row's badge is that missing plan (`upgradeTo`) and nothing
-  // more: unlike the dropdowns, an Ultra account sees no Ultra mark here,
-  // because the advanced model's card says so itself with its quota warning.
+  // more, as in the model menus: an account that can run the model sees no
+  // plan badge. The advanced model's card warns about its quota use itself.
   // Fail open while status is unknown so one failed fetch never locks the UI.
   const getAssignmentStatus = (feature: HostedAiFeature) => {
     const tierStatus =

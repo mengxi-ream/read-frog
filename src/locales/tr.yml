@@ -2289,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro veya Ultra plan gerektirir · Planı almak için rozete tıklayın
     ultra: Ultra plan gerektirir · Planı almak için rozete tıklayın
+  creditRate:
+    tooltip: "Kotayı $2 modelinin $1× hızında tüketir."
   availability:
     authenticationRequired: Bu sağlayıcıyı kullanmak için giriş yapın
     ultraRequired: Ultra plan gerekli

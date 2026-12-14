@@ -2289,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Требуется план Pro или Ultra · Нажмите на значок, чтобы получить его
     ultra: Требуется план Ultra · Нажмите на значок, чтобы получить его
+  creditRate:
+    tooltip: "Скорость расхода квоты: $1× по сравнению с $2."
   availability:
     authenticationRequired: Войдите, чтобы использовать этого провайдера
     ultraRequired: Требуется план Ultra

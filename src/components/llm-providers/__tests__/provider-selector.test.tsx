@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import type { ProviderConfig } from "@read-frog/providers"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
-import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import type {
+  BuiltInAiCreditRate,
+  ProviderSelectorOption,
+} from "@/utils/providers/provider-display"
 import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
@@ -42,10 +45,22 @@ const OWN_OPENAI: ProviderConfig = {
 const SOL_UNAVAILABLE_REASON =
   "hostedAi.unavailable.temporary:GPT-6.2 Sol|Claude Haiku 5.5 or GPT-6 Luna or DeepSeek V4.1 Flash"
 
+/** Each model's credit rate against Claude Haiku 5.5, as the server listed them on 2026-12-13. */
+const CREDIT_RATES: Record<string, BuiltInAiCreditRate> = {
+  "claude-haiku-5-5": { multiple: 1, baselineName: "Claude Haiku 5.5" },
+  "gpt-6-luna": { multiple: 1, baselineName: "Claude Haiku 5.5" },
+  "deepseek-v4.1-flash": { multiple: 3, baselineName: "Claude Haiku 5.5" },
+  "gpt-6.2-sol": { multiple: 20, baselineName: "Claude Haiku 5.5" },
+  "claude-sonnet-5-5": { multiple: 20, baselineName: "Claude Haiku 5.5" },
+}
+
+const SOL_CREDIT_RATE = "hostedAi.creditRate.tooltip:20|Claude Haiku 5.5"
+
 /**
  * The menu with GPT-6.2 Sol out of service, for an account that lacks the plan
  * `upgradeTo` names per tier (the server's `upgradeTo`). By default a free
  * account on a feature any account can run: only the advanced tier needs Ultra.
+ * Every model carries its credit rate.
  */
 function getProviders(
   upgradeTo: Partial<Record<HostedAiModelTier, HostedAiUpgradePlan>> = { advance: "ultra" },
@@ -53,7 +68,7 @@ function getProviders(
   const models = sanitizeHostedAiModels(testHostedAiModels({ "gpt-6.2-sol": { available: false } }))
   const builtIn = getBuiltInAiSelectorItems(models).map((item) => {
     const plan = item.tier === undefined ? undefined : upgradeTo[item.tier]
-    return plan ? { ...item, upgradeTo: plan } : item
+    return { ...item, creditRate: CREDIT_RATES[item.model], ...(plan && { upgradeTo: plan }) }
   })
   return [...builtIn, OWN_OPENAI]
 }
@@ -116,10 +131,12 @@ describe("ProviderSelector with Built-in AI models", () => {
 
     const options = await openMenu()
 
+    // A free account: the plan badge on what it lacks, the credit rate on
+    // what it can run, when faster than the baseline.
     expect(options.map((option) => option.textContent)).toEqual([
       "Claude Haiku 5.5",
       "GPT-6 Luna",
-      "DeepSeek V4.1 Flash",
+      "DeepSeek V4.1 Flash3×",
       "GPT-6.2 SolUltra",
       "Claude Sonnet 5.5Ultra",
       "OpenAI",
@@ -203,26 +220,46 @@ describe("ProviderSelector with Built-in AI models", () => {
     expect(within(sonnet).getByText("Ultra").tagName).toBe("BUTTON")
   })
 
-  it("keeps the Ultra badge on advanced models for an Ultra account, as a plain mark", async () => {
+  it("shows an Ultra account how fast each model uses credit instead of a plan", async () => {
     renderSelector(LUNA_PROVIDER_ID, undefined, undefined, getProviders({}))
 
     const options = await openMenu()
 
-    // Advanced models use far more quota, so they stay marked once the
-    // account can run them; nothing else gains a badge.
+    // No plan badge on a model the account can run, whatever its tier; a
+    // model no faster than the baseline shows nothing.
     expect(options.map((option) => option.textContent)).toEqual([
       "Claude Haiku 5.5",
       "GPT-6 Luna",
-      "DeepSeek V4.1 Flash",
-      "GPT-6.2 SolUltra",
-      "Claude Sonnet 5.5Ultra",
+      "DeepSeek V4.1 Flash3×",
+      "GPT-6.2 Sol20×",
+      "Claude Sonnet 5.520×",
       "OpenAI",
     ])
-    // Not the upgrade badge: no button, so no click through to pricing.
-    for (const name of ["GPT-6.2 Sol", "Claude Sonnet 5.5"]) {
-      const badge = within(findOption(options, name)).getByText("Ultra")
-      expect(badge.closest("button")).toBeNull()
-    }
+    expect(screen.queryByText("Ultra")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("says on hover how fast a model uses credit, on the menu's layer", async () => {
+    renderSelector(
+      LUNA_PROVIDER_ID,
+      undefined,
+      { positionerClassName: "overlay-layer" },
+      getProviders({}),
+    )
+
+    const sonnet = findOption(await openMenu(), "Claude Sonnet 5.5")
+    const tooltip = await hoverForTooltip(
+      within(sonnet).getByRole("img", { name: SOL_CREDIT_RATE }),
+      SOL_CREDIT_RATE,
+    )
+
+    expect(tooltip.parentElement).toHaveClass("overlay-layer")
+  })
+
+  it("shows no credit rate on the selected model in the trigger", () => {
+    renderSelector(SOL_PROVIDER_ID, undefined, undefined, getProviders({}))
+
+    expect(screen.getByRole("combobox")).not.toHaveTextContent("20×")
   })
 
   it("shows the Pro badge only to an account without Pro", async () => {
@@ -234,9 +271,14 @@ describe("ProviderSelector with Built-in AI models", () => {
       getProviders({ normal: "pro", advance: "ultra" }),
     )
 
-    const luna = findOption(await openMenu(), "GPT-6 Luna")
+    const options = await openMenu()
+    const luna = findOption(options, "GPT-6 Luna")
     expect(luna).toHaveTextContent(/^GPT-6 LunaPro$/)
     expect(within(luna).getByText("Pro").tagName).toBe("BUTTON")
+    // The plan it lacks, not how fast it uses credit.
+    expect(findOption(options, "DeepSeek V4.1 Flash")).toHaveTextContent(
+      /^DeepSeek V4\.1 FlashPro$/,
+    )
   })
 
   it("shows no Pro badge to a Pro account", async () => {
