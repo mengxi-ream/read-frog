@@ -15,7 +15,16 @@ describe("getCourseraLectureIdFromUrl", () => {
     ).toBe("machine-learning/Ewa0O")
   })
 
-  it("ignores pages that are not a lecture", () => {
+  it("identifies the side-panel video in an ungraded lab", () => {
+    expect(
+      getCourseraLectureIdFromUrl(
+        "https://www.coursera.org/learn/software-testing-fundamentals-and-methodologies/ungradedLab/PVNTX/adopting-the-testing-mindset/lab",
+      ),
+    ).toBe("software-testing-fundamentals-and-methodologies/PVNTX")
+  })
+
+  it("ignores pages without a supported video item", () => {
+    expect(getCourseraLectureIdFromUrl("https://www.coursera.org/learn/course/quiz/abc")).toBeNull()
     expect(
       getCourseraLectureIdFromUrl("https://www.coursera.org/learn/wharton-accounting"),
     ).toBeNull()

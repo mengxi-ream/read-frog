@@ -1,6 +1,6 @@
-const COURSERA_LECTURE_PATH_PATTERN = /^\/learn\/([^/]+)\/lecture\/([^/]+)/
+const COURSERA_VIDEO_ITEM_PATH_PATTERN = /^\/learn\/([^/]+)\/(?:lecture|ungradedLab)\/([^/]+)/
 
-/** The lecture a Coursera course page plays, as `<course slug>/<item id>`. */
+/** The Coursera video item as `<course slug>/<item id>`. */
 export function getCourseraLectureIdFromUrl(url: string): string | null {
   let parsedUrl: URL
 
@@ -10,7 +10,7 @@ export function getCourseraLectureIdFromUrl(url: string): string | null {
     return null
   }
 
-  const [, courseSlug, itemId] = parsedUrl.pathname.match(COURSERA_LECTURE_PATH_PATTERN) || []
+  const [, courseSlug, itemId] = parsedUrl.pathname.match(COURSERA_VIDEO_ITEM_PATH_PATTERN) || []
   return courseSlug && itemId ? `${courseSlug}/${itemId}` : null
 }
 

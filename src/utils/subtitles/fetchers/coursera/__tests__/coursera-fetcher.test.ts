@@ -46,6 +46,22 @@ afterEach(() => {
 })
 
 describe("CourseraSubtitlesFetcher", () => {
+  it("uses the lab's course slug to select the source track", async () => {
+    const slug = "software-testing-fundamentals-and-methodologies"
+    window.history.pushState(
+      {},
+      "",
+      `/learn/${slug}/ungradedLab/PVNTX/adopting-the-testing-mindset/lab`,
+    )
+    const fetchMock = answerCourseLanguage("en")
+    mountPlayer(track("es", "hola", "showing"), track("en", "hello"))
+
+    await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
+      { text: "hello", start: 0, end: 1000 },
+    ])
+    expect(fetchMock.mock.calls[0]?.[0].searchParams.get("slug")).toBe(slug)
+  })
+
   it("reads the course's own language, not the translation the player shows", async () => {
     openLecture("spanish-course")
     const fetchMock = answerCourseLanguage("es")
