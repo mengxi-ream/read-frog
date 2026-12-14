@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import type { ProviderConfig } from "@read-frog/providers"
 import type { HostedAiModelTier, HostedAiUpgradePlan } from "@/utils/hosted-ai/types"
-import type {
-  BuiltInAiCreditRate,
-  ProviderSelectorOption,
-} from "@/utils/providers/provider-display"
+import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
@@ -45,22 +42,13 @@ const OWN_OPENAI: ProviderConfig = {
 const SOL_UNAVAILABLE_REASON =
   "hostedAi.unavailable.temporary:GPT-6.2 Sol|Claude Haiku 5.5 or GPT-6 Luna or DeepSeek V4.1 Flash"
 
-/** Each model's credit rate against Claude Haiku 5.5, as the server listed them on 2026-12-13. */
-const CREDIT_RATES: Record<string, BuiltInAiCreditRate> = {
-  "claude-haiku-5-5": { multiple: 1, baselineName: "Claude Haiku 5.5" },
-  "gpt-6-luna": { multiple: 1, baselineName: "Claude Haiku 5.5" },
-  "deepseek-v4.1-flash": { multiple: 3, baselineName: "Claude Haiku 5.5" },
-  "gpt-6.2-sol": { multiple: 20, baselineName: "Claude Haiku 5.5" },
-  "claude-sonnet-5-5": { multiple: 20, baselineName: "Claude Haiku 5.5" },
-}
-
 const SOL_CREDIT_RATE = "hostedAi.creditRate.tooltip:20|Claude Haiku 5.5"
 
 /**
  * The menu with GPT-6.2 Sol out of service, for an account that lacks the plan
  * `upgradeTo` names per tier (the server's `upgradeTo`). By default a free
  * account on a feature any account can run: only the advanced tier needs Ultra.
- * Every model carries its credit rate.
+ * Every model carries its credit rate from the test catalog.
  */
 function getProviders(
   upgradeTo: Partial<Record<HostedAiModelTier, HostedAiUpgradePlan>> = { advance: "ultra" },
@@ -68,7 +56,7 @@ function getProviders(
   const models = sanitizeHostedAiModels(testHostedAiModels({ "gpt-6.2-sol": { available: false } }))
   const builtIn = getBuiltInAiSelectorItems(models).map((item) => {
     const plan = item.tier === undefined ? undefined : upgradeTo[item.tier]
-    return { ...item, creditRate: CREDIT_RATES[item.model], ...(plan && { upgradeTo: plan }) }
+    return plan ? { ...item, upgradeTo: plan } : item
   })
   return [...builtIn, OWN_OPENAI]
 }

@@ -24,13 +24,13 @@ vi.mock("@/components/llm-providers/use-hosted-ai-status", () => ({
   useHostedAiStatus: () => hostedAiState.value,
 }))
 
-const MODELS = sanitizeHostedAiModels(testHostedAiModels())
+const MODELS = sanitizeHostedAiModels(testHostedAiModels())!
 
 /** The menu option for a model in the test catalog. */
 function modelOption(modelId: string): ProviderSelectorOption {
   const model = findHostedAiModel(MODELS, modelId)
   if (!model) throw new Error(`Model "${modelId}" is not in the test catalog`)
-  return createBuiltInAiSelectorItem(model)
+  return createBuiltInAiSelectorItem(model, MODELS)
 }
 
 function tier(overrides: Partial<HostedAiTierStatus> = {}): HostedAiTierStatus {
@@ -410,7 +410,7 @@ describe("useHostedAiProviderOptions", () => {
         }),
       },
     }
-    const options = MODELS!.map(createBuiltInAiSelectorItem)
+    const options = MODELS.map((model) => createBuiltInAiSelectorItem(model, MODELS))
 
     const { result } = renderHook(() => useHostedAiProviderOptions("customAction", options))
 

@@ -131,7 +131,12 @@ describe("getProviderOptionBadge", () => {
 
   it("is null for an advanced model the account can run when no rate is known", () => {
     // No plain Ultra mark any more: an Ultra account sees the rate or nothing.
-    expect(getProviderOptionBadge(getItem(getItems(), "claude-sonnet-5-5"))).toBeNull()
+    const sonnet: SystemProviderSelectorItem = {
+      ...getItem(getItems(), "claude-sonnet-5-5"),
+      creditRate: undefined,
+    }
+
+    expect(getProviderOptionBadge(sonnet)).toBeNull()
   })
 
   it("is null for the user's own providers", () => {
