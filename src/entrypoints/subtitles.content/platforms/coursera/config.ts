@@ -5,7 +5,7 @@ import {
   COURSERA_PLAYER_SELECTOR,
   DEFAULT_CONTROLS_HEIGHT,
 } from "@/utils/constants/subtitles"
-import { getCourseraLectureId } from "@/utils/subtitles/video-id"
+import { getCourseraVideoItemId } from "@/utils/subtitles/video-id"
 
 export function getCourseraConfig(): PlatformConfig {
   return {
@@ -24,6 +24,6 @@ export function getCourseraConfig(): PlatformConfig {
       // The time display rewrites the subtree every second.
       observe: { attributes: true, attributeFilter: [COURSERA_CONTROLS_VISIBLE_ATTRIBUTE] },
     },
-    getVideoId: getCourseraLectureId,
+    getVideoId: getCourseraVideoItemId,
   }
 }

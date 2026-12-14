@@ -46,6 +46,26 @@ afterEach(() => {
 })
 
 describe("CourseraSubtitlesFetcher", () => {
+  it("does not reuse cues when a lab video source changes", async () => {
+    window.history.pushState({}, "", "/learn/cache-course/ungradedLab/id/name/lab")
+    answerCourseLanguage("es")
+    const spanish = track("es", "first")
+    mountPlayer(spanish)
+    const video = document.querySelector("video")!
+    video.setAttribute("src", "https://example.com/first?token=a")
+    const fetcher = new CourseraSubtitlesFetcher()
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "first", start: 0, end: 1000 }])
+    spanish.cues[0]!.text = "second"
+    video.setAttribute("src", "https://example.com/second?token=b")
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "second", start: 0, end: 1000 }])
+    spanish.cues[0]!.text = "third"
+    const replacement = document.createElement("video")
+    replacement.setAttribute("src", "https://example.com/second?token=b")
+    Object.defineProperty(replacement, "textTracks", { value: video.textTracks })
+    video.replaceWith(replacement)
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "third", start: 0, end: 1000 }])
+  })
+
   it("uses the lab's course slug to select the source track", async () => {
     const slug = "software-testing-fundamentals-and-methodologies"
     window.history.pushState(
@@ -53,11 +73,11 @@ describe("CourseraSubtitlesFetcher", () => {
       "",
       `/learn/${slug}/ungradedLab/PVNTX/adopting-the-testing-mindset/lab`,
     )
-    const fetchMock = answerCourseLanguage("en")
-    mountPlayer(track("es", "hola", "showing"), track("en", "hello"))
+    const fetchMock = answerCourseLanguage("es")
+    mountPlayer(track("en", "hello", "showing"), track("es", "hola"))
 
     await expect(new CourseraSubtitlesFetcher().fetch()).resolves.toEqual([
-      { text: "hello", start: 0, end: 1000 },
+      { text: "hola", start: 0, end: 1000 },
     ])
     expect(fetchMock.mock.calls[0]?.[0].searchParams.get("slug")).toBe(slug)
   })

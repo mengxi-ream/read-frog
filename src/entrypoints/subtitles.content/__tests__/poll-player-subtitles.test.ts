@@ -5,6 +5,7 @@ import type { PlatformConfig } from "../platforms"
 import type { UniversalVideoAdapter } from "../universal-adapter"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PLAYER_WATCH_POLL_INTERVAL_MS } from "@/utils/constants/subtitles"
+import { getCourseraVideoItemId, parseCourseraVideoItemId } from "@/utils/subtitles/video-id"
 import { pollPlayerSubtitles } from "../poll-player-subtitles"
 
 const calls = vi.hoisted(() => [] as string[])
@@ -121,6 +122,55 @@ describe("pollPlayerSubtitles", () => {
     addPlayer()
     await tick()
     expect(calls).toEqual(["mount", "navigate"])
+  })
+
+  it("remounts a lab player when its video or source changes", async () => {
+    window.history.pushState({}, "", "/learn/course/ungradedLab/lab-id/name/lab")
+    const player = addPlayer()
+    player.dataset.testid = "playerContainer"
+    let video = document.createElement("video")
+    video.setAttribute("src", "https://example.com/a.mp4?token=one")
+    player.append(video)
+    const first = getCourseraVideoItemId()!
+    expect(parseCourseraVideoItemId(first)).toEqual({ courseSlug: "course", itemId: "lab-id" })
+    videoId = first
+    start({
+      selectPlayer: () => {
+        videoId = getCourseraVideoItemId()
+      },
+    })
+    await tick()
+    calls.length = 0
+
+    video.setAttribute("src", "https://example.com/b.mp4?token=two")
+    await tick()
+    expect(getCourseraVideoItemId()).not.toBe(first)
+    expect(calls).toEqual(["mount", "navigate"])
+
+    calls.length = 0
+    const second = getCourseraVideoItemId()
+    video.remove()
+    video = document.createElement("video")
+    video.setAttribute("src", "https://example.com/b.mp4?token=two")
+    player.append(video)
+    await tick()
+    expect(getCourseraVideoItemId()).not.toBe(second)
+    expect(calls).toEqual(["mount", "navigate"])
+  })
+
+  it("tracks an initially empty source and retains query parameters in source changes", () => {
+    window.history.pushState({}, "", "/learn/course/gradedLab/id/name/lab")
+    const player = addPlayer()
+    player.dataset.testid = "playerContainer"
+    const video = document.createElement("video")
+    player.append(video)
+    const empty = getCourseraVideoItemId()
+    expect(getCourseraVideoItemId()).toBe(empty)
+    video.setAttribute("src", "https://example.com/video?token=one")
+    const first = getCourseraVideoItemId()
+    expect(first).not.toBe(empty)
+    video.setAttribute("src", "https://example.com/video?token=two")
+    expect(getCourseraVideoItemId()).not.toBe(first)
   })
 
   it("follows the player the page picks on the same tick", async () => {

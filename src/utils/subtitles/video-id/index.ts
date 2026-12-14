@@ -1,5 +1,5 @@
 export { getBilibiliPartId } from "./bilibili"
-export { getCourseraLectureId, parseCourseraLectureId } from "./coursera"
+export { getCourseraVideoItemId, parseCourseraVideoItemId } from "./coursera"
 export { getEdxVideoId } from "./edx"
 export { getNetflixMovieId } from "./netflix"
 export { getPrimeVideoTitleId } from "./primevideo"

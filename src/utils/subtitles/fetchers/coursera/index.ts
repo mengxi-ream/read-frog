@@ -1,7 +1,7 @@
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { z } from "zod"
 import { COURSERA_PLAYER_SELECTOR } from "@/utils/constants/subtitles"
-import { getCourseraLectureId, parseCourseraLectureId } from "@/utils/subtitles/video-id"
+import { getCourseraVideoItemId, parseCourseraVideoItemId } from "@/utils/subtitles/video-id"
 import { fetchWithRetry, readJson } from "../fetch-with-retry"
 import { TextTrackFetcher } from "../text-track"
 
@@ -27,8 +27,8 @@ function baseLanguage(language: string): string {
 }
 
 function currentCourseLanguage(): string {
-  const lectureId = getCourseraLectureId()
-  const slug = lectureId ? parseCourseraLectureId(lectureId).courseSlug : ""
+  const videoItemId = getCourseraVideoItemId()
+  const slug = videoItemId ? parseCourseraVideoItemId(videoItemId).courseSlug : ""
   return languageBySlug.get(slug) ?? "en"
 }
 
@@ -44,14 +44,14 @@ export class CourseraSubtitlesFetcher extends TextTrackFetcher {
     super({
       resolveVideo: () =>
         document.querySelector<HTMLVideoElement>(`${COURSERA_PLAYER_SELECTOR} video`),
-      getVideoId: getCourseraLectureId,
+      getVideoId: getCourseraVideoItemId,
       isSourceTrack: isCourseraSourceTrack,
     })
   }
 
   override async fetch(): Promise<SubtitlesFragment[]> {
-    const lectureId = getCourseraLectureId()
-    if (lectureId) await loadCourseLanguage(parseCourseraLectureId(lectureId).courseSlug)
+    const videoItemId = getCourseraVideoItemId()
+    if (videoItemId) await loadCourseLanguage(parseCourseraVideoItemId(videoItemId).courseSlug)
     return super.fetch()
   }
 }
