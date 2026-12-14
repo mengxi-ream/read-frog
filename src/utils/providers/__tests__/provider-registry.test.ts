@@ -1,3 +1,4 @@
+import type { HostedAiModelStatus } from "@/utils/hosted-ai/types"
 import {
   getBuiltInAiModelId,
   getBuiltInAiProviderId,
@@ -85,6 +86,63 @@ describe("getBuiltInAiSelectorItems", () => {
       [HAIKU_PROVIDER_ID, undefined],
       ["read-frog-ai:gpt-6.2-sol", undefined],
     ])
+  })
+})
+
+describe("Built-in AI credit rates", () => {
+  function getRates(models: unknown) {
+    return getBuiltInAiSelectorItems(sanitizeHostedAiModels(models)).map((item) => [
+      item.model,
+      item.creditRate,
+    ])
+  }
+
+  it("carries each model's rate, naming the model it is compared with from the list", () => {
+    expect(getRates(testHostedAiModels())).toEqual([
+      ["claude-haiku-5-5", { multiple: 1, baselineName: "Claude Haiku 5.5" }],
+      ["gpt-6-luna", { multiple: 1, baselineName: "Claude Haiku 5.5" }],
+      ["deepseek-v4.1-flash", { multiple: 3, baselineName: "Claude Haiku 5.5" }],
+      ["gpt-6.2-sol", { multiple: 20, baselineName: "Claude Haiku 5.5" }],
+      ["claude-sonnet-5-5", { multiple: 20, baselineName: "Claude Haiku 5.5" }],
+    ])
+  })
+
+  it("gives no rate where the list has none, as a list from before rates", () => {
+    const models = testHostedAiModels().map((model) => {
+      const before: Partial<HostedAiModelStatus> = { ...model }
+      delete before.creditRate
+      return before
+    })
+
+    for (const [, creditRate] of getRates(models)) {
+      expect(creditRate).toBeUndefined()
+    }
+  })
+
+  it("gives no rate when the model it is compared with is not in the list", () => {
+    const models = testHostedAiModels({
+      "gpt-6.2-sol": { creditRate: { multiple: 20, baseline: "gpt-5-mini" } },
+    })
+
+    expect(getRates(models)).toContainEqual(["gpt-6.2-sol", undefined])
+    expect(getRates(models)).toContainEqual([
+      "claude-sonnet-5-5",
+      { multiple: 20, baselineName: "Claude Haiku 5.5" },
+    ])
+  })
+
+  it("gives no rate to every model once the baseline model leaves the list", () => {
+    const models = testHostedAiModels().filter((model) => model.id !== "claude-haiku-5-5")
+
+    for (const [, creditRate] of getRates(models)) {
+      expect(creditRate).toBeUndefined()
+    }
+  })
+
+  it("gives no rate to a selected model the list does not name", () => {
+    const items = getBuiltInAiSelectorItems(MODELS, ["read-frog-ai:gpt-5-mini"])
+
+    expect(items.find((item) => item.model === "gpt-5-mini")?.creditRate).toBeUndefined()
   })
 })
 

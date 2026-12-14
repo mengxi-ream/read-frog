@@ -2287,6 +2287,8 @@ hostedAi:
   planBadge:
     pro: Pro və ya Ultra planı tələb olunur · Əldə etmək üçün nişana klikləyin
     ultra: Ultra planı tələb olunur · Əldə etmək üçün nişana klikləyin
+  creditRate:
+    tooltip: "Kvotanı $2 modelindən $1 dəfə daha sürətlə sərf edir."
   availability:
     authenticationRequired: Bu provayderdən istifadə etmək üçün daxil olun
     ultraRequired: Ultra planı tələb olunur

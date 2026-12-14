@@ -1,6 +1,7 @@
 import type { HostedAiModel, ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { FeatureKey } from "@/utils/constants/feature-providers"
 import type {
+  BuiltInAiCreditRate,
   ProviderSelectorOption,
   SystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
@@ -110,7 +111,30 @@ export function getBuiltInAiProviderName(
   return modelId === null ? providerId : getBuiltInAiModelName(models, modelId)
 }
 
-export function createBuiltInAiSelectorItem(model: HostedAiModel): SystemProviderSelectorItem {
+/**
+ * How fast `model` uses credit, with the model it is compared with named from
+ * `models`, the list it came from. Undefined when the list gives no rate, as a
+ * server or stored list from before rates does, or names a baseline it does
+ * not list.
+ */
+function getBuiltInAiCreditRate(
+  model: HostedAiModel,
+  models: readonly HostedAiModel[],
+): BuiltInAiCreditRate | undefined {
+  if (!model.creditRate) {
+    return undefined
+  }
+  const { multiple, baseline } = model.creditRate
+  const baselineModel = models.find((candidate) => candidate.id === baseline)
+  return baselineModel ? { multiple, baselineName: baselineModel.name } : undefined
+}
+
+/** The menu option for `model`, one of `models`, the list it came from. */
+export function createBuiltInAiSelectorItem(
+  model: HostedAiModel,
+  models: readonly HostedAiModel[],
+): SystemProviderSelectorItem {
+  const creditRate = getBuiltInAiCreditRate(model, models)
   return {
     kind: "system",
     id: getBuiltInAiProviderId(model.id),
@@ -120,6 +144,7 @@ export function createBuiltInAiSelectorItem(model: HostedAiModel): SystemProvide
     vendor: model.vendor,
     tier: model.tier,
     available: model.available,
+    ...(creditRate && { creditRate }),
   }
 }
 
@@ -152,7 +177,9 @@ export function getBuiltInAiSelectorItems(
   builtInAiModels: BuiltInAiModelList,
   selectedProviderIds: Iterable<string> = [],
 ): SystemProviderSelectorItem[] {
-  const items = (builtInAiModels ?? []).map(createBuiltInAiSelectorItem)
+  const items = (builtInAiModels ?? []).map((model, _, models) =>
+    createBuiltInAiSelectorItem(model, models),
+  )
   const listed = new Set(items.map((item) => item.model))
   const extraModelIds = builtInAiModels ? [] : [DEFAULT_BUILT_IN_AI_MODEL_ID]
   for (const providerId of selectedProviderIds) {

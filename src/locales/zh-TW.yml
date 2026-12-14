@@ -2299,6 +2299,8 @@ hostedAi:
   planBadge:
     pro: 需要 Pro 或 Ultra 方案 · 點選徽章取得方案
     ultra: 需要 Ultra 方案 · 點選徽章取得方案
+  creditRate:
+    tooltip: "額度消耗速度是 $2 的 $1 倍。"
   availability:
     authenticationRequired: 登入後可使用
     ultraRequired: 需要 Ultra 方案

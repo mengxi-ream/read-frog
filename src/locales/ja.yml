@@ -2289,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro または Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
     ultra: Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
+  creditRate:
+    tooltip: "$2 の $1 倍の速さで利用枠を消費します。"
   availability:
     authenticationRequired: ログインすると利用できます
     ultraRequired: Ultra プランが必要です

@@ -13,8 +13,8 @@ const UPGRADE_TOOLTIP_KEYS = {
  * The plan an account lacks for a Built-in AI option: a badge with the plan's
  * name that leads to pricing. The server decides which plan, if any (the
  * tier's `upgradeTo`), so an account that can already run the option gets no
- * upgrade badge. An advanced model's row then shows a plain Ultra `PlanBadge`
- * instead (`getProviderPlanBadge`).
+ * upgrade badge. A model menu row then shows how fast the model uses credit
+ * instead, when that is faster than the baseline (`getProviderOptionBadge`).
  */
 export function UpgradePlanBadge({
   plan,
