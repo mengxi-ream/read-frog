@@ -1,6 +1,7 @@
 import type { SubtitlesFragment } from "../../types"
 import type { SubtitlesFetcher } from "../types"
 import type { CaptionTrack, PlayerData, YoutubeTimedText } from "./types"
+import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   ENSURE_SUBTITLES_REQUEST_TYPE,
@@ -44,6 +45,17 @@ import {
 import { extractPotToken } from "./pot-token"
 import { youtubeSubtitlesResponseSchema } from "./types"
 import { buildSubtitleUrl } from "./url-builder"
+
+// A response still pending after its long wait has run out of time just like no answer at all.
+function playerDataError(error: string | undefined): OverlaySubtitlesError {
+  if (error === "TIMEOUT" || error === PLAYER_RESPONSE_PENDING_ERROR) {
+    return new SubtitlesTimeoutError()
+  }
+  return new OverlaySubtitlesError(
+    i18n.t("subtitles.errors.fetchSubTimeout"),
+    error === "PLAYER_NOT_FOUND" ? "video_not_found" : "track_load_failed",
+  )
+}
 
 function hasSelectedTrack(playerData: PlayerData): boolean {
   return Boolean(playerData.selectedTrackVssId || playerData.selectedTrackLanguageCode)
@@ -134,7 +146,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     const response = await this.waitForPlayerData(videoId)
     // A player that never answered for this video says nothing about its captions.
     if (!response.success || !response.data) {
-      throw new SubtitlesTimeoutError()
+      throw playerDataError(response.error)
     }
     return response.data.captionTracks.length > 0
   }
@@ -311,7 +323,7 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
     const response = await this.requestPlayerData(videoId)
 
     if (!response.success || !response.data) {
-      throw new SubtitlesTimeoutError()
+      throw playerDataError(response.error)
     }
 
     let playerData = response.data
@@ -446,7 +458,10 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
                 "track_load_failed",
               )
             case 429:
-              throw new OverlaySubtitlesError(i18n.t("subtitles.errors.http429"), "rate_limited")
+              throw new OverlaySubtitlesError(
+                i18n.t("subtitles.errors.http429"),
+                "track_load_failed",
+              )
             // Retryable errors - throw and let retry logic handle
             case 500:
               throw new Error(i18n.t("subtitles.errors.http500"))
@@ -476,9 +491,10 @@ export class YoutubeSubtitlesFetcher implements SubtitlesFetcher {
       }
     }
 
+    const reason = classifyFailureReason(lastError)
     throw new OverlaySubtitlesError(
       lastError?.message ?? i18n.t("subtitles.errors.fetchSubTimeout"),
-      "track_load_failed",
+      reason === "network" ? reason : "track_load_failed",
     )
   }
 

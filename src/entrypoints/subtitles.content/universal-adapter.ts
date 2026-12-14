@@ -157,6 +157,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.startRequests.cancelFirstPlayStart()
     this.videoSummary.prepareSummaryForNavigation()
     this.adWatch.teardownAdObserver()
+    this.starter.dropRetryAfterAd()
     this.translatedSubtitlesDownloader?.dispose()
     this.translatedSubtitlesDownloader = null
     this.player.destroyScheduler()
@@ -233,6 +234,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     queryClient.removeQueries({ queryKey: VIDEO_SUMMARY_QUERY_SCOPE })
     this.navigation.clearNavigationReinitTimeout()
     this.adWatch.teardownAdObserver()
+    this.starter.dropRetryAfterAd()
     this.player.destroyScheduler()
     this.session.clearRuntimeSession()
     this.sourceCache.clearSourceCache()
@@ -250,6 +252,7 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     this.videoSummary.prepareSummaryForNavigation()
     this.navigation.clearNavigationReinitTimeout()
     this.adWatch.teardownAdObserver()
+    this.starter.dropRetryAfterAd()
     this.translatedSubtitlesDownloader?.dispose()
     this.player.destroyScheduler()
     this.session.translationCoordinator?.stop()
