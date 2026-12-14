@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it } from "vitest"
-import { COURSERA_ACTIVE_PLAYER_SELECTOR } from "@/utils/constants/subtitles"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  COURSERA_ACTIVE_PLAYER_SELECTOR,
+  COURSERA_VIDEO_SWAP_GRACE_MS,
+} from "@/utils/constants/subtitles"
 import { getCourseraVideoItemId, markActiveCourseraPlayer } from "../video-id"
 
 function addPlayer({ source }: { source?: string | null } = {}): HTMLElement {
@@ -30,8 +33,13 @@ function marked() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers()
   window.history.pushState({}, "", "/learn/course/ungradedLab/lab-id/name/lab")
   document.body.innerHTML = ""
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe("markActiveCourseraPlayer", () => {
@@ -77,10 +85,40 @@ describe("markActiveCourseraPlayer", () => {
 
     first.querySelector("video")!.remove()
     expect(markActiveCourseraPlayer()).toBe(first)
+    vi.advanceTimersByTime(COURSERA_VIDEO_SWAP_GRACE_MS)
+    expect(markActiveCourseraPlayer()).toBe(first)
 
     first.append(createVideo("https://example.com/a2.mp4"))
     expect(markActiveCourseraPlayer()).toBe(first)
     expect(marked()).toEqual([first])
+  })
+
+  it("gives way to a player with a video once the one it follows stays empty past a swap", () => {
+    const first = addPlayer({ source: "https://example.com/a.mp4" })
+    const second = addPlayer({ source: "https://example.com/b.mp4" })
+    markActiveCourseraPlayer()
+
+    first.querySelector("video")!.remove()
+    expect(markActiveCourseraPlayer()).toBe(first)
+    vi.advanceTimersByTime(COURSERA_VIDEO_SWAP_GRACE_MS + 1)
+    expect(markActiveCourseraPlayer()).toBe(second)
+
+    first.append(createVideo("https://example.com/a2.mp4"))
+    expect(markActiveCourseraPlayer()).toBe(second)
+  })
+
+  it("follows a player that starts playing before its video has a source", () => {
+    addPlayer({ source: "https://example.com/a.mp4" })
+    const second = addPlayer({ source: null })
+    markActiveCourseraPlayer()
+
+    play(second)
+    expect(markActiveCourseraPlayer()).toBe(second)
+    expect(markActiveCourseraPlayer()).toBe(second)
+
+    second.querySelector("video")!.setAttribute("src", "https://example.com/b.mp4")
+    expect(markActiveCourseraPlayer()).toBe(second)
+    expect(marked()).toEqual([second])
   })
 
   it("finds the player Coursera put in place of the marked one, without waiting for a check", () => {

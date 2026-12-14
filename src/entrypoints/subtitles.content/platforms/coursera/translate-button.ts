@@ -8,12 +8,15 @@ let mountedButton: HTMLElement | null = null
 
 /** Puts the button before the active player's settings button, which holds its subtitles menu. */
 export function mountCourseraTranslateButton(adapter: SubtitlesProvidersAdapter): void {
-  const settingsControl = markActiveCourseraPlayer()?.querySelector(
-    COURSERA_SETTINGS_BUTTON_SELECTOR,
-  )?.parentElement
-  if (!settingsControl || mountedButton?.nextElementSibling === settingsControl) {
+  const player = markActiveCourseraPlayer()
+  const settingsControl = player?.querySelector(COURSERA_SETTINGS_BUTTON_SELECTOR)?.parentElement
+  if (!settingsControl) {
+    // Subtitles moved to a player whose controls are not there yet; a button left in the old
+    // player would toggle them from there.
+    if (mountedButton && !player?.contains(mountedButton)) removeCourseraTranslateButton()
     return
   }
+  if (mountedButton?.nextElementSibling === settingsControl) return
 
   removeCourseraTranslateButton()
   mountedButton = renderSubtitlesTranslateButton({ adapter })

@@ -2,6 +2,7 @@ import {
   COURSERA_ACTIVE_PLAYER_ATTRIBUTE,
   COURSERA_ACTIVE_PLAYER_SELECTOR,
   COURSERA_PLAYER_SELECTOR,
+  COURSERA_VIDEO_SWAP_GRACE_MS,
 } from "@/utils/constants/subtitles"
 
 const COURSERA_VIDEO_ITEM_PATH_PATTERN =
@@ -17,8 +18,9 @@ let lastLabVideoNumber = 0
 
 // Players playing at the last check, to tell one that just started from one already playing.
 let playingBefore: ReadonlySet<HTMLElement> = new Set()
-// The player last picked with a video to show, kept while Coursera swaps that video.
-let followedPlayer: HTMLElement | null = null
+// The player last picked to show its video, kept while Coursera swaps that video, and since when
+// it has had none.
+let followed: { player: HTMLElement; emptySince?: number } | null = null
 
 /** The Coursera video item as `<course slug>/<item id>`. */
 export function getCourseraVideoItemIdFromUrl(url: string): string | null {
@@ -39,8 +41,9 @@ export function getCourseraVideoItemIdFromUrl(url: string): string | null {
 
 /**
  * The player subtitles follow, marked so the platform's selectors find it too: the one whose
- * video started last, else the one followed before, else one playing, else the first whose
- * video has a source, else the first with a video, else the first player.
+ * video started last, else the one followed before (unless its video has been gone for longer
+ * than a swap), else one playing, else the first whose video has a source, else the first with
+ * a video, else the first player.
  */
 export function markActiveCourseraPlayer(): HTMLElement | null {
   const players = [...document.querySelectorAll<HTMLElement>(COURSERA_PLAYER_SELECTOR)]
@@ -48,17 +51,30 @@ export function markActiveCourseraPlayer(): HTMLElement | null {
   const playing = players.filter((player) => videoOf(player)?.paused === false)
   const started = playing.find((player) => !playingBefore.has(player))
   playingBefore = new Set(playing)
-  if (followedPlayer && !players.includes(followedPlayer)) followedPlayer = null
+  const now = Date.now()
+  if (followed) {
+    followed.emptySince = videoOf(followed.player) ? undefined : (followed.emptySince ?? now)
+  }
+  if (
+    followed &&
+    (!players.includes(followed.player) ||
+      now - (followed.emptySince ?? now) > COURSERA_VIDEO_SWAP_GRACE_MS)
+  ) {
+    followed = null
+  }
 
   const active =
     started ??
-    followedPlayer ??
+    followed?.player ??
     playing[0] ??
     players.find((player) => hasSource(videoOf(player))) ??
     players.find(videoOf) ??
     players[0] ??
     null
-  if (active && hasSource(videoOf(active))) followedPlayer = active
+  // A player counts as started on one call only, so follow it even before its video has a source.
+  if (active && active !== followed?.player && (active === started || hasSource(videoOf(active)))) {
+    followed = { player: active }
+  }
 
   for (const marked of document.querySelectorAll(COURSERA_ACTIVE_PLAYER_SELECTOR)) {
     if (marked !== active) marked.removeAttribute(COURSERA_ACTIVE_PLAYER_ATTRIBUTE)

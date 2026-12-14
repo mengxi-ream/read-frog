@@ -68,4 +68,25 @@ describe("mountCourseraTranslateButton", () => {
     )
     expect(document.querySelectorAll("read-frog-button")).toHaveLength(1)
   })
+
+  it("takes the button out of the old player while the new one has no settings button yet", () => {
+    document.body.innerHTML = `
+      <div data-testid="playerContainer"><video src="https://example.com/a.mp4"></video>${row("first")}</div>
+      <div id="next" data-testid="playerContainer"><video src="https://example.com/b.mp4"></video></div>`
+    mountCourseraTranslateButton(adapter)
+    expect(document.getElementById("first")?.previousElementSibling?.tagName).toBe(
+      "READ-FROG-BUTTON",
+    )
+
+    const next = document.getElementById("next")!
+    Object.defineProperty(next.querySelector("video"), "paused", { value: false })
+    mountCourseraTranslateButton(adapter)
+    expect(document.querySelectorAll("read-frog-button")).toHaveLength(0)
+
+    next.insertAdjacentHTML("beforeend", row("second"))
+    mountCourseraTranslateButton(adapter)
+    expect(document.getElementById("second")?.previousElementSibling?.tagName).toBe(
+      "READ-FROG-BUTTON",
+    )
+  })
 })

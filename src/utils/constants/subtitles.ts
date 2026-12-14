@@ -167,6 +167,9 @@ export const COURSERA_PLAYER_SELECTOR = "[data-testid='playerContainer']"
 export const COURSERA_ACTIVE_PLAYER_ATTRIBUTE = "data-read-frog-coursera-player"
 export const COURSERA_ACTIVE_PLAYER_SELECTOR = `[${COURSERA_ACTIVE_PLAYER_ATTRIBUTE}]`
 export const COURSERA_ACTIVE_VIDEO_SELECTOR = `${COURSERA_ACTIVE_PLAYER_SELECTOR} video`
+// How long subtitles stay with a player that has lost its <video>: Coursera takes one out only to
+// put in the next, so one gone for longer than two polls is gone for good.
+export const COURSERA_VIDEO_SWAP_GRACE_MS = 2 * PLAYER_WATCH_POLL_INTERVAL_MS
 // The player holds this attribute while its controls show; the bar itself only fades out.
 export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
 export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"
