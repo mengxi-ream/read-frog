@@ -1,7 +1,11 @@
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { z } from "zod"
-import { COURSERA_ACTIVE_VIDEO_SELECTOR } from "@/utils/constants/subtitles"
-import { getCourseraVideoItemId, parseCourseraVideoItemId } from "@/utils/subtitles/video-id"
+import {
+  getCourseraVideoItemId,
+  getCourseraVideoItemIdFromUrl,
+  markActiveCourseraPlayer,
+  parseCourseraVideoItemId,
+} from "@/utils/subtitles/video-id"
 import { fetchWithRetry, readJson } from "../fetch-with-retry"
 import { TextTrackFetcher } from "../text-track"
 
@@ -26,10 +30,13 @@ function baseLanguage(language: string): string {
   return language.split("-")[0]?.toLowerCase() ?? ""
 }
 
+function currentCourseSlug(): string {
+  const videoItemId = getCourseraVideoItemIdFromUrl(window.location.href)
+  return videoItemId ? parseCourseraVideoItemId(videoItemId).courseSlug : ""
+}
+
 function currentCourseLanguage(): string {
-  const videoItemId = getCourseraVideoItemId()
-  const slug = videoItemId ? parseCourseraVideoItemId(videoItemId).courseSlug : ""
-  return languageBySlug.get(slug) ?? "en"
+  return languageBySlug.get(currentCourseSlug()) ?? "en"
 }
 
 // Coursera lists a track for every language it offers, most of them translations of the course's
@@ -42,15 +49,15 @@ export function isCourseraSourceTrack(track: Pick<TextTrack, "language">): boole
 export class CourseraSubtitlesFetcher extends TextTrackFetcher {
   constructor() {
     super({
-      resolveVideo: () => document.querySelector<HTMLVideoElement>(COURSERA_ACTIVE_VIDEO_SELECTOR),
+      resolveVideo: () => markActiveCourseraPlayer()?.querySelector("video") ?? null,
       getVideoId: getCourseraVideoItemId,
       isSourceTrack: isCourseraSourceTrack,
     })
   }
 
   override async fetch(): Promise<SubtitlesFragment[]> {
-    const videoItemId = getCourseraVideoItemId()
-    if (videoItemId) await loadCourseLanguage(parseCourseraVideoItemId(videoItemId).courseSlug)
+    const slug = currentCourseSlug()
+    if (slug) await loadCourseLanguage(slug)
     return super.fetch()
   }
 }

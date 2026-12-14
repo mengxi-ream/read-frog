@@ -12,13 +12,17 @@ vi.mock("@/utils/react-shadow-host/create-shadow-host", () => ({
 
 const adapter = {} as Parameters<typeof mountCourseraTranslateButton>[0]
 
-function renderRow() {
-  document.body.innerHTML = `
-    <div id="row">
+function row(id = "settings") {
+  return `
+    <div class="row">
       <div><button aria-label="Video playback rate switcher"></button></div>
-      <div id="settings"><button data-testid="videoSettingsMenuButton"></button></div>
+      <div id="${id}"><button data-testid="videoSettingsMenuButton"></button></div>
       <div><button aria-label="Full Screen"></button></div>
     </div>`
+}
+
+function renderRow() {
+  document.body.innerHTML = `<div data-testid="playerContainer">${row()}</div>`
 }
 
 afterEach(() => {
@@ -47,6 +51,19 @@ describe("mountCourseraTranslateButton", () => {
     mountCourseraTranslateButton(adapter)
 
     expect(document.getElementById("settings")?.previousElementSibling?.tagName).toBe(
+      "READ-FROG-BUTTON",
+    )
+    expect(document.querySelectorAll("read-frog-button")).toHaveLength(1)
+  })
+
+  it("puts the button in the player subtitles follow, not the first one on the page", () => {
+    document.body.innerHTML = `
+      <div data-testid="playerContainer">${row("first")}</div>
+      <div data-testid="playerContainer"><video src="https://example.com/a.mp4"></video>${row("second")}</div>`
+
+    mountCourseraTranslateButton(adapter)
+
+    expect(document.getElementById("second")?.previousElementSibling?.tagName).toBe(
       "READ-FROG-BUTTON",
     )
     expect(document.querySelectorAll("read-frog-button")).toHaveLength(1)

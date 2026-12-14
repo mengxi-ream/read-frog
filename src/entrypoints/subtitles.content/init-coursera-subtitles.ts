@@ -1,7 +1,7 @@
 import type { ContentScriptContext } from "#imports"
 import { CourseraSubtitlesFetcher } from "@/utils/subtitles/fetchers"
+import { markActiveCourseraPlayer } from "@/utils/subtitles/video-id"
 import { getCourseraConfig } from "./platforms/coursera/config"
-import { markActiveCourseraPlayer } from "./platforms/coursera/dom"
 import {
   mountCourseraTranslateButton,
   removeCourseraTranslateButton,

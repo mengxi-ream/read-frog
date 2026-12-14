@@ -5,8 +5,8 @@ import type { PlatformConfig } from "../platforms"
 import type { UniversalVideoAdapter } from "../universal-adapter"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PLAYER_WATCH_POLL_INTERVAL_MS } from "@/utils/constants/subtitles"
+import { markActiveCourseraPlayer } from "@/utils/subtitles/video-id"
 import { getCourseraConfig } from "../platforms/coursera/config"
-import { markActiveCourseraPlayer } from "../platforms/coursera/dom"
 import { pollPlayerSubtitles } from "../poll-player-subtitles"
 
 const calls = vi.hoisted(() => [] as string[])

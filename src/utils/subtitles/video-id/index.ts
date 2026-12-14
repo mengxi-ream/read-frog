@@ -2,6 +2,7 @@ export { getBilibiliPartId } from "./bilibili"
 export {
   getCourseraVideoItemId,
   getCourseraVideoItemIdFromUrl,
+  markActiveCourseraPlayer,
   parseCourseraVideoItemId,
 } from "./coursera"
 export { getEdxVideoId } from "./edx"

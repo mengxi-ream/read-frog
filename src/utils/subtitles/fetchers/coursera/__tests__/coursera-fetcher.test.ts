@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { markActiveCourseraPlayer } from "@/entrypoints/subtitles.content/platforms/coursera/dom"
 import { CourseraSubtitlesFetcher } from ".."
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
@@ -23,7 +22,6 @@ function mountPlayer(...tracks: ReturnType<typeof track>[]) {
   })
   document.body.innerHTML = `<div data-testid="playerContainer"><video src="https://example.com/video.mp4"></video></div>`
   Object.defineProperty(document.querySelector("video"), "textTracks", { value: textTracks })
-  markActiveCourseraPlayer()
 }
 
 function answerCourseLanguage(language: string | null) {
@@ -99,6 +97,21 @@ describe("CourseraSubtitlesFetcher", () => {
     await new CourseraSubtitlesFetcher().fetch()
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(fetchMock.mock.calls[0]?.[0].searchParams.get("slug")).toBe("spanish-course")
+  })
+
+  it("finds the video of a player Coursera replaced, before the next check", async () => {
+    openLecture("replaced-course")
+    answerCourseLanguage("en")
+    const english = track("en", "hello")
+    mountPlayer(english)
+    const fetcher = new CourseraSubtitlesFetcher()
+    await fetcher.fetch()
+
+    const textTracks = document.querySelector("video")!.textTracks
+    document.body.innerHTML = `<div data-testid="playerContainer"><video src="https://example.com/next.mp4"></video></div>`
+    Object.defineProperty(document.querySelector("video"), "textTracks", { value: textTracks })
+
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "hello", start: 0, end: 1000 }])
   })
 
   it("matches a regional track to the course's language", async () => {

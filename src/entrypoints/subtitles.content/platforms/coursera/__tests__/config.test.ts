@@ -2,7 +2,6 @@
 
 import { afterEach, describe, expect, it } from "vitest"
 import { getCourseraConfig } from "../config"
-import { markActiveCourseraPlayer } from "../dom"
 
 function mountPlayer({ controlsVisible }: { controlsVisible: boolean }): HTMLElement {
   const player = document.createElement("div")
@@ -29,7 +28,6 @@ describe("getCourseraConfig", () => {
     const player = mountPlayer({ controlsVisible: true })
     player.innerHTML = `<video src="https://example.com/a.mp4"></video>`
     document.body.append(player)
-    markActiveCourseraPlayer()
     const { getVideoId, getDownloadVideoId } = getCourseraConfig()
 
     expect(getVideoId?.()).toMatch(/^course\/lab-id\/\d+$/)

@@ -2,19 +2,20 @@
 
 import { beforeEach, describe, expect, it } from "vitest"
 import { COURSERA_ACTIVE_PLAYER_SELECTOR } from "@/utils/constants/subtitles"
-import { getCourseraVideoItemId } from "@/utils/subtitles/video-id"
-import { markActiveCourseraPlayer } from "../dom"
+import { getCourseraVideoItemId, markActiveCourseraPlayer } from "../video-id"
 
 function addPlayer({ source }: { source?: string | null } = {}): HTMLElement {
   const player = document.createElement("div")
   player.dataset.testid = "playerContainer"
-  if (source !== undefined) {
-    const video = document.createElement("video")
-    if (source) video.innerHTML = `<source src="${source}">`
-    player.append(video)
-  }
+  if (source !== undefined) player.append(createVideo(source))
   document.body.append(player)
   return player
+}
+
+function createVideo(source: string | null): HTMLVideoElement {
+  const video = document.createElement("video")
+  if (source) video.innerHTML = `<source src="${source}">`
+  return video
 }
 
 function play(player: HTMLElement, playing = true) {
@@ -34,44 +35,76 @@ beforeEach(() => {
 })
 
 describe("markActiveCourseraPlayer", () => {
-  it("marks the first player that holds a video", () => {
+  it("marks the first player whose video has a source", () => {
     addPlayer()
-    const withVideo = addPlayer({ source: "https://example.com/a.mp4" })
+    addPlayer({ source: null })
+    const withSource = addPlayer({ source: "https://example.com/a.mp4" })
 
-    markActiveCourseraPlayer()
-
-    expect(marked()).toEqual([withVideo])
+    expect(markActiveCourseraPlayer()).toBe(withSource)
+    expect(marked()).toEqual([withSource])
     expect(getCourseraVideoItemId()).toMatch(/^course\/lab-id\/\d+$/)
   })
 
-  it("moves the mark to the player that plays, and keeps it there after it pauses", () => {
+  it("does not hold on to a player picked before any video had a source", () => {
+    const first = addPlayer()
+    const second = addPlayer()
+    expect(markActiveCourseraPlayer()).toBe(first)
+
+    second.append(createVideo("https://example.com/b.mp4"))
+
+    expect(markActiveCourseraPlayer()).toBe(second)
+  })
+
+  it("moves to the player that starts playing, even while the marked one plays on", () => {
     const first = addPlayer({ source: "https://example.com/a.mp4" })
     const second = addPlayer({ source: "https://example.com/b.mp4" })
-    markActiveCourseraPlayer()
-    expect(marked()).toEqual([first])
+    play(first)
+    expect(markActiveCourseraPlayer()).toBe(first)
 
     play(second)
-    markActiveCourseraPlayer()
-    expect(marked()).toEqual([second])
+    expect(markActiveCourseraPlayer()).toBe(second)
+    expect(markActiveCourseraPlayer()).toBe(second)
 
     play(second, false)
-    markActiveCourseraPlayer()
+    expect(markActiveCourseraPlayer()).toBe(second)
     expect(marked()).toEqual([second])
+  })
 
-    play(first)
+  it("keeps the player it follows while Coursera swaps that player's video", () => {
+    const first = addPlayer({ source: "https://example.com/a.mp4" })
+    addPlayer({ source: "https://example.com/b.mp4" })
     markActiveCourseraPlayer()
+
+    first.querySelector("video")!.remove()
+    expect(markActiveCourseraPlayer()).toBe(first)
+
+    first.append(createVideo("https://example.com/a2.mp4"))
+    expect(markActiveCourseraPlayer()).toBe(first)
     expect(marked()).toEqual([first])
   })
 
-  it("keeps the marked player while it plays, even if another plays too", () => {
+  it("finds the player Coursera put in place of the marked one, without waiting for a check", () => {
+    const first = addPlayer({ source: "https://example.com/a.mp4" })
+    markActiveCourseraPlayer()
+    const firstId = getCourseraVideoItemId()
+
+    const replacement = addPlayer({ source: "https://example.com/b.mp4" })
+    first.remove()
+
+    const id = getCourseraVideoItemId()
+    expect(id).toMatch(/^course\/lab-id\/\d+$/)
+    expect(id).not.toBe(firstId)
+    expect(marked()).toEqual([replacement])
+  })
+
+  it("takes the mark off an element that is no longer a player", () => {
     const first = addPlayer({ source: "https://example.com/a.mp4" })
     const second = addPlayer({ source: "https://example.com/b.mp4" })
-    play(second)
     markActiveCourseraPlayer()
 
-    play(first)
-    markActiveCourseraPlayer()
+    delete first.dataset.testid
 
+    expect(markActiveCourseraPlayer()).toBe(second)
     expect(marked()).toEqual([second])
   })
 
@@ -79,17 +112,14 @@ describe("markActiveCourseraPlayer", () => {
     window.history.pushState({}, "", "/learn/course/lecture/abc/name")
     const player = addPlayer()
 
-    markActiveCourseraPlayer()
-
-    expect(marked()).toEqual([player])
+    expect(markActiveCourseraPlayer()).toBe(player)
     expect(getCourseraVideoItemId()).toBe("course/abc")
   })
 })
 
 describe("getCourseraVideoItemId on a lab", () => {
-  it("waits for the marked player's video to have a source", () => {
+  it("waits for the active player's video to have a source", () => {
     const player = addPlayer({ source: null })
-    markActiveCourseraPlayer()
     expect(getCourseraVideoItemId()).toBeNull()
 
     player.querySelector("video")!.innerHTML = `<source src="https://example.com/a.mp4">`
@@ -98,7 +128,6 @@ describe("getCourseraVideoItemId on a lab", () => {
 
   it("keeps a video's id when its source changes, and gives a new video a new one", () => {
     const player = addPlayer({ source: "https://example.com/a.mp4?token=one" })
-    markActiveCourseraPlayer()
     const first = getCourseraVideoItemId()
 
     const video = player.querySelector("video")!
@@ -107,7 +136,7 @@ describe("getCourseraVideoItemId on a lab", () => {
     video.innerHTML = ""
     expect(getCourseraVideoItemId()).toBe(first)
 
-    video.replaceWith(document.createElement("video"))
+    video.replaceWith(createVideo(null))
     expect(getCourseraVideoItemId()).toBeNull()
     player.querySelector("video")!.setAttribute("src", "https://example.com/a.mp4?token=two")
     expect(getCourseraVideoItemId()).not.toBe(first)
