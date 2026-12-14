@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { markActiveCourseraPlayer } from "@/entrypoints/subtitles.content/platforms/coursera/dom"
 import { CourseraSubtitlesFetcher } from ".."
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
@@ -20,8 +21,9 @@ function mountPlayer(...tracks: ReturnType<typeof track>[]) {
     addEventListener: () => {},
     removeEventListener: () => {},
   })
-  document.body.innerHTML = `<div data-testid="playerContainer"><video></video></div>`
+  document.body.innerHTML = `<div data-testid="playerContainer"><video src="https://example.com/video.mp4"></video></div>`
   Object.defineProperty(document.querySelector("video"), "textTracks", { value: textTracks })
+  markActiveCourseraPlayer()
 }
 
 function answerCourseLanguage(language: string | null) {
@@ -38,7 +40,10 @@ function openLecture(courseSlug: string) {
   window.history.pushState({}, "", `/learn/${courseSlug}/lecture/MUaTD/some-lecture`)
 }
 
-beforeEach(() => vi.useFakeTimers())
+beforeEach(() => {
+  vi.useFakeTimers()
+  window.history.pushState({}, "", "/")
+})
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -46,24 +51,24 @@ afterEach(() => {
 })
 
 describe("CourseraSubtitlesFetcher", () => {
-  it("does not reuse cues when a lab video source changes", async () => {
+  it("reuses a lab video's cues while its source changes, and not once Coursera replaces it", async () => {
     window.history.pushState({}, "", "/learn/cache-course/ungradedLab/id/name/lab")
     answerCourseLanguage("es")
     const spanish = track("es", "first")
     mountPlayer(spanish)
     const video = document.querySelector("video")!
-    video.setAttribute("src", "https://example.com/first?token=a")
     const fetcher = new CourseraSubtitlesFetcher()
     await expect(fetcher.fetch()).resolves.toEqual([{ text: "first", start: 0, end: 1000 }])
+
     spanish.cues[0]!.text = "second"
-    video.setAttribute("src", "https://example.com/second?token=b")
-    await expect(fetcher.fetch()).resolves.toEqual([{ text: "second", start: 0, end: 1000 }])
-    spanish.cues[0]!.text = "third"
+    video.setAttribute("src", "https://example.com/video.mp4?token=b")
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "first", start: 0, end: 1000 }])
+
     const replacement = document.createElement("video")
-    replacement.setAttribute("src", "https://example.com/second?token=b")
+    replacement.setAttribute("src", "https://example.com/video.mp4?token=b")
     Object.defineProperty(replacement, "textTracks", { value: video.textTracks })
     video.replaceWith(replacement)
-    await expect(fetcher.fetch()).resolves.toEqual([{ text: "third", start: 0, end: 1000 }])
+    await expect(fetcher.fetch()).resolves.toEqual([{ text: "second", start: 0, end: 1000 }])
   })
 
   it("uses the lab's course slug to select the source track", async () => {

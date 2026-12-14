@@ -164,6 +164,9 @@ export const EDX_LAST_LINE_DURATION_MS = 3000
 
 // Coursera specific
 export const COURSERA_PLAYER_SELECTOR = "[data-testid='playerContainer']"
+export const COURSERA_ACTIVE_PLAYER_ATTRIBUTE = "data-read-frog-coursera-player"
+export const COURSERA_ACTIVE_PLAYER_SELECTOR = `[${COURSERA_ACTIVE_PLAYER_ATTRIBUTE}]`
+export const COURSERA_ACTIVE_VIDEO_SELECTOR = `${COURSERA_ACTIVE_PLAYER_SELECTOR} video`
 // The player holds this attribute while its controls show; the bar itself only fades out.
 export const COURSERA_CONTROLS_VISIBLE_ATTRIBUTE = "data-controls-visible"
 export const COURSERA_CONTROL_BAR_SELECTOR = "[data-testid='video-control-bar']"

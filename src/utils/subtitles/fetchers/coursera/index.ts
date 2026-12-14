@@ -1,6 +1,6 @@
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { z } from "zod"
-import { COURSERA_PLAYER_SELECTOR } from "@/utils/constants/subtitles"
+import { COURSERA_ACTIVE_VIDEO_SELECTOR } from "@/utils/constants/subtitles"
 import { getCourseraVideoItemId, parseCourseraVideoItemId } from "@/utils/subtitles/video-id"
 import { fetchWithRetry, readJson } from "../fetch-with-retry"
 import { TextTrackFetcher } from "../text-track"
@@ -42,8 +42,7 @@ export function isCourseraSourceTrack(track: Pick<TextTrack, "language">): boole
 export class CourseraSubtitlesFetcher extends TextTrackFetcher {
   constructor() {
     super({
-      resolveVideo: () =>
-        document.querySelector<HTMLVideoElement>(`${COURSERA_PLAYER_SELECTOR} video`),
+      resolveVideo: () => document.querySelector<HTMLVideoElement>(COURSERA_ACTIVE_VIDEO_SELECTOR),
       getVideoId: getCourseraVideoItemId,
       isSourceTrack: isCourseraSourceTrack,
     })

@@ -27,7 +27,7 @@ export class SourceSubtitlesCache {
     await downloadSubtitlesAsSrt({
       subtitles: this.sourceProcessedSubtitles,
       pageTitle: getSourceDocumentTitle(),
-      videoId: this.config.getVideoId?.(),
+      videoId: this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.(),
     })
   }
 

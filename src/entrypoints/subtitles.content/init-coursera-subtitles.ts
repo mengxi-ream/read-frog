@@ -1,6 +1,7 @@
 import type { ContentScriptContext } from "#imports"
 import { CourseraSubtitlesFetcher } from "@/utils/subtitles/fetchers"
 import { getCourseraConfig } from "./platforms/coursera/config"
+import { markActiveCourseraPlayer } from "./platforms/coursera/dom"
 import {
   mountCourseraTranslateButton,
   removeCourseraTranslateButton,
@@ -21,6 +22,7 @@ export function initCourseraSubtitles(ctx: ContentScriptContext) {
   pollPlayerSubtitles(ctx, {
     adapter,
     config,
+    selectPlayer: markActiveCourseraPlayer,
     onStay: () => mountCourseraTranslateButton(adapter),
     onLeave: removeCourseraTranslateButton,
   })

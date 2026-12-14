@@ -5,7 +5,8 @@ import type { PlatformConfig } from "../platforms"
 import type { UniversalVideoAdapter } from "../universal-adapter"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PLAYER_WATCH_POLL_INTERVAL_MS } from "@/utils/constants/subtitles"
-import { getCourseraVideoItemId, parseCourseraVideoItemId } from "@/utils/subtitles/video-id"
+import { getCourseraConfig } from "../platforms/coursera/config"
+import { markActiveCourseraPlayer } from "../platforms/coursera/dom"
 import { pollPlayerSubtitles } from "../poll-player-subtitles"
 
 const calls = vi.hoisted(() => [] as string[])
@@ -36,8 +37,26 @@ function addPlayer(): HTMLElement {
   return player
 }
 
+function addCourseraPlayer(source?: string | null): HTMLElement {
+  const player = document.createElement("div")
+  player.dataset.testid = "playerContainer"
+  if (source !== undefined) {
+    const video = document.createElement("video")
+    if (source) video.setAttribute("src", source)
+    player.append(video)
+  }
+  document.body.append(player)
+  return player
+}
+
 function start(
   hooks: { selectPlayer?: () => void; onStay?: () => void; onLeave?: () => void } = {},
+  config: PlatformConfig = {
+    platform: "bilibili",
+    selectors: { video: ".player video", playerContainer: ".player" },
+    events: {},
+    getVideoId: () => videoId,
+  },
 ) {
   const adapter = {
     initialize: vi.fn<() => Promise<void>>(async () => {
@@ -50,12 +69,6 @@ function start(
       calls.push("leave")
     }),
   }
-  const config = {
-    platform: "bilibili",
-    selectors: { video: ".player video", playerContainer: ".player" },
-    events: {},
-    getVideoId: () => videoId,
-  } satisfies PlatformConfig
   const ctx = { onInvalidated: (callback: () => void) => invalidated.push(callback) }
   pollPlayerSubtitles(ctx as unknown as ContentScriptContext, {
     adapter: adapter as unknown as UniversalVideoAdapter,
@@ -63,6 +76,12 @@ function start(
     ...hooks,
   })
   return adapter
+}
+
+function startOnCoursera(): PlatformConfig {
+  const config = getCourseraConfig()
+  start({ selectPlayer: markActiveCourseraPlayer }, config)
+  return config
 }
 
 async function tick() {
@@ -75,6 +94,7 @@ beforeEach(() => {
   invalidated = []
   videoId = "video/1"
   shortcut.bound = Promise.resolve()
+  window.history.pushState({}, "", "/")
   document.body.innerHTML = ""
 })
 
@@ -124,53 +144,55 @@ describe("pollPlayerSubtitles", () => {
     expect(calls).toEqual(["mount", "navigate"])
   })
 
-  it("remounts a lab player when its video or source changes", async () => {
+  it("remounts a Coursera lab player only when Coursera puts in a new video", async () => {
     window.history.pushState({}, "", "/learn/course/ungradedLab/lab-id/name/lab")
-    const player = addPlayer()
-    player.dataset.testid = "playerContainer"
-    let video = document.createElement("video")
-    video.setAttribute("src", "https://example.com/a.mp4?token=one")
-    player.append(video)
-    const first = getCourseraVideoItemId()!
-    expect(parseCourseraVideoItemId(first)).toEqual({ courseSlug: "course", itemId: "lab-id" })
-    videoId = first
-    start({
-      selectPlayer: () => {
-        videoId = getCourseraVideoItemId()
-      },
-    })
+    const player = addCourseraPlayer("https://example.com/a.mp4?token=one")
+    startOnCoursera()
     await tick()
+    expect(calls).toEqual(["mount", "initialize"])
     calls.length = 0
 
-    video.setAttribute("src", "https://example.com/b.mp4?token=two")
+    player.querySelector("video")!.setAttribute("src", "https://example.com/a.mp4?token=two")
     await tick()
-    expect(getCourseraVideoItemId()).not.toBe(first)
-    expect(calls).toEqual(["mount", "navigate"])
+    expect(calls).toEqual([])
 
-    calls.length = 0
-    const second = getCourseraVideoItemId()
-    video.remove()
-    video = document.createElement("video")
-    video.setAttribute("src", "https://example.com/b.mp4?token=two")
-    player.append(video)
+    const video = document.createElement("video")
+    video.setAttribute("src", "https://example.com/a.mp4?token=two")
+    player.querySelector("video")!.replaceWith(video)
     await tick()
-    expect(getCourseraVideoItemId()).not.toBe(second)
     expect(calls).toEqual(["mount", "navigate"])
   })
 
-  it("tracks an initially empty source and retains query parameters in source changes", () => {
-    window.history.pushState({}, "", "/learn/course/gradedLab/id/name/lab")
-    const player = addPlayer()
-    player.dataset.testid = "playerContainer"
-    const video = document.createElement("video")
-    player.append(video)
-    const empty = getCourseraVideoItemId()
-    expect(getCourseraVideoItemId()).toBe(empty)
-    video.setAttribute("src", "https://example.com/video?token=one")
-    const first = getCourseraVideoItemId()
-    expect(first).not.toBe(empty)
-    video.setAttribute("src", "https://example.com/video?token=two")
-    expect(getCourseraVideoItemId()).not.toBe(first)
+  it("waits for a Coursera lab video's source, on the player that holds it", async () => {
+    window.history.pushState({}, "", "/learn/course/gradedLab/lab-id/name/lab")
+    addCourseraPlayer()
+    const player = addCourseraPlayer(null)
+    const config = startOnCoursera()
+    await tick()
+    expect(calls).toEqual([])
+
+    player.querySelector("video")!.setAttribute("src", "https://example.com/a.mp4")
+    await tick()
+    expect(calls).toEqual(["mount", "initialize"])
+    expect(document.querySelector(config.selectors.playerContainer)).toBe(player)
+    expect(document.querySelector(config.selectors.video)?.parentElement).toBe(player)
+  })
+
+  it("follows the Coursera lab player that starts playing", async () => {
+    window.history.pushState({}, "", "/learn/course/ungradedLab/lab-id/name/lab")
+    addCourseraPlayer("https://example.com/a.mp4")
+    const second = addCourseraPlayer("https://example.com/b.mp4")
+    const config = startOnCoursera()
+    await tick()
+    calls.length = 0
+
+    const video = second.querySelector("video")!
+    Object.defineProperty(video, "paused", { value: false })
+    video.dispatchEvent(new Event("playing"))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(calls).toEqual(["mount", "navigate"])
+    expect(document.querySelector(config.selectors.playerContainer)).toBe(second)
   })
 
   it("follows the player the page picks on the same tick", async () => {
