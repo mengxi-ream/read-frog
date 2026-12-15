@@ -16,6 +16,7 @@ import type {
   ExperimentVariant,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  SidePanelAnalyticsEvent,
   SiteIntroAction,
   SubtitleDailyStatsCounts,
 } from "@/types/analytics"
@@ -158,6 +159,7 @@ interface ProtocolMap {
   // analytics
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
+  trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
   // The subtitle-position experiment (background/subtitle-position-experiment.ts). Asked
   // only for subtitles it covers: on a YouTube watch page, in the lower half.
   getSubtitlePositionVariant: () => ExperimentVariant | null

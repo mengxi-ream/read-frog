@@ -5,6 +5,7 @@ import type {
   BuiltInAiPromptShownEventProperties,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  SidePanelAnalyticsEvent,
   SurfaceByFeature,
 } from "@/types/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
@@ -103,4 +104,16 @@ export function trackBuiltInAiPromptAction(
   properties: BuiltInAiPromptActionEventProperties,
 ): Promise<void> {
   return trackBuiltInAiPromptEvent({ event: ANALYTICS_BUILT_IN_AI_PROMPT_ACTION_EVENT, properties })
+}
+
+/**
+ * A side panel review event, sent to the background, which owns the capture. The background drops
+ * a second `chat_review_summary_shown` on the same day.
+ */
+export async function trackSidePanelEvent(event: SidePanelAnalyticsEvent): Promise<void> {
+  try {
+    await sendMessage("trackSidePanelEvent", event)
+  } catch (error) {
+    log.warn(`Failed to track ${event.event}`, { error })
+  }
 }

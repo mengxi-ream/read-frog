@@ -16,3 +16,9 @@ export const DEFAULT_ANALYTICS_ENABLED = getDefaultAnalyticsEnabled()
 export const ANALYTICS_EXPERIMENT_EXPOSED_EVENT = "experiment_exposed"
 /** A day's YouTube subtitle use, for the subtitle-position experiment. */
 export const ANALYTICS_SUBTITLE_DAILY_STATS_EVENT = "subtitle_daily_stats"
+/** A side panel tool was brought up from its rail button or a shortcut. */
+export const ANALYTICS_SIDE_PANEL_TOOL_OPENED_EVENT = "side_panel_tool_opened"
+/** Chat's review summary was on screen, once a day per install. */
+export const ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT = "chat_review_summary_shown"
+/** Start review was clicked in the side panel, opening the website's review. */
+export const ANALYTICS_REVIEW_START_CLICKED_EVENT = "review_start_clicked"

@@ -2,13 +2,29 @@ import { useQuery } from "@tanstack/react-query"
 import { authClient } from "@/utils/auth/auth-client"
 import { orpc } from "@/utils/orpc/client"
 
+export interface ReviewDue {
+  /** `guest` for no session, `loading` and `error` for either query. */
+  status: "guest" | "loading" | "error" | "ready"
+  /** Cards to review today, the sum of the three below. */
+  count: number
+  new: number
+  learning: number
+  review: number
+  /** The user's notebases, and those of them that are awake (not put to sleep). */
+  notebaseCount: number
+  awakeNotebaseCount: number
+  refetch: () => void
+}
+
 /**
  * Today's cards across the user's awake notebases: the number the website's Start review shows.
  * Like the website, it adds up `srs.scheduleStatusStats` over the notebases `notebase.list` gives
  * a null `srsSleepingAt`, so sleeping notebases are left out of both. Like the queue, it counts one
- * card per note at a time. 0 for guests, while loading and on errors.
+ * card per note at a time. Counts are 0 for guests, while loading and on errors.
+ *
+ * `refetchInterval` keeps an open side panel current while the user reviews in another tab.
  */
-export function useReviewDueCount() {
+export function useReviewDue({ refetchInterval }: { refetchInterval?: number } = {}): ReviewDue {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const userId = session?.user?.id
   // Both queries are per user, so a sign-in or account switch never shows another account's
@@ -18,10 +34,11 @@ export function useReviewDueCount() {
     enabled: !isSessionPending && userId !== undefined,
     retry: false,
     staleTime: 60_000,
+    refetchInterval,
     meta: { suppressToast: true },
   }
   const listInput = {}
-  const { data: notebases } = useQuery(
+  const notebases = useQuery(
     orpc.notebase.list.queryOptions({
       input: listInput,
       queryKey: [...orpc.notebase.list.queryKey({ input: listInput }), userKey],
@@ -29,7 +46,7 @@ export function useReviewDueCount() {
     }),
   )
   const statsInput = { timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone }
-  const { data: statsByNotebaseId } = useQuery(
+  const stats = useQuery(
     orpc.srs.scheduleStatusStats.queryOptions({
       input: statsInput,
       queryKey: [...orpc.srs.scheduleStatusStats.queryKey({ input: statsInput }), userKey],
@@ -37,12 +54,42 @@ export function useReviewDueCount() {
     }),
   )
 
-  let count = 0
-  for (const notebase of notebases ?? []) {
-    const stats = notebase.srsSleepingAt === null ? statsByNotebaseId?.[notebase.id] : undefined
-    if (stats) {
-      count += stats.new + stats.learning + stats.review
+  const due = { count: 0, new: 0, learning: 0, review: 0 }
+  let awakeNotebaseCount = 0
+  for (const notebase of notebases.data ?? []) {
+    if (notebase.srsSleepingAt !== null) continue
+    awakeNotebaseCount += 1
+    const counts = stats.data?.[notebase.id]
+    if (counts) {
+      due.new += counts.new
+      due.learning += counts.learning
+      due.review += counts.review
     }
   }
-  return count
+  due.count = due.new + due.learning + due.review
+
+  const status: ReviewDue["status"] =
+    !isSessionPending && userId === undefined
+      ? "guest"
+      : notebases.isError || stats.isError
+        ? "error"
+        : notebases.data && stats.data
+          ? "ready"
+          : "loading"
+
+  return {
+    status,
+    ...due,
+    notebaseCount: notebases.data?.length ?? 0,
+    awakeNotebaseCount,
+    refetch: () => {
+      void notebases.refetch()
+      void stats.refetch()
+    },
+  }
+}
+
+/** `useReviewDue`'s count alone: 0 for guests, while loading and on errors. */
+export function useReviewDueCount() {
+  return useReviewDue().count
 }
