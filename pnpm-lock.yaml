@@ -253,17 +253,17 @@ importers:
         specifier: ^1.5.3
         version: 1.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@read-frog/api-contract':
-        specifier: 0.52.0
-        version: 0.52.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
+        specifier: 0.53.0
+        version: 0.53.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/definitions':
-        specifier: 0.29.3
-        version: 0.29.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
+        specifier: 0.30.0
+        version: 0.30.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/layout-engine':
         specifier: 0.11.0
         version: 0.11.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       '@read-frog/providers':
-        specifier: 0.4.0
-        version: 0.4.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(ai@7.1.4(zod@4.6.7))(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
+        specifier: 0.5.0
+        version: 0.5.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(ai@7.1.4(zod@4.6.7))(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -2114,11 +2114,11 @@ packages:
       react-dom:
         optional: true
 
-  '@read-frog/api-contract@0.52.0':
-    resolution: {integrity: sha512-CdvXT5JwfgpRdCZUuXbemgI4OtSD2XlvSSLak5yNRUMVwCfqBEd6Nal7qaCLuLPPUqZNF/pFj0kBV3dlPLqYrg==}
+  '@read-frog/api-contract@0.53.0':
+    resolution: {integrity: sha512-7CFbiGcwG/O5cs96UxnaDwgaPjLR2IUV7KV8LdTSQJC7IQo6Uec0a4OGMnZbX3V+13R7iPwtwjY7BkiSKSaf5w==}
 
-  '@read-frog/definitions@0.29.3':
-    resolution: {integrity: sha512-LxupdSWUpKWqfHV4MNrUymFqueb3EtY9Tmo80vI6W/F0CVkAqDXZDnjQz+IKJ5g4L9CE1Cw2dEpN36pecmP7WQ==}
+  '@read-frog/definitions@0.30.0':
+    resolution: {integrity: sha512-Y4Sxq1NmDKMuvzwcYXv9YzcbQ64zgrTCqbDzYvDtH2yw8JKsTljske3Xj8V8vbDN62KPIq6LFOpq43GOvWYDYg==}
 
   '@read-frog/layout-engine@0.11.0':
     resolution: {integrity: sha512-Qk9gbJFKkpFSUHvkPBKXZGjbOxzGKmOhscoBYfv1ic0AE5YUeYVMrtHnQzNjvJv7eCcclgoOO8bXqll6UFVniQ==}
@@ -2150,8 +2150,8 @@ packages:
       temml:
         optional: true
 
-  '@read-frog/providers@0.4.0':
-    resolution: {integrity: sha512-HyBUWtF8NYeehNN0fjIvtWf6UmREl9pkt/BdVIMEF9bKL6JDBiG3omtiNmWUYzpS2B5yp1Z6ElKv6I9Y1pMNIg==}
+  '@read-frog/providers@0.5.0':
+    resolution: {integrity: sha512-dUvhl+fQ/wzAR0XvwZwpoSzpXArlVkyiXKeUz2zZEzp9aRFOARm7VVZ7nbzECgrmZYW9xmp+Qt6l++4zM0/T2g==}
     peerDependencies:
       ai: ^7.1.4
       zod: ^4.6.7
@@ -7950,10 +7950,10 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@read-frog/api-contract@0.52.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)':
+  '@read-frog/api-contract@0.53.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)':
     dependencies:
       '@orpc/contract': 1.17.3
-      '@read-frog/definitions': 0.29.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
+      '@read-frog/definitions': 0.30.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@codemirror/lang-liquid'
@@ -7967,7 +7967,7 @@ snapshots:
       - react
       - temml
 
-  '@read-frog/definitions@0.29.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)':
+  '@read-frog/definitions@0.30.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)':
     dependencies:
       '@read-frog/layout-engine': 0.11.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       temporal-polyfill: 1.0.9
@@ -7996,7 +7996,7 @@ snapshots:
       react: 19.3.1
       temml: 0.14.1
 
-  '@read-frog/providers@0.4.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(ai@7.1.4(zod@4.6.7))(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
+  '@read-frog/providers@0.5.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(ai@7.1.4(zod@4.6.7))(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/alibaba': 2.0.103(zod@4.6.7)
       '@ai-sdk/amazon-bedrock': 5.0.160(zod@4.6.7)
@@ -8020,8 +8020,8 @@ snapshots:
       '@ai-sdk/replicate': 3.0.94(zod@4.6.7)
       '@ai-sdk/togetherai': 3.0.107(zod@4.6.7)
       '@ai-sdk/xai': 5.0.61(zod@4.6.7)
-      '@read-frog/api-contract': 0.52.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
-      '@read-frog/definitions': 0.29.3(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
+      '@read-frog/api-contract': 0.53.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
+      '@read-frog/definitions': 0.30.0(@codemirror/lang-liquid@6.3.4)(@codemirror/lint@6.9.8)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(dompurify@3.5.1)(liquidjs@10.31.0)(morphdom@2.7.8)(react@19.3.1)(temml@0.14.1)
       ai: 7.1.4(zod@4.6.7)
       ai-sdk-ollama: 4.7.0(ai@7.1.4(zod@4.6.7))(zod@4.6.7)
       entities: 9.0.0
