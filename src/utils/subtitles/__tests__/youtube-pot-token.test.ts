@@ -36,6 +36,7 @@ function playerData(overrides: Partial<PlayerData>): PlayerData {
     defaultCaptionTrackIndex: null,
     cachedTimedtextUrl: null,
     isLiveContent: false,
+    isPrivate: false,
     ...overrides,
   }
 }

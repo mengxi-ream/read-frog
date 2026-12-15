@@ -31,12 +31,57 @@ sidePanel:
     chat: "채팅"
     translate: "번역"
     review: "복습"
-  close: "닫기"
   settings: "설정"
   openFullPage: "전체 페이지로 열기"
   followSelection: "페이지에서 선택한 텍스트 번역"
-  comingSoon: "곧 출시 예정"
   chatDescription: "읽고 있는 페이지에 대해 AI에게 묻고, 읽으면서 단어를 저장하세요."
+  review:
+    dueLabel: "오늘 복습할 카드"
+    cardUnitOne: "장"
+    cardUnitOther: "장"
+    breakdown:
+      new: "새 카드 $1"
+      learning: "학습 중 $1"
+      review: "복습 예정 $1"
+    start: "복습 시작"
+    backlog: "약 $1일 분량의 복습이 밀려 있습니다. 웹사이트 복습 페이지에서 앞으로 며칠에 나눌 수 있습니다."
+    answersToday: "오늘 복습"
+    answerUnitOne: "회"
+    answerUnitOther: "회"
+    minutesToday: "오늘 학습 시간"
+    minuteUnit: "분"
+    masteredOne: "익힌 카드 $1장"
+    masteredOther: "익힌 카드 $1장"
+    masteredHelp: "기억 모델 예측상 21일 뒤에도 90% 확률로 기억할 카드를 익힌 카드로 봅니다."
+    thisWeek: "이번 주 $1"
+    goal: "목표 $1"
+    chartLabel: "가입 후 매일 하루가 끝날 때 익힌 카드 수입니다."
+    chartToday: "오늘"
+    streakOne: "$1일 연속"
+    streakOther: "$1일 연속"
+    streakNext: "오늘 복습하면 $1일 연속"
+    week: "이번 주"
+    dayReviewed: "복습함"
+    dayNotReviewed: "복습 안 함"
+    weekdayLetters: "월 화 수 목 금 토 일"
+    weekdayNames: "월요일,화요일,수요일,목요일,금요일,토요일,일요일"
+    doneTitle: "오늘은 완료"
+    nothingDueTitle: "오늘 복습할 카드가 없습니다"
+    signedOut:
+      title: "로그인하고 복습 보기"
+      description: "저장한 단어와 복습 기록은 Read Frog 계정에 있습니다. 로그인하면 오늘 복습할 카드 수가 여기에 표시됩니다."
+      logIn: "로그인"
+    noNotebase:
+      title: "아직 복습할 카드가 없습니다"
+      description: "웹페이지에서 단어를 선택해 찾아보고 Notebase에 저장하면 첫 카드가 생깁니다."
+      create: "웹사이트에서 Notebase 만들기"
+    asleep:
+      title: "모든 Notebase가 휴면 중입니다"
+      description: "웹사이트 홈에서 Notebase를 깨우면 복습할 수 있습니다."
+      wake: "웹사이트 홈 열기"
+    error:
+      title: "복습 데이터를 불러오지 못했습니다"
+      retry: "다시 시도"
   chat:
     newChat: "새 채팅"
     history: "기록"
@@ -51,11 +96,24 @@ sidePanel:
     scrollToEnd: "최신 메시지로 스크롤"
     empty:
       title: "무엇을 읽고 있나요?"
+    reviewSummary:
+      dueOne: "복습할 카드 $1장"
+      dueOther: "복습할 카드 $1장"
+      answersOne: "오늘 $1회 복습"
+      answersOther: "오늘 $1회 복습"
+      review: "복습"
     suggestions:
       summarize: "이 페이지 요약해 줘"
       explainSelection: "선택한 텍스트 설명해 줘"
       keyWords: "이 페이지에서 배울 만한 단어를 골라 줘"
       reviewNotes: "최근에 저장한 단어로 퀴즈 내 줘"
+      defineTerm: "여기서 “$1”의 뜻은 뭐야?"
+      saveTerm: "Notebase에 “$1” 저장해 줘"
+      simplifySelection: "선택한 텍스트를 더 쉬운 말로 바꿔 줘"
+      quizPage: "이 페이지 내용으로 퀴즈 내 줘"
+      summarizeVideo: "이 동영상 요약해 줘"
+      videoWords: "이 동영상에서 배울 만한 단어를 골라 줘"
+      quizVideo: "이 동영상에서 한 말로 퀴즈 내 줘"
     context:
       attachPage: "이 페이지 첨부"
       detachPage: "이 페이지 첨부 안 함"
@@ -79,6 +137,16 @@ sidePanel:
       readingWebPage: "웹 페이지를 읽는 중"
       allowSite: "$1 액세스 허용"
       siteAllowed: "허용했습니다. 다시 물어보면 페이지를 읽을 수 있습니다."
+      readTranscript: "동영상 자막을 읽음"
+      readTranscriptPart: "동영상 자막의 $1번째 부분을 읽음"
+      readTranscriptRange: "자막의 $1~$2 구간을 읽음"
+      readTranscriptFrom: "자막의 $1 이후를 읽음"
+      readingTranscript: "동영상 자막을 읽는 중"
+      searchedTranscript: "자막에서 “$1” 검색함"
+      searchingTranscript: "자막에서 “$1” 검색 중"
+      page:
+        readPage: "페이지 읽기"
+        readTranscript: "동영상 자막 읽기"
       notebook:
         listNotebases: "Notebase 목록 보기"
         getNotebaseSchema: "Notebase 필드 확인"
@@ -97,6 +165,26 @@ sidePanel:
         setCardSuspended: "카드 일시 중지 또는 재개"
         recordReview: "복습 결과 기록"
         undoReview: "복습 되돌리기"
+    approval:
+      deleteNotesOne: "노트 $1개 삭제"
+      deleteNotesOther: "노트 $1개 삭제"
+      updateNotesOne: "노트 $1개 수정"
+      updateNotesOther: "노트 $1개 수정"
+      createNotesOne: "노트 $1개 저장"
+      createNotesOther: "노트 $1개 저장"
+      suspendCard: "카드 일시 중지"
+      resumeCard: "카드 재개"
+      inNotebase: "Notebase: $1"
+      moreOne: "외 $1개"
+      moreOther: "외 $1개"
+      irreversible: "삭제한 노트는 복구할 수 없습니다. 카드와 복습 기록도 함께 삭제됩니다."
+      allowOnce: "이번만 허용"
+      allowAlways: "항상 허용"
+      deny: "거부"
+      declined: "허용하지 않음: $1"
+      alwaysAllowed: "이제 묻지 않고 실행: $1"
+      changeSetting: "변경"
+      waiting: "확인 필요"
     compaction:
       running: "이전 메시지를 요약하는 중"
       summarized: "이전 메시지를 요약했습니다"
@@ -107,7 +195,6 @@ sidePanel:
       cutOff: "모델의 답변이 끝나기 전에 끊겼습니다. 다시 시도하거나 한 번에 요청하는 양을 줄여 보세요."
       tooManySteps: "이 답변은 단계가 너무 많아 중단되었습니다. 다시 시도하면 이어서 진행하며, 한 번에 요청하는 양을 줄일 수도 있습니다."
       disconnected: "Read Frog와의 연결이 끊어졌습니다. 다시 시도하세요."
-  reviewDescription: "복습할 단어와 익힌 단어 수를 확인하세요."
   tooNarrow:
     title: "패널이 너무 좁습니다"
     description: "가장자리를 끌어서 넓혀 주세요."
@@ -1744,6 +1831,24 @@ options:
       searchPlaceholder: id, 설명 또는 URL 패턴으로 검색
       showMore: 더 보기
       count: 규칙 $2개 중 $1개 표시
+  chat:
+    title: "채팅"
+    description: "사이드 패널의 AI 채팅입니다."
+    tools:
+      title: "도구 권한"
+      description: "AI가 각 도구를 쓰기 전에 먼저 물어볼지 정합니다. 노트를 수정하거나 삭제하는 도구는 기본적으로 매번 묻습니다."
+      loading: "도구 목록을 불러오는 중…"
+      unreachable: "지금은 Read Frog에 연결할 수 없어 Notebase 도구를 표시하지 못했습니다."
+      signedOut: "로그인하면 Notebase 도구도 여기서 설정할 수 있습니다."
+      defaultIs: "기본값: $1"
+      permission:
+        allow: "묻지 않고 실행"
+        ask: "매번 묻기"
+        off: "AI가 사용하지 않음"
+      effect:
+        change: "수정 및 삭제"
+        create: "만들기"
+        read: "읽기 전용"
   tts:
     title: 텍스트 음성 변환
     pageDescription: 선택한 텍스트를 자연스러운 음성으로 읽어 줍니다.
@@ -2292,6 +2397,7 @@ subtitles:
     aiVideoMismatch: 이 영상이 원래 게시물과 일치하지 않습니다. 게시물 페이지를 열고 다시 시도하세요
     aiLiveReplayUnsupported: 라이브 스트리밍과 다시보기는 아직 AI 자막을 지원하지 않습니다
     aiLiveStreamUnsupported: 진행 중인 라이브 스트리밍은 아직 AI 자막을 지원하지 않습니다. 다시보기가 올라온 뒤 요청하세요
+    aiPrivateVideoUnsupported: 비공개 동영상은 AI 자막을 만들 수 없습니다. YouTube 스튜디오에서 공개 상태를 ‘일부 공개’로 바꾸고 이 페이지를 새로고침한 뒤 다시 시도해 주세요
     aiStillProcessing: 아직 전사가 진행 중입니다. 몇 분 후 다시 클릭해 주세요
     aiRequestFailed: AI 자막 요청에 실패했습니다. 잠시 후 다시 시도해 주세요
     aiNoResponse: AI 서비스가 응답하지 않았습니다. 원문을 표시합니다

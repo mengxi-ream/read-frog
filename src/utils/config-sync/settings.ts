@@ -202,6 +202,7 @@ const SETTINGS: readonly Setting[] = [
   at("siteIntros.enabled"),
   at("sidePanel.followSelection"),
   at("chat.providerId"),
+  at("chat.toolPermissions"),
   at("chat.webAccess"),
 ]
 

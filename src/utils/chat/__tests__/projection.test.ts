@@ -3,6 +3,7 @@ import type { ChatCompactionData, ChatTurnState, ChatUIMessage } from "../types"
 import { validateModelMessages } from "ai"
 import { describe, expect, it } from "vitest"
 import { CLEARED_RESULT_NOTE } from "../context"
+import { DECLINED_CALL_NOTE } from "../endings"
 import { KEPT_TOOL_RESULT_MAX_TOKENS, projectContext } from "../projection"
 import { estimateTokens } from "../tokens"
 
@@ -297,6 +298,78 @@ describe("projectContext", () => {
     expect(messages.slice(1)).toEqual([
       { role: "assistant", content: [{ type: "text", text: "Reading." }] },
     ])
+  })
+
+  describe("calls that waited for the user", () => {
+    const deleteCall = (callId: string, part: Partial<Part>): Part =>
+      ({
+        type: "dynamic-tool",
+        toolCallId: callId,
+        toolName: "delete_notes",
+        input: { ids: ["n1"] },
+        ...part,
+      }) as Part
+
+    it("gives a call the user did not allow as one that failed, with why", async () => {
+      const messages = await project([
+        question("u1", "Delete it"),
+        answer("a1", [
+          { type: "step-start" },
+          deleteCall("call_1", {
+            state: "output-denied",
+            approval: { id: "ap_1", approved: false, reason: DECLINED_CALL_NOTE },
+          }),
+        ]),
+      ])
+      const results = messages.flatMap((message) =>
+        message.role === "tool" ? message.content : [],
+      )
+      expect(results.map((part) => part.type === "tool-result" && part.output)).toEqual([
+        { type: "error-text", value: DECLINED_CALL_NOTE },
+      ])
+    })
+
+    it("sends a call the user allowed as a plain call and result, and nothing of the decision", async () => {
+      const messages = await project([
+        question("u1", "Delete it"),
+        answer("a1", [
+          { type: "step-start" },
+          deleteCall("call_1", {
+            state: "output-available",
+            output: { text: "Deleted 1 note." },
+            approval: { id: "ap_1", approved: true, descriptor: { notebase: "Words" } },
+          }),
+        ]),
+      ])
+      expect(JSON.stringify(messages)).not.toContain("approval")
+      expect(JSON.stringify(messages)).not.toContain("Words")
+      expect(messages.at(-1)).toMatchObject({
+        role: "tool",
+        content: [{ type: "tool-result", toolCallId: "call_1" }],
+      })
+    })
+
+    it("leaves out a call that still waits, or was allowed and has not run", async () => {
+      const messages = await project([
+        question("u1", "Delete it"),
+        answer(
+          "a1",
+          [
+            { type: "step-start" },
+            { type: "text", text: "Deleting.", state: "done" },
+            deleteCall("call_1", { state: "approval-requested", approval: { id: "ap_1" } }),
+            deleteCall("call_2", {
+              state: "approval-responded",
+              approval: { id: "ap_2", approved: true },
+            }),
+          ],
+          { turn: { status: "running" } },
+        ),
+      ])
+      expect(messages.slice(1)).toEqual([
+        { role: "assistant", content: [{ type: "text", text: "Deleting." }] },
+      ])
+    })
   })
 
   describe("what a provider attached to its answers", () => {

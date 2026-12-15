@@ -5,6 +5,7 @@ import { sendMessage } from "@/utils/message"
 const NEWLINE_PATTERN = /\n/g
 const WHITESPACE_PATTERN = /\s+/g
 const VTT_TIMESTAMP_PATTERN = /^(\d+)\s*-->\s*(\d+)$/
+const NON_ALIGNING_PATTERN = /[\p{P}\p{S}\s]/gu
 
 /**
  * Hosted `prompt` is capped at 32000 characters by the contract. Held below it
@@ -89,6 +90,67 @@ export function parseSimplifiedVttToFragments(vtt: string): SubtitlesFragment[] 
   return fragments
 }
 
+function normalizeForAlignment(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(NON_ALIGNING_PATTERN, "")
+}
+
+/**
+ * Takes each cue's times from the fragments its text came from. Models copy the words
+ * reliably but not the times: a cue after a silence often starts at the previous cue's
+ * end, showing its translation before anyone speaks. Null when the cues do not spell
+ * out the fragments in order (the model reworded, dropped or added words).
+ */
+export function retimeCuesFromFragments(
+  cues: SubtitlesFragment[],
+  fragments: SubtitlesFragment[],
+): SubtitlesFragment[] | null {
+  const fragmentTexts = fragments.map((fragment) => normalizeForAlignment(fragment.text))
+  let fragmentIndex = 0
+  let offset = 0
+  const retimed: SubtitlesFragment[] = []
+
+  const skipConsumedFragments = () => {
+    while (fragmentIndex < fragmentTexts.length && offset >= fragmentTexts[fragmentIndex]!.length) {
+      fragmentIndex++
+      offset = 0
+    }
+  }
+
+  for (const cue of cues) {
+    let remaining = normalizeForAlignment(cue.text)
+    if (!remaining) return null
+    let first = -1
+    let last = -1
+
+    while (remaining) {
+      skipConsumedFragments()
+      if (fragmentIndex >= fragmentTexts.length) return null
+      const rest = fragmentTexts[fragmentIndex]!.slice(offset)
+      const length = Math.min(rest.length, remaining.length)
+      if (rest.slice(0, length) !== remaining.slice(0, length)) return null
+      if (first < 0) first = fragmentIndex
+      last = fragmentIndex
+      offset += length
+      remaining = remaining.slice(length)
+    }
+
+    retimed.push({ ...cue, start: fragments[first]!.start, end: fragments[last]!.end })
+  }
+
+  skipConsumedFragments()
+  if (fragmentIndex < fragmentTexts.length) return null
+
+  // Two cues that split one fragment both claim it; the earlier one ends where the later starts.
+  for (let i = 0; i < retimed.length - 1; i++) {
+    const cue = retimed[i]!
+    const next = retimed[i + 1]!
+    if (cue.end > next.start) cue.end = next.start
+    if (cue.end <= cue.start) return null
+  }
+
+  return retimed
+}
+
 /**
  * Perform AI segmentation on a block of subtitle fragments.
  *
@@ -143,5 +205,5 @@ export async function aiSegmentBlock(
     throw new Error("AI segmentation returned empty result")
   }
 
-  return segmentedFragments
+  return retimeCuesFromFragments(segmentedFragments, cleanedFragments) ?? segmentedFragments
 }

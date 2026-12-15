@@ -31,12 +31,57 @@ sidePanel:
     chat: "Sohbet"
     translate: "Çevir"
     review: "Tekrar"
-  close: "Kapat"
   settings: "Ayarlar"
   openFullPage: "Tam sayfada aç"
   followSelection: "Sayfada seçtiğim metni çevir"
-  comingSoon: "Yakında"
   chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
+  review:
+    dueLabel: "Bugün tekrar edilecek"
+    cardUnitOne: "kart"
+    cardUnitOther: "kart"
+    breakdown:
+      new: "Yeni $1"
+      learning: "Öğreniliyor $1"
+      review: "Bekleyen $1"
+    start: "Tekrara başla"
+    backlog: "Yaklaşık $1 günlük tekrar birikti. Web sitesindeki tekrar sayfası bunları önümüzdeki günlere yayabilir."
+    answersToday: "Bugün tekrar"
+    answerUnitOne: "kez"
+    answerUnitOther: "kez"
+    minutesToday: "Bugünkü süre"
+    minuteUnit: "dk"
+    masteredOne: "$1 öğrenilmiş kart"
+    masteredOther: "$1 öğrenilmiş kart"
+    masteredHelp: "Bir kart, 21 gün sonra da %90 olasılıkla hatırlayacağın tahmin edildiğinde öğrenilmiş sayılır."
+    thisWeek: "Bu hafta $1"
+    goal: "Hedef $1"
+    chartLabel: "Katıldığından beri her günün sonunda öğrenilmiş kart sayısı."
+    chartToday: "Bugün"
+    streakOne: "$1 günlük seri"
+    streakOther: "$1 günlük seri"
+    streakNext: "Bugün tekrar edersen $1 gün olur"
+    week: "Bu hafta"
+    dayReviewed: "tekrar edildi"
+    dayNotReviewed: "tekrar yok"
+    weekdayLetters: "P S Ç P C C P"
+    weekdayNames: "Pazartesi,Salı,Çarşamba,Perşembe,Cuma,Cumartesi,Pazar"
+    doneTitle: "Bugünlük bitti"
+    nothingDueTitle: "Bugün tekrar edilecek kart yok"
+    signedOut:
+      title: "Tekrarlarını görmek için giriş yap"
+      description: "Kaydettiğin kelimeler ve tekrar geçmişin Read Frog hesabında. Giriş yapınca bugün kaç kartın tekrar beklediği burada görünür."
+      logIn: "Giriş yap"
+    noNotebase:
+      title: "Henüz tekrar edilecek kart yok"
+      description: "Bir sayfada kelime seçip anlamına bak ve bir Notebase'e kaydet; ilk kartın böyle oluşur."
+      create: "Web sitesinde Notebase oluştur"
+    asleep:
+      title: "Tüm Notebase'ler uykuda"
+      description: "Tekrar etmek için web sitesinin Ana Sayfa'sından bir Notebase'i uyandırın."
+      wake: "Web sitesinde Ana Sayfa'yı aç"
+    error:
+      title: "Tekrar verileri yüklenemedi"
+      retry: "Tekrar dene"
   chat:
     newChat: "Yeni sohbet"
     history: "Geçmiş"
@@ -51,11 +96,24 @@ sidePanel:
     scrollToEnd: "Son mesaja git"
     empty:
       title: "Ne okuyorsun?"
+    reviewSummary:
+      dueOne: "$1 kart tekrar bekliyor"
+      dueOther: "$1 kart tekrar bekliyor"
+      answersOne: "Bugün $1 kez tekrar"
+      answersOther: "Bugün $1 kez tekrar"
+      review: "Tekrar et"
     suggestions:
       summarize: "Bu sayfayı özetle"
       explainSelection: "Seçtiğim metni açıkla"
       keyWords: "Bu sayfada öğrenmeye değer kelimeleri seç"
       reviewNotes: "Son kaydettiğim kelimelerden beni sına"
+      defineTerm: "“$1” burada ne anlama geliyor?"
+      saveTerm: "“$1” ifadesini Notebase'ime kaydet"
+      simplifySelection: "Seçtiğim metni daha basit kelimelerle anlat"
+      quizPage: "Bu sayfadan beni sına"
+      summarizeVideo: "Bu videoyu özetle"
+      videoWords: "Bu videoda öğrenmeye değer kelimeleri seç"
+      quizVideo: "Bu videoda söylenenlerden beni sına"
     context:
       attachPage: "Bu sayfayı ekle"
       detachPage: "Bu sayfayı ekleme"
@@ -79,6 +137,16 @@ sidePanel:
       readingWebPage: "Bir web sayfası okunuyor"
       allowSite: "$1 sitesine erişime izin ver"
       siteAllowed: "Erişime izin verildi. Sayfayı okumak için yeniden sorun."
+      readTranscript: "Videonun dökümü okundu"
+      readTranscriptPart: "Video dökümünün $1. bölümü okundu"
+      readTranscriptRange: "Döküm $1 ile $2 arası okundu"
+      readTranscriptFrom: "Döküm $1 sonrası okundu"
+      readingTranscript: "Videonun dökümü okunuyor"
+      searchedTranscript: "Dökümde “$1” arandı"
+      searchingTranscript: "Dökümde “$1” aranıyor"
+      page:
+        readPage: "Sayfayı okuma"
+        readTranscript: "Videonun dökümünü okuma"
       notebook:
         listNotebases: "Notebase listeleme"
         getNotebaseSchema: "Notebase alanlarını görüntüleme"
@@ -97,6 +165,26 @@ sidePanel:
         setCardSuspended: "Kartı askıya alma veya sürdürme"
         recordReview: "Tekrar kaydetme"
         undoReview: "Tekrarı geri alma"
+    approval:
+      deleteNotesOne: "$1 notu sil"
+      deleteNotesOther: "$1 notu sil"
+      updateNotesOne: "$1 notu düzenle"
+      updateNotesOther: "$1 notu düzenle"
+      createNotesOne: "$1 notu kaydet"
+      createNotesOther: "$1 notu kaydet"
+      suspendCard: "Kartı askıya al"
+      resumeCard: "Kartı sürdür"
+      inNotebase: "Notebase: $1"
+      moreOne: "Ve $1 tane daha"
+      moreOther: "Ve $1 tane daha"
+      irreversible: "Silinen notlar geri getirilemez. Kartları ve tekrar geçmişleri de birlikte silinir."
+      allowOnce: "Bir kez izin ver"
+      allowAlways: "Her zaman izin ver"
+      deny: "Reddet"
+      declined: "İzin verilmedi: $1"
+      alwaysAllowed: "Artık sormadan çalışacak: $1"
+      changeSetting: "Değiştir"
+      waiting: "Onay bekliyor"
     compaction:
       running: "Önceki mesajlar özetleniyor"
       summarized: "Önceki mesajlar özetlendi"
@@ -107,7 +195,6 @@ sidePanel:
       cutOff: "Modelin yanıtı tamamlanmadan kesildi. Tekrar dene veya bir seferde daha azını iste."
       tooManySteps: "Yanıt çok fazla adım gerektirdi ve durduruldu. Devam etmesi için tekrar dene veya tek seferde daha azını iste."
       disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
-  reviewDescription: "Hangi kelimelerin tekrar zamanının geldiğini ve kaçını öğrendiğini gör."
   tooNarrow:
     title: "Panel çok dar"
     description: "Genişletmek için kenarını sürükle."
@@ -1744,6 +1831,24 @@ options:
       searchPlaceholder: id, açıklama veya URL kalıbına göre ara
       showMore: Daha fazla göster
       count: $2 kuraldan $1 tanesi gösteriliyor
+  chat:
+    title: "Sohbet"
+    description: "Yan paneldeki yapay zekâ sohbeti."
+    tools:
+      title: "Araç izinleri"
+      description: "Yapay zekânın her aracı kullanmadan önce sana sorup sormayacağı. Notları düzenleyen veya silen araçlar varsayılan olarak her seferinde sorar."
+      loading: "Araçlar yükleniyor…"
+      unreachable: "Şu anda Read Frog'a ulaşılamıyor, bu yüzden Notebase araçları listelenmedi."
+      signedOut: "Notebase araçlarını da burada ayarlamak için giriş yap."
+      defaultIs: "Varsayılan: $1"
+      permission:
+        allow: "Sormadan çalıştır"
+        ask: "Her seferinde sor"
+        off: "Yapay zekâ kullanmasın"
+      effect:
+        change: "Düzenleme ve silme"
+        create: "Oluşturma"
+        read: "Yalnızca okuma"
   tts:
     title: Metinden Konuşmaya
     pageDescription: Seçtiğiniz metni doğal bir sesle okutun.
@@ -2292,6 +2397,7 @@ subtitles:
     aiVideoMismatch: Bu video geldiği gönderiyle eşleşmiyor. Gönderinin sayfasını açıp tekrar deneyin
     aiLiveReplayUnsupported: Canlı yayınlar ve tekrarları için yapay zeka altyazıları henüz kullanılamıyor
     aiLiveStreamUnsupported: Yayın canlıyken yapay zeka altyazıları kullanılamıyor. Tekrarı yayınlandığında isteyin
+    aiPrivateVideoUnsupported: Gizli videolar için yapay zeka altyazıları oluşturulamaz. YouTube Studio'da görünürlüğü “Liste dışı” olarak değiştirin, ardından bu sayfayı yenileyip tekrar deneyin
     aiStillProcessing: Yazıya dökme hâlâ sürüyor — birkaç dakika sonra tekrar tıklayın
     aiRequestFailed: Yapay zeka altyazı isteği başarısız oldu, lütfen daha sonra tekrar deneyin
     aiNoResponse: AI hizmeti yanıt vermedi, orijinal metin gösteriliyor

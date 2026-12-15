@@ -64,35 +64,64 @@ export function useActivePage(windowId: number | null): ActivePage | null {
   return page
 }
 
-/** What is selected in the tab, in whichever of its frames has a selection. */
-async function readSelection(tabId: number): Promise<string> {
+/** What the panel finds out about the page by running a script in it. */
+export interface PageState {
+  /**
+   * Whether Chat's tools can read the page. Not when the browser keeps the
+   * extension out, as of its own pages and the web store, nor when the tab
+   * shows a file in the browser's own viewer, as a PDF: the extension gets in,
+   * and finds no text.
+   */
+  readable: boolean
+  /** The text selected on the page, "" for none. */
+  selection: string
+}
+
+/** Until it is read, a page is taken to be readable, as nearly all are. */
+const UNREAD: PageState = { readable: true, selection: "" }
+
+/** A file the browser shows in a viewer of its own: a PDF, an image, a video or a sound. */
+const VIEWED_FILE = /^(?:application\/pdf|image\/|video\/|audio\/)/i
+
+/**
+ * Whether the tab's page can be read, and what is selected in it, in whichever
+ * of its frames has a selection.
+ */
+async function readPageState(tabId: number): Promise<PageState> {
   try {
     const results = await browser.scripting.executeScript({
       target: { tabId, allFrames: true },
-      func: () => globalThis.getSelection?.()?.toString() ?? "",
+      func: () => ({
+        selection: globalThis.getSelection?.()?.toString() ?? "",
+        contentType: document.contentType,
+      }),
     })
-    for (const { result } of results) {
-      if (typeof result === "string" && result.trim()) return clipSelection(result)
-    }
+    const readable = !results.some(
+      ({ frameId, result }) => frameId === 0 && VIEWED_FILE.test(result?.contentType ?? ""),
+    )
+    const selection = results
+      .map(({ result }) => result?.selection)
+      .find((text) => typeof text === "string" && text.trim() !== "")
+    return { readable, selection: readable && selection ? clipSelection(selection) : "" }
   } catch {
-    // A page the browser keeps extensions out of: it has no selection to offer.
+    return { readable: false, selection: "" }
   }
-  return ""
 }
 
 /**
- * The text selected on the page, read when the user comes to the panel: when
- * the pointer enters it or it takes focus, and when the page changes. The
- * panel is not told of every selection as it is made; it asks when it matters.
+ * The text selected on the page, and whether the page can be read at all,
+ * read when the user comes to the panel: when the pointer enters it or it
+ * takes focus, and when the page changes. The panel is not told of every
+ * selection as it is made; it asks when it matters.
  */
-export function usePageSelection(page: ActivePage | null): string {
-  const [selection, setSelection] = useState({ tabId: -1, url: "", text: "" })
+export function usePageState(page: ActivePage | null): PageState {
+  const [state, setState] = useState({ tabId: -1, url: "", ...UNREAD })
   const tabId = page?.tabId ?? null
   const url = page?.url ?? ""
 
   const refresh = useCallback(() => {
     if (tabId === null) return
-    void readSelection(tabId).then((text) => setSelection({ tabId, url, text }))
+    void readPageState(tabId).then((read) => setState({ tabId, url, ...read }))
   }, [tabId, url])
 
   useEffect(() => {
@@ -107,6 +136,7 @@ export function usePageSelection(page: ActivePage | null): string {
     }
   }, [refresh])
 
-  // A selection read on another page says nothing of this one.
-  return selection.tabId === tabId && selection.url === url ? selection.text : ""
+  // What was read of another page says nothing of this one.
+  if (state.tabId !== tabId || state.url !== url) return UNREAD
+  return { readable: state.readable, selection: state.selection }
 }

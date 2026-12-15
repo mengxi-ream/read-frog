@@ -62,6 +62,13 @@ export interface PlatformConfig {
   liveContentMessage?: () => string
 
   /**
+   * Whether the video is private. The server fetches a video's audio without signing in, so it
+   * can't open one, and the request is refused before it is sent. Only YouTube reports it; the
+   * refusal's message says how to fix it in YouTube Studio.
+   */
+  isPrivateVideo?: () => Promise<boolean>
+
+  /**
    * When true, the host player is showing an ad. Overlay captions for the main
    * video should be suppressed until the ad ends.
    */

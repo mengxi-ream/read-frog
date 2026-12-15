@@ -8,28 +8,29 @@ import { adPlayingAtom, subtitlesSettingsPanelOpenAtom } from "../../../atoms"
 import { useSubtitlesUI } from "../../subtitles-ui-context"
 import { useVideoDurationSec } from "../../use-video-duration-sec"
 
-/** The answer to "is this video live?" for one video at one length. */
-interface LiveCheck {
+/** The answer to "would the request turn this video away?" for one video at one length. */
+interface RefusalCheck {
   video: HTMLVideoElement | null
   durationSec: number
-  live: boolean
+  refused: boolean
 }
 
 /**
  * How long AI subtitles would take for the video playing now, such as "~2 min".
  * Null while the length is unknown (no metadata yet), during an ad (the length
- * is the ad's), and for a video the request turns away as live: a live stream,
- * an X broadcast still live (its length is finite and grows), or a YouTube
- * live stream's replay. Until the platform's live check answers, also null, so
- * a wait never shows for a video the click then refuses.
+ * is the ad's), and for a video the request turns away: a live stream, an X
+ * broadcast still live (its length is finite and grows), a YouTube live
+ * stream's replay, or a private YouTube video. Until the platform's live and
+ * private checks answer, also null, so a wait never shows for a video the
+ * click then refuses.
  */
 export function useAiSubtitlesEstimate(): string | null {
-  const { platform, getVideoElement, isLiveContent } = useSubtitlesUI()
+  const { platform, getVideoElement, isLiveContent, isPrivateVideo } = useSubtitlesUI()
   // The panel stays mounted while closed, so the video is watched only while it is open.
   const panelOpen = useAtomValue(subtitlesSettingsPanelOpenAtom)
   const adPlaying = useAtomValue(adPlayingAtom)
   const durationSec = useVideoDurationSec(panelOpen)
-  const [liveCheck, setLiveCheck] = useState<LiveCheck | null>(null)
+  const [refusalCheck, setRefusalCheck] = useState<RefusalCheck | null>(null)
 
   // Asked again for each video and length: an X broadcast still live grows, so a check made at
   // another length may be about another video.
@@ -39,25 +40,26 @@ export function useAiSubtitlesEstimate(): string | null {
     }
     let current = true
     const video = getVideoElement()
-    void isLiveContent()
-      // The click asks again and says why; until then, a failed check hides no estimate.
-      .catch(() => false)
-      .then((live) => {
-        if (current) {
-          setLiveCheck({ video, durationSec, live })
-        }
-      })
+    // The click asks again and says why; until then, a failed check hides no estimate.
+    void Promise.all([
+      isLiveContent().catch(() => false),
+      isPrivateVideo().catch(() => false),
+    ]).then(([live, privateVideo]) => {
+      if (current) {
+        setRefusalCheck({ video, durationSec, refused: live || privateVideo })
+      }
+    })
     return () => {
       current = false
     }
-  }, [panelOpen, durationSec, getVideoElement, isLiveContent])
+  }, [panelOpen, durationSec, getVideoElement, isLiveContent, isPrivateVideo])
 
-  const knownNotLive =
-    liveCheck !== null &&
-    !liveCheck.live &&
-    liveCheck.video === getVideoElement() &&
-    Object.is(liveCheck.durationSec, durationSec)
-  if (adPlaying || !knownNotLive) {
+  const knownNotRefused =
+    refusalCheck !== null &&
+    !refusalCheck.refused &&
+    refusalCheck.video === getVideoElement() &&
+    Object.is(refusalCheck.durationSec, durationSec)
+  if (adPlaying || !knownNotRefused) {
     return null
   }
   const estimateSec = estimateAiSubtitlesWaitSec(platform, durationSec)

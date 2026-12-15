@@ -6,6 +6,7 @@ import {
   storedProviderIdSchema,
 } from "@read-frog/providers"
 import { z } from "zod"
+import { TOOL_PERMISSIONS } from "@/utils/chat/permissions"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import {
   DEFAULT_INPUT_TRANSLATION_SHORTCUT_KEY,
@@ -258,12 +259,16 @@ const chatSchema = z
   .object({
     // The model Chat runs on: a Built-in AI model or one of the user's own LLM providers.
     providerId: storedProviderIdSchema,
+    // What the user chose for a tool, by its name: run its calls, ask first,
+    // or keep it from the model. A tool not here goes by what it does
+    // (utils/chat/permissions.ts). `.default()` for a config stored before v150.
+    toolPermissions: z.record(z.string(), z.enum(TOOL_PERMISSIONS)).default({}),
     // Whether Chat may read web pages by their address and search the web
     // (`read_url`, `web_search`). `.default()` is load-bearing, as the object's:
-    // a config stored before v150 parses ahead of the migration.
+    // a config stored before v151 parses ahead of the migration.
     webAccess: z.boolean().default(true),
   })
-  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID, webAccess: true })
+  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID, toolPermissions: {}, webAccess: true })
 
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action

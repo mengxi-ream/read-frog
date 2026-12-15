@@ -17,7 +17,13 @@ import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
-import { INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
+import {
+  DECLINED_CALL_NOTE,
+  INTERRUPTED_CALL_NOTE,
+  NOT_RUN_CALL_NOTE,
+  STOPPED_CALL_NOTE,
+  STOPPED_NOT_RUN_CALL_NOTE,
+} from "@/utils/chat/endings"
 import { toUserModelMessage } from "@/utils/chat/page-context"
 import { ChatContextOverflowError, ChatStepTooLargeError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
@@ -48,8 +54,12 @@ const state = vi.hoisted(() => ({
   readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
   /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
   listTools: undefined as ((signal: AbortSignal) => Promise<unknown[] | null>) | undefined,
+  /** The notebook tools a turn is given, as entries; none unless a test sets them. */
+  notebookTools: [] as ChatToolEntry[],
+  /** What the user chose for the tools. */
+  choices: {} as Record<string, "allow" | "ask" | "off">,
   /** The tools that reach the web; none unless a test sets them, so a step's size is the page tool's. */
-  webTools: [] as unknown[],
+  webTools: [] as ChatToolEntry[],
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -80,14 +90,26 @@ vi.mock("../model", () => ({
 }))
 
 vi.mock("../web-tools", () => ({
-  createWebTools: vi.fn<() => unknown[]>(() => state.webTools),
+  createWebTools: vi.fn<() => ChatToolEntry[]>(() => state.webTools),
 }))
 
 vi.mock("../notebook-tools", () => ({
   listNotebookTools: vi.fn<(signal: AbortSignal) => Promise<unknown[] | null>>(async (signal) =>
     state.listTools ? await state.listTools(signal) : [],
   ),
-  createNotebookTools: vi.fn<() => unknown[]>(() => []),
+  createNotebookTools: vi.fn<() => unknown[]>(() => state.notebookTools),
+}))
+
+vi.mock("../tool-permissions", () => ({
+  readToolPermissionChoices: vi.fn<() => Promise<unknown>>(async () => state.choices),
+}))
+
+vi.mock("../badge", () => ({ refreshChatBadge: vi.fn<() => Promise<void>>(async () => {}) }))
+
+vi.mock("../call-preview", () => ({
+  previewCall: vi.fn<(name: string, input: unknown) => Promise<unknown>>(async (name, input) => ({
+    args: [{ name, value: JSON.stringify(input) }],
+  })),
 }))
 
 const READ_PAGE_SCHEMA = { type: "object", properties: {}, additionalProperties: true } as const
@@ -96,7 +118,7 @@ vi.mock("../page-tools", () => ({
   createPageTools: vi.fn<() => ChatToolEntry[]>(() => [
     {
       name: "read_page",
-      readOnly: true,
+      effect: "read",
       description: "Read the page.",
       inputSchema: { type: "object", properties: {}, additionalProperties: true },
       run: async (args) => ({ text: await state.readPage(args) }),
@@ -345,6 +367,8 @@ beforeEach(() => {
   state.records.clear()
   state.readPage = vi.fn<ReadPage>(async () => "The goliath frog is the largest frog.")
   state.listTools = undefined
+  state.notebookTools = []
+  state.choices = {}
   state.webTools = []
 })
 
@@ -390,7 +414,7 @@ describe("startChatTurn", () => {
       state.webTools = [
         {
           name: "read_url",
-          readOnly: true,
+          effect: "read",
           description: "Read a web page.",
           inputSchema: { type: "object", properties: {}, additionalProperties: true },
           run: async () => ({ text: "" }),
@@ -1514,6 +1538,437 @@ describe("startChatTurn", () => {
       await run(submit("Hi"))
       expect(prompts).toHaveLength(1)
       expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+    })
+  })
+
+  describe("a call that waits for the user", () => {
+    const deleteNotes = vi.fn<ChatToolEntry["run"]>(async () => ({ text: "Deleted 1 note." }))
+    const DELETE_NOTES: ChatToolEntry = {
+      name: "delete_notes",
+      description: "Delete notes.",
+      effect: "change",
+      inputSchema: { type: "object", properties: {}, additionalProperties: true },
+      run: async (args, options) => await deleteNotes(args, options),
+    }
+
+    /** A step that calls delete_notes, and read_page with it when asked. */
+    const callsDeleteNotes = (withReadPage = false): StreamPart[] => [
+      { type: "stream-start", warnings: [] },
+      ...(withReadPage
+        ? [{ type: "tool-call", toolCallId: "call_r", toolName: "read_page", input: "{}" } as const]
+        : []),
+      {
+        type: "tool-call",
+        toolCallId: "call_d",
+        toolName: "delete_notes",
+        input: '{"ids":["n1"]}',
+      },
+      finish("tool-calls"),
+    ]
+
+    const waitingCall = () => {
+      const part = lastAnswer().parts.find(
+        (candidate) => "toolCallId" in candidate && candidate.toolCallId === "call_d",
+      )
+      if (!part || !("approval" in part) || !part.approval) throw new Error("No call waits")
+      return part
+    }
+    const decide = (approved: boolean): ChatSendRequest => ({
+      type: "send",
+      chatId: "chat-1",
+      trigger: "decide",
+      decisions: [{ approvalId: waitingCall().approval!.id, approved }],
+    })
+
+    beforeEach(() => {
+      deleteNotes.mockClear()
+      state.notebookTools = [DELETE_NOTES]
+    })
+
+    it("ends the turn as waiting before a call that changes the user's notes, which does not run", async () => {
+      const { prompts } = useModel([callsDeleteNotes()])
+      const { chunks } = await run(submit("Delete the note on frogs"))
+
+      expect(prompts).toHaveLength(1)
+      expect(deleteNotes).not.toHaveBeenCalled()
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
+      expect(waitingCall()).toMatchObject({
+        state: "approval-requested",
+        approval: { descriptor: { args: [{ name: "delete_notes", value: '{"ids":["n1"]}' }] } },
+      })
+      // The card is drawn from what the background read, sent with the request.
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          type: "tool-approval-request",
+          toolCallId: "call_d",
+          approvalDescriptor: { args: [{ name: "delete_notes", value: '{"ids":["n1"]}' }] },
+        }),
+      )
+      expect(chunks.at(-1)).toEqual({
+        type: "finish",
+        messageMetadata: { turn: { status: "waiting" } },
+      })
+    })
+
+    it("runs a call the user allowed, in the answer that waited, and goes on", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+      const waitingId = lastAnswer().id
+
+      const { prompts } = useModel([says("Deleted it.")])
+      const { chunks, record } = await run(decide(true))
+
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(deleteNotes).toHaveBeenCalledWith({ ids: ["n1"] }, expect.anything())
+      expect(record.messages).toHaveLength(2)
+      expect(lastAnswer().id).toBe(waitingId)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+      expect(waitingCall()).toMatchObject({
+        state: "output-available",
+        output: { text: "Deleted 1 note." },
+      })
+      expect(toolResultsIn(prompts[0]!)).toEqual(["Deleted 1 note."])
+      // The model is sent the call and its result, and nothing of the user's decision.
+      expect(JSON.stringify(prompts[0])).not.toContain("approval")
+      // The panel writes the answer anew from its start, so it is sent the answer as it stood.
+      expect(chunks[0]).toMatchObject({ type: "start", messageId: waitingId })
+      const types = chunks.map((chunk) => chunk.type)
+      expect(types.indexOf("tool-approval-response")).toBeLessThan(
+        types.indexOf("tool-output-available"),
+      )
+    })
+
+    it("tells the model of a call the user did not allow, and lets it say so", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+
+      const { prompts } = useModel([says("I did not delete it.")])
+      await run(decide(false))
+
+      expect(deleteNotes).not.toHaveBeenCalled()
+      expect(waitingCall()).toMatchObject({ state: "output-denied" })
+      expect(toolResultsIn(prompts[0]!)).toEqual([DECLINED_CALL_NOTE])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("takes a new message in place of an answer as the user's no", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+
+      const { prompts } = useModel([says("Sure, about toads:")])
+      const { record } = await run(submit("Never mind, tell me about toads"))
+
+      expect(deleteNotes).not.toHaveBeenCalled()
+      const declined = record.messages[1]!
+      expect(declined.metadata?.turn).toEqual({ status: "stopped" })
+      expect(declined.parts.find((part) => "toolCallId" in part)).toMatchObject({
+        state: "output-denied",
+      })
+      expect(toolResultsIn(prompts[0]!)).toEqual([DECLINED_CALL_NOTE])
+    })
+
+    it("runs what the step's other calls did once, and waits only on the one that asks", async () => {
+      useModel([callsDeleteNotes(true)])
+      await run(submit("Read the page, then delete the note on frogs"))
+
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
+
+      useModel([says("Done.")])
+      await run(decide(true))
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+    })
+
+    it("runs a call without asking once the user lets the tool run", async () => {
+      state.choices = { delete_notes: "allow" }
+      useModel([callsDeleteNotes(), says("Deleted it.")])
+      await run(submit("Delete the note on frogs"))
+
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("asks before a call the user wants to be asked about, one that only reads too", async () => {
+      state.choices = { read_page: "ask" }
+      useModel([callsReadPage()])
+      await run(submit("Which frog is the largest?"))
+
+      expect(state.readPage).not.toHaveBeenCalled()
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
+    })
+
+    it("does not give the model a tool the user keeps from it", async () => {
+      state.choices = { delete_notes: "off" }
+      const { toolNames } = useModel([says("Hello.")])
+      await run(submit("Hi"))
+
+      expect(toolNames[0]).toEqual(["read_page"])
+    })
+
+    // Told to read the page without the tool, a model calls it all the same;
+    // told nothing of why it has no notebook tools, it tells a user who is
+    // signed in to sign in.
+    it("tells the model why it has no tool for the page or the notebooks, when the user turned them off", async () => {
+      state.choices = { delete_notes: "off", read_page: "off" }
+      const { prompts, toolNames } = useModel([says("Hello.")])
+      await run(submit("Hi"))
+
+      expect(toolNames[0]).toEqual([])
+      expect(prompts[0]![0]).toEqual({
+        role: "system",
+        content: chatSystemPrompt([], { notebookTools: ["delete_notes"] }),
+      })
+    })
+
+    /** A step that thinks, its provider signing what it thought, then calls delete_notes. */
+    const thinksThenDeletes = (): StreamPart[] => [
+      { type: "stream-start", warnings: [] },
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: "I should delete it." },
+      { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
+      {
+        type: "tool-call",
+        toolCallId: "call_d",
+        toolName: "delete_notes",
+        input: '{"ids":["n1"]}',
+      },
+      finish("tool-calls"),
+    ]
+
+    it("sends back what the provider attached to the answer that waited, to the same model", async () => {
+      useModel([thinksThenDeletes()])
+      await run(submit("Delete the note on frogs"))
+
+      const { prompts } = useModel([says("Deleted it.")])
+      await run(decide(true))
+
+      expect(JSON.stringify(prompts[0])).toContain("sig-1")
+      expect(recordsOf(lastAnswer())).toEqual([])
+    })
+
+    it("leaves out what the provider attached to the answer that waited once the model changed, and keeps the answer's records", async () => {
+      useModel([thinksThenDeletes()])
+      await run(submit("Delete the note on frogs"))
+      // A record the turn that waited wrote before its step.
+      const record = stored()
+      const answer = record.messages.at(-1)!
+      answer.parts.unshift({
+        type: "data-compaction",
+        id: "compaction-0",
+        data: { state: "done", kind: "trimmed" },
+      })
+      state.records.set("chat-1", record)
+
+      const { prompts } = useModel([says("Deleted it.")], { key: "another-model" })
+      await run(decide(true))
+
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(prompts[0])).not.toContain("sig-1")
+      expect(recordsOf(lastAnswer())).toEqual([
+        { state: "done", kind: "trimmed" },
+        { state: "done", kind: "state" },
+      ])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("measures the conversation as its model counted the step that waited", async () => {
+      // A step's estimate fits the model 0.4 full, and the step that waited
+      // was counted at 4 times its estimate: no room is left for the next.
+      useModel(
+        [
+          [
+            ...callsDeleteNotes().slice(0, -1),
+            finish("tool-calls", { input: BASE_TOKENS * 100, output: 0 }),
+          ],
+        ],
+        { limits: { tokens: Math.round(BASE_TOKENS * 2.5) } },
+      )
+      await run(submit("Delete the note on frogs"))
+      expect(lastAnswer().metadata?.tokenScale?.scale).toBe(4)
+
+      const { prompts } = useModel([says("Deleted it.")], {
+        limits: { tokens: Math.round(BASE_TOKENS * 2.5) },
+      })
+      await run(decide(true))
+
+      expect(prompts).toHaveLength(0)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "full" })
+    })
+
+    it("answers a call the user allowed when the turn fails before running it, and goes on from there when asked to", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+
+      state.chatModel = new Error("Choose a model for Chat first.")
+      await run(decide(true))
+
+      expect(deleteNotes).not.toHaveBeenCalled()
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed" })
+      expect(lastAnswer().parts.find((part) => "toolCallId" in part)).toMatchObject({
+        toolCallId: "call_d",
+        state: "output-error",
+        errorText: NOT_RUN_CALL_NOTE,
+      })
+
+      const { prompts } = useModel([says("The deletion did not run. Shall I try again?")])
+      await run(goOn)
+      expect(toolResultsIn(prompts[0]!)).toEqual([NOT_RUN_CALL_NOTE])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    /** A step that calls delete_notes once a note, each its own call. */
+    const deletes = (...ids: string[]): StreamPart[] => [
+      { type: "stream-start", warnings: [] },
+      ...ids.map(
+        (id) =>
+          ({
+            type: "tool-call",
+            toolCallId: `call_${id}`,
+            toolName: "delete_notes",
+            input: JSON.stringify({ ids: [id] }),
+          }) as const,
+      ),
+      finish("tool-calls"),
+    ]
+    /** The user's answer to every call that waits, as the panel sends it. */
+    const decideAll = (approved: boolean): ChatSendRequest => ({
+      type: "send",
+      chatId: "chat-1",
+      trigger: "decide",
+      decisions: lastAnswer().parts.flatMap((part) =>
+        "approval" in part && part.approval && part.state === "approval-requested"
+          ? [{ approvalId: part.approval.id, approved }]
+          : [],
+      ),
+    })
+    const callOf = (toolCallId: string) =>
+      lastAnswer().parts.find((part) => "toolCallId" in part && part.toolCallId === toolCallId)
+
+    it("says a call the user allowed never ran when they stop the answer before it gets to it", async () => {
+      useModel([deletes("n1", "n2")])
+      await run(submit("Delete both notes"))
+
+      const stop = new AbortController()
+      deleteNotes.mockImplementationOnce(
+        async (_args, options) =>
+          await new Promise((_resolve, reject) => {
+            options?.abortSignal?.addEventListener("abort", () =>
+              reject(new Error("The request was cut")),
+            )
+          }),
+      )
+      const { prompts } = useModel([])
+      const { done } = start(decideAll(true), stop.signal)
+      await vi.waitFor(() => expect(deleteNotes).toHaveBeenCalledTimes(1))
+      stop.abort()
+      await done
+
+      expect(prompts).toEqual([])
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "stopped" })
+      // The first was cut short and may have gone through; the second never began.
+      expect(callOf("call_n1")).toMatchObject({
+        state: "output-available",
+        output: { text: STOPPED_CALL_NOTE, isError: true },
+      })
+      expect(callOf("call_n2")).toMatchObject({
+        state: "output-error",
+        errorText: STOPPED_NOT_RUN_CALL_NOTE,
+      })
+    })
+
+    it("says a call the user allowed never ran when they stop the answer before it has its tools", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+
+      const stop = new AbortController()
+      let listing = false
+      state.listTools = async (signal) => {
+        listing = true
+        return await new Promise((resolve) => signal.addEventListener("abort", () => resolve(null)))
+      }
+      const { prompts } = useModel([])
+      const { done } = start(decide(true), stop.signal)
+      await vi.waitFor(() => expect(listing).toBe(true))
+      stop.abort()
+      await done
+
+      expect(prompts).toEqual([])
+      expect(deleteNotes).not.toHaveBeenCalled()
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "stopped" })
+      expect(callOf("call_d")).toMatchObject({
+        state: "output-error",
+        errorText: STOPPED_NOT_RUN_CALL_NOTE,
+      })
+    })
+
+    // The same conversation open in two windows: the user answered in one,
+    // and the other still shows the card the turn has gone past.
+    it("does nothing for decisions from a card the turn has gone past", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+      const stale = decide(true)
+      useModel([deletes("n2")])
+      await run(stale)
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "waiting" })
+      const before = stored()
+
+      const { chunks } = await run(stale)
+      expect(chunks).toEqual([])
+      expect(stored()).toEqual(before)
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(callOf("call_n2")).toMatchObject({ state: "approval-requested" })
+    })
+
+    // Taken in whole, the page left no room for the step after it: the turn ended as full.
+    it("counts the inputs of the calls the user allowed in the room their results are taken into", async () => {
+      state.choices = { read_page: "ask" }
+      state.readPage = vi.fn<ReadPage>(async () => page(1_000))
+      // Room for the page's 3,000 characters, and not with the deletion's 3,000 beside it.
+      const limits = { tokens: 1_000_000, chars: Math.round((SYSTEM.length + 3_600) / 0.92) }
+      useModel(
+        [
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "tool-call", toolCallId: "call_r", toolName: "read_page", input: "{}" },
+            {
+              type: "tool-call",
+              toolCallId: "call_d",
+              toolName: "delete_notes",
+              input: JSON.stringify({ ids: ["n".repeat(3_000)] }),
+            },
+            finish("tool-calls"),
+          ],
+        ],
+        { limits },
+      )
+      await run(submit("Read the page, then delete the note on frogs"))
+
+      useModel([says("Done.")], { limits })
+      await run(decideAll(true))
+
+      expect(state.readPage).toHaveBeenCalledTimes(1)
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      const read = callOf("call_r")
+      expect(read).toMatchObject({ state: "output-available" })
+      expect(JSON.stringify(read)).toContain("room")
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("does nothing for a decision when no answer waits", async () => {
+      useModel([says("Hello.")])
+      await run(submit("Hi"))
+      const before = stored()
+
+      const { chunks } = await run({
+        type: "send",
+        chatId: "chat-1",
+        trigger: "decide",
+        decisions: [{ approvalId: "gone", approved: true }],
+      })
+      expect(chunks).toEqual([])
+      expect(stored()).toEqual(before)
     })
   })
 })

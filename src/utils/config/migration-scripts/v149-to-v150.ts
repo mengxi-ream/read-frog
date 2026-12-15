@@ -1,12 +1,17 @@
 /**
- * Migration script from v149 to v150
- * - Adds `chat.webAccess`, whether Chat may read web pages by their address and
- *   search the web. On.
+ * Migration script from v149 to v150.
  *
- * Idempotent: a config that already has the field is returned by identity.
+ * Adds `chat.toolPermissions`, empty: what the user chose for each of Chat's
+ * tools. With nothing chosen, each tool goes by what it does: one that
+ * changes or deletes the user's notes waits for them to allow each call.
  *
- * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * Added only where it is missing: a UI context that loaded ahead of this
+ * migration and saved a choice has stored it already, with the config still
+ * marked v149. A config that has it is returned by identity. A `chat` that is
+ * not an object is left for the schema parse that follows.
+ *
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -14,16 +19,11 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (
-    !isPlainObject(oldConfig) ||
-    !isPlainObject(oldConfig.chat) ||
-    typeof oldConfig.chat.webAccess === "boolean"
-  ) {
+  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.chat)) {
     return oldConfig
   }
-
-  return {
-    ...oldConfig,
-    chat: { ...oldConfig.chat, webAccess: true },
+  if (isPlainObject(oldConfig.chat.toolPermissions)) {
+    return oldConfig
   }
+  return { ...oldConfig, chat: { ...oldConfig.chat, toolPermissions: {} } }
 }
