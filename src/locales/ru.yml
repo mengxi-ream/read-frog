@@ -31,7 +31,6 @@ sidePanel:
     chat: "Чат"
     translate: "Перевод"
     review: "Повтор"
-  close: "Закрыть"
   settings: "Настройки"
   openFullPage: "Открыть на отдельной странице"
   followSelection: "Переводить выделенный на странице текст"

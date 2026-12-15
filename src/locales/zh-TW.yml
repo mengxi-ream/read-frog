@@ -31,7 +31,6 @@ sidePanel:
     chat: "對話"
     translate: "翻譯"
     review: "複習"
-  close: "關閉"
   settings: "設定"
   openFullPage: "在完整頁面中開啟"
   followSelection: "翻譯我在網頁上選取的文字"

@@ -31,7 +31,6 @@ sidePanel:
     chat: "Chat"
     translate: "Translate"
     review: "Review"
-  close: "Close"
   settings: "Settings"
   openFullPage: "Open as a full page"
   followSelection: "Translate what I select on the page"

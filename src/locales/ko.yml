@@ -31,7 +31,6 @@ sidePanel:
     chat: "채팅"
     translate: "번역"
     review: "복습"
-  close: "닫기"
   settings: "설정"
   openFullPage: "전체 페이지로 열기"
   followSelection: "페이지에서 선택한 텍스트 번역"
