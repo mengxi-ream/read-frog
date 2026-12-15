@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "Səhifə oxunur"
       searchedPage: "Səhifədə “$1” axtarıldı"
       searchingPage: "Səhifədə “$1” axtarılır"
+      readTranscript: "Videonun mətni oxundu"
+      readTranscriptPart: "Video mətninin $1 nömrəli hissəsi oxundu"
+      readTranscriptRange: "Mətnin $1–$2 aralığı oxundu"
+      readTranscriptFrom: "Mətnin $1-dən sonrası oxundu"
+      readingTranscript: "Videonun mətni oxunur"
+      searchedTranscript: "Mətndə “$1” axtarıldı"
+      searchingTranscript: "Mətndə “$1” axtarılır"
       notebook:
         listNotebases: "Notebase siyahısı"
         getNotebaseSchema: "Notebase sahələri"

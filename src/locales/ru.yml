@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "Читаю страницу"
       searchedPage: "Поиск по странице: «$1»"
       searchingPage: "Ищу на странице «$1»"
+      readTranscript: "Расшифровка видео прочитана"
+      readTranscriptPart: "Прочитана часть $1 расшифровки видео"
+      readTranscriptRange: "Прочитана расшифровка с $1 до $2"
+      readTranscriptFrom: "Прочитана расшифровка с $1"
+      readingTranscript: "Читаю расшифровку видео"
+      searchedTranscript: "Поиск по расшифровке: «$1»"
+      searchingTranscript: "Ищу в расшифровке «$1»"
       notebook:
         listNotebases: "Список Notebase"
         getNotebaseSchema: "Поля Notebase"

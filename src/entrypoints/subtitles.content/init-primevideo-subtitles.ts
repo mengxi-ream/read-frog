@@ -1,6 +1,6 @@
 import type { ContentScriptContext } from "#imports"
-import { primeVideoTrackSource, TrackSubtitlesFetcher } from "@/utils/subtitles/fetchers"
 import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host"
+import { NATIVE_SUBTITLES_SOURCES } from "./platforms/native-fetchers"
 import { getPrimeVideoConfig } from "./platforms/primevideo/config"
 import {
   mountPrimeVideoTranslateButton,
@@ -18,7 +18,7 @@ export function initPrimeVideoSubtitles(ctx: ContentScriptContext) {
   const config = getPrimeVideoConfig()
   const adapter = new UniversalVideoAdapter({
     config,
-    fetchers: { native: () => new TrackSubtitlesFetcher(primeVideoTrackSource) },
+    fetchers: { native: NATIVE_SUBTITLES_SOURCES.primevideo.createFetcher },
   })
   let onPlayer = false
 

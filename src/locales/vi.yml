@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "Đang đọc trang"
       searchedPage: "Đã tìm “$1” trên trang"
       searchingPage: "Đang tìm “$1” trên trang"
+      readTranscript: "Đã đọc bản ghi lời của video"
+      readTranscriptPart: "Đã đọc phần $1 của bản ghi lời video"
+      readTranscriptRange: "Đã đọc bản ghi lời từ $1 đến $2"
+      readTranscriptFrom: "Đã đọc bản ghi lời từ $1"
+      readingTranscript: "Đang đọc bản ghi lời của video"
+      searchedTranscript: "Đã tìm “$1” trong bản ghi lời"
+      searchingTranscript: "Đang tìm “$1” trong bản ghi lời"
       notebook:
         listNotebases: "Xem danh sách Notebase"
         getNotebaseSchema: "Xem các trường của Notebase"

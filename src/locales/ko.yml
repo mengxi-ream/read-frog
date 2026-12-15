@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "페이지를 읽는 중"
       searchedPage: "페이지에서 “$1” 검색함"
       searchingPage: "페이지에서 “$1” 검색 중"
+      readTranscript: "동영상 자막을 읽음"
+      readTranscriptPart: "동영상 자막의 $1번째 부분을 읽음"
+      readTranscriptRange: "자막의 $1~$2 구간을 읽음"
+      readTranscriptFrom: "자막의 $1 이후를 읽음"
+      readingTranscript: "동영상 자막을 읽는 중"
+      searchedTranscript: "자막에서 “$1” 검색함"
+      searchingTranscript: "자막에서 “$1” 검색 중"
       notebook:
         listNotebases: "Notebase 목록 보기"
         getNotebaseSchema: "Notebase 필드 확인"
