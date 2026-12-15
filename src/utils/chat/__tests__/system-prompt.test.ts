@@ -70,7 +70,9 @@ describe("chatSystemPrompt", () => {
   // read_page without it, a model calls it all the same, and the call fails.
   describe("when the user turned tools off", () => {
     const NO_PAGE = chatSystemPrompt(["list_notebases", "create_notes"])
-    const NO_NOTEBOOKS = chatSystemPrompt(["read_page"], { notebookToolsTurnedOff: true })
+    const NO_NOTEBOOKS = chatSystemPrompt(["read_page"], {
+      notebookTools: ["list_notebases", "create_notes"],
+    })
 
     it("has the model say it cannot read the page, and not call read_page", () => {
       expect(NO_PAGE).toContain("cannot read it: the user turned that tool off")
@@ -102,9 +104,64 @@ describe("chatSystemPrompt", () => {
       expect(
         chatSystemPrompt(["read_page"], {
           notebooksUnreachable: true,
-          notebookToolsTurnedOff: true,
+          notebookTools: ["list_notebases", "create_notes"],
         }),
       ).toBe(chatSystemPrompt(["read_page"], { notebooksUnreachable: true }))
+    })
+
+    it("leaves the prompt as it was while every notebook tool is on", () => {
+      expect(
+        chatSystemPrompt(["read_page", "list_notebases", "create_notes"], {
+          notebookTools: ["list_notebases", "create_notes"],
+        }),
+      ).toBe(WITHOUT)
+    })
+  })
+
+  describe("when the user turned some notebook tools off and not others", () => {
+    const ALL = [
+      "list_notebases",
+      "get_notebase_schema",
+      "list_notes",
+      "create_notebase",
+      "create_notes",
+      "delete_notes",
+    ]
+    const withOff = (...off: string[]) =>
+      chatSystemPrompt(["read_page", ...ALL.filter((name) => !off.includes(name))], {
+        notebookTools: ALL,
+      })
+
+    it("names the tools that are off, and where to turn them back on", () => {
+      const prompt = withOff("delete_notes", "list_notes")
+      expect(prompt).toContain(
+        "The user turned off list_notes, delete_notes in Read Frog's options, on the Chat page under tool permissions",
+      )
+      // Saving takes neither, and is told as before.
+      expect(prompt).toContain("Save to a notebook when the user asks")
+      expect(prompt).toContain("create one first with create_notebase")
+    })
+
+    // A user with no notebook was told to create one first, with saving off.
+    it("has the model say it cannot save, and not create a notebook to save to, when a tool saving takes is off", () => {
+      for (const off of ["create_notes", "get_notebase_schema"]) {
+        const prompt = withOff(off)
+        expect(prompt).toContain(
+          `You cannot save to a notebook: saving needs ${off}, and the user turned it off.`,
+        )
+        expect(prompt).not.toContain("Save to a notebook when the user asks")
+        expect(prompt).not.toContain("create one first with create_notebase")
+        expect(prompt).not.toContain("You cannot create a notebook")
+      }
+      expect(withOff("create_notes", "get_notebase_schema")).toContain(
+        "saving needs get_notebase_schema, create_notes, and the user turned them off.",
+      )
+    })
+
+    it("does not have the model say a notebook it cannot create can be saved to, when saving is on", () => {
+      const prompt = withOff("create_notebase")
+      expect(prompt).toContain("You cannot create a notebook.")
+      expect(prompt).toContain("Save to a notebook when the user asks")
     })
   })
 })

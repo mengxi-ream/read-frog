@@ -57,9 +57,12 @@ const BROKEN_OFF_CALL_NOTE = callNote("The answer broke off")
  */
 export const DECLINED_CALL_NOTE =
   "The user did not allow this call, so it did not run and nothing was changed. Do not make it again unless the user asks for it."
+const notRunNote = (why: string) =>
+  `The user allowed this call, but ${why} before it ran, so nothing was changed.`
 /** What the model reads of a call the user allowed, where the turn failed before it ran it. */
-export const NOT_RUN_CALL_NOTE =
-  "The user allowed this call, but the answer failed before it ran, so nothing was changed."
+export const NOT_RUN_CALL_NOTE = notRunNote("the answer failed")
+/** What the model reads of a call the user allowed, where they stopped the turn before it ran it. */
+export const STOPPED_NOT_RUN_CALL_NOTE = notRunNote("they stopped the answer")
 
 /** One step as it ran. */
 export interface StepRun {
@@ -159,14 +162,15 @@ export function answerOpenCalls(parts: readonly Part[], note: string): Part[] {
 
 /**
  * The parts with a result for each call the user allowed that has not run,
- * for a turn that fails: the turn runs them one at a time, each answered as
- * it ends, so one still to run never began. Unanswered, it would be left out
- * of what the model is sent, and on screen read as a call that ran.
+ * for a turn that fails or is stopped: the turn runs them one at a time, each
+ * answered as it ends, so one still to run never began, and `note` says so.
+ * Unanswered, it would be left out of what the model is sent, and on screen
+ * read as a call that ran.
  */
-export function answerAllowedCalls(parts: readonly Part[]): Part[] {
+export function answerAllowedCalls(parts: readonly Part[], note: string): Part[] {
   return parts.flatMap((part) =>
     isToolUIPart(part) && part.state === "approval-responded"
-      ? answerOpenCalls([part], NOT_RUN_CALL_NOTE)
+      ? answerOpenCalls([part], note)
       : [part],
   )
 }

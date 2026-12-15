@@ -65,8 +65,9 @@ import {
   isAnsweredCall,
   isWaitingCall,
   MODEL_ENDED,
+  NOT_RUN_CALL_NOTE,
   settleStep,
-  STOPPED_CALL_NOTE,
+  STOPPED_NOT_RUN_CALL_NOTE,
   withoutCutOffText,
 } from "@/utils/chat/endings"
 import { clipSelection, getMessageText } from "@/utils/chat/page-context"
@@ -268,8 +269,10 @@ function declineWaiting(messages: readonly ChatUIMessage[]): ChatUIMessage[] {
  * write at its end. Null for a request that has nothing to do.
  *
  * Every request writes a new answer but `decide`, which goes on with the
- * answer that waits: its calls are answered as the user decided, one left
- * out of the decisions as one they did not allow.
+ * answer that waits: its calls are answered as the user decided. Decisions
+ * that leave out a call that waits are of a card out of date, such as one in
+ * a panel of another window after the turn went on and waited again: they
+ * are not for these calls, and do nothing.
  */
 function openTurn(
   record: ChatConversationRecord,
@@ -296,6 +299,10 @@ function openTurn(
       const approved = new Map(
         request.decisions.map((decision) => [decision.approvalId, decision.approved]),
       )
+      const decided = waiting.parts.every(
+        (part) => !isToolUIPart(part) || !isWaitingCall(part) || approved.has(part.approval!.id),
+      )
+      if (!decided) return null
       const reopened: ChatUIMessage = {
         ...waiting,
         metadata: { ...waiting.metadata, turn: { status: "running" } },
@@ -502,7 +509,11 @@ export async function startChatTurn(
   async function answerTurn(emit: (chunk: ChatUIMessageChunk) => void): Promise<void> {
     /** Ends the turn: the one place its answer is given how it ended. */
     const end = async (turn: ChatTurnState) => {
-      if (turn.status === "failed") answer = { ...answer, parts: answerAllowedCalls(answer.parts) }
+      // A call the user allowed that the turn ends before it gets to never ran.
+      if (turn.status === "failed" || turn.status === "stopped") {
+        const note = turn.status === "failed" ? NOT_RUN_CALL_NOTE : STOPPED_NOT_RUN_CALL_NOTE
+        answer = { ...answer, parts: answerAllowedCalls(answer.parts, note) }
+      }
       update({ turn })
       await save()
       await pruneConversations()
@@ -543,7 +554,6 @@ export async function startChatTurn(
     ])
     // Stopped before the turn had its tools.
     if (signal.aborted) {
-      answer = { ...answer, parts: answerOpenCalls(answer.parts, STOPPED_CALL_NOTE) }
       await end({ status: "stopped" })
       return
     }
@@ -574,7 +584,7 @@ export async function startChatTurn(
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools), {
       notebooksUnreachable: notebookTools === null,
-      notebookToolsTurnedOff: notebookEntries.length > 0 && !notebookEntries.some(given),
+      notebookTools: notebookEntries.map((entry) => entry.name),
     })
     const instructions = chatModel.instructions(system)
     const fingerprint = contextFingerprint({ model: chatModel.key, system, tools: toolSpecs })
@@ -860,7 +870,20 @@ export async function startChatTurn(
     const runAllowedCalls = async () => {
       const allowed = answer.parts.filter(isAllowedCall)
       if (allowed.length === 0) return
-      admit = admitToolOutputs(roomAfter(await project(conversation(), { cutAll: true }), scale))
+      // The model is sent a call only once it has its result, and these have
+      // none yet: their inputs take room all the same, as a step's calls do.
+      const inputs: ModelMessage = {
+        role: "assistant",
+        content: allowed.map((call) => ({
+          type: "tool-call",
+          toolCallId: call.toolCallId,
+          toolName: getToolName(call),
+          input: call.input,
+        })),
+      }
+      admit = admitToolOutputs(
+        roomAfter(await project(conversation(), { cutAll: true }), scale, [inputs]),
+      )
       for (const call of allowed) {
         if (signal.aborted) break
         const { toolCallId } = call
@@ -888,9 +911,6 @@ export async function startChatTurn(
           })
         }
         await save()
-      }
-      if (signal.aborted) {
-        answer = { ...answer, parts: answerOpenCalls(answer.parts, STOPPED_CALL_NOTE) }
       }
     }
 
@@ -1007,7 +1027,7 @@ export async function startChatTurn(
           // Nothing in a turn is meant to throw past its own end: this keeps a
           // fault in it from leaving the answer as one still being written.
           log.error("A Chat turn threw", { error })
-          answer = { ...answer, parts: answerAllowedCalls(answer.parts) }
+          answer = { ...answer, parts: answerAllowedCalls(answer.parts, NOT_RUN_CALL_NOTE) }
           update({ turn: { status: "failed", kind: "error", error: toErrorPayload(error) } })
           await save().catch(() => {})
         })

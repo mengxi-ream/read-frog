@@ -329,7 +329,10 @@ describe("answerAllowedCalls", () => {
   it("answers each call the user allowed that has not run, and leaves every other part as it is", () => {
     const allowed = decideCall(waiting("call_2"), true)
     const declined = decideCall(waiting("call_3"), false)
-    const parts = answerAllowedCalls([START, answered("call_1"), allowed, declined])
+    const parts = answerAllowedCalls(
+      [START, answered("call_1"), allowed, declined],
+      NOT_RUN_CALL_NOTE,
+    )
     expect(parts).toEqual([
       START,
       answered("call_1"),
