@@ -2291,6 +2291,13 @@ action:
   unpinFromToolbar: 從工具列取消釘選
   dragToReorder: 拖曳以排序
   addCustomAction: 新增自訂 AI 指令
+  askFollowUp: 追問
+  followUpPlaceholder: 繼續追問
+  followUpSend: 在對話中提問
+  followUpBack: 返回
+  followUpWaiting: 已傳送到對話。開啟陪讀蛙側邊欄即可查看回答。
+  followUpWaitingShortcut: "已傳送到對話。開啟陪讀蛙側邊欄或按 $1 即可查看回答。"
+  followUpFailed: 問題沒能傳送到對話，請重試。
 noteEdit:
   edit: 儲存前編輯
   hintDone: 完成

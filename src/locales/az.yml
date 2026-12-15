@@ -2286,6 +2286,13 @@ action:
   unpinFromToolbar: Alətlər panelindən ayır
   dragToReorder: Sıralamaq üçün sürükləyin
   addCustomAction: Fərdi süni intellekt əməliyyatı əlavə et
+  askFollowUp: Əlavə sual ver
+  followUpPlaceholder: Əlavə sual yazın
+  followUpSend: Söhbətdə soruş
+  followUpBack: Geri
+  followUpWaiting: Söhbətə göndərildi. Cavabı görmək üçün Read Frog yan panelini açın.
+  followUpWaitingShortcut: "Söhbətə göndərildi. Cavabı görmək üçün Read Frog yan panelini açın və ya $1 düymələrini basın."
+  followUpFailed: Sualınızı söhbətə göndərmək alınmadı. Yenidən cəhd edin.
 noteEdit:
   edit: Yadda saxlamazdan əvvəl redaktə et
   hintDone: Hazırdır

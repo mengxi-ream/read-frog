@@ -357,13 +357,18 @@ function Body() {
   )
 }
 
-/** The footer: `children` on the left, the card's own buttons on the right. */
+/**
+ * The footer: `children` on the left, the card's own buttons on the right.
+ * With `followUp`, Ask follow-up takes the left in place of `children`.
+ */
 function Footer({
   children,
+  followUp = false,
   getNoteOrigin,
   onSave,
 }: {
   children?: ReactNode
+  followUp?: boolean
   /**
    * Where a note saved from the card comes from, read when the save starts, in
    * place of the request's. The card on video subtitles reads the video here.
@@ -377,14 +382,35 @@ function Footer({
     error,
     isRunning,
     noteEditor,
+    providerId,
+    providers,
     regenerate,
     request,
     sourceEdit,
+    targetCode,
     titleText,
   } = useCustomActionPanel()
   return (
     <SelectionToolbarFooterContent
       start={children}
+      followUp={
+        followUp
+          ? {
+              pending: isRunning,
+              sessionKey: `${request.sessionKey}:${request.selectionText}`,
+              getCard: () => ({
+                source: { kind: "action", actionId: request.actionId },
+                name: action?.name ?? "",
+                ...(action?.icon && { icon: action.icon }),
+                targetCode,
+                selection: request.cleanSelection,
+                // As the card shows it: with the reader's edits.
+                answer: !error && noteEditor.note ? noteEditor.note : null,
+                provider: providers.find((provider) => provider.id === providerId)?.name ?? "",
+              }),
+            }
+          : undefined
+      }
       paragraphsText={request.contextText}
       titleText={titleText}
       onRegenerate={regenerate}

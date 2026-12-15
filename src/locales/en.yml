@@ -2428,6 +2428,13 @@ action:
   unpinFromToolbar: Unpin from toolbar
   dragToReorder: Drag to reorder
   addCustomAction: Add custom AI action
+  askFollowUp: Ask follow-up
+  followUpPlaceholder: Ask a follow-up question
+  followUpSend: Ask in Chat
+  followUpBack: Back
+  followUpWaiting: Sent to Chat. To see the answer, open the Read Frog side panel.
+  followUpWaitingShortcut: "Sent to Chat. To see the answer, open the Read Frog side panel or press $1."
+  followUpFailed: Couldn't send your question to Chat. Try again.
 noteEdit:
   edit: Edit before saving
   hintDone: Done

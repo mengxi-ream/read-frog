@@ -290,8 +290,11 @@ export const SIDE_PANEL_ANALYTICS_TOOLS = ["chat", "translate", "review"] as con
 
 export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
 
-/** How a tool came up: its rail button, or a keyboard shortcut that asked for it. */
-export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut"] as const
+/**
+ * How a tool came up: its rail button, a keyboard shortcut that asked for it,
+ * or a question asked under a selection toolbar card, which Chat answers.
+ */
+export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut", "follow_up"] as const
 
 export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
 
@@ -299,6 +302,11 @@ export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
 export const REVIEW_START_SURFACES = ["side_panel_review", "chat_summary"] as const
 
 export type ReviewStartSurface = (typeof REVIEW_START_SURFACES)[number]
+
+/** The selection toolbar cards a question can be asked under: Translation, or a custom AI action. */
+export const CHAT_FOLLOW_UP_CARDS = ["translation", "action"] as const
+
+export type ChatFollowUpCard = (typeof CHAT_FOLLOW_UP_CARDS)[number]
 
 /**
  * The side panel's review events. Reviews happen on the website, which records the session
@@ -319,6 +327,14 @@ export type SidePanelAnalyticsEvent =
   | {
       event: "review_start_clicked"
       properties: { surface: ReviewStartSurface; due_count: number }
+    }
+  | {
+      /**
+       * A question asked under a selection toolbar card went to Chat. `shown`: the side panel
+       * showed it at once; in Firefox with the sidebar closed, the answer waits for it.
+       */
+      event: "chat_follow_up_sent"
+      properties: { card: ChatFollowUpCard; action_id?: string; shown: boolean }
     }
 
 /**

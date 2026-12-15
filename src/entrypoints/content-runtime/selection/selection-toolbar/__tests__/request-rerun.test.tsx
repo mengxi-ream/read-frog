@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactElement, ReactNode } from "react"
+import type { SelectionFollowUp } from "@/components/ui/selection-popover/follow-up"
 import type {
   BackgroundStructuredObjectStreamSnapshot,
   BackgroundTextStreamSnapshot,
@@ -36,6 +37,7 @@ const toastAddMock = vi.fn<(...args: any[]) => any>()
 const onMessageMock = vi.fn<(...args: any[]) => any>()
 const maybeFireNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
 const originalGetSelection = window.getSelection
+const { followUpCards } = vi.hoisted(() => ({ followUpCards: [] as unknown[] }))
 const DEFAULT_DICTIONARY_ACTION = getBuiltInDictionaryAction(DEFAULT_CONFIG.selectionToolbar)
 
 // The slot follows its switch in the config, like the real hook.
@@ -277,6 +279,7 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-title-content", () 
 vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", () => ({
   SelectionToolbarFooterContent: ({
     children,
+    followUp,
     paragraphsText,
     onRegenerate,
     regenerateClassName,
@@ -284,6 +287,7 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
     titleText,
   }: {
     children?: ReactNode
+    followUp?: SelectionFollowUp
     paragraphsText: string | null | undefined
     onRegenerate: () => void
     regenerateClassName?: string
@@ -302,7 +306,19 @@ vi.mock("@/components/ui/selection-popover/selection-toolbar-footer-content", ()
       >
         Regenerate
       </button>
-      {start}
+      {followUp ? (
+        // Hands over the card as the question would.
+        <button
+          type="button"
+          aria-label="Ask follow-up"
+          disabled={followUp.pending}
+          onClick={() => followUpCards.push(followUp.getCard())}
+        >
+          Ask follow-up
+        </button>
+      ) : (
+        start
+      )}
     </div>
   ),
   SelectionToolbarProviderSelect: ({
@@ -708,7 +724,111 @@ describe("selection toolbar requests", () => {
     cleanup()
     document.body.innerHTML = ""
     window.getSelection = originalGetSelection
+    followUpCards.length = 0
     vi.resetAllMocks()
+  })
+
+  describe("Ask follow-up", () => {
+    // In storage too: the config atom reads it again as it mounts.
+    async function withSidePanel(on: boolean) {
+      const config = cloneConfig(DEFAULT_CONFIG)
+      config.betaExperience.sidePanel = on
+      await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+      return config
+    }
+
+    afterEach(async () => {
+      await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
+    })
+
+    it("keeps the provider picker when there is no side panel to answer in", async () => {
+      translateTextCoreMock.mockResolvedValue("translated")
+      const store = createStore()
+      store.set(configAtom, await withSidePanel(false))
+      setSelectionState(store, { text: "Selected text" })
+      renderWithProviders(<TranslateButton />, store)
+
+      fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Change provider" })).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole("button", { name: "Ask follow-up" })).not.toBeInTheDocument()
+    })
+
+    it("hands over the translation once it is done, in the provider picker's place", async () => {
+      const run = createDeferredPromise<string>()
+      translateTextCoreMock.mockReturnValueOnce(run.promise)
+      const store = createStore()
+      const config = await withSidePanel(true)
+      store.set(configAtom, config)
+      setSelectionState(store, { text: "Selected text" })
+      renderWithProviders(<TranslateButton />, store)
+
+      fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+      const ask = await screen.findByRole("button", { name: "Ask follow-up" })
+      expect(screen.queryByRole("button", { name: "Change provider" })).not.toBeInTheDocument()
+      await waitFor(() => expect(ask).toBeDisabled())
+
+      await act(async () => {
+        run.resolve("翻译好的文字")
+        await Promise.resolve()
+      })
+      await waitFor(() => expect(ask).toBeEnabled())
+      fireEvent.click(ask)
+
+      expect(followUpCards).toEqual([
+        {
+          source: { kind: "translation" },
+          name: "action.translation",
+          targetCode: config.language.targetCode,
+          selection: "Selected text",
+          answer: "翻译好的文字",
+          provider: expect.stringMatching(/.+/),
+        },
+      ])
+    })
+
+    it("hands over an action's answer, with the action's name and icon", async () => {
+      streamBackgroundStructuredObjectMock.mockResolvedValue(
+        createStructuredObjectSnapshot({ summary: "A short summary" }),
+      )
+      const paragraph = document.createElement("p")
+      paragraph.textContent = "Selected text inside a paragraph."
+      document.body.appendChild(paragraph)
+      const store = createStore()
+      const config = await withSidePanel(true)
+      store.set(configAtom, config)
+      setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+      renderWithProviders(<SelectionToolbarPinnedItems />, store)
+      const action = DEFAULT_DICTIONARY_ACTION
+
+      act(() => {
+        paragraph.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, button: 2 }))
+      })
+      await act(async () => {
+        getRegisteredMessageHandler("openSelectionCustomActionFromContextMenu")({
+          data: { actionId: action.id, selectionText: "Selected text" },
+        })
+        await Promise.resolve()
+      })
+      const ask = await screen.findByRole("button", { name: "Ask follow-up" })
+      await waitFor(() => expect(ask).toBeEnabled())
+      fireEvent.click(ask)
+
+      expect(followUpCards).toEqual([
+        {
+          source: { kind: "action", actionId: action.id },
+          name: action.name,
+          ...(action.icon && { icon: action.icon }),
+          targetCode: config.language.targetCode,
+          selection: "Selected text",
+          answer: { summary: "A short summary" },
+          provider: expect.stringMatching(/.+/),
+        },
+      ])
+    })
   })
 
   it("does not rerun translation on passive config refresh, but reruns when request values change", async () => {

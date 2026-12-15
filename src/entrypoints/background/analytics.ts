@@ -26,6 +26,7 @@ import {
   BUILT_IN_AI_PROMPT_PRESENTATIONS,
   BUILT_IN_AI_PROMPT_TRIGGERS,
   BUILT_IN_AI_PROMPT_VARIANTS,
+  CHAT_FOLLOW_UP_CARDS,
   NOTE_SAVE_PATHS,
   READ_ALOUD_LANGUAGE_SOURCES,
   REVIEW_START_SURFACES,
@@ -715,6 +716,16 @@ export function normalizeSidePanelEvent(
         ? { event, properties: { surface: properties.surface, due_count: properties.due_count } }
         : null,
     )
+    .with({ event: "chat_follow_up_sent" }, ({ event, properties }) => {
+      const { card, action_id, shown } = properties
+      if (!isOneOf(CHAT_FOLLOW_UP_CARDS, card) || typeof shown !== "boolean") return null
+      if (card === "action") {
+        return typeof action_id === "string" && action_id
+          ? { event, properties: { card, action_id, shown } }
+          : null
+      }
+      return action_id === undefined ? { event, properties: { card, shown } } : null
+    })
     .otherwise(() => null)
 }
 
