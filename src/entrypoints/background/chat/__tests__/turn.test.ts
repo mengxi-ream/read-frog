@@ -17,7 +17,12 @@ import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
-import { DECLINED_CALL_NOTE, INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
+import {
+  DECLINED_CALL_NOTE,
+  INTERRUPTED_CALL_NOTE,
+  NOT_RUN_CALL_NOTE,
+  STOPPED_CALL_NOTE,
+} from "@/utils/chat/endings"
 import { toUserModelMessage } from "@/utils/chat/page-context"
 import { ChatContextOverflowError, ChatStepTooLargeError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
@@ -1673,6 +1678,117 @@ describe("startChatTurn", () => {
       await run(submit("Hi"))
 
       expect(toolNames[0]).toEqual(["read_page"])
+    })
+
+    // Told to read the page without the tool, a model calls it all the same;
+    // told nothing of why it has no notebook tools, it tells a user who is
+    // signed in to sign in.
+    it("tells the model why it has no tool for the page or the notebooks, when the user turned them off", async () => {
+      state.choices = { delete_notes: "off", read_page: "off" }
+      const { prompts, toolNames } = useModel([says("Hello.")])
+      await run(submit("Hi"))
+
+      expect(toolNames[0]).toEqual([])
+      expect(prompts[0]![0]).toEqual({
+        role: "system",
+        content: chatSystemPrompt([], { notebookToolsTurnedOff: true }),
+      })
+    })
+
+    /** A step that thinks, its provider signing what it thought, then calls delete_notes. */
+    const thinksThenDeletes = (): StreamPart[] => [
+      { type: "stream-start", warnings: [] },
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: "I should delete it." },
+      { type: "reasoning-end", id: "r1", providerMetadata: SIGNATURE },
+      {
+        type: "tool-call",
+        toolCallId: "call_d",
+        toolName: "delete_notes",
+        input: '{"ids":["n1"]}',
+      },
+      finish("tool-calls"),
+    ]
+
+    it("sends back what the provider attached to the answer that waited, to the same model", async () => {
+      useModel([thinksThenDeletes()])
+      await run(submit("Delete the note on frogs"))
+
+      const { prompts } = useModel([says("Deleted it.")])
+      await run(decide(true))
+
+      expect(JSON.stringify(prompts[0])).toContain("sig-1")
+      expect(recordsOf(lastAnswer())).toEqual([])
+    })
+
+    it("leaves out what the provider attached to the answer that waited once the model changed, and keeps the answer's records", async () => {
+      useModel([thinksThenDeletes()])
+      await run(submit("Delete the note on frogs"))
+      // A record the turn that waited wrote before its step.
+      const record = stored()
+      const answer = record.messages.at(-1)!
+      answer.parts.unshift({
+        type: "data-compaction",
+        id: "compaction-0",
+        data: { state: "done", kind: "trimmed" },
+      })
+      state.records.set("chat-1", record)
+
+      const { prompts } = useModel([says("Deleted it.")], { key: "another-model" })
+      await run(decide(true))
+
+      expect(deleteNotes).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(prompts[0])).not.toContain("sig-1")
+      expect(recordsOf(lastAnswer())).toEqual([
+        { state: "done", kind: "trimmed" },
+        { state: "done", kind: "state" },
+      ])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("measures the conversation as its model counted the step that waited", async () => {
+      // A step's estimate fits the model 0.4 full, and the step that waited
+      // was counted at 4 times its estimate: no room is left for the next.
+      useModel(
+        [
+          [
+            ...callsDeleteNotes().slice(0, -1),
+            finish("tool-calls", { input: BASE_TOKENS * 100, output: 0 }),
+          ],
+        ],
+        { limits: { tokens: Math.round(BASE_TOKENS * 2.5) } },
+      )
+      await run(submit("Delete the note on frogs"))
+      expect(lastAnswer().metadata?.tokenScale?.scale).toBe(4)
+
+      const { prompts } = useModel([says("Deleted it.")], {
+        limits: { tokens: Math.round(BASE_TOKENS * 2.5) },
+      })
+      await run(decide(true))
+
+      expect(prompts).toHaveLength(0)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "full" })
+    })
+
+    it("answers a call the user allowed when the turn fails before running it, and goes on from there when asked to", async () => {
+      useModel([callsDeleteNotes()])
+      await run(submit("Delete the note on frogs"))
+
+      state.chatModel = new Error("Choose a model for Chat first.")
+      await run(decide(true))
+
+      expect(deleteNotes).not.toHaveBeenCalled()
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed" })
+      expect(lastAnswer().parts.find((part) => "toolCallId" in part)).toMatchObject({
+        toolCallId: "call_d",
+        state: "output-error",
+        errorText: NOT_RUN_CALL_NOTE,
+      })
+
+      const { prompts } = useModel([says("The deletion did not run. Shall I try again?")])
+      await run(goOn)
+      expect(toolResultsIn(prompts[0]!)).toEqual([NOT_RUN_CALL_NOTE])
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
     it("does nothing for a decision when no answer waits", async () => {

@@ -57,6 +57,9 @@ const BROKEN_OFF_CALL_NOTE = callNote("The answer broke off")
  */
 export const DECLINED_CALL_NOTE =
   "The user did not allow this call, so it did not run and nothing was changed. Do not make it again unless the user asks for it."
+/** What the model reads of a call the user allowed, where the turn failed before it ran it. */
+export const NOT_RUN_CALL_NOTE =
+  "The user allowed this call, but the answer failed before it ran, so nothing was changed."
 
 /** One step as it ran. */
 export interface StepRun {
@@ -152,6 +155,20 @@ export function answerOpenCalls(parts: readonly Part[], note: string): Part[] {
         : { type: part.type, ...answered },
     ]
   })
+}
+
+/**
+ * The parts with a result for each call the user allowed that has not run,
+ * for a turn that fails: the turn runs them one at a time, each answered as
+ * it ends, so one still to run never began. Unanswered, it would be left out
+ * of what the model is sent, and on screen read as a call that ran.
+ */
+export function answerAllowedCalls(parts: readonly Part[]): Part[] {
+  return parts.flatMap((part) =>
+    isToolUIPart(part) && part.state === "approval-responded"
+      ? answerOpenCalls([part], NOT_RUN_CALL_NOTE)
+      : [part],
+  )
 }
 
 /** What is kept of a step, and how its turn goes on, by how the step ended. */

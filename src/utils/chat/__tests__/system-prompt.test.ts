@@ -65,4 +65,46 @@ describe("chatSystemPrompt", () => {
       expect(lines!.filter((line, index) => line !== signedOutLines![index])).toHaveLength(1)
     })
   })
+
+  // A tool the user turned off is not in the turn's tools. Told to call
+  // read_page without it, a model calls it all the same, and the call fails.
+  describe("when the user turned tools off", () => {
+    const NO_PAGE = chatSystemPrompt(["list_notebases", "create_notes"])
+    const NO_NOTEBOOKS = chatSystemPrompt(["read_page"], { notebookToolsTurnedOff: true })
+
+    it("has the model say it cannot read the page, and not call read_page", () => {
+      expect(NO_PAGE).toContain("cannot read it: the user turned that tool off")
+      expect(NO_PAGE).not.toContain("call read_page")
+      expect(WITHOUT).toContain("call read_page")
+    })
+
+    it("has the model say the notebook tools are off, and not to sign in", () => {
+      expect(NO_NOTEBOOKS).toContain("because the user turned them off")
+      expect(NO_NOTEBOOKS).toContain("Do not tell them to sign in.")
+      expect(NO_NOTEBOOKS).not.toContain("needs signing in")
+    })
+
+    it("says where to turn them back on", () => {
+      for (const prompt of [NO_PAGE, NO_NOTEBOOKS]) {
+        expect(prompt).toContain("on the Chat page under tool permissions")
+      }
+    })
+
+    it("differs from the prompt with every tool in that one line only", () => {
+      for (const prompt of [NO_PAGE, NO_NOTEBOOKS]) {
+        const [lines, allLines] = [prompt, WITHOUT].map((text) => text.split("\n"))
+        expect(lines).toHaveLength(allLines!.length)
+        expect(lines!.filter((line, index) => line !== allLines![index])).toHaveLength(1)
+      }
+    })
+
+    it("takes a server that could not be reached for why there are none, over tools turned off", () => {
+      expect(
+        chatSystemPrompt(["read_page"], {
+          notebooksUnreachable: true,
+          notebookToolsTurnedOff: true,
+        }),
+      ).toBe(chatSystemPrompt(["read_page"], { notebooksUnreachable: true }))
+    })
+  })
 })

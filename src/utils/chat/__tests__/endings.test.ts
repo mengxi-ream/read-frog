@@ -2,10 +2,12 @@ import type { StepRun } from "../endings"
 import type { ChatUIMessage } from "../types"
 import { describe, expect, it } from "vitest"
 import {
+  answerAllowedCalls,
   answerOpenCalls,
   DECLINED_CALL_NOTE,
   decideCall,
   INTERRUPTED_CALL_NOTE,
+  NOT_RUN_CALL_NOTE,
   settleStep,
   STOPPED_CALL_NOTE,
   withoutCutOffText,
@@ -320,6 +322,24 @@ describe("answerOpenCalls", () => {
       state: "output-error",
       errorText: INTERRUPTED_CALL_NOTE,
     })
+  })
+})
+
+describe("answerAllowedCalls", () => {
+  it("answers each call the user allowed that has not run, and leaves every other part as it is", () => {
+    const allowed = decideCall(waiting("call_2"), true)
+    const declined = decideCall(waiting("call_3"), false)
+    const parts = answerAllowedCalls([START, answered("call_1"), allowed, declined])
+    expect(parts).toEqual([
+      START,
+      answered("call_1"),
+      expect.objectContaining({
+        toolCallId: "call_2",
+        state: "output-error",
+        errorText: NOT_RUN_CALL_NOTE,
+      }),
+      declined,
+    ])
   })
 })
 

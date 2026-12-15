@@ -7,6 +7,7 @@ import type {
   ToolSet,
 } from "ai"
 import type { ChatModel } from "./model"
+import type { ChatToolEntry } from "./tools"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { StepRun } from "@/utils/chat/endings"
 import type { ProjectionOptions } from "@/utils/chat/projection"
@@ -57,6 +58,7 @@ import {
 } from "@/utils/chat/compaction"
 import { contextFingerprint } from "@/utils/chat/context"
 import {
+  answerAllowedCalls,
   answerOpenCalls,
   decideCall,
   INTERRUPTED_CALL_NOTE,
@@ -500,6 +502,7 @@ export async function startChatTurn(
   async function answerTurn(emit: (chunk: ChatUIMessageChunk) => void): Promise<void> {
     /** Ends the turn: the one place its answer is given how it ended. */
     const end = async (turn: ChatTurnState) => {
+      if (turn.status === "failed") answer = { ...answer, parts: answerAllowedCalls(answer.parts) }
       update({ turn })
       await save()
       await pruneConversations()
@@ -547,6 +550,9 @@ export async function startChatTurn(
 
     // The model is not told of a tool the user keeps from it, and a call of
     // one the user is asked about waits for them (`toolPermission`).
+    const given = (entry: ChatToolEntry) =>
+      toolPermission(entry.name, entry.effect, choices) !== "off"
+    const notebookEntries = createNotebookTools(notebookTools ?? [], { page })
     const entries = [
       ...createPageTools({
         tabId,
@@ -554,8 +560,8 @@ export async function startChatTurn(
         // tab only while it still is: see `expected`.
         expected: request.trigger === "submit-message" ? null : page,
       }),
-      ...createNotebookTools(notebookTools ?? [], { page }),
-    ].filter((entry) => toolPermission(entry.name, entry.effect, choices) !== "off")
+      ...notebookEntries,
+    ].filter(given)
     const asked = new Set(
       entries
         .filter((entry) => toolPermission(entry.name, entry.effect, choices) === "ask")
@@ -568,9 +574,18 @@ export async function startChatTurn(
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools), {
       notebooksUnreachable: notebookTools === null,
+      notebookToolsTurnedOff: notebookEntries.length > 0 && !notebookEntries.some(given),
     })
     const instructions = chatModel.instructions(system)
     const fingerprint = contextFingerprint({ model: chatModel.key, system, tools: toolSpecs })
+    /**
+     * Whether the answer was written for another context than this turn's: one
+     * the user's decision reopened, after the model, the prompt or the tools
+     * changed while its calls waited. What a provider tied to that context is
+     * not sent back (`writeRecord` below, before the first step).
+     */
+    const writtenElsewhere =
+      answer.metadata?.fingerprint !== undefined && answer.metadata.fingerprint !== fingerprint
     update({ fingerprint })
 
     /**
@@ -584,14 +599,15 @@ export async function startChatTurn(
      * it. Nothing is taken from another model's count: each counts the same
      * text differently.
      */
-    let scale = lastTokenScale(earlier, chatModel.key)
+    let scale = lastTokenScale(conversation(), chatModel.key)
     const project = async (messages = conversation(), options?: Partial<ProjectionOptions>) =>
       await projectContext(messages, { fingerprint, ...options })
     const size = (messages: readonly ModelMessage[]) => measureContext(system, messages, toolSpecs)
     const used = (messages: readonly ModelMessage[]) =>
       usedFraction(withTokenScale(size(messages), scale), limits)
 
-    let records = 0
+    /** The records the answer has: one the user's decision reopened has those of its turn. */
+    let records = answer.parts.filter((part) => part.type === "data-compaction").length
     /** Writes a record into the answer, or over the one of that id, and tells the panel. */
     const writeRecord = (data: ChatCompactionData, id = `compaction-${records++}`): string => {
       const part = { type: "data-compaction" as const, id, data }
@@ -878,6 +894,7 @@ export async function startChatTurn(
       }
     }
 
+    if (writtenElsewhere) writeRecord({ state: "done", kind: "state" })
     await runAllowedCalls()
     await makeRoom()
 
@@ -990,6 +1007,7 @@ export async function startChatTurn(
           // Nothing in a turn is meant to throw past its own end: this keeps a
           // fault in it from leaving the answer as one still being written.
           log.error("A Chat turn threw", { error })
+          answer = { ...answer, parts: answerAllowedCalls(answer.parts) }
           update({ turn: { status: "failed", kind: "error", error: toErrorPayload(error) } })
           await save().catch(() => {})
         })
