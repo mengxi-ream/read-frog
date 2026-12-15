@@ -16,7 +16,11 @@ export type ReadUrlFailure =
   | "local"
   /** No answer in time. */
   | "timeout"
-  /** No answer at all: no such host, no connection, or the browser refused the request. */
+  /**
+   * No answer, or one that broke off: no such host, no connection, the browser
+   * refused the request, or the page stopped partway. Also an address that
+   * does not parse.
+   */
   | "network"
   /** An answer that is not a page: 404, 403, 500. */
   | "status"
@@ -132,8 +136,11 @@ function decode(bytes: Uint8Array, headerCharset: string | null, kind: "html" | 
 /**
  * A web page as anyone on the web gets it: no cookies or other sign-ins go
  * with the request, so a page that needs the user's account is read signed
- * out, and nothing of theirs is sent to the site. The request follows
- * redirects; one that ends on the user's own network is not read.
+ * out, and nothing of theirs is sent to the site. An address that names the
+ * user's own computer or network is not fetched. The request follows
+ * redirects, and one that ends on such an address is not read, though the
+ * browser has requested it by then. A public name that resolves to the
+ * user's network is not caught: an extension cannot look names up.
  */
 export async function fetchWebPage(
   address: string,

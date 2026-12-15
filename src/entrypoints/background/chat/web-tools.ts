@@ -57,6 +57,21 @@ export function siteAccessPattern(url: URL): string {
   return `${url.origin}/*`
 }
 
+/**
+ * Whether the user lets the extension on every site, as it asks at install. A
+ * user who has limited it to some sites can still allow a page's site, but a
+ * page that sends the browser on to another site fails then as if it never
+ * answered: `example.com` to `www.example.com`, a short link.
+ */
+async function hasAllSitesAccess(): Promise<boolean> {
+  try {
+    return await browser.permissions.contains({ origins: ["*://*/*"] })
+  } catch (error) {
+    log.warn("Could not read the site access", { error })
+    return true
+  }
+}
+
 async function hasSiteAccess(url: URL): Promise<boolean> {
   try {
     return await browser.permissions.contains({ origins: [siteAccessPattern(url)] })
@@ -75,7 +90,7 @@ function describeFailure(url: URL, error: ReadUrlError): string {
     case "timeout":
       return `${address} did not answer within ${READ_URL_TIMEOUT_MS / 1000} seconds. Say so, and answer without it.`
     case "network":
-      return `${address} could not be reached: the site may be down, or the address may be wrong. Say so, and answer without it.`
+      return `${address} could not be read: the site did not answer, or stopped partway. It may be down, or the address may be wrong. Say so, and answer without it.`
     case "type":
       return `${address} is not a web page but a file (${error.detail.contentType ?? "unknown type"}). read_url reads web pages only: say so.`
     // "status": the site answered, with an error.
@@ -102,10 +117,12 @@ function describeFailure(url: URL, error: ReadUrlError): string {
  * read from what was fetched.
  *
  * It reads only an address the conversation already has (`seenWebAddresses`):
- * one the user gave, the page their message came from, or a link in what a
- * tool returned. Nothing the model makes up, and so nothing a page talked it
+ * one the user gave, the page their message came from, or a link on a page a
+ * tool read. Nothing the model makes up, and so nothing a page talked it
  * into, leaves the browser as an address. The page is fetched without the
- * user's cookies (`fetchWebPage`), and never from the user's own network.
+ * user's cookies (`fetchWebPage`). An address that names the user's own
+ * computer or network is not read, nor a page that ends on one; a public name
+ * that resolves to one is not caught (`isLocalNetworkAddress`).
  */
 export function createReadUrlTool({ conversation }: WebToolsContext): ChatToolEntry {
   const reads = new Map<string, Promise<PageRead>>()
@@ -126,6 +143,15 @@ export function createReadUrlTool({ conversation }: WebToolsContext): ChatToolEn
       return { page: { title: parsed.title, url: fetched.url, markdown: parsed.markdown } }
     } catch (error) {
       if (signal?.aborted) throw error
+      if (
+        error instanceof ReadUrlError &&
+        error.failure === "network" &&
+        !(await hasAllSitesAccess())
+      ) {
+        return failure(
+          `${url.href} could not be read. The user has not let Read Frog on every site, and the page may have sent the browser on to a site it is not allowed on; or the site may be down. If they can see the page, they can open it beside the chat and ask about it there.`,
+        )
+      }
       if (error instanceof ReadUrlError) return failure(describeFailure(url, error))
       log.warn("Could not read a web page", { error })
       return failure(`${url.href} could not be read. Say so, and answer without it.`)

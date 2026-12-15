@@ -2,14 +2,21 @@ import type { ChatToolOutput, ChatUIMessage } from "./types"
 
 /**
  * Web addresses as Chat's `read_url` takes them. The tool reads only an address
- * the conversation already has, so that a page, a search result or the model
- * itself cannot make up one that carries the user's notes or messages to a
+ * the conversation already has, so that the model, or a page that talks it
+ * into it, cannot make up one that carries the user's notes or messages to a
  * server in its path or query: what the model may read is what the user wrote,
- * the page their message came from, and what tools brought back.
+ * the page their message came from, and what pages brought back. Nothing the
+ * model wrote counts, not even when a tool says it back.
  */
 
-/** `http://` or `https://`, then everything up to a space or a character no address has. */
-const ADDRESS_IN_TEXT = /https?:\/\/[^\s<>"'`\\^{|}]+/gi
+/**
+ * `http://` or `https://`, then everything up to a space or a character no
+ * address has as it is written: ASCII ones, and the full-width punctuation,
+ * brackets and quotes of Chinese, Japanese and Korean text, which an input
+ * method writes right after an address (`https://example.com/a，谢谢`).
+ */
+const ADDRESS_IN_TEXT =
+  /https?:\/\/[^\s<>"'`\\^{|}\u2018-\u201f\u2026\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/gi
 
 /** What may end a sentence after an address, and so is no part of it. */
 const TRAILING_PUNCTUATION = /[.,;:!?'"*_~]+$/
@@ -56,47 +63,101 @@ export function parseWebAddress(address: string): URL | null {
 /**
  * What two addresses of one page have in common: `http:` and `https:` alike,
  * without what follows `#`, which names a place in the page, and without a
- * path's last `/`. `URL` has already made the rest alike: the host's case, a
- * port that is the default, characters written as they are or %-escaped.
+ * path's last `/`. `URL` has already made some of the rest alike: the host's
+ * case, a port that is the default, and a character it escapes itself (a
+ * space, 青) written as it is or %-escaped in capitals. Other escapes stay
+ * as written: `%e9` is not `%E9`, nor `%28` `(`.
  */
 export function webAddressKey(url: URL): string {
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : ""
   return `${url.host}${path}${url.search}`
 }
 
-function addKeys(keys: Set<string>, text: string): void {
+/**
+ * The keys of the addresses in `text`. Text glued to an address in a language
+ * without spaces (`https://example.com/aを要約して`) cannot be told from the
+ * address, so an address with a character outside ASCII also gives the key of
+ * what comes before that character: only ever less than was written.
+ */
+function keysIn(text: string): string[] {
+  const keys: string[] = []
   for (const address of findWebAddresses(text)) {
     const url = parseWebAddress(address)
-    if (url) keys.add(webAddressKey(url))
+    if (url) keys.push(webAddressKey(url))
+    const firstNonAscii = address.search(/[\u{80}-\u{10ffff}]/u)
+    if (firstNonAscii === -1) continue
+    const before = parseWebAddress(trimAddress(address.slice(0, firstNonAscii)))
+    if (before) keys.push(webAddressKey(before))
   }
+  return keys
 }
 
-function toolOutputOf(part: ChatUIMessage["parts"][number]): ChatToolOutput | null {
-  if (part.type !== "dynamic-tool" && !part.type.startsWith("tool-")) return null
-  const { state, output } = part as { state?: string; output?: unknown }
+/** Every string in a tool call's input, however deep. */
+function stringsIn(value: unknown, into: string[] = []): string[] {
+  if (typeof value === "string") into.push(value)
+  else if (Array.isArray(value)) for (const item of value) stringsIn(item, into)
+  else if (typeof value === "object" && value !== null)
+    for (const item of Object.values(value)) stringsIn(item, into)
+  return into
+}
+
+/**
+ * The tools whose results bring in what the model did not write: the page
+ * beside the chat, and pages on the web. Not the notebook tools, whose notes
+ * the model may have written itself.
+ */
+const PAGE_TOOLS = new Set(["read_page", "read_url"])
+
+interface PageToolCall {
+  input: unknown
+  output: ChatToolOutput
+}
+
+/** A page tool's call that brought back what it read, or null for any other part. */
+function pageToolCallOf(part: ChatUIMessage["parts"][number]): PageToolCall | null {
+  const name =
+    part.type === "dynamic-tool"
+      ? part.toolName
+      : part.type.startsWith("tool-")
+        ? part.type.slice("tool-".length)
+        : null
+  if (name === null || !PAGE_TOOLS.has(name)) return null
+  const { state, input, output } = part as { state?: string; input?: unknown; output?: unknown }
   if (state !== "output-available" || typeof output !== "object" || output === null) return null
-  return typeof (output as ChatToolOutput).text === "string" ? (output as ChatToolOutput) : null
+  const result = output as ChatToolOutput
+  // A failure says back what was asked for, and brings in nothing.
+  if (typeof result.text !== "string" || result.isError === true) return null
+  return { input, output: result }
 }
 
 /**
  * The addresses a conversation has, as `webAddressKey` gives them: in what the
- * user wrote and selected, the pages their messages came from, and every tool
- * result. Not in what the model wrote itself.
+ * user wrote and selected, the pages their messages came from, and what the
+ * page tools read. Not in what the model wrote itself, which a tool's result
+ * can say back: an address in a call's own input (a `find` that matched
+ * nothing is said back) does not count from its result.
  */
 export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string> {
   const keys = new Set<string>()
   for (const message of messages) {
     for (const part of message.parts) {
       if (message.role === "user") {
-        if (part.type === "text") addKeys(keys, part.text)
-        else if (part.type === "data-page") addKeys(keys, part.data.url)
-        else if (part.type === "data-selection") addKeys(keys, part.data.text)
+        const text =
+          part.type === "text"
+            ? part.text
+            : part.type === "data-page"
+              ? part.data.url
+              : part.type === "data-selection"
+                ? part.data.text
+                : null
+        if (text !== null) for (const key of keysIn(text)) keys.add(key)
         continue
       }
-      const output = toolOutputOf(part)
-      if (!output) continue
-      addKeys(keys, output.text)
-      for (const source of output.sources ?? []) addKeys(keys, source.url)
+      const call = pageToolCallOf(part)
+      if (!call) continue
+      const asked = new Set(stringsIn(call.input).flatMap(keysIn))
+      const found = [call.output.text, ...(call.output.sources ?? []).map((source) => source.url)]
+      for (const key of found.flatMap(keysIn)) if (!asked.has(key)) keys.add(key)
     }
   }
   return keys

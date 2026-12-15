@@ -30,12 +30,16 @@ vi.mock("@/utils/config/storage", () => ({
   }),
 }))
 
-/** Whether the browser lets Read Frog on a site, as the user set it. */
-function allowsSites(allowed: boolean | Error) {
+/**
+ * Whether the browser lets Read Frog on a site, as the user set it: on every
+ * site, none, or only the ones named.
+ */
+function allowsSites(allowed: boolean | Error | string[]) {
   const original = browser.permissions.contains
   browser.permissions.contains = vi.fn<(permissions: { origins?: string[] }) => Promise<boolean>>(
-    async () => {
+    async ({ origins = [] }) => {
       if (allowed instanceof Error) throw allowed
+      if (Array.isArray(allowed)) return origins.every((origin) => allowed.includes(origin))
       return allowed
     },
   )
@@ -257,6 +261,28 @@ describe("read_url", () => {
       text: "https://example.com/c could not be read. Say so, and answer without it.",
       isError: true,
     })
+  })
+
+  it("says a page did not answer, or stopped partway, when nothing came back whole", async () => {
+    mocks.fetchWebPage.mockRejectedValueOnce(new ReadUrlError("network", "The page broke off"))
+    const tool = readUrl([asked("https://example.com/a")])
+    const output = await run(tool, { url: "https://example.com/a" })
+
+    expect(output.text).toContain("the site did not answer, or stopped partway")
+    expect(output.text).not.toContain("not let Read Frog on every site")
+  })
+
+  // The browser keeps a page that redirects to a site the user has not allowed
+  // from answering at all: example.com to www.example.com, a short link.
+  it("says a page may have led to a site Read Frog may not reach, when the user allowed only some", async () => {
+    allowsSites(["https://example.com/*"])
+    mocks.fetchWebPage.mockRejectedValueOnce(new ReadUrlError("network", "Failed to fetch"))
+    const tool = readUrl([asked("https://example.com/a")])
+    const output = await run(tool, { url: "https://example.com/a" })
+
+    expect(output.isError).toBe(true)
+    expect(output.text).toContain("The user has not let Read Frog on every site")
+    expect(output.text).toContain("open it beside the chat")
   })
 
   it("stops when the turn is stopped", async () => {
