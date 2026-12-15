@@ -134,7 +134,10 @@ export function ToolApprovalCard({
   const deletes = calls.some((call) => getToolName(call) === "delete_notes")
 
   return (
-    <Card size="sm" className="my-1 gap-3">
+    // A border in place of the card's ring: the ring is drawn outside the
+    // box, and a message list item (`content-visibility: auto`) clips what
+    // its children draw outside it, which took the card's sides away.
+    <Card size="sm" className="my-1 gap-3 border border-foreground/10 ring-0">
       {calls.map((call, index) => (
         <CallPreview key={call.toolCallId} part={call} first={index === 0} />
       ))}
