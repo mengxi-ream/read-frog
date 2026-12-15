@@ -114,10 +114,12 @@ export function imagesFit(
 
 /**
  * How the model of this id counts an image (`imageTokens`). A model of no
- * known family is counted as Claude counts, the most of them all.
+ * known family is counted as Claude counts, more than most.
  */
 export function imageFamilyOf(modelId: string | undefined): ChatImageFamily {
   if (modelId === undefined) return "claude"
+  if (/gpt-4o-mini/i.test(modelId)) return "gpt-4o-mini"
+  if (/gpt-4\.1-mini/i.test(modelId)) return "gpt-4.1-mini"
   if (/gpt-/i.test(modelId)) return "openai"
   if (/gemini/i.test(modelId)) return "gemini"
   if (/deepseek/i.test(modelId)) return "deepseek"

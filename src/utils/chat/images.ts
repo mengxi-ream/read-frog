@@ -97,16 +97,39 @@ export function readWebpSize(image: Uint8Array | string): { width: number; heigh
 
 /**
  * How a model counts an image, by the family it is of. Each was measured on
- * screenshots at `CHAT_IMAGE_MAX_EDGE` through its provider's own count.
+ * screenshots at `CHAT_IMAGE_MAX_EDGE` through its provider's own count, but
+ * OpenAI's minis, which are counted as OpenAI's vision guide says.
  * - `claude`: a token for each 28 by 28 pixels, the image taken as it is at
- *   this size. Also the count for a model of no known family: it is the most
- *   any of the others comes to for an image of this size.
- * - `openai`: GPT-6 Luna and Sol, 1.2 tokens for each 32 by 32 pixels. Older
- *   GPT models count fewer.
+ *   this size. Also the count for a model of no known family: of the others,
+ *   only OpenAI's minis count more.
+ * - `openai`: GPT-5.2 and every GPT since, GPT-6 Luna and Sol among them, 1.2
+ *   tokens for each 32 by 32 pixels. GPT-4o, 4.1, 5 and 5.1 count fewer, in
+ *   tiles; GPT-4.1 nano and GPT-5 nano, both being retired, count more.
+ * - `gpt-4.1-mini`: 1.62 tokens for each 32 by 32 pixels.
+ * - `gpt-4o-mini`: 2,833 tokens, and 5,667 for each tile (`openAiTiles`): some
+ *   37,000 for a screenshot, as OpenAI bills it.
  * - `gemini`: some 1,100 an image, whatever its size.
  * - `deepseek`: a token for each 40 by 40 pixels, at most 1,024.
  */
-export type ChatImageFamily = "claude" | "openai" | "gemini" | "deepseek"
+export type ChatImageFamily =
+  | "claude"
+  | "openai"
+  | "gpt-4.1-mini"
+  | "gpt-4o-mini"
+  | "gemini"
+  | "deepseek"
+
+/**
+ * The 512 by 512 pixel tiles OpenAI counts an image in, at the detail it picks
+ * when it is not told one: the image brought within 2048 by 2048 pixels, then
+ * down to 768 on its short side. Neither step makes an image larger.
+ */
+function openAiTiles(width: number, height: number): number {
+  let scale = Math.min(1, 2048 / Math.max(width, height))
+  scale *= Math.min(1, 768 / (Math.min(width, height) * scale))
+  const tiles = (side: number) => Math.ceil(Math.floor(side * scale) / 512)
+  return tiles(width) * tiles(height)
+}
 
 /** About how many tokens a model of `family` counts an image of this size. */
 export function imageTokens(family: ChatImageFamily, width: number, height: number): number {
@@ -114,6 +137,10 @@ export function imageTokens(family: ChatImageFamily, width: number, height: numb
   switch (family) {
     case "openai":
       return Math.ceil(patches(32) * 1.2)
+    case "gpt-4.1-mini":
+      return Math.ceil(patches(32) * 1.62)
+    case "gpt-4o-mini":
+      return 2_833 + 5_667 * openAiTiles(width, height)
     case "gemini":
       return 1_120
     case "deepseek":

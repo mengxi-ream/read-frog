@@ -128,6 +128,13 @@ describe("imagesFit", () => {
     ).toBe(false)
   })
 
+  it("takes one screenshot a message for GPT-4o mini, which counts it at some 37,000 tokens", () => {
+    const mini = chatImageAllowance(onOwnModel("gpt-4o-mini"))!
+    expect(mini.family).toBe("gpt-4o-mini")
+    expect(imagesFit([screenshot], mini)).toBe(true)
+    expect(imagesFit([screenshot, screenshot], mini)).toBe(false)
+  })
+
   it("holds a message to the bytes its images come to, as base64", () => {
     const bytes = Math.floor((CHAT_STEP_IMAGE_BYTES * 3) / 4)
     expect(imagesFit([{ width: 100, height: 100, bytes }], allowance)).toBe(true)
@@ -143,5 +150,13 @@ describe("imageFamilyOf", () => {
     expect(imageFamilyOf("claude-haiku-5-5")).toBe("claude")
     expect(imageFamilyOf("pixtral-large-latest")).toBe("claude")
     expect(imageFamilyOf(undefined)).toBe("claude")
+  })
+
+  it("tells OpenAI's minis, which count an image their own way, from other GPT models", () => {
+    expect(imageFamilyOf("gpt-4o-mini")).toBe("gpt-4o-mini")
+    expect(imageFamilyOf("openai/gpt-4o-mini-2024-07-18")).toBe("gpt-4o-mini")
+    expect(imageFamilyOf("gpt-4.1-mini")).toBe("gpt-4.1-mini")
+    expect(imageFamilyOf("gpt-4o")).toBe("openai")
+    expect(imageFamilyOf("gpt-5.4-mini")).toBe("openai")
   })
 })

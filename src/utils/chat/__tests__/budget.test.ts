@@ -294,6 +294,13 @@ describe("measureContext of images", () => {
 
     const luna = measureContext("", [asking(image)], [], "openai")
     expect(luna.tokens - textOnly.tokens).toBe(Math.ceil(49 * 28 * 1.2))
+
+    // As OpenAI counts it for GPT-4o mini: the scale learned from that count
+    // stays at 1, where Luna's count would have it at 4.
+    const mini = measureContext("", [asking(image)], [], "gpt-4o-mini")
+    const counted = textOnly.tokens + 2_833 + 6 * 5_667
+    expect(tokenScale(counted, mini.tokens)).toBe(1)
+    expect(tokenScale(counted, luna.tokens)).toBe(4)
   })
 
   it("measures an image sent as base64 as it measures its bytes", () => {

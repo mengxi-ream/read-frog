@@ -72,10 +72,21 @@ describe("imageTokens", () => {
   it("counts an image as each family of models counts it", () => {
     expect(imageTokens("claude", width, height)).toBe(56 * 32)
     expect(imageTokens("openai", width, height)).toBe(Math.ceil(49 * 28 * 1.2))
+    expect(imageTokens("gpt-4.1-mini", width, height)).toBe(Math.ceil(49 * 28 * 1.62))
     expect(imageTokens("gemini", width, height)).toBe(1_120)
     expect(imageTokens("deepseek", width, height)).toBe(40 * 23)
     // DeepSeek counts no image past 1,024.
     expect(imageTokens("deepseek", 1568, 1568)).toBe(1_024)
+  })
+
+  it("counts an image for GPT-4o mini in tiles, as OpenAI bills it", () => {
+    // Brought down to 1365 by 768: three tiles by two.
+    expect(imageTokens("gpt-4o-mini", width, height)).toBe(2_833 + 6 * 5_667)
+    // Within 768 pixels on its short side, an image is taken as it is.
+    expect(imageTokens("gpt-4o-mini", 800, 600)).toBe(2_833 + 4 * 5_667)
+    expect(imageTokens("gpt-4o-mini", 300, 200)).toBe(2_833 + 5_667)
+    // OpenAI's own example: within 2048 pixels, 1024 by 2048; then 768 by 1536.
+    expect(imageTokens("gpt-4o-mini", 2048, 4096)).toBe(2_833 + 6 * 5_667)
   })
 })
 
