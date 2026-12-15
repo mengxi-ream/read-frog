@@ -1,3 +1,4 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { UIMessage, UIMessageChunk } from "ai"
 import type { AnalyticsFailureReason } from "@/types/analytics"
 import type { ToolEffect } from "@/utils/chat/permissions"
@@ -13,6 +14,51 @@ export interface ChatPageContext {
 export interface ChatSelectionContext {
   text: string
 }
+
+/** A card of the selection toolbar: its translation, or one of its AI actions. */
+export type ChatCardSource = { kind: "translation" } | { kind: "action"; actionId: string }
+
+/**
+ * On a user's message: the selection toolbar card they ran on the text they
+ * selected, which a question asked under the card goes on from (`ChatCard`).
+ */
+export interface ChatCardRun {
+  source: ChatCardSource
+  /** The card's name as it showed it: Translation, or the action's name. */
+  name: string
+  /** The action's icon, an Iconify name; none for the translation. */
+  icon?: string
+  /** The language the card answers in. */
+  targetCode: LanguageTag
+}
+
+/** On an answer: the card's answer, as the card showed it. */
+export interface ChatCard extends ChatCardRun {
+  /** The text the card ran on. */
+  selection: string
+  /** The translation, or the action's fields by name. */
+  answer: string | Record<string, unknown>
+  /** The display name of the model or service that wrote the answer. */
+  provider: string
+}
+
+/**
+ * A question asked under a selection toolbar card, for Chat to answer in a new
+ * conversation that starts with the card. The card's answer is null when it
+ * has none to hand over, as when it failed: the question then goes with the
+ * selected text only.
+ */
+export interface ChatFollowUpRequest {
+  question: string
+  card: Omit<ChatCard, "answer"> & { answer: ChatCard["answer"] | null }
+}
+
+/**
+ * Whether the follow-up was sent, and whether the side panel shows it now. Not
+ * shown, the answer waits in the conversation the panel opens on next: Firefox
+ * opens its sidebar only from the extension's own buttons and shortcuts.
+ */
+export type ChatFollowUpResult = { ok: true; shown: boolean } | { ok: false }
 
 /**
  * A place in an answer from which the model is given less than was said
@@ -44,6 +90,8 @@ export type ChatDataParts = {
   page: ChatPageContext
   selection: ChatSelectionContext
   compaction: ChatCompactionData
+  cardRun: ChatCardRun
+  card: ChatCard
 }
 
 /** A failed turn, as it is kept with its answer and shown under it. */

@@ -1,6 +1,7 @@
 import type { UserModelMessage } from "ai"
 import type { ChatPageContext, ChatSelectionContext, ChatUIMessage } from "./types"
 import { truncateText } from "@/utils/truncate-text"
+import { cardRunText } from "./card"
 
 /** The most of a selection a message carries. */
 export const CHAT_SELECTION_MAX_CHARS = 8_000
@@ -30,10 +31,11 @@ function selectionBlock(selection: ChatSelectionContext): string {
 }
 
 /**
- * A user's message as the model reads it: what they typed, then their date,
- * the page they were on and what they had selected there. The page and the
- * selection ride on the message, not in the system prompt: a prompt that
- * changed with the page could not be served from a provider's prompt cache.
+ * A user's message as the model reads it: what they typed, or the selection
+ * toolbar card they ran, then their date, the page they were on and what they
+ * had selected there. The page and the selection ride on the message, not in
+ * the system prompt: a prompt that changed with the page could not be served
+ * from a provider's prompt cache.
  */
 export function toUserModelMessage(message: ChatUIMessage): UserModelMessage {
   const typed: string[] = []
@@ -44,6 +46,7 @@ export function toUserModelMessage(message: ChatUIMessage): UserModelMessage {
     context.push(`<date>${date}</date>`)
   for (const part of message.parts) {
     if (part.type === "text") typed.push(part.text)
+    else if (part.type === "data-cardRun") typed.push(cardRunText(part.data))
     else if (part.type === "data-page") context.push(pageTag(part.data))
     else if (part.type === "data-selection") context.push(selectionBlock(part.data))
   }

@@ -38,6 +38,8 @@ interface ChatRun {
   ended: Extract<ChatPortResponse, { type: "end" | "error" }> | null
   abort: AbortController
   done: Promise<void>
+  /** Resolves once the turn has saved the conversation it opened, or could not run. */
+  opened: Promise<void>
 }
 
 /** The turn that is running, or just ended, for each conversation. */
@@ -75,11 +77,17 @@ function broadcast(current: ChatRun, response: ChatPortResponse): void {
   for (const listener of current.listeners) listener(response)
 }
 
-async function runTurn(chatId: string, current: ChatRun, request: ChatSendRequest): Promise<void> {
+async function runTurn(
+  chatId: string,
+  current: ChatRun,
+  request: ChatSendRequest,
+  markOpened: () => void,
+): Promise<void> {
   let ended: ChatRun["ended"] = { type: "end" }
   try {
     await backgroundReady()
     const turn = await startChatTurn(request, current.abort.signal)
+    markOpened()
     const reader = turn.stream.getReader()
     for (;;) {
       const { done, value } = await reader.read()
@@ -95,6 +103,7 @@ async function runTurn(chatId: string, current: ChatRun, request: ChatSendReques
     log.error("A Chat turn could not run", { error })
     ended = { type: "error", error: toErrorPayload(error) }
   }
+  markOpened()
 
   current.ended = ended
   broadcast(current, ended)
@@ -126,12 +135,16 @@ function startRun(request: ChatSendRequest): ChatRun {
   ) {
     return previous
   }
+  let markOpened = () => {}
   const current: ChatRun = {
     chunks: [],
     listeners: new Set(),
     ended: null,
     abort: new AbortController(),
     done: Promise.resolve(),
+    opened: new Promise((resolve) => {
+      markOpened = resolve
+    }),
   }
   runs.set(request.chatId, current)
   current.done = (async () => {
@@ -139,7 +152,7 @@ function startRun(request: ChatSendRequest): ChatRun {
       previous.abort.abort()
       await previous.done
     }
-    await runTurn(request.chatId, current, request)
+    await runTurn(request.chatId, current, request, markOpened)
   })()
   updateKeepAlive()
   return current
@@ -154,6 +167,17 @@ function attach(current: ChatRun, listener: Listener): () => void {
   }
   current.listeners.add(listener)
   return () => current.listeners.delete(listener)
+}
+
+/**
+ * Starts a turn that no panel is attached to yet, as a question asked under a
+ * selection toolbar card does. It runs as one whose panel was closed: the
+ * panel attaches when it opens on the conversation (`reconnect`). Resolves
+ * once the turn has saved the conversation with the question in it, so that
+ * a panel that loads it from then on finds the question there.
+ */
+export async function startChatRunInBackground(request: ChatSendRequest): Promise<void> {
+  await startRun(request).opened
 }
 
 /** Stops the conversation's turn, and resolves once it has saved what it had. */

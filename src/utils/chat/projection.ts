@@ -1,6 +1,7 @@
 import type { ModelMessage, ToolSet, UserModelMessage } from "ai"
 import type { ChatCompactionData, ChatUIMessage } from "./types"
 import { convertToModelMessages, dynamicTool, getToolName, isToolUIPart, jsonSchema } from "ai"
+import { cardAnswerText } from "./card"
 import { leaveOutLargeToolResults, stripProviderState, SUMMARY_MARK } from "./context"
 import { DECLINED_CALL_NOTE } from "./endings"
 import { toUserModelMessage } from "./page-context"
@@ -24,6 +25,8 @@ import { toToolModelOutput } from "./tool-output"
  *   user's next message;
  * - a call the user did not allow is a call that failed with
  *   `DECLINED_CALL_NOTE`, and nothing of the user's decisions is sent besides;
+ * - a selection toolbar card a question goes on from is its answer as text
+ *   (`cardAnswerText`), and its run what the user asked of it (`cardRunText`);
  * - a tool call is sent under a name, and with an input, every provider takes.
  */
 
@@ -165,6 +168,13 @@ function withoutDecisions(parts: readonly Part[]): Part[] {
   })
 }
 
+/** An answer's selection toolbar card as text: the AI SDK leaves data parts out of an answer. */
+function withCardsAsText(parts: readonly Part[]): Part[] {
+  return parts.map((part) =>
+    part.type === "data-card" ? { type: "text", text: cardAnswerText(part.data) } : part,
+  )
+}
+
 /** The line that closes an answer which did not end, before the user's next message. */
 function closingNote(message: ChatUIMessage, next: ChatUIMessage | undefined): string | null {
   if (next?.role !== "user") return null
@@ -253,7 +263,7 @@ export async function projectContext(
     const written = message.metadata?.fingerprint
     for (const piece of piecesOf(message, index, stateDroppedBefore)) {
       let converted = await convertToModelMessages<ChatUIMessage>(
-        [{ role: "assistant", parts: withoutDecisions(piece.parts) }],
+        [{ role: "assistant", parts: withCardsAsText(withoutDecisions(piece.parts)) }],
         // A call nothing answers has every provider refuse the conversation.
         { tools: readers, ignoreIncompleteToolCalls: true },
       )

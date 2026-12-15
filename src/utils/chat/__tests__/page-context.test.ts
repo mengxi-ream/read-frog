@@ -60,6 +60,22 @@ describe("toUserModelMessage", () => {
     ])
   })
 
+  it("says what a selection toolbar card was asked, with the text it ran on as the selection", () => {
+    const message = toUserModelMessage(
+      userMessage([
+        { type: "data-selection", data: { text: "consolidates" } },
+        {
+          type: "data-cardRun",
+          data: { source: { kind: "translation" }, name: "Translation", targetCode: "ja" },
+        },
+      ]),
+    )
+    expect(message.content).toEqual([
+      { type: "text", text: "Translate the selected text into Japanese." },
+      { type: "text", text: "<selection>\nconsolidates\n</selection>" },
+    ])
+  })
+
   it("keeps a title's quotes and line breaks from breaking out of the tag", () => {
     const message = toUserModelMessage(
       userMessage([

@@ -1,6 +1,6 @@
 import type { APIProviderConfig } from "@read-frog/providers"
 import {
-  getRecommendedProviderOptions,
+  getRecommendedProviderOptionsMatch,
   isLLMProviderConfig,
   resolveModelId,
 } from "@read-frog/providers"
@@ -47,7 +47,10 @@ export const ProviderOptionsField = withForm({
 
     const modelId = resolveModelId(providerConfig.model)
     const placeholderText = (() => {
-      const recommendedOptions = getRecommendedProviderOptions(modelId ?? "")
+      const recommendedOptions = getRecommendedProviderOptionsMatch(
+        modelId ?? "",
+        providerConfig.provider,
+      )?.options
       return recommendedOptions
         ? JSON.stringify(recommendedOptions, null, 2)
         : JSON.stringify({ field: "value" }, null, 2)

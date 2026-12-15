@@ -42,6 +42,19 @@ describe("useCurrentConversation", () => {
     expect(setItem).not.toHaveBeenCalled()
   })
 
+  it("goes to the conversation a question asked on the page started, in its window only", async () => {
+    const panel = await loadPanel(5)
+    const other = await loadPanel(6)
+    const otherChat = other.result.current.chatId
+
+    await act(async () => {
+      await storage.setItem(keyOf(5), "chat-follow-up")
+    })
+
+    await waitFor(() => expect(panel.result.current.chatId).toBe("chat-follow-up"))
+    expect(other.result.current.chatId).toBe(otherChat)
+  })
+
   it("keeps each window's conversation apart", async () => {
     const one = await loadPanel(5)
     const other = await loadPanel(6)
