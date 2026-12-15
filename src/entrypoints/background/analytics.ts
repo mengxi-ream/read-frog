@@ -26,6 +26,7 @@ import {
   BUILT_IN_AI_PROMPT_PRESENTATIONS,
   BUILT_IN_AI_PROMPT_TRIGGERS,
   BUILT_IN_AI_PROMPT_VARIANTS,
+  CHAT_FOLLOW_UP_CARDS,
   NOTE_SAVE_PATHS,
   READ_ALOUD_LANGUAGE_SOURCES,
   REVIEW_START_SURFACES,
@@ -701,8 +702,9 @@ function isCount(value: unknown): value is number {
 }
 
 /**
- * Picks only the documented fields of a side panel review event, and drops one with a value
- * this version doesn't know. `due_count` goes only with Review.
+ * Picks only the documented fields of a side panel event, and drops one with a value this
+ * version doesn't know. `due_count` goes only with Review, and `action_id` only with a follow-up
+ * asked under an AI action's card, which must have one.
  */
 export function normalizeSidePanelEvent(
   input: SidePanelAnalyticsEvent,
@@ -726,6 +728,16 @@ export function normalizeSidePanelEvent(
         ? { event, properties: { surface: properties.surface, due_count: properties.due_count } }
         : null,
     )
+    .with({ event: "chat_follow_up_sent" }, ({ event, properties }) => {
+      const { card, action_id, shown } = properties
+      if (!isOneOf(CHAT_FOLLOW_UP_CARDS, card) || typeof shown !== "boolean") return null
+      if (card === "action") {
+        return typeof action_id === "string" && action_id
+          ? { event, properties: { card, action_id, shown } }
+          : null
+      }
+      return action_id === undefined ? { event, properties: { card, shown } } : null
+    })
     .otherwise(() => null)
 }
 
@@ -951,10 +963,10 @@ export function createBackgroundAnalytics(
   }
 
   /**
-   * The side panel's review events. Each tool opened and each Start review counts, like the
-   * Built-in AI prompt's. Chat's review summary counts once a day (the daily throttle's day), as
-   * someone who saw it rather than every time a new conversation shows it. Off with the rest of
-   * analytics.
+   * The side panel's events. Each tool opened, each Start review and each follow-up question sent
+   * to Chat counts, like the Built-in AI prompt's. Chat's review summary counts once a day (the
+   * daily throttle's day), as someone who saw it rather than every time a new conversation shows
+   * it. Off with the rest of analytics.
    */
   async function captureSidePanelEventInBackground(input: SidePanelAnalyticsEvent): Promise<void> {
     if (!(await isAnalyticsEnabled())) {

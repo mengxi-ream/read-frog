@@ -1088,6 +1088,37 @@ describe("background analytics", () => {
     ])
   })
 
+  it("records a question asked under a selection card, with the action's id only for an action", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "action", action_id: "default-dictionary", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "translation", shown: false },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "action", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "translation", action_id: "x", shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_follow_up_sent",
+      properties: { card: "subtitle", shown: true },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["chat_follow_up_sent", { card: "action", action_id: "default-dictionary", shown: true }],
+      ["chat_follow_up_sent", { card: "translation", shown: false }],
+    ])
+  })
+
   it("sends no side panel event with analytics off", async () => {
     storageGetItemMock.mockImplementation(async (key: string) =>
       key === "local:analyticsEnabled" ? false : undefined,

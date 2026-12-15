@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { SidePanelToolId } from "../tools"
+import type { SidePanelToolRequest } from "../tools"
 import type { SidePanelAnalyticsEvent } from "@/types/analytics"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Provider } from "jotai"
@@ -17,7 +17,7 @@ const { translateToolMounts, chatToolMounts, reviewDue, trackSidePanelEvent, req
     chatToolMounts: { count: 0 },
     reviewDue: { status: "ready", count: 0 } as { status: "ready" | "guest"; count: number },
     trackSidePanelEvent: vi.fn<(event: SidePanelAnalyticsEvent) => void>(),
-    requestedTool: { open: (_id: SidePanelToolId) => {} },
+    requestedTool: { open: (_request: SidePanelToolRequest) => {} },
   }))
 
 vi.mock("../review/review-tool", () => ({
@@ -55,9 +55,9 @@ vi.mock("../panel-api", () => ({
 }))
 
 // Its own test covers it; here it would reach for the extension's messaging. A test asks for a
-// tool the way a shortcut does through `requestedTool.open`.
+// tool the way a shortcut or a follow-up does through `requestedTool.open`.
 vi.mock("../use-requested-tool", () => ({
-  useRequestedTool: (_windowId: number | null, open: (id: SidePanelToolId) => void) => {
+  useRequestedTool: (_windowId: number | null, open: (request: SidePanelToolRequest) => void) => {
     requestedTool.open = open
   },
 }))
@@ -212,14 +212,32 @@ describe("SidePanelApp", () => {
       expect(screen.queryByRole("button", { name: "sidePanel.tools.translate" })).toBeNull(),
     )
 
-    act(() => requestedTool.open("translate"))
+    act(() => requestedTool.open({ tool: "translate", via: "shortcut" }))
     expect(screen.getByTestId("chat-tool")).toHaveAttribute("data-shown", "true")
     expect(trackSidePanelEvent).not.toHaveBeenCalled()
 
-    act(() => requestedTool.open("review"))
+    act(() => requestedTool.open({ tool: "review", via: "shortcut" }))
     expect(trackSidePanelEvent).toHaveBeenCalledExactlyOnceWith({
       event: "side_panel_tool_opened",
       properties: { tool: "review", via: "shortcut", due_count: 0 },
+    })
+  })
+
+  it("brings up Chat for a question asked under a selection card, and counts how", async () => {
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /sidePanel\.tools\.review/ }))
+    trackSidePanelEvent.mockClear()
+
+    act(() => requestedTool.open({ tool: "chat", via: "follow_up" }))
+
+    expect(screen.getByTestId("chat-tool")).toHaveAttribute("data-shown", "true")
+    expect(trackSidePanelEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "side_panel_tool_opened",
+      properties: { tool: "chat", via: "follow_up" },
     })
   })
 

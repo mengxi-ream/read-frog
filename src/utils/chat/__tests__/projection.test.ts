@@ -137,6 +137,56 @@ describe("projectContext", () => {
     ])
   })
 
+  it("gives a conversation that opens with a selection card the card's answer as the first answer", async () => {
+    const card = {
+      source: { kind: "action" as const, actionId: "dictionary" },
+      name: "Dictionary",
+      targetCode: "en" as const,
+    }
+    const messages = await project([
+      {
+        id: "u0",
+        role: "user",
+        metadata: { tabId: 7 },
+        parts: [
+          { type: "data-selection", data: { text: "consolidates" } },
+          { type: "data-cardRun", data: card },
+        ],
+      },
+      answer(
+        "a0",
+        [
+          {
+            type: "data-card",
+            data: {
+              ...card,
+              selection: "consolidates",
+              answer: { Term: "consolidate", Definition: "to make stronger" },
+              provider: "DeepSeek",
+            },
+          },
+        ],
+        { fingerprint: undefined },
+      ),
+      question("u1", "And in a sentence?"),
+    ])
+
+    expect(messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: 'Run the "Dictionary" action on the selected text.' },
+          { type: "text", text: "<selection>\nconsolidates\n</selection>" },
+        ],
+      },
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "Term: consolidate\nDefinition: to make stronger" }],
+      },
+      { role: "user", content: [{ type: "text", text: "And in a sentence?" }] },
+    ])
+  })
+
   it("gives a failed call's result as a failure", async () => {
     const messages = await project([
       question("u1", "Read it"),

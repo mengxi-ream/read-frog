@@ -10,7 +10,7 @@ import type {
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
-import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
+import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
   ExperimentVariant,
@@ -39,6 +39,8 @@ import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tt
 import type {
   ChatConversationSnapshot,
   ChatConversationSummary,
+  ChatFollowUpRequest,
+  ChatFollowUpResult,
   ChatToolCatalog,
 } from "@/utils/chat/types"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
@@ -88,10 +90,18 @@ interface ProtocolMap {
   >
   /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
   getSidePanelCommands: () => BrowserCommand[]
-  /** The tool a shortcut asked this window's panel to show, if it still waits; it is then gone. */
-  takeSidePanelTool: (data: { windowId: number }) => SidePanelToolId | null
-  /** To an open panel: a shortcut asked for a tool, to take with `takeSidePanelTool`. */
+  /**
+   * The tool this window's panel was asked to show, by a shortcut or a follow-up, if it still
+   * waits; it is then gone.
+   */
+  takeSidePanelTool: (data: { windowId: number }) => SidePanelToolRequest | null
+  /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
+  /**
+   * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
+   * a new conversation that starts with the card, in the side panel of the sender's window.
+   */
+  chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this

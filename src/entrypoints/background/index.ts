@@ -15,11 +15,13 @@ import { SessionCacheGroupRegistry } from "@/utils/session-cache/session-cache-g
 import { isSidePanelEnabled } from "@/utils/side-panel"
 import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
 import { runAiSegmentSubtitles } from "./ai-segmentation"
+import { captureSidePanelEventInBackground } from "./analytics"
 import { dispatchBackgroundStreamPort } from "./background-stream"
 import { initializeActionIcons, registerActionIconListeners } from "./browser-action-icon"
 import { claimBuiltInAiAutoPrompt } from "./built-in-ai-auto-prompt"
 import { dispatchChatPort, setupChatMessageHandlers } from "./chat"
 import { refreshChatBadge } from "./chat/badge"
+import { startChatFollowUp } from "./chat/follow-up"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
@@ -121,6 +123,17 @@ export default defineBackground({
       // Only an open panel answers; with none open the send fails and is dropped.
       notifyToolRequested: () => {
         void sendMessage("sidePanelToolRequested", undefined).catch(() => {})
+      },
+      startFollowUp: startChatFollowUp,
+      onFollowUpSent: ({ card }, shown) => {
+        void captureSidePanelEventInBackground({
+          event: "chat_follow_up_sent",
+          properties: {
+            card: card.source.kind,
+            ...(card.source.kind === "action" && { action_id: card.source.actionId }),
+            shown,
+          },
+        })
       },
     })
 

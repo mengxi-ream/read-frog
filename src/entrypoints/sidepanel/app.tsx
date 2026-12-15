@@ -69,7 +69,7 @@ export function SidePanelApp() {
       },
     })
   }
-  useRequestedTool(windowId, (id) => openTool(id, "shortcut"))
+  useRequestedTool(windowId, (request) => openTool(request.tool, request.via))
   const side = usePanelSide()
   const narrow = useIsNarrowPanel()
 
