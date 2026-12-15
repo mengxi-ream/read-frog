@@ -104,8 +104,9 @@ function NoNotebase() {
 }
 
 /**
- * Every notebase asleep: they show no cards, so nothing is due, but there are cards to wake. The
- * website's review says the same (auto-sleep puts a notebase to sleep after weeks without use).
+ * Every notebase asleep: sleeping notebases are left out of the count, so nothing is due, and
+ * "Nothing to review today" would hide that they are only asleep. The website's review says the
+ * same (auto-sleep puts a notebase to sleep after weeks without use).
  */
 function AllAsleep() {
   return (

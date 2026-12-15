@@ -2,8 +2,7 @@ import type { MasteryPoint, StreakWeekDay } from "./review-stats"
 import { getStudyDate } from "@read-frog/definitions"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import { getQueriesStatus, getReviewTimezone } from "@/hooks/use-review-due-count"
-import { authClient } from "@/utils/auth/auth-client"
+import { getQueriesStatus, useReviewSession } from "@/hooks/use-review-due-count"
 import { orpc } from "@/utils/orpc/client"
 import {
   expandMastery,
@@ -60,15 +59,14 @@ function useStudyDate(timezone: string): string {
 export function useReviewProgress({
   refetchInterval,
 }: { refetchInterval?: number } = {}): ReviewProgress {
-  const { data: session, isPending: isSessionPending } = authClient.useSession()
-  const user = session?.user
+  const session = useReviewSession({ freshTimezone: true })
+  const { user, timezone } = session
   const userKey = user?.id ?? "guest"
-  const timezone = getReviewTimezone(user)
   const today = useStudyDate(timezone)
   const joinedOn = user ? getStudyDate(new Date(user.createdAt), timezone) : today
   const input = { from: getProgressStartDate(joinedOn, today), to: today, timezone }
   const queryRules = {
-    enabled: !isSessionPending && user !== undefined,
+    enabled: session.status === "ready",
     retry: false,
     staleTime: 60_000,
     refetchInterval,
@@ -111,11 +109,9 @@ export function useReviewProgress({
   const masteryDaily = growth.data ? expandMastery(input, growth.data) : []
 
   // The goal and the backlog only add to the page: without them it still shows.
-  const isGuest = !isSessionPending && user === undefined
-  const status: ReviewProgress["status"] = isGuest ? "guest" : getQueriesStatus([activity, growth])
-  const activityStatus: ReviewProgress["activityStatus"] = isGuest
-    ? "guest"
-    : getQueriesStatus([activity])
+  const isReady = session.status === "ready"
+  const status = isReady ? getQueriesStatus([activity, growth]) : session.status
+  const activityStatus = isReady ? getQueriesStatus([activity]) : session.status
 
   return {
     status,
@@ -134,6 +130,7 @@ export function useReviewProgress({
       Math.max(0, ...Object.values(backlog.data ?? {}).map((item) => item.backlogDays)),
     ),
     refetch: () => {
+      if (!isReady) return session.refetch()
       void activity.refetch()
       void growth.refetch()
     },

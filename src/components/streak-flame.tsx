@@ -6,8 +6,7 @@ import { cn } from "@/utils/styles/utils"
  * streak is going, an unlit outline at zero. Decorative; the number beside it carries the meaning.
  */
 export function StreakFlame({ lit, className }: { lit: boolean; className?: string }) {
-  // Gradient ids go into url(#…), where React's id punctuation would not parse.
-  const id = `flame${useId().replace(/[^\w-]/g, "")}`
+  const id = `flame${useId()}`
   const bodyGradient = `${id}-body`
   const coreGradient = `${id}-core`
 

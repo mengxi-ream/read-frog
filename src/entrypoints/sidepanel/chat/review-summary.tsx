@@ -86,7 +86,8 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
                   )
                 }
                 value={due.count}
-                className="text-accent tabular-nums"
+                // The dark accent is a fill (Lc 31 as text on the panel); its 300 step clears Lc 60.
+                className="text-accent tabular-nums dark:text-[var(--rf-cornflower-300)]"
               />
             ) : progress.answersToday > 0 ? (
               i18n.t("sidePanel.review.doneTitle")
