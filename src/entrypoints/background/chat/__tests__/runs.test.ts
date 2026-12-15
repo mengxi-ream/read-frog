@@ -1,7 +1,13 @@
 import type { ChatTurn } from "../turn"
 import type { ChatPortResponse, ChatSendRequest, ChatUIMessageChunk } from "@/utils/chat/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { handleChatPort, isChatRunning, setChatBackgroundReady, stopChatRun } from "../runs"
+import {
+  handleChatPort,
+  isChatRunning,
+  setChatBackgroundReady,
+  startChatRunInBackground,
+  stopChatRun,
+} from "../runs"
 
 const mocks = vi.hoisted(() => ({
   startChatTurn: vi.fn<(request: unknown, signal: AbortSignal) => Promise<unknown>>(),
@@ -321,5 +327,48 @@ describe("a Chat turn's port", () => {
     await settle()
     expect(panel.received).toEqual([])
     expect(mocks.startChatTurn).not.toHaveBeenCalled()
+  })
+})
+
+describe("a turn started with no panel attached", () => {
+  it("resolves once the turn has saved the conversation, and replays to the panel that attaches", async () => {
+    const chatId = nextChatId()
+    let controller!: ReadableStreamDefaultController<ChatUIMessageChunk>
+    const stream = new ReadableStream<ChatUIMessageChunk>({
+      start(streamController) {
+        controller = streamController
+      },
+    })
+    let saved!: () => void
+    mocks.startChatTurn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          saved = () => resolve({ stream })
+        }),
+    )
+
+    let started = false
+    const starting = startChatRunInBackground(submit(chatId)).then(() => {
+      started = true
+    })
+    await settle()
+    expect(mocks.startChatTurn).toHaveBeenCalledOnce()
+    expect(started).toBe(false)
+
+    saved()
+    await starting
+    controller.enqueue(text("Hello."))
+    controller.close()
+    await settle()
+
+    const panel = connect()
+    panel.send({ type: "reconnect", chatId })
+    expect(panel.received).toEqual([{ type: "chunk", chunk: text("Hello.") }, { type: "end" }])
+  })
+
+  it("resolves when the turn could not run, too", async () => {
+    mocks.startChatTurn.mockRejectedValueOnce(new Error("The database is closed"))
+
+    await expect(startChatRunInBackground(submit(nextChatId()))).resolves.toBeUndefined()
   })
 })

@@ -2293,6 +2293,13 @@ action:
   unpinFromToolbar: Quitar de la barra
   dragToReorder: Arrastra para reordenar
   addCustomAction: Añadir acción AI personalizada
+  askFollowUp: Preguntar más
+  followUpPlaceholder: Haz una pregunta de seguimiento
+  followUpSend: Preguntar en el chat
+  followUpBack: Atrás
+  followUpWaiting: Enviado al chat. Para ver la respuesta, abre el panel lateral de Read Frog.
+  followUpWaitingShortcut: "Enviado al chat. Para ver la respuesta, abre el panel lateral de Read Frog o pulsa $1."
+  followUpFailed: No se pudo enviar tu pregunta al chat. Inténtalo de nuevo.
 noteEdit:
   edit: Editar antes de guardar
   hintDone: Listo

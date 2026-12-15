@@ -2288,6 +2288,13 @@ action:
   unpinFromToolbar: Открепить от панели
   dragToReorder: Перетащите, чтобы изменить порядок
   addCustomAction: Добавить своё AI-действие
+  askFollowUp: Уточнить
+  followUpPlaceholder: Задайте уточняющий вопрос
+  followUpSend: Спросить в чате
+  followUpBack: Назад
+  followUpWaiting: Отправлено в чат. Чтобы увидеть ответ, откройте боковую панель Read Frog.
+  followUpWaitingShortcut: "Отправлено в чат. Чтобы увидеть ответ, откройте боковую панель Read Frog или нажмите $1."
+  followUpFailed: Не удалось отправить вопрос в чат. Попробуйте ещё раз.
 noteEdit:
   edit: Изменить перед сохранением
   hintDone: Готово

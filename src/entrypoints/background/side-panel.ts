@@ -1,6 +1,10 @@
 import type { browser } from "#imports"
-import type { SidePanelToolId } from "@/entrypoints/sidepanel/tools"
+import type { ChatFollowUpTab } from "./chat/follow-up"
+import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
+import type { ChatFollowUpRequest, ChatFollowUpResult } from "@/utils/chat/types"
 import type { onMessage } from "@/utils/message"
+import { storage } from "#imports"
+import { sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { createLogger } from "@/utils/logging/logger"
 
@@ -20,6 +24,7 @@ interface ChromiumSidePanelApi {
 
 interface FirefoxSidebarActionApi {
   close?: () => Promise<void> | void
+  isOpen?: (details: { windowId?: number }) => Promise<boolean>
   open?: () => Promise<void> | void
   toggle?: () => Promise<void> | void
 }
@@ -318,25 +323,30 @@ const OPEN_WINDOWS_KEY = "sidePanelOpenWindowIds"
 const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
- * The tool a shortcut asked the panel to show. The panel takes it when it loads, or at once
- * when it is already open and told so; only the panel of the window the key was pressed in.
+ * The tool the panel was asked to show: by a shortcut, or by a question asked under a selection
+ * toolbar card, which Chat answers. The panel takes it when it loads, or at once when it is
+ * already open and told so; only the panel of the window the request came from.
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
-  let request: { tool: SidePanelToolId; windowId: number | undefined; at: number } | null = null
+  let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
 
   return {
-    request(tool: SidePanelToolId, windowId: number | undefined) {
-      request = { tool, windowId, at: now() }
+    request(
+      tool: SidePanelToolId,
+      windowId: number | undefined,
+      via: SidePanelToolRequest["via"] = "shortcut",
+    ) {
+      request = { tool, via, windowId, at: now() }
     },
-    take(windowId: number): SidePanelToolId | null {
+    take(windowId: number): SidePanelToolRequest | null {
       if (!request || now() - request.at > TOOL_REQUEST_TTL_MS) {
         request = null
         return null
       }
       if (request.windowId !== undefined && request.windowId !== windowId) return null
-      const { tool } = request
+      const { tool, via } = request
       request = null
-      return tool
+      return { tool, via }
     },
   }
 }
@@ -418,14 +428,122 @@ export function createSidePanelCommandHandler({
   }
 }
 
+interface ChatFollowUpMessage {
+  data: ChatFollowUpRequest
+  sender?: { tab?: ChatFollowUpTab & { windowId?: number } }
+}
+
+/** Opens Chrome's or Edge's panel, and says whether it is open. */
+function openChromiumPanel(
+  api: ChromiumSidePanelApi,
+  windowId: number,
+  windowState: ReturnType<typeof createSidePanelWindowState>,
+): Promise<boolean> {
+  try {
+    return Promise.resolve(api.open({ windowId })).then(
+      () => {
+        windowState.markOpened({ windowId })
+        return true
+      },
+      (error: unknown) => {
+        log.warn("Could not open the side panel for a follow-up", { error })
+        return false
+      },
+    )
+  } catch (error) {
+    log.warn("Could not open the side panel for a follow-up", { error })
+    return Promise.resolve(false)
+  }
+}
+
+/** Whether this extension's sidebar is open in the window: Firefox won't open it for a page. */
+function isFirefoxSidebarOpen(api: FirefoxSidebarActionApi, windowId: number): Promise<boolean> {
+  if (typeof api.isOpen !== "function") return Promise.resolve(false)
+  try {
+    return Promise.resolve(api.isOpen({ windowId })).then(
+      (open) => open,
+      () => false,
+    )
+  } catch {
+    return Promise.resolve(false)
+  }
+}
+
+/**
+ * Takes a question asked under a selection toolbar card to Chat: starts its
+ * conversation, points the window's panel at it and has the panel show Chat.
+ * Chrome and Edge open the panel only while the press that sent the question
+ * is being handled, so it is opened before anything is awaited, as the
+ * floating button's toggle does. Firefox opens its sidebar only from the
+ * extension's own buttons, menus and shortcuts: there the answer waits in the
+ * conversation the sidebar opens on, unless the sidebar is open already.
+ */
+export function createChatFollowUpHandler({
+  getApi,
+  windowState,
+  toolRequests,
+  notifyToolRequested,
+  startFollowUp,
+  showConversation,
+  onSent = () => {},
+}: {
+  getApi: () => BrowserSidePanelApi | null
+  windowState: ReturnType<typeof createSidePanelWindowState>
+  toolRequests: ReturnType<typeof createSidePanelToolRequests>
+  notifyToolRequested: () => void
+  startFollowUp: (request: ChatFollowUpRequest, tab: ChatFollowUpTab | undefined) => Promise<string>
+  /** Points the window's panel at the conversation (`sidePanelChatKey`). */
+  showConversation: (windowId: number, chatId: string) => Promise<void>
+  onSent?: (request: ChatFollowUpRequest, shown: boolean) => void
+}) {
+  return async (message: ChatFollowUpMessage): Promise<ChatFollowUpResult> => {
+    const browserSidePanel = getApi()
+    const tab = message.sender?.tab
+    const windowId = tab?.windowId
+    if (!browserSidePanel || typeof windowId !== "number") {
+      log.warn("A follow-up came with no side panel or window to show it in")
+      return { ok: false }
+    }
+
+    const shown =
+      browserSidePanel.kind === "chromium-side-panel"
+        ? openChromiumPanel(browserSidePanel.api, windowId, windowState)
+        : isFirefoxSidebarOpen(browserSidePanel.api, windowId)
+
+    try {
+      // The conversation is saved with the question in it before the panel is
+      // pointed at it: a panel that loaded it sooner would show the answer
+      // without the question.
+      const chatId = await startFollowUp(message.data, tab)
+      await showConversation(windowId, chatId)
+    } catch (error) {
+      log.error("Could not start the conversation of a follow-up", { error })
+      return { ok: false }
+    }
+    toolRequests.request("chat", windowId, "follow_up")
+    notifyToolRequested()
+
+    const isShown = await shown
+    onSent(message.data, isShown)
+    return { ok: true, shown: isShown }
+  }
+}
+
 export function setupSidePanelMessageHandler({
   extensionBrowser,
   registerMessageHandler,
   notifyToolRequested = () => {},
+  startFollowUp,
+  onFollowUpSent,
 }: {
   extensionBrowser: typeof browser
   registerMessageHandler: typeof onMessage
   notifyToolRequested?: () => void
+  startFollowUp?: (
+    request: ChatFollowUpRequest,
+    tab: ChatFollowUpTab | undefined,
+  ) => Promise<string>
+  onFollowUpSent?: (request: ChatFollowUpRequest, shown: boolean) => void
 }) {
   const getApi = () => getSidePanelApi(extensionBrowser)
   const sidePanel = getApi()
@@ -458,6 +576,22 @@ export function setupSidePanelMessageHandler({
 
   registerMessageHandler("toggleSidePanel", createToggleSidePanelHandler({ getApi, windowState }))
   registerMessageHandler("takeSidePanelTool", (message) => toolRequests.take(message.data.windowId))
+  if (startFollowUp) {
+    registerMessageHandler(
+      "chatFollowUp",
+      createChatFollowUpHandler({
+        getApi,
+        windowState,
+        toolRequests,
+        notifyToolRequested,
+        startFollowUp,
+        showConversation: async (windowId, chatId) => {
+          await storage.setItem(sidePanelChatKey(windowId), chatId)
+        },
+        onSent: onFollowUpSent,
+      }),
+    )
+  }
   registerMessageHandler("getSidePanelCommands", async () => {
     const commands = (await extensionBrowser.commands?.getAll()) ?? []
     return commands.map(({ name, shortcut }) => ({ name, shortcut }))

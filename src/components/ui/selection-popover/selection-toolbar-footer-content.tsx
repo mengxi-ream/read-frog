@@ -1,3 +1,4 @@
+import type { SelectionFollowUp } from "./follow-up"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { IconAspectRatio, IconRefresh } from "@tabler/icons-react"
 import { useCallback } from "react"
@@ -11,6 +12,7 @@ import {
 } from "@/components/ui/selection-popover"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
+import { SelectionFollowUpFooter } from "./follow-up"
 import { SELECTION_TOOLBAR_FOOTER_COMPACT_CLASSES } from "./selection-toolbar-footer-compact"
 import { SelectionPopoverTooltip, useSelectionTooltipState } from "./selection-tooltip"
 
@@ -177,10 +179,12 @@ export function SelectionToolbarProviderSelect({
 /**
  * A selection card's footer: `start` on the left (the host's, such as a
  * provider picker), then `children`, the context details and regenerate.
+ * With `followUp`, Ask follow-up takes the left in place of `start`.
  */
 export function SelectionToolbarFooterContent({
   children,
   className,
+  followUp,
   paragraphsText,
   onRegenerate,
   regenerateClassName,
@@ -189,28 +193,43 @@ export function SelectionToolbarFooterContent({
 }: {
   children?: React.ReactNode
   className?: string
+  followUp?: SelectionFollowUp
   paragraphsText: string | null | undefined
   onRegenerate: () => void
   regenerateClassName?: string
   start?: React.ReactNode
   titleText: string | null | undefined
 }) {
+  const footerClassName = cn(
+    // Only extra controls crowd the row: the provider and the two icon
+    // buttons alone fit a 320px popover in every locale.
+    children && "@container/footer",
+    "justify-between gap-3 border-t",
+    className,
+  )
+  const actions = (
+    <>
+      {children}
+      <ContextDetailsButton titleText={titleText} paragraphsText={paragraphsText} />
+      <RegenerateButton className={regenerateClassName} onRegenerate={onRegenerate} />
+    </>
+  )
+
+  if (followUp) {
+    return (
+      <SelectionFollowUpFooter
+        key={followUp.sessionKey}
+        followUp={followUp}
+        className={footerClassName}
+        actions={actions}
+      />
+    )
+  }
+
   return (
-    <SelectionPopover.Footer
-      className={cn(
-        // Only extra controls crowd the row: the provider and the two icon
-        // buttons alone fit a 320px popover in every locale.
-        children && "@container/footer",
-        "justify-between gap-3 border-t",
-        className,
-      )}
-    >
+    <SelectionPopover.Footer className={footerClassName}>
       <div className="max-w-52 min-w-0 flex-1">{start}</div>
-      <div className="flex min-w-0 items-center gap-1">
-        {children}
-        <ContextDetailsButton titleText={titleText} paragraphsText={paragraphsText} />
-        <RegenerateButton className={regenerateClassName} onRegenerate={onRegenerate} />
-      </div>
+      <div className="flex min-w-0 items-center gap-1">{actions}</div>
     </SelectionPopover.Footer>
   )
 }

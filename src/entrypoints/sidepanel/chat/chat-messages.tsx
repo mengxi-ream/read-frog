@@ -3,17 +3,10 @@ import type { ReactNode } from "react"
 import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
-import {
-  IconAlertCircle,
-  IconArrowDown,
-  IconCheck,
-  IconCopy,
-  IconRefresh,
-  IconSparkles,
-} from "@tabler/icons-react"
+import { IconAlertCircle, IconArrowDown, IconRefresh, IconSparkles } from "@tabler/icons-react"
 import { isToolUIPart } from "ai"
 import { Fragment } from "react"
-import { BuiltInAiRequestId, useCopyFeedback } from "@/components/built-in-ai-request-id"
+import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
 import { Alert, AlertDescription } from "@/components/ui/base-ui/alert"
 import { Bubble, BubbleContent } from "@/components/ui/base-ui/bubble"
 import { Button } from "@/components/ui/base-ui/button"
@@ -30,7 +23,9 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/base-ui
 import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { CardAnswer, CardRunBubble } from "./card-message"
 import { ChatMarkdown } from "./chat-markdown"
+import { CopyAnswerButton } from "./copy-answer-button"
 import {
   CompactionMarker,
   PageChip,
@@ -67,26 +62,14 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
         )}
         {message.parts.map((part, index) =>
           // oxlint-disable-next-line react/no-array-index-key -- a message's parts never reorder
+          part.type === "data-cardRun" ? <CardRunBubble key={index} run={part.data} /> : null,
+        )}
+        {message.parts.map((part, index) =>
+          // oxlint-disable-next-line react/no-array-index-key -- a message's parts never reorder
           part.type === "data-page" ? <PageChip key={index} page={part.data} /> : null,
         )}
       </MessageContent>
     </Message>
-  )
-}
-
-function CopyAnswerButton({ text }: { text: string }) {
-  const { copied, copy } = useCopyFeedback()
-  const label = copied ? i18n.t("action.copied") : i18n.t("action.copy")
-  return (
-    <Button
-      variant="ghost-secondary"
-      size="icon-xs"
-      aria-label={label}
-      title={label}
-      onClick={() => copy(text)}
-    >
-      {copied ? <IconCheck className="text-success" /> : <IconCopy />}
-    </Button>
   )
 }
 
@@ -111,6 +94,7 @@ const ANSWER_PART_VIEWS: {
 } = {
   text: ({ part }) => (part.text.trim() ? <ChatMarkdown text={part.text} /> : null),
   reasoning: ({ part, live }) => <ReasoningTrace part={part} live={live} />,
+  "data-card": ({ part }) => <CardAnswer card={part.data} />,
   "data-compaction": ({ part, message }) =>
     // Every cut is told of in the same words, so an answer says it once.
     part.data.kind === "trimmed" && part !== firstCutOf(message) ? null : (

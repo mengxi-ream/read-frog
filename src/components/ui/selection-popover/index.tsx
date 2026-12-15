@@ -137,6 +137,13 @@ function useSelectionPopoverContentContext() {
   return context
 }
 
+/** Closes the popover the caller is drawn in; does nothing outside one. */
+export function useSelectionPopoverClose(): () => void {
+  return React.use(SelectionPopoverContentContext)?.close ?? noop
+}
+
+function noop() {}
+
 export function useSelectionPopoverOverlayProps() {
   const context = React.use(SelectionPopoverContentContext)
 

@@ -2288,6 +2288,13 @@ action:
   unpinFromToolbar: Bỏ ghim khỏi thanh công cụ
   dragToReorder: Kéo để sắp xếp lại
   addCustomAction: Thêm hành động AI tùy chỉnh
+  askFollowUp: Hỏi thêm
+  followUpPlaceholder: Đặt câu hỏi tiếp theo
+  followUpSend: Hỏi trong Trò chuyện
+  followUpBack: Quay lại
+  followUpWaiting: Đã gửi đến Trò chuyện. Mở bảng điều khiển bên của Read Frog để xem câu trả lời.
+  followUpWaitingShortcut: "Đã gửi đến Trò chuyện. Mở bảng điều khiển bên của Read Frog hoặc nhấn $1 để xem câu trả lời."
+  followUpFailed: Không gửi được câu hỏi đến Trò chuyện. Hãy thử lại.
 noteEdit:
   edit: Chỉnh sửa trước khi lưu
   hintDone: Xong
