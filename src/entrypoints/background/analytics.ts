@@ -7,6 +7,7 @@ import type {
   ExperimentExposedEventProperties,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
+  SidePanelAnalyticsEvent,
   SiteIntroEvent,
   SubtitleDailyStatsEventProperties,
   SurfaceByFeature,
@@ -27,10 +28,14 @@ import {
   BUILT_IN_AI_PROMPT_VARIANTS,
   NOTE_SAVE_PATHS,
   READ_ALOUD_LANGUAGE_SOURCES,
+  REVIEW_START_SURFACES,
+  SIDE_PANEL_ANALYTICS_TOOLS,
+  SIDE_PANEL_TOOL_OPEN_VIA,
 } from "@/types/analytics"
 import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
+  ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT,
   ANALYTICS_ENABLED_STORAGE_KEY,
   ANALYTICS_EXPERIMENT_EXPOSED_EVENT,
   ANALYTICS_FEATURE_USED_EVENT,
@@ -680,12 +685,49 @@ export function normalizeBuiltInAiPromptEvent(
     .otherwise(() => null)
 }
 
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+}
+
+/**
+ * Picks only the documented fields of a side panel review event, and drops one with a value
+ * this version doesn't know. `due_count` goes only with Review.
+ */
+export function normalizeSidePanelEvent(
+  input: SidePanelAnalyticsEvent,
+): SidePanelAnalyticsEvent | null {
+  return match(input)
+    .with({ event: "side_panel_tool_opened" }, ({ event, properties }) => {
+      const { tool, via, due_count } = properties
+      if (!isOneOf(SIDE_PANEL_ANALYTICS_TOOLS, tool) || !isOneOf(SIDE_PANEL_TOOL_OPEN_VIA, via)) {
+        return null
+      }
+      if (due_count !== undefined && (tool !== "review" || !isCount(due_count))) return null
+      return { event, properties: { tool, via, ...(due_count === undefined ? {} : { due_count }) } }
+    })
+    .with({ event: "chat_review_summary_shown" }, ({ event, properties }) =>
+      isCount(properties.due_count)
+        ? { event, properties: { due_count: properties.due_count } }
+        : null,
+    )
+    .with({ event: "review_start_clicked" }, ({ event, properties }) =>
+      isOneOf(REVIEW_START_SURFACES, properties.surface) && isCount(properties.due_count)
+        ? { event, properties: { surface: properties.surface, due_count: properties.due_count } }
+        : null,
+    )
+    .otherwise(() => null)
+}
+
+/** The day Chat's review summary was last counted as shown, in the daily throttle's days. */
+const CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY = "local:analyticsChatReviewSummaryShownDay"
+
 export function createBackgroundAnalytics(
   runtime: BackgroundAnalyticsRuntime = createDefaultRuntime(),
 ) {
   let clientPromise: Promise<BackgroundAnalyticsClient | null> | null = null
   let missingConfigWarned = false
   const featureCaptureQueues = new Map<AnalyticsFeature, Promise<void>>()
+  let chatReviewSummaryCaptureQueue: Promise<void> = Promise.resolve()
 
   async function isAnalyticsEnabled(): Promise<boolean> {
     const enabled = await runtime.getStorageItem(`local:${ANALYTICS_ENABLED_STORAGE_KEY}`)
@@ -898,6 +940,66 @@ export function createBackgroundAnalytics(
   }
 
   /**
+   * The side panel's review events. Each tool opened and each Start review counts, like the
+   * Built-in AI prompt's. Chat's review summary counts once a day (the daily throttle's day), as
+   * someone who saw it rather than every time a new conversation shows it. Off with the rest of
+   * analytics.
+   */
+  async function captureSidePanelEventInBackground(input: SidePanelAnalyticsEvent): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    const normalized = normalizeSidePanelEvent(input)
+    if (!normalized) {
+      runtime.warn("Dropped an incomplete side panel event")
+      return
+    }
+
+    if (normalized.event !== ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT) {
+      await captureSidePanelEvent(normalized)
+      return
+    }
+
+    // One at a time: two panels reporting together would both read the day before and both count.
+    const current = chatReviewSummaryCaptureQueue
+      .catch(() => undefined)
+      .then(() => captureChatReviewSummaryOnceADay(normalized))
+    chatReviewSummaryCaptureQueue = current
+    await current
+  }
+
+  async function captureChatReviewSummaryOnceADay(event: SidePanelAnalyticsEvent): Promise<void> {
+    const day = getFeatureUsageDay(runtime.getCurrentDate())
+    try {
+      if ((await runtime.getStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY)) === day) return
+    } catch (error) {
+      runtime.warn("Failed to read the day Chat's review summary was last counted", { error })
+    }
+
+    if (!(await captureSidePanelEvent(event))) return
+
+    try {
+      await runtime.setStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY, day)
+    } catch (error) {
+      runtime.warn("Failed to keep the day Chat's review summary was counted", { error })
+    }
+  }
+
+  /** Whether it went to PostHog. */
+  async function captureSidePanelEvent(event: SidePanelAnalyticsEvent): Promise<boolean> {
+    try {
+      const client = await getPostHogClient()
+      if (!client) return false
+      client.capture(event.event, event.properties)
+      return true
+    } catch (error) {
+      runtime.warn(`Failed to capture ${event.event} in background`, { error })
+      return false
+    }
+  }
+
+  /**
    * A site intro card's events. Like the Built-in AI prompt's, every one counts: a card
    * shows at most twice per feature, so there is nothing to throttle. Off with the rest of
    * analytics; the card's rules don't depend on it (background/site-intro.ts).
@@ -960,6 +1062,7 @@ export function createBackgroundAnalytics(
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
+    captureSidePanelEventInBackground,
     captureExperimentEventInBackground,
     isAnalyticsEnabled,
     getAnalyticsInstallId,
@@ -972,6 +1075,7 @@ export const {
   captureFeatureUsedEventInBackground,
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
+  captureSidePanelEventInBackground,
   captureExperimentEventInBackground,
   isAnalyticsEnabled,
   getAnalyticsInstallId,

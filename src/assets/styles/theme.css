@@ -47,6 +47,9 @@
   --color-chart-3: var(--rf-chart-3);
   --color-chart-4: var(--rf-chart-4);
   --color-chart-5: var(--rf-chart-5);
+  --color-streak: var(--rf-streak);
+  --color-streak-ember: var(--rf-streak-ember);
+  --color-streak-core: var(--rf-streak-core);
   --color-sidebar: var(--rf-sidebar);
   --color-sidebar-foreground: var(--rf-sidebar-foreground);
   --color-sidebar-primary: var(--rf-sidebar-primary);
@@ -403,6 +406,13 @@
   --rf-chart-3: var(--rf-cornflower-700);
   --rf-chart-4: var(--rf-cornflower-800);
   --rf-chart-5: var(--rf-cornflower-950);
+
+  /* The study streak's flame, as on the website (packages/ui theme.css): a yellow core, the
+     tangerine body that also fills a day with a review, and the ember at its tips. Fills, never
+     text, so one value serves both modes. */
+  --rf-streak-core: oklch(90% 0.15 92);
+  --rf-streak: oklch(74% 0.17 55);
+  --rf-streak-ember: oklch(64% 0.19 33);
   --rf-radius: 0.625rem;
   --rf-sidebar: var(--rf-neutral-50);
   --rf-sidebar-foreground: var(--rf-neutral-950);

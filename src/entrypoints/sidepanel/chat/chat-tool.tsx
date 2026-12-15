@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
 import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
@@ -23,6 +24,7 @@ import { SidePanelToolHeader } from "../components/tool-header"
 import { ChatComposer } from "./chat-composer"
 import { ChatHistory } from "./chat-history"
 import { ChatMessages } from "./chat-messages"
+import { ChatReviewSummary } from "./review-summary"
 import { ChatTurnError, portChatTransport } from "./transport"
 import { useActivePage, usePageSelection } from "./use-active-page"
 import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
@@ -39,10 +41,13 @@ function ChatSuggestions({
   hasPage,
   hasSelection,
   onPick,
+  summary,
 }: {
   hasPage: boolean
   hasSelection: boolean
   onPick: (text: string) => void
+  /** Chat's review summary, above the rest. */
+  summary?: ReactNode
 }) {
   const suggestions = [
     hasSelection && i18n.t("sidePanel.chat.suggestions.explainSelection"),
@@ -53,6 +58,7 @@ function ChatSuggestions({
 
   return (
     <Empty className="px-4">
+      {summary}
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <IconMessageCircle className="size-6" />
@@ -86,11 +92,14 @@ function ChatSession({
   chatId,
   snapshot,
   page,
+  shown,
   onNewChat,
 }: {
   chatId: string
   snapshot: ChatConversationSnapshot | null
   page: ActivePage | null
+  /** Whether Chat is on screen, for the review summary's count. */
+  shown: boolean
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
@@ -201,6 +210,7 @@ function ChatSession({
           hasPage={attachedPage !== null}
           hasSelection={selection !== ""}
           onPick={send}
+          summary={<ChatReviewSummary shown={shown} />}
         />
       ) : (
         <ChatMessages
@@ -270,6 +280,7 @@ export function ChatTool({ windowId, shown }: { windowId: number | null; shown: 
           chatId={conversation.chatId}
           snapshot={snapshot}
           page={page}
+          shown={shown}
           onNewChat={conversation.startNew}
         />
       )}
