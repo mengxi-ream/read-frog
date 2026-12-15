@@ -35,6 +35,7 @@ function due(overrides: Partial<ReviewDue> = {}): ReviewDue {
 function progress(overrides: Partial<ReviewProgress> = {}): ReviewProgress {
   return {
     status: "ready",
+    activityStatus: "ready",
     answersToday: 18,
     minutesToday: 9,
     streak: 9,

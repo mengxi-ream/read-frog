@@ -29,7 +29,7 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
   const hasCard =
     due.status === "ready" &&
     due.awakeNotebaseCount > 0 &&
-    (due.count > 0 || progress.status === "ready")
+    (due.count > 0 || progress.activityStatus === "ready")
 
   // Once as it appears on screen, with the count it appeared with. The background keeps one a day,
   // so a new conversation showing it again isn't counted either.
@@ -46,14 +46,14 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
   if (!hasCard) return null
 
   const streak =
-    progress.status === "ready"
+    progress.activityStatus === "ready"
       ? i18n.t(
           progress.streak === 1 ? "sidePanel.review.streakOne" : "sidePanel.review.streakOther",
           [progress.streak],
         )
       : null
   const answers =
-    progress.status === "ready" && due.count === 0 && progress.answersToday > 0
+    progress.activityStatus === "ready" && due.count === 0 && progress.answersToday > 0
       ? i18n.t(
           progress.answersToday === 1
             ? "sidePanel.chat.reviewSummary.answersOne"

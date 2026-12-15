@@ -40,7 +40,8 @@ export function SidePanelApp() {
     tools.find((tool) => tool.id === toolId) ?? tools[0] ?? SIDE_PANEL_TOOLS[0]
   const hasTranslate = tools.some((tool) => tool.id === "translate")
   const windowId = useCurrentWindowId()
-  // Review's cards due, for its badge on the rail. Signed out, loading or failed, there is none.
+  // Review's cards due, for its badge on the rail. Signed out, loading or when the first load
+  // fails, there is none; a refresh that fails keeps the last count.
   const due = useReviewDue({ refetchInterval: REVIEW_REFETCH_INTERVAL_MS })
   const dueBadge =
     due.status === "ready" && due.count > 0

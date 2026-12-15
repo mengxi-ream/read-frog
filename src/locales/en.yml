@@ -64,6 +64,8 @@ sidePanel:
     week: "This week"
     dayReviewed: "reviewed"
     dayNotReviewed: "no reviews"
+    weekdayLetters: "M T W T F S S"
+    weekdayNames: "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday"
     doneTitle: "Done for today"
     nothingDueTitle: "Nothing to review today"
     signedOut:

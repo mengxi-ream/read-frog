@@ -18,6 +18,8 @@ import {
 
 export interface ReviewProgress {
   status: "guest" | "loading" | "error" | "ready"
+  /** `status` for `stats.activity` alone: enough for today's answers, the streak and the week. */
+  activityStatus: "guest" | "loading" | "error" | "ready"
   /** Answers today across every notebase: Again, then Good, counts twice. */
   answersToday: number
   minutesToday: number
@@ -109,11 +111,15 @@ export function useReviewProgress({
   const masteryDaily = growth.data ? expandMastery(input, growth.data) : []
 
   // The goal and the backlog only add to the page: without them it still shows.
-  const status: ReviewProgress["status"] =
-    !isSessionPending && user === undefined ? "guest" : getQueriesStatus([activity, growth])
+  const isGuest = !isSessionPending && user === undefined
+  const status: ReviewProgress["status"] = isGuest ? "guest" : getQueriesStatus([activity, growth])
+  const activityStatus: ReviewProgress["activityStatus"] = isGuest
+    ? "guest"
+    : getQueriesStatus([activity])
 
   return {
     status,
+    activityStatus,
     answersToday: todayActivity.answers,
     minutesToday: Math.round(todayActivity.durationMs / 60_000),
     streak: getReviewStreak(reviewDates, today),

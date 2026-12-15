@@ -64,6 +64,8 @@ sidePanel:
     week: "本周"
     dayReviewed: "已复习"
     dayNotReviewed: "未复习"
+    weekdayLetters: "一 二 三 四 五 六 日"
+    weekdayNames: "星期一,星期二,星期三,星期四,星期五,星期六,星期日"
     doneTitle: "今日已完成"
     nothingDueTitle: "今天没有要复习的卡片"
     signedOut:

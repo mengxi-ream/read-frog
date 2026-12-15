@@ -3,7 +3,10 @@ import { authClient } from "@/utils/auth/auth-client"
 import { orpc } from "@/utils/orpc/client"
 
 export interface ReviewDue {
-  /** `guest` for no session, `loading` and `error` for either query. */
+  /**
+   * `guest` for no session; `loading` until both queries have data; `error` when one fails with
+   * none (a refresh that fails keeps the last data, still `ready`).
+   */
   status: "guest" | "loading" | "error" | "ready"
   /** Cards to review today, the sum of the three below. */
   count: number

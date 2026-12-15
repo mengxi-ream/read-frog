@@ -7,7 +7,7 @@ import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right-icon"
 import { buttonVariants } from "@/components/ui/base-ui/button"
 import { env } from "@/env"
 import { trackSidePanelEvent } from "@/utils/analytics"
-import { getUiLocale, i18n } from "@/utils/i18n"
+import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 import { getCumulativeScale } from "./review-stats"
 
@@ -100,22 +100,18 @@ export function Stat({ value, unit, label }: { value: ReactNode; unit: string; l
 
 /** Monday to Sunday, as the website's streak card: a check on each day with a review. */
 export function StreakWeek({ week, className }: { week: StreakWeekDay[]; className?: string }) {
-  const locale = getUiLocale()
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" })
-  const fullDate = new Intl.DateTimeFormat(locale, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  })
+  // The words come from the locale files, Monday first, not the browser's date data: Chromium has
+  // none for some UI languages, Azerbaijani among them, and falls back to ICU's root ("M12 15").
+  const letters = i18n.t("sidePanel.review.weekdayLetters").split(" ")
+  const names = i18n.t("sidePanel.review.weekdayNames").split(",")
 
   return (
     <ol
       aria-label={i18n.t("sidePanel.review.week")}
       className={cn("grid w-full grid-cols-7 gap-1", className)}
     >
-      {week.map((day) => {
-        const date = new Date(`${day.date}T00:00:00Z`)
+      {week.map((day, index) => {
+        const name = names[index] ?? day.date
         const status = day.isFuture
           ? undefined
           : day.reviewed
@@ -130,7 +126,7 @@ export function StreakWeek({ week, className }: { week: StreakWeekDay[]; classNa
                 day.isToday && "font-semibold text-foreground",
               )}
             >
-              {weekday.format(date)}
+              {letters[index]}
             </span>
             <span
               aria-hidden="true"
@@ -147,9 +143,7 @@ export function StreakWeek({ week, className }: { week: StreakWeekDay[]; classNa
             >
               {day.reviewed && <IconCheck className="size-[50%]" />}
             </span>
-            <span className="sr-only">
-              {status ? `${fullDate.format(date)}: ${status}` : fullDate.format(date)}
-            </span>
+            <span className="sr-only">{status ? `${name}: ${status}` : name}</span>
           </li>
         )
       })}
@@ -171,7 +165,6 @@ const CHART_HEIGHT = 112
 export function MasteryChart({ points, goal }: { points: MasteryPoint[]; goal: number | null }) {
   const [hover, setHover] = useState<number | null>(null)
   const gradientId = `mastery${useId().replace(/[^\w-]/g, "")}`
-  const locale = getUiLocale()
   if (points.length < 2) return null
 
   const scale = getCumulativeScale(Math.max(...points.map((point) => point.total)), goal)
@@ -180,8 +173,10 @@ export function MasteryChart({ points, goal }: { points: MasteryPoint[]; goal: n
   const line = points
     .map((point, index) => `${index === 0 ? "M" : "L"}${x(index)},${y(point.total)}`)
     .join(" ")
-  const dayFormat = new Intl.DateTimeFormat(locale, {
-    month: "short",
+  // Digits only, in the browser's own order ("12/15", "15.12."), like the extension's other dates:
+  // the UI language's month words can be ICU's root ("M12 15"), and "en" covers every English reader.
+  const dayFormat = new Intl.DateTimeFormat(undefined, {
+    month: "numeric",
     day: "numeric",
     timeZone: "UTC",
   })

@@ -64,6 +64,8 @@ sidePanel:
     week: "Tuần này"
     dayReviewed: "đã ôn"
     dayNotReviewed: "chưa ôn"
+    weekdayLetters: "T2 T3 T4 T5 T6 T7 CN"
+    weekdayNames: "Thứ Hai,Thứ Ba,Thứ Tư,Thứ Năm,Thứ Sáu,Thứ Bảy,Chủ Nhật"
     doneTitle: "Đã xong cho ngày hôm nay"
     nothingDueTitle: "Hôm nay không có thẻ cần ôn"
     signedOut:

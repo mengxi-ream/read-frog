@@ -64,6 +64,8 @@ sidePanel:
     week: "Bu həftə"
     dayReviewed: "təkrar edilib"
     dayNotReviewed: "təkrar yoxdur"
+    weekdayLetters: "B.e. Ç.a. Ç C.a. C Ş B"
+    weekdayNames: "bazar ertəsi,çərşənbə axşamı,çərşənbə,cümə axşamı,cümə,şənbə,bazar"
     doneTitle: "Bu günlük bitdi"
     nothingDueTitle: "Bu gün təkrar ediləcək kart yoxdur"
     signedOut:

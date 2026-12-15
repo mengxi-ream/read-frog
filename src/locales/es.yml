@@ -64,6 +64,8 @@ sidePanel:
     week: "Esta semana"
     dayReviewed: "repasado"
     dayNotReviewed: "sin repasos"
+    weekdayLetters: "L M X J V S D"
+    weekdayNames: "lunes,martes,miércoles,jueves,viernes,sábado,domingo"
     doneTitle: "Hecho por hoy"
     nothingDueTitle: "Nada que repasar hoy"
     signedOut:

@@ -33,6 +33,7 @@ function due(overrides: Partial<ReviewDue> = {}): ReviewDue {
 function progress(overrides: Partial<ReviewProgress> = {}): ReviewProgress {
   return {
     status: "ready",
+    activityStatus: "ready",
     answersToday: 18,
     minutesToday: 9,
     streak: 9,
@@ -95,7 +96,7 @@ describe("ChatReviewSummary", () => {
 
   it("with nothing due, waits for today's answers before saying whether the day is done", () => {
     state.due = due({ count: 0, new: 0, learning: 0, review: 0 })
-    state.progress = progress({ status: "loading", answersToday: 0 })
+    state.progress = progress({ status: "loading", activityStatus: "loading", answersToday: 0 })
     const { container, rerender } = render(<ChatReviewSummary shown />)
     expect(container).toBeEmptyDOMElement()
     expect(trackSidePanelEvent).not.toHaveBeenCalled()
@@ -104,6 +105,14 @@ describe("ChatReviewSummary", () => {
     rerender(<ChatReviewSummary shown />)
     expect(screen.getByText("sidePanel.review.doneTitle")).toBeInTheDocument()
     expect(trackSidePanelEvent).toHaveBeenCalledOnce()
+  })
+
+  it("needs only today's answers: a mastery chart that failed to load doesn't hide it", () => {
+    state.due = due({ count: 0, new: 0, learning: 0, review: 0 })
+    state.progress = progress({ status: "error", answersToday: 18 })
+    render(<ChatReviewSummary shown />)
+    expect(screen.getByText("sidePanel.review.doneTitle")).toBeInTheDocument()
+    expect(screen.getByText(/sidePanel\.review\.streakOther/)).toBeInTheDocument()
   })
 
   it("says the day is done, without a button, once nothing is due", () => {

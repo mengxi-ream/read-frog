@@ -64,6 +64,8 @@ sidePanel:
     week: "Эта неделя"
     dayReviewed: "есть повторения"
     dayNotReviewed: "нет повторений"
+    weekdayLetters: "П В С Ч П С В"
+    weekdayNames: "понедельник,вторник,среда,четверг,пятница,суббота,воскресенье"
     doneTitle: "Готово на сегодня"
     nothingDueTitle: "Сегодня повторять нечего"
     signedOut:

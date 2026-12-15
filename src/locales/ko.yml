@@ -64,6 +64,8 @@ sidePanel:
     week: "이번 주"
     dayReviewed: "복습함"
     dayNotReviewed: "복습 안 함"
+    weekdayLetters: "월 화 수 목 금 토 일"
+    weekdayNames: "월요일,화요일,수요일,목요일,금요일,토요일,일요일"
     doneTitle: "오늘은 완료"
     nothingDueTitle: "오늘 복습할 카드가 없습니다"
     signedOut:
