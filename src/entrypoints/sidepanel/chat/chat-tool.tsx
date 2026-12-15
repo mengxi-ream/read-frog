@@ -143,6 +143,11 @@ function ChatSession({
   const stopped = useRef<Promise<void>>(Promise.resolve())
   /** How many turns were asked for: one read back late is not shown over a later one. */
   const asked = useRef(0)
+  /**
+   * Whether a message waits for its images to be kept. The conversation still
+   * looks empty meanwhile, and a suggestion clicked again would go first.
+   */
+  const sending = useRef(false)
 
   const {
     messages,
@@ -187,7 +192,7 @@ function ChatSession({
   const full = turn?.status === "failed" && turn.kind === "full"
 
   const send = async (text: string) => {
-    if (!imagesSendable(images, imageInput)) return
+    if (sending.current || !imagesSendable(images, imageInput)) return
     const ready = images.ready
     if (!text && ready.length === 0) return
     const parts: ChatUIMessage["parts"] = ready.map(({ id, image }) => ({
@@ -217,6 +222,7 @@ function ChatSession({
     // The images are kept before the message names them: the background
     // reads them for the turn the message starts.
     if (ready.length > 0) {
+      sending.current = true
       try {
         await saveChatImages(
           chatId,
@@ -225,6 +231,7 @@ function ChatSession({
       } catch (saveError) {
         log.warn("Could not keep the message's images", { error: saveError })
       }
+      sending.current = false
     }
     void sendChatMessage(
       { role: "user", parts },

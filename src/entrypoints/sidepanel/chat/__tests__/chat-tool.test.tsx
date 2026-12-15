@@ -529,6 +529,35 @@ describe("images", () => {
     expect(imagesShown()).toHaveTextContent("")
   })
 
+  it("sends a suggestion clicked twice once, with the images, while they are kept", async () => {
+    mocks.snapshot = conversation()
+    mocks.page = { tabId: 7, title: "Goliath frogs", url: "https://www.youtube.com/watch?v=x" }
+    mocks.session = { user: { id: "u" } }
+    let kept = () => {}
+    mocks.saveChatImages.mockImplementationOnce(
+      async () => await new Promise<void>((resolve) => (kept = resolve)),
+    )
+    mocks.sendTurn.mockImplementation(async () => turnStream("a1", "A goliath frog."))
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "attach" }))
+    await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
+    const summarize = screen.getByRole("button", {
+      name: "sidePanel.chat.suggestions.summarizeVideo",
+    })
+    fireEvent.click(summarize)
+    fireEvent.click(summarize)
+    await waitFor(() => expect(mocks.saveChatImages).toHaveBeenCalledOnce())
+    kept()
+
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalled())
+    await act(async () => {})
+    expect(mocks.sendTurn).toHaveBeenCalledOnce()
+    expect(
+      mocks.sendTurn.mock.calls[0]![0].messages.map(({ parts }) => parts.map(({ type }) => type)),
+    ).toEqual([["data-image", "text", "data-page"]])
+  })
+
   it("takes images dropped on the conversation, and shows where to drop them", async () => {
     mocks.snapshot = conversation()
     render(<ChatTool windowId={1} shown />)
