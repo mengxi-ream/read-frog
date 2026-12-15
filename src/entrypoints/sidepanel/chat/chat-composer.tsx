@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/base-ui/input-group"
 import { i18n } from "@/utils/i18n"
 import { ComposerImageChip, ImageAttachMenu, ImagesUnsupportedNote } from "./chat-images"
-import { imageFilesOf, imagesSendable } from "./use-composer-images"
+import { imagesSendable, pastedImageFiles } from "./use-composer-images"
 
 const CHIP_CLASS_NAME = "min-w-0 max-w-full shrink"
 
@@ -206,8 +206,8 @@ export function ChatComposer({
           value={text}
           onChange={(event) => setText(event.target.value)}
           onPaste={(event) => {
-            // A screenshot comes as a file; text pasted with no image is the textarea's.
-            const files = imageFilesOf(event.clipboardData.files)
+            // With no image to attach, the textarea pastes the text.
+            const files = pastedImageFiles(event.clipboardData)
             if (files.length === 0) return
             event.preventDefault()
             onImages(files)

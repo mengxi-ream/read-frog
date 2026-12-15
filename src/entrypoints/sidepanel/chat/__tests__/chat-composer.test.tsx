@@ -136,15 +136,57 @@ describe("ChatComposer with images", () => {
   })
   const sendButton = () => screen.getByRole("button", { name: "sidePanel.chat.send" })
 
+  /** What a paste event's clipboardData gives: the files, and the text of each format. */
+  const clipboard = (files: File[], data: Record<string, string> = {}) => ({
+    files,
+    getData: (format: string) => data[format] ?? "",
+  })
+  /** Whether the paste was left to the box: the event's default was not prevented. */
+  const paste = (data: ReturnType<typeof clipboard>) =>
+    fireEvent.paste(input(), { clipboardData: data })
+
   it("attaches the images pasted, and leaves a paste of text to the box", () => {
     const { onImages } = renderComposer({ imageInput: reads })
     const shot = new File(["x"], "shot.png", { type: "image/png" })
     const notes = new File(["x"], "notes.txt", { type: "text/plain" })
-    fireEvent.paste(input(), { clipboardData: { files: [shot, notes] } })
+    expect(paste(clipboard([shot, notes]))).toBe(false)
     expect(onImages).toHaveBeenCalledExactlyOnceWith([shot])
 
-    fireEvent.paste(input(), { clipboardData: { files: [notes] } })
+    expect(paste(clipboard([notes], { "text/plain": "notes" }))).toBe(true)
     expect(onImages).toHaveBeenCalledOnce()
+  })
+
+  it("pastes the text that comes with a picture of it, as Office and iWork copy cells and slides", () => {
+    const { onImages } = renderComposer({ imageInput: reads })
+    const picture = new File(["x"], "image.png", { type: "image/png" })
+    const cells = clipboard([picture], {
+      "text/plain": "Goliath frog\t3.3 kg",
+      "text/html":
+        "<html><head><style>td { color: red }</style></head><body><table><tr><td>Goliath frog</td><td>3.3 kg</td></tr></table></body></html>",
+    })
+    const slide = clipboard([picture], {
+      "text/plain": "The largest frog",
+      "text/rtf": String.raw`{\rtf1\ansi The largest frog}`,
+    })
+    expect(paste(cells)).toBe(true)
+    expect(paste(slide)).toBe(true)
+    expect(onImages).not.toHaveBeenCalled()
+  })
+
+  it("attaches an image copied with only its name or address beside it", () => {
+    const { onImages } = renderComposer({ imageInput: reads })
+    const frog = new File(["x"], "frog.png", { type: "image/png" })
+    // A file copied in a file manager.
+    expect(paste(clipboard([frog], { "text/plain": "frog.png" }))).toBe(false)
+    // Firefox's Copy Image.
+    const copied = clipboard([frog], {
+      "text/plain": "https://example.com/frog.png",
+      "text/html":
+        '<!--StartFragment--><img src="https://example.com/frog.png" alt="">&nbsp;<!--EndFragment-->',
+    })
+    expect(paste(copied)).toBe(false)
+    expect(onImages).toHaveBeenCalledTimes(2)
+    expect(onImages).toHaveBeenLastCalledWith([frog])
   })
 
   it("shows each image attached as it is prepared, and takes one off", () => {

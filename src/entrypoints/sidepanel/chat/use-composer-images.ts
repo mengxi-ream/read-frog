@@ -75,6 +75,29 @@ export function imageFilesOf(files: Iterable<File> | ArrayLike<File>): File[] {
 }
 
 /**
+ * The images a paste attaches. Office and iWork copy cells, slides and text
+ * with a picture of them: when the text comes as rich text too, the picture
+ * is left out and the text is pasted. Other text does not keep an image out:
+ * a file manager copies a file with its name, and Firefox's Copy Image copies
+ * an image with its address and HTML that is only the `<img>`.
+ */
+export function pastedImageFiles(clipboard: {
+  files: ArrayLike<File>
+  getData: (format: string) => string
+}): File[] {
+  const files = imageFilesOf(clipboard.files)
+  if (files.length === 0 || clipboard.getData("text/plain").trim() === "") return files
+  const richText =
+    clipboard.getData("text/rtf").trim() !== "" || htmlShowsText(clipboard.getData("text/html"))
+  return richText ? [] : files
+}
+
+function htmlShowsText(html: string): boolean {
+  if (html.trim() === "") return false
+  return new DOMParser().parseFromString(html, "text/html").body.textContent.trim() !== ""
+}
+
+/**
  * The images attached to the message being written. Each is prepared as it
  * comes (`prepareChatImage`), and shown by an object URL of what will be sent.
  */
