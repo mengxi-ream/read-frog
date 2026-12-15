@@ -5,9 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v150 would
  * silently change what v151 asserts.
  *
- * Delta from v150: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v150: `chat.webAccess`, on.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -549,12 +547,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        webAccess: true,
       },
     },
   },
@@ -1040,12 +1033,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        webAccess: true,
       },
     },
   },
@@ -1634,12 +1622,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        webAccess: true,
       },
     },
   },
@@ -2124,12 +2107,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        webAccess: true,
       },
     },
   },
@@ -2670,12 +2648,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        webAccess: true,
       },
     },
   },

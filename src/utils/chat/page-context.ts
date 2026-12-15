@@ -32,14 +32,18 @@ function selectionBlock(selection: ChatSelectionContext): string {
 
 /**
  * A user's message as the model reads it: what they typed, or the selection
- * toolbar card they ran, then the page they were on and what they had selected
- * there. The page and the selection ride on the message, not in the system
- * prompt: a prompt that changed with the page could not be served from a
- * provider's prompt cache.
+ * toolbar card they ran, then their date, the page they were on and what they
+ * had selected there. The page and the selection ride on the message, not in
+ * the system prompt: a prompt that changed with the page could not be served
+ * from a provider's prompt cache.
  */
 export function toUserModelMessage(message: ChatUIMessage): UserModelMessage {
   const typed: string[] = []
   const context: string[] = []
+  // What "today" and "the latest" mean to the user, for a search above all.
+  const date = message.metadata?.date
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date))
+    context.push(`<date>${date}</date>`)
   for (const part of message.parts) {
     if (part.type === "text") typed.push(part.text)
     else if (part.type === "data-cardRun") typed.push(cardRunText(part.data))

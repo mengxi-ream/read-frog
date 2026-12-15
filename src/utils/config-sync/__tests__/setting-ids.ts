@@ -312,6 +312,7 @@ export const SETTING_IDS: readonly string[] = [
   "sidePanel.followSelection",
   "chat.providerId",
   "chat.toolPermissions",
+  "chat.webAccess",
   "connectedApps.anki.connected",
   "connectedApps.anki.url",
   "connectedApps.anki.secretKey",

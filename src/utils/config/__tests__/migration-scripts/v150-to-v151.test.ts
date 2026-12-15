@@ -2,28 +2,30 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v150-to-v151"
 
 describe("v150-to-v151 migration", () => {
-  it("adds Anki, not connected, and keeps everything else", () => {
-    const config = { uiLanguage: "auto", chat: { providerId: "read-frog-ai:gpt-6-luna" } }
+  it("lets Chat read the web", () => {
+    const oldConfig = { chat: { providerId: "read-frog-ai:gpt-6-luna", toolPermissions: {} } }
+    const snapshot = structuredClone(oldConfig)
 
-    expect(migrate(config)).toEqual({
-      uiLanguage: "auto",
-      chat: { providerId: "read-frog-ai:gpt-6-luna" },
-      connectedApps: {
-        anki: { connected: false, url: "http://127.0.0.1:8765" },
-      },
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({
+      chat: { providerId: "read-frog-ai:gpt-6-luna", toolPermissions: {}, webAccess: true },
     })
-    // The stored config is not changed in place.
-    expect(config).not.toHaveProperty("connectedApps")
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
   })
 
-  it("returns a config that has them already, or is not a config, as it is", () => {
-    const connected = {
-      connectedApps: {
-        anki: { connected: true, url: "http://127.0.0.1:9000", secretKey: "k" },
-      },
-    }
+  it("keeps a choice the user already made", () => {
+    const config = { chat: { providerId: "openai-default", webAccess: false } }
 
-    expect(migrate(connected)).toBe(connected)
+    expect(migrate(config)).toBe(config)
+  })
+
+  it("leaves malformed config shapes unchanged", () => {
     expect(migrate(null)).toBeNull()
+    expect(migrate([])).toEqual([])
+    expect(migrate({})).toEqual({})
+    expect(migrate({ chat: null })).toEqual({ chat: null })
+    expect(migrate({ chat: [] })).toEqual({ chat: [] })
   })
 })

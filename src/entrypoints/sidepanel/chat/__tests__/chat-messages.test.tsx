@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import type { ChatUIMessage } from "@/utils/chat/types"
-import { fireEvent, render, screen, within } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { browser } from "#imports"
 import { ChatMessages } from "../chat-messages"
 
 const mocks = vi.hoisted(() => ({
@@ -397,6 +398,256 @@ describe("ChatMessages", () => {
     expect(alert.queryByRole("button", { name: "sidePanel.chat.retry" })).toBeNull()
     fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.newChat" }))
     expect(onNewChat).toHaveBeenCalledOnce()
+  })
+
+  describe("a web page the model read", () => {
+    const readUrl = (
+      toolCallId: string,
+      input: Record<string, unknown>,
+      output?: Record<string, unknown>,
+    ): ChatUIMessage["parts"][number] =>
+      output
+        ? {
+            type: "dynamic-tool",
+            toolName: "read_url",
+            toolCallId,
+            state: "output-available",
+            input,
+            output,
+          }
+        : {
+            type: "dynamic-tool",
+            toolName: "read_url",
+            toolCallId,
+            state: "input-available",
+            input,
+          }
+    const answerWith = (...parts: ChatUIMessage["parts"]): ChatUIMessage => ({
+      id: "a-web",
+      role: "assistant",
+      parts,
+    })
+    /** The browser's prompt for a site, answered as `granted` says. */
+    const answersPrompt = (granted: boolean) => {
+      const original = browser.permissions.request
+      const request = vi.fn<(permissions: { origins?: string[] }) => Promise<boolean>>(
+        async () => granted,
+      )
+      browser.permissions.request = request
+      onTestFinished(() => {
+        browser.permissions.request = original
+      })
+      return request
+    }
+
+    it("names the site it was read from, with the part or the words looked for", () => {
+      const url = "https://www.example.com/frogs"
+      renderMessages({
+        messages: [
+          question,
+          answerWith(
+            readUrl("w1", { url }, { text: "Frogs…" }),
+            readUrl("w2", { url, part: 2 }, { text: "More frogs…" }),
+            readUrl("w3", { url, find: "goliath" }, { text: "The goliath frog…" }),
+          ),
+        ],
+      })
+      expect(screen.getByText("sidePanel.chat.tools.readSite(example.com)")).toBeInTheDocument()
+      expect(
+        screen.getByText("sidePanel.chat.tools.readSitePart(example.com,2)"),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText("sidePanel.chat.tools.searchedSite(example.com,goliath)"),
+      ).toBeInTheDocument()
+    })
+
+    it("says it is reading a page while it is, before its address has come in", () => {
+      renderMessages({
+        messages: [
+          question,
+          answerWith(readUrl("w1", { url: "https://example.com/a" }), readUrl("w2", {})),
+        ],
+        status: "streaming",
+      })
+      expect(screen.getByText("sidePanel.chat.tools.readingSite(example.com)")).toBeInTheDocument()
+      expect(screen.getByText("sidePanel.chat.tools.readingWebPage")).toBeInTheDocument()
+    })
+
+    it("offers to allow a site the browser keeps Read Frog off, asking from the click itself", async () => {
+      const request = answersPrompt(true)
+      renderMessages({
+        messages: [
+          question,
+          answerWith(
+            readUrl(
+              "w1",
+              { url: "https://example.com/frogs" },
+              {
+                text: "Read Frog may not read example.com.",
+                isError: true,
+                siteAccess: "https://example.com/*",
+              },
+            ),
+          ),
+        ],
+      })
+      fireEvent.click(
+        screen.getByRole("button", { name: "sidePanel.chat.tools.allowSite(example.com)" }),
+      )
+      expect(request).toHaveBeenCalledWith({ origins: ["https://example.com/*"] })
+      await waitFor(() =>
+        expect(screen.getByText("sidePanel.chat.tools.siteAllowed")).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole("button", { name: /allowSite/ })).toBeNull()
+    })
+
+    it("keeps the button when the user turns the browser's prompt down", async () => {
+      const request = answersPrompt(false)
+      renderMessages({
+        messages: [
+          question,
+          answerWith(
+            readUrl(
+              "w1",
+              { url: "https://example.com/frogs" },
+              { text: "Not allowed.", isError: true, siteAccess: "https://example.com/*" },
+            ),
+          ),
+        ],
+      })
+      const button = screen.getByRole("button", {
+        name: "sidePanel.chat.tools.allowSite(example.com)",
+      })
+      fireEvent.click(button)
+      await waitFor(() => expect(request).toHaveBeenCalledOnce())
+      expect(button).toBeInTheDocument()
+      expect(screen.queryByText("sidePanel.chat.tools.siteAllowed")).toBeNull()
+    })
+  })
+
+  describe("a web search", () => {
+    const search = (
+      toolCallId: string,
+      input: Record<string, unknown>,
+      output?: Record<string, unknown>,
+    ): ChatUIMessage["parts"][number] =>
+      output
+        ? {
+            type: "dynamic-tool",
+            toolName: "web_search",
+            toolCallId,
+            state: "output-available",
+            input,
+            output,
+          }
+        : {
+            type: "dynamic-tool",
+            toolName: "web_search",
+            toolCallId,
+            state: "input-available",
+            input,
+          }
+
+    it("names what it searched for: the first search, and how many more", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            id: "a-search",
+            role: "assistant",
+            parts: [
+              search("s1", { queries: ["goliath frog"] }, { text: "No results." }),
+              search(
+                "s2",
+                { queries: ["goliath frog", "Conraua goliath", "giant frog"] },
+                { text: "No results." },
+              ),
+              search("s3", { queries: [" "] }),
+            ],
+          },
+        ],
+        status: "streaming",
+      })
+      expect(
+        screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText("sidePanel.chat.tools.searchedWebForMore(goliath frog,2)"),
+      ).toBeInTheDocument()
+      expect(screen.getByText("sidePanel.chat.tools.searchingWeb")).toBeInTheDocument()
+    })
+
+    it("lists the pages it found as links, and only web pages", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            id: "a-search",
+            role: "assistant",
+            parts: [
+              search(
+                "s1",
+                { queries: ["goliath frog"] },
+                {
+                  text: "2 results…",
+                  sources: [
+                    {
+                      title: "Goliath frog - Wikipedia",
+                      url: "https://en.wikipedia.org/wiki/Goliath_frog",
+                    },
+                    { title: "Sneaky", url: "javascript:alert(1)" },
+                    { title: "", url: "https://amphibiaweb.org/species/1234" },
+                  ],
+                },
+              ),
+            ],
+          },
+        ],
+      })
+      fireEvent.click(screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"))
+      expect(screen.getByRole("link", { name: /Goliath frog - Wikipedia/ })).toHaveAttribute(
+        "href",
+        "https://en.wikipedia.org/wiki/Goliath_frog",
+      )
+      expect(screen.getByRole("link", { name: /amphibiaweb\.org/ })).toHaveAttribute(
+        "href",
+        "https://amphibiaweb.org/species/1234",
+      )
+      expect(screen.queryByText("Sneaky")).toBeNull()
+      expect(screen.queryByText("2 results…")).toBeNull()
+    })
+  })
+
+  it("shows what the user can do about a tool's answer under its line", () => {
+    mocks.sendMessage.mockClear()
+    renderMessages({
+      messages: [
+        question,
+        {
+          id: "a-action",
+          role: "assistant",
+          parts: [
+            {
+              type: "dynamic-tool",
+              toolName: "web_search",
+              toolCallId: "s1",
+              state: "output-available",
+              input: { queries: ["goliath frog"] },
+              output: {
+                text: "Searching the web needs Pro.",
+                isError: true,
+                action: { label: "Upgrade", url: "https://readfrog.app/pricing" },
+              },
+            },
+          ],
+        },
+      ],
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade" }))
+    expect(mocks.sendMessage).toHaveBeenCalledWith("openPage", {
+      url: "https://readfrog.app/pricing",
+      active: true,
+    })
   })
 
   describe("calls that wait for the user", () => {
