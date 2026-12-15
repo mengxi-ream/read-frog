@@ -1,9 +1,10 @@
 import type { HostedAiModelStatus, HostedAiStatus } from "@/utils/hosted-ai/types"
 
 /**
- * `hostedAi.status.models` as the server's catalog first shipped it, in its
- * order. Tests use these instead of made-up models so names, tiers and
- * reasoning levels look like what users see.
+ * `hostedAi.status.models` as the server's catalog lists it, in its order,
+ * with each model's credit rate against Claude Haiku 5.5 as of 2026-12-13.
+ * Tests use these instead of made-up models so names, tiers, reasoning levels
+ * and rates look like what users see.
  */
 export const TEST_HOSTED_AI_MODELS = [
   {
@@ -13,6 +14,7 @@ export const TEST_HOSTED_AI_MODELS = [
     tier: "normal",
     modelRevision: "claude-haiku-5-5-r1",
     reasoning: { levels: ["none", "low", "medium", "high"], default: "none" },
+    creditRate: { multiple: 1, baseline: "claude-haiku-5-5" },
     available: true,
   },
   {
@@ -22,6 +24,7 @@ export const TEST_HOSTED_AI_MODELS = [
     tier: "normal",
     modelRevision: "gpt-6-luna-r1",
     reasoning: { levels: ["none", "low", "medium", "high", "xhigh"], default: "none" },
+    creditRate: { multiple: 1, baseline: "claude-haiku-5-5" },
     available: true,
   },
   {
@@ -31,6 +34,7 @@ export const TEST_HOSTED_AI_MODELS = [
     tier: "normal",
     modelRevision: "deepseek-v4.1-flash-r1",
     reasoning: { levels: ["none", "low", "medium", "high"], default: "none" },
+    creditRate: { multiple: 3, baseline: "claude-haiku-5-5" },
     available: true,
   },
   {
@@ -40,6 +44,7 @@ export const TEST_HOSTED_AI_MODELS = [
     tier: "advance",
     modelRevision: "gpt-6.2-sol-r1",
     reasoning: { levels: ["low", "medium", "high", "xhigh"], default: "low" },
+    creditRate: { multiple: 20, baseline: "claude-haiku-5-5" },
     available: true,
   },
   {
@@ -49,6 +54,7 @@ export const TEST_HOSTED_AI_MODELS = [
     tier: "advance",
     modelRevision: "claude-sonnet-5-5-r1",
     reasoning: { levels: ["low", "medium", "high"], default: "low" },
+    creditRate: { multiple: 20, baseline: "claude-haiku-5-5" },
     available: true,
   },
 ] as const satisfies readonly HostedAiModelStatus[]

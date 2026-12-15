@@ -2299,6 +2299,8 @@ hostedAi:
   planBadge:
     pro: 需开通 Pro 或 Ultra 套餐 · 点击徽章获取套餐
     ultra: 需开通 Ultra 套餐 · 点击徽章获取套餐
+  creditRate:
+    tooltip: "额度消耗速度是 $2 的 $1 倍。"
   availability:
     authenticationRequired: 登录后可使用
     ultraRequired: 需要 Ultra 套餐

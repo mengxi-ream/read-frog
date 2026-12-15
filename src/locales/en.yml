@@ -2436,6 +2436,8 @@ hostedAi:
   planBadge:
     pro: Requires the Pro or Ultra plan · Click the badge to get it
     ultra: Requires the Ultra plan · Click the badge to get it
+  creditRate:
+    tooltip: "Uses credit $1× as fast as $2."
   availability:
     authenticationRequired: Log in to use this provider
     ultraRequired: Ultra plan required

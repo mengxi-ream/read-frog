@@ -2,7 +2,7 @@ import type { ComponentProps } from "react"
 import type { Theme } from "@/types/config/theme"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { isLLMProviderConfig, isPureTranslateProviderConfig } from "@read-frog/providers"
-import { PlanBadge } from "@/components/badges/plan-badge"
+import { CreditRateBadge } from "@/components/badges/credit-rate-badge"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import {
   Select,
@@ -19,7 +19,7 @@ import {
   getBuiltInAiAlternativeNames,
   getBuiltInAiUnavailability,
   getProviderName,
-  getProviderPlanBadge,
+  getProviderOptionBadge,
   isProviderSelectorOptionDisabled,
   isSystemProviderSelectorItem,
 } from "@/utils/providers/provider-display"
@@ -104,7 +104,10 @@ function getUnavailableReason(
   )
 }
 
-/** One option's row in a provider menu: its icon and name, then why it cannot run and its plan badge. */
+/**
+ * One option's row in a provider menu: its icon and name, then why it cannot
+ * run and its badge (`getProviderOptionBadge`).
+ */
 export function ProviderOptionContent({
   provider,
   providers,
@@ -116,7 +119,7 @@ export function ProviderOptionContent({
   theme: Theme
   tooltipLayer?: TooltipLayer
 }) {
-  const planBadge = getProviderPlanBadge(provider)
+  const badge = getProviderOptionBadge(provider)
   const unavailableReason = getUnavailableReason(provider, providers)
 
   return (
@@ -126,7 +129,7 @@ export function ProviderOptionContent({
         theme={theme}
         textClassName={cn(unavailableReason && "text-muted-foreground")}
       />
-      {(unavailableReason || planBadge) && (
+      {(unavailableReason || badge) && (
         <div className="flex shrink-0 items-center gap-1.5">
           {/* Still selectable: picking it is the user's call, and it fails with this reason when it runs. */}
           {unavailableReason && (
@@ -136,16 +139,21 @@ export function ProviderOptionContent({
               tooltipPositionerClassName={tooltipLayer?.positionerClassName}
             />
           )}
-          {planBadge &&
-            (planBadge.upgrade ? (
-              <UpgradePlanBadge
-                plan={planBadge.plan}
-                tooltipContainer={tooltipLayer?.container}
-                tooltipPositionerClassName={tooltipLayer?.positionerClassName}
-              />
-            ) : (
-              <PlanBadge plan={planBadge.plan} />
-            ))}
+          {badge?.kind === "upgrade" && (
+            <UpgradePlanBadge
+              plan={badge.plan}
+              tooltipContainer={tooltipLayer?.container}
+              tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+            />
+          )}
+          {badge?.kind === "creditRate" && (
+            <CreditRateBadge
+              multiple={badge.multiple}
+              baselineName={badge.baselineName}
+              tooltipContainer={tooltipLayer?.container}
+              tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+            />
+          )}
         </div>
       )}
     </div>

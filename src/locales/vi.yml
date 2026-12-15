@@ -2289,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Yêu cầu gói Pro hoặc Ultra · Nhấp vào huy hiệu để nhận gói
     ultra: Yêu cầu gói Ultra · Nhấp vào huy hiệu để nhận gói
+  creditRate:
+    tooltip: "Tiêu hao hạn mức nhanh gấp $1 lần $2."
   availability:
     authenticationRequired: Đăng nhập để sử dụng nhà cung cấp này
     ultraRequired: Yêu cầu gói Ultra

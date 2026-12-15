@@ -2294,6 +2294,8 @@ hostedAi:
   planBadge:
     pro: Requiere el plan Pro o Ultra · Haz clic en la insignia para obtenerlo
     ultra: Requiere el plan Ultra · Haz clic en la insignia para obtenerlo
+  creditRate:
+    tooltip: "Consume la cuota a $1× la velocidad de $2."
   availability:
     authenticationRequired: Inicia sesión para usar este proveedor
     ultraRequired: Se requiere el plan Ultra
