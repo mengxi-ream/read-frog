@@ -46,7 +46,9 @@ export function getCourseraVideoItemIdFromUrl(url: string): string | null {
  * the first whose video has a source, else the first with a video, else the first player.
  *
  * The mark counts for a script that has followed no player yet: Chat's transcript reader runs
- * this in a bundle of its own, and has to keep to the player the subtitles feature follows.
+ * this in a bundle of its own, and keeps to the player the subtitles feature follows while
+ * nothing plays. With players playing, that bundle counts each as just started and takes the
+ * first in the page, which need not be the followed one.
  */
 export function markActiveCourseraPlayer(): HTMLElement | null {
   const players = [...document.querySelectorAll<HTMLElement>(COURSERA_PLAYER_SELECTOR)]

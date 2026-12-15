@@ -126,7 +126,8 @@ export class NetflixSubtitlesFetcher implements SubtitlesFetcher {
     void requestNetflixSubtitles("restore")
   }
 
-  // A load that found the player's captions off switched them to a track it could read.
+  // Puts back the track the latest load in this tab switched away from, the subtitles
+  // feature's load included: the page keeps one such record a tab.
   async restorePlayerCaptions(): Promise<void> {
     await requestNetflixSubtitles("restore")
   }

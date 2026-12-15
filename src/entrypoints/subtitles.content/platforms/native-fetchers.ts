@@ -38,7 +38,7 @@ import { isYoutubeAdPlaying } from "./youtube/config"
  * video and pick its track by the same rules. What the feature's running
  * fetcher remembers is not shared: the track picked in Bilibili's menu, or the
  * one an X player showed before it was hidden. A read, in a script of its own,
- * takes the platform's default track there.
+ * takes what the fetcher's rules pick with nothing remembered there.
  */
 export interface NativeSubtitlesSource {
   /** Marks, on a page with several players, the one the platform's lookups go by. */

@@ -13,15 +13,19 @@ const log = createLogger("chat-video-reader")
 /**
  * The longest an ad before or inside the video is waited out. During one, the
  * player is on the ad: its captions are the ad's, and so is what it would hand
- * over to load the video's. A bumper or a skippable ad is over well within it.
+ * over to load the video's. A bumper is over well within it, and a skippable
+ * ad only if the viewer skips it, which the reader never does. Past it, or
+ * through ads one after another, the answer is that the video is not ready.
  */
 export const AD_WAIT_MS = 40_000
 const AD_POLL_INTERVAL_MS = 500
 
 /**
  * The video's own captions as lines, in the language they are in: the track
- * the subtitles feature would pick, merged into sentences as its transcript
- * and its downloads are (`SourceSubtitlesCache`). Empty for a video with none.
+ * the fetcher's rules pick with nothing remembered, which on Bilibili and X
+ * can be another than the one the subtitles feature shows after the viewer
+ * picked one. Merged into sentences as the feature's transcript and its
+ * downloads are (`SourceSubtitlesCache`). Empty for a video with none.
  */
 async function loadSourceLines(fetcher: SubtitlesFetcher): Promise<TranscriptLine[]> {
   if (!(await fetcher.hasAvailableSubtitles())) return []
@@ -38,10 +42,12 @@ async function loadSourceLines(fetcher: SubtitlesFetcher): Promise<TranscriptLin
  * fetcher: the one the subtitles feature builds. Never an AI transcription,
  * which costs the user money, and never a translation.
  *
- * Leaves the player as it found it: what loading turned on to be given the
- * captions goes back off, and the subtitles feature, if it runs here, is not
- * told anything. Runs whether or not that feature is on: reading a video is
- * Chat's, as reading the page is.
+ * Gives the player back its captions: what loading turned on to be given them
+ * goes back off, and the subtitles feature, if it runs here, is not told
+ * anything. On Netflix that puts back the track the latest load in the tab
+ * switched away from, the feature's own included (see `restorePlayerCaptions`).
+ * Runs whether or not that feature is on: reading a video is Chat's, as
+ * reading the page is.
  */
 export async function readVideo(): Promise<VideoRead> {
   const platform = getSubtitlesPlatformForHostname(window.location.hostname)
