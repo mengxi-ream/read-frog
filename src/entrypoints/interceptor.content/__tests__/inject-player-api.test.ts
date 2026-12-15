@@ -4,6 +4,7 @@ import {
   ENSURE_SUBTITLES_REQUEST_TYPE,
   PLAYER_DATA_REQUEST_TYPE,
   PLAYER_RESPONSE_PENDING_ERROR,
+  TURN_OFF_SUBTITLES_REQUEST_TYPE,
 } from "@/utils/constants/subtitles"
 import { injectPlayerApi } from "../inject-player-api"
 
@@ -133,5 +134,78 @@ describe("injectPlayerApi player lookup", () => {
 
     expect(main.toggleSubtitles).toHaveBeenCalledTimes(1)
     expect(preview.toggleSubtitles).not.toHaveBeenCalled()
+  })
+
+  // Chat's transcript reader turns captions on only to be given them, and off again after.
+  describe("captions turned on to read them, and off again", () => {
+    const STICKY = "yt-player-sticky-caption"
+
+    /** A watch player whose CC button the player's own toggle presses and releases. */
+    function watchPlayer(captionsPressed: boolean) {
+      const player = addPlayer({
+        id: "movie_player",
+        mode: "playing-mode",
+        videoId: "SfcUVFzKRBY",
+        captionsPressed,
+      })
+      const button = player.querySelector(".ytp-subtitles-button")!
+      player.toggleSubtitles.mockImplementation(() => {
+        const on = button.getAttribute("aria-pressed") !== "true"
+        button.setAttribute("aria-pressed", String(on))
+        // The player remembers the reader's last choice for the next video.
+        localStorage.setItem(STICKY, JSON.stringify({ data: String(on) }))
+      })
+      return { player, button }
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+    })
+
+    it("says it turned them on, with what the player remembered before", () => {
+      watchPlayer(false)
+      const reply = ask({ type: ENSURE_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY" })
+      expect(reply).toMatchObject({ turnedOn: true, stickyCaptions: null })
+    })
+
+    it("says it did not when they were on already", () => {
+      const { player } = watchPlayer(true)
+      const reply = ask({ type: ENSURE_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY" })
+      expect(reply).toMatchObject({ turnedOn: false })
+      expect(reply).not.toHaveProperty("stickyCaptions")
+      expect(player.toggleSubtitles).not.toHaveBeenCalled()
+    })
+
+    it("turns them off and puts back what the player remembered", () => {
+      const { player, button } = watchPlayer(false)
+      const { stickyCaptions } = ask({
+        type: ENSURE_SUBTITLES_REQUEST_TYPE,
+        videoId: "SfcUVFzKRBY",
+      })
+      expect(localStorage.getItem(STICKY)).not.toBeNull()
+
+      ask({ type: TURN_OFF_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY", stickyCaptions })
+
+      expect(button.getAttribute("aria-pressed")).toBe("false")
+      expect(player.toggleSubtitles).toHaveBeenCalledTimes(2)
+      expect(localStorage.getItem(STICKY)).toBeNull()
+    })
+
+    it("puts back a choice the reader had made before", () => {
+      localStorage.setItem(STICKY, "earlier")
+      watchPlayer(false)
+      const { stickyCaptions } = ask({
+        type: ENSURE_SUBTITLES_REQUEST_TYPE,
+        videoId: "SfcUVFzKRBY",
+      })
+      ask({ type: TURN_OFF_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY", stickyCaptions })
+      expect(localStorage.getItem(STICKY)).toBe("earlier")
+    })
+
+    it("leaves captions the reader has off since as they are", () => {
+      const { player } = watchPlayer(false)
+      ask({ type: TURN_OFF_SUBTITLES_REQUEST_TYPE, videoId: "SfcUVFzKRBY", stickyCaptions: null })
+      expect(player.toggleSubtitles).not.toHaveBeenCalled()
+    })
   })
 })

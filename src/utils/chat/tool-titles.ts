@@ -37,5 +37,6 @@ export function notebookToolTitle(toolName: string, serverTitle: string | undefi
 /** What any of Chat's tools is called, the page's own among them. */
 export function chatToolTitle(toolName: string, serverTitle: string | undefined): string {
   if (toolName === "read_page") return i18n.t("sidePanel.chat.tools.page.readPage")
+  if (toolName === "read_transcript") return i18n.t("sidePanel.chat.tools.page.readTranscript")
   return notebookToolTitle(toolName, serverTitle)
 }

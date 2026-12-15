@@ -9,6 +9,7 @@ import type {
 } from "@/utils/chat/types"
 import {
   IconAlertTriangle,
+  IconBadgeCc,
   IconBan,
   IconBook2,
   IconFileText,
@@ -27,8 +28,10 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/base-ui/trace"
+import { parseVideoTime } from "@/utils/chat/read-transcript"
 import { notebookToolTitle } from "@/utils/chat/tool-titles"
 import { i18n } from "@/utils/i18n"
+import { formatTimestamp } from "@/utils/subtitles/transcript"
 import { callTitle } from "./call-title"
 
 type TraceStatus = "running" | "error" | undefined
@@ -73,7 +76,40 @@ function readPageTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readPage")
 }
 
-function findsInPage(part: ToolCallPart): boolean {
+/** A stretch of the video a call asks for, as the tool reads it: only `to` reads from the start. */
+function transcriptRange(from: unknown, to: unknown): [string, string | null] | null {
+  const given = (value: unknown) => value !== undefined && value !== null && value !== ""
+  if (!given(from) && !given(to)) return null
+  const start = given(from) ? parseVideoTime(from) : 0
+  const end = given(to) ? parseVideoTime(to) : null
+  if (start === null || (given(to) && end === null)) return null
+  return [formatTimestamp(start), end === null ? null : formatTimestamp(end)]
+}
+
+function readTranscriptTitle(input: unknown, running: boolean): string {
+  const { part, find, from, to } = (input ?? {}) as Record<string, unknown>
+  if (typeof find === "string" && find.trim()) {
+    return i18n.t(
+      running
+        ? "sidePanel.chat.tools.searchingTranscript"
+        : "sidePanel.chat.tools.searchedTranscript",
+      [find.trim()],
+    )
+  }
+  if (running) return i18n.t("sidePanel.chat.tools.readingTranscript")
+  const range = transcriptRange(from, to)
+  if (range) {
+    const [start, end] = range
+    return end === null
+      ? i18n.t("sidePanel.chat.tools.readTranscriptFrom", [start])
+      : i18n.t("sidePanel.chat.tools.readTranscriptRange", [start, end])
+  }
+  return typeof part === "number" && part > 1
+    ? i18n.t("sidePanel.chat.tools.readTranscriptPart", [part])
+    : i18n.t("sidePanel.chat.tools.readTranscript")
+}
+
+function findsIn(part: ToolCallPart): boolean {
   return typeof (part.input as { find?: unknown } | undefined)?.find === "string"
 }
 
@@ -87,7 +123,11 @@ interface ToolView {
 const TOOL_VIEWS: Record<string, ToolView> = {
   read_page: {
     title: (part, running) => readPageTitle(part.input, running),
-    icon: (part) => (findsInPage(part) ? <IconSearch /> : <IconFileText />),
+    icon: (part) => (findsIn(part) ? <IconSearch /> : <IconFileText />),
+  },
+  read_transcript: {
+    title: (part, running) => readTranscriptTitle(part.input, running),
+    icon: (part) => (findsIn(part) ? <IconSearch /> : <IconBadgeCc />),
   },
 }
 

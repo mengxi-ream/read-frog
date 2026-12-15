@@ -24,12 +24,15 @@ export function SidePanelRail({
   onToolChange,
   onClose,
   side,
+  badges,
 }: {
   tools: readonly SidePanelTool[]
   activeToolId: SidePanelToolId
   onToolChange: (id: SidePanelToolId) => void
   onClose: (() => void) | null
   side: PanelSide
+  /** A number on a tool's icon (Review's cards due), with what it says for a screen reader. */
+  badges?: Partial<Record<SidePanelToolId, { count: number; label: string }>>
 }) {
   const locale = getUiLocale()
 
@@ -59,6 +62,7 @@ export function SidePanelRail({
       <div className="flex w-full flex-col gap-2 pt-1">
         {tools.map((tool) => {
           const active = tool.id === activeToolId
+          const badge = badges?.[tool.id]
           return (
             <button
               key={tool.id}
@@ -74,13 +78,21 @@ export function SidePanelRail({
             >
               <span
                 className={cn(
-                  "flex size-8 items-center justify-center rounded-lg transition-colors group-focus-visible/rail-item:ring-3 group-focus-visible/rail-item:ring-ring/50",
+                  "relative flex size-8 items-center justify-center rounded-lg transition-colors group-focus-visible/rail-item:ring-3 group-focus-visible/rail-item:ring-ring/50",
                   active
                     ? "bg-sidebar-selected"
                     : "group-hover/rail-item:bg-secondary dark:group-hover/rail-item:bg-secondary/50",
                 )}
               >
                 <Icon icon={tool.icon} className="size-[18px]" />
+                {badge && badge.count > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-semibold text-accent-foreground tabular-nums ring-2 ring-sidebar"
+                  >
+                    {badge.count > 99 ? "99+" : badge.count}
+                  </span>
+                )}
               </span>
               {/* A label too long for the rail wraps under the well, hyphenated in its own
                   language rather than broken mid-word. */}
@@ -90,6 +102,7 @@ export function SidePanelRail({
               >
                 {i18n.t(tool.label)}
               </span>
+              {badge && badge.count > 0 && <span className="sr-only">{badge.label}</span>}
             </button>
           )
         })}
