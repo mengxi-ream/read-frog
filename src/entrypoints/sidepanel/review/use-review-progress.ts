@@ -2,7 +2,7 @@ import type { MasteryPoint, StreakWeekDay } from "./review-stats"
 import { getStudyDate } from "@read-frog/definitions"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
-import { getQueriesStatus } from "@/hooks/use-review-due-count"
+import { getQueriesStatus, getReviewTimezone } from "@/hooks/use-review-due-count"
 import { authClient } from "@/utils/auth/auth-client"
 import { orpc } from "@/utils/orpc/client"
 import {
@@ -55,7 +55,7 @@ function useStudyDate(timezone: string): string {
 
 /**
  * Where the user stands, from the same routes and the same window as the website's progress cards:
- * the account's first study day (or a week back) to today's study date, in the browser's time zone.
+ * the account's first study day (or a week back) to today's study date, in the account's time zone.
  */
 export function useReviewProgress({
   refetchInterval,
@@ -63,7 +63,7 @@ export function useReviewProgress({
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const user = session?.user
   const userKey = user?.id ?? "guest"
-  const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone
+  const timezone = getReviewTimezone(user)
   const today = useStudyDate(timezone)
   const joinedOn = user ? getStudyDate(new Date(user.createdAt), timezone) : today
   const input = { from: getProgressStartDate(joinedOn, today), to: today, timezone }

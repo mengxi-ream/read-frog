@@ -76,6 +76,10 @@ sidePanel:
       title: "まだ復習するカードがありません"
       description: "ページで単語を選んで調べ、Notebase に保存すると最初のカードができます。"
       create: "ウェブサイトで Notebase を作成"
+    asleep:
+      title: "すべての Notebase がスリープ中です"
+      description: "ウェブサイトのホームで Notebase を起こすと復習できます。"
+      wake: "ウェブサイトのホームを開く"
     error:
       title: "復習データを読み込めませんでした"
       retry: "再試行"

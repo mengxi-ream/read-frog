@@ -76,6 +76,10 @@ sidePanel:
       title: "還沒有要複習的卡片"
       description: "在網頁上選取一個詞查一下，存進筆記庫，就有了第一張卡片。"
       create: "在網站上新增筆記庫"
+    asleep:
+      title: "所有筆記庫都在休眠"
+      description: "在網站首頁喚醒筆記庫後就能複習了。"
+      wake: "前往網站首頁"
     error:
       title: "複習資料沒有載入"
       retry: "重試"

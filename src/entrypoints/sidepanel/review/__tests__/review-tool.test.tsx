@@ -120,6 +120,22 @@ describe("ReviewTool", () => {
     expect(screen.getByText("sidePanel.review.noNotebase.title")).toBeInTheDocument()
   })
 
+  it("says every notebase is asleep, not that nothing is due, and links to the website's Home", () => {
+    state.due = due({
+      count: 0,
+      new: 0,
+      learning: 0,
+      review: 0,
+      notebaseCount: 2,
+      awakeNotebaseCount: 0,
+    })
+    render(<ReviewTool />)
+    expect(screen.getByText("sidePanel.review.asleep.title")).toBeInTheDocument()
+    expect(screen.queryByText("sidePanel.review.nothingDueTitle")).toBeNull()
+    const home = screen.getByRole("link", { name: /sidePanel\.review\.asleep\.wake/ })
+    expect(new URL(home.getAttribute("href")!).pathname).toBe("/home")
+  })
+
   it("offers to load again after an error", () => {
     state.progress = progress({ status: "error" })
     render(<ReviewTool />)

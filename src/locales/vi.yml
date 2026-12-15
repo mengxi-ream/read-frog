@@ -76,6 +76,10 @@ sidePanel:
       title: "Chưa có thẻ nào cần ôn"
       description: "Chọn một từ trên trang, tra nghĩa rồi lưu vào Notebase là có thẻ đầu tiên."
       create: "Tạo Notebase trên website"
+    asleep:
+      title: "Tất cả Notebase đang ngủ"
+      description: "Đánh thức một Notebase ở Trang chủ của website để ôn tập."
+      wake: "Mở Trang chủ trên website"
     error:
       title: "Không tải được dữ liệu ôn tập"
       retry: "Thử lại"

@@ -76,6 +76,10 @@ sidePanel:
       title: "No cards to review yet"
       description: "Select a word on a page, look it up and save it to a notebase. That makes your first card."
       create: "Create a notebase on the website"
+    asleep:
+      title: "All notebases are asleep"
+      description: "Wake a notebase on the website's Home to review it."
+      wake: "Open Home on the website"
     error:
       title: "Couldn't load your reviews"
       retry: "Try again"

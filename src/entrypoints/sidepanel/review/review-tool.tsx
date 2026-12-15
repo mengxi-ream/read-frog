@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { ReviewProgress } from "./use-review-progress"
 import type { ReviewDue } from "@/hooks/use-review-due-count"
-import { IconAlertTriangle, IconBooks, IconCards } from "@tabler/icons-react"
+import { IconAlertTriangle, IconBooks, IconCards, IconZzz } from "@tabler/icons-react"
 import { HelpTooltip } from "@/components/help-tooltip"
 import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right-icon"
 import { StreakFlame } from "@/components/streak-flame"
@@ -58,15 +58,24 @@ function SignedOut() {
   )
 }
 
-function NoNotebase() {
+/** A page with nothing to review yet, and the website's Home, where the user can change that. */
+function HomeEmpty({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: ReactNode
+  title: string
+  description: string
+  action: string
+}) {
   return (
     <Empty className="px-0 pt-10">
       <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <IconBooks className="size-6" />
-        </EmptyMedia>
-        <EmptyTitle>{i18n.t("sidePanel.review.noNotebase.title")}</EmptyTitle>
-        <EmptyDescription>{i18n.t("sidePanel.review.noNotebase.description")}</EmptyDescription>
+        <EmptyMedia variant="icon">{icon}</EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <a
@@ -75,11 +84,37 @@ function NoNotebase() {
           rel="noopener noreferrer"
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          {i18n.t("sidePanel.review.noNotebase.create")}
+          {action}
           <ArrowUpRightIcon className="size-3.5 opacity-70" />
         </a>
       </EmptyContent>
     </Empty>
+  )
+}
+
+function NoNotebase() {
+  return (
+    <HomeEmpty
+      icon={<IconBooks className="size-6" />}
+      title={i18n.t("sidePanel.review.noNotebase.title")}
+      description={i18n.t("sidePanel.review.noNotebase.description")}
+      action={i18n.t("sidePanel.review.noNotebase.create")}
+    />
+  )
+}
+
+/**
+ * Every notebase asleep: they show no cards, so nothing is due, but there are cards to wake. The
+ * website's review says the same (auto-sleep puts a notebase to sleep after weeks without use).
+ */
+function AllAsleep() {
+  return (
+    <HomeEmpty
+      icon={<IconZzz className="size-6" />}
+      title={i18n.t("sidePanel.review.asleep.title")}
+      description={i18n.t("sidePanel.review.asleep.description")}
+      action={i18n.t("sidePanel.review.asleep.wake")}
+    />
   )
 }
 
@@ -108,7 +143,7 @@ function Loading() {
   )
 }
 
-/** "New 9 · Learning 2 · Review 21": what is left today, in the website's order. */
+/** "New 9 · Learning 2 · Due 21": what is left today, in the website's order. */
 function DueBreakdown({ due }: { due: ReviewDue }) {
   const parts = [
     due.new > 0 && i18n.t("sidePanel.review.breakdown.new", [due.new]),
@@ -220,7 +255,7 @@ function Streak({ progress, large }: { progress: ReviewProgress; large?: boolean
     ])
   if (large) {
     return (
-      <Panel className="items-center">
+      <Panel>
         <div className="flex flex-col items-center gap-2 pt-2 text-center">
           <StreakFlame lit={progress.streak > 0} className="h-12 w-9 text-muted-foreground" />
           <span className="text-sm">
@@ -308,6 +343,8 @@ export function ReviewTool() {
     content = <Loading />
   } else if (due.notebaseCount === 0) {
     content = <NoNotebase />
+  } else if (due.awakeNotebaseCount === 0) {
+    content = <AllAsleep />
   } else if (due.count === 0) {
     content = <NothingDue progress={progress} />
   } else {

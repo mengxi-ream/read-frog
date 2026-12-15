@@ -76,6 +76,10 @@ sidePanel:
       title: "아직 복습할 카드가 없습니다"
       description: "웹페이지에서 단어를 선택해 찾아보고 Notebase에 저장하면 첫 카드가 생깁니다."
       create: "웹사이트에서 Notebase 만들기"
+    asleep:
+      title: "모든 Notebase가 휴면 중입니다"
+      description: "웹사이트 홈에서 Notebase를 깨우면 복습할 수 있습니다."
+      wake: "웹사이트 홈 열기"
     error:
       title: "복습 데이터를 불러오지 못했습니다"
       retry: "다시 시도"

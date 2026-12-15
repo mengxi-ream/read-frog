@@ -76,6 +76,10 @@ sidePanel:
       title: "还没有要复习的卡片"
       description: "在网页上选中一个词查一下，存进笔记库，就有了第一张卡片。"
       create: "在网站上新建笔记库"
+    asleep:
+      title: "所有笔记库都在休眠"
+      description: "在网站首页唤醒笔记库后就能复习了。"
+      wake: "去网站首页"
     error:
       title: "复习数据没加载出来"
       retry: "重试"

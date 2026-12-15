@@ -1,3 +1,4 @@
+import { canonicalTimeZone } from "@read-frog/definitions"
 import { useQuery } from "@tanstack/react-query"
 import { authClient } from "@/utils/auth/auth-client"
 import { orpc } from "@/utils/orpc/client"
@@ -17,6 +18,20 @@ export interface ReviewDue {
   notebaseCount: number
   awakeNotebaseCount: number
   refetch: () => void
+}
+
+/**
+ * The time zone the website counts the user's days in: the account's, set on the website (which
+ * fills it in from the first browser that visits), or this browser's while the account has none
+ * or one Intl doesn't know. The session carries it, though the auth client's types don't say so.
+ */
+export function getReviewTimezone(user: unknown): string {
+  const account =
+    typeof user === "object" && user !== null && "timezone" in user ? user.timezone : undefined
+  return (
+    (typeof account === "string" ? canonicalTimeZone(account) : null) ??
+    new Intl.DateTimeFormat().resolvedOptions().timeZone
+  )
 }
 
 /**
@@ -41,7 +56,8 @@ export function getQueriesStatus(
  */
 export function useReviewDue({ refetchInterval }: { refetchInterval?: number } = {}): ReviewDue {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
-  const userId = session?.user?.id
+  const user = session?.user
+  const userId = user?.id
   // Both queries are per user, so a sign-in or account switch never shows another account's
   // count (suffixing keeps `.key()` invalidation prefix-matching).
   const userKey = userId ?? "guest"
@@ -60,7 +76,7 @@ export function useReviewDue({ refetchInterval }: { refetchInterval?: number } =
       ...queryRules,
     }),
   )
-  const statsInput = { timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone }
+  const statsInput = { timezone: getReviewTimezone(user) }
   const stats = useQuery(
     orpc.srs.scheduleStatusStats.queryOptions({
       input: statsInput,

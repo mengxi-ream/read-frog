@@ -76,6 +76,10 @@ sidePanel:
       title: "Aún no hay tarjetas que repasar"
       description: "Selecciona una palabra en una página, búscala y guárdala en un Notebase. Así se crea tu primera tarjeta."
       create: "Crear un Notebase en el sitio web"
+    asleep:
+      title: "Todos los Notebases están en reposo"
+      description: "Despierta un Notebase en Inicio, en el sitio web, para repasarlo."
+      wake: "Abrir Inicio en el sitio web"
     error:
       title: "No se pudieron cargar tus repasos"
       retry: "Reintentar"

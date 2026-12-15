@@ -76,6 +76,10 @@ sidePanel:
       title: "Hələ təkrar ediləcək kart yoxdur"
       description: "Səhifədə bir söz seçin, mənasına baxın və Notebase-ə yadda saxlayın: ilk kartınız belə yaranır."
       create: "Saytda Notebase yaradın"
+    asleep:
+      title: "Bütün Notebase-lər yuxudadır"
+      description: "Təkrar etmək üçün saytın Ana səhifəsində bir Notebase-i oyadın."
+      wake: "Saytda Ana səhifəni açın"
     error:
       title: "Təkrar məlumatları yüklənmədi"
       retry: "Yenidən cəhd et"
