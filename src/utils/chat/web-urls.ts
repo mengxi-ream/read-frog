@@ -39,14 +39,20 @@ const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])|&amp;(?=#\d+;|#x[\da-f]+;|[a-z][\da-
 
 /**
  * The address of a Markdown link, after its `](`: `[text](address)`,
- * `[text](address "title")` or `[text](<address>)`. It has escapes (`\(`) and
- * brackets that open and close inside it (`Frog_(disambiguation)`), and ends at
- * a space, a double quote, or the bracket that closes the link.
+ * `[text](address "title")` or `[text](<address>)`. It has Markdown's escapes
+ * (`\(`) and brackets that open and close inside it (`Frog_(disambiguation)`).
+ * The `<…>` form keeps spaces and ends at its `>`; the other ends at a space or
+ * at the bracket that closes the link. Neither goes past a double quote, not
+ * even one escaped as `\"`, so an address a tool says back in quotes ends
+ * where the quotes do.
  */
 const LINK_ADDRESS =
-  /\]\((?:<((?:\\[!-/:-@[-`{-~]|[^\\\n<>"])*)>|((?:\\[!-/:-@[-`{-~]|[^\\\s"<>()]|\((?:\\[!-/:-@[-`{-~]|[^\\\s"<>()])*\))+))/g
+  /\]\((?:<((?:\\[!#-/:-@[-`{-~]|[^\\\n<>"])*)>|((?:\\[!#-/:-@[-`{-~]|[^\\\s"<>()]|\((?:\\[!#-/:-@[-`{-~]|[^\\\s"<>()])*\))+))/g
 
-/** What may end a sentence after an address, and so is no part of it. */
+/**
+ * What may end a sentence after an address. One reading of an address leaves
+ * it off and another keeps it (`addressesIn`), as `…/wiki/Yahoo!` has it.
+ */
 const TRAILING_PUNCTUATION = /[.,;:!?'"*_~]+$/
 
 function count(text: string, character: string): number {
@@ -183,12 +189,12 @@ function pageToolCallOf(part: ChatUIMessage["parts"][number]): PageToolCall | nu
 /**
  * The addresses a conversation has, as `webAddressKey` gives them: in what the
  * user wrote and selected, the pages their messages came from, and what the
- * page tools read. Not in what the model wrote itself, which a tool's result
- * can say back: an address in a call's own input (a `find` that matched
- * nothing is said back) does not count from its result. A tool says back what
- * it was asked in double quotes, as written or as JSON writes it (`\\` for
- * `\`), and every reading of an address stops at a double quote, so what the
- * result has there is what the input has.
+ * page tools read. Not in what the model wrote itself. So the page tools do
+ * not say what they were asked back: cut to fit the step, a result could keep
+ * the start of an address the model wrote, which nothing here could tell from
+ * the page's. And an address in a call's own input, as written or as JSON
+ * writes it, does not count from its result, for a tool that does say its
+ * input back whole, in double quotes, where every reading of an address stops.
  */
 export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string> {
   const keys = new Set<string>()
