@@ -201,7 +201,7 @@ describe("ChatComposer with images", () => {
   it("says the model reads no images when some were dropped on it, until the note is closed", () => {
     const { onDismissImagesRefused } = renderComposer({ imagesRefused: true })
     expect(screen.getByRole("status")).toHaveTextContent("sidePanel.chat.images.unsupported")
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.close" }))
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.images.close" }))
     expect(onDismissImagesRefused).toHaveBeenCalledOnce()
   })
 

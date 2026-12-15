@@ -17,7 +17,7 @@ const OWN = "openai-default"
 /** Chat on the user's own OpenAI provider, set to `modelId`. */
 function onOwnModel(modelId: string, imageInput: Record<string, boolean> = {}): Config {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.chat = { providerId: OWN, imageInput }
+  config.chat = { ...config.chat, providerId: OWN, imageInput }
   const provider = config.providersConfig.find(({ id }) => id === OWN)
   if (!provider || !isLLMProviderConfig(provider)) throw new Error("No OpenAI provider")
   provider.model = { ...provider.model, isCustomModel: true, customModel: modelId }

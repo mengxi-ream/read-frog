@@ -31,12 +31,57 @@ sidePanel:
     chat: "チャット"
     translate: "翻訳"
     review: "復習"
-  close: "閉じる"
   settings: "設定"
   openFullPage: "フルページで開く"
   followSelection: "ページで選択したテキストを翻訳"
-  comingSoon: "近日公開"
   chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
+  review:
+    dueLabel: "今日の復習"
+    cardUnitOne: "枚"
+    cardUnitOther: "枚"
+    breakdown:
+      new: "新規 $1"
+      learning: "学習中 $1"
+      review: "復習予定 $1"
+    start: "復習を始める"
+    backlog: "約 $1 日分の復習がたまっています。ウェブサイトの復習ページで、この先の数日に分散できます。"
+    answersToday: "今日の復習"
+    answerUnitOne: "回"
+    answerUnitOther: "回"
+    minutesToday: "今日の学習時間"
+    minuteUnit: "分"
+    masteredOne: "習得 $1 枚"
+    masteredOther: "習得 $1 枚"
+    masteredHelp: "記憶モデルの予測で、21 日後も 90% の確率で思い出せるカードを習得済みとします。"
+    thisWeek: "今週 $1"
+    goal: "目標 $1"
+    chartLabel: "登録以来、各日の終わりに習得していたカード数。"
+    chartToday: "今日"
+    streakOne: "$1 日連続"
+    streakOther: "$1 日連続"
+    streakNext: "今日復習すれば $1 日連続"
+    week: "今週"
+    dayReviewed: "復習済み"
+    dayNotReviewed: "未復習"
+    weekdayLetters: "月 火 水 木 金 土 日"
+    weekdayNames: "月曜日,火曜日,水曜日,木曜日,金曜日,土曜日,日曜日"
+    doneTitle: "今日は終わりました"
+    nothingDueTitle: "今日復習するカードはありません"
+    signedOut:
+      title: "ログインして復習を確認"
+      description: "保存した単語と復習の記録は Read Frog アカウントにあります。ログインすると、今日復習するカードの枚数がここに表示されます。"
+      logIn: "ログイン"
+    noNotebase:
+      title: "まだ復習するカードがありません"
+      description: "ページで単語を選んで調べ、Notebase に保存すると最初のカードができます。"
+      create: "ウェブサイトで Notebase を作成"
+    asleep:
+      title: "すべての Notebase がスリープ中です"
+      description: "ウェブサイトのホームで Notebase を起こすと復習できます。"
+      wake: "ウェブサイトのホームを開く"
+    error:
+      title: "復習データを読み込めませんでした"
+      retry: "再試行"
   chat:
     newChat: "新しいチャット"
     history: "履歴"
@@ -51,11 +96,24 @@ sidePanel:
     scrollToEnd: "最新のメッセージへスクロール"
     empty:
       title: "何を読んでいますか？"
+    reviewSummary:
+      dueOne: "復習待ち $1 枚"
+      dueOther: "復習待ち $1 枚"
+      answersOne: "今日 $1 回復習"
+      answersOther: "今日 $1 回復習"
+      review: "復習"
     suggestions:
       summarize: "このページを要約して"
       explainSelection: "選択したテキストを説明して"
       keyWords: "このページから覚える価値のある単語を選んで"
       reviewNotes: "最近保存した単語をクイズにして"
+      defineTerm: "ここでの「$1」の意味は？"
+      saveTerm: "「$1」を Notebase に保存して"
+      simplifySelection: "選択したテキストをもっとやさしい言葉で言い換えて"
+      quizPage: "このページの内容をクイズにして"
+      summarizeVideo: "この動画を要約して"
+      videoWords: "この動画から覚える価値のある単語を選んで"
+      quizVideo: "この動画で話されている内容をクイズにして"
     context:
       attachPage: "このページを添付"
       detachPage: "このページを添付しない"
@@ -66,6 +124,16 @@ sidePanel:
       readingPage: "ページを読んでいます"
       searchedPage: "ページ内で「$1」を検索しました"
       searchingPage: "ページ内で「$1」を検索しています"
+      readTranscript: "動画の文字起こしを読みました"
+      readTranscriptPart: "動画の文字起こしのパート $1 を読みました"
+      readTranscriptRange: "文字起こしの $1〜$2 を読みました"
+      readTranscriptFrom: "文字起こしの $1 以降を読みました"
+      readingTranscript: "動画の文字起こしを読んでいます"
+      searchedTranscript: "文字起こし内で「$1」を検索しました"
+      searchingTranscript: "文字起こし内で「$1」を検索しています"
+      page:
+        readPage: "ページを読む"
+        readTranscript: "動画の文字起こしを読む"
       notebook:
         listNotebases: "Notebase の一覧を確認"
         getNotebaseSchema: "Notebase のフィールドを確認"
@@ -102,6 +170,27 @@ sidePanel:
       view: "画像を表示"
       missing: "この画像はこのデバイスにもうありません"
       retryWithout: "画像なしでもう一度試す"
+      close: "閉じる"
+    approval:
+      deleteNotesOne: "ノートを $1 件削除"
+      deleteNotesOther: "ノートを $1 件削除"
+      updateNotesOne: "ノートを $1 件編集"
+      updateNotesOther: "ノートを $1 件編集"
+      createNotesOne: "ノートを $1 件保存"
+      createNotesOther: "ノートを $1 件保存"
+      suspendCard: "カードを一時停止"
+      resumeCard: "カードを再開"
+      inNotebase: "Notebase：$1"
+      moreOne: "ほか $1 件"
+      moreOther: "ほか $1 件"
+      irreversible: "削除したノートは元に戻せません。カードと復習履歴も一緒に削除されます。"
+      allowOnce: "今回だけ許可"
+      allowAlways: "常に許可"
+      deny: "許可しない"
+      declined: "許可しませんでした：$1"
+      alwaysAllowed: "今後は確認せずに実行：$1"
+      changeSetting: "変更"
+      waiting: "確認待ち"
     compaction:
       running: "これまでのメッセージを要約しています"
       summarized: "これまでのメッセージを要約しました"
@@ -114,7 +203,6 @@ sidePanel:
       tooManySteps: "この回答は手順が多すぎたため停止しました。もう一度試すと続きから進みます。一度に頼む量を減らすこともできます。"
       disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
       imagesDropped: "モデルに画像が送られませんでした。画像なしでもう一度試すか、画像を読めるモデルを選んでください。"
-  reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
   tooNarrow:
     title: "パネルの幅が狭すぎます"
     description: "端をドラッグして幅を広げてください。"
@@ -1754,6 +1842,24 @@ options:
       searchPlaceholder: id、説明、URL パターンで検索
       showMore: さらに表示
       count: $2 件中 $1 件のルールを表示
+  chat:
+    title: "チャット"
+    description: "サイドパネルの AI チャットです。"
+    tools:
+      title: "ツールの権限"
+      description: "AI が各ツールを使う前にあなたに確認するかどうか。ノートを編集・削除するツールは、既定で毎回確認します。"
+      loading: "ツールを読み込み中…"
+      unreachable: "Read Frog に接続できないため、Notebase のツールを表示できません。"
+      signedOut: "ログインすると、Notebase のツールもここで設定できます。"
+      defaultIs: "既定：$1"
+      permission:
+        allow: "確認せずに実行"
+        ask: "毎回確認"
+        off: "AI に使わせない"
+      effect:
+        change: "編集・削除"
+        create: "作成"
+        read: "読み取りのみ"
   tts:
     title: テキスト読み上げ
     pageDescription: 選択したテキストを自然な音声で読み上げます。
@@ -2302,6 +2408,7 @@ subtitles:
     aiVideoMismatch: この動画は元の投稿と一致しません。投稿のページを開いてもう一度お試しください
     aiLiveReplayUnsupported: ライブ配信とそのアーカイブはまだAI字幕に対応していません
     aiLiveStreamUnsupported: 配信中のライブはまだAI字幕に対応していません。アーカイブの公開後にリクエストしてください
+    aiPrivateVideoUnsupported: 非公開動画にはAI字幕を作成できません。YouTube Studio で公開設定を「限定公開」に変更し、このページを再読み込みしてからもう一度お試しください
     aiStillProcessing: 文字起こしは進行中です。数分後にもう一度クリックしてください
     aiRequestFailed: AI字幕のリクエストに失敗しました。しばらくしてから再試行してください
     aiNoResponse: AIサービスが応答しませんでした。原文を表示します

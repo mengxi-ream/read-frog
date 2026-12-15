@@ -31,12 +31,57 @@ sidePanel:
     chat: "Trò chuyện"
     translate: "Dịch"
     review: "Ôn tập"
-  close: "Đóng"
   settings: "Cài đặt"
   openFullPage: "Mở thành trang đầy đủ"
   followSelection: "Dịch văn bản tôi chọn trên trang"
-  comingSoon: "Sắp ra mắt"
   chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
+  review:
+    dueLabel: "Cần ôn hôm nay"
+    cardUnitOne: "thẻ"
+    cardUnitOther: "thẻ"
+    breakdown:
+      new: "Mới $1"
+      learning: "Đang học $1"
+      review: "Cần ôn $1"
+    start: "Bắt đầu ôn tập"
+    backlog: "Đã dồn khoảng $1 ngày ôn tập. Trang ôn tập trên website có thể chia chúng ra các ngày tới."
+    answersToday: "Đã ôn hôm nay"
+    answerUnitOne: "lần"
+    answerUnitOther: "lần"
+    minutesToday: "Thời gian hôm nay"
+    minuteUnit: "phút"
+    masteredOne: "Đã thuộc $1 thẻ"
+    masteredOther: "Đã thuộc $1 thẻ"
+    masteredHelp: "Một thẻ được tính là đã thuộc khi mô hình dự đoán bạn vẫn nhớ nó với xác suất 90% sau 21 ngày."
+    thisWeek: "Tuần này $1"
+    goal: "Mục tiêu $1"
+    chartLabel: "Số thẻ đã thuộc vào cuối mỗi ngày kể từ khi bạn tham gia."
+    chartToday: "Hôm nay"
+    streakOne: "Chuỗi $1 ngày"
+    streakOther: "Chuỗi $1 ngày"
+    streakNext: "Ôn hôm nay để chuỗi thành $1 ngày"
+    week: "Tuần này"
+    dayReviewed: "đã ôn"
+    dayNotReviewed: "chưa ôn"
+    weekdayLetters: "T2 T3 T4 T5 T6 T7 CN"
+    weekdayNames: "Thứ Hai,Thứ Ba,Thứ Tư,Thứ Năm,Thứ Sáu,Thứ Bảy,Chủ Nhật"
+    doneTitle: "Đã xong cho ngày hôm nay"
+    nothingDueTitle: "Hôm nay không có thẻ cần ôn"
+    signedOut:
+      title: "Đăng nhập để xem ôn tập"
+      description: "Từ đã lưu và lịch sử ôn tập nằm trong tài khoản Read Frog của bạn. Đăng nhập để xem hôm nay có bao nhiêu thẻ cần ôn."
+      logIn: "Đăng nhập"
+    noNotebase:
+      title: "Chưa có thẻ nào cần ôn"
+      description: "Chọn một từ trên trang, tra nghĩa rồi lưu vào Notebase là có thẻ đầu tiên."
+      create: "Tạo Notebase trên website"
+    asleep:
+      title: "Tất cả Notebase đang ngủ"
+      description: "Đánh thức một Notebase ở Trang chủ của website để ôn tập."
+      wake: "Mở Trang chủ trên website"
+    error:
+      title: "Không tải được dữ liệu ôn tập"
+      retry: "Thử lại"
   chat:
     newChat: "Cuộc trò chuyện mới"
     history: "Lịch sử"
@@ -51,11 +96,24 @@ sidePanel:
     scrollToEnd: "Cuộn đến tin nhắn mới nhất"
     empty:
       title: "Bạn đang đọc gì?"
+    reviewSummary:
+      dueOne: "$1 thẻ cần ôn"
+      dueOther: "$1 thẻ cần ôn"
+      answersOne: "Hôm nay đã ôn $1 lần"
+      answersOther: "Hôm nay đã ôn $1 lần"
+      review: "Ôn tập"
     suggestions:
       summarize: "Tóm tắt trang này"
       explainSelection: "Giải thích đoạn văn bản tôi đã chọn"
       keyWords: "Chọn ra những từ đáng học trên trang này"
       reviewNotes: "Kiểm tra tôi về những từ tôi mới lưu"
+      defineTerm: "“$1” ở đây nghĩa là gì?"
+      saveTerm: "Lưu “$1” vào Notebase của tôi"
+      simplifySelection: "Nói lại đoạn văn bản tôi đã chọn bằng từ ngữ đơn giản hơn"
+      quizPage: "Kiểm tra tôi về trang này"
+      summarizeVideo: "Tóm tắt video này"
+      videoWords: "Chọn ra những từ đáng học trong video này"
+      quizVideo: "Kiểm tra tôi về nội dung video này"
     context:
       attachPage: "Đính kèm trang này"
       detachPage: "Không đính kèm trang này"
@@ -66,6 +124,16 @@ sidePanel:
       readingPage: "Đang đọc trang"
       searchedPage: "Đã tìm “$1” trên trang"
       searchingPage: "Đang tìm “$1” trên trang"
+      readTranscript: "Đã đọc bản ghi lời của video"
+      readTranscriptPart: "Đã đọc phần $1 của bản ghi lời video"
+      readTranscriptRange: "Đã đọc bản ghi lời từ $1 đến $2"
+      readTranscriptFrom: "Đã đọc bản ghi lời từ $1"
+      readingTranscript: "Đang đọc bản ghi lời của video"
+      searchedTranscript: "Đã tìm “$1” trong bản ghi lời"
+      searchingTranscript: "Đang tìm “$1” trong bản ghi lời"
+      page:
+        readPage: "Đọc trang"
+        readTranscript: "Đọc bản ghi lời của video"
       notebook:
         listNotebases: "Xem danh sách Notebase"
         getNotebaseSchema: "Xem các trường của Notebase"
@@ -102,6 +170,27 @@ sidePanel:
       view: "Xem hình ảnh"
       missing: "Hình ảnh này không còn trên thiết bị này"
       retryWithout: "Thử lại không kèm hình ảnh"
+      close: "Đóng"
+    approval:
+      deleteNotesOne: "Xóa $1 ghi chú"
+      deleteNotesOther: "Xóa $1 ghi chú"
+      updateNotesOne: "Sửa $1 ghi chú"
+      updateNotesOther: "Sửa $1 ghi chú"
+      createNotesOne: "Lưu $1 ghi chú"
+      createNotesOther: "Lưu $1 ghi chú"
+      suspendCard: "Tạm dừng thẻ"
+      resumeCard: "Tiếp tục thẻ"
+      inNotebase: "Notebase: $1"
+      moreOne: "Và $1 mục nữa"
+      moreOther: "Và $1 mục nữa"
+      irreversible: "Ghi chú đã xóa không thể khôi phục. Thẻ và lịch sử ôn tập của chúng cũng bị xóa theo."
+      allowOnce: "Cho phép một lần"
+      allowAlways: "Luôn cho phép"
+      deny: "Từ chối"
+      declined: "Không cho phép: $1"
+      alwaysAllowed: "Từ giờ sẽ chạy mà không hỏi: $1"
+      changeSetting: "Thay đổi"
+      waiting: "Chờ bạn xác nhận"
     compaction:
       running: "Đang tóm tắt các tin nhắn trước"
       summarized: "Các tin nhắn trước đã được tóm tắt"
@@ -114,7 +203,6 @@ sidePanel:
       tooManySteps: "Câu trả lời cần quá nhiều bước nên đã dừng lại. Hãy thử lại để tiếp tục, hoặc hỏi ít hơn mỗi lần."
       disconnected: "Mất kết nối với Read Frog. Hãy thử lại."
       imagesDropped: "Mô hình không nhận được hình ảnh. Hãy thử lại không kèm hình ảnh, hoặc chọn mô hình đọc được hình ảnh."
-  reviewDescription: "Xem những từ cần ôn và số từ bạn đã thuộc."
   tooNarrow:
     title: "Bảng bên quá hẹp"
     description: "Kéo cạnh của bảng để mở rộng."
@@ -1754,6 +1842,24 @@ options:
       searchPlaceholder: Tìm theo id, mô tả hoặc mẫu URL
       showMore: Hiển thị thêm
       count: Đang hiển thị $1 / $2 quy tắc
+  chat:
+    title: "Trò chuyện"
+    description: "Trò chuyện với AI trong bảng bên."
+    tools:
+      title: "Quyền dùng công cụ"
+      description: "AI có hỏi bạn trước khi dùng từng công cụ hay không. Các công cụ sửa hoặc xóa ghi chú mặc định sẽ hỏi mỗi lần."
+      loading: "Đang tải danh sách công cụ…"
+      unreachable: "Hiện không kết nối được với Read Frog nên chưa hiển thị các công cụ Notebase."
+      signedOut: "Đăng nhập để thiết lập cả các công cụ Notebase tại đây."
+      defaultIs: "Mặc định: $1"
+      permission:
+        allow: "Chạy không cần hỏi"
+        ask: "Hỏi mỗi lần"
+        off: "Không cho AI dùng"
+      effect:
+        change: "Sửa và xóa"
+        create: "Tạo mới"
+        read: "Chỉ đọc"
   tts:
     title: Chuyển văn bản thành giọng nói
     pageDescription: Đọc to đoạn văn bản bạn chọn bằng giọng tự nhiên.
@@ -2302,6 +2408,7 @@ subtitles:
     aiVideoMismatch: Video này không khớp với bài đăng chứa nó. Hãy mở trang của bài đăng rồi thử lại
     aiLiveReplayUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp và bản phát lại của chúng
     aiLiveStreamUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp đang diễn ra. Hãy yêu cầu sau khi có bản phát lại
+    aiPrivateVideoUnsupported: Không thể tạo phụ đề AI cho video riêng tư. Hãy đổi chế độ hiển thị của video thành “Không công khai” trong YouTube Studio, rồi tải lại trang này và thử lại
     aiStillProcessing: Quá trình phiên âm vẫn đang chạy — hãy bấm lại sau vài phút
     aiRequestFailed: Yêu cầu phụ đề AI thất bại, vui lòng thử lại sau
     aiNoResponse: Dịch vụ AI không phản hồi, hiển thị văn bản gốc

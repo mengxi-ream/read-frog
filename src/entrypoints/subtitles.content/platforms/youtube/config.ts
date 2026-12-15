@@ -48,17 +48,23 @@ function createYoutubeAiSubtitlesContext(videoSelector: string) {
     })
 }
 
-async function isYoutubeLiveContent(): Promise<boolean> {
+// A player that doesn't answer lets the request through: the server still decides, as it did
+// before these checks existed.
+async function readPlayerDataFlag(flag: "isLiveContent" | "isPrivate"): Promise<boolean> {
   const videoId = getYoutubeVideoId()
   if (!videoId) {
     return false
   }
   const response = await requestPlayerData(videoId)
-  return response.data?.isLiveContent ?? false
+  return response.data?.[flag] ?? false
 }
 
+const isYoutubeLiveContent = () => readPlayerDataFlag("isLiveContent")
+
+const isYoutubePrivateVideo = () => readPlayerDataFlag("isPrivate")
+
 /** YouTube marks mid-rolls / pre-rolls on the html5 player with these classes. */
-function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
+export function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
   return (
     playerContainer.classList.contains("ad-showing") ||
     playerContainer.classList.contains("ad-interrupting")
@@ -95,6 +101,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   embed: {
@@ -123,6 +130,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   shorts: {
@@ -151,6 +159,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(SHORTS_ACTIVE_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 }
 

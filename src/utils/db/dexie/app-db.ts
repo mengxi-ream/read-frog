@@ -320,8 +320,6 @@ export default class AppDB extends Dexie {
         id,
         updatedAt`,
     })
-    // v11 adds the images attached to Chat messages. A conversation's are found
-    // by `conversationId`, and the ones no message names by `createdAt`.
     this.version(11).stores({
       translationCache: `
         key,
@@ -358,7 +356,49 @@ export default class AppDB extends Dexie {
         createdAt`,
       chatConversation: `
         id,
+        updatedAt,
+        waitingSince`,
+    })
+    // v12 adds the images attached to Chat messages. A conversation's are found
+    // by `conversationId`, and the ones no message names by `createdAt`.
+    this.version(12).stores({
+      translationCache: `
+        key,
+        translation,
+        createdAt`,
+      batchRequestRecord: `
+        key,
+        createdAt,
+        originalRequestCount,
+        provider,
+        model`,
+      articleSummaryCache: `
+        key,
+        createdAt`,
+      aiSegmentationCache: `
+        key,
+        createdAt`,
+      glossary: `
+        id,
+        enabled,
+        createdAt`,
+      glossaryTerm: `
+        id,
+        glossaryId,
+        &[glossaryId+targetLang+matchKey],
+        enabled,
         updatedAt`,
+      glossarySyncSnapshot: `
+        id`,
+      logRecord: `
+        ++id`,
+      pdfReaderHandoff: `
+        id,
+        createdAt`,
+      chatConversation: `
+        id,
+        updatedAt,
+        waitingSince`,
       chatImage: `
         id,
         conversationId,

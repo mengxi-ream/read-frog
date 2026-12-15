@@ -1,4 +1,5 @@
 import type { JSONSchema7, ToolSet } from "ai"
+import type { ToolEffect } from "@/utils/chat/permissions"
 import type { ChatToolOutput } from "@/utils/chat/types"
 import { dynamicTool, jsonSchema } from "ai"
 import { STOPPED_CALL_NOTE } from "@/utils/chat/endings"
@@ -16,8 +17,8 @@ export interface ChatToolEntry {
   description: string
   /** The name the panel shows for a call, where the tool has one. */
   title?: string
-  /** Whether a call changes nothing. One that is not known to is taken to change something. */
-  readOnly?: boolean
+  /** What a call does, which decides whether it waits for the user (`toolPermission`). */
+  effect: ToolEffect
   inputSchema: JSONSchema7
   run: (
     args: Record<string, unknown>,
@@ -50,7 +51,7 @@ export function toToolSet(
         try {
           const output = await entry.run(toToolArguments(input), { abortSignal })
           if (!(abortSignal?.aborted && output.isError)) {
-            return admit(output, entry.readOnly === true)
+            return admit(output, entry.effect === "read")
           }
         } catch (error) {
           if (!abortSignal?.aborted) throw error

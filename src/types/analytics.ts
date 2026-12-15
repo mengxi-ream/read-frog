@@ -285,6 +285,42 @@ export type SiteIntroEvent =
       properties: SiteIntroEventProperties & { method: Exclude<SiteIntroAction, "open"> }
     }
 
+/** The side panel's tools, as its rail lists them. */
+export const SIDE_PANEL_ANALYTICS_TOOLS = ["chat", "translate", "review"] as const
+
+export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
+
+/** How a tool came up: its rail button, or a keyboard shortcut that asked for it. */
+export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut"] as const
+
+export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
+
+/** Where a Start review that opens the website's review was clicked. */
+export const REVIEW_START_SURFACES = ["side_panel_review", "chat_summary"] as const
+
+export type ReviewStartSurface = (typeof REVIEW_START_SURFACES)[number]
+
+/**
+ * The side panel's review events. Reviews happen on the website, which records the session
+ * (`review_session_started`, from the `source` the link carries): these say how people got there.
+ * `due_count` is the cards due as the panel saw them.
+ */
+export type SidePanelAnalyticsEvent =
+  | {
+      event: "side_panel_tool_opened"
+      /** `due_count` only on Review, for a signed-in user. */
+      properties: { tool: SidePanelAnalyticsTool; via: SidePanelToolOpenVia; due_count?: number }
+    }
+  | {
+      /** Chat's review summary was on screen; once a day per install. */
+      event: "chat_review_summary_shown"
+      properties: { due_count: number }
+    }
+  | {
+      event: "review_start_clicked"
+      properties: { surface: ReviewStartSurface; due_count: number }
+    }
+
 /**
  * An extension experiment's two arms: `control` keeps things as they were, `test` is the
  * change. The extension assigns the arm itself, from the install ID; PostHog only reads it

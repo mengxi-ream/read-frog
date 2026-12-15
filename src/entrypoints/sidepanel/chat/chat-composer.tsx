@@ -191,8 +191,8 @@ export function ChatComposer({
                   <button
                     type="button"
                     className="shrink-0 hover:text-foreground"
-                    aria-label={i18n.t("sidePanel.close")}
-                    title={i18n.t("sidePanel.close")}
+                    aria-label={i18n.t("sidePanel.chat.images.close")}
+                    title={i18n.t("sidePanel.chat.images.close")}
                     onClick={onDismissImagesRefused}
                   >
                     <IconX className="size-3.5" />

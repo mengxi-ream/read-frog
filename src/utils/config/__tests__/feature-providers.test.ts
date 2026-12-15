@@ -318,7 +318,10 @@ describe("feature providers", () => {
     })
 
     it("moves Chat off a deleted provider, to another of the user's LLM providers first", () => {
-      const config = { ...DEFAULT_CONFIG, chat: { providerId: "deleted-provider", imageInput: {} } }
+      const config = {
+        ...DEFAULT_CONFIG,
+        chat: { ...DEFAULT_CONFIG.chat, providerId: "deleted-provider" },
+      }
 
       expect(
         computeProviderFallbacksAfterDeletion("deleted-provider", config, [

@@ -21,8 +21,23 @@ const mocks = vi.hoisted(() => ({
   startNew: vi.fn<() => void>(),
   snapshot: null as unknown,
   questions: 0,
+  page: null as { tabId: number; title: string; url: string } | null,
+  pageState: { readable: true, selection: "" },
+  session: null as { user: { id: string } } | null,
+  /** Each write of Chat's settings, as the update it was given. */
+  writeChat: vi.fn<(update: unknown) => Promise<void>>(async () => {}),
   saveChatImages: vi.fn<(chatId: string, images: unknown[]) => Promise<void>>(async () => {}),
 }))
+
+// Chat's settings, as the panel writes them.
+vi.mock("@/utils/atoms/config", async () => {
+  const { atom } = await import("jotai")
+  return {
+    configFieldsAtomMap: {
+      chat: atom(null, async (_get, _set, update: unknown) => await mocks.writeChat(update)),
+    },
+  }
+})
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
 
@@ -72,8 +87,12 @@ vi.mock("../use-conversation", () => ({
 }))
 
 vi.mock("../use-active-page", () => ({
-  useActivePage: () => null,
-  usePageSelection: () => "",
+  useActivePage: () => mocks.page,
+  usePageState: () => mocks.pageState,
+}))
+
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: { useSession: () => ({ data: mocks.session }) },
 }))
 
 // The message box, as the one button it has at a time: send a message, or stop
@@ -114,6 +133,8 @@ vi.mock("../chat-composer", () => ({
   ),
 }))
 vi.mock("../chat-history", () => ({ ChatHistory: () => null }))
+// The review summary above the suggestions, tested on its own.
+vi.mock("../review-summary", () => ({ ChatReviewSummary: () => null }))
 vi.mock("../../components/tool-header", () => ({ SidePanelToolHeader: () => null }))
 
 const RETRY = "sidePanel.chat.retry"
@@ -203,6 +224,60 @@ beforeEach(() => {
   mocks.startNew.mockReset()
   mocks.snapshot = conversation(question)
   mocks.questions = 0
+  mocks.writeChat.mockClear()
+  mocks.page = null
+  mocks.pageState = { readable: true, selection: "" }
+  mocks.session = null
+})
+
+describe("what an empty conversation offers to ask", () => {
+  const video = {
+    tabId: 7,
+    title: "Goliath frogs",
+    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  }
+  const suggestion = (key: string) => `sidePanel.chat.suggestions.${key}`
+  const offered = () =>
+    screen
+      .queryAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) => text?.startsWith("sidePanel.chat.suggestions."))
+
+  beforeEach(() => {
+    mocks.snapshot = conversation()
+  })
+
+  it("asks about the video on a video page, and sends what is picked with the page", async () => {
+    mocks.page = video
+    mocks.session = { user: { id: "u" } }
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "A frog video."))
+    render(<ChatTool windowId={1} shown />)
+
+    await waitFor(() =>
+      expect(offered()).toEqual([
+        suggestion("summarizeVideo"),
+        suggestion("videoWords"),
+        suggestion("quizVideo"),
+        suggestion("reviewNotes"),
+      ]),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: suggestion("summarizeVideo") }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalled())
+    expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
+      { type: "text", text: suggestion("summarizeVideo") },
+      { type: "data-page", data: { title: video.title, url: video.url } },
+    ])
+  })
+
+  it("offers nothing about a page Chat cannot read, nor the user's notebooks signed out", async () => {
+    mocks.page = { tabId: 7, title: "Read Frog", url: "https://chromewebstore.google.com/detail/x" }
+    mocks.pageState = { readable: false, selection: "" }
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("sidePanel.chat.empty.title")).toBeInTheDocument()
+    expect(offered()).toEqual([])
+  })
 })
 
 describe("a turn that failed", () => {
@@ -482,6 +557,69 @@ describe("images", () => {
     )
     await waitFor(() =>
       expect(continued().at(-1)![0].metadata).toEqual({ continueTurn: true, dropImages: true }),
+    )
+  })
+})
+
+describe("a turn that waits for the user", () => {
+  const waiting: ChatUIMessage = {
+    id: "a1",
+    role: "assistant",
+    metadata: { turn: { status: "waiting" } },
+    parts: [
+      { type: "step-start" },
+      {
+        type: "dynamic-tool",
+        toolName: "delete_notes",
+        toolCallId: "call_1",
+        state: "approval-requested",
+        input: { ids: ["n1"] },
+        approval: { id: "ap_1", descriptor: { notebase: "Words", notes: [{ term: "frog" }] } },
+      },
+    ],
+  }
+
+  /** The decisions the background was asked to go on with. */
+  const decided = () =>
+    mocks.reconnect.mock.calls.flatMap(([options]) => {
+      const { decisions } = (options.metadata ?? {}) as { decisions?: unknown }
+      return decisions ? [decisions] : []
+    })
+
+  beforeEach(() => {
+    mocks.snapshot = conversation(question, waiting)
+  })
+
+  it("shows what the call would do, and goes on with the turn as the user answered", async () => {
+    render(<ChatTool windowId={1} shown />)
+    expect(await screen.findByText("frog")).toBeInTheDocument()
+    expect(screen.getByText("sidePanel.chat.approval.irreversible")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: true }]]))
+    expect(mocks.writeChat).not.toHaveBeenCalled()
+  })
+
+  it("goes on with the calls not run when the user does not allow them", async () => {
+    render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByText("sidePanel.chat.approval.deny"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: false }]]))
+  })
+
+  it("lets the tool run without asking from then on, saved before the turn goes on", async () => {
+    render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByText("sidePanel.chat.approval.allowAlways"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: true }]]))
+
+    const update = mocks.writeChat.mock.calls[0]![0] as (chat: unknown) => unknown
+    expect(update({ providerId: "p1", toolPermissions: { update_notes: "off" } })).toEqual({
+      toolPermissions: { update_notes: "off", delete_notes: "allow" },
+    })
+    const resumed = mocks.reconnect.mock.calls.findIndex(
+      ([options]) => (options.metadata as { decisions?: unknown } | undefined)?.decisions,
+    )
+    expect(mocks.writeChat.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.reconnect.mock.invocationCallOrder[resumed]!,
     )
   })
 })

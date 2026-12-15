@@ -217,3 +217,288 @@ describe("read_page", () => {
     expect(executeScript).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("read_transcript", () => {
+  const WATCH = "https://www.youtube.com/watch?v=frog"
+  const VIDEO_ASKED_ABOUT = { title: "Goliath frogs - YouTube", url: WATCH }
+  const READ = {
+    status: "read",
+    transcript: {
+      title: "Goliath frogs - YouTube",
+      url: WATCH,
+      language: "en",
+      lines: [
+        { start: 0, end: 4000, text: "Welcome to the river." },
+        { start: 60_000, end: 64_000, text: "The goliath frog is the largest frog alive." },
+      ],
+    },
+  }
+
+  let frames: { frameId: number; url: string }[]
+  /** What the reader returns in each frame, by frame id. */
+  let reads: Record<number, unknown>
+  /** Which frames a video is playing in, for the probe of several. */
+  let playing: Set<number>
+
+  async function transcript(tools: ToolSet, input: unknown = {}, abortSignal?: AbortSignal) {
+    const options = { toolCallId: "call_1", messages: [], abortSignal } as never
+    return (await tools.read_transcript!.execute!(input, options)) as {
+      text: string
+      isError?: boolean
+    }
+  }
+
+  interface Injection {
+    target: { frameIds?: number[] }
+    files?: string[]
+  }
+
+  /** The frames the reader was run in, in order. */
+  const readerRuns = () =>
+    (executeScript.mock.calls as unknown as [Injection][])
+      .map(([details]) => details)
+      .filter((details) => details.files?.[0] === "/chat-video-reader.js")
+      .map((details) => details.target.frameIds?.[0])
+
+  beforeEach(() => {
+    tabUrl = WATCH
+    frames = [{ frameId: 0, url: WATCH }]
+    reads = { 0: READ }
+    playing = new Set()
+    vi.spyOn(browser.webNavigation, "getAllFrames").mockImplementation(async () => frames as never)
+    executeScript.mockImplementation(async (details: Injection) => {
+      const ids = details.target.frameIds ?? [0]
+      if (details.files?.[0] === "/chat-video-reader.js") {
+        return [{ frameId: ids[0], result: reads[ids[0]!] }]
+      }
+      // The probe of which frame plays its video.
+      return ids.map((frameId) => ({ frameId, result: playing.has(frameId) }))
+    })
+  })
+
+  it("reads the video in the tab the message is about, as lines with their times", async () => {
+    const output = await transcript(turnTools(7))
+    expect(output.isError).toBeUndefined()
+    expect(output.text).toContain("[1:00] The goliath frog is the largest frog alive.")
+    expect(executeScript).toHaveBeenCalledWith({
+      target: { tabId: 7, frameIds: [0] },
+      files: ["/chat-video-reader.js"],
+    })
+  })
+
+  it("reads a stretch of the video, and searches it, from one read of it", async () => {
+    const tools = turnTools(7)
+    const range = await transcript(tools, { from: "1:00", to: "1:30" })
+    expect(range.text).toContain("between 1:00 and 1:30")
+    expect(range.text).toContain("[1:00] The goliath frog")
+    expect(range.text).not.toContain("Welcome to the river")
+    expect((await transcript(tools, { find: "largest" })).text).toContain('matches "largest"')
+    expect(readerRuns()).toEqual([0])
+  })
+
+  // A step's tool calls run at once: two readers in one player would each change its captions
+  // and put them back under the other.
+  it("runs one reader for calls made at once, and answers each from it", async () => {
+    let finish!: () => void
+    const reader = executeScript.getMockImplementation()!
+    executeScript.mockImplementation(async (details: Injection) => {
+      if (details.files) await new Promise<void>((resolve) => (finish = resolve))
+      return reader(details)
+    })
+    const tools = turnTools(7)
+    const whole = transcript(tools)
+    const found = transcript(tools, { find: "goliath" })
+    await vi.waitFor(() => expect(readerRuns()).toEqual([0]))
+    finish()
+    expect((await whole).text).toContain("Welcome to the river.")
+    expect((await found).text).toContain('1 line said matches "goliath"')
+    expect(readerRuns()).toEqual([0])
+  })
+
+  it("has a call made after another gave up wait on the read still running", async () => {
+    vi.useFakeTimers()
+    try {
+      const reader = executeScript.getMockImplementation()!
+      executeScript.mockImplementation(async (details: Injection) => {
+        if (details.files) await new Promise((resolve) => setTimeout(resolve, 70_000))
+        return reader(details)
+      })
+      const tools = turnTools(7)
+      const first = transcript(tools)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect((await first).text).toContain("took too long to load")
+      const again = transcript(tools)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect((await again).isError).toBeUndefined()
+      expect(readerRuns()).toEqual([0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("reads the video anew in the next turn", async () => {
+    await transcript(turnTools(7))
+    await transcript(turnTools(7))
+    expect(readerRuns()).toEqual([0, 0])
+  })
+
+  // In an article or a post, a video plays in a frame from its site.
+  it("reads the frame that plays a video on a site whose captions can be read, and nothing else", async () => {
+    tabUrl = "https://example.com/news/frogs"
+    frames = [
+      { frameId: 0, url: tabUrl },
+      { frameId: 4, url: "https://ads.example.net/slot" },
+      { frameId: 9, url: "https://www.youtube-nocookie.com/embed/frog" },
+    ]
+    reads = { 9: READ }
+    const output = await transcript(turnTools(7))
+    expect(output.text).toContain("[0:00] Welcome to the river.")
+    expect(readerRuns()).toEqual([9])
+  })
+
+  it("reads the video that is playing first, of several, and the next when one has none", async () => {
+    tabUrl = "https://example.com/news/frogs"
+    frames = [
+      { frameId: 0, url: tabUrl },
+      { frameId: 3, url: "https://www.youtube.com/embed/toad" },
+      { frameId: 5, url: "https://www.youtube.com/embed/frog" },
+      { frameId: 8, url: "https://www.youtube.com/embed/newt" },
+    ]
+    playing = new Set([8])
+    reads = { 3: READ, 5: READ, 8: { status: "no-video" } }
+    expect((await transcript(turnTools(7))).isError).toBeUndefined()
+    expect(readerRuns()).toEqual([8, 3])
+  })
+
+  // The tool is on every page, so the model can be told there is nothing to read.
+  it("says a page with no video has none, without running anything in it", async () => {
+    tabUrl = "https://example.com/frog"
+    frames = [{ frameId: 0, url: tabUrl }]
+    const output = await transcript(turnTools(7))
+    expect(output).toMatchObject({ isError: true })
+    expect(output.text).toContain("This page has no video whose transcript can be read")
+    expect(output.text).toContain("use read_page")
+    expect(executeScript).not.toHaveBeenCalled()
+  })
+
+  it("says so when a video site's page plays no video", async () => {
+    tabUrl = "https://www.youtube.com/"
+    frames = [{ frameId: 0, url: tabUrl }]
+    reads = { 0: { status: "no-video" } }
+    expect((await transcript(turnTools(7))).text).toContain("This page has no video")
+  })
+
+  it("says a video with no captions has no transcript, and not to guess", async () => {
+    reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT } }
+    const output = await transcript(turnTools(7))
+    expect(output).toMatchObject({ isError: true })
+    expect(output.text).toContain("Video: Goliath frogs - YouTube")
+    expect(output.text).toContain("This video has no captions")
+    expect(output.text).toContain("do not guess")
+  })
+
+  it("says why the captions could not be loaded, and reads again on the next call", async () => {
+    reads = {
+      0: { status: "failed", video: VIDEO_ASKED_ABOUT, message: "Fetching captions timed out" },
+    }
+    const tools = turnTools(7)
+    const output = await transcript(tools)
+    expect(output).toMatchObject({ isError: true })
+    expect(output.text).toContain("could not be loaded: Fetching captions timed out")
+    reads = { 0: READ }
+    expect((await transcript(tools)).isError).toBeUndefined()
+    expect(readerRuns()).toEqual([0, 0])
+  })
+
+  it("says what keeps a video from being read yet, and reads again on the next call", async () => {
+    reads = {
+      0: { status: "not-ready", video: VIDEO_ASKED_ABOUT, message: "An ad is playing. Say so." },
+    }
+    const tools = turnTools(7)
+    const output = await transcript(tools)
+    expect(output).toEqual({
+      text: "Video: Goliath frogs - YouTube\nURL: https://www.youtube.com/watch?v=frog\n\nAn ad is playing. Say so.",
+      isError: true,
+    })
+    reads = { 0: READ }
+    expect((await transcript(tools)).isError).toBeUndefined()
+    expect(readerRuns()).toEqual([0, 0])
+  })
+
+  it("gives up waiting on a reader that does not answer, and on a call that is stopped", async () => {
+    vi.useFakeTimers()
+    try {
+      executeScript.mockImplementation(() => new Promise(() => {}))
+      const pending = transcript(turnTools(7))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect((await pending).text).toContain("took too long to load")
+
+      const stop = new AbortController()
+      const stopped = transcript(turnTools(7), {}, stop.signal)
+      await vi.advanceTimersByTimeAsync(1)
+      stop.abort()
+      expect((await stopped).isError).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("tells the model there is no page when the message came without one", async () => {
+    const output = await transcript(turnTools(null))
+    expect(output.text).toContain("did not come with a page")
+    expect(executeScript).not.toHaveBeenCalled()
+  })
+
+  it("tells the model the page cannot be read when the browser keeps the extension out", async () => {
+    executeScript.mockRejectedValue(new Error("Cannot access contents of the page"))
+    expect((await transcript(turnTools(7))).text).toContain("cannot be read")
+  })
+
+  it("goes on to the next frame when one cannot be read, and says so only when none could", async () => {
+    frames = [
+      { frameId: 0, url: "https://example.com/article" },
+      { frameId: 3, url: "https://www.youtube.com/embed/frog" },
+      { frameId: 5, url: "https://www.youtube.com/embed/toad" },
+    ]
+    playing = new Set([3])
+    const reader = executeScript.getMockImplementation()!
+    // The frame that played went away between finding the frames and reading them.
+    executeScript.mockImplementation(async (details: Injection) => {
+      if (details.files && details.target.frameIds?.[0] === 3) throw new Error("No frame with id 3")
+      return reader(details)
+    })
+    reads = { 5: READ }
+    expect((await transcript(turnTools(7))).isError).toBeUndefined()
+    expect(readerRuns()).toEqual([3, 5])
+
+    reads = { 5: { status: "no-video" } }
+    expect((await transcript(turnTools(7))).text).toContain("cannot be read")
+  })
+
+  describe("for an answer that is started again", () => {
+    it("reads the tab while it still plays the video the question was asked about", async () => {
+      tabUrl = `${WATCH}#comments`
+      expect((await transcript(turnTools(7, VIDEO_ASKED_ABOUT))).isError).toBeUndefined()
+    })
+
+    // YouTube moves to another video without loading a page: only the address changes.
+    it("does not read another video of the same site as that one", async () => {
+      tabUrl = "https://www.youtube.com/watch?v=toad"
+      const output = await transcript(turnTools(7, VIDEO_ASKED_ABOUT))
+      expect(output).toMatchObject({ isError: true })
+      expect(output.text).toContain("no longer open")
+      expect(executeScript).not.toHaveBeenCalled()
+    })
+  })
+})
+
+// A tool list that changed with the page would send a provider's cached prompt back to its start.
+it("gives every turn the same tools, whatever page it is on", () => {
+  const names = (tabId: number | null) =>
+    createPageTools({ tabId, expected: null }).map((tool) => [tool.name, tool.effect])
+  expect(names(7)).toEqual([
+    ["read_page", "read"],
+    ["read_transcript", "read"],
+  ])
+  expect(names(null)).toEqual(names(7))
+})

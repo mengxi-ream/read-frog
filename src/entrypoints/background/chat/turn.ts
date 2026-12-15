@@ -8,6 +8,7 @@ import type {
   Warning,
 } from "ai"
 import type { ChatModel } from "./model"
+import type { ChatToolEntry } from "./tools"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { StepRun } from "@/utils/chat/endings"
 import type { ChatStepImage } from "@/utils/chat/images"
@@ -28,6 +29,7 @@ import type {
 import type { ErrorAction } from "@/utils/error-action"
 import {
   asSchema,
+  getToolName,
   InvalidToolInputError,
   isStepCount,
   isToolUIPart,
@@ -58,15 +60,21 @@ import {
 } from "@/utils/chat/compaction"
 import { contextFingerprint } from "@/utils/chat/context"
 import {
+  answerAllowedCalls,
   answerOpenCalls,
+  decideCall,
   INTERRUPTED_CALL_NOTE,
   isAnsweredCall,
+  isWaitingCall,
   MODEL_ENDED,
+  NOT_RUN_CALL_NOTE,
   settleStep,
+  STOPPED_NOT_RUN_CALL_NOTE,
   withoutCutOffText,
 } from "@/utils/chat/endings"
 import { imageIdsOf, readStepImages } from "@/utils/chat/image-store"
 import { clipSelection, getMessageText } from "@/utils/chat/page-context"
+import { toolPermission } from "@/utils/chat/permissions"
 import { projectContext } from "@/utils/chat/projection"
 import {
   ChatAnswerCutOffError,
@@ -76,6 +84,7 @@ import {
   getContextRecovery,
   isImageRefusal,
 } from "@/utils/chat/recovery"
+import { chunksOfAnswer } from "@/utils/chat/replay"
 import {
   createConversationRecord,
   pruneConversations,
@@ -95,9 +104,12 @@ import { createLogger } from "@/utils/logging/logger"
 import { truncateText } from "@/utils/truncate-text"
 import { captureFeatureUsedEventInBackground } from "../analytics"
 import { BackgroundStreamError } from "../background-stream"
+import { refreshChatBadge } from "./badge"
+import { previewCall } from "./call-preview"
 import { resolveChatModel } from "./model"
 import { createNotebookTools, listNotebookTools } from "./notebook-tools"
 import { createPageTools } from "./page-tools"
+import { readToolPermissionChoices } from "./tool-permissions"
 import { toToolSet } from "./tools"
 
 const log = createLogger("background/chat/turn")
@@ -110,7 +122,17 @@ const log = createLogger("background/chat/turn")
 const MAX_STEPS = 30
 const TITLE_MAX_CHARS = 60
 
+/** What the model reads of a call the user allowed, of a tool the turn no longer has. */
+const GONE_TOOL_NOTE =
+  "This tool is no longer available to you, so the call did not run and nothing was changed."
+
 type Part = ChatUIMessage["parts"][number]
+type ToolPart = Extract<Part, { toolCallId: string }>
+
+/** Whether the part is a call the user allowed that has not run. */
+function isAllowedCall(part: Part): part is ToolPart {
+  return isToolUIPart(part) && part.state === "approval-responded" && part.approval.approved
+}
 
 export interface ChatTurn {
   /**
@@ -266,9 +288,38 @@ export async function readSettledConversation(
   return settled
 }
 
+/** Whether the answer is one whose calls wait for the user. */
+function isWaitingAnswer(message: ChatUIMessage | undefined): message is ChatUIMessage {
+  return message?.role === "assistant" && message.metadata?.turn?.status === "waiting"
+}
+
+/**
+ * The conversation with its last answer no longer waiting: a new message
+ * written in place of answering its calls is the user's no to each of them,
+ * and the answer ends there.
+ */
+function declineWaiting(messages: readonly ChatUIMessage[]): ChatUIMessage[] {
+  const last = messages.at(-1)
+  if (!isWaitingAnswer(last)) return [...messages]
+  return [
+    ...messages.slice(0, -1),
+    {
+      ...last,
+      metadata: { ...last.metadata, turn: { status: "stopped" } },
+      parts: last.parts.map((part) => decideCall(part, false)),
+    },
+  ]
+}
+
 /**
  * The conversation as the request leaves it, with the answer the turn is to
  * write at its end. Null for a request that has nothing to do.
+ *
+ * Every request writes a new answer but `decide`, which goes on with the
+ * answer that waits: its calls are answered as the user decided. Decisions
+ * that leave out a call that waits are of a card out of date, such as one in
+ * a panel of another window after the turn went on and waited again: they
+ * are not for these calls, and do nothing.
  */
 function openTurn(
   record: ChatConversationRecord,
@@ -287,7 +338,35 @@ function openTurn(
   switch (request.trigger) {
     case "submit-message": {
       const message = toStoredUserMessage(request.message, request.tabId)
-      return opened([...record.messages, message], record.title || titleOf(message))
+      return opened([...declineWaiting(record.messages), message], record.title || titleOf(message))
+    }
+    case "decide": {
+      const waiting = record.messages.at(-1)
+      if (!isWaitingAnswer(waiting)) return null
+      const approved = new Map(
+        request.decisions.map((decision) => [decision.approvalId, decision.approved]),
+      )
+      const decided = waiting.parts.every(
+        (part) => !isToolUIPart(part) || !isWaitingCall(part) || approved.has(part.approval!.id),
+      )
+      if (!decided) return null
+      const reopened: ChatUIMessage = {
+        ...waiting,
+        metadata: { ...waiting.metadata, turn: { status: "running" } },
+        parts: waiting.parts.map((part) =>
+          isToolUIPart(part) && isWaitingCall(part)
+            ? decideCall(part, approved.get(part.approval!.id) === true)
+            : part,
+        ),
+      }
+      return {
+        record: {
+          ...record,
+          updatedAt: Date.now(),
+          messages: [...record.messages.slice(0, -1), reopened],
+        },
+        answer: reopened,
+      }
     }
     case "regenerate-message": {
       const lastUser = record.messages.findLastIndex((message) => message.role === "user")
@@ -430,6 +509,8 @@ export async function startChatTurn(
   }
   let { record, answer } = opened
   await writeConversation(record)
+  // A message in place of an answer to the calls that waited declines them.
+  void refreshChatBadge()
 
   /** The conversation before the answer this turn writes. */
   const earlier = record.messages.slice(0, -1)
@@ -483,9 +564,15 @@ export async function startChatTurn(
   async function answerTurn(emit: (chunk: ChatUIMessageChunk) => void): Promise<void> {
     /** Ends the turn: the one place its answer is given how it ended. */
     const end = async (turn: ChatTurnState) => {
+      // A call the user allowed that the turn ends before it gets to never ran.
+      if (turn.status === "failed" || turn.status === "stopped") {
+        const note = turn.status === "failed" ? NOT_RUN_CALL_NOTE : STOPPED_NOT_RUN_CALL_NOTE
+        answer = { ...answer, parts: answerAllowedCalls(answer.parts, note) }
+      }
       update({ turn })
       await save()
       await pruneConversations()
+      void refreshChatBadge()
       if (turn.status === "stopped") {
         emit({ type: "message-metadata", messageMetadata: { turn } })
         emit({ type: "abort" })
@@ -501,11 +588,10 @@ export async function startChatTurn(
       await end({ status: "failed", kind, error: toErrorPayload(error, imagesSent) })
     }
 
-    emit({
-      type: "start",
-      messageId: answer.id,
-      messageMetadata: { turn: { status: "running" } },
-    })
+    emit({ type: "start", messageId: answer.id, messageMetadata: answer.metadata })
+    // The panel writes the answer anew from `start`: one the turn goes on in
+    // is given to it as it stands.
+    for (const chunk of chunksOfAnswer(answer.parts)) emit(chunk)
 
     let chatModel: ChatModel
     try {
@@ -533,34 +619,55 @@ export async function startChatTurn(
     }
 
     const page = pageOf(question)
-    const notebookTools = await listNotebookTools(signal)
+    const [notebookTools, choices] = await Promise.all([
+      listNotebookTools(signal),
+      readToolPermissionChoices(),
+    ])
     // Stopped before the turn had its tools.
     if (signal.aborted) {
       await end({ status: "stopped" })
       return
     }
 
+    // The model is not told of a tool the user keeps from it, and a call of
+    // one the user is asked about waits for them (`toolPermission`).
+    const given = (entry: ChatToolEntry) =>
+      toolPermission(entry.name, entry.effect, choices) !== "off"
+    const notebookEntries = createNotebookTools(notebookTools ?? [], { page })
+    const entries = [
+      ...createPageTools({
+        tabId,
+        // A new message's tab is on its page. An answer started again reads the
+        // tab only while it still is: see `expected`.
+        expected: request.trigger === "submit-message" ? null : page,
+      }),
+      ...notebookEntries,
+    ].filter(given)
+    const asked = new Set(
+      entries
+        .filter((entry) => toolPermission(entry.name, entry.effect, choices) === "ask")
+        .map((entry) => entry.name),
+    )
+
     /** Takes the tool results of the step that is running: set anew for each. */
     let admit: (output: ChatToolOutput, readOnly: boolean) => ChatToolOutput = (output) => output
-    const tools = toToolSet(
-      [
-        ...createPageTools({
-          tabId,
-          // A new message's tab is on its page. An answer started again reads the
-          // tab only while it still is: see `expected`.
-          expected: request.trigger === "submit-message" ? null : page,
-        }),
-        ...createNotebookTools(notebookTools ?? [], { page }),
-      ],
-      (output, readOnly) => admit(output, readOnly),
-    )
+    const tools = toToolSet(entries, (output, readOnly) => admit(output, readOnly))
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools), {
       notebooksUnreachable: notebookTools === null,
+      notebookTools: notebookEntries.map((entry) => entry.name),
       readsImages: chatModel.imageInput,
     })
     const instructions = chatModel.instructions(system)
     const fingerprint = contextFingerprint({ model: chatModel.key, system, tools: toolSpecs })
+    /**
+     * Whether the answer was written for another context than this turn's: one
+     * the user's decision reopened, after the model, the prompt or the tools
+     * changed while its calls waited. What a provider tied to that context is
+     * not sent back (`writeRecord` below, before the first step).
+     */
+    const writtenElsewhere =
+      answer.metadata?.fingerprint !== undefined && answer.metadata.fingerprint !== fingerprint
     update({ fingerprint })
 
     /**
@@ -574,7 +681,7 @@ export async function startChatTurn(
      * it. Nothing is taken from another model's count: each counts the same
      * text differently.
      */
-    let scale = lastTokenScale(earlier, chatModel.key)
+    let scale = lastTokenScale(conversation(), chatModel.key)
     const project = async (messages = conversation(), options?: Partial<ProjectionOptions>) =>
       await projectContext(messages, {
         fingerprint,
@@ -587,7 +694,8 @@ export async function startChatTurn(
     const used = (messages: readonly ModelMessage[]) =>
       usedFraction(withTokenScale(size(messages), scale), limits)
 
-    let records = 0
+    /** The records the answer has: one the user's decision reopened has those of its turn. */
+    let records = answer.parts.filter((part) => part.type === "data-compaction").length
     /** Writes a record into the answer, or over the one of that id, and tells the panel. */
     const writeRecord = (data: ChatCompactionData, id = `compaction-${records++}`): string => {
       const part = { type: "data-compaction" as const, id, data }
@@ -608,6 +716,16 @@ export async function startChatTurn(
     /** How full the conversation would be with the record at its end. */
     const usedWith = async (data: ChatCompactionData) =>
       used(await project(withRecord(conversation(), data)))
+    /**
+     * What the results of a step may take: what is left once every large
+     * result before them is left out (`settled`), as the next step does if it
+     * has to, and what the step wrote.
+     */
+    const roomAfter = (settled: ModelMessage[], stepScale: number, written: ModelMessage[] = []) =>
+      roomLeft(size([...settled, ...written]), limits, {
+        fraction: STEP_FITS_AT,
+        scale: stepScale,
+      })
 
     /** The summary of the conversation as it stands, or null when none could be written. */
     const writeSummary = async (context: ModelMessage[]): Promise<string | null> => {
@@ -723,6 +841,8 @@ export async function startChatTurn(
         // One model call a step: the loop is this turn's, so that every step
         // is sent the conversation as it is kept.
         stopWhen: isStepCount(1),
+        toolApproval: ({ toolCall }) =>
+          asked.has(toolCall.toolName) ? "user-approval" : undefined,
         abortSignal: signal,
         repairToolCall: async ({ toolCall, error: inputError }) => {
           if (!InvalidToolInputError.isInstance(inputError)) return null
@@ -752,6 +872,8 @@ export async function startChatTurn(
         onError: ({ error: streamError }) => noteError(streamError),
       })
 
+      /** Each call's tool and input, for the card of one that waits for the user. */
+      const calls = new Map<string, { name: string; input: unknown }>()
       const chunks = toUIMessageStream<ToolSet, ChatUIMessage>({
         stream: result.stream,
         tools,
@@ -766,9 +888,21 @@ export async function startChatTurn(
         },
       }).pipeThrough(
         new TransformStream<ChatUIMessageChunk, ChatUIMessageChunk>({
-          transform(chunk, controller) {
+          async transform(chunk, controller) {
             // How the turn ended reaches the panel once, when it is over.
             if (chunk.type === "error" || chunk.type === "abort") return
+            if (chunk.type === "tool-input-available") {
+              calls.set(chunk.toolCallId, { name: chunk.toolName, input: chunk.input })
+            }
+            if (chunk.type === "tool-approval-request") {
+              const call = calls.get(chunk.toolCallId)
+              if (call) {
+                chunk = {
+                  ...chunk,
+                  approvalDescriptor: await previewCall(call.name, call.input, signal),
+                }
+              }
+            }
             emit(chunk)
             controller.enqueue(chunk)
           },
@@ -802,6 +936,70 @@ export async function startChatTurn(
       return { parts, modelFinish, error, aborted: signal.aborted, scale: stepScale }
     }
 
+    /** Writes the call's part in place of the one it had, and tells the panel. */
+    const answerCall = (part: ToolPart, chunk: ChatUIMessageChunk) => {
+      answer = {
+        ...answer,
+        parts: answer.parts.map((candidate) =>
+          isToolUIPart(candidate) && candidate.toolCallId === part.toolCallId ? part : candidate,
+        ),
+      }
+      emit(chunk)
+    }
+
+    /**
+     * Runs the calls the user allowed in an answer that waited for them, one
+     * at a time, and keeps each result as it comes, as a step keeps its own.
+     */
+    const runAllowedCalls = async () => {
+      const allowed = answer.parts.filter(isAllowedCall)
+      if (allowed.length === 0) return
+      // The model is sent a call only once it has its result, and these have
+      // none yet: their inputs take room all the same, as a step's calls do.
+      const inputs: ModelMessage = {
+        role: "assistant",
+        content: allowed.map((call) => ({
+          type: "tool-call",
+          toolCallId: call.toolCallId,
+          toolName: getToolName(call),
+          input: call.input,
+        })),
+      }
+      admit = admitToolOutputs(
+        roomAfter(await project(conversation(), { cutAll: true }), scale, [inputs]),
+      )
+      for (const call of allowed) {
+        if (signal.aborted) break
+        const { toolCallId } = call
+        const tool = tools[getToolName(call)]
+        try {
+          const output = tool?.execute
+            ? ((await tool.execute(call.input, {
+                toolCallId,
+                messages: [],
+                context: undefined,
+                abortSignal: signal,
+              })) as ChatToolOutput)
+            : { text: GONE_TOOL_NOTE, isError: true }
+          answerCall({ ...call, state: "output-available", output } as ToolPart, {
+            type: "tool-output-available",
+            toolCallId,
+            output,
+          })
+        } catch (error) {
+          const errorText = error instanceof Error ? error.message : String(error)
+          answerCall({ ...call, state: "output-error", errorText } as ToolPart, {
+            type: "tool-output-error",
+            toolCallId,
+            errorText,
+          })
+        }
+        await save()
+      }
+    }
+
+    if (writtenElsewhere) writeRecord({ state: "done", kind: "state" })
+    await runAllowedCalls()
     await makeRoom()
 
     /** Whether the step being sent was already sent again after a provider refused it. */
@@ -835,15 +1033,8 @@ export async function startChatTurn(
         await fail("full", new ChatContextOverflowError("The conversation no longer fits a step"))
         return
       }
-      // What the step's results may take is what is left once every large
-      // result before them is left out, as the next step does if it has to.
       const settled = await project(conversation(), { cutAll: true })
-      const roomBy = (stepScale: number, written: ModelMessage[] = []) =>
-        roomLeft(size([...settled, ...written]), limits, {
-          fraction: STEP_FITS_AT,
-          scale: stepScale,
-        })
-      admit = admitToolOutputs(roomBy(scale))
+      admit = admitToolOutputs(roomAfter(settled, scale))
 
       imagesSent = sendsImages(context)
       const step = await runStep(context, (stepScale, written) => {
@@ -851,7 +1042,7 @@ export async function startChatTurn(
         // first step has none before it, and Claude Haiku 5.5 counts Built-in
         // AI's tool definitions at 1.5 times the estimate: ten parts of a page
         // read in that step were all taken in, and the turn ended as full.
-        admit = admitToolOutputs(roomBy(stepScale, [written]))
+        admit = admitToolOutputs(roomAfter(settled, stepScale, [written]))
       })
       const ending = settleStep(step)
 
@@ -907,6 +1098,10 @@ export async function startChatTurn(
         await end({ status: "done" })
         return
       }
+      if (ending.end === "waiting") {
+        await end({ status: "waiting" })
+        return
+      }
     }
   }
 
@@ -917,6 +1112,7 @@ export async function startChatTurn(
           // Nothing in a turn is meant to throw past its own end: this keeps a
           // fault in it from leaving the answer as one still being written.
           log.error("A Chat turn threw", { error })
+          answer = { ...answer, parts: answerAllowedCalls(answer.parts, NOT_RUN_CALL_NOTE) }
           update({ turn: { status: "failed", kind: "error", error: toErrorPayload(error) } })
           await save().catch(() => {})
         })

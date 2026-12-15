@@ -1,5 +1,6 @@
 import type { UIMessage, UIMessageChunk } from "ai"
 import type { AnalyticsFailureReason } from "@/types/analytics"
+import type { ToolEffect } from "@/utils/chat/permissions"
 import type { ErrorAction } from "@/utils/error-action"
 
 /** The page a message was sent from, as the side panel read it off the active tab. */
@@ -88,9 +89,14 @@ export interface ChatErrorPayload {
  */
 export type ChatFailureKind = "error" | "cut_off" | "full" | "steps" | "interrupted"
 
-/** How the turn an answer belongs to stands. Only the background changes it. */
+/**
+ * How the turn an answer belongs to stands. Only the background changes it.
+ * `waiting`: calls of the answer wait for the user to allow them, and the
+ * turn goes on once they have answered (`decide`).
+ */
 export type ChatTurnState =
   | { status: "running" }
+  | { status: "waiting" }
   | { status: "done" }
   | { status: "stopped" }
   | { status: "failed"; kind: ChatFailureKind; error: ChatErrorPayload }
@@ -113,6 +119,49 @@ export interface ChatMessageMetadata {
 
 export type ChatUIMessage = UIMessage<ChatMessageMetadata, ChatDataParts>
 export type ChatUIMessageChunk = UIMessageChunk<ChatMessageMetadata, ChatDataParts>
+
+/**
+ * What the user is shown of a call that waits for them, kept as its
+ * approval's `descriptor`. The background works it out from the call's own
+ * arguments and the user's own data, never from what the model wrote about
+ * the call: a page can talk a model into a call, and the user is to see what
+ * the call would do. A tool nothing here knows how to read is shown by its
+ * arguments.
+ */
+export interface ChatCallPreview {
+  /** The notebook the call acts in. */
+  notebase?: string
+  /** The notes it acts on, as their notebook shows them. */
+  notes?: { term: string; detail?: string }[]
+  /** How many notes it acts on past the ones listed. */
+  more?: number
+  /** What it changes in its notes, field by field. */
+  changes?: { term: string; field: string; before: string; after: string }[]
+  /** Its arguments, one a row. */
+  args?: { name: string; value: string }[]
+}
+
+/** One of the tools Chat can give its model, as the options page lists it. */
+export interface ChatToolSummary {
+  name: string
+  /** The title the server sent with one of its tools. */
+  title?: string
+  effect: ToolEffect
+  /** The page's own tool, or one of the notebook tools the server offers. */
+  source: "page" | "notebook"
+}
+
+export interface ChatToolCatalog {
+  tools: ChatToolSummary[]
+  /** Whether the notebook tools could not be listed: Read Frog's API did not answer. */
+  notebooksUnreachable: boolean
+}
+
+/** The user's answer to one call that waited for them. */
+export interface ChatCallDecision {
+  approvalId: string
+  approved: boolean
+}
 
 /** What every Chat tool returns: the text the model reads, and whether the call failed. */
 export interface ChatToolOutput {
@@ -142,6 +191,11 @@ export type ChatSendRequest =
    * no longer sent the images of the conversation so far.
    */
   | (ChatSendBase & { trigger: "continue"; dropImages?: boolean })
+  /**
+   * Go on with a turn that waits for the user, in the answer it waits in: the
+   * calls allowed run, the others do not, and the model is called again.
+   */
+  | (ChatSendBase & { trigger: "decide"; decisions: ChatCallDecision[] })
 
 export type ChatPortRequest =
   | ChatSendRequest
@@ -168,6 +222,8 @@ export interface ChatConversationSummary {
   id: string
   title: string
   updatedAt: number
+  /** Whether its last answer waits for the user to allow its calls. */
+  waiting: boolean
 }
 
 /** How the turn of the conversation's last answer stands; none before the first answer. */
