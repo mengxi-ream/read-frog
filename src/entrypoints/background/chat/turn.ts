@@ -92,7 +92,7 @@ import { admitToolOutputs } from "@/utils/chat/tool-output"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
-import { recordFeatureActiveDay } from "@/utils/feature-active-days"
+import { getLocalDayKey, recordFeatureActiveDay } from "@/utils/feature-active-days"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -172,12 +172,16 @@ function toErrorPayload(error: unknown): ChatErrorPayload {
   }
 }
 
-/** A user's message as it is kept: only the parts Chat knows, whatever the panel sent. */
+/**
+ * A user's message as it is kept: only the parts Chat knows, whatever the panel
+ * sent, and the user's date as it is sent. The date is kept with the message,
+ * so that the message reads the same to the model in every later turn.
+ */
 function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): ChatUIMessage {
   return {
     id: typeof message.id === "string" && message.id ? message.id : getRandomUUID(),
     role: "user",
-    metadata: { tabId },
+    metadata: { tabId, date: getLocalDayKey(new Date()) },
     parts: message.parts.flatMap((part): Part[] => {
       switch (part.type) {
         case "text":

@@ -5,8 +5,8 @@ import type { ChatToolOutput, ChatUIMessage } from "./types"
  * the conversation already has, so that the model, or a page that talks it
  * into it, cannot make up one that carries the user's notes or messages to a
  * server in its path or query: what the model may read is what the user wrote,
- * the page their message came from, and what pages brought back. Nothing the
- * model wrote counts, not even when a tool says it back.
+ * the page their message came from, and what pages and searches brought back.
+ * Nothing the model wrote counts, not even when a tool says it back.
  */
 
 /**
@@ -159,25 +159,25 @@ function stringsIn(value: unknown, into: string[] = []): string[] {
 
 /**
  * The tools whose results bring in what the model did not write: the page
- * beside the chat, and pages on the web. Not the notebook tools, whose notes
- * the model may have written itself.
+ * beside the chat, pages on the web, and what a search found. Not the
+ * notebook tools, whose notes the model may have written itself.
  */
-const PAGE_TOOLS = new Set(["read_page", "read_url"])
+const READING_TOOLS = new Set(["read_page", "read_url", "web_search"])
 
-interface PageToolCall {
+interface ReadingToolCall {
   input: unknown
   output: ChatToolOutput
 }
 
-/** A page tool's call that brought back what it read, or null for any other part. */
-function pageToolCallOf(part: ChatUIMessage["parts"][number]): PageToolCall | null {
+/** A reading tool's call that brought back what it read, or null for any other part. */
+function readingToolCallOf(part: ChatUIMessage["parts"][number]): ReadingToolCall | null {
   const name =
     part.type === "dynamic-tool"
       ? part.toolName
       : part.type.startsWith("tool-")
         ? part.type.slice("tool-".length)
         : null
-  if (name === null || !PAGE_TOOLS.has(name)) return null
+  if (name === null || !READING_TOOLS.has(name)) return null
   const { state, input, output } = part as { state?: string; input?: unknown; output?: unknown }
   if (state !== "output-available" || typeof output !== "object" || output === null) return null
   const result = output as ChatToolOutput
@@ -189,12 +189,13 @@ function pageToolCallOf(part: ChatUIMessage["parts"][number]): PageToolCall | nu
 /**
  * The addresses a conversation has, as `webAddressKey` gives them: in what the
  * user wrote and selected, the pages their messages came from, and what the
- * page tools read. Not in what the model wrote itself. So the page tools do
- * not say what they were asked back: cut to fit the step, a result could keep
- * the start of an address the model wrote, which nothing here could tell from
- * the page's. And an address in a call's own input, as written or as JSON
- * writes it, does not count from its result, for a tool that does say its
- * input back whole, in double quotes, where every reading of an address stops.
+ * reading tools read or found. Not in what the model wrote itself. So the
+ * reading tools do not say what they were asked back: cut to fit the step, a
+ * result could keep the start of an address the model wrote, which nothing
+ * here could tell from the page's. And an address in a call's own input, as
+ * written or as JSON writes it, does not count from its result, for a tool
+ * that does say its input back whole, in double quotes, where every reading
+ * of an address stops.
  */
 export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string> {
   const keys = new Set<string>()
@@ -212,7 +213,7 @@ export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string
         if (text !== null) for (const key of keysIn(text)) keys.add(key)
         continue
       }
-      const call = pageToolCallOf(part)
+      const call = readingToolCallOf(part)
       if (!call) continue
       const asked = new Set(
         stringsIn(call.input)

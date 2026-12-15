@@ -81,6 +81,8 @@ export type ChatTurnState =
 export interface ChatMessageMetadata {
   /** On a user's message: the tab it was sent from; null when it came without its page. */
   tabId?: number | null
+  /** On a user's message: the user's own date when they sent it, as YYYY-MM-DD. */
+  date?: string
   /** On an answer: the display name of the model that wrote it. */
   model?: string
   /** On an answer: how its turn stands. An answer kept without one is over. */

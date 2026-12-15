@@ -452,6 +452,99 @@ describe("ChatMessages", () => {
     })
   })
 
+  describe("a web search", () => {
+    const search = (
+      toolCallId: string,
+      input: Record<string, unknown>,
+      output?: Record<string, unknown>,
+    ): ChatUIMessage["parts"][number] =>
+      output
+        ? {
+            type: "dynamic-tool",
+            toolName: "web_search",
+            toolCallId,
+            state: "output-available",
+            input,
+            output,
+          }
+        : {
+            type: "dynamic-tool",
+            toolName: "web_search",
+            toolCallId,
+            state: "input-available",
+            input,
+          }
+
+    it("names what it searched for: the first search, and how many more", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            id: "a-search",
+            role: "assistant",
+            parts: [
+              search("s1", { queries: ["goliath frog"] }, { text: "No results." }),
+              search(
+                "s2",
+                { queries: ["goliath frog", "Conraua goliath", "giant frog"] },
+                { text: "No results." },
+              ),
+              search("s3", { queries: [" "] }),
+            ],
+          },
+        ],
+        status: "streaming",
+      })
+      expect(
+        screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText("sidePanel.chat.tools.searchedWebForMore(goliath frog,2)"),
+      ).toBeInTheDocument()
+      expect(screen.getByText("sidePanel.chat.tools.searchingWeb")).toBeInTheDocument()
+    })
+
+    it("lists the pages it found as links, and only web pages", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            id: "a-search",
+            role: "assistant",
+            parts: [
+              search(
+                "s1",
+                { queries: ["goliath frog"] },
+                {
+                  text: "2 results…",
+                  sources: [
+                    {
+                      title: "Goliath frog - Wikipedia",
+                      url: "https://en.wikipedia.org/wiki/Goliath_frog",
+                    },
+                    { title: "Sneaky", url: "javascript:alert(1)" },
+                    { title: "", url: "https://amphibiaweb.org/species/1234" },
+                  ],
+                },
+              ),
+            ],
+          },
+        ],
+      })
+      fireEvent.click(screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"))
+      expect(screen.getByRole("link", { name: /Goliath frog - Wikipedia/ })).toHaveAttribute(
+        "href",
+        "https://en.wikipedia.org/wiki/Goliath_frog",
+      )
+      expect(screen.getByRole("link", { name: /amphibiaweb\.org/ })).toHaveAttribute(
+        "href",
+        "https://amphibiaweb.org/species/1234",
+      )
+      expect(screen.queryByText("Sneaky")).toBeNull()
+      expect(screen.queryByText("2 results…")).toBeNull()
+    })
+  })
+
   it("shows what the user can do about a tool's answer under its line", () => {
     mocks.sendMessage.mockClear()
     renderMessages({

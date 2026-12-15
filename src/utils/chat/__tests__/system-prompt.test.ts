@@ -78,8 +78,19 @@ describe("chatSystemPrompt", () => {
     })
 
     it("keeps personal details out of addresses, and has the answer link the pages it used", () => {
-      expect(ONLINE).toContain("Never put personal details into one")
-      expect(ONLINE).toContain("as a Markdown link with the address you read")
+      expect(ONLINE).toContain("Never put the user's personal details into one")
+      expect(ONLINE).toContain("as a Markdown link with its address")
+    })
+
+    it("tells the model when to search, and that a search goes out too", () => {
+      const SEARCHING = chatSystemPrompt(["read_page", "web_search", "read_url"])
+      expect(SEARCHING).toContain("web_search searches the web")
+      expect(SEARCHING).toContain("do not search for what you know well")
+      expect(SEARCHING).toContain("read the page with read_url")
+      expect(SEARCHING).toContain("A search goes to Read Frog's search service")
+      expect(SEARCHING).not.toContain("An address goes to its website.")
+      // A tool the model does not have is not named to it.
+      expect(ONLINE).not.toContain("web_search")
     })
 
     it("has no web section for a turn without a tool that reaches the web", () => {

@@ -10,35 +10,15 @@ import {
   seenWebAddresses,
   webAddressKey,
 } from "@/utils/chat/web-urls"
-import { getLocalConfig } from "@/utils/config/storage"
 import { createLogger } from "@/utils/logging/logger"
 import { parseFetchedHtml } from "./page-parser"
+import { WEB_ACCESS_OFF_NOTE, webAccessOn } from "./web-access"
+import { createWebSearchTool } from "./web-search"
 
 const log = createLogger("background/chat/web-tools")
 
 /** The most web pages one answer fetches. Reading another part of one it has read is free. */
 export const READ_URL_PAGES_PER_TURN = 10
-
-/** What a web tool answers while the user has web access off. */
-export const WEB_ACCESS_OFF_NOTE =
-  "Web access is off: the user turned it off for Chat with the globe button next to its model picker, so nothing was read. Tell them that they can turn it on there, and answer from what you know where you can."
-
-/**
- * Whether the user lets Chat reach the web, read each time a web tool is
- * called: turned off during an answer, the next call reaches nothing. A turn
- * has the web tools either way, and so the same tools and the same system
- * prompt whichever way it is set. Without them, a model that had read pages
- * earlier in the conversation called them anyway, and then told the user that
- * it had no way to reach the web, without a word of the setting.
- */
-async function webAccessOn(): Promise<boolean> {
-  try {
-    return (await getLocalConfig())?.chat.webAccess !== false
-  } catch (error) {
-    log.warn("Could not read whether Chat may reach the web", { error })
-    return false
-  }
-}
 
 export interface WebToolsContext {
   /** The conversation as the turn has it, the answer it is writing included. */
@@ -231,5 +211,5 @@ export function createReadUrlTool({ conversation }: WebToolsContext): ChatToolEn
 
 /** Chat's tools that reach the web. They reach nothing while the user has web access off. */
 export function createWebTools(context: WebToolsContext): ChatToolEntry[] {
-  return [createReadUrlTool(context)]
+  return [createWebSearchTool(), createReadUrlTool(context)]
 }

@@ -4,7 +4,8 @@ import type { ChatToolOutput, ChatUIMessage } from "@/utils/chat/types"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
 import { ReadUrlError } from "@/utils/chat/fetch-page"
-import { createReadUrlTool, READ_URL_PAGES_PER_TURN, WEB_ACCESS_OFF_NOTE } from "../web-tools"
+import { WEB_ACCESS_OFF_NOTE } from "../web-access"
+import { createReadUrlTool, READ_URL_PAGES_PER_TURN } from "../web-tools"
 
 const mocks = vi.hoisted(() => ({
   fetchWebPage:

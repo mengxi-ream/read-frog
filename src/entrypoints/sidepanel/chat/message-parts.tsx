@@ -6,6 +6,7 @@ import type {
   ChatPageContext,
   ChatSelectionContext,
   ChatToolOutput,
+  ChatWebSource,
 } from "@/utils/chat/types"
 import type { ErrorAction } from "@/utils/error-action"
 import {
@@ -17,6 +18,7 @@ import {
   IconQuote,
   IconSearch,
   IconSparkles,
+  IconWorldSearch,
   IconWorldWww,
 } from "@tabler/icons-react"
 import { getToolName } from "ai"
@@ -126,6 +128,31 @@ function transcriptRange(from: unknown, to: unknown): [string, string | null] | 
   return [formatTimestamp(start), end === null ? null : formatTimestamp(end)]
 }
 
+function webSearchTitle(input: unknown, running: boolean): string {
+  const { queries } = (input ?? {}) as { queries?: unknown }
+  const terms = (Array.isArray(queries) ? queries : [queries]).filter(
+    (term): term is string => typeof term === "string" && term.trim() !== "",
+  )
+  const [first] = terms
+  if (first === undefined) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingWeb" : "sidePanel.chat.tools.searchedWeb",
+    )
+  }
+  if (terms.length === 1) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingWebFor" : "sidePanel.chat.tools.searchedWebFor",
+      [first.trim()],
+    )
+  }
+  return i18n.t(
+    running
+      ? "sidePanel.chat.tools.searchingWebForMore"
+      : "sidePanel.chat.tools.searchedWebForMore",
+    [first.trim(), terms.length - 1],
+  )
+}
+
 function readTranscriptTitle(input: unknown, running: boolean): string {
   const { part, find, from, to } = (input ?? {}) as Record<string, unknown>
   if (typeof find === "string" && find.trim()) {
@@ -173,6 +200,10 @@ const TOOL_VIEWS: Record<string, ToolView> = {
     title: (part, running) => readUrlTitle(part.input, running),
     icon: (part) => (findsIn(part) ? <IconSearch /> : <IconWorldWww />),
   },
+  web_search: {
+    title: (part, running) => webSearchTitle(part.input, running),
+    icon: () => <IconWorldSearch />,
+  },
 }
 
 /** Every other tool is one of the notebook's, which the server lists. */
@@ -186,17 +217,52 @@ function isErrorAction(value: unknown): value is ErrorAction {
   return typeof action?.label === "string" && typeof action.url === "string"
 }
 
+/** The pages a tool's answer names that a link may open: web pages only. */
+function webSourcesOf(value: unknown): ChatWebSource[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (source): source is ChatWebSource =>
+      typeof (source as Partial<ChatWebSource> | null)?.title === "string" &&
+      typeof (source as Partial<ChatWebSource> | null)?.url === "string" &&
+      /^https?:\/\//i.test((source as ChatWebSource).url),
+  )
+}
+
 function toolOutput(part: ToolCallPart): ChatToolOutput | null {
   if (part.state === "output-error") return { text: part.errorText, isError: true }
   if (part.state !== "output-available") return null
   const output = part.output as Partial<ChatToolOutput> | null | undefined
   if (typeof output?.text !== "string") return null
+  const sources = webSourcesOf(output.sources)
   return {
     text: output.text,
     isError: output.isError === true,
+    ...(sources.length > 0 && { sources }),
     ...(isErrorAction(output.action) && { action: output.action }),
     ...(typeof output.siteAccess === "string" && { siteAccess: output.siteAccess }),
   }
+}
+
+/** The pages a search found, as links, in place of the text the model read. */
+function WebSources({ sources }: { sources: ChatWebSource[] }) {
+  return (
+    <ol className="flex max-h-48 flex-col gap-2 overflow-y-auto text-sm">
+      {sources.map((source) => (
+        <li key={source.url} className="min-w-0">
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            title={source.url}
+            className="flex min-w-0 flex-col text-muted-foreground hover:text-foreground"
+          >
+            <span className="truncate text-foreground">{source.title || source.url}</span>
+            <span className="truncate text-xs">{siteOf(source.url) ?? source.url}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  )
 }
 
 /**
@@ -288,9 +354,15 @@ export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean })
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
-          {output.text}
-        </TraceCollapsibleContent>
+        {output.sources ? (
+          <TraceCollapsibleContent>
+            <WebSources sources={output.sources} />
+          </TraceCollapsibleContent>
+        ) : (
+          <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+            {output.text}
+          </TraceCollapsibleContent>
+        )}
       </TraceCollapsible>
       <ToolOutputActions output={output} />
     </Trace>

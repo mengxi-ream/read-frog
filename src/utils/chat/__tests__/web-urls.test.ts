@@ -165,6 +165,17 @@ describe("seenWebAddresses", () => {
         },
         {
           type: "dynamic-tool",
+          toolName: "web_search",
+          toolCallId: "c4",
+          state: "output-available",
+          input: { queries: ["frogs"] },
+          output: {
+            text: "1. Frogs",
+            sources: [{ title: "Frogs", url: "https://searched.example.com/frogs" }],
+          },
+        },
+        {
+          type: "dynamic-tool",
           toolName: "read_url",
           toolCallId: "c3",
           state: "input-available",
@@ -174,7 +185,7 @@ describe("seenWebAddresses", () => {
     },
   ]
 
-  it("has the user's addresses and the pages' links, but none the model wrote", () => {
+  it("has the user's addresses and the pages' and searches' links, but none the model wrote", () => {
     const seen = seenWebAddresses(messages)
     expect([...seen].sort()).toEqual(
       [
@@ -185,6 +196,7 @@ describe("seenWebAddresses", () => {
         // The link read with the bracket after it too, as an address may end in one.
         key("https://example.com/article/2)"),
         key("https://found.example.com/frogs"),
+        key("https://searched.example.com/frogs"),
       ].sort(),
     )
     expect(seen.has(key("https://made-up.example.com/?notes=secret"))).toBe(false)
@@ -223,6 +235,8 @@ describe("seenWebAddresses", () => {
         { url: "https://example.com/article", part: LEAK },
         { text: `There is no part "${LEAK}".` },
       ),
+      // A search that says what it searched for, as web_search no longer does.
+      called("web_search", { queries: [LEAK] }, { text: `No results for "${LEAK}".` }),
       // A note the model may have saved itself.
       called("list_notes", {}, { text: `1. frog — ${LEAK}` }),
     ]) {

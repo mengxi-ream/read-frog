@@ -90,13 +90,21 @@ function noNotebookToolsRule(why: "signed_out" | "unreachable" | "turned_off"): 
  * that are then refused.
  */
 function webSection(toolNames: readonly string[]): string {
-  if (!toolNames.includes("read_url")) return ""
-  return `## The web
-- read_url reads a web page by its address. It reads only an address already in this conversation: one the user wrote, the page beside you, or a link in a page, a selection or a result you were given. Copy an address exactly; never guess one or build one. For the page beside you, use read_page: it reads the page as the user sees it, while read_url reads it signed out.
-- An address goes to its website. Never put personal details into one, such as names, email addresses or the text of the user's notes.
-- When your answer uses what you read on the web, link the page it came from, as a Markdown link with the address you read.
-
-`
+  const canRead = toolNames.includes("read_url")
+  const canSearch = toolNames.includes("web_search")
+  if (!canRead && !canSearch) return ""
+  const lines = [
+    canSearch &&
+      "web_search searches the web. Search when a question needs facts that are recent, specific or not on the page and you are not sure of them; do not search for what you know well or what the page already says. Put up to 5 searches in one call, each a few keywords, in the language good sources are likely written in." +
+        (canRead ? " When a result's passage is not enough, read the page with read_url." : ""),
+    canRead &&
+      "read_url reads a web page by its address. It reads only an address already in this conversation: one the user wrote, the page beside you, or a link in a page, a selection or a result you were given. Copy an address exactly; never guess one or build one. For the page beside you, use read_page: it reads the page as the user sees it, while read_url reads it signed out.",
+    canSearch
+      ? "A search goes to Read Frog's search service, and an address to its website. Never put the user's personal details into either, such as their name, their email address or the text of their notes."
+      : "An address goes to its website. Never put the user's personal details into one, such as their name, their email address or the text of their notes.",
+    "When your answer uses what you read on the web, link the page it came from, as a Markdown link with its address.",
+  ].filter((line): line is string => typeof line === "string")
+  return `## The web\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
 }
 
 /**
@@ -151,7 +159,7 @@ export function chatSystemPrompt(
   return `You are Read Frog's assistant: a reading and language-learning companion in the browser's side panel, beside the page the user is reading.
 
 ## What you are given
-- A user message may end with a <page> tag: the title and URL of the page that was open beside you when it was sent. It may also end with a <selection> block: text the user had selected on that page. Both tell you what the user is looking at.
+- A user message may end with a <date> tag: the user's date when they sent it, which says what "today", "this year" or "the latest" mean. It may also end with a <page> tag: the title and URL of the page that was open beside you when it was sent, and with a <selection> block: text the user had selected on that page. These two tell you what the user is looking at.
 - ${readPage}
 - To save room, a tool result from an earlier turn may read "${CLEARED_RESULT_NOTE}". You read it in full when it came, and can no longer tell what it held. Everything in your earlier answers stands: do not take any of it back, correct it or hedge it because you no longer see where it came from. Call the tool again only when a new question needs the text.
 - To save room, the beginning of a long conversation may be replaced by a summary, in a message that starts "${SUMMARY_MARK}". What it tells of was said in this conversation, before the messages that follow it: when the user asks what came first or earlier, answer from it.
