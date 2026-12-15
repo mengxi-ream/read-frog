@@ -100,6 +100,7 @@ describe("isImageRefusal", () => {
     "'DeepSeek image media type image/webp' functionality not supported.",
     "messages.0.content.0.image.source.base64: image exceeds 5 MB maximum",
     "Invalid image: the image could not be decoded",
+    "Failed to load image or audio file",
   ]
   for (const message of refusals) {
     it(`goes on without the images for: ${message.slice(0, 40)}`, () => {

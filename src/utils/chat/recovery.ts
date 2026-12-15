@@ -118,11 +118,12 @@ function errorText(error: unknown): string {
  * "unknown variant `image_url`", OpenRouter "No endpoints found that support
  * image input", Ollama and LM Studio "does not support images" or "vision",
  * the AI SDK "'file part media type image/webp' functionality not supported"
- * (or "DeepSeek image media type"),
- * and a provider's own limits on an image's size or format.
+ * (or "DeepSeek image media type"), llama.cpp "Failed to load image or audio
+ * file" for a format it cannot decode, and a provider's own limits on an
+ * image's size or format.
  */
 const IMAGE_REFUSED =
-  /image_url|image input|images? (?:are |is )?not supported|(?:does not|doesn't|do not|cannot|can't) (?:support|accept|process|read|handle) (?:images?|vision)|vision is not|unsupported image|invalid image|image (?:format|type|size|exceeds|is too large)|media type/i
+  /image_url|image input|images? (?:are |is )?not supported|(?:does not|doesn't|do not|cannot|can't) (?:support|accept|process|read|handle) (?:images?|vision)|vision is not|unsupported image|invalid image|failed to load image|image (?:format|type|size|exceeds|is too large)|media type/i
 
 /**
  * Whether a step was refused, or its model went without the images it was
