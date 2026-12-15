@@ -458,6 +458,20 @@ describe("universalVideoAdapter", () => {
     },
   )
 
+  it("hides native captions again after a track change cleaned the fetcher up", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
+    const hideNativeSubtitles = vi.fn<() => void>()
+    Object.assign(subtitlesFetcher, { hideNativeSubtitles })
+    attachScheduler(adapter, true)
+    vi.spyOn((adapter as any).starter, "startTranslation").mockResolvedValue(true)
+
+    await adapter.handleSourceTrackChanged()
+
+    expect(hideNativeSubtitles.mock.invocationCallOrder[0]).toBeGreaterThan(
+      subtitlesFetcher.cleanup.mock.invocationCallOrder[0]!,
+    )
+  })
+
   it("ignores source track changes when translation is disabled", async () => {
     const { adapter, subtitlesFetcher } = createAdapter([{ text: "hello", start: 0, end: 500 }])
 
