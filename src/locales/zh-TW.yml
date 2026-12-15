@@ -733,7 +733,7 @@ options:
           description: 請選擇是否在匯出的設定中包含 API 金鑰。包含 API 金鑰可能會洩露敏感資訊，建議僅在安全環境下使用。
           includeAPIKeys: 包含 API 金鑰
           excludeAPIKeys: 不包含 API 金鑰
-          appSecretsKept: "兩種方式匯出，墨墨背單字的 token 和 AnkiConnect 的金鑰都會留在檔案裡。"
+          appSecretsKept: "無論選哪種，墨墨背單字的 token 和 AnkiConnect 的金鑰都會留在檔案裡。"
           cancel: 取消
       viewConfig:
         open: 開啟設定
@@ -2477,7 +2477,7 @@ connectedApps:
       permissionDeniedDescription: "沒存進去。Anki 沒讓陪讀蛙連接。"
       modelMissingDescription: "沒存進去。Anki 裡找不到筆記類型「$1」。"
       modelFieldMissingDescription: "沒存進去。筆記類型「$1」裡沒有欄位「$2」。"
-      rejected: "Anki 沒收這則筆記"
+      rejected: "Anki 存不了這則筆記"
       emptyFieldDescription: "第一個欄位「$1」是空的。"
     maimemo:
       saved: "已存到墨墨背單字"
@@ -2489,7 +2489,7 @@ connectedApps:
       notConnected: "還沒連接墨墨背單字"
       notConnectedDescription: "沒存進去。先在設定裡連接墨墨背單字。"
       badTokenDescription: "沒存進去。重新貼上 token 後再試。"
-      rejected: "墨墨背單字沒收這個詞"
+      rejected: "墨墨背單字存不了這個詞"
       emptyFieldDescription: "「$1」是空的。"
       unknownWord: "墨墨詞庫裡沒有 $1"
   settings:
@@ -2503,14 +2503,12 @@ connectedApps:
     disconnectKept: "各指令的設定會留著，重新連接後還能用。"
     cancel: "取消"
     connectFor: "為「$1」連接：連好後，「$1」就能存到 $2。"
-    justEnabled: "剛開啟"
     undecided: "$1 個欄位待定"
-    undo: "復原"
     isDefault: "預設去處"
     setDefault: "設為預設去處"
     adjust: "調整"
     anki:
-      connected: "已連接這台電腦上的 Anki"
+      connected: "已連接 Anki"
       notFound: "沒找到正在執行的 Anki"
       retry: "再找一次"
       needs: "需要電腦上的 Anki 開著，並裝了 AnkiConnect 附加元件。"

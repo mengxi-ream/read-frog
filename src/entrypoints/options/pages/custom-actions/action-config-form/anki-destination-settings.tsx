@@ -10,14 +10,17 @@ import {
 } from "@/components/ui/base-ui/select"
 import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import {
-  createDefaultAnkiSettings,
   getAnkiSourceFieldIds,
   getUndecidedAnkiFieldIds,
 } from "@/utils/connected-apps/action-settings"
 import { isAnnotationField } from "@/utils/layout-host/slots"
 import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
-import { getAnkiDefaultNames, useConnectedAppNames } from "../connected-apps/use-connected-apps"
+import {
+  createNewAnkiSettings,
+  getAnkiDefaultNames,
+  useConnectedAppNames,
+} from "../connected-apps/use-connected-apps"
 import { t, useSaveSettings } from "./save-to-settings"
 
 const CREATE = "@create"
@@ -142,7 +145,8 @@ export function AnkiDestinationSettings({
 
   const chooseModel = async (value: string) => {
     if (value === CREATE) {
-      onChange({ ...createDefaultAnkiSettings(values, defaults), deckName: anki.deckName })
+      // Under a new name when Anki's note type of this name lacks a field.
+      onChange({ ...(await createNewAnkiSettings(values)), deckName: anki.deckName })
       return
     }
     const result = await sendMessage("queryConnectedApp", {

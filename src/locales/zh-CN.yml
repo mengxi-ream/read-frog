@@ -733,7 +733,7 @@ options:
           description: 请选择是否在导出的配置中包含 API Keys。包含 API Keys 可能会泄露敏感信息，建议仅在安全环境下使用。
           includeAPIKeys: 包含 API Keys
           excludeAPIKeys: 不包含 API Keys
-          appSecretsKept: "两种方式导出，墨墨背单词的 token 和 AnkiConnect 的 key 都会留在文件里。"
+          appSecretsKept: "无论选哪种，墨墨背单词的 token 和 AnkiConnect 的 key 都会留在文件里。"
           cancel: 取消
       viewConfig:
         open: 打开配置
@@ -2477,7 +2477,7 @@ connectedApps:
       permissionDeniedDescription: "没存进去。Anki 没让陪读蛙连接。"
       modelMissingDescription: "没存进去。Anki 里找不到笔记模板「$1」。"
       modelFieldMissingDescription: "没存进去。笔记模板「$1」里没有字段「$2」。"
-      rejected: "Anki 没收这条笔记"
+      rejected: "Anki 存不了这条笔记"
       emptyFieldDescription: "第一个字段「$1」是空的。"
     maimemo:
       saved: "已存到墨墨背单词"
@@ -2489,7 +2489,7 @@ connectedApps:
       notConnected: "还没连接墨墨背单词"
       notConnectedDescription: "没存进去。先在设置里连接墨墨背单词。"
       badTokenDescription: "没存进去。重新粘贴 token 后再试。"
-      rejected: "墨墨背单词没收这个词"
+      rejected: "墨墨背单词存不了这个词"
       emptyFieldDescription: "「$1」是空的。"
       unknownWord: "墨墨词库里没有 $1"
   settings:
@@ -2503,14 +2503,12 @@ connectedApps:
     disconnectKept: "各指令的设置会留着，重新连接后还能用。"
     cancel: "取消"
     connectFor: "为「$1」连接：连好后，「$1」就能存到 $2。"
-    justEnabled: "刚打开"
     undecided: "$1 个字段待定"
-    undo: "撤销"
     isDefault: "默认去处"
     setDefault: "设为默认去处"
     adjust: "调整"
     anki:
-      connected: "已连接这台电脑上的 Anki"
+      connected: "已连接 Anki"
       notFound: "没找到正在运行的 Anki"
       retry: "再找一次"
       needs: "需要电脑上的 Anki 开着，并装了 AnkiConnect 插件。"

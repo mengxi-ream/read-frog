@@ -18,9 +18,10 @@ import { CustomActionCardList } from "./components/action-card-list"
 import { IntroVideoButton } from "./components/intro-video-button"
 
 /**
- * Applies `?actionId=…&tab=…` once, then strips it. A link to a connected
- * app's card (`?app=…`, no tab) names the action it came from instead of one
- * to open: the card reads it (`connectedAppLinkAtom`). Lives in the parent on purpose: a parent's
+ * Applies `?actionId=…&tab=…` once, then strips it; `card=…` on the "Save to"
+ * tab opens that destination's card. A link to a connected app's card
+ * (`?app=…`, no tab) names the action it came from instead of one to open: the
+ * card reads it (`connectedAppLinkAtom`). Lives in the parent on purpose: a parent's
  * effect runs after its children's, and jotai 3 subscribes in an effect without re-reading the
  * atom, so a selection written from the list's own mount effect never reached the editor beside it.
  * Keyed on `search` alone, reading actions from the store: an autosave must not re-apply a link.
@@ -38,11 +39,11 @@ function useCustomActionDeepLink() {
     const deepLink = consumeCustomActionDeepLink(search)
     if (!deepLink) return
 
-    const { actionId, tab, app, intent } = deepLink
+    const { actionId, tab, card, app, intent } = deepLink
     if (app && !tab) {
       setConnectedAppLink({ app, intent, actionId })
     } else if (actionId) {
-      if (app) setSaveToCardsOpen((open) => ({ ...open, [app]: true }))
+      if (card) setSaveToCardsOpen((open) => ({ ...open, [card]: true }))
       const actions = store.get(configFieldsAtomMap.selectionToolbar).customActions
       if (isBuiltInActionId(actionId) || actions.some((action) => action.id === actionId)) {
         // A link to an action without a tab lands on its first tab.

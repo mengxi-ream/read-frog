@@ -302,7 +302,7 @@ ${buildTokenList(targetLanguage)}
 
 ## The settings
 
-The editor has two tabs: Config (every setting below, in this order) and Notebase.
+The editor has two tabs: Config (every setting below, in this order) and Save to.
 
 ### Name
 The tooltip of the action's button in the selection toolbar. Required, and unique among my custom actions.

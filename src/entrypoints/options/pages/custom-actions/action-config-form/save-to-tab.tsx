@@ -152,7 +152,7 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
     </a>
   )
 
-  const setEnabled = (checked: boolean) => {
+  const setEnabled = async (checked: boolean) => {
     setWaitingForWordField(false)
     if (!checked) {
       const off = withConnectedAppTurnedOff(values, app)
@@ -160,13 +160,13 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
       return
     }
     setOpenCards((cards) => ({ ...cards, [app]: true }))
-    const on = turnedOnSettings({ ...action, ...values }, app)
+    const on = await turnedOnSettings({ ...action, ...values }, app)
     if (on) update(on)
     else setWaitingForWordField(true)
   }
 
-  const turnOnWithWordField = (wordFieldId: string) => {
-    const on = turnedOnSettings({ ...action, ...values }, "maimemo", wordFieldId)
+  const turnOnWithWordField = async (wordFieldId: string) => {
+    const on = await turnedOnSettings({ ...action, ...values }, "maimemo", wordFieldId)
     if (!on) return
     setWaitingForWordField(false)
     update(on)
@@ -188,7 +188,7 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
         connected ? (
           <Switch
             checked={enabled || waitingForWordField}
-            onCheckedChange={setEnabled}
+            onCheckedChange={(checked) => void setEnabled(checked)}
             aria-label={destinationName(app)}
           />
         ) : (
@@ -208,7 +208,7 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
           enabled={enabled}
           waitingForWordField={waitingForWordField}
           onChange={(maimemo: ActionMaimemoSettings) => update({ maimemo })}
-          onPickWordFieldToTurnOn={turnOnWithWordField}
+          onPickWordFieldToTurnOn={(wordFieldId) => void turnOnWithWordField(wordFieldId)}
         />
       )}
     </DestinationCard>

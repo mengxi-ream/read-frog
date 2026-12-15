@@ -1,6 +1,6 @@
 import type { APIProviderTypes } from "@read-frog/providers"
 import type { FeatureId } from "./features"
-import type { ConnectedAppId } from "@/types/config/connected-apps"
+import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import { browser } from "#imports"
 
 export interface OpenOptionsPageOptions {
@@ -93,9 +93,12 @@ export const CUSTOM_ACTION_EDITOR_TABS = ["config", "save"] as const
 
 export type CustomActionEditorTab = (typeof CUSTOM_ACTION_EDITOR_TABS)[number]
 
-// What links made before the "Save to" tab held more than the Notebase call it.
-const CUSTOM_ACTION_EDITOR_TAB_ALIASES: Readonly<Record<string, CustomActionEditorTab>> = {
-  notebase: "save",
+// What links made before the "Save to" tab held more than the Notebase call
+// it: that tab, with the Notebase card open.
+const CUSTOM_ACTION_EDITOR_TAB_ALIASES: Readonly<
+  Record<string, { tab: CustomActionEditorTab; card: SaveDestination }>
+> = {
+  notebase: { tab: "save", card: "notebase" },
 }
 
 /** Names the custom action the editor should open. */
@@ -107,16 +110,19 @@ export const CUSTOM_ACTION_TAB_QUERY_PARAM = "tab"
 /** Opens the "add action" dialog. */
 export const CUSTOM_ACTION_ADD_QUERY_PARAM = "addAction"
 
+/** On the "Save to" tab, names the destination card to open. */
+export const CUSTOM_ACTION_CARD_QUERY_PARAM = "card"
+
 /** The `id` on the Layout heading in the Config tab, so `?section=` can reach it. */
 export const CUSTOM_ACTION_LAYOUT_SECTION_ID = "custom-actions-layout"
 
-/** The `id` on the Notebase tab trigger, so `?section=` can reach it. */
+/**
+ * The `id` on the "Save to" tab trigger, where the Notebase settings are, so
+ * `?section=` can reach it.
+ */
 export const CUSTOM_ACTION_NOTEBASE_SECTION_ID = "custom-actions-notebase"
 
-/**
- * Names a connected app: on the "Save to" tab, the card to open; without a
- * tab, the app's card in the Connected apps section, which the page scrolls to.
- */
+/** Names a connected app: its card in the Connected apps section, which the page scrolls to. */
 export const CONNECTED_APP_QUERY_PARAM = "app"
 
 /** What a link to an app's card is for, done for the action the link names. */
@@ -153,8 +159,8 @@ export function buildConnectedAppRoute(
 export interface CustomActionOptionsRouteOptions {
   /** Left out, the editor opens on its first tab. */
   tab?: CustomActionEditorTab
-  /** On the "Save to" tab, the app whose card opens. */
-  app?: ConnectedAppId
+  /** On the "Save to" tab, the destination whose card opens. */
+  card?: SaveDestination
   /**
    * Prefix the route with `/options.html#`, for callers that build the extension URL themselves
    * instead of going through `openOptionsPage`.
@@ -181,8 +187,8 @@ export function buildCustomActionOptionsRoute(
   if (options?.tab) {
     route = `${route}&${CUSTOM_ACTION_TAB_QUERY_PARAM}=${options.tab}`
   }
-  if (options?.app) {
-    route = `${route}&${CONNECTED_APP_QUERY_PARAM}=${options.app}`
+  if (options?.card) {
+    route = `${route}&${CUSTOM_ACTION_CARD_QUERY_PARAM}=${options.card}`
   }
   return options?.full ? `/options.html#${route}` : route
 }
@@ -224,14 +230,18 @@ export function buildSiteIntrosSettingRoute(): `/${string}` {
   return `${SIMPLE_MODE_PATH}?${params.toString()}`
 }
 
-function parseCustomActionEditorTab(value: string | null): CustomActionEditorTab | null {
+function parseCustomActionEditorTab(
+  value: string | null,
+): { tab: CustomActionEditorTab; card?: SaveDestination } | null {
   const tab = value?.trim()
   if (!tab) return null
-  return (
-    CUSTOM_ACTION_EDITOR_TABS.find((item) => item === tab) ??
-    CUSTOM_ACTION_EDITOR_TAB_ALIASES[tab] ??
-    null
-  )
+  const known = CUSTOM_ACTION_EDITOR_TABS.find((item) => item === tab)
+  return known ? { tab: known } : (CUSTOM_ACTION_EDITOR_TAB_ALIASES[tab] ?? null)
+}
+
+function parseSaveDestination(value: string | null): SaveDestination | null {
+  const card = value?.trim()
+  return card === "notebase" || card === "anki" || card === "maimemo" ? card : null
 }
 
 function parseConnectedApp(value: string | null): ConnectedAppId | null {
@@ -249,7 +259,9 @@ export interface CustomActionDeepLink {
   actionId: string | null
   /** Null when the link names no tab, or one this version does not have. */
   tab: CustomActionEditorTab | null
-  /** The app whose card the link opens: on the "Save to" tab, or in Connected apps without a tab. */
+  /** On the "Save to" tab, the destination card to open. */
+  card: SaveDestination | null
+  /** In a link without a tab, the app whose card in Connected apps it opens. */
   app: ConnectedAppId | null
   intent: ConnectedAppIntent | null
   /** `search` with the custom action params removed: `""` or `?…`. */
@@ -266,6 +278,7 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
     CUSTOM_ACTION_ID_QUERY_PARAM,
     CUSTOM_ACTION_TAB_QUERY_PARAM,
     CUSTOM_ACTION_ADD_QUERY_PARAM,
+    CUSTOM_ACTION_CARD_QUERY_PARAM,
     CONNECTED_APP_QUERY_PARAM,
     CONNECTED_APP_INTENT_QUERY_PARAM,
   ]
@@ -274,14 +287,21 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
   }
 
   const actionId = params.get(CUSTOM_ACTION_ID_QUERY_PARAM)?.trim() || null
-  const tab = parseCustomActionEditorTab(params.get(CUSTOM_ACTION_TAB_QUERY_PARAM))
+  const parsedTab = parseCustomActionEditorTab(params.get(CUSTOM_ACTION_TAB_QUERY_PARAM))
+  const tab = parsedTab?.tab ?? null
+  const card =
+    tab === "save"
+      ? (parseSaveDestination(params.get(CUSTOM_ACTION_CARD_QUERY_PARAM)) ??
+        parsedTab?.card ??
+        null)
+      : null
   const app = parseConnectedApp(params.get(CONNECTED_APP_QUERY_PARAM))
   const intent = parseConnectedAppIntent(params.get(CONNECTED_APP_INTENT_QUERY_PARAM))
   for (const key of keys) {
     params.delete(key)
   }
   const remaining = params.toString()
-  return { actionId, tab, app, intent, remainingSearch: remaining ? `?${remaining}` : "" }
+  return { actionId, tab, card, app, intent, remainingSearch: remaining ? `?${remaining}` : "" }
 }
 
 /**

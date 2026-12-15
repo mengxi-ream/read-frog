@@ -94,11 +94,6 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
     >
       <div className="flex items-center gap-2">
         <span className="min-w-0 truncate text-sm">{action.name}</span>
-        {isJustEnabled && (
-          <Badge variant="accent" size="sm">
-            {t("justEnabled")}
-          </Badge>
-        )}
         {undecided.length > 0 && (
           <Badge variant="secondary" size="sm" className="bg-warning/15 text-warning">
             {t("undecided", [String(undecided.length)])}
@@ -143,20 +138,6 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
         <>
           <span className="truncate text-xs text-muted-foreground">{summary(action, app)}</span>
           <div className="flex flex-wrap items-center gap-x-3 text-xs">
-            {isJustEnabled && (
-              <Button
-                type="button"
-                variant="link"
-                size="xs"
-                className="h-auto px-0 text-foreground"
-                onClick={() => {
-                  setJustEnabled(null)
-                  void changes.turnOff(action.id, app)
-                }}
-              >
-                {t("undo")}
-              </Button>
-            )}
             {action.saveDestination === app ? (
               <span className="text-muted-foreground">{t("isDefault")}</span>
             ) : (

@@ -53,7 +53,7 @@ function useCardLink(app: ConnectedAppId) {
     ? findSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), ownLink.actionId)
     : undefined
 
-  /** Turns the app on for the action the link came from, and marks it so the reader can undo it. */
+  /** Turns the app on for the action the link came from, and marks its row so it stands out. */
   const turnOnForSource = async () => {
     if (!sourceAction) return
     const settings = app === "anki" ? sourceAction.anki : sourceAction.maimemo

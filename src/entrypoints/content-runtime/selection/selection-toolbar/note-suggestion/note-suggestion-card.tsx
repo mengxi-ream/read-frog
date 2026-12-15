@@ -1,5 +1,6 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
 import type { NoteSuggestionSessionResult } from "./use-note-suggestion"
+import type { SaveToNotebaseOutcome } from "@/components/custom-action/use-save-to-notebase"
 import type { SaveDestination } from "@/types/config/connected-apps"
 import type { NoteSuggestionNoteRecord } from "@/utils/note-suggestion/types"
 import { IconBookmarkPlus } from "@tabler/icons-react"
@@ -89,7 +90,7 @@ export function NoteSuggestionCard({
   const { sessionKey, validated, actionSnapshot, firedAt, analyticsProvider } = suggestion
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
   const connectedApps = useAtomValue(configFieldsAtomMap.connectedApps)
-  const { save, isSaving } = useSaveNote()
+  const { save, isSaving, savingTo } = useSaveNote()
   const [saveState, setSaveState] = useState<"idle" | "saved" | "stale">("idle")
   // Where Save sends the notes: the action's default destination, as its own
   // save button. Kept from the save once it is done.
@@ -163,23 +164,27 @@ export function NoteSuggestionCard({
         provider: analyticsProvider,
       })
     }
+    const markSaved = (outcome: SaveToNotebaseOutcome, savedTo: SaveDestination) => {
+      if (outcome !== "saved") return
+      setSavedDestination(savedTo)
+      setSaveState("saved")
+    }
     const outcome = await save({
       action: liveAction,
       results: selectedNotes,
       analyticsSource: "note_suggestion",
       origin: noteOrigin,
       destination: defaultDestination,
+      // Saved after all, from the failed save's toast: here or in the Notebase.
+      onRetried: markSaved,
     })
-    if (outcome === "saved") {
-      setSavedDestination(defaultDestination)
-      setSaveState("saved")
-    }
+    markSaved(outcome, defaultDestination)
   }
 
   const isInteractionDisabled = isSaving || saveState !== "idle"
   const isButtonDisabled = isInteractionDisabled || selectedNotes.length === 0
   const buttonLabel = isSaving
-    ? i18n.t(`noteSuggestion.savingTo.${destination}`)
+    ? i18n.t(`noteSuggestion.savingTo.${savingTo ?? destination}`)
     : saveState === "saved"
       ? i18n.t(`noteSuggestion.savedTo.${destination}`)
       : i18n.t("noteSuggestion.save")

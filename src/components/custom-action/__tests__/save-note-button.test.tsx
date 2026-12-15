@@ -250,10 +250,12 @@ function renderButton(
     failed = false,
     surface = "selection_toolbar",
     getNoteOrigin,
+    onSave,
   }: {
     failed?: boolean
     surface?: SurfaceByFeature["note_save"]
     getNoteOrigin?: () => NoteOriginInput | null
+    onSave?: (outcome: string) => void
   } = {},
 ) {
   const store = createStore()
@@ -276,6 +278,7 @@ function renderButton(
           result={{ summary: "A short summary" }}
           surface={surface}
           getNoteOrigin={getNoteOrigin}
+          onSave={onSave}
         />
         <SaveToNotebaseDialogHost />
       </Provider>
@@ -895,7 +898,7 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
     expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: "/custom-actions?actionId=action-1&tab=save",
+      route: "/custom-actions?actionId=action-1&tab=save&card=notebase",
     })
   })
 
@@ -1038,7 +1041,7 @@ describe("saveToNotebaseButton notebase availability", () => {
       toast.data?.secondaryAction?.onClick()
 
       expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-        route: buildCustomActionOptionsRoute(action.id, { tab: "save" }),
+        route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "notebase" }),
       })
     })
 
@@ -1408,6 +1411,29 @@ describe("saveNoteButton with connected apps", () => {
     expect(
       screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
     ).toBeInTheDocument()
+  })
+
+  it("tells the panel when a retry from the toast saves after all", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    const answers = [
+      { ok: false, error: { kind: "unavailable", reason: "not_running" } },
+      { ok: true, saved: 1, duplicates: 0 },
+    ]
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp" ? answers.shift() : undefined) as unknown as typeof sendMessage)
+    const onSave = vi.fn<(outcome: string) => void>()
+
+    renderButton(await configWithApps(true), action, { onSave })
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("failed"))
+    const failure = toastManagerMock.add.mock.calls.find(
+      ([toast]) => toast.title === "connectedApps.toast.anki.unavailable",
+    )?.[0] as { actionProps: { onClick: () => void } }
+    failure.actionProps.onClick()
+
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith("saved"))
+    expect(toastManagerMock.close).toHaveBeenCalled()
+    expect(answers).toHaveLength(0)
   })
 
   it("says a stopped Anki is not running, and offers to retry or save to the Notebase", async () => {

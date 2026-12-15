@@ -102,6 +102,28 @@ export function createDefaultAnkiSettings(
   }
 }
 
+/**
+ * The name for a note type Read Frog is about to make: `baseName`, unless Anki
+ * already has a note type of that name that lacks some of `fields` (made for
+ * the action before it had them, or left by another setup). Then the first
+ * numbered name that is free, or whose note type has every field. A note type
+ * that exists is never changed, so reusing one that falls short would fail
+ * every save.
+ */
+export async function pickNewAnkiModelName(
+  baseName: string,
+  fields: readonly string[],
+  existingModels: readonly string[],
+  getModelFields: (modelName: string) => Promise<readonly string[] | null>,
+): Promise<string> {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? baseName : `${baseName} ${n}`
+    if (!existingModels.includes(name)) return name
+    const existingFields = await getModelFields(name)
+    if (existingFields && fields.every((field) => existingFields.includes(field))) return name
+  }
+}
+
 /** The output fields (and where the note came from) a mapping can place, as their ids. */
 export function getAnkiSourceFieldIds(
   action: Pick<SelectionToolbarCustomAction, "outputSchema">,

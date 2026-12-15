@@ -323,7 +323,10 @@ export function SaveToNotebaseDialogHost() {
     trackLeftWithoutSaving()
     closeDialog()
     void sendMessage("openOptionsPage", {
-      route: buildCustomActionOptionsRoute(pendingNotebaseSave.actionId, { tab: "save" }),
+      route: buildCustomActionOptionsRoute(pendingNotebaseSave.actionId, {
+        tab: "save",
+        card: "notebase",
+      }),
     })
   }
 

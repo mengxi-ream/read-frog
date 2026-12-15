@@ -114,6 +114,8 @@ export function SaveNoteButton({
       surface,
       origin: getNoteOrigin?.() ?? null,
       destination,
+      // A save that failed and was tried again from its toast ends here too.
+      onRetried: (outcome) => onSave?.(outcome),
     }).then((outcome) => onSave?.(outcome))
   }
 

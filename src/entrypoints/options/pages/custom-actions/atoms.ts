@@ -45,7 +45,7 @@ export interface ConnectedAppLink {
 export const connectedAppLinkAtom = atom<ConnectedAppLink | null>(null)
 
 /**
- * The action an app was just turned on for by a link, marked in the app's
- * list with an undo until the page closes.
+ * The action an app was just turned on for by a link: its row in the app's
+ * list stands out, and asks for a word field when Maimemo still needs one.
  */
 export const justEnabledAppAtom = atom<{ app: ConnectedAppId; actionId: string } | null>(null)

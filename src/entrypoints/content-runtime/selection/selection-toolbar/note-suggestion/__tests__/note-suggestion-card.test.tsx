@@ -27,7 +27,7 @@ vi.mock("@/utils/message", () => ({
 }))
 
 vi.mock("@/components/ui/base-ui/toast", () => ({
-  toastManager: { add: mocks.toastAdd },
+  toastManager: { add: mocks.toastAdd, close: vi.fn<(...args: any[]) => any>() },
 }))
 
 vi.mock("@/utils/note-suggestion/analytics", () => ({
@@ -174,6 +174,57 @@ describe("NoteSuggestionCard", () => {
       await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
     ).toBeDisabled()
     expect(mocks.save).not.toHaveBeenCalled()
+  })
+
+  it("shows the notes saved when a failed app save goes to the Notebase instead", async () => {
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: false, error: { kind: "unavailable", reason: "not_running" } }
+        : undefined,
+    )
+    const action = createAction({
+      saveDestination: "anki",
+      anki: {
+        enabled: true,
+        deckName: "Read Frog",
+        modelName: "Basic",
+        mappings: [{ fieldId: "field-term", ankiField: "Front" }],
+      },
+    })
+    const store = createStoreWithAction(action)
+    const config = store.get(configAtom)
+    store.set(configAtom, {
+      ...config,
+      connectedApps: {
+        ...config.connectedApps,
+        anki: { ...config.connectedApps.anki, connected: true },
+      },
+    })
+    await storage.setItem("local:config", store.get(configAtom))
+    renderCard(store, action)
+
+    clickSave()
+    await waitFor(() =>
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "connectedApps.toast.anki.unavailable" }),
+      ),
+    )
+    expect(screen.getByRole("button", { name: i18n.t("noteSuggestion.save") })).toBeEnabled()
+    const failure = mocks.toastAdd.mock.calls.at(-1)?.[0] as {
+      data: { secondaryAction: { onClick: () => void } }
+    }
+    failure.data.secondaryAction.onClick()
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save).toHaveBeenCalledWith({
+      action,
+      results: [{ Term: "ephemeral", Definition: "lasting a very short time" }],
+      analyticsSource: "note_suggestion",
+      origin: PAGE_ORIGIN,
+    })
+    expect(
+      await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.notebase") }),
+    ).toBeDisabled()
   })
 
   it("saves through the same action after it is disabled", async () => {

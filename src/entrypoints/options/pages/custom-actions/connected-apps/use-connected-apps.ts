@@ -8,6 +8,7 @@ import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
 import {
   createDefaultAnkiSettings,
   createDefaultMaimemoSettings,
+  pickNewAnkiModelName,
   resolveMaimemoWordField,
   withConnectedAppTurnedOff,
 } from "@/utils/connected-apps/action-settings"
@@ -32,21 +33,49 @@ export function getDefaultMaimemoNotepadTitle() {
   return i18n.t("name")
 }
 
+async function queryAnkiNames(request: ConnectedAppQueryRequest): Promise<string[] | null> {
+  const result = await sendMessage("queryConnectedApp", request).catch(() => null)
+  return result?.ok ? result.names : null
+}
+
+/**
+ * A name for a note type Read Frog will make, checked against the connected
+ * Anki (`pickNewAnkiModelName`). Anki not answering: `baseName`, which the
+ * first save makes.
+ */
+export async function resolveNewAnkiModelName(
+  baseName: string,
+  fields: readonly string[],
+): Promise<string> {
+  const models = await queryAnkiNames({ app: "anki", query: "models" })
+  if (!models) return baseName
+  return pickNewAnkiModelName(baseName, fields, models, (modelName) =>
+    queryAnkiNames({ app: "anki", query: "modelFields", modelName }),
+  )
+}
+
+/** A new Anki setup for the action, with a note type name Anki has free. */
+export async function createNewAnkiSettings(
+  action: Pick<SelectionToolbarCustomAction, "name" | "outputSchema">,
+) {
+  const anki = createDefaultAnkiSettings(action, getAnkiDefaultNames(action.name))
+  const modelName = await resolveNewAnkiModelName(anki.modelName, anki.createdModelFields ?? [])
+  return { ...anki, modelName }
+}
+
 /**
  * The app's settings for the action, turned on: the ones it had, or a new
  * setup. Null for Maimemo when the action has no word field and none is
  * picked: it cannot be turned on until one is.
  */
-export function turnedOnSettings(
+export async function turnedOnSettings(
   action: SelectionToolbarCustomAction,
   app: ConnectedAppId,
   wordFieldId?: string,
-): Partial<SelectionToolbarCustomAction> | null {
+): Promise<Partial<SelectionToolbarCustomAction> | null> {
   if (app === "anki") {
     return {
-      anki: action.anki
-        ? { ...action.anki, enabled: true }
-        : createDefaultAnkiSettings(action, getAnkiDefaultNames(action.name)),
+      anki: action.anki ? { ...action.anki, enabled: true } : await createNewAnkiSettings(action),
     }
   }
   const maimemo = action.maimemo
@@ -67,7 +96,7 @@ export function useConnectedAppChanges() {
   /** Whether it is on now: false for Maimemo on an action with no word field. */
   const turnOn = async (actionId: string, app: ConnectedAppId, wordFieldId?: string) => {
     const action = findAction(actionId)
-    const changes = action && turnedOnSettings(action, app, wordFieldId)
+    const changes = action && (await turnedOnSettings(action, app, wordFieldId))
     if (!changes) return false
     await patchAction({ id: actionId, changes })
     return true

@@ -149,8 +149,8 @@ describe("custom action routes", () => {
     expect(buildCustomActionOptionsRoute("action-1", { tab: "save" })).toBe(
       "/custom-actions?actionId=action-1&tab=save",
     )
-    expect(buildCustomActionOptionsRoute("action-1", { tab: "save", app: "anki" })).toBe(
-      "/custom-actions?actionId=action-1&tab=save&app=anki",
+    expect(buildCustomActionOptionsRoute("action-1", { tab: "save", card: "anki" })).toBe(
+      "/custom-actions?actionId=action-1&tab=save&card=anki",
     )
   })
 
@@ -164,13 +164,14 @@ describe("custom action routes", () => {
   })
 
   it("reads back what it wrote", () => {
-    const route = buildCustomActionOptionsRoute("a&b c", { tab: "save", app: "maimemo" })
+    const route = buildCustomActionOptionsRoute("a&b c", { tab: "save", card: "notebase" })
     const search = route.slice(route.indexOf("?"))
 
     expect(consumeCustomActionDeepLink(search)).toEqual({
       actionId: "a&b c",
       tab: "save",
-      app: "maimemo",
+      card: "notebase",
+      app: null,
       intent: null,
       remainingSearch: "",
     })
@@ -185,6 +186,7 @@ describe("custom action routes", () => {
     expect(consumeCustomActionDeepLink(search)).toEqual({
       actionId: null,
       tab: null,
+      card: null,
       app: null,
       intent: null,
       remainingSearch: "",
@@ -197,6 +199,7 @@ describe("custom action routes", () => {
     ).toEqual({
       actionId: "x",
       tab: "config",
+      card: null,
       app: null,
       intent: null,
       remainingSearch: "?section=custom-actions",
@@ -215,6 +218,7 @@ describe("custom action routes", () => {
     expect(consumeCustomActionDeepLink("?actionId=%20&tab=layout")).toEqual({
       actionId: null,
       tab: null,
+      card: null,
       app: null,
       intent: null,
       remainingSearch: "",
@@ -222,8 +226,21 @@ describe("custom action routes", () => {
     expect(consumeCustomActionDeepLink("?tab=save")?.tab).toBe("save")
   })
 
-  it("opens the Save to tab for links made when it was the Notebase tab", () => {
-    expect(consumeCustomActionDeepLink("?actionId=x&tab=notebase")?.tab).toBe("save")
+  it("opens the Notebase card for links made when the Save to tab was the Notebase tab", () => {
+    expect(consumeCustomActionDeepLink("?actionId=x&tab=notebase")).toMatchObject({
+      tab: "save",
+      card: "notebase",
+    })
+  })
+
+  it("opens a card only on the Save to tab, and only one it knows", () => {
+    expect(consumeCustomActionDeepLink("?actionId=x&tab=save&card=anki")?.card).toBe("anki")
+    expect(consumeCustomActionDeepLink("?actionId=x&tab=save&card=dropbox")?.card).toBeNull()
+    expect(consumeCustomActionDeepLink("?actionId=x&tab=config&card=anki")).toMatchObject({
+      tab: "config",
+      card: null,
+      remainingSearch: "",
+    })
   })
 })
 
@@ -236,6 +253,7 @@ describe("connected app routes", () => {
     expect(consumeCustomActionDeepLink(search)).toEqual({
       actionId: null,
       tab: null,
+      card: null,
       app: "anki",
       intent: null,
       remainingSearch: `?section=${getConnectedAppCardId("anki")}`,

@@ -305,7 +305,7 @@ export const SEARCH_ITEMS: SearchItem[] = [
     pageKey: "options.selectionToolbar.customActions.title",
   },
   {
-    // The Notebase tab trigger itself; the scroll activates it.
+    // The "Save to" tab trigger, where the Notebase settings are; the scroll activates it.
     sectionId: CUSTOM_ACTION_NOTEBASE_SECTION_ID,
     route: "/custom-actions",
     titleKey: "options.selectionToolbar.customActions.form.notebase.title",

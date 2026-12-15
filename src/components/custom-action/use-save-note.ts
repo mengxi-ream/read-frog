@@ -28,6 +28,12 @@ import { useSaveToNotebase } from "./use-save-to-notebase"
 export interface SaveNoteRequest extends SaveToNotebaseRequest {
   /** Where to save this once. Left out: the action's default destination. */
   destination?: SaveDestination
+  /**
+   * Told what became of a save the reader starts again from a failed save's
+   * toast (Retry, or the Notebase instead), and where it went. By then this
+   * request's own `save()` has returned "failed".
+   */
+  onRetried?: (outcome: SaveToNotebaseOutcome, destination: SaveDestination) => void
 }
 
 /**
@@ -43,7 +49,7 @@ export function useSaveNote() {
 
   const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> => {
     const apps = store.get(configFieldsAtomMap.connectedApps)
-    const { destination: requested, ...notebaseRequest } = request
+    const { destination: requested, onRetried: _onRetried, ...notebaseRequest } = request
     const destination = requested ?? getEffectiveSaveDestination(apps, request.action)
     return destination === "notebase"
       ? notebase.save(notebaseRequest)
@@ -143,9 +149,14 @@ export function useSaveNote() {
       startedAt,
       failureReason: getConnectedAppFailureReason(error),
     })
+    const saveAgain = (destination: SaveDestination) => {
+      void save({ ...request, destination }).then((outcome) =>
+        request.onRetried?.(outcome, destination),
+      )
+    }
     showConnectedAppFailedToast(app, error, {
-      retry: () => void save({ ...request, destination: app }),
-      saveToNotebase: () => void save({ ...request, destination: "notebase" }),
+      retry: () => saveAgain(app),
+      saveToNotebase: () => saveAgain("notebase"),
       openSettings: () => {
         // A note type is the action's own setting; a key, a token or the
         // connection is the app's.
@@ -154,7 +165,7 @@ export function useSaveNote() {
           (error.reason === "model_missing" || error.reason === "model_field_missing")
         void sendMessage("openOptionsPage", {
           route: aboutAction
-            ? buildCustomActionOptionsRoute(action.id, { tab: "save", app })
+            ? buildCustomActionOptionsRoute(action.id, { tab: "save", card: app })
             : buildConnectedAppRoute(app),
         })
       },
@@ -167,6 +178,8 @@ export function useSaveNote() {
     isSaving: notebase.isSaving || savingApp !== null,
     /** The app a save is on its way to, if any. */
     savingApp,
+    /** Where a save is on its way to, if one is. */
+    savingTo: savingApp ?? (notebase.isSaving ? ("notebase" as const) : null),
     isAuthenticated: notebase.isAuthenticated,
     hasCurrentAccount: notebase.hasCurrentAccount,
   }
