@@ -1762,7 +1762,7 @@ options:
       loading: "Загрузка инструментов…"
       unreachable: "Сейчас нет связи с Read Frog, поэтому инструменты Notebase не показаны."
       signedOut: "Войдите, чтобы настроить здесь и инструменты Notebase."
-      byDefault: "$1 (по умолчанию)"
+      defaultIs: "По умолчанию: $1"
       permission:
         allow: "Выполнять без вопроса"
         ask: "Спрашивать каждый раз"

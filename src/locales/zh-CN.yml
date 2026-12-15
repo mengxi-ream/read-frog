@@ -1772,7 +1772,7 @@ options:
       loading: "正在列出工具…"
       unreachable: "暂时连不上陪读蛙，笔记库工具没有列出来。"
       signedOut: "登录后，这里也能设置笔记库工具。"
-      byDefault: "$1（默认）"
+      defaultIs: "默认：$1"
       permission:
         allow: "直接执行"
         ask: "每次询问"

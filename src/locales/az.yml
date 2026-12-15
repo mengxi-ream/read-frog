@@ -1767,7 +1767,7 @@ options:
       loading: "Alətlər yüklənir…"
       unreachable: "Hazırda Read Frog-a qoşulmaq mümkün deyil, ona görə Notebase alətləri göstərilmir."
       signedOut: "Notebase alətlərini də burada tənzimləmək üçün daxil ol."
-      byDefault: "$1 (standart)"
+      defaultIs: "Standart: $1"
       permission:
         allow: "Soruşmadan işlət"
         ask: "Hər dəfə soruş"

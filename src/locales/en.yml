@@ -1909,7 +1909,7 @@ options:
       loading: "Listing the tools…"
       unreachable: "Read Frog can't be reached right now, so the Notebase tools aren't listed."
       signedOut: "Sign in to set the Notebase tools here too."
-      byDefault: "$1 (default)"
+      defaultIs: "Default: $1"
       permission:
         allow: "Run without asking"
         ask: "Ask every time"

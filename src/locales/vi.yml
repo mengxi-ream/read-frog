@@ -1762,7 +1762,7 @@ options:
       loading: "Đang tải danh sách công cụ…"
       unreachable: "Hiện không kết nối được với Read Frog nên chưa hiển thị các công cụ Notebase."
       signedOut: "Đăng nhập để thiết lập cả các công cụ Notebase tại đây."
-      byDefault: "$1 (mặc định)"
+      defaultIs: "Mặc định: $1"
       permission:
         allow: "Chạy không cần hỏi"
         ask: "Hỏi mỗi lần"

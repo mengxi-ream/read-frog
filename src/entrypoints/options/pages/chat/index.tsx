@@ -2,14 +2,7 @@ import type { ToolEffect, ToolPermission } from "@/utils/chat/permissions"
 import type { ChatToolSummary } from "@/utils/chat/types"
 import { useQuery } from "@tanstack/react-query"
 import { useAtom } from "jotai"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/base-ui/select"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/base-ui/tabs"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { defaultToolPermission, TOOL_PERMISSIONS, toolPermission } from "@/utils/chat/permissions"
 import { chatToolTitle } from "@/utils/chat/tool-titles"
@@ -18,20 +11,16 @@ import { sendMessage } from "@/utils/message"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
-import { SELECT_CONTENT_PROPS } from "../../components/select-content-props"
 
 export const CHAT_TOOLS_SECTION_ID = "chat-tools"
 
 /** The groups the tools are listed in: the ones that wait for the user first. */
 const EFFECTS: readonly ToolEffect[] = ["change", "create", "read"]
 
-function permissionLabel(permission: ToolPermission, effect: ToolEffect): string {
-  const label = i18n.t(`options.chat.tools.permission.${permission}`)
-  return permission === defaultToolPermission(effect)
-    ? i18n.t("options.chat.tools.byDefault", [label])
-    : label
-}
+const permissionLabel = (permission: ToolPermission) =>
+  i18n.t(`options.chat.tools.permission.${permission}`)
 
+/** A tool and its setting, picked with one click: every choice is in sight. */
 function ToolRow({ tool }: { tool: ChatToolSummary }) {
   const [chat, setChat] = useAtom(configFieldsAtomMap.chat)
   const title = chatToolTitle(tool.name, tool.title)
@@ -39,28 +28,22 @@ function ToolRow({ tool }: { tool: ChatToolSummary }) {
 
   return (
     <ConfigItem title={title}>
-      <Select
+      <Tabs
         value={permission}
-        onValueChange={(value: ToolPermission | null) => {
-          if (!value) return
+        onValueChange={(value: ToolPermission) => {
           void setChat((current) => ({
             toolPermissions: { ...current.toolPermissions, [tool.name]: value },
           }))
         }}
       >
-        <SelectTrigger size="sm" aria-label={title}>
-          <SelectValue render={<span />}>{permissionLabel(permission, tool.effect)}</SelectValue>
-        </SelectTrigger>
-        <SelectContent {...SELECT_CONTENT_PROPS}>
-          <SelectGroup>
-            {TOOL_PERMISSIONS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {permissionLabel(option, tool.effect)}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+        <TabsList aria-label={title}>
+          {TOOL_PERMISSIONS.map((option) => (
+            <TabsTrigger key={option} value={option} className="px-2.5">
+              {permissionLabel(option)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     </ConfigItem>
   )
 }
@@ -101,8 +84,12 @@ export function ChatPage() {
           if (group.length === 0) return null
           return (
             <div key={effect} className="flex flex-col gap-4">
+              {/* Every tool of a group has the same default. */}
               <h3 className="text-xs font-medium text-muted-foreground">
                 {i18n.t(`options.chat.tools.effect.${effect}`)}
+                <span className="font-normal">
+                  {` · ${i18n.t("options.chat.tools.defaultIs", [permissionLabel(defaultToolPermission(effect))])}`}
+                </span>
               </h3>
               {group.map((tool) => (
                 <ToolRow key={tool.name} tool={tool} />

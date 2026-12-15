@@ -1762,7 +1762,7 @@ options:
       loading: "ツールを読み込み中…"
       unreachable: "Read Frog に接続できないため、Notebase のツールを表示できません。"
       signedOut: "ログインすると、Notebase のツールもここで設定できます。"
-      byDefault: "$1（既定）"
+      defaultIs: "既定：$1"
       permission:
         allow: "確認せずに実行"
         ask: "毎回確認"

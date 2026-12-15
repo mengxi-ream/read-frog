@@ -1762,7 +1762,7 @@ options:
       loading: "Araçlar yükleniyor…"
       unreachable: "Şu anda Read Frog'a ulaşılamıyor, bu yüzden Notebase araçları listelenmedi."
       signedOut: "Notebase araçlarını da burada ayarlamak için giriş yap."
-      byDefault: "$1 (varsayılan)"
+      defaultIs: "Varsayılan: $1"
       permission:
         allow: "Sormadan çalıştır"
         ask: "Her seferinde sor"

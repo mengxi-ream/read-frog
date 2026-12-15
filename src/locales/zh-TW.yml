@@ -1772,7 +1772,7 @@ options:
       loading: "正在列出工具…"
       unreachable: "暫時連不上陪讀蛙，筆記庫工具沒有列出來。"
       signedOut: "登入後，這裡也能設定筆記庫工具。"
-      byDefault: "$1（預設）"
+      defaultIs: "預設：$1"
       permission:
         allow: "直接執行"
         ask: "每次詢問"

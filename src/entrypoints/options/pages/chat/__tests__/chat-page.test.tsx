@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 
 describe("ChatPage", () => {
-  it("lists every tool under what it does, each set as the user chose or by its default", async () => {
+  it("lists every tool under what it does and the default of that, each set as the user chose or by default", async () => {
     mocks.chat.toolPermissions = { list_notes: "off" }
     renderPage()
 
@@ -68,40 +68,39 @@ describe("ChatPage", () => {
       .map((heading) => heading.textContent)
       .filter((text) => text?.startsWith("options.chat.tools.effect."))
     expect(groups).toEqual([
-      "options.chat.tools.effect.change",
-      "options.chat.tools.effect.create",
-      "options.chat.tools.effect.read",
+      "options.chat.tools.effect.change · options.chat.tools.defaultIs(options.chat.tools.permission.ask)",
+      "options.chat.tools.effect.create · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
+      "options.chat.tools.effect.read · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
     ])
     const valueOf = async (title: string) =>
-      within(await row(title))
-        .getByRole("combobox")
-        .textContent?.replace("▼", "")
+      within(await row(title)).getByRole("tab", { selected: true }).textContent
     expect(await valueOf("sidePanel.chat.tools.notebook.deleteNotes")).toBe(
-      "options.chat.tools.byDefault(options.chat.tools.permission.ask)",
+      "options.chat.tools.permission.ask",
     )
     expect(await valueOf("sidePanel.chat.tools.notebook.createNotes")).toBe(
-      "options.chat.tools.byDefault(options.chat.tools.permission.allow)",
+      "options.chat.tools.permission.allow",
     )
     expect(await valueOf("sidePanel.chat.tools.notebook.listNotes")).toBe(
       "options.chat.tools.permission.off",
     )
     expect(await valueOf("sidePanel.chat.tools.page.readPage")).toBe(
-      "options.chat.tools.byDefault(options.chat.tools.permission.allow)",
+      "options.chat.tools.permission.allow",
     )
   })
 
-  it("saves what the user picks for a tool, beside their other choices", async () => {
+  it("saves what the user picks for a tool with one click, beside their other choices", async () => {
     mocks.chat.toolPermissions = { list_notes: "off" }
     renderPage()
 
-    fireEvent.click(
-      within(await row("sidePanel.chat.tools.notebook.deleteNotes")).getByRole("combobox"),
-    )
-    const option = await screen.findByRole("option", {
-      name: "options.chat.tools.permission.allow",
-    })
-    fireEvent.pointerDown(option, { pointerType: "mouse" })
-    fireEvent.click(option)
+    const choices = within(
+      await screen.findByRole("tablist", { name: "sidePanel.chat.tools.notebook.deleteNotes" }),
+    ).getAllByRole("tab")
+    expect(choices.map((choice) => choice.textContent)).toEqual([
+      "options.chat.tools.permission.allow",
+      "options.chat.tools.permission.ask",
+      "options.chat.tools.permission.off",
+    ])
+    fireEvent.click(choices[0]!)
 
     const update = mocks.writeChat.mock.calls[0]![0] as (chat: unknown) => unknown
     expect(update(mocks.chat)).toEqual({

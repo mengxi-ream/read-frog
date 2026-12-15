@@ -1767,7 +1767,7 @@ options:
       loading: "Cargando las herramientas…"
       unreachable: "Ahora mismo no se puede conectar con Read Frog, así que no se muestran las herramientas de Notebase."
       signedOut: "Inicia sesión para configurar aquí también las herramientas de Notebase."
-      byDefault: "$1 (predeterminado)"
+      defaultIs: "Predeterminado: $1"
       permission:
         allow: "Ejecutar sin preguntar"
         ask: "Preguntar cada vez"
