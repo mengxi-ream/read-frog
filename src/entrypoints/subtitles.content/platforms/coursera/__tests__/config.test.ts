@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import { getCourseraConfig } from "../config"
 
 function mountPlayer({ controlsVisible }: { controlsVisible: boolean }): HTMLElement {
@@ -10,11 +10,27 @@ function mountPlayer({ controlsVisible }: { controlsVisible: boolean }): HTMLEle
   return player
 }
 
+afterEach(() => {
+  window.history.pushState({}, "", "/")
+  document.body.innerHTML = ""
+})
+
 describe("getCourseraConfig", () => {
   it("reads the controls as shown while the player marks them so", () => {
     const { checkVisibility } = getCourseraConfig().controls!
 
     expect(checkVisibility(mountPlayer({ controlsVisible: true }))).toBe(true)
     expect(checkVisibility(mountPlayer({ controlsVisible: false }))).toBe(false)
+  })
+
+  it("names a lab's downloads by the lab item, without the number of its video", () => {
+    window.history.pushState({}, "", "/learn/course/ungradedLab/lab-id/name/lab")
+    const player = mountPlayer({ controlsVisible: true })
+    player.innerHTML = `<video src="https://example.com/a.mp4"></video>`
+    document.body.append(player)
+    const { getVideoId, getDownloadVideoId } = getCourseraConfig()
+
+    expect(getVideoId?.()).toMatch(/^course\/lab-id\/\d+$/)
+    expect(getDownloadVideoId?.()).toBe("course/lab-id")
   })
 })

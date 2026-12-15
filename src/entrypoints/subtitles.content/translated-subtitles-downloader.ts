@@ -64,7 +64,7 @@ export class TranslatedSubtitlesDownloader {
     this.snapshotFetcher = this.getFetcher()
     const operationId = ++this.operationId
     const pageTitle = getSourceDocumentTitle()
-    const videoId = this.config.getVideoId?.()
+    const videoId = this.config.getDownloadVideoId?.() ?? this.config.getVideoId?.()
     this.setStatus(TranslatedDownloadPhase.Checking, null)
 
     try {
