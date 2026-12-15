@@ -10,6 +10,19 @@ vi.mock("@/components/llm-providers/use-feature-providers", () => ({
 
 vi.mock("@/components/llm-providers/provider-selector", () => ({ default: () => null }))
 
+vi.mock("@/utils/atoms/config", async () => {
+  const { atom } = await import("jotai")
+  const chat = atom({ providerId: "p1", webAccess: true })
+  return {
+    configFieldsAtomMap: {
+      chat: atom(
+        (get) => get(chat),
+        (get, set, update: { webAccess?: boolean }) => set(chat, { ...get(chat), ...update }),
+      ),
+    },
+  }
+})
+
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
   getUiLocale: () => "en",
@@ -102,5 +115,19 @@ describe("ChatComposer", () => {
     expect(screen.getByText("ephemeral engineering")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.detachSelection" }))
     expect(onDismissSelection).toHaveBeenCalledOnce()
+  })
+
+  it("turns Chat's web access off and on again with the globe beside the model", () => {
+    renderComposer()
+    const globe = screen.getByRole("button", { name: "sidePanel.chat.webAccess.label" })
+    expect(globe).toHaveAttribute("aria-pressed", "true")
+    expect(globe).toHaveAttribute("title", "sidePanel.chat.webAccess.turnedOn")
+
+    fireEvent.click(globe)
+    expect(globe).toHaveAttribute("aria-pressed", "false")
+    expect(globe).toHaveAttribute("title", "sidePanel.chat.webAccess.turnedOff")
+
+    fireEvent.click(globe)
+    expect(globe).toHaveAttribute("aria-pressed", "true")
   })
 })

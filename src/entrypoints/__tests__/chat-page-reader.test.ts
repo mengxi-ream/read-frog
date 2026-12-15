@@ -267,10 +267,10 @@ describe("the chat page reader", () => {
           const page = await readPage()
 
           const found = renderPageRead(page, { find: "tendons" }).text
-          expect(found).toContain('1 passage matches "tendons".')
+          expect(found).toContain("1 passage matches.")
           expect(found).toContain("Frogs store energy in their tendons before a jump.")
           expect(renderPageRead(page, { find: "肌腱" }).text).toContain(
-            'Nothing on the page matches "肌腱".',
+            "Nothing on the page matches those words.",
           )
         } finally {
           manager.stop()

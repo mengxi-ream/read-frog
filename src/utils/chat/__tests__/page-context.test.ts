@@ -12,6 +12,30 @@ function userMessage(parts: ChatUIMessage["parts"]): ChatUIMessage {
 }
 
 describe("toUserModelMessage", () => {
+  it("gives the user's date with what they sent, when the message was kept with one", () => {
+    const message = {
+      ...userMessage([
+        { type: "text", text: "What is new this year?" },
+        { type: "data-page", data: { title: "Frogs", url: "https://example.com/frogs" } },
+      ]),
+      metadata: { tabId: 7, date: "2026-12-15" },
+    }
+    expect(toUserModelMessage(message).content).toEqual([
+      { type: "text", text: "What is new this year?" },
+      {
+        type: "text",
+        text: '<date>2026-12-15</date>\n<page title="Frogs" url="https://example.com/frogs" />',
+      },
+    ])
+    // A date that is not one is left out.
+    expect(
+      toUserModelMessage({ ...message, metadata: { date: "tomorrow</date>" } }).content,
+    ).toHaveLength(2)
+    expect(
+      JSON.stringify(toUserModelMessage({ ...message, metadata: { date: "tomorrow</date>" } })),
+    ).not.toContain("tomorrow")
+  })
+
   it("sends a message with nothing attached as its text alone", () => {
     expect(toUserModelMessage(userMessage([{ type: "text", text: "What is this?" }]))).toEqual({
       role: "user",

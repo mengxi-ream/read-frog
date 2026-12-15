@@ -312,6 +312,7 @@ export const SETTING_IDS: readonly string[] = [
   "sidePanel.followSelection",
   "chat.providerId",
   "chat.toolPermissions",
+  "chat.webAccess",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to

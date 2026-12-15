@@ -58,6 +58,8 @@ const state = vi.hoisted(() => ({
   notebookTools: [] as ChatToolEntry[],
   /** What the user chose for the tools. */
   choices: {} as Record<string, "allow" | "ask" | "off">,
+  /** The tools that reach the web; none unless a test sets them, so a step's size is the page tool's. */
+  webTools: [] as ChatToolEntry[],
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -78,13 +80,20 @@ vi.mock("../../analytics", () => ({
   captureFeatureUsedEventInBackground: mocks.captureFeatureUsed,
 }))
 
-vi.mock("@/utils/feature-active-days", () => ({ recordFeatureActiveDay: mocks.recordActiveDay }))
+vi.mock("@/utils/feature-active-days", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/feature-active-days")>()),
+  recordFeatureActiveDay: mocks.recordActiveDay,
+}))
 
 vi.mock("../model", () => ({
   resolveChatModel: vi.fn<() => Promise<unknown>>(async () => {
     if (state.chatModel instanceof Error) throw state.chatModel
     return state.chatModel
   }),
+}))
+
+vi.mock("../web-tools", () => ({
+  createWebTools: vi.fn<() => ChatToolEntry[]>(() => state.webTools),
 }))
 
 vi.mock("../notebook-tools", () => ({
@@ -363,6 +372,7 @@ beforeEach(() => {
   state.listTools = undefined
   state.notebookTools = []
   state.choices = {}
+  state.webTools = []
 })
 
 describe("startChatTurn", () => {
@@ -399,6 +409,24 @@ describe("startChatTurn", () => {
       )
       // The second call was sent the page.
       expect(toolResultsIn(prompts[1]!)).toEqual(["The goliath frog is the largest frog."])
+    })
+
+    // The web tools say so themselves when the user has the web off: the tools,
+    // and the system prompt with them, are the same either way.
+    it("gives its model the tools that reach the web, with the page's and the notebooks'", async () => {
+      state.webTools = [
+        {
+          name: "read_url",
+          effect: "read",
+          description: "Read a web page.",
+          inputSchema: { type: "object", properties: {}, additionalProperties: true },
+          run: async () => ({ text: "" }),
+        },
+      ]
+      const { toolNames, prompts } = useModel([says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+      expect(toolNames[0]).toEqual(["read_page", "read_url"])
+      expect(JSON.stringify(prompts[0]![0])).toContain("## The web")
     })
 
     it("keeps the conversation once, as the messages the panel shows, each with how it stands", async () => {
@@ -445,7 +473,8 @@ describe("startChatTurn", () => {
       const result = streamText({
         model: theirs.model,
         instructions: SYSTEM,
-        messages: [toUserModelMessage(userMessage("u", "Which frog is the largest?"))],
+        // The question as it was kept: with the date it was sent on.
+        messages: [toUserModelMessage(stored().messages[0]!)],
         tools,
         stopWhen: isStepCount(5),
       })
@@ -453,6 +482,19 @@ describe("startChatTurn", () => {
 
       expect(ours.prompts).toHaveLength(3)
       expect(ours.prompts).toEqual(theirs.prompts)
+    })
+
+    it("keeps the user's date with the question, and gives it to the model with the question", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 15, 9, 30))
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const { prompts } = useModel([says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+
+      expect(stored().messages[0]!.metadata).toEqual({ tabId: 7, date: "2026-12-15" })
+      expect(JSON.stringify(prompts[0]!.at(-1))).toContain("<date>2026-12-15</date>")
     })
 
     it("sends the next turn the last one's conversation with only more at its end", async () => {
