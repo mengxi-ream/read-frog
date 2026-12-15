@@ -114,6 +114,79 @@ describe("ChatMessages", () => {
     )
   })
 
+  it("starts a conversation from a selection card with the card the user ran, and its answer", () => {
+    const run = {
+      source: { kind: "action" as const, actionId: "an-action-since-deleted" },
+      name: "Dictionary",
+      targetCode: "en" as const,
+    }
+    renderMessages({
+      messages: [
+        {
+          id: "u0",
+          role: "user",
+          parts: [
+            { type: "data-selection", data: { text: "consolidates" } },
+            { type: "data-cardRun", data: run },
+          ],
+        },
+        {
+          id: "a0",
+          role: "assistant",
+          metadata: { turn: { status: "done" } },
+          parts: [
+            {
+              type: "data-card",
+              data: {
+                ...run,
+                selection: "consolidates",
+                answer: { Term: "consolidate", Definition: "to make stronger" },
+                provider: "DeepSeek",
+              },
+            },
+          ],
+        },
+        question,
+      ],
+    })
+
+    expect(screen.getByText("consolidates")).toBeInTheDocument()
+    expect(screen.getByText("Dictionary")).toBeInTheDocument()
+    // Its action is gone: the answer shows as its fields' text.
+    expect(screen.getByText(/Term: consolidate\s+Definition: to make stronger/)).toBeInTheDocument()
+    expect(screen.getByText("Dictionary · DeepSeek")).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "action.copy" })).toHaveLength(1)
+  })
+
+  it("names a translation card in the interface's language", () => {
+    const run = {
+      source: { kind: "translation" as const },
+      name: "Traduction",
+      targetCode: "ja" as const,
+    }
+    renderMessages({
+      messages: [
+        { id: "u0", role: "user", parts: [{ type: "data-cardRun", data: run }] },
+        {
+          id: "a0",
+          role: "assistant",
+          metadata: { turn: { status: "done" } },
+          parts: [
+            {
+              type: "data-card",
+              data: { ...run, selection: "frog", answer: "カエル", provider: "Google" },
+            },
+          ],
+        },
+        question,
+      ],
+    })
+
+    expect(screen.getByText("action.translation")).toBeInTheDocument()
+    expect(screen.getByText("カエル")).toBeInTheDocument()
+    expect(screen.getByText("action.translation · Google")).toBeInTheDocument()
+  })
+
   it("shows an answer as what the model did, in order, and what it said", () => {
     renderMessages()
     expect(screen.getByText("thinking.complete")).toBeInTheDocument()

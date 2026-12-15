@@ -10,6 +10,7 @@ import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-
 import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
+import { useSelectionFollowUpOn } from "@/components/ui/selection-popover/follow-up"
 import { createSelectionToolbarPrecheckError } from "@/components/ui/selection-popover/inline-error"
 import { ReviewDueTab } from "@/components/ui/selection-popover/review-due-tab"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -74,6 +75,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
   const selection = useAtomValue(selectionAtom)
   const context = useAtomValue(contextAtom)
   const config = useAtomValue(configAtom)
+  const followUpOn = useSelectionFollowUpOn()
   const selectionToolbarConfig = config.selectionToolbar
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const [customActionRequest, setCustomActionRequest] = useAtom(customActionRequestAtom)
@@ -297,7 +299,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
             <CustomActionPanel.Header />
             <CustomActionPanel.Body />
             <ReviewDueTab source="extension_custom_ai_action" />
-            <CustomActionPanel.Footer>
+            <CustomActionPanel.Footer followUp={followUpOn}>
               <CustomActionPanel.ProviderSelect />
             </CustomActionPanel.Footer>
           </CustomActionPanel.Root>

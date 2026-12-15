@@ -2312,6 +2312,13 @@ action:
   unpinFromToolbar: Araç çubuğundan kaldır
   dragToReorder: Sıralamak için sürükleyin
   addCustomAction: Özel AI eylemi ekle
+  askFollowUp: Devam sorusu sor
+  followUpPlaceholder: Bir devam sorusu sorun
+  followUpSend: Sohbette sor
+  followUpBack: Geri
+  followUpWaiting: Sohbete gönderildi. Yanıtı görmek için Read Frog yan panelini açın.
+  followUpWaitingShortcut: "Sohbete gönderildi. Yanıtı görmek için Read Frog yan panelini açın veya $1 tuşlarına basın."
+  followUpFailed: Sorunuz sohbete gönderilemedi. Tekrar deneyin.
 noteEdit:
   edit: Kaydetmeden önce düzenle
   hintDone: Tamam

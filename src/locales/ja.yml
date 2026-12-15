@@ -2312,6 +2312,13 @@ action:
   unpinFromToolbar: ツールバーから固定解除
   dragToReorder: ドラッグして並べ替え
   addCustomAction: カスタム AI アクションを追加
+  askFollowUp: 追加で質問
+  followUpPlaceholder: 追加の質問を入力
+  followUpSend: チャットで質問
+  followUpBack: 戻る
+  followUpWaiting: チャットに送信しました。Read Frog のサイドパネルを開くと回答を確認できます。
+  followUpWaitingShortcut: "チャットに送信しました。Read Frog のサイドパネルを開くか $1 を押すと回答を確認できます。"
+  followUpFailed: 質問をチャットに送信できませんでした。もう一度お試しください。
 noteEdit:
   edit: 保存前に編集
   hintDone: 完了

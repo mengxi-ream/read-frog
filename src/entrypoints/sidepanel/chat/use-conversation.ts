@@ -1,6 +1,7 @@
 import type { ChatConversationSnapshot } from "@/utils/chat/types"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { storage } from "#imports"
+import { sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
@@ -9,17 +10,13 @@ const log = createLogger("sidepanel/chat/conversation")
 
 /**
  * Which conversation a window's panel shows. Kept for the browser session, by
- * window: a panel closed and opened again is a new page, and it has to come
- * back to the conversation it was in. Edge 158 and Chrome 158 keep the page
- * across a tab switch; earlier versions of Edge have loaded some panels anew
- * on one as well (MicrosoftEdge-Extensions #222).
+ * window (`sidePanelChatKey`): a panel closed and opened again is a new page,
+ * and it has to come back to the conversation it was in. Edge 158 and Chrome
+ * 158 keep the page across a tab switch; earlier versions of Edge have loaded
+ * some panels anew on one as well (MicrosoftEdge-Extensions #222).
  */
-function currentChatKey(windowId: number) {
-  return `session:sidePanelChat:${windowId}` as const
-}
-
 function keepForWindow(windowId: number, chatId: string): void {
-  void storage.setItem(currentChatKey(windowId), chatId).catch((error: unknown) => {
+  void storage.setItem(sidePanelChatKey(windowId), chatId).catch((error: unknown) => {
     log.warn("Could not keep the window's conversation", { error })
   })
 }
@@ -52,13 +49,22 @@ export function useCurrentConversation(windowId: number | null): CurrentConversa
       if (id !== stored) keepForWindow(windowId, id)
       show(id)
     }
-    storage.getItem<string>(currentChatKey(windowId)).then(settle, (error: unknown) => {
+    storage.getItem<string>(sidePanelChatKey(windowId)).then(settle, (error: unknown) => {
       log.warn("Could not read the window's conversation", { error })
       settle(null)
     })
     return () => {
       cancelled = true
     }
+  }, [windowId, show])
+
+  // The background points the window at a conversation too: the one a
+  // question asked under a selection toolbar card starts.
+  useEffect(() => {
+    if (windowId === null) return undefined
+    return storage.watch<string>(sidePanelChatKey(windowId), (next) => {
+      if (next && next !== shown.current) show(next)
+    })
   }, [windowId, show])
 
   const open = useCallback(

@@ -1,6 +1,7 @@
 import type { UserModelMessage } from "ai"
 import type { ChatImageData, ChatPageContext, ChatSelectionContext, ChatUIMessage } from "./types"
 import { truncateText } from "@/utils/truncate-text"
+import { cardRunText } from "./card"
 import { LEFT_OUT_IMAGE_NOTES } from "./images"
 
 /** The most of a selection a message carries. */
@@ -34,11 +35,12 @@ export type UserContentPart = Exclude<UserModelMessage["content"], string>[numbe
 
 /**
  * A user's message as the model reads it: the images they attached, what they
- * typed, then the page they were on and what they had selected there. Images
- * come first, as Anthropic advises. Each is given as `image` makes it: the
- * image, or a line in its place. The page and the selection ride on the
- * message, not in the system prompt: a prompt that changed with the page
- * could not be served from a provider's prompt cache.
+ * typed or the selection toolbar card they ran, then the page they were on and
+ * what they had selected there. Images come first, as Anthropic advises. Each
+ * is given as `image` makes it: the image, or a line in its place. The page
+ * and the selection ride on the message, not in the system prompt: a prompt
+ * that changed with the page could not be served from a provider's prompt
+ * cache.
  */
 export function toUserModelMessage(
   message: ChatUIMessage,
@@ -52,6 +54,7 @@ export function toUserModelMessage(
   const context: string[] = []
   for (const part of message.parts) {
     if (part.type === "text") typed.push(part.text)
+    else if (part.type === "data-cardRun") typed.push(cardRunText(part.data))
     else if (part.type === "data-image") images.push(image(part.data))
     else if (part.type === "data-page") context.push(pageTag(part.data))
     else if (part.type === "data-selection") context.push(selectionBlock(part.data))

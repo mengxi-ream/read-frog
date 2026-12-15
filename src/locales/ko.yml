@@ -2312,6 +2312,13 @@ action:
   unpinFromToolbar: 도구 모음에서 고정 해제
   dragToReorder: 드래그하여 순서 변경
   addCustomAction: 커스텀 AI 액션 추가
+  askFollowUp: 추가 질문
+  followUpPlaceholder: 추가 질문 입력
+  followUpSend: 채팅에서 질문
+  followUpBack: 뒤로
+  followUpWaiting: 채팅으로 보냈습니다. Read Frog 사이드 패널을 열면 답변을 볼 수 있습니다.
+  followUpWaitingShortcut: "채팅으로 보냈습니다. Read Frog 사이드 패널을 열거나 $1 키를 누르면 답변을 볼 수 있습니다."
+  followUpFailed: 질문을 채팅으로 보내지 못했습니다. 다시 시도하세요.
 noteEdit:
   edit: 저장 전에 편집
   hintDone: 완료

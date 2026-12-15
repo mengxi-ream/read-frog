@@ -24,6 +24,7 @@ import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hoste
 import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
+import { useSelectionFollowUpOn } from "@/components/ui/selection-popover/follow-up"
 import {
   createSelectionToolbarPrecheckError,
   createSelectionToolbarRuntimeError,
@@ -49,6 +50,7 @@ import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
+import { i18n } from "@/utils/i18n"
 import { onMessage } from "@/utils/message"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
@@ -176,6 +178,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     [providersConfig, builtInAiModels, selectedTranslateProviderId],
   )
   const translateRequestKey = useMemo(() => JSON.stringify(translateRequest), [translateRequest])
+  const followUpOn = useSelectionFollowUpOn()
   const isSaveToNotebaseDialogOpen = useAtomValue(isSaveToNotebaseDialogOpenAtom)
   const {
     suggestion: noteSuggestion,
@@ -664,6 +667,25 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                 value={translateRequest.provider?.id ?? ""}
                 onChange={handleProviderChange}
               />
+            }
+            followUp={
+              followUpOn
+                ? {
+                    pending: isTranslating,
+                    sessionKey: `${popoverSessionKey}:${activeSession?.id ?? 0}`,
+                    getCard: () => ({
+                      source: { kind: "translation" },
+                      name: i18n.t("action.translation"),
+                      targetCode: translateRequest.language.targetCode,
+                      selection: selectionText ?? "",
+                      answer: !error && translatedText ? translatedText : null,
+                      provider:
+                        translateProviders.find(
+                          (provider) => provider.id === translateRequest.provider?.id,
+                        )?.name ?? "",
+                    }),
+                  }
+                : undefined
             }
             paragraphsText={paragraphsText}
             titleText={titleText}
