@@ -39,9 +39,8 @@ async function queryAnkiNames(request: ConnectedAppQueryRequest): Promise<string
 }
 
 /**
- * A name for a note type Read Frog will make, checked against the connected
- * Anki (`pickNewAnkiModelName`). Anki not answering: `baseName`, which the
- * first save makes.
+ * The note type name for a new Anki setup, checked against the connected Anki
+ * (`pickNewAnkiModelName`). Anki not answering: `baseName`, unchecked.
  */
 export async function resolveNewAnkiModelName(
   baseName: string,
@@ -54,7 +53,7 @@ export async function resolveNewAnkiModelName(
   )
 }
 
-/** A new Anki setup for the action, with a note type name Anki has free. */
+/** A new Anki setup for the action, its note type name checked against the connected Anki. */
 export async function createNewAnkiSettings(
   action: Pick<SelectionToolbarCustomAction, "name" | "outputSchema">,
 ) {

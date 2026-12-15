@@ -103,12 +103,12 @@ export function createDefaultAnkiSettings(
 }
 
 /**
- * The name for a note type Read Frog is about to make: `baseName`, unless Anki
- * already has a note type of that name that lacks some of `fields` (made for
- * the action before it had them, or left by another setup). Then the first
- * numbered name that is free, or whose note type has every field. A note type
- * that exists is never changed, so reusing one that falls short would fail
- * every save.
+ * The note type name for a new Anki setup: `baseName`, unless Anki already has
+ * a note type of that name that lacks some of `fields` (made for the action
+ * before it had them, or left by another setup). Then the first numbered name
+ * that is free, or whose note type has every field. The first save makes a
+ * free one and uses one that exists. A note type that exists is never changed,
+ * so reusing one that falls short would fail every save.
  */
 export async function pickNewAnkiModelName(
   baseName: string,
