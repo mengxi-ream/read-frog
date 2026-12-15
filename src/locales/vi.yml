@@ -698,7 +698,7 @@ options:
       title: Cấu hình
       cloudSync:
         title: "Tự động đồng bộ đám mây"
-        description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+        description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API của các nhà cung cấp chỉ ở lại thiết bị này và không bao giờ được tải lên."
         signInHint: "Dùng được sau khi đăng nhập."
         signIn: "Đăng nhập"
         upgradeTooltip: "Tự động đồng bộ đám mây có trong gói Pro trở lên"
@@ -870,7 +870,7 @@ options:
           description: Mở Read Frog trong bảng điều khiển bên của trình duyệt từ nút nổi
         cloudSync:
           title: "Tự động đồng bộ đám mây"
-          description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+          description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API của các nhà cung cấp chỉ ở lại thiết bị này và không bao giờ được tải lên."
         toolkit:
           title: "Hộp công cụ"
           description: "Thêm nút hộp công cụ phía trên nút nổi. Mở bất kỳ công cụ nào từ bảng của nó, và chọn công cụ nào ở lại trên trang cùng thứ tự của chúng."

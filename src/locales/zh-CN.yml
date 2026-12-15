@@ -699,7 +699,7 @@ options:
       title: 配置
       cloudSync:
         title: "云端自动同步"
-        description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+        description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API 提供商的 API key 只留在这台设备上，不会上传。"
         signInHint: "登录后可用。"
         signIn: "登录"
         upgradeTooltip: "云端自动同步需要 Pro 或更高的套餐"
@@ -871,7 +871,7 @@ options:
           description: 通过悬浮按钮在浏览器侧边栏中打开 Read Frog
         cloudSync:
           title: "云端自动同步"
-          description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+          description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API 提供商的 API key 只留在这台设备上，不会上传。"
         toolkit:
           title: "工具箱"
           description: "在悬浮按钮上方加一个工具箱按钮。在面板里打开任意工具，并选择哪些工具留在页面上、按什么顺序排列。"
