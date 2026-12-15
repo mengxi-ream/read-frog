@@ -75,11 +75,13 @@ function changesCell(before: unknown, after: unknown): boolean {
 
 /**
  * Ways to show a cell, each telling more of it than the one before: as the
- * notebook shows it, as it is written (a cloze with its number and hint), and
- * as JSON, which shows where its lines break.
+ * notebook shows it, as it is written (a cloze with its number and hint, a
+ * picture with its file and the parts of it that are clozes), and as JSON,
+ * which shows where its lines break.
  */
 function cellViews(value: unknown): string[] {
-  const written = typeof value === "string" ? value : (JSON.stringify(value) ?? "")
+  const written =
+    typeof value === "string" ? value : isEmptyCell(value) ? "" : (JSON.stringify(value) ?? "")
   return [oneLine(cellText(value)), oneLine(written), JSON.stringify(value) ?? ""]
 }
 
@@ -88,13 +90,20 @@ function cellViews(value: unknown): string[] {
  * that tells them apart, and from a little before where they first differ
  * when that is past what a row shows. Its row is there even where the card
  * draws both the same, as two spaces for one: the field changes.
+ *
+ * Where the notebook's way leaves out part of either value, a cloze's markup
+ * or a picture's file, the change is shown as written, so that a change to
+ * that part shows when the text changes too: it changes which cards the note
+ * has.
  */
 function shownChange(before: unknown, after: unknown): { before: string; after: string } {
   const was = cellViews(before)
   const now = cellViews(after)
+  const leavesOut = (views: string[]) => views[0] !== views[1]
+  const first = leavesOut(was) || leavesOut(now) ? 1 : 0
   const view = Math.max(
-    0,
-    was.findIndex((text, index) => text !== now[index]),
+    first,
+    was.findIndex((text, index) => index >= first && text !== now[index]),
   )
   const [a, b] = [was[view]!, now[view]!]
   let same = 0

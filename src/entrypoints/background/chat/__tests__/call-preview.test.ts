@@ -153,6 +153,30 @@ describe("previewCall", () => {
       expect(hinted.changes).toMatchObject([{ after: "{{c1::frog::amphibian}} and {{c2::toad}}" }])
     })
 
+    it("shows a cloze's markup when the text changes with it", async () => {
+      // The c2 cloze goes, and its card with it: its text alone reads "toad" to "newt".
+      const removed = await change({ f_term: "{{c1::frog::animal}} and newt" })
+      expect(removed.changes).toMatchObject([
+        {
+          before: "{{c1::frog::animal}} and {{c2::toad}}",
+          after: "{{c1::frog::animal}} and newt",
+        },
+      ])
+      // A value that never had markup shows it once it has.
+      const plain = await change({ f_def: "a {{c1::small}} frog" })
+      expect(plain.changes).toMatchObject([{ after: "a {{c1::small}} frog" }])
+    })
+
+    it("shows media put in place of other media, the description changed with it", async () => {
+      const preview = await change({
+        f_image: { src: "rf://media/b2", description: "a toad", clozes: [] },
+      })
+      expect(preview.changes).toHaveLength(1)
+      expect(preview.changes![0]!.before).toContain("rf://media/a1")
+      expect(preview.changes![0]!.after).toContain("rf://media/b2")
+      expect(preview.changes![0]!.after).toContain("a toad")
+    })
+
     it("shows where a long value changes past what a row holds, and marks what it leaves out", async () => {
       const preview = await change({ f_def: `${"word ".repeat(40)}END` })
       const [row] = preview.changes!
