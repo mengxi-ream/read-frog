@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser } from "#imports"
-import { useActivePage, usePageSelection } from "../use-active-page"
+import { useActivePage, usePageState } from "../use-active-page"
 
 const tab = (overrides: Partial<Browser.tabs.Tab>): Browser.tabs.Tab =>
   ({
@@ -90,50 +90,82 @@ describe("useActivePage", () => {
   )
 })
 
-describe("usePageSelection", () => {
+describe("usePageState", () => {
   const page = { tabId: 1, title: "Goliath frog", url: "https://example.com/frog" }
 
-  function selectionsOf(...frames: unknown[]) {
+  /** What the script finds in each frame, the page itself first: its selection, in an HTML page. */
+  const framesWith = (selections: string[], contentType = "text/html") =>
+    selections.map((selection, frameId) => ({ frameId, result: { selection, contentType } }))
+
+  function selectionsOf(...selections: string[]) {
     return vi
       .spyOn(browser.scripting, "executeScript")
-      .mockResolvedValue(frames.map((result) => ({ result })) as never)
+      .mockResolvedValue(framesWith(selections) as never)
   }
 
   it("reads what is selected in the tab, whichever frame it is in", async () => {
     const executeScript = selectionsOf("", "  ephemeral engineering ")
-    const { result } = renderHook(() => usePageSelection(page))
-    await waitFor(() => expect(result.current).toBe("ephemeral engineering"))
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() =>
+      expect(result.current).toEqual({ readable: true, selection: "ephemeral engineering" }),
+    )
     expect(executeScript.mock.calls[0]![0]).toMatchObject({ target: { tabId: 1, allFrames: true } })
   })
 
   it("reads it again when the user comes to the panel", async () => {
     const executeScript = selectionsOf("first")
-    const { result } = renderHook(() => usePageSelection(page))
-    await waitFor(() => expect(result.current).toBe("first"))
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() => expect(result.current.selection).toBe("first"))
 
-    executeScript.mockResolvedValue([{ result: "second" }] as never)
+    executeScript.mockResolvedValue(framesWith(["second"]) as never)
     act(() => {
       window.dispatchEvent(new Event("focus"))
     })
-    await waitFor(() => expect(result.current).toBe("second"))
+    await waitFor(() => expect(result.current.selection).toBe("second"))
   })
 
-  it("has none on a page the browser keeps extensions out of", async () => {
-    vi.spyOn(browser.scripting, "executeScript").mockRejectedValue(new Error("Cannot access"))
-    const { result } = renderHook(() => usePageSelection(page))
+  it("says a page with nothing selected can be read", async () => {
+    selectionsOf("", "")
+    const { result } = renderHook(() => usePageState(page))
     await waitFor(() => expect(browser.scripting.executeScript).toHaveBeenCalled())
-    expect(result.current).toBe("")
+    expect(result.current).toEqual({ readable: true, selection: "" })
+  })
+
+  it("says a file the browser shows in its own viewer cannot be read", async () => {
+    vi.spyOn(browser.scripting, "executeScript").mockResolvedValue(
+      framesWith(["The goliath frog."], "application/pdf") as never,
+    )
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() => expect(result.current).toEqual({ readable: false, selection: "" }))
+  })
+
+  it("says a page with a PDF in a frame of it can be read", async () => {
+    vi.spyOn(browser.scripting, "executeScript").mockResolvedValue([
+      { frameId: 0, result: { selection: "", contentType: "text/html" } },
+      { frameId: 4, result: { selection: "", contentType: "application/pdf" } },
+    ] as never)
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() => expect(browser.scripting.executeScript).toHaveBeenCalled())
+    expect(result.current).toEqual({ readable: true, selection: "" })
+  })
+
+  it("says a page the browser keeps extensions out of cannot be read, and has no selection", async () => {
+    vi.spyOn(browser.scripting, "executeScript").mockRejectedValue(new Error("Cannot access"))
+    const { result } = renderHook(() => usePageState(page))
+    // Until it is read, a page is taken to be readable.
+    expect(result.current).toEqual({ readable: true, selection: "" })
+    await waitFor(() => expect(result.current).toEqual({ readable: false, selection: "" }))
   })
 
   it("forgets a selection read on another page", async () => {
     selectionsOf("first")
-    const { result, rerender } = renderHook(({ current }) => usePageSelection(current), {
+    const { result, rerender } = renderHook(({ current }) => usePageState(current), {
       initialProps: { current: page },
     })
-    await waitFor(() => expect(result.current).toBe("first"))
+    await waitFor(() => expect(result.current.selection).toBe("first"))
 
     vi.mocked(browser.scripting.executeScript).mockReturnValue(new Promise(() => {}) as never)
     rerender({ current: { ...page, url: "https://example.com/toad" } })
-    expect(result.current).toBe("")
+    expect(result.current).toEqual({ readable: true, selection: "" })
   })
 })

@@ -107,6 +107,13 @@ sidePanel:
       explainSelection: "Seçtiğim metni açıkla"
       keyWords: "Bu sayfada öğrenmeye değer kelimeleri seç"
       reviewNotes: "Son kaydettiğim kelimelerden beni sına"
+      defineTerm: "“$1” burada ne anlama geliyor?"
+      saveTerm: "“$1” ifadesini Notebase'ime kaydet"
+      simplifySelection: "Seçtiğim metni daha basit kelimelerle anlat"
+      quizPage: "Bu sayfadan beni sına"
+      summarizeVideo: "Bu videoyu özetle"
+      videoWords: "Bu videoda öğrenmeye değer kelimeleri seç"
+      quizVideo: "Bu videoda söylenenlerden beni sına"
     context:
       attachPage: "Bu sayfayı ekle"
       detachPage: "Bu sayfayı ekleme"

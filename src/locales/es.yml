@@ -107,6 +107,13 @@ sidePanel:
       explainSelection: "Explica el texto que he seleccionado"
       keyWords: "Elige las palabras de esta página que vale la pena aprender"
       reviewNotes: "Hazme un test con las palabras que guardé hace poco"
+      defineTerm: "¿Qué significa «$1» aquí?"
+      saveTerm: "Guarda «$1» en mi Notebase"
+      simplifySelection: "Di el texto que he seleccionado con palabras más sencillas"
+      quizPage: "Hazme un test sobre esta página"
+      summarizeVideo: "Resume este vídeo"
+      videoWords: "Elige las palabras de este vídeo que vale la pena aprender"
+      quizVideo: "Hazme un test sobre lo que dice este vídeo"
     context:
       attachPage: "Adjuntar esta página"
       detachPage: "No adjuntar esta página"
