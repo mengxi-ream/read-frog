@@ -35,8 +35,54 @@ sidePanel:
   settings: "设置"
   openFullPage: "在完整页面中打开"
   followSelection: "翻译我在网页上选中的文字"
-  comingSoon: "即将推出"
   chatDescription: "就正在读的网页向 AI 提问，边读边保存生词。"
+  review:
+    dueLabel: "今天要复习"
+    cardUnitOne: "张"
+    cardUnitOther: "张"
+    breakdown:
+      new: "新卡 $1"
+      learning: "学习中 $1"
+      review: "待复习 $1"
+    start: "开始复习"
+    backlog: "积压了约 $1 天的复习。网站的复习页可以把它们分摊到之后几天。"
+    answersToday: "今天已复习"
+    answerUnitOne: "次"
+    answerUnitOther: "次"
+    minutesToday: "今天用时"
+    minuteUnit: "分钟"
+    masteredOne: "已掌握 $1 张"
+    masteredOther: "已掌握 $1 张"
+    masteredHelp: "按记忆模型预测，21 天后仍有 90% 的把握记得的卡片，就算已掌握。"
+    thisWeek: "本周 $1"
+    goal: "目标 $1"
+    chartLabel: "注册以来每天结束时已掌握的卡片数。"
+    chartToday: "今天"
+    streakOne: "连续学习 $1 天"
+    streakOther: "连续学习 $1 天"
+    streakNext: "今天复习一次，就是第 $1 天"
+    week: "本周"
+    dayReviewed: "已复习"
+    dayNotReviewed: "未复习"
+    weekdayLetters: "一 二 三 四 五 六 日"
+    weekdayNames: "星期一,星期二,星期三,星期四,星期五,星期六,星期日"
+    doneTitle: "今日已完成"
+    nothingDueTitle: "今天没有要复习的卡片"
+    signedOut:
+      title: "登录后查看复习"
+      description: "保存的词和复习记录都在你的陪读蛙账号里。登录后，这里会显示今天要复习多少张卡片。"
+      logIn: "登录"
+    noNotebase:
+      title: "还没有要复习的卡片"
+      description: "在网页上选中一个词查一下，存进笔记库，就有了第一张卡片。"
+      create: "在网站上新建笔记库"
+    asleep:
+      title: "所有笔记库都在休眠"
+      description: "在网站首页唤醒笔记库后就能复习了。"
+      wake: "去网站首页"
+    error:
+      title: "复习数据没加载出来"
+      retry: "重试"
   chat:
     newChat: "新对话"
     history: "历史记录"
@@ -51,6 +97,12 @@ sidePanel:
     scrollToEnd: "滚动到最新消息"
     empty:
       title: "你在读什么？"
+    reviewSummary:
+      dueOne: "$1 张待复习"
+      dueOther: "$1 张待复习"
+      answersOne: "今天已复习 $1 次"
+      answersOther: "今天已复习 $1 次"
+      review: "复习"
     suggestions:
       summarize: "总结这个网页"
       explainSelection: "解释我选中的文字"
@@ -66,6 +118,16 @@ sidePanel:
       readingPage: "正在读网页"
       searchedPage: "在网页里搜索了“$1”"
       searchingPage: "正在网页里搜索“$1”"
+      readTranscript: "读了视频字幕"
+      readTranscriptPart: "读了视频字幕的第 $1 部分"
+      readTranscriptRange: "读了视频字幕 $1 到 $2 的内容"
+      readTranscriptFrom: "读了视频字幕 $1 之后的内容"
+      readingTranscript: "正在读视频字幕"
+      searchedTranscript: "在视频字幕里搜索了“$1”"
+      searchingTranscript: "正在视频字幕里搜索“$1”"
+      page:
+        readPage: "读网页"
+        readTranscript: "读视频字幕"
       notebook:
         listNotebases: "列出笔记库"
         getNotebaseSchema: "查看笔记库字段"
@@ -84,6 +146,26 @@ sidePanel:
         setCardSuspended: "暂停或恢复卡片"
         recordReview: "记录复习"
         undoReview: "撤销复习"
+    approval:
+      deleteNotesOne: "删除 $1 条笔记"
+      deleteNotesOther: "删除 $1 条笔记"
+      updateNotesOne: "修改 $1 条笔记"
+      updateNotesOther: "修改 $1 条笔记"
+      createNotesOne: "保存 $1 条笔记"
+      createNotesOther: "保存 $1 条笔记"
+      suspendCard: "暂停卡片"
+      resumeCard: "恢复卡片"
+      inNotebase: "笔记库：$1"
+      moreOne: "还有 $1 条"
+      moreOther: "还有 $1 条"
+      irreversible: "删除后无法恢复，这些笔记的卡片和复习记录也会一起删掉。"
+      allowOnce: "允许一次"
+      allowAlways: "总是允许"
+      deny: "拒绝"
+      declined: "没有允许：$1"
+      alwaysAllowed: "以后直接执行：$1"
+      changeSetting: "更改"
+      waiting: "等你确认"
     compaction:
       running: "正在总结之前的消息"
       summarized: "之前的消息已总结"
@@ -94,7 +176,6 @@ sidePanel:
       cutOff: "模型的回答还没写完就被截断了。请重试，或者一次少要求一些。"
       tooManySteps: "这次回答用的步骤太多，已停下。请重试让它接着做，或者一次少要求一些。"
       disconnected: "与陪读蛙的连接断开了，请重试。"
-  reviewDescription: "查看哪些单词该复习了，以及已经掌握了多少。"
   tooNarrow:
     title: "侧边栏太窄了"
     description: "拖动它的边缘，把它拉宽一些。"
@@ -1741,6 +1822,24 @@ options:
       searchPlaceholder: 按 id、描述或网址模式搜索
       showMore: 显示更多
       count: 显示 $1 / $2 条规则
+  chat:
+    title: "对话"
+    description: "侧边栏里的 AI 对话。"
+    tools:
+      title: "工具权限"
+      description: "AI 用每个工具前要不要先问你。会修改或删除笔记的工具默认每次都问。"
+      loading: "正在列出工具…"
+      unreachable: "暂时连不上陪读蛙，笔记库工具没有列出来。"
+      signedOut: "登录后，这里也能设置笔记库工具。"
+      defaultIs: "默认：$1"
+      permission:
+        allow: "直接执行"
+        ask: "每次询问"
+        off: "不给 AI 用"
+      effect:
+        change: "修改和删除"
+        create: "新建"
+        read: "只读"
   tts:
     title: 文本转语音
     pageDescription: 用自然的语音朗读任何选中的文本。

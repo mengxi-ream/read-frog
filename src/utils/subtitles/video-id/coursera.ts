@@ -42,8 +42,13 @@ export function getCourseraVideoItemIdFromUrl(url: string): string | null {
 /**
  * The player subtitles follow, marked so the platform's selectors find it too: the one whose
  * video started last, else the one followed before (unless its video has been gone for longer
- * than a swap), else one playing, else the first whose video has a source, else the first with
- * a video, else the first player.
+ * than a swap), else the one already marked if its video has a source, else one playing, else
+ * the first whose video has a source, else the first with a video, else the first player.
+ *
+ * The mark counts for a script that has followed no player yet: Chat's transcript reader runs
+ * this in a bundle of its own, and keeps to the player the subtitles feature follows while
+ * nothing plays. With players playing, that bundle counts each as just started and takes the
+ * first in the page, which need not be the followed one.
  */
 export function markActiveCourseraPlayer(): HTMLElement | null {
   const players = [...document.querySelectorAll<HTMLElement>(COURSERA_PLAYER_SELECTOR)]
@@ -66,6 +71,10 @@ export function markActiveCourseraPlayer(): HTMLElement | null {
   const active =
     started ??
     followed?.player ??
+    players.find(
+      (player) =>
+        player.hasAttribute(COURSERA_ACTIVE_PLAYER_ATTRIBUTE) && hasSource(videoOf(player)),
+    ) ??
     playing[0] ??
     players.find((player) => hasSource(videoOf(player))) ??
     players.find(videoOf) ??

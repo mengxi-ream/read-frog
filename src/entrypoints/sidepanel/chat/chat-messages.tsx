@@ -1,5 +1,7 @@
 import type { ChatStatus } from "ai"
 import type { ReactNode } from "react"
+import type { ToolCallPart } from "./call-title"
+import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import {
   IconAlertCircle,
@@ -36,6 +38,14 @@ import {
   SelectionQuote,
   ToolTrace,
 } from "./message-parts"
+import { ToolApprovalCard } from "./tool-approval"
+
+/** The calls of the answer that wait for the user. */
+function waitingCalls(message: ChatUIMessage): ToolCallPart[] {
+  return message.parts.filter(
+    (part): part is ToolCallPart => isToolUIPart(part) && part.state === "approval-requested",
+  )
+}
 
 function UserMessage({ message }: { message: ChatUIMessage }) {
   const text = getMessageText(message)
@@ -118,20 +128,36 @@ function AssistantMessage({
   message,
   live,
   onRegenerate,
+  onAnswer,
 }: {
   message: ChatUIMessage
   /** Whether this answer is the one being written. */
   live: boolean
   /** Set on the last answer, once it is over. */
   onRegenerate?: () => void
+  /** Set on the last answer while its calls wait for the user and nothing runs. */
+  onAnswer?: (calls: ToolCallPart[], answer: ApprovalAnswer) => void
 }) {
   const text = getMessageText(message)
+  // The calls of a step that wait for the user are answered on one card,
+  // drawn where the first of them is.
+  const waiting = waitingCalls(message)
   return (
     <Message>
       <MessageContent>
         {message.parts.map((part, index) => {
           if (isToolUIPart(part)) {
-            return <ToolTrace key={part.toolCallId} part={part} live={live} />
+            if (part.state !== "approval-requested") {
+              return <ToolTrace key={part.toolCallId} part={part} live={live} />
+            }
+            if (part !== waiting[0]) return null
+            return (
+              <ToolApprovalCard
+                key={part.toolCallId}
+                calls={waiting}
+                onAnswer={onAnswer && ((answer) => onAnswer(waiting, answer))}
+              />
+            )
           }
           const view = ANSWER_PART_VIEWS[part.type] as
             | ((props: AnswerPartProps<AnswerPart>) => ReactNode)
@@ -139,7 +165,7 @@ function AssistantMessage({
           // oxlint-disable-next-line react/no-array-index-key -- an answer's parts only grow at the end
           return view ? <Fragment key={index}>{view({ part, live, message })}</Fragment> : null
         })}
-        {!live && (text || onRegenerate) && (
+        {!live && waiting.length === 0 && (text || onRegenerate) && (
           <MessageFooter className="-ml-1 gap-0.5 px-0">
             {text && <CopyAnswerButton text={text} />}
             {onRegenerate && (
@@ -238,6 +264,7 @@ export function ChatMessages({
   onRetry,
   onNewChat,
   onRegenerate,
+  onAnswer,
 }: {
   messages: ChatUIMessage[]
   status: ChatStatus
@@ -245,6 +272,7 @@ export function ChatMessages({
   onRetry?: () => void
   onNewChat?: () => void
   onRegenerate: () => void
+  onAnswer: (calls: ToolCallPart[], answer: ApprovalAnswer) => void
 }) {
   const busy = status === "submitted" || status === "streaming"
   const last = messages.at(-1)
@@ -273,6 +301,7 @@ export function ChatMessages({
                       message={message}
                       live={live}
                       onRegenerate={isLast && !busy && !failure ? onRegenerate : undefined}
+                      onAnswer={isLast && !busy ? onAnswer : undefined}
                     />
                   )}
                 </MessageScrollerItem>

@@ -1,6 +1,7 @@
 import type { ChatConversationSummary } from "@/utils/chat/types"
 import { IconHistory, IconTrash } from "@tabler/icons-react"
 import { useState } from "react"
+import { Badge } from "@/components/ui/base-ui/badge"
 import { Button } from "@/components/ui/base-ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { i18n } from "@/utils/i18n"
@@ -78,13 +79,20 @@ export function ChatHistory({
             >
               <button
                 type="button"
-                className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-sm outline-none focus-visible:underline"
+                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none focus-visible:underline"
                 onClick={() => {
                   onOpen(conversation.id)
                   setOpen(false)
                 }}
               >
-                {conversation.title || i18n.t("sidePanel.chat.newChat")}
+                <span className="truncate">
+                  {conversation.title || i18n.t("sidePanel.chat.newChat")}
+                </span>
+                {conversation.waiting && (
+                  <Badge variant="outline" size="sm" className="shrink-0">
+                    {i18n.t("sidePanel.chat.approval.waiting")}
+                  </Badge>
+                )}
               </button>
               <Button
                 variant="ghost-secondary"

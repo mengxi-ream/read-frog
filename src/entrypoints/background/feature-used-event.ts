@@ -3,6 +3,7 @@ import { onMessage } from "@/utils/message"
 import {
   captureBuiltInAiPromptEventInBackground,
   captureFeatureUsedEventInBackground,
+  captureSidePanelEventInBackground,
 } from "./analytics"
 
 /**
@@ -34,5 +35,9 @@ export function setupFeatureUsedEventHandlers(): void {
 
   onMessage("trackBuiltInAiPromptEvent", async (message) => {
     await captureBuiltInAiPromptEventInBackground(message.data)
+  })
+
+  onMessage("trackSidePanelEvent", async (message) => {
+    await captureSidePanelEventInBackground(message.data)
   })
 }

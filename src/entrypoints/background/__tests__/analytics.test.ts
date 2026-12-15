@@ -985,6 +985,110 @@ describe("background analytics", () => {
     expect(cache.getLastReportedDay).not.toHaveBeenCalled()
   })
 
+  it("records every side panel tool opened and Start review, and Chat's review summary once a day", async () => {
+    const stored = new Map<string, unknown>([
+      ["local:analyticsEnabled", true],
+      ["local:analyticsInstallId", "install-123"],
+    ])
+    storageGetItemMock.mockImplementation(async (key: string) => stored.get(key))
+    storageSetItemMock.mockImplementation(async (key: string, value: unknown) => {
+      stored.set(key, value)
+    })
+    let now = new Date("2026-12-17T03:00:00.000Z")
+    const { captureSidePanelEventInBackground } = createAnalytics({ getCurrentDate: () => now })
+
+    const opened = {
+      event: "side_panel_tool_opened",
+      properties: { tool: "review", via: "rail", due_count: 32 },
+    } as const
+    const clicked = {
+      event: "review_start_clicked",
+      properties: { surface: "chat_summary", due_count: 32 },
+    } as const
+    const shown = { event: "chat_review_summary_shown", properties: { due_count: 32 } } as const
+    await captureSidePanelEventInBackground(opened)
+    await captureSidePanelEventInBackground(opened)
+    await captureSidePanelEventInBackground(shown)
+    await captureSidePanelEventInBackground(shown)
+    await captureSidePanelEventInBackground(clicked)
+    now = new Date("2026-12-18T03:00:00.000Z")
+    await captureSidePanelEventInBackground(shown)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["side_panel_tool_opened", opened.properties],
+      ["side_panel_tool_opened", opened.properties],
+      ["chat_review_summary_shown", shown.properties],
+      ["review_start_clicked", clicked.properties],
+      ["chat_review_summary_shown", shown.properties],
+    ])
+  })
+
+  it("counts Chat's review summary once when two panels report it at the same moment", async () => {
+    const stored = new Map<string, unknown>([
+      ["local:analyticsEnabled", true],
+      ["local:analyticsInstallId", "install-123"],
+    ])
+    storageGetItemMock.mockImplementation(async (key: string) => stored.get(key))
+    storageSetItemMock.mockImplementation(async (key: string, value: unknown) => {
+      stored.set(key, value)
+    })
+    const { captureSidePanelEventInBackground } = createAnalytics({
+      getCurrentDate: () => new Date("2026-12-17T03:00:00.000Z"),
+    })
+    const shown = { event: "chat_review_summary_shown", properties: { due_count: 32 } } as const
+
+    await Promise.all([
+      captureSidePanelEventInBackground(shown),
+      captureSidePanelEventInBackground(shown),
+    ])
+
+    expect(posthogCaptureMock).toHaveBeenCalledExactlyOnceWith(
+      "chat_review_summary_shown",
+      shown.properties,
+    )
+  })
+
+  it("drops a malformed side panel event, and a cards-due count on a tool other than Review", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "side_panel_tool_opened",
+      properties: { tool: "chat", via: "rail", due_count: 3 },
+    })
+    await captureSidePanelEventInBackground({
+      event: "review_start_clicked",
+      properties: { surface: "popup", due_count: 3 },
+    } as never)
+    await captureSidePanelEventInBackground({
+      event: "chat_review_summary_shown",
+      properties: { due_count: -1 },
+    })
+    await captureSidePanelEventInBackground({
+      event: "side_panel_tool_opened",
+      properties: { tool: "translate", via: "shortcut", page_url: "https://example.com" },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["side_panel_tool_opened", { tool: "translate", via: "shortcut" }],
+    ])
+  })
+
+  it("sends no side panel event with analytics off", async () => {
+    storageGetItemMock.mockImplementation(async (key: string) =>
+      key === "local:analyticsEnabled" ? false : undefined,
+    )
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_review_summary_shown",
+      properties: { due_count: 1 },
+    })
+
+    expect(posthogCaptureMock).not.toHaveBeenCalled()
+    expect(storageSetItemMock).not.toHaveBeenCalled()
+  })
+
   it("drops a malformed Built-in AI prompt event and any property it does not define", async () => {
     mockEnabledAnalyticsStorage()
     const { captureBuiltInAiPromptEventInBackground } = createAnalytics()
