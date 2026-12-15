@@ -5,7 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v150 would
  * silently change what v151 asserts.
  *
- * Delta from v150: `chat.imageInput` is added, with no provider set.
+ * Delta from v150: `chat.webAccess`, on.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -547,7 +547,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-        imageInput: {},
+        webAccess: true,
       },
     },
   },
@@ -1033,7 +1033,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-        imageInput: {},
+        webAccess: true,
       },
     },
   },
@@ -1622,7 +1622,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-        imageInput: {},
+        webAccess: true,
       },
     },
   },
@@ -2107,7 +2107,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-        imageInput: {},
+        webAccess: true,
       },
     },
   },
@@ -2648,7 +2648,7 @@ export const testSeries: TestSeriesObject = {
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
-        imageInput: {},
+        webAccess: true,
       },
     },
   },

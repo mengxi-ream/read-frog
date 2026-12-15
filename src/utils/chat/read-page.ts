@@ -222,6 +222,12 @@ function foldCase(text: string): string {
   return text.replace(/\u0130/g, "i").toLowerCase()
 }
 
+/**
+ * The passages of the page with `query`'s words. What comes back does not say
+ * the words again, as the model has them in its call: a result cut to fit the
+ * step (`admitToolOutputs`) could keep only the start of an address in them,
+ * which `seenWebAddresses` would take for one the page brought in.
+ */
 function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: string): string {
   const needle = foldCase(query.trim())
   const words = [...new Set(needle.split(/\s+/).filter(Boolean))]
@@ -256,7 +262,7 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
   // Passages with the words as written come first, then the ones with the most of them.
   const found = [...exact, ...loose.sort((a, b) => b.words - a.words).map(({ passage }) => passage)]
   if (found.length === 0) {
-    return `${header(page)}\n\nNothing on the page matches "${query.trim()}". Try fewer or other words, or read the parts: there are ${parts.length}.`
+    return `${header(page)}\n\nNothing on the page matches those words. Try fewer or other words, or read the parts: there are ${parts.length}.`
   }
 
   const shown: string[] = []
@@ -269,8 +275,8 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
   }
   const count =
     shown.length < found.length
-      ? `${found.length} passages match "${query.trim()}"; the best ${shown.length} are below.`
-      : `${found.length} ${found.length === 1 ? "passage matches" : "passages match"} "${query.trim()}".`
+      ? `${found.length} passages match; the best ${shown.length} are below.`
+      : `${found.length} ${found.length === 1 ? "passage matches" : "passages match"}.`
   return `${header(page)}\n${count}\n\n${wrapContent(shown.join("\n\n"))}`
 }
 

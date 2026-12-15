@@ -1,18 +1,12 @@
 /**
- * Migration script from v150 to v151.
+ * Migration script from v150 to v151
+ * - Adds `chat.webAccess`, whether Chat may read web pages by their address and
+ *   search the web. On.
  *
- * Adds `chat.imageInput`: whether Chat sends images to each of the user's own
- * models, as the user set it in the provider's settings, by provider id.
- * Every config starts with none set, so each model is taken as it is known.
+ * Idempotent: a config that already has the field is returned by identity.
  *
- * Added only where it is missing: a UI context that loaded ahead of this
- * migration and saved a setting has stored it already, with the config still
- * marked v150. A config that has it is returned by identity. A `chat` that is
- * not an object is left for the schema parse that follows. Nothing synced
- * changes: the setting is new, and its default is a value nobody chose.
- *
- * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
- * helpers, or shared types.
+ * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
+ * snapshots - never import constants, helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -20,11 +14,16 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.chat)) {
+  if (
+    !isPlainObject(oldConfig) ||
+    !isPlainObject(oldConfig.chat) ||
+    typeof oldConfig.chat.webAccess === "boolean"
+  ) {
     return oldConfig
   }
-  if (isPlainObject(oldConfig.chat.imageInput)) {
-    return oldConfig
+
+  return {
+    ...oldConfig,
+    chat: { ...oldConfig.chat, webAccess: true },
   }
-  return { ...oldConfig, chat: { ...oldConfig.chat, imageInput: {} } }
 }

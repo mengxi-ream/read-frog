@@ -174,6 +174,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "sidePanel.followSelection": [false],
   "chat.providerId": ["read-frog-ai:gpt-6-luna"],
   "chat.toolPermissions": [{}],
+  "chat.webAccess": [true],
   "chat.imageInput": [{}],
 }
 

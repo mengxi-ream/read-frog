@@ -34,9 +34,11 @@ export function notebookToolTitle(toolName: string, serverTitle: string | undefi
   return serverTitle ?? toolName.replaceAll("_", " ")
 }
 
-/** What any of Chat's tools is called, the page's own among them. */
+/** What any of Chat's tools is called, the page's own and the web's among them. */
 export function chatToolTitle(toolName: string, serverTitle: string | undefined): string {
   if (toolName === "read_page") return i18n.t("sidePanel.chat.tools.page.readPage")
   if (toolName === "read_transcript") return i18n.t("sidePanel.chat.tools.page.readTranscript")
+  if (toolName === "read_url") return i18n.t("sidePanel.chat.tools.web.readUrl")
+  if (toolName === "web_search") return i18n.t("sidePanel.chat.tools.web.webSearch")
   return notebookToolTitle(toolName, serverTitle)
 }

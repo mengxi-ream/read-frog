@@ -203,6 +203,7 @@ const SETTINGS: readonly Setting[] = [
   at("sidePanel.followSelection"),
   at("chat.providerId"),
   at("chat.toolPermissions"),
+  at("chat.webAccess"),
   at("chat.imageInput"),
 ]
 

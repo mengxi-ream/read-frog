@@ -6,8 +6,11 @@ import {
   IconPlayerStopFilled,
   IconPlus,
   IconQuote,
+  IconWorld,
+  IconWorldOff,
   IconX,
 } from "@tabler/icons-react"
+import { useAtom } from "jotai"
 import { useState } from "react"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
 import { useFeatureProvider } from "@/components/llm-providers/use-feature-providers"
@@ -25,6 +28,7 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/base-ui/input-group"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { ComposerImageChip, ImageAttachMenu, ImagesUnsupportedNote } from "./chat-images"
 import { imagesSendable, pastedImageFiles } from "./use-composer-images"
@@ -45,6 +49,33 @@ function ChatModelSelect() {
       className="max-w-[60%] min-w-0 border-transparent bg-transparent shadow-none dark:bg-transparent"
       selectContentProps={{ align: "start" }}
     />
+  )
+}
+
+/**
+ * Whether Chat may reach the web, kept with Chat's model in the config. The
+ * web tools read it each time they are called: turned off, they reach nothing
+ * and tell the model so.
+ */
+function WebAccessToggle() {
+  const [chat, setChat] = useAtom(configFieldsAtomMap.chat)
+  const on = chat.webAccess
+  return (
+    <InputGroupButton
+      size="icon-xs"
+      variant="ghost"
+      aria-pressed={on}
+      aria-label={i18n.t("sidePanel.chat.webAccess.label")}
+      title={
+        on
+          ? i18n.t("sidePanel.chat.webAccess.turnedOn")
+          : i18n.t("sidePanel.chat.webAccess.turnedOff")
+      }
+      className={on ? "text-foreground" : "text-muted-foreground"}
+      onClick={() => void setChat({ webAccess: !on })}
+    >
+      {on ? <IconWorld /> : <IconWorldOff />}
+    </InputGroupButton>
   )
 }
 
@@ -231,6 +262,7 @@ export function ChatComposer({
             onFiles={onImages}
           />
           <ChatModelSelect />
+          <WebAccessToggle />
           {busy ? (
             <InputGroupButton
               size="icon-xs"
