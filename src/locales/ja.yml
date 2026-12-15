@@ -66,6 +66,8 @@ sidePanel:
       readingPage: "ページを読んでいます"
       searchedPage: "ページ内で「$1」を検索しました"
       searchingPage: "ページ内で「$1」を検索しています"
+      page:
+        readPage: "ページを読む"
       notebook:
         listNotebases: "Notebase の一覧を確認"
         getNotebaseSchema: "Notebase のフィールドを確認"
@@ -84,6 +86,26 @@ sidePanel:
         setCardSuspended: "カードを一時停止または再開"
         recordReview: "復習を記録"
         undoReview: "復習を取り消す"
+    approval:
+      deleteNotesOne: "ノートを $1 件削除"
+      deleteNotesOther: "ノートを $1 件削除"
+      updateNotesOne: "ノートを $1 件編集"
+      updateNotesOther: "ノートを $1 件編集"
+      createNotesOne: "ノートを $1 件保存"
+      createNotesOther: "ノートを $1 件保存"
+      suspendCard: "カードを一時停止"
+      resumeCard: "カードを再開"
+      inNotebase: "Notebase：$1"
+      moreOne: "ほか $1 件"
+      moreOther: "ほか $1 件"
+      irreversible: "削除したノートは元に戻せません。カードと復習履歴も一緒に削除されます。"
+      allowOnce: "今回だけ許可"
+      allowAlways: "常に許可"
+      deny: "許可しない"
+      declined: "許可しませんでした：$1"
+      alwaysAllowed: "今後は確認せずに実行：$1"
+      changeSetting: "変更"
+      waiting: "確認待ち"
     compaction:
       running: "これまでのメッセージを要約しています"
       summarized: "これまでのメッセージを要約しました"
@@ -1731,6 +1753,24 @@ options:
       searchPlaceholder: id、説明、URL パターンで検索
       showMore: さらに表示
       count: $2 件中 $1 件のルールを表示
+  chat:
+    title: "チャット"
+    description: "サイドパネルの AI チャットです。"
+    tools:
+      title: "ツールの権限"
+      description: "AI が各ツールを使う前にあなたに確認するかどうか。ノートを編集・削除するツールは、既定で毎回確認します。"
+      loading: "ツールを読み込み中…"
+      unreachable: "Read Frog に接続できないため、Notebase のツールを表示できません。"
+      signedOut: "ログインすると、Notebase のツールもここで設定できます。"
+      byDefault: "$1（既定）"
+      permission:
+        allow: "確認せずに実行"
+        ask: "毎回確認"
+        off: "AI に使わせない"
+      effect:
+        change: "編集・削除"
+        create: "作成"
+        read: "読み取りのみ"
   tts:
     title: テキスト読み上げ
     pageDescription: 選択したテキストを自然な音声で読み上げます。

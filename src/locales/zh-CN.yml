@@ -66,6 +66,8 @@ sidePanel:
       readingPage: "正在读网页"
       searchedPage: "在网页里搜索了“$1”"
       searchingPage: "正在网页里搜索“$1”"
+      page:
+        readPage: "读网页"
       notebook:
         listNotebases: "列出笔记库"
         getNotebaseSchema: "查看笔记库字段"
@@ -84,6 +86,26 @@ sidePanel:
         setCardSuspended: "暂停或恢复卡片"
         recordReview: "记录复习"
         undoReview: "撤销复习"
+    approval:
+      deleteNotesOne: "删除 $1 条笔记"
+      deleteNotesOther: "删除 $1 条笔记"
+      updateNotesOne: "修改 $1 条笔记"
+      updateNotesOther: "修改 $1 条笔记"
+      createNotesOne: "保存 $1 条笔记"
+      createNotesOther: "保存 $1 条笔记"
+      suspendCard: "暂停卡片"
+      resumeCard: "恢复卡片"
+      inNotebase: "笔记库：$1"
+      moreOne: "还有 $1 条"
+      moreOther: "还有 $1 条"
+      irreversible: "删除后无法恢复，这些笔记的卡片和复习记录也会一起删掉。"
+      allowOnce: "允许一次"
+      allowAlways: "总是允许"
+      deny: "拒绝"
+      declined: "没有允许：$1"
+      alwaysAllowed: "以后直接执行：$1"
+      changeSetting: "更改"
+      waiting: "等你确认"
     compaction:
       running: "正在总结之前的消息"
       summarized: "之前的消息已总结"
@@ -1741,6 +1763,24 @@ options:
       searchPlaceholder: 按 id、描述或网址模式搜索
       showMore: 显示更多
       count: 显示 $1 / $2 条规则
+  chat:
+    title: "对话"
+    description: "侧边栏里的 AI 对话。"
+    tools:
+      title: "工具权限"
+      description: "AI 用每个工具前要不要先问你。会修改或删除笔记的工具默认每次都问。"
+      loading: "正在列出工具…"
+      unreachable: "暂时连不上陪读蛙，笔记库工具没有列出来。"
+      signedOut: "登录后，这里也能设置笔记库工具。"
+      byDefault: "$1（默认）"
+      permission:
+        allow: "直接执行"
+        ask: "每次询问"
+        off: "不给 AI 用"
+      effect:
+        change: "修改和删除"
+        create: "新建"
+        read: "只读"
   tts:
     title: 文本转语音
     pageDescription: 用自然的语音朗读任何选中的文本。

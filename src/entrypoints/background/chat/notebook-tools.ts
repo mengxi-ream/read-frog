@@ -7,6 +7,7 @@ import type { ChatPageContext } from "@/utils/chat/types"
 import type { ExtensionORPCClientContext } from "@/utils/orpc/client-context"
 import { toNoteOriginUrl } from "@read-frog/definitions"
 import { digestSessionCookies, readApiSessionCookies } from "@/utils/auth/api-session"
+import { toolEffect } from "@/utils/chat/permissions"
 import { PAGE_PART_MAX_TOKENS } from "@/utils/chat/read-page"
 import { truncateToTokens } from "@/utils/chat/tokens"
 import { createLogger } from "@/utils/logging/logger"
@@ -56,9 +57,8 @@ function isUnauthorized(error: unknown): boolean {
  * signed in, so the turn must not tell the user to sign in for it. The list
  * the account last had stands in where there is one.
  *
- * Every tool is given to the model, the ones that change or delete notes
- * among them, and a call runs without the user confirming it: the system
- * prompt is what keeps a page from talking the model into one.
+ * Each tool says what it does in its annotations (`toolEffect`), and that
+ * decides, with the user's choice for it, whether a call waits for the user.
  */
 export async function listNotebookTools(signal: AbortSignal): Promise<ChatTool[] | null> {
   const cookies = await readApiSessionCookies()
@@ -124,7 +124,7 @@ export function createNotebookTools(
     name: definition.name,
     description: definition.description,
     title: definition.annotations?.title ?? definition.title,
-    readOnly: definition.annotations?.readOnlyHint === true,
+    effect: toolEffect(definition.annotations),
     inputSchema: definition.inputSchema as JSONSchema7,
     run: async (args, { abortSignal }) => {
       try {

@@ -66,6 +66,8 @@ sidePanel:
       readingPage: "Leyendo la página"
       searchedPage: "Buscó «$1» en la página"
       searchingPage: "Buscando «$1» en la página"
+      page:
+        readPage: "Leer la página"
       notebook:
         listNotebases: "Ver las Notebases"
         getNotebaseSchema: "Ver los campos de la Notebase"
@@ -84,6 +86,26 @@ sidePanel:
         setCardSuspended: "Suspender o reanudar una tarjeta"
         recordReview: "Registrar un repaso"
         undoReview: "Deshacer un repaso"
+    approval:
+      deleteNotesOne: "Eliminar $1 nota"
+      deleteNotesOther: "Eliminar $1 notas"
+      updateNotesOne: "Editar $1 nota"
+      updateNotesOther: "Editar $1 notas"
+      createNotesOne: "Guardar $1 nota"
+      createNotesOther: "Guardar $1 notas"
+      suspendCard: "Suspender una tarjeta"
+      resumeCard: "Reanudar una tarjeta"
+      inNotebase: "En $1"
+      moreOne: "Y $1 más"
+      moreOther: "Y $1 más"
+      irreversible: "Las notas eliminadas no se pueden recuperar. Sus tarjetas y su historial de repaso también se eliminan."
+      allowOnce: "Permitir una vez"
+      allowAlways: "Permitir siempre"
+      deny: "Denegar"
+      declined: "No permitido: $1"
+      alwaysAllowed: "A partir de ahora se ejecuta sin preguntar: $1"
+      changeSetting: "Cambiar"
+      waiting: "Te espera"
     compaction:
       running: "Resumiendo los mensajes anteriores"
       summarized: "Se resumieron los mensajes anteriores"
@@ -1736,6 +1758,24 @@ options:
       searchPlaceholder: Buscar por id, descripción o patrón de URL
       showMore: Mostrar más
       count: Mostrando $1 de $2 reglas
+  chat:
+    title: "Chat"
+    description: "El chat con IA del panel lateral."
+    tools:
+      title: "Permisos de herramientas"
+      description: "Si la IA te pregunta antes de usar cada herramienta. Las herramientas que editan o eliminan notas preguntan cada vez, salvo que lo cambies."
+      loading: "Cargando las herramientas…"
+      unreachable: "Ahora mismo no se puede conectar con Read Frog, así que no se muestran las herramientas de Notebase."
+      signedOut: "Inicia sesión para configurar aquí también las herramientas de Notebase."
+      byDefault: "$1 (predeterminado)"
+      permission:
+        allow: "Ejecutar sin preguntar"
+        ask: "Preguntar cada vez"
+        off: "No dejar que la IA la use"
+      effect:
+        change: "Editar y eliminar"
+        create: "Crear"
+        read: "Solo lectura"
   tts:
     title: Texto a voz
     pageDescription: Lee en voz alta cualquier selección con una voz natural.

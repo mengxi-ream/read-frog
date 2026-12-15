@@ -1,5 +1,6 @@
 import type { ChatTransport } from "ai"
 import type {
+  ChatCallDecision,
   ChatErrorPayload,
   ChatPortRequest,
   ChatPortResponse,
@@ -25,17 +26,27 @@ export class ChatTurnError extends Error {
  * What the panel says with a request, as the chat's request `metadata`. With a
  * new message: which tab it is about (null when the page was left out). The
  * background keeps that, so an answer started again later is not told a tab.
- * With a resume: whether to go on with the turn that failed or was cut off in
- * place of attaching to one that is running.
+ * With a resume, in place of attaching to a turn that is running: to go on
+ * with the turn that failed or was cut off (`continueTurn`), or with the one
+ * that waits for the user, as they answered its calls (`decisions`).
  */
 export interface ChatRequestMetadata {
   tabId?: number | null
   continueTurn?: boolean
+  decisions?: ChatCallDecision[]
 }
 
-function readMetadata(metadata: unknown): { tabId: number | null; continueTurn: boolean } {
-  const { tabId, continueTurn } = (metadata ?? {}) as ChatRequestMetadata
-  return { tabId: typeof tabId === "number" ? tabId : null, continueTurn: continueTurn === true }
+function readMetadata(metadata: unknown): {
+  tabId: number | null
+  continueTurn: boolean
+  decisions: ChatCallDecision[] | null
+} {
+  const { tabId, continueTurn, decisions } = (metadata ?? {}) as ChatRequestMetadata
+  return {
+    tabId: typeof tabId === "number" ? tabId : null,
+    continueTurn: continueTurn === true,
+    decisions: Array.isArray(decisions) ? decisions : null,
+  }
 }
 
 /**
@@ -170,10 +181,13 @@ export const portChatTransport: ChatTransport<ChatUIMessage> = {
   },
 
   async reconnectToStream({ chatId, abortSignal, metadata }) {
+    const { continueTurn, decisions } = readMetadata(metadata)
     return await openTurn(
-      readMetadata(metadata).continueTurn
-        ? { type: "send", chatId, trigger: "continue" }
-        : { type: "reconnect", chatId },
+      decisions
+        ? { type: "send", chatId, trigger: "decide", decisions }
+        : continueTurn
+          ? { type: "send", chatId, trigger: "continue" }
+          : { type: "reconnect", chatId },
       abortSignal,
     )
   },

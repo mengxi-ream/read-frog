@@ -66,6 +66,8 @@ sidePanel:
       readingPage: "Đang đọc trang"
       searchedPage: "Đã tìm “$1” trên trang"
       searchingPage: "Đang tìm “$1” trên trang"
+      page:
+        readPage: "Đọc trang"
       notebook:
         listNotebases: "Xem danh sách Notebase"
         getNotebaseSchema: "Xem các trường của Notebase"
@@ -84,6 +86,26 @@ sidePanel:
         setCardSuspended: "Tạm dừng hoặc tiếp tục thẻ"
         recordReview: "Ghi lại lượt ôn tập"
         undoReview: "Hoàn tác lượt ôn tập"
+    approval:
+      deleteNotesOne: "Xóa $1 ghi chú"
+      deleteNotesOther: "Xóa $1 ghi chú"
+      updateNotesOne: "Sửa $1 ghi chú"
+      updateNotesOther: "Sửa $1 ghi chú"
+      createNotesOne: "Lưu $1 ghi chú"
+      createNotesOther: "Lưu $1 ghi chú"
+      suspendCard: "Tạm dừng thẻ"
+      resumeCard: "Tiếp tục thẻ"
+      inNotebase: "Notebase: $1"
+      moreOne: "Và $1 mục nữa"
+      moreOther: "Và $1 mục nữa"
+      irreversible: "Ghi chú đã xóa không thể khôi phục. Thẻ và lịch sử ôn tập của chúng cũng bị xóa theo."
+      allowOnce: "Cho phép một lần"
+      allowAlways: "Luôn cho phép"
+      deny: "Từ chối"
+      declined: "Không cho phép: $1"
+      alwaysAllowed: "Từ giờ sẽ chạy mà không hỏi: $1"
+      changeSetting: "Thay đổi"
+      waiting: "Chờ bạn xác nhận"
     compaction:
       running: "Đang tóm tắt các tin nhắn trước"
       summarized: "Các tin nhắn trước đã được tóm tắt"
@@ -1731,6 +1753,24 @@ options:
       searchPlaceholder: Tìm theo id, mô tả hoặc mẫu URL
       showMore: Hiển thị thêm
       count: Đang hiển thị $1 / $2 quy tắc
+  chat:
+    title: "Trò chuyện"
+    description: "Trò chuyện với AI trong bảng bên."
+    tools:
+      title: "Quyền dùng công cụ"
+      description: "AI có hỏi bạn trước khi dùng từng công cụ hay không. Các công cụ sửa hoặc xóa ghi chú mặc định sẽ hỏi mỗi lần."
+      loading: "Đang tải danh sách công cụ…"
+      unreachable: "Hiện không kết nối được với Read Frog nên chưa hiển thị các công cụ Notebase."
+      signedOut: "Đăng nhập để thiết lập cả các công cụ Notebase tại đây."
+      byDefault: "$1 (mặc định)"
+      permission:
+        allow: "Chạy không cần hỏi"
+        ask: "Hỏi mỗi lần"
+        off: "Không cho AI dùng"
+      effect:
+        change: "Sửa và xóa"
+        create: "Tạo mới"
+        read: "Chỉ đọc"
   tts:
     title: Chuyển văn bản thành giọng nói
     pageDescription: Đọc to đoạn văn bản bạn chọn bằng giọng tự nhiên.

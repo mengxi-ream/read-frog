@@ -12,6 +12,7 @@ import { isToolUIPart } from "ai"
  * | -------------------------------------------- | ----------------------------------------- | -------------- |
  * | whole, with no tool call                     | all of it                                 | is done        |
  * | whole, every tool call answered              | all of it                                 | goes on        |
+ * | whole, some calls waiting for the user       | all of it                                 | waits for them |
  * | on the output limit, a filter, calls not run | the text that was shown                   | fails, cut off |
  * | on an error, or with no end, no tool run     | nothing: trying again sends the step anew | fails          |
  * | on an error, or with no end, its tools run   | all of it, each unanswered call marked so | fails          |
@@ -50,6 +51,12 @@ const callNote = (why: string) =>
 export const STOPPED_CALL_NOTE = callNote("The user stopped the answer")
 export const INTERRUPTED_CALL_NOTE = callNote("The browser stopped Read Frog")
 const BROKEN_OFF_CALL_NOTE = callNote("The answer broke off")
+/**
+ * What the model reads of a call the user did not allow, whether they said no
+ * on its card or wrote a new message in place of answering it.
+ */
+export const DECLINED_CALL_NOTE =
+  "The user did not allow this call, so it did not run and nothing was changed. Do not make it again unless the user asks for it."
 
 /** One step as it ran. */
 export interface StepRun {
@@ -67,15 +74,44 @@ export interface StepRun {
 }
 
 export type StepEnding =
-  /** Kept whole. `tools`: the model called tools and waits for the next step. */
-  | { end: "done" | "tools"; parts: Part[] }
+  /**
+   * Kept whole. `tools`: the model called tools and waits for the next step.
+   * `waiting`: calls of the step wait for the user before the next one.
+   */
+  | { end: "done" | "tools" | "waiting"; parts: Part[] }
   /** Kept as `parts`, and the turn ends on it. `failed`: it broke off once its tools ran. */
   | { end: "stopped" | "cut_off" | "failed"; parts: Part[] }
   | { end: "broke_off" }
 
-/** Whether the part is a tool call that has its answer. */
+/** Whether the part is a tool call that has its answer: a result, or the user's no. */
 export function isAnsweredCall(part: Part): boolean {
-  return isToolUIPart(part) && (part.state === "output-available" || part.state === "output-error")
+  return (
+    isToolUIPart(part) &&
+    (part.state === "output-available" ||
+      part.state === "output-error" ||
+      part.state === "output-denied")
+  )
+}
+
+/** Whether the part is a tool call that waits for the user to allow it. */
+export function isWaitingCall(part: Part): boolean {
+  return isToolUIPart(part) && part.state === "approval-requested"
+}
+
+/**
+ * The part as the user's decision leaves it, for a call that waited for
+ * them: one allowed is to run, one not allowed has the model told so.
+ */
+export function decideCall(part: Part, approved: boolean): Part {
+  if (!isToolUIPart(part) || part.state !== "approval-requested") return part
+  const { id, descriptor } = part.approval
+  return approved
+    ? { ...part, state: "approval-responded", approval: { id, approved, descriptor } }
+    : {
+        ...part,
+        state: "output-denied",
+        approval: { id, approved, reason: DECLINED_CALL_NOTE, descriptor },
+      }
 }
 
 /** The step's text as it was shown, with nothing a provider attached to it. */
@@ -91,13 +127,14 @@ function shownText(parts: readonly Part[]): Part[] {
 /**
  * The parts with a result for each call that has none, which says the call
  * was not seen to finish: every call needs a result, and the model is to
- * check before it makes a call again that may have gone through. A call
- * whose input was still being written never ran, and goes.
+ * check before it makes a call again that may have gone through. That is a
+ * call allowed to run as well. A call whose input was still being written,
+ * or that still waited for the user, never ran, and goes.
  */
 export function answerOpenCalls(parts: readonly Part[], note: string): Part[] {
   return parts.flatMap((part): Part[] => {
     if (!isToolUIPart(part) || isAnsweredCall(part)) return [part]
-    if (part.state !== "input-available") return []
+    if (part.state !== "input-available" && part.state !== "approval-responded") return []
     const { toolCallId, input, callProviderMetadata } = part
     const answered = {
       toolCallId,
@@ -125,6 +162,12 @@ export function settleStep(run: StepRun): StepEnding {
     calls.length > 0 && (run.modelFinish === "stop" || run.modelFinish === "tool-calls")
 
   if (toolsRan) {
+    const waits =
+      !run.aborted &&
+      run.error === undefined &&
+      calls.some(isWaitingCall) &&
+      calls.every((call) => isAnsweredCall(call) || isWaitingCall(call))
+    if (waits) return { end: "waiting", parts: [...run.parts] }
     const parts = answerOpenCalls(run.parts, run.aborted ? STOPPED_CALL_NOTE : BROKEN_OFF_CALL_NOTE)
     if (run.aborted) return { end: "stopped", parts }
     const whole = run.error === undefined && calls.every(isAnsweredCall)

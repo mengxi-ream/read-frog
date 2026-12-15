@@ -66,6 +66,8 @@ sidePanel:
       readingPage: "正在讀網頁"
       searchedPage: "在網頁中搜尋了「$1」"
       searchingPage: "正在網頁中搜尋「$1」"
+      page:
+        readPage: "讀網頁"
       notebook:
         listNotebases: "列出筆記庫"
         getNotebaseSchema: "查看筆記庫欄位"
@@ -84,6 +86,26 @@ sidePanel:
         setCardSuspended: "暫停或恢復卡片"
         recordReview: "記錄複習"
         undoReview: "復原複習"
+    approval:
+      deleteNotesOne: "刪除 $1 則筆記"
+      deleteNotesOther: "刪除 $1 則筆記"
+      updateNotesOne: "修改 $1 則筆記"
+      updateNotesOther: "修改 $1 則筆記"
+      createNotesOne: "儲存 $1 則筆記"
+      createNotesOther: "儲存 $1 則筆記"
+      suspendCard: "暫停卡片"
+      resumeCard: "恢復卡片"
+      inNotebase: "筆記庫：$1"
+      moreOne: "還有 $1 則"
+      moreOther: "還有 $1 則"
+      irreversible: "刪除後無法復原，這些筆記的卡片和複習紀錄也會一起刪除。"
+      allowOnce: "允許一次"
+      allowAlways: "一律允許"
+      deny: "拒絕"
+      declined: "未允許：$1"
+      alwaysAllowed: "之後直接執行：$1"
+      changeSetting: "變更"
+      waiting: "等你確認"
     compaction:
       running: "正在總結先前的訊息"
       summarized: "先前的訊息已總結"
@@ -1741,6 +1763,24 @@ options:
       searchPlaceholder: 依 id、描述或網址模式搜尋
       showMore: 顯示更多
       count: 顯示 $1 / $2 條規則
+  chat:
+    title: "對話"
+    description: "側邊欄裡的 AI 對話。"
+    tools:
+      title: "工具權限"
+      description: "AI 使用每個工具前要不要先問你。會修改或刪除筆記的工具預設每次都會問。"
+      loading: "正在列出工具…"
+      unreachable: "暫時連不上陪讀蛙，筆記庫工具沒有列出來。"
+      signedOut: "登入後，這裡也能設定筆記庫工具。"
+      byDefault: "$1（預設）"
+      permission:
+        allow: "直接執行"
+        ask: "每次詢問"
+        off: "不讓 AI 使用"
+      effect:
+        change: "修改和刪除"
+        create: "新增"
+        read: "唯讀"
   tts:
     title: 文字轉語音
     pageDescription: 用自然的語音朗讀任何選取的文字。

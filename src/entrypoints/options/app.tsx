@@ -53,6 +53,7 @@ const TextToSpeechPage = lazy(() =>
 const NotebasePage = lazy(() =>
   import("./pages/notebase").then((module) => ({ default: module.NotebasePage })),
 )
+const ChatPage = lazy(() => import("./pages/chat").then((module) => ({ default: module.ChatPage })))
 const McpPage = lazy(() => import("./pages/mcp").then((module) => ({ default: module.McpPage })))
 const DifficultWordsPage = lazy(() =>
   import("./pages/difficult-words").then((module) => ({ default: module.DifficultWordsPage })),
@@ -192,6 +193,7 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/pdf": PdfPage,
   "/ebooks": EbooksPage,
   "/tts": TextToSpeechPage,
+  "/chat": ChatPage,
   "/notebase": NotebasePage,
   "/mcp": McpPage,
   "/difficult-words": DifficultWordsPage,

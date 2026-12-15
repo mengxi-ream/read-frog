@@ -33,3 +33,9 @@ export function notebookToolTitle(toolName: string, serverTitle: string | undefi
   }
   return serverTitle ?? toolName.replaceAll("_", " ")
 }
+
+/** What any of Chat's tools is called, the page's own among them. */
+export function chatToolTitle(toolName: string, serverTitle: string | undefined): string {
+  if (toolName === "read_page") return i18n.t("sidePanel.chat.tools.page.readPage")
+  return notebookToolTitle(toolName, serverTitle)
+}
