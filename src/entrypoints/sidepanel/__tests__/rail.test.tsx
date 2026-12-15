@@ -19,7 +19,6 @@ function renderRail(overrides: Partial<Parameters<typeof SidePanelRail>[0]> = {}
     tools: SIDE_PANEL_TOOLS,
     activeToolId: "translate" as const,
     onToolChange: vi.fn<(id: string) => void>(),
-    onClose: null,
     side: "right" as const,
     ...overrides,
   }
@@ -41,19 +40,6 @@ describe("SidePanelRail", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.tools.review" }))
     expect(onToolChange).toHaveBeenCalledWith("review")
-  })
-
-  it("offers close only where the browser can close the panel", () => {
-    renderRail()
-    expect(screen.queryByRole("button", { name: "sidePanel.close" })).toBeNull()
-  })
-
-  it("closes the panel from its close button", () => {
-    const onClose = vi.fn<() => void>()
-    renderRail({ onClose })
-
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.close" }))
-    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it("draws its border on the tool's side when the panel is on the left", () => {

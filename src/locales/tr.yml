@@ -31,7 +31,6 @@ sidePanel:
     chat: "Sohbet"
     translate: "Çevir"
     review: "Tekrar"
-  close: "Kapat"
   settings: "Ayarlar"
   openFullPage: "Tam sayfada aç"
   followSelection: "Sayfada seçtiğim metni çevir"

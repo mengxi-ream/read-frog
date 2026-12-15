@@ -31,7 +31,6 @@ sidePanel:
     chat: "チャット"
     translate: "翻訳"
     review: "復習"
-  close: "閉じる"
   settings: "設定"
   openFullPage: "フルページで開く"
   followSelection: "ページで選択したテキストを翻訳"

@@ -31,7 +31,6 @@ sidePanel:
     chat: "Trò chuyện"
     translate: "Dịch"
     review: "Ôn tập"
-  close: "Đóng"
   settings: "Cài đặt"
   openFullPage: "Mở thành trang đầy đủ"
   followSelection: "Dịch văn bản tôi chọn trên trang"

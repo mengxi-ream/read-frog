@@ -51,7 +51,6 @@ vi.mock("../chat/chat-tool", () => ({
 
 vi.mock("../panel-api", () => ({
   useCurrentWindowId: () => 1,
-  usePanelClose: () => null,
   usePanelSide: () => "right",
 }))
 

@@ -10,7 +10,7 @@ import { cn } from "@/utils/styles/utils"
 import { ChatTool } from "./chat/chat-tool"
 import { NarrowNotice } from "./components/narrow-notice"
 import { SidePanelRail } from "./components/rail"
-import { useCurrentWindowId, usePanelClose, usePanelSide } from "./panel-api"
+import { useCurrentWindowId, usePanelSide } from "./panel-api"
 import { REVIEW_REFETCH_INTERVAL_MS, ReviewTool } from "./review/review-tool"
 import { DEFAULT_SIDE_PANEL_TOOL_ID, getSidePanelTools, SIDE_PANEL_TOOLS } from "./tools"
 import { TranslateTool } from "./translate/translate-tool"
@@ -70,7 +70,6 @@ export function SidePanelApp() {
     })
   }
   useRequestedTool(windowId, (id) => openTool(id, "shortcut"))
-  const close = usePanelClose(windowId)
   const side = usePanelSide()
   const narrow = useIsNarrowPanel()
 
@@ -101,7 +100,6 @@ export function SidePanelApp() {
           tools={tools}
           activeToolId={activeTool.id}
           onToolChange={(id) => openTool(id, "rail")}
-          onClose={close}
           side={side}
           badges={dueBadge ? { review: dueBadge } : undefined}
         />

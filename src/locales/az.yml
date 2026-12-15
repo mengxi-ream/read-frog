@@ -31,7 +31,6 @@ sidePanel:
     chat: "Söhbət"
     translate: "Tərcümə"
     review: "Təkrar"
-  close: "Bağla"
   settings: "Parametrlər"
   openFullPage: "Tam səhifədə aç"
   followSelection: "Səhifədə seçdiyim mətni tərcümə et"
