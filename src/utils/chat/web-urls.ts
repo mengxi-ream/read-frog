@@ -1,4 +1,5 @@
 import type { ChatToolOutput, ChatUIMessage } from "./types"
+import { env } from "@/env"
 
 /**
  * Web addresses as Chat's `read_url` takes them. The tool reads only an address
@@ -165,6 +166,7 @@ function stringsIn(value: unknown, into: string[] = []): string[] {
 const READING_TOOLS = new Set(["read_page", "read_url", "web_search"])
 
 interface ReadingToolCall {
+  name: string
   input: unknown
   output: ChatToolOutput
 }
@@ -183,7 +185,20 @@ function readingToolCallOf(part: ChatUIMessage["parts"][number]): ReadingToolCal
   const result = output as ChatToolOutput
   // A failure says back what was asked for, and brings in nothing.
   if (typeof result.text !== "string" || result.isError === true) return null
-  return { input, output: result }
+  return { name, input, output: result }
+}
+
+/**
+ * Whether a page is on Read Frog's own site. Its pages show the user's notes,
+ * which the model may have written itself with the notebook tools, in this
+ * conversation or an earlier one.
+ */
+function isReadFrogPage(url: string): boolean {
+  try {
+    return env.WXT_OFFICIAL_SITE_ORIGINS.includes(new URL(url).origin)
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -196,12 +211,20 @@ function readingToolCallOf(part: ChatUIMessage["parts"][number]): ReadingToolCal
  * written or as JSON writes it, does not count from its result, for a tool
  * that does say its input back whole, in double quotes, where every reading
  * of an address stops.
+ *
+ * Nor what read_page reads on Read Frog's own site, which shows the notes the
+ * model wrote: such a note could hold an address it made up. read_page reads
+ * the page of the user's latest message, and nothing when it came without one.
  */
 export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string> {
   const keys = new Set<string>()
+  /** The page the user's latest message came from. */
+  let page: string | null = null
   for (const message of messages) {
+    if (message.role === "user") page = null
     for (const part of message.parts) {
       if (message.role === "user") {
+        if (part.type === "data-page") page = part.data.url
         const text =
           part.type === "text"
             ? part.text
@@ -214,7 +237,7 @@ export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string
         continue
       }
       const call = readingToolCallOf(part)
-      if (!call) continue
+      if (!call || (call.name === "read_page" && page !== null && isReadFrogPage(page))) continue
       const asked = new Set(
         stringsIn(call.input)
           .flatMap((string) => [string, JSON.stringify(string)])

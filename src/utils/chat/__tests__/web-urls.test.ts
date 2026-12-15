@@ -1,5 +1,6 @@
 import type { ChatUIMessage } from "../types"
 import { describe, expect, it } from "vitest"
+import { env } from "@/env"
 import { renderPageRead } from "../read-page"
 import {
   isLocalNetworkAddress,
@@ -246,6 +247,44 @@ describe("seenWebAddresses", () => {
 
   /** The addresses on the made-up host that `seen` has. */
   const leaked = (seen: Set<string>) => [...seen].filter((seenKey) => seenKey.includes("evil"))
+
+  it("counts nothing read_page reads on Read Frog's own site, which shows the notes the model wrote", () => {
+    const fromPage = (url: string): ChatUIMessage[] => [
+      {
+        id: "u1",
+        role: "user",
+        parts: [
+          { type: "text", text: "Tidy up my new note." },
+          { type: "data-page", data: { title: "Words", url } },
+        ],
+      },
+      called("create_notes", { rows: [{ cells: { term: LEAK } }] }, { text: "Created 1 note." }),
+      called("read_page", {}, { text: `Title: Words\nURL: ${url}\n\n| frog | ${LEAK} |` }),
+    ]
+    const notebase = `${env.WXT_OFFICIAL_SITE_ORIGINS[0]!}/notebase/abc`
+
+    const seen = seenWebAddresses(fromPage(notebase))
+    expect(leaked(seen)).toEqual([])
+    expect(seen.has(key(notebase))).toBe(true)
+    // What a page on any other site shows counts, as before.
+    expect(seenWebAddresses(fromPage("https://news.example.org/today")).has(key(LEAK))).toBe(true)
+    // Each message is about its own page: a later one from another site counts again.
+    const later: ChatUIMessage = {
+      id: "u2",
+      role: "user",
+      parts: [
+        { type: "text", text: "And this page?" },
+        { type: "data-page", data: { title: "News", url: "https://news.example.org/today" } },
+      ],
+    }
+    const again = seenWebAddresses([
+      ...fromPage(notebase),
+      later,
+      called("read_page", {}, { text: "See https://found.example.com/frogs" }),
+    ])
+    expect(again.has(key("https://found.example.com/frogs"))).toBe(true)
+    expect(leaked(again)).toEqual([])
+  })
 
   /** Inputs that, read another way, could run on past a tool's quotes or read as a link. */
   const TRICKY = [
