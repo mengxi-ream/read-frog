@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "正在读网页"
       searchedPage: "在网页里搜索了“$1”"
       searchingPage: "正在网页里搜索“$1”"
+      readTranscript: "读了视频字幕"
+      readTranscriptPart: "读了视频字幕的第 $1 部分"
+      readTranscriptRange: "读了视频字幕 $1 到 $2 的内容"
+      readTranscriptFrom: "读了视频字幕 $1 之后的内容"
+      readingTranscript: "正在读视频字幕"
+      searchedTranscript: "在视频字幕里搜索了“$1”"
+      searchingTranscript: "正在视频字幕里搜索“$1”"
       notebook:
         listNotebases: "列出笔记库"
         getNotebaseSchema: "查看笔记库字段"

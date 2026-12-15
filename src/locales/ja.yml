@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "ページを読んでいます"
       searchedPage: "ページ内で「$1」を検索しました"
       searchingPage: "ページ内で「$1」を検索しています"
+      readTranscript: "動画の文字起こしを読みました"
+      readTranscriptPart: "動画の文字起こしのパート $1 を読みました"
+      readTranscriptRange: "文字起こしの $1〜$2 を読みました"
+      readTranscriptFrom: "文字起こしの $1 以降を読みました"
+      readingTranscript: "動画の文字起こしを読んでいます"
+      searchedTranscript: "文字起こし内で「$1」を検索しました"
+      searchingTranscript: "文字起こし内で「$1」を検索しています"
       notebook:
         listNotebases: "Notebase の一覧を確認"
         getNotebaseSchema: "Notebase のフィールドを確認"

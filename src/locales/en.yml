@@ -66,6 +66,13 @@ sidePanel:
       readingPage: "Reading the page"
       searchedPage: "Searched the page for “$1”"
       searchingPage: "Searching the page for “$1”"
+      readTranscript: "Read the video's transcript"
+      readTranscriptPart: "Read part $1 of the video's transcript"
+      readTranscriptRange: "Read the transcript from $1 to $2"
+      readTranscriptFrom: "Read the transcript from $1"
+      readingTranscript: "Reading the video's transcript"
+      searchedTranscript: "Searched the transcript for “$1”"
+      searchingTranscript: "Searching the transcript for “$1”"
       notebook:
         listNotebases: "List Notebases"
         getNotebaseSchema: "Look up a Notebase's fields"

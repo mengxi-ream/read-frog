@@ -142,6 +142,47 @@ describe("ChatMessages", () => {
     expect(status("sidePanel.chat.tools.readPage")).not.toBe("running")
   })
 
+  it("shows what each call to the video's transcript did, by what it asked for", () => {
+    const call = (toolCallId: string, input: unknown, done = true) => ({
+      type: "dynamic-tool" as const,
+      toolName: "read_transcript",
+      toolCallId,
+      ...(done
+        ? { state: "output-available" as const, input, output: { text: "[1:00] …" } }
+        : { state: "input-available" as const, input }),
+    })
+    const transcriptAnswer: ChatUIMessage = {
+      id: "a3",
+      role: "assistant",
+      parts: [
+        call("t1", {}),
+        call("t2", { part: 3 }),
+        call("t3", { from: "1:00", to: "1:30" }),
+        // Seconds read as the tool reads them; only `to` reads from the start.
+        call("t4", { from: 90 }),
+        call("t5", { to: "2:00" }),
+        call("t6", { find: " dance " }),
+        // A time that is no time is read as no stretch, as the tool refuses it.
+        call("t7", { from: "soon" }),
+        call("t8", { find: "dance" }, false),
+        call("t9", { from: "1:00" }, false),
+      ],
+    }
+    renderMessages({ messages: [question, transcriptAnswer], status: "streaming" })
+    for (const title of [
+      "sidePanel.chat.tools.readTranscriptPart(3)",
+      "sidePanel.chat.tools.readTranscriptRange(1:00,1:30)",
+      "sidePanel.chat.tools.readTranscriptFrom(1:30)",
+      "sidePanel.chat.tools.readTranscriptRange(0:00,2:00)",
+      "sidePanel.chat.tools.searchedTranscript(dance)",
+      "sidePanel.chat.tools.searchingTranscript(dance)",
+      "sidePanel.chat.tools.readingTranscript",
+    ]) {
+      expect(screen.getByText(title)).toBeInTheDocument()
+    }
+    expect(screen.getAllByText("sidePanel.chat.tools.readTranscript")).toHaveLength(2)
+  })
+
   // A provider that streams a call's input has the AI SDK keep such a call by its name.
   it("shows a call to a tool that is not there as a call that failed", () => {
     const madeUp: ChatUIMessage = {
