@@ -22,13 +22,15 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/base-ui/collapsible"
 import { Input } from "@/components/ui/base-ui/input"
+import { useMaimemoConnected } from "@/hooks/use-maimemo-connected"
 import { DEFAULT_ANKI_CONNECT_URL } from "@/types/config/connected-apps"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { isConnectedAppConnected } from "@/utils/connected-apps/action-settings"
+import { authClient } from "@/utils/auth/auth-client"
+import { getMaimemoConnectUrl } from "@/utils/connected-apps/maimemo/connection"
 import { findSelectionToolbarAction, getSelectionToolbarActions } from "@/utils/custom-actions"
 import { formatUiList, i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { CONNECTED_APPS_SECTION_ID, getConnectedAppCardId } from "@/utils/navigation"
+import { CONNECTED_APPS_SECTION_ID, getConnectedAppCardId, openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { connectedAppLinkAtom, justEnabledAppAtom } from "../atoms"
@@ -109,8 +111,11 @@ function DisconnectButton({ app }: { app: ConnectedAppId }) {
     (action) => action.saveDestination === app,
   )
   const appName = i18n.t(`connectedApps.names.${app}`)
+  // Closed as soon as the reader confirms: Maimemo's disconnect waits for the account, and
+  // a failure is told in a toast, with the card left as it was.
+  const [open, setOpen] = useState(false)
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
         {t("disconnect")}
       </AlertDialogTrigger>
@@ -126,12 +131,18 @@ function DisconnectButton({ app }: { app: ConnectedAppId }) {
                 ])}
               </span>
             )}
+            {app === "maimemo" && <span>{t("maimemo.disconnectEverywhere")}</span>}
             <span>{t("disconnectKept")}</span>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => void changes.disconnect(app)}>
+          <AlertDialogAction
+            onClick={() => {
+              setOpen(false)
+              void changes.disconnect(app)
+            }}
+          >
             {t("disconnect")}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -308,90 +319,55 @@ function AnkiAppCard() {
   )
 }
 
-function maimemoProblem(error: ConnectedAppError): string {
-  if (error.kind === "needs_setup") return t("maimemo.badToken")
-  if (error.kind === "unavailable") return t("maimemo.unavailable")
-  return error.message ?? t("maimemo.unavailable")
-}
-
+/**
+ * Maimemo is connected on the website, once per Read Frog account: the button
+ * opens the page that sends the reader to Maimemo's own authorization page.
+ * The card reads the connection from the account, again whenever the reader
+ * comes back to this page.
+ */
 function MaimemoAppCard() {
-  const [apps, setApps] = useAtom(configFieldsAtomMap.connectedApps)
   const link = useCardLink("maimemo")
-  const [token, setToken] = useState("")
-  const [probing, setProbing] = useState(false)
-  const [error, setError] = useState<ConnectedAppError | null>(null)
-  const connected = isConnectedAppConnected(apps, "maimemo")
+  const { data: session } = authClient.useSession()
+  const connected = useMaimemoConnected({ refetchOnReturn: true })
 
+  // A link that asked to turn Maimemo on for an action: done once Maimemo is
+  // connected, at once or when the reader comes back from Maimemo's page.
   const enabledByLink = useRef(false)
   useEffect(() => {
-    if (!connected || link.intent !== "enable" || !link.sourceAction || enabledByLink.current)
-      return
+    if (connected !== true || !link.sourceAction || enabledByLink.current) return
     enabledByLink.current = true
     void link.turnOnForSource()
   }, [connected, link])
 
-  const connect = async () => {
-    const value = token.trim()
-    if (!value) return
-    setProbing(true)
-    setError(null)
-    const result = await sendMessage("probeConnectedApp", { app: "maimemo", token: value }).catch(
-      (failure: unknown) => ({
-        ok: false as const,
-        error: {
-          kind: "unavailable" as const,
-          reason: "unknown" as const,
-          message: String(failure),
-        },
-      }),
-    )
-    setProbing(false)
-    if (!result.ok) {
-      setError(result.error)
-      return
-    }
-    setToken("")
-    await setApps((current) => ({ ...current, maimemo: { token: value } }))
-    await link.turnOnForSource()
-  }
+  // Nothing until the account answers, so a connected Maimemo never flashes
+  // "Not connected".
+  const status =
+    connected === undefined ? "\u00A0" : connected ? t("maimemo.connected") : t("notConnected")
 
   return (
     <div id={getConnectedAppCardId("maimemo")} className={cardClassName(link.targeted)}>
-      <CardHeader app="maimemo" status={connected ? t("maimemo.connected") : t("notConnected")}>
-        {connected && <DisconnectButton app="maimemo" />}
+      <CardHeader app="maimemo" status={status}>
+        {connected === true && <DisconnectButton app="maimemo" />}
+        {connected === false && (
+          <Button
+            type="button"
+            size="sm"
+            variant={link.targeted ? "default" : "outline"}
+            onClick={() => void openInNewTab(getMaimemoConnectUrl())}
+          >
+            {t("maimemo.connect")}
+          </Button>
+        )}
       </CardHeader>
-      {!connected && link.sourceAction && (
+      {connected === false && link.sourceAction && (
         <ConnectForNote actionName={link.sourceAction.name} app="maimemo" />
       )}
-      {!connected && (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <Input
-              type="password"
-              autoComplete="off"
-              value={token}
-              placeholder={t("maimemo.tokenPlaceholder")}
-              aria-label={t("maimemo.tokenPlaceholder")}
-              onChange={(event) => setToken(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void connect()
-              }}
-            />
-            <Button
-              type="button"
-              size="sm"
-              className="h-8"
-              disabled={probing || !token.trim()}
-              onClick={() => void connect()}
-            >
-              {t("connect")}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{t("maimemo.tokenHelp")}</p>
-          {error && <p className="text-xs text-warning">{maimemoProblem(error)}</p>}
-        </div>
+      {connected === false && (
+        <p className="text-xs text-muted-foreground">
+          {session?.user ? t("maimemo.connectHelp") : t("maimemo.needsAccount")}
+        </p>
       )}
-      {connected && <ConnectedAppActionRows app="maimemo" />}
+      {connected === true && <ConnectedAppActionRows app="maimemo" />}
     </div>
   )
 }

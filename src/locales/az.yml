@@ -733,7 +733,7 @@ options:
           description: İxrac edilən konfiqurasiyaya API açarlarının daxil edilib-edilməyəcəyini seçin. API açarlarının daxil edilməsi məxfi məlumatların sızmasına səbəb ola bilər, buna görə bunu yalnız təhlükəsiz mühitlərdə etmək tövsiyə olunur.
           includeAPIKeys: API açarlarını daxil et
           excludeAPIKeys: API açarlarını çıxar
-          appSecretsKept: "Hansını seçsəniz də, Maimemo tokeni və AnkiConnect açarı faylda qalır."
+          appSecretsKept: "Hansını seçsəniz də, AnkiConnect açarı faylda qalır."
           cancel: Ləğv et
       viewConfig:
         open: Konfiqurasiyanı aç
@@ -2473,10 +2473,8 @@ connectedApps:
       duplicate: "Bu söz Maimemo siyahınızda artıq var"
       unavailable: "Hazırda Maimemo-da yadda saxlamaq olmur"
       unavailableDescription: "Yadda saxlanılmadı. Bir azdan yenidən cəhd edin."
-      needsSetup: "Maimemo bağlantısı işləmir"
       notConnected: "Maimemo qoşulmayıb"
-      notConnectedDescription: "Yadda saxlanılmadı. Əvvəlcə ayarlarda Maimemo-nu qoşun."
-      badTokenDescription: "Yadda saxlanılmadı. Tokeni yenidən yapışdırıb təkrar cəhd edin."
+      notConnectedDescription: "Yadda saxlanılmadı. Maimemo-nu ayarlarda yenidən qoşun."
       rejected: "Maimemo bu sözü qəbul etmədi"
       emptyFieldDescription: "“$1” boşdur."
       unknownWord: "Maimemo lüğətində “$1” yoxdur"
@@ -2514,10 +2512,11 @@ connectedApps:
       rowSummaryCreated: "Dəst “$1” · Qeyd növü “$2” (ilk saxlamada yaradılır)"
     maimemo:
       connected: "Qoşulub"
-      tokenPlaceholder: "Open API tokeninizi yapışdırın"
-      tokenHelp: "Maimemo tətbiqində: Mən → Digər ayarlar → Eksperimental funksiyalar → Open API. Token ayarlarınızla birlikdə digər cihazlarınıza sinxronlaşır."
-      badToken: "Bu token işləmir. Yenidən kopyalayıb təkrar cəhd edin."
-      unavailable: "Hazırda Maimemo-ya qoşulmaq olmur. Sonra yenidən cəhd edin."
+      connect: "Maimemo-nu qoş"
+      connectHelp: "Maimemo-nun icazə səhifəsini yeni tabda açır: orada Read Frog-a icazə verin, sonra bura qayıdın. Bağlantı Read Frog hesabınıza aiddir və daxil olduğunuz hər brauzerdə işləyir."
+      needsAccount: "Maimemo-nu qoşmaq üçün Read Frog-a daxil olmaq lazımdır. Düymə əvvəlcə giriş səhifəsini açır."
+      disconnectEverywhere: "Read Frog-un Maimemo-ya girişi bu hesabla daxil olunmuş bütün brauzerlərdə geri alınır."
+      disconnectFailed: "Maimemo-nu ayırmaq olmadı. Bir azdan yenidən cəhd edin."
       actionsTitle: "Maimemo-da yadda saxlaya bilən əməliyyatlar"
       actionsHint: "Maimemo yalnız sözün özünü saxlayır; digər sahələr saxlanılmır."
       rowSummary: "Siyahı “$1” · Söz “$2” sahəsindən"

@@ -5,8 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v149 would
  * silently change what v150 asserts.
  *
- * Delta from v149: every series gains `connectedApps`, with neither app
- * connected and Anki at AnkiConnect's default address.
+ * Delta from v149: every series gains `connectedApps`, with Anki not
+ * connected, at AnkiConnect's default address. Maimemo has no entry: its
+ * connection is kept with the reader's account.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -553,7 +554,6 @@ export const testSeries: TestSeriesObject = {
           connected: false,
           url: "http://127.0.0.1:8765",
         },
-        maimemo: {},
       },
     },
   },
@@ -1044,7 +1044,6 @@ export const testSeries: TestSeriesObject = {
           connected: false,
           url: "http://127.0.0.1:8765",
         },
-        maimemo: {},
       },
     },
   },
@@ -1638,7 +1637,6 @@ export const testSeries: TestSeriesObject = {
           connected: false,
           url: "http://127.0.0.1:8765",
         },
-        maimemo: {},
       },
     },
   },
@@ -2128,7 +2126,6 @@ export const testSeries: TestSeriesObject = {
           connected: false,
           url: "http://127.0.0.1:8765",
         },
-        maimemo: {},
       },
     },
   },
@@ -2674,7 +2671,6 @@ export const testSeries: TestSeriesObject = {
           connected: false,
           url: "http://127.0.0.1:8765",
         },
-        maimemo: {},
       },
     },
   },

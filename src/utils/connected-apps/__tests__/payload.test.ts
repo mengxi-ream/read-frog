@@ -1,4 +1,4 @@
-import type { ConnectedAppsConfig } from "@/types/config/connected-apps"
+import type { ConnectedAppStates } from "../action-settings"
 import type { SelectionToolbarCustomActionOutputField } from "@/types/config/selection-toolbar"
 import { describe, expect, it } from "vitest"
 import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
@@ -168,10 +168,7 @@ describe("buildMaimemoSavePayload", () => {
 })
 
 describe("where the save button saves", () => {
-  const apps: ConnectedAppsConfig = {
-    anki: { connected: true, url: "http://127.0.0.1:8765" },
-    maimemo: {},
-  }
+  const connected: ConnectedAppStates = { anki: true, maimemo: false }
   const action = {
     ...dictionary,
     saveDestination: "anki" as const,
@@ -180,24 +177,22 @@ describe("where the save button saves", () => {
   }
 
   it("is the default destination while the action can save there", () => {
-    expect(getEffectiveSaveDestination(apps, action)).toBe("anki")
+    expect(getEffectiveSaveDestination(connected, action)).toBe("anki")
   })
 
   it("is the Notebase once the app is disconnected or turned off for the action", () => {
-    expect(
-      getEffectiveSaveDestination({ ...apps, anki: { ...apps.anki, connected: false } }, action),
-    ).toBe("notebase")
-    expect(getEffectiveSaveDestination(apps, withConnectedAppTurnedOff(action, "anki"))).toBe(
+    expect(getEffectiveSaveDestination({ ...connected, anki: false }, action)).toBe("notebase")
+    expect(getEffectiveSaveDestination(connected, withConnectedAppTurnedOff(action, "anki"))).toBe(
       "notebase",
     )
   })
 
-  it("needs a token and a word field for Maimemo", () => {
-    expect(canSaveToConnectedApp(apps, action, "maimemo")).toBe(false)
-    const withToken = { ...apps, maimemo: { token: "t" } }
-    expect(canSaveToConnectedApp(withToken, action, "maimemo")).toBe(true)
+  it("needs the account's Maimemo connection and a word field for Maimemo", () => {
+    expect(canSaveToConnectedApp(connected, action, "maimemo")).toBe(false)
+    const withMaimemo = { ...connected, maimemo: true }
+    expect(canSaveToConnectedApp(withMaimemo, action, "maimemo")).toBe(true)
     expect(
-      canSaveToConnectedApp(withToken, { ...action, outputSchema: [field("x", "X")] }, "maimemo"),
+      canSaveToConnectedApp(withMaimemo, { ...action, outputSchema: [field("x", "X")] }, "maimemo"),
     ).toBe(false)
   })
 

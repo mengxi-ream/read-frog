@@ -2,7 +2,6 @@ import type {
   ActionAnkiSettings,
   ActionMaimemoSettings,
   ConnectedAppId,
-  ConnectedAppsConfig,
   SaveDestination,
 } from "@/types/config/connected-apps"
 import type {
@@ -22,9 +21,12 @@ type ActionSaveSettings = Pick<
   "outputSchema" | "saveDestination" | "anki" | "maimemo"
 >
 
-export function isConnectedAppConnected(apps: ConnectedAppsConfig, app: ConnectedAppId): boolean {
-  return app === "anki" ? apps.anki.connected : !!apps.maimemo.token?.trim()
-}
+/**
+ * Which apps are connected, as far as the caller knows: Anki from the
+ * settings, Maimemo from the reader's Read Frog account, which keeps its
+ * connection (see `useMaimemoConnected`).
+ */
+export type ConnectedAppStates = Record<ConnectedAppId, boolean>
 
 /**
  * The field whose value is the word Maimemo saves: the one the reader picked,
@@ -42,11 +44,11 @@ export function resolveMaimemoWordField(
 
 /** Whether the action is turned on for the app, which is connected: then it can save there. */
 export function canSaveToConnectedApp(
-  apps: ConnectedAppsConfig,
+  connected: ConnectedAppStates,
   action: ActionSaveSettings,
   app: ConnectedAppId,
 ): boolean {
-  if (!isConnectedAppConnected(apps, app)) return false
+  if (!connected[app]) return false
   if (app === "anki") return action.anki?.enabled === true
   return (
     action.maimemo?.enabled === true && resolveMaimemoWordField(action, action.maimemo) !== null
@@ -58,12 +60,12 @@ export function canSaveToConnectedApp(
  * which a sync or another device's change can leave, reads as the Notebase.
  */
 export function getEffectiveSaveDestination(
-  apps: ConnectedAppsConfig,
+  connected: ConnectedAppStates,
   action: ActionSaveSettings,
 ): SaveDestination {
   const destination = action.saveDestination ?? "notebase"
   if (destination === "notebase") return "notebase"
-  return canSaveToConnectedApp(apps, action, destination) ? destination : "notebase"
+  return canSaveToConnectedApp(connected, action, destination) ? destination : "notebase"
 }
 
 export interface AnkiDefaultNames {

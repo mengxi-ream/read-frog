@@ -13,9 +13,24 @@ import {
 } from "./notepad"
 
 // Maimemo's open API (https://open.maimemo.com, spec checked 2026-12-14). A
-// constant, so the reader's token is only ever sent here. Rate limits: 20
-// requests per 10 s, 40 per 60 s, 2000 per 5 h.
+// constant, so the reader's access token is only ever sent here. Rate limits:
+// 20 requests per 10 s, 40 per 60 s, 2000 per 5 h.
 export const MAIMEMO_API_BASE = "https://open.maimemo.com/open/api/v1"
+
+/**
+ * Where a call gets its bearer token: the reader's Read Frog account hands out
+ * short-lived ones (the background asks for them, see
+ * entrypoints/background/connected-apps.ts).
+ */
+export interface MaimemoAccess {
+  token: () => Promise<string>
+  /**
+   * A token in place of `rejected`, which Maimemo just refused (HTTP 401): the
+   * account renews it, or throws `not_connected` when Maimemo no longer
+   * accepts the connection.
+   */
+  renew: (rejected: string) => Promise<string>
+}
 
 const NOTEPAD_PAGE_SIZE = 100
 // A notepad Read Frog makes is not public: one marked PUBLISHED may be.
@@ -37,8 +52,11 @@ interface BriefNotepad {
   status: string
 }
 
+const NOT_CONNECTED: ConnectedAppError = { kind: "needs_setup", reason: "not_connected" }
+
 function statusError(status: number, message?: string): ConnectedAppError {
-  if (status === 401 || status === 403) return { kind: "needs_setup", reason: "bad_token", message }
+  // Refused even after a renewal, or not allowed: only connecting again helps.
+  if (status === 401 || status === 403) return { ...NOT_CONNECTED, message }
   if (status === 429) return { kind: "unavailable", reason: "rate_limited", message }
   if (status >= 500) return { kind: "unavailable", reason: "http_error", message }
   return { kind: "rejected", reason: "unknown", message }
@@ -53,52 +71,70 @@ function firstErrorMessage(body: unknown): string | undefined {
   return [code, msg].filter(Boolean).join(": ") || undefined
 }
 
+function isUnauthorized(status: number, body: unknown): boolean {
+  if (status === 401) return true
+  return (
+    isRecord(body) &&
+    body.success === false &&
+    (firstErrorMessage(body)?.startsWith("common_unauthorized") ?? false)
+  )
+}
+
 /**
  * One call. Maimemo wraps answers as `{ success, data, errors }` (a failure
  * reads `{"errors":[{"code":"common_unauthorized",…}],"success":false}`);
- * an answer without `data` is taken as the data itself.
+ * an answer without `data` is taken as the data itself. A token Maimemo
+ * refuses is renewed and the call sent again, once.
  */
 async function requestMaimemo(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
   method: "GET" | "POST",
   path: string,
   body?: unknown,
 ): Promise<{ status: number; data: unknown }> {
-  const response = await requestConnectedApp(
-    deps,
-    `${MAIMEMO_API_BASE}${path}`,
-    {
-      method,
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+  let token = await access.token()
+  let renewed = false
+  for (;;) {
+    const response = await requestConnectedApp(
+      deps,
+      `${MAIMEMO_API_BASE}${path}`,
+      {
+        method,
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+          ...(body !== undefined && { "Content-Type": "application/json" }),
+        },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
       },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    },
-    "http_error",
-  )
-  const json = await readJson(response)
-  if (!response.ok) {
-    return { status: response.status, data: json }
+      "http_error",
+    )
+    const json = await readJson(response)
+    if (isUnauthorized(response.status, json)) {
+      if (renewed) throw new ConnectedAppRequestError(statusError(401, firstErrorMessage(json)))
+      token = await access.renew(token)
+      renewed = true
+      continue
+    }
+    if (!response.ok) {
+      return { status: response.status, data: json }
+    }
+    if (isRecord(json) && json.success === false) {
+      throw new ConnectedAppRequestError(statusError(400, firstErrorMessage(json)))
+    }
+    return { status: response.status, data: isRecord(json) && "data" in json ? json.data : json }
   }
-  if (isRecord(json) && json.success === false) {
-    const message = firstErrorMessage(json)
-    const unauthorized = message?.startsWith("common_unauthorized") ?? false
-    throw new ConnectedAppRequestError(statusError(unauthorized ? 401 : 400, message))
-  }
-  return { status: response.status, data: isRecord(json) && "data" in json ? json.data : json }
 }
 
 async function callMaimemo(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
   method: "GET" | "POST",
   path: string,
   body?: unknown,
 ): Promise<Record<string, unknown>> {
-  const { status, data } = await requestMaimemo(deps, token, method, path, body)
+  const { status, data } = await requestMaimemo(deps, access, method, path, body)
   if (status < 200 || status >= 300) {
     throw new ConnectedAppRequestError(statusError(status, firstErrorMessage(data)))
   }
@@ -131,13 +167,13 @@ function toNotepad(value: unknown): MaimemoNotepad | null {
 /** Every notepad that is not deleted, page by page, until `stop` says enough. */
 async function forEachNotepad(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
   stop: (notepad: BriefNotepad) => boolean,
 ): Promise<void> {
   for (let offset = 0; ; offset += NOTEPAD_PAGE_SIZE) {
     const data = await callMaimemo(
       deps,
-      token,
+      access,
       "GET",
       `/memo/notepads?limit=${NOTEPAD_PAGE_SIZE}&offset=${offset}`,
     )
@@ -149,26 +185,21 @@ async function forEachNotepad(
   }
 }
 
-/** The check behind "Connect": a token Maimemo takes can list notepads. */
-export async function probeMaimemo(deps: ConnectedAppRequestDeps, token: string): Promise<void> {
-  await callMaimemo(deps, token, "GET", "/memo/notepads?limit=1&offset=0")
-}
-
 export async function listMaimemoNotepadTitles(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
 ): Promise<string[]> {
   const titles: string[] = []
-  await forEachNotepad(deps, token, (notepad) => {
+  await forEachNotepad(deps, access, (notepad) => {
     titles.push(notepad.title)
     return false
   })
   return [...new Set(titles)]
 }
 
-async function findNotepadId(deps: ConnectedAppRequestDeps, token: string, title: string) {
+async function findNotepadId(deps: ConnectedAppRequestDeps, access: MaimemoAccess, title: string) {
   let id: string | null = null
-  await forEachNotepad(deps, token, (notepad) => {
+  await forEachNotepad(deps, access, (notepad) => {
     if (notepad.title !== title) return false
     id = notepad.id
     return true
@@ -184,11 +215,11 @@ async function findNotepadId(deps: ConnectedAppRequestDeps, token: string, title
  */
 async function resolveSpellings(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
   words: readonly string[],
 ): Promise<string[]> {
   const spellings = [...new Set(words.flatMap((word) => [word, word.toLowerCase()]))]
-  const data = await callMaimemo(deps, token, "POST", "/memo/vocabulary/query", { spellings })
+  const data = await callMaimemo(deps, access, "POST", "/memo/vocabulary/query", { spellings })
   const known = new Set(
     (Array.isArray(data.voc) ? data.voc : [])
       .map((voc) => (isRecord(voc) && typeof voc.spelling === "string" ? voc.spelling : null))
@@ -221,16 +252,16 @@ export interface MaimemoSaveContext {
  */
 export async function saveMaimemoWords(
   deps: ConnectedAppRequestDeps,
-  token: string,
+  access: MaimemoAccess,
   payload: Pick<MaimemoSavePayload, "notepadTitle" | "notepadBrief" | "words">,
   context: MaimemoSaveContext,
 ): Promise<ConnectedAppSaveSuccess> {
-  const spellings = [...new Set(await resolveSpellings(deps, token, payload.words))]
+  const spellings = [...new Set(await resolveSpellings(deps, access, payload.words))]
   const chapter = formatNotepadChapterDate(context.now)
   const title = payload.notepadTitle
 
   const create = async (): Promise<ConnectedAppSaveSuccess> => {
-    const data = await callMaimemo(deps, token, "POST", "/memo/notepads", {
+    const data = await callMaimemo(deps, access, "POST", "/memo/notepads", {
       notepad: {
         status: NEW_NOTEPAD_STATUS,
         content: createNotepadContent(spellings, chapter),
@@ -245,7 +276,7 @@ export async function saveMaimemoWords(
   }
 
   const read = async (id: string): Promise<MaimemoNotepad | null> => {
-    const { status, data } = await requestMaimemo(deps, token, "GET", `/memo/notepads/${id}`)
+    const { status, data } = await requestMaimemo(deps, access, "GET", `/memo/notepads/${id}`)
     if (status === 404) return null
     if (status < 200 || status >= 300) {
       throw new ConnectedAppRequestError(statusError(status, firstErrorMessage(data)))
@@ -259,7 +290,7 @@ export async function saveMaimemoWords(
   if (cachedId) notepad = await read(cachedId)
   if (!notepad) {
     context.notepadIds.delete(title)
-    const id = await findNotepadId(deps, token, title)
+    const id = await findNotepadId(deps, access, title)
     if (!id) return create()
     context.notepadIds.set(title, id)
     notepad = await read(id)
@@ -273,7 +304,7 @@ export async function saveMaimemoWords(
   const duplicates = spellings.length - added.length
   if (added.length === 0) return { ok: true, saved: 0, duplicates }
 
-  await callMaimemo(deps, token, "POST", `/memo/notepads/${notepad.id}`, {
+  await callMaimemo(deps, access, "POST", `/memo/notepads/${notepad.id}`, {
     id: notepad.id,
     notepad: {
       status: notepad.status,

@@ -17,6 +17,11 @@ import { customActionEditorTabAtom, selectedCustomActionIdAtom } from "../../ato
 
 // The connection field, the form and its autosave are real; the session and the
 // Notebase API are stubbed, and fields unrelated to the connection render nothing.
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("../provider-field", () => ({ ProviderField: () => null }))
 vi.mock("../layout-field", () => ({ LayoutField: () => null, ReadOnlyLayoutField: () => null }))
 

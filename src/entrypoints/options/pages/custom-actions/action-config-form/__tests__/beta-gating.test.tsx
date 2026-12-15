@@ -14,6 +14,11 @@ import { i18n } from "@/utils/i18n"
 import { CustomActionConfigForm } from ".."
 import { selectedCustomActionIdAtom } from "../../atoms"
 
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("@/components/form/quick-insertable-textarea-field-auto-save", () => ({
   QuickInsertableTextareaFieldAutoSave: ({
     label,

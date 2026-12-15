@@ -1,10 +1,19 @@
 import type { ConnectedAppsConfig } from "@/types/config/connected-apps"
+import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MAIMEMO_API_BASE } from "@/utils/connected-apps/maimemo/client"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 
+interface AccessTokenAnswer {
+  accessToken: string
+  expiresAt: Date
+  scopes: string[]
+}
+
 const mocks = vi.hoisted(() => ({
   connectedApps: null as ConnectedAppsConfig | null,
+  accessToken: vi.fn<(input: { rejectedAccessToken?: string }) => Promise<AccessTokenAnswer>>(),
+  disconnect: vi.fn<(input: Record<string, never>) => Promise<unknown>>(),
 }))
 
 vi.mock("@/utils/config/storage", () => ({
@@ -12,8 +21,19 @@ vi.mock("@/utils/config/storage", () => ({
     mocks.connectedApps ? { ...DEFAULT_CONFIG, connectedApps: mocks.connectedApps } : null,
 }))
 
-const { probeConnectedApp, queryConnectedApp, saveToConnectedApp } =
-  await import("../connected-apps")
+vi.mock("@/utils/orpc/background-client", () => ({
+  backgroundOrpcClient: {
+    maimemoConnection: { accessToken: mocks.accessToken, disconnect: mocks.disconnect },
+  },
+}))
+
+const {
+  disconnectMaimemo,
+  forgetMaimemoToken,
+  probeConnectedApp,
+  queryConnectedApp,
+  saveToConnectedApp,
+} = await import("../connected-apps")
 
 function answer(body: unknown, status = 200): Response {
   // Not `new Response(…)`: the test setup's TextEncoder does not write UTF-8.
@@ -21,11 +41,29 @@ function answer(body: unknown, status = 200): Response {
 }
 
 const maimemoOk = (data: unknown) => answer({ success: true, data, errors: [] })
+const maimemoUnauthorized = () =>
+  answer(
+    { errors: [{ code: "common_unauthorized", msg: "Authorization failed" }], success: false },
+    401,
+  )
+
+/** What the account hands out: good for an hour unless said otherwise. */
+function token(accessToken: string, expiresInMs = 60 * 60_000): AccessTokenAnswer {
+  return {
+    accessToken,
+    expiresAt: new Date(Date.now() + expiresInMs),
+    scopes: ["openid", "offline_access", "open.memo.content"],
+  }
+}
+
+const bearer = (init: RequestInit | undefined) =>
+  (init?.headers as Record<string, string> | undefined)?.Authorization
 
 /** A Maimemo with one notepad that keeps what is written to it, answering slowly. */
-function fakeMaimemoWithNotepad(title: string) {
+function fakeMaimemoWithNotepad(title: string, accepts = (_bearer?: string) => true) {
   let content = ""
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    if (!accepts(bearer(init))) return maimemoUnauthorized()
     const path = (input as string).slice(MAIMEMO_API_BASE.length)
     const method = init?.method ?? "GET"
     const body = init?.body ? JSON.parse(init.body as string) : undefined
@@ -58,16 +96,22 @@ function fakeMaimemoWithNotepad(title: string) {
   return { fetch, content: () => content }
 }
 
+const saveWord = (word: string, notepadTitle = "Read Frog") =>
+  saveToConnectedApp({ app: "maimemo", notepadTitle, notepadBrief: "", words: [word] })
+
 describe("connected apps in the background", () => {
   beforeEach(() => {
     mocks.connectedApps = structuredClone(DEFAULT_CONFIG.connectedApps)
+    mocks.accessToken.mockReset()
+    mocks.disconnect.mockReset()
+    forgetMaimemoToken()
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it("asks to connect an app that is not, without calling it", async () => {
+  it("asks to connect an Anki that is not, without calling it", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
     vi.stubGlobal("fetch", fetch)
 
@@ -80,17 +124,6 @@ describe("connected apps in the background", () => {
         notes: [{ fields: { Term: "apple" } }],
       }),
     ).resolves.toEqual({ ok: false, error: { kind: "needs_setup", reason: "not_connected" } })
-    await expect(
-      saveToConnectedApp({
-        app: "maimemo",
-        notepadTitle: "Read Frog",
-        notepadBrief: "",
-        words: ["apple"],
-      }),
-    ).resolves.toEqual({ ok: false, error: { kind: "needs_setup", reason: "not_connected" } })
-    await expect(queryConnectedApp({ app: "maimemo", query: "notepads" })).resolves.toMatchObject({
-      ok: false,
-    })
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -138,18 +171,11 @@ describe("connected apps in the background", () => {
   })
 
   it("saves to one notepad one save at a time, so no word is lost", async () => {
-    mocks.connectedApps!.maimemo.token = "tok"
+    mocks.accessToken.mockResolvedValue(token("tok"))
     const maimemo = fakeMaimemoWithNotepad("Queue test")
     vi.stubGlobal("fetch", maimemo.fetch)
 
-    const saves = ["apple", "banana", "cherry"].map((word) =>
-      saveToConnectedApp({
-        app: "maimemo",
-        notepadTitle: "Queue test",
-        notepadBrief: "",
-        words: [word],
-      }),
-    )
+    const saves = ["apple", "banana", "cherry"].map((word) => saveWord(word, "Queue test"))
 
     for (const result of await Promise.all(saves)) {
       expect(result).toEqual({ ok: true, saved: 1, duplicates: 0 })
@@ -159,5 +185,147 @@ describe("connected apps in the background", () => {
       .split("\n")
       .filter((line) => !line.startsWith("#"))
     expect(words).toEqual(["apple", "banana", "cherry"])
+  })
+
+  describe("Maimemo's access token, from the reader's account", () => {
+    it("is asked for once and sent to Maimemo, until a minute before it expires", async () => {
+      mocks.accessToken.mockResolvedValue(token("tok"))
+      const maimemo = fakeMaimemoWithNotepad("Read Frog")
+      vi.stubGlobal("fetch", maimemo.fetch)
+
+      await expect(saveWord("apple")).resolves.toMatchObject({ ok: true })
+      await expect(saveWord("banana")).resolves.toMatchObject({ ok: true })
+
+      expect(mocks.accessToken).toHaveBeenCalledOnce()
+      expect(mocks.accessToken).toHaveBeenCalledWith({})
+      expect(maimemo.fetch.mock.calls.every(([, init]) => bearer(init) === "Bearer tok")).toBe(true)
+
+      // One that expires within the minute serves its own save, not the next.
+      forgetMaimemoToken()
+      mocks.accessToken.mockReset()
+      mocks.accessToken.mockResolvedValue(token("short", 30_000))
+      await saveWord("cherry")
+      await saveWord("durian")
+      expect(mocks.accessToken).toHaveBeenCalledTimes(2)
+    })
+
+    it("is renewed once, with the token Maimemo refused, and the call sent again", async () => {
+      mocks.accessToken.mockImplementation(async ({ rejectedAccessToken }) =>
+        token(rejectedAccessToken === "old" ? "new" : "old"),
+      )
+      const maimemo = fakeMaimemoWithNotepad("Read Frog", (auth) => auth === "Bearer new")
+      vi.stubGlobal("fetch", maimemo.fetch)
+
+      await expect(saveWord("apple")).resolves.toEqual({ ok: true, saved: 1, duplicates: 0 })
+
+      expect(mocks.accessToken.mock.calls.map(([input]) => input)).toEqual([
+        {},
+        { rejectedAccessToken: "old" },
+      ])
+      // The renewed token is the one held from now on.
+      await saveWord("banana")
+      expect(mocks.accessToken).toHaveBeenCalledTimes(2)
+    })
+
+    it("says to connect again when Maimemo refuses the renewed token too, and drops it", async () => {
+      let issued = 0
+      mocks.accessToken.mockImplementation(async () => token(`tok-${++issued}`))
+      const maimemo = fakeMaimemoWithNotepad("Read Frog", () => false)
+      vi.stubGlobal("fetch", maimemo.fetch)
+
+      await expect(saveWord("apple")).resolves.toMatchObject({
+        ok: false,
+        error: { kind: "needs_setup", reason: "not_connected" },
+      })
+      expect(mocks.accessToken).toHaveBeenCalledTimes(2)
+      expect(maimemo.fetch).toHaveBeenCalledTimes(2)
+
+      // The next save asks the account again instead of sending a refused token.
+      await saveWord("apple")
+      expect(mocks.accessToken.mock.calls.map(([input]) => input)).toEqual([
+        {},
+        { rejectedAccessToken: "tok-1" },
+        {},
+        { rejectedAccessToken: "tok-3" },
+      ])
+    })
+
+    it("turns the account's answers into what the reader can do, without calling Maimemo", async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>()
+      vi.stubGlobal("fetch", fetch)
+
+      mocks.accessToken.mockRejectedValue(new ORPCError("MAIMEMO_NOT_CONNECTED", { status: 409 }))
+      await expect(saveWord("apple")).resolves.toEqual({
+        ok: false,
+        error: { kind: "needs_setup", reason: "not_connected" },
+      })
+      await expect(queryConnectedApp({ app: "maimemo", query: "notepads" })).resolves.toEqual({
+        ok: false,
+        error: { kind: "needs_setup", reason: "not_connected" },
+      })
+
+      // Signed out of Read Frog: no connection to use.
+      mocks.accessToken.mockRejectedValue(new ORPCError("UNAUTHORIZED"))
+      await expect(saveWord("apple")).resolves.toMatchObject({
+        error: { kind: "needs_setup", reason: "not_connected" },
+      })
+
+      mocks.accessToken.mockRejectedValue(new ORPCError("MAIMEMO_UNAVAILABLE", { status: 503 }))
+      await expect(saveWord("apple")).resolves.toMatchObject({
+        error: { kind: "unavailable" },
+      })
+
+      // A connection made without the scope saving needs counts as none.
+      mocks.accessToken.mockResolvedValue({ ...token("tok"), scopes: ["openid"] })
+      await expect(saveWord("apple")).resolves.toMatchObject({
+        error: { kind: "needs_setup", reason: "not_connected" },
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it("is forgotten on disconnecting, which the account does for every browser", async () => {
+      mocks.accessToken.mockResolvedValue(token("tok"))
+      mocks.disconnect.mockResolvedValue({ connected: false, connectedAt: null, scopes: [] })
+      vi.stubGlobal("fetch", fakeMaimemoWithNotepad("Read Frog").fetch)
+      await saveWord("apple")
+
+      await expect(disconnectMaimemo()).resolves.toEqual({ ok: true })
+      expect(mocks.disconnect).toHaveBeenCalledWith({})
+
+      await saveWord("banana")
+      expect(mocks.accessToken).toHaveBeenCalledTimes(2)
+    })
+
+    it("does not keep a token that was on its way when the reader signed out", async () => {
+      let answerOldAccount = (_answer: AccessTokenAnswer) => {}
+      mocks.accessToken.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerOldAccount = resolve
+          }),
+      )
+      mocks.accessToken.mockResolvedValue(token("new-account"))
+      const maimemo = fakeMaimemoWithNotepad("Read Frog")
+      vi.stubGlobal("fetch", maimemo.fetch)
+
+      const started = saveWord("apple")
+      await vi.waitFor(() => expect(mocks.accessToken).toHaveBeenCalledOnce())
+      forgetMaimemoToken()
+      answerOldAccount(token("old-account"))
+      await started
+
+      await saveWord("banana")
+      expect(mocks.accessToken).toHaveBeenCalledTimes(2)
+      expect(bearer(maimemo.fetch.mock.calls.at(-1)?.[1])).toBe("Bearer new-account")
+    })
+
+    it("says when the account could not be reached to disconnect", async () => {
+      mocks.disconnect.mockRejectedValue(new TypeError("Failed to fetch"))
+
+      await expect(disconnectMaimemo()).resolves.toMatchObject({
+        ok: false,
+        error: { kind: "unavailable" },
+      })
+    })
   })
 })

@@ -40,6 +40,7 @@ import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
 import type {
+  ConnectedAppDisconnectResult,
   ConnectedAppProbeRequest,
   ConnectedAppProbeResult,
   ConnectedAppQueryRequest,
@@ -342,6 +343,7 @@ interface ProtocolMap {
   saveToConnectedApp: (data: ConnectedAppSavePayload) => Promise<ConnectedAppSaveResult>
   probeConnectedApp: (data: ConnectedAppProbeRequest) => Promise<ConnectedAppProbeResult>
   queryConnectedApp: (data: ConnectedAppQueryRequest) => Promise<ConnectedAppQueryResult>
+  disconnectMaimemo: () => Promise<ConnectedAppDisconnectResult>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
   storeLogRecords: (data: { context: ForwardingLogContext; records: LogRecord[] }) => void

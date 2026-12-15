@@ -394,7 +394,6 @@ export const DEFAULT_CONFIG: Config = {
   chat: { providerId: DEFAULT_CHAT_PROVIDER_ID },
   connectedApps: {
     anki: { connected: false, url: DEFAULT_ANKI_CONNECT_URL },
-    maimemo: {},
   },
 }
 

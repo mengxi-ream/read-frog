@@ -42,12 +42,16 @@ export function showConnectedAppSavedToast(
   })
 }
 
+function needsSetupTitle(app: ConnectedAppId, error: ConnectedAppError): string {
+  // Maimemo has no setting to fix: only connecting (again) helps.
+  if (app === "maimemo") return i18n.t("connectedApps.toast.maimemo.notConnected")
+  return error.reason === "not_connected"
+    ? i18n.t("connectedApps.toast.anki.notConnected")
+    : i18n.t("connectedApps.toast.anki.needsSetup")
+}
+
 function needsSetupDescription(app: ConnectedAppId, error: ConnectedAppError): string {
-  if (app === "maimemo") {
-    return error.reason === "not_connected"
-      ? i18n.t("connectedApps.toast.maimemo.notConnectedDescription")
-      : i18n.t("connectedApps.toast.maimemo.badTokenDescription")
-  }
+  if (app === "maimemo") return i18n.t("connectedApps.toast.maimemo.notConnectedDescription")
   switch (error.reason) {
     case "bad_key":
       return i18n.t("connectedApps.toast.anki.badKeyDescription")
@@ -124,11 +128,7 @@ export function showConnectedAppFailedToast(
   if (error.kind === "needs_setup") {
     toastId = toastManager.add({
       type: "error",
-      title: i18n.t(
-        error.reason === "not_connected"
-          ? `connectedApps.toast.${app}.notConnected`
-          : `connectedApps.toast.${app}.needsSetup`,
-      ),
+      title: needsSetupTitle(app, error),
       description: needsSetupDescription(app, error),
       ...withFirst({
         label: i18n.t("connectedApps.toast.goSettings"),

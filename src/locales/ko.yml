@@ -732,7 +732,7 @@ options:
           description: 내보내는 설정에 API 키를 포함할지 선택하세요. API 키를 포함하면 민감한 정보가 유출될 수 있으므로 안전한 환경에서만 사용하는 것을 권장합니다.
           includeAPIKeys: API 키 포함
           excludeAPIKeys: API 키 제외
-          appSecretsKept: "어느 쪽을 골라도 Maimemo 토큰과 AnkiConnect 키는 파일에 남습니다."
+          appSecretsKept: "어느 쪽을 골라도 AnkiConnect 키는 파일에 남습니다."
           cancel: 취소
       viewConfig:
         open: 설정 열기
@@ -2475,10 +2475,8 @@ connectedApps:
       duplicate: "Maimemo 단어장에 이미 있는 단어입니다"
       unavailable: "지금은 Maimemo에 저장할 수 없습니다"
       unavailableDescription: "저장되지 않았습니다. 잠시 후 다시 시도하세요."
-      needsSetup: "Maimemo 연결이 끊어졌습니다"
       notConnected: "Maimemo가 연결되지 않았습니다"
-      notConnectedDescription: "저장되지 않았습니다. 먼저 설정에서 Maimemo를 연결하세요."
-      badTokenDescription: "저장되지 않았습니다. 토큰을 다시 붙여 넣은 뒤 다시 시도하세요."
+      notConnectedDescription: "저장되지 않았습니다. 설정에서 Maimemo를 다시 연결하세요."
       rejected: "Maimemo가 이 단어를 받지 않았습니다"
       emptyFieldDescription: "“$1”이(가) 비어 있습니다."
       unknownWord: "Maimemo 사전에 “$1”이(가) 없습니다"
@@ -2516,10 +2514,11 @@ connectedApps:
       rowSummaryCreated: "덱 “$1” · 노트 유형 “$2”(처음 저장할 때 생성)"
     maimemo:
       connected: "연결됨"
-      tokenPlaceholder: "Open API 토큰 붙여 넣기"
-      tokenHelp: "Maimemo 앱에서: 내 정보 → 더 많은 설정 → 실험실 → Open API. 토큰은 설정과 함께 다른 기기로 동기화됩니다."
-      badToken: "이 토큰은 쓸 수 없습니다. 다시 복사한 뒤 다시 시도하세요."
-      unavailable: "지금은 Maimemo에 연결할 수 없습니다. 나중에 다시 시도하세요."
+      connect: "Maimemo 연결"
+      connectHelp: "새 탭에서 Maimemo 승인 페이지를 엽니다. 거기서 Read Frog를 승인한 뒤 이곳으로 돌아오세요. 연결은 Read Frog 계정에 저장되어, 로그인한 모든 브라우저에서 쓸 수 있습니다."
+      needsAccount: "Maimemo를 연결하려면 Read Frog에 로그인해야 합니다. 버튼을 누르면 먼저 로그인 화면이 열립니다."
+      disconnectEverywhere: "Read Frog의 Maimemo 접근 권한이 철회되어, 이 계정으로 로그인한 모든 브라우저에서 연결이 끊어집니다."
+      disconnectFailed: "Maimemo 연결을 끊지 못했습니다. 잠시 후 다시 시도하세요."
       actionsTitle: "Maimemo에 저장할 수 있는 액션"
       actionsHint: "Maimemo에는 단어만 저장됩니다. 다른 필드는 저장되지 않습니다."
       rowSummary: "단어장 “$1” · 단어 필드 “$2”"

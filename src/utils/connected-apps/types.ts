@@ -4,7 +4,8 @@ import type { ConnectedAppId } from "@/types/config/connected-apps"
  * Why a call to a connected app failed, sorted by what the reader can do:
  * - `unavailable`: try again later (the app is not running, the network or
  *   the app's rate limit got in the way).
- * - `needs_setup`: change a setting first (a key or token, a note type).
+ * - `needs_setup`: change a setting first (a key, a note type), or connect
+ *   the app (again).
  * - `rejected`: the app refused this note (an unknown word, an empty field).
  */
 export type ConnectedAppErrorKind = "unavailable" | "needs_setup" | "rejected"
@@ -16,7 +17,6 @@ export type ConnectedAppErrorReason =
   | "rate_limited"
   | "http_error"
   | "bad_key"
-  | "bad_token"
   | "permission_denied"
   | "model_missing"
   | "model_field_missing"
@@ -98,11 +98,16 @@ export type ConnectedAppSaveResult =
   | ConnectedAppSaveSuccess
   | { ok: false; error: ConnectedAppError }
 
-export type ConnectedAppProbeRequest =
-  | { app: "anki"; url: string; secretKey?: string }
-  | { app: "maimemo"; token: string }
+/** The check behind Anki's "Connect". Maimemo is connected on the website instead. */
+export interface ConnectedAppProbeRequest {
+  app: "anki"
+  url: string
+  secretKey?: string
+}
 
 export type ConnectedAppProbeResult = { ok: true } | { ok: false; error: ConnectedAppError }
+
+export type ConnectedAppDisconnectResult = { ok: true } | { ok: false; error: ConnectedAppError }
 
 export type ConnectedAppQueryRequest =
   | { app: "anki"; query: "decks" }

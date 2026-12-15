@@ -4,8 +4,7 @@ import type { SurfaceByFeature } from "@/types/analytics"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import { IconChevronDown, IconExternalLink, IconSettings } from "@tabler/icons-react"
-import { useAtomValue } from "jotai"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { SaveDestinationIcon } from "@/components/connected-app-icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { ButtonGroup } from "@/components/ui/base-ui/button-group"
@@ -20,13 +19,12 @@ import {
 } from "@/components/ui/base-ui/dropdown-menu"
 import { useSelectionPopoverOverlayProps } from "@/components/ui/selection-popover"
 import { SELECTION_TOOLBAR_FOOTER_COMPACT_CLASSES } from "@/components/ui/selection-popover/selection-toolbar-footer-compact"
+import { useConnectedAppStates } from "@/hooks/use-maimemo-connected"
 import { CONNECTED_APP_IDS } from "@/types/config/connected-apps"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
 import {
   canSaveToConnectedApp,
   getEffectiveSaveDestination,
-  isConnectedAppConnected,
 } from "@/utils/connected-apps/action-settings"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -83,7 +81,15 @@ export function SaveNoteButton({
   /** After a press, with what became of it. */
   onSave?: (outcome: SaveToNotebaseOutcome) => void
 }) {
-  const apps = useAtomValue(configFieldsAtomMap.connectedApps)
+  const [menuOpen, setMenuOpen] = useState(false)
+  // Maimemo's connection is the account's: asked when this action uses it, or
+  // when the menu shows it. Until the answer, an action set up for Maimemo is
+  // taken at its word, and a save finds out.
+  const usesMaimemo = action.maimemo?.enabled === true || action.saveDestination === "maimemo"
+  const connected = useConnectedAppStates({
+    enabled: usesMaimemo || menuOpen,
+    maimemoWhileUnknown: usesMaimemo,
+  })
   const overlay = useSelectionPopoverOverlayProps()
   const connection = sanitizeCustomActionNotebaseConnection(
     action.notebaseConnection,
@@ -91,7 +97,7 @@ export function SaveNoteButton({
   )
   const { isPending: isSessionPending } = authClient.useSession()
   const { save, isSaving, savingApp, isAuthenticated, hasCurrentAccount } = useSaveNote()
-  const defaultDestination = getEffectiveSaveDestination(apps, action)
+  const defaultDestination = getEffectiveSaveDestination(connected, action)
 
   useEffect(() => {
     onSavingChange?.(isSaving)
@@ -133,7 +139,7 @@ export function SaveNoteButton({
   )
 
   const appRow = (app: ConnectedAppId) => {
-    if (canSaveToConnectedApp(apps, action, app)) {
+    if (canSaveToConnectedApp(connected, action, app)) {
       const detail = app === "anki" ? action.anki?.deckName : action.maimemo?.notepadTitle
       return (
         <DropdownMenuItem key={app} disabled={cannotSaveTo(app)} onClick={() => saveTo(app)}>
@@ -145,14 +151,13 @@ export function SaveNoteButton({
         </DropdownMenuItem>
       )
     }
-    const connected = isConnectedAppConnected(apps, app)
     return (
       <DropdownMenuItem
         key={app}
         onClick={() =>
           openOptions(
             buildConnectedAppRoute(app, {
-              intent: connected ? "enable" : "connect",
+              intent: connected[app] ? "enable" : "connect",
               actionId: action.id,
             }),
           )
@@ -161,7 +166,7 @@ export function SaveNoteButton({
         <SaveDestinationIcon destination={app} className="opacity-60" />
         <span className="truncate text-muted-foreground">{destinationName(app)}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1 pl-3 text-xs text-muted-foreground">
-          {i18n.t(connected ? "connectedApps.menu.goEnable" : "connectedApps.menu.goConnect")}
+          {i18n.t(connected[app] ? "connectedApps.menu.goEnable" : "connectedApps.menu.goConnect")}
           <IconExternalLink className="size-3!" />
         </span>
       </DropdownMenuItem>
@@ -185,7 +190,7 @@ export function SaveNoteButton({
           {label}
         </span>
       </Button>
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           render={
             <Button

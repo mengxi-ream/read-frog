@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -28,9 +29,11 @@ async function renderAnkiRows({ justEnabled }: { justEnabled: boolean }) {
   if (justEnabled)
     store.set(justEnabledAppAtom, { app: "anki", actionId: BUILT_IN_DICTIONARY_ACTION_ID })
   const { container } = render(
-    <Provider store={store}>
-      <ConnectedAppActionRows app="anki" />
-    </Provider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <Provider store={store}>
+        <ConnectedAppActionRows app="anki" />
+      </Provider>
+    </QueryClientProvider>,
   )
   const row = container.querySelector<HTMLElement>(
     `[data-action-id="${BUILT_IN_DICTIONARY_ACTION_ID}"]`,

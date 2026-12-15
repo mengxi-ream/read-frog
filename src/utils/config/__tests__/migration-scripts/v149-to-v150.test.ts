@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v149-to-v150"
 
 describe("v149-to-v150 migration", () => {
-  it("adds the connected apps, neither connected, and keeps everything else", () => {
+  it("adds Anki, not connected, and keeps everything else", () => {
     const config = { uiLanguage: "auto", chat: { providerId: "read-frog-ai:gpt-6-luna" } }
 
     expect(migrate(config)).toEqual({
@@ -10,7 +10,6 @@ describe("v149-to-v150 migration", () => {
       chat: { providerId: "read-frog-ai:gpt-6-luna" },
       connectedApps: {
         anki: { connected: false, url: "http://127.0.0.1:8765" },
-        maimemo: {},
       },
     })
     // The stored config is not changed in place.
@@ -21,7 +20,6 @@ describe("v149-to-v150 migration", () => {
     const connected = {
       connectedApps: {
         anki: { connected: true, url: "http://127.0.0.1:9000", secretKey: "k" },
-        maimemo: { token: "t" },
       },
     }
 

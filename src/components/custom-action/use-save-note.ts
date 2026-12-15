@@ -1,6 +1,7 @@
 import type { NoteSaveSurface } from "@read-frog/definitions"
 import type { SaveToNotebaseOutcome, SaveToNotebaseRequest } from "./use-save-to-notebase"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
+import type { ConnectedAppStates } from "@/utils/connected-apps/action-settings"
 import type { ConnectedAppSavePayload, ConnectedAppSaveResult } from "@/utils/connected-apps/types"
 import { useStore } from "jotai"
 import { useState } from "react"
@@ -9,7 +10,6 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   canSaveToConnectedApp,
   getEffectiveSaveDestination,
-  isConnectedAppConnected,
   resolveMaimemoWordField,
 } from "@/utils/connected-apps/action-settings"
 import { buildAnkiSavePayload, buildMaimemoSavePayload } from "@/utils/connected-apps/payload"
@@ -40,17 +40,27 @@ export interface SaveNoteRequest extends SaveToNotebaseRequest {
  * Saves an action's result to one destination: the action's default, or the
  * one a request names. The Notebase goes through `useSaveToNotebase`, as it
  * always has; Anki and Maimemo go through the background, which calls them.
- * Neither needs a Read Frog account.
+ * Anki needs no Read Frog account. Maimemo is connected through one, and the
+ * background gets its token from it.
  */
 export function useSaveNote() {
   const notebase = useSaveToNotebase()
   const store = useStore()
   const [savingApp, setSavingApp] = useState<ConnectedAppId | null>(null)
 
+  /**
+   * Read now, not from the render: the reader may have just connected Anki,
+   * or turned an app on for the action, in the options page. Maimemo's
+   * connection is the account's, which the background asks when it saves.
+   */
+  const readConnected = (): ConnectedAppStates => ({
+    anki: store.get(configFieldsAtomMap.connectedApps).anki.connected,
+    maimemo: true,
+  })
+
   const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> => {
-    const apps = store.get(configFieldsAtomMap.connectedApps)
     const { destination: requested, onRetried: _onRetried, ...notebaseRequest } = request
-    const destination = requested ?? getEffectiveSaveDestination(apps, request.action)
+    const destination = requested ?? getEffectiveSaveDestination(readConnected(), request.action)
     return destination === "notebase"
       ? notebase.save(notebaseRequest)
       : saveToApp(destination, request)
@@ -68,9 +78,7 @@ export function useSaveNote() {
     const tracked = { surface, saveSource, noteCount: results.length, destination: app }
     trackNoteSaveRequested({ ...tracked, editedNoteCount: request.editedNoteCount ?? 0 })
 
-    // Read now, not from the render: the reader may have just connected the
-    // app, or turned it on for the action, in the options page.
-    const apps = store.get(configFieldsAtomMap.connectedApps)
+    const connected = readConnected()
     const action =
       findSelectionToolbarAction(
         store.get(configFieldsAtomMap.selectionToolbar),
@@ -79,7 +87,7 @@ export function useSaveNote() {
 
     let result: ConnectedAppSaveResult
     let place = ""
-    if (!canSaveToConnectedApp(apps, action, app)) {
+    if (!canSaveToConnectedApp(connected, action, app)) {
       result = {
         ok: false,
         error: { kind: "needs_setup", reason: "not_connected" },
@@ -158,10 +166,10 @@ export function useSaveNote() {
       retry: () => saveAgain(app),
       saveToNotebase: () => saveAgain("notebase"),
       openSettings: () => {
-        // A note type is the action's own setting; a key, a token or the
-        // connection is the app's.
+        // A note type is the action's own setting; a key or the connection
+        // is the app's.
         const aboutAction =
-          isConnectedAppConnected(apps, app) &&
+          connected[app] &&
           (error.reason === "model_missing" || error.reason === "model_field_missing")
         void sendMessage("openOptionsPage", {
           route: aboutAction

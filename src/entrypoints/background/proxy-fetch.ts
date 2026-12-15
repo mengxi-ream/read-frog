@@ -10,6 +10,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
 import { SessionCacheGroupRegistry } from "../../utils/session-cache/session-cache-group-registry"
 import { noteConfigSyncSessionChange } from "./config-sync"
+import { forgetMaimemoToken } from "./connected-apps"
 import { clearDifficultWordsAccessCache, noteDifficultWordsAccount } from "./difficult-words"
 import { clearHostedAiStatusCache } from "./hosted-ai-status"
 import { clearTTSPlanCache } from "./tts-synthesize"
@@ -40,6 +41,8 @@ export function proxyFetch() {
     // than keying on a user id — reading one in the background costs a
     // get-session round trip, the very traffic this listener exists to avoid.
     clearTTSPlanCache()
+    // Maimemo's access token is the signed-in account's too.
+    forgetMaimemoToken()
     await Promise.all([
       sessionCache.clear(),
       clearHostedAiStatusCache(),

@@ -732,7 +732,7 @@ options:
           description: Lütfen dışa aktarılan yapılandırmaya API Anahtarlarını dahil edip etmemeyi seçin. API Anahtarlarını dahil etmek hassas bilgileri sızdırabilir, bu nedenle yalnızca güvenli ortamlarda kullanılması önerilir.
           includeAPIKeys: API anahtarlarını dahil et
           excludeAPIKeys: API anahtarlarını hariç tut
-          appSecretsKept: "Hangisini seçerseniz seçin, Maimemo token'ı ve AnkiConnect anahtarı dosyada kalır."
+          appSecretsKept: "Hangisini seçerseniz seçin, AnkiConnect anahtarı dosyada kalır."
           cancel: İptal
       viewConfig:
         open: Yapılandırmayı aç
@@ -2475,10 +2475,8 @@ connectedApps:
       duplicate: "Bu kelime Maimemo listenizde zaten var"
       unavailable: "Şu anda Maimemo'ya kaydedilemiyor"
       unavailableDescription: "Kaydedilmedi. Biraz sonra yeniden deneyin."
-      needsSetup: "Maimemo bağlantısı çalışmıyor"
       notConnected: "Maimemo bağlı değil"
-      notConnectedDescription: "Kaydedilmedi. Önce ayarlardan Maimemo'yu bağlayın."
-      badTokenDescription: "Kaydedilmedi. Token'ı yeniden yapıştırıp tekrar deneyin."
+      notConnectedDescription: "Kaydedilmedi. Maimemo'yu ayarlardan yeniden bağlayın."
       rejected: "Maimemo bu kelimeyi kabul etmedi"
       emptyFieldDescription: "“$1” boş."
       unknownWord: "Maimemo sözlüğünde “$1” yok"
@@ -2516,10 +2514,11 @@ connectedApps:
       rowSummaryCreated: "Deste “$1” · Not türü “$2” (ilk kayıtta oluşturulur)"
     maimemo:
       connected: "Bağlı"
-      tokenPlaceholder: "Open API token'ınızı yapıştırın"
-      tokenHelp: "Maimemo uygulamasında: Ben → Diğer ayarlar → Deneysel özellikler → Open API. Token, ayarlarınızla birlikte diğer cihazlarınıza eşitlenir."
-      badToken: "Bu token çalışmıyor. Yeniden kopyalayıp tekrar deneyin."
-      unavailable: "Şu anda Maimemo'ya ulaşılamıyor. Daha sonra tekrar deneyin."
+      connect: "Maimemo'yu bağla"
+      connectHelp: "Maimemo'nun izin sayfasını yeni sekmede açar: orada Read Frog'a izin verin, sonra buraya dönün. Bağlantı Read Frog hesabınıza aittir; oturum açtığınız her tarayıcıda çalışır."
+      needsAccount: "Maimemo'yu bağlamak için Read Frog'a giriş yapmanız gerekir. Düğme önce giriş sayfasını açar."
+      disconnectEverywhere: "Read Frog'un Maimemo erişimi, bu hesapla oturum açılmış tüm tarayıcılarda geri alınır."
+      disconnectFailed: "Maimemo bağlantısı kesilemedi. Biraz sonra yeniden deneyin."
       actionsTitle: "Maimemo'ya kaydedebilen eylemler"
       actionsHint: "Maimemo yalnızca kelimenin kendisini saklar; diğer alanlar kaydedilmez."
       rowSummary: "Liste “$1” · Kelime “$2” alanından"

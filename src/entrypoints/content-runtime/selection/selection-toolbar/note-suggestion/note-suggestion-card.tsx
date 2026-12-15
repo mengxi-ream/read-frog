@@ -4,7 +4,7 @@ import type { SaveToNotebaseOutcome } from "@/components/custom-action/use-save-
 import type { SaveDestination } from "@/types/config/connected-apps"
 import type { NoteSuggestionNoteRecord } from "@/utils/note-suggestion/types"
 import { IconBookmarkPlus } from "@tabler/icons-react"
-import { useAtom, useAtomValue } from "jotai"
+import { useAtom } from "jotai"
 import { useEffect, useId, useRef, useState } from "react"
 import { useSaveNote } from "@/components/custom-action/use-save-note"
 import { Button } from "@/components/ui/base-ui/button"
@@ -19,6 +19,7 @@ import {
 import { Label } from "@/components/ui/base-ui/label"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { toastManager } from "@/components/ui/base-ui/toast"
+import { useConnectedAppStates } from "@/hooks/use-maimemo-connected"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getEffectiveSaveDestination } from "@/utils/connected-apps/action-settings"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
@@ -89,14 +90,20 @@ export function NoteSuggestionCard({
 }) {
   const { sessionKey, validated, actionSnapshot, firedAt, analyticsProvider } = suggestion
   const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
-  const connectedApps = useAtomValue(configFieldsAtomMap.connectedApps)
   const { save, isSaving, savingTo } = useSaveNote()
   const [saveState, setSaveState] = useState<"idle" | "saved" | "stale">("idle")
   // Where Save sends the notes: the action's default destination, as its own
   // save button. Kept from the save once it is done.
   const liveDestinationAction = findSelectionToolbarAction(selectionToolbar, actionSnapshot.id)
+  // Maimemo's connection is the account's, asked only when it is the default;
+  // until the answer, the default is taken at its word.
+  const defaultsToMaimemo = liveDestinationAction?.saveDestination === "maimemo"
+  const connected = useConnectedAppStates({
+    enabled: defaultsToMaimemo,
+    maimemoWhileUnknown: defaultsToMaimemo,
+  })
   const defaultDestination: SaveDestination = liveDestinationAction
-    ? getEffectiveSaveDestination(connectedApps, liveDestinationAction)
+    ? getEffectiveSaveDestination(connected, liveDestinationAction)
     : "notebase"
   const [savedDestination, setSavedDestination] = useState<SaveDestination | null>(null)
   const destination = savedDestination ?? defaultDestination

@@ -732,7 +732,7 @@ options:
           description: Vui lòng chọn có bao gồm API Keys trong cấu hình xuất hay không. Bao gồm API Keys có thể làm rò rỉ thông tin nhạy cảm, vì vậy khuyến nghị chỉ sử dụng trong môi trường an toàn.
           includeAPIKeys: Bao gồm API Keys
           excludeAPIKeys: Loại trừ API Keys
-          appSecretsKept: "Dù chọn cách nào, token Maimemo và key AnkiConnect vẫn ở trong tệp."
+          appSecretsKept: "Dù chọn cách nào, key AnkiConnect vẫn ở trong tệp."
           cancel: Hủy
       viewConfig:
         open: Mở cấu hình
@@ -2475,10 +2475,8 @@ connectedApps:
       duplicate: "Sổ từ Maimemo của bạn đã có từ này"
       unavailable: "Hiện không lưu vào Maimemo được"
       unavailableDescription: "Chưa lưu được. Lát nữa hãy thử lại."
-      needsSetup: "Kết nối Maimemo không còn hoạt động"
       notConnected: "Chưa kết nối Maimemo"
-      notConnectedDescription: "Chưa lưu được. Hãy kết nối Maimemo trong cài đặt trước."
-      badTokenDescription: "Chưa lưu được. Dán lại token rồi thử lại."
+      notConnectedDescription: "Chưa lưu được. Hãy kết nối lại Maimemo trong cài đặt."
       rejected: "Maimemo không nhận từ này"
       emptyFieldDescription: "“$1” đang trống."
       unknownWord: "Từ điển Maimemo không có “$1”"
@@ -2516,10 +2514,11 @@ connectedApps:
       rowSummaryCreated: "Bộ thẻ “$1” · Kiểu ghi chú “$2” (tạo khi lưu lần đầu)"
     maimemo:
       connected: "Đã kết nối"
-      tokenPlaceholder: "Dán token Open API của bạn"
-      tokenHelp: "Trong ứng dụng Maimemo: Tôi → Cài đặt khác → Tính năng thử nghiệm → Open API. Token đồng bộ cùng cài đặt sang các thiết bị khác của bạn."
-      badToken: "Token này không dùng được. Sao chép lại rồi thử lại."
-      unavailable: "Hiện không kết nối được Maimemo. Hãy thử lại sau."
+      connect: "Kết nối Maimemo"
+      connectHelp: "Mở trang cấp quyền của Maimemo trong thẻ mới: cho phép Read Frog ở đó rồi quay lại đây. Kết nối gắn với tài khoản Read Frog của bạn, dùng được trên mọi trình duyệt bạn đăng nhập."
+      needsAccount: "Cần đăng nhập Read Frog để kết nối Maimemo. Nút này sẽ mở trang đăng nhập trước."
+      disconnectEverywhere: "Quyền truy cập Maimemo của Read Frog sẽ bị thu hồi trên mọi trình duyệt đăng nhập tài khoản này."
+      disconnectFailed: "Không ngắt kết nối Maimemo được. Lát nữa hãy thử lại."
       actionsTitle: "Hành động có thể lưu vào Maimemo"
       actionsHint: "Maimemo chỉ lưu chính từ đó; các trường khác không được lưu."
       rowSummary: "Sổ từ “$1” · Lấy từ “$2”"

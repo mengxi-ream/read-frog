@@ -18,6 +18,11 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn<(...args: any[]) => any>(),
 }))
 
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("@/components/custom-action/use-save-to-notebase", () => ({
   useSaveToNotebase: () => ({ save: mocks.save, isSaving: false }),
 }))

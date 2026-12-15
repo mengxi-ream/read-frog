@@ -203,12 +203,12 @@ const SETTINGS: readonly Setting[] = [
   at("sidePanel.followSelection"),
   at("chat.providerId"),
 
-  // The secrets go with the other settings, as the reader chose: only the
-  // AI providers' API keys stay on the device.
+  // The AnkiConnect key goes with the other settings, as the reader chose:
+  // only the AI providers' API keys stay on the device. Maimemo has no setting
+  // here: its connection is kept with the reader's Read Frog account.
   at("connectedApps.anki.connected"),
   at("connectedApps.anki.url"),
   at("connectedApps.anki.secretKey", { absent: null }),
-  at("connectedApps.maimemo.token", { absent: null }),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

@@ -44,6 +44,21 @@ const toastManagerMock = vi.hoisted(() => ({
   close: vi.fn<(...args: any[]) => any>(),
 }))
 
+interface MaimemoStatus {
+  connected: boolean
+  connectedAt: Date | null
+  scopes: string[]
+}
+
+const NOT_CONNECTED: MaimemoStatus = { connected: false, connectedAt: null, scopes: [] }
+const maimemoStatusMock = vi.hoisted(() =>
+  vi.fn<() => Promise<MaimemoStatus>>(async () => ({
+    connected: false,
+    connectedAt: null,
+    scopes: [],
+  })),
+)
+
 const notebaseRowCreateMock = vi.hoisted(() => vi.fn<(...args: any[]) => any>())
 const notebaseRowCreateManyMock = vi.hoisted(() => vi.fn<(...args: any[]) => any>())
 const guideTrackingMocks = vi.hoisted(() => ({
@@ -81,6 +96,13 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 
 vi.mock("@/utils/orpc/client", () => ({
   orpc: {
+    maimemoConnection: {
+      status: {
+        queryOptions: (options: object) => ({ ...options, queryFn: () => maimemoStatusMock() }),
+        queryKey: () => ["maimemoConnection", "status"],
+        key: () => ["maimemoConnection"],
+      },
+    },
     notebase: {
       getSchema: {
         queryOptions: (options: unknown) => ({
@@ -1463,5 +1485,111 @@ describe("saveNoteButton with connected apps", () => {
     expect(getNoteSaveCompletions()).toEqual([
       expect.objectContaining({ destination: "anki", outcome: "failure" }),
     ])
+  })
+})
+
+describe("saveNoteButton with Maimemo, connected for the reader's account", () => {
+  const maimemoSettings = { enabled: true, notepadTitle: "Read Frog", wordFieldId: "field-summary" }
+  const connectedStatus: MaimemoStatus = {
+    connected: true,
+    connectedAt: new Date("2026-12-15T08:00:00Z"),
+    scopes: ["openid", "offline_access", "open.memo.content"],
+  }
+
+  async function storedConfig() {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    return config
+  }
+
+  async function openMenu() {
+    const trigger = screen.getByRole("button", { name: i18n.t("connectedApps.menu.label") })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    return await screen.findByRole("menu")
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+    mockAuthState.session = {
+      user: { id: "user-1", name: "Reader", email: "reader@example.com", image: null },
+    }
+    mockAuthState.isPending = false
+    maimemoStatusMock.mockResolvedValue(NOT_CONNECTED)
+  })
+
+  it("asks the account only once the action uses Maimemo or the menu shows it", async () => {
+    renderButton(await storedConfig(), createAction())
+    await act(async () => {})
+    expect(maimemoStatusMock).not.toHaveBeenCalled()
+
+    await openMenu()
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalledOnce())
+  })
+
+  it("saves to Maimemo when the account says it is connected", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    vi.mocked(sendMessage).mockResolvedValue({ ok: true, saved: 1, duplicates: 0 })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        app: "maimemo",
+        notepadTitle: "Read Frog",
+        notepadBrief: "connectedApps.maimemoNotepadBrief",
+        words: ["A short summary"],
+      }),
+    )
+  })
+
+  it("saves to the Notebase by default once the account says Maimemo is not connected", async () => {
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    expect(
+      await screen.findByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+  })
+
+  it("counts a connection without the scope saving needs as not connected", async () => {
+    maimemoStatusMock.mockResolvedValue({ ...connectedStatus, scopes: ["openid"] })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    expect(
+      await screen.findByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+  })
+
+  it("links a connected Maimemo that is off for the action to turning it on", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    renderButton(await storedConfig(), createAction())
+
+    await openMenu()
+    const maimemo = screen.getByRole("menuitem", { name: /connectedApps\.names\.maimemo/ })
+    await waitFor(() => expect(maimemo).toHaveTextContent("connectedApps.menu.goEnable"))
+    fireEvent.click(maimemo)
+
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildConnectedAppRoute("maimemo", { intent: "enable", actionId: "action-1" }),
+    })
   })
 })

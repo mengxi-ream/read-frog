@@ -5,7 +5,7 @@ import type {
   SaveDestination,
 } from "@/types/config/connected-apps"
 import { IconChevronDown, IconExternalLink } from "@tabler/icons-react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useSetAtom } from "jotai"
 import { useState } from "react"
 import { SaveDestinationIcon } from "@/components/connected-app-icon"
 import {
@@ -14,12 +14,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/base-ui/collapsible"
 import { Switch } from "@/components/ui/base-ui/switch"
+import { useConnectedAppStates } from "@/hooks/use-maimemo-connected"
 import { SAVE_DESTINATIONS } from "@/types/config/connected-apps"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   canSaveToConnectedApp,
   getEffectiveSaveDestination,
-  isConnectedAppConnected,
   withConnectedAppTurnedOff,
 } from "@/utils/connected-apps/action-settings"
 import { buildConnectedAppRoute } from "@/utils/navigation"
@@ -32,10 +31,23 @@ import { AnkiDestinationSettings } from "./anki-destination-settings"
 import { MaimemoDestinationSettings } from "./maimemo-destination-settings"
 import { destinationName, t, useSaveSettings } from "./save-to-settings"
 
+/**
+ * Which apps are connected, read again when the page comes back into view:
+ * the reader connects Maimemo on the website. Until the account answers, the
+ * action's own Maimemo switch stands in.
+ */
+function useConnectedForTab() {
+  const { values } = useSaveSettings()
+  return useConnectedAppStates({
+    refetchOnReturn: true,
+    maimemoWhileUnknown: values.maimemo?.enabled === true,
+  })
+}
+
 function DefaultDestinationChoice() {
-  const apps = useAtomValue(configFieldsAtomMap.connectedApps)
+  const connected = useConnectedForTab()
   const { values, update } = useSaveSettings()
-  const current = getEffectiveSaveDestination(apps, values)
+  const current = getEffectiveSaveDestination(connected, values)
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span className="text-sm font-medium">{t("defaultLabel")}</span>
@@ -46,7 +58,7 @@ function DefaultDestinationChoice() {
       >
         {SAVE_DESTINATIONS.map((destination) => {
           const usable =
-            destination === "notebase" || canSaveToConnectedApp(apps, values, destination)
+            destination === "notebase" || canSaveToConnectedApp(connected, values, destination)
           const checked = current === destination
           return (
             <button
@@ -83,10 +95,11 @@ function DestinationCard({
   control?: React.ReactNode
   children: React.ReactNode
 }) {
-  const apps = useAtomValue(configFieldsAtomMap.connectedApps)
+  const connected = useConnectedForTab()
   const { values } = useSaveSettings()
   const [openCards, setOpenCards] = useAtom(saveToCardsOpenAtom)
-  const open = openCards[destination] ?? getEffectiveSaveDestination(apps, values) === destination
+  const open =
+    openCards[destination] ?? getEffectiveSaveDestination(connected, values) === destination
   return (
     <Collapsible
       open={open}
@@ -132,13 +145,13 @@ function NotebaseSummary() {
 }
 
 function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
-  const apps = useAtomValue(configFieldsAtomMap.connectedApps)
+  const connectedApps = useConnectedForTab()
   const { action } = useActionEditor().state
   const { values, update } = useSaveSettings()
   const setOpenCards = useSetAtom(saveToCardsOpenAtom)
   // Maimemo on an action with no word field: shown on, and on once a field is picked.
   const [waitingForWordField, setWaitingForWordField] = useState(false)
-  const connected = isConnectedAppConnected(apps, app)
+  const connected = connectedApps[app]
   const settings = app === "anki" ? values.anki : values.maimemo
   const enabled = settings?.enabled === true
 

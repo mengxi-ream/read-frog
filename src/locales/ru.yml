@@ -732,7 +732,7 @@ options:
           description: Пожалуйста, выберите, включать ли API-ключи в экспортируемую конфигурацию. Включение API-ключей может привести к утечке конфиденциальной информации, поэтому рекомендуется использовать только в безопасных средах.
           includeAPIKeys: Включить API-ключи
           excludeAPIKeys: Исключить API-ключи
-          appSecretsKept: "В любом случае токен Maimemo и ключ AnkiConnect останутся в файле."
+          appSecretsKept: "В любом случае ключ AnkiConnect останется в файле."
           cancel: Отмена
       viewConfig:
         open: Открыть конфигурацию
@@ -2475,10 +2475,8 @@ connectedApps:
       duplicate: "В вашем списке Maimemo это слово уже есть"
       unavailable: "Сейчас не удаётся сохранить в Maimemo"
       unavailableDescription: "Не сохранено. Повторите чуть позже."
-      needsSetup: "Подключение к Maimemo перестало работать"
       notConnected: "Maimemo не подключён"
-      notConnectedDescription: "Не сохранено. Сначала подключите Maimemo в настройках."
-      badTokenDescription: "Не сохранено. Вставьте токен заново и повторите."
+      notConnectedDescription: "Не сохранено. Подключите Maimemo в настройках заново."
       rejected: "Maimemo не принял это слово"
       emptyFieldDescription: "Поле «$1» пустое."
       unknownWord: "В словаре Maimemo нет «$1»"
@@ -2516,10 +2514,11 @@ connectedApps:
       rowSummaryCreated: "Колода «$1» · Тип записи «$2» (создаётся при первом сохранении)"
     maimemo:
       connected: "Подключено"
-      tokenPlaceholder: "Вставьте токен Open API"
-      tokenHelp: "В приложении Maimemo: Я → Другие настройки → Экспериментальные функции → Open API. Токен синхронизируется с настройками на другие ваши устройства."
-      badToken: "Этот токен не подходит. Скопируйте его заново и повторите."
-      unavailable: "Сейчас не удаётся подключиться к Maimemo. Попробуйте позже."
+      connect: "Подключить Maimemo"
+      connectHelp: "Откроет страницу Maimemo в новой вкладке: разрешите там доступ Read Frog и вернитесь сюда. Подключение хранится в вашем аккаунте Read Frog и работает в любом браузере, где вы вошли."
+      needsAccount: "Для подключения Maimemo нужен вход в Read Frog. Кнопка сначала откроет страницу входа."
+      disconnectEverywhere: "Доступ Read Frog к Maimemo будет отозван во всех браузерах, где выполнен вход в этот аккаунт."
+      disconnectFailed: "Не удалось отключить Maimemo. Повторите чуть позже."
       actionsTitle: "Действия, которые могут сохранять в Maimemo"
       actionsHint: "Maimemo хранит только само слово; другие поля не сохраняются."
       rowSummary: "Список «$1» · Слово из «$2»"

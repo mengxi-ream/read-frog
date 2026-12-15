@@ -733,7 +733,7 @@ options:
           description: Please choose whether to include API Keys in the exported config. Including API Keys may leak sensitive information, so it's recommended to use only in secure environments.
           includeAPIKeys: Include API keys
           excludeAPIKeys: Exclude API keys
-          appSecretsKept: "Either way, the Maimemo token and the AnkiConnect key stay in the file."
+          appSecretsKept: "Either way, the AnkiConnect key stays in the file."
           cancel: Cancel
       viewConfig:
         open: Open config
@@ -2622,10 +2622,8 @@ connectedApps:
       duplicate: "Your Maimemo notepad already has this word"
       unavailable: "Can't save to Maimemo right now"
       unavailableDescription: "Not saved. Retry in a moment."
-      needsSetup: "The Maimemo connection stopped working"
       notConnected: "Maimemo isn't connected"
-      notConnectedDescription: "Not saved. Connect Maimemo in the settings first."
-      badTokenDescription: "Not saved. Paste the token again, then retry."
+      notConnectedDescription: "Not saved. Connect Maimemo again in the settings."
       rejected: "Maimemo didn't take this word"
       emptyFieldDescription: "“$1” is empty."
       unknownWord: "Maimemo's dictionary has no “$1”"
@@ -2663,10 +2661,11 @@ connectedApps:
       rowSummaryCreated: "Deck “$1” · Note type “$2” (created on the first save)"
     maimemo:
       connected: "Connected"
-      tokenPlaceholder: "Paste your Open API token"
-      tokenHelp: "In the Maimemo app: Me → More settings → Labs → Open API. The token syncs with your settings to your other devices."
-      badToken: "This token doesn't work. Copy it again, then retry."
-      unavailable: "Can't reach Maimemo right now. Try again later."
+      connect: "Connect Maimemo"
+      connectHelp: "Opens Maimemo's page in a new tab: approve Read Frog there, then come back here. The connection goes with your Read Frog account, in every browser you sign in to."
+      needsAccount: "Connecting Maimemo needs a Read Frog account. The button asks you to log in first."
+      disconnectEverywhere: "Read Frog's access to Maimemo is withdrawn in every browser signed in to this account."
+      disconnectFailed: "Couldn't disconnect Maimemo. Try again in a moment."
       actionsTitle: "Actions that can save to Maimemo"
       actionsHint: "Maimemo keeps only the word itself; other fields aren't saved."
       rowSummary: "Notepad “$1” · Word from “$2”"

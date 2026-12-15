@@ -1,5 +1,6 @@
+import type { MaimemoAccess } from "../maimemo/client"
 import { describe, expect, it, vi } from "vitest"
-import { MAIMEMO_API_BASE, probeMaimemo, saveMaimemoWords } from "../maimemo/client"
+import { listMaimemoNotepadTitles, MAIMEMO_API_BASE, saveMaimemoWords } from "../maimemo/client"
 import { ConnectedAppRequestError } from "../types"
 
 interface Call {
@@ -30,6 +31,24 @@ function fakeMaimemo(route: Route) {
 }
 
 const ok = (data: unknown) => ({ body: { success: true, data, errors: [] } })
+
+/** Tokens as the background hands them out: `tok`, renewed to `renewed`. */
+function access(): MaimemoAccess & { renew: ReturnType<typeof vi.fn<MaimemoAccess["renew"]>> } {
+  return {
+    token: async () => "tok",
+    renew: vi.fn<MaimemoAccess["renew"]>(async () => "renewed"),
+  }
+}
+
+const unauthorized = {
+  status: 401,
+  body: {
+    errors: [{ code: "common_unauthorized", msg: "Authorization failed", info: "" }],
+    success: false,
+  },
+}
+
+const bearer = (call: Call) => (call.init.headers as Record<string, string>).Authorization
 
 function notepad(overrides: Record<string, unknown> = {}) {
   return {
@@ -79,7 +98,7 @@ describe("maimemo adapter", () => {
     })
     const notepadIds = new Map<string, string>()
 
-    const result = await saveMaimemoWords({ fetch: maimemo.fetch }, "tok", payload, {
+    const result = await saveMaimemoWords({ fetch: maimemo.fetch }, access(), payload, {
       notepadIds,
       now,
     })
@@ -122,7 +141,7 @@ describe("maimemo adapter", () => {
 
     const result = await saveMaimemoWords(
       { fetch: maimemo.fetch },
-      "tok",
+      access(),
       { ...payload, words: ["apple"] },
       { notepadIds, now },
     )
@@ -157,7 +176,7 @@ describe("maimemo adapter", () => {
 
     const result = await saveMaimemoWords(
       { fetch: maimemo.fetch },
-      "tok",
+      access(),
       { ...payload, words: ["apple"] },
       { notepadIds: new Map(), now },
     )
@@ -184,7 +203,7 @@ describe("maimemo adapter", () => {
 
     const result = await saveMaimemoWords(
       { fetch: maimemo.fetch },
-      "tok",
+      access(),
       { ...payload, words: ["pear"] },
       { notepadIds, now },
     )
@@ -200,7 +219,7 @@ describe("maimemo adapter", () => {
       await caught(
         saveMaimemoWords(
           { fetch: maimemo.fetch },
-          "tok",
+          access(),
           { ...payload, words: ["doomscrolling"] },
           {
             notepadIds: new Map(),
@@ -212,39 +231,68 @@ describe("maimemo adapter", () => {
     expect(maimemo.calls).toHaveLength(1)
   })
 
-  it("needs setup for a token Maimemo refuses", async () => {
-    const maimemo = fakeMaimemo(() => ({
-      status: 401,
-      body: {
-        errors: [{ code: "common_unauthorized", msg: "Authorization failed", info: "" }],
-        success: false,
-      },
-    }))
+  it("renews a token Maimemo refuses, once, and sends the call again", async () => {
+    const maimemo = fakeMaimemo((call) => (bearer(call) === "Bearer tok" ? unauthorized : ok({})))
+    const tokens = access()
 
-    expect(await caught(probeMaimemo({ fetch: maimemo.fetch }, "bad"))).toEqual({
+    await listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens)
+
+    expect(tokens.renew).toHaveBeenCalledOnce()
+    expect(tokens.renew).toHaveBeenCalledWith("tok")
+    expect(maimemo.calls.map(bearer)).toEqual(["Bearer tok", "Bearer renewed"])
+  })
+
+  it("renews on Maimemo's unauthorized answer that comes with a 200", async () => {
+    const maimemo = fakeMaimemo((call) =>
+      bearer(call) === "Bearer tok" ? { ...unauthorized, status: 200 } : ok({}),
+    )
+    const tokens = access()
+
+    await listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens)
+
+    expect(tokens.renew).toHaveBeenCalledOnce()
+    expect(maimemo.calls).toHaveLength(2)
+  })
+
+  it("says to connect again when Maimemo refuses the renewed token too", async () => {
+    const maimemo = fakeMaimemo(() => unauthorized)
+    const tokens = access()
+
+    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens))).toEqual({
       kind: "needs_setup",
-      reason: "bad_token",
+      reason: "not_connected",
       message: "common_unauthorized: Authorization failed",
     })
+    expect(tokens.renew).toHaveBeenCalledOnce()
+    expect(maimemo.calls).toHaveLength(2)
+  })
+
+  it("says to connect again, without renewing, when Maimemo forbids the call", async () => {
+    const maimemo = fakeMaimemo(() => ({ status: 403, body: {} }))
+    const tokens = access()
+
+    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens))).toMatchObject({
+      kind: "needs_setup",
+      reason: "not_connected",
+    })
+    expect(tokens.renew).not.toHaveBeenCalled()
   })
 
   it("is unavailable when rate limited, on a server error, or offline", async () => {
     const limited = fakeMaimemo(() => ({ status: 429, body: {} }))
-    expect(await caught(probeMaimemo({ fetch: limited.fetch }, "tok"))).toMatchObject({
-      kind: "unavailable",
-      reason: "rate_limited",
-    })
+    expect(
+      await caught(listMaimemoNotepadTitles({ fetch: limited.fetch }, access())),
+    ).toMatchObject({ kind: "unavailable", reason: "rate_limited" })
 
     const broken = fakeMaimemo(() => ({ status: 503, body: {} }))
-    expect(await caught(probeMaimemo({ fetch: broken.fetch }, "tok"))).toMatchObject({
-      kind: "unavailable",
-      reason: "http_error",
-    })
+    expect(await caught(listMaimemoNotepadTitles({ fetch: broken.fetch }, access()))).toMatchObject(
+      { kind: "unavailable", reason: "http_error" },
+    )
 
     const offline = vi.fn<typeof globalThis.fetch>(async () => {
       throw new TypeError("Failed to fetch")
     })
-    expect(await caught(probeMaimemo({ fetch: offline }, "tok"))).toMatchObject({
+    expect(await caught(listMaimemoNotepadTitles({ fetch: offline }, access()))).toMatchObject({
       kind: "unavailable",
       reason: "http_error",
     })
@@ -256,7 +304,7 @@ describe("maimemo adapter", () => {
       body: { errors: [{ code: "invalid_param", msg: "bad" }], success: false },
     }))
 
-    expect(await caught(probeMaimemo({ fetch: maimemo.fetch }, "tok"))).toEqual({
+    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, access()))).toEqual({
       kind: "rejected",
       reason: "unknown",
       message: "invalid_param: bad",

@@ -52,6 +52,8 @@ export const actionMaimemoSettingsSchema = z.object({
   wordFieldId: z.string().nonempty().optional(),
 })
 
+// Maimemo has nothing here: its connection is kept with the reader's Read Frog
+// account, on the server (utils/connected-apps/maimemo/connection.ts).
 // `.default()` lets a config stored before v150 parse in UI contexts that load
 // ahead of the background migration.
 export const connectedAppsSchema = z
@@ -65,14 +67,9 @@ export const connectedAppsSchema = z
       // export without API keys leaves out: this one stays in it.
       secretKey: z.string().optional(),
     }),
-    maimemo: z.object({
-      // Connected while there is one. Not called `apiKey`, as above.
-      token: z.string().optional(),
-    }),
   })
   .default(() => ({
     anki: { connected: false, url: DEFAULT_ANKI_CONNECT_URL },
-    maimemo: {},
   }))
 
 export type AnkiFieldMapping = z.infer<typeof ankiFieldMappingSchema>

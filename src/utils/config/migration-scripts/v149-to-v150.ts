@@ -2,8 +2,9 @@
  * Migration script from v149 to v150.
  *
  * Adds `connectedApps`: the apps outside Read Frog an AI action's result can
- * be saved to. Every config starts with neither connected, and Anki looked
- * for at AnkiConnect's default address.
+ * be saved to, as far as the settings keep them. Anki starts not connected,
+ * looked for at AnkiConnect's default address. Maimemo has no entry: its
+ * connection is kept with the reader's Read Frog account, not in the config.
  *
  * Added only where it is missing: a UI context that loaded ahead of this
  * migration and saved a setting has stored it already, with the config still
@@ -26,7 +27,6 @@ export function migrate(oldConfig: any): any {
     ...oldConfig,
     connectedApps: {
       anki: { connected: false, url: "http://127.0.0.1:8765" },
-      maimemo: {},
     },
   }
 }

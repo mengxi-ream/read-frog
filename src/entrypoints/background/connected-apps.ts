@@ -1,5 +1,7 @@
 import type { ConnectedAppsConfig } from "@/types/config/connected-apps"
+import type { MaimemoAccess } from "@/utils/connected-apps/maimemo/client"
 import type {
+  ConnectedAppDisconnectResult,
   ConnectedAppError,
   ConnectedAppProbeRequest,
   ConnectedAppProbeResult,
@@ -9,6 +11,7 @@ import type {
   ConnectedAppSavePayload,
   ConnectedAppSaveResult,
 } from "@/utils/connected-apps/types"
+import { ORPCError } from "@orpc/client"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   listAnkiDecks,
@@ -17,15 +20,13 @@ import {
   probeAnki,
   saveAnkiNotes,
 } from "@/utils/connected-apps/anki/client"
-import {
-  listMaimemoNotepadTitles,
-  probeMaimemo,
-  saveMaimemoWords,
-} from "@/utils/connected-apps/maimemo/client"
+import { listMaimemoNotepadTitles, saveMaimemoWords } from "@/utils/connected-apps/maimemo/client"
+import { MAIMEMO_CONTENT_SCOPE } from "@/utils/connected-apps/maimemo/connection"
 import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage } from "@/utils/message"
+import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 
 // Every call to Anki or Maimemo is made here. From a content script it would
 // be the page's request, which the page's CORS and Chrome's Local Network
@@ -71,6 +72,104 @@ function toError(error: unknown): ConnectedAppError {
   }
 }
 
+// Maimemo's access token comes from the reader's Read Frog account, which
+// keeps the connection. It is held here in memory only, until a minute before
+// it expires; nothing about the connection is stored.
+const MAIMEMO_TOKEN_MARGIN_MS = 60_000
+let maimemoToken: { value: string; goodUntil: number } | null = null
+let maimemoTokenRequest: Promise<string> | null = null
+// Counts the times the token was forgotten (the reader signed out, switched
+// accounts or disconnected), so an answer still on its way is not kept.
+let maimemoTokenGeneration = 0
+
+/** What the account's answer means for a save. */
+function maimemoAccountError(error: unknown): ConnectedAppError {
+  if (error instanceof ORPCError) {
+    // Signed out, or no connection Maimemo still accepts: connect (again).
+    if (error.code === "MAIMEMO_NOT_CONNECTED" || error.code === "UNAUTHORIZED") {
+      return NOT_CONNECTED
+    }
+    if (error.code === "MAIMEMO_UNAVAILABLE") {
+      return { kind: "unavailable", reason: "http_error", message: error.code }
+    }
+  }
+  return toError(error)
+}
+
+async function requestMaimemoToken(rejected?: string): Promise<string> {
+  const generation = maimemoTokenGeneration
+  try {
+    const answer = await backgroundOrpcClient.maimemoConnection.accessToken(
+      rejected === undefined ? {} : { rejectedAccessToken: rejected },
+    )
+    if (!answer.scopes.includes(MAIMEMO_CONTENT_SCOPE)) {
+      throw new ConnectedAppRequestError(NOT_CONNECTED)
+    }
+    if (generation === maimemoTokenGeneration) {
+      maimemoToken = {
+        value: answer.accessToken,
+        goodUntil: answer.expiresAt.getTime() - MAIMEMO_TOKEN_MARGIN_MS,
+      }
+    }
+    return answer.accessToken
+  } catch (error) {
+    if (generation === maimemoTokenGeneration) maimemoToken = null
+    throw new ConnectedAppRequestError(maimemoAccountError(error))
+  }
+}
+
+function heldMaimemoToken(): string | null {
+  return maimemoToken && Date.now() < maimemoToken.goodUntil ? maimemoToken.value : null
+}
+
+/**
+ * The token for one save or lookup, which all its calls send: the held one or
+ * a new one, and one renewal if Maimemo refuses it.
+ */
+function maimemoAccess(): MaimemoAccess {
+  let current: Promise<string> | null = null
+  let renewed = false
+  return {
+    token: () => {
+      current ??= (() => {
+        const held = heldMaimemoToken()
+        if (held) return Promise.resolve(held)
+        if (!maimemoTokenRequest) {
+          const request = requestMaimemoToken().finally(() => {
+            if (maimemoTokenRequest === request) maimemoTokenRequest = null
+          })
+          maimemoTokenRequest = request
+        }
+        return maimemoTokenRequest
+      })()
+      return current
+    },
+    renew: (rejected) => {
+      if (renewed) return Promise.reject(new ConnectedAppRequestError(NOT_CONNECTED))
+      renewed = true
+      // Another save may have renewed it already.
+      const held = heldMaimemoToken()
+      current = held && held !== rejected ? Promise.resolve(held) : requestMaimemoToken(rejected)
+      return current
+    },
+  }
+}
+
+/** Forgets the token held for Maimemo, as when the reader disconnects it or signs out. */
+export function forgetMaimemoToken() {
+  maimemoTokenGeneration += 1
+  maimemoToken = null
+  maimemoTokenRequest = null
+  maimemoNotepadIds.clear()
+}
+
+/** A Maimemo call's error: one that says to connect again also drops the token Maimemo refused. */
+function maimemoCallError(error: unknown): ConnectedAppError {
+  const failure = toError(error)
+  if (failure.reason === "not_connected") maimemoToken = null
+  return failure
+}
+
 export async function saveToConnectedApp(
   payload: ConnectedAppSavePayload,
 ): Promise<ConnectedAppSaveResult> {
@@ -80,16 +179,17 @@ export async function saveToConnectedApp(
       if (!apps.anki.connected) return { ok: false, error: NOT_CONNECTED }
       return await saveAnkiNotes(deps, { url: apps.anki.url, key: apps.anki.secretKey }, payload)
     }
-    const token = apps.maimemo.token?.trim()
-    if (!token) return { ok: false, error: NOT_CONNECTED }
     if (payload.words.length === 0) {
       return { ok: false, error: { kind: "rejected", reason: "empty_field" } }
     }
     return await inNotepadQueue(payload.notepadTitle, () =>
-      saveMaimemoWords(deps, token, payload, { notepadIds: maimemoNotepadIds, now: new Date() }),
+      saveMaimemoWords(deps, maimemoAccess(), payload, {
+        notepadIds: maimemoNotepadIds,
+        now: new Date(),
+      }),
     )
   } catch (error) {
-    const failure = toError(error)
+    const failure = payload.app === "maimemo" ? maimemoCallError(error) : toError(error)
     // Not the word or the field: what the reader saved stays out of the log.
     log.warn("Save to connected app failed", {
       app: payload.app,
@@ -104,14 +204,25 @@ export async function probeConnectedApp(
   request: ConnectedAppProbeRequest,
 ): Promise<ConnectedAppProbeResult> {
   try {
-    if (request.app === "anki") {
-      await probeAnki(deps, { url: request.url, key: request.secretKey || undefined })
-    } else {
-      await probeMaimemo(deps, request.token.trim())
-    }
+    await probeAnki(deps, { url: request.url, key: request.secretKey || undefined })
     return { ok: true }
   } catch (error) {
     return { ok: false, error: toError(error) }
+  }
+}
+
+/**
+ * Disconnects Maimemo for the account: Read Frog's authorization is withdrawn
+ * and its tokens deleted, for every browser. This one stops using its token
+ * at once, whatever the answer.
+ */
+export async function disconnectMaimemo(): Promise<ConnectedAppDisconnectResult> {
+  forgetMaimemoToken()
+  try {
+    await backgroundOrpcClient.maimemoConnection.disconnect({})
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: maimemoAccountError(error) }
   }
 }
 
@@ -132,11 +243,12 @@ export async function queryConnectedApp(
         names: await listAnkiModelFields(deps, connection, request.modelName),
       }
     }
-    const token = apps.maimemo.token?.trim()
-    if (!token) return { ok: false, error: NOT_CONNECTED }
-    return { ok: true, names: await listMaimemoNotepadTitles(deps, token) }
+    return { ok: true, names: await listMaimemoNotepadTitles(deps, maimemoAccess()) }
   } catch (error) {
-    return { ok: false, error: toError(error) }
+    return {
+      ok: false,
+      error: request.app === "maimemo" ? maimemoCallError(error) : toError(error),
+    }
   }
 }
 
@@ -144,4 +256,5 @@ export function setupConnectedAppsHandlers() {
   onMessage("saveToConnectedApp", ({ data }) => saveToConnectedApp(data))
   onMessage("probeConnectedApp", ({ data }) => probeConnectedApp(data))
   onMessage("queryConnectedApp", ({ data }) => queryConnectedApp(data))
+  onMessage("disconnectMaimemo", () => disconnectMaimemo())
 }

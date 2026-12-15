@@ -18,6 +18,11 @@ import { selectedCustomActionIdAtom } from "../../atoms"
 
 // Keep remote discovery/auth out of this test. The schema editor, parent form,
 // validation, autosave controller, entity writer and navigation are all real.
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("../provider-field", () => ({ ProviderField: () => null }))
 vi.mock("../notebase-connection-field", () => ({ NotebaseConnectionField: () => null }))
 // The layout's CodeMirror editor and shadow-DOM preview are verified in a browser; the rename

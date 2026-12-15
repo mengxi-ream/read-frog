@@ -733,7 +733,7 @@ options:
           description: Elige si incluir claves API en la configuración exportada. Incluir claves API puede filtrar información sensible, por lo que se recomienda usarlo solo en entornos seguros.
           includeAPIKeys: Incluir claves API
           excludeAPIKeys: Excluir claves API
-          appSecretsKept: "En ambos casos, el token de Maimemo y la clave de AnkiConnect quedan en el archivo."
+          appSecretsKept: "En ambos casos, la clave de AnkiConnect queda en el archivo."
           cancel: Cancelar
       viewConfig:
         open: Abrir configuración
@@ -2480,10 +2480,8 @@ connectedApps:
       duplicate: "Tu lista de Maimemo ya tiene esta palabra"
       unavailable: "Ahora no se puede guardar en Maimemo"
       unavailableDescription: "No se guardó. Vuelve a intentarlo en un momento."
-      needsSetup: "La conexión con Maimemo dejó de funcionar"
       notConnected: "Maimemo no está conectado"
-      notConnectedDescription: "No se guardó. Conecta Maimemo primero en los ajustes."
-      badTokenDescription: "No se guardó. Pega el token otra vez y vuelve a intentarlo."
+      notConnectedDescription: "No se guardó. Vuelve a conectar Maimemo en los ajustes."
       rejected: "Maimemo no aceptó esta palabra"
       emptyFieldDescription: "«$1» está vacío."
       unknownWord: "El diccionario de Maimemo no tiene «$1»"
@@ -2521,10 +2519,11 @@ connectedApps:
       rowSummaryCreated: "Mazo «$1» · Tipo de nota «$2» (se crea al primer guardado)"
     maimemo:
       connected: "Conectado"
-      tokenPlaceholder: "Pega tu token de la Open API"
-      tokenHelp: "En la app de Maimemo: Yo → Más ajustes → Funciones experimentales → Open API. El token se sincroniza con tus ajustes en tus otros dispositivos."
-      badToken: "Este token no funciona. Cópialo otra vez y vuelve a intentarlo."
-      unavailable: "Ahora no se puede conectar con Maimemo. Inténtalo más tarde."
+      connect: "Conectar Maimemo"
+      connectHelp: "Abre la página de Maimemo en una pestaña nueva: autoriza allí a Read Frog y vuelve aquí. La conexión va con tu cuenta de Read Frog, en cualquier navegador donde inicies sesión."
+      needsAccount: "Para conectar Maimemo hay que iniciar sesión en Read Frog. El botón te lo pedirá primero."
+      disconnectEverywhere: "Se retira el acceso de Read Frog a Maimemo en todos los navegadores con esta cuenta."
+      disconnectFailed: "No se pudo desconectar Maimemo. Vuelve a intentarlo en un momento."
       actionsTitle: "Acciones que pueden guardar en Maimemo"
       actionsHint: "Maimemo solo guarda la palabra; los demás campos no se guardan."
       rowSummary: "Lista «$1» · Palabra de «$2»"

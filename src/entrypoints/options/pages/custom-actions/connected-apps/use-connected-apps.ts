@@ -1,8 +1,9 @@
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { ConnectedAppQueryRequest } from "@/utils/connected-apps/types"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useSetAtom, useStore } from "jotai"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
 import {
@@ -19,6 +20,7 @@ import {
 } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { orpc } from "@/utils/orpc/client"
 
 /** The names a new setup starts with, in the reader's language. */
 export function getAnkiDefaultNames(actionName: string) {
@@ -86,6 +88,7 @@ export async function turnedOnSettings(
 /** Changes to actions and connections made from the Connected apps section. */
 export function useConnectedAppChanges() {
   const store = useStore()
+  const queryClient = useQueryClient()
   const patchAction = useSetAtom(patchActionConfigAtom)
   const writeConfig = useSetAtom(writeConfigAtom)
 
@@ -113,11 +116,27 @@ export function useConnectedAppChanges() {
   }
 
   /**
-   * Forgets the connection. Every action keeps its settings for the app, to
-   * work again on reconnecting; one whose default was the app saves to the
-   * Notebase from now on.
+   * Forgets the connection: Anki's here, Maimemo's for the reader's account,
+   * in every browser (left as it was when the account can't be reached).
+   * Every action keeps its settings for the app, to work again on
+   * reconnecting; one whose default was the app saves to the Notebase from now
+   * on.
    */
   const disconnect = async (app: ConnectedAppId) => {
+    if (app === "maimemo") {
+      const result = await sendMessage("disconnectMaimemo").catch(() => null)
+      if (!result?.ok) {
+        toastManager.add({
+          type: "error",
+          title: i18n.t("connectedApps.settings.maimemo.disconnectFailed"),
+        })
+        return
+      }
+      queryClient.setQueriesData(
+        { queryKey: orpc.maimemoConnection.status.key() },
+        { connected: false, connectedAt: null, scopes: [] },
+      )
+    }
     await writeConfig((current) => {
       let selectionToolbar = current.selectionToolbar
       for (const action of getSelectionToolbarActions(selectionToolbar)) {
@@ -128,13 +147,11 @@ export function useConnectedAppChanges() {
           })
         }
       }
-      const connectedApps =
-        app === "anki"
-          ? { ...current.connectedApps, anki: { ...current.connectedApps.anki, connected: false } }
-          : {
-              ...current.connectedApps,
-              maimemo: { ...current.connectedApps.maimemo, token: undefined },
-            }
+      if (app === "maimemo") return { selectionToolbar }
+      const connectedApps = {
+        ...current.connectedApps,
+        anki: { ...current.connectedApps.anki, connected: false },
+      }
       return { selectionToolbar, connectedApps }
     })
   }

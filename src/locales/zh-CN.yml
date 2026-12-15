@@ -733,7 +733,7 @@ options:
           description: 请选择是否在导出的配置中包含 API Keys。包含 API Keys 可能会泄露敏感信息，建议仅在安全环境下使用。
           includeAPIKeys: 包含 API Keys
           excludeAPIKeys: 不包含 API Keys
-          appSecretsKept: "无论选哪种，墨墨背单词的 token 和 AnkiConnect 的 key 都会留在文件里。"
+          appSecretsKept: "无论选哪种，AnkiConnect 的 key 都会留在文件里。"
           cancel: 取消
       viewConfig:
         open: 打开配置
@@ -2485,10 +2485,8 @@ connectedApps:
       duplicate: "墨墨云词本里已经有这个词了"
       unavailable: "墨墨背单词暂时存不进去"
       unavailableDescription: "没存进去，稍后点重试。"
-      needsSetup: "墨墨背单词连接失效了"
-      notConnected: "还没连接墨墨背单词"
-      notConnectedDescription: "没存进去。先在设置里连接墨墨背单词。"
-      badTokenDescription: "没存进去。重新粘贴 token 后再试。"
+      notConnected: "墨墨背单词未连接"
+      notConnectedDescription: "没存进去。去设置里重新连接墨墨背单词。"
       rejected: "墨墨背单词存不了这个词"
       emptyFieldDescription: "「$1」是空的。"
       unknownWord: "墨墨词库里没有 $1"
@@ -2526,10 +2524,11 @@ connectedApps:
       rowSummaryCreated: "牌组「$1」· 笔记模板「$2」（第一次存时新建）"
     maimemo:
       connected: "已连接"
-      tokenPlaceholder: "粘贴开放 API 的 token"
-      tokenHelp: "在墨墨 App 里：我的 → 更多设置 → 实验功能 → 开放 API。token 会跟着设置同步到你的其他设备。"
-      badToken: "这个 token 用不了。重新复制后再试。"
-      unavailable: "现在连不上墨墨背单词，稍后再试。"
+      connect: "连接墨墨背单词"
+      connectHelp: "在新标签页打开墨墨的授权页：同意后回到这里就好。连接跟着你的陪读蛙账号，登录了这个账号的浏览器都能用。"
+      needsAccount: "连接墨墨背单词需要登录陪读蛙。点上面的按钮，会先让你登录。"
+      disconnectEverywhere: "陪读蛙在墨墨的授权会撤回，登录了这个账号的浏览器都会断开。"
+      disconnectFailed: "没能断开墨墨背单词，稍后再试。"
       actionsTitle: "哪些指令可以存到墨墨背单词"
       actionsHint: "墨墨只收单词本身，其他字段不会存。"
       rowSummary: "云词本「$1」· 单词取自「$2」"
