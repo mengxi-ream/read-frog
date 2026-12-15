@@ -58,7 +58,7 @@ async function isYoutubeLiveContent(): Promise<boolean> {
 }
 
 /** YouTube marks mid-rolls / pre-rolls on the html5 player with these classes. */
-function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
+export function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
   return (
     playerContainer.classList.contains("ad-showing") ||
     playerContainer.classList.contains("ad-interrupting")
