@@ -65,4 +65,30 @@ describe("chatSystemPrompt", () => {
       expect(lines!.filter((line, index) => line !== signedOutLines![index])).toHaveLength(1)
     })
   })
+
+  describe("the web", () => {
+    const ONLINE = chatSystemPrompt(["read_page", "read_url", "list_notebases", "create_notes"])
+    /** The prompt without its web section, which runs from its heading to the next. */
+    const outsideWeb = (prompt: string) => prompt.replace(/## The web\n[\s\S]*?\n\n(?=## )/, "")
+
+    it("tells the model which addresses read_url reads, and to read the page beside it with read_page", () => {
+      expect(ONLINE).toContain("It reads only an address already in this conversation")
+      expect(ONLINE).toContain("never guess one or build one")
+      expect(ONLINE).toContain("For the page beside you, use read_page")
+    })
+
+    it("keeps personal details out of addresses, and has the answer link the pages it used", () => {
+      expect(ONLINE).toContain("Never put personal details into one")
+      expect(ONLINE).toContain("as a Markdown link with the address you read")
+    })
+
+    it("has no web section for a turn without a tool that reaches the web", () => {
+      expect(WITHOUT).not.toContain("## The web")
+      expect(WITHOUT).not.toContain("read_url")
+    })
+
+    it("differs from a turn without the web in its web section only", () => {
+      expect(outsideWeb(ONLINE)).toBe(WITHOUT)
+    })
+  })
 })

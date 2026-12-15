@@ -8,6 +8,7 @@ import {
 } from "@/utils/constants/dom-labels"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { getDocumentDescription } from "@/utils/content/metadata"
+import { prepareMarkdownSource } from "@/utils/html-to-markdown"
 import { createLogger } from "@/utils/logging/logger"
 import { truncateWebPageContent, WEB_PAGE_CONTENT_CHAR_LIMIT } from "./webpage-content"
 
@@ -99,45 +100,6 @@ function serializeSourceDocument(): string | null {
     if (!noscript.firstElementChild) noscript.innerHTML = noscript.textContent ?? ""
   }
   return copy.outerHTML
-}
-
-function keepLeadingText(node: Node, budget: number) {
-  let remaining = budget
-  for (const child of Array.from(node.childNodes)) {
-    if (remaining <= 0) {
-      child.remove()
-      continue
-    }
-    const length = (child.textContent ?? "").replace(/\s+/g, " ").length
-    if (length > remaining) {
-      keepLeadingText(child, remaining)
-    }
-    remaining -= length
-  }
-}
-
-function flattenNestedTables(root: Element) {
-  for (const table of Array.from(root.querySelectorAll<HTMLTableElement>("table table"))) {
-    const block = table.ownerDocument.createElement("div")
-    if (table.caption) {
-      block.append(...table.caption.childNodes)
-    }
-    for (const row of Array.from(table.rows)) {
-      for (const cell of Array.from(row.cells)) {
-        const cellBlock = table.ownerDocument.createElement("div")
-        cellBlock.append(...cell.childNodes)
-        block.append(cellBlock)
-      }
-    }
-    table.replaceWith(block)
-  }
-}
-
-function prepareMarkdownSource(html: string, charLimit: number): string {
-  const doc = new DOMParser().parseFromString(html, "text/html")
-  keepLeadingText(doc.body, charLimit)
-  flattenNestedTables(doc.body)
-  return doc.body.innerHTML
 }
 
 /**

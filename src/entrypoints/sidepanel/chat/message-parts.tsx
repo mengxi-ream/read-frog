@@ -6,6 +6,7 @@ import type {
   ChatSelectionContext,
   ChatToolOutput,
 } from "@/utils/chat/types"
+import type { ErrorAction } from "@/utils/error-action"
 import {
   IconAlertTriangle,
   IconBook2,
@@ -13,8 +14,12 @@ import {
   IconQuote,
   IconSearch,
   IconSparkles,
+  IconWorldWww,
 } from "@tabler/icons-react"
 import { getToolName } from "ai"
+import { useState } from "react"
+import { browser } from "#imports"
+import { Button } from "@/components/ui/base-ui/button"
 import { Marker, MarkerContent } from "@/components/ui/base-ui/marker"
 import {
   Trace,
@@ -26,7 +31,11 @@ import {
   TraceTitle,
 } from "@/components/ui/base-ui/trace"
 import { i18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
 import { notebookToolTitle } from "./notebook-tool-titles"
+
+const log = createLogger("sidepanel/chat/message-parts")
 
 type TraceStatus = "running" | "error" | undefined
 
@@ -70,6 +79,37 @@ function readPageTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readPage")
 }
 
+/** A web address's site, as a line names it: its host, without `www.`. */
+function siteOf(address: unknown): string | null {
+  if (typeof address !== "string") return null
+  try {
+    return new URL(address).hostname.replace(/^www\./, "") || null
+  } catch {
+    return null
+  }
+}
+
+function readUrlTitle(input: unknown, running: boolean): string {
+  const { url, part, find } = (input ?? {}) as { url?: unknown; part?: unknown; find?: unknown }
+  // Not there yet while the call's input streams in.
+  const site = siteOf(url)
+  if (site === null) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.readingWebPage" : "sidePanel.chat.tools.readWebPage",
+    )
+  }
+  if (typeof find === "string" && find.trim()) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingSite" : "sidePanel.chat.tools.searchedSite",
+      [site, find.trim()],
+    )
+  }
+  if (running) return i18n.t("sidePanel.chat.tools.readingSite", [site])
+  return typeof part === "number" && part > 1
+    ? i18n.t("sidePanel.chat.tools.readSitePart", [site, part])
+    : i18n.t("sidePanel.chat.tools.readSite", [site])
+}
+
 /**
  * A tool call as the AI SDK keeps it. Every call of a turn's own tools is the
  * first; the second is a call to a name the model made up, from a provider
@@ -93,6 +133,10 @@ const TOOL_VIEWS: Record<string, ToolView> = {
     title: (part, running) => readPageTitle(part.input, running),
     icon: (part) => (findsInPage(part) ? <IconSearch /> : <IconFileText />),
   },
+  read_url: {
+    title: (part, running) => readUrlTitle(part.input, running),
+    icon: (part) => (findsInPage(part) ? <IconSearch /> : <IconWorldWww />),
+  },
 }
 
 /** Every other tool is one of the notebook's, which the server lists. */
@@ -101,13 +145,73 @@ const NOTEBOOK_TOOL_VIEW: ToolView = {
   icon: () => <IconBook2 />,
 }
 
+function isErrorAction(value: unknown): value is ErrorAction {
+  const action = value as Partial<ErrorAction> | null | undefined
+  return typeof action?.label === "string" && typeof action.url === "string"
+}
+
 function toolOutput(part: ToolCallPart): ChatToolOutput | null {
   if (part.state === "output-error") return { text: part.errorText, isError: true }
   if (part.state !== "output-available") return null
   const output = part.output as Partial<ChatToolOutput> | null | undefined
-  return typeof output?.text === "string"
-    ? { text: output.text, isError: output.isError === true }
-    : null
+  if (typeof output?.text !== "string") return null
+  return {
+    text: output.text,
+    isError: output.isError === true,
+    ...(isErrorAction(output.action) && { action: output.action }),
+    ...(typeof output.siteAccess === "string" && { siteAccess: output.siteAccess }),
+  }
+}
+
+/**
+ * Asks the browser to let Read Frog read a site that the user has not allowed
+ * it on, so that `read_url` can. Asked in the click itself: Firefox grants a
+ * site only from what the user just did. The tool's answer told the model to
+ * have the user ask again once it is allowed.
+ */
+function SiteAccessButton({ pattern }: { pattern: string }) {
+  const [allowed, setAllowed] = useState(false)
+  const site = siteOf(pattern.replace(/\*$/, "")) ?? pattern
+  if (allowed) {
+    return (
+      <p className="text-sm text-muted-foreground">{i18n.t("sidePanel.chat.tools.siteAllowed")}</p>
+    )
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="w-fit"
+      onClick={() => {
+        browser.permissions.request({ origins: [pattern] }).then(setAllowed, (error: unknown) => {
+          log.warn("Could not ask for access to a site", { error })
+        })
+      }}
+    >
+      {i18n.t("sidePanel.chat.tools.allowSite", [site])}
+    </Button>
+  )
+}
+
+/** What the user can do about a tool's answer: shown under its line, not folded away with it. */
+function ToolOutputActions({ output }: { output: ChatToolOutput }) {
+  const { action, siteAccess } = output
+  if (!action && !siteAccess) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {siteAccess && <SiteAccessButton pattern={siteAccess} />}
+      {action && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-fit"
+          onClick={() => void sendMessage("openPage", { url: action.url, active: true })}
+        >
+          {action.label}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -139,6 +243,7 @@ export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean })
           {output.text}
         </TraceCollapsibleContent>
       </TraceCollapsible>
+      <ToolOutputActions output={output} />
     </Trace>
   )
 }

@@ -258,8 +258,12 @@ const chatSchema = z
   .object({
     // The model Chat runs on: a Built-in AI model or one of the user's own LLM providers.
     providerId: storedProviderIdSchema,
+    // Whether Chat may read web pages by their address and search the web
+    // (`read_url`, `web_search`). `.default()` is load-bearing, as the object's:
+    // a config stored before v150 parses ahead of the migration.
+    webAccess: z.boolean().default(true),
   })
-  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID })
+  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID, webAccess: true })
 
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action

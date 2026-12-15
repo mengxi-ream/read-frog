@@ -94,6 +94,7 @@ import { resolveChatModel } from "./model"
 import { createNotebookTools, listNotebookTools } from "./notebook-tools"
 import { createPageTools } from "./page-tools"
 import { toToolSet } from "./tools"
+import { createWebTools } from "./web-tools"
 
 const log = createLogger("background/chat/turn")
 
@@ -479,6 +480,7 @@ export async function startChatTurn(
           // tab only while it still is: see `expected`.
           expected: request.trigger === "submit-message" ? null : page,
         }),
+        ...createWebTools({ conversation }),
         ...createNotebookTools(notebookTools ?? [], { page }),
       ],
       (output, readOnly) => admit(output, readOnly),

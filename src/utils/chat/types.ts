@@ -91,10 +91,29 @@ export interface ChatMessageMetadata {
 export type ChatUIMessage = UIMessage<ChatMessageMetadata, ChatDataParts>
 export type ChatUIMessageChunk = UIMessageChunk<ChatMessageMetadata, ChatDataParts>
 
-/** What every Chat tool returns: the text the model reads, and whether the call failed. */
+/** A page a web search found, as the panel lists it under the search. */
+export interface ChatWebSource {
+  title: string
+  url: string
+}
+
+/**
+ * What every Chat tool returns: the text the model reads, and whether the call
+ * failed. The rest is for the panel, which shows it with the call; the model
+ * reads only `text` (`toToolModelOutput`).
+ */
 export interface ChatToolOutput {
   text: string
   isError?: boolean
+  /** The pages a web search found, listed under it. */
+  sources?: ChatWebSource[]
+  /** What the user can do about a failed call, such as upgrading, as a button under it. */
+  action?: ErrorAction
+  /**
+   * The sites a call could not read because the extension may not, as the
+   * origin pattern the browser asks the user to allow (`https://example.com/*`).
+   */
+  siteAccess?: string
 }
 
 export const CHAT_PORT_NAME = "chat"

@@ -48,6 +48,8 @@ const state = vi.hoisted(() => ({
   readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
   /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
   listTools: undefined as ((signal: AbortSignal) => Promise<unknown[] | null>) | undefined,
+  /** The tools that reach the web; none unless a test sets them, so a step's size is the page tool's. */
+  webTools: [] as unknown[],
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -75,6 +77,10 @@ vi.mock("../model", () => ({
     if (state.chatModel instanceof Error) throw state.chatModel
     return state.chatModel
   }),
+}))
+
+vi.mock("../web-tools", () => ({
+  createWebTools: vi.fn<() => unknown[]>(() => state.webTools),
 }))
 
 vi.mock("../notebook-tools", () => ({
@@ -178,11 +184,14 @@ const hangsAfter =
 function scriptModel(steps: Step[]) {
   const queue = [...steps]
   const prompts: Prompt[] = []
+  /** The names of the tools each call was given. */
+  const toolNames: string[][] = []
   const model = new MockLanguageModelV4({
     provider: "test",
     modelId: "test-model",
     doStream: async (options) => {
       prompts.push(structuredClone(options.prompt))
+      toolNames.push((options.tools ?? []).map((tool) => tool.name))
       const step = queue.shift()
       if (step === undefined)
         throw new Error("The model was called more often than the test scripted")
@@ -198,7 +207,7 @@ function scriptModel(steps: Step[]) {
       }
     },
   })
-  return { model, prompts }
+  return { model, prompts, toolNames }
 }
 
 function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string } = {}) {
@@ -336,6 +345,7 @@ beforeEach(() => {
   state.records.clear()
   state.readPage = vi.fn<ReadPage>(async () => "The goliath frog is the largest frog.")
   state.listTools = undefined
+  state.webTools = []
 })
 
 describe("startChatTurn", () => {
@@ -372,6 +382,24 @@ describe("startChatTurn", () => {
       )
       // The second call was sent the page.
       expect(toolResultsIn(prompts[1]!)).toEqual(["The goliath frog is the largest frog."])
+    })
+
+    // The web tools say so themselves when the user has the web off: the tools,
+    // and the system prompt with them, are the same either way.
+    it("gives its model the tools that reach the web, with the page's and the notebooks'", async () => {
+      state.webTools = [
+        {
+          name: "read_url",
+          readOnly: true,
+          description: "Read a web page.",
+          inputSchema: { type: "object", properties: {}, additionalProperties: true },
+          run: async () => ({ text: "" }),
+        },
+      ]
+      const { toolNames, prompts } = useModel([says("It is the goliath frog.")])
+      await run(submit("Which frog is the largest?"))
+      expect(toolNames[0]).toEqual(["read_page", "read_url"])
+      expect(JSON.stringify(prompts[0]![0])).toContain("## The web")
     })
 
     it("keeps the conversation once, as the messages the panel shows, each with how it stands", async () => {
