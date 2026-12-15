@@ -127,6 +127,12 @@ popup:
         action: 點選切換為雙語對照
   hub:
     tooltip: 一次使用多個翻譯模型翻譯文字
+  usage:
+    builtInAi: 內建 AI
+    aiSubtitles: AI 字幕
+    needsPro: 需要 Pro
+    unavailable: 暫不可用
+    openUsagePage: 開啟用量頁
   blog:
     notification: 陪讀蛙更新動態
   aiSmartContext: AI 智慧上下文
@@ -2229,8 +2235,16 @@ subtitles:
       retry: 重試
       emptyTitle: 沒有可顯示的字幕
       backToCurrent: 回到目前
-  loadingAiSubtitles: 正在載入 AI 字幕（預計 3 分鐘）
-  aiSubtitlesHint: 透過先進 AI 辨識語音生成準確字幕，無官方字幕時依然可用。
+  loadingAiSubtitles: "正在產生 AI 字幕…"
+  aiSubtitlesWait:
+    aboutSeconds: "正在產生 AI 字幕 · 約 $1 秒"
+    aboutMinutes: "正在產生 AI 字幕 · 約 $1 分鐘"
+    almostReady: "正在產生 AI 字幕 · 馬上就好"
+    longerThanUsual: "正在產生 AI 字幕 · 比平常久一些"
+  aiSubtitlesEstimate:
+    seconds: "約 $1 秒"
+    minutes: "約 $1 分鐘"
+  aiSubtitlesHint: "透過先進 AI 辨識語音生成準確字幕，無官方字幕時依然可用。產生期間可以繼續看影片，字幕好了會自動出現。"
   requestAiSubtitles: 請求 AI 字幕
   usingAiSubtitles: 正在使用 AI 字幕
   settings: 字幕設定
@@ -2285,6 +2299,8 @@ hostedAi:
   planBadge:
     pro: 需要 Pro 或 Ultra 方案 · 點選徽章取得方案
     ultra: 需要 Ultra 方案 · 點選徽章取得方案
+  creditRate:
+    tooltip: "額度消耗速度是 $2 的 $1 倍。"
   availability:
     authenticationRequired: 登入後可使用
     ultraRequired: 需要 Ultra 方案

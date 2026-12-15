@@ -6,6 +6,7 @@ import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
 import {
   getBuiltInAiAlternativeNames,
   getBuiltInAiUnavailability,
+  getProviderOptionBadge,
 } from "@/utils/providers/provider-display"
 import { getBuiltInAiSelectorItems } from "@/utils/providers/provider-registry"
 
@@ -80,5 +81,65 @@ describe("getBuiltInAiAlternativeNames", () => {
     const sol = getItem(items, "gpt-6.2-sol")
 
     expect(getBuiltInAiAlternativeNames(sol, items)).toEqual(["GPT-6 Luna", "DeepSeek V4.1 Flash"])
+  })
+})
+
+describe("getProviderOptionBadge", () => {
+  const SOL_RATE = { multiple: 20, baselineName: "Claude Haiku 5.5" }
+
+  it("is the upgrade badge for a plan the account lacks, ahead of the credit rate", () => {
+    const sol: SystemProviderSelectorItem = {
+      ...getItem(getItems(), "gpt-6.2-sol"),
+      upgradeTo: "ultra",
+      creditRate: SOL_RATE,
+    }
+
+    expect(getProviderOptionBadge(sol)).toEqual({
+      kind: "upgrade",
+      plan: "ultra",
+    })
+  })
+
+  it("is the credit rate for a model the account can already run, whatever its tier", () => {
+    const sol: SystemProviderSelectorItem = {
+      ...getItem(getItems(), "gpt-6.2-sol"),
+      creditRate: SOL_RATE,
+    }
+
+    expect(getProviderOptionBadge(sol)).toEqual({ kind: "creditRate", ...SOL_RATE })
+  })
+
+  it("keeps a fractional multiple as it is", () => {
+    const flash: SystemProviderSelectorItem = {
+      ...getItem(getItems(), "deepseek-v4.1-flash"),
+      creditRate: { multiple: 2.5, baselineName: "Claude Haiku 5.5" },
+    }
+
+    expect(getProviderOptionBadge(flash)).toMatchObject({ kind: "creditRate", multiple: 2.5 })
+  })
+
+  it("is null for a model that uses credit no faster than the baseline", () => {
+    for (const multiple of [1, 0.5]) {
+      const luna: SystemProviderSelectorItem = {
+        ...getItem(getItems(), "gpt-6-luna"),
+        creditRate: { multiple, baselineName: "Claude Haiku 5.5" },
+      }
+
+      expect(getProviderOptionBadge(luna)).toBeNull()
+    }
+  })
+
+  it("is null for an advanced model the account can run when no rate is known", () => {
+    // No plain Ultra mark any more: an Ultra account sees the rate or nothing.
+    const sonnet: SystemProviderSelectorItem = {
+      ...getItem(getItems(), "claude-sonnet-5-5"),
+      creditRate: undefined,
+    }
+
+    expect(getProviderOptionBadge(sonnet)).toBeNull()
+  })
+
+  it("is null for the user's own providers", () => {
+    expect(getProviderOptionBadge(OWN_DEEPL)).toBeNull()
   })
 })

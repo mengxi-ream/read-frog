@@ -26,33 +26,41 @@ export interface SystemProviderSelectorItem {
    * upgrade badge. Absent when it can run it already, or a plan would not help.
    */
   upgradeTo?: HostedAiUpgradePlan
+  /**
+   * How fast the model uses credit, as a multiple of another listed model's
+   * rate (`baselineName`). Absent when the list does not say, or names a
+   * model it does not list.
+   */
+  creditRate?: BuiltInAiCreditRate
+}
+
+export interface BuiltInAiCreditRate {
+  /** Already rounded to one decimal by the server. */
+  multiple: number
+  baselineName: string
 }
 
 /**
- * The plan badge on an option's menu row, or null for none. `upgrade` makes it
- * the interactive badge that leads to pricing.
+ * The badge at the end of an option's menu row, or null for none: the plan the
+ * account lacks for it, which leads to pricing, or else how many times as fast
+ * as the baseline model it uses credit, when that is more than once. A model
+ * the account can already run gets no plan badge, whatever its tier.
  */
-export interface ProviderPlanBadge {
-  plan: HostedAiUpgradePlan
-  upgrade: boolean
-}
+export type ProviderOptionBadge =
+  | { kind: "upgrade"; plan: HostedAiUpgradePlan }
+  | ({ kind: "creditRate" } & BuiltInAiCreditRate)
 
-/**
- * A plan the account lacks (`upgradeTo`) is an upgrade badge. An advanced
- * model keeps its Ultra badge for an account that has Ultra too, as a plain
- * mark: it uses far more quota than a standard model, and that badge is what
- * sets it apart in the menu. Pro has no such mark, so an account with Pro sees
- * no badge on what Pro unlocks.
- */
-export function getProviderPlanBadge(provider: ProviderSelectorOption): ProviderPlanBadge | null {
+export function getProviderOptionBadge(
+  provider: ProviderSelectorOption,
+): ProviderOptionBadge | null {
   if (!isSystemProviderSelectorItem(provider)) {
     return null
   }
   if (provider.upgradeTo) {
-    return { plan: provider.upgradeTo, upgrade: true }
+    return { kind: "upgrade", plan: provider.upgradeTo }
   }
-  if (provider.tier === "advance") {
-    return { plan: "ultra", upgrade: false }
+  if (provider.creditRate && provider.creditRate.multiple > 1) {
+    return { kind: "creditRate", ...provider.creditRate }
   }
   return null
 }

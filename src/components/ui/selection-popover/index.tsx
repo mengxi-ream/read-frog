@@ -496,6 +496,7 @@ function SelectionPopoverShell({
   onMouseUp,
   position,
   rndRef,
+  scale,
   ref: forwardedRef,
   style,
   ...props
@@ -520,16 +521,17 @@ function SelectionPopoverShell({
   return (
     <Rnd
       ref={assignRndRef}
-      // react-rnd stays on 10.5.3. From 10.5.4 on, "window" bounds mix the
-      // popover's on-screen rect with its unscaled position, so on a page that
-      // zooms <html> or <body> it can be dragged past the top and left edges.
       bounds="window"
+      scale={scale}
       default={defaultLayout}
       position={position}
       minWidth={minWidth}
       minHeight={minHeight}
-      maxWidth="100vw"
-      maxHeight="100vh"
+      // Of the full-window overlay the popover sits in: the window in the
+      // popover's own CSS pixels, which 100vw and 100vh are not on a page that
+      // zooms itself. Rnd and re-resizable read a percentage against it too.
+      maxWidth="100%"
+      maxHeight="100%"
       dragHandleClassName={SELECTION_POPOVER_DRAG_HANDLE_CLASS}
       cancel={SELECTION_POPOVER_NO_DRAG_SELECTOR}
       // react-draggable's hack clears the page's selection a frame after a drag
@@ -558,8 +560,8 @@ function SelectionPopoverShell({
         display: "flex",
         ...style,
         opacity: "var(--rf-selection-opacity, 1)",
-        maxWidth: "100vw",
-        maxHeight: "100vh",
+        maxWidth: "100%",
+        maxHeight: "100%",
       }}
       onDragStart={() => {
         handleDragStart()
@@ -603,6 +605,7 @@ function SelectionPopoverContent({
 
   const {
     rndRef,
+    scale,
     isDragging,
     position,
     defaultLayout,
@@ -697,6 +700,7 @@ function SelectionPopoverContent({
       >
         <SelectionPopoverShell
           rndRef={rndRef}
+          scale={scale}
           isDragging={isDragging}
           position={position}
           defaultLayout={defaultLayout}

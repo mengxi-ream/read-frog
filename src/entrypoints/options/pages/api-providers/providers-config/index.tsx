@@ -57,6 +57,7 @@ import {
   getBuiltInAiSelectorItems,
   isBuiltInAiProviderId,
 } from "@/utils/providers/provider-registry"
+import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { EntityEditor } from "../../../components/entity-editor"
 import { EntityEditorLayout } from "../../../components/entity-editor-layout"
@@ -458,25 +459,19 @@ function BuiltInProviderCard({
       onClick={() => setSelectedProviderId(providerId)}
     >
       <EntityListItem.Badges>
-        <>
-          {/* On the border like the count badge; the card's own background hides the line behind it. */}
-          {unavailableReason && (
-            <ModelUnavailableIcon
-              reason={unavailableReason}
-              className="absolute -top-2 left-2 rounded-sm bg-card px-0.5"
-            />
-          )}
-          <FeatureCountBadge assignments={assignments} />
-        </>
+        <FeatureCountBadge assignments={assignments} />
       </EntityListItem.Badges>
       <EntityListItem.Content>
+        {/* Marked as in the model selector: a muted name, and the icon at the end of the row,
+            where an API provider's card has its switch. */}
         <ModelIcon
           vendor={item.vendor}
           name={item.name}
           theme={theme}
           size="base"
-          textClassName="text-sm"
+          textClassName={cn("text-sm", unavailableReason && "text-muted-foreground")}
         />
+        {unavailableReason && <ModelUnavailableIcon reason={unavailableReason} />}
       </EntityListItem.Content>
     </EntityListItem.Root>
   )
@@ -527,8 +522,10 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
   // plan this account lacks, never on what signing in or waiting fixes (a
   // guest, exhausted quota, open circuit, unconfigured model) — those surface
   // at run time. A row's badge is that missing plan (`upgradeTo`) and nothing
-  // more: unlike the dropdowns, an Ultra account sees no Ultra mark here,
-  // because the advanced model's card says so itself with its quota warning.
+  // more, so an account that can run the model sees no badge here at all.
+  // Unlike the model menus, a row never shows the model's credit rate: every
+  // row on a card is the same model, so the rate would only repeat on each
+  // one, whereas a menu shows it to compare models.
   // Fail open while status is unknown so one failed fetch never locks the UI.
   const getAssignmentStatus = (feature: HostedAiFeature) => {
     const tierStatus =

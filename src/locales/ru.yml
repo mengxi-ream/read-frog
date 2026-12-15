@@ -127,6 +127,12 @@ popup:
         action: Нажмите, чтобы переключиться на двуязычный
   hub:
     tooltip: Переводите текст несколькими моделями одновременно
+  usage:
+    builtInAi: Встроенный ИИ
+    aiSubtitles: ИИ-субтитры
+    needsPro: Нужен Pro
+    unavailable: Недоступно
+    openUsagePage: Открыть страницу использования
   blog:
     notification: Что нового в Read Frog
   aiSmartContext: Умный контекст ИИ
@@ -2219,8 +2225,16 @@ subtitles:
       retry: Повторить
       emptyTitle: Нет субтитров для показа
       backToCurrent: К текущему
-  loadingAiSubtitles: Загрузка ИИ-субтитров… (ожидается 3 мин)
-  aiSubtitlesHint: Точные субтитры создаются с помощью передового ИИ-распознавания речи и доступны даже без официальных субтитров.
+  loadingAiSubtitles: "Создаём ИИ-субтитры…"
+  aiSubtitlesWait:
+    aboutSeconds: "Создаём ИИ-субтитры · около $1 с"
+    aboutMinutes: "Создаём ИИ-субтитры · около $1 мин"
+    almostReady: "Создаём ИИ-субтитры · почти готово"
+    longerThanUsual: "Создаём ИИ-субтитры · дольше обычного"
+  aiSubtitlesEstimate:
+    seconds: "~$1 с"
+    minutes: "~$1 мин"
+  aiSubtitlesHint: "Точные субтитры создаются с помощью передового ИИ-распознавания речи и доступны даже без официальных субтитров. Смотрите видео дальше: субтитры появятся сами, как только будут готовы."
   requestAiSubtitles: Запросить ИИ-субтитры
   usingAiSubtitles: Используются ИИ-субтитры
   settings: Настройки субтитров
@@ -2275,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Требуется план Pro или Ultra · Нажмите на значок, чтобы получить его
     ultra: Требуется план Ultra · Нажмите на значок, чтобы получить его
+  creditRate:
+    tooltip: "Скорость расхода квоты: $1× по сравнению с $2."
   availability:
     authenticationRequired: Войдите, чтобы использовать этого провайдера
     ultraRequired: Требуется план Ultra

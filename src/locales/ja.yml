@@ -127,6 +127,12 @@ popup:
         action: クリックしてバイリンガルへ切り替え
   hub:
     tooltip: 複数の翻訳モデルで同時にテキストを翻訳
+  usage:
+    builtInAi: 組み込み AI
+    aiSubtitles: AI字幕
+    needsPro: Pro が必要
+    unavailable: 取得できません
+    openUsagePage: 使用量ページを開く
   blog:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト
@@ -2219,8 +2225,16 @@ subtitles:
       retry: 再試行
       emptyTitle: 表示できる字幕がありません
       backToCurrent: 現在位置へ戻る
-  loadingAiSubtitles: AI字幕を読み込み中…（推定3分）
-  aiSubtitlesHint: 先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。
+  loadingAiSubtitles: "AI字幕を生成中…"
+  aiSubtitlesWait:
+    aboutSeconds: "AI字幕を生成中・約$1秒"
+    aboutMinutes: "AI字幕を生成中・約$1分"
+    almostReady: "AI字幕を生成中・まもなく完了"
+    longerThanUsual: "AI字幕を生成中・いつもより時間がかかっています"
+  aiSubtitlesEstimate:
+    seconds: "約$1秒"
+    minutes: "約$1分"
+  aiSubtitlesHint: "先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。生成中も動画を見続けられます。字幕は準備ができ次第表示されます。"
   requestAiSubtitles: AI字幕をリクエスト
   usingAiSubtitles: AI字幕を使用中
   settings: 字幕設定
@@ -2275,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro または Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
     ultra: Ultra プランへの加入が必要です · バッジをクリックしてプランを取得
+  creditRate:
+    tooltip: "$2 の $1 倍の速さで利用枠を消費します。"
   availability:
     authenticationRequired: ログインすると利用できます
     ultraRequired: Ultra プランが必要です

@@ -127,6 +127,12 @@ popup:
         action: 클릭하여 이중 언어로 전환
   hub:
     tooltip: 여러 번역 모델로 동시에 텍스트 번역
+  usage:
+    builtInAi: 내장 AI
+    aiSubtitles: AI 자막
+    needsPro: Pro 필요
+    unavailable: 불러올 수 없음
+    openUsagePage: 사용량 페이지 열기
   blog:
     notification: Read Frog의 새로운 소식
   aiSmartContext: AI 스마트 컨텍스트
@@ -2219,8 +2225,16 @@ subtitles:
       retry: 다시 시도
       emptyTitle: 표시할 자막이 없습니다
       backToCurrent: 현재 위치로
-  loadingAiSubtitles: AI 자막 불러오는 중… (예상 3분)
-  aiSubtitlesHint: 첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다.
+  loadingAiSubtitles: "AI 자막 생성 중…"
+  aiSubtitlesWait:
+    aboutSeconds: "AI 자막 생성 중 · 약 $1초"
+    aboutMinutes: "AI 자막 생성 중 · 약 $1분"
+    almostReady: "AI 자막 생성 중 · 곧 완료"
+    longerThanUsual: "AI 자막 생성 중 · 평소보다 오래 걸리고 있어요"
+  aiSubtitlesEstimate:
+    seconds: "약 $1초"
+    minutes: "약 $1분"
+  aiSubtitlesHint: "첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다. 생성되는 동안 계속 시청하세요. 준비되면 자막이 자동으로 표시됩니다."
   requestAiSubtitles: AI 자막 요청
   usingAiSubtitles: AI 자막 사용 중
   settings: 자막 설정
@@ -2275,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro 또는 Ultra 요금제 가입이 필요합니다 · 배지를 클릭해 요금제 받기
     ultra: Ultra 요금제 가입이 필요합니다 · 배지를 클릭해 요금제 받기
+  creditRate:
+    tooltip: "할당량을 $2의 $1배 속도로 소모합니다."
   availability:
     authenticationRequired: 로그인 후 사용할 수 있습니다
     ultraRequired: Ultra 요금제가 필요합니다

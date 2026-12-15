@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import type { HostedAiStatusResult } from "@/components/llm-providers/use-hosted-ai-status"
 import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { BuiltInAiUsage } from "@/entrypoints/options/pages/usage/built-in-ai-usage"
+import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
 import { DEPRECATED_STATUS_FIELDS } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 

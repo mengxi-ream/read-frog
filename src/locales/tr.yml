@@ -127,6 +127,12 @@ popup:
         action: İki dilli moda geçmek için tıklayın
   hub:
     tooltip: Birden fazla çeviri modeliyle aynı anda metin çevirin
+  usage:
+    builtInAi: Yerleşik AI
+    aiSubtitles: Yapay zekâ altyazıları
+    needsPro: Pro gerekir
+    unavailable: Kullanılamıyor
+    openUsagePage: Kullanım sayfasını aç
   blog:
     notification: Read Frog'da yenilikler
   aiSmartContext: AI Akıllı Bağlam
@@ -2219,8 +2225,16 @@ subtitles:
       retry: Tekrar dene
       emptyTitle: Gösterilecek altyazı yok
       backToCurrent: Şu ana dön
-  loadingAiSubtitles: Yapay zeka altyazıları yükleniyor… (tahmini 3 dk)
-  aiSubtitlesHint: Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir.
+  loadingAiSubtitles: "Yapay zeka altyazıları oluşturuluyor…"
+  aiSubtitlesWait:
+    aboutSeconds: "Yapay zeka altyazıları oluşturuluyor · yaklaşık $1 sn"
+    aboutMinutes: "Yapay zeka altyazıları oluşturuluyor · yaklaşık $1 dk"
+    almostReady: "Yapay zeka altyazıları oluşturuluyor · neredeyse hazır"
+    longerThanUsual: "Yapay zeka altyazıları oluşturuluyor · her zamankinden uzun sürüyor"
+  aiSubtitlesEstimate:
+    seconds: "~$1 sn"
+    minutes: "~$1 dk"
+  aiSubtitlesHint: "Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir. Oluşturulurken izlemeye devam edebilirsiniz; altyazılar hazır olunca kendiliğinden görünür."
   requestAiSubtitles: Yapay zeka altyazısı iste
   usingAiSubtitles: Yapay zeka altyazısı kullanılıyor
   settings: Altyazı ayarları
@@ -2275,6 +2289,8 @@ hostedAi:
   planBadge:
     pro: Pro veya Ultra plan gerektirir · Planı almak için rozete tıklayın
     ultra: Ultra plan gerektirir · Planı almak için rozete tıklayın
+  creditRate:
+    tooltip: "Kotayı $2 modelinin $1× hızında tüketir."
   availability:
     authenticationRequired: Bu sağlayıcıyı kullanmak için giriş yapın
     ultraRequired: Ultra plan gerekli

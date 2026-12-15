@@ -44,6 +44,9 @@ export interface PlatformConfig {
 
   getVideoId?: () => string | null
 
+  /** The id a downloaded subtitles file is named with, where `getVideoId` adds more than the page names. */
+  getDownloadVideoId?: () => string | null
+
   /**
    * A link to the video playing now, for a note saved from its subtitles.
    * Needed where the page URL does not name the video (a timeline, a reply's

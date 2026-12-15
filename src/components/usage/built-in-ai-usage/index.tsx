@@ -8,7 +8,13 @@ import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-stat
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { formatHostedAiResetAtLocal, getHostedAiPools } from "@/utils/hosted-ai/status"
 import { i18n } from "@/utils/i18n"
-import { UsageGroup, UsageNotice, UsagePoolRow, UsagePoolRowSkeleton } from "../usage-group"
+import {
+  NEAR_LIMIT_REMAINING_PERCENT,
+  UsageGroup,
+  UsageNotice,
+  UsagePoolRow,
+  UsagePoolRowSkeleton,
+} from "../usage-group"
 
 const FEATURE_LABEL_I18N_KEYS = {
   pageTranslation: "options.apiProviders.builtInAiUsage.features.pageTranslation",
@@ -27,7 +33,8 @@ const PERIOD_LABEL_I18N_KEYS = {
   weekly: "options.apiProviders.builtInAiUsage.weekly",
 } as const satisfies Record<HostedAiRecurringCreditStatus["periodKind"], string>
 
-function getRemainingPercent(usedPercent: number): number {
+/** The share of a pool left, 0–100, rounded as every surface shows it. */
+export function getRemainingPercent(usedPercent: number): number {
   return Math.round(Math.max(0, Math.min(100, 100 - usedPercent)))
 }
 
@@ -76,6 +83,7 @@ function PoolUsage({
       }
       meta={kindLabel}
       note={timeLabel}
+      nearLimit={remainingPercent <= NEAR_LIMIT_REMAINING_PERCENT}
     />
   )
 }

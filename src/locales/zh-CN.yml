@@ -127,6 +127,12 @@ popup:
         action: 点击切换为双语对照
   hub:
     tooltip: 一次性调用多个翻译模型翻译文本
+  usage:
+    builtInAi: 内置 AI
+    aiSubtitles: AI 字幕
+    needsPro: 需要 Pro
+    unavailable: 暂不可用
+    openUsagePage: 打开用量页
   blog:
     notification: 陪读蛙更新动态
   aiSmartContext: AI 智能上下文
@@ -2229,8 +2235,16 @@ subtitles:
       retry: 重试
       emptyTitle: 没有可显示的字幕
       backToCurrent: 回到当前
-  loadingAiSubtitles: 正在加载 AI 字幕中（预计 3 分钟）
-  aiSubtitlesHint: 通过先进 AI 识别语音生成准确字幕，无官方字幕时依然可用。
+  loadingAiSubtitles: "正在生成 AI 字幕…"
+  aiSubtitlesWait:
+    aboutSeconds: "正在生成 AI 字幕 · 约 $1 秒"
+    aboutMinutes: "正在生成 AI 字幕 · 约 $1 分钟"
+    almostReady: "正在生成 AI 字幕 · 马上就好"
+    longerThanUsual: "正在生成 AI 字幕 · 比平时慢一些"
+  aiSubtitlesEstimate:
+    seconds: "约 $1 秒"
+    minutes: "约 $1 分钟"
+  aiSubtitlesHint: "通过先进 AI 识别语音生成准确字幕，无官方字幕时依然可用。生成时可以继续看视频，字幕好了会自动出现。"
   requestAiSubtitles: 请求 AI 字幕
   usingAiSubtitles: 正在使用 AI 字幕中
   settings: 字幕设置
@@ -2285,6 +2299,8 @@ hostedAi:
   planBadge:
     pro: 需开通 Pro 或 Ultra 套餐 · 点击徽章获取套餐
     ultra: 需开通 Ultra 套餐 · 点击徽章获取套餐
+  creditRate:
+    tooltip: "额度消耗速度是 $2 的 $1 倍。"
   availability:
     authenticationRequired: 登录后可使用
     ultraRequired: 需要 Ultra 套餐

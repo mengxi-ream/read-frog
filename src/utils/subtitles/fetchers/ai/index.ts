@@ -7,6 +7,19 @@ import { requestAiSubtitles } from "../../ai/request-ai-subtitles"
 
 const abortError = () => new DOMException("Aborted", "AbortError")
 
+/**
+ * A transcription the reader is waiting on, by when it was asked for. Not the length the request
+ * claimed: on YouTube that can be an ad's, so the countdown reads the player's own length.
+ */
+export interface AiSubtitlesWaitStart {
+  startedAt: number
+}
+
+interface AiSubtitlesFetcherOptions {
+  /** Told when a transcription starts and, with null, when nobody waits on it any more. */
+  onWaitChange?: (wait: AiSubtitlesWaitStart | null) => void
+}
+
 export class AiSubtitlesFetcher implements SubtitlesFetcher {
   private subtitles: SubtitlesFragment[] = []
   private sourceLanguage: string = ""
@@ -14,8 +27,12 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
   // Cleanup aborts every request of the session, also one still resolving its context.
   private session = new AbortController()
   private inFlight: { videoId: string; promise: Promise<SubtitlesFragment[]> } | null = null
+  private wait: AiSubtitlesWaitStart | null = null
 
-  constructor(private createAiSubtitlesContext: () => Promise<AiSubtitlesContext | null>) {}
+  constructor(
+    private createAiSubtitlesContext: () => Promise<AiSubtitlesContext | null>,
+    private options: AiSubtitlesFetcherOptions = {},
+  ) {}
 
   async fetch(): Promise<SubtitlesFragment[]> {
     const { signal } = this.session
@@ -47,6 +64,8 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     ctx: AiSubtitlesContext
     signal: AbortSignal
   }): Promise<SubtitlesFragment[]> {
+    const wait = { startedAt: Date.now() }
+    this.setWait(wait)
     try {
       const { segments, detectedLanguage } = await requestAiSubtitles(ctx, { signal })
 
@@ -63,7 +82,16 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
       if (this.inFlight?.videoId === ctx.videoId) {
         this.inFlight = null
       }
+      // A request that cleanup already let go of must not end the wait of the one after it.
+      if (this.wait === wait) {
+        this.setWait(null)
+      }
     }
+  }
+
+  private setWait(wait: AiSubtitlesWaitStart | null): void {
+    this.wait = wait
+    this.options.onWaitChange?.(wait)
   }
 
   // A context missing for a moment names no other video: a change of video resets the session.
@@ -99,5 +127,8 @@ export class AiSubtitlesFetcher implements SubtitlesFetcher {
     this.session.abort()
     this.session = new AbortController()
     this.inFlight = null
+    if (this.wait) {
+      this.setWait(null)
+    }
   }
 }

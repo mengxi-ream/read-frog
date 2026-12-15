@@ -1,3 +1,4 @@
+import type { PlatformConfig } from "../platforms"
 import type { Config } from "@/types/config/config"
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
@@ -56,6 +57,7 @@ function createDownloader(
   fragments: SubtitlesFragment[],
   preSegmented = true,
   trackLanguage = "en",
+  platformConfig: Partial<PlatformConfig> = {},
 ) {
   const fetcher = {
     fetch: vi.fn<(...args: any[]) => any>().mockResolvedValue(fragments),
@@ -76,6 +78,7 @@ function createDownloader(
       },
       events: {},
       getVideoId: () => "video-id",
+      ...platformConfig,
     }),
     fetcher,
   }
@@ -527,6 +530,16 @@ describe("translatedSubtitlesDownloader", () => {
           { text: `zh:${followUpText}`, start: 500, end: 3500 },
         ],
       }),
+    )
+  })
+
+  it("names the file by the platform's download id when it has one", async () => {
+    await createDownloader(lines(1), true, "en", {
+      getDownloadVideoId: () => "course/item",
+    }).downloader.download()
+
+    expect(mocks.downloadSubtitlesAsSrt).toHaveBeenCalledWith(
+      expect.objectContaining({ videoId: "course/item" }),
     )
   })
 

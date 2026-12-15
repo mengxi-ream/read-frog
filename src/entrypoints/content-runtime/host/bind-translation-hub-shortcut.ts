@@ -9,9 +9,9 @@ import { isShortcutEmpty, isValidShortcut } from "@/utils/shortcut"
 
 /**
  * Opens the Translation Hub from any page. A content script cannot create a
- * tab itself, so the background does it — the same `openPage` route the popup
- * button and the options sidebar link already use. Not bound while simple mode
- * has the Translation Hub switched off, and does nothing once it is.
+ * tab itself, so it asks the background to, through the `openPage` message.
+ * Not bound while simple mode has the Translation Hub switched off, and does
+ * nothing once it is.
  */
 export async function bindTranslationHubShortcutKey() {
   const config = await getLocalConfig()

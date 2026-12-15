@@ -27,7 +27,16 @@ export function TranslationHubButton() {
 
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="ghost" size="icon" onClick={handleClick} />}>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={i18n.t("options.tools.translationHub")}
+            onClick={handleClick}
+          />
+        }
+      >
         <IconLanguageHiragana />
       </TooltipTrigger>
       <TooltipContent className="max-w-[200px] flex-col items-start text-wrap has-data-[slot=kbd]:pr-3">
