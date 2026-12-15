@@ -2,8 +2,12 @@ import type { StepRun } from "../endings"
 import type { ChatUIMessage } from "../types"
 import { describe, expect, it } from "vitest"
 import {
+  answerAllowedCalls,
   answerOpenCalls,
+  DECLINED_CALL_NOTE,
+  decideCall,
   INTERRUPTED_CALL_NOTE,
+  NOT_RUN_CALL_NOTE,
   settleStep,
   STOPPED_CALL_NOTE,
   withoutCutOffText,
@@ -49,6 +53,15 @@ const beingWritten = (id: string): Part => ({
   toolName: "read_page",
   state: "input-streaming",
   input: undefined,
+})
+
+const waiting = (id: string): Part => ({
+  type: "dynamic-tool",
+  toolCallId: id,
+  toolName: "delete_notes",
+  state: "approval-requested",
+  input: { ids: ["n1"] },
+  approval: { id: `approval_${id}`, descriptor: { notebase: "Words" } },
 })
 
 const step = (run: Partial<StepRun> & Pick<StepRun, "parts">): StepRun => ({
@@ -239,7 +252,64 @@ describe("a call to a name the model made up, kept by that name", () => {
   })
 })
 
+describe("a step whose calls wait for the user", () => {
+  it("is kept whole, its other calls answered, and the turn waits", () => {
+    const parts = [START, answered("call_1"), waiting("call_2")]
+    expect(settleStep(step({ parts, modelFinish: "tool-calls" }))).toEqual({
+      end: "waiting",
+      parts,
+    })
+  })
+
+  it("is stopped like any other when the user stops it, and nothing waits", () => {
+    const ending = settleStep(
+      step({ parts: [START, waiting("call_1")], modelFinish: "tool-calls", aborted: true }),
+    )
+    expect(ending).toEqual({ end: "stopped", parts: [START] })
+  })
+
+  it("is not kept to wait when a call of it is still running", () => {
+    const ending = settleStep(
+      step({
+        parts: [START, running("call_1"), waiting("call_2")],
+        modelFinish: "tool-calls",
+        error: new Error("The stream broke"),
+      }),
+    )
+    expect(ending.end).toBe("failed")
+  })
+})
+
+describe("decideCall", () => {
+  it("leaves an allowed call to run, keeping what its card showed", () => {
+    expect(decideCall(waiting("call_1"), true)).toMatchObject({
+      state: "approval-responded",
+      approval: { id: "approval_call_1", approved: true, descriptor: { notebase: "Words" } },
+    })
+  })
+
+  it("answers a call the user did not allow with what the model is to read", () => {
+    expect(decideCall(waiting("call_1"), false)).toMatchObject({
+      state: "output-denied",
+      approval: { id: "approval_call_1", approved: false, reason: DECLINED_CALL_NOTE },
+    })
+  })
+
+  it("leaves a call that does not wait as it is", () => {
+    expect(decideCall(answered("call_1"), false)).toEqual(answered("call_1"))
+  })
+})
+
 describe("answerOpenCalls", () => {
+  it("answers a call the user allowed that had not run, and drops one that still waits", () => {
+    const allowed = decideCall(waiting("call_1"), true)
+    const parts = answerOpenCalls([START, allowed, waiting("call_2")], INTERRUPTED_CALL_NOTE)
+    expect(parts).toEqual([
+      START,
+      expect.objectContaining({ toolCallId: "call_1", state: "output-error" }),
+    ])
+  })
+
   it("answers each call that was running, and drops one whose input was still being written", () => {
     const parts = answerOpenCalls(
       [START, answered("call_1"), running("call_2"), beingWritten("call_3")],
@@ -252,6 +322,27 @@ describe("answerOpenCalls", () => {
       state: "output-error",
       errorText: INTERRUPTED_CALL_NOTE,
     })
+  })
+})
+
+describe("answerAllowedCalls", () => {
+  it("answers each call the user allowed that has not run, and leaves every other part as it is", () => {
+    const allowed = decideCall(waiting("call_2"), true)
+    const declined = decideCall(waiting("call_3"), false)
+    const parts = answerAllowedCalls(
+      [START, answered("call_1"), allowed, declined],
+      NOT_RUN_CALL_NOTE,
+    )
+    expect(parts).toEqual([
+      START,
+      answered("call_1"),
+      expect.objectContaining({
+        toolCallId: "call_2",
+        state: "output-error",
+        errorText: NOT_RUN_CALL_NOTE,
+      }),
+      declined,
+    ])
   })
 })
 

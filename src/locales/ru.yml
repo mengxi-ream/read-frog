@@ -35,8 +35,54 @@ sidePanel:
   settings: "Настройки"
   openFullPage: "Открыть на отдельной странице"
   followSelection: "Переводить выделенный на странице текст"
-  comingSoon: "Скоро"
   chatDescription: "Спрашивайте ИИ о странице, которую читаете, и сохраняйте слова по ходу чтения."
+  review:
+    dueLabel: "К повторению сегодня"
+    cardUnitOne: "шт."
+    cardUnitOther: "шт."
+    breakdown:
+      new: "Новые: $1"
+      learning: "Изучение: $1"
+      review: "К повторению: $1"
+    start: "Начать повторение"
+    backlog: "Накопилось примерно $1 дн. повторений. На странице повторения на сайте их можно распределить на ближайшие дни."
+    answersToday: "Ответов сегодня"
+    answerUnitOne: "отв."
+    answerUnitOther: "отв."
+    minutesToday: "Время сегодня"
+    minuteUnit: "мин"
+    masteredOne: "Освоено карточек: $1"
+    masteredOther: "Освоено карточек: $1"
+    masteredHelp: "Карточка считается освоенной, если по прогнозу вы вспомните её с вероятностью 90 % и через 21 день."
+    thisWeek: "За неделю: $1"
+    goal: "Цель $1"
+    chartLabel: "Освоенные карточки на конец каждого дня с момента регистрации."
+    chartToday: "Сегодня"
+    streakOne: "Дней подряд: $1"
+    streakOther: "Дней подряд: $1"
+    streakNext: "Повторите сегодня, и серия станет $1"
+    week: "Эта неделя"
+    dayReviewed: "есть повторения"
+    dayNotReviewed: "нет повторений"
+    weekdayLetters: "П В С Ч П С В"
+    weekdayNames: "понедельник,вторник,среда,четверг,пятница,суббота,воскресенье"
+    doneTitle: "Готово на сегодня"
+    nothingDueTitle: "Сегодня повторять нечего"
+    signedOut:
+      title: "Войдите, чтобы видеть повторения"
+      description: "Сохранённые слова и история повторений хранятся в вашем аккаунте Read Frog. После входа здесь будет видно, сколько карточек нужно повторить сегодня."
+      logIn: "Войти"
+    noNotebase:
+      title: "Пока нечего повторять"
+      description: "Выделите слово на странице, посмотрите его и сохраните в Notebase — так появится первая карточка."
+      create: "Создать Notebase на сайте"
+    asleep:
+      title: "Все Notebase спят"
+      description: "Разбудите Notebase на главной странице сайта, чтобы повторять его."
+      wake: "Открыть главную страницу сайта"
+    error:
+      title: "Не удалось загрузить повторения"
+      retry: "Повторить попытку"
   chat:
     newChat: "Новый чат"
     history: "История"
@@ -51,6 +97,12 @@ sidePanel:
     scrollToEnd: "Перейти к последнему сообщению"
     empty:
       title: "Что вы читаете?"
+    reviewSummary:
+      dueOne: "К повторению: $1"
+      dueOther: "К повторению: $1"
+      answersOne: "Ответов сегодня: $1"
+      answersOther: "Ответов сегодня: $1"
+      review: "Повторить"
     suggestions:
       summarize: "Кратко перескажи эту страницу"
       explainSelection: "Объясни выделенный текст"
@@ -80,6 +132,9 @@ sidePanel:
       readingTranscript: "Читаю расшифровку видео"
       searchedTranscript: "Поиск по расшифровке: «$1»"
       searchingTranscript: "Ищу в расшифровке «$1»"
+      page:
+        readPage: "Чтение страницы"
+        readTranscript: "Чтение расшифровки видео"
       notebook:
         listNotebases: "Список Notebase"
         getNotebaseSchema: "Поля Notebase"
@@ -98,6 +153,26 @@ sidePanel:
         setCardSuspended: "Приостановка или возобновление карточки"
         recordReview: "Запись повторения"
         undoReview: "Отмена повторения"
+    approval:
+      deleteNotesOne: "Удалить $1 заметку"
+      deleteNotesOther: "Удалить заметки: $1"
+      updateNotesOne: "Изменить $1 заметку"
+      updateNotesOther: "Изменить заметки: $1"
+      createNotesOne: "Сохранить $1 заметку"
+      createNotesOther: "Сохранить заметки: $1"
+      suspendCard: "Приостановить карточку"
+      resumeCard: "Возобновить карточку"
+      inNotebase: "Notebase: $1"
+      moreOne: "И ещё $1"
+      moreOther: "И ещё $1"
+      irreversible: "Удалённые заметки нельзя восстановить. Их карточки и история повторений удаляются вместе с ними."
+      allowOnce: "Разрешить один раз"
+      allowAlways: "Разрешать всегда"
+      deny: "Запретить"
+      declined: "Не разрешено: $1"
+      alwaysAllowed: "Теперь выполняется без вопроса: $1"
+      changeSetting: "Изменить"
+      waiting: "Ждёт вас"
     compaction:
       running: "Подвожу итог предыдущих сообщений"
       summarized: "Предыдущие сообщения кратко пересказаны"
@@ -108,7 +183,6 @@ sidePanel:
       cutOff: "Ответ модели оборвался, не дойдя до конца. Попробуйте ещё раз или просите меньше за один раз."
       tooManySteps: "Ответ потребовал слишком много шагов и был остановлен. Повторите попытку, чтобы он продолжился, или спрашивайте меньше за один раз."
       disconnected: "Соединение с Read Frog потеряно. Попробуйте ещё раз."
-  reviewDescription: "Смотрите, какие слова пора повторить и сколько вы уже выучили."
   tooNarrow:
     title: "Панель слишком узкая"
     description: "Потяните за её край, чтобы расширить."
@@ -1745,6 +1819,24 @@ options:
       searchPlaceholder: Поиск по id, описанию или шаблону URL
       showMore: Показать ещё
       count: Показано $1 из $2 правил
+  chat:
+    title: "Чат"
+    description: "ИИ-чат в боковой панели."
+    tools:
+      title: "Разрешения инструментов"
+      description: "Спрашивает ли ИИ вас, прежде чем использовать каждый инструмент. Инструменты, которые изменяют или удаляют заметки, по умолчанию спрашивают каждый раз."
+      loading: "Загрузка инструментов…"
+      unreachable: "Сейчас нет связи с Read Frog, поэтому инструменты Notebase не показаны."
+      signedOut: "Войдите, чтобы настроить здесь и инструменты Notebase."
+      defaultIs: "По умолчанию: $1"
+      permission:
+        allow: "Выполнять без вопроса"
+        ask: "Спрашивать каждый раз"
+        off: "Не давать ИИ"
+      effect:
+        change: "Изменение и удаление"
+        create: "Создание"
+        read: "Только чтение"
   tts:
     title: Синтез речи
     pageDescription: Озвучивайте выделенный текст естественным голосом.

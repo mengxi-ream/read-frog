@@ -35,8 +35,54 @@ sidePanel:
   settings: "Settings"
   openFullPage: "Open as a full page"
   followSelection: "Translate what I select on the page"
-  comingSoon: "Coming soon"
   chatDescription: "Ask AI about the page you're reading, and save words as you go."
+  review:
+    dueLabel: "To review today"
+    cardUnitOne: "card"
+    cardUnitOther: "cards"
+    breakdown:
+      new: "New $1"
+      learning: "Learning $1"
+      review: "Due $1"
+    start: "Start review"
+    backlog: "About $1 days of reviews have piled up. The website's review can spread them over the coming days."
+    answersToday: "Reviewed today"
+    answerUnitOne: "time"
+    answerUnitOther: "times"
+    minutesToday: "Time today"
+    minuteUnit: "min"
+    masteredOne: "$1 mastered card"
+    masteredOther: "$1 mastered cards"
+    masteredHelp: "A card counts as mastered once you're predicted to still recall it with 90% probability 21 days later."
+    thisWeek: "$1 this week"
+    goal: "Goal $1"
+    chartLabel: "Mastered cards at the end of each day since you joined."
+    chartToday: "Today"
+    streakOne: "$1 day streak"
+    streakOther: "$1 day streak"
+    streakNext: "Review today to make it $1 days"
+    week: "This week"
+    dayReviewed: "reviewed"
+    dayNotReviewed: "no reviews"
+    weekdayLetters: "M T W T F S S"
+    weekdayNames: "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday"
+    doneTitle: "Done for today"
+    nothingDueTitle: "Nothing to review today"
+    signedOut:
+      title: "Log in to see your reviews"
+      description: "Your saved words and reviews live in your Read Frog account. Log in to see how many cards are due today."
+      logIn: "Log in"
+    noNotebase:
+      title: "No cards to review yet"
+      description: "Select a word on a page, look it up and save it to a notebase. That makes your first card."
+      create: "Create a notebase on the website"
+    asleep:
+      title: "All notebases are asleep"
+      description: "Wake a notebase on the website's Home to review it."
+      wake: "Open Home on the website"
+    error:
+      title: "Couldn't load your reviews"
+      retry: "Try again"
   chat:
     newChat: "New chat"
     history: "History"
@@ -51,6 +97,12 @@ sidePanel:
     scrollToEnd: "Scroll to the latest message"
     empty:
       title: "What are you reading?"
+    reviewSummary:
+      dueOne: "$1 card to review"
+      dueOther: "$1 cards to review"
+      answersOne: "reviewed $1 time today"
+      answersOther: "reviewed $1 times today"
+      review: "Review"
     suggestions:
       summarize: "Summarize this page"
       explainSelection: "Explain the text I selected"
@@ -80,6 +132,9 @@ sidePanel:
       readingTranscript: "Reading the video's transcript"
       searchedTranscript: "Searched the transcript for “$1”"
       searchingTranscript: "Searching the transcript for “$1”"
+      page:
+        readPage: "Read the page"
+        readTranscript: "Read the video's transcript"
       notebook:
         listNotebases: "List Notebases"
         getNotebaseSchema: "Look up a Notebase's fields"
@@ -98,6 +153,26 @@ sidePanel:
         setCardSuspended: "Suspend or resume a card"
         recordReview: "Record a review"
         undoReview: "Undo a review"
+    approval:
+      deleteNotesOne: "Delete $1 note"
+      deleteNotesOther: "Delete $1 notes"
+      updateNotesOne: "Edit $1 note"
+      updateNotesOther: "Edit $1 notes"
+      createNotesOne: "Save $1 note"
+      createNotesOther: "Save $1 notes"
+      suspendCard: "Suspend a card"
+      resumeCard: "Resume a card"
+      inNotebase: "In $1"
+      moreOne: "And $1 more"
+      moreOther: "And $1 more"
+      irreversible: "Deleted notes can't be restored. Their cards and review history are deleted with them."
+      allowOnce: "Allow once"
+      allowAlways: "Always allow"
+      deny: "Deny"
+      declined: "Not allowed: $1"
+      alwaysAllowed: "Runs without asking from now on: $1"
+      changeSetting: "Change"
+      waiting: "Needs you"
     compaction:
       running: "Summarizing earlier messages"
       summarized: "Earlier messages were summarized"
@@ -108,7 +183,6 @@ sidePanel:
       cutOff: "The model's answer was cut off before it finished. Try again, or ask for less at a time."
       tooManySteps: "The answer took too many steps and was stopped. Try again to let it go on, or ask for less at a time."
       disconnected: "The connection to Read Frog was lost. Try again."
-  reviewDescription: "See which words are due and how many you've mastered."
   tooNarrow:
     title: "The panel is too narrow"
     description: "Drag its edge to make it wider."
@@ -1892,6 +1966,24 @@ options:
       searchPlaceholder: Search by id, description, or URL pattern
       showMore: Show more
       count: Showing $1 of $2 rules
+  chat:
+    title: "Chat"
+    description: "The AI chat in the side panel."
+    tools:
+      title: "Tool permissions"
+      description: "Whether the AI asks you before it uses each tool. Tools that edit or delete notes ask every time unless you change them."
+      loading: "Listing the tools…"
+      unreachable: "Read Frog can't be reached right now, so the Notebase tools aren't listed."
+      signedOut: "Sign in to set the Notebase tools here too."
+      defaultIs: "Default: $1"
+      permission:
+        allow: "Run without asking"
+        ask: "Ask every time"
+        off: "Don't let AI use it"
+      effect:
+        change: "Edit and delete"
+        create: "Create"
+        read: "Read only"
   tts:
     title: Text to Speech
     pageDescription: Read any selection aloud with a natural voice.

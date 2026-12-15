@@ -495,10 +495,10 @@ describe("read_transcript", () => {
 // A tool list that changed with the page would send a provider's cached prompt back to its start.
 it("gives every turn the same tools, whatever page it is on", () => {
   const names = (tabId: number | null) =>
-    createPageTools({ tabId, expected: null }).map((tool) => [tool.name, tool.readOnly])
+    createPageTools({ tabId, expected: null }).map((tool) => [tool.name, tool.effect])
   expect(names(7)).toEqual([
-    ["read_page", true],
-    ["read_transcript", true],
+    ["read_page", "read"],
+    ["read_transcript", "read"],
   ])
   expect(names(null)).toEqual(names(7))
 })

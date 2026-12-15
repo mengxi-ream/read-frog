@@ -35,8 +35,54 @@ sidePanel:
   settings: "Configuración"
   openFullPage: "Abrir en una página completa"
   followSelection: "Traducir lo que selecciono en la página"
-  comingSoon: "Próximamente"
   chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
+  review:
+    dueLabel: "Para repasar hoy"
+    cardUnitOne: "tarjeta"
+    cardUnitOther: "tarjetas"
+    breakdown:
+      new: "Nuevas $1"
+      learning: "En aprendizaje $1"
+      review: "Pendientes $1"
+    start: "Empezar el repaso"
+    backlog: "Se han acumulado unos $1 días de repasos. El repaso del sitio web puede repartirlos en los próximos días."
+    answersToday: "Repasos de hoy"
+    answerUnitOne: "vez"
+    answerUnitOther: "veces"
+    minutesToday: "Tiempo de hoy"
+    minuteUnit: "min"
+    masteredOne: "$1 tarjeta dominada"
+    masteredOther: "$1 tarjetas dominadas"
+    masteredHelp: "Una tarjeta está dominada cuando se prevé que aún la recordarás con un 90 % de probabilidad 21 días después."
+    thisWeek: "$1 esta semana"
+    goal: "Meta $1"
+    chartLabel: "Tarjetas dominadas al final de cada día desde que te uniste."
+    chartToday: "Hoy"
+    streakOne: "Racha de $1 día"
+    streakOther: "Racha de $1 días"
+    streakNext: "Repasa hoy para llegar a $1 días"
+    week: "Esta semana"
+    dayReviewed: "repasado"
+    dayNotReviewed: "sin repasos"
+    weekdayLetters: "L M X J V S D"
+    weekdayNames: "lunes,martes,miércoles,jueves,viernes,sábado,domingo"
+    doneTitle: "Hecho por hoy"
+    nothingDueTitle: "Nada que repasar hoy"
+    signedOut:
+      title: "Inicia sesión para ver tus repasos"
+      description: "Tus palabras guardadas y tus repasos están en tu cuenta de Read Frog. Inicia sesión para ver cuántas tarjetas tocan hoy."
+      logIn: "Iniciar sesión"
+    noNotebase:
+      title: "Aún no hay tarjetas que repasar"
+      description: "Selecciona una palabra en una página, búscala y guárdala en un Notebase. Así se crea tu primera tarjeta."
+      create: "Crear un Notebase en el sitio web"
+    asleep:
+      title: "Todos los Notebases están en reposo"
+      description: "Despierta un Notebase en Inicio, en el sitio web, para repasarlo."
+      wake: "Abrir Inicio en el sitio web"
+    error:
+      title: "No se pudieron cargar tus repasos"
+      retry: "Reintentar"
   chat:
     newChat: "Nuevo chat"
     history: "Historial"
@@ -51,6 +97,12 @@ sidePanel:
     scrollToEnd: "Ir al último mensaje"
     empty:
       title: "¿Qué estás leyendo?"
+    reviewSummary:
+      dueOne: "$1 tarjeta por repasar"
+      dueOther: "$1 tarjetas por repasar"
+      answersOne: "$1 repaso hoy"
+      answersOther: "$1 repasos hoy"
+      review: "Repasar"
     suggestions:
       summarize: "Resume esta página"
       explainSelection: "Explica el texto que he seleccionado"
@@ -80,6 +132,9 @@ sidePanel:
       readingTranscript: "Leyendo la transcripción del vídeo"
       searchedTranscript: "Buscó «$1» en la transcripción"
       searchingTranscript: "Buscando «$1» en la transcripción"
+      page:
+        readPage: "Leer la página"
+        readTranscript: "Leer la transcripción del vídeo"
       notebook:
         listNotebases: "Ver las Notebases"
         getNotebaseSchema: "Ver los campos de la Notebase"
@@ -98,6 +153,26 @@ sidePanel:
         setCardSuspended: "Suspender o reanudar una tarjeta"
         recordReview: "Registrar un repaso"
         undoReview: "Deshacer un repaso"
+    approval:
+      deleteNotesOne: "Eliminar $1 nota"
+      deleteNotesOther: "Eliminar $1 notas"
+      updateNotesOne: "Editar $1 nota"
+      updateNotesOther: "Editar $1 notas"
+      createNotesOne: "Guardar $1 nota"
+      createNotesOther: "Guardar $1 notas"
+      suspendCard: "Suspender una tarjeta"
+      resumeCard: "Reanudar una tarjeta"
+      inNotebase: "En $1"
+      moreOne: "Y $1 más"
+      moreOther: "Y $1 más"
+      irreversible: "Las notas eliminadas no se pueden recuperar. Sus tarjetas y su historial de repaso también se eliminan."
+      allowOnce: "Permitir una vez"
+      allowAlways: "Permitir siempre"
+      deny: "Denegar"
+      declined: "No permitido: $1"
+      alwaysAllowed: "A partir de ahora se ejecuta sin preguntar: $1"
+      changeSetting: "Cambiar"
+      waiting: "Te espera"
     compaction:
       running: "Resumiendo los mensajes anteriores"
       summarized: "Se resumieron los mensajes anteriores"
@@ -108,7 +183,6 @@ sidePanel:
       cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
       tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
       disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
-  reviewDescription: "Mira qué palabras toca repasar y cuántas ya dominas."
   tooNarrow:
     title: "El panel es demasiado estrecho"
     description: "Arrastra su borde para ensancharlo."
@@ -1750,6 +1824,24 @@ options:
       searchPlaceholder: Buscar por id, descripción o patrón de URL
       showMore: Mostrar más
       count: Mostrando $1 de $2 reglas
+  chat:
+    title: "Chat"
+    description: "El chat con IA del panel lateral."
+    tools:
+      title: "Permisos de herramientas"
+      description: "Si la IA te pregunta antes de usar cada herramienta. Las herramientas que editan o eliminan notas preguntan cada vez, salvo que lo cambies."
+      loading: "Cargando las herramientas…"
+      unreachable: "Ahora mismo no se puede conectar con Read Frog, así que no se muestran las herramientas de Notebase."
+      signedOut: "Inicia sesión para configurar aquí también las herramientas de Notebase."
+      defaultIs: "Predeterminado: $1"
+      permission:
+        allow: "Ejecutar sin preguntar"
+        ask: "Preguntar cada vez"
+        off: "No dejar que la IA la use"
+      effect:
+        change: "Editar y eliminar"
+        create: "Crear"
+        read: "Solo lectura"
   tts:
     title: Texto a voz
     pageDescription: Lee en voz alta cualquier selección con una voz natural.

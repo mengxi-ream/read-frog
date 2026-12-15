@@ -24,7 +24,19 @@ const mocks = vi.hoisted(() => ({
   page: null as { tabId: number; title: string; url: string } | null,
   pageState: { readable: true, selection: "" },
   session: null as { user: { id: string } } | null,
+  /** Each write of Chat's settings, as the update it was given. */
+  writeChat: vi.fn<(update: unknown) => Promise<void>>(async () => {}),
 }))
+
+// Chat's settings, as the panel writes them.
+vi.mock("@/utils/atoms/config", async () => {
+  const { atom } = await import("jotai")
+  return {
+    configFieldsAtomMap: {
+      chat: atom(null, async (_get, _set, update: unknown) => await mocks.writeChat(update)),
+    },
+  }
+})
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
 
@@ -79,6 +91,8 @@ vi.mock("../chat-composer", () => ({
     ),
 }))
 vi.mock("../chat-history", () => ({ ChatHistory: () => null }))
+// The review summary above the suggestions, tested on its own.
+vi.mock("../review-summary", () => ({ ChatReviewSummary: () => null }))
 vi.mock("../../components/tool-header", () => ({ SidePanelToolHeader: () => null }))
 
 const RETRY = "sidePanel.chat.retry"
@@ -165,6 +179,7 @@ beforeEach(() => {
   mocks.startNew.mockReset()
   mocks.snapshot = conversation(question)
   mocks.questions = 0
+  mocks.writeChat.mockClear()
   mocks.page = null
   mocks.pageState = { readable: true, selection: "" }
   mocks.session = null
@@ -431,5 +446,68 @@ describe("an answer written again after earlier messages were summarized", () =>
 
     expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
     expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+  })
+})
+
+describe("a turn that waits for the user", () => {
+  const waiting: ChatUIMessage = {
+    id: "a1",
+    role: "assistant",
+    metadata: { turn: { status: "waiting" } },
+    parts: [
+      { type: "step-start" },
+      {
+        type: "dynamic-tool",
+        toolName: "delete_notes",
+        toolCallId: "call_1",
+        state: "approval-requested",
+        input: { ids: ["n1"] },
+        approval: { id: "ap_1", descriptor: { notebase: "Words", notes: [{ term: "frog" }] } },
+      },
+    ],
+  }
+
+  /** The decisions the background was asked to go on with. */
+  const decided = () =>
+    mocks.reconnect.mock.calls.flatMap(([options]) => {
+      const { decisions } = (options.metadata ?? {}) as { decisions?: unknown }
+      return decisions ? [decisions] : []
+    })
+
+  beforeEach(() => {
+    mocks.snapshot = conversation(question, waiting)
+  })
+
+  it("shows what the call would do, and goes on with the turn as the user answered", async () => {
+    render(<ChatTool windowId={1} shown />)
+    expect(await screen.findByText("frog")).toBeInTheDocument()
+    expect(screen.getByText("sidePanel.chat.approval.irreversible")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: true }]]))
+    expect(mocks.writeChat).not.toHaveBeenCalled()
+  })
+
+  it("goes on with the calls not run when the user does not allow them", async () => {
+    render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByText("sidePanel.chat.approval.deny"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: false }]]))
+  })
+
+  it("lets the tool run without asking from then on, saved before the turn goes on", async () => {
+    render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByText("sidePanel.chat.approval.allowAlways"))
+    await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: true }]]))
+
+    const update = mocks.writeChat.mock.calls[0]![0] as (chat: unknown) => unknown
+    expect(update({ providerId: "p1", toolPermissions: { update_notes: "off" } })).toEqual({
+      toolPermissions: { update_notes: "off", delete_notes: "allow" },
+    })
+    const resumed = mocks.reconnect.mock.calls.findIndex(
+      ([options]) => (options.metadata as { decisions?: unknown } | undefined)?.decisions,
+    )
+    expect(mocks.writeChat.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.reconnect.mock.invocationCallOrder[resumed]!,
+    )
   })
 })
