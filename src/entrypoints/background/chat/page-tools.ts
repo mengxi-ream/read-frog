@@ -11,10 +11,11 @@ import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host
 const log = createLogger("background/chat/page-tools")
 
 /**
- * The longest a video's captions are waited for. The reader waits on the
- * player itself, as for a video that is still loading, and gives up on its
- * own well before this; past it, the model is told and the reader is left to
- * finish, which gives the player back its captions.
+ * The longest a call waits for a video's captions. The reader waits on the
+ * player itself, as for an ad or a video that is still loading, and on YouTube
+ * that can run past this; past it, the model is told and the reader is left
+ * to finish, which gives the player back its captions. A call made while it
+ * still runs waits on that same read.
  */
 const VIDEO_READ_TIMEOUT_MS = 60_000
 
@@ -141,7 +142,9 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ChatTool
    */
   let read: { page: ExtractedPage; tabUrl: string | undefined } | undefined
   /** The video as it was read, likewise; one that failed to load is not kept, so a call can try again. */
-  let videoRead: { read: VideoRead; tabUrl: string | undefined } | undefined
+  // Kept from the moment it starts: a step's tool calls run at once, and two readers in one
+  // player would each change its captions and put them back under the other.
+  let videoRead: { reading: Promise<VideoRead>; tabUrl: string | undefined } | undefined
 
   /** The tab, while it still shows the page the question was asked about. */
   const openTab = async (id: number) => {
@@ -192,16 +195,40 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ChatTool
   }
 
   const readVideoIn = async (id: number): Promise<VideoRead> => {
+    let unread = 0
     for (const frameId of (await videoFrames(id)).slice(0, MAX_VIDEO_FRAMES_READ)) {
-      const [injection] = await browser.scripting.executeScript({
-        target: { tabId: id, frameIds: [frameId] },
-        files: ["/chat-video-reader.js"],
-      })
-      const found = injection?.result as VideoRead | undefined
-      if (!found || typeof found.status !== "string") throw new Error("The reader returned nothing")
-      if (found.status !== "no-video") return found
+      try {
+        const [injection] = await browser.scripting.executeScript({
+          target: { tabId: id, frameIds: [frameId] },
+          files: ["/chat-video-reader.js"],
+        })
+        const found = injection?.result as VideoRead | undefined
+        if (!found || typeof found.status !== "string") {
+          throw new Error("The reader returned nothing")
+        }
+        if (found.status !== "no-video") return found
+      } catch (error) {
+        // A frame that went away or kept the reader out says nothing of the others.
+        log.warn("Could not read a frame's video", { frameId, error })
+        unread++
+      }
     }
+    if (unread > 0) throw new Error("No frame with a video could be read")
     return { status: "no-video" }
+  }
+
+  const startVideoRead = (id: number, tabUrl: string | undefined) => {
+    const current = { reading: readVideoIn(id), tabUrl }
+    const letGo = () => {
+      if (videoRead === current) videoRead = undefined
+    }
+    // One that failed, or found the video not ready, is let go once it settles, so the model
+    // can call again. This runs before any call waiting on it goes on.
+    current.reading.then((found) => {
+      if (found.status === "failed" || found.status === "not-ready") letGo()
+    }, letGo)
+    videoRead = current
+    return current
   }
 
   const readPage = async (request: ReadPageRequest): Promise<ChatToolOutput> => {
@@ -222,17 +249,10 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ChatTool
     if (tabId === null) return NO_PAGE
     try {
       const tab = await openTab(tabId)
-      if (videoRead && videoRead.tabUrl === tab.url) return renderVideoRead(videoRead.read, request)
-
-      const reading = readVideoIn(tabId)
-      // One given up on still settles, and nobody waits for it then.
-      reading.catch(() => {})
-      const found = await within(reading, VIDEO_READ_TIMEOUT_MS, signal)
+      const current =
+        videoRead && videoRead.tabUrl === tab.url ? videoRead : startVideoRead(tabId, tab.url)
+      const found = await within(current.reading, VIDEO_READ_TIMEOUT_MS, signal)
       if (found === null) return VIDEO_TIMED_OUT
-      // One that failed, or found the video not ready, is not kept, so the model can call again.
-      if (found.status !== "failed" && found.status !== "not-ready") {
-        videoRead = { read: found, tabUrl: tab.url }
-      }
       return renderVideoRead(found, request)
     } catch (error) {
       if (error instanceof PageGoneError) return PAGE_GONE

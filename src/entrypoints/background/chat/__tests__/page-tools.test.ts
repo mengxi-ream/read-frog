@@ -296,6 +296,46 @@ describe("read_transcript", () => {
     expect(readerRuns()).toEqual([0])
   })
 
+  // A step's tool calls run at once: two readers in one player would each change its captions
+  // and put them back under the other.
+  it("runs one reader for calls made at once, and answers each from it", async () => {
+    let finish!: () => void
+    const reader = executeScript.getMockImplementation()!
+    executeScript.mockImplementation(async (details: Injection) => {
+      if (details.files) await new Promise<void>((resolve) => (finish = resolve))
+      return reader(details)
+    })
+    const tools = turnTools(7)
+    const whole = transcript(tools)
+    const found = transcript(tools, { find: "goliath" })
+    await vi.waitFor(() => expect(readerRuns()).toEqual([0]))
+    finish()
+    expect((await whole).text).toContain("Welcome to the river.")
+    expect((await found).text).toContain('1 line said matches "goliath"')
+    expect(readerRuns()).toEqual([0])
+  })
+
+  it("has a call made after another gave up wait on the read still running", async () => {
+    vi.useFakeTimers()
+    try {
+      const reader = executeScript.getMockImplementation()!
+      executeScript.mockImplementation(async (details: Injection) => {
+        if (details.files) await new Promise((resolve) => setTimeout(resolve, 70_000))
+        return reader(details)
+      })
+      const tools = turnTools(7)
+      const first = transcript(tools)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect((await first).text).toContain("took too long to load")
+      const again = transcript(tools)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect((await again).isError).toBeUndefined()
+      expect(readerRuns()).toEqual([0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("reads the video anew in the next turn", async () => {
     await transcript(turnTools(7))
     await transcript(turnTools(7))
@@ -411,6 +451,27 @@ describe("read_transcript", () => {
 
   it("tells the model the page cannot be read when the browser keeps the extension out", async () => {
     executeScript.mockRejectedValue(new Error("Cannot access contents of the page"))
+    expect((await transcript(turnTools(7))).text).toContain("cannot be read")
+  })
+
+  it("goes on to the next frame when one cannot be read, and says so only when none could", async () => {
+    frames = [
+      { frameId: 0, url: "https://example.com/article" },
+      { frameId: 3, url: "https://www.youtube.com/embed/frog" },
+      { frameId: 5, url: "https://www.youtube.com/embed/toad" },
+    ]
+    playing = new Set([3])
+    const reader = executeScript.getMockImplementation()!
+    // The frame that played went away between finding the frames and reading them.
+    executeScript.mockImplementation(async (details: Injection) => {
+      if (details.files && details.target.frameIds?.[0] === 3) throw new Error("No frame with id 3")
+      return reader(details)
+    })
+    reads = { 5: READ }
+    expect((await transcript(turnTools(7))).isError).toBeUndefined()
+    expect(readerRuns()).toEqual([3, 5])
+
+    reads = { 5: { status: "no-video" } }
     expect((await transcript(turnTools(7))).text).toContain("cannot be read")
   })
 
