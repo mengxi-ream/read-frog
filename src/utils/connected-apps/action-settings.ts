@@ -42,7 +42,10 @@ export function resolveMaimemoWordField(
   return picked ?? action.outputSchema.find((field) => field.id.endsWith("dictionary-term")) ?? null
 }
 
-/** Whether the action is turned on for the app, which is connected: then it can save there. */
+/**
+ * Whether the action can save to the app: the app is connected and turned on
+ * for the action, and for Maimemo the action has a word field.
+ */
 export function canSaveToConnectedApp(
   connected: ConnectedAppStates,
   action: ActionSaveSettings,

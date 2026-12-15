@@ -33,8 +33,8 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 // Access would stop; the background's host permissions cover any address,
 // 127.0.0.1 on any port included.
 //
-// Nothing is queued or retried: a save that fails, fails now, and the
-// popover keeps the result for the reader to try again or save elsewhere.
+// A save that fails is not kept to try later: it fails now, and the popover
+// keeps the result for the reader to try again or save elsewhere.
 
 const log = createLogger("connected-apps")
 

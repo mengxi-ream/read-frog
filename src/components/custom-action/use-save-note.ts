@@ -49,9 +49,9 @@ export function useSaveNote() {
   const [savingApp, setSavingApp] = useState<ConnectedAppId | null>(null)
 
   /**
-   * Read now, not from the render: the reader may have just connected Anki,
-   * or turned an app on for the action, in the options page. Maimemo's
-   * connection is the account's, which the background asks when it saves.
+   * Read now, not from the render: the reader may have just connected Anki in
+   * the options page. Maimemo's connection is the account's, which the
+   * background asks when it saves.
    */
   const readConnected = (): ConnectedAppStates => ({
     anki: store.get(configFieldsAtomMap.connectedApps).anki.connected,

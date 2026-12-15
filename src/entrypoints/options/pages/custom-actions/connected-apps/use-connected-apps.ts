@@ -116,11 +116,11 @@ export function useConnectedAppChanges() {
   }
 
   /**
-   * Forgets the connection: Anki's here, Maimemo's for the reader's account,
-   * in every browser (left as it was when the account can't be reached).
-   * Every action keeps its settings for the app, to work again on
-   * reconnecting; one whose default was the app saves to the Notebase from now
-   * on.
+   * Forgets the connection: Anki's in the settings, which reach the reader's
+   * other browsers when settings sync; Maimemo's for the reader's account, in
+   * every browser (left as it was when the account can't be reached). Every
+   * action keeps its settings for the app, to work again on reconnecting; one
+   * whose default was the app saves to the Notebase from now on.
    */
   const disconnect = async (app: ConnectedAppId) => {
     if (app === "maimemo") {
