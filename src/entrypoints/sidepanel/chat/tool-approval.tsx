@@ -123,9 +123,17 @@ export function ToolApprovalCard({
   calls: readonly ToolCallPart[]
   onAnswer?: (answer: ApprovalAnswer) => void
 }) {
-  // One answer a card: the turn that takes it replaces the card.
+  // One answer a card: the turn that takes it replaces the card. A request
+  // that ends with the card still there did not get the answer through, and
+  // the card can be answered again.
+  const answerable = onAnswer !== undefined
   const [answered, setAnswered] = useState(false)
-  const disabled = !onAnswer || answered
+  const [wasAnswerable, setWasAnswerable] = useState(answerable)
+  if (answerable !== wasAnswerable) {
+    setWasAnswerable(answerable)
+    if (answerable) setAnswered(false)
+  }
+  const disabled = !answerable || answered
   const answer = (choice: ApprovalAnswer) => {
     if (!onAnswer || answered) return
     setAnswered(true)

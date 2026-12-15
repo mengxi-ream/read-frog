@@ -332,6 +332,25 @@ describe("ChatMessages", () => {
       expect(onAnswer).toHaveBeenCalledTimes(1)
     })
 
+    it("can be answered again once a request ends with the calls still waiting", () => {
+      const onAnswer = vi.fn<Parameters<typeof ChatMessages>[0]["onAnswer"]>()
+      const props = {
+        messages: [question, waiting],
+        failure: null,
+        onRetry: vi.fn<() => void>(),
+        onRegenerate: vi.fn<() => void>(),
+        onAnswer,
+      }
+      const { rerender } = render(<ChatMessages {...props} status="ready" />)
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      // The request that takes the answer fails before the turn goes on.
+      rerender(<ChatMessages {...props} status="submitted" />)
+      rerender(<ChatMessages {...props} status="error" />)
+
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      expect(onAnswer).toHaveBeenCalledTimes(2)
+    })
+
     it("cannot be answered while a turn runs", () => {
       const { onAnswer } = renderMessages({ messages: [question, waiting], status: "streaming" })
       fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))

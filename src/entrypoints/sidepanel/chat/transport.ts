@@ -154,8 +154,9 @@ async function openTurn(
 
 /**
  * The side panel's end of a Chat turn. The turn runs in the background, so
- * this sends only what the background does not have: the user's new message,
- * and which tab it is about. The conversation itself is the background's.
+ * this sends only what the background does not have: the user's new message
+ * and which tab it is about, or their answers to the calls that wait for them.
+ * The conversation itself is the background's.
  */
 export const portChatTransport: ChatTransport<ChatUIMessage> = {
   // Attaching to a turn replays it from its first part.
