@@ -14,6 +14,8 @@ interface FakePlayerOptions {
   captionsPressed?: boolean
   // On the video already, but its player response has not arrived yet.
   responsePending?: boolean
+  // The response's videoDetails.isPrivate: true only for a private video, not an unlisted one.
+  isPrivate?: boolean
 }
 
 function addPlayer({
@@ -22,6 +24,7 @@ function addPlayer({
   videoId,
   captionsPressed = false,
   responsePending = false,
+  isPrivate = false,
 }: FakePlayerOptions) {
   const player = Object.assign(document.createElement("div"), {
     getVideoData: () => ({ video_id: videoId }),
@@ -29,7 +32,7 @@ function addPlayer({
       responsePending
         ? {}
         : {
-            videoDetails: { videoId },
+            videoDetails: { videoId, isLiveContent: false, isPrivate },
             captions: {
               playerCaptionsTracklistRenderer: {
                 captionTracks: [
@@ -118,6 +121,22 @@ describe("injectPlayerApi player lookup", () => {
     const reply = ask({ type: PLAYER_DATA_REQUEST_TYPE, expectedVideoId: "SfcUVFzKRBY" })
 
     expect(reply).toMatchObject({ success: false, error: PLAYER_RESPONSE_PENDING_ERROR })
+  })
+
+  it("says whether the video is private, as its player response does", () => {
+    addPlayer({ id: "movie_player", mode: "playing-mode", videoId: "SfcUVFzKRBY", isPrivate: true })
+
+    const reply = ask({ type: PLAYER_DATA_REQUEST_TYPE, expectedVideoId: "SfcUVFzKRBY" })
+
+    expect(reply).toMatchObject({ success: true, data: { isPrivate: true, isLiveContent: false } })
+  })
+
+  it("reports a public video as not private", () => {
+    addPlayer({ id: "movie_player", mode: "playing-mode", videoId: "SfcUVFzKRBY" })
+
+    const reply = ask({ type: PLAYER_DATA_REQUEST_TYPE, expectedVideoId: "SfcUVFzKRBY" })
+
+    expect(reply).toMatchObject({ success: true, data: { isPrivate: false } })
   })
 
   it("turns on captions in the watch player, not the preview", () => {

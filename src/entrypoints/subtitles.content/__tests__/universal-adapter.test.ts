@@ -1123,6 +1123,72 @@ describe("universalVideoAdapter", () => {
     expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
   })
 
+  // The server fetches audio without signing in, so a private video's job could only fail,
+  // and only after minutes of waiting.
+  it("refuses a private video with its own toast before switching fetchers", async () => {
+    const { adapter, subtitlesFetcher } = createAdapter([])
+    ;(adapter as any).config.isLiveContent = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(false)
+    ;(adapter as any).config.isPrivateVideo = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true)
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    await adapter.requestAiSubtitles()
+
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledTimes(1)
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
+      "subtitles.errors.aiPrivateVideoUnsupported",
+    )
+    expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
+    expect(subtitlesFetcher.cleanup).not.toHaveBeenCalled()
+  })
+
+  // Making a private live stream unlisted would not help, so the live message is the one to show.
+  it("says a private live stream is live, not private", async () => {
+    const { adapter } = createAdapter([])
+    ;(adapter as any).config.isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    ;(adapter as any).config.isPrivateVideo = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValue(true)
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    await adapter.requestAiSubtitles()
+
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledTimes(1)
+    expect(mocks.showAiSubtitlesWallToast).toHaveBeenCalledWith(
+      "subtitles.errors.aiLiveReplayUnsupported",
+    )
+    expect(switchSubtitlesFetcher).not.toHaveBeenCalled()
+  })
+
+  it("asks whether the video is live and whether it is private at the same time", async () => {
+    const { adapter } = createAdapter([])
+    let answerLive: (live: boolean) => void = () => {}
+    ;(adapter as any).config.isLiveContent = () =>
+      new Promise<boolean>((resolve) => {
+        answerLive = resolve
+      })
+    const isPrivateVideo = vi.fn<() => Promise<boolean>>().mockResolvedValue(false)
+    ;(adapter as any).config.isPrivateVideo = isPrivateVideo
+    const switchSubtitlesFetcher = vi
+      .spyOn((adapter as any).subtitlesSwitch, "switchSubtitlesFetcher")
+      .mockResolvedValue(undefined)
+
+    const request = adapter.requestAiSubtitles()
+    await vi.waitFor(() => expect(isPrivateVideo).toHaveBeenCalledTimes(1))
+    answerLive(false)
+    await request
+
+    expect(switchSubtitlesFetcher).toHaveBeenCalledWith(SUBTITLES_SOURCE.AI)
+    expect(mocks.showAiSubtitlesWallToast).not.toHaveBeenCalled()
+  })
+
   it("switches to the AI fetcher when the video is not live content", async () => {
     const { adapter } = createAdapter([])
     ;(adapter as any).config.isLiveContent = vi

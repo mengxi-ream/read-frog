@@ -48,14 +48,19 @@ function createYoutubeAiSubtitlesContext(videoSelector: string) {
     })
 }
 
-async function isYoutubeLiveContent(): Promise<boolean> {
+/** A flag off the player's data for the video playing now; false when the player can't say. */
+async function readPlayerDataFlag(flag: "isLiveContent" | "isPrivate"): Promise<boolean> {
   const videoId = getYoutubeVideoId()
   if (!videoId) {
     return false
   }
   const response = await requestPlayerData(videoId)
-  return response.data?.isLiveContent ?? false
+  return response.data?.[flag] ?? false
 }
+
+const isYoutubeLiveContent = () => readPlayerDataFlag("isLiveContent")
+
+const isYoutubePrivateVideo = () => readPlayerDataFlag("isPrivate")
 
 /** YouTube marks mid-rolls / pre-rolls on the html5 player with these classes. */
 function isYoutubeAdPlaying(playerContainer: HTMLElement): boolean {
@@ -95,6 +100,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   embed: {
@@ -123,6 +129,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(WATCH_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 
   shorts: {
@@ -151,6 +158,7 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     createAiSubtitlesContext: createYoutubeAiSubtitlesContext(videoInPlayer(SHORTS_ACTIVE_PLAYER)),
     isAdPlaying: isYoutubeAdPlaying,
     isLiveContent: isYoutubeLiveContent,
+    isPrivateVideo: isYoutubePrivateVideo,
   },
 }
 

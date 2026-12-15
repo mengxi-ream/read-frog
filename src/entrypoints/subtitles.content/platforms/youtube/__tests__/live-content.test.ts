@@ -26,7 +26,7 @@ function answerPlayerData(data: Record<string, unknown> | null) {
   }
 }
 
-describe("youtube isLiveContent", () => {
+describe("youtube isLiveContent and isPrivateVideo", () => {
   const originalLocation = window.location
   const originalPostMessage = window.postMessage
 
@@ -69,6 +69,32 @@ describe("youtube isLiveContent", () => {
     const { isLiveContent } = getYoutubeConfig({ mode: "watch" })
 
     const result = isLiveContent!()
+    await vi.runAllTimersAsync()
+
+    await expect(result).resolves.toBe(false)
+  })
+
+  it("reads the private flag off the player data, on every YouTube layout", async () => {
+    answerPlayerData({ videoId: "test123", isLiveContent: false, isPrivate: true })
+
+    for (const mode of ["watch", "embed", "shorts"] as const) {
+      await expect(getYoutubeConfig({ mode }).isPrivateVideo!()).resolves.toBe(true)
+    }
+  })
+
+  it("treats a public or unlisted video as not private", async () => {
+    answerPlayerData({ videoId: "test123", isLiveContent: false, isPrivate: false })
+    const { isPrivateVideo } = getYoutubeConfig({ mode: "watch" })
+
+    await expect(isPrivateVideo!()).resolves.toBe(false)
+  })
+
+  it("lets the request through when the player does not say whether the video is private", async () => {
+    vi.useFakeTimers()
+    answerPlayerData(null)
+    const { isPrivateVideo } = getYoutubeConfig({ mode: "watch" })
+
+    const result = isPrivateVideo!()
     await vi.runAllTimersAsync()
 
     await expect(result).resolves.toBe(false)

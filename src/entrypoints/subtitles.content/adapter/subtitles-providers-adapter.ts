@@ -24,6 +24,8 @@ export interface SubtitlesProvidersAdapter {
   requestAiSubtitles: () => Promise<void>
   /** Whether the AI request would turn the playing video away as live, by the platform's own check. */
   isLiveContent: () => Promise<boolean>
+  /** Whether the AI request would turn the playing video away as private, by the platform's own check. */
+  isPrivateVideo: () => Promise<boolean>
   downloadSourceSubtitles: () => Promise<void>
   downloadTranslatedSubtitles: () => Promise<void>
 }
