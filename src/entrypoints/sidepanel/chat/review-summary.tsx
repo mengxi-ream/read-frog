@@ -19,26 +19,31 @@ import { useReviewProgress } from "../review/use-review-progress"
  * Chat's review summary, on a new conversation's empty page: the cards due today and the streak,
  * with a way into the website's review. Gone once the conversation starts, and never there for a
  * guest or someone with no awake notebase. With nothing due it says the day is done, or that there
- * was nothing to review.
+ * was nothing to review, once today's answers have loaded to tell which.
+ *
+ * `shown` is whether Chat is on screen: it stays mounted behind another tool.
  */
-export function ChatReviewSummary() {
+export function ChatReviewSummary({ shown }: { shown: boolean }) {
   const due = useReviewDue()
   const progress = useReviewProgress()
-  const shown = due.status === "ready" && due.awakeNotebaseCount > 0
+  const hasCard =
+    due.status === "ready" &&
+    due.awakeNotebaseCount > 0 &&
+    (due.count > 0 || progress.status === "ready")
 
-  // Once as it appears, with the count it appeared with. The background keeps one a day, so a new
-  // conversation showing it again isn't counted either.
+  // Once as it appears on screen, with the count it appeared with. The background keeps one a day,
+  // so a new conversation showing it again isn't counted either.
   const counted = useRef(false)
   useEffect(() => {
-    if (!shown || counted.current) return
+    if (!hasCard || !shown || counted.current) return
     counted.current = true
     void trackSidePanelEvent({
       event: "chat_review_summary_shown",
       properties: { due_count: due.count },
     })
-  }, [shown, due.count])
+  }, [hasCard, shown, due.count])
 
-  if (!shown) return null
+  if (!hasCard) return null
 
   const streak =
     progress.status === "ready"

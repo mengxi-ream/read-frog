@@ -92,11 +92,14 @@ function ChatSession({
   chatId,
   snapshot,
   page,
+  shown,
   onNewChat,
 }: {
   chatId: string
   snapshot: ChatConversationSnapshot | null
   page: ActivePage | null
+  /** Whether Chat is on screen, for the review summary's count. */
+  shown: boolean
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
@@ -207,7 +210,7 @@ function ChatSession({
           hasPage={attachedPage !== null}
           hasSelection={selection !== ""}
           onPick={send}
-          summary={<ChatReviewSummary />}
+          summary={<ChatReviewSummary shown={shown} />}
         />
       ) : (
         <ChatMessages
@@ -277,6 +280,7 @@ export function ChatTool({ windowId, shown }: { windowId: number | null; shown: 
           chatId={conversation.chatId}
           snapshot={snapshot}
           page={page}
+          shown={shown}
           onNewChat={conversation.startNew}
         />
       )}

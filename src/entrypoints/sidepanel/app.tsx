@@ -56,7 +56,8 @@ export function SidePanelApp() {
       : undefined
 
   const openTool = (id: SidePanelToolId, via: SidePanelToolOpenVia) => {
-    if (id === activeTool.id) return
+    // The tool shown, or one simple mode took off the rail (its shortcut still asks for it).
+    if (id === activeTool.id || !tools.some((tool) => tool.id === id)) return
     setToolId(id)
     void trackSidePanelEvent({
       event: "side_panel_tool_opened",

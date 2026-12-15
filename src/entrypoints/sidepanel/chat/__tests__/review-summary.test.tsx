@@ -55,7 +55,7 @@ describe("ChatReviewSummary", () => {
   })
 
   it("shows the cards due and the streak, with a way into the website's review", () => {
-    render(<ChatReviewSummary />)
+    render(<ChatReviewSummary shown />)
     expect(screen.getByText("32")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.review.streakOther")).toBeInTheDocument()
 
@@ -71,9 +71,9 @@ describe("ChatReviewSummary", () => {
   })
 
   it("is counted once as it appears", () => {
-    const { rerender } = render(<ChatReviewSummary />)
+    const { rerender } = render(<ChatReviewSummary shown />)
     state.due = due({ count: 31 })
-    rerender(<ChatReviewSummary />)
+    rerender(<ChatReviewSummary shown />)
     expect(trackSidePanelEvent).toHaveBeenCalledTimes(1)
     expect(trackSidePanelEvent).toHaveBeenCalledWith({
       event: "chat_review_summary_shown",
@@ -81,9 +81,34 @@ describe("ChatReviewSummary", () => {
     })
   })
 
+  it("is counted only once Chat is on screen, not while it waits behind another tool", () => {
+    const { rerender } = render(<ChatReviewSummary shown={false} />)
+    expect(screen.getByText("32")).toBeInTheDocument()
+    expect(trackSidePanelEvent).not.toHaveBeenCalled()
+
+    rerender(<ChatReviewSummary shown />)
+    expect(trackSidePanelEvent).toHaveBeenCalledExactlyOnceWith({
+      event: "chat_review_summary_shown",
+      properties: { due_count: 32 },
+    })
+  })
+
+  it("with nothing due, waits for today's answers before saying whether the day is done", () => {
+    state.due = due({ count: 0, new: 0, learning: 0, review: 0 })
+    state.progress = progress({ status: "loading", answersToday: 0 })
+    const { container, rerender } = render(<ChatReviewSummary shown />)
+    expect(container).toBeEmptyDOMElement()
+    expect(trackSidePanelEvent).not.toHaveBeenCalled()
+
+    state.progress = progress({ answersToday: 18 })
+    rerender(<ChatReviewSummary shown />)
+    expect(screen.getByText("sidePanel.review.doneTitle")).toBeInTheDocument()
+    expect(trackSidePanelEvent).toHaveBeenCalledOnce()
+  })
+
   it("says the day is done, without a button, once nothing is due", () => {
     state.due = due({ count: 0, new: 0, learning: 0, review: 0 })
-    render(<ChatReviewSummary />)
+    render(<ChatReviewSummary shown />)
     expect(screen.getByText("sidePanel.review.doneTitle")).toBeInTheDocument()
     expect(screen.queryByRole("link")).toBeNull()
   })
@@ -95,7 +120,7 @@ describe("ChatReviewSummary", () => {
       due({ count: 0, awakeNotebaseCount: 0 }),
     ]) {
       state.due = shown
-      const { container, unmount } = render(<ChatReviewSummary />)
+      const { container, unmount } = render(<ChatReviewSummary shown />)
       expect(container).toBeEmptyDOMElement()
       unmount()
     }

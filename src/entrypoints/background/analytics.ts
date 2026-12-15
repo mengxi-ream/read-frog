@@ -727,6 +727,7 @@ export function createBackgroundAnalytics(
   let clientPromise: Promise<BackgroundAnalyticsClient | null> | null = null
   let missingConfigWarned = false
   const featureCaptureQueues = new Map<AnalyticsFeature, Promise<void>>()
+  let chatReviewSummaryCaptureQueue: Promise<void> = Promise.resolve()
 
   async function isAnalyticsEnabled(): Promise<boolean> {
     const enabled = await runtime.getStorageItem(`local:${ANALYTICS_ENABLED_STORAGE_KEY}`)
@@ -955,33 +956,46 @@ export function createBackgroundAnalytics(
       return
     }
 
-    const summaryDay =
-      normalized.event === ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT
-        ? getFeatureUsageDay(runtime.getCurrentDate())
-        : null
-    if (summaryDay !== null) {
-      try {
-        if ((await runtime.getStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY)) === summaryDay) return
-      } catch (error) {
-        runtime.warn("Failed to read the day Chat's review summary was last counted", { error })
-      }
-    }
-
-    try {
-      const client = await getPostHogClient()
-      if (!client) return
-      client.capture(normalized.event, normalized.properties)
-    } catch (error) {
-      runtime.warn(`Failed to capture ${normalized.event} in background`, { error })
+    if (normalized.event !== ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT) {
+      await captureSidePanelEvent(normalized)
       return
     }
 
-    if (summaryDay !== null) {
-      try {
-        await runtime.setStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY, summaryDay)
-      } catch (error) {
-        runtime.warn("Failed to keep the day Chat's review summary was counted", { error })
-      }
+    // One at a time: two panels reporting together would both read the day before and both count.
+    const current = chatReviewSummaryCaptureQueue
+      .catch(() => undefined)
+      .then(() => captureChatReviewSummaryOnceADay(normalized))
+    chatReviewSummaryCaptureQueue = current
+    await current
+  }
+
+  async function captureChatReviewSummaryOnceADay(event: SidePanelAnalyticsEvent): Promise<void> {
+    const day = getFeatureUsageDay(runtime.getCurrentDate())
+    try {
+      if ((await runtime.getStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY)) === day) return
+    } catch (error) {
+      runtime.warn("Failed to read the day Chat's review summary was last counted", { error })
+    }
+
+    if (!(await captureSidePanelEvent(event))) return
+
+    try {
+      await runtime.setStorageItem(CHAT_REVIEW_SUMMARY_SHOWN_DAY_KEY, day)
+    } catch (error) {
+      runtime.warn("Failed to keep the day Chat's review summary was counted", { error })
+    }
+  }
+
+  /** Whether it went to PostHog. */
+  async function captureSidePanelEvent(event: SidePanelAnalyticsEvent): Promise<boolean> {
+    try {
+      const client = await getPostHogClient()
+      if (!client) return false
+      client.capture(event.event, event.properties)
+      return true
+    } catch (error) {
+      runtime.warn(`Failed to capture ${event.event} in background`, { error })
+      return false
     }
   }
 

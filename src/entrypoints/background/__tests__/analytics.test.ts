@@ -1023,6 +1023,31 @@ describe("background analytics", () => {
     ])
   })
 
+  it("counts Chat's review summary once when two panels report it at the same moment", async () => {
+    const stored = new Map<string, unknown>([
+      ["local:analyticsEnabled", true],
+      ["local:analyticsInstallId", "install-123"],
+    ])
+    storageGetItemMock.mockImplementation(async (key: string) => stored.get(key))
+    storageSetItemMock.mockImplementation(async (key: string, value: unknown) => {
+      stored.set(key, value)
+    })
+    const { captureSidePanelEventInBackground } = createAnalytics({
+      getCurrentDate: () => new Date("2026-12-17T03:00:00.000Z"),
+    })
+    const shown = { event: "chat_review_summary_shown", properties: { due_count: 32 } } as const
+
+    await Promise.all([
+      captureSidePanelEventInBackground(shown),
+      captureSidePanelEventInBackground(shown),
+    ])
+
+    expect(posthogCaptureMock).toHaveBeenCalledExactlyOnceWith(
+      "chat_review_summary_shown",
+      shown.properties,
+    )
+  })
+
   it("drops a malformed side panel event, and a cards-due count on a tool other than Review", async () => {
     mockEnabledAnalyticsStorage()
     const { captureSidePanelEventInBackground } = createAnalytics()

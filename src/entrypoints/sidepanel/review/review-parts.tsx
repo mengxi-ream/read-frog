@@ -186,7 +186,9 @@ export function MasteryChart({ points, goal }: { points: MasteryPoint[]; goal: n
     timeZone: "UTC",
   })
   const formatDay = (date: string) => dayFormat.format(new Date(`${date}T00:00:00Z`))
-  const marked = hover ?? points.length - 1
+  // A hover from before the points were sampled again, past their new end, marks none.
+  const hovered = hover !== null && hover < points.length ? hover : null
+  const marked = hovered ?? points.length - 1
   const markedPoint = points[marked]!
 
   return (
@@ -262,10 +264,10 @@ export function MasteryChart({ points, goal }: { points: MasteryPoint[]; goal: n
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
-            {hover !== null && (
+            {hovered !== null && (
               <line
-                x1={x(hover)}
-                x2={x(hover)}
+                x1={x(hovered)}
+                x2={x(hovered)}
                 y1="0"
                 y2="100"
                 stroke="var(--color-border)"
@@ -288,14 +290,14 @@ export function MasteryChart({ points, goal }: { points: MasteryPoint[]; goal: n
             className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart-1 ring-2 ring-card"
             style={{ left: `${x(marked)}%`, top: `${y(markedPoint.total)}%` }}
           />
-          {hover !== null && (
+          {hovered !== null && (
             <div
               aria-hidden="true"
               className={cn(
                 "pointer-events-none absolute top-0 rounded-md border bg-popover px-2 py-1 text-[11px] whitespace-nowrap text-popover-foreground",
-                x(hover) > 50 ? "-translate-x-[calc(100%+8px)]" : "translate-x-2",
+                x(hovered) > 50 ? "-translate-x-[calc(100%+8px)]" : "translate-x-2",
               )}
-              style={{ left: `${x(hover)}%` }}
+              style={{ left: `${x(hovered)}%` }}
             >
               <div className="text-muted-foreground">{formatDay(markedPoint.date)}</div>
               <div>

@@ -2,6 +2,7 @@ import type { MasteryPoint, StreakWeekDay } from "./review-stats"
 import { getStudyDate } from "@read-frog/definitions"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
+import { getQueriesStatus } from "@/hooks/use-review-due-count"
 import { authClient } from "@/utils/auth/auth-client"
 import { orpc } from "@/utils/orpc/client"
 import {
@@ -109,13 +110,7 @@ export function useReviewProgress({
 
   // The goal and the backlog only add to the page: without them it still shows.
   const status: ReviewProgress["status"] =
-    !isSessionPending && user === undefined
-      ? "guest"
-      : activity.isError || growth.isError
-        ? "error"
-        : activity.data && growth.data
-          ? "ready"
-          : "loading"
+    !isSessionPending && user === undefined ? "guest" : getQueriesStatus([activity, growth])
 
   return {
     status,

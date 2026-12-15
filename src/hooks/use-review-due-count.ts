@@ -17,10 +17,22 @@ export interface ReviewDue {
 }
 
 /**
+ * `error` only for a query with nothing to show. A refetch that fails keeps the data it had, so
+ * the numbers on screen stay until the next fetch instead of giving way to an error.
+ */
+export function getQueriesStatus(
+  queries: readonly { data: unknown; isError: boolean }[],
+): "error" | "ready" | "loading" {
+  if (queries.some((query) => query.isError && query.data === undefined)) return "error"
+  return queries.every((query) => query.data !== undefined) ? "ready" : "loading"
+}
+
+/**
  * Today's cards across the user's awake notebases: the number the website's Start review shows.
  * Like the website, it adds up `srs.scheduleStatusStats` over the notebases `notebase.list` gives
  * a null `srsSleepingAt`, so sleeping notebases are left out of both. Like the queue, it counts one
- * card per note at a time. Counts are 0 for guests, while loading and on errors.
+ * card per note at a time. Counts are 0 for guests, while loading and when a first load fails; a
+ * refetch that fails keeps the last counts, still `ready`.
  *
  * `refetchInterval` keeps an open side panel current while the user reviews in another tab.
  */
@@ -69,13 +81,7 @@ export function useReviewDue({ refetchInterval }: { refetchInterval?: number } =
   due.count = due.new + due.learning + due.review
 
   const status: ReviewDue["status"] =
-    !isSessionPending && userId === undefined
-      ? "guest"
-      : notebases.isError || stats.isError
-        ? "error"
-        : notebases.data && stats.data
-          ? "ready"
-          : "loading"
+    !isSessionPending && userId === undefined ? "guest" : getQueriesStatus([notebases, stats])
 
   return {
     status,
@@ -89,7 +95,7 @@ export function useReviewDue({ refetchInterval }: { refetchInterval?: number } =
   }
 }
 
-/** `useReviewDue`'s count alone: 0 for guests, while loading and on errors. */
+/** `useReviewDue`'s count alone: 0 for guests, while loading and when a first load fails. */
 export function useReviewDueCount() {
   return useReviewDue().count
 }
