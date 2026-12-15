@@ -855,8 +855,9 @@ export async function startChatTurn(
         },
         onWarning: ({ warnings }) => {
           log.warn("The provider warned of a Chat step", { warnings })
-          // The model answers without the images, as if it had none: the step
-          // is not kept, and the user can go on without them.
+          // The model answered as if it had no images: the turn fails on that,
+          // and the user can go on without them. The step is kept only if it
+          // ran tools.
           if (imagesSent && warnings.some(droppedImage)) noteError(new ChatImagesRefusedError())
         },
         onLanguageModelCallEnd: (event) => {

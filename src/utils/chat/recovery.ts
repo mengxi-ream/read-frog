@@ -57,7 +57,7 @@ export class ChatImagesRefusedError extends Error {
  * What a turn can do about a step a provider refused because of the
  * conversation it was sent, and then send the step again, once:
  * - `shrink`: the conversation is longer than the model takes, so leave the
- *   earlier tool results that are large out of it;
+ *   earlier tool results that are large, and the earlier images, out of it;
  * - `strip`: the provider no longer takes back what it attached to its earlier
  *   answers, so leave that out (`stripProviderState`).
  */

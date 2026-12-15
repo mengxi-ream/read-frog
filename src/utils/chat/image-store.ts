@@ -3,16 +3,16 @@ import type { ChatUIMessage } from "./types"
 import { bytesToBase64 } from "@/utils/base64"
 import { db } from "@/utils/db/dexie/db"
 
-/** An image as a step sends it. */
+/** An image as it is kept: the bytes the panel prepared. */
 export interface ChatImageBytes {
   mediaType: string
   data: Uint8Array<ArrayBuffer>
 }
 
 /**
- * How long an image no message names is kept: one attached and not sent yet,
- * or one whose message was never kept. Long enough for a draft the user comes
- * back to, and the panel writes a draft's images again as it sends them.
+ * How long an image no message names is kept. The panel writes a message's
+ * images just before it sends the message, and the conversation keeps the
+ * message only once its turn starts: until then, no message names them.
  */
 export const UNSENT_IMAGE_KEPT_MS = 24 * 60 * 60 * 1000
 
@@ -73,8 +73,9 @@ export async function deleteChatImages(conversationIds: readonly string[]): Prom
 
 /**
  * Lets go of the images no message names, once they have been kept
- * `UNSENT_IMAGE_KEPT_MS`: those of a draft never sent, or of a conversation
- * that is gone. Reads only the conversations such images were attached in.
+ * `UNSENT_IMAGE_KEPT_MS`: those of a message that was never kept, or of a
+ * conversation that is gone. Reads only the conversations such images were
+ * attached in.
  */
 export async function pruneChatImages(now = Date.now()): Promise<number> {
   const old = await db.chatImage

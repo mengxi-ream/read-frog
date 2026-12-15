@@ -17,7 +17,7 @@ export interface ChatSelectionContext {
 /**
  * An image the user sent with a message. The message holds only this: the
  * image itself is kept apart, under `id` (`chatImage`), and read back for each
- * step that sends it. The panel scaled and encoded it before it was kept
+ * turn that sends it. The panel scaled and encoded it before it was kept
  * (`prepareChatImage`), so it is never larger than a step needs.
  */
 export interface ChatImageData {
@@ -39,8 +39,8 @@ export interface ChatImageData {
  * says nothing: no summary was written, or the one written was not kept.
  * - `summary`: the model is given `summary` in place of every message before
  *   the one `keptFrom` names.
- * - `trimmed`: the large tool results of the turns before the one it was
- *   written in are left out.
+ * - `trimmed`: the large tool results and the images of the turns before the
+ *   one it was written in are left out.
  * - `state`: only what the provider attached to its earlier answers is left
  *   out, which the panel never showed.
  * - `images`: the images of the messages before it are left out, the question
