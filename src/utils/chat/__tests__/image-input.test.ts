@@ -1,7 +1,9 @@
+import type { ChatImageFamily } from "../images"
 import type { Config } from "@/types/config/config"
 import { isLLMProviderConfig } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { OWN_PROVIDER_CHAT_LIMITS } from "../budget"
 import {
   chatImageAllowance,
   chatReadsImages,
@@ -10,7 +12,7 @@ import {
   isKnownToReadImages,
   ownModelReadsImages,
 } from "../image-input"
-import { CHAT_STEP_IMAGE_BYTES } from "../images"
+import { CHAT_IMAGE_MAX_EDGE, CHAT_STEP_IMAGE_BYTES, imageTokens } from "../images"
 
 const OWN = "openai-default"
 
@@ -128,11 +130,39 @@ describe("imagesFit", () => {
     ).toBe(false)
   })
 
-  it("takes one screenshot a message for GPT-4o mini, which counts it at some 37,000 tokens", () => {
+  it("takes one image of any shape for GPT-4o mini, which counts one at up to 48,169 tokens", () => {
     const mini = chatImageAllowance(onOwnModel("gpt-4o-mini"))!
     expect(mini.family).toBe("gpt-4o-mini")
+    // A phone's screenshot, as it is kept: eight tiles, more than half a step.
+    const phone = { width: 723, height: 1568, bytes: 100_000 }
+    expect(imageTokens("gpt-4o-mini", phone.width, phone.height)).toBe(48_169)
+    expect(imagesFit([phone], mini)).toBe(true)
     expect(imagesFit([screenshot], mini)).toBe(true)
+    expect(imagesFit([phone, { width: 300, height: 200, bytes: 1_000 }], mini)).toBe(false)
     expect(imagesFit([screenshot, screenshot], mini)).toBe(false)
+  })
+
+  it("holds one image to no tokens, as no image any model counts is more than a step", () => {
+    const families = {
+      claude: true,
+      openai: true,
+      "gpt-4.1-mini": true,
+      "gpt-4o-mini": true,
+      gemini: true,
+      deepseek: true,
+    } satisfies Record<ChatImageFamily, true>
+    let most = 0
+    for (const family of Object.keys(families) as ChatImageFamily[]) {
+      for (let side = 1; side <= CHAT_IMAGE_MAX_EDGE; side++) {
+        most = Math.max(
+          most,
+          imageTokens(family, CHAT_IMAGE_MAX_EDGE, side),
+          imageTokens(family, side, CHAT_IMAGE_MAX_EDGE),
+        )
+      }
+    }
+    expect(most).toBe(48_169)
+    expect(most).toBeLessThanOrEqual(OWN_PROVIDER_CHAT_LIMITS.tokens!)
   })
 
   it("holds a message to the bytes its images come to, as base64", () => {

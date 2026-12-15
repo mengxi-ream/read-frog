@@ -98,7 +98,12 @@ export function chatImageAllowance(
   }
 }
 
-/** Whether images of these sizes, `bytes` as kept, fit in one message. */
+/**
+ * Whether images of these sizes, `bytes` as kept, fit in one message. One
+ * image alone is held to its bytes only: there is none to take off, and the
+ * most an image comes to, 48,169 tokens on GPT-4o mini for one twice as wide
+ * as tall, fits a step.
+ */
 export function imagesFit(
   images: readonly { width: number; height: number; bytes: number }[],
   allowance: ChatImageAllowance,
@@ -109,7 +114,7 @@ export function imagesFit(
     bytes += base64Length(image.bytes)
     tokens += imageTokens(allowance.family, image.width, image.height)
   }
-  return bytes <= allowance.bytes && tokens <= allowance.tokens
+  return bytes <= allowance.bytes && (images.length === 1 || tokens <= allowance.tokens)
 }
 
 /**
