@@ -309,9 +309,10 @@ export const CHAT_FOLLOW_UP_CARDS = ["translation", "action"] as const
 export type ChatFollowUpCard = (typeof CHAT_FOLLOW_UP_CARDS)[number]
 
 /**
- * The side panel's review events. Reviews happen on the website, which records the session
- * (`review_session_started`, from the `source` the link carries): these say how people got there.
- * `due_count` is the cards due as the panel saw them.
+ * The side panel's events. Reviews happen on the website, which records the session
+ * (`review_session_started`, from the `source` the link carries): the review events say how
+ * people got there, and `due_count` is the cards due as the panel saw them.
+ * `chat_follow_up_sent` is Chat's: a question asked under a selection toolbar card.
  */
 export type SidePanelAnalyticsEvent =
   | {
