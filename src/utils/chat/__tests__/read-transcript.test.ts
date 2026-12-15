@@ -24,7 +24,7 @@ function lines(count: number, say: (n: number) => string, from = 0): TranscriptL
   }))
 }
 
-/** About 120 characters a line: an hour of speech is some 600 of them. */
+/** About 115 characters a line. At a line every 5 seconds, as `lines` makes them, an hour is 720. */
 const sentence = (n: number) =>
   `Sentence ${n} tells of the goliath frog, which lives by fast rivers in Cameroon and grows larger than any other frog.`
 
@@ -130,7 +130,7 @@ describe("renderTranscriptRead", () => {
     const video = transcript(lines(60, sentence))
 
     it("returns the lines said in it, a line that runs into it included", () => {
-      // Lines start every 5 seconds and last 4: the one from 0:56 runs to 1:00 and is left out.
+      // Lines start every 5 seconds and last 4: the one said 0:55–0:59 ends before 1:00 and is left out.
       const output = renderTranscriptRead(video, { from: "1:00", to: "1:30" })
       expect(output.isError).toBeUndefined()
       expect(output.text).toContain("The lines said between 1:00 and 1:30, 1:00–1:29.")
@@ -282,7 +282,8 @@ describe("renderTranscriptRead", () => {
   })
 
   it("says where a transcript too long to read stops", () => {
-    // Some 3,700 tokens a minute: the longest a transcript reads is 140,000 tokens.
+    // Two sentences every 5 seconds, about 1,000 tokens a minute: the longest a transcript reads
+    // is 140,000 tokens, which this reaches a little over two hours in.
     const marathon = lines(60 * 60 * 12, (n) => `${sentence(n)} ${sentence(n + 1)}`)
     const output = renderTranscriptRead(transcript(marathon), {})
     const stop = /The transcript stops at (\d+:\d\d:\d\d): what is said after that/.exec(

@@ -34,8 +34,11 @@ import { isYoutubeAdPlaying } from "./youtube/config"
 /**
  * Where a platform's own subtitles come from: the player's video and the
  * fetcher that loads its captions. The subtitles feature builds its "native"
- * fetcher from here, and so does Chat's transcript reader, so the two read
- * the same track of the same video.
+ * fetcher from here, and so does Chat's transcript reader, so the two find the
+ * video and pick its track by the same rules. What the feature's running
+ * fetcher remembers is not shared: the track picked in Bilibili's menu, or the
+ * one an X player showed before it was hidden. A read, in a script of its own,
+ * takes the platform's default track there.
  */
 export interface NativeSubtitlesSource {
   /** Marks, on a page with several players, the one the platform's lookups go by. */
