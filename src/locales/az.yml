@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "Seçdiyim mətni izah et"
       keyWords: "Bu səhifədə öyrənməyə dəyər sözləri seç"
       reviewNotes: "Son saxladığım sözlər üzrə məni yoxla"
+      defineTerm: "“$1” burada nə deməkdir?"
+      saveTerm: "“$1” sözünü Notebase-ə saxla"
+      simplifySelection: "Seçdiyim mətni daha sadə sözlərlə de"
+      quizPage: "Bu səhifə üzrə məni yoxla"
+      summarizeVideo: "Bu videonu xülasə et"
+      videoWords: "Bu videoda öyrənməyə dəyər sözləri seç"
+      quizVideo: "Bu videoda deyilənlər üzrə məni yoxla"
     context:
       attachPage: "Bu səhifəni əlavə et"
       detachPage: "Bu səhifəni əlavə etmə"

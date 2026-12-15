@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "Explain the text I selected"
       keyWords: "Pick out the words worth learning on this page"
       reviewNotes: "Quiz me on words I saved recently"
+      defineTerm: "What does “$1” mean here?"
+      saveTerm: "Save “$1” to my Notebase"
+      simplifySelection: "Say the text I selected in simpler words"
+      quizPage: "Quiz me on this page"
+      summarizeVideo: "Summarize this video"
+      videoWords: "Pick out the words worth learning in this video"
+      quizVideo: "Quiz me on what this video says"
     context:
       attachPage: "Attach this page"
       detachPage: "Don't attach this page"

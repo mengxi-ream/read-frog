@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
   startNew: vi.fn<() => void>(),
   snapshot: null as unknown,
   questions: 0,
+  page: null as { tabId: number; title: string; url: string } | null,
+  pageState: { readable: true, selection: "" },
+  session: null as { user: { id: string } } | null,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -46,8 +49,12 @@ vi.mock("../use-conversation", () => ({
 }))
 
 vi.mock("../use-active-page", () => ({
-  useActivePage: () => null,
-  usePageSelection: () => "",
+  useActivePage: () => mocks.page,
+  usePageState: () => mocks.pageState,
+}))
+
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: { useSession: () => ({ data: mocks.session }) },
 }))
 
 // The message box, as the one button it has at a time: send a message, or stop the answer.
@@ -158,6 +165,59 @@ beforeEach(() => {
   mocks.startNew.mockReset()
   mocks.snapshot = conversation(question)
   mocks.questions = 0
+  mocks.page = null
+  mocks.pageState = { readable: true, selection: "" }
+  mocks.session = null
+})
+
+describe("what an empty conversation offers to ask", () => {
+  const video = {
+    tabId: 7,
+    title: "Goliath frogs",
+    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  }
+  const suggestion = (key: string) => `sidePanel.chat.suggestions.${key}`
+  const offered = () =>
+    screen
+      .queryAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) => text?.startsWith("sidePanel.chat.suggestions."))
+
+  beforeEach(() => {
+    mocks.snapshot = conversation()
+  })
+
+  it("asks about the video on a video page, and sends what is picked with the page", async () => {
+    mocks.page = video
+    mocks.session = { user: { id: "u" } }
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "A frog video."))
+    render(<ChatTool windowId={1} shown />)
+
+    await waitFor(() =>
+      expect(offered()).toEqual([
+        suggestion("summarizeVideo"),
+        suggestion("videoWords"),
+        suggestion("quizVideo"),
+        suggestion("reviewNotes"),
+      ]),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: suggestion("summarizeVideo") }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalled())
+    expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
+      { type: "text", text: suggestion("summarizeVideo") },
+      { type: "data-page", data: { title: video.title, url: video.url } },
+    ])
+  })
+
+  it("offers nothing about a page Chat cannot read, nor the user's notebooks signed out", async () => {
+    mocks.page = { tabId: 7, title: "Read Frog", url: "https://chromewebstore.google.com/detail/x" }
+    mocks.pageState = { readable: false, selection: "" }
+    render(<ChatTool windowId={1} shown />)
+
+    expect(await screen.findByText("sidePanel.chat.empty.title")).toBeInTheDocument()
+    expect(offered()).toEqual([])
+  })
 })
 
 describe("a turn that failed", () => {

@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "Giải thích đoạn văn bản tôi đã chọn"
       keyWords: "Chọn ra những từ đáng học trên trang này"
       reviewNotes: "Kiểm tra tôi về những từ tôi mới lưu"
+      defineTerm: "“$1” ở đây nghĩa là gì?"
+      saveTerm: "Lưu “$1” vào Notebase của tôi"
+      simplifySelection: "Nói lại đoạn văn bản tôi đã chọn bằng từ ngữ đơn giản hơn"
+      quizPage: "Kiểm tra tôi về trang này"
+      summarizeVideo: "Tóm tắt video này"
+      videoWords: "Chọn ra những từ đáng học trong video này"
+      quizVideo: "Kiểm tra tôi về nội dung video này"
     context:
       attachPage: "Đính kèm trang này"
       detachPage: "Không đính kèm trang này"

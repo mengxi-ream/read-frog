@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "解釋我選取的文字"
       keyWords: "挑出這個網頁上值得學的單字"
       reviewNotes: "考考我最近儲存的單字"
+      defineTerm: "「$1」在這裡是什麼意思？"
+      saveTerm: "把「$1」存到我的筆記庫"
+      simplifySelection: "用更簡單的話說說我選取的文字"
+      quizPage: "考考我這個網頁的內容"
+      summarizeVideo: "總結這部影片"
+      videoWords: "挑出這部影片裡值得學的單字"
+      quizVideo: "考考我這部影片講了什麼"
     context:
       attachPage: "附上這個網頁"
       detachPage: "不附上這個網頁"

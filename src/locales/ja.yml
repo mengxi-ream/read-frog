@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "選択したテキストを説明して"
       keyWords: "このページから覚える価値のある単語を選んで"
       reviewNotes: "最近保存した単語をクイズにして"
+      defineTerm: "ここでの「$1」の意味は？"
+      saveTerm: "「$1」を Notebase に保存して"
+      simplifySelection: "選択したテキストをもっとやさしい言葉で言い換えて"
+      quizPage: "このページの内容をクイズにして"
+      summarizeVideo: "この動画を要約して"
+      videoWords: "この動画から覚える価値のある単語を選んで"
+      quizVideo: "この動画で話されている内容をクイズにして"
     context:
       attachPage: "このページを添付"
       detachPage: "このページを添付しない"

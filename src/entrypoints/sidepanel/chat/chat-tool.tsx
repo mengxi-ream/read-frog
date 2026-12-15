@@ -1,5 +1,6 @@
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
+import type { ChatSuggestion } from "@/utils/chat/suggestions"
 import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
 import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
@@ -13,6 +14,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { authClient } from "@/utils/auth/auth-client"
+import { chatPageKind, pickChatSuggestions } from "@/utils/chat/suggestions"
 import { lastTurnOf } from "@/utils/chat/types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
@@ -24,7 +27,7 @@ import { ChatComposer } from "./chat-composer"
 import { ChatHistory } from "./chat-history"
 import { ChatMessages } from "./chat-messages"
 import { ChatTurnError, portChatTransport } from "./transport"
-import { useActivePage, usePageSelection } from "./use-active-page"
+import { useActivePage, usePageState } from "./use-active-page"
 import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
 
 const log = createLogger("sidepanel/chat")
@@ -36,21 +39,12 @@ function toFailure(error: Error | undefined): ChatErrorPayload | null {
 
 /** What to ask first, sent as written: in the language the panel is in. */
 function ChatSuggestions({
-  hasPage,
-  hasSelection,
+  suggestions,
   onPick,
 }: {
-  hasPage: boolean
-  hasSelection: boolean
+  suggestions: ChatSuggestion[]
   onPick: (text: string) => void
 }) {
-  const suggestions = [
-    hasSelection && i18n.t("sidePanel.chat.suggestions.explainSelection"),
-    hasPage && i18n.t("sidePanel.chat.suggestions.summarize"),
-    hasPage && i18n.t("sidePanel.chat.suggestions.keyWords"),
-    i18n.t("sidePanel.chat.suggestions.reviewNotes"),
-  ].filter((suggestion): suggestion is string => typeof suggestion === "string")
-
   return (
     <Empty className="px-4">
       <EmptyHeader>
@@ -63,12 +57,12 @@ function ChatSuggestions({
       <EmptyContent className="gap-2">
         {suggestions.map((suggestion) => (
           <Button
-            key={suggestion}
+            key={suggestion.id}
             variant="outline"
             className="h-auto w-full justify-start py-1.5 text-left font-normal whitespace-normal"
-            onClick={() => onPick(suggestion)}
+            onClick={() => onPick(suggestion.text)}
           >
-            {suggestion}
+            {suggestion.text}
           </Button>
         ))}
       </EmptyContent>
@@ -94,7 +88,8 @@ function ChatSession({
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
-  const pageSelection = usePageSelection(page)
+  const { readable, selection: pageSelection } = usePageState(page)
+  const { data: session } = authClient.useSession()
   // A selection goes with one message: once sent or taken off, it stays off
   // until the user selects something else.
   const [usedSelection, setUsedSelection] = useState("")
@@ -198,8 +193,12 @@ function ChatSession({
     <>
       {messages.length === 0 && !busy ? (
         <ChatSuggestions
-          hasPage={attachedPage !== null}
-          hasSelection={selection !== ""}
+          suggestions={pickChatSuggestions({
+            // A page the browser keeps Chat out of has nothing to ask about.
+            page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
+            selection,
+            signedIn: Boolean(session?.user),
+          })}
           onPick={send}
         />
       ) : (

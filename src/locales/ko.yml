@@ -56,6 +56,13 @@ sidePanel:
       explainSelection: "선택한 텍스트 설명해 줘"
       keyWords: "이 페이지에서 배울 만한 단어를 골라 줘"
       reviewNotes: "최근에 저장한 단어로 퀴즈 내 줘"
+      defineTerm: "여기서 “$1”의 뜻은 뭐야?"
+      saveTerm: "Notebase에 “$1” 저장해 줘"
+      simplifySelection: "선택한 텍스트를 더 쉬운 말로 바꿔 줘"
+      quizPage: "이 페이지 내용으로 퀴즈 내 줘"
+      summarizeVideo: "이 동영상 요약해 줘"
+      videoWords: "이 동영상에서 배울 만한 단어를 골라 줘"
+      quizVideo: "이 동영상에서 한 말로 퀴즈 내 줘"
     context:
       attachPage: "이 페이지 첨부"
       detachPage: "이 페이지 첨부 안 함"
