@@ -2,6 +2,7 @@ import type { ModelMessage, ToolSet, UserModelMessage } from "ai"
 import type { ChatCompactionData, ChatUIMessage } from "./types"
 import { convertToModelMessages, dynamicTool, getToolName, isToolUIPart, jsonSchema } from "ai"
 import { leaveOutLargeToolResults, stripProviderState, SUMMARY_MARK } from "./context"
+import { DECLINED_CALL_NOTE } from "./endings"
 import { toUserModelMessage } from "./page-context"
 import { sendableToolName } from "./tool-names"
 import { toToolModelOutput } from "./tool-output"
@@ -21,6 +22,8 @@ import { toToolModelOutput } from "./tool-output"
  *   before it has changed, and only to what wrote it (`contextFingerprint`);
  * - an answer that did not end is closed with a line saying so before the
  *   user's next message;
+ * - a call the user did not allow is a call that failed with
+ *   `DECLINED_CALL_NOTE`, and nothing of the user's decisions is sent besides;
  * - a tool call is sent under a name, and with an input, every provider takes.
  */
 
@@ -135,6 +138,33 @@ function piecesOf(
   }))
 }
 
+/**
+ * The parts with the calls as plain calls and results. The AI SDK sends what
+ * the user decided as parts of their own, which no provider takes, and runs
+ * an allowed call it finds without a result: a call that waits, or that was
+ * allowed and has not run, never ran, and goes.
+ */
+function withoutDecisions(parts: readonly Part[]): Part[] {
+  return parts.flatMap((part): Part[] => {
+    if (!isToolUIPart(part) || part.approval === undefined) return [part]
+    switch (part.state) {
+      case "approval-requested":
+      case "approval-responded":
+        return []
+      case "output-denied": {
+        const { approval, ...call } = part
+        return [
+          { ...call, state: "output-error", errorText: approval.reason ?? DECLINED_CALL_NOTE },
+        ] as Part[]
+      }
+      default: {
+        const { approval: _approval, ...call } = part
+        return [call]
+      }
+    }
+  })
+}
+
 /** The line that closes an answer which did not end, before the user's next message. */
 function closingNote(message: ChatUIMessage, next: ChatUIMessage | undefined): string | null {
   if (next?.role !== "user") return null
@@ -223,7 +253,7 @@ export async function projectContext(
     const written = message.metadata?.fingerprint
     for (const piece of piecesOf(message, index, stateDroppedBefore)) {
       let converted = await convertToModelMessages<ChatUIMessage>(
-        [{ role: "assistant", parts: piece.parts }],
+        [{ role: "assistant", parts: withoutDecisions(piece.parts) }],
         // A call nothing answers has every provider refuse the conversation.
         { tools: readers, ignoreIncompleteToolCalls: true },
       )

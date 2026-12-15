@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-/** A tool's name, and the actions that apply to the whole tool. As tall as the rail's top row. */
+/** A tool's name, and the actions that apply to the whole tool. */
 export function SidePanelToolHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="flex h-11 shrink-0 items-center justify-between gap-2 pr-1.5 pl-4">

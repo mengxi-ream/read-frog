@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v149 would
  * silently change what v150 asserts.
  *
- * Delta from v149: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v149: `chat.toolPermissions` is added, empty, in every series:
+ * each Chat tool is asked about or not as its kind says.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -548,12 +547,7 @@ export const testSeries: TestSeriesObject = {
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        toolPermissions: {},
       },
     },
   },
@@ -1038,12 +1032,7 @@ export const testSeries: TestSeriesObject = {
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        toolPermissions: {},
       },
     },
   },
@@ -1631,12 +1620,7 @@ export const testSeries: TestSeriesObject = {
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        toolPermissions: {},
       },
     },
   },
@@ -2120,12 +2104,7 @@ export const testSeries: TestSeriesObject = {
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        toolPermissions: {},
       },
     },
   },
@@ -2665,12 +2644,7 @@ export const testSeries: TestSeriesObject = {
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        toolPermissions: {},
       },
     },
   },

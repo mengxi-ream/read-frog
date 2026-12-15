@@ -1,14 +1,15 @@
 import type { ChatToolEntry } from "../tools"
+import type { ToolEffect } from "@/utils/chat/permissions"
 import type { ChatToolOutput } from "@/utils/chat/types"
 import { describe, expect, it, vi } from "vitest"
 import { STOPPED_CALL_NOTE } from "@/utils/chat/endings"
 import { toToolSet } from "../tools"
 
-const entry = (run: ChatToolEntry["run"], readOnly?: boolean): ChatToolEntry => ({
+const entry = (run: ChatToolEntry["run"], effect: ToolEffect = "change"): ChatToolEntry => ({
   name: "list_notes",
   description: "Lists notes.",
   title: "List notes",
-  ...(readOnly !== undefined && { readOnly }),
+  effect,
   inputSchema: { type: "object" },
   run,
 })
@@ -45,7 +46,7 @@ describe("toToolSet", () => {
   it("takes a result into the conversation through what the step has room for", async () => {
     const admit = vi.fn<Admit>(() => ({ text: "Cut." }))
     const output = await call(
-      [entry(async () => ({ text: "Three notes." }), true)],
+      [entry(async () => ({ text: "Three notes." }), "read")],
       { limit: 3 },
       { admit },
     )
@@ -53,11 +54,11 @@ describe("toToolSet", () => {
     expect(output).toEqual({ text: "Cut." })
   })
 
-  it.each([[false], [undefined]])(
-    "says a call may have changed something when its tool says so, or says nothing (readOnly: %j)",
-    async (readOnly) => {
+  it.each([["create"], ["change"]] as const)(
+    "says a call may have changed something when its tool does more than read (%s)",
+    async (effect) => {
       const admit = vi.fn<Admit>((output) => output)
-      await call([entry(async () => ({ text: "Saved." }), readOnly)], {}, { admit })
+      await call([entry(async () => ({ text: "Saved." }), effect)], {}, { admit })
       expect(admit).toHaveBeenCalledWith({ text: "Saved." }, false)
     },
   )

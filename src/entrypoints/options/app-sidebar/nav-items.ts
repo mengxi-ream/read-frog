@@ -28,6 +28,7 @@ export const ROUTE_DEFS = [
   { path: "/pdf" },
   { path: "/ebooks" },
   { path: "/tts" },
+  { path: "/chat" },
   { path: "/notebase" },
   { path: "/mcp" },
   { path: "/difficult-words" },

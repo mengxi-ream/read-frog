@@ -28,6 +28,7 @@ export interface PlayerData {
   defaultCaptionTrackIndex: number | null
   cachedTimedtextUrl: string | null
   isLiveContent: boolean
+  isPrivate: boolean
 }
 
 export const youtubeTimedTextSegSchema = z.object({

@@ -794,4 +794,14 @@ export const SEARCH_ITEMS: SearchItem[] = [
     descriptionKey: "options.tts.speech.volume.description",
     pageKey: "options.tts.title",
   },
+
+  // Chat page
+  {
+    sectionId: "chat-tools",
+    route: "/chat",
+    gate: "sidePanel",
+    titleKey: "options.chat.tools.title",
+    descriptionKey: "options.chat.tools.description",
+    pageKey: "options.chat.title",
+  },
 ] satisfies SearchItemDefinition[]

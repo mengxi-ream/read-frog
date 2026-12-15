@@ -19,9 +19,17 @@ const statsMock = vi.hoisted(() => vi.fn<(input: { timezone: string }) => unknow
 // the queries it runs.
 const queryOptionsMock = vi.hoisted(() => vi.fn<(procedure: string, options: any) => void>())
 
+// An uncached session read would be a request on every page, so the tab never makes one.
+const authFetchMock = vi.hoisted(() => vi.fn<(...args: unknown[]) => unknown>())
+
 vi.mock("@/utils/auth/auth-client", () => ({
   authClient: {
-    useSession: () => ({ data: mockAuthState.session, isPending: mockAuthState.isPending }),
+    useSession: () => ({
+      data: mockAuthState.session,
+      isPending: mockAuthState.isPending,
+      error: null,
+    }),
+    $fetch: authFetchMock,
   },
 }))
 
@@ -120,6 +128,7 @@ describe("reviewDueTab", () => {
       queryKey: [["srs", "scheduleStatusStats"], { type: "query", input: { timezone } }, "user-1"],
       ...rules,
     })
+    expect(authFetchMock).not.toHaveBeenCalled()
   })
 
   it("uses the singular text for one card", async () => {

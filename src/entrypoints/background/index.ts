@@ -19,6 +19,7 @@ import { dispatchBackgroundStreamPort } from "./background-stream"
 import { initializeActionIcons, registerActionIconListeners } from "./browser-action-icon"
 import { claimBuiltInAiAutoPrompt } from "./built-in-ai-auto-prompt"
 import { dispatchChatPort, setupChatMessageHandlers } from "./chat"
+import { refreshChatBadge } from "./chat/badge"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
@@ -234,6 +235,8 @@ export default defineBackground({
               enabled: nextSidePanelEnabled,
             }),
           )
+          // Chat's count of what waits shows only while the panel can be opened.
+          void refreshChatBadge()
         }
         if (newConfig.uiLanguage === currentUiLanguage) return
         currentUiLanguage = newConfig.uiLanguage

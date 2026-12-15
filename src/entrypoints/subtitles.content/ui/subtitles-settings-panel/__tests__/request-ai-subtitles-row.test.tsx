@@ -51,7 +51,7 @@ function videoLasting(durationSec: number) {
   return video
 }
 
-// Lets the platform's live check, which the row waits for, answer.
+// Lets the platform's live and private checks, which the row waits for, answer.
 async function settle() {
   await act(async () => {})
 }
@@ -69,11 +69,13 @@ async function renderRow({
   video,
   requestAiSubtitles = vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
+  isPrivateVideo = vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
 }: {
   platform?: SubtitlesPlatform
   video: HTMLVideoElement | null
   requestAiSubtitles?: () => Promise<void>
   isLiveContent?: () => Promise<boolean>
+  isPrivateVideo?: () => Promise<boolean>
 }) {
   render(
     <SubtitlesProviders
@@ -87,6 +89,7 @@ async function renderRow({
           getVideoElement: () => video,
           requestAiSubtitles,
           isLiveContent,
+          isPrivateVideo,
         } as any
       }
     >
@@ -162,6 +165,22 @@ describe("the Request AI subtitles row", () => {
       isLiveContent: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
     })
     expect(button.textContent).toBe("")
+  })
+
+  it("says nothing for a private YouTube video, which the click would refuse", async () => {
+    const button = await renderRow({
+      video: videoLasting(20 * 60),
+      isPrivateVideo: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    })
+    expect(button.textContent).toBe("")
+  })
+
+  it("shows the wait when the private check fails, as the click asks again", async () => {
+    const button = await renderRow({
+      video: videoLasting(20 * 60),
+      isPrivateVideo: vi.fn<() => Promise<boolean>>().mockRejectedValue(new Error("no player")),
+    })
+    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 
   it("says nothing until the live check answers, and shows the wait if it fails", async () => {

@@ -1,17 +1,17 @@
 /**
  * Migration script from v149 to v150.
  *
- * Adds `connectedApps`: the apps outside Read Frog an AI action's result can
- * be saved to, as far as the settings keep them. Anki starts not connected,
- * looked for at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's Read Frog account, not in the config.
+ * Adds `chat.toolPermissions`, empty: what the user chose for each of Chat's
+ * tools. With nothing chosen, each tool goes by what it does: one that
+ * changes or deletes the user's notes waits for them to allow each call.
  *
  * Added only where it is missing: a UI context that loaded ahead of this
- * migration and saved a setting has stored it already, with the config still
- * marked v149. A config that has it is returned by identity.
+ * migration and saved a choice has stored it already, with the config still
+ * marked v149. A config that has it is returned by identity. A `chat` that is
+ * not an object is left for the schema parse that follows.
  *
- * IMPORTANT: The address is hardcoded inline. Migration scripts are frozen
- * snapshots - never import constants, helpers, or shared types.
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -19,14 +19,11 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isPlainObject(oldConfig) || isPlainObject(oldConfig.connectedApps)) {
+  if (!isPlainObject(oldConfig) || !isPlainObject(oldConfig.chat)) {
     return oldConfig
   }
-
-  return {
-    ...oldConfig,
-    connectedApps: {
-      anki: { connected: false, url: "http://127.0.0.1:8765" },
-    },
+  if (isPlainObject(oldConfig.chat.toolPermissions)) {
+    return oldConfig
   }
+  return { ...oldConfig, chat: { ...oldConfig.chat, toolPermissions: {} } }
 }

@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
+  COURSERA_ACTIVE_PLAYER_ATTRIBUTE,
   COURSERA_ACTIVE_PLAYER_SELECTOR,
   COURSERA_VIDEO_SWAP_GRACE_MS,
 } from "@/utils/constants/subtitles"
@@ -144,6 +145,17 @@ describe("markActiveCourseraPlayer", () => {
 
     expect(markActiveCourseraPlayer()).toBe(second)
     expect(marked()).toEqual([second])
+  })
+
+  // Chat's transcript reader runs this in a bundle of its own, with nothing followed yet.
+  it("keeps to the player already marked when it follows none yet", async () => {
+    addPlayer({ source: "https://example.com/a.mp4" })
+    const watched = addPlayer({ source: "https://example.com/b.mp4" })
+    watched.setAttribute(COURSERA_ACTIVE_PLAYER_ATTRIBUTE, "")
+    vi.resetModules()
+    const fresh = await import("../video-id")
+    expect(fresh.markActiveCourseraPlayer()).toBe(watched)
+    expect(marked()).toEqual([watched])
   })
 
   it("marks a lecture's only player before its video arrives, and names the lecture", () => {

@@ -80,3 +80,82 @@ describe("aiSegmentBlock oversize handling", () => {
     )
   })
 })
+
+describe("aiSegmentBlock cue timing", () => {
+  const fragments: SubtitlesFragment[] = [
+    { text: "we asked", start: 1000, end: 1600 },
+    { text: "the engineers", start: 1600, end: 2400 },
+    { text: "and they", start: 6000, end: 6500 },
+    { text: "said no", start: 6500, end: 7200 },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("starts a cue after a silence when its first word is spoken, not when the model says", async () => {
+    // The model starts the second cue at the end of the first, inside the silence.
+    mocks.sendMessage.mockResolvedValue(
+      "WEBVTT\n\n1000 --> 2400\nWe asked the engineers.\n\n2400 --> 7200\nAnd they said no.",
+    )
+    const { aiSegmentBlock } = await import("../ai-segmentation")
+
+    const cues = await aiSegmentBlock(fragments, LOCAL_REF)
+
+    expect(cues).toEqual([
+      { text: "We asked the engineers.", start: 1000, end: 2400 },
+      { text: "And they said no.", start: 6000, end: 7200 },
+    ])
+  })
+
+  it("keeps the model's times when its cues do not spell out the fragments", async () => {
+    mocks.sendMessage.mockResolvedValue(
+      "WEBVTT\n\n1000 --> 2400\nWe asked the engineers.\n\n2400 --> 7200\nThey refused.",
+    )
+    const { aiSegmentBlock } = await import("../ai-segmentation")
+
+    const cues = await aiSegmentBlock(fragments, LOCAL_REF)
+
+    expect(cues.map(({ start, end }) => [start, end])).toEqual([
+      [1000, 2400],
+      [2400, 7200],
+    ])
+  })
+})
+
+describe("retimeCuesFromFragments", () => {
+  it("ends a cue that splits a fragment where the next cue starts", async () => {
+    const { retimeCuesFromFragments } = await import("../ai-segmentation")
+
+    const cues = retimeCuesFromFragments(
+      [
+        { text: "我们问了。", start: 0, end: 0 },
+        { text: "工程师说不行。", start: 0, end: 0 },
+      ],
+      [
+        { text: "我们", start: 1000, end: 1500 },
+        { text: "问了工程师", start: 1500, end: 2500 },
+        { text: "说不行", start: 5000, end: 6000 },
+      ],
+    )
+
+    expect(cues?.map(({ start, end }) => [start, end])).toEqual([
+      [1000, 1500],
+      [1500, 6000],
+    ])
+  })
+
+  it("gives up when a cue leaves fragments out", async () => {
+    const { retimeCuesFromFragments } = await import("../ai-segmentation")
+
+    expect(
+      retimeCuesFromFragments(
+        [{ text: "Hello.", start: 0, end: 500 }],
+        [
+          { text: "hello", start: 0, end: 500 },
+          { text: "world", start: 500, end: 900 },
+        ],
+      ),
+    ).toBeNull()
+  })
+})

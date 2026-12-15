@@ -1,8 +1,14 @@
+import type { ReactNode } from "react"
+import type { ToolCallPart } from "./call-title"
+import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
+import type { ChatSuggestion } from "@/utils/chat/suggestions"
 import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
 import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
+import { getToolName } from "ai"
+import { useSetAtom } from "jotai"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -13,18 +19,25 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { toastManager } from "@/components/ui/base-ui/toast"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { authClient } from "@/utils/auth/auth-client"
+import { chatPageKind, pickChatSuggestions } from "@/utils/chat/suggestions"
+import { chatToolTitle } from "@/utils/chat/tool-titles"
 import { lastTurnOf } from "@/utils/chat/types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
 import { ChatComposer } from "./chat-composer"
 import { ChatHistory } from "./chat-history"
 import { ChatMessages } from "./chat-messages"
+import { ChatReviewSummary } from "./review-summary"
 import { ChatTurnError, portChatTransport } from "./transport"
-import { useActivePage, usePageSelection } from "./use-active-page"
+import { useActivePage, usePageState } from "./use-active-page"
 import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
 
 const log = createLogger("sidepanel/chat")
@@ -36,23 +49,18 @@ function toFailure(error: Error | undefined): ChatErrorPayload | null {
 
 /** What to ask first, sent as written: in the language the panel is in. */
 function ChatSuggestions({
-  hasPage,
-  hasSelection,
+  suggestions,
   onPick,
+  summary,
 }: {
-  hasPage: boolean
-  hasSelection: boolean
+  suggestions: ChatSuggestion[]
   onPick: (text: string) => void
+  /** Chat's review summary, above the rest. */
+  summary?: ReactNode
 }) {
-  const suggestions = [
-    hasSelection && i18n.t("sidePanel.chat.suggestions.explainSelection"),
-    hasPage && i18n.t("sidePanel.chat.suggestions.summarize"),
-    hasPage && i18n.t("sidePanel.chat.suggestions.keyWords"),
-    i18n.t("sidePanel.chat.suggestions.reviewNotes"),
-  ].filter((suggestion): suggestion is string => typeof suggestion === "string")
-
   return (
     <Empty className="px-4">
+      {summary}
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <IconMessageCircle className="size-6" />
@@ -63,12 +71,12 @@ function ChatSuggestions({
       <EmptyContent className="gap-2">
         {suggestions.map((suggestion) => (
           <Button
-            key={suggestion}
+            key={suggestion.id}
             variant="outline"
             className="h-auto w-full justify-start py-1.5 text-left font-normal whitespace-normal"
-            onClick={() => onPick(suggestion)}
+            onClick={() => onPick(suggestion.text)}
           >
-            {suggestion}
+            {suggestion.text}
           </Button>
         ))}
       </EmptyContent>
@@ -86,21 +94,26 @@ function ChatSession({
   chatId,
   snapshot,
   page,
+  shown,
   onNewChat,
 }: {
   chatId: string
   snapshot: ChatConversationSnapshot | null
   page: ActivePage | null
+  /** Whether Chat is on screen, for the review summary's count. */
+  shown: boolean
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
-  const pageSelection = usePageSelection(page)
+  const { readable, selection: pageSelection } = usePageState(page)
+  const { data: session } = authClient.useSession()
   // A selection goes with one message: once sent or taken off, it stays off
   // until the user selects something else.
   const [usedSelection, setUsedSelection] = useState("")
   const selection = pageSelection === usedSelection ? "" : pageSelection
 
   const attachedPage = pageAttached ? page : null
+  const setChatConfig = useSetAtom(configFieldsAtomMap.chat)
 
   /** Resolves once the background has saved what the turn that was stopped last had. */
   const stopped = useRef<Promise<void>>(Promise.resolve())
@@ -185,6 +198,46 @@ function ChatSession({
     void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
   }
 
+  /**
+   * Goes on with the turn that waits, as the user answered its calls. "Always"
+   * lets their tools run from now on, which is saved before the turn goes on:
+   * the background reads it when the turn starts.
+   */
+  const answerCalls = async (calls: ToolCallPart[], answer: ApprovalAnswer) => {
+    if (answer === "always") {
+      const tools = new Map(calls.map((call) => [getToolName(call), call.title]))
+      try {
+        await setChatConfig((chat) => ({
+          toolPermissions: {
+            ...chat.toolPermissions,
+            ...Object.fromEntries([...tools.keys()].map((name) => [name, "allow" as const])),
+          },
+        }))
+        toastManager.add({
+          title: i18n.t("sidePanel.chat.approval.alwaysAllowed", [
+            [...tools].map(([name, title]) => chatToolTitle(name, title)).join(", "),
+          ]),
+          actionProps: {
+            children: i18n.t("sidePanel.chat.approval.changeSetting"),
+            onClick: () => void openOptionsPage({ route: "/chat" }),
+          },
+        })
+      } catch (writeError) {
+        // The calls are still allowed: only the next ones ask again.
+        log.warn("Could not save the tools to run without asking", { error: writeError })
+      }
+    }
+    asked.current += 1
+    void resumeStream({
+      metadata: {
+        decisions: calls.map((call) => ({
+          approvalId: call.approval!.id,
+          approved: answer !== "deny",
+        })),
+      } satisfies ChatRequestMetadata,
+    })
+  }
+
   const answerAgain = () => {
     const lastUser = messages.findLastIndex((message) => message.role === "user")
     if (lastUser === -1) return
@@ -198,9 +251,14 @@ function ChatSession({
     <>
       {messages.length === 0 && !busy ? (
         <ChatSuggestions
-          hasPage={attachedPage !== null}
-          hasSelection={selection !== ""}
+          suggestions={pickChatSuggestions({
+            // A page the browser keeps Chat out of has nothing to ask about.
+            page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
+            selection,
+            signedIn: Boolean(session?.user),
+          })}
           onPick={send}
+          summary={<ChatReviewSummary shown={shown} />}
         />
       ) : (
         <ChatMessages
@@ -211,6 +269,7 @@ function ChatSession({
           onRetry={full ? undefined : retry}
           onNewChat={full ? onNewChat : undefined}
           onRegenerate={answerAgain}
+          onAnswer={(calls, answer) => void answerCalls(calls, answer)}
         />
       )}
       <ChatComposer
@@ -270,6 +329,7 @@ export function ChatTool({ windowId, shown }: { windowId: number | null; shown: 
           chatId={conversation.chatId}
           snapshot={snapshot}
           page={page}
+          shown={shown}
           onNewChat={conversation.startNew}
         />
       )}

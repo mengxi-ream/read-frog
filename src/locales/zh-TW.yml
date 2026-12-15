@@ -31,12 +31,57 @@ sidePanel:
     chat: "對話"
     translate: "翻譯"
     review: "複習"
-  close: "關閉"
   settings: "設定"
   openFullPage: "在完整頁面中開啟"
   followSelection: "翻譯我在網頁上選取的文字"
-  comingSoon: "即將推出"
   chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生字。"
+  review:
+    dueLabel: "今天要複習"
+    cardUnitOne: "張"
+    cardUnitOther: "張"
+    breakdown:
+      new: "新卡 $1"
+      learning: "學習中 $1"
+      review: "待複習 $1"
+    start: "開始複習"
+    backlog: "累積了約 $1 天的複習。網站的複習頁可以把它們分攤到之後幾天。"
+    answersToday: "今天已複習"
+    answerUnitOne: "次"
+    answerUnitOther: "次"
+    minutesToday: "今天用時"
+    minuteUnit: "分鐘"
+    masteredOne: "已掌握 $1 張"
+    masteredOther: "已掌握 $1 張"
+    masteredHelp: "依記憶模型預測，21 天後仍有 90% 把握記得的卡片，就算已掌握。"
+    thisWeek: "本週 $1"
+    goal: "目標 $1"
+    chartLabel: "註冊以來每天結束時已掌握的卡片數。"
+    chartToday: "今天"
+    streakOne: "連續學習 $1 天"
+    streakOther: "連續學習 $1 天"
+    streakNext: "今天複習一次，就是第 $1 天"
+    week: "本週"
+    dayReviewed: "已複習"
+    dayNotReviewed: "未複習"
+    weekdayLetters: "一 二 三 四 五 六 日"
+    weekdayNames: "星期一,星期二,星期三,星期四,星期五,星期六,星期日"
+    doneTitle: "今天已完成"
+    nothingDueTitle: "今天沒有要複習的卡片"
+    signedOut:
+      title: "登入後查看複習"
+      description: "儲存的字詞和複習紀錄都在你的陪讀蛙帳號裡。登入後，這裡會顯示今天要複習多少張卡片。"
+      logIn: "登入"
+    noNotebase:
+      title: "還沒有要複習的卡片"
+      description: "在網頁上選取一個詞查一下，存進筆記庫，就有了第一張卡片。"
+      create: "在網站上新增筆記庫"
+    asleep:
+      title: "所有筆記庫都在休眠"
+      description: "在網站首頁喚醒筆記庫後就能複習了。"
+      wake: "前往網站首頁"
+    error:
+      title: "複習資料沒有載入"
+      retry: "重試"
   chat:
     newChat: "新對話"
     history: "歷史紀錄"
@@ -51,11 +96,24 @@ sidePanel:
     scrollToEnd: "捲動到最新訊息"
     empty:
       title: "你在讀什麼？"
+    reviewSummary:
+      dueOne: "$1 張待複習"
+      dueOther: "$1 張待複習"
+      answersOne: "今天已複習 $1 次"
+      answersOther: "今天已複習 $1 次"
+      review: "複習"
     suggestions:
       summarize: "總結這個網頁"
       explainSelection: "解釋我選取的文字"
       keyWords: "挑出這個網頁上值得學的單字"
       reviewNotes: "考考我最近儲存的單字"
+      defineTerm: "「$1」在這裡是什麼意思？"
+      saveTerm: "把「$1」存到我的筆記庫"
+      simplifySelection: "用更簡單的話說說我選取的文字"
+      quizPage: "考考我這個網頁的內容"
+      summarizeVideo: "總結這部影片"
+      videoWords: "挑出這部影片裡值得學的單字"
+      quizVideo: "考考我這部影片講了什麼"
     context:
       attachPage: "附上這個網頁"
       detachPage: "不附上這個網頁"
@@ -66,6 +124,16 @@ sidePanel:
       readingPage: "正在讀網頁"
       searchedPage: "在網頁中搜尋了「$1」"
       searchingPage: "正在網頁中搜尋「$1」"
+      readTranscript: "讀了影片字幕"
+      readTranscriptPart: "讀了影片字幕的第 $1 部分"
+      readTranscriptRange: "讀了影片字幕 $1 到 $2 的內容"
+      readTranscriptFrom: "讀了影片字幕 $1 之後的內容"
+      readingTranscript: "正在讀影片字幕"
+      searchedTranscript: "在影片字幕中搜尋了「$1」"
+      searchingTranscript: "正在影片字幕中搜尋「$1」"
+      page:
+        readPage: "讀網頁"
+        readTranscript: "讀影片字幕"
       notebook:
         listNotebases: "列出筆記庫"
         getNotebaseSchema: "查看筆記庫欄位"
@@ -84,6 +152,26 @@ sidePanel:
         setCardSuspended: "暫停或恢復卡片"
         recordReview: "記錄複習"
         undoReview: "復原複習"
+    approval:
+      deleteNotesOne: "刪除 $1 則筆記"
+      deleteNotesOther: "刪除 $1 則筆記"
+      updateNotesOne: "修改 $1 則筆記"
+      updateNotesOther: "修改 $1 則筆記"
+      createNotesOne: "儲存 $1 則筆記"
+      createNotesOther: "儲存 $1 則筆記"
+      suspendCard: "暫停卡片"
+      resumeCard: "恢復卡片"
+      inNotebase: "筆記庫：$1"
+      moreOne: "還有 $1 則"
+      moreOther: "還有 $1 則"
+      irreversible: "刪除後無法復原，這些筆記的卡片和複習紀錄也會一起刪除。"
+      allowOnce: "允許一次"
+      allowAlways: "一律允許"
+      deny: "拒絕"
+      declined: "未允許：$1"
+      alwaysAllowed: "之後直接執行：$1"
+      changeSetting: "變更"
+      waiting: "等你確認"
     compaction:
       running: "正在總結先前的訊息"
       summarized: "先前的訊息已總結"
@@ -94,7 +182,6 @@ sidePanel:
       cutOff: "模型的回答還沒寫完就被截斷了。請重試，或者一次少要求一些。"
       tooManySteps: "這次回答用的步驟太多，已停下。請重試讓它接著做，或者一次少要求一些。"
       disconnected: "與陪讀蛙的連線中斷了，請重試。"
-  reviewDescription: "查看哪些單字該複習了，以及已經掌握了多少。"
   tooNarrow:
     title: "側邊欄太窄了"
     description: "拖曳它的邊緣，把它拉寬一些。"
@@ -1742,6 +1829,24 @@ options:
       searchPlaceholder: 依 id、描述或網址模式搜尋
       showMore: 顯示更多
       count: 顯示 $1 / $2 條規則
+  chat:
+    title: "對話"
+    description: "側邊欄裡的 AI 對話。"
+    tools:
+      title: "工具權限"
+      description: "AI 使用每個工具前要不要先問你。會修改或刪除筆記的工具預設每次都會問。"
+      loading: "正在列出工具…"
+      unreachable: "暫時連不上陪讀蛙，筆記庫工具沒有列出來。"
+      signedOut: "登入後，這裡也能設定筆記庫工具。"
+      defaultIs: "預設：$1"
+      permission:
+        allow: "直接執行"
+        ask: "每次詢問"
+        off: "不讓 AI 使用"
+      effect:
+        change: "修改和刪除"
+        create: "新增"
+        read: "唯讀"
   tts:
     title: 文字轉語音
     pageDescription: 用自然的語音朗讀任何選取的文字。
@@ -2300,6 +2405,7 @@ subtitles:
     aiVideoMismatch: 影片與所在貼文不相符，請開啟貼文頁面後重試
     aiLiveReplayUnsupported: 暫不支援為直播及直播重播產生 AI 字幕
     aiLiveStreamUnsupported: 直播進行中暫不支援 AI 字幕，直播結束、重播可以觀看後再試
+    aiPrivateVideoUnsupported: 私人影片無法產生 AI 字幕，請在 YouTube 工作室將影片設為「不公開」，再重新整理此頁面後再試一次
     aiStillProcessing: 轉錄仍在進行中，幾分鐘後再點一次即可繼續取得
     aiRequestFailed: AI 字幕請求失敗，請稍後重試
     aiNoResponse: AI 服務未回應，使用原文顯示

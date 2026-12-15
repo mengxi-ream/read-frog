@@ -16,6 +16,7 @@ import type {
   ExperimentVariant,
   FeatureUsageContext,
   FeatureUsedEventProperties,
+  SidePanelAnalyticsEvent,
   SiteIntroAction,
   SubtitleDailyStatsCounts,
 } from "@/types/analytics"
@@ -35,7 +36,11 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
-import type { ChatConversationSnapshot, ChatConversationSummary } from "@/utils/chat/types"
+import type {
+  ChatConversationSnapshot,
+  ChatConversationSummary,
+  ChatToolCatalog,
+} from "@/utils/chat/types"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
@@ -167,6 +172,7 @@ interface ProtocolMap {
   // analytics
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
+  trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
   // The subtitle-position experiment (background/subtitle-position-experiment.ts). Asked
   // only for subtitles it covers: on a YouTube watch page, in the lower half.
   getSubtitlePositionVariant: () => ExperimentVariant | null
@@ -388,6 +394,8 @@ interface ProtocolMap {
   chatLoad: (data: { chatId: string }) => ChatConversationSnapshot | null
   chatList: () => ChatConversationSummary[]
   chatDelete: (data: { chatId: string }) => void
+  /** Every tool Chat can give its model, for the options page to set each. */
+  chatTools: () => ChatToolCatalog
   /** The stop button. Answers once the turn has saved what it had written. */
   chatStop: (data: { chatId: string }) => void
 }

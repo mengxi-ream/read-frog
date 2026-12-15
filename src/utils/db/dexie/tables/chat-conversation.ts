@@ -16,4 +16,10 @@ export default class ChatConversation extends Entity {
   createdAt!: number
   updatedAt!: number
   messages!: ChatUIMessage[]
+  /**
+   * When its last answer began to wait for the user to allow its calls, and
+   * none while it does not: what counts the conversations that wait. Worked
+   * out from the answer as the conversation is written.
+   */
+  waitingSince?: number
 }
