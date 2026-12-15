@@ -76,11 +76,16 @@ function noNotebookToolsRule(why: "signed_out" | "unreachable" | "turned_off"): 
   }
 }
 
+/** Chat's tools that reach the web: every turn has them, but for one the user turned off. */
+const WEB_TOOLS = ["web_search", "read_url"]
+
 /**
- * What the model is told of the web: nothing when the turn has no tool that
- * reaches it. The tools are there whether or not the user lets Chat reach the
- * web, and say so when called with it turned off: the prompt stays the same
- * either way, so it never tells a model that answers given the other way were
+ * What the model is told of the web: how to use the tools that reach it that
+ * the turn has, and which the user turned off, as for the page's and the
+ * notebook tools. The globe button next to the model picker does not take the
+ * tools away: they are there whether or not the user lets Chat reach the web,
+ * and say so when called with it turned off. So the prompt stays the same
+ * either way, and never tells a model that answers given the other way were
  * wrong.
  *
  * An address goes to its site, so the model is told to put nothing personal
@@ -92,7 +97,14 @@ function noNotebookToolsRule(why: "signed_out" | "unreachable" | "turned_off"): 
 function webSection(toolNames: readonly string[]): string {
   const canRead = toolNames.includes("read_url")
   const canSearch = toolNames.includes("web_search")
-  if (!canRead && !canSearch) return ""
+  const turnedOff = WEB_TOOLS.filter((name) => !toolNames.includes(name))
+  const them = turnedOff.length === 1 ? "it" : "them"
+  const turnedOffLine =
+    turnedOff.length > 0 &&
+    `The user turned off ${listed(turnedOff)} ${TOOL_SETTINGS}: when what they ask needs ${them}, say so in one sentence, and that they can turn ${them} back on there.`
+  if (!canRead && !canSearch) {
+    return `## The web\n- You cannot read or search the web. ${turnedOffLine}\n\n`
+  }
   const lines = [
     canSearch &&
       "web_search searches the web. Search when a question needs facts that are recent, specific or not on the page and you are not sure of them; do not search for what you know well or what the page already says. Put up to 5 searches in one call, each a few keywords, in the language good sources are likely written in." +
@@ -103,6 +115,7 @@ function webSection(toolNames: readonly string[]): string {
       ? "A search goes to Read Frog's search service, and an address to its website. Never put the user's personal details into either, such as their name, their email address or the text of their notes."
       : "An address goes to its website. Never put the user's personal details into one, such as their name, their email address or the text of their notes.",
     "When your answer uses what you read on the web, link the page it came from, as a Markdown link with its address.",
+    turnedOffLine,
   ].filter((line): line is string => typeof line === "string")
   return `## The web\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
 }
@@ -117,9 +130,9 @@ function webSection(toolNames: readonly string[]): string {
  * turned off: whether it can read the page, whether it can create a notebook
  * (and then the interface language), and why it has no notebook tools, should
  * it have none. Where the user turned off some notebook tools and not all,
- * it is told which, and whether it can still save. The web section is there
- * when the turn has the tools that reach the web. Nothing else changes the
- * text.
+ * it is told which, and whether it can still save. The web section follows
+ * which of the tools that reach the web the turn has. Nothing else changes
+ * the text.
  */
 export function chatSystemPrompt(
   toolNames: readonly string[],

@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "Đọc trang"
         readTranscript: "Đọc bản ghi lời của video"
+      web:
+        readUrl: "Đọc trang web theo địa chỉ"
+        webSearch: "Tìm trên web"
       notebook:
         listNotebases: "Xem danh sách Notebase"
         getNotebaseSchema: "Xem các trường của Notebase"

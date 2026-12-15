@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "Чтение страницы"
         readTranscript: "Чтение расшифровки видео"
+      web:
+        readUrl: "Чтение веб-страницы по адресу"
+        webSearch: "Поиск в интернете"
       notebook:
         listNotebases: "Список Notebase"
         getNotebaseSchema: "Поля Notebase"

@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "ページを読む"
         readTranscript: "動画の文字起こしを読む"
+      web:
+        readUrl: "アドレスでウェブページを読む"
+        webSearch: "ウェブを検索"
       notebook:
         listNotebases: "Notebase の一覧を確認"
         getNotebaseSchema: "Notebase のフィールドを確認"

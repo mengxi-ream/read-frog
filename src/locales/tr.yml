@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "Sayfayı okuma"
         readTranscript: "Videonun dökümünü okuma"
+      web:
+        readUrl: "Web sayfasını adresiyle okuma"
+        webSearch: "Web'de arama"
       notebook:
         listNotebases: "Notebase listeleme"
         getNotebaseSchema: "Notebase alanlarını görüntüleme"

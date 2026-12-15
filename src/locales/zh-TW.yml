@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "讀網頁"
         readTranscript: "讀影片字幕"
+      web:
+        readUrl: "依網址讀網頁"
+        webSearch: "上網搜尋"
       notebook:
         listNotebases: "列出筆記庫"
         getNotebaseSchema: "查看筆記庫欄位"

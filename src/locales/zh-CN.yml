@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "读网页"
         readTranscript: "读视频字幕"
+      web:
+        readUrl: "按网址读网页"
+        webSearch: "上网搜索"
       notebook:
         listNotebases: "列出笔记库"
         getNotebaseSchema: "查看笔记库字段"

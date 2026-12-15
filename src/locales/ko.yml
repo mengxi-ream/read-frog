@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "페이지 읽기"
         readTranscript: "동영상 자막 읽기"
+      web:
+        readUrl: "주소로 웹 페이지 읽기"
+        webSearch: "웹 검색"
       notebook:
         listNotebases: "Notebase 목록 보기"
         getNotebaseSchema: "Notebase 필드 확인"

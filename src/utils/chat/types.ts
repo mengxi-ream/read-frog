@@ -126,8 +126,11 @@ export interface ChatToolSummary {
   /** The title the server sent with one of its tools. */
   title?: string
   effect: ToolEffect
-  /** The page's own tool, or one of the notebook tools the server offers. */
-  source: "page" | "notebook"
+  /**
+   * The page's own tool, one that reaches the web, or one of the notebook
+   * tools the server offers.
+   */
+  source: "page" | "web" | "notebook"
 }
 
 export interface ChatToolCatalog {

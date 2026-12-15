@@ -108,6 +108,37 @@ describe("ChatPage", () => {
     })
   })
 
+  it("names the tools that reach the web by their own names, with the other tools that only read", async () => {
+    mocks.catalog = {
+      tools: [
+        CATALOG.tools[0]!,
+        { name: "web_search", effect: "read", source: "web" },
+        { name: "read_url", effect: "read", source: "web" },
+      ],
+      notebooksUnreachable: false,
+    }
+    renderPage()
+
+    const valueOf = async (title: string) =>
+      within(await row(title)).getByRole("tab", { selected: true }).textContent
+    for (const title of [
+      "sidePanel.chat.tools.web.webSearch",
+      "sidePanel.chat.tools.web.readUrl",
+    ]) {
+      expect(await valueOf(title)).toBe("options.chat.tools.permission.allow")
+    }
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      "options.chat.tools.effect.read · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
+      "sidePanel.chat.tools.page.readPage",
+      "sidePanel.chat.tools.web.webSearch",
+      "sidePanel.chat.tools.web.readUrl",
+    ])
+    // They are not the notebook's, so a user signed out is still told why those are missing.
+    expect(await screen.findByText("options.chat.tools.signedOut")).toBeInTheDocument()
+  })
+
   it("says why no notebook tool is listed", async () => {
     mocks.catalog = { tools: [CATALOG.tools[0]!], notebooksUnreachable: true }
     const { unmount } = renderPage()

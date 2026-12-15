@@ -67,7 +67,15 @@ describe("chatSystemPrompt", () => {
   })
 
   describe("the web", () => {
-    const ONLINE = chatSystemPrompt(["read_page", "read_url", "list_notebases", "create_notes"])
+    const ONLINE = chatSystemPrompt([
+      "read_page",
+      "web_search",
+      "read_url",
+      "list_notebases",
+      "create_notes",
+    ])
+    /** The user turned web_search off. */
+    const READING = chatSystemPrompt(["read_page", "read_url", "list_notebases", "create_notes"])
     /** The prompt without its web section, which runs from its heading to the next. */
     const outsideWeb = (prompt: string) => prompt.replace(/## The web\n[\s\S]*?\n\n(?=## )/, "")
 
@@ -78,28 +86,42 @@ describe("chatSystemPrompt", () => {
     })
 
     it("keeps personal details out of addresses, and has the answer link the pages it used", () => {
-      expect(ONLINE).toContain("Never put the user's personal details into one")
+      expect(READING).toContain("Never put the user's personal details into one")
       expect(ONLINE).toContain("as a Markdown link with its address")
     })
 
     it("tells the model when to search, and that a search goes out too", () => {
-      const SEARCHING = chatSystemPrompt(["read_page", "web_search", "read_url"])
-      expect(SEARCHING).toContain("web_search searches the web")
-      expect(SEARCHING).toContain("do not search for what you know well")
-      expect(SEARCHING).toContain("read the page with read_url")
-      expect(SEARCHING).toContain("A search goes to Read Frog's search service")
-      expect(SEARCHING).not.toContain("An address goes to its website.")
-      // A tool the model does not have is not named to it.
-      expect(ONLINE).not.toContain("web_search")
+      expect(ONLINE).toContain("web_search searches the web")
+      expect(ONLINE).toContain("do not search for what you know well")
+      expect(ONLINE).toContain("read the page with read_url")
+      expect(ONLINE).toContain("A search goes to Read Frog's search service")
+      expect(ONLINE).not.toContain("An address goes to its website.")
+      expect(ONLINE).not.toContain("The user turned off")
     })
 
-    it("has no web section for a turn without a tool that reaches the web", () => {
-      expect(WITHOUT).not.toContain("## The web")
-      expect(WITHOUT).not.toContain("read_url")
+    // Told of a tool it does not have, a model calls it all the same, and the call fails.
+    it("names a web tool the user turned off, and does not tell the model to use it", () => {
+      expect(READING).toContain(
+        "The user turned off web_search in Read Frog's options, on the Chat page under tool permissions: when what they ask needs it, say so in one sentence",
+      )
+      expect(READING).not.toContain("web_search searches the web")
+
+      const SEARCHING = chatSystemPrompt(["read_page", "web_search"])
+      expect(SEARCHING).toContain("The user turned off read_url in Read Frog's options")
+      expect(SEARCHING).not.toContain("read_url reads a web page")
+      expect(SEARCHING).not.toContain("read the page with read_url")
+    })
+
+    it("says the model cannot reach the web when the user turned both tools off", () => {
+      expect(WITHOUT).toContain(
+        "You cannot read or search the web. The user turned off web_search, read_url in Read Frog's options",
+      )
+      expect(WITHOUT).toContain("they can turn them back on there")
+      expect(WITHOUT).not.toContain("read_url reads")
     })
 
     it("differs from a turn without the web in its web section only", () => {
-      expect(outsideWeb(ONLINE)).toBe(WITHOUT)
+      expect(outsideWeb(ONLINE)).toBe(outsideWeb(WITHOUT))
     })
   })
 

@@ -4,6 +4,7 @@ import { toolEffect } from "@/utils/chat/permissions"
 import { getLocalConfig } from "@/utils/config/storage"
 import { listNotebookTools } from "./notebook-tools"
 import { createPageTools } from "./page-tools"
+import { createWebTools } from "./web-tools"
 
 /** What the user chose for Chat's tools, read when a turn starts. */
 export async function readToolPermissionChoices(): Promise<ToolPermissionChoices> {
@@ -13,7 +14,8 @@ export async function readToolPermissionChoices(): Promise<ToolPermissionChoices
 
 /**
  * Every tool Chat can give its model, for the options page to set each: the
- * page's, and the notebook tools the server offers the account signed in.
+ * page's, the web's, and the notebook tools the server offers the account
+ * signed in.
  */
 export async function listChatTools(): Promise<ChatToolCatalog> {
   const notebookTools = await listNotebookTools(new AbortController().signal)
@@ -23,6 +25,11 @@ export async function listChatTools(): Promise<ChatToolCatalog> {
         name,
         effect,
         source: "page" as const,
+      })),
+      ...createWebTools({ conversation: () => [] }).map(({ name, effect }) => ({
+        name,
+        effect,
+        source: "web" as const,
       })),
       ...(notebookTools ?? []).map((tool) => ({
         name: tool.name,

@@ -153,6 +153,9 @@ sidePanel:
       page:
         readPage: "Leer la página"
         readTranscript: "Leer la transcripción del vídeo"
+      web:
+        readUrl: "Leer una página web por su dirección"
+        webSearch: "Buscar en la web"
       notebook:
         listNotebases: "Ver las Notebases"
         getNotebaseSchema: "Ver los campos de la Notebase"
