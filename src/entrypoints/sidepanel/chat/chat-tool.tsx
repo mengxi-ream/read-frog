@@ -1,9 +1,13 @@
 import type { ReactNode } from "react"
+import type { ToolCallPart } from "./call-title"
+import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
 import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
 import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
+import { getToolName } from "ai"
+import { useSetAtom } from "jotai"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -14,11 +18,15 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { toastManager } from "@/components/ui/base-ui/toast"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { chatToolTitle } from "@/utils/chat/tool-titles"
 import { lastTurnOf } from "@/utils/chat/types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
 import { ChatComposer } from "./chat-composer"
@@ -110,6 +118,7 @@ function ChatSession({
   const selection = pageSelection === usedSelection ? "" : pageSelection
 
   const attachedPage = pageAttached ? page : null
+  const setChatConfig = useSetAtom(configFieldsAtomMap.chat)
 
   /** Resolves once the background has saved what the turn that was stopped last had. */
   const stopped = useRef<Promise<void>>(Promise.resolve())
@@ -194,6 +203,46 @@ function ChatSession({
     void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
   }
 
+  /**
+   * Goes on with the turn that waits, as the user answered its calls. "Always"
+   * lets their tools run from now on, which is saved before the turn goes on:
+   * the background reads it when the turn starts.
+   */
+  const answerCalls = async (calls: ToolCallPart[], answer: ApprovalAnswer) => {
+    if (answer === "always") {
+      const tools = new Map(calls.map((call) => [getToolName(call), call.title]))
+      try {
+        await setChatConfig((chat) => ({
+          toolPermissions: {
+            ...chat.toolPermissions,
+            ...Object.fromEntries([...tools.keys()].map((name) => [name, "allow" as const])),
+          },
+        }))
+        toastManager.add({
+          title: i18n.t("sidePanel.chat.approval.alwaysAllowed", [
+            [...tools].map(([name, title]) => chatToolTitle(name, title)).join(", "),
+          ]),
+          actionProps: {
+            children: i18n.t("sidePanel.chat.approval.changeSetting"),
+            onClick: () => void openOptionsPage({ route: "/chat" }),
+          },
+        })
+      } catch (writeError) {
+        // The calls are still allowed: only the next ones ask again.
+        log.warn("Could not save the tools to run without asking", { error: writeError })
+      }
+    }
+    asked.current += 1
+    void resumeStream({
+      metadata: {
+        decisions: calls.map((call) => ({
+          approvalId: call.approval!.id,
+          approved: answer !== "deny",
+        })),
+      } satisfies ChatRequestMetadata,
+    })
+  }
+
   const answerAgain = () => {
     const lastUser = messages.findLastIndex((message) => message.role === "user")
     if (lastUser === -1) return
@@ -221,6 +270,7 @@ function ChatSession({
           onRetry={full ? undefined : retry}
           onNewChat={full ? onNewChat : undefined}
           onRegenerate={answerAgain}
+          onAnswer={(calls, answer) => void answerCalls(calls, answer)}
         />
       )}
       <ChatComposer

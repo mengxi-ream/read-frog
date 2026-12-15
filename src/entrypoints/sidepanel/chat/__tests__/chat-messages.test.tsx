@@ -78,6 +78,7 @@ function renderMessages(overrides: Partial<Parameters<typeof ChatMessages>[0]> =
     failure: null,
     onRetry: vi.fn<() => void>(),
     onRegenerate: vi.fn<() => void>(),
+    onAnswer: vi.fn<Parameters<typeof ChatMessages>[0]["onAnswer"]>(),
     ...overrides,
   }
   render(<ChatMessages {...props} />)
@@ -129,6 +130,7 @@ describe("ChatMessages", () => {
         failure={null}
         onRetry={() => {}}
         onRegenerate={() => {}}
+        onAnswer={() => {}}
       />,
     )
     const status = (title: string) =>
@@ -322,5 +324,102 @@ describe("ChatMessages", () => {
     expect(alert.queryByRole("button", { name: "sidePanel.chat.retry" })).toBeNull()
     fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.newChat" }))
     expect(onNewChat).toHaveBeenCalledOnce()
+  })
+
+  describe("calls that wait for the user", () => {
+    const deleteCall = (id: string, part: Record<string, unknown>) =>
+      ({
+        type: "dynamic-tool",
+        toolName: "delete_notes",
+        toolCallId: id,
+        input: { ids: ["n1", "n2"] },
+        ...part,
+      }) as ChatUIMessage["parts"][number]
+
+    const waiting: ChatUIMessage = {
+      id: "a2",
+      role: "assistant",
+      metadata: { turn: { status: "waiting" } },
+      parts: [
+        { type: "step-start" },
+        { type: "text", text: "I will delete them.", state: "done" },
+        deleteCall("call_1", {
+          state: "approval-requested",
+          approval: {
+            id: "ap_1",
+            descriptor: {
+              notebase: "Words",
+              notes: [{ term: "frog", detail: "an amphibian" }],
+              more: 1,
+            },
+          },
+        }),
+      ],
+    }
+
+    it("shows one card with what the calls would do, and nothing under the answer", () => {
+      const { onAnswer } = renderMessages({ messages: [question, waiting] })
+      expect(screen.getByText("sidePanel.chat.approval.deleteNotesOther(2)")).toBeInTheDocument()
+      expect(screen.getByText("sidePanel.chat.approval.inNotebase(Words)")).toBeInTheDocument()
+      expect(screen.getByText("frog")).toBeInTheDocument()
+      expect(screen.getByText("an amphibian")).toBeInTheDocument()
+      expect(screen.getByText("sidePanel.chat.approval.moreOne(1)")).toBeInTheDocument()
+      expect(screen.queryByLabelText("action.regenerate")).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.deny"))
+      expect(onAnswer).toHaveBeenCalledWith([waiting.parts[2]], "deny")
+      // Answered once: the turn that takes the answer replaces the card.
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      expect(onAnswer).toHaveBeenCalledTimes(1)
+    })
+
+    it("can be answered again once a request ends with the calls still waiting", () => {
+      const onAnswer = vi.fn<Parameters<typeof ChatMessages>[0]["onAnswer"]>()
+      const props = {
+        messages: [question, waiting],
+        failure: null,
+        onRetry: vi.fn<() => void>(),
+        onRegenerate: vi.fn<() => void>(),
+        onAnswer,
+      }
+      const { rerender } = render(<ChatMessages {...props} status="ready" />)
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      // The request that takes the answer fails before the turn goes on.
+      rerender(<ChatMessages {...props} status="submitted" />)
+      rerender(<ChatMessages {...props} status="error" />)
+
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      expect(onAnswer).toHaveBeenCalledTimes(2)
+    })
+
+    it("cannot be answered while a turn runs", () => {
+      const { onAnswer } = renderMessages({ messages: [question, waiting], status: "streaming" })
+      fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
+      expect(onAnswer).not.toHaveBeenCalled()
+    })
+
+    it("leaves a line for a call the user did not allow", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            ...waiting,
+            metadata: { turn: { status: "done" } },
+            parts: [
+              { type: "step-start" },
+              deleteCall("call_1", {
+                state: "output-denied",
+                approval: { id: "ap_1", approved: false },
+              }),
+            ],
+          },
+        ],
+      })
+      expect(
+        screen.getByText(
+          "sidePanel.chat.approval.declined(sidePanel.chat.approval.deleteNotesOther(2))",
+        ),
+      ).toBeInTheDocument()
+    })
   })
 })

@@ -125,6 +125,9 @@ sidePanel:
       readingTranscript: "Reading the video's transcript"
       searchedTranscript: "Searched the transcript for “$1”"
       searchingTranscript: "Searching the transcript for “$1”"
+      page:
+        readPage: "Read the page"
+        readTranscript: "Read the video's transcript"
       notebook:
         listNotebases: "List Notebases"
         getNotebaseSchema: "Look up a Notebase's fields"
@@ -143,6 +146,26 @@ sidePanel:
         setCardSuspended: "Suspend or resume a card"
         recordReview: "Record a review"
         undoReview: "Undo a review"
+    approval:
+      deleteNotesOne: "Delete $1 note"
+      deleteNotesOther: "Delete $1 notes"
+      updateNotesOne: "Edit $1 note"
+      updateNotesOther: "Edit $1 notes"
+      createNotesOne: "Save $1 note"
+      createNotesOther: "Save $1 notes"
+      suspendCard: "Suspend a card"
+      resumeCard: "Resume a card"
+      inNotebase: "In $1"
+      moreOne: "And $1 more"
+      moreOther: "And $1 more"
+      irreversible: "Deleted notes can't be restored. Their cards and review history are deleted with them."
+      allowOnce: "Allow once"
+      allowAlways: "Always allow"
+      deny: "Deny"
+      declined: "Not allowed: $1"
+      alwaysAllowed: "Runs without asking from now on: $1"
+      changeSetting: "Change"
+      waiting: "Needs you"
     compaction:
       running: "Summarizing earlier messages"
       summarized: "Earlier messages were summarized"
@@ -1936,6 +1959,24 @@ options:
       searchPlaceholder: Search by id, description, or URL pattern
       showMore: Show more
       count: Showing $1 of $2 rules
+  chat:
+    title: "Chat"
+    description: "The AI chat in the side panel."
+    tools:
+      title: "Tool permissions"
+      description: "Whether the AI asks you before it uses each tool. Tools that edit or delete notes ask every time unless you change them."
+      loading: "Listing the tools…"
+      unreachable: "Read Frog can't be reached right now, so the Notebase tools aren't listed."
+      signedOut: "Sign in to set the Notebase tools here too."
+      defaultIs: "Default: $1"
+      permission:
+        allow: "Run without asking"
+        ask: "Ask every time"
+        off: "Don't let AI use it"
+      effect:
+        change: "Edit and delete"
+        create: "Create"
+        read: "Read only"
   tts:
     title: Text to Speech
     pageDescription: Read any selection aloud with a natural voice.

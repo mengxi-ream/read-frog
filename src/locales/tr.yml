@@ -125,6 +125,9 @@ sidePanel:
       readingTranscript: "Videonun dökümü okunuyor"
       searchedTranscript: "Dökümde “$1” arandı"
       searchingTranscript: "Dökümde “$1” aranıyor"
+      page:
+        readPage: "Sayfayı okuma"
+        readTranscript: "Videonun dökümünü okuma"
       notebook:
         listNotebases: "Notebase listeleme"
         getNotebaseSchema: "Notebase alanlarını görüntüleme"
@@ -143,6 +146,26 @@ sidePanel:
         setCardSuspended: "Kartı askıya alma veya sürdürme"
         recordReview: "Tekrar kaydetme"
         undoReview: "Tekrarı geri alma"
+    approval:
+      deleteNotesOne: "$1 notu sil"
+      deleteNotesOther: "$1 notu sil"
+      updateNotesOne: "$1 notu düzenle"
+      updateNotesOther: "$1 notu düzenle"
+      createNotesOne: "$1 notu kaydet"
+      createNotesOther: "$1 notu kaydet"
+      suspendCard: "Kartı askıya al"
+      resumeCard: "Kartı sürdür"
+      inNotebase: "Notebase: $1"
+      moreOne: "Ve $1 tane daha"
+      moreOther: "Ve $1 tane daha"
+      irreversible: "Silinen notlar geri getirilemez. Kartları ve tekrar geçmişleri de birlikte silinir."
+      allowOnce: "Bir kez izin ver"
+      allowAlways: "Her zaman izin ver"
+      deny: "Reddet"
+      declined: "İzin verilmedi: $1"
+      alwaysAllowed: "Artık sormadan çalışacak: $1"
+      changeSetting: "Değiştir"
+      waiting: "Onay bekliyor"
     compaction:
       running: "Önceki mesajlar özetleniyor"
       summarized: "Önceki mesajlar özetlendi"
@@ -1789,6 +1812,24 @@ options:
       searchPlaceholder: id, açıklama veya URL kalıbına göre ara
       showMore: Daha fazla göster
       count: $2 kuraldan $1 tanesi gösteriliyor
+  chat:
+    title: "Sohbet"
+    description: "Yan paneldeki yapay zekâ sohbeti."
+    tools:
+      title: "Araç izinleri"
+      description: "Yapay zekânın her aracı kullanmadan önce sana sorup sormayacağı. Notları düzenleyen veya silen araçlar varsayılan olarak her seferinde sorar."
+      loading: "Araçlar yükleniyor…"
+      unreachable: "Şu anda Read Frog'a ulaşılamıyor, bu yüzden Notebase araçları listelenmedi."
+      signedOut: "Notebase araçlarını da burada ayarlamak için giriş yap."
+      defaultIs: "Varsayılan: $1"
+      permission:
+        allow: "Sormadan çalıştır"
+        ask: "Her seferinde sor"
+        off: "Yapay zekâ kullanmasın"
+      effect:
+        change: "Düzenleme ve silme"
+        create: "Oluşturma"
+        read: "Yalnızca okuma"
   tts:
     title: Metinden Konuşmaya
     pageDescription: Seçtiğiniz metni doğal bir sesle okutun.

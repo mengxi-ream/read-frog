@@ -125,6 +125,9 @@ sidePanel:
       readingTranscript: "Читаю расшифровку видео"
       searchedTranscript: "Поиск по расшифровке: «$1»"
       searchingTranscript: "Ищу в расшифровке «$1»"
+      page:
+        readPage: "Чтение страницы"
+        readTranscript: "Чтение расшифровки видео"
       notebook:
         listNotebases: "Список Notebase"
         getNotebaseSchema: "Поля Notebase"
@@ -143,6 +146,26 @@ sidePanel:
         setCardSuspended: "Приостановка или возобновление карточки"
         recordReview: "Запись повторения"
         undoReview: "Отмена повторения"
+    approval:
+      deleteNotesOne: "Удалить $1 заметку"
+      deleteNotesOther: "Удалить заметки: $1"
+      updateNotesOne: "Изменить $1 заметку"
+      updateNotesOther: "Изменить заметки: $1"
+      createNotesOne: "Сохранить $1 заметку"
+      createNotesOther: "Сохранить заметки: $1"
+      suspendCard: "Приостановить карточку"
+      resumeCard: "Возобновить карточку"
+      inNotebase: "Notebase: $1"
+      moreOne: "И ещё $1"
+      moreOther: "И ещё $1"
+      irreversible: "Удалённые заметки нельзя восстановить. Их карточки и история повторений удаляются вместе с ними."
+      allowOnce: "Разрешить один раз"
+      allowAlways: "Разрешать всегда"
+      deny: "Запретить"
+      declined: "Не разрешено: $1"
+      alwaysAllowed: "Теперь выполняется без вопроса: $1"
+      changeSetting: "Изменить"
+      waiting: "Ждёт вас"
     compaction:
       running: "Подвожу итог предыдущих сообщений"
       summarized: "Предыдущие сообщения кратко пересказаны"
@@ -1789,6 +1812,24 @@ options:
       searchPlaceholder: Поиск по id, описанию или шаблону URL
       showMore: Показать ещё
       count: Показано $1 из $2 правил
+  chat:
+    title: "Чат"
+    description: "ИИ-чат в боковой панели."
+    tools:
+      title: "Разрешения инструментов"
+      description: "Спрашивает ли ИИ вас, прежде чем использовать каждый инструмент. Инструменты, которые изменяют или удаляют заметки, по умолчанию спрашивают каждый раз."
+      loading: "Загрузка инструментов…"
+      unreachable: "Сейчас нет связи с Read Frog, поэтому инструменты Notebase не показаны."
+      signedOut: "Войдите, чтобы настроить здесь и инструменты Notebase."
+      defaultIs: "По умолчанию: $1"
+      permission:
+        allow: "Выполнять без вопроса"
+        ask: "Спрашивать каждый раз"
+        off: "Не давать ИИ"
+      effect:
+        change: "Изменение и удаление"
+        create: "Создание"
+        read: "Только чтение"
   tts:
     title: Синтез речи
     pageDescription: Озвучивайте выделенный текст естественным голосом.

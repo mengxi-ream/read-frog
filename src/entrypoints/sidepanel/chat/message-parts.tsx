@@ -1,5 +1,6 @@
-import type { DynamicToolUIPart, ReasoningUIPart, ToolUIPart } from "ai"
+import type { ReasoningUIPart } from "ai"
 import type { ReactNode } from "react"
+import type { ToolCallPart } from "./call-title"
 import type {
   ChatCompactionData,
   ChatPageContext,
@@ -9,6 +10,7 @@ import type {
 import {
   IconAlertTriangle,
   IconBadgeCc,
+  IconBan,
   IconBook2,
   IconFileText,
   IconQuote,
@@ -27,9 +29,10 @@ import {
   TraceTitle,
 } from "@/components/ui/base-ui/trace"
 import { parseVideoTime } from "@/utils/chat/read-transcript"
+import { notebookToolTitle } from "@/utils/chat/tool-titles"
 import { i18n } from "@/utils/i18n"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
-import { notebookToolTitle } from "./notebook-tool-titles"
+import { callTitle } from "./call-title"
 
 type TraceStatus = "running" | "error" | undefined
 
@@ -106,13 +109,6 @@ function readTranscriptTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readTranscript")
 }
 
-/**
- * A tool call as the AI SDK keeps it. Every call of a turn's own tools is the
- * first; the second is a call to a name the model made up, from a provider
- * that streamed the call's input.
- */
-type ToolCallPart = DynamicToolUIPart | ToolUIPart
-
 function findsIn(part: ToolCallPart): boolean {
   return typeof (part.input as { find?: unknown } | undefined)?.find === "string"
 }
@@ -162,6 +158,19 @@ export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean })
   const status: TraceStatus = running ? "running" : failed ? "error" : undefined
   const name = getToolName(part)
   const view = Object.hasOwn(TOOL_VIEWS, name) ? TOOL_VIEWS[name]! : NOTEBOOK_TOOL_VIEW
+  // A call the user did not allow is named as its card named it.
+  if (part.state === "output-denied") {
+    return (
+      <Trace>
+        <TraceLine>
+          <TraceIcon>
+            <IconBan />
+          </TraceIcon>
+          <TraceTitle>{i18n.t("sidePanel.chat.approval.declined", [callTitle(part)])}</TraceTitle>
+        </TraceLine>
+      </Trace>
+    )
+  }
 
   const line = (
     <TraceLine status={status}>
