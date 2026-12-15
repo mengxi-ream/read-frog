@@ -117,6 +117,81 @@ describe("previewCall", () => {
     })
   })
 
+  describe("for a change the note's line does not show", () => {
+    const LONG = `${"word ".repeat(40)}end`
+    const NOTE = {
+      id: "n9",
+      notebaseId: "nb1",
+      cells: {
+        f_term: "{{c1::frog::animal}} and {{c2::toad}}",
+        f_def: LONG,
+        f_image: { src: "rf://media/a1", description: "a frog", clozes: [] },
+      },
+    }
+    const change = async (cells: Record<string, unknown>) =>
+      await previewCall(
+        "update_notes",
+        { notebaseId: "nb1", rows: [{ id: "n9", data: { cells } }] },
+        signal,
+      )
+
+    beforeEach(() => {
+      mocks.getNote.mockResolvedValue(NOTE)
+    })
+
+    it("shows a cloze's markup when only its number or hint changes", async () => {
+      const renumbered = await change({ f_term: "{{c2::frog::animal}} and {{c2::toad}}" })
+      expect(renumbered.changes).toEqual([
+        {
+          term: "frog and toad",
+          field: "Term",
+          before: "{{c1::frog::animal}} and {{c2::toad}}",
+          after: "{{c2::frog::animal}} and {{c2::toad}}",
+        },
+      ])
+      const hinted = await change({ f_term: "{{c1::frog::amphibian}} and {{c2::toad}}" })
+      expect(hinted.changes).toMatchObject([{ after: "{{c1::frog::amphibian}} and {{c2::toad}}" }])
+    })
+
+    it("shows where a long value changes past what a row holds, and marks what it leaves out", async () => {
+      const preview = await change({ f_def: `${"word ".repeat(40)}END` })
+      const [row] = preview.changes!
+      expect(row!.before.startsWith("…")).toBe(true)
+      expect(row!.before.endsWith("word end")).toBe(true)
+      expect(row!.after.endsWith("word END")).toBe(true)
+      // A value cut at the row's end says so.
+      const shortened = await change({ f_def: "short" })
+      expect(shortened.changes![0]!.before.endsWith("…")).toBe(true)
+      expect(shortened.changes![0]!.after).toBe("short")
+    })
+
+    it("shows where the lines of a value break, when only that changes", async () => {
+      const preview = await change({ f_def: LONG.replace("word end", "word\nend") })
+      expect(preview.changes).toHaveLength(1)
+      expect(preview.changes![0]!.after).toContain("\\n")
+    })
+
+    it("shows media put in place of media with the same description", async () => {
+      const preview = await change({
+        f_image: { src: "rf://media/b2", description: "a frog", clozes: [] },
+      })
+      expect(preview.changes).toHaveLength(1)
+      expect(preview.changes![0]!.after).toContain("rf://media/b2")
+    })
+
+    it("leaves out the fields the call leaves as they are, and names the note when that is all of them", async () => {
+      const preview = await change({
+        f_term: NOTE.cells.f_term,
+        f_image: { clozes: [], description: "a frog", src: "rf://media/a1" },
+        f_missing: "",
+      })
+      expect(preview).toEqual({
+        notebase: "Words",
+        notes: [{ term: "frog and toad", detail: expect.any(String) }],
+      })
+    })
+  })
+
   it("shows the notes a save would add", async () => {
     const preview = await previewCall(
       "create_notes",
@@ -132,10 +207,15 @@ describe("previewCall", () => {
     })
   })
 
-  it("shows the note a call on one card acts on", async () => {
+  it("shows the note a call on one card acts on, and the call's other arguments", async () => {
     const preview = await previewCall("set_card_buried", { cardId: "c1", enabled: true }, signal)
     expect(mocks.getCard).toHaveBeenCalledWith({ id: "c1" }, { signal })
     expect(preview).toMatchObject({ notes: [{ term: "ephemeral" }] })
+    expect(await previewCall("record_review", { cardId: "c1", rating: "hard" }, signal)).toEqual({
+      notebase: "Words",
+      notes: [{ term: "ephemeral", detail: "lasting a very short time" }],
+      args: [{ name: "rating", value: "hard" }],
+    })
   })
 
   it("shows a call by its arguments when its notes cannot be read, or its tool is not known", async () => {
