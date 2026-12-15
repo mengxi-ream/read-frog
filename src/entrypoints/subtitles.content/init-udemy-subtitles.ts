@@ -1,4 +1,5 @@
 import type { ContentScriptContext } from "#imports"
+import { watchUdemyTrackChoices } from "@/utils/subtitles/fetchers"
 import { NATIVE_SUBTITLES_SOURCES } from "./platforms/native-fetchers"
 import { getUdemyConfig } from "./platforms/udemy/config"
 import {
@@ -19,6 +20,7 @@ export function initUdemySubtitles(ctx: ContentScriptContext) {
     return
   }
 
+  ctx.onInvalidated(watchUdemyTrackChoices())
   const config = getUdemyConfig()
   const adapter = new UniversalVideoAdapter({
     config,
@@ -27,7 +29,10 @@ export function initUdemySubtitles(ctx: ContentScriptContext) {
   pollPlayerSubtitles(ctx, {
     adapter,
     config,
-    onStay: () => mountUdemyTranslateButton(adapter),
+    onStay: () => {
+      mountUdemyTranslateButton(adapter)
+      void adapter.handleSourceTrackChanged()
+    },
     onLeave: removeUdemyTranslateButton,
   })
 }

@@ -1,6 +1,10 @@
 import type { SubtitlesFragment } from "@/utils/subtitles/types"
 import { z } from "zod"
 import {
+  COURSERA_ACTIVE_VIDEO_SELECTOR,
+  COURSERA_SETTINGS_MENU_OPTION_SELECTOR,
+} from "@/utils/constants/subtitles"
+import {
   getCourseraVideoItemId,
   getCourseraVideoItemIdFromUrl,
   markActiveCourseraPlayer,
@@ -45,13 +49,45 @@ export function isCourseraSourceTrack(track: Pick<TextTrack, "language">): boole
   return baseLanguage(track.language) === baseLanguage(currentCourseLanguage())
 }
 
-/** Reads the player's track in the course's language, once that language is known. */
+// Coursera can show a track on its own, so only a language the reader chose in the player's menu
+// counts as their pick. Coursera keeps it from lecture to lecture, and so does this.
+let pickedLanguage: string | null = null
+
+function rememberPlayerPick(event: Event) {
+  // The menu's options are list items, which a key press does not click.
+  if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return
+  const target = event.target instanceof Element ? event.target : null
+  const label = target?.closest(COURSERA_SETTINGS_MENU_OPTION_SELECTOR)?.textContent.trim()
+  if (!label) return
+  // The settings menu lists audio and quality the same way; only a subtitle option names a track.
+  const video = document.querySelector<HTMLVideoElement>(COURSERA_ACTIVE_VIDEO_SELECTOR)
+  const track = Array.from(video?.textTracks ?? []).find((item) => item.label === label)
+  if (track) pickedLanguage = track.language
+}
+
+/** Starts on page load, so a pick made before subtitles are turned on still counts. */
+export function watchCourseraTrackChoices(): () => void {
+  // Capture, so the player cannot stop the click before it reaches us.
+  document.addEventListener("click", rememberPlayerPick, true)
+  document.addEventListener("keydown", rememberPlayerPick, true)
+  return () => {
+    document.removeEventListener("click", rememberPlayerPick, true)
+    document.removeEventListener("keydown", rememberPlayerPick, true)
+    pickedLanguage = null
+  }
+}
+
+/**
+ * Reads the track the reader picked in the player while the player shows it, else the track in
+ * the course's language, once that language is known.
+ */
 export class CourseraSubtitlesFetcher extends TextTrackFetcher {
   constructor() {
     super({
       resolveVideo: () => markActiveCourseraPlayer()?.querySelector("video") ?? null,
       getVideoId: getCourseraVideoItemId,
       isSourceTrack: isCourseraSourceTrack,
+      isPlayerPick: (track) => track.language === pickedLanguage,
     })
   }
 
