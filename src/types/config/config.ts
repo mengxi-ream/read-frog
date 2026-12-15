@@ -20,6 +20,7 @@ import { DEFAULT_TRANSLATION_HUB_SHORTCUT_KEY } from "@/utils/constants/translat
 import { normalizeSelectionToolbarLists } from "@/utils/selection-toolbar-order"
 import { betaExperienceSchema } from "./beta-experience"
 import { builtInAiConfigSchema } from "./built-in-ai"
+import { connectedAppsSchema } from "./connected-apps"
 import { floatingButtonSchema } from "./floating-button"
 import { glossaryConfigSchema } from "./glossary"
 import { languageDetectionConfigSchema } from "./language-detection"
@@ -297,6 +298,7 @@ export const configSchema = z.object({
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
   chat: chatSchema,
+  connectedApps: connectedAppsSchema,
 })
 
 export type Config = z.infer<typeof configSchema>

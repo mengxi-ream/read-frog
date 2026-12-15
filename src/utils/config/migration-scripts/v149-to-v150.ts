@@ -1,0 +1,32 @@
+/**
+ * Migration script from v149 to v150.
+ *
+ * Adds `connectedApps`: the apps outside Read Frog an AI action's result can
+ * be saved to. Every config starts with neither connected, and Anki looked
+ * for at AnkiConnect's default address.
+ *
+ * Added only where it is missing: a UI context that loaded ahead of this
+ * migration and saved a setting has stored it already, with the config still
+ * marked v149. A config that has it is returned by identity.
+ *
+ * IMPORTANT: The address is hardcoded inline. Migration scripts are frozen
+ * snapshots - never import constants, helpers, or shared types.
+ */
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
+export function migrate(oldConfig: any): any {
+  if (!isPlainObject(oldConfig) || isPlainObject(oldConfig.connectedApps)) {
+    return oldConfig
+  }
+
+  return {
+    ...oldConfig,
+    connectedApps: {
+      anki: { connected: false, url: "http://127.0.0.1:8765" },
+      maimemo: {},
+    },
+  }
+}

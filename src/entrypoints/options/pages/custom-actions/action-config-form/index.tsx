@@ -11,6 +11,7 @@ import { EntityEditor } from "../../../components/entity-editor"
 import { selectedCustomActionIdAtom } from "../atoms"
 import { ActionEditor, BuiltInActionEditor, CustomActionEditor } from "./action-editor"
 import { ActionEditorTabs } from "./editor-tabs"
+import { SaveToTab } from "./save-to-tab"
 
 export function CustomActionConfigForm() {
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
@@ -68,7 +69,7 @@ function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
                 <ActionEditor.Layout.ReadOnly />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
         </EntityEditor.Root>
       </ActionEditor.Form>
@@ -95,7 +96,7 @@ function EditableActionEditor({ action }: { action: SelectionToolbarCustomAction
                 <ActionEditor.Layout.Editable />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
           <EntityEditor.Footer>
             <ActionEditor.DuplicateButton />

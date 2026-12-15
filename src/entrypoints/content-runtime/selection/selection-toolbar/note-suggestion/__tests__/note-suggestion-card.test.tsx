@@ -13,12 +13,17 @@ import { i18n } from "@/utils/i18n"
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn<(...args: any[]) => any>(),
+  sendMessage: vi.fn<(...args: any[]) => any>(),
   toastAdd: vi.fn<(...args: any[]) => any>(),
   track: vi.fn<(...args: any[]) => any>(),
 }))
 
 vi.mock("@/components/custom-action/use-save-to-notebase", () => ({
   useSaveToNotebase: () => ({ save: mocks.save, isSaving: false }),
+}))
+
+vi.mock("@/utils/message", () => ({
+  sendMessage: (...args: any[]) => mocks.sendMessage(...args),
 }))
 
 vi.mock("@/components/ui/base-ui/toast", () => ({
@@ -122,6 +127,53 @@ describe("NoteSuggestionCard", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.save.mockResolvedValue("saved")
+  })
+
+  it("saves to the action's default app, and says so", async () => {
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "saveToConnectedApp" ? { ok: true, saved: 1, duplicates: 0 } : undefined,
+    )
+    const action = createAction({
+      saveDestination: "anki",
+      anki: {
+        enabled: true,
+        deckName: "Read Frog",
+        modelName: "Basic",
+        mappings: [
+          { fieldId: "field-term", ankiField: "Front" },
+          { fieldId: "field-definition", ankiField: "Back" },
+        ],
+      },
+    })
+    const store = createStoreWithAction(action)
+    const config = store.get(configAtom)
+    store.set(configAtom, {
+      ...config,
+      connectedApps: {
+        ...config.connectedApps,
+        anki: { ...config.connectedApps.anki, connected: true },
+      },
+    })
+    await storage.setItem("local:config", store.get(configAtom))
+    renderCard(store, action)
+
+    expect(screen.getByText(i18n.t("noteSuggestion.description.anki"))).toBeInTheDocument()
+    clickSave()
+
+    await waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith(
+        "saveToConnectedApp",
+        expect.objectContaining({
+          app: "anki",
+          deckName: "Read Frog",
+          notes: [{ fields: { Front: "ephemeral", Back: "lasting a very short time" } }],
+        }),
+      ),
+    )
+    expect(
+      await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
+    ).toBeDisabled()
+    expect(mocks.save).not.toHaveBeenCalled()
   })
 
   it("saves through the same action after it is disabled", async () => {

@@ -15,14 +15,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { formatUiList, i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { buildCustomActionOptionsRoute } from "@/utils/navigation"
+import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { mapNotebaseField } from "@/utils/notebase/mapping"
 import { orpcClient } from "@/utils/orpc/client"
-import { SaveToNotebaseButton } from "../save-to-notebase-button"
+import { SaveNoteButton } from "../save-note-button"
 import { saveToNotebaseDialogAtom } from "../save-to-notebase-dialog-atom"
 import { SaveToNotebaseDialogHost } from "../save-to-notebase-dialog-host"
 import { useSaveToNotebase } from "../use-save-to-notebase"
@@ -269,7 +269,7 @@ function renderButton(
   const rendered = render(
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
-        <SaveToNotebaseButton
+        <SaveNoteButton
           action={action}
           failed={failed}
           isRunning={false}
@@ -895,7 +895,7 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
     expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: "/custom-actions?actionId=action-1&tab=notebase",
+      route: "/custom-actions?actionId=action-1&tab=save",
     })
   })
 
@@ -1038,7 +1038,7 @@ describe("saveToNotebaseButton notebase availability", () => {
       toast.data?.secondaryAction?.onClick()
 
       expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-        route: buildCustomActionOptionsRoute(action.id, { tab: "notebase" }),
+        route: buildCustomActionOptionsRoute(action.id, { tab: "save" }),
       })
     })
 
@@ -1291,5 +1291,151 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(dialog.open && dialog.pendingNotebaseSave.kind).toBe("save_to_connected_notebase")
       expect(dialog.open && dialog.pendingNotebaseSave.origin).toEqual(origin)
     })
+  })
+})
+
+describe("saveNoteButton with connected apps", () => {
+  const ankiSettings = {
+    enabled: true,
+    deckName: "Read Frog",
+    modelName: "Read Frog · Summarize",
+    createdModelFields: ["summary"],
+    mappings: [{ fieldId: "field-summary", ankiField: "summary" }],
+  }
+
+  // Stored too: the config atom reads storage again once mounted.
+  async function configWithApps(ankiConnected: boolean) {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    config.connectedApps.anki.connected = ankiConnected
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    return config
+  }
+
+  async function openMenu() {
+    const trigger = screen.getByRole("button", { name: i18n.t("connectedApps.menu.label") })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    return await screen.findByRole("menu")
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+    mockAuthState.session = null as unknown as typeof mockAuthState.session
+    mockAuthState.isPending = false
+  })
+
+  it("saves to the action's default app without a Read Frog account", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    const config = await configWithApps(true)
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0 }
+        : undefined) as unknown as typeof sendMessage)
+
+    renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        app: "anki",
+        deckName: "Read Frog",
+        modelName: "Read Frog · Summarize",
+        createModelFields: ["summary"],
+        requiredFields: ["summary"],
+        notes: [{ fields: { summary: "A short summary" } }],
+      }),
+    )
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "success", title: "connectedApps.toast.anki.saved" }),
+      ),
+    )
+    expect(orpcClient.notebase.create).not.toHaveBeenCalled()
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "success", path: "direct" }),
+    ])
+  })
+
+  it("offers the other destinations, each by what it needs", async () => {
+    renderButton(await configWithApps(true), createAction())
+
+    const menu = await openMenu()
+
+    expect(menu).toHaveTextContent("connectedApps.menu.label")
+    // Anki is connected but off for this action; Maimemo is not connected.
+    const anki = screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ })
+    expect(anki).toHaveTextContent("connectedApps.menu.goEnable")
+    const maimemo = screen.getByRole("menuitem", { name: /connectedApps\.names\.maimemo/ })
+    expect(maimemo).toHaveTextContent("connectedApps.menu.goConnect")
+    expect(screen.queryByRole("menuitem", { name: /connectedApps\.names\.notebase/ })).toBeNull()
+
+    fireEvent.click(maimemo)
+
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildConnectedAppRoute("maimemo", { intent: "connect", actionId: "action-1" }),
+    })
+  })
+
+  it("links an app that is connected but off to turning it on for the action", async () => {
+    renderButton(await configWithApps(true), createAction())
+
+    await openMenu()
+    fireEvent.click(screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ }))
+
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildConnectedAppRoute("anki", { intent: "enable", actionId: "action-1" }),
+    })
+  })
+
+  it("saves this one result to an app from the menu, leaving the default as it is", async () => {
+    const action = { ...createAction(), anki: ankiSettings }
+    renderButton(await configWithApps(true), action)
+    vi.mocked(sendMessage).mockResolvedValue({ ok: true, saved: 1, duplicates: 0 })
+
+    expect(
+      screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+    await openMenu()
+    fireEvent.click(screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith(
+        "saveToConnectedApp",
+        expect.objectContaining({ app: "anki" }),
+      ),
+    )
+    expect(
+      screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+  })
+
+  it("says a stopped Anki is not running, and offers to retry or save to the Notebase", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockResolvedValue({
+      ok: false,
+      error: { kind: "unavailable", reason: "not_running" },
+    })
+
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.anki.unavailable",
+          actionProps: expect.objectContaining({ children: "connectedApps.toast.retry" }),
+          data: {
+            secondaryAction: expect.objectContaining({
+              children: "connectedApps.toast.saveToNotebaseInstead",
+            }),
+          },
+        }),
+      ),
+    )
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "failure" }),
+    ])
   })
 })

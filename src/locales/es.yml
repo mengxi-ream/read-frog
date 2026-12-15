@@ -733,6 +733,7 @@ options:
           description: Elige si incluir claves API en la configuración exportada. Incluir claves API puede filtrar información sensible, por lo que se recomienda usarlo solo en entornos seguros.
           includeAPIKeys: Incluir claves API
           excludeAPIKeys: Excluir claves API
+          appSecretsKept: "En ambos casos, el token de Maimemo y la clave de AnkiConnect quedan en el archivo."
           cancel: Cancelar
       viewConfig:
         open: Abrir configuración
@@ -990,7 +991,7 @@ options:
       noEnabledLlmProvider: Activa al menos un proveedor LLM antes de crear acciones AI personalizadas
       tabs:
         config: Configuración
-        notebase: Notebase
+        saveTo: "Guardar en"
         hasErrors: Hay errores
         connected: Conectado
         needsAttention: Requiere atención
@@ -2199,9 +2200,19 @@ sourceEdit:
   cancel: Cancelar
 noteSuggestion:
   title: Quizás quieras guardar
-  description: Elige qué palabras guardar en tu Notebase y repásalas cuando quieras.
+  description:
+    notebase: Elige qué palabras guardar en tu Notebase y repásalas cuando quieras.
+    anki: "Elige qué palabras guardar en Anki y repásalas cuando quieras."
+    maimemo: "Elige qué palabras guardar en Maimemo y repásalas cuando quieras."
   save: Guardar
-  saved: Guardado
+  savingTo:
+    notebase: "Guardando en Notebase…"
+    anki: "Guardando en Anki…"
+    maimemo: "Guardando en Maimemo…"
+  savedTo:
+    notebase: "Guardado en Notebase"
+    anki: "Guardado en Anki"
+    maimemo: "Guardado en Maimemo"
   staleSuggestion: Esta sugerencia está desactualizada
   toggleLabel: Mostrar sugerencias de notas
 thinking:
@@ -2425,3 +2436,131 @@ difficultWords:
       C1: Textos largos y complejos, literarios o basados en hechos, distinguiendo estilos; artículos especializados e instrucciones técnicas largas fuera de tu campo
       C2: Prácticamente cualquier texto escrito, incluidos textos abstractos de estructura y lenguaje complejos, como manuales, artículos especializados y obras literarias
       unsure: Se cuenta como A2. Mejor empezar bajo; el exceso de resaltados se corrige rápido marcando las palabras que conoces, y si hay muy pocos no queda nada en qué hacer clic.
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Guardar en Anki"
+    maimemo: "Guardar en Maimemo"
+  menu:
+    label: "Guardar esta vez en"
+    goConnect: "Conectar"
+    goEnable: "Activar"
+    changeDefault: "Cambiar el destino predeterminado"
+  maimemoNotepadBrief: "Palabras guardadas desde Read Frog"
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "Fuente"
+  toast:
+    notSaved: "No se guardó."
+    retry: "Reintentar"
+    goSettings: "Ajustes"
+    saveToNotebaseInstead: "Guardar en Notebase"
+    anki:
+      saved: "Guardado en Anki"
+      savedDeck: "Mazo «$1»"
+      savedDeckCreatedModel: "Mazo «$1». Al ser el primer guardado, se creó el tipo de nota «$2»."
+      duplicate: "Anki ya tiene esta palabra"
+      unavailable: "Anki no está abierto"
+      unavailableDescription: "No se guardó. Abre Anki y vuelve a intentarlo."
+      needsSetup: "Hay que cambiar un ajuste de Anki"
+      notConnected: "Anki no está conectado"
+      notConnectedDescription: "No se guardó. Conecta Anki primero en los ajustes."
+      badKeyDescription: "No se guardó. La clave API de AnkiConnect no es correcta."
+      permissionDeniedDescription: "No se guardó. Anki no dejó conectarse a Read Frog."
+      modelMissingDescription: "No se guardó. Anki no tiene el tipo de nota «$1»."
+      modelFieldMissingDescription: "No se guardó. El tipo de nota «$1» no tiene el campo «$2»."
+      rejected: "Anki no aceptó esta nota"
+      emptyFieldDescription: "Su primer campo, «$1», está vacío."
+    maimemo:
+      saved: "Guardado en Maimemo"
+      savedNotepad: "Lista «$1»"
+      duplicate: "Tu lista de Maimemo ya tiene esta palabra"
+      unavailable: "Ahora no se puede guardar en Maimemo"
+      unavailableDescription: "No se guardó. Vuelve a intentarlo en un momento."
+      needsSetup: "La conexión con Maimemo dejó de funcionar"
+      notConnected: "Maimemo no está conectado"
+      notConnectedDescription: "No se guardó. Conecta Maimemo primero en los ajustes."
+      badTokenDescription: "No se guardó. Pega el token otra vez y vuelve a intentarlo."
+      rejected: "Maimemo no aceptó esta palabra"
+      emptyFieldDescription: "«$1» está vacío."
+      unknownWord: "El diccionario de Maimemo no tiene «$1»"
+  settings:
+    title: "Apps conectadas"
+    description: "Guarda los resultados de las acciones en otra app de tarjetas en lugar de en Notebase."
+    notConnected: "Sin conectar"
+    connect: "Conectar"
+    disconnect: "Desconectar"
+    disconnectTitle: "¿Desconectar $1?"
+    disconnectDefaults: "«$1» guarda ahora en $2 de forma predeterminada. Al desconectar, guardará en Notebase."
+    disconnectKept: "Cada acción conserva sus ajustes, así que vuelven a funcionar al reconectar."
+    cancel: "Cancelar"
+    connectFor: "Conectando para «$1»: una vez conectado, «$1» podrá guardar en $2."
+    justEnabled: "Recién activada"
+    undecided: "$1 sin decidir"
+    undo: "Deshacer"
+    isDefault: "Destino predeterminado"
+    setDefault: "Hacer predeterminado"
+    adjust: "Ajustar"
+    anki:
+      connected: "Conectado a Anki en este ordenador"
+      notFound: "No se encontró Anki en ejecución"
+      retry: "Buscar otra vez"
+      needs: "Anki debe estar abierto en este ordenador, con el complemento AnkiConnect instalado."
+      stepOpen: "Abre Anki en este ordenador"
+      stepInstall: "Herramientas → Complementos → Obtener complementos, escribe el código $1 para instalar AnkiConnect"
+      stepRestart: "Reinicia Anki y déjalo abierto"
+      permissionDenied: "Anki no dejó conectarse a Read Frog. Permítelo en los ajustes de AnkiConnect y vuelve a intentarlo."
+      badKey: "AnkiConnect pide una clave API. Escríbela en Avanzado y vuelve a conectar."
+      advanced: "Avanzado"
+      url: "Dirección de AnkiConnect"
+      key: "Clave API (opcional)"
+      actionsTitle: "Acciones que pueden guardar en Anki"
+      actionsHint: "Activa una acción y Anki aparecerá en el menú de su botón de guardar."
+      rowSummary: "Mazo «$1» · Tipo de nota «$2»"
+      rowSummaryCreated: "Mazo «$1» · Tipo de nota «$2» (se crea al primer guardado)"
+    maimemo:
+      connected: "Conectado"
+      tokenPlaceholder: "Pega tu token de la Open API"
+      tokenHelp: "En la app de Maimemo: Yo → Más ajustes → Funciones experimentales → Open API. El token se sincroniza con tus ajustes en tus otros dispositivos."
+      badToken: "Este token no funciona. Cópialo otra vez y vuelve a intentarlo."
+      unavailable: "Ahora no se puede conectar con Maimemo. Inténtalo más tarde."
+      actionsTitle: "Acciones que pueden guardar en Maimemo"
+      actionsHint: "Maimemo solo guarda la palabra; los demás campos no se guardan."
+      rowSummary: "Lista «$1» · Palabra de «$2»"
+      pickWordField: "Esta acción no tiene campo de término. ¿Qué campo contiene la palabra?"
+      pickWordFieldPlaceholder: "Elige un campo"
+  editor:
+    defaultLabel: "Guardar por defecto en"
+    notebaseNotConnected: "Sin conectar"
+    notebaseSummary: "$1 · $2 guardados · $3 sin guardar"
+    notConnected: "Sin conectar"
+    notEnabled: "Desactivado para esta acción"
+    goConnect: "Conectar"
+    anki:
+      connectFirst: "Conecta Anki en Apps conectadas, más abajo, y esta acción podrá guardar allí."
+      turnOnHint: "Actívalo para guardar los resultados de esta acción en Anki."
+      deck: "Mazo"
+      noteType: "Tipo de nota"
+      createNoteType: "Nuevo: «$1»"
+      offline: "No se puede conectar con Anki. Ábrelo para elegir otro mazo o tipo de nota."
+      fieldsHint: "Cada campo tiene su propio campo en Anki: el anverso muestra el primero y el reverso, el resto. Elige un tipo de nota propio para asignar los campos uno a uno."
+      undecidedHint: "Estos campos aún no están en el tipo de nota. Read Frog nunca cambia un tipo de nota en Anki: cambiar sus campos obliga a Anki a subir toda la colección en la siguiente sincronización."
+      mappingAction: "Campo de la acción"
+      mappingAnki: "Se guarda en Anki como"
+      skip: "No guardar"
+      undecided: "Sin decidir"
+      joinHint: "Los campos que van al mismo campo de Anki se unen línea a línea, en el orden de arriba."
+      duplicateHint: "Anki busca duplicados solo en el primer campo."
+    maimemo:
+      connectFirst: "Conecta Maimemo en Apps conectadas, más abajo, y esta acción podrá guardar allí."
+      turnOnHint: "Actívalo para guardar las palabras de esta acción en Maimemo."
+      notepad: "Lista"
+      createNotepad: "Nueva: «$1»"
+      wordField: "Palabra de"
+      pickWordField: "Esta acción no tiene campo de término. ¿Qué campo contiene la palabra?"
+      pickWordFieldPlaceholder: "Elige un campo"
+      offline: "Ahora no se puede conectar con Maimemo."
+      wordOnly: "Maimemo solo guarda la palabra; los demás campos no se guardan."

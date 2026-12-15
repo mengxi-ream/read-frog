@@ -202,6 +202,13 @@ const SETTINGS: readonly Setting[] = [
   at("siteIntros.enabled"),
   at("sidePanel.followSelection"),
   at("chat.providerId"),
+
+  // The secrets go with the other settings, as the reader chose: only the
+  // AI providers' API keys stay on the device.
+  at("connectedApps.anki.connected"),
+  at("connectedApps.anki.url"),
+  at("connectedApps.anki.secretKey", { absent: null }),
+  at("connectedApps.maimemo.token", { absent: null }),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

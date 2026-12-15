@@ -1,5 +1,6 @@
 import type { LanguageTag, NoteSaveSurface } from "@read-frog/definitions"
 import type { AllProviderTypes } from "@read-frog/providers"
+import type { SaveDestination } from "@/types/config/connected-apps"
 import type { TranslationMode } from "@/types/config/translate"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 
@@ -171,6 +172,7 @@ export interface ObservedByFeature {
         note_count: number
         /** How many of the notes were edited before saving. */
         edited_note_count: number
+        destination: SaveDestination
       }
     | {
         action_id: "save_completed"
@@ -178,6 +180,9 @@ export interface ObservedByFeature {
         note_count: number
         path: NoteSavePath
         is_guide: boolean
+        destination: SaveDestination
+        /** Set for a save to an app that already had every note: nothing was added. */
+        duplicate?: true
       }
   glossary: { target_language: LanguageTag }
   word_annotation: { char_count: number; target_language: LanguageTag }

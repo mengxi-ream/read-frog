@@ -22,6 +22,7 @@ import { dispatchChatPort, setupChatMessageHandlers } from "./chat"
 import { ensureInitializedConfig, isFreshInstalledConfig } from "./config"
 import { setUpConfigBackup } from "./config-backup"
 import { setupConfigSync, syncConfigAfterUpdate } from "./config-sync"
+import { setupConnectedAppsHandlers } from "./connected-apps"
 import { initializeContextMenu, registerContextMenuListeners } from "./context-menu"
 import {
   cleanupAllAiSegmentationCache,
@@ -191,6 +192,7 @@ export default defineBackground({
     setupDifficultWordsHandlers()
     setupGlossaryMessageHandlers()
     setupNotebasePendingSaveProcessor(() => backgroundReady)
+    setupConnectedAppsHandlers()
     setupEdgeTTSMessageHandlers()
     setupLLMGenerateTextMessageHandlers()
     setupTTSPlaybackMessageHandlers()

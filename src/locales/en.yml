@@ -733,6 +733,7 @@ options:
           description: Please choose whether to include API Keys in the exported config. Including API Keys may leak sensitive information, so it's recommended to use only in secure environments.
           includeAPIKeys: Include API keys
           excludeAPIKeys: Exclude API keys
+          appSecretsKept: "Either way, the Maimemo token and the AnkiConnect key stay in the file."
           cancel: Cancel
       viewConfig:
         open: Open config
@@ -995,7 +996,7 @@ options:
       noEnabledLlmProvider: Enable at least one LLM provider before creating custom AI actions
       tabs:
         config: Config
-        notebase: Notebase
+        saveTo: "Save to"
         hasErrors: Has errors
         connected: Connected
         needsAttention: Needs attention
@@ -2341,9 +2342,19 @@ sourceEdit:
   cancel: Cancel
 noteSuggestion:
   title: You might want to save
-  description: Choose which words to save to your Notebase and review anytime.
+  description:
+    notebase: Choose which words to save to your Notebase and review anytime.
+    anki: "Choose which words to save to Anki and review anytime."
+    maimemo: "Choose which words to save to Maimemo and review anytime."
   save: Save
-  saved: Saved
+  savingTo:
+    notebase: "Saving to Notebase…"
+    anki: "Saving to Anki…"
+    maimemo: "Saving to Maimemo…"
+  savedTo:
+    notebase: "Saved to Notebase"
+    anki: "Saved to Anki"
+    maimemo: "Saved to Maimemo"
   staleSuggestion: This suggestion is out of date
   toggleLabel: Show note suggestions
 thinking:
@@ -2567,3 +2578,131 @@ difficultWords:
       C1: Long, complex factual and literary texts, telling styles apart; specialised articles and longer technical instructions outside your field
       C2: Virtually every kind of written language, including abstract texts complex in structure and language, such as manuals, specialised articles and literary works
       unsure: Counted as A2. Better to start low; too many highlights are quickly fixed by marking words you know, while too few leave nothing to click.
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Save to Anki"
+    maimemo: "Save to Maimemo"
+  menu:
+    label: "Save this one to"
+    goConnect: "Connect"
+    goEnable: "Turn on"
+    changeDefault: "Change default destination"
+  maimemoNotepadBrief: "Words saved from Read Frog"
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "Source"
+  toast:
+    notSaved: "Not saved."
+    retry: "Retry"
+    goSettings: "Settings"
+    saveToNotebaseInstead: "Save to Notebase instead"
+    anki:
+      saved: "Saved to Anki"
+      savedDeck: "Deck “$1”"
+      savedDeckCreatedModel: "Deck “$1”. First save, so the note type “$2” was created."
+      duplicate: "Anki already has this one"
+      unavailable: "Anki isn't open"
+      unavailableDescription: "Not saved. Open Anki, then retry."
+      needsSetup: "Anki needs a settings change"
+      notConnected: "Anki isn't connected"
+      notConnectedDescription: "Not saved. Connect Anki in the settings first."
+      badKeyDescription: "Not saved. The AnkiConnect API key is wrong."
+      permissionDeniedDescription: "Not saved. Anki didn't let Read Frog connect."
+      modelMissingDescription: "Not saved. Anki has no note type “$1”."
+      modelFieldMissingDescription: "Not saved. The note type “$1” has no field “$2”."
+      rejected: "Anki didn't take this note"
+      emptyFieldDescription: "Its first field, “$1”, is empty."
+    maimemo:
+      saved: "Saved to Maimemo"
+      savedNotepad: "Notepad “$1”"
+      duplicate: "Your Maimemo notepad already has this word"
+      unavailable: "Can't save to Maimemo right now"
+      unavailableDescription: "Not saved. Retry in a moment."
+      needsSetup: "The Maimemo connection stopped working"
+      notConnected: "Maimemo isn't connected"
+      notConnectedDescription: "Not saved. Connect Maimemo in the settings first."
+      badTokenDescription: "Not saved. Paste the token again, then retry."
+      rejected: "Maimemo didn't take this word"
+      emptyFieldDescription: "“$1” is empty."
+      unknownWord: "Maimemo's dictionary has no “$1”"
+  settings:
+    title: "Connected apps"
+    description: "Save action results to another flashcard app instead of the Notebase."
+    notConnected: "Not connected"
+    connect: "Connect"
+    disconnect: "Disconnect"
+    disconnectTitle: "Disconnect $1?"
+    disconnectDefaults: "“$1” saves to $2 by default now. After you disconnect, it saves to the Notebase."
+    disconnectKept: "Each action keeps its settings, so they work again when you reconnect."
+    cancel: "Cancel"
+    connectFor: "Connecting for “$1”: once connected, “$1” can save to $2."
+    justEnabled: "Just turned on"
+    undecided: "$1 undecided"
+    undo: "Undo"
+    isDefault: "Default destination"
+    setDefault: "Make default"
+    adjust: "Adjust"
+    anki:
+      connected: "Connected to Anki on this computer"
+      notFound: "No running Anki found"
+      retry: "Look again"
+      needs: "Anki needs to be open on this computer, with the AnkiConnect add-on installed."
+      stepOpen: "Open Anki on this computer"
+      stepInstall: "Tools → Add-ons → Get Add-ons, enter the code $1 to install AnkiConnect"
+      stepRestart: "Restart Anki and keep it open"
+      permissionDenied: "Anki didn't let Read Frog connect. Allow it in AnkiConnect's settings, then try again."
+      badKey: "AnkiConnect asks for an API key. Enter it under Advanced, then connect."
+      advanced: "Advanced"
+      url: "AnkiConnect address"
+      key: "API key (optional)"
+      actionsTitle: "Actions that can save to Anki"
+      actionsHint: "Turn an action on, and Anki shows up in its save button's menu."
+      rowSummary: "Deck “$1” · Note type “$2”"
+      rowSummaryCreated: "Deck “$1” · Note type “$2” (created on the first save)"
+    maimemo:
+      connected: "Connected"
+      tokenPlaceholder: "Paste your Open API token"
+      tokenHelp: "In the Maimemo app: Me → More settings → Labs → Open API. The token syncs with your settings to your other devices."
+      badToken: "This token doesn't work. Copy it again, then retry."
+      unavailable: "Can't reach Maimemo right now. Try again later."
+      actionsTitle: "Actions that can save to Maimemo"
+      actionsHint: "Maimemo keeps only the word itself; other fields aren't saved."
+      rowSummary: "Notepad “$1” · Word from “$2”"
+      pickWordField: "This action has no term field. Which field holds the word?"
+      pickWordFieldPlaceholder: "Pick a field"
+  editor:
+    defaultLabel: "Save by default to"
+    notebaseNotConnected: "Not connected"
+    notebaseSummary: "$1 · $2 saved · $3 not saved"
+    notConnected: "Not connected"
+    notEnabled: "Off for this action"
+    goConnect: "Connect"
+    anki:
+      connectFirst: "Connect Anki under Connected apps below, then this action can save there."
+      turnOnHint: "Turn it on to save this action's results to Anki."
+      deck: "Deck"
+      noteType: "Note type"
+      createNoteType: "New: “$1”"
+      offline: "Can't reach Anki. Open it to pick another deck or note type."
+      fieldsHint: "Each field gets its own Anki field: the front shows the first, the back shows the rest. Pick a note type of your own to map the fields one by one."
+      undecidedHint: "These fields aren't in the note type yet. Read Frog never changes a note type in Anki: changing its fields makes Anki upload the whole collection on its next sync."
+      mappingAction: "Action field"
+      mappingAnki: "Saved in Anki as"
+      skip: "Don't save"
+      undecided: "Undecided"
+      joinHint: "Fields saved into the same Anki field are joined line by line, in the order above."
+      duplicateHint: "Anki checks for duplicates on the first field only."
+    maimemo:
+      connectFirst: "Connect Maimemo under Connected apps below, then this action can save there."
+      turnOnHint: "Turn it on to save this action's words to Maimemo."
+      notepad: "Notepad"
+      createNotepad: "New: “$1”"
+      wordField: "Word from"
+      pickWordField: "This action has no term field. Which field holds the word?"
+      pickWordFieldPlaceholder: "Pick a field"
+      offline: "Can't reach Maimemo right now."
+      wordOnly: "Maimemo keeps only the word itself; other fields aren't saved."

@@ -252,6 +252,9 @@ const AI_ACTION_FIELDS = [
   "providerId",
   "notebaseConnection",
   "shortcut",
+  "saveDestination",
+  "anki",
+  "maimemo",
 ] as const
 
 function aiActionToSync(action: SelectionToolbarCustomAction): SyncFields {
@@ -343,7 +346,15 @@ const aiActionKind: RecordKind = {
   Built-in actions
   ────────────────────────────── */
 
-const BUILT_IN_ACTION_FIELDS = ["enabled", "providerId", "notebaseConnection", "shortcut"] as const
+const BUILT_IN_ACTION_FIELDS = [
+  "enabled",
+  "providerId",
+  "notebaseConnection",
+  "shortcut",
+  "saveDestination",
+  "anki",
+  "maimemo",
+] as const
 
 type BuiltInActionsKey = keyof Config["selectionToolbar"]["builtInActions"]
 

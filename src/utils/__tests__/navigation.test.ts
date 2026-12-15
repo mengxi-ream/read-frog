@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
 import {
   buildAddCustomActionOptionsRoute,
+  buildConnectedAppRoute,
   buildCustomActionOptionsRoute,
   buildProviderConfigRoute,
   buildProviderTypeConfigRoute,
   consumeCustomActionDeepLink,
   CUSTOM_ACTION_ADD_QUERY_PARAM,
+  getConnectedAppCardId,
   getRequestedProviderType,
   openInNewTab,
   openOptionsPage,
@@ -144,14 +146,17 @@ describe("provider config routes", () => {
 describe("custom action routes", () => {
   it("builds the route-only form, with and without a tab", () => {
     expect(buildCustomActionOptionsRoute("action 1")).toBe("/custom-actions?actionId=action%201")
-    expect(buildCustomActionOptionsRoute("action-1", { tab: "notebase" })).toBe(
-      "/custom-actions?actionId=action-1&tab=notebase",
+    expect(buildCustomActionOptionsRoute("action-1", { tab: "save" })).toBe(
+      "/custom-actions?actionId=action-1&tab=save",
+    )
+    expect(buildCustomActionOptionsRoute("action-1", { tab: "save", app: "anki" })).toBe(
+      "/custom-actions?actionId=action-1&tab=save&app=anki",
     )
   })
 
   it("builds the full options page form", () => {
-    expect(buildCustomActionOptionsRoute("action-1", { tab: "notebase", full: true })).toBe(
-      "/options.html#/custom-actions?actionId=action-1&tab=notebase",
+    expect(buildCustomActionOptionsRoute("action-1", { tab: "save", full: true })).toBe(
+      "/options.html#/custom-actions?actionId=action-1&tab=save",
     )
     expect(buildCustomActionOptionsRoute("a&b", { full: true })).toBe(
       "/options.html#/custom-actions?actionId=a%26b",
@@ -159,12 +164,14 @@ describe("custom action routes", () => {
   })
 
   it("reads back what it wrote", () => {
-    const route = buildCustomActionOptionsRoute("a&b c", { tab: "notebase" })
+    const route = buildCustomActionOptionsRoute("a&b c", { tab: "save", app: "maimemo" })
     const search = route.slice(route.indexOf("?"))
 
     expect(consumeCustomActionDeepLink(search)).toEqual({
       actionId: "a&b c",
-      tab: "notebase",
+      tab: "save",
+      app: "maimemo",
+      intent: null,
       remainingSearch: "",
     })
   })
@@ -178,6 +185,8 @@ describe("custom action routes", () => {
     expect(consumeCustomActionDeepLink(search)).toEqual({
       actionId: null,
       tab: null,
+      app: null,
+      intent: null,
       remainingSearch: "",
     })
   })
@@ -185,11 +194,17 @@ describe("custom action routes", () => {
   it("strips its own params and keeps the rest", () => {
     expect(
       consumeCustomActionDeepLink("?section=custom-actions&actionId=x&tab=config&addAction=1"),
-    ).toEqual({ actionId: "x", tab: "config", remainingSearch: "?section=custom-actions" })
+    ).toEqual({
+      actionId: "x",
+      tab: "config",
+      app: null,
+      intent: null,
+      remainingSearch: "?section=custom-actions",
+    })
   })
 
   it("is a no-op the second time, so a link is applied once", () => {
-    const first = consumeCustomActionDeepLink("?actionId=x&tab=notebase&section=s")
+    const first = consumeCustomActionDeepLink("?actionId=x&tab=save&section=s")
 
     expect(first?.remainingSearch).toBe("?section=s")
     expect(consumeCustomActionDeepLink(first!.remainingSearch)).toBeNull()
@@ -200,8 +215,47 @@ describe("custom action routes", () => {
     expect(consumeCustomActionDeepLink("?actionId=%20&tab=layout")).toEqual({
       actionId: null,
       tab: null,
+      app: null,
+      intent: null,
       remainingSearch: "",
     })
-    expect(consumeCustomActionDeepLink("?tab=notebase")?.tab).toBe("notebase")
+    expect(consumeCustomActionDeepLink("?tab=save")?.tab).toBe("save")
+  })
+
+  it("opens the Save to tab for links made when it was the Notebase tab", () => {
+    expect(consumeCustomActionDeepLink("?actionId=x&tab=notebase")?.tab).toBe("save")
+  })
+})
+
+describe("connected app routes", () => {
+  it("links to the app's card and keeps the section for the page to scroll to", () => {
+    const route = buildConnectedAppRoute("anki")
+    const search = route.slice(route.indexOf("?"))
+
+    expect(route.startsWith("/custom-actions?")).toBe(true)
+    expect(consumeCustomActionDeepLink(search)).toEqual({
+      actionId: null,
+      tab: null,
+      app: "anki",
+      intent: null,
+      remainingSearch: `?section=${getConnectedAppCardId("anki")}`,
+    })
+  })
+
+  it("carries what the link is for and the action it is for", () => {
+    const route = buildConnectedAppRoute("maimemo", { intent: "enable", actionId: "a b" })
+
+    expect(consumeCustomActionDeepLink(route.slice(route.indexOf("?")))).toMatchObject({
+      actionId: "a b",
+      app: "maimemo",
+      intent: "enable",
+    })
+  })
+
+  it("drops an app or intent it does not know", () => {
+    expect(consumeCustomActionDeepLink("?app=notion&intent=delete")).toMatchObject({
+      app: null,
+      intent: null,
+    })
   })
 })

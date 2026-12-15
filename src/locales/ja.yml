@@ -732,6 +732,7 @@ options:
           description: エクスポートする設定にAPIキーを含めるかどうかを選択してください。APIキーを含めると機密情報が漏洩する可能性があるため、安全な環境でのみ使用することをお勧めします。
           includeAPIKeys: APIキーを含める
           excludeAPIKeys: APIキーを含めない
+          appSecretsKept: "どちらを選んでも、Maimemo のトークンと AnkiConnect のキーはファイルに残ります。"
           cancel: キャンセル
       viewConfig:
         open: 設定を開く
@@ -989,7 +990,7 @@ options:
       noEnabledLlmProvider: カスタム AI アクションを作成する前に、少なくとも1つのLLMプロバイダーを有効化してください
       tabs:
         config: 設定
-        notebase: Notebase
+        saveTo: "保存先"
         hasErrors: エラーがあります
         connected: 接続済み
         needsAttention: 要確認
@@ -2194,9 +2195,19 @@ sourceEdit:
   cancel: キャンセル
 noteSuggestion:
   title: 保存におすすめ
-  description: Notebase に保存したい単語を選んで、いつでも復習できます。
+  description:
+    notebase: Notebase に保存したい単語を選んで、いつでも復習できます。
+    anki: "Anki に保存したい単語を選んで、いつでも復習できます。"
+    maimemo: "Maimemo に保存したい単語を選んで、いつでも復習できます。"
   save: 保存
-  saved: 保存済み
+  savingTo:
+    notebase: "Notebase に保存中…"
+    anki: "Anki に保存中…"
+    maimemo: "Maimemo に保存中…"
+  savedTo:
+    notebase: "Notebase に保存済み"
+    anki: "Anki に保存済み"
+    maimemo: "Maimemo に保存済み"
   staleSuggestion: この提案は古くなっています
   toggleLabel: ノートの提案を表示
 thinking:
@@ -2420,3 +2431,131 @@ difficultWords:
       C1: 長く複雑な、事実に基づく文章や文学作品を、文体の違いを味わいながら読める。専門外の専門的な記事や長い技術的な説明書
       C2: 抽象的で構成も言葉も複雑な文章を含む、ほぼあらゆる書き言葉。マニュアル、専門的な記事、文学作品など
       unsure: A2 として扱います。低めから始めるのがおすすめです。ハイライトが多すぎても知っている単語をマークすればすぐ直りますが、少なすぎるとクリックするものがありません。
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Anki に保存"
+    maimemo: "Maimemo に保存"
+  menu:
+    label: "今回だけ保存先を変える"
+    goConnect: "接続する"
+    goEnable: "オンにする"
+    changeDefault: "既定の保存先を変更"
+  maimemoNotepadBrief: "Read Frog で保存した単語"
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "出典"
+  toast:
+    notSaved: "保存されていません。"
+    retry: "再試行"
+    goSettings: "設定を開く"
+    saveToNotebaseInstead: "Notebase に保存する"
+    anki:
+      saved: "Anki に保存しました"
+      savedDeck: "デッキ「$1」"
+      savedDeckCreatedModel: "デッキ「$1」。初回の保存なので、ノートタイプ「$2」を作成しました。"
+      duplicate: "この単語はすでに Anki にあります"
+      unavailable: "Anki が開いていません"
+      unavailableDescription: "保存されていません。Anki を開いてから再試行してください。"
+      needsSetup: "Anki の設定の変更が必要です"
+      notConnected: "Anki が接続されていません"
+      notConnectedDescription: "保存されていません。先に設定で Anki を接続してください。"
+      badKeyDescription: "保存されていません。AnkiConnect の API キーが違います。"
+      permissionDeniedDescription: "保存されていません。Anki が Read Frog の接続を許可しませんでした。"
+      modelMissingDescription: "保存されていません。Anki にノートタイプ「$1」がありません。"
+      modelFieldMissingDescription: "保存されていません。ノートタイプ「$1」にフィールド「$2」がありません。"
+      rejected: "Anki がこのノートを受け付けませんでした"
+      emptyFieldDescription: "最初のフィールド「$1」が空です。"
+    maimemo:
+      saved: "Maimemo に保存しました"
+      savedNotepad: "単語帳「$1」"
+      duplicate: "この単語はすでに Maimemo の単語帳にあります"
+      unavailable: "今は Maimemo に保存できません"
+      unavailableDescription: "保存されていません。少し待ってから再試行してください。"
+      needsSetup: "Maimemo との接続が切れました"
+      notConnected: "Maimemo が接続されていません"
+      notConnectedDescription: "保存されていません。先に設定で Maimemo を接続してください。"
+      badTokenDescription: "保存されていません。トークンを貼り直してから再試行してください。"
+      rejected: "Maimemo がこの単語を受け付けませんでした"
+      emptyFieldDescription: "「$1」が空です。"
+      unknownWord: "Maimemo の辞書に「$1」がありません"
+  settings:
+    title: "接続したアプリ"
+    description: "アクションの結果を Notebase ではなく、ほかの単語学習アプリに保存します。"
+    notConnected: "未接続"
+    connect: "接続"
+    disconnect: "接続を解除"
+    disconnectTitle: "$1 との接続を解除しますか？"
+    disconnectDefaults: "「$1」は今 $2 に保存する設定です。接続を解除すると Notebase に保存します。"
+    disconnectKept: "各アクションの設定は残るので、再接続すればまた使えます。"
+    cancel: "キャンセル"
+    connectFor: "「$1」のために接続します。接続すると「$1」の結果を $2 に保存できます。"
+    justEnabled: "オンにしました"
+    undecided: "未設定のフィールド $1 件"
+    undo: "元に戻す"
+    isDefault: "既定の保存先"
+    setDefault: "既定の保存先にする"
+    adjust: "調整"
+    anki:
+      connected: "このコンピューターの Anki に接続済み"
+      notFound: "起動中の Anki が見つかりません"
+      retry: "もう一度探す"
+      needs: "このコンピューターで Anki を開き、AnkiConnect アドオンを入れておく必要があります。"
+      stepOpen: "このコンピューターで Anki を開く"
+      stepInstall: "ツール → アドオン → アドオンを入手で、コード $1 を入力して AnkiConnect を入れる"
+      stepRestart: "Anki を再起動し、開いたままにする"
+      permissionDenied: "Anki が Read Frog の接続を許可しませんでした。AnkiConnect の設定で許可してから再試行してください。"
+      badKey: "AnkiConnect に API キーが必要です。「詳細設定」で入力してから接続してください。"
+      advanced: "詳細設定"
+      url: "AnkiConnect のアドレス"
+      key: "API キー（任意）"
+      actionsTitle: "Anki に保存できるアクション"
+      actionsHint: "アクションをオンにすると、保存ボタンのメニューに Anki が出ます。"
+      rowSummary: "デッキ「$1」· ノートタイプ「$2」"
+      rowSummaryCreated: "デッキ「$1」· ノートタイプ「$2」（初回の保存時に作成）"
+    maimemo:
+      connected: "接続済み"
+      tokenPlaceholder: "Open API のトークンを貼り付け"
+      tokenHelp: "Maimemo アプリで：マイページ → その他の設定 → 実験的機能 → Open API。トークンは設定と一緒にほかの端末へ同期されます。"
+      badToken: "このトークンは使えません。コピーし直してから再試行してください。"
+      unavailable: "今は Maimemo に接続できません。しばらくしてから再試行してください。"
+      actionsTitle: "Maimemo に保存できるアクション"
+      actionsHint: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"
+      rowSummary: "単語帳「$1」· 単語は「$2」から"
+      pickWordField: "このアクションには見出し語のフィールドがありません。どのフィールドを単語にしますか？"
+      pickWordFieldPlaceholder: "フィールドを選択"
+  editor:
+    defaultLabel: "既定の保存先"
+    notebaseNotConnected: "未接続"
+    notebaseSummary: "$1 · 保存 $2 · 保存しない $3"
+    notConnected: "未接続"
+    notEnabled: "このアクションではオフ"
+    goConnect: "接続する"
+    anki:
+      connectFirst: "下の「接続したアプリ」で Anki を接続すると、このアクションの結果を保存できます。"
+      turnOnHint: "オンにすると、このアクションの結果を Anki に保存できます。"
+      deck: "デッキ"
+      noteType: "ノートタイプ"
+      createNoteType: "新規作成「$1」"
+      offline: "Anki に接続できません。ほかのデッキやノートタイプを選ぶには Anki を開いてください。"
+      fieldsHint: "フィールドごとに Anki のフィールドを 1 つ作ります。表面には最初のフィールド、裏面には残りが表示されます。自分のノートタイプを選ぶと、フィールドを 1 つずつ対応付けられます。"
+      undecidedHint: "これらのフィールドはまだノートタイプにありません。Read Frog は Anki のノートタイプを変更しません。フィールドを変えると、次の同期で Anki がコレクション全体をアップロードするためです。"
+      mappingAction: "アクションのフィールド"
+      mappingAnki: "Anki での保存先"
+      skip: "保存しない"
+      undecided: "未設定"
+      joinHint: "同じ Anki のフィールドに保存するフィールドは、上の順に改行でつなげます。"
+      duplicateHint: "Anki は最初のフィールドだけで重複を判断します。"
+    maimemo:
+      connectFirst: "下の「接続したアプリ」で Maimemo を接続すると、このアクションの単語を保存できます。"
+      turnOnHint: "オンにすると、このアクションの単語を Maimemo に保存できます。"
+      notepad: "単語帳"
+      createNotepad: "新規作成「$1」"
+      wordField: "単語を取るフィールド"
+      pickWordField: "このアクションには見出し語のフィールドがありません。どのフィールドを単語にしますか？"
+      pickWordFieldPlaceholder: "フィールドを選択"
+      offline: "今は Maimemo に接続できません。"
+      wordOnly: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"

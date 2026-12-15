@@ -214,8 +214,13 @@ function MoreOptions({ backupId, backup }: { backupId: string; backup: ConfigBac
             <AlertDialogTitle>
               {i18n.t("options.preference.config.manualSync.exportOptions.title")}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {i18n.t("options.preference.config.manualSync.exportOptions.description")}
+            <AlertDialogDescription className="flex flex-col gap-2">
+              <span>
+                {i18n.t("options.preference.config.manualSync.exportOptions.description")}
+              </span>
+              <span>
+                {i18n.t("options.preference.config.manualSync.exportOptions.appSecretsKept")}
+              </span>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex justify-between!">

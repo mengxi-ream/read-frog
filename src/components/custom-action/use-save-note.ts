@@ -1,0 +1,173 @@
+import type { NoteSaveSurface } from "@read-frog/definitions"
+import type { SaveToNotebaseOutcome, SaveToNotebaseRequest } from "./use-save-to-notebase"
+import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
+import type { ConnectedAppSavePayload, ConnectedAppSaveResult } from "@/utils/connected-apps/types"
+import { useStore } from "jotai"
+import { useState } from "react"
+import { ANALYTICS_SURFACE } from "@/types/analytics"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import {
+  canSaveToConnectedApp,
+  getEffectiveSaveDestination,
+  isConnectedAppConnected,
+  resolveMaimemoWordField,
+} from "@/utils/connected-apps/action-settings"
+import { buildAnkiSavePayload, buildMaimemoSavePayload } from "@/utils/connected-apps/payload"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
+import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
+import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
+import {
+  getConnectedAppFailureReason,
+  showConnectedAppFailedToast,
+  showConnectedAppSavedToast,
+} from "./connected-app-toasts"
+import { useSaveToNotebase } from "./use-save-to-notebase"
+
+export interface SaveNoteRequest extends SaveToNotebaseRequest {
+  /** Where to save this once. Left out: the action's default destination. */
+  destination?: SaveDestination
+}
+
+/**
+ * Saves an action's result to one destination: the action's default, or the
+ * one a request names. The Notebase goes through `useSaveToNotebase`, as it
+ * always has; Anki and Maimemo go through the background, which calls them.
+ * Neither needs a Read Frog account.
+ */
+export function useSaveNote() {
+  const notebase = useSaveToNotebase()
+  const store = useStore()
+  const [savingApp, setSavingApp] = useState<ConnectedAppId | null>(null)
+
+  const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> => {
+    const apps = store.get(configFieldsAtomMap.connectedApps)
+    const { destination: requested, ...notebaseRequest } = request
+    const destination = requested ?? getEffectiveSaveDestination(apps, request.action)
+    return destination === "notebase"
+      ? notebase.save(notebaseRequest)
+      : saveToApp(destination, request)
+  }
+
+  const saveToApp = async (
+    app: ConnectedAppId,
+    request: SaveNoteRequest,
+  ): Promise<SaveToNotebaseOutcome> => {
+    const { results } = request
+    if (results.length === 0) return "failed"
+    const startedAt = Date.now()
+    const surface = request.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR
+    const saveSource: NoteSaveSurface = request.analyticsSource ?? "custom_action"
+    const tracked = { surface, saveSource, noteCount: results.length, destination: app }
+    trackNoteSaveRequested({ ...tracked, editedNoteCount: request.editedNoteCount ?? 0 })
+
+    // Read now, not from the render: the reader may have just connected the
+    // app, or turned it on for the action, in the options page.
+    const apps = store.get(configFieldsAtomMap.connectedApps)
+    const action =
+      findSelectionToolbarAction(
+        store.get(configFieldsAtomMap.selectionToolbar),
+        request.action.id,
+      ) ?? request.action
+
+    let result: ConnectedAppSaveResult
+    let place = ""
+    if (!canSaveToConnectedApp(apps, action, app)) {
+      result = {
+        ok: false,
+        error: { kind: "needs_setup", reason: "not_connected" },
+      }
+    } else {
+      let payload: ConnectedAppSavePayload
+      if (app === "anki" && action.anki) {
+        payload = buildAnkiSavePayload(action, action.anki, results, request.origin)
+        place = action.anki.deckName
+      } else if (action.maimemo) {
+        payload = buildMaimemoSavePayload(
+          action,
+          action.maimemo,
+          results,
+          i18n.t("connectedApps.maimemoNotepadBrief"),
+        )
+        place = action.maimemo.notepadTitle
+      } else {
+        return "failed"
+      }
+
+      if (payload.app === "maimemo" && payload.words.length === 0) {
+        result = {
+          ok: false,
+          error: {
+            kind: "rejected",
+            reason: "empty_field",
+            fieldName: resolveMaimemoWordField(action, action.maimemo)?.name,
+          },
+        }
+      } else {
+        setSavingApp(app)
+        try {
+          result = await sendMessage("saveToConnectedApp", payload)
+        } catch (error) {
+          result = {
+            ok: false,
+            error: {
+              kind: "unavailable",
+              reason: "unknown",
+              message: error instanceof Error ? error.message : undefined,
+            },
+          }
+        } finally {
+          setSavingApp(null)
+        }
+      }
+    }
+
+    if (result.ok) {
+      trackNoteSaveCompleted({
+        ...tracked,
+        path: "direct",
+        isGuide: false,
+        startedAt,
+        ...(result.saved === 0 && result.duplicates > 0 && { duplicate: true }),
+      })
+      showConnectedAppSavedToast(app, result, place)
+      return "saved"
+    }
+
+    const { error } = result
+    trackNoteSaveCompleted({
+      ...tracked,
+      path: "direct",
+      isGuide: false,
+      startedAt,
+      failureReason: getConnectedAppFailureReason(error),
+    })
+    showConnectedAppFailedToast(app, error, {
+      retry: () => void save({ ...request, destination: app }),
+      saveToNotebase: () => void save({ ...request, destination: "notebase" }),
+      openSettings: () => {
+        // A note type is the action's own setting; a key, a token or the
+        // connection is the app's.
+        const aboutAction =
+          isConnectedAppConnected(apps, app) &&
+          (error.reason === "model_missing" || error.reason === "model_field_missing")
+        void sendMessage("openOptionsPage", {
+          route: aboutAction
+            ? buildCustomActionOptionsRoute(action.id, { tab: "save", app })
+            : buildConnectedAppRoute(app),
+        })
+      },
+    })
+    return "failed"
+  }
+
+  return {
+    save,
+    isSaving: notebase.isSaving || savingApp !== null,
+    /** The app a save is on its way to, if any. */
+    savingApp,
+    isAuthenticated: notebase.isAuthenticated,
+    hasCurrentAccount: notebase.hasCurrentAccount,
+  }
+}

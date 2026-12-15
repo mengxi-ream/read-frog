@@ -39,6 +39,14 @@ import type { ChatConversationSnapshot, ChatConversationSummary } from "@/utils/
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { FreeTranslateProviderId } from "@/utils/config/free-translate-provider"
+import type {
+  ConnectedAppProbeRequest,
+  ConnectedAppProbeResult,
+  ConnectedAppQueryRequest,
+  ConnectedAppQueryResult,
+  ConnectedAppSavePayload,
+  ConnectedAppSaveResult,
+} from "@/utils/connected-apps/types"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
@@ -330,6 +338,10 @@ interface ProtocolMap {
   writeConfigFromGoogleDrive: (data: { config: Config; meta: Partial<ConfigMeta> }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
+  // Anki and Maimemo, which only the background calls (background/connected-apps.ts)
+  saveToConnectedApp: (data: ConnectedAppSavePayload) => Promise<ConnectedAppSaveResult>
+  probeConnectedApp: (data: ConnectedAppProbeRequest) => Promise<ConnectedAppProbeResult>
+  queryConnectedApp: (data: ConnectedAppQueryRequest) => Promise<ConnectedAppQueryResult>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
   storeLogRecords: (data: { context: ForwardingLogContext; records: LogRecord[] }) => void

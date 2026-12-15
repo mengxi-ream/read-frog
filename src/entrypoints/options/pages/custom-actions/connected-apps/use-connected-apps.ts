@@ -1,0 +1,131 @@
+import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import type { ConnectedAppQueryRequest } from "@/utils/connected-apps/types"
+import { useQuery } from "@tanstack/react-query"
+import { useSetAtom, useStore } from "jotai"
+import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
+import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
+import {
+  createDefaultAnkiSettings,
+  createDefaultMaimemoSettings,
+  resolveMaimemoWordField,
+  withConnectedAppTurnedOff,
+} from "@/utils/connected-apps/action-settings"
+import {
+  findSelectionToolbarAction,
+  getSelectionToolbarActions,
+  replaceSelectionToolbarAction,
+} from "@/utils/custom-actions"
+import { i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
+
+/** The names a new setup starts with, in the reader's language. */
+export function getAnkiDefaultNames(actionName: string) {
+  return {
+    deckName: i18n.t("name"),
+    modelName: i18n.t("connectedApps.anki.modelName", [actionName]),
+    originFieldName: i18n.t("connectedApps.anki.originField"),
+  }
+}
+
+export function getDefaultMaimemoNotepadTitle() {
+  return i18n.t("name")
+}
+
+/**
+ * The app's settings for the action, turned on: the ones it had, or a new
+ * setup. Null for Maimemo when the action has no word field and none is
+ * picked: it cannot be turned on until one is.
+ */
+export function turnedOnSettings(
+  action: SelectionToolbarCustomAction,
+  app: ConnectedAppId,
+  wordFieldId?: string,
+): Partial<SelectionToolbarCustomAction> | null {
+  if (app === "anki") {
+    return {
+      anki: action.anki
+        ? { ...action.anki, enabled: true }
+        : createDefaultAnkiSettings(action, getAnkiDefaultNames(action.name)),
+    }
+  }
+  const maimemo = action.maimemo
+    ? { ...action.maimemo, enabled: true, ...(wordFieldId && { wordFieldId }) }
+    : createDefaultMaimemoSettings(getDefaultMaimemoNotepadTitle(), wordFieldId)
+  return resolveMaimemoWordField(action, maimemo) ? { maimemo } : null
+}
+
+/** Changes to actions and connections made from the Connected apps section. */
+export function useConnectedAppChanges() {
+  const store = useStore()
+  const patchAction = useSetAtom(patchActionConfigAtom)
+  const writeConfig = useSetAtom(writeConfigAtom)
+
+  const findAction = (actionId: string) =>
+    findSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), actionId)
+
+  /** Whether it is on now: false for Maimemo on an action with no word field. */
+  const turnOn = async (actionId: string, app: ConnectedAppId, wordFieldId?: string) => {
+    const action = findAction(actionId)
+    const changes = action && turnedOnSettings(action, app, wordFieldId)
+    if (!changes) return false
+    await patchAction({ id: actionId, changes })
+    return true
+  }
+
+  const turnOff = async (actionId: string, app: ConnectedAppId) => {
+    const action = findAction(actionId)
+    if (!action) return
+    const { anki, maimemo, saveDestination } = withConnectedAppTurnedOff(action, app)
+    await patchAction({ id: actionId, changes: { anki, maimemo, saveDestination } })
+  }
+
+  const setDefault = async (actionId: string, destination: SaveDestination) => {
+    await patchAction({ id: actionId, changes: { saveDestination: destination } })
+  }
+
+  /**
+   * Forgets the connection. Every action keeps its settings for the app, to
+   * work again on reconnecting; one whose default was the app saves to the
+   * Notebase from now on.
+   */
+  const disconnect = async (app: ConnectedAppId) => {
+    await writeConfig((current) => {
+      let selectionToolbar = current.selectionToolbar
+      for (const action of getSelectionToolbarActions(selectionToolbar)) {
+        if (action.saveDestination === app) {
+          selectionToolbar = replaceSelectionToolbarAction(selectionToolbar, {
+            ...action,
+            saveDestination: "notebase",
+          })
+        }
+      }
+      const connectedApps =
+        app === "anki"
+          ? { ...current.connectedApps, anki: { ...current.connectedApps.anki, connected: false } }
+          : {
+              ...current.connectedApps,
+              maimemo: { ...current.connectedApps.maimemo, token: undefined },
+            }
+      return { selectionToolbar, connectedApps }
+    })
+  }
+
+  return { turnOn, turnOff, setDefault, disconnect }
+}
+
+/** Names from a connected app for a picker; none while the app cannot be reached. */
+export function useConnectedAppNames(request: ConnectedAppQueryRequest, enabled: boolean) {
+  return useQuery({
+    queryKey: ["connected-app", request],
+    queryFn: async () => {
+      const result = await sendMessage("queryConnectedApp", request)
+      if (!result.ok) throw new Error(result.error.reason)
+      return result.names
+    },
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+    meta: { suppressToast: true },
+  })
+}

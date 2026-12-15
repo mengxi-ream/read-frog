@@ -120,7 +120,7 @@ async function setup(action: SelectionToolbarCustomAction) {
   const store = createStore()
   store.set(configAtom, config)
   await store.set(selectedCustomActionIdAtom, action.id)
-  store.set(customActionEditorTabAtom, "notebase")
+  store.set(customActionEditorTabAtom, "save")
   const router = createMemoryRouter([{ path: "/", element: <CustomActionConfigForm /> }])
   render(
     <QueryClientProvider

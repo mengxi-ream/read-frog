@@ -201,7 +201,7 @@ export function useSaveToNotebase() {
             onClick: () => {
               toastManager.close(warningToastId)
               void sendMessage("openOptionsPage", {
-                route: buildCustomActionOptionsRoute(undecided.actionId, { tab: "notebase" }),
+                route: buildCustomActionOptionsRoute(undecided.actionId, { tab: "save" }),
               })
             },
           },
@@ -238,7 +238,7 @@ export function useSaveToNotebase() {
         onClick: () => {
           toastManager.close(toastId)
           void sendMessage("openOptionsPage", {
-            route: buildCustomActionOptionsRoute(actionId, { tab: "notebase" }),
+            route: buildCustomActionOptionsRoute(actionId, { tab: "save" }),
           })
         },
       },

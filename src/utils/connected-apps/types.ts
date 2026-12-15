@@ -1,0 +1,118 @@
+import type { ConnectedAppId } from "@/types/config/connected-apps"
+
+/**
+ * Why a call to a connected app failed, sorted by what the reader can do:
+ * - `unavailable`: try again later (the app is not running, the network or
+ *   the app's rate limit got in the way).
+ * - `needs_setup`: change a setting first (a key or token, a note type).
+ * - `rejected`: the app refused this note (an unknown word, an empty field).
+ */
+export type ConnectedAppErrorKind = "unavailable" | "needs_setup" | "rejected"
+
+export type ConnectedAppErrorReason =
+  | "not_connected"
+  | "not_running"
+  | "timeout"
+  | "rate_limited"
+  | "http_error"
+  | "bad_key"
+  | "bad_token"
+  | "permission_denied"
+  | "model_missing"
+  | "model_field_missing"
+  | "empty_field"
+  | "unknown_word"
+  | "unknown"
+
+export interface ConnectedAppError {
+  kind: ConnectedAppErrorKind
+  reason: ConnectedAppErrorReason
+  /** The note type a `model_missing` or `model_field_missing` error is about. */
+  modelName?: string
+  /** The field a `model_field_missing` or `empty_field` error is about. */
+  fieldName?: string
+  /** The word an `unknown_word` error is about. */
+  word?: string
+  /** What the app said, when it said something. */
+  message?: string
+}
+
+/** Thrown by the adapters; the background turns it into a result value. */
+export class ConnectedAppRequestError extends Error {
+  readonly error: ConnectedAppError
+
+  constructor(error: ConnectedAppError) {
+    super(error.message ?? `${error.kind}: ${error.reason}`)
+    this.name = "ConnectedAppRequestError"
+    this.error = error
+  }
+}
+
+/** What an adapter needs from its host: a `fetch`, and optionally a signal that cancels it. */
+export interface ConnectedAppRequestDeps {
+  fetch: typeof fetch
+  signal?: AbortSignal
+  /** Per request. */
+  timeoutMs?: number
+}
+
+export const CONNECTED_APP_REQUEST_TIMEOUT_MS = 10_000
+
+export interface AnkiNotePayload {
+  /** Anki field name to its HTML. */
+  fields: Record<string, string>
+}
+
+export interface AnkiSavePayload {
+  app: "anki"
+  deckName: string
+  modelName: string
+  /** Set when Read Frog makes the note type if Anki lacks it: its fields, in order. */
+  createModelFields?: string[]
+  /** Every field the notes fill: a note type that exists must have them all. */
+  requiredFields: string[]
+  notes: AnkiNotePayload[]
+}
+
+export interface MaimemoSavePayload {
+  app: "maimemo"
+  notepadTitle: string
+  /** The description a notepad Read Frog makes starts with, in the reader's language. */
+  notepadBrief: string
+  words: string[]
+}
+
+export type ConnectedAppSavePayload = AnkiSavePayload | MaimemoSavePayload
+
+export interface ConnectedAppSaveSuccess {
+  ok: true
+  /** Notes (or words) the app took. */
+  saved: number
+  /** Notes (or words) the app already had, which it kept as they were. */
+  duplicates: number
+  /** The note type this save made in Anki, on the first save that needed it. */
+  createdModelName?: string
+}
+
+export type ConnectedAppSaveResult =
+  | ConnectedAppSaveSuccess
+  | { ok: false; error: ConnectedAppError }
+
+export type ConnectedAppProbeRequest =
+  | { app: "anki"; url: string; secretKey?: string }
+  | { app: "maimemo"; token: string }
+
+export type ConnectedAppProbeResult = { ok: true } | { ok: false; error: ConnectedAppError }
+
+export type ConnectedAppQueryRequest =
+  | { app: "anki"; query: "decks" }
+  | { app: "anki"; query: "models" }
+  | { app: "anki"; query: "modelFields"; modelName: string }
+  | { app: "maimemo"; query: "notepads" }
+
+/** Names, for the options page's pickers: decks, note types, a note type's fields, or notepad titles. */
+export type ConnectedAppQueryResult =
+  | { ok: true; names: string[] }
+  | { ok: false; error: ConnectedAppError }
+
+export type { ConnectedAppId }
