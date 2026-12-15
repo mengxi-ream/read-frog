@@ -3,8 +3,15 @@ import { isLocalNetworkAddress, parseWebAddress } from "./web-urls"
 /** A page that takes longer than this to come is given up on. */
 export const READ_URL_TIMEOUT_MS = 15_000
 
-/** The most of a page that is read: past it the rest is left off, as a long page's end is. */
-export const READ_URL_MAX_BYTES = 5 * 1024 * 1024
+/**
+ * The most of a page that is read: past it the rest is left off, as a long
+ * page's end is. A page is parsed in one go, on the thread Chrome's side panel
+ * shares with the offscreen document or in Firefox's background, and a long
+ * one holds them up: 5 MB of the HTML standard took about 3 s. 2 MB mostly
+ * holds as much text as is read of a page (`PAGE_MAX_CHARS`), in about a
+ * quarter of the time.
+ */
+export const READ_URL_MAX_BYTES = 2 * 1024 * 1024
 
 /** What was fetched: a page to parse, or text to read as it is. */
 export type FetchedPage =
