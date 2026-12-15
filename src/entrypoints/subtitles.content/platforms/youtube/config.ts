@@ -48,7 +48,8 @@ function createYoutubeAiSubtitlesContext(videoSelector: string) {
     })
 }
 
-/** A flag off the player's data for the video playing now; false when the player can't say. */
+// A player that doesn't answer lets the request through: the server still decides, as it did
+// before these checks existed.
 async function readPlayerDataFlag(flag: "isLiveContent" | "isPrivate"): Promise<boolean> {
   const videoId = getYoutubeVideoId()
   if (!videoId) {

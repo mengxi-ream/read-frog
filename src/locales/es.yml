@@ -2284,7 +2284,7 @@ subtitles:
     aiVideoMismatch: Este video no coincide con la publicación de la que proviene. Abre la publicación y vuelve a intentarlo
     aiLiveReplayUnsupported: Los subtítulos con IA aún no están disponibles para transmisiones en vivo ni sus repeticiones
     aiLiveStreamUnsupported: Los subtítulos con IA no están disponibles mientras la transmisión está en vivo. Solicítalos cuando se publique su repetición
-    aiPrivateVideoUnsupported: No se pueden generar subtítulos con IA para videos privados. En YouTube Studio, cambia la visibilidad del video a «Oculto» e inténtalo de nuevo
+    aiPrivateVideoUnsupported: No se pueden generar subtítulos con IA para videos privados. En YouTube Studio, cambia la visibilidad del video a «Oculto», actualiza esta página e inténtalo de nuevo
     aiStillProcessing: La transcripción sigue en curso — vuelve a hacer clic en unos minutos para retomarla
     aiRequestFailed: Error al solicitar subtítulos con IA, inténtalo de nuevo más tarde
     aiNoResponse: El servicio AI no respondió; se usa el texto original

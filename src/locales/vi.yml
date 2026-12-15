@@ -2279,7 +2279,7 @@ subtitles:
     aiVideoMismatch: Video này không khớp với bài đăng chứa nó. Hãy mở trang của bài đăng rồi thử lại
     aiLiveReplayUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp và bản phát lại của chúng
     aiLiveStreamUnsupported: Phụ đề AI chưa hỗ trợ buổi phát trực tiếp đang diễn ra. Hãy yêu cầu sau khi có bản phát lại
-    aiPrivateVideoUnsupported: Không thể tạo phụ đề AI cho video riêng tư. Hãy đổi chế độ hiển thị của video thành “Không công khai” trong YouTube Studio rồi thử lại
+    aiPrivateVideoUnsupported: Không thể tạo phụ đề AI cho video riêng tư. Hãy đổi chế độ hiển thị của video thành “Không công khai” trong YouTube Studio, rồi tải lại trang này và thử lại
     aiStillProcessing: Quá trình phiên âm vẫn đang chạy — hãy bấm lại sau vài phút
     aiRequestFailed: Yêu cầu phụ đề AI thất bại, vui lòng thử lại sau
     aiNoResponse: Dịch vụ AI không phản hồi, hiển thị văn bản gốc

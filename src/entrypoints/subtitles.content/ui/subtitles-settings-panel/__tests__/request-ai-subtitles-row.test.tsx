@@ -51,7 +51,7 @@ function videoLasting(durationSec: number) {
   return video
 }
 
-// Lets the platform's live check, which the row waits for, answer.
+// Lets the platform's live and private checks, which the row waits for, answer.
 async function settle() {
   await act(async () => {})
 }
