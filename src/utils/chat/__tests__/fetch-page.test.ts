@@ -116,6 +116,19 @@ describe("fetchWebPage", () => {
     expect(page.kind === "html" && page.html.endsWith("カエル")).toBe(true)
   })
 
+  it("reads the encoding a page's <meta> names when the server names one it does not know", async () => {
+    // カエル in Shift_JIS.
+    const sjis = [0x83, 0x4a, 0x83, 0x47, 0x83, 0x8b]
+    const head = new TextEncoder().encode(`<html><head><meta charset="shift_jis"></head><body>`)
+    fetchMock.mockResolvedValue(
+      answer(new Uint8Array([...head, ...sjis]), { contentType: "text/html; charset=x-made-up" }),
+    )
+
+    const page = await fetchWebPage("https://example.com/a")
+
+    expect(page.kind === "html" && page.html.endsWith("カエル")).toBe(true)
+  })
+
   it("reads an encoding name it does not know as UTF-8", async () => {
     // As bytes: the TextEncoder the tests run with (vitest.setup.ts) writes only Latin-1.
     const utf8 = new Uint8Array(Buffer.from("café", "utf8"))

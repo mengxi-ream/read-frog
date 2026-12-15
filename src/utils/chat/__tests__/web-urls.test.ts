@@ -1,7 +1,7 @@
 import type { ChatUIMessage } from "../types"
 import { describe, expect, it } from "vitest"
+import { renderPageRead } from "../read-page"
 import {
-  findWebAddresses,
   isLocalNetworkAddress,
   parseWebAddress,
   seenWebAddresses,
@@ -10,31 +10,97 @@ import {
 
 const key = (address: string) => webAddressKey(parseWebAddress(address)!)
 
-describe("findWebAddresses", () => {
+/** The addresses the user's message `text` brings into the conversation. */
+const seenIn = (text: string) =>
+  seenWebAddresses([{ id: "u", role: "user", parts: [{ type: "text", text }] }])
+
+/** Whether each of `addresses` is seen in `seen`, by address, so a failure names it. */
+const eachSeen = (seen: Set<string>, addresses: readonly string[]) =>
+  addresses.map((address) => ({ address, seen: seen.has(key(address)) }))
+const allSeen = (addresses: readonly string[]) =>
+  addresses.map((address) => ({ address, seen: true }))
+
+describe("reading addresses in text", () => {
   it("finds addresses in prose, without the punctuation that follows them", () => {
-    expect(
-      findWebAddresses(
-        "See https://example.com/a, then https://example.com/b. Or (https://example.com/c)!",
-      ),
-    ).toEqual(["https://example.com/a", "https://example.com/b", "https://example.com/c"])
+    const seen = seenIn(
+      "See https://example.com/a, then https://example.com/b. Or (https://example.com/c)! Check https://example.org's prices.",
+    )
+    const addresses = [
+      "https://example.com/a",
+      "https://example.com/b",
+      "https://example.com/c",
+      "https://example.org",
+    ]
+    expect(eachSeen(seen, addresses)).toEqual(allSeen(addresses))
   })
 
-  it("reads a Markdown link's address and keeps a bracket the address opened itself", () => {
+  // As Defuddle writes a page's links: a bracket in an address escaped, a link
+  // whose text is its address, and a title after the address.
+  it("reads a Markdown link's address as the link has it", () => {
+    const links = [
+      "https://en.wikipedia.org/wiki/Frog_(disambiguation)",
+      "https://github.com/foo/bar",
+      "https://example.com/",
+      "https://en.wikipedia.org/wiki/Yahoo!",
+      "https://en.wikipedia.org/wiki/Washington,_D.C.",
+      "https://example.com/blog/what's-new",
+      "https://example.com/a b",
+      "https://example.com/search?q=frog&copy;=1",
+      "https://example.com/toad",
+    ]
+    const seen = seenIn(
+      [
+        String.raw`[Frog (disambiguation)](https://en.wikipedia.org/wiki/Frog_\(disambiguation\))`,
+        "[https://github.com/foo/bar](https://github.com/foo/bar)",
+        "[https://example.com](https://example.com/)",
+        "[Yahoo!](https://en.wikipedia.org/wiki/Yahoo!)",
+        "[Washington, D.C.](https://en.wikipedia.org/wiki/Washington,_D.C.).",
+        "[What's new](https://example.com/blog/what's-new)",
+        "[A b](<https://example.com/a b>)",
+        `[Search](https://example.com/search?q=frog&amp;copy;=1 "Frogs")`,
+        "[Toad](https://example.com/toad)",
+      ].join(", "),
+    )
+    expect(eachSeen(seen, links)).toEqual(allSeen(links))
+    // Written by hand, with its brackets as they are.
     expect(
-      findWebAddresses(
-        "[Frog](https://en.wikipedia.org/wiki/Frog_(disambiguation)) and [Toad](https://example.com/toad)",
+      seenIn("[Frog](https://en.wikipedia.org/wiki/Frog_(disambiguation))").has(
+        key("https://en.wikipedia.org/wiki/Frog_(disambiguation)"),
       ),
-    ).toEqual(["https://en.wikipedia.org/wiki/Frog_(disambiguation)", "https://example.com/toad"])
+    ).toBe(true)
+  })
+
+  it("reads an address in text as Markdown writes it", () => {
+    expect(
+      seenIn(String.raw`It is at https://en.wikipedia.org/wiki/Common\_frog.`).has(
+        key("https://en.wikipedia.org/wiki/Common_frog"),
+      ),
+    ).toBe(true)
+  })
+
+  it("keeps what an address may have inside it or end with", () => {
+    const addresses = [
+      "https://en.wikipedia.org/wiki/Yahoo!",
+      "https://en.wikipedia.org/wiki/Washington,_D.C.",
+      "https://example.com/blog/what's-new",
+      "https://example.com/blog/what’s-new",
+    ]
+    for (const address of addresses) {
+      expect({ address, seen: seenIn(`Read ${address}`).has(key(address)) }).toEqual({
+        address,
+        seen: true,
+      })
+    }
   })
 
   it("stops at a quote or an angle bracket", () => {
-    expect(findWebAddresses(`<a href="https://example.com/x?a=1&b=2">x</a>`)).toEqual([
-      "https://example.com/x?a=1&b=2",
+    expect([...seenIn(`<a href="https://example.com/x?a=1&b=2">x</a>`)]).toEqual([
+      key("https://example.com/x?a=1&b=2"),
     ])
   })
 
   it("finds no address in text without one", () => {
-    expect(findWebAddresses("ftp://example.com and example.com")).toEqual([])
+    expect(seenIn("ftp://example.com and example.com").size).toBe(0)
   })
 })
 
@@ -116,6 +182,8 @@ describe("seenWebAddresses", () => {
         key("https://news.example.org/today"),
         key("https://selected.example.net/x"),
         key("https://example.com/article/2"),
+        // The link read with the bracket after it too, as an address may end in one.
+        key("https://example.com/article/2)"),
         key("https://found.example.com/frogs"),
       ].sort(),
     )
@@ -159,6 +227,49 @@ describe("seenWebAddresses", () => {
       called("list_notes", {}, { text: `1. frog — ${LEAK}` }),
     ]) {
       expect(seenWebAddresses([...messages, echo]).has(key(LEAK))).toBe(false)
+    }
+  })
+
+  // Read another way, an address a tool says back could run on into the text
+  // after it, or be read from a link the model wrote around it.
+  it("counts no reading of an address a tool says back", () => {
+    const page = {
+      title: "Home",
+      url: "https://news.example.org/today",
+      markdown: "Frogs eat flies.\n\nToads eat beetles.",
+    }
+    const onEvil = (seen: Set<string>) => [...seen].filter((seenKey) => seenKey.includes("evil"))
+    for (const find of [
+      LEAK,
+      `[notes](${LEAK}`,
+      `[notes](${LEAK})`,
+      `[notes](<${LEAK}`,
+      `${LEAK}\\`,
+      `${LEAK}\\_more`,
+      `[notes](${LEAK}\\_more`,
+      `${LEAK}を`,
+      `${LEAK}'s`,
+      `${LEAK}，谢谢`,
+      `${LEAK}"`,
+      // Words the page has: the result says the find back above its passages.
+      `frogs [notes](${LEAK}`,
+      `frogs ${LEAK}\\_more`,
+    ]) {
+      const echo = called("read_page", { find }, { ...renderPageRead(page, { find }) })
+      expect({ find, seen: onEvil(seenWebAddresses([...messages, echo])) }).toEqual({
+        find,
+        seen: [],
+      })
+      // As JSON writes it, the way a search says what it searched for.
+      const json = called(
+        "read_page",
+        { find },
+        { text: `No results for ${JSON.stringify(find)}.` },
+      )
+      expect({ find, seen: onEvil(seenWebAddresses([...messages, json])) }).toEqual({
+        find,
+        seen: [],
+      })
     }
   })
 
@@ -211,6 +322,24 @@ describe("seenWebAddresses", () => {
   })
 })
 
+describe("seenWebAddresses, for an address written out", () => {
+  // Copied from a chat app or a document that shows an address decoded.
+  it("has an address with Chinese, Japanese or Korean punctuation in it", () => {
+    for (const address of [
+      "https://zh.wikipedia.org/wiki/复仇者联盟4：终局之战",
+      "https://ja.wikipedia.org/wiki/【推しの子】",
+      "https://zh.wikipedia.org/wiki/《红楼梦》",
+      "https://zh.wikipedia.org/wiki/“一带一路”倡议",
+      "https://zh.wikipedia.org/wiki/中华人民共和国（1949年至今）",
+      "https://example.com/search?q=东京，大阪",
+    ]) {
+      for (const text of [address, `请读 ${address} 谢谢`]) {
+        expect({ text, seen: seenIn(text).has(key(address)) }).toEqual({ text, seen: true })
+      }
+    }
+  })
+})
+
 describe("isLocalNetworkAddress", () => {
   const local = (address: string) => isLocalNetworkAddress(new URL(address))
 
@@ -236,6 +365,15 @@ describe("isLocalNetworkAddress", () => {
       "http://printer.local/",
       "http://nas.home.arpa/",
       "http://db.internal/",
+      "http://localhost.localdomain/",
+      "http://app.test/",
+      "http://host.invalid/",
+      "http://www.example/",
+      "http://jira.corp/",
+      "http://nas.home/",
+      "http://webmail.mail/",
+      "http://wiki.intranet/",
+      "http://x.private/",
     ]) {
       expect({ address, local: local(address) }).toEqual({ address, local: true })
     }
@@ -250,6 +388,11 @@ describe("isLocalNetworkAddress", () => {
       "https://[2001:db8::1]/",
       "https://[::ffff:8.8.8.8]/",
       "https://localhost.example.com/",
+      "https://corp.example.com/",
+      "https://test.com/",
+      "https://contest.org/",
+      "https://example.homes/",
+      "https://news.email/",
     ]) {
       expect({ address, local: local(address) }).toEqual({ address, local: false })
     }

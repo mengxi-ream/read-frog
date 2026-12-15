@@ -110,11 +110,22 @@ function declaredCharset(bytes: Uint8Array): string | null {
   )
 }
 
+/** A decoder for the encoding `label` names, or null for a name the browser does not know. */
+function decoderFor(label: string | null): TextDecoder | null {
+  if (label === null) return null
+  try {
+    return new TextDecoder(label)
+  } catch {
+    return null
+  }
+}
+
 /**
- * The text of the body, in the encoding the server or the page names, as a
- * browser would read it: a byte-order mark first, then the header, then the
- * page's own `<meta>`, and UTF-8 when none says. A name the browser does not
- * know is read as UTF-8 too.
+ * The text of the body, in the first encoding named, in the order a browser
+ * reads them: a byte-order mark, then the header, then the page's own
+ * `<meta>`, each skipped when the browser does not know its name. Where none
+ * names one it knows, a browser guesses, from the bytes or the user's
+ * language; this reads UTF-8.
  */
 function decode(bytes: Uint8Array, headerCharset: string | null, kind: "html" | "text"): string {
   const bom =
@@ -125,12 +136,12 @@ function decode(bytes: Uint8Array, headerCharset: string | null, kind: "html" | 
         : bytes[0] === 0xff && bytes[1] === 0xfe
           ? "utf-16le"
           : null
-  const label = bom ?? headerCharset ?? (kind === "html" ? declaredCharset(bytes) : null) ?? "utf-8"
-  try {
-    return new TextDecoder(label).decode(bytes)
-  } catch {
-    return new TextDecoder("utf-8").decode(bytes)
-  }
+  const decoder =
+    decoderFor(bom) ??
+    decoderFor(headerCharset) ??
+    (kind === "html" ? decoderFor(declaredCharset(bytes)) : null) ??
+    new TextDecoder("utf-8")
+  return decoder.decode(bytes)
 }
 
 /**
@@ -140,7 +151,8 @@ function decode(bytes: Uint8Array, headerCharset: string | null, kind: "html" | 
  * user's own computer or network is not fetched. The request follows
  * redirects, and one that ends on such an address is not read, though the
  * browser has requested it by then. A public name that resolves to the
- * user's network is not caught: an extension cannot look names up.
+ * user's network is not caught: Chrome gives an extension no way to look a
+ * name up, and a lookup apart from the fetch would not bind what it fetches.
  */
 export async function fetchWebPage(
   address: string,

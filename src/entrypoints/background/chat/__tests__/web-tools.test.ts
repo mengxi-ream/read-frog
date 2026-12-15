@@ -53,7 +53,7 @@ const asked = (text: string): ChatUIMessage => ({
   role: "user",
   parts: [
     { type: "text", text },
-    { type: "data-page", data: { title: "Frogs", url: "https://frogs.example/home" } },
+    { type: "data-page", data: { title: "Frogs", url: "https://frogs.example.net/home" } },
   ],
 })
 
@@ -138,7 +138,7 @@ describe("read_url", () => {
     }
     const tool = readUrl([asked("Tell me more"), answer])
 
-    expect((await run(tool, { url: "https://frogs.example/home" })).isError).toBeUndefined()
+    expect((await run(tool, { url: "https://frogs.example.net/home" })).isError).toBeUndefined()
     expect((await run(tool, { url: "https://example.org/frogs/goliath" })).isError).toBeUndefined()
   })
 

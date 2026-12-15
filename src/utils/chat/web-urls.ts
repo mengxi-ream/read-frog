@@ -10,13 +10,41 @@ import type { ChatToolOutput, ChatUIMessage } from "./types"
  */
 
 /**
- * `http://` or `https://`, then everything up to a space or a character no
- * address has as it is written: ASCII ones, and the full-width punctuation,
- * brackets and quotes of Chinese, Japanese and Korean text, which an input
- * method writes right after an address (`https://example.com/a，谢谢`).
+ * `http://` or `https://`, then everything up to a space or an ASCII character
+ * no address has as it is written. A double quote is one, so an address that a
+ * tool says back to the model in quotes ends where the model's words end. It
+ * never runs over the `](` between a Markdown link's text and its address
+ * either, as in `[https://example.com/a](https://example.com/a)`.
  */
-const ADDRESS_IN_TEXT =
-  /https?:\/\/[^\s<>"'`\\^{|}\u2018-\u201f\u2026\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/gi
+const ADDRESS = /https?:\/\/(?:(?!\]\()[^\s<>"`\\^{|}])+/gi
+
+/**
+ * The same, stopping also where the text around an address probably ends it:
+ * at an apostrophe, and at the full-width punctuation, brackets and quotes of
+ * Chinese, Japanese and Korean text, which an input method writes right after
+ * an address (`https://example.com/a，谢谢`). An address can have these as well
+ * (`…/what's-new`, `…/wiki/复仇者联盟4：终局之战`), so both readings count.
+ */
+const ADDRESS_IN_SENTENCE =
+  /https?:\/\/(?:(?!\]\()[^\s<>"'`\\^{|}\u2018-\u201f\u2026\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65])+/gi
+
+/**
+ * A Markdown escape: a backslash before an ASCII punctuation character, which
+ * it stands for, or `&amp;` before what would read as a character reference
+ * (`&amp;copy;` for `&copy;`). Defuddle, which writes pages as Markdown for
+ * Chat, escapes `_` and `*` in text (`Common\_frog`), and a bracket or a
+ * backslash in a link's address (`Frog_\(disambiguation\)`).
+ */
+const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])|&amp;(?=#\d+;|#x[\da-f]+;|[a-z][\da-z]*;)/gi
+
+/**
+ * The address of a Markdown link, after its `](`: `[text](address)`,
+ * `[text](address "title")` or `[text](<address>)`. It has escapes (`\(`) and
+ * brackets that open and close inside it (`Frog_(disambiguation)`), and ends at
+ * a space, a double quote, or the bracket that closes the link.
+ */
+const LINK_ADDRESS =
+  /\]\((?:<((?:\\[!-/:-@[-`{-~]|[^\\\n<>"])*)>|((?:\\[!-/:-@[-`{-~]|[^\\\s"<>()]|\((?:\\[!-/:-@[-`{-~]|[^\\\s"<>()])*\))+))/g
 
 /** What may end a sentence after an address, and so is no part of it. */
 const TRAILING_PUNCTUATION = /[.,;:!?'"*_~]+$/
@@ -45,9 +73,40 @@ function trimAddress(candidate: string): string {
   }
 }
 
-/** Every web address in `text`, as written. */
-export function findWebAddresses(text: string): string[] {
-  return [...text.matchAll(ADDRESS_IN_TEXT)].map((match) => trimAddress(match[0]))
+/** `text` as Markdown means it, its escapes undone: `Common\_frog` is `Common_frog`. */
+function unescapeMarkdown(text: string): string {
+  return text.replace(MARKDOWN_ESCAPE, (_escape, punctuation?: string) => punctuation ?? "&")
+}
+
+/**
+ * Every web address `text` can be read to have. Where an address ends cannot
+ * always be told from the text: by the punctuation of the sentence it is in,
+ * or by text glued to it in a language without spaces
+ * (`https://example.com/aを要約して`). So each reading counts: as written and
+ * as Markdown means it, by `ADDRESS` and by `ADDRESS_IN_SENTENCE`, with and
+ * without what may end a sentence, and for an address with a character
+ * outside ASCII, also what comes before that character. A Markdown link's
+ * address is read as the link has it, with nothing to trim (`…/wiki/Yahoo!`).
+ * Every one of them is in the text, so the model can read none it does not have.
+ */
+function addressesIn(text: string): Set<string> {
+  const addresses = new Set<string>()
+  for (const [, pointed, plain] of text.matchAll(LINK_ADDRESS)) {
+    addresses.add(unescapeMarkdown(pointed ?? plain ?? ""))
+  }
+  for (const reading of new Set([text, unescapeMarkdown(text)])) {
+    for (const pattern of [ADDRESS, ADDRESS_IN_SENTENCE]) {
+      for (const [written] of reading.matchAll(pattern)) {
+        const firstNonAscii = written.search(/[\u{80}-\u{10ffff}]/u)
+        const before = firstNonAscii === -1 ? [] : [written.slice(0, firstNonAscii)]
+        for (const address of [written, ...before]) {
+          addresses.add(address)
+          addresses.add(trimAddress(address))
+        }
+      }
+    }
+  }
+  return addresses
 }
 
 /** An `http:` or `https:` address, or null for anything else. */
@@ -73,23 +132,14 @@ export function webAddressKey(url: URL): string {
   return `${url.host}${path}${url.search}`
 }
 
-/**
- * The keys of the addresses in `text`. Text glued to an address in a language
- * without spaces (`https://example.com/aを要約して`) cannot be told from the
- * address, so an address with a character outside ASCII also gives the key of
- * what comes before that character: only ever less than was written.
- */
+/** The keys of the addresses `text` can be read to have (`addressesIn`). */
 function keysIn(text: string): string[] {
-  const keys: string[] = []
-  for (const address of findWebAddresses(text)) {
+  const keys = new Set<string>()
+  for (const address of addressesIn(text)) {
     const url = parseWebAddress(address)
-    if (url) keys.push(webAddressKey(url))
-    const firstNonAscii = address.search(/[\u{80}-\u{10ffff}]/u)
-    if (firstNonAscii === -1) continue
-    const before = parseWebAddress(trimAddress(address.slice(0, firstNonAscii)))
-    if (before) keys.push(webAddressKey(before))
+    if (url) keys.add(webAddressKey(url))
   }
-  return keys
+  return [...keys]
 }
 
 /** Every string in a tool call's input, however deep. */
@@ -135,7 +185,10 @@ function pageToolCallOf(part: ChatUIMessage["parts"][number]): PageToolCall | nu
  * user wrote and selected, the pages their messages came from, and what the
  * page tools read. Not in what the model wrote itself, which a tool's result
  * can say back: an address in a call's own input (a `find` that matched
- * nothing is said back) does not count from its result.
+ * nothing is said back) does not count from its result. A tool says back what
+ * it was asked in double quotes, as written or as JSON writes it (`\\` for
+ * `\`), and every reading of an address stops at a double quote, so what the
+ * result has there is what the input has.
  */
 export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string> {
   const keys = new Set<string>()
@@ -155,7 +208,11 @@ export function seenWebAddresses(messages: readonly ChatUIMessage[]): Set<string
       }
       const call = pageToolCallOf(part)
       if (!call) continue
-      const asked = new Set(stringsIn(call.input).flatMap(keysIn))
+      const asked = new Set(
+        stringsIn(call.input)
+          .flatMap((string) => [string, JSON.stringify(string)])
+          .flatMap(keysIn),
+      )
       const found = [call.output.text, ...(call.output.sources ?? []).map((source) => source.url)]
       for (const key of found.flatMap(keysIn)) if (!asked.has(key)) keys.add(key)
     }
@@ -206,7 +263,29 @@ function isPrivateIpv6(host: string): boolean {
   )
 }
 
-const LOCAL_NAME_SUFFIXES = [".localhost", ".local", ".internal", ".home.arpa", ".lan"]
+/**
+ * Names the public internet does not resolve, which a network may give its own
+ * machines: the special-use names (`.localhost`, `.local`, `.home.arpa`,
+ * `.test`, `.invalid`, `.example`), `.internal`, which is kept for this, and
+ * the names networks most often use for it, some never to be given out for the
+ * same reason (`.corp`, `.home`, `.mail`).
+ */
+const LOCAL_NAME_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".home.arpa",
+  ".test",
+  ".invalid",
+  ".example",
+  ".internal",
+  ".localdomain",
+  ".lan",
+  ".corp",
+  ".home",
+  ".mail",
+  ".intranet",
+  ".private",
+]
 
 /**
  * Whether an address is on the user's own computer or network: their router,
