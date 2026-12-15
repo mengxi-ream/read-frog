@@ -65,4 +65,25 @@ describe("chatSystemPrompt", () => {
       expect(lines!.filter((line, index) => line !== signedOutLines![index])).toHaveLength(1)
     })
   })
+
+  describe("for a model that is sent images", () => {
+    const READS_IMAGES = chatSystemPrompt(["read_page"], { readsImages: true })
+
+    it("has the model answer a question about an image from the image, before reading the page", () => {
+      expect(READS_IMAGES).toContain(
+        "answer a question about an image from the image itself, and call read_page only for what the image does not show",
+      )
+    })
+
+    it("says nothing of images to a model that is sent none", () => {
+      expect(chatSystemPrompt(["read_page"], { readsImages: false })).toBe(WITHOUT)
+      expect(WITHOUT).not.toMatch(/image/i)
+    })
+
+    it("adds that one line only", () => {
+      const lines = READS_IMAGES.split("\n")
+      expect(lines.filter((line) => !WITHOUT.split("\n").includes(line))).toHaveLength(1)
+      expect(lines).toHaveLength(WITHOUT.split("\n").length + 1)
+    })
+  })
 })

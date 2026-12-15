@@ -84,16 +84,36 @@ sidePanel:
         setCardSuspended: "カードを一時停止または再開"
         recordReview: "復習を記録"
         undoReview: "復習を取り消す"
+    imageTitle: "画像"
+    images:
+      add: "画像を追加"
+      choose: "画像を選択"
+      pasteHint: "スクリーンショットを撮ってここに貼り付けることもできます"
+      pasteHintShortcut: "$1 でスクリーンショットを撮ってここに貼り付けることもできます"
+      unsupported: "選択中のモデルは画像を読めません。画像を読めるモデルを選んでください。"
+      unsupportedOwn: "画像を読めるモデルなら、設定で「$1」をオンにしてください。"
+      openSettings: "モデルの設定を開く"
+      dropHere: "ここに画像をドロップ"
+      preparing: "画像を準備中"
+      remove: "画像を削除"
+      tooLarge: "大きすぎて読み込めません"
+      unreadable: "この画像は読み込めません"
+      tooMany: "1 つのメッセージには画像が多すぎます。いくつか削除してから送信してください。"
+      view: "画像を表示"
+      missing: "この画像はこのデバイスにもうありません"
+      retryWithout: "画像なしでもう一度試す"
     compaction:
       running: "これまでのメッセージを要約しています"
       summarized: "これまでのメッセージを要約しました"
       trimmed: "モデルに収まるよう、これまでのメッセージを短くしました"
+      images: "上の画像はモデルに送られなくなりました"
     errors:
       noModel: "先にチャットのモデルを選択してください。"
       tooLong: "この会話はモデルには長すぎます。新しいチャットを始めてください。"
       cutOff: "モデルの回答が途中で打ち切られました。もう一度試すか、一度に頼む量を減らしてください。"
       tooManySteps: "この回答は手順が多すぎたため停止しました。もう一度試すと続きから進みます。一度に頼む量を減らすこともできます。"
       disconnected: "Read Frog との接続が切れました。もう一度お試しください。"
+      imagesDropped: "モデルに画像が送られませんでした。画像なしでもう一度試すか、画像を読めるモデルを選んでください。"
   reviewDescription: "復習が必要な単語と、覚えた単語の数を確認できます。"
   tooNarrow:
     title: "パネルの幅が狭すぎます"
@@ -466,6 +486,9 @@ options:
       temperatureHint: 応答のランダム性を制御します。低い値（0）はより決定的で、高い値はより創造的です。範囲はプロバイダーによって異なります。空欄の場合はプロバイダーのデフォルト値を使用します。
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "チャットで画像を読める"
+        hint: "チャットで添付した画像をこのモデルに送ります。モデルが画像を読める場合のみオンにしてください。"
       headers: ヘッダー
       headersHint: AIプロバイダークライアント作成時に送信するカスタムHTTPヘッダー。空欄の場合はプロバイダーのデフォルトを使用し、{} でデフォルトを無効化します。
       providerOptions: プロバイダーオプション

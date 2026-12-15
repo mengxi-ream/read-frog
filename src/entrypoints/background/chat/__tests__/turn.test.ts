@@ -3,6 +3,7 @@ import type { LanguageModelV4 } from "../hosted-model"
 import type { ChatModel } from "../model"
 import type { ChatToolEntry } from "../tools"
 import type { ContextLimits } from "@/utils/chat/budget"
+import type { ChatStepImage } from "@/utils/chat/images"
 import type { ChatConversationRecord } from "@/utils/chat/store"
 import type {
   ChatCompactionData,
@@ -15,9 +16,11 @@ import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { isStepCount, streamText } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { bytesToBase64 } from "@/utils/base64"
 import { SUMMARY_INSTRUCTION } from "@/utils/chat/compaction"
 import { CLEARED_RESULT_NOTE } from "@/utils/chat/context"
 import { INTERRUPTED_CALL_NOTE, STOPPED_CALL_NOTE } from "@/utils/chat/endings"
+import { LEFT_OUT_IMAGE_NOTES } from "@/utils/chat/images"
 import { toUserModelMessage } from "@/utils/chat/page-context"
 import { ChatContextOverflowError, ChatStepTooLargeError } from "@/utils/chat/recovery"
 import { createConversationRecord } from "@/utils/chat/store"
@@ -48,6 +51,18 @@ const state = vi.hoisted(() => ({
   readPage: undefined as unknown as import("vitest").Mock<(input: unknown) => Promise<string>>,
   /** The server's tool list as a turn waits for it; none, at once, unless a test sets it. */
   listTools: undefined as ((signal: AbortSignal) => Promise<unknown[] | null>) | undefined,
+  /** The images kept in this browser, by id, as a step sends them. */
+  images: new Map<string, unknown>(),
+}))
+
+vi.mock("@/utils/chat/image-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/chat/image-store")>()),
+  readStepImages: vi.fn<(ids: readonly string[]) => Promise<Map<string, unknown>>>(
+    async (ids) =>
+      new Map(
+        ids.flatMap((id) => (state.images.has(id) ? [[id, state.images.get(id)] as const] : [])),
+      ),
+  ),
 }))
 
 vi.mock("@/utils/chat/store", async (importOriginal) => {
@@ -201,7 +216,10 @@ function scriptModel(steps: Step[]) {
   return { model, prompts }
 }
 
-function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string } = {}) {
+function useModel(
+  steps: Step[],
+  options: { limits?: ContextLimits; key?: string; imageInput?: boolean } = {},
+) {
   const scripted = scriptModel(steps)
   state.chatModel = {
     model: scripted.model,
@@ -209,6 +227,8 @@ function useModel(steps: Step[], options: { limits?: ContextLimits; key?: string
     instructions: (system) => system,
     settings: {},
     limits: options.limits ?? { tokens: 80_000 },
+    imageInput: options.imageInput ?? false,
+    imageFamily: "claude",
     key: options.key ?? "test-model",
     builtIn: false,
     provider: { provider: "openai", backend_kind: "llm" },
@@ -336,6 +356,7 @@ beforeEach(() => {
   state.records.clear()
   state.readPage = vi.fn<ReadPage>(async () => "The goliath frog is the largest frog.")
   state.listTools = undefined
+  state.images.clear()
 })
 
 describe("startChatTurn", () => {
@@ -1486,6 +1507,206 @@ describe("startChatTurn", () => {
       await run(submit("Hi"))
       expect(prompts).toHaveLength(1)
       expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "error" })
+    })
+  })
+
+  describe("images", () => {
+    /** The header of a WebP image this size: all a step reads of one to measure it. */
+    function webp(width: number, height: number, padding = 0): Uint8Array {
+      const data = new Uint8Array(30 + padding)
+      const ascii = (offset: number, text: string) => {
+        for (let index = 0; index < text.length; index++) {
+          data[offset + index] = text.charCodeAt(index)
+        }
+      }
+      const uint24 = (offset: number, value: number) => {
+        data[offset] = value & 0xff
+        data[offset + 1] = (value >> 8) & 0xff
+        data[offset + 2] = (value >> 16) & 0xff
+      }
+      ascii(0, "RIFF")
+      ascii(8, "WEBP")
+      ascii(12, "VP8X")
+      uint24(24, width - 1)
+      uint24(27, height - 1)
+      return data
+    }
+
+    function keepImage(id: string, padding = 0): ChatStepImage {
+      const image = { mediaType: "image/webp", data: bytesToBase64(webp(800, 600, padding)) }
+      state.images.set(id, image)
+      return image
+    }
+
+    const imagePart = (id: string): Part => ({
+      type: "data-image",
+      data: { id, mediaType: "image/webp", width: 800, height: 600, bytes: 30 },
+    })
+
+    const submitImages = (text: string, ids: string[]): ChatSendRequest => ({
+      type: "send",
+      chatId: "chat-1",
+      tabId: 7,
+      trigger: "submit-message",
+      message: {
+        id: `u-${text}`,
+        role: "user",
+        parts: [...ids.map(imagePart), ...(text ? [{ type: "text" as const, text }] : [])],
+      },
+    })
+
+    type PromptPart = Exclude<Prompt[number]["content"], string>[number]
+    /** What the user's last message in a step held, part by part. */
+    const questionOf = (prompt: Prompt): PromptPart[] => {
+      const question = prompt.findLast((message) => message.role === "user")!
+      return typeof question.content === "string" ? [] : [...question.content]
+    }
+    const filesIn = (prompt: Prompt) =>
+      prompt.flatMap((message) =>
+        message.role === "user" && typeof message.content !== "string"
+          ? message.content.filter((part) => part.type === "file")
+          : [],
+      )
+    const IMAGE_REFUSAL = new Error(
+      "'file part media type image/webp' functionality not supported.",
+    )
+
+    it("sends a model that reads images the images of the message, before its text", async () => {
+      const image = keepImage("img-1")
+      const { prompts } = useModel([says("A goliath frog.")], { imageInput: true })
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      const [first, second] = questionOf(prompts[0]!)
+      expect(first).toMatchObject({ type: "file", mediaType: "image/webp" })
+      expect(JSON.stringify(first)).toContain(image.data)
+      expect(second).toMatchObject({ type: "text", text: "Which frog is this?" })
+      expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("gives a model that reads none a line in each image's place", async () => {
+      keepImage("img-1")
+      const { prompts } = useModel([says("I cannot see it.")])
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      expect(filesIn(prompts[0]!)).toEqual([])
+      expect(questionOf(prompts[0]!)[0]).toEqual({
+        type: "text",
+        text: LEFT_OUT_IMAGE_NOTES.model,
+      })
+    })
+
+    it("says so in place of an image no longer kept in this browser", async () => {
+      const { prompts } = useModel([says("Attach it again.")], { imageInput: true })
+      await run(submitImages("Which frog is this?", ["img-gone"]))
+
+      expect(filesIn(prompts[0]!)).toEqual([])
+      expect(questionOf(prompts[0]!)[0]).toEqual({
+        type: "text",
+        text: LEFT_OUT_IMAGE_NOTES.missing,
+      })
+    })
+
+    it("keeps an image part only as it names a kept image, and titles a message of images alone", async () => {
+      useModel([says("A frog.")], { imageInput: true })
+      const request = submitImages("", ["img-1"])
+      if (request.trigger !== "submit-message") throw new Error("A new message is sent")
+      request.message.parts.push(
+        {
+          type: "data-image",
+          data: { id: "", mediaType: "image/webp", width: 1, height: 1, bytes: 1 },
+        },
+        {
+          type: "data-image",
+          data: { id: "x", mediaType: "text/html", width: 1, height: 1, bytes: 1 },
+        },
+        {
+          type: "data-image",
+          data: { id: "y", mediaType: "image/png", width: 0, height: 1, bytes: 1 },
+        },
+      )
+      await run(request)
+
+      expect(stored().messages[0]!.parts).toEqual([imagePart("img-1")])
+      expect(stored().title).toBe("sidePanel.chat.imageTitle")
+    })
+
+    it("fails a step the provider refused for its images, so that the user can go on without them", async () => {
+      keepImage("img-1")
+      useModel([IMAGE_REFUSAL], { imageInput: true })
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      expect(lastAnswer().metadata?.turn).toMatchObject({
+        status: "failed",
+        kind: "error",
+        error: { imagesRefused: true },
+      })
+    })
+
+    it("does not say the images were refused for a step that sent none", async () => {
+      useModel([IMAGE_REFUSAL])
+      await run(submit("Which frog is the largest?"))
+
+      const turn = lastAnswer().metadata?.turn
+      expect(turn).toMatchObject({ status: "failed", kind: "error" })
+      expect(turn?.status === "failed" && turn.error.imagesRefused).toBeFalsy()
+    })
+
+    it("goes on without the images when the user asks, each a line saying why", async () => {
+      keepImage("img-1")
+      useModel([IMAGE_REFUSAL], { imageInput: true })
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      const { prompts } = useModel([says("I cannot see the image.")], { imageInput: true })
+      await run({ ...goOn, dropImages: true })
+
+      expect(filesIn(prompts[0]!)).toEqual([])
+      expect(questionOf(prompts[0]!)[0]).toEqual({
+        type: "text",
+        text: LEFT_OUT_IMAGE_NOTES.dropped,
+      })
+      const [question, failed, answer] = stored().messages
+      expect(question!.parts).toEqual([
+        imagePart("img-1"),
+        { type: "text", text: "Which frog is this?" },
+      ])
+      expect(recordsOf(failed!)).toEqual([{ state: "done", kind: "images" }])
+      expect(answer!.metadata?.turn).toEqual({ status: "done" })
+    })
+
+    it("fails a step whose provider says it left the images out, and keeps nothing it wrote", async () => {
+      keepImage("img-1")
+      useModel(
+        [
+          [
+            {
+              type: "stream-start",
+              warnings: [{ type: "unsupported", feature: "image input" }],
+            },
+            ...says("I see no image.").slice(1),
+          ],
+        ],
+        { imageInput: true },
+      )
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      expect(lastAnswer().metadata?.turn).toMatchObject({
+        status: "failed",
+        kind: "error",
+        error: { message: "sidePanel.chat.errors.imagesDropped", imagesRefused: true },
+      })
+      expect(lastAnswer().parts.filter((part) => part.type === "text")).toEqual([])
+    })
+
+    it("fails as full a message whose images are more than a step may carry", async () => {
+      keepImage("img-1", 3_000)
+      const { prompts } = useModel([says("Never asked.")], {
+        imageInput: true,
+        limits: { tokens: 80_000, imageBytes: 1_000 },
+      })
+      await run(submitImages("Which frog is this?", ["img-1"]))
+
+      expect(prompts).toHaveLength(0)
+      expect(lastAnswer().metadata?.turn).toMatchObject({ status: "failed", kind: "full" })
     })
   })
 })

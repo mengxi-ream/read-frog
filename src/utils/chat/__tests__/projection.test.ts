@@ -3,6 +3,7 @@ import type { ChatCompactionData, ChatTurnState, ChatUIMessage } from "../types"
 import { validateModelMessages } from "ai"
 import { describe, expect, it } from "vitest"
 import { CLEARED_RESULT_NOTE } from "../context"
+import { LEFT_OUT_IMAGE_NOTES } from "../images"
 import { KEPT_TOOL_RESULT_MAX_TOKENS, projectContext } from "../projection"
 import { estimateTokens } from "../tokens"
 
@@ -707,5 +708,105 @@ describe("projectContext", () => {
         expect(after.slice(0, before.length), `seed ${seed}`).toEqual(before)
       }
     })
+  })
+})
+
+describe("projectContext of images", () => {
+  const asking = (id: string, imageIds: string[]): ChatUIMessage => ({
+    id,
+    role: "user",
+    metadata: { tabId: 7 },
+    parts: [
+      ...imageIds.map((imageId): Part => ({
+        type: "data-image",
+        data: { id: imageId, mediaType: "image/webp", width: 800, height: 600, bytes: 3 },
+      })),
+      { type: "text", text: `question ${id}` },
+    ],
+  })
+  const kept = new Map(
+    ["a", "b", "c"].map((id) => [id, { mediaType: "image/webp", data: `base64 of ${id}` }]),
+  )
+  /** What stands for each image of the conversation, in order: its data, or the line in its place. */
+  const imagesIn = (messages: ModelMessage[]): string[] =>
+    messages.flatMap((message) =>
+      message.role === "user" && typeof message.content !== "string"
+        ? message.content.flatMap((part) => {
+            if (part.type === "file") return typeof part.data === "string" ? [part.data] : []
+            return part.type === "text" && part.text.startsWith("[An image") ? [part.text] : []
+          })
+        : [],
+    )
+  const projectImages = async (
+    log: ChatUIMessage[],
+    options: { imageInput?: boolean; cutAll?: boolean } = {},
+  ) =>
+    imagesIn(
+      await projectContext(log, {
+        fingerprint: FINGERPRINT,
+        imageInput: true,
+        images: kept,
+        ...options,
+      }),
+    )
+
+  it("gives a model that reads images each kept image, and says so of one no longer kept", async () => {
+    expect(await projectImages([asking("u1", ["a", "gone"])])).toEqual([
+      "base64 of a",
+      LEFT_OUT_IMAGE_NOTES.missing,
+    ])
+  })
+
+  it("gives a model that reads none a line in each image's place", async () => {
+    expect(await projectImages([asking("u1", ["a"])], { imageInput: false })).toEqual([
+      LEFT_OUT_IMAGE_NOTES.model,
+    ])
+  })
+
+  it("leaves out the images before a record that has the conversation go on without them", async () => {
+    const log = [
+      asking("u1", ["a"]),
+      answer("a1", [record({ state: "done", kind: "images" }, "images")], {
+        turn: { status: "failed", kind: "error", error: { message: "No images" } },
+      }),
+      answer("a2", says("I cannot see it.")),
+      asking("u2", ["b"]),
+    ]
+    expect(await projectImages(log)).toEqual([LEFT_OUT_IMAGE_NOTES.dropped, "base64 of b"])
+  })
+
+  it("leaves out the images of the turns before a cut, and keeps the turn's own", async () => {
+    const log = [
+      asking("u1", ["a"]),
+      answer("a1", says("A goliath frog.")),
+      asking("u2", ["b"]),
+      answer("a2", [...says("A cane toad."), record({ state: "done", kind: "trimmed" })]),
+    ]
+    expect(await projectImages(log)).toEqual([LEFT_OUT_IMAGE_NOTES.room, "base64 of b"])
+    expect(await projectImages(log.slice(0, 3), { cutAll: true })).toEqual([
+      LEFT_OUT_IMAGE_NOTES.room,
+      "base64 of b",
+    ])
+  })
+
+  it("gives no image of the messages a summary stands for", async () => {
+    const log = [
+      asking("u1", ["a"]),
+      answer("a1", says("A goliath frog.")),
+      asking("u2", ["b"]),
+      answer("a2", [
+        record({
+          state: "done",
+          kind: "summary",
+          summary: "The user sent a frog.",
+          keptFrom: "u2",
+        }),
+        ...says("A cane toad."),
+      ]),
+      asking("u3", ["c"]),
+    ]
+    // The first image goes with the messages the summary stands for; the
+    // question the summary was written in is given as it was asked.
+    expect(await projectImages(log)).toEqual(["base64 of b", "base64 of c"])
   })
 })

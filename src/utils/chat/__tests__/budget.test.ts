@@ -5,6 +5,7 @@ import {
   HostedAiChatStepInputSchema,
 } from "@read-frog/api-contract"
 import { describe, expect, it } from "vitest"
+import { bytesToBase64 } from "@/utils/base64"
 import {
   hostedChatLimits,
   hostedStepLimits,
@@ -16,6 +17,7 @@ import {
   usedFraction,
   withTokenScale,
 } from "../budget"
+import { base64Length, CHAT_STEP_IMAGE_BYTES } from "../images"
 
 const user = (text: string): ModelMessage => ({ role: "user", content: [{ type: "text", text }] })
 
@@ -117,6 +119,7 @@ describe("roomLeft", () => {
     optionChars: 0,
     jsonValues: 0,
     tokens,
+    imageBytes: 0,
   })
   const NO_END = Number.POSITIVE_INFINITY
 
@@ -165,13 +168,17 @@ describe("hostedChatLimits", () => {
   })
 
   it("holds each plan to what the server takes of its step", () => {
-    const { tokens: _free, ...free } = hostedChatLimits("free")
+    const { tokens: _free, imageBytes: freeImages, ...free } = hostedChatLimits("free")
     expect(free).toEqual({ messages: 200, chars: 96_000, optionChars: 64_000, jsonValues: 16_384 })
     for (const plan of ["pro", "ultra"] as const) {
-      const { tokens: _paid, ...paid } = hostedChatLimits(plan)
+      const { tokens: _paid, imageBytes: paidImages, ...paid } = hostedChatLimits(plan)
       expect(paid).toEqual(hostedStepLimits(HOSTED_AI_CHAT_STEP_LIMITS[plan]))
       expect(paid.chars).toBeGreaterThan(free.chars!)
+      // Images weigh the same on every plan.
+      expect(paidImages).toBe(freeImages)
     }
+    expect(freeImages).toBe(CHAT_STEP_IMAGE_BYTES)
+    expect(OWN_PROVIDER_CHAT_LIMITS.imageBytes).toBe(CHAT_STEP_IMAGE_BYTES)
   })
 
   // By the estimate, 90,000 tokens of English are some 270,000 characters:
@@ -222,7 +229,14 @@ describe("tokenScale", () => {
 })
 
 describe("withTokenScale", () => {
-  const size = { messages: 2, chars: 12_000, optionChars: 0, jsonValues: 21, tokens: 4_000 }
+  const size = {
+    messages: 2,
+    chars: 12_000,
+    optionChars: 0,
+    jsonValues: 21,
+    tokens: 4_000,
+    imageBytes: 0,
+  }
 
   it("brings what the model counted to its count, and scales what was added since alike", () => {
     // Estimated at 4,000 tokens, counted at 6,000.
@@ -235,5 +249,79 @@ describe("withTokenScale", () => {
   it("changes the tokens only", () => {
     expect(withTokenScale(size, 2)).toEqual({ ...size, tokens: 8_000 })
     expect(withTokenScale(size, 1)).toBe(size)
+  })
+})
+
+describe("measureContext of images", () => {
+  /** A WebP image this size, as Chat keeps one: its header, then `padding` bytes. */
+  function webp(width: number, height: number, padding = 3_000): Uint8Array {
+    const data = new Uint8Array(30 + padding)
+    for (const [offset, text] of [
+      [0, "RIFF"],
+      [8, "WEBP"],
+      [12, "VP8X"],
+    ] as const) {
+      for (let index = 0; index < text.length; index++) {
+        data[offset + index] = text.charCodeAt(index)
+      }
+    }
+    for (const [offset, value] of [
+      [24, width - 1],
+      [27, height - 1],
+    ] as const) {
+      data[offset] = value & 0xff
+      data[offset + 1] = (value >> 8) & 0xff
+      data[offset + 2] = (value >> 16) & 0xff
+    }
+    return data
+  }
+
+  const asking = (...images: (Uint8Array | string)[]): ModelMessage => ({
+    role: "user",
+    content: [
+      ...images.map((data) => ({ type: "file" as const, mediaType: "image/webp", data })),
+      { type: "text", text: "Which frog is this?" },
+    ],
+  })
+  const textOnly = measureContext("", [asking()])
+
+  it("counts an image as its model counts it, and as the base64 a step carries it in", () => {
+    const image = webp(1568, 882)
+    const claude = measureContext("", [asking(image)])
+    expect(claude.tokens - textOnly.tokens).toBe(56 * 32)
+    expect(claude.imageBytes).toBe(base64Length(image.length))
+    expect(claude.chars).toBe(textOnly.chars)
+
+    const luna = measureContext("", [asking(image)], [], "openai")
+    expect(luna.tokens - textOnly.tokens).toBe(Math.ceil(49 * 28 * 1.2))
+  })
+
+  it("measures an image sent as base64 as it measures its bytes", () => {
+    const image = webp(1568, 882)
+    expect(measureContext("", [asking(bytesToBase64(image))])).toEqual(
+      measureContext("", [asking(image)]),
+    )
+  })
+
+  it("counts an image it cannot read the size of at the largest an image is kept at", () => {
+    const png = new Uint8Array(3_000)
+    expect(measureContext("", [asking(png)]).tokens - textOnly.tokens).toBe(56 * 56)
+  })
+
+  it("weighs an image as one value of JSON, whatever its size", () => {
+    expect(measureContext("", [asking(webp(10, 10, 100_000))]).jsonValues).toBe(
+      measureContext("", [asking(webp(10, 10, 0))]).jsonValues,
+    )
+  })
+
+  it("fills a step by the bytes of its images alone", () => {
+    // Some 900 KB of base64 each.
+    const photo = webp(1200, 900, 675_000)
+    const size = measureContext("", [asking(photo, photo, photo, photo)])
+    expect(usedFraction(size, OWN_PROVIDER_CHAT_LIMITS)).toBeCloseTo(
+      size.imageBytes / CHAT_STEP_IMAGE_BYTES,
+      5,
+    )
+    expect(usedFraction(size, OWN_PROVIDER_CHAT_LIMITS)).toBeGreaterThan(0.8)
   })
 })

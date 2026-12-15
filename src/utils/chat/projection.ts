@@ -1,7 +1,10 @@
 import type { ModelMessage, ToolSet, UserModelMessage } from "ai"
-import type { ChatCompactionData, ChatUIMessage } from "./types"
+import type { ChatImageLeftOut, ChatStepImage } from "./images"
+import type { UserContentPart } from "./page-context"
+import type { ChatCompactionData, ChatImageData, ChatUIMessage } from "./types"
 import { convertToModelMessages, dynamicTool, getToolName, isToolUIPart, jsonSchema } from "ai"
 import { leaveOutLargeToolResults, stripProviderState, SUMMARY_MARK } from "./context"
+import { LEFT_OUT_IMAGE_NOTES } from "./images"
 import { toUserModelMessage } from "./page-context"
 import { sendableToolName } from "./tool-names"
 import { toToolModelOutput } from "./tool-output"
@@ -16,7 +19,10 @@ import { toToolModelOutput } from "./tool-output"
  * rule of this file:
  * - a summary stands for the messages before it (`ChatCompactionData`);
  * - a large tool result of a turn before the one a record was written in is
- *   left out, a line in its place;
+ *   left out, a line in its place, and so is an image of such a turn;
+ * - an image is left out, a line in its place, for a model that reads none,
+ *   after a record that has the conversation go on without its images, and
+ *   when it is no longer kept;
  * - what a provider attached to its answers goes back only while nothing
  *   before it has changed, and only to what wrote it (`contextFingerprint`);
  * - an answer that did not end is closed with a line saying so before the
@@ -61,8 +67,10 @@ function isRecord(part: Part): part is CompactionRecord {
 interface Records {
   /** The summary the model is given, and the first message it is still given after it. */
   summary?: { text: string; from: number }
-  /** The large tool results of the messages before this one are left out. */
+  /** The large tool results, and the images, of the messages before this one are left out. */
   resultsLeftOutBefore?: number
+  /** The images of the messages before this one are left out. */
+  imagesLeftOutBefore?: number
   /** What a provider attached to its answers before this place is left out. */
   stateDroppedBefore?: Place
 }
@@ -81,6 +89,10 @@ function readRecords(log: readonly ChatUIMessage[]): Records {
       // longer takes back what it tied to that answer.
       records.stateDroppedBefore = { message: index, part: partIndex }
       if (part.data.kind === "state") return
+      if (part.data.kind === "images") {
+        records.imagesLeftOutBefore = index
+        return
+      }
       // The turn the record was written in keeps its results: the model has
       // said nothing from them yet. Claude Haiku 5.5, finding one gone in the
       // middle of a turn, read the page again, and again.
@@ -190,6 +202,10 @@ function toSendable(message: ModelMessage): ModelMessage {
 export interface ProjectionOptions {
   /** `contextFingerprint` of the turn the request is for. */
   fingerprint: string
+  /** Whether the model the step is for reads images. Without, every image is left out. */
+  imageInput?: boolean
+  /** The images the conversation's messages name, by id (`readStepImages`). */
+  images?: ReadonlyMap<string, ChatStepImage>
   /**
    * As if a `trimmed` record stood at the end: what the conversation comes to
    * once everything in it that can be left out has been.
@@ -213,11 +229,27 @@ export async function projectContext(
     : records.stateDroppedBefore
   const readers = outputReaders(log)
 
+  /** The image as the user's message at `index` gives it: itself, or why it is left out. */
+  const imageOf =
+    (index: number) =>
+    (data: ChatImageData): UserContentPart => {
+      const image = options.images?.get(data.id)
+      let leftOut: ChatImageLeftOut | null = null
+      if (options.imageInput !== true) leftOut = "model"
+      else if (records.imagesLeftOutBefore !== undefined && index < records.imagesLeftOutBefore)
+        leftOut = "dropped"
+      else if (resultsLeftOutBefore !== undefined && index < resultsLeftOutBefore) leftOut = "room"
+      else if (!image) leftOut = "missing"
+      return leftOut !== null || !image
+        ? { type: "text", text: LEFT_OUT_IMAGE_NOTES[leftOut ?? "missing"] }
+        : { type: "file", mediaType: image.mediaType, data: image.data }
+    }
+
   const messages: ModelMessage[] = records.summary ? [summaryMessage(records.summary.text)] : []
   for (let index = records.summary?.from ?? 0; index < log.length; index++) {
     const message = log[index]!
     if (message.role === "user") {
-      messages.push(toUserModelMessage(message))
+      messages.push(toUserModelMessage(message, imageOf(index)))
       continue
     }
     const written = message.metadata?.fingerprint

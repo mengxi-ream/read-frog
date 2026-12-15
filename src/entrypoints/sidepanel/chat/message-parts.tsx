@@ -156,6 +156,13 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
   }
   // A record that says nothing, or that only left out what the panel never showed.
   if (data.kind === undefined || data.kind === "state") return null
+  if (data.kind === "images") {
+    return (
+      <Marker variant="separator">
+        <MarkerContent>{i18n.t("sidePanel.chat.compaction.images")}</MarkerContent>
+      </Marker>
+    )
+  }
   if (data.kind === "trimmed" || !data.summary) {
     return (
       <Marker variant="separator">

@@ -1,0 +1,125 @@
+import type { ChatImageFamily } from "./images"
+import type { Config } from "@/types/config/config"
+import { getBuiltInAiModelId, isLLMProviderConfig, resolveModelId } from "@read-frog/providers"
+import { getProviderConfigById } from "@/utils/config/helpers"
+import { OWN_PROVIDER_CHAT_LIMITS } from "./budget"
+import { base64Length, CHAT_STEP_IMAGE_BYTES, imageTokens } from "./images"
+
+/**
+ * Models known to read images, by their ids: the same model goes by much the
+ * same id at its maker and at the providers that resell it. A model none of
+ * these names is taken to read none, until the user says it does in its
+ * provider's settings (`config.chat.imageInput`). One taken to read images
+ * that refuses them, or a provider that drops them, fails the turn, and the
+ * user can go on without them.
+ *
+ * Only what is known: the makers' own pages, and for DeepSeek V4.1 Flash a
+ * step sent an image and answered from it (2026-12-14). The AI SDK's
+ * `deepSeekModelCapabilities` says it reads none, which is out of date.
+ */
+const READS_IMAGES: readonly RegExp[] = [
+  // Claude 3 and every family since; not Claude 2 or Instant.
+  /claude-(?:3|haiku|sonnet|opus|fable)/i,
+  /gemini/i,
+  // GPT-4o, 4.1 and every GPT since; not the open-weight gpt-oss.
+  /(?:^|\/)gpt-(?:4o|4\.1|[5-9])/i,
+  // Grok 4 and later; not grok-code.
+  /grok-[4-9]/i,
+  /(?:^|\/)deepseek-(?:v4\.1-)?flash/i,
+  /llama-?4|llama-?3\.2-\d+b-vision|llama-v3p2-\d+b-vision/i,
+  /pixtral/i,
+  /qwen[\d.]*-vl|qwen2-vl|qwen2p5-vl/i,
+  /nova-(?:lite|pro|premier)|nova-2-lite/i,
+  /command-a-vision/i,
+]
+
+/** Whether the model of this id is known to read images. */
+export function isKnownToReadImages(modelId: string | undefined): boolean {
+  return modelId !== undefined && READS_IMAGES.some((pattern) => pattern.test(modelId))
+}
+
+/**
+ * Whether Chat sends images to the user's own model: as the user set it for
+ * that provider, or else as the model is known.
+ */
+export function ownModelReadsImages(
+  providerId: string,
+  modelId: string | undefined,
+  overrides: Readonly<Record<string, boolean>> | undefined,
+): boolean {
+  return overrides?.[providerId] ?? isKnownToReadImages(modelId)
+}
+
+/**
+ * Whether Chat sends images to the model of this provider: a turn on it is
+ * sent them, and the panel takes them. Built-in AI's server takes text only,
+ * until it tells which of its models read images.
+ */
+export function chatReadsImages(config: Config, providerId = config.chat.providerId): boolean {
+  if (getBuiltInAiModelId(providerId) !== null) return false
+  const providerConfig = getProviderConfigById(config.providersConfig, providerId)
+  if (!providerConfig || !isLLMProviderConfig(providerConfig)) return false
+  return ownModelReadsImages(
+    providerConfig.id,
+    resolveModelId(providerConfig.model),
+    config.chat.imageInput,
+  )
+}
+
+/** What the images of one message may come to (`chatImageAllowance`). */
+export interface ChatImageAllowance {
+  /** Their bytes, as base64. */
+  bytes: number
+  tokens: number
+  /** How the model counts an image. */
+  family: ChatImageFamily
+}
+
+/**
+ * What the images of one message may come to on the model of this provider,
+ * as the panel checks before it sends them; null for a model that reads none.
+ * They may take what a step may carry of images, and half its tokens, so that
+ * the conversation they come in still fits beside them.
+ */
+export function chatImageAllowance(
+  config: Config,
+  providerId = config.chat.providerId,
+): ChatImageAllowance | null {
+  if (!chatReadsImages(config, providerId)) return null
+  const providerConfig = getProviderConfigById(config.providersConfig, providerId)
+  const modelId =
+    providerConfig && isLLMProviderConfig(providerConfig)
+      ? resolveModelId(providerConfig.model)
+      : undefined
+  return {
+    bytes: CHAT_STEP_IMAGE_BYTES,
+    tokens: Math.floor((OWN_PROVIDER_CHAT_LIMITS.tokens ?? 0) / 2),
+    family: imageFamilyOf(modelId),
+  }
+}
+
+/** Whether images of these sizes, `bytes` as kept, fit in one message. */
+export function imagesFit(
+  images: readonly { width: number; height: number; bytes: number }[],
+  allowance: ChatImageAllowance,
+): boolean {
+  let bytes = 0
+  let tokens = 0
+  for (const image of images) {
+    bytes += base64Length(image.bytes)
+    tokens += imageTokens(allowance.family, image.width, image.height)
+  }
+  return bytes <= allowance.bytes && tokens <= allowance.tokens
+}
+
+/**
+ * How the model of this id counts an image (`imageTokens`). A model of no
+ * known family is counted as Claude counts, the most of them all.
+ */
+export function imageFamilyOf(modelId: string | undefined): ChatImageFamily {
+  if (modelId === undefined) return "claude"
+  if (/gpt-/i.test(modelId)) return "openai"
+  if (/gemini/i.test(modelId)) return "gemini"
+  if (/deepseek/i.test(modelId)) return "deepseek"
+  return "claude"
+}

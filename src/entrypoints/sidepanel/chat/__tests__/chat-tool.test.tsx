@@ -21,9 +21,35 @@ const mocks = vi.hoisted(() => ({
   startNew: vi.fn<() => void>(),
   snapshot: null as unknown,
   questions: 0,
+  saveChatImages: vi.fn<(chatId: string, images: unknown[]) => Promise<void>>(async () => {}),
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
+
+vi.mock("@/utils/chat/image-store", () => ({
+  saveChatImages: mocks.saveChatImages,
+  readChatImages: async () => new Map(),
+}))
+
+// Images are prepared at once, as a canvas would make them.
+vi.mock("../prepare-image", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../prepare-image")>()),
+  prepareChatImage: async () => ({
+    data: new Uint8Array([1, 2, 3]),
+    mediaType: "image/webp",
+    width: 800,
+    height: 600,
+  }),
+}))
+
+// Chat is on a model that reads images.
+vi.mock("../use-composer-images", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../use-composer-images")>()),
+  useChatImageInput: () => ({
+    allowance: { bytes: 4 * 1024 * 1024, tokens: 40_000, family: "claude" },
+    settingsProviderId: "p1",
+  }),
+}))
 
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
@@ -50,26 +76,42 @@ vi.mock("../use-active-page", () => ({
   usePageSelection: () => "",
 }))
 
-// The message box, as the one button it has at a time: send a message, or stop the answer.
+// The message box, as the one button it has at a time: send a message, or stop
+// the answer. Beside it, a button that attaches a screenshot, and what became
+// of the images attached.
 vi.mock("../chat-composer", () => ({
   ChatComposer: ({
     busy,
     onSend,
     onStop,
+    onImages,
+    images,
   }: {
     busy: boolean
     onSend: (text: string) => void
     onStop: () => void
-  }) =>
-    busy ? (
-      <button type="button" onClick={onStop}>
-        stop
+    onImages: (files: File[]) => void
+    images: { images: { state: string }[] }
+  }) => (
+    <>
+      {busy ? (
+        <button type="button" onClick={onStop}>
+          stop
+        </button>
+      ) : (
+        <button type="button" onClick={() => onSend(`Question ${(mocks.questions += 1)}`)}>
+          send
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => onImages([new File(["x"], "shot.png", { type: "image/png" })])}
+      >
+        attach
       </button>
-    ) : (
-      <button type="button" onClick={() => onSend(`Question ${(mocks.questions += 1)}`)}>
-        send
-      </button>
-    ),
+      <output aria-label="images">{images.images.map(({ state }) => state).join(",")}</output>
+    </>
+  ),
 }))
 vi.mock("../chat-history", () => ({ ChatHistory: () => null }))
 vi.mock("../../components/tool-header", () => ({ SidePanelToolHeader: () => null }))
@@ -152,6 +194,9 @@ function goesOnWith(...streams: ReadableStream<UIMessageChunk>[]) {
 }
 
 beforeEach(() => {
+  mocks.saveChatImages.mockClear()
+  URL.createObjectURL = vi.fn<(blob: Blob) => string>(() => "blob:image")
+  URL.revokeObjectURL = vi.fn<(url: string) => void>()
   mocks.sendMessage.mockReset().mockResolvedValue(undefined)
   mocks.reconnect.mockReset().mockResolvedValue(null)
   mocks.sendTurn.mockReset()
@@ -371,5 +416,72 @@ describe("an answer written again after earlier messages were summarized", () =>
 
     expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
     expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
+  })
+})
+
+describe("images", () => {
+  const imagesShown = () => screen.getByRole("status", { name: "images" })
+
+  it("keeps the images attached before it sends the message that names them", async () => {
+    mocks.snapshot = conversation()
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "A goliath frog."))
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(await screen.findByRole("button", { name: "attach" }))
+    await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
+    fireEvent.click(screen.getByRole("button", { name: "send" }))
+
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    const [chatId, kept] = mocks.saveChatImages.mock.calls[0]!
+    expect(chatId).toBe("chat-1")
+    const [image] = kept as { id: string; mediaType: string; data: Uint8Array }[]
+    expect(image).toEqual({
+      id: expect.any(String),
+      mediaType: "image/webp",
+      data: new Uint8Array([1, 2, 3]),
+    })
+    expect(mocks.saveChatImages.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.sendTurn.mock.invocationCallOrder[0]!,
+    )
+    expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
+      {
+        type: "data-image",
+        data: { id: image!.id, mediaType: "image/webp", width: 800, height: 600, bytes: 3 },
+      },
+      { type: "text", text: "Question 1" },
+    ])
+    // The message took the images with it.
+    expect(imagesShown()).toHaveTextContent("")
+  })
+
+  it("takes images dropped on the conversation, and shows where to drop them", async () => {
+    mocks.snapshot = conversation()
+    render(<ChatTool windowId={1} shown />)
+    const area = (await screen.findByRole("button", { name: "attach" })).parentElement!
+    const files = [new File(["x"], "shot.png", { type: "image/png" })]
+
+    fireEvent.dragEnter(area, { dataTransfer: { types: ["Files"], files } })
+    expect(screen.getByText("sidePanel.chat.images.dropHere")).toBeInTheDocument()
+    fireEvent.drop(area, { dataTransfer: { types: ["Files"], files } })
+
+    expect(screen.queryByText("sidePanel.chat.images.dropHere")).not.toBeInTheDocument()
+    await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
+  })
+
+  it("goes on without the images when the model could not take them", async () => {
+    const refused: ChatTurnState = {
+      status: "failed",
+      kind: "error",
+      error: { message: "No images", imagesRefused: true },
+    }
+    mocks.snapshot = conversation(question, answer("a1", "", refused))
+    render(<ChatTool windowId={1} shown />)
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "sidePanel.chat.images.retryWithout" }),
+    )
+    await waitFor(() =>
+      expect(continued().at(-1)![0].metadata).toEqual({ continueTurn: true, dropImages: true }),
+    )
   })
 })

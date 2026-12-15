@@ -13,6 +13,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/base-ui/empty"
+import { saveChatImages } from "@/utils/chat/image-store"
 import { lastTurnOf } from "@/utils/chat/types"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { i18n } from "@/utils/i18n"
@@ -22,9 +23,16 @@ import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
 import { ChatComposer } from "./chat-composer"
 import { ChatHistory } from "./chat-history"
+import { ImageDropOverlay } from "./chat-images"
 import { ChatMessages } from "./chat-messages"
 import { ChatTurnError, portChatTransport } from "./transport"
 import { useActivePage, usePageSelection } from "./use-active-page"
+import {
+  imageFilesOf,
+  imagesSendable,
+  useChatImageInput,
+  useComposerImages,
+} from "./use-composer-images"
 import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
 
 const log = createLogger("sidepanel/chat")
@@ -102,6 +110,22 @@ function ChatSession({
 
   const attachedPage = pageAttached ? page : null
 
+  const images = useComposerImages()
+  const imageInput = useChatImageInput()
+  /** The user tried to attach images to a model that reads none: the composer says so. */
+  const [imagesRefused, setImagesRefused] = useState(false)
+  const attachImages = (files: File[]) => {
+    if (files.length === 0) return
+    if (imageInput.allowance === null) {
+      setImagesRefused(true)
+      return
+    }
+    setImagesRefused(false)
+    images.add(files)
+  }
+  /** How deep files are dragged into the conversation: the drop overlay shows while above 0. */
+  const [dragDepth, setDragDepth] = useState(0)
+
   /** Resolves once the background has saved what the turn that was stopped last had. */
   const stopped = useRef<Promise<void>>(Promise.resolve())
   /** How many turns were asked for: one read back late is not shown over a later one. */
@@ -149,8 +173,21 @@ function ChatSession({
   const failure = toFailure(error) ?? (turn?.status === "failed" ? turn.error : null)
   const full = turn?.status === "failed" && turn.kind === "full"
 
-  const send = (text: string) => {
-    const parts: ChatUIMessage["parts"] = [{ type: "text", text }]
+  const send = async (text: string) => {
+    if (!imagesSendable(images, imageInput)) return
+    const ready = images.ready
+    if (!text && ready.length === 0) return
+    const parts: ChatUIMessage["parts"] = ready.map(({ id, image }) => ({
+      type: "data-image",
+      data: {
+        id,
+        mediaType: image.mediaType,
+        width: image.width,
+        height: image.height,
+        bytes: image.data.length,
+      },
+    }))
+    if (text) parts.push({ type: "text", text })
     if (attachedPage) {
       parts.push({
         type: "data-page",
@@ -161,7 +198,21 @@ function ChatSession({
       parts.push({ type: "data-selection", data: { text: selection } })
       setUsedSelection(selection)
     }
+    images.clear()
+    setImagesRefused(false)
     asked.current += 1
+    // The images are kept before the message names them: the background
+    // reads them for the turn the message starts.
+    if (ready.length > 0) {
+      try {
+        await saveChatImages(
+          chatId,
+          ready.map(({ id, image }) => ({ id, mediaType: image.mediaType, data: image.data })),
+        )
+      } catch (saveError) {
+        log.warn("Could not keep the message's images", { error: saveError })
+      }
+    }
     void sendChatMessage(
       { role: "user", parts },
       { metadata: { tabId: attachedPage?.tabId ?? null } satisfies ChatRequestMetadata },
@@ -179,10 +230,12 @@ function ChatSession({
     void stop()
   }
 
-  const retry = () => {
+  const retry = (dropImages = false) => {
     asked.current += 1
     clearError()
-    void resumeStream({ metadata: { continueTurn: true } satisfies ChatRequestMetadata })
+    void resumeStream({
+      metadata: { continueTurn: true, dropImages } satisfies ChatRequestMetadata,
+    })
   }
 
   const answerAgain = () => {
@@ -194,13 +247,38 @@ function ChatSession({
     void regenerate()
   }
 
+  /** Files, not text or a link, are dragged: only those are taken. */
+  const dragsFiles = (event: React.DragEvent) => event.dataTransfer.types.includes("Files")
+
   return (
-    <>
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragEnter={(event) => {
+        if (!dragsFiles(event)) return
+        event.preventDefault()
+        setDragDepth((depth) => depth + 1)
+      }}
+      onDragOver={(event) => {
+        if (!dragsFiles(event)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = imageInput.allowance === null ? "none" : "copy"
+      }}
+      onDragLeave={(event) => {
+        if (!dragsFiles(event)) return
+        setDragDepth((depth) => Math.max(0, depth - 1))
+      }}
+      onDrop={(event) => {
+        if (!dragsFiles(event)) return
+        event.preventDefault()
+        setDragDepth(0)
+        attachImages(imageFilesOf(event.dataTransfer.files))
+      }}
+    >
       {messages.length === 0 && !busy ? (
         <ChatSuggestions
           hasPage={attachedPage !== null}
           hasSelection={selection !== ""}
-          onPick={send}
+          onPick={(text) => void send(text)}
         />
       ) : (
         <ChatMessages
@@ -208,22 +286,34 @@ function ChatSession({
           status={status}
           failure={failure}
           // A conversation that is full stays full: trying again would fail the same way.
-          onRetry={full ? undefined : retry}
+          onRetry={full ? undefined : () => retry()}
+          onRetryWithoutImages={full ? undefined : () => retry(true)}
           onNewChat={full ? onNewChat : undefined}
           onRegenerate={answerAgain}
         />
       )}
       <ChatComposer
         busy={busy}
-        onSend={send}
+        onSend={(text) => void send(text)}
         onStop={stopTurn}
         page={page}
         pageAttached={pageAttached}
         onPageAttachedChange={setPageAttached}
         selection={selection}
         onDismissSelection={() => setUsedSelection(pageSelection)}
+        images={images}
+        imageInput={imageInput}
+        onImages={attachImages}
+        imagesRefused={imagesRefused}
+        onDismissImagesRefused={() => setImagesRefused(false)}
       />
-    </>
+      {dragDepth > 0 && (
+        <ImageDropOverlay
+          readsImages={imageInput.allowance !== null}
+          settingsProviderId={imageInput.settingsProviderId}
+        />
+      )}
+    </div>
   )
 }
 

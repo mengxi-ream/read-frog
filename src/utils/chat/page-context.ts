@@ -1,6 +1,7 @@
 import type { UserModelMessage } from "ai"
-import type { ChatPageContext, ChatSelectionContext, ChatUIMessage } from "./types"
+import type { ChatImageData, ChatPageContext, ChatSelectionContext, ChatUIMessage } from "./types"
 import { truncateText } from "@/utils/truncate-text"
+import { LEFT_OUT_IMAGE_NOTES } from "./images"
 
 /** The most of a selection a message carries. */
 export const CHAT_SELECTION_MAX_CHARS = 8_000
@@ -29,22 +30,39 @@ function selectionBlock(selection: ChatSelectionContext): string {
   return `<selection>\n${text}\n</selection>`
 }
 
+export type UserContentPart = Exclude<UserModelMessage["content"], string>[number]
+
 /**
- * A user's message as the model reads it: what they typed, then the page they
- * were on and what they had selected there. The page and the selection ride on
- * the message, not in the system prompt: a prompt that changed with the page
+ * A user's message as the model reads it: the images they attached, what they
+ * typed, then the page they were on and what they had selected there. Images
+ * come first, as Anthropic advises. Each is given as `image` makes it: the
+ * image, or a line in its place. The page and the selection ride on the
+ * message, not in the system prompt: a prompt that changed with the page
  * could not be served from a provider's prompt cache.
  */
-export function toUserModelMessage(message: ChatUIMessage): UserModelMessage {
+export function toUserModelMessage(
+  message: ChatUIMessage,
+  image: (data: ChatImageData) => UserContentPart = () => ({
+    type: "text",
+    text: LEFT_OUT_IMAGE_NOTES.missing,
+  }),
+): UserModelMessage {
+  const images: UserContentPart[] = []
   const typed: string[] = []
   const context: string[] = []
   for (const part of message.parts) {
     if (part.type === "text") typed.push(part.text)
+    else if (part.type === "data-image") images.push(image(part.data))
     else if (part.type === "data-page") context.push(pageTag(part.data))
     else if (part.type === "data-selection") context.push(selectionBlock(part.data))
   }
 
-  const content: UserModelMessage["content"] = [{ type: "text", text: typed.join("\n") }]
+  const text = typed.join("\n")
+  // A message of images alone has no text: providers refuse an empty text block.
+  const content: UserContentPart[] = [
+    ...images,
+    ...(text !== "" || images.length === 0 ? [{ type: "text" as const, text }] : []),
+  ]
   if (context.length > 0) content.push({ type: "text", text: context.join("\n") })
   return { role: "user", content }
 }

@@ -5,10 +5,12 @@ import type {
   LanguageModelUsage,
   ModelMessage,
   ToolSet,
+  Warning,
 } from "ai"
 import type { ChatModel } from "./model"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { StepRun } from "@/utils/chat/endings"
+import type { ChatStepImage } from "@/utils/chat/images"
 import type { ProjectionOptions } from "@/utils/chat/projection"
 import type { ChatConversationRecord } from "@/utils/chat/store"
 import type {
@@ -63,13 +65,16 @@ import {
   settleStep,
   withoutCutOffText,
 } from "@/utils/chat/endings"
+import { imageIdsOf, readStepImages } from "@/utils/chat/image-store"
 import { clipSelection, getMessageText } from "@/utils/chat/page-context"
 import { projectContext } from "@/utils/chat/projection"
 import {
   ChatAnswerCutOffError,
   ChatContextOverflowError,
+  ChatImagesRefusedError,
   ChatStepTooLargeError,
   getContextRecovery,
+  isImageRefusal,
 } from "@/utils/chat/recovery"
 import {
   createConversationRecord,
@@ -133,12 +138,14 @@ function failureAction(error: unknown): ErrorAction | undefined {
 
 function failureMessage(error: unknown): string {
   if (error instanceof ChatContextOverflowError) return i18n.t("sidePanel.chat.errors.tooLong")
+  if (error instanceof ChatImagesRefusedError) return i18n.t("sidePanel.chat.errors.imagesDropped")
   if (error instanceof ChatAnswerCutOffError) return i18n.t("sidePanel.chat.errors.cutOff")
   if (error instanceof ChatTooManyStepsError) return i18n.t("sidePanel.chat.errors.tooManySteps")
   return extractAISDKErrorMessage(error)
 }
 
-function toErrorPayload(error: unknown): ChatErrorPayload {
+/** `imagesSent`: the step that failed sent its model images. */
+function toErrorPayload(error: unknown, imagesSent = false): ChatErrorPayload {
   const builtInAiRequestId = getBuiltInAiRequestId(error)
   const action = failureAction(error)
   return {
@@ -146,7 +153,30 @@ function toErrorPayload(error: unknown): ChatErrorPayload {
     ...(action && { action }),
     reason: classifyFailureReason(error),
     ...(builtInAiRequestId && { builtInAiRequestId }),
+    ...(imagesSent && isImageRefusal(error) && { imagesRefused: true }),
   }
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
+}
+
+/** Whether a step's messages send its model an image. */
+function sendsImages(messages: readonly ModelMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      message.role === "user" &&
+      typeof message.content !== "string" &&
+      message.content.some((part) => part.type === "file"),
+  )
+}
+
+/**
+ * A provider's warning that it left an image out of what it sent its model.
+ * The AI SDK's own providers refuse such a step instead (`isImageRefusal`).
+ */
+function droppedImage(warning: Warning): boolean {
+  return warning.type === "unsupported" && /image|vision|file(?!name)/i.test(warning.feature)
 }
 
 /** A user's message as it is kept: only the parts Chat knows, whatever the panel sent. */
@@ -168,6 +198,19 @@ function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): Chat
           ]
         case "data-selection":
           return [{ type: "data-selection", data: { text: clipSelection(part.data.text) } }]
+        case "data-image": {
+          const { id, mediaType, width, height, bytes } = part.data
+          // Only what names a kept image: the image itself is read by its id.
+          return typeof id === "string" &&
+            id !== "" &&
+            typeof mediaType === "string" &&
+            mediaType.startsWith("image/") &&
+            isCount(width) &&
+            isCount(height) &&
+            isCount(bytes)
+            ? [{ type: "data-image", data: { id, mediaType, width, height, bytes } }]
+            : []
+        }
         default:
           return []
       }
@@ -176,7 +219,11 @@ function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): Chat
 }
 
 function titleOf(message: ChatUIMessage): string {
-  return truncateText(getMessageText(message).replace(/\s+/g, " "), TITLE_MAX_CHARS)
+  const text = getMessageText(message).replace(/\s+/g, " ")
+  if (text === "" && message.parts.some((part) => part.type === "data-image")) {
+    return i18n.t("sidePanel.chat.imageTitle")
+  }
+  return truncateText(text, TITLE_MAX_CHARS)
 }
 
 /**
@@ -254,7 +301,15 @@ function openTurn(
       if (!failed || turn?.status !== "failed") return null
       // What a cut-off step wrote would stand before the new answer as if the
       // model had already begun it. The step is written anew instead.
-      const parts = turn.kind === "cut_off" ? withoutCutOffText(failed.parts) : failed.parts
+      const written = turn.kind === "cut_off" ? withoutCutOffText(failed.parts) : failed.parts
+      // Going on without the images: a record leaves out every image before it.
+      const parts: Part[] =
+        request.dropImages === true
+          ? [
+              ...written,
+              { type: "data-compaction", id: "images", data: { state: "done", kind: "images" } },
+            ]
+          : written
       const earlier = record.messages.slice(0, -1)
       return opened(parts.length > 0 ? [...earlier, { ...failed, parts }] : earlier)
     }
@@ -439,9 +494,11 @@ export async function startChatTurn(
       }
       if (modelCalled || turn.status === "failed") void reportTurn(turn)
     }
+    /** Whether the step that runs, or ran last, sent its model images. */
+    let imagesSent = false
     const fail = async (kind: ChatFailureKind, error: unknown) => {
       log.error("A Chat turn failed", { kind, error })
-      await end({ status: "failed", kind, error: toErrorPayload(error) })
+      await end({ status: "failed", kind, error: toErrorPayload(error, imagesSent) })
     }
 
     emit({
@@ -460,6 +517,20 @@ export async function startChatTurn(
     provider = chatModel.provider
     update({ model: chatModel.name })
     emit({ type: "message-metadata", messageMetadata: { model: chatModel.name } })
+
+    /**
+     * The images the conversation's messages name, for a model that reads
+     * them. All are in messages before this turn's answer, so they are read
+     * once a turn. One that cannot be read is left out as no longer kept.
+     */
+    let images = new Map<string, ChatStepImage>()
+    if (chatModel.imageInput) {
+      try {
+        images = await readStepImages(imageIdsOf(earlier))
+      } catch (error) {
+        log.warn("The conversation's images could not be read", { error })
+      }
+    }
 
     const page = pageOf(question)
     const notebookTools = await listNotebookTools(signal)
@@ -486,6 +557,7 @@ export async function startChatTurn(
     const toolSpecs = await describeTools(tools)
     const system = chatSystemPrompt(Object.keys(tools), {
       notebooksUnreachable: notebookTools === null,
+      readsImages: chatModel.imageInput,
     })
     const instructions = chatModel.instructions(system)
     const fingerprint = contextFingerprint({ model: chatModel.key, system, tools: toolSpecs })
@@ -504,8 +576,14 @@ export async function startChatTurn(
      */
     let scale = lastTokenScale(earlier, chatModel.key)
     const project = async (messages = conversation(), options?: Partial<ProjectionOptions>) =>
-      await projectContext(messages, { fingerprint, ...options })
-    const size = (messages: readonly ModelMessage[]) => measureContext(system, messages, toolSpecs)
+      await projectContext(messages, {
+        fingerprint,
+        imageInput: chatModel.imageInput,
+        images,
+        ...options,
+      })
+    const size = (messages: readonly ModelMessage[]) =>
+      measureContext(system, messages, toolSpecs, chatModel.imageFamily)
     const used = (messages: readonly ModelMessage[]) =>
       usedFraction(withTokenScale(size(messages), scale), limits)
 
@@ -655,6 +733,12 @@ export async function startChatTurn(
           })
           return { ...toolCall, input }
         },
+        onWarning: ({ warnings }) => {
+          log.warn("The provider warned of a Chat step", { warnings })
+          // The model answers without the images, as if it had none: the step
+          // is not kept, and the user can go on without them.
+          if (imagesSent && warnings.some(droppedImage)) noteError(new ChatImagesRefusedError())
+        },
         onLanguageModelCallEnd: (event) => {
           modelFinish = event.finishReason
           const counted = countedTokens(event.usage)
@@ -761,6 +845,7 @@ export async function startChatTurn(
         })
       admit = admitToolOutputs(roomBy(scale))
 
+      imagesSent = sendsImages(context)
       const step = await runStep(context, (stepScale, written) => {
         // By the step's own count, not the one before it. A conversation's
         // first step has none before it, and Claude Haiku 5.5 counts Built-in

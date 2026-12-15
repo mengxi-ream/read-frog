@@ -84,16 +84,36 @@ sidePanel:
         setCardSuspended: "카드 일시 중지 또는 재개"
         recordReview: "복습 결과 기록"
         undoReview: "복습 되돌리기"
+    imageTitle: "이미지"
+    images:
+      add: "이미지 추가"
+      choose: "이미지 선택"
+      pasteHint: "스크린샷을 찍어 여기에 붙여 넣을 수도 있습니다"
+      pasteHintShortcut: "$1(으)로 스크린샷을 찍어 여기에 붙여 넣을 수도 있습니다"
+      unsupported: "선택한 모델은 이미지를 읽을 수 없습니다. 이미지를 읽을 수 있는 모델을 선택하세요."
+      unsupportedOwn: "이미지를 읽을 수 있는 모델이라면 설정에서 “$1”을(를) 켜세요."
+      openSettings: "모델 설정 열기"
+      dropHere: "여기에 이미지를 놓으세요"
+      preparing: "이미지 준비 중"
+      remove: "이미지 제거"
+      tooLarge: "너무 커서 읽을 수 없음"
+      unreadable: "이 이미지를 읽을 수 없음"
+      tooMany: "한 메시지에 넣기에는 이미지가 너무 많습니다. 일부를 제거한 뒤 보내세요."
+      view: "이미지 보기"
+      missing: "이 이미지는 더 이상 이 기기에 없습니다"
+      retryWithout: "이미지 없이 다시 시도"
     compaction:
       running: "이전 메시지를 요약하는 중"
       summarized: "이전 메시지를 요약했습니다"
       trimmed: "모델에 맞도록 이전 메시지를 줄였습니다"
+      images: "위의 이미지는 더 이상 모델에 보내지 않습니다"
     errors:
       noModel: "먼저 채팅에 사용할 모델을 선택하세요."
       tooLong: "이 대화는 모델이 처리하기에 너무 깁니다. 새 채팅을 시작하세요."
       cutOff: "모델의 답변이 끝나기 전에 끊겼습니다. 다시 시도하거나 한 번에 요청하는 양을 줄여 보세요."
       tooManySteps: "이 답변은 단계가 너무 많아 중단되었습니다. 다시 시도하면 이어서 진행하며, 한 번에 요청하는 양을 줄일 수도 있습니다."
       disconnected: "Read Frog와의 연결이 끊어졌습니다. 다시 시도하세요."
+      imagesDropped: "모델이 이미지를 받지 못했습니다. 이미지 없이 다시 시도하거나 이미지를 읽을 수 있는 모델을 선택하세요."
   reviewDescription: "복습할 단어와 익힌 단어 수를 확인하세요."
   tooNarrow:
     title: "패널이 너무 좁습니다"
@@ -466,6 +486,9 @@ options:
       temperatureHint: 응답의 무작위성을 제어합니다. 낮은 값(0)은 더 결정적이고, 높은 값은 더 창의적입니다. 범위는 제공자에 따라 다릅니다. 비워두면 제공자 기본값을 사용합니다.
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "채팅에서 이미지 읽기"
+        hint: "채팅에 첨부한 이미지를 이 모델에 보냅니다. 모델이 이미지를 읽을 수 있을 때만 켜세요."
       headers: 헤더
       headersHint: AI 제공자 클라이언트를 만들 때 전송할 사용자 지정 HTTP 헤더입니다. 비워두면 제공자 기본값을 사용하고, {}를 입력하면 기본값을 비활성화합니다.
       providerOptions: 제공자 옵션

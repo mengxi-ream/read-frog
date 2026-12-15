@@ -84,16 +84,36 @@ sidePanel:
         setCardSuspended: "暂停或恢复卡片"
         recordReview: "记录复习"
         undoReview: "撤销复习"
+    imageTitle: "图片"
+    images:
+      add: "添加图片"
+      choose: "选择图片"
+      pasteHint: "也可以截图后直接粘贴到这里"
+      pasteHintShortcut: "也可以用 $1 截图后直接粘贴到这里"
+      unsupported: "当前模型看不了图片，请换一个能看图的模型。"
+      unsupportedOwn: "如果它能看图，可以在它的设置里打开「$1」。"
+      openSettings: "打开模型设置"
+      dropHere: "把图片拖到这里"
+      preparing: "正在处理图片"
+      remove: "移除图片"
+      tooLarge: "图片太大，读不了"
+      unreadable: "读不了这张图片"
+      tooMany: "这些图片超出了一条消息能带的量，请移除一些再发送。"
+      view: "查看图片"
+      missing: "这张图片已不在本机"
+      retryWithout: "去掉图片重试"
     compaction:
       running: "正在总结之前的消息"
       summarized: "之前的消息已总结"
       trimmed: "之前的消息已缩短，以适应模型"
+      images: "上面的图片不再发给模型"
     errors:
       noModel: "请先为对话选择一个模型。"
       tooLong: "这段对话对模型来说太长了，请开始新对话。"
       cutOff: "模型的回答还没写完就被截断了。请重试，或者一次少要求一些。"
       tooManySteps: "这次回答用的步骤太多，已停下。请重试让它接着做，或者一次少要求一些。"
       disconnected: "与陪读蛙的连接断开了，请重试。"
+      imagesDropped: "模型没有收到图片。可以去掉图片重试，或换一个能看图的模型。"
   reviewDescription: "查看哪些单词该复习了，以及已经掌握了多少。"
   tooNarrow:
     title: "侧边栏太窄了"
@@ -467,6 +487,9 @@ options:
       temperatureHint: 控制响应的随机性。较低的值（0）更确定性，较高的值更具创造性。范围因提供商而异。留空则使用提供商默认值。
       reasoning:
         title: 推理
+      chatImages:
+        title: "对话中能看图"
+        hint: "在对话里附的图片会发给这个模型。只有模型能看图时才打开。"
       headers: 请求头
       headersHint: 创建 AI 提供商客户端时发送的自定义 HTTP 请求头。留空则使用提供商默认值；填写 {} 可禁用默认值。
       providerOptions: 提供商选项

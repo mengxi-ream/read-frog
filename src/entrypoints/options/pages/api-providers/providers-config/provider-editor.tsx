@@ -50,6 +50,7 @@ import {
 import { providerSupportsTranslationOnlyMode } from "@/utils/providers/translation-only-gate"
 import { cn } from "@/utils/styles/utils"
 import { APIKeyField } from "./provider-config-form/api-key-field"
+import { ChatImagesField } from "./provider-config-form/chat-images-field"
 import { AdvancedOptionsSection } from "./provider-config-form/components/advanced-options-section"
 import { ConfigHeader as ProviderConfigHeader } from "./provider-config-form/config-header"
 import { formOpts, useAppForm } from "./provider-config-form/form"
@@ -372,6 +373,11 @@ function TranslationModelFields() {
   )
 }
 
+/** What Chat sends the provider's model: whether that takes images. */
+function ChatFields() {
+  return <ChatImagesField form={useApiProviderForm()} />
+}
+
 function AdvancedFields() {
   const form = useApiProviderForm()
   return (
@@ -642,6 +648,7 @@ export const ProviderEditor = {
   ConnectionFields,
   ProviderSpecificFields,
   TranslationModelFields,
+  ChatFields,
   AdvancedFields,
   Assignments,
   AssignmentRow,

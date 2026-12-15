@@ -212,6 +212,7 @@ function EditableProviderConfig({ providerConfig }: { providerConfig: APIProvide
               <ProviderEditor.ConnectionFields />
               <ProviderEditor.ProviderSpecificFields />
               {hasTranslationModelFields && <ProviderEditor.TranslationModelFields />}
+              {hasAdvancedFields && <ProviderEditor.ChatFields />}
               {hasAssignments && (
                 <ProviderEditor.Assignments>
                   <ProviderEditor.CompatibleFeatureAssignments />

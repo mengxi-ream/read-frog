@@ -14,6 +14,21 @@ export interface ChatSelectionContext {
 }
 
 /**
+ * An image the user sent with a message. The message holds only this: the
+ * image itself is kept apart, under `id` (`chatImage`), and read back for each
+ * step that sends it. The panel scaled and encoded it before it was kept
+ * (`prepareChatImage`), so it is never larger than a step needs.
+ */
+export interface ChatImageData {
+  id: string
+  mediaType: string
+  width: number
+  height: number
+  /** Bytes, as kept. */
+  bytes: number
+}
+
+/**
  * A place in an answer from which the model is given less than was said
  * before it (`projectContext`). Nothing is removed from the conversation: the
  * panel goes on showing every message, and an answer written again without
@@ -27,10 +42,12 @@ export interface ChatSelectionContext {
  *   written in are left out.
  * - `state`: only what the provider attached to its earlier answers is left
  *   out, which the panel never showed.
+ * - `images`: the images of the messages before it are left out, the question
+ *   it answers included. The user asked for it, after a model could not take them.
  */
 export interface ChatCompactionData {
   state: "running" | "done"
-  kind?: "summary" | "trimmed" | "state"
+  kind?: "summary" | "trimmed" | "state" | "images"
   summary?: string
   /** With a summary: the id of the first message still given as it was said. */
   keptFrom?: string
@@ -42,6 +59,7 @@ export interface ChatCompactionData {
 export type ChatDataParts = {
   page: ChatPageContext
   selection: ChatSelectionContext
+  image: ChatImageData
   compaction: ChatCompactionData
 }
 
@@ -53,6 +71,11 @@ export interface ChatErrorPayload {
   reason?: AnalyticsFailureReason
   /** A failed Built-in AI call's id on the server, for the user to quote in a report. */
   builtInAiRequestId?: string
+  /**
+   * The model could not take the images it was sent: the turn can be tried
+   * again without them (`dropImages`).
+   */
+  imagesRefused?: boolean
 }
 
 /**
@@ -115,9 +138,10 @@ export type ChatSendRequest =
   | (ChatSendBase & { trigger: "regenerate-message" })
   /**
    * Go on with a turn that failed, in a new answer after the failed one: the
-   * tools the turn has run are not run again.
+   * tools the turn has run are not run again. With `dropImages`, the model is
+   * no longer sent the images of the conversation so far.
    */
-  | (ChatSendBase & { trigger: "continue" })
+  | (ChatSendBase & { trigger: "continue"; dropImages?: boolean })
 
 export type ChatPortRequest =
   | ChatSendRequest

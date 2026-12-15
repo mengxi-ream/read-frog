@@ -84,16 +84,36 @@ sidePanel:
         setCardSuspended: "Suspend or resume a card"
         recordReview: "Record a review"
         undoReview: "Undo a review"
+    imageTitle: "Image"
+    images:
+      add: "Add images"
+      choose: "Choose images"
+      pasteHint: "Or take a screenshot and paste it here"
+      pasteHintShortcut: "Or take a screenshot with $1 and paste it here"
+      unsupported: "The model you chose can't read images. Choose one that can."
+      unsupportedOwn: "If it can, turn on “$1” in its settings."
+      openSettings: "Open model settings"
+      dropHere: "Drop images here"
+      preparing: "Preparing image"
+      remove: "Remove image"
+      tooLarge: "Too large to read"
+      unreadable: "Can't read this image"
+      tooMany: "These images are too much for one message. Remove some to send."
+      view: "View image"
+      missing: "This image is no longer on this device"
+      retryWithout: "Try again without images"
     compaction:
       running: "Summarizing earlier messages"
       summarized: "Earlier messages were summarized"
       trimmed: "Earlier messages were shortened to fit the model"
+      images: "The images above are no longer sent to the model"
     errors:
       noModel: "Choose a model for Chat first."
       tooLong: "This conversation is too long for the model. Start a new chat."
       cutOff: "The model's answer was cut off before it finished. Try again, or ask for less at a time."
       tooManySteps: "The answer took too many steps and was stopped. Try again to let it go on, or ask for less at a time."
       disconnected: "The connection to Read Frog was lost. Try again."
+      imagesDropped: "The model wasn't sent the images. Try again without them, or choose a model that can read images."
   reviewDescription: "See which words are due and how many you've mastered."
   tooNarrow:
     title: "The panel is too narrow"
@@ -467,6 +487,9 @@ options:
       temperatureHint: Controls randomness in responses. Lower values (0) are more deterministic, higher values are more creative. Range varies by provider. Leave empty to use provider default.
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "Reads images in Chat"
+        hint: "Send the images you attach in Chat to this model. Turn this on only if the model can read images."
       headers: Headers
       headersHint: Custom HTTP headers sent when creating the AI provider client. Leave empty to use provider defaults; use {} to disable defaults.
       providerOptions: Provider options

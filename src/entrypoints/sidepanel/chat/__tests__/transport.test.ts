@@ -242,4 +242,15 @@ describe("coming back to a conversation", () => {
     expect(background.posted).toEqual([{ type: "send", chatId: "chat-1", trigger: "continue" }])
     expect(stream).not.toBeNull()
   })
+
+  it("goes on without the images when the user asks to", async () => {
+    const background = fakeBackground()
+    await portChatTransport.reconnectToStream({
+      ...reconnectOptions,
+      metadata: { continueTurn: true, dropImages: true },
+    })
+    expect(background.posted).toEqual([
+      { type: "send", chatId: "chat-1", trigger: "continue", dropImages: true },
+    ])
+  })
 })

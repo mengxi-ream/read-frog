@@ -95,7 +95,7 @@ describe("resolveChatModel", () => {
 
     const own = await resolveChatModel({ conversationId: "c1" })
     expect(own.builtIn).toBe(false)
-    expect(own.limits).toEqual({ tokens: 80_000 })
+    expect(own.limits).toEqual({ tokens: 80_000, imageBytes: 4 * 1024 * 1024 })
     expect(state.readPlan).not.toHaveBeenCalled()
   })
 })

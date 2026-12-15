@@ -26,16 +26,26 @@ export class ChatTurnError extends Error {
  * new message: which tab it is about (null when the page was left out). The
  * background keeps that, so an answer started again later is not told a tab.
  * With a resume: whether to go on with the turn that failed or was cut off in
- * place of attaching to one that is running.
+ * place of attaching to one that is running, and whether to go on without the
+ * conversation's images, which the model could not take.
  */
 export interface ChatRequestMetadata {
   tabId?: number | null
   continueTurn?: boolean
+  dropImages?: boolean
 }
 
-function readMetadata(metadata: unknown): { tabId: number | null; continueTurn: boolean } {
-  const { tabId, continueTurn } = (metadata ?? {}) as ChatRequestMetadata
-  return { tabId: typeof tabId === "number" ? tabId : null, continueTurn: continueTurn === true }
+function readMetadata(metadata: unknown): {
+  tabId: number | null
+  continueTurn: boolean
+  dropImages: boolean
+} {
+  const { tabId, continueTurn, dropImages } = (metadata ?? {}) as ChatRequestMetadata
+  return {
+    tabId: typeof tabId === "number" ? tabId : null,
+    continueTurn: continueTurn === true,
+    dropImages: dropImages === true,
+  }
 }
 
 /**
@@ -170,9 +180,10 @@ export const portChatTransport: ChatTransport<ChatUIMessage> = {
   },
 
   async reconnectToStream({ chatId, abortSignal, metadata }) {
+    const { continueTurn, dropImages } = readMetadata(metadata)
     return await openTurn(
-      readMetadata(metadata).continueTurn
-        ? { type: "send", chatId, trigger: "continue" }
+      continueTurn
+        ? { type: "send", chatId, trigger: "continue", ...(dropImages && { dropImages }) }
         : { type: "reconnect", chatId },
       abortSignal,
     )
