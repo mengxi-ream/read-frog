@@ -3,8 +3,9 @@ import type { ReviewProgress } from "./use-review-progress"
 import type { ReviewDue } from "@/hooks/use-review-due-count"
 import { IconAlertTriangle, IconBooks, IconCards } from "@tabler/icons-react"
 import { HelpTooltip } from "@/components/help-tooltip"
+import { ArrowUpRightIcon } from "@/components/icons/arrow-up-right-icon"
 import { StreakFlame } from "@/components/streak-flame"
-import { Button } from "@/components/ui/base-ui/button"
+import { Button, buttonVariants } from "@/components/ui/base-ui/button"
 import { Card, CardContent } from "@/components/ui/base-ui/card"
 import {
   Empty,
@@ -72,9 +73,10 @@ function NoNotebase() {
           href={new URL("/home", env.WXT_WEBSITE_URL).href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           {i18n.t("sidePanel.review.noNotebase.create")}
+          <ArrowUpRightIcon className="size-3.5 opacity-70" />
         </a>
       </EmptyContent>
     </Empty>
