@@ -223,6 +223,7 @@ function getPlayerData(request: PlayerDataRequest): PlayerDataResponse {
         ),
         cachedTimedtextUrl: getCachedTimedtextUrl(videoId),
         isLiveContent: !!playerResponse?.videoDetails?.isLiveContent,
+        isPrivate: !!playerResponse?.videoDetails?.isPrivate,
       },
     }
   } catch (e) {

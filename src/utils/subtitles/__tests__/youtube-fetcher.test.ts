@@ -90,6 +90,7 @@ describe("youtube subtitles availability lookup", () => {
     defaultCaptionTrackIndex: null,
     cachedTimedtextUrl: null,
     isLiveContent: false,
+    isPrivate: false,
   }
 
   beforeEach(() => {
@@ -342,6 +343,7 @@ describe("youtube subtitles fetcher", () => {
                   defaultCaptionTrackIndex: null,
                   cachedTimedtextUrl: "https://www.youtube.com/api/timedtext?v=test123&lang=en",
                   isLiveContent: false,
+                  isPrivate: false,
                 },
               },
             }),

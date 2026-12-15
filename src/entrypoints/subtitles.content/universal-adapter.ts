@@ -194,6 +194,8 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
 
   isLiveContent = async () => (await this.config.isLiveContent?.()) ?? false
 
+  isPrivateVideo = async () => (await this.config.isPrivateVideo?.()) ?? false
+
   ensureSourceTrackPublished = () => this.subtitlesSwitch.ensureSourceTrackPublished()
 
   seekTo = (seconds: number) => {
