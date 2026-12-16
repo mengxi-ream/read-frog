@@ -2,10 +2,10 @@ import type { ConnectedAppId } from "@/types/config/connected-apps"
 
 /**
  * Why a call to a connected app failed, sorted by what the reader can do:
- * - `unavailable`: try again later (the app is not running, the network or
- *   the app's rate limit got in the way).
- * - `needs_setup`: change a setting first (a key, a note type), or connect
- *   the app (again).
+ * - `unavailable`: try again later (the app is not running or busy, the
+ *   network or the app's rate limit got in the way).
+ * - `needs_setup`: change a setting first (a key, a note type, the add-on's
+ *   version), or connect the app (again).
  * - `rejected`: the app refused this note (an unknown word, an empty field).
  */
 export type ConnectedAppErrorKind = "unavailable" | "needs_setup" | "rejected"
@@ -14,10 +14,20 @@ export type ConnectedAppErrorReason =
   | "not_connected"
   | "not_running"
   | "timeout"
+  // AnkiConnect held the request behind work on the collection, such as a
+  // sync, and gave up.
+  | "busy"
+  // Anki is open with no collection: on the profile picker, switching
+  // profiles, or in a full sync.
+  | "collection_unavailable"
   | "rate_limited"
   | "http_error"
   | "bad_key"
   | "permission_denied"
+  // Not an http(s) address.
+  | "bad_url"
+  // An AnkiConnect too old for the actions used here.
+  | "addon_outdated"
   | "model_missing"
   | "model_field_missing"
   | "first_field_unmapped"
@@ -93,6 +103,13 @@ export interface ConnectedAppSaveSuccess {
   duplicates: number
   /** The note type this save made in Anki, on the first save that needed it. */
   createdModelName?: string
+  /**
+   * Notes the app didn't take, though it took or already had others: their
+   * indexes in the payload, and why. That is the app's own failure when there
+   * was one, which stopped the rest, else the first note it refused. Only
+   * Anki saves note by note. A save that took none fails instead.
+   */
+  notSaved?: { noteIndexes: number[]; error: ConnectedAppError }
 }
 
 export type ConnectedAppSaveResult =

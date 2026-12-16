@@ -2,7 +2,11 @@ import type { NoteSaveSurface } from "@read-frog/definitions"
 import type { SaveToNotebaseOutcome, SaveToNotebaseRequest } from "./use-save-to-notebase"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import type { ConnectedAppStates } from "@/utils/connected-apps/action-settings"
-import type { ConnectedAppSavePayload, ConnectedAppSaveResult } from "@/utils/connected-apps/types"
+import type {
+  ConnectedAppError,
+  ConnectedAppSavePayload,
+  ConnectedAppSaveResult,
+} from "@/utils/connected-apps/types"
 import { useStore } from "jotai"
 import { useState } from "react"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
@@ -23,6 +27,7 @@ import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/n
 import { trackNoteSaveCompleted, trackNoteSaveRequested } from "@/utils/note-save/analytics"
 import {
   getConnectedAppFailureReason,
+  showAnkiPartlySavedToast,
   showAnkiSavedUndecidedToast,
   showConnectedAppFailedToast,
   showConnectedAppSavedToast,
@@ -163,6 +168,18 @@ export function useSaveNote() {
       }
     }
 
+    const openSettings = (error: ConnectedAppError) => {
+      // A note type and its fields are the action's own setting; a key, the
+      // address or the connection is the app's.
+      const aboutAction =
+        connected[app] &&
+        (error.reason === "model_missing" ||
+          error.reason === "model_field_missing" ||
+          error.reason === "first_field_unmapped")
+      if (aboutAction) openActionSettings(action.id, app)
+      else void sendMessage("openOptionsPage", { route: buildConnectedAppRoute(app) })
+    }
+
     if (result.ok) {
       trackNoteSaveCompleted({
         ...tracked,
@@ -171,6 +188,26 @@ export function useSaveNote() {
         startedAt,
         ...(result.saved === 0 && result.duplicates > 0 && { duplicate: true }),
       })
+      const { notSaved } = result
+      if (notSaved) {
+        // Only the notes that didn't go in, so none is saved twice. What this
+        // request's caller shows already says saved.
+        const indexes = new Set(notSaved.noteIndexes)
+        const saveRestTo = (destination: SaveDestination) => {
+          void save({
+            ...request,
+            results: results.filter((_result, index) => indexes.has(index)),
+            destination,
+            onRetried: undefined,
+          })
+        }
+        showAnkiPartlySavedToast(indexes.size, notSaved.error, {
+          retry: () => saveRestTo(app),
+          saveToNotebase: () => saveRestTo("notebase"),
+          openSettings: () => openSettings(notSaved.error),
+        })
+        return "saved"
+      }
       const undecided =
         app === "anki" && action.anki && result.saved > 0
           ? getUndecidedAnkiFieldIds(action, action.anki)
@@ -206,17 +243,7 @@ export function useSaveNote() {
     showConnectedAppFailedToast(app, error, {
       retry: () => saveAgain(app),
       saveToNotebase: () => saveAgain("notebase"),
-      openSettings: () => {
-        // A note type and its fields are the action's own setting; a key or
-        // the connection is the app's.
-        const aboutAction =
-          connected[app] &&
-          (error.reason === "model_missing" ||
-            error.reason === "model_field_missing" ||
-            error.reason === "first_field_unmapped")
-        if (aboutAction) openActionSettings(action.id, app)
-        else void sendMessage("openOptionsPage", { route: buildConnectedAppRoute(app) })
-      },
+      openSettings: () => openSettings(error),
     })
     return "failed"
   }

@@ -25,8 +25,8 @@ type ToastData = {
     "children" | "className" | "swipeDirection" | "toast"
   >
   tooltipStyle?: boolean
-  /** A second button beside `actionProps`'s; with it, both sit under the description. */
-  secondaryAction?: { children: ReactNode; onClick: () => void }
+  /** More buttons after `actionProps`'s; with them, all sit under the description. */
+  secondaryActions?: ReadonlyArray<{ children: ReactNode; onClick: () => void }>
 }
 
 export type ToastPosition =
@@ -101,7 +101,8 @@ function FullToastContent({
   toast: Toast.Root.ToastObject
   stacked?: boolean
 }): ReactElement {
-  const secondaryAction = (toast.data as ToastData | undefined)?.secondaryAction
+  const secondaryActions = (toast.data as ToastData | undefined)?.secondaryActions ?? []
+  const hasSecondary = secondaryActions.length > 0
   return (
     <Toast.Content
       data-slot="toast-content"
@@ -121,24 +122,28 @@ function FullToastContent({
           data-slot="toast-description"
           className="text-sm [overflow-wrap:anywhere] text-muted-foreground"
         />
-        {secondaryAction && toast.actionProps ? (
+        {hasSecondary && toast.actionProps ? (
           <div className="mt-2 flex flex-wrap gap-2">
             <Toast.Action data-slot="toast-action" render={ACTION_RENDER}>
               {toast.actionProps.children}
             </Toast.Action>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-slot="toast-secondary-action"
-              onClick={secondaryAction.onClick}
-            >
-              {secondaryAction.children}
-            </Button>
+            {secondaryActions.map((action, index) => (
+              <Button
+                // oxlint-disable-next-line react/no-array-index-key -- a fixed list, in a toast that never reorders it
+                key={index}
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-slot="toast-secondary-action"
+                onClick={action.onClick}
+              >
+                {action.children}
+              </Button>
+            ))}
           </div>
         ) : null}
       </div>
-      {toast.actionProps && !secondaryAction ? (
+      {toast.actionProps && !hasSecondary ? (
         <Toast.Action data-slot="toast-action" render={ACTION_RENDER} className="-mt-1 shrink-0">
           {toast.actionProps.children}
         </Toast.Action>

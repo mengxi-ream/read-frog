@@ -196,18 +196,20 @@ export function useSaveToNotebase() {
           },
         },
         data: {
-          secondaryAction: {
-            children: i18n.t("action.saveToNotebaseGoConfigure"),
-            onClick: () => {
-              toastManager.close(warningToastId)
-              void sendMessage("openOptionsPage", {
-                route: buildCustomActionOptionsRoute(undecided.actionId, {
-                  tab: "save",
-                  card: "notebase",
-                }),
-              })
+          secondaryActions: [
+            {
+              children: i18n.t("action.saveToNotebaseGoConfigure"),
+              onClick: () => {
+                toastManager.close(warningToastId)
+                void sendMessage("openOptionsPage", {
+                  route: buildCustomActionOptionsRoute(undecided.actionId, {
+                    tab: "save",
+                    card: "notebase",
+                  }),
+                })
+              },
             },
-          },
+          ],
         },
       })
       return

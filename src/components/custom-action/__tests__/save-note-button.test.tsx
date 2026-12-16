@@ -942,7 +942,7 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     type WarningToast = {
       actionProps?: { onClick?: () => void }
-      data?: { secondaryAction?: { onClick: () => void } }
+      data?: { secondaryActions?: Array<{ onClick: () => void }> }
     }
 
     async function saveAndGetWarning(action: SelectionToolbarCustomAction) {
@@ -969,9 +969,9 @@ describe("saveToNotebaseButton notebase availability", () => {
             children: i18n.t("action.saveToNotebaseSkipUndecided"),
           }),
           data: {
-            secondaryAction: expect.objectContaining({
-              children: i18n.t("action.saveToNotebaseGoConfigure"),
-            }),
+            secondaryActions: [
+              expect.objectContaining({ children: i18n.t("action.saveToNotebaseGoConfigure") }),
+            ],
           },
         }),
       )
@@ -1061,7 +1061,7 @@ describe("saveToNotebaseButton notebase availability", () => {
       const action = createTermOnlyDictionaryAction()
       const { toast } = await saveAndGetWarning(action)
 
-      toast.data?.secondaryAction?.onClick()
+      toast.data?.secondaryActions?.[0]?.onClick()
 
       expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
         route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "notebase" }),
@@ -1492,12 +1492,14 @@ describe("saveNoteButton with connected apps", () => {
     )
     const warning = toastManagerMock.add.mock.calls.at(-1)![0] as {
       actionProps: { children: string; onClick: () => void }
-      data: { secondaryAction: { children: string; onClick: () => void } }
+      data: { secondaryActions: Array<{ children: string; onClick: () => void }> }
     }
     expect(warning.actionProps.children).toBe("connectedApps.toast.skipUndecided")
-    expect(warning.data.secondaryAction.children).toBe("connectedApps.toast.goConfigure")
+    expect(warning.data.secondaryActions.map((button) => button.children)).toEqual([
+      "connectedApps.toast.goConfigure",
+    ])
 
-    warning.data.secondaryAction.onClick()
+    warning.data.secondaryActions[0]!.onClick()
     expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
       route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "anki" }),
     })
@@ -1557,7 +1559,7 @@ describe("saveNoteButton with connected apps", () => {
     ])
   })
 
-  it("says a stopped Anki is not running, and offers to retry or save to the Notebase", async () => {
+  it("says a stopped Anki is not running, and offers to retry, check its address, or save to the Notebase", async () => {
     const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
     vi.mocked(sendMessage).mockResolvedValue({
       ok: false,
@@ -1574,9 +1576,10 @@ describe("saveNoteButton with connected apps", () => {
           title: "connectedApps.toast.anki.unavailable",
           actionProps: expect.objectContaining({ children: "connectedApps.toast.retry" }),
           data: {
-            secondaryAction: expect.objectContaining({
-              children: "connectedApps.toast.saveToNotebaseInstead",
-            }),
+            secondaryActions: [
+              expect.objectContaining({ children: "connectedApps.toast.goSettings" }),
+              expect.objectContaining({ children: "connectedApps.toast.saveToNotebaseInstead" }),
+            ],
           },
         }),
       ),
@@ -1584,6 +1587,78 @@ describe("saveNoteButton with connected apps", () => {
     expect(getNoteSaveCompletions()).toEqual([
       expect.objectContaining({ destination: "anki", outcome: "failure" }),
     ])
+
+    // Anki may be at another address: the settings of the connection, not the action's.
+    const failure = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      data: { secondaryActions: Array<{ onClick: () => void }> }
+    }
+    failure.data.secondaryActions[0]!.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildConnectedAppRoute("anki"),
+    })
+  })
+
+  // What AnkiConnect answers, said in the reader's language, with the buttons that can help.
+  it.each([
+    {
+      error: { kind: "unavailable", reason: "busy", message: "A collection operation is active." },
+      title: "connectedApps.toast.anki.busy",
+      description: "connectedApps.toast.anki.busyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.busyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "unavailable", reason: "timeout" },
+      title: "connectedApps.toast.anki.busy",
+      description: "connectedApps.toast.anki.busyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.busyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "unavailable", reason: "collection_unavailable" },
+      title: "connectedApps.toast.anki.notReady",
+      description: "connectedApps.toast.anki.notReadyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.notReadyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "needs_setup", reason: "addon_outdated" },
+      title: "connectedApps.toast.anki.needsSetup",
+      description: "connectedApps.toast.anki.addonOutdatedDescription",
+      descriptionArgs: ["connectedApps.toast.anki.addonOutdatedDescription"],
+      buttons: ["connectedApps.toast.goSettings", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "rejected", reason: "unknown", message: "Model name already exists" },
+      title: "connectedApps.toast.anki.rejected",
+      description: "connectedApps.toast.anki.rejectedMessage",
+      // AnkiConnect's own words come after a sentence in the reader's language.
+      descriptionArgs: ["connectedApps.toast.anki.rejectedMessage", ["Model name already exists"]],
+      buttons: ["connectedApps.toast.saveToNotebaseInstead"],
+    },
+  ])("says what $error.reason means for the save", async (expected) => {
+    const { error, title, description, descriptionArgs, buttons } = expected
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockResolvedValue({ ok: false, error } as never)
+    const translate = vi.spyOn(i18n, "t")
+
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error", title, description }),
+      ),
+    )
+    const toast = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      actionProps: { children: string }
+      data?: { secondaryActions: Array<{ children: string }> }
+    }
+    expect([
+      toast.actionProps.children,
+      ...(toast.data?.secondaryActions ?? []).map((button) => button.children),
+    ]).toEqual(buttons)
+    expect(translate).toHaveBeenCalledWith(...descriptionArgs)
   })
 })
 

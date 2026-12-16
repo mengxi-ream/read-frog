@@ -216,9 +216,11 @@ describe("NoteSuggestionCard", () => {
     )
     expect(screen.getByRole("button", { name: i18n.t("noteSuggestion.save") })).toBeEnabled()
     const failure = mocks.toastAdd.mock.calls.at(-1)?.[0] as {
-      data: { secondaryAction: { onClick: () => void } }
+      data: { secondaryActions: Array<{ children: string; onClick: () => void }> }
     }
-    failure.data.secondaryAction.onClick()
+    failure.data.secondaryActions
+      .find((button) => button.children === "connectedApps.toast.saveToNotebaseInstead")!
+      .onClick()
 
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
     expect(mocks.save).toHaveBeenCalledWith({
@@ -229,6 +231,78 @@ describe("NoteSuggestionCard", () => {
     })
     expect(
       await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.notebase") }),
+    ).toBeDisabled()
+  })
+
+  it("says which notes didn't go into Anki, and saves only those to the Notebase", async () => {
+    mocks.sendMessage.mockImplementation(async (type: string) =>
+      type === "saveToConnectedApp"
+        ? {
+            ok: true,
+            saved: 1,
+            duplicates: 0,
+            notSaved: {
+              noteIndexes: [1],
+              error: { kind: "rejected", reason: "empty_field", fieldName: "Front" },
+            },
+          }
+        : undefined,
+    )
+    const action = createAction({
+      saveDestination: "anki",
+      anki: {
+        enabled: true,
+        deckName: "Read Frog",
+        modelName: "Basic",
+        mappings: [{ fieldId: "field-term", ankiField: "Front" }],
+      },
+    })
+    const store = createStoreWithAction(action)
+    const config = store.get(configAtom)
+    store.set(configAtom, {
+      ...config,
+      connectedApps: {
+        ...config.connectedApps,
+        anki: { ...config.connectedApps.anki, connected: true },
+      },
+    })
+    await storage.setItem("local:config", store.get(configAtom))
+    const notes = [
+      { Term: "ephemeral", Definition: "lasting a very short time" },
+      { Term: "", Definition: "no term" },
+    ]
+    const translate = vi.spyOn(i18n, "t")
+    renderCard(store, action, notes)
+
+    clickSave()
+    await waitFor(() =>
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "warning",
+          title: "connectedApps.toast.anki.partlySaved",
+          description: "connectedApps.toast.anki.emptyFieldDescription",
+        }),
+      ),
+    )
+    expect(translate).toHaveBeenCalledWith("connectedApps.toast.anki.partlySaved", ["1"])
+    // The rest went in: the card says saved, and the toast offers the Notebase for the one left.
+    expect(
+      await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
+    ).toBeDisabled()
+    const partial = mocks.toastAdd.mock.calls.at(-1)?.[0] as {
+      actionProps: { children: string; onClick: () => void }
+      data?: unknown
+    }
+    expect(partial.actionProps.children).toBe("connectedApps.toast.saveToNotebaseInstead")
+    expect(partial.data).toBeUndefined()
+    partial.actionProps.onClick()
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ results: [{ Term: "", Definition: "no term" }] }),
+    )
+    expect(
+      screen.getByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
     ).toBeDisabled()
   })
 

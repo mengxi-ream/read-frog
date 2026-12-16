@@ -44,7 +44,9 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 const t = (key: string) => i18n.t(`connectedApps.settings.${key}` as never)
 const menuLabel = `${i18n.t("action.moreActions")}: ${i18n.t("connectedApps.names.anki")}`
 
-type ProbeAnswer = { ok: true } | { ok: false; error: { kind: string; reason: string } }
+type ProbeAnswer =
+  | { ok: true }
+  | { ok: false; error: { kind: string; reason: string; message?: string } }
 
 /** Answers each probe with the next answer given; everything else Anki is asked fails. */
 function answerProbes(...answers: ProbeAnswer[]) {
@@ -109,12 +111,96 @@ describe("the Anki card", () => {
     await waitFor(() =>
       expect(store.get(configFieldsAtomMap.connectedApps).anki.connected).toBe(true),
     )
-    expect(probes()).toEqual([
+    // Then the connected card checks again, for the status it shows.
+    expect(probes().slice(0, 2)).toEqual([
       { app: "anki", url: DEFAULT_ANKI_CONNECT_URL },
       { app: "anki", url: DEFAULT_ANKI_CONNECT_URL },
     ])
     expect(card).toHaveTextContent(t("connected"))
     expect(card).toHaveTextContent(t("anki.actionsTitle"))
+  })
+
+  it("says what AnkiConnect said when it refused for a reason not known here, without the steps", async () => {
+    answerProbes({
+      ok: false,
+      error: { kind: "rejected", reason: "unknown", message: "Something new" },
+    })
+    const translate = vi.spyOn(i18n, "t")
+    const { card } = await renderSection()
+    fireEvent.click(within(card).getByRole("button", { name: t("connect") }))
+
+    expect(await within(card).findByText(t("anki.refused"))).toBeVisible()
+    expect(translate).toHaveBeenCalledWith("connectedApps.settings.anki.refused", ["Something new"])
+    expect(card).not.toHaveTextContent(t("anki.stepInstall"))
+    expect(within(card).getByRole("button", { name: t("anki.retry") })).toBeEnabled()
+  })
+
+  it("says Anki is busy, not missing, when it didn't answer in time", async () => {
+    answerProbes({ ok: false, error: { kind: "unavailable", reason: "timeout" } })
+    const { card } = await renderSection()
+    fireEvent.click(within(card).getByRole("button", { name: t("connect") }))
+
+    expect(await within(card).findByText(t("anki.busy"))).toBeVisible()
+    expect(card).not.toHaveTextContent(t("anki.stepInstall"))
+  })
+
+  it("adds http:// to an address typed without it, and says under the field when it isn't one", async () => {
+    answerProbes(NOT_RUNNING, { ok: true })
+    const { store, card } = await renderSection()
+    fireEvent.click(within(card).getByRole("button", { name: t("connect") }))
+    fireEvent.click(await within(card).findByRole("button", { name: t("anki.notDefaultAddress") }))
+    const dialog = await screen.findByRole("dialog")
+    const address = within(dialog).getByLabelText(t("anki.url"))
+
+    fireEvent.change(address, { target: { value: "http://" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: t("anki.saveAndReconnect") }))
+    expect(await within(dialog).findByText(t("anki.badUrl"))).toBeVisible()
+    expect(address).toHaveAttribute("aria-invalid", "true")
+    expect(probes()).toHaveLength(1)
+
+    fireEvent.change(address, { target: { value: "localhost:9999" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: t("anki.saveAndReconnect") }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(probes()[1]).toEqual({ app: "anki", url: "http://localhost:9999" })
+    expect(store.get(configFieldsAtomMap.connectedApps).anki.url).toBe("http://localhost:9999")
+  })
+
+  it("says, once connected, whether Anki answers now, without changing the settings", async () => {
+    answerProbes(NOT_RUNNING, { ok: true })
+    const translate = vi.spyOn(i18n, "t")
+    const { store, card } = await renderSection((config) => {
+      config.connectedApps.anki.connected = true
+    })
+
+    expect(await within(card).findByText(t("anki.notRunningAt"))).toBeVisible()
+    expect(translate).toHaveBeenCalledWith("connectedApps.settings.anki.notRunningAt", [
+      DEFAULT_ANKI_CONNECT_URL,
+    ])
+    expect(store.get(configFieldsAtomMap.connectedApps).anki.connected).toBe(true)
+    expect(card).toHaveTextContent(t("anki.actionsTitle"))
+
+    // Asked again when the reader comes back to the page.
+    fireEvent.focus(window)
+    expect(await within(card).findByText(t("connected"))).toBeVisible()
+    expect(probes()).toEqual([
+      { app: "anki", url: DEFAULT_ANKI_CONNECT_URL },
+      { app: "anki", url: DEFAULT_ANKI_CONNECT_URL },
+    ])
+  })
+
+  it("says the stored key is wrong once connected", async () => {
+    answerProbes(BAD_KEY)
+    const { card } = await renderSection((config) => {
+      config.connectedApps.anki = {
+        connected: true,
+        url: DEFAULT_ANKI_CONNECT_URL,
+        secretKey: "old",
+      }
+    })
+
+    expect(await within(card).findByText(t("anki.wrongKey"))).toBeVisible()
+    expect(probes()).toEqual([{ app: "anki", url: DEFAULT_ANKI_CONNECT_URL, secretKey: "old" }])
   })
 
   it("keeps a changed address only once Anki answers at it", async () => {

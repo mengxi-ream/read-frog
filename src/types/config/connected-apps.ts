@@ -13,6 +13,30 @@ export const saveDestinationSchema = z.enum(SAVE_DESTINATIONS)
 
 export const DEFAULT_ANKI_CONNECT_URL = "http://127.0.0.1:8765"
 
+/** An address AnkiConnect can be called at: http or https, with a host. */
+export function isAnkiConnectUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname !== ""
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The address a reader typed, as one to call: AnkiConnect's default when
+ * empty, with `http://` in front when it has no scheme. Typed without one,
+ * `127.0.0.1:8765` would be read as a path in the extension, and
+ * `localhost:8765` as a scheme of its own. Null when it is still not an
+ * http(s) address.
+ */
+export function normalizeAnkiConnectUrl(input: string): string | null {
+  const trimmed = input.trim()
+  if (trimmed === "") return DEFAULT_ANKI_CONNECT_URL
+  const url = /^[a-z][\d+.a-z-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`
+  return isAnkiConnectUrl(url) ? url : null
+}
+
 /**
  * The value an Anki mapping takes from where the note came from (来源) rather
  * than from an output field. Output field ids are UUIDs or preset ids, never
@@ -62,7 +86,7 @@ export const connectedAppsSchema = z
       // Whether the reader connected Anki. Whether it is running is only
       // known when a save tries it, on each computer.
       connected: z.boolean(),
-      url: z.string().trim().min(1),
+      url: z.string().trim().refine(isAnkiConnectUrl),
       // AnkiConnect's optional API key. Not called `apiKey`, which a config
       // export without API keys leaves out: this one stays in it.
       secretKey: z.string().optional(),

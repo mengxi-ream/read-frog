@@ -289,13 +289,162 @@ describe("anki adapter", () => {
 
   it("rejects what Anki refuses for another reason, keeping its message", async () => {
     const anki = fakeAnki({
-      deckNames: () => ({ result: null, error: "collection is not available" }),
+      deckNames: () => ({ result: ["Read Frog"], error: null }),
+      modelNames: () => ({ result: ["Read Frog · Dictionary"], error: null }),
+      modelFieldNames: () => ({ result: ["Term", "Definition", "Source"], error: null }),
+      addNote: () => ({ result: null, error: "Note has invalid cloze deletions" }),
     })
 
     expect(await caught(saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, payload))).toEqual({
       kind: "rejected",
       reason: "unknown",
-      message: "collection is not available",
+      message: "Note has invalid cloze deletions",
+    })
+  })
+
+  // AnkiConnect 26.12.7.0 answers these, checked against its source.
+  it.each([
+    ["collection is not available", "collection_unavailable"],
+    ["A collection operation is active.", "busy"],
+    ["Collection lifecycle operation is active.", "busy"],
+  ])("is unavailable, for Retry, when Anki says %s", async (message, reason) => {
+    const anki = fakeAnki({ deckNames: () => ({ result: null, error: message }) })
+
+    expect(await caught(saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, payload))).toEqual({
+      kind: "unavailable",
+      reason,
+      message,
+    })
+  })
+
+  it("needs setup when AnkiConnect turns this extension away with an empty 403", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () =>
+        ({
+          ok: false,
+          status: 403,
+          json: async () => {
+            throw new SyntaxError("empty body")
+          },
+        }) as unknown as Response,
+    )
+
+    expect(await caught(saveAnkiNotes({ fetch }, { url: URL }, payload))).toMatchObject({
+      kind: "needs_setup",
+      reason: "permission_denied",
+    })
+  })
+
+  it("needs setup when AnkiConnect is too old for an action", async () => {
+    const anki = fakeAnki({ deckNames: () => ({ result: null, error: "unsupported action" }) })
+
+    expect(await caught(saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, payload))).toMatchObject(
+      { kind: "needs_setup", reason: "addon_outdated" },
+    )
+  })
+
+  it("calls no address that isn't http(s)", async () => {
+    const anki = fakeAnki({})
+
+    for (const url of ["127.0.0.1:8765", "localhost:8765", "file:///tmp/anki"]) {
+      expect(await caught(saveAnkiNotes({ fetch: anki.fetch }, { url }, payload))).toEqual({
+        kind: "needs_setup",
+        reason: "bad_url",
+      })
+    }
+    expect(anki.fetch).not.toHaveBeenCalled()
+  })
+
+  it("carries on with the note type another save made at the same time", async () => {
+    const anki = fakeAnki({
+      deckNames: () => ({ result: ["Read Frog"], error: null }),
+      modelNames: () => ({ result: ["Basic"], error: null }),
+      createModel: () => ({ result: null, error: "Model name already exists" }),
+      modelFieldNames: () => ({ result: ["Term", "Definition", "Source"], error: null }),
+      addNote: () => ({ result: 1, error: null }),
+    })
+
+    const result = await saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, payload)
+
+    // Not "created": the other save made it, and says so.
+    expect(result).toEqual({ ok: true, saved: 1, duplicates: 0 })
+    expect(anki.actions()).toEqual([
+      "deckNames",
+      "modelNames",
+      "createModel",
+      "modelFieldNames",
+      "addNote",
+    ])
+  })
+
+  describe("several notes", () => {
+    const notes = [
+      { fields: { Term: "one", Definition: "1", Source: "" } },
+      { fields: { Term: "", Definition: "2", Source: "" } },
+      { fields: { Term: "three", Definition: "3", Source: "" } },
+    ]
+    const existingModel = {
+      deckNames: () => ({ result: ["Read Frog"], error: null }),
+      modelNames: () => ({ result: ["Read Frog · Dictionary"], error: null }),
+      modelFieldNames: () => ({ result: ["Term", "Definition", "Source"], error: null }),
+    }
+
+    it("adds the others when Anki refuses one, and says which one didn't go in", async () => {
+      const anki = fakeAnki({
+        ...existingModel,
+        addNote: (body) =>
+          body.params.note.fields.Term === ""
+            ? { result: null, error: "cannot create note because it is empty" }
+            : { result: 1, error: null },
+      })
+
+      const result = await saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, { ...payload, notes })
+
+      expect(result).toEqual({
+        ok: true,
+        saved: 2,
+        duplicates: 0,
+        notSaved: {
+          noteIndexes: [1],
+          error: {
+            kind: "rejected",
+            reason: "empty_field",
+            fieldName: "Term",
+            message: "cannot create note because it is empty",
+          },
+        },
+      })
+    })
+
+    it("stops when Anki itself fails, and counts the notes left as not saved", async () => {
+      let added = 0
+      const anki = fakeAnki({
+        ...existingModel,
+        addNote: () =>
+          ++added === 1
+            ? { result: 1, error: null }
+            : { result: null, error: "collection is not available" },
+      })
+
+      const result = await saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, { ...payload, notes })
+
+      expect(result).toMatchObject({
+        ok: true,
+        saved: 1,
+        notSaved: { noteIndexes: [1, 2], error: { reason: "collection_unavailable" } },
+      })
+      expect(anki.actions().filter((action) => action === "addNote")).toHaveLength(2)
+    })
+
+    it("fails when no note went in", async () => {
+      const anki = fakeAnki({
+        ...existingModel,
+        addNote: () => ({ result: null, error: "cannot create note because it is empty" }),
+      })
+
+      expect(
+        await caught(saveAnkiNotes({ fetch: anki.fetch }, { url: URL }, { ...payload, notes })),
+      ).toMatchObject({ kind: "rejected", reason: "empty_field", fieldName: "Term" })
     })
   })
 })
@@ -336,6 +485,38 @@ describe("probeAnki", () => {
     expect(await caught(probeAnki({ fetch: keyed.fetch }, { url: URL }))).toEqual({
       kind: "needs_setup",
       reason: "bad_key",
+    })
+  })
+
+  it("needs setup when AnkiConnect is too old: no requestPermission, or an older API", async () => {
+    const tooOld = fakeAnki({})
+    expect(await caught(probeAnki({ fetch: tooOld.fetch }, { url: URL }))).toMatchObject({
+      kind: "needs_setup",
+      reason: "addon_outdated",
+    })
+
+    const olderApi = fakeAnki({
+      requestPermission: () => ({ result: { permission: "granted", version: 5 }, error: null }),
+      version: () => ({ result: 5, error: null }),
+    })
+    expect(await caught(probeAnki({ fetch: olderApi.fetch }, { url: URL }))).toEqual({
+      kind: "needs_setup",
+      reason: "addon_outdated",
+    })
+    expect(olderApi.actions()).toEqual(["requestPermission"])
+  })
+
+  it("needs setup when the extension may ask but is turned away after (403)", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+      const { action } = JSON.parse(init?.body as string)
+      return action === "requestPermission"
+        ? jsonResponse({ result: { permission: "granted", version: 6 }, error: null })
+        : ({ ok: false, status: 403, json: async () => undefined } as unknown as Response)
+    })
+
+    expect(await caught(probeAnki({ fetch }, { url: URL }))).toMatchObject({
+      kind: "needs_setup",
+      reason: "permission_denied",
     })
   })
 })

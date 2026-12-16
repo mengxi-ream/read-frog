@@ -1,6 +1,7 @@
 import type { ConnectedAppId } from "@/types/config/connected-apps"
-import type { ConnectedAppError } from "@/utils/connected-apps/types"
+import type { ConnectedAppError, ConnectedAppProbeResult } from "@/utils/connected-apps/types"
 import { IconDots, IconSettings, IconUnlink } from "@tabler/icons-react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai"
 import { useEffect, useId, useRef, useState } from "react"
 import { SaveDestinationIcon } from "@/components/connected-app-icon"
@@ -31,11 +32,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/base-ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/base-ui/field"
 import { Input } from "@/components/ui/base-ui/input"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { useMaimemoConnected } from "@/hooks/use-maimemo-connected"
-import { DEFAULT_ANKI_CONNECT_URL } from "@/types/config/connected-apps"
+import { DEFAULT_ANKI_CONNECT_URL, normalizeAnkiConnectUrl } from "@/types/config/connected-apps"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
 import { getMaimemoConnectUrl } from "@/utils/connected-apps/maimemo/connection"
@@ -48,6 +49,7 @@ import { ConfigItem } from "../../../components/config-item"
 import { connectedAppLinkAtom, justEnabledAppAtom } from "../atoms"
 import { ConnectedAppActionRows } from "./action-rows"
 import { StatusDot } from "./status-dot"
+import { ANKI_STATUS_QUERY_KEY, useAnkiStatus } from "./use-anki-status"
 import { useConnectedAppChanges } from "./use-connected-apps"
 
 function t(key: string, substitutions?: string[]) {
@@ -165,6 +167,16 @@ function ProblemStatus({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** A state that is no fault of the settings, such as Anki being closed. */
+function QuietStatus({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <StatusDot tone="muted" />
+      {children}
+    </span>
+  )
+}
+
 /** The confirmation before forgetting a connection, saying what happens to the actions. */
 function DisconnectDialog({
   app,
@@ -263,11 +275,49 @@ function ConnectedAppMenu({
   )
 }
 
-/** Why connecting to Anki failed, in the words its status line uses. */
-function ankiProblemText(error: ConnectedAppError): string {
-  if (error.reason === "permission_denied") return t("anki.permissionDenied")
-  if (error.reason === "bad_key") return t("anki.badKey")
-  return t("anki.notFound")
+/** Whether Anki itself wasn't found, rather than found busy or refusing: the install steps apply. */
+function isAnkiNotFound(error: ConnectedAppError): boolean {
+  return error.kind === "unavailable" && error.reason !== "busy" && error.reason !== "timeout"
+}
+
+/** Why Anki couldn't be reached or didn't let Read Frog in, in the words its status line uses. */
+function ankiProblemText(error: ConnectedAppError, { keyGiven }: { keyGiven: boolean }): string {
+  switch (error.reason) {
+    case "permission_denied":
+      return t("anki.permissionDenied")
+    case "bad_key":
+      return keyGiven ? t("anki.wrongKey") : t("anki.badKey")
+    case "bad_url":
+      return t("anki.badUrl")
+    case "addon_outdated":
+      return t("anki.outdated")
+    case "busy":
+    case "timeout":
+      return t("anki.busy")
+    default:
+      // AnkiConnect refused for a reason not known here: its own words.
+      if (error.kind === "rejected" && error.message) return t("anki.refused", [error.message])
+      return t("anki.notFound")
+  }
+}
+
+/** What a connected card says about Anki on this computer, from the latest check. */
+function AnkiConnectedStatus({
+  status,
+  url,
+  keyGiven,
+}: {
+  status: ConnectedAppProbeResult | undefined
+  url: string
+  keyGiven: boolean
+}) {
+  if (!status || status.ok) return <ConnectedStatus />
+  const { error } = status
+  if (isAnkiNotFound(error)) return <QuietStatus>{t("anki.notRunningAt", [url])}</QuietStatus>
+  if (error.reason === "busy" || error.reason === "timeout") {
+    return <QuietStatus>{t("anki.busy")}</QuietStatus>
+  }
+  return <ProblemStatus>{ankiProblemText(error, { keyGiven })}</ProblemStatus>
 }
 
 /**
@@ -305,16 +355,23 @@ function AnkiSettingsForm({
   const [url, setUrl] = useState(apps.anki.url)
   const [secretKey, setSecretKey] = useState(apps.anki.secretKey ?? "")
   const [saving, setSaving] = useState(false)
+  const [urlProblem, setUrlProblem] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const urlId = useId()
+  const urlProblemId = useId()
   const keyId = useId()
 
   const save = async () => {
-    setSaving(true)
     setProblem(null)
-    const error = await tryConnect(url, secretKey)
+    // Checked here, so a typo isn't taken for an Anki that isn't running.
+    const nextUrl = normalizeAnkiConnectUrl(url)
+    setUrlProblem(nextUrl === null)
+    if (nextUrl === null) return
+    setUrl(nextUrl)
+    setSaving(true)
+    const error = await tryConnect(nextUrl, secretKey)
     setSaving(false)
-    if (error) setProblem(ankiProblemText(error))
+    if (error) setProblem(ankiProblemText(error, { keyGiven: secretKey.trim() !== "" }))
     else onDone()
   }
 
@@ -325,14 +382,20 @@ function AnkiSettingsForm({
         <DialogDescription>{t("anki.settingsDescription")}</DialogDescription>
       </DialogHeader>
       <FieldGroup>
-        <Field>
+        <Field data-invalid={urlProblem || undefined}>
           <FieldLabel htmlFor={urlId}>{t("anki.url")}</FieldLabel>
           <Input
             id={urlId}
             value={url}
             placeholder={DEFAULT_ANKI_CONNECT_URL}
-            onChange={(event) => setUrl(event.target.value)}
+            aria-invalid={urlProblem || undefined}
+            aria-describedby={urlProblem ? urlProblemId : undefined}
+            onChange={(event) => {
+              setUrl(event.target.value)
+              setUrlProblem(false)
+            }}
           />
+          {urlProblem && <FieldError id={urlProblemId}>{t("anki.badUrl")}</FieldError>}
         </Field>
         <Field>
           <FieldLabel htmlFor={keyId}>{t("anki.key")}</FieldLabel>
@@ -364,12 +427,16 @@ type AnkiProbeState =
 
 function AnkiAppCard() {
   const [apps, setApps] = useAtom(configFieldsAtomMap.connectedApps)
+  const queryClient = useQueryClient()
   const link = useCardLink("anki")
   const [probe, setProbe] = useState<AnkiProbeState>({ kind: "idle" })
   const [secretKey, setSecretKey] = useState(apps.anki.secretKey ?? "")
   const [settingsOpen, setSettingsOpen] = useState(false)
   const keyId = useId()
   const connected = apps.anki.connected
+  const ankiStatus = useAnkiStatus(
+    connected ? { url: apps.anki.url, secretKey: apps.anki.secretKey } : null,
+  )
 
   // When the stored key changes (another device synced, or a save here), the
   // field shows it.
@@ -390,7 +457,8 @@ function AnkiAppCard() {
 
   /** Tries the address and key: kept, and Anki connected, once Anki answers with them. */
   const tryConnect = async (url: string, key: string): Promise<ConnectedAppError | null> => {
-    const nextUrl = url.trim() || DEFAULT_ANKI_CONNECT_URL
+    const nextUrl = normalizeAnkiConnectUrl(url)
+    if (nextUrl === null) return { kind: "needs_setup", reason: "bad_url" }
     const nextKey = key.trim()
     const result = await sendMessage("probeConnectedApp", {
       app: "anki",
@@ -406,6 +474,8 @@ function AnkiAppCard() {
       ...current,
       anki: { connected: true, url: nextUrl, secretKey: nextKey || undefined },
     }))
+    // Anki just answered: the status the card shows, if it said otherwise, is old.
+    void queryClient.invalidateQueries({ queryKey: ANKI_STATUS_QUERY_KEY })
     await link.turnOnForSource()
     return null
   }
@@ -418,14 +488,21 @@ function AnkiAppCard() {
 
   const failure = probe.kind === "failed" ? probe.error : null
   const needsKey = failure?.reason === "bad_key"
-  const denied = failure?.reason === "permission_denied"
-  const notFound = failure !== null && !needsKey && !denied
+  const notFound = failure !== null && isAnkiNotFound(failure)
+  const keyGiven = Boolean(apps.anki.secretKey)
 
   let status: React.ReactNode
-  if (connected) status = <ConnectedStatus />
-  else if (probe.kind === "probing") status = <span className="shimmer">{t("anki.probing")}</span>
-  else if (failure) status = <ProblemStatus>{ankiProblemText(failure)}</ProblemStatus>
-  else status = t("anki.needs")
+  if (connected) {
+    status = <AnkiConnectedStatus status={ankiStatus} url={apps.anki.url} keyGiven={keyGiven} />
+  } else if (probe.kind === "probing") {
+    status = <span className="shimmer">{t("anki.probing")}</span>
+  } else if (failure) {
+    status = (
+      <ProblemStatus>
+        {ankiProblemText(failure, { keyGiven: secretKey.trim() !== "" })}
+      </ProblemStatus>
+    )
+  } else status = t("anki.needs")
 
   const control = connected ? (
     <ConnectedAppMenu app="anki" onOpenSettings={() => setSettingsOpen(true)} />
@@ -437,7 +514,7 @@ function AnkiAppCard() {
       disabled={probe.kind === "probing"}
       onClick={() => void connect()}
     >
-      {notFound || denied ? t("anki.retry") : t("connect")}
+      {failure && !needsKey ? t("anki.retry") : t("connect")}
     </Button>
   )
 

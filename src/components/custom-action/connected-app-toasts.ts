@@ -40,13 +40,15 @@ export function showAnkiSavedUndecidedToast(
       },
     },
     data: {
-      secondaryAction: {
-        children: i18n.t("connectedApps.toast.goConfigure"),
-        onClick: () => {
-          toastManager.close(toastId)
-          actions.openSettings()
+      secondaryActions: [
+        {
+          children: i18n.t("connectedApps.toast.goConfigure"),
+          onClick: () => {
+            toastManager.close(toastId)
+            actions.openSettings()
+          },
         },
-      },
+      ],
     },
   })
 }
@@ -104,8 +106,30 @@ function needsSetupDescription(app: ConnectedAppId, error: ConnectedAppError): s
       ])
     case "not_connected":
       return i18n.t("connectedApps.toast.anki.notConnectedDescription")
+    case "addon_outdated":
+      return i18n.t("connectedApps.toast.anki.addonOutdatedDescription")
     default:
       return i18n.t("connectedApps.toast.notSaved")
+  }
+}
+
+/** Anki or Maimemo didn't take the note now: not running, busy, or not ready. */
+function unavailableText(app: ConnectedAppId, error: ConnectedAppError) {
+  if (app === "anki" && (error.reason === "busy" || error.reason === "timeout")) {
+    return {
+      title: i18n.t("connectedApps.toast.anki.busy"),
+      description: i18n.t("connectedApps.toast.anki.busyDescription"),
+    }
+  }
+  if (app === "anki" && error.reason === "collection_unavailable") {
+    return {
+      title: i18n.t("connectedApps.toast.anki.notReady"),
+      description: i18n.t("connectedApps.toast.anki.notReadyDescription"),
+    }
+  }
+  return {
+    title: i18n.t(`connectedApps.toast.${app}.unavailable`),
+    description: i18n.t(`connectedApps.toast.${app}.unavailableDescription`),
   }
 }
 
@@ -124,10 +148,80 @@ function rejectedText(app: ConnectedAppId, error: ConnectedAppError) {
       ]),
     }
   }
+  // The app's own words, which may be in another language than the reader's,
+  // after a sentence in theirs.
   return {
     title: i18n.t(`connectedApps.toast.${app}.rejected`),
-    description: error.message ?? i18n.t("connectedApps.toast.notSaved"),
+    description: error.message
+      ? i18n.t(`connectedApps.toast.${app}.rejectedMessage`, [error.message])
+      : i18n.t("connectedApps.toast.notSaved"),
   }
+}
+
+function errorText(app: ConnectedAppId, error: ConnectedAppError) {
+  if (error.kind === "unavailable") return unavailableText(app, error)
+  if (error.kind === "needs_setup") {
+    return { title: needsSetupTitle(app, error), description: needsSetupDescription(app, error) }
+  }
+  return rejectedText(app, error)
+}
+
+interface ToastButton {
+  label: string
+  onClick: () => void
+}
+
+/** What the reader can do about a failure, the main thing first. */
+function errorButtons(
+  app: ConnectedAppId,
+  error: ConnectedAppError,
+  actions: ConnectedAppToastActions,
+): ToastButton[] {
+  const retry = { label: i18n.t("connectedApps.toast.retry"), onClick: actions.retry }
+  const settings = {
+    label: i18n.t("connectedApps.toast.goSettings"),
+    onClick: actions.openSettings,
+  }
+  const notebase = {
+    label: i18n.t("connectedApps.toast.saveToNotebaseInstead"),
+    onClick: actions.saveToNotebase,
+  }
+  if (error.kind === "unavailable") {
+    // An Anki that doesn't answer at all may be at another address or port
+    // than the settings have.
+    const mayBeAddress =
+      app === "anki" && (error.reason === "not_running" || error.reason === "http_error")
+    return mayBeAddress ? [retry, settings, notebase] : [retry, notebase]
+  }
+  if (error.kind === "needs_setup") return [settings, notebase]
+  return [notebase]
+}
+
+/** A toast whose buttons each close it first. */
+function addToastWithButtons(
+  type: "error" | "warning",
+  text: { title: string; description: string },
+  buttons: readonly ToastButton[],
+) {
+  let toastId = ""
+  const press = (button: ToastButton) => () => {
+    toastManager.close(toastId)
+    button.onClick()
+  }
+  const [first, ...rest] = buttons
+  toastId = toastManager.add({
+    type,
+    ...text,
+    ...(first && { actionProps: { children: first.label, onClick: press(first) } }),
+    ...(rest.length > 0 && {
+      data: {
+        secondaryActions: rest.map((button) => ({
+          children: button.label,
+          onClick: press(button),
+        })),
+      },
+    }),
+  })
 }
 
 export function showConnectedAppFailedToast(
@@ -135,51 +229,27 @@ export function showConnectedAppFailedToast(
   error: ConnectedAppError,
   actions: ConnectedAppToastActions,
 ) {
-  let toastId = ""
-  const saveToNotebase = {
-    children: i18n.t("connectedApps.toast.saveToNotebaseInstead"),
-    onClick: () => {
-      toastManager.close(toastId)
-      actions.saveToNotebase()
-    },
-  }
-  const withFirst = (first: { label: string; onClick: () => void }) => ({
-    actionProps: {
-      children: first.label,
-      onClick: () => {
-        toastManager.close(toastId)
-        first.onClick()
-      },
-    },
-    data: { secondaryAction: saveToNotebase },
-  })
+  addToastWithButtons("error", errorText(app, error), errorButtons(app, error, actions))
+}
 
-  if (error.kind === "unavailable") {
-    toastId = toastManager.add({
-      type: "error",
-      title: i18n.t(`connectedApps.toast.${app}.unavailable`),
-      description: i18n.t(`connectedApps.toast.${app}.unavailableDescription`),
-      ...withFirst({ label: i18n.t("connectedApps.toast.retry"), onClick: actions.retry }),
-    })
-    return
-  }
-  if (error.kind === "needs_setup") {
-    toastId = toastManager.add({
-      type: "error",
-      title: needsSetupTitle(app, error),
-      description: needsSetupDescription(app, error),
-      ...withFirst({
-        label: i18n.t("connectedApps.toast.goSettings"),
-        onClick: actions.openSettings,
-      }),
-    })
-    return
-  }
-  toastId = toastManager.add({
-    type: "error",
-    ...rejectedText(app, error),
-    actionProps: saveToNotebase,
-  })
+/**
+ * After a save to Anki that went in for some notes, or found them there
+ * already, but not for all: says how many didn't, and why. The actions given
+ * here are for those notes only, so none ends up saved twice.
+ */
+export function showAnkiPartlySavedToast(
+  notSavedCount: number,
+  error: ConnectedAppError,
+  actions: ConnectedAppToastActions,
+) {
+  addToastWithButtons(
+    "warning",
+    {
+      title: i18n.t("connectedApps.toast.anki.partlySaved", [String(notSavedCount)]),
+      description: errorText("anki", error).description,
+    },
+    errorButtons("anki", error, actions),
+  )
 }
 
 /** The note-save analytics' reason for a failed save to an app. */

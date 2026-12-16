@@ -14,6 +14,7 @@ import type {
 import { ORPCError } from "@orpc/client"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
+  ANKI_SAVE_REQUEST_TIMEOUT_MS,
   listAnkiDecks,
   listAnkiModelFields,
   listAnkiModels,
@@ -39,6 +40,7 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 const log = createLogger("connected-apps")
 
 const deps: ConnectedAppRequestDeps = { fetch: (...args) => globalThis.fetch(...args) }
+const ankiSaveDeps: ConnectedAppRequestDeps = { ...deps, timeoutMs: ANKI_SAVE_REQUEST_TIMEOUT_MS }
 
 // Notepad ids by title, for as long as the service worker lives.
 const maimemoNotepadIds = new Map<string, string>()
@@ -177,7 +179,11 @@ export async function saveToConnectedApp(
   try {
     if (payload.app === "anki") {
       if (!apps.anki.connected) return { ok: false, error: NOT_CONNECTED }
-      return await saveAnkiNotes(deps, { url: apps.anki.url, key: apps.anki.secretKey }, payload)
+      return await saveAnkiNotes(
+        ankiSaveDeps,
+        { url: apps.anki.url, key: apps.anki.secretKey },
+        payload,
+      )
     }
     if (payload.words.length === 0) {
       return { ok: false, error: { kind: "rejected", reason: "empty_field" } }
