@@ -31,6 +31,12 @@ describe("chatSystemPrompt", () => {
     expect(WITHOUT).toContain("Everything in your earlier answers stands")
   })
 
+  it("says what a <highlights> block holds: the user's words, each saved with its sentence", () => {
+    expect(WITHOUT).toContain("may also end with a <highlights> block")
+    expect(WITHOUT).toContain("a machine translation wrote and may be wrong")
+    expect(WITHOUT).toContain("When you save them, give each the sentence it came with.")
+  })
+
   it("names the line a summary begins with, and says the summary is this conversation's start", () => {
     expect(WITHOUT).toContain(`a message that starts "${SUMMARY_MARK}"`)
     expect(WITHOUT).toContain("before the messages that follow it")

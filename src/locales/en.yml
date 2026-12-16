@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Summarize this video"
       videoWords: "Pick out the words worth learning in this video"
       quizVideo: "Quiz me on what this video says"
+      saveHighlightsOne: "Save the word I highlighted to my Notebase"
+      saveHighlightsOther: "Save the $1 words I highlighted to my Notebase"
+      explainHighlightsOne: "What does the word I highlighted mean here?"
+      explainHighlightsOther: "What do the $1 words I highlighted mean here?"
+      quizHighlightsOne: "Quiz me on the word I highlighted"
+      quizHighlightsOther: "Quiz me on the $1 words I highlighted"
     context:
       attachPage: "Attach this page"
       detachPage: "Don't attach this page"
       detachSelection: "Don't attach the selection"
+      highlightsOne: "$1 highlighted word"
+      highlightsOther: "$1 highlighted words"
+      highlightsTitle: "Goes with your message"
+      detachHighlights: "Don't attach the highlighted words"
+      detachHighlight: "Don't attach “$1”"
     webAccess:
       label: "Web access"
       turnedOn: "Chat can read web pages and search the web. Click to turn this off."
@@ -2374,6 +2385,10 @@ annotation:
   markOnly: "Marked. There is no room between these lines for its meaning."
   failed: "Couldn't get the meaning"
   remove: "Remove annotation"
+  askChat: "Ask Chat"
+  chatWaiting: "To chat about your highlights, open the Read Frog side panel."
+  chatWaitingShortcut: "To chat about your highlights, open the Read Frog side panel or press $1."
+  chatFailed: "Couldn't open Chat. Try again."
 speak:
   readAloudIn: Read aloud in
   auto: Auto

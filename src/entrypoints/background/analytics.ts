@@ -727,6 +727,11 @@ export function normalizeSidePanelEvent(
       }
       return action_id === undefined ? { event, properties: { card, shown } } : null
     })
+    .with({ event: "chat_highlights_opened" }, ({ event, properties }) =>
+      isCount(properties.count) && typeof properties.shown === "boolean"
+        ? { event, properties: { count: properties.count, shown: properties.shown } }
+        : null,
+    )
     .otherwise(() => null)
 }
 
@@ -952,10 +957,10 @@ export function createBackgroundAnalytics(
   }
 
   /**
-   * The side panel's events. Each tool opened, each Start review and each follow-up question sent
-   * to Chat counts, like the Built-in AI prompt's. Chat's review summary counts once a day (the
-   * daily throttle's day), as someone who saw it rather than every time a new conversation shows
-   * it. Off with the rest of analytics.
+   * The side panel's events. Each tool opened, each Start review, each follow-up question sent
+   * to Chat and each Ask Chat from annotation mode counts, like the Built-in AI prompt's. Chat's
+   * review summary counts once a day (the daily throttle's day), as someone who saw it rather
+   * than every time a new conversation shows it. Off with the rest of analytics.
    */
   async function captureSidePanelEventInBackground(input: SidePanelAnalyticsEvent): Promise<void> {
     if (!(await isAnalyticsEnabled())) {

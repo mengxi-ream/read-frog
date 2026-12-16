@@ -29,6 +29,7 @@ import { ChatMarkdown } from "./chat-markdown"
 import { CopyAnswerButton } from "./copy-answer-button"
 import {
   CompactionMarker,
+  HighlightsCard,
   PageChip,
   ReasoningTrace,
   SelectionQuote,
@@ -53,6 +54,12 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
           part.type === "data-selection" ? (
             // oxlint-disable-next-line react/no-array-index-key -- a message's parts never reorder
             <SelectionQuote key={index} selection={part.data} />
+          ) : null,
+        )}
+        {message.parts.map((part, index) =>
+          part.type === "data-highlights" ? (
+            // oxlint-disable-next-line react/no-array-index-key -- a message's parts never reorder
+            <HighlightsCard key={index} highlights={part.data} />
           ) : null,
         )}
         <MessageImages images={images} />

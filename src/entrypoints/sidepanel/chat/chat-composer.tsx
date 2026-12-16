@@ -1,5 +1,6 @@
 import type { ActivePage } from "./use-active-page"
 import type { ChatImageInput, ComposerImages } from "./use-composer-images"
+import type { PageHighlight } from "@/utils/chat/types"
 import {
   IconArrowUp,
   IconFileText,
@@ -12,6 +13,7 @@ import {
 } from "@tabler/icons-react"
 import { useAtom } from "jotai"
 import { useState } from "react"
+import { Icon } from "@/components/icon"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
 import { useFeatureProvider } from "@/components/llm-providers/use-feature-providers"
 import {
@@ -21,16 +23,21 @@ import {
   AttachmentContent,
   AttachmentMedia,
   AttachmentTitle,
+  AttachmentTrigger,
 } from "@/components/ui/base-ui/attachment"
+import { Button } from "@/components/ui/base-ui/button"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/base-ui/input-group"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { ComposerImageChip, ImageAttachMenu, ImagesUnsupportedNote } from "./chat-images"
+import { highlightsLabel } from "./highlights-label"
 import { imagesSendable, pastedImageFiles } from "./use-composer-images"
 
 const CHIP_CLASS_NAME = "min-w-0 max-w-full shrink"
@@ -49,6 +56,79 @@ function ChatModelSelect() {
       className="max-w-[60%] min-w-0 border-transparent bg-transparent shadow-none dark:bg-transparent"
       selectContentProps={{ align: "start" }}
     />
+  )
+}
+
+/**
+ * The words annotated on the page that go with the message, as one chip.
+ * Pressed, it lists them, each with the meaning the page showed under it, and
+ * any one of them can be left out; its ✕ leaves them all out.
+ */
+function HighlightsChip({
+  highlights,
+  onDismiss,
+  onLeaveOut,
+}: {
+  highlights: PageHighlight[]
+  onDismiss: () => void
+  onLeaveOut: (id: string) => void
+}) {
+  const label = highlightsLabel(highlights.length)
+  return (
+    <Popover>
+      <Attachment size="xs" className={CHIP_CLASS_NAME}>
+        <AttachmentTrigger
+          render={<PopoverTrigger />}
+          aria-label={label}
+          title={highlights.map((highlight) => highlight.text).join(", ")}
+        />
+        <AttachmentMedia>
+          <Icon icon={ANNOTATION_ICON} />
+        </AttachmentMedia>
+        <AttachmentContent>
+          <AttachmentTitle className="font-normal">{label}</AttachmentTitle>
+        </AttachmentContent>
+        <AttachmentActions>
+          <AttachmentAction
+            aria-label={i18n.t("sidePanel.chat.context.detachHighlights")}
+            title={i18n.t("sidePanel.chat.context.detachHighlights")}
+            onClick={onDismiss}
+          >
+            <IconX />
+          </AttachmentAction>
+        </AttachmentActions>
+      </Attachment>
+      <PopoverContent side="top" align="start" sideOffset={6} className="w-72 gap-0 p-1.5">
+        <div className="flex items-center justify-between gap-2 px-1.5 pt-0.5 pb-1.5 text-xs text-muted-foreground">
+          <span className="truncate">{i18n.t("sidePanel.chat.context.highlightsTitle")}</span>
+          <span className="tabular-nums">{highlights.length}</span>
+        </div>
+        <ul className="flex max-h-64 flex-col overflow-y-auto">
+          {highlights.map((highlight) => (
+            <li
+              key={highlight.id}
+              className="flex items-center gap-2 rounded-md py-0.5 pl-1.5 hover:bg-muted"
+            >
+              <span className="min-w-0 flex-1 truncate" title={highlight.sentence}>
+                <span className="font-medium">{highlight.text}</span>
+                {highlight.shown && (
+                  <span className="text-muted-foreground"> · {highlight.shown}</span>
+                )}
+              </span>
+              <Button
+                variant="ghost-secondary"
+                size="icon-xs"
+                aria-label={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
+                title={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
+                onClick={() => onLeaveOut(highlight.id)}
+              >
+                <IconX />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -81,9 +161,9 @@ function WebAccessToggle() {
 
 /**
  * Where a message is written, with what goes along with it: the page beside
- * the panel, the text selected on it, and the images the user attached. Each
- * shows as a chip the user can take off before sending, so nothing is sent
- * unseen.
+ * the panel, the text selected on it, the words annotated on it and the images
+ * the user attached. Each shows as a chip the user can take off before
+ * sending, so nothing is sent unseen.
  */
 export function ChatComposer({
   busy,
@@ -94,6 +174,9 @@ export function ChatComposer({
   onPageAttachedChange,
   selection,
   onDismissSelection,
+  highlights,
+  onDismissHighlights,
+  onLeaveOutHighlight,
   images,
   imageInput,
   onImages,
@@ -110,6 +193,10 @@ export function ChatComposer({
   /** The selection to send along, or "" for none. */
   selection: string
   onDismissSelection: () => void
+  /** The page's highlights to send along; none, no chip. */
+  highlights: PageHighlight[]
+  onDismissHighlights: () => void
+  onLeaveOutHighlight: (id: string) => void
   images: ComposerImages
   imageInput: ChatImageInput
   /** Images the user pasted or chose, to attach if the model reads them. */
@@ -139,7 +226,11 @@ export function ChatComposer({
   return (
     <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-3">
       <InputGroup>
-        {(page || selection || images.images.length > 0 || unsupported) && (
+        {(page ||
+          selection ||
+          highlights.length > 0 ||
+          images.images.length > 0 ||
+          unsupported) && (
           <InputGroupAddon align="block-start" className="flex-wrap gap-1.5">
             {images.images.map((image) => (
               <ComposerImageChip
@@ -204,6 +295,13 @@ export function ChatComposer({
                   </AttachmentAction>
                 </AttachmentActions>
               </Attachment>
+            )}
+            {highlights.length > 0 && (
+              <HighlightsChip
+                highlights={highlights}
+                onDismiss={onDismissHighlights}
+                onLeaveOut={onLeaveOutHighlight}
+              />
             )}
             {tooMany && (
               <p role="status" className={`${NOTE_CLASS_NAME} text-destructive`}>

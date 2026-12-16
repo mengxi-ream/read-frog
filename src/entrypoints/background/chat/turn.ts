@@ -73,7 +73,7 @@ import {
   withoutCutOffText,
 } from "@/utils/chat/endings"
 import { imageIdsOf, readStepImages } from "@/utils/chat/image-store"
-import { clipSelection, getMessageText } from "@/utils/chat/page-context"
+import { clipSelection, getMessageText, toChatHighlights } from "@/utils/chat/page-context"
 import { toolPermission } from "@/utils/chat/permissions"
 import { projectContext } from "@/utils/chat/projection"
 import {
@@ -237,6 +237,10 @@ function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): Chat
             isCount(bytes)
             ? [{ type: "data-image", data: { id, mediaType, width, height, bytes } }]
             : []
+        }
+        case "data-highlights": {
+          const highlights = toChatHighlights(part.data)
+          return highlights ? [{ type: "data-highlights", data: highlights }] : []
         }
         default:
           return []

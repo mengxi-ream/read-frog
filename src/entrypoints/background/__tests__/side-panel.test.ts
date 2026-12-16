@@ -1,9 +1,13 @@
 import type { ChatFollowUpRequest } from "@/utils/chat/types"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { storage } from "#imports"
+import { sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { captureLogs, logRecord } from "@/utils/logging/testing"
 import {
   createChatFollowUpHandler,
+  createChatHighlightsHandler,
   createSidePanelCommandHandler,
   createSidePanelToolRequests,
   createSidePanelWindowState,
@@ -659,5 +663,144 @@ describe("a question asked under a selection card", () => {
     expect(logs).toContainEqual(
       logRecord("error", "Could not start the conversation of a follow-up"),
     )
+  })
+})
+
+describe("Chat opened from annotation mode's pill", () => {
+  const askMessage = { data: { count: 3 }, sender: { tab: { id: 123, windowId: 456 } } }
+
+  function setup(
+    api: ReturnType<typeof getSidePanelApi>,
+    showConversation = vi.fn<(windowId: number, chatId: string) => Promise<void>>(async () => {}),
+  ) {
+    const calls: string[] = []
+    const toolRequests = createSidePanelToolRequests()
+    const show = vi.fn<(windowId: number, chatId: string) => Promise<void>>(
+      async (windowId, chatId) => {
+        await showConversation(windowId, chatId)
+        calls.push("show")
+      },
+    )
+    const notifyToolRequested = vi.fn<() => void>(() => calls.push("notify"))
+    const onOpened = vi.fn<(count: number, shown: boolean) => void>()
+    const handle = createChatHighlightsHandler({
+      getApi: () => api,
+      windowState: createSidePanelWindowState(),
+      toolRequests,
+      notifyToolRequested,
+      showConversation: show,
+      newChatId: () => "chat-new",
+      onOpened,
+    })
+    return { handle, calls, toolRequests, showConversation: show, notifyToolRequested, onOpened }
+  }
+
+  it("opens Chrome's panel before anything is awaited, on a new conversation in Chat", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const { handle, calls, toolRequests, showConversation, onOpened } = setup(
+      chromiumSidePanel(sidePanel),
+    )
+
+    const result = handle(askMessage)
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
+
+    await expect(result).resolves.toEqual({ ok: true, shown: true })
+    expect(showConversation).toHaveBeenCalledWith(456, "chat-new")
+    expect(calls).toEqual(["show", "notify"])
+    expect(toolRequests.take(456)).toEqual({ tool: "chat", via: "annotation" })
+    expect(onOpened).toHaveBeenCalledWith(3, true)
+  })
+
+  it("still starts the conversation when Chrome won't open the panel, and says it isn't shown", async () => {
+    const sidePanel = {
+      open: vi.fn<(...args: any[]) => any>().mockRejectedValue(new Error("no user gesture")),
+    }
+    const { handle, showConversation, onOpened } = setup(chromiumSidePanel(sidePanel))
+
+    await expect(handle(askMessage)).resolves.toEqual({ ok: true, shown: false })
+    expect(showConversation).toHaveBeenCalledWith(456, "chat-new")
+    expect(onOpened).toHaveBeenCalledWith(3, false)
+  })
+
+  it("leaves Firefox's sidebar as it is: shown only when it is open already", async () => {
+    const sidebarAction = {
+      open: vi.fn<(...args: any[]) => any>(),
+      isOpen: vi.fn<(...args: any[]) => Promise<boolean>>().mockResolvedValueOnce(false),
+    }
+    const closed = setup(firefoxSidebarAction(sidebarAction))
+
+    await expect(closed.handle(askMessage)).resolves.toEqual({ ok: true, shown: false })
+    expect(sidebarAction.isOpen).toHaveBeenCalledWith({ windowId: 456 })
+    expect(sidebarAction.open).not.toHaveBeenCalled()
+    // The sidebar opens on the new conversation when the user opens it.
+    expect(closed.showConversation).toHaveBeenCalledWith(456, "chat-new")
+
+    sidebarAction.isOpen.mockResolvedValueOnce(true)
+    const open = setup(firefoxSidebarAction(sidebarAction))
+    await expect(open.handle(askMessage)).resolves.toEqual({ ok: true, shown: true })
+  })
+
+  it("counts what the page could not count as none", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const { handle, onOpened } = setup(chromiumSidePanel(sidePanel))
+
+    await handle({ ...askMessage, data: { count: -1 } })
+    await handle({ ...askMessage, data: { count: 2.5 } })
+    await handle({ ...askMessage, data: {} as { count: number } })
+    expect(onOpened.mock.calls).toEqual([
+      [0, true],
+      [2, true],
+      [0, true],
+    ])
+  })
+
+  it("fails without a window, and when the conversation can't be started", async () => {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const noWindow = setup(chromiumSidePanel(sidePanel))
+    await expect(noWindow.handle({ data: askMessage.data, sender: {} })).resolves.toEqual({
+      ok: false,
+    })
+    expect(sidePanel.open).not.toHaveBeenCalled()
+
+    const logs = captureLogs()
+    const broken = setup(
+      chromiumSidePanel(sidePanel),
+      vi
+        .fn<(windowId: number, chatId: string) => Promise<void>>()
+        .mockRejectedValue(new Error("quota")),
+    )
+    await expect(broken.handle(askMessage)).resolves.toEqual({ ok: false })
+    expect(broken.notifyToolRequested).not.toHaveBeenCalled()
+    expect(broken.toolRequests.take(456)).toBeNull()
+    expect(broken.onOpened).not.toHaveBeenCalled()
+    expect(logs).toContainEqual(
+      logRecord("error", "Could not start a conversation for the page's highlights"),
+    )
+  })
+
+  it("is what a page's message opens, pointing the window's panel at the new conversation", async () => {
+    fakeBrowser.reset()
+    const handlers = new Map<string, (message: any) => unknown>()
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const onHighlightsChatOpened = vi.fn<(count: number, shown: boolean) => void>()
+    setupSidePanelMessageHandler({
+      extensionBrowser: { sidePanel } as any,
+      registerMessageHandler: ((type: string, handler: (message: any) => unknown) => {
+        handlers.set(type, handler)
+      }) as any,
+      onHighlightsChatOpened,
+    })
+
+    await expect(handlers.get("openChatWithHighlights")?.(askMessage)).resolves.toEqual({
+      ok: true,
+      shown: true,
+    })
+    const chatId = await storage.getItem<string>(sidePanelChatKey(456))
+    expect(chatId).toMatch(/^[\da-f-]{36}$/)
+    expect(handlers.get("takeSidePanelTool")?.({ data: { windowId: 456 } })).toEqual({
+      tool: "chat",
+      via: "annotation",
+    })
+    expect(onHighlightsChatOpened).toHaveBeenCalledWith(3, true)
   })
 })

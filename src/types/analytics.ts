@@ -292,9 +292,10 @@ export type SidePanelAnalyticsTool = (typeof SIDE_PANEL_ANALYTICS_TOOLS)[number]
 
 /**
  * How a tool came up: its rail button, a keyboard shortcut that asked for it,
- * or a question asked under a selection toolbar card, which Chat answers.
+ * a question asked under a selection toolbar card, which Chat answers, or
+ * annotation mode's Ask Chat, which opens Chat for the page's highlights.
  */
-export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut", "follow_up"] as const
+export const SIDE_PANEL_TOOL_OPEN_VIA = ["rail", "shortcut", "follow_up", "annotation"] as const
 
 export type SidePanelToolOpenVia = (typeof SIDE_PANEL_TOOL_OPEN_VIA)[number]
 
@@ -312,7 +313,8 @@ export type ChatFollowUpCard = (typeof CHAT_FOLLOW_UP_CARDS)[number]
  * The side panel's events. Reviews happen on the website, which records the session
  * (`review_session_started`, from the `source` the link carries): the review events say how
  * people got there, and `due_count` is the cards due as the panel saw them.
- * `chat_follow_up_sent` is Chat's: a question asked under a selection toolbar card.
+ * `chat_follow_up_sent` and `chat_highlights_opened` are Chat's: a question asked under a selection
+ * toolbar card, and Chat opened from annotation mode's pill.
  */
 export type SidePanelAnalyticsEvent =
   | {
@@ -336,6 +338,14 @@ export type SidePanelAnalyticsEvent =
        */
       event: "chat_follow_up_sent"
       properties: { card: ChatFollowUpCard; action_id?: string; shown: boolean }
+    }
+  | {
+      /**
+       * Annotation mode's Ask Chat opened Chat for the page's highlights, `count` of them.
+       * `shown` as for a follow-up.
+       */
+      event: "chat_highlights_opened"
+      properties: { count: number; shown: boolean }
     }
 
 /**
