@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   readPlan: undefined as unknown as import("vitest").Mock<() => Promise<string | null>>,
   /** What the user's own provider was sent, a call each. */
   sent: [] as { prompt: unknown }[],
+  /** The server's list of Built-in AI's models, as the background last saw it. */
+  hostedModels: [] as unknown[] | null,
 }))
 
 vi.mock("@/utils/config/storage", () => ({
@@ -23,7 +25,7 @@ vi.mock("../plan", () => ({
 vi.mock("../../background-stream", () => ({
   resolveHostedModelRequest: vi.fn<() => Promise<unknown>>(async () => ({
     fields: { model: "gpt-6-luna", modelTier: "normal" },
-    errorContext: { models: [] },
+    errorContext: { models: state.hostedModels },
   })),
 }))
 
@@ -59,6 +61,7 @@ beforeEach(() => {
   state.plan = "free"
   state.readPlan.mockClear()
   state.sent = []
+  state.hostedModels = []
 })
 
 function withOwnProvider(): Config {
@@ -80,6 +83,30 @@ describe("resolveChatModel", () => {
     const ultra = await resolveChatModel({ conversationId: "c1" })
     // Three times the tokens, and what the server takes of an Ultra step.
     expect(ultra.limits).toMatchObject({ tokens: 90_000, chars: 600_000 })
+  })
+
+  it("sends a Built-in AI model images when the server's list says it reads them", async () => {
+    state.config = withChatProvider("read-frog-ai:gpt-6-luna")
+    const luna = (inputs: string[]) => ({
+      id: "gpt-6-luna",
+      vendor: "openai",
+      tier: "normal",
+      modelRevision: "r1",
+      reasoning: { levels: [], default: null },
+      available: true,
+      inputs,
+    })
+
+    state.hostedModels = [luna(["text", "image"])]
+    const reads = await resolveChatModel({ conversationId: "c1" })
+    expect(reads.imageInput).toBe(true)
+    expect(reads.imageFamily).toBe("openai")
+
+    state.hostedModels = [luna(["text"])]
+    expect((await resolveChatModel({ conversationId: "c1" })).imageInput).toBe(false)
+    // No list to go by: none.
+    state.hostedModels = null
+    expect((await resolveChatModel({ conversationId: "c1" })).imageInput).toBe(false)
   })
 
   it("sizes a conversation whose plan could not be read as the largest plan's", async () => {

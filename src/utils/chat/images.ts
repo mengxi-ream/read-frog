@@ -20,10 +20,12 @@ export const CHAT_IMAGE_MAX_EDGE = 1568
 export const CHAT_IMAGE_QUALITY = 0.85
 
 /**
- * The most bytes the images of one step come to, as base64, on every plan and
- * provider: some twenty screenshots or seven detailed photos. What a provider
- * takes is far more; this keeps one step from holding much of the server's
- * memory. Images count towards a step's tokens as well (`imageTokens`).
+ * The most bytes the images of one step come to, as base64, on the user's own
+ * providers: what Built-in AI takes on every plan (`imageBytes` in
+ * `HOSTED_AI_CHAT_STEP_LIMITS`), some twenty screenshots or seven detailed
+ * photos. A provider takes far more; one limit for both lets a conversation's
+ * images go to either. Images count towards a step's tokens as well
+ * (`imageTokens`).
  */
 export const CHAT_STEP_IMAGE_BYTES = 4 * 1024 * 1024
 

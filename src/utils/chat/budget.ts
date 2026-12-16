@@ -57,6 +57,10 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
  * conversation well before them, even one in a script of three bytes a
  * character. The step's schema still holds it to the most bytes any plan
  * takes, and a step past them is cut like one past a limit counted here.
+ *
+ * A server from before images names no `imageBytes` (0), which is left out
+ * here rather than taken as none at all: that server says none of its models
+ * reads images, so no step to it carries one.
  */
 export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits {
   return {
@@ -64,6 +68,7 @@ export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits 
     chars: limits.chars,
     optionChars: limits.providerOptionsChars,
     jsonValues: limits.jsonValues,
+    ...(limits.imageBytes > 0 && { imageBytes: limits.imageBytes }),
   }
 }
 
@@ -87,7 +92,6 @@ export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
     ...hostedStepLimits(
       plan === null ? HOSTED_AI_CHAT_STEP_MAX_LIMITS : HOSTED_AI_CHAT_STEP_LIMITS[plan],
     ),
-    imageBytes: CHAT_STEP_IMAGE_BYTES,
     tokens:
       plan === null ? Math.max(...Object.values(HOSTED_CHAT_TOKENS)) : HOSTED_CHAT_TOKENS[plan],
   }

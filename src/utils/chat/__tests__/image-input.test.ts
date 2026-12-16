@@ -1,12 +1,14 @@
 import type { ChatImageFamily } from "../images"
 import type { Config } from "@/types/config/config"
-import { isLLMProviderConfig } from "@read-frog/providers"
+import { HOSTED_AI_CHAT_STEP_LIMITS } from "@read-frog/api-contract"
+import { isLLMProviderConfig, sanitizeHostedAiModels } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { OWN_PROVIDER_CHAT_LIMITS } from "../budget"
 import {
   chatImageAllowance,
   chatReadsImages,
+  hostedModelReadsImages,
   imageFamilyOf,
   imagesFit,
   isKnownToReadImages,
@@ -24,6 +26,23 @@ function onOwnModel(modelId: string, imageInput: Record<string, boolean> = {}): 
   if (!provider || !isLLMProviderConfig(provider)) throw new Error("No OpenAI provider")
   provider.model = { ...provider.model, isCustomModel: true, customModel: modelId }
   return config
+}
+
+/**
+ * The server's list of Built-in AI's models, as the extension keeps it: GPT-6
+ * Luna, the model Chat starts on, and Claude Haiku 5.5, `reading` those that
+ * read images.
+ */
+function hostedModels(...reading: string[]) {
+  return sanitizeHostedAiModels(
+    ["gpt-6-luna", "claude-haiku-5-5"].map((id) => ({
+      id,
+      vendor: id.startsWith("gpt") ? "openai" : "anthropic",
+      tier: "normal",
+      modelRevision: "r1",
+      inputs: reading.includes(id) ? ["text", "image"] : ["text"],
+    })),
+  )
 }
 
 describe("isKnownToReadImages", () => {
@@ -79,8 +98,30 @@ describe("ownModelReadsImages", () => {
   })
 })
 
+describe("hostedModelReadsImages", () => {
+  it("is what the server says of the model", () => {
+    expect(hostedModelReadsImages(hostedModels("gpt-6-luna"), "gpt-6-luna")).toBe(true)
+    expect(hostedModelReadsImages(hostedModels("gpt-6-luna"), "claude-haiku-5-5")).toBe(false)
+  })
+
+  it("takes a model the list leaves out, or no list at all, to read none", () => {
+    expect(hostedModelReadsImages(hostedModels("gpt-6-luna"), "deepseek-v4.1-flash")).toBe(false)
+    expect(hostedModelReadsImages(null, "gpt-6-luna")).toBe(false)
+  })
+
+  it("takes every model of a server from before images to read text only", () => {
+    const listed = sanitizeHostedAiModels([
+      { id: "gpt-6-luna", vendor: "openai", tier: "normal", modelRevision: "r1" },
+    ])
+    expect(hostedModelReadsImages(listed, "gpt-6-luna")).toBe(false)
+  })
+})
+
 describe("chatReadsImages", () => {
-  it("sends Built-in AI no images until its server takes them", () => {
+  it("sends a Built-in AI model images when its server says it reads them", () => {
+    expect(chatReadsImages(DEFAULT_CONFIG, undefined, hostedModels("gpt-6-luna"))).toBe(true)
+    expect(chatReadsImages(DEFAULT_CONFIG, undefined, hostedModels("claude-haiku-5-5"))).toBe(false)
+    // With no list of the server's models, none.
     expect(chatReadsImages(DEFAULT_CONFIG)).toBe(false)
   })
 
@@ -104,8 +145,43 @@ describe("chatImageAllowance", () => {
     })
   })
 
+  it("gives a Built-in AI message what its plan's step may carry of images, and half its tokens", () => {
+    const models = hostedModels("gpt-6-luna")
+    expect(chatImageAllowance(DEFAULT_CONFIG, undefined, { models, plan: "free" })).toEqual({
+      bytes: HOSTED_AI_CHAT_STEP_LIMITS.free.imageBytes,
+      tokens: 15_000,
+      family: "openai",
+    })
+    expect(chatImageAllowance(DEFAULT_CONFIG, undefined, { models, plan: "pro" })).toEqual({
+      bytes: HOSTED_AI_CHAT_STEP_LIMITS.pro.imageBytes,
+      tokens: 45_000,
+      family: "openai",
+    })
+    // A plan that is not known yet is sized as the largest, as a turn sizes it.
+    expect(chatImageAllowance(DEFAULT_CONFIG, undefined, { models, plan: null })).toMatchObject({
+      tokens: 45_000,
+    })
+  })
+
+  it("counts a Built-in AI model's images as its family does", () => {
+    const config = structuredClone(DEFAULT_CONFIG)
+    config.chat = { ...config.chat, providerId: "read-frog-ai:claude-haiku-5-5" }
+    expect(
+      chatImageAllowance(config, undefined, {
+        models: hostedModels("claude-haiku-5-5"),
+        plan: "free",
+      })?.family,
+    ).toBe("claude")
+  })
+
   it("gives a model that reads no images none", () => {
     expect(chatImageAllowance(DEFAULT_CONFIG)).toBeNull()
+    expect(
+      chatImageAllowance(DEFAULT_CONFIG, undefined, {
+        models: hostedModels("claude-haiku-5-5"),
+        plan: "free",
+      }),
+    ).toBeNull()
     expect(chatImageAllowance(onOwnModel("my-own-model"))).toBeNull()
   })
 })

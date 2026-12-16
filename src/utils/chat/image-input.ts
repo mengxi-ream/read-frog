@@ -1,9 +1,16 @@
+import type { HostedAiModel } from "@read-frog/providers"
+import type { HostedChatPlan } from "./budget"
 import type { ChatImageFamily } from "./images"
 import type { Config } from "@/types/config/config"
-import { getBuiltInAiModelId, isLLMProviderConfig, resolveModelId } from "@read-frog/providers"
+import {
+  findHostedAiModel,
+  getBuiltInAiModelId,
+  isLLMProviderConfig,
+  resolveModelId,
+} from "@read-frog/providers"
 import { getProviderConfigById } from "@/utils/config/helpers"
-import { OWN_PROVIDER_CHAT_LIMITS } from "./budget"
-import { base64Length, CHAT_STEP_IMAGE_BYTES, imageTokens } from "./images"
+import { hostedChatLimits, OWN_PROVIDER_CHAT_LIMITS } from "./budget"
+import { base64Length, imageTokens } from "./images"
 
 /**
  * Models known to read images, by their ids: the same model goes by much the
@@ -51,12 +58,29 @@ export function ownModelReadsImages(
 }
 
 /**
- * Whether Chat sends images to the model of this provider: a turn on it is
- * sent them, and the panel takes them. Built-in AI's server takes text only,
- * until it tells which of its models read images.
+ * Whether the server says this Built-in AI model reads images, in its list of
+ * models (`inputs`). A server from before images lists every model as reading
+ * text only, and with no list at all, no model is taken to read them.
  */
-export function chatReadsImages(config: Config, providerId = config.chat.providerId): boolean {
-  if (getBuiltInAiModelId(providerId) !== null) return false
+export function hostedModelReadsImages(
+  models: readonly HostedAiModel[] | null | undefined,
+  modelId: string,
+): boolean {
+  return findHostedAiModel(models, modelId)?.inputs.includes("image") ?? false
+}
+
+/**
+ * Whether Chat sends images to the model of this provider: a turn on it is
+ * sent them, and the panel takes them. A Built-in AI model goes by the
+ * server's list of its models, `models` (`hostedModelReadsImages`).
+ */
+export function chatReadsImages(
+  config: Config,
+  providerId = config.chat.providerId,
+  models?: readonly HostedAiModel[] | null,
+): boolean {
+  const builtInModelId = getBuiltInAiModelId(providerId)
+  if (builtInModelId !== null) return hostedModelReadsImages(models, builtInModelId)
   const providerConfig = getProviderConfigById(config.providersConfig, providerId)
   if (!providerConfig || !isLLMProviderConfig(providerConfig)) return false
   return ownModelReadsImages(
@@ -75,25 +99,38 @@ export interface ChatImageAllowance {
   family: ChatImageFamily
 }
 
+/** What a Built-in AI model's images go by, besides the config. */
+export interface HostedImageContext {
+  /** The server's list of its models, with what each reads; null while it could not be had. */
+  models: readonly HostedAiModel[] | null | undefined
+  /** The plan a conversation is sized for, or null when it could not be read (`hostedChatLimits`). */
+  plan: HostedChatPlan | null
+}
+
 /**
  * What the images of one message may come to on the model of this provider,
  * as the panel checks before it sends them; null for a model that reads none.
  * They may take what a step may carry of images, and half its tokens, so that
- * the conversation they come in still fits beside them.
+ * the conversation they come in still fits beside them. A Built-in AI model's
+ * go by what the server says of it and by the plan (`hosted`).
  */
 export function chatImageAllowance(
   config: Config,
   providerId = config.chat.providerId,
+  hosted: HostedImageContext = { models: null, plan: null },
 ): ChatImageAllowance | null {
-  if (!chatReadsImages(config, providerId)) return null
+  if (!chatReadsImages(config, providerId, hosted.models)) return null
+  const builtInModelId = getBuiltInAiModelId(providerId)
+  const limits = builtInModelId === null ? OWN_PROVIDER_CHAT_LIMITS : hostedChatLimits(hosted.plan)
   const providerConfig = getProviderConfigById(config.providersConfig, providerId)
   const modelId =
-    providerConfig && isLLMProviderConfig(providerConfig)
+    builtInModelId ??
+    (providerConfig && isLLMProviderConfig(providerConfig)
       ? resolveModelId(providerConfig.model)
-      : undefined
+      : undefined)
   return {
-    bytes: CHAT_STEP_IMAGE_BYTES,
-    tokens: Math.floor((OWN_PROVIDER_CHAT_LIMITS.tokens ?? 0) / 2),
+    bytes: limits.imageBytes ?? 0,
+    tokens: Math.floor((limits.tokens ?? 0) / 2),
     family: imageFamilyOf(modelId),
   }
 }

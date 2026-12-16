@@ -156,6 +156,23 @@ describe("roomLeft", () => {
   })
 })
 
+describe("hostedStepLimits", () => {
+  it("takes the images a step may carry as the server names them", () => {
+    expect(hostedStepLimits(HOSTED_AI_CHAT_STEP_LIMITS.free).imageBytes).toBe(
+      HOSTED_AI_CHAT_STEP_LIMITS.free.imageBytes,
+    )
+  })
+
+  it("leaves out the 0 of a server from before images, which serves no model that reads them", () => {
+    expect(hostedStepLimits({ ...HOSTED_AI_CHAT_STEP_LIMITS.free, imageBytes: 0 })).toEqual({
+      messages: 200,
+      chars: 96_000,
+      optionChars: 64_000,
+      jsonValues: 16_384,
+    })
+  })
+})
+
 describe("hostedChatLimits", () => {
   it("lets a paid plan's conversation come to three times the tokens of a Free one", () => {
     expect(hostedChatLimits("free").tokens).toBe(30_000)
@@ -168,17 +185,23 @@ describe("hostedChatLimits", () => {
   })
 
   it("holds each plan to what the server takes of its step", () => {
-    const { tokens: _free, imageBytes: freeImages, ...free } = hostedChatLimits("free")
-    expect(free).toEqual({ messages: 200, chars: 96_000, optionChars: 64_000, jsonValues: 16_384 })
+    const { tokens: _free, ...free } = hostedChatLimits("free")
+    expect(free).toEqual({
+      messages: 200,
+      chars: 96_000,
+      optionChars: 64_000,
+      jsonValues: 16_384,
+      imageBytes: 4 * 1024 * 1024,
+    })
     for (const plan of ["pro", "ultra"] as const) {
-      const { tokens: _paid, imageBytes: paidImages, ...paid } = hostedChatLimits(plan)
+      const { tokens: _paid, ...paid } = hostedChatLimits(plan)
       expect(paid).toEqual(hostedStepLimits(HOSTED_AI_CHAT_STEP_LIMITS[plan]))
       expect(paid.chars).toBeGreaterThan(free.chars!)
-      // Images weigh the same on every plan.
-      expect(paidImages).toBe(freeImages)
+      // Images weigh the same on every plan, and on the user's own providers.
+      expect(paid.imageBytes).toBe(free.imageBytes)
     }
-    expect(freeImages).toBe(CHAT_STEP_IMAGE_BYTES)
-    expect(OWN_PROVIDER_CHAT_LIMITS.imageBytes).toBe(CHAT_STEP_IMAGE_BYTES)
+    expect(OWN_PROVIDER_CHAT_LIMITS.imageBytes).toBe(free.imageBytes)
+    expect(CHAT_STEP_IMAGE_BYTES).toBe(free.imageBytes)
   })
 
   // By the estimate, 90,000 tokens of English are some 270,000 characters:

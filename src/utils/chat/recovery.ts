@@ -43,8 +43,10 @@ export class ChatAnswerCutOffError extends Error {
 }
 
 /**
- * A step whose provider said it left the images out (an AI SDK warning that a
- * file part is not supported): its model answered without them.
+ * A step whose model was not sent its images: its provider said it left them
+ * out (an AI SDK warning that a file part is not supported), and the model
+ * answered without them; or Built-in AI could not carry them, and the step was
+ * not sent.
  */
 export class ChatImagesRefusedError extends Error {
   constructor(options?: ErrorOptions) {

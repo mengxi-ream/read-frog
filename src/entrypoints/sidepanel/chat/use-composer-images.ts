@@ -1,9 +1,12 @@
 import type { ChatImageProblem, PreparedChatImage } from "./prepare-image"
 import type { ChatImageAllowance } from "@/utils/chat/image-input"
-import { getBuiltInAiModelId } from "@read-frog/providers"
+import { getBuiltInAiModelId, getHostedAiModelsFromStatus } from "@read-frog/providers"
 import { useAtomValue } from "jotai"
 import { useEffect, useRef, useState } from "react"
+import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-status"
+import { useResolvedAccountPlan } from "@/components/user-account-menu/shared"
 import { configAtom } from "@/utils/atoms/config"
+import { isHostedChatPlan } from "@/utils/chat/budget"
 import { chatImageAllowance, imagesFit } from "@/utils/chat/image-input"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
@@ -43,9 +46,17 @@ export interface ChatImageInput {
 export function useChatImageInput(): ChatImageInput {
   const config = useAtomValue(configAtom)
   const providerId = config.chat.providerId
+  const builtIn = getBuiltInAiModelId(providerId) !== null
+  const { status } = useHostedAiStatus({ enabled: builtIn })
+  const plan = useResolvedAccountPlan()
   return {
-    allowance: chatImageAllowance(config, providerId),
-    settingsProviderId: getBuiltInAiModelId(providerId) === null ? providerId : null,
+    allowance: chatImageAllowance(config, providerId, {
+      models: getHostedAiModelsFromStatus(status),
+      // As a turn sizes it (`readChatPlan`): a plan this build has no size for
+      // counts as Free, and one not known yet as the largest.
+      plan: plan ? (isHostedChatPlan(plan) ? plan : "free") : null,
+    }),
+    settingsProviderId: builtIn ? null : providerId,
   }
 }
 

@@ -84,7 +84,7 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
       instructions: (system) => system,
       settings: {},
       limits: hostedChatLimits(plan),
-      imageInput: chatReadsImages(config, providerId),
+      imageInput: chatReadsImages(config, providerId, request.errorContext.models),
       imageFamily: imageFamilyOf(builtInModelId),
       key: JSON.stringify([providerId, request.fields.reasoning ?? null]),
       builtIn: true,
