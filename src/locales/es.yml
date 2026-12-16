@@ -839,10 +839,9 @@ options:
         glossaryCapExceeded: "Ese archivo tiene $1 filas de glosario más que el límite de $2. No se cambió nada."
         exportOptions:
           title: Seleccionar opciones de exportación
-          description: Elige si incluir claves API en la configuración exportada. Incluir claves API puede filtrar información sensible, por lo que se recomienda usarlo solo en entornos seguros.
+          description: Elige si incluir claves API de proveedores en la configuración exportada. Incluir claves API de proveedores puede filtrar información sensible, por lo que se recomienda usarlo solo en entornos seguros.
           includeAPIKeys: Incluir claves API
           excludeAPIKeys: Excluir claves API
-          appSecretsKept: "En ambos casos, la clave de AnkiConnect queda en el archivo."
           cancel: Cancelar
       viewConfig:
         open: Abrir configuración

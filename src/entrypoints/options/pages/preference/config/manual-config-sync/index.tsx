@@ -255,11 +255,8 @@ function ExportConfig() {
           <AlertDialogTitle>
             {i18n.t("options.preference.config.manualSync.exportOptions.title")}
           </AlertDialogTitle>
-          <AlertDialogDescription className="flex flex-col gap-2">
-            <span>{i18n.t("options.preference.config.manualSync.exportOptions.description")}</span>
-            <span>
-              {i18n.t("options.preference.config.manualSync.exportOptions.appSecretsKept")}
-            </span>
+          <AlertDialogDescription>
+            {i18n.t("options.preference.config.manualSync.exportOptions.description")}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

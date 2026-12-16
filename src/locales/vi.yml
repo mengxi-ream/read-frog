@@ -838,10 +838,9 @@ options:
         glossaryCapExceeded: "Tệp đó có nhiều hơn giới hạn $2 dòng bảng thuật ngữ $1 dòng. Không có gì thay đổi."
         exportOptions:
           title: Chọn tùy chọn xuất
-          description: Vui lòng chọn có bao gồm API Keys trong cấu hình xuất hay không. Bao gồm API Keys có thể làm rò rỉ thông tin nhạy cảm, vì vậy khuyến nghị chỉ sử dụng trong môi trường an toàn.
+          description: Vui lòng chọn có bao gồm API Keys của nhà cung cấp trong cấu hình xuất hay không. Bao gồm API Keys của nhà cung cấp có thể làm rò rỉ thông tin nhạy cảm, vì vậy khuyến nghị chỉ sử dụng trong môi trường an toàn.
           includeAPIKeys: Bao gồm API Keys
           excludeAPIKeys: Loại trừ API Keys
-          appSecretsKept: "Dù chọn cách nào, key AnkiConnect vẫn ở trong tệp."
           cancel: Hủy
       viewConfig:
         open: Mở cấu hình

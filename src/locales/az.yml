@@ -839,10 +839,9 @@ options:
         glossaryCapExceeded: "Həmin faylda $2 limitindən $1 çox lüğət sətri var. Heç nə dəyişmədi."
         exportOptions:
           title: İxrac seçimlərini təyin edin
-          description: İxrac edilən konfiqurasiyaya API açarlarının daxil edilib-edilməyəcəyini seçin. API açarlarının daxil edilməsi məxfi məlumatların sızmasına səbəb ola bilər, buna görə bunu yalnız təhlükəsiz mühitlərdə etmək tövsiyə olunur.
+          description: İxrac edilən konfiqurasiyaya provayder API açarlarının daxil edilib-edilməyəcəyini seçin. Provayder API açarlarının daxil edilməsi məxfi məlumatların sızmasına səbəb ola bilər, buna görə bunu yalnız təhlükəsiz mühitlərdə etmək tövsiyə olunur.
           includeAPIKeys: API açarlarını daxil et
           excludeAPIKeys: API açarlarını çıxar
-          appSecretsKept: "Hansını seçsəniz də, AnkiConnect açarı faylda qalır."
           cancel: Ləğv et
       viewConfig:
         open: Konfiqurasiyanı aç

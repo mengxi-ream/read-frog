@@ -839,10 +839,9 @@ options:
         glossaryCapExceeded: "That file holds $1 more glossary rows than the limit of $2. Nothing was changed."
         exportOptions:
           title: Select export options
-          description: Please choose whether to include API Keys in the exported config. Including API Keys may leak sensitive information, so it's recommended to use only in secure environments.
+          description: Please choose whether to include provider API keys in the exported config. Including provider API keys may leak sensitive information, so it's recommended to use only in secure environments.
           includeAPIKeys: Include API keys
           excludeAPIKeys: Exclude API keys
-          appSecretsKept: "Either way, the AnkiConnect key stays in the file."
           cancel: Cancel
       viewConfig:
         open: Open config

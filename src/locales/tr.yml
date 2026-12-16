@@ -838,10 +838,9 @@ options:
         glossaryCapExceeded: "O dosyada $2 sınırından $1 fazla sözlük satırı var. Hiçbir şey değişmedi."
         exportOptions:
           title: Dışa aktarma seçeneklerini seçin
-          description: Lütfen dışa aktarılan yapılandırmaya API Anahtarlarını dahil edip etmemeyi seçin. API Anahtarlarını dahil etmek hassas bilgileri sızdırabilir, bu nedenle yalnızca güvenli ortamlarda kullanılması önerilir.
+          description: Lütfen dışa aktarılan yapılandırmaya sağlayıcı API anahtarlarını dahil edip etmemeyi seçin. Sağlayıcı API anahtarlarını dahil etmek hassas bilgileri sızdırabilir, bu nedenle yalnızca güvenli ortamlarda kullanılması önerilir.
           includeAPIKeys: API anahtarlarını dahil et
           excludeAPIKeys: API anahtarlarını hariç tut
-          appSecretsKept: "Hangisini seçerseniz seçin, AnkiConnect anahtarı dosyada kalır."
           cancel: İptal
       viewConfig:
         open: Yapılandırmayı aç

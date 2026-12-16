@@ -839,10 +839,9 @@ options:
         glossaryCapExceeded: "那個檔案的術語庫資料比上限 $2 筆多出 $1 筆，本次未做任何變更。"
         exportOptions:
           title: 選擇匯出選項
-          description: 請選擇是否在匯出的設定中包含 API 金鑰。包含 API 金鑰可能會洩露敏感資訊，建議僅在安全環境下使用。
+          description: 請選擇是否在匯出的設定中包含提供者 API 金鑰。包含提供者 API 金鑰可能會洩露敏感資訊，建議僅在安全環境下使用。
           includeAPIKeys: 包含 API 金鑰
           excludeAPIKeys: 不包含 API 金鑰
-          appSecretsKept: "無論選哪種，AnkiConnect 的金鑰都會留在檔案裡。"
           cancel: 取消
       viewConfig:
         open: 開啟設定

@@ -838,10 +838,9 @@ options:
         glossaryCapExceeded: "그 파일의 용어집 항목이 한도 $2개보다 $1개 많습니다. 아무것도 변경하지 않았습니다."
         exportOptions:
           title: 내보내기 옵션 선택
-          description: 내보내는 설정에 API 키를 포함할지 선택하세요. API 키를 포함하면 민감한 정보가 유출될 수 있으므로 안전한 환경에서만 사용하는 것을 권장합니다.
+          description: 내보내는 설정에 제공업체 API 키를 포함할지 선택하세요. 제공업체 API 키를 포함하면 민감한 정보가 유출될 수 있으므로 안전한 환경에서만 사용하는 것을 권장합니다.
           includeAPIKeys: API 키 포함
           excludeAPIKeys: API 키 제외
-          appSecretsKept: "어느 쪽을 골라도 AnkiConnect 키는 파일에 남습니다."
           cancel: 취소
       viewConfig:
         open: 설정 열기

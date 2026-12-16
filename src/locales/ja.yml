@@ -838,10 +838,9 @@ options:
         glossaryCapExceeded: "そのファイルの用語集データは上限 $2 件を $1 件超えています。何も変更していません。"
         exportOptions:
           title: エクスポートオプションを選択
-          description: エクスポートする設定にAPIキーを含めるかどうかを選択してください。APIキーを含めると機密情報が漏洩する可能性があるため、安全な環境でのみ使用することをお勧めします。
+          description: エクスポートする設定にプロバイダーのAPIキーを含めるかどうかを選択してください。プロバイダーのAPIキーを含めると機密情報が漏洩する可能性があるため、安全な環境でのみ使用することをお勧めします。
           includeAPIKeys: APIキーを含める
           excludeAPIKeys: APIキーを含めない
-          appSecretsKept: "どちらを選んでも、AnkiConnect のキーはファイルに残ります。"
           cancel: キャンセル
       viewConfig:
         open: 設定を開く

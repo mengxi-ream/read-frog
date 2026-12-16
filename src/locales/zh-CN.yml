@@ -839,10 +839,9 @@ options:
         glossaryCapExceeded: "那个文件的术语库数据比上限 $2 条多出 $1 条，本次未做任何改动。"
         exportOptions:
           title: 选择导出选项
-          description: 请选择是否在导出的配置中包含 API Keys。包含 API Keys 可能会泄露敏感信息，建议仅在安全环境下使用。
+          description: 请选择是否在导出的配置中包含提供商 API Key。包含提供商 API Key 可能会泄露敏感信息，建议仅在安全环境下使用。
           includeAPIKeys: 包含 API Keys
           excludeAPIKeys: 不包含 API Keys
-          appSecretsKept: "无论选哪种，AnkiConnect 的 key 都会留在文件里。"
           cancel: 取消
       viewConfig:
         open: 打开配置
