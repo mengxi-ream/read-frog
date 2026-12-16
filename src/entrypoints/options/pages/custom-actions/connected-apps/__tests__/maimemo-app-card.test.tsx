@@ -60,6 +60,7 @@ const CONNECTED: MaimemoStatus = {
   scopes: ["openid", "offline_access", "open.memo.content"],
 }
 const t = (key: string) => i18n.t(`connectedApps.settings.${key}` as never)
+const menuLabel = `${i18n.t("action.moreActions")}: ${i18n.t("connectedApps.names.maimemo")}`
 
 async function renderSection(
   config: Config = structuredClone(DEFAULT_CONFIG),
@@ -83,6 +84,14 @@ async function renderSection(
   return { store, card }
 }
 
+/** Opens the connected card's menu and picks Disconnect. */
+async function chooseDisconnect(card: HTMLElement) {
+  const trigger = await within(card).findByRole("button", { name: menuLabel })
+  fireEvent.pointerDown(trigger)
+  fireEvent.click(trigger)
+  fireEvent.click(await screen.findByRole("menuitem", { name: t("disconnect") }))
+}
+
 function dictionaryOf(store: ReturnType<typeof createStore>) {
   return store.get(configFieldsAtomMap.selectionToolbar).builtInActions.dictionary
 }
@@ -98,7 +107,7 @@ describe("the Maimemo card", () => {
   it("connects on the website, in a new tab", async () => {
     const { card } = await renderSection()
 
-    const connect = await within(card).findByRole("button", { name: t("maimemo.connect") })
+    const connect = await within(card).findByRole("button", { name: t("connect") })
     expect(card).toHaveTextContent(t("maimemo.connectHelp"))
     fireEvent.click(connect)
 
@@ -112,7 +121,7 @@ describe("the Maimemo card", () => {
     mocks.session = null
     const { card } = await renderSection()
 
-    expect(await within(card).findByRole("button", { name: t("maimemo.connect") })).toBeVisible()
+    expect(await within(card).findByRole("button", { name: t("connect") })).toBeVisible()
     expect(card).toHaveTextContent(t("maimemo.needsAccount"))
     expect(mocks.status).not.toHaveBeenCalled()
   })
@@ -121,7 +130,7 @@ describe("the Maimemo card", () => {
     mocks.status.mockResolvedValue({ ...CONNECTED, scopes: ["openid"] })
     const { card } = await renderSection()
 
-    expect(await within(card).findByRole("button", { name: t("maimemo.connect") })).toBeVisible()
+    expect(await within(card).findByRole("button", { name: t("connect") })).toBeVisible()
     expect(mocks.status).toHaveBeenCalled()
   })
 
@@ -131,7 +140,7 @@ describe("the Maimemo card", () => {
       intent: "connect",
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
     })
-    await within(card).findByRole("button", { name: t("maimemo.connect") })
+    await within(card).findByRole("button", { name: t("connect") })
     expect(dictionaryOf(store).maimemo?.enabled).not.toBe(true)
 
     // Back from Maimemo's page, connected.
@@ -141,7 +150,7 @@ describe("the Maimemo card", () => {
     })
 
     await waitFor(() => expect(dictionaryOf(store).maimemo?.enabled).toBe(true))
-    expect(card).toHaveTextContent(t("maimemo.connected"))
+    expect(card).toHaveTextContent(t("connected"))
     expect(store.get(justEnabledAppAtom)).toEqual({
       app: "maimemo",
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
@@ -151,14 +160,14 @@ describe("the Maimemo card", () => {
 
   it("reads the account again when the page comes back into view", async () => {
     const { card } = await renderSection()
-    await within(card).findByRole("button", { name: t("maimemo.connect") })
+    await within(card).findByRole("button", { name: t("connect") })
 
     mocks.status.mockResolvedValue(CONNECTED)
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
     })
 
-    await waitFor(() => expect(card).toHaveTextContent(t("maimemo.connected")))
+    await waitFor(() => expect(card).toHaveTextContent(t("connected")))
   })
 
   it("disconnects for the account, then sends the actions that saved to Maimemo back to the Notebase", async () => {
@@ -170,7 +179,7 @@ describe("the Maimemo card", () => {
     config.selectionToolbar.builtInActions.dictionary.maimemo = maimemo
     const { store, card } = await renderSection(config)
 
-    fireEvent.click(await within(card).findByRole("button", { name: t("disconnect") }))
+    await chooseDisconnect(card)
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog).toHaveTextContent(t("maimemo.disconnectEverywhere"))
     fireEvent.click(within(dialog).getByRole("button", { name: t("disconnect") }))
@@ -179,7 +188,7 @@ describe("the Maimemo card", () => {
     expect(sendMessage).toHaveBeenCalledWith("disconnectMaimemo")
     // Its settings stay, to work again on reconnecting.
     expect(dictionaryOf(store).maimemo).toEqual(maimemo)
-    expect(await within(card).findByRole("button", { name: t("maimemo.connect") })).toBeVisible()
+    expect(await within(card).findByRole("button", { name: t("connect") })).toBeVisible()
   })
 
   it("leaves everything as it was when the account can't disconnect", async () => {
@@ -196,7 +205,7 @@ describe("the Maimemo card", () => {
     }
     const { store, card } = await renderSection(config)
 
-    fireEvent.click(await within(card).findByRole("button", { name: t("disconnect") }))
+    await chooseDisconnect(card)
     const dialog = await screen.findByRole("alertdialog")
     fireEvent.click(within(dialog).getByRole("button", { name: t("disconnect") }))
 
@@ -207,6 +216,6 @@ describe("the Maimemo card", () => {
     )
     expect(dictionaryOf(store).saveDestination).toBe("maimemo")
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
-    expect(within(card).getByRole("button", { name: t("disconnect") })).toBeVisible()
+    expect(within(card).getByRole("button", { name: menuLabel })).toBeVisible()
   })
 })

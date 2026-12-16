@@ -122,6 +122,11 @@ export const CUSTOM_ACTION_LAYOUT_SECTION_ID = "custom-actions-layout"
  */
 export const CUSTOM_ACTION_NOTEBASE_SECTION_ID = "custom-actions-notebase"
 
+/** The `id` on a destination's card in the "Save to" tab, for a scroll to reach it. */
+export function getSaveToCardId(destination: SaveDestination): string {
+  return `custom-actions-save-${destination}`
+}
+
 /** Names a connected app: its card in the Connected apps section, which the page scrolls to. */
 export const CONNECTED_APP_QUERY_PARAM = "app"
 

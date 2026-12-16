@@ -12,6 +12,7 @@ import {
   pickNewAnkiModelName,
   resolveMaimemoWordField,
   withConnectedAppTurnedOff,
+  withUndecidedAnkiFieldsSkipped,
 } from "@/utils/connected-apps/action-settings"
 import {
   findSelectionToolbarAction,
@@ -115,6 +116,16 @@ export function useConnectedAppChanges() {
     await patchAction({ id: actionId, changes: { saveDestination: destination } })
   }
 
+  /** Leaves out (doesn't save) the fields Anki has no decision for yet. */
+  const skipUndecidedAnki = async (actionId: string) => {
+    const action = findAction(actionId)
+    if (!action?.anki) return
+    await patchAction({
+      id: actionId,
+      changes: { anki: withUndecidedAnkiFieldsSkipped(action, action.anki) },
+    })
+  }
+
   /**
    * Forgets the connection: Anki's in the settings, which reach the reader's
    * other browsers when settings sync; Maimemo's for the reader's account, in
@@ -156,7 +167,7 @@ export function useConnectedAppChanges() {
     })
   }
 
-  return { turnOn, turnOff, setDefault, disconnect }
+  return { turnOn, turnOff, setDefault, skipUndecidedAnki, disconnect }
 }
 
 /** Names from a connected app for a picker; none while the app cannot be reached. */

@@ -1,74 +1,269 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import type { ActionAnkiSettings, ConnectedAppId } from "@/types/config/connected-apps"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
-import { configAtom } from "@/utils/atoms/config"
+import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { createDefaultAnkiSettings } from "@/utils/connected-apps/action-settings"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
-import { i18n } from "@/utils/i18n"
-import { justEnabledAppAtom } from "../../atoms"
+import {
+  BUILT_IN_DICTIONARY_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+} from "@/utils/constants/custom-action"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { formatUiList, i18n } from "@/utils/i18n"
+import { sendMessage } from "@/utils/message"
+import { getSaveToCardId } from "@/utils/navigation"
+import { scrollToSectionWhenReady } from "../../../../command-palette/section-scroll"
+import {
+  customActionEditorTabAtom,
+  justEnabledAppAtom,
+  saveToCardsOpenAtom,
+  selectedCustomActionIdAtom,
+} from "../../atoms"
 import { ConnectedAppActionRows } from "../action-rows"
 
-async function renderAnkiRows({ justEnabled }: { justEnabled: boolean }) {
+vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))
+
+vi.mock("../../../../command-palette/section-scroll", () => ({
+  scrollToSectionWhenReady: vi.fn<(sectionId: string) => Promise<boolean>>(async () => true),
+}))
+
+const t = (key: string, substitutions?: string[]) =>
+  (i18n.t as (key: string, substitutions?: string[]) => string)(
+    `connectedApps.settings.${key}`,
+    substitutions,
+  )
+const NAMES = {
+  deckName: "Read Frog",
+  modelName: "Read Frog · Dictionary",
+  originFieldName: "Source",
+}
+
+function actionOf(config: Config, actionId: string) {
+  return findSelectionToolbarAction(config.selectionToolbar, actionId)!
+}
+
+/** The Dictionary's own note type, made before the action had its last field. */
+function dictionaryWithoutLastField(config: Config): ActionAnkiSettings {
+  const dictionary = actionOf(config, BUILT_IN_DICTIONARY_ACTION_ID)
+  return createDefaultAnkiSettings({ outputSchema: dictionary.outputSchema.slice(0, -1) }, NAMES)
+}
+
+async function renderRows(
+  app: ConnectedAppId,
+  configure: (config: Config) => void,
+  justEnabled?: { app: ConnectedAppId; actionId: string },
+) {
   const config: Config = structuredClone(DEFAULT_CONFIG)
   config.connectedApps.anki.connected = true
-  config.selectionToolbar.builtInActions.dictionary.anki = {
-    enabled: true,
-    deckName: "Read Frog",
-    modelName: "Read Frog · Dictionary",
-    createdModelFields: ["Term", "Source"],
-    mappings: [],
-  }
+  configure(config)
   // Stored too: the config atom reads storage again once mounted.
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
-  if (justEnabled)
-    store.set(justEnabledAppAtom, { app: "anki", actionId: BUILT_IN_DICTIONARY_ACTION_ID })
+  if (justEnabled) store.set(justEnabledAppAtom, justEnabled)
   const { container } = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <Provider store={store}>
-        <ConnectedAppActionRows app="anki" />
+        <ConnectedAppActionRows app={app} />
       </Provider>
     </QueryClientProvider>,
   )
-  const row = container.querySelector<HTMLElement>(
-    `[data-action-id="${BUILT_IN_DICTIONARY_ACTION_ID}"]`,
-  )!
-  return { row }
+  const rowOf = (actionId: string) =>
+    container.querySelector<HTMLElement>(`[data-action-id="${actionId}"]`)!
+  return { store, config, rowOf }
+}
+
+async function openRowMenu(row: HTMLElement) {
+  const trigger = within(row).getByRole("button", {
+    name: new RegExp(`^${i18n.t("action.moreActions")}`),
+  })
+  fireEvent.pointerDown(trigger)
+  fireEvent.click(trigger)
+  return await screen.findByRole("menu")
 }
 
 describe("connected app action rows", () => {
   beforeEach(async () => {
+    vi.clearAllMocks()
     await fakeBrowser.storage.local.clear()
+    // Anki tells the fields of its Basic note type; anything else fails.
+    vi.mocked(sendMessage).mockImplementation((async (type: string, request: any) =>
+      type === "queryConnectedApp" && request?.query === "modelFields"
+        ? { ok: true, names: ["Front", "Back"] }
+        : { ok: false, error: { kind: "unavailable", reason: "not_running" } }) as never)
   })
 
   // A link that turned the app on for the action only makes its row stand
   // out: no badge to explain, and no undo beside the row's own switch.
   it("marks the row a link turned on by its background alone", async () => {
-    const { row } = await renderAnkiRows({ justEnabled: true })
+    const { rowOf } = await renderRows(
+      "anki",
+      (config) => {
+        config.selectionToolbar.builtInActions.dictionary.anki = createDefaultAnkiSettings(
+          actionOf(config, BUILT_IN_DICTIONARY_ACTION_ID),
+          NAMES,
+        )
+      },
+      { app: "anki", actionId: BUILT_IN_DICTIONARY_ACTION_ID },
+    )
+    const row = rowOf(BUILT_IN_DICTIONARY_ACTION_ID)
 
-    expect(row.className).toContain("bg-accent/8")
+    expect(row.className).toContain("bg-muted")
     expect(within(row).getByRole("switch")).toBeChecked()
-    expect(within(row).getByText(i18n.t("connectedApps.settings.setDefault"))).toBeInTheDocument()
-    expect(within(row).getByText(i18n.t("connectedApps.settings.adjust"))).toBeInTheDocument()
+    // Setting the default and adjusting wait in the row's menu.
+    expect(within(row).getAllByRole("button")).toHaveLength(1)
+    const menu = await openRowMenu(row)
     expect(
-      within(row)
-        .getAllByRole("button")
-        .map((button) => button.textContent),
-    ).toEqual([
-      i18n.t("connectedApps.settings.setDefault"),
-      i18n.t("connectedApps.settings.adjust"),
-    ])
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual([t("setDefault"), t("adjustInSaveTo")])
   })
 
   it("leaves other rows plain", async () => {
-    const { row } = await renderAnkiRows({ justEnabled: false })
+    const { rowOf } = await renderRows("anki", () => {})
 
-    expect(row.className).not.toContain("bg-accent/8")
+    expect(rowOf(BUILT_IN_DICTIONARY_ACTION_ID).className).not.toContain("bg-muted")
     expect(screen.getAllByRole("switch")).toHaveLength(3)
+  })
+
+  it("says which field won't reach Anki, and leaves it out for good from the menu", async () => {
+    const { store, rowOf } = await renderRows("anki", (config) => {
+      config.selectionToolbar.builtInActions.dictionary.anki = dictionaryWithoutLastField(config)
+      config.selectionToolbar.builtInActions.dictionary.saveDestination = "anki"
+    })
+    const row = rowOf(BUILT_IN_DICTIONARY_ACTION_ID)
+    const dictionary = findSelectionToolbarAction(
+      store.get(configFieldsAtomMap.selectionToolbar),
+      BUILT_IN_DICTIONARY_ACTION_ID,
+    )!
+    const lastField = dictionary.outputSchema.at(-1)!
+
+    expect(row).toHaveTextContent(t("anki.problemUndecided", [formatUiList([lastField.name])]))
+    expect(formatUiList).toHaveBeenCalledWith([lastField.name])
+    expect(row).toHaveTextContent(t("defaultBadge"))
+    expect(within(row).getByRole("button", { name: t("anki.fixMapping") })).toBeVisible()
+
+    const menu = await openRowMenu(row)
+    expect(within(menu).getByRole("menuitem", { name: t("setDefault") })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
+    fireEvent.click(within(menu).getByRole("menuitem", { name: t("anki.skipUndecidedOne") }))
+
+    await waitFor(() =>
+      expect(
+        findSelectionToolbarAction(
+          store.get(configFieldsAtomMap.selectionToolbar),
+          BUILT_IN_DICTIONARY_ACTION_ID,
+        )?.anki?.skippedFieldIds,
+      ).toContain(lastField.id),
+    )
+    await waitFor(() =>
+      expect(within(row).queryByRole("button", { name: t("anki.fixMapping") })).toBeNull(),
+    )
+  })
+
+  it("names the first field nothing goes into, and opens the action's mapping", async () => {
+    // The test i18n drops substitutions: the field name is read off the call.
+    const translate = vi.spyOn(i18n, "t")
+    const { store, rowOf } = await renderRows("anki", (config) => {
+      config.selectionToolbar.builtInActions.sentenceAnalysis.anki = {
+        enabled: true,
+        deckName: "Default",
+        modelName: "Basic",
+        mappings: [],
+      }
+    })
+    const row = rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)
+
+    await waitFor(() => expect(row).toHaveTextContent(t("anki.problemFirstFieldEmpty", ["Front"])))
+    expect(translate).toHaveBeenCalledWith("connectedApps.settings.anki.problemFirstFieldEmpty", [
+      "Front",
+    ])
+    // Leaving every field out would not fix it: the menu doesn't offer it.
+    const menu = await openRowMenu(row)
+    expect(within(menu).queryByRole("menuitem", { name: t("anki.skipUndecidedMany") })).toBeNull()
+    fireEvent.keyDown(menu, { key: "Escape" })
+
+    fireEvent.click(within(row).getByRole("button", { name: t("anki.fixMapping") }))
+
+    await waitFor(() =>
+      expect(store.get(selectedCustomActionIdAtom)).toBe(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID),
+    )
+    expect(store.get(customActionEditorTabAtom)).toBe("save")
+    expect(store.get(saveToCardsOpenAtom).anki).toBe(true)
+    await waitFor(() =>
+      expect(scrollToSectionWhenReady).toHaveBeenCalledWith(getSaveToCardId("anki")),
+    )
+  })
+
+  it("says the fields aren't mapped while Anki can't tell the note type's own", async () => {
+    vi.mocked(sendMessage).mockResolvedValue({
+      ok: false,
+      error: { kind: "unavailable", reason: "not_running" },
+    })
+    const { rowOf } = await renderRows("anki", (config) => {
+      config.selectionToolbar.builtInActions.sentenceAnalysis.anki = {
+        enabled: true,
+        deckName: "Default",
+        modelName: "Basic",
+        mappings: [],
+      }
+    })
+
+    await waitFor(() =>
+      expect(rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)).toHaveTextContent(
+        t("anki.problemNothingMapped"),
+      ),
+    )
+  })
+
+  it("asks in the row for the field that holds the word, then turns Maimemo on with it", async () => {
+    const { store, config, rowOf } = await renderRows("maimemo", () => {})
+    const row = rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)
+    const firstField = actionOf(config, BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID).outputSchema[0]!
+
+    fireEvent.click(within(row).getByRole("switch"))
+
+    const picker = await within(row).findByRole("combobox", { name: t("maimemo.pickWordField") })
+    expect(row).toHaveTextContent(t("maimemo.problemNoWordField"))
+    expect(within(row).getByRole("switch")).toBeChecked()
+
+    fireEvent.click(picker)
+    const option = await screen.findByRole("option", { name: firstField.name })
+    fireEvent.pointerDown(option, { pointerType: "mouse" })
+    fireEvent.click(option)
+
+    await waitFor(() =>
+      expect(
+        findSelectionToolbarAction(
+          store.get(configFieldsAtomMap.selectionToolbar),
+          BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+        )?.maimemo,
+      ).toMatchObject({ enabled: true, wordFieldId: firstField.id }),
+    )
+    await waitFor(() => expect(within(row).queryByRole("combobox")).toBeNull())
+  })
+
+  it("asks again when the field Maimemo took the word from is gone", async () => {
+    const { rowOf } = await renderRows("maimemo", (config) => {
+      config.selectionToolbar.builtInActions.sentenceAnalysis.maimemo = {
+        enabled: true,
+        notepadTitle: "Read Frog",
+        wordFieldId: "a-field-since-removed",
+      }
+    })
+    const row = rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)
+
+    expect(row).toHaveTextContent(t("maimemo.problemNoWordField"))
+    expect(within(row).getByRole("combobox", { name: t("maimemo.pickWordField") })).toBeVisible()
   })
 })

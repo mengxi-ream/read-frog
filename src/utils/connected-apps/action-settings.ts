@@ -163,6 +163,56 @@ export function getUndecidedAnkiFieldIds(
   return getAnkiSourceFieldIds(action).filter((id) => !mapped.has(id) && !skipped.has(id))
 }
 
+/** The settings with every undecided field left out (not saved), as the reader asked. */
+export function withUndecidedAnkiFieldsSkipped(
+  action: Pick<SelectionToolbarCustomAction, "outputSchema">,
+  settings: ActionAnkiSettings,
+): ActionAnkiSettings {
+  const undecided = getUndecidedAnkiFieldIds(action, settings)
+  if (undecided.length === 0) return settings
+  return { ...settings, skippedFieldIds: [...(settings.skippedFieldIds ?? []), ...undecided] }
+}
+
+/**
+ * What stops an action's Anki notes from coming out as the reader expects:
+ * - `first_field_empty`: nothing goes into the note type's first field. Anki
+ *   makes no note without it, so every save fails. `firstField` is null while
+ *   the fields of a note type of the reader's own are unknown; until Anki
+ *   answers, only an action that places nothing is known to fail.
+ * - `undecided`: notes are saved without these fields.
+ */
+export type AnkiSetupProblem =
+  | { kind: "first_field_empty"; firstField: string | null }
+  | { kind: "undecided"; fieldIds: string[] }
+
+export function getAnkiSetupProblem(
+  action: Pick<SelectionToolbarCustomAction, "outputSchema">,
+  settings: ActionAnkiSettings,
+  /** The note type's fields, in order, when Anki has told them. */
+  modelFields: readonly string[] | null,
+): AnkiSetupProblem | null {
+  const fields = settings.createdModelFields ?? modelFields
+  const mappings = getValidAnkiMappings(action, settings, fields)
+  const firstField = fields?.[0] ?? null
+  const firstFieldEmpty =
+    firstField === null
+      ? mappings.length === 0
+      : !mappings.some((mapping) => mapping.ankiField === firstField)
+  if (firstFieldEmpty) return { kind: "first_field_empty", firstField }
+  const undecided = getUndecidedAnkiFieldIds(action, settings)
+  return undecided.length > 0 ? { kind: "undecided", fieldIds: undecided } : null
+}
+
+/** The name an Anki mapping shows for one of the action's fields, or for where the note came from. */
+export function getAnkiSourceFieldName(
+  action: Pick<SelectionToolbarCustomAction, "outputSchema">,
+  fieldId: string,
+  originFieldName: string,
+): string {
+  if (fieldId === ANKI_ORIGIN_FIELD_ID) return originFieldName
+  return action.outputSchema.find((field) => field.id === fieldId)?.name ?? fieldId
+}
+
 /** What Maimemo starts with when it is turned on for an action. */
 export function createDefaultMaimemoSettings(
   notepadTitle: string,

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/base-ui/select"
 import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import {
+  getAnkiSetupProblem,
   getAnkiSourceFieldIds,
   getUndecidedAnkiFieldIds,
 } from "@/utils/connected-apps/action-settings"
@@ -174,6 +175,8 @@ export function AnkiDestinationSettings({
     anki.createdModelFields ??
     unique([...(modelFields.data ?? []), ...anki.mappings.map((m) => m.ankiField)])
   const undecided = new Set(getUndecidedAnkiFieldIds(values, anki))
+  const problem = getAnkiSetupProblem(values, anki, modelFields.data ?? null)
+  const emptyFirstField = problem?.kind === "first_field_empty" ? problem.firstField : null
   const rows = anki.createdModelFields
     ? sources.filter((source) => undecided.has(source.id))
     : sources
@@ -226,6 +229,10 @@ export function AnkiDestinationSettings({
       </div>
 
       {offline && <p className="text-xs text-warning">{t("anki.offline")}</p>}
+
+      {emptyFirstField && (
+        <p className="text-xs text-warning">{t("anki.firstFieldEmpty", [emptyFirstField])}</p>
+      )}
 
       {anki.createdModelFields && (
         <div className="flex flex-col gap-2">

@@ -1,10 +1,18 @@
 import type { ConnectedAppId } from "@/types/config/connected-apps"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import { IconChevronRight } from "@tabler/icons-react"
+import type { AnkiSetupProblem } from "@/utils/connected-apps/action-settings"
+import { IconDots } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai"
 import { useState } from "react"
 import { Badge } from "@/components/ui/base-ui/badge"
 import { Button } from "@/components/ui/base-ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/base-ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -16,19 +24,28 @@ import {
 import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
-  getUndecidedAnkiFieldIds,
+  getAnkiSetupProblem,
+  getAnkiSourceFieldName,
   resolveMaimemoWordField,
 } from "@/utils/connected-apps/action-settings"
 import { getSelectionToolbarActions } from "@/utils/custom-actions"
-import { i18n } from "@/utils/i18n"
+import { formatUiList, i18n } from "@/utils/i18n"
+import { getSaveToCardId } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
+import { scrollToSectionWhenReady } from "../../../command-palette/section-scroll"
+import { SELECT_CONTENT_PROPS } from "../../../components/select-content-props"
 import {
   customActionEditorTabAtom,
   justEnabledAppAtom,
   saveToCardsOpenAtom,
   selectedCustomActionIdAtom,
 } from "../atoms"
-import { useConnectedAppChanges } from "./use-connected-apps"
+import { StatusDot } from "./status-dot"
+import {
+  getAnkiDefaultNames,
+  useConnectedAppChanges,
+  useConnectedAppNames,
+} from "./use-connected-apps"
 
 function t(key: string, substitutions?: string[]) {
   const translate = i18n.t as (key: string, substitutions?: string[]) => string
@@ -45,7 +62,7 @@ function summary(action: SelectionToolbarCustomAction, app: ConnectedAppId): str
   return t("maimemo.rowSummary", [action.maimemo?.notepadTitle ?? "", field?.name ?? ""])
 }
 
-/** Opens the action's "Save to" tab with the app's card open, and brings the editor into view. */
+/** Opens the action's "Save to" tab with the app's card open, and brings the card into view. */
 function useOpenSaveTab() {
   const store = useStore()
   const setSelected = useSetAtom(selectedCustomActionIdAtom)
@@ -54,11 +71,139 @@ function useOpenSaveTab() {
       if (!proceeded) return
       store.set(customActionEditorTabAtom, "save")
       store.set(saveToCardsOpenAtom, (open) => ({ ...open, [app]: true }))
-      document.getElementById("custom-actions")?.scrollIntoView({ behavior: "smooth" })
+      // Another action's editor replaces the one shown: looked for once it has drawn.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => void scrollToSectionWhenReady(getSaveToCardId(app)))
+      })
     })
   }
 }
 
+/**
+ * What stops the action's notes reaching Anki as the reader expects. The
+ * fields of a note type of the reader's own come from Anki, which is
+ * connected wherever these rows show.
+ */
+function useAnkiProblem(
+  action: SelectionToolbarCustomAction,
+  active: boolean,
+): AnkiSetupProblem | null {
+  const anki = active ? action.anki : undefined
+  const ownModel = anki && !anki.createdModelFields ? anki.modelName : null
+  const modelFields = useConnectedAppNames(
+    { app: "anki", query: "modelFields", modelName: ownModel ?? "" },
+    ownModel !== null,
+  )
+  return anki ? getAnkiSetupProblem(action, anki, modelFields.data ?? null) : null
+}
+
+/** The problem in one line; with many fields, their names are kept for a tooltip. */
+function ankiProblemLine(action: SelectionToolbarCustomAction, problem: AnkiSetupProblem) {
+  if (problem.kind === "first_field_empty") {
+    return {
+      text: problem.firstField
+        ? t("anki.problemFirstFieldEmpty", [problem.firstField])
+        : t("anki.problemNothingMapped"),
+    }
+  }
+  const { originFieldName } = getAnkiDefaultNames(action.name)
+  const names = formatUiList(
+    problem.fieldIds.map((fieldId) => getAnkiSourceFieldName(action, fieldId, originFieldName)),
+  )
+  return problem.fieldIds.length > 2
+    ? { text: t("anki.problemUndecidedCount", [String(problem.fieldIds.length)]), title: names }
+    : { text: t("anki.problemUndecided", [names]) }
+}
+
+function WordFieldSelect({
+  action,
+  onPick,
+}: {
+  action: SelectionToolbarCustomAction
+  onPick: (fieldId: string) => void
+}) {
+  const items = action.outputSchema.map((field) => ({ value: field.id, label: field.name }))
+  return (
+    <Select<string | null>
+      value={null}
+      items={items}
+      onValueChange={(fieldId) => fieldId && onPick(fieldId)}
+    >
+      <SelectTrigger size="sm" className="w-36" aria-label={t("maimemo.pickWordField")}>
+        <SelectValue placeholder={t("maimemo.pickWordFieldPlaceholder")} />
+      </SelectTrigger>
+      <SelectContent {...SELECT_CONTENT_PROPS}>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
+function RowMenu({
+  action,
+  app,
+  isDefault,
+  ankiProblem,
+  onAdjust,
+}: {
+  action: SelectionToolbarCustomAction
+  app: ConnectedAppId
+  isDefault: boolean
+  ankiProblem: AnkiSetupProblem | null
+  onAdjust: () => void
+}) {
+  const changes = useConnectedAppChanges()
+  const moreActions = i18n.t("action.moreActions")
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${moreActions}: ${action.name}`}
+            title={moreActions}
+          />
+        }
+      >
+        <IconDots />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-48">
+        <DropdownMenuItem
+          disabled={isDefault}
+          onClick={() => void changes.setDefault(action.id, app)}
+        >
+          {t("setDefault")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onAdjust}>{t("adjustInSaveTo")}</DropdownMenuItem>
+        {ankiProblem?.kind === "undecided" && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void changes.skipUndecidedAnki(action.id)}>
+              {ankiProblem.fieldIds.length > 1
+                ? t("anki.skipUndecidedMany")
+                : t("anki.skipUndecidedOne")}
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * One action, with its switch for the app: the same one its "Save to" tab
+ * has. When the app can't save the action's results as the reader expects,
+ * the line under the name says so in place of the summary, and the row offers
+ * the fix: a button to the field mapping, or Maimemo's word field right here.
+ */
 function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app: ConnectedAppId }) {
   const changes = useConnectedAppChanges()
   const openSaveTab = useOpenSaveTab()
@@ -69,8 +214,12 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
   const enabled = settings?.enabled === true
   const isJustEnabled = justEnabled?.app === app && justEnabled.actionId === action.id
   const waitingForWordField = pickingWordField || (isJustEnabled && !enabled)
-  const undecided =
-    app === "anki" && action.anki && enabled ? getUndecidedAnkiFieldIds(action, action.anki) : []
+  // On, but the field it took the word from is gone: nothing saves until another is picked.
+  const wordFieldGone =
+    app === "maimemo" && enabled && resolveMaimemoWordField(action, action.maimemo) === null
+  const needsWordField = app === "maimemo" && (waitingForWordField || wordFieldGone)
+  const ankiProblem = useAnkiProblem(action, app === "anki" && enabled)
+  const isDefault = enabled && action.saveDestination === app
 
   const handleCheckedChange = (checked: boolean) => {
     if (isJustEnabled) setJustEnabled(null)
@@ -84,103 +233,96 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
     })
   }
 
+  const pickWordField = (fieldId: string) => {
+    void changes.turnOn(action.id, "maimemo", fieldId).then((on) => {
+      if (on) setPickingWordField(false)
+    })
+  }
+
+  const problem = ankiProblem
+    ? ankiProblemLine(action, ankiProblem)
+    : needsWordField
+      ? { text: t("maimemo.problemNoWordField") }
+      : null
+
   return (
     <div
       data-action-id={action.id}
       className={cn(
-        "flex flex-col gap-1 rounded-lg px-3 py-2",
-        (isJustEnabled || waitingForWordField) && "bg-accent/8",
+        "-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5",
+        isJustEnabled && "bg-muted",
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate text-sm">{action.name}</span>
-        {undecided.length > 0 && (
-          <Badge variant="secondary" size="sm" className="bg-warning/15 text-warning">
-            {t("undecided", [String(undecided.length)])}
-          </Badge>
-        )}
-        <Switch
-          className="ml-auto"
-          checked={enabled || waitingForWordField}
-          onCheckedChange={handleCheckedChange}
-          aria-label={action.name}
-        />
-      </div>
-      {waitingForWordField && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs text-muted-foreground">{t("maimemo.pickWordField")}</span>
-          <Select<string | null>
-            value={null}
-            items={action.outputSchema.map((field) => ({ value: field.id, label: field.name }))}
-            onValueChange={(fieldId) => {
-              if (!fieldId) return
-              void changes.turnOn(action.id, "maimemo", fieldId).then((on) => {
-                if (on) setPickingWordField(false)
-              })
-            }}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm">{action.name}</span>
+          {isDefault && (
+            <Badge variant="secondary" size="sm">
+              {t("defaultBadge")}
+            </Badge>
+          )}
+        </span>
+        {problem ? (
+          <span
+            className="flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px]"
+            title={problem.title}
           >
-            <SelectTrigger size="sm" className="w-full border-warning text-warning">
-              <SelectValue placeholder={t("maimemo.pickWordFieldPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {action.outputSchema.map((field) => (
-                  <SelectItem key={field.id} value={field.id}>
-                    {field.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
+            <StatusDot tone="warning" />
+            {/* A line can open on a field's name in 「」: no gap after the dot. */}
+            <span className="truncate [text-spacing-trim:trim-start]">{problem.text}</span>
+          </span>
+        ) : (
+          enabled && (
+            <span className="truncate text-[13px] leading-[18px] text-muted-foreground">
+              {summary(action, app)}
+            </span>
+          )
+        )}
+      </div>
+      {ankiProblem && (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => openSaveTab(action.id, "anki")}
+        >
+          {t("anki.fixMapping")}
+        </Button>
       )}
+      {needsWordField && <WordFieldSelect action={action} onPick={pickWordField} />}
       {enabled && (
-        <>
-          <span className="truncate text-xs text-muted-foreground">{summary(action, app)}</span>
-          <div className="flex flex-wrap items-center gap-x-3 text-xs">
-            {action.saveDestination === app ? (
-              <span className="text-muted-foreground">{t("isDefault")}</span>
-            ) : (
-              <Button
-                type="button"
-                variant="link"
-                size="xs"
-                className="h-auto px-0 text-foreground"
-                onClick={() => void changes.setDefault(action.id, app)}
-              >
-                {t("setDefault")}
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              className="h-auto gap-0 px-0 text-foreground"
-              onClick={() => openSaveTab(action.id, app)}
-            >
-              {t("adjust")}
-              <IconChevronRight className="size-3!" />
-            </Button>
-          </div>
-        </>
+        <RowMenu
+          action={action}
+          app={app}
+          isDefault={isDefault}
+          ankiProblem={ankiProblem}
+          onAdjust={() => openSaveTab(action.id, app)}
+        />
       )}
+      <Switch
+        checked={enabled || waitingForWordField}
+        onCheckedChange={handleCheckedChange}
+        aria-label={action.name}
+      />
     </div>
   )
 }
 
-/** Every action, each with its switch for the app: the same one its "Save to" tab has. */
+/** Every action, each with its switch for the app, under what the switches do. */
 export function ConnectedAppActionRows({ app }: { app: ConnectedAppId }) {
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const actions = getSelectionToolbarActions(selectionToolbar)
   return (
-    <div className="flex flex-col gap-1">
-      <span className="px-3 text-xs font-medium text-muted-foreground">
-        {t(`${app}.actionsTitle`)}
-      </span>
+    <div className="flex flex-col border-t pt-3">
+      <div className="flex flex-col gap-0.5 pb-1">
+        <span className="text-[13px] leading-[18px] font-medium">{t(`${app}.actionsTitle`)}</span>
+        <span className="text-[13px] leading-[18px] text-muted-foreground">
+          {t(`${app}.actionsHint`)}
+        </span>
+      </div>
       {actions.map((action) => (
         <ActionRow key={action.id} action={action} app={app} />
       ))}
-      <p className="px-3 pt-1 text-xs text-muted-foreground">{t(`${app}.actionsHint`)}</p>
     </div>
   )
 }

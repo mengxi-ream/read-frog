@@ -5,9 +5,12 @@ import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import {
   canSaveToConnectedApp,
   createDefaultAnkiSettings,
+  getAnkiSetupProblem,
+  getAnkiSourceFieldName,
   getEffectiveSaveDestination,
   getUndecidedAnkiFieldIds,
   withConnectedAppTurnedOff,
+  withUndecidedAnkiFieldsSkipped,
 } from "../action-settings"
 import { buildAnkiSavePayload, buildMaimemoSavePayload } from "../payload"
 
@@ -73,6 +76,72 @@ describe("default Anki settings", () => {
 
     expect(getUndecidedAnkiFieldIds(dictionary, settings)).toEqual([])
     expect(getUndecidedAnkiFieldIds(grown, settings)).toEqual(["synonyms"])
+  })
+})
+
+describe("what stops notes reaching Anki as expected", () => {
+  // Anki's own Basic note type: the action's fields share no name with its fields.
+  const basic = { enabled: true, deckName: "Default", modelName: "Basic", mappings: [] }
+
+  it("says nothing when every field is placed or left out", () => {
+    expect(
+      getAnkiSetupProblem(dictionary, createDefaultAnkiSettings(dictionary, names), null),
+    ).toBe(null)
+  })
+
+  it("names the first field nothing goes into, once Anki has told the note type's fields", () => {
+    expect(getAnkiSetupProblem(dictionary, basic, ["Front", "Back"])).toEqual({
+      kind: "first_field_empty",
+      firstField: "Front",
+    })
+    // Fields decided, but none into Front: every note would still be refused.
+    const intoBack = {
+      ...basic,
+      mappings: [{ fieldId: "default-dictionary-term", ankiField: "Back" }],
+      skippedFieldIds: getUndecidedAnkiFieldIds(dictionary, {
+        ...basic,
+        mappings: [{ fieldId: "default-dictionary-term", ankiField: "Back" }],
+      }),
+    }
+    expect(getAnkiSetupProblem(dictionary, intoBack, ["Front", "Back"])).toEqual({
+      kind: "first_field_empty",
+      firstField: "Front",
+    })
+  })
+
+  it("knows only an action that places nothing fails, until Anki tells the fields", () => {
+    expect(getAnkiSetupProblem(dictionary, basic, null)).toEqual({
+      kind: "first_field_empty",
+      firstField: null,
+    })
+    const intoBack = {
+      ...basic,
+      mappings: [{ fieldId: "default-dictionary-term", ankiField: "Back" }],
+    }
+    expect(getAnkiSetupProblem(dictionary, intoBack, null)).toMatchObject({ kind: "undecided" })
+  })
+
+  it("lists the fields notes are saved without", () => {
+    const settings = createDefaultAnkiSettings(dictionary, names)
+    const grown = { outputSchema: [...dictionary.outputSchema, field("synonyms", "Synonyms")] }
+
+    expect(getAnkiSetupProblem(grown, settings, null)).toEqual({
+      kind: "undecided",
+      fieldIds: ["synonyms"],
+    })
+    expect(getAnkiSourceFieldName(grown, "synonyms", "Source")).toBe("Synonyms")
+    expect(getAnkiSourceFieldName(grown, ANKI_ORIGIN_FIELD_ID, "Source")).toBe("Source")
+  })
+
+  it("leaves out the undecided fields when asked, keeping the ones already left out", () => {
+    const settings = createDefaultAnkiSettings(dictionary, names)
+    const grown = { outputSchema: [...dictionary.outputSchema, field("synonyms", "Synonyms")] }
+
+    const skipped = withUndecidedAnkiFieldsSkipped(grown, settings)
+
+    expect(skipped.skippedFieldIds).toEqual(["default-dictionary-context-term", "synonyms"])
+    expect(getAnkiSetupProblem(grown, skipped, null)).toBe(null)
+    expect(withUndecidedAnkiFieldsSkipped(dictionary, settings)).toBe(settings)
   })
 })
 

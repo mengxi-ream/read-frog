@@ -21,7 +21,7 @@ import {
   getEffectiveSaveDestination,
   withConnectedAppTurnedOff,
 } from "@/utils/connected-apps/action-settings"
-import { buildConnectedAppRoute } from "@/utils/navigation"
+import { buildConnectedAppRoute, getSaveToCardId } from "@/utils/navigation"
 import { sanitizeCustomActionNotebaseConnection } from "@/utils/notebase/connection"
 import { cn } from "@/utils/styles/utils"
 import { saveToCardsOpenAtom } from "../atoms"
@@ -104,8 +104,10 @@ function DestinationCard({
     <Collapsible
       open={open}
       onOpenChange={(next) => setOpenCards((cards) => ({ ...cards, [destination]: next }))}
+      id={getSaveToCardId(destination)}
       data-destination={destination}
-      className="rounded-xl border"
+      // Clears the narrow-width sticky top bar when a link scrolls to the card.
+      className="scroll-mt-14 rounded-xl border md:scroll-mt-4"
     >
       <div className="flex items-center gap-3 px-4 py-3">
         <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 text-left">

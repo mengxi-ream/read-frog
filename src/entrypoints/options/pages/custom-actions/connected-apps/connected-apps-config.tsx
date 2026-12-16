@@ -1,8 +1,8 @@
 import type { ConnectedAppId } from "@/types/config/connected-apps"
 import type { ConnectedAppError } from "@/utils/connected-apps/types"
-import { IconChevronDown } from "@tabler/icons-react"
+import { IconDots, IconSettings, IconUnlink } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { SaveDestinationIcon } from "@/components/connected-app-icon"
 import {
   AlertDialog,
@@ -13,15 +13,27 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/base-ui/alert-dialog"
 import { Button } from "@/components/ui/base-ui/button"
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/base-ui/collapsible"
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/base-ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/base-ui/dropdown-menu"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/base-ui/field"
 import { Input } from "@/components/ui/base-ui/input"
+import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { useMaimemoConnected } from "@/hooks/use-maimemo-connected"
 import { DEFAULT_ANKI_CONNECT_URL } from "@/types/config/connected-apps"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -35,12 +47,15 @@ import { cn } from "@/utils/styles/utils"
 import { ConfigItem } from "../../../components/config-item"
 import { connectedAppLinkAtom, justEnabledAppAtom } from "../atoms"
 import { ConnectedAppActionRows } from "./action-rows"
+import { StatusDot } from "./status-dot"
 import { useConnectedAppChanges } from "./use-connected-apps"
 
 function t(key: string, substitutions?: string[]) {
   const translate = i18n.t as (key: string, substitutions?: string[]) => string
   return translate(`connectedApps.settings.${key}`, substitutions)
 }
+
+const appName = (app: ConnectedAppId) => i18n.t(`connectedApps.names.${app}`)
 
 const ANKI_CONNECT_ADDON_CODE = "2055492159"
 
@@ -74,60 +89,108 @@ function useCardLink(app: ConnectedAppId) {
   }
 }
 
-function CardHeader({
+function AppCard({
   app,
-  status,
-  statusTone = "muted",
+  targeted,
   children,
 }: {
   app: ConnectedAppId
-  status: string
-  statusTone?: "muted" | "warning"
-  children?: React.ReactNode
+  targeted: boolean
+  children: React.ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3">
-      <SaveDestinationIcon destination={app} className="size-7 rounded-md" />
-      <div className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{i18n.t(`connectedApps.names.${app}`)}</span>
-        <span
-          className={cn(
-            "truncate text-xs",
-            statusTone === "warning" ? "text-warning" : "text-muted-foreground",
-          )}
-        >
-          {status}
-        </span>
-      </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
+    <div
+      id={getConnectedAppCardId(app)}
+      className={cn(
+        "flex scroll-mt-8 flex-col gap-4 rounded-xl border bg-card p-4 transition-shadow",
+        targeted && "ring-2 ring-accent/40",
+      )}
+    >
+      {children}
     </div>
   )
 }
 
-function DisconnectButton({ app }: { app: ConnectedAppId }) {
+/**
+ * One app's connection: its logo, name and status, and one control on the
+ * right: Connect (filled when a popover's link asked for it), Try again after
+ * a failed try, or a menu once connected. What connecting needs from the
+ * reader, when it needs something, sits underneath.
+ */
+function ConnectionRow({
+  app,
+  status,
+  control,
+  linkNote,
+  detail,
+}: {
+  app: ConnectedAppId
+  status: React.ReactNode
+  control: React.ReactNode
+  /** What connecting does for the action a popover's link came from. */
+  linkNote?: string
+  detail?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <SaveDestinationIcon destination={app} className="size-8 rounded-lg" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm leading-5 font-medium">{appName(app)}</span>
+          {linkNote && <span className="text-[13px] leading-[18px]">{linkNote}</span>}
+          <div className="text-[13px] leading-[18px] text-muted-foreground">{status}</div>
+        </div>
+        <div className="flex h-8 shrink-0 items-center">{control}</div>
+      </div>
+      {detail && <div className="pl-11">{detail}</div>}
+    </div>
+  )
+}
+
+function ConnectedStatus() {
+  return (
+    <span className="flex items-center gap-1.5">
+      <StatusDot tone="success" />
+      {t("connected")}
+    </span>
+  )
+}
+
+function ProblemStatus({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-foreground">
+      <StatusDot tone="warning" />
+      {children}
+    </span>
+  )
+}
+
+/** The confirmation before forgetting a connection, saying what happens to the actions. */
+function DisconnectDialog({
+  app,
+  open,
+  onOpenChange,
+}: {
+  app: ConnectedAppId
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const changes = useConnectedAppChanges()
   const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const defaults = getSelectionToolbarActions(selectionToolbar).filter(
     (action) => action.saveDestination === app,
   )
-  const appName = i18n.t(`connectedApps.names.${app}`)
-  // Closed as soon as the reader confirms: Maimemo's disconnect waits for the account, and
-  // a failure is told in a toast, with the card left as it was.
-  const [open, setOpen] = useState(false)
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
-        {t("disconnect")}
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("disconnectTitle", [appName])}</AlertDialogTitle>
+          <AlertDialogTitle>{t("disconnectTitle", [appName(app)])}</AlertDialogTitle>
           <AlertDialogDescription className="flex flex-col gap-2">
             {defaults.length > 0 && (
               <span>
                 {t("disconnectDefaults", [
                   formatUiList(defaults.map((action) => action.name)),
-                  appName,
+                  appName(app),
                 ])}
               </span>
             )}
@@ -139,7 +202,9 @@ function DisconnectButton({ app }: { app: ConnectedAppId }) {
           <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              setOpen(false)
+              // Closed as soon as the reader confirms: Maimemo's disconnect waits for the
+              // account, and a failure is told in a toast, with the card left as it was.
+              onOpenChange(false)
               void changes.disconnect(app)
             }}
           >
@@ -151,18 +216,144 @@ function DisconnectButton({ app }: { app: ConnectedAppId }) {
   )
 }
 
-function ConnectForNote({ actionName, app }: { actionName: string; app: ConnectedAppId }) {
+/** A connected app's menu: Anki's connection settings, and disconnecting. */
+function ConnectedAppMenu({
+  app,
+  onOpenSettings,
+}: {
+  app: ConnectedAppId
+  onOpenSettings?: () => void
+}) {
+  const [disconnectOpen, setDisconnectOpen] = useState(false)
+  const moreActions = i18n.t("action.moreActions")
   return (
-    <p className="rounded-lg bg-accent/8 px-3 py-2 text-xs">
-      {t("connectFor", [actionName, i18n.t(`connectedApps.names.${app}`)])}
-    </p>
+    <>
+      <DisconnectDialog app={app} open={disconnectOpen} onOpenChange={setDisconnectOpen} />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`${moreActions}: ${appName(app)}`}
+              title={moreActions}
+            />
+          }
+        >
+          <IconDots />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-48">
+          {onOpenSettings && (
+            <>
+              <DropdownMenuItem onClick={onOpenSettings}>
+                <IconSettings />
+                {t("anki.settingsTitle")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem variant="destructive" onClick={() => setDisconnectOpen(true)}>
+            <IconUnlink />
+            {t("disconnect")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }
 
-function cardClassName(targeted: boolean) {
-  return cn(
-    "flex scroll-mt-8 flex-col gap-3 rounded-xl border bg-card p-4 transition-shadow",
-    targeted && "ring-2 ring-accent/40",
+/** Why connecting to Anki failed, in the words its status line uses. */
+function ankiProblemText(error: ConnectedAppError): string {
+  if (error.reason === "permission_denied") return t("anki.permissionDenied")
+  if (error.reason === "bad_key") return t("anki.badKey")
+  return t("anki.notFound")
+}
+
+/**
+ * AnkiConnect's address and key, out of the way: only an AnkiConnect whose
+ * settings were changed needs them. They are kept once Anki answers with
+ * them; until then the dialog says why it didn't.
+ */
+function AnkiSettingsDialog({
+  open,
+  onOpenChange,
+  tryConnect,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  tryConnect: (url: string, secretKey: string) => Promise<ConnectedAppError | null>
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        {/* Mounted while open only, so each opening starts from what is stored. */}
+        <AnkiSettingsForm onDone={() => onOpenChange(false)} tryConnect={tryConnect} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AnkiSettingsForm({
+  onDone,
+  tryConnect,
+}: {
+  onDone: () => void
+  tryConnect: (url: string, secretKey: string) => Promise<ConnectedAppError | null>
+}) {
+  const apps = useAtomValue(configFieldsAtomMap.connectedApps)
+  const [url, setUrl] = useState(apps.anki.url)
+  const [secretKey, setSecretKey] = useState(apps.anki.secretKey ?? "")
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const urlId = useId()
+  const keyId = useId()
+
+  const save = async () => {
+    setSaving(true)
+    setProblem(null)
+    const error = await tryConnect(url, secretKey)
+    setSaving(false)
+    if (error) setProblem(ankiProblemText(error))
+    else onDone()
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t("anki.settingsTitle")}</DialogTitle>
+        <DialogDescription>{t("anki.settingsDescription")}</DialogDescription>
+      </DialogHeader>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={urlId}>{t("anki.url")}</FieldLabel>
+          <Input
+            id={urlId}
+            value={url}
+            placeholder={DEFAULT_ANKI_CONNECT_URL}
+            onChange={(event) => setUrl(event.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={keyId}>{t("anki.key")}</FieldLabel>
+          <Input
+            id={keyId}
+            type="password"
+            autoComplete="off"
+            value={secretKey}
+            placeholder={t("anki.keyPlaceholder")}
+            onChange={(event) => setSecretKey(event.target.value)}
+          />
+        </Field>
+      </FieldGroup>
+      {problem && <p className="text-[13px] text-warning">{problem}</p>}
+      <DialogFooter>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t("cancel")}</DialogClose>
+        <Button type="button" disabled={saving} onClick={() => void save()}>
+          {t("anki.saveAndReconnect")}
+        </Button>
+      </DialogFooter>
+    </>
   )
 }
 
@@ -171,27 +362,20 @@ type AnkiProbeState =
   | { kind: "probing" }
   | { kind: "failed"; error: ConnectedAppError }
 
-function ankiProblem(error: ConnectedAppError): string | null {
-  if (error.reason === "permission_denied") return t("anki.permissionDenied")
-  if (error.reason === "bad_key") return t("anki.badKey")
-  return null
-}
-
 function AnkiAppCard() {
   const [apps, setApps] = useAtom(configFieldsAtomMap.connectedApps)
   const link = useCardLink("anki")
   const [probe, setProbe] = useState<AnkiProbeState>({ kind: "idle" })
-  const [url, setUrl] = useState(apps.anki.url)
   const [secretKey, setSecretKey] = useState(apps.anki.secretKey ?? "")
-  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const keyId = useId()
   const connected = apps.anki.connected
 
-  // When the stored address or key changes (another device synced, or a save
-  // here), the fields show it.
-  const [shownStored, setShownStored] = useState(apps.anki)
-  if (shownStored.url !== apps.anki.url || shownStored.secretKey !== apps.anki.secretKey) {
-    setShownStored(apps.anki)
-    setUrl(apps.anki.url)
+  // When the stored key changes (another device synced, or a save here), the
+  // field shows it.
+  const [shownKey, setShownKey] = useState(apps.anki.secretKey)
+  if (shownKey !== apps.anki.secretKey) {
+    setShownKey(apps.anki.secretKey)
     setSecretKey(apps.anki.secretKey ?? "")
   }
 
@@ -204,19 +388,10 @@ function AnkiAppCard() {
     void link.turnOnForSource()
   }, [connected, link])
 
-  const saveConnection = (patch: { url?: string; secretKey?: string }) => {
-    const nextUrl = (patch.url ?? url).trim() || DEFAULT_ANKI_CONNECT_URL
-    const nextKey = (patch.secretKey ?? secretKey).trim()
-    void setApps((current) => ({
-      ...current,
-      anki: { ...current.anki, url: nextUrl, secretKey: nextKey || undefined },
-    }))
-  }
-
-  const connect = async () => {
-    setProbe({ kind: "probing" })
+  /** Tries the address and key: kept, and Anki connected, once Anki answers with them. */
+  const tryConnect = async (url: string, key: string): Promise<ConnectedAppError | null> => {
     const nextUrl = url.trim() || DEFAULT_ANKI_CONNECT_URL
-    const nextKey = secretKey.trim()
+    const nextKey = key.trim()
     const result = await sendMessage("probeConnectedApp", {
       app: "anki",
       url: nextUrl,
@@ -225,49 +400,52 @@ function AnkiAppCard() {
       ok: false as const,
       error: { kind: "unavailable" as const, reason: "unknown" as const, message: String(error) },
     }))
-    if (!result.ok) {
-      setProbe({ kind: "failed", error: result.error })
-      if (result.error.reason === "bad_key") setAdvancedOpen(true)
-      return
-    }
+    if (!result.ok) return result.error
     setProbe({ kind: "idle" })
     await setApps((current) => ({
       ...current,
       anki: { connected: true, url: nextUrl, secretKey: nextKey || undefined },
     }))
     await link.turnOnForSource()
+    return null
   }
 
-  const notFound = probe.kind === "failed" && probe.error.kind === "unavailable"
-  const problem = probe.kind === "failed" ? ankiProblem(probe.error) : null
-  const status = connected ? t("anki.connected") : notFound ? t("anki.notFound") : t("notConnected")
+  const connect = async () => {
+    setProbe({ kind: "probing" })
+    const error = await tryConnect(apps.anki.url, secretKey)
+    if (error) setProbe({ kind: "failed", error })
+  }
 
-  return (
-    <div id={getConnectedAppCardId("anki")} className={cardClassName(link.targeted)}>
-      <CardHeader app="anki" status={status} statusTone={notFound ? "warning" : "muted"}>
-        {connected ? (
-          <DisconnectButton app="anki" />
-        ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant={link.targeted || notFound ? "default" : "outline"}
-            disabled={probe.kind === "probing"}
-            onClick={() => void connect()}
-          >
-            {notFound ? t("anki.retry") : t("connect")}
-          </Button>
-        )}
-      </CardHeader>
+  const failure = probe.kind === "failed" ? probe.error : null
+  const needsKey = failure?.reason === "bad_key"
+  const denied = failure?.reason === "permission_denied"
+  const notFound = failure !== null && !needsKey && !denied
 
-      {!connected && link.sourceAction && (
-        <ConnectForNote actionName={link.sourceAction.name} app="anki" />
-      )}
-      {!connected && !notFound && (
-        <p className="text-xs text-muted-foreground">{t("anki.needs")}</p>
-      )}
-      {!connected && notFound && (
-        <ol className="flex flex-col gap-1.5 text-xs">
+  let status: React.ReactNode
+  if (connected) status = <ConnectedStatus />
+  else if (probe.kind === "probing") status = <span className="shimmer">{t("anki.probing")}</span>
+  else if (failure) status = <ProblemStatus>{ankiProblemText(failure)}</ProblemStatus>
+  else status = t("anki.needs")
+
+  const control = connected ? (
+    <ConnectedAppMenu app="anki" onOpenSettings={() => setSettingsOpen(true)} />
+  ) : (
+    <Button
+      type="button"
+      size="sm"
+      variant={link.targeted ? "default" : "outline"}
+      disabled={probe.kind === "probing"}
+      onClick={() => void connect()}
+    >
+      {notFound || denied ? t("anki.retry") : t("connect")}
+    </Button>
+  )
+
+  let detail: React.ReactNode = null
+  if (!connected && notFound) {
+    detail = (
+      <div className="flex flex-col gap-2.5">
+        <ol className="flex flex-col gap-1.5 text-[13px]">
           {[
             t("anki.stepOpen"),
             t("anki.stepInstall", [ANKI_CONNECT_ADDON_CODE]),
@@ -281,41 +459,52 @@ function AnkiAppCard() {
             </li>
           ))}
         </ol>
-      )}
-      {!connected && problem && <p className="text-xs text-warning">{problem}</p>}
+        <button
+          type="button"
+          className="w-fit text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          onClick={() => setSettingsOpen(true)}
+        >
+          {t("anki.notDefaultAddress")}
+        </button>
+      </div>
+    )
+  } else if (!connected && needsKey) {
+    detail = (
+      <div className="flex max-w-sm flex-col gap-1.5">
+        <label htmlFor={keyId} className="text-[13px] text-muted-foreground">
+          {t("anki.keyFromSettings")}
+        </label>
+        <Input
+          id={keyId}
+          type="password"
+          autoComplete="off"
+          value={secretKey}
+          onChange={(event) => setSecretKey(event.target.value)}
+        />
+      </div>
+    )
+  }
 
+  return (
+    <AppCard app="anki" targeted={link.targeted}>
+      <AnkiSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        tryConnect={tryConnect}
+      />
+      <ConnectionRow
+        app="anki"
+        status={status}
+        control={control}
+        linkNote={
+          !connected && link.sourceAction
+            ? t("connectFor", [link.sourceAction.name, appName("anki")])
+            : undefined
+        }
+        detail={detail}
+      />
       {connected && <ConnectedAppActionRows app="anki" />}
-
-      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
-        <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-          {t("anki.advanced")}
-          <IconChevronDown
-            className={cn("size-3 transition-transform", advancedOpen && "rotate-180")}
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="grid gap-3 pt-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            {t("anki.url")}
-            <Input
-              value={url}
-              placeholder={DEFAULT_ANKI_CONNECT_URL}
-              onChange={(event) => setUrl(event.target.value)}
-              onBlur={() => saveConnection({ url })}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            {t("anki.key")}
-            <Input
-              type="password"
-              autoComplete="off"
-              value={secretKey}
-              onChange={(event) => setSecretKey(event.target.value)}
-              onBlur={() => saveConnection({ secretKey })}
-            />
-          </label>
-        </CollapsibleContent>
-      </Collapsible>
-    </div>
+    </AppCard>
   )
 }
 
@@ -339,36 +528,42 @@ function MaimemoAppCard() {
     void link.turnOnForSource()
   }, [connected, link])
 
-  // Nothing until the account answers, so a connected Maimemo never flashes
-  // "Not connected".
-  const status =
-    connected === undefined ? "\u00A0" : connected ? t("maimemo.connected") : t("notConnected")
+  // A placeholder until the account answers, so a connected Maimemo never
+  // flashes "Not connected".
+  let status: React.ReactNode
+  if (connected === undefined) status = <Skeleton className="mt-1 h-3.5 w-20" />
+  else if (connected) status = <ConnectedStatus />
+  else status = session?.user ? t("maimemo.connectHelp") : t("maimemo.needsAccount")
+
+  let control: React.ReactNode = null
+  if (connected === true) control = <ConnectedAppMenu app="maimemo" />
+  else if (connected === false) {
+    control = (
+      <Button
+        type="button"
+        size="sm"
+        variant={link.targeted ? "default" : "outline"}
+        onClick={() => void openInNewTab(getMaimemoConnectUrl())}
+      >
+        {t("connect")}
+      </Button>
+    )
+  }
 
   return (
-    <div id={getConnectedAppCardId("maimemo")} className={cardClassName(link.targeted)}>
-      <CardHeader app="maimemo" status={status}>
-        {connected === true && <DisconnectButton app="maimemo" />}
-        {connected === false && (
-          <Button
-            type="button"
-            size="sm"
-            variant={link.targeted ? "default" : "outline"}
-            onClick={() => void openInNewTab(getMaimemoConnectUrl())}
-          >
-            {t("maimemo.connect")}
-          </Button>
-        )}
-      </CardHeader>
-      {connected === false && link.sourceAction && (
-        <ConnectForNote actionName={link.sourceAction.name} app="maimemo" />
-      )}
-      {connected === false && (
-        <p className="text-xs text-muted-foreground">
-          {session?.user ? t("maimemo.connectHelp") : t("maimemo.needsAccount")}
-        </p>
-      )}
+    <AppCard app="maimemo" targeted={link.targeted}>
+      <ConnectionRow
+        app="maimemo"
+        status={status}
+        control={control}
+        linkNote={
+          connected === false && link.sourceAction
+            ? t("connectFor", [link.sourceAction.name, appName("maimemo")])
+            : undefined
+        }
+      />
       {connected === true && <ConnectedAppActionRows app="maimemo" />}
-    </div>
+    </AppCard>
   )
 }
 
@@ -381,7 +576,7 @@ export function ConnectedAppsConfig() {
       title={t("title")}
       description={t("description")}
     >
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-3">
         <AnkiAppCard />
         <MaimemoAppCard />
       </div>
