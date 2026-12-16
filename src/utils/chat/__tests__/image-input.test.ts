@@ -4,7 +4,7 @@ import { HOSTED_AI_CHAT_STEP_LIMITS } from "@read-frog/api-contract"
 import { isLLMProviderConfig, sanitizeHostedAiModels } from "@read-frog/providers"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { OWN_PROVIDER_CHAT_LIMITS } from "../budget"
+import { hostedChatLimits, OWN_PROVIDER_CHAT_LIMITS } from "../budget"
 import {
   chatImageAllowance,
   chatReadsImages,
@@ -218,7 +218,7 @@ describe("imagesFit", () => {
     expect(imagesFit([screenshot, screenshot], mini)).toBe(false)
   })
 
-  it("holds one image to no tokens, as no image any model counts is more than a step", () => {
+  it("holds one image to no tokens, as no model counts one at more than a step", () => {
     const families = {
       claude: true,
       openai: true,
@@ -227,18 +227,25 @@ describe("imagesFit", () => {
       gemini: true,
       deepseek: true,
     } satisfies Record<ChatImageFamily, true>
-    let most = 0
-    for (const family of Object.keys(families) as ChatImageFamily[]) {
+    const most = (family: ChatImageFamily) => {
+      let tokens = 0
       for (let side = 1; side <= CHAT_IMAGE_MAX_EDGE; side++) {
-        most = Math.max(
-          most,
+        tokens = Math.max(
+          tokens,
           imageTokens(family, CHAT_IMAGE_MAX_EDGE, side),
           imageTokens(family, side, CHAT_IMAGE_MAX_EDGE),
         )
       }
+      return tokens
     }
-    expect(most).toBe(48_169)
-    expect(most).toBeLessThanOrEqual(OWN_PROVIDER_CHAT_LIMITS.tokens!)
+    // Offered only by the user's own providers.
+    expect(most("gpt-4o-mini")).toBe(48_169)
+    expect(most("gpt-4o-mini")).toBeLessThanOrEqual(OWN_PROVIDER_CHAT_LIMITS.tokens!)
+    const others = (Object.keys(families) as ChatImageFamily[]).filter(
+      (family) => family !== "gpt-4o-mini",
+    )
+    for (const family of others) expect(most(family)).toBeLessThan(4_000)
+    expect(hostedChatLimits("free").tokens).toBeGreaterThan(4_000)
   })
 
   it("holds a message to the bytes its images come to, as base64", () => {

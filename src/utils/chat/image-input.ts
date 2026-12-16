@@ -94,6 +94,7 @@ export function chatReadsImages(
 export interface ChatImageAllowance {
   /** Their bytes, as base64. */
   bytes: number
+  /** Their tokens, when there are two or more (`imagesFit`). */
   tokens: number
   /** How the model counts an image. */
   family: ChatImageFamily
@@ -109,10 +110,11 @@ export interface HostedImageContext {
 
 /**
  * What the images of one message may come to on the model of this provider,
- * as the panel checks before it sends them; null for a model that reads none.
- * They may take what a step may carry of images, and half its tokens, so that
- * the conversation they come in still fits beside them. A Built-in AI model's
- * go by what the server says of it and by the plan (`hosted`).
+ * as the panel checks before it sends them (`imagesFit`); null for a model
+ * that reads none. They may take what a step may carry of images and, two or
+ * more, half its tokens, so that the conversation they come in still fits
+ * beside them. A Built-in AI model's go by what the server says of it and by
+ * the plan (`hosted`).
  */
 export function chatImageAllowance(
   config: Config,
@@ -136,10 +138,13 @@ export function chatImageAllowance(
 }
 
 /**
- * Whether images of these sizes, `bytes` as kept, fit in one message. One
- * image alone is held to its bytes only: there is none to take off, and the
- * most an image comes to, 48,169 tokens on GPT-4o mini for one twice as wide
- * as tall, fits a step.
+ * Whether images of these sizes, `bytes` as kept, fit in one message. Two or
+ * more are held to the allowance's tokens as well. One alone is held to its
+ * bytes only: there is none to take off, and one image fits a step on any
+ * model. GPT-4o mini counts one at the most, 48,169 tokens when its long side
+ * is more than twice its short side and up to about three times, and only the
+ * user's own providers offer it, at 80,000 tokens a step; every other model
+ * counts one at under 4,000.
  */
 export function imagesFit(
   images: readonly { width: number; height: number; bytes: number }[],
