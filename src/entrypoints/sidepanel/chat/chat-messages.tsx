@@ -67,10 +67,6 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
   )
 }
 
-/** A dot after the last block of an answer that is being written. */
-const WRITING_CLASS_NAME =
-  "[&>*:last-child]:after:ml-1 [&>*:last-child]:after:inline-block [&>*:last-child]:after:size-2 [&>*:last-child]:after:animate-pulse [&>*:last-child]:after:rounded-full [&>*:last-child]:after:bg-foreground/40 [&>*:last-child]:after:align-middle [&>*:last-child]:after:content-[''] motion-reduce:[&>*:last-child]:after:animate-none"
-
 function AssistantMessage({
   message,
   live,
@@ -97,7 +93,7 @@ function AssistantMessage({
         return (
           <ChatMarkdown
             text={segment.part.text}
-            className={live && segment.part.state === "streaming" ? WRITING_CLASS_NAME : undefined}
+            writing={live && segment.part.state === "streaming"}
           />
         )
       case "approval":

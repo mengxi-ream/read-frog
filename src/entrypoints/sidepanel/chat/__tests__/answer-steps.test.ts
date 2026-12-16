@@ -108,6 +108,19 @@ describe("answerSegments", () => {
     ])
   })
 
+  it("reads a part's number written as a string as the tools do", () => {
+    const message = answerOf(
+      done("c1", "read_page", { part: "3" }, { text: "3" }),
+      done("c2", "read_page", { part: 2 }, { text: "2" }),
+      done("c3", "read_page", { part: "2" }, { text: "2" }),
+      done("c4", "read_page", { part: 3 }, { text: "3" }),
+      done("c5", "read_page", { part: "four" }, { text: "There is no part." }),
+    )
+    expect(shape(message)).toEqual([
+      { steps: ["1×done", "1×done", "2×done", "1×done"], live: false },
+    ])
+  })
+
   it("puts the calls of a step that wait for the user on one card", () => {
     const waiting = (id: string): Part => ({
       type: "dynamic-tool",

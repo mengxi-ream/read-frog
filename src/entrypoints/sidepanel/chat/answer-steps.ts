@@ -98,7 +98,10 @@ function partNumber(part: ToolCallPart): number | null {
   if (name !== "read_page" && name !== "read_transcript") return null
   const input = (part.input ?? {}) as Record<string, unknown>
   if (input.find || input.from || input.to) return null
-  return typeof input.part === "number" ? input.part : 1
+  // As the tools read it: a part's number written as a string is still that part.
+  const asked = input.part ?? 1
+  const number = typeof asked === "number" || typeof asked === "string" ? Number(asked) : Number.NaN
+  return Number.isInteger(number) ? number : null
 }
 
 /** Whether a call that worked reads the part after the one the row's last call read. */

@@ -50,7 +50,7 @@ function Chip({
   title?: string
   /** `idle`: offered, not attached (dashed). */
   state?: "idle" | "processing" | "error" | "done"
-  /** Only the icon and the ✕; the words in the tooltip. */
+  /** Only the icon and the ✕; `title` is its tooltip. */
   compact?: boolean
   /** A count ("6 words"): never cut; it wraps to the next line instead. */
   counted?: boolean

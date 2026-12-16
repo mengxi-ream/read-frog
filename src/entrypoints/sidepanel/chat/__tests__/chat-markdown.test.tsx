@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { ChatMarkdown } from "../chat-markdown"
 
 vi.mock("@/utils/i18n", () => ({
@@ -75,8 +75,79 @@ describe("ChatMarkdown tables", () => {
     expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
   })
 
+  // A refit while the answer streams would otherwise stop a scroll the › button started.
+  it("leave the scroll alone when trying the layouts did not move it", () => {
+    restore = layOut((column) => (column === "4.5em" ? 400 : 300))
+    let refit = () => {}
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          refit = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    let scrolled = 0
+    const writes: number[] = []
+    Object.defineProperty(HTMLElement.prototype, "scrollLeft", {
+      configurable: true,
+      get: () => scrolled,
+      set: (value: number) => {
+        writes.push(value)
+        scrolled = value
+      },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollLeft")
+    })
+
+    render(<ChatMarkdown text={TABLE} />)
+    scrolled = 120
+    refit()
+    expect(writes).toEqual([])
+    expect(scrolled).toBe(120)
+  })
+
   it("bold text next to CJK punctuation", () => {
     render(<ChatMarkdown text="**revival（复兴）**是一个词。" />)
     expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
+  })
+})
+
+describe("ChatMarkdown while the answer is written", () => {
+  /** The tag of the block the writing dot is in, or null when there is none. */
+  function dotIn(text: string, writing = true) {
+    const { container, unmount } = render(<ChatMarkdown text={text} writing={writing} />)
+    const dots = container.querySelectorAll('[data-slot="writing-dot"]')
+    const block = dots.length === 1 ? dots[0]!.parentElement!.tagName : dots.length || null
+    unmount()
+    return block
+  }
+
+  it("puts a dot after its last words, in the block they end", () => {
+    const { container, unmount } = render(<ChatMarkdown text="Still writ" writing />)
+    const dot = container.querySelector('[data-slot="writing-dot"]')
+    expect(dot).toHaveAttribute("aria-hidden", "true")
+    expect(dot).toHaveClass("rounded-full", "animate-pulse")
+    unmount()
+
+    expect(dotIn("First.\n\nStill writ")).toBe("P")
+    expect(dotIn("## A heading")).toBe("H2")
+    expect(dotIn("> Quoted words")).toBe("P")
+    expect(dotIn("- one\n- **two**")).toBe("LI")
+    expect(dotIn("- one\n\n- two")).toBe("P")
+    expect(dotIn("- one\n  - nested")).toBe("LI")
+  })
+
+  it("puts none after a table, a code block or a rule, nor once the answer is written", () => {
+    expect(dotIn(`Here:\n\n${TABLE}`)).toBeNull()
+    expect(dotIn("Here:\n\n```\nconst frog = 1\n```")).toBeNull()
+    expect(dotIn("Here:\n\n---")).toBeNull()
+    expect(dotIn("Done.", false)).toBeNull()
   })
 })

@@ -242,7 +242,7 @@ describe("ChatMessages", () => {
 
   it("shows an answer as what the model did, folded into one line once done, and what it said", () => {
     renderMessages()
-    // One line counts the steps, and says which failed.
+    // One line counts the steps, and how many failed.
     const steps = screen.getByRole("button", { name: /sidePanel\.chat\.steps\.countOther\(4\)/ })
     expect(steps).toHaveTextContent(
       "sidePanel.chat.steps.countOther(4) · sidePanel.chat.steps.failedOne(1)",

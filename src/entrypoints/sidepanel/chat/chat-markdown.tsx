@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { Components } from "react-markdown"
+import type { Components, ExtraProps } from "react-markdown"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
@@ -70,8 +70,9 @@ function ScrollTable({ children }: { children: ReactNode }) {
         if (fitted) break
       }
       if (!fitted) apply(SCROLLING_LAYOUT)
-      // Trying the layouts pulls the scroll back: put it where the reader had it.
-      el.scrollLeft = left
+      // Trying the layouts can pull the scroll back: put it where the reader had
+      // it. Only then, as setting it stops a smooth scroll the › button started.
+      if (el.scrollLeft !== left) el.scrollLeft = left
       update()
     }
     fit()
@@ -161,14 +162,71 @@ const COMPONENTS: Components = {
 // or Japanese expects; CommonMark alone leaves the asterisks.
 const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly]
 
+// hast's types by way of react-markdown: the extension does not depend on `hast`.
+type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">
+
+/** Blocks an answer's last words end, when it ends with one. */
+const TEXT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6"])
+/** Blocks whose last words are in the last block inside them. */
+const WRAPPING_BLOCKS = new Set(["ul", "ol", "li", "blockquote", "section"])
+/** Blocks after which the answer has no words to end. */
+const WORDLESS_BLOCKS = new Set(["pre", "table", "hr"])
+
+/**
+ * The paragraph, heading or list item an answer's last words end; none when it
+ * ends with a table, a code block or a rule.
+ */
+function lastWordsBlock(tree: HastParent): HastParent | null {
+  let block = tree
+  for (;;) {
+    const last = block.children.findLast(
+      (child) => child.type === "element" || (child.type === "text" && child.value.trim() !== ""),
+    )
+    if (last?.type === "element") {
+      if (TEXT_BLOCKS.has(last.tagName)) return last
+      if (WORDLESS_BLOCKS.has(last.tagName)) return null
+      if (WRAPPING_BLOCKS.has(last.tagName)) {
+        block = last
+        continue
+      }
+    }
+    // Words, or an element in them such as a link, end the block they are in.
+    return block === tree ? null : block
+  }
+}
+
+const WRITING_DOT_CLASS_NAME =
+  "ml-1 inline-block size-2 animate-pulse rounded-full bg-foreground/40 align-middle motion-reduce:animate-none"
+
+/**
+ * While the answer is written, a dot after its last words. Inside a table or a
+ * code block it would read as part of it, so an answer that ends with one has none.
+ */
+function rehypeWritingDot() {
+  return (tree: HastParent) => {
+    lastWordsBlock(tree)?.children.push({
+      type: "element",
+      tagName: "span",
+      properties: {
+        className: [WRITING_DOT_CLASS_NAME],
+        dataSlot: "writing-dot",
+        ariaHidden: "true",
+      },
+      children: [],
+    })
+  }
+}
+
+const WRITING_REHYPE_PLUGINS = [rehypeWritingDot]
+
 /**
  * An answer's Markdown, set for a narrow column. Body 14px on a 22.75px line;
- * h1 18, h2 16, h3 and h4 14, all semibold; code and tables 12. Blocks are
- * 12px apart, headings 24px under what is above them (20px for h3 and h4).
- * Bullets and numbers share one 24px indent, so "10." fits. Links are the
- * text's colour, their underline light until hovered.
+ * h1 18, h2 16, h3 and h4 14, all semibold; code and tables 12, code in a table
+ * 0.9em of that. Blocks are 12px apart, headings 24px under what is above them
+ * (20px for h3 and h4). Bullets and numbers share one 24px indent, so "10."
+ * fits. Links are the text's colour, their underline light until hovered.
  */
-export function ChatMarkdown({ text, className }: { text: string; className?: string }) {
+export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
     <div
       className={cn(
@@ -191,10 +249,13 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
         // Cells padded 8px a side, but the outer ones and the first column as the layout has them.
         "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
         "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
-        className,
       )}
     >
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS}>
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : undefined}
+        components={COMPONENTS}
+      >
         {text}
       </ReactMarkdown>
     </div>
