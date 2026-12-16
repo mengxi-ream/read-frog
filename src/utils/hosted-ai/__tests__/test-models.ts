@@ -2,10 +2,10 @@ import type { HostedAiModelStatus, HostedAiStatus } from "@/utils/hosted-ai/type
 
 /**
  * `hostedAi.status.models` as the server's catalog lists it, in its order,
- * with each model's credit rate against Claude Haiku 5.5 as of 2026-12-13.
- * All five read images as well as text (`inputs`).
- * Tests use these instead of made-up models so names, tiers, reasoning levels
- * and rates look like what users see.
+ * with each model's credit rate against Claude Haiku 5.5 as of 2026-12-13,
+ * and what it reads as of 2026-12-15: every one reads images. Tests use these
+ * instead of made-up models so names, tiers, reasoning levels and rates look
+ * like what users see.
  */
 export const TEST_HOSTED_AI_MODELS = [
   {

@@ -1,5 +1,6 @@
 import type { Table } from "dexie"
 import { browser } from "#imports"
+import { pruneChatImages } from "@/utils/chat/image-store"
 import { db } from "@/utils/db/dexie/db"
 import { createLogger } from "@/utils/logging/logger"
 
@@ -19,6 +20,9 @@ export const SUMMARY_CACHE_MAX_AGE_MINUTES = 7 * 24 * 60
 
 export const AI_SEGMENTATION_CACHE_CLEANUP_ALARM = "ai-segmentation-cache-cleanup"
 export const AI_SEGMENTATION_CACHE_MAX_AGE_MINUTES = 7 * 24 * 60
+
+/** Lets go of Chat images no message names (`pruneChatImages`). */
+export const CHAT_IMAGE_CLEANUP_ALARM = "chat-image-cleanup"
 
 export async function setUpDatabaseCleanup() {
   const cleanupJobs = new Map<string, () => Promise<void>>([
@@ -47,6 +51,7 @@ export async function setUpDatabaseCleanup() {
         label: "AI segmentation cache",
       }),
     ],
+    [CHAT_IMAGE_CLEANUP_ALARM, cleanupChatImages],
   ])
 
   // Register synchronously so alarms can wake the background during initialization.
@@ -84,6 +89,15 @@ function createCacheCleanup({
     } catch (error) {
       log.error("Failed to delete expired entries", { label, error })
     }
+  }
+}
+
+async function cleanupChatImages() {
+  try {
+    const deletedCount = await pruneChatImages()
+    if (deletedCount > 0) log.info("Deleted Chat images no message names", { deletedCount })
+  } catch (error) {
+    log.error("Failed to delete Chat images no message names", { error })
   }
 }
 

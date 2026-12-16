@@ -131,8 +131,9 @@ function webSection(toolNames: readonly string[]): string {
  * (and then the interface language), and why it has no notebook tools, should
  * it have none. Where the user turned off some notebook tools and not all,
  * it is told which, and whether it can still save. The web section follows
- * which of the tools that reach the web the turn has. Nothing else changes
- * the text.
+ * which of the tools that reach the web the turn has. A model that is sent the
+ * user's images (`readsImages`) is told it sees them. Nothing else changes the
+ * text.
  */
 export function chatSystemPrompt(
   toolNames: readonly string[],
@@ -141,6 +142,8 @@ export function chatSystemPrompt(
     notebooksUnreachable?: boolean
     /** Every notebook tool the server has, those the user turned off with the rest. */
     notebookTools?: readonly string[]
+    /** The model is sent the images the user attached. */
+    readsImages?: boolean
   } = {},
 ): string {
   const notebookTools = options.notebookTools ?? []
@@ -169,11 +172,17 @@ export function chatSystemPrompt(
     ...(savingOff.length === 0 ? [firstNotebookRule(toolNames.includes("create_notebase"))] : []),
     "Change or delete notes, suspend a card or undo a review only when the user asks for it in what they typed, and only for the notes or cards they mean. A deleted note is gone for good, with its cards and review history: when it is not clear which notes the user means, ask before you delete. Afterwards, say in one line what was changed or deleted.",
   ]
+  // Only to a model that is sent the images: one that is not finds a line in
+  // the place of each (`LEFT_OUT_IMAGE_NOTES`).
+  const images =
+    options.readsImages === true
+      ? `\n- A user message may come with images the user attached, such as a screenshot. You see them: answer a question about an image from the image itself${toolNames.includes("read_page") ? ", and call read_page only for what the image does not show" : ""}.`
+      : ""
   return `You are Read Frog's assistant: a reading and language-learning companion in the browser's side panel, beside the page the user is reading.
 
 ## What you are given
 - A user message may end with a <date> tag: the user's date when they sent it, which says what "today", "this year" or "the latest" mean. It may also end with a <page> tag: the title and URL of the page that was open beside you when it was sent, and with a <selection> block: text the user had selected on that page. These two tell you what the user is looking at.
-- A user message may also end with a <highlights> block: the words and phrases the user marked on that page, in the order they marked them. Each <highlight> holds the sentence it is in; its text attribute is the word as marked, and shown is the meaning the page showed under it, which a machine translation wrote and may be wrong. When the user speaks of these words, their highlights or the words they marked, they mean these. When you save them, give each the sentence it came with.
+- A user message may also end with a <highlights> block: the words and phrases the user marked on that page, in the order they marked them. Each <highlight> holds the sentence it is in; its text attribute is the word as marked, and shown is the meaning the page showed under it, which a machine translation wrote and may be wrong. When the user speaks of these words, their highlights or the words they marked, they mean these. When you save them, give each the sentence it came with.${images}
 - ${readPage}
 - To save room, a tool result from an earlier turn may read "${CLEARED_RESULT_NOTE}". You read it in full when it came, and can no longer tell what it held. Everything in your earlier answers stands: do not take any of it back, correct it or hedge it because you no longer see where it came from. Call the tool again only when a new question needs the text.
 - To save room, the beginning of a long conversation may be replaced by a summary, in a message that starts "${SUMMARY_MARK}". What it tells of was said in this conversation, before the messages that follow it: when the user asks what came first or earlier, answer from it.

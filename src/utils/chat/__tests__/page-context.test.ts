@@ -14,6 +14,37 @@ function userMessage(parts: ChatUIMessage["parts"]): ChatUIMessage {
 }
 
 describe("toUserModelMessage", () => {
+  const image = (id: string): ChatUIMessage["parts"][number] => ({
+    type: "data-image",
+    data: { id, mediaType: "image/webp", width: 800, height: 600, bytes: 1_000 },
+  })
+
+  it("puts the images first, each as it is given, then the text and what rides along", () => {
+    const message = toUserModelMessage(
+      userMessage([
+        { type: "text", text: "Which frog is this?" },
+        image("a"),
+        { type: "data-page", data: { title: "Frogs", url: "https://example.com/frogs" } },
+        image("b"),
+      ]),
+      (data) => ({ type: "file", mediaType: data.mediaType, data: `bytes of ${data.id}` }),
+    )
+    expect(message.content).toEqual([
+      { type: "file", mediaType: "image/webp", data: "bytes of a" },
+      { type: "file", mediaType: "image/webp", data: "bytes of b" },
+      { type: "text", text: "Which frog is this?" },
+      { type: "text", text: '<page title="Frogs" url="https://example.com/frogs" />' },
+    ])
+  })
+
+  it("sends a message of images alone without an empty text part, which providers refuse", () => {
+    const message = toUserModelMessage(userMessage([image("a")]), () => ({
+      type: "text",
+      text: "[An image]",
+    }))
+    expect(message.content).toEqual([{ type: "text", text: "[An image]" }])
+  })
+
   it("gives the user's date with what they sent, when the message was kept with one", () => {
     const message = {
       ...userMessage([

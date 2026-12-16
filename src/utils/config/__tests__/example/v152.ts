@@ -5,9 +5,7 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v151 would
  * silently change what v152 asserts.
  *
- * Delta from v151: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v151: `chat.imageInput` is added, with no provider set.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -550,12 +548,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        imageInput: {},
       },
     },
   },
@@ -1042,12 +1035,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        imageInput: {},
       },
     },
   },
@@ -1637,12 +1625,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        imageInput: {},
       },
     },
   },
@@ -2128,12 +2111,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        imageInput: {},
       },
     },
   },
@@ -2675,12 +2653,7 @@ export const testSeries: TestSeriesObject = {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
+        imageInput: {},
       },
     },
   },

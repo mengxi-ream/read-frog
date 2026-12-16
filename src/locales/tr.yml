@@ -185,6 +185,25 @@ sidePanel:
         setCardSuspended: "Kartı askıya alma veya sürdürme"
         recordReview: "Tekrar kaydetme"
         undoReview: "Tekrarı geri alma"
+    imageTitle: "Görsel"
+    images:
+      add: "Görsel ekle"
+      choose: "Görsel seç"
+      pasteHint: "Ya da ekran görüntüsü alıp buraya yapıştır"
+      pasteHintShortcut: "Ya da $1 ile ekran görüntüsü alıp buraya yapıştır"
+      unsupported: "Seçtiğin model görselleri okuyamıyor. Okuyabilen bir model seç."
+      unsupportedOwn: "Okuyabiliyorsa ayarlarından “$1” seçeneğini aç."
+      openSettings: "Model ayarlarını aç"
+      dropHere: "Görselleri buraya bırak"
+      preparing: "Görsel hazırlanıyor"
+      remove: "Görseli kaldır"
+      tooLarge: "Okunamayacak kadar büyük"
+      unreadable: "Bu görsel okunamıyor"
+      tooMany: "Bu görseller tek bir mesaj için fazla. Göndermek için bazılarını kaldır."
+      view: "Görseli görüntüle"
+      missing: "Bu görsel artık bu cihazda yok"
+      retryWithout: "Görseller olmadan tekrar dene"
+      close: "Kapat"
     approval:
       deleteNotesOne: "$1 notu sil"
       deleteNotesOther: "$1 notu sil"
@@ -209,12 +228,14 @@ sidePanel:
       running: "Önceki mesajlar özetleniyor"
       summarized: "Önceki mesajlar özetlendi"
       trimmed: "Önceki mesajlar modele sığması için kısaltıldı"
+      images: "Yukarıdaki görseller artık modele gönderilmiyor"
     errors:
       noModel: "Önce sohbet için bir model seç."
       tooLong: "Bu sohbet model için çok uzun. Yeni bir sohbet başlat."
       cutOff: "Modelin yanıtı tamamlanmadan kesildi. Tekrar dene veya bir seferde daha azını iste."
       tooManySteps: "Yanıt çok fazla adım gerektirdi ve durduruldu. Devam etmesi için tekrar dene veya tek seferde daha azını iste."
       disconnected: "Read Frog ile bağlantı koptu. Tekrar dene."
+      imagesDropped: "Model görselleri almadı. Görseller olmadan tekrar dene veya görselleri okuyabilen bir model seç."
   tooNarrow:
     title: "Panel çok dar"
     description: "Genişletmek için kenarını sürükle."
@@ -586,6 +607,9 @@ options:
       temperatureHint: Yanıtlardaki rastgeleliği kontrol eder. Düşük değerler (0) daha belirleyici, yüksek değerler daha yaratıcıdır. Aralık sağlayıcıya göre değişir. Sağlayıcı varsayılanını kullanmak için boş bırakın.
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "Sohbette görselleri okur"
+        hint: "Sohbette eklediğin görseller bu modele gönderilir. Yalnızca model görselleri okuyabiliyorsa aç."
       headers: Başlıklar
       headersHint: AI sağlayıcı istemcisi oluşturulurken gönderilecek özel HTTP başlıkları. Sağlayıcı varsayılanlarını kullanmak için boş bırakın; varsayılanları devre dışı bırakmak için {} kullanın.
       providerOptions: Sağlayıcı seçenekleri

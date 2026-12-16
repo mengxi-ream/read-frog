@@ -313,6 +313,7 @@ export const SETTING_IDS: readonly string[] = [
   "chat.providerId",
   "chat.toolPermissions",
   "chat.webAccess",
+  "chat.imageInput",
   "connectedApps.anki.connected",
   "connectedApps.anki.url",
   "connectedApps.anki.secretKey",

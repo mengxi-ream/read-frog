@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { ChatContextOverflowError, getContextRecovery } from "../recovery"
+import {
+  ChatContextOverflowError,
+  ChatImagesRefusedError,
+  getContextRecovery,
+  isImageRefusal,
+} from "../recovery"
 
 describe("getContextRecovery", () => {
   it("compacts for a step Built-in AI would not take", () => {
@@ -82,5 +87,46 @@ describe("getContextRecovery", () => {
   it("leaves a failure that is not an error alone", () => {
     expect(getContextRecovery(undefined)).toBeNull()
     expect(getContextRecovery("prompt is too long")).toBeNull()
+  })
+})
+
+describe("isImageRefusal", () => {
+  const refusals = [
+    "Invalid content type. image_url is only supported by certain models.",
+    "Failed to deserialize the JSON body into the target type: unknown variant `image_url`, expected `text`",
+    "No endpoints found that support image input",
+    "llama3.2 does not support images",
+    "'file part media type image/webp' functionality not supported.",
+    "'DeepSeek image media type image/webp' functionality not supported.",
+    "messages.0.content.0.image.source.base64: image exceeds 5 MB maximum",
+    "Invalid image: the image could not be decoded",
+    "Failed to load image or audio file",
+  ]
+  for (const message of refusals) {
+    it(`goes on without the images for: ${message.slice(0, 40)}`, () => {
+      expect(isImageRefusal(new Error(message))).toBe(true)
+    })
+  }
+
+  it("goes on without the images for a step whose provider left them out", () => {
+    expect(isImageRefusal(new ChatImagesRefusedError())).toBe(true)
+  })
+
+  it("reads what the provider said under the error the AI SDK threw", () => {
+    const error = Object.assign(new Error("Bad Request"), {
+      responseBody: '{"error":{"message":"This model does not support image input"}}',
+    })
+    expect(isImageRefusal(error)).toBe(true)
+  })
+
+  it("does not take every refusal for one of the images", () => {
+    expect(isImageRefusal(new Error("Invalid API key"))).toBe(false)
+    expect(isImageRefusal(new Error("prompt is too long: 213462 tokens > 200000 maximum"))).toBe(
+      false,
+    )
+  })
+
+  it("does not shrink or strip the conversation for a step that left the images out", () => {
+    expect(getContextRecovery(new ChatImagesRefusedError())).toBeNull()
   })
 })

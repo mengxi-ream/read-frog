@@ -204,6 +204,7 @@ const SETTINGS: readonly Setting[] = [
   at("chat.providerId"),
   at("chat.toolPermissions"),
   at("chat.webAccess"),
+  at("chat.imageInput"),
 
   // The AnkiConnect address and key sync with the other settings: only the AI
   // providers' API keys stay on the device. Maimemo has no setting here: its

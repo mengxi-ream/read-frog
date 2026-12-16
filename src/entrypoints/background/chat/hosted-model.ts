@@ -1,14 +1,21 @@
-import type { HostedAiChatStepInput, HostedAiChatStreamPart } from "@read-frog/api-contract"
+import type {
+  HostedAiChatImageMediaType,
+  HostedAiChatStepInput,
+  HostedAiChatStreamPart,
+} from "@read-frog/api-contract"
 import type { LanguageModel } from "ai"
 import type { HostedModelRequest } from "../background-stream"
 import {
+  HOSTED_AI_CHAT_IMAGE_MEDIA_TYPES,
   HostedAiChatStepInputSchema,
   HostedAiChatStepTooLargeDataSchema,
 } from "@read-frog/api-contract"
+import { bytesToBase64 } from "@/utils/base64"
 import { hostedStepLimits } from "@/utils/chat/budget"
 import {
   ChatAnswerCutOffError,
   ChatContextOverflowError,
+  ChatImagesRefusedError,
   ChatStepTooLargeError,
 } from "@/utils/chat/recovery"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
@@ -27,6 +34,7 @@ type StreamResult = Awaited<ReturnType<LanguageModelV4["doStream"]>>
 type StreamPart = StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never
 
 type HostedMessage = HostedAiChatStepInput["messages"][number]
+type HostedUserPart = Extract<HostedMessage, { role: "user" }>["content"][number]
 type HostedAssistantPart = Extract<HostedMessage, { role: "assistant" }>["content"][number]
 type HostedToolPart = Extract<HostedMessage, { role: "tool" }>["content"][number]
 type HostedProviderOptions = NonNullable<HostedAssistantPart["providerOptions"]>
@@ -85,6 +93,49 @@ function toHostedToolResult(
   }
 }
 
+function isHostedImageMediaType(mediaType: string): mediaType is HostedAiChatImageMediaType {
+  return (HOSTED_AI_CHAT_IMAGE_MEDIA_TYPES as readonly string[]).includes(mediaType)
+}
+
+/**
+ * An image the user attached, as a step carries one: its bytes in base64,
+ * never a URL. Chat sends WebP it encoded itself. One a step cannot carry, by
+ * its type or as a URL, is refused as a provider refuses an image: the turn
+ * can then go on without the images.
+ */
+function toHostedImage(
+  part: Extract<
+    Extract<CallOptions["prompt"][number], { role: "user" }>["content"][number],
+    { type: "file" }
+  >,
+): HostedUserPart {
+  const { data, mediaType } = part
+  if (data.type !== "data" || !isHostedImageMediaType(mediaType)) {
+    throw new ChatImagesRefusedError()
+  }
+  return {
+    type: "file",
+    mediaType,
+    data: {
+      type: "data",
+      data: typeof data.data === "string" ? data.data : bytesToBase64(data.data),
+    },
+  }
+}
+
+/**
+ * Whether a schema issue is in one of the user's images, such as one that is
+ * not what its media type says: the step is refused for its images, as a
+ * provider refuses one, and not for its size.
+ */
+function isImageIssue(messages: readonly HostedMessage[], path: readonly PropertyKey[]): boolean {
+  const [key, message, content, part] = path
+  if (key !== "messages" || content !== "content") return false
+  if (typeof message !== "number" || typeof part !== "number") return false
+  const parts = messages[message]?.content
+  return Array.isArray(parts) && parts[part]?.type === "file"
+}
+
 function toHostedMessage(message: CallOptions["prompt"][number]): HostedMessage {
   switch (message.role) {
     case "system":
@@ -93,7 +144,7 @@ function toHostedMessage(message: CallOptions["prompt"][number]): HostedMessage 
       return {
         role: "user",
         content: message.content.map((part) =>
-          part.type === "text" ? { type: "text", text: part.text } : unsupported("a file"),
+          part.type === "text" ? { type: "text", text: part.text } : toHostedImage(part),
         ),
       }
     case "assistant":
@@ -227,11 +278,12 @@ export function createHostedChatModel(options: {
     },
     async doStream(call): Promise<StreamResult> {
       const requestId = getRandomUUID()
+      const messages = call.prompt.map(toHostedMessage)
       const input = HostedAiChatStepInputSchema.safeParse({
         ...fields,
         requestId,
         conversationId,
-        messages: call.prompt.map(toHostedMessage),
+        messages,
         ...(call.tools?.length && { tools: toHostedTools(call.tools) }),
         ...(call.toolChoice && { toolChoice: call.toolChoice }),
         ...(call.maxOutputTokens !== undefined && { maxOutputTokens: call.maxOutputTokens }),
@@ -240,6 +292,9 @@ export function createHostedChatModel(options: {
         }),
       } satisfies HostedAiChatStepInput)
       if (!input.success) {
+        if (input.error.issues.some((issue) => isImageIssue(messages, issue.path))) {
+          throw new ChatImagesRefusedError({ cause: input.error })
+        }
         // A limit on the conversation's size, as opposed to a malformed step or
         // tools that are too many or too large, which no compaction would fix.
         const tooLarge = input.error.issues.find(

@@ -27,24 +27,29 @@ export class ChatTurnError extends Error {
  * new message: which tab it is about (null when the page was left out). The
  * background keeps that, so an answer started again later is not told a tab.
  * With a resume, in place of attaching to a turn that is running: to go on
- * with the turn that failed or was cut off (`continueTurn`), or with the one
- * that waits for the user, as they answered its calls (`decisions`).
+ * with the turn that failed or was cut off (`continueTurn`), and then whether
+ * without the conversation's images, which the model could not take
+ * (`dropImages`); or with the one that waits for the user, as they answered
+ * its calls (`decisions`).
  */
 export interface ChatRequestMetadata {
   tabId?: number | null
   continueTurn?: boolean
+  dropImages?: boolean
   decisions?: ChatCallDecision[]
 }
 
 function readMetadata(metadata: unknown): {
   tabId: number | null
   continueTurn: boolean
+  dropImages: boolean
   decisions: ChatCallDecision[] | null
 } {
-  const { tabId, continueTurn, decisions } = (metadata ?? {}) as ChatRequestMetadata
+  const { tabId, continueTurn, dropImages, decisions } = (metadata ?? {}) as ChatRequestMetadata
   return {
     tabId: typeof tabId === "number" ? tabId : null,
     continueTurn: continueTurn === true,
+    dropImages: dropImages === true,
     decisions: Array.isArray(decisions) ? decisions : null,
   }
 }
@@ -182,12 +187,12 @@ export const portChatTransport: ChatTransport<ChatUIMessage> = {
   },
 
   async reconnectToStream({ chatId, abortSignal, metadata }) {
-    const { continueTurn, decisions } = readMetadata(metadata)
+    const { continueTurn, dropImages, decisions } = readMetadata(metadata)
     return await openTurn(
       decisions
         ? { type: "send", chatId, trigger: "decide", decisions }
         : continueTurn
-          ? { type: "send", chatId, trigger: "continue" }
+          ? { type: "send", chatId, trigger: "continue", ...(dropImages && { dropImages }) }
           : { type: "reconnect", chatId },
       abortSignal,
     )

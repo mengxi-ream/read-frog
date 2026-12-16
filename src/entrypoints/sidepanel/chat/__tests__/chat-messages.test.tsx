@@ -2,7 +2,7 @@
 
 import type { ChatUIMessage } from "@/utils/chat/types"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { describe, expect, it, onTestFinished, vi } from "vitest"
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
 import { ChatMessages } from "../chat-messages"
 
@@ -11,6 +11,24 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
+
+// The images kept in this browser: one, and no other.
+vi.mock("@/utils/chat/image-store", () => ({
+  readChatImages: vi.fn<(ids: readonly string[]) => Promise<Map<string, unknown>>>(
+    async (ids) =>
+      new Map(
+        ids
+          .filter((id) => id === "kept")
+          .map((id) => [id, { mediaType: "image/webp", data: new Uint8Array([1, 2, 3]) }]),
+      ),
+  ),
+}))
+
+beforeAll(() => {
+  // jsdom has no object URLs.
+  URL.createObjectURL = vi.fn<(blob: Blob) => string>(() => "blob:kept")
+  URL.revokeObjectURL = vi.fn<(url: string) => void>()
+})
 
 vi.mock("@/utils/i18n", () => ({
   i18n: {
@@ -436,6 +454,72 @@ describe("ChatMessages", () => {
     expect(alert.queryByRole("button", { name: "sidePanel.chat.retry" })).toBeNull()
     fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.newChat" }))
     expect(onNewChat).toHaveBeenCalledOnce()
+  })
+
+  it("shows the images a question was sent with, and says so of one no longer kept", async () => {
+    renderMessages({
+      messages: [
+        {
+          id: "u1",
+          role: "user",
+          parts: [
+            {
+              type: "data-image",
+              data: { id: "kept", mediaType: "image/webp", width: 800, height: 600, bytes: 3 },
+            },
+            {
+              type: "data-image",
+              data: { id: "gone", mediaType: "image/webp", width: 800, height: 600, bytes: 3 },
+            },
+            { type: "text", text: "Which frog is this?" },
+          ],
+        },
+      ],
+    })
+    expect(await screen.findByRole("img", { name: "sidePanel.chat.images.missing" })).toBeVisible()
+    const view = screen.getByRole("button", { name: "sidePanel.chat.images.view" })
+    await vi.waitFor(() => expect(view).toBeEnabled())
+    expect(view.querySelector("img")).toHaveAttribute("src", "blob:kept")
+  })
+
+  it("offers to go on without the images when the model could not take them", () => {
+    const onRetryWithoutImages = vi.fn<() => void>()
+    const { onRetry } = renderMessages({
+      messages: [question],
+      failure: { message: "No images", imagesRefused: true },
+      onRetryWithoutImages,
+    })
+    const alert = within(screen.getByRole("alert"))
+    fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.images.retryWithout" }))
+    expect(onRetryWithoutImages).toHaveBeenCalledOnce()
+    fireEvent.click(alert.getByRole("button", { name: "sidePanel.chat.retry" }))
+    expect(onRetry).toHaveBeenCalledOnce()
+  })
+
+  it("does not offer to go on without images for any other failure", () => {
+    renderMessages({
+      messages: [question],
+      failure: { message: "Invalid API key" },
+      onRetryWithoutImages: vi.fn<() => void>(),
+    })
+    expect(screen.queryByRole("button", { name: "sidePanel.chat.images.retryWithout" })).toBeNull()
+  })
+
+  it("marks where the conversation went on without its images", () => {
+    renderMessages({
+      messages: [
+        question,
+        {
+          id: "a1",
+          role: "assistant",
+          metadata: { turn: { status: "failed", kind: "error", error: { message: "No images" } } },
+          parts: [
+            { type: "data-compaction", id: "images", data: { state: "done", kind: "images" } },
+          ],
+        },
+      ],
+    })
+    expect(screen.getByText("sidePanel.chat.compaction.images")).toBeInTheDocument()
   })
 
   describe("a web page the model read", () => {

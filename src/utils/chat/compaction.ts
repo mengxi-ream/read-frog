@@ -46,9 +46,10 @@ export const SUMMARY_INSTRUCTION = `The conversation is getting long. Write a su
 Write it in the language the user has been writing in, in these sections, leaving out a section that has nothing:
 1. What the user wants: their goals, the language they are learning and their level if it showed, and how they like answers.
 2. Pages and sources: each page read (title and URL) and the facts from it that the conversation used.
-3. Words and notes: what was saved, changed or looked up in the user's notebooks, with notebook names and the ids that later steps may need.
-4. Answers so far: the conclusions and explanations given, briefly.
-5. Open threads: what the user is waiting for or said they would do next.
+3. Images: each image the user attached and what the conversation used from it, such as the text in a screenshot or what a picture shows. The images themselves will no longer be given.
+4. Words and notes: what was saved, changed or looked up in the user's notebooks, with notebook names and the ids that later steps may need.
+5. Answers so far: the conclusions and explanations given, briefly.
+6. Open threads: what the user is waiting for or said they would do next.
 
 Do not call any tool. Reply with the summary only.`
 

@@ -175,6 +175,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "chat.providerId": ["read-frog-ai:gpt-6-luna"],
   "chat.toolPermissions": [{}],
   "chat.webAccess": [true],
+  "chat.imageInput": [{}],
   "connectedApps.anki.connected": [false],
   "connectedApps.anki.url": ["http://127.0.0.1:8765"],
   "connectedApps.anki.secretKey": [null],

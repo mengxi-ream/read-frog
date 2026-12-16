@@ -1,6 +1,7 @@
 import type { ChatConversationSummary } from "./types"
 import type ChatConversation from "@/utils/db/dexie/tables/chat-conversation"
 import { db } from "@/utils/db/dexie/db"
+import { deleteChatImages } from "./image-store"
 import { lastTurnOf } from "./types"
 
 /** The most conversations kept; the oldest go when a new one is saved past it. */
@@ -32,8 +33,10 @@ export async function writeConversation(record: ChatConversationRecord): Promise
   })
 }
 
+/** Lets go of a conversation, and of the images attached in it. */
 export async function deleteConversation(id: string): Promise<void> {
   await db.chatConversation.delete(id)
+  await deleteChatImages([id])
 }
 
 /** The conversations that have a message, newest first. */
@@ -60,5 +63,7 @@ export async function pruneConversations(): Promise<void> {
     .reverse()
     .offset(KEPT_CONVERSATIONS)
     .primaryKeys()
-  if (stale.length > 0) await db.chatConversation.bulkDelete(stale)
+  if (stale.length === 0) return
+  await db.chatConversation.bulkDelete(stale)
+  await deleteChatImages(stale)
 }
