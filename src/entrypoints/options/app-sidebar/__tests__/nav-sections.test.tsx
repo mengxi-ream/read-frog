@@ -84,14 +84,13 @@ beforeEach(() => {
 })
 
 describe("Read & Translate", () => {
-  it("lists what is being read, with PDFs and Ebooks among them", () => {
+  it("lists what is being read, with PDFs and Ebooks on one File Translation row", () => {
     renderAt("/preference", <ReadAndTranslateNav />)
 
     expect(linkTargets()).toEqual([
       "/page-translation",
       "/video-subtitles",
-      "/pdf",
-      "/ebooks",
+      "/file-translation",
       "/input-translation",
     ])
   })
@@ -109,7 +108,7 @@ describe("Read & Translate", () => {
     state.config = withFeaturesOff("videoSubtitles", "inputTranslation")
     renderAt("/preference", <ReadAndTranslateNav />)
 
-    expect(linkTargets()).toEqual(["/page-translation", "/pdf", "/ebooks"])
+    expect(linkTargets()).toEqual(["/page-translation", "/file-translation"])
   })
 })
 

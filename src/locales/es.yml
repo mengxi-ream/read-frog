@@ -341,35 +341,31 @@ options:
     learn: "Aprender"
     settings: Configuración
     product: Producto
+  fileTranslation:
+    title: "Traducción de archivos"
+    pageDescription: "Traduce y lee PDF y libros electrónicos EPUB en el sitio web de Read Frog."
+    settings: "Configuración"
   pdf:
     title: "PDF"
-    pageDescription: "Traduce PDF, o léelos con las herramientas de Read Frog, en el sitio web de Read Frog."
+    description: "Traduce un PDF entero con las fórmulas, tablas e imágenes en su sitio, y léelo junto al original. O abre un PDF de tu ordenador y traduce el texto que selecciones."
     demoImageAlt: "Un PDF y su traducción lado a lado en el sitio web de Read Frog, con una palabra buscada en el Diccionario"
-    open: "Abrir"
     translate:
       title: "Traducir PDF"
-      description: "Traduce un PDF entero con las fórmulas, tablas e imágenes en su sitio, y léelo en línea junto al original."
     read:
       title: "Leer PDF"
-      description: "Abre un PDF de tu ordenador en el lector de PDF de Read Frog, donde al seleccionar texto se traduce. El PDF se queda en tu navegador y nunca se sube."
       viewerButton:
         title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
         description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
   ebooks:
     title: "Libros electrónicos"
-    pageDescription: "Lee libros EPUB en el lector de Read Frog en el sitio web, con cada párrafo junto a su traducción."
+    description: "Lee libros EPUB con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
     demoImageAlt: "Un libro electrónico abierto en el lector de Read Frog, con la traducción bajo cada párrafo"
     library:
-      title: "Tu biblioteca"
       progress: "$1 % leído"
       continue: "Seguir leyendo"
       start: "Empezar a leer"
       open: "Abrir biblioteca"
-      openDescription: "Lee otro libro o sube uno nuevo."
-      empty:
-        title: "Aún no hay libros"
-        description: "Sube un EPUB y léelo con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
-        action: "Subir un libro"
+      upload: "Subir un libro"
     translation:
       title: "Traducción en el libro"
       description: "La traducción de párrafos y de texto seleccionado en el lector usa la misma configuración que las páginas web."
