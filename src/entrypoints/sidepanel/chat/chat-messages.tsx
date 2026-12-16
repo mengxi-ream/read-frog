@@ -22,7 +22,7 @@ import {
 import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { answerSegments } from "./answer-steps"
+import { answerSegments, stoppedByUser } from "./answer-steps"
 import { CardAnswer, CardRunBubble } from "./card-message"
 import { MessageImages } from "./chat-images"
 import { ChatMarkdown } from "./chat-markdown"
@@ -122,7 +122,7 @@ function AssistantMessage({
         {segments.map((segment) => (
           <Fragment key={segment.key}>{view(segment)}</Fragment>
         ))}
-        {message.metadata?.turn?.status === "stopped" && <StoppedNote />}
+        {stoppedByUser(message) && <StoppedNote />}
         {!live && !waiting && (text || onRegenerate) && (
           // Pulled left, so the first icon starts on the text's edge.
           <MessageFooter className="-ml-1.5 gap-0.5 px-0">

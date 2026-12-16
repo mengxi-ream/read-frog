@@ -1,6 +1,11 @@
 import type { ReasoningUIPart, TextUIPart } from "ai"
 import type { ToolCallPart } from "./call-title"
-import type { ChatToolOutput, ChatUIMessage, ChatWebSource } from "@/utils/chat/types"
+import type {
+  ChatCompactionData,
+  ChatToolOutput,
+  ChatUIMessage,
+  ChatWebSource,
+} from "@/utils/chat/types"
 import type { ErrorAction } from "@/utils/error-action"
 import { getToolName, isToolUIPart } from "ai"
 
@@ -109,10 +114,20 @@ function readsOn(row: StepRow | undefined, part: ToolCallPart, state: StepState)
 }
 
 /**
+ * Whether the panel draws a compaction record: not one that says nothing, nor
+ * one that left out only what the panel never showed (`state`).
+ */
+export function isRecordDrawn(data: ChatCompactionData): boolean {
+  return data.state === "running" || (data.kind !== undefined && data.kind !== "state")
+}
+
+/**
  * An answer's parts in the order they are drawn. The steps between two
- * stretches of text are one group; calls that read one part after another of
- * the same page or transcript are one row ("parts 1–10"). Every cut of the
- * conversation reads the same, so an answer tells of it once.
+ * stretches of text are one group, also across a record the panel does not
+ * draw; calls that read one part after another of the same page or transcript
+ * are one row ("parts 1–10"). Every cut of the conversation reads the same, so
+ * one that left out results shows only where none showed before it; a
+ * summary, which opens to what it says, always shows.
  */
 export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSegment[] {
   const segments: AnswerSegment[] = []
@@ -178,8 +193,10 @@ export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSeg
       return
     }
     if (part.type === "data-compaction") {
-      if (part.data.kind === "trimmed") {
-        if (cutTold) return
+      const { data } = part
+      if (!isRecordDrawn(data)) return
+      if (data.kind === "trimmed" || data.kind === "summary") {
+        if (data.kind === "trimmed" && cutTold) return
         cutTold = true
       }
       steps = null
@@ -191,6 +208,22 @@ export function answerSegments(message: ChatUIMessage, live: boolean): AnswerSeg
   const last = segments.at(-1)
   if (live && last?.kind === "steps") last.live = true
   return segments
+}
+
+/**
+ * Whether to say the user stopped the answer. A new message sent while its
+ * calls waited for the user says no to each and ends it as stopped too: an
+ * answer that ends on calls the user declined does not say so.
+ */
+export function stoppedByUser(message: ChatUIMessage): boolean {
+  if (message.metadata?.turn?.status !== "stopped") return false
+  // Back over the calls the answer ends with.
+  for (let index = message.parts.length - 1; index >= 0; index--) {
+    const part = message.parts[index]!
+    if (!isToolUIPart(part)) return true
+    if (part.state === "output-denied") return false
+  }
+  return true
 }
 
 /** The pages a group's searches found. */

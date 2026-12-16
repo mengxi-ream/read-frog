@@ -82,11 +82,11 @@ const WEB_TOOLS = ["web_search", "read_url"]
 /**
  * What the model is told of the web: how to use the tools that reach it that
  * the turn has, and which the user turned off, as for the page's and the
- * notebook tools. The globe button next to the model picker does not take the
- * tools away: they are there whether or not the user lets Chat reach the web,
- * and say so when called with it turned off. So the prompt stays the same
- * either way, and never tells a model that answers given the other way were
- * wrong.
+ * notebook tools. The Web access switch in the composer's + menu does not
+ * take the tools away: they are there whether or not the user lets Chat reach
+ * the web, and say so when called with it turned off. So the prompt stays the
+ * same either way, and never tells a model that answers given the other way
+ * were wrong.
  *
  * An address goes to its site, so the model is told to put nothing personal
  * in one. read_url reads only an address already in the conversation

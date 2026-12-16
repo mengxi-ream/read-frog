@@ -59,12 +59,14 @@ function Chip({
   /** What its ✕ says and does. None, no ✕. */
   remove?: { label: string; onClick: () => void }
 }) {
+  // Hidden, or under a trigger that takes the pointer, the words can't show it.
+  const titleOnChip = compact || trigger !== undefined
   return (
     <Attachment
       size="xs"
       state={state}
       className={cn(CHIP_CLASS_NAME, compact || counted ? "shrink-0" : "shrink")}
-      title={compact ? title : undefined}
+      title={titleOnChip ? title : undefined}
     >
       {trigger}
       <span className="flex shrink-0 items-center text-muted-foreground [&_svg]:size-3.5">
@@ -73,7 +75,7 @@ function Chip({
       <AttachmentContent className={compact ? "hidden" : undefined}>
         <AttachmentTitle
           className={cn("leading-normal font-normal", state === "idle" && "text-muted-foreground")}
-          title={compact ? undefined : title}
+          title={titleOnChip ? undefined : title}
         >
           {label}
         </AttachmentTitle>
@@ -302,7 +304,7 @@ export function ComposerChips({
   const read = Boolean(page || selection)
   const counted = highlights.length > 0 || images.length > 0
   if (!read && !counted) return null
-  // With a selection, the page it came from is a 28px square: the selection says more.
+  // With a selection, the page it came from shows only its icon and ✕: the selection says more.
   const pageCompact = Boolean(selection) && pageAttached
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-1.5">

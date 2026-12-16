@@ -1,7 +1,14 @@
 import type { StepRow } from "../answer-steps"
-import type { ChatUIMessage } from "@/utils/chat/types"
+import type { ChatCompactionData, ChatUIMessage } from "@/utils/chat/types"
 import { describe, expect, it } from "vitest"
-import { answerSegments, rowsIn, sourcesOf, stepCount, stepState } from "../answer-steps"
+import {
+  answerSegments,
+  rowsIn,
+  sourcesOf,
+  stepCount,
+  stepState,
+  stoppedByUser,
+} from "../answer-steps"
 
 type Part = ChatUIMessage["parts"][number]
 
@@ -25,6 +32,12 @@ const asked = (toolCallId: string, toolName: string, input: unknown): Part => ({
 const text = (value: string): Part => ({ type: "text", text: value, state: "done" })
 
 const answerOf = (...parts: Part[]): ChatUIMessage => ({ id: "a1", role: "assistant", parts })
+
+const record = (id: string, data: ChatCompactionData): Part => ({
+  type: "data-compaction",
+  id,
+  data,
+})
 
 /** What each segment is, and for steps what each row is. */
 function shape(message: ChatUIMessage, live = false) {
@@ -126,6 +139,81 @@ describe("answerSegments", () => {
       text("Second."),
     )
     expect(shape(message)).toEqual(["compaction", "text", "compaction", "text"])
+  })
+
+  // The background writes such a record between two steps, when the context nears full.
+  it("keeps one group of steps across a record it does not draw", () => {
+    const message = answerOf(
+      { type: "step-start" },
+      done("c1", "read_page", {}, { text: "Page." }),
+      record("r1", { state: "done", kind: "state" }),
+      { type: "step-start" },
+      done("c2", "web_search", { queries: ["frog"] }, { text: "Results." }),
+      record("r2", { state: "done" }),
+      { type: "step-start" },
+      done("c3", "read_url", { url: "https://example.com" }, { text: "Page." }),
+      text("Answer."),
+    )
+    expect(shape(message)).toEqual([{ steps: ["1×done", "1×done", "1×done"], live: false }, "text"])
+  })
+
+  it("tells of no cut after a summary, and shows every summary", () => {
+    const summary = record("s1", { state: "done", kind: "summary", summary: "Frogs so far." })
+    const cut = record("t1", { state: "done", kind: "trimmed" })
+    expect(shape(answerOf(summary, text("First."), cut, text("Second.")))).toEqual([
+      "compaction",
+      "text",
+      "text",
+    ])
+    expect(shape(answerOf(cut, text("First."), summary, text("Second.")))).toEqual([
+      "compaction",
+      "text",
+      "compaction",
+      "text",
+    ])
+  })
+})
+
+describe("stoppedByUser", () => {
+  const stopped = (...parts: Part[]): ChatUIMessage => ({
+    ...answerOf(...parts),
+    metadata: { turn: { status: "stopped" } },
+  })
+  const declined = (id: string): Part => ({
+    type: "dynamic-tool",
+    toolName: "delete_notes",
+    toolCallId: id,
+    state: "output-denied",
+    input: {},
+    approval: { id: `ap-${id}`, approved: false },
+  })
+
+  it("says the user stopped an answer they stopped", () => {
+    expect(stoppedByUser(stopped({ type: "step-start" }, text("The goliath frog is")))).toBe(true)
+    expect(
+      stoppedByUser(
+        stopped(done("c1", "read_page", {}, { text: "Page." }), asked("c2", "read_url", {})),
+      ),
+    ).toBe(true)
+  })
+
+  it("does not for one whose waiting calls a new message declined", () => {
+    const message = stopped(
+      { type: "step-start" },
+      text("I will delete them."),
+      declined("c1"),
+      asked("c2", "search_notes", {}),
+    )
+    expect(stoppedByUser(message)).toBe(false)
+  })
+
+  it("does for one that went on after a call the user declined", () => {
+    const message = stopped(declined("c1"), { type: "step-start" }, text("Then I will keep"))
+    expect(stoppedByUser(message)).toBe(true)
+  })
+
+  it("does not for an answer that ended otherwise", () => {
+    expect(stoppedByUser(answerOf(text("Done.")))).toBe(false)
   })
 })
 

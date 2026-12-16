@@ -120,7 +120,10 @@ describe("ChatComposer", () => {
     expect(screen.queryByText("Goliath frog")).toBeNull()
     expect(input()).toHaveAttribute("placeholder", "sidePanel.chat.placeholderNoPage")
 
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.attachPage" }))
+    const attach = screen.getByRole("button", { name: "sidePanel.chat.context.attachPage" })
+    // The button covers the chip, so what the pointer rests on shows the page's address.
+    expect(attach.closest("[title]")).toHaveAttribute("title", page.url)
+    fireEvent.click(attach)
     expect(onPageAttachedChange).toHaveBeenCalledWith(true)
   })
 

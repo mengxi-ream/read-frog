@@ -47,7 +47,7 @@ function ChatModelSelect() {
       placeholder={i18n.t("sidePanel.chat.model")}
       triggerSize="sm"
       triggerNameClassName="leading-normal"
-      // Its name starts 8px after the "+", as the chips' words do after their icon.
+      // Its logo starts 9px after the "+".
       className="-ml-0.5 w-auto max-w-full min-w-0 shrink border-transparent bg-transparent pl-1.5 leading-normal shadow-none hover:bg-muted dark:bg-transparent"
       selectContentProps={{ align: "start" }}
     />

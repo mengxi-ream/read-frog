@@ -186,7 +186,9 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
         "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
         "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
         "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
-        // Cells 8px apart; the outer ones and the first column as the table's layout has them.
+        // Code in a cell at 0.9em, as before: at 12px it widened tables that showed whole.
+        "[&_td_code]:text-[0.9em] [&_th_code]:text-[0.9em]",
+        // Cells padded 8px a side, but the outer ones and the first column as the layout has them.
         "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
         "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
         className,

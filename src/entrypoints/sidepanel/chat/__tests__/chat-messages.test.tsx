@@ -973,5 +973,29 @@ describe("ChatMessages", () => {
         ),
       ).toBeInTheDocument()
     })
+
+    // The background ends that answer as stopped, though the user pressed no Stop.
+    it("does not say the user stopped an answer whose calls a new message declined", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            ...waiting,
+            metadata: { turn: { status: "stopped" } },
+            parts: [
+              { type: "step-start" },
+              { type: "text", text: "I will delete them.", state: "done" },
+              deleteCall("call_1", {
+                state: "output-denied",
+                approval: { id: "ap_1", approved: false },
+              }),
+            ],
+          },
+          { id: "u2", role: "user", parts: [{ type: "text", text: "No, keep them." }] },
+        ],
+      })
+      expect(screen.getByText("I will delete them.")).toBeInTheDocument()
+      expect(screen.queryByText("sidePanel.chat.stopped")).toBeNull()
+    })
   })
 })

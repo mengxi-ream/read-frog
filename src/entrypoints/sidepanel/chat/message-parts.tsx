@@ -53,7 +53,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
-import { rowsIn, sourcesOf, stepCount } from "./answer-steps"
+import { isRecordDrawn, rowsIn, sourcesOf, stepCount } from "./answer-steps"
 import { callTitle } from "./call-title"
 import { highlightsLabel } from "./highlights-label"
 
@@ -486,8 +486,7 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
       </Marker>
     )
   }
-  // A record that says nothing, or that only left out what the panel never showed.
-  if (data.kind === undefined || data.kind === "state") return null
+  if (!isRecordDrawn(data)) return null
   if (data.kind === "summary" && data.summary) {
     return (
       <TraceCollapsible>

@@ -92,7 +92,7 @@ describe("read_url", () => {
     const output = await run(tool, { url: "https://example.com/goliath" })
 
     expect(output).toEqual({ text: WEB_ACCESS_OFF_NOTE, isError: true })
-    expect(output.text).toContain("the globe button next to its model picker")
+    expect(output.text).toContain("the Web access switch in the + menu")
     expect(mocks.fetchWebPage).not.toHaveBeenCalled()
 
     // Turned on during the answer, the next call reads.
