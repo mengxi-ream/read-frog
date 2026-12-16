@@ -1,13 +1,17 @@
 import type { SaveDestination } from "@/types/config/connected-apps"
-import { IconBookmarkPlus } from "@tabler/icons-react"
 import ankiIcon from "@/assets/connected-apps/anki.png?url&no-inline"
 import maimemoIcon from "@/assets/connected-apps/maimemo.png?url&no-inline"
+import readFrogIcon from "@/assets/icons/read-frog.png?url&no-inline"
 import { normalizeLogoUrl } from "@/components/provider-icon"
 import { cn } from "@/utils/styles/utils"
 
-const APP_ICONS = { anki: ankiIcon, maimemo: maimemoIcon } as const
+const DESTINATION_ICONS = {
+  notebase: readFrogIcon,
+  anki: ankiIcon,
+  maimemo: maimemoIcon,
+} as const
 
-/** A destination's icon: the apps' own, and the bookmark the save button has always had for the Notebase. */
+/** A destination's icon: Read Frog's for the Notebase, and each app's own. */
 export function SaveDestinationIcon({
   destination,
   className,
@@ -15,11 +19,10 @@ export function SaveDestinationIcon({
   destination: SaveDestination
   className?: string
 }) {
-  if (destination === "notebase") return <IconBookmarkPlus className={className} aria-hidden />
   return (
     <img
       // Made absolute: in a web page, a bare path would load from the page's site.
-      src={normalizeLogoUrl(APP_ICONS[destination])}
+      src={normalizeLogoUrl(DESTINATION_ICONS[destination])}
       alt=""
       aria-hidden
       draggable={false}
