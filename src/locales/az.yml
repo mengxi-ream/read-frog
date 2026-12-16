@@ -354,35 +354,31 @@ options:
     learn: "Öyrən"
     settings: Parametrlər
     product: Məhsul
+  fileTranslation:
+    title: "Fayl tərcüməsi"
+    pageDescription: "PDF-ləri və EPUB elektron kitablarını Read Frog saytında tərcümə edin və oxuyun."
+    settings: "Parametrlər"
   pdf:
     title: "PDF-lər"
-    pageDescription: "PDF-ləri Read Frog saytında tərcümə edin və ya Read Frog alətləri ilə oxuyun."
+    description: "Düsturları, cədvəlləri və şəkilləri yerində saxlayaraq bütöv PDF-i tərcümə edin və orijinalla yanaşı oxuyun. Və ya kompüterinizdəki PDF-i açın, seçdiyiniz mətni tərcümə edin."
     demoImageAlt: "Read Frog saytında yan-yana PDF və onun tərcüməsi, seçilmiş söz Lüğətdə açıqdır"
-    open: "Aç"
     translate:
       title: "PDF tərcümə et"
-      description: "Düsturları, cədvəlləri və şəkilləri yerində saxlayaraq bütöv PDF-i tərcümə edin, sonra onlayn olaraq orijinalla yanaşı oxuyun."
     read:
       title: "PDF oxu"
-      description: "Kompüterinizdəki PDF-i Read Frog PDF oxuyucusunda açın; seçdiyiniz mətn tərcümə olunur. PDF brauzerinizdə qalır və heç vaxt yüklənmir."
       viewerButton:
         title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
         description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
   ebooks:
     title: "Elektron kitablar"
-    pageDescription: "EPUB kitablarını saytdakı Read Frog oxuyucusunda, hər abzasın altında tərcüməsi ilə oxuyun."
+    description: "EPUB kitablarını hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
     demoImageAlt: "Read Frog oxuyucusunda açılmış elektron kitab, hər abzasın altında tərcüməsi var"
     library:
-      title: "Kitabxananız"
       progress: "$1% oxunub"
       continue: "Oxumağa davam et"
       start: "Oxumağa başla"
       open: "Kitabxananı aç"
-      openDescription: "Başqa kitab oxuyun və ya yenisini yükləyin."
-      empty:
-        title: "Hələ kitab yoxdur"
-        description: "EPUB yükləyin və hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
-        action: "Kitab yüklə"
+      upload: "Kitab yüklə"
     translation:
       title: "Kitabdakı tərcümə"
       description: "Oxuyucudakı abzas tərcüməsi və seçilmiş mətnin tərcüməsi veb səhifələrlə eyni ayarlardan istifadə edir."

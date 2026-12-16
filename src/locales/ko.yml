@@ -354,35 +354,31 @@ options:
     learn: "학습"
     settings: 설정
     product: 제품
+  fileTranslation:
+    title: "파일 번역"
+    pageDescription: "Read Frog 웹사이트에서 PDF와 EPUB 전자책을 번역하고 읽을 수 있습니다."
+    settings: "설정"
   pdf:
     title: "PDF"
-    pageDescription: "Read Frog 웹사이트에서 PDF를 번역하거나 Read Frog 도구로 읽을 수 있습니다."
+    description: "수식, 표, 이미지를 그대로 둔 채 PDF 전체를 번역하고 원문과 나란히 읽습니다. 컴퓨터의 PDF를 열어 선택한 텍스트를 번역할 수도 있습니다."
     demoImageAlt: "Read Frog 웹사이트에서 PDF 원문과 번역을 나란히 보며, 선택한 단어를 사전에서 찾아본 모습"
-    open: "열기"
     translate:
       title: "PDF 번역"
-      description: "수식, 표, 이미지를 그대로 둔 채 PDF 전체를 번역하고, 온라인에서 원문과 나란히 읽습니다."
     read:
       title: "PDF 읽기"
-      description: "컴퓨터의 PDF를 Read Frog PDF 리더에서 열면 텍스트를 선택해 번역할 수 있습니다. PDF는 브라우저에만 보관되며 업로드되지 않습니다."
       viewerButton:
         title: "브라우저 내장 PDF 뷰어에 'Read Frog에서 열기' 버튼 표시"
         description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
   ebooks:
     title: "전자책"
-    pageDescription: "Read Frog 웹사이트의 리더에서 EPUB 책을 읽으세요. 모든 단락 아래에 번역이 표시됩니다."
+    description: "EPUB 책을 모든 단락 아래의 번역과 함께 읽을 수 있습니다. 읽던 위치는 자동으로 저장됩니다."
     demoImageAlt: "Read Frog 리더에서 연 전자책, 각 단락 아래에 번역이 있음"
     library:
-      title: "내 서재"
       progress: "$1% 읽음"
       continue: "이어 읽기"
       start: "읽기 시작"
       open: "서재 열기"
-      openDescription: "다른 책을 읽거나 새 책을 업로드하세요."
-      empty:
-        title: "아직 책이 없습니다"
-        description: "EPUB을 업로드하면 모든 단락 아래의 번역과 함께 읽을 수 있습니다. 읽던 위치는 자동으로 저장됩니다."
-        action: "책 업로드"
+      upload: "책 업로드"
     translation:
       title: "책 속 번역"
       description: "리더의 단락 번역과 선택 영역 번역은 웹 페이지와 같은 설정을 사용합니다."

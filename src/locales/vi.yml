@@ -354,35 +354,31 @@ options:
     learn: "Học"
     settings: Cài đặt
     product: Sản phẩm
+  fileTranslation:
+    title: "Dịch tệp"
+    pageDescription: "Dịch và đọc PDF cùng sách điện tử EPUB trên trang web Read Frog."
+    settings: "Cài đặt"
   pdf:
     title: "PDF"
-    pageDescription: "Dịch PDF, hoặc đọc PDF bằng các công cụ của Read Frog, trên trang web Read Frog."
+    description: "Dịch toàn bộ PDF, giữ nguyên công thức, bảng và hình ảnh, rồi đọc song song với bản gốc. Hoặc mở PDF trên máy tính và chọn văn bản để dịch."
     demoImageAlt: "PDF và bản dịch đặt cạnh nhau trên trang web Read Frog, một từ được chọn đang mở trong Từ điển"
-    open: "Mở"
     translate:
       title: "Dịch PDF"
-      description: "Dịch toàn bộ PDF, giữ nguyên công thức, bảng và hình ảnh, rồi đọc song song với bản gốc ngay trên web."
     read:
       title: "Đọc PDF"
-      description: "Mở PDF trên máy tính trong trình đọc PDF của Read Frog, chọn văn bản là được dịch. PDF chỉ lưu trong trình duyệt của bạn và không bao giờ được tải lên."
       viewerButton:
         title: 'Hiện nút "Mở trong Read Frog" trong trình xem PDF của trình duyệt'
         description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
   ebooks:
     title: "Sách điện tử"
-    pageDescription: "Đọc sách EPUB trong trình đọc của Read Frog trên trang web, mỗi đoạn kèm bản dịch bên dưới."
+    description: "Đọc sách EPUB với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
     demoImageAlt: "Một cuốn sách điện tử mở trong trình đọc của Read Frog, mỗi đoạn có bản dịch bên dưới"
     library:
-      title: "Thư viện của bạn"
       progress: "Đã đọc $1%"
       continue: "Đọc tiếp"
       start: "Bắt đầu đọc"
       open: "Mở thư viện"
-      openDescription: "Đọc cuốn khác, hoặc tải lên một cuốn mới."
-      empty:
-        title: "Chưa có sách nào"
-        description: "Tải lên một tệp EPUB và đọc với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
-        action: "Tải sách lên"
+      upload: "Tải sách lên"
     translation:
       title: "Dịch trong sách"
       description: "Dịch đoạn văn và dịch văn bản được chọn trong trình đọc dùng cùng cài đặt như trang web."

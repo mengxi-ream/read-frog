@@ -354,35 +354,31 @@ options:
     learn: "学习"
     settings: 设置
     product: 产品
+  fileTranslation:
+    title: "文件翻译"
+    pageDescription: "在陪读蛙网站上翻译和阅读 PDF 与 EPUB 电子书。"
+    settings: "设置"
   pdf:
     title: "PDF"
-    pageDescription: "在陪读蛙网站上翻译 PDF，或用陪读蛙的工具阅读 PDF。"
+    description: "整份翻译，公式、表格和图片留在原位，左右对照阅读。也能打开电脑上的 PDF，选中文字就翻译。"
     demoImageAlt: "陪读蛙网站上左右对照的 PDF 原文和译文，选中的词打开了词典"
-    open: "打开"
     translate:
       title: "翻译 PDF"
-      description: "整份翻译，公式、表格和图片留在原位，在线左右对照阅读。"
     read:
       title: "阅读 PDF"
-      description: "在陪读蛙 PDF 阅读器里打开电脑上的 PDF，选中文字就能翻译。PDF 只保存在你的浏览器里，不会上传。"
       viewerButton:
         title: "在浏览器自带的 PDF 阅读器里显示「在陪读蛙打开」按钮"
         description: "扩展无法在浏览器自带的 PDF 阅读器里工作。点这个按钮，会在陪读蛙 PDF 阅读器里打开同一份 PDF。"
   ebooks:
     title: "电子书"
-    pageDescription: "在 Read Frog 网站的阅读器里读 EPUB 电子书，每段下面都有译文。"
+    description: "读 EPUB 电子书，每段下面都有译文。读到哪里会自动保存。"
     demoImageAlt: "一本电子书在 Read Frog 阅读器里打开，每段下面都有译文"
     library:
-      title: "我的书库"
       progress: "已读 $1%"
       continue: "继续阅读"
       start: "开始阅读"
       open: "打开书库"
-      openDescription: "读另一本书，或上传一本新书。"
-      empty:
-        title: "还没有书"
-        description: "上传一本 EPUB，读的时候每段下面都有译文。读到哪里会自动保存。"
-        action: "上传一本书"
+      upload: "上传一本书"
     translation:
       title: "书里的翻译"
       description: "阅读器里的段落翻译和划词翻译，用的是和网页相同的设置。"
