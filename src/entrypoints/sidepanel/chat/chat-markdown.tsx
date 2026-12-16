@@ -167,7 +167,10 @@ type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">
 
 /** Blocks an answer's last words end, when it ends with one. */
 const TEXT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6"])
-/** Blocks whose last words are in the last block inside them. */
+/**
+ * Blocks to look inside: their last words are in the last block in them or, in
+ * a tight list item, in the item itself.
+ */
 const WRAPPING_BLOCKS = new Set(["ul", "ol", "li", "blockquote", "section"])
 /** Blocks after which the answer has no words to end. */
 const WORDLESS_BLOCKS = new Set(["pre", "table", "hr"])
@@ -222,9 +225,10 @@ const WRITING_REHYPE_PLUGINS = [rehypeWritingDot]
 /**
  * An answer's Markdown, set for a narrow column. Body 14px on a 22.75px line;
  * h1 18, h2 16, h3 and h4 14, all semibold; code and tables 12, code in a table
- * 0.9em of that. Blocks are 12px apart, headings 24px under what is above them
- * (20px for h3 and h4). Bullets and numbers share one 24px indent, so "10."
- * fits. Links are the text's colour, their underline light until hovered.
+ * 0.9em of that. Blocks are 12px apart and a rule 24px from what is around it;
+ * headings 24px under what is above them (20px for h3 and h4). Bullets and
+ * numbers share one 24px indent, so "10." fits. Links are the text's colour,
+ * their underline light until hovered.
  */
 export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
