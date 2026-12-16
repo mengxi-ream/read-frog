@@ -1,8 +1,10 @@
 import type { Browser } from "#imports"
+import type { PageHighlight } from "@/utils/chat/types"
 import { useCallback, useEffect, useState } from "react"
 import { browser } from "#imports"
 import { clipSelection } from "@/utils/chat/page-context"
 import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
 
 const log = createLogger("sidepanel/chat/active-page")
 
@@ -75,19 +77,37 @@ export interface PageState {
   readable: boolean
   /** The text selected on the page, "" for none. */
   selection: string
+  /** The words annotated on the page, in the order they were made. */
+  highlights: PageHighlight[]
 }
 
+const NO_HIGHLIGHTS: PageHighlight[] = []
+
 /** Until it is read, a page is taken to be readable, as nearly all are. */
-const UNREAD: PageState = { readable: true, selection: "" }
+const UNREAD: PageState = { readable: true, selection: "", highlights: NO_HIGHLIGHTS }
 
 /** A file the browser shows in a viewer of its own: a PDF, an image, a video or a sound. */
 const VIEWED_FILE = /^(?:application\/pdf|image\/|video\/|audio\/)/i
 
 /**
- * Whether the tab's page can be read, and what is selected in it, in whichever
- * of its frames has a selection.
+ * The words annotated on the tab's page, which only the page itself has: none
+ * where Read Frog does not run in it.
+ */
+async function readHighlights(tabId: number): Promise<PageHighlight[]> {
+  try {
+    const highlights = await sendMessage("getPageHighlights", undefined, { tabId, frameId: 0 })
+    return Array.isArray(highlights) && highlights.length > 0 ? highlights : NO_HIGHLIGHTS
+  } catch {
+    return NO_HIGHLIGHTS
+  }
+}
+
+/**
+ * Whether the tab's page can be read, what is selected in it, in whichever of
+ * its frames has a selection, and what is annotated on it.
  */
 async function readPageState(tabId: number): Promise<PageState> {
+  const highlights = readHighlights(tabId)
   try {
     const results = await browser.scripting.executeScript({
       target: { tabId, allFrames: true },
@@ -102,17 +122,22 @@ async function readPageState(tabId: number): Promise<PageState> {
     const selection = results
       .map(({ result }) => result?.selection)
       .find((text) => typeof text === "string" && text.trim() !== "")
-    return { readable, selection: readable && selection ? clipSelection(selection) : "" }
+    return {
+      readable,
+      selection: readable && selection ? clipSelection(selection) : "",
+      highlights: readable ? await highlights : NO_HIGHLIGHTS,
+    }
   } catch {
-    return { readable: false, selection: "" }
+    return { readable: false, selection: "", highlights: NO_HIGHLIGHTS }
   }
 }
 
 /**
- * The text selected on the page, and whether the page can be read at all,
- * read when the user comes to the panel: when the pointer enters it or it
- * takes focus, and when the page changes. The panel is not told of every
- * selection as it is made; it asks when it matters.
+ * The text selected on the page, the words annotated on it, and whether the
+ * page can be read at all, read when the user comes to the panel: when the
+ * pointer enters it or it takes focus, and when the page changes. The panel is
+ * not told of every selection or annotation as it is made; it asks when it
+ * matters.
  */
 export function usePageState(page: ActivePage | null): PageState {
   const [state, setState] = useState({ tabId: -1, url: "", ...UNREAD })
@@ -138,5 +163,5 @@ export function usePageState(page: ActivePage | null): PageState {
 
   // What was read of another page says nothing of this one.
   if (state.tabId !== tabId || state.url !== url) return UNREAD
-  return { readable: state.readable, selection: state.selection }
+  return { readable: state.readable, selection: state.selection, highlights: state.highlights }
 }

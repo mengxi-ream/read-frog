@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Кратко перескажи это видео"
       videoWords: "Выбери в этом видео слова, которые стоит выучить"
       quizVideo: "Проверь меня по тому, что говорится в этом видео"
+      saveHighlightsOne: "Сохрани аннотированное слово в мой Notebase"
+      saveHighlightsOther: "Сохрани аннотированные слова ($1) в мой Notebase"
+      explainHighlightsOne: "Что здесь значит аннотированное слово?"
+      explainHighlightsOther: "Что здесь значат аннотированные слова ($1)?"
+      quizHighlightsOne: "Проверь меня по аннотированному слову"
+      quizHighlightsOther: "Проверь меня по аннотированным словам ($1)"
     context:
       attachPage: "Прикрепить эту страницу"
       detachPage: "Не прикреплять эту страницу"
       detachSelection: "Не прикреплять выделенный текст"
+      highlightsOne: "Аннотированные слова: $1"
+      highlightsOther: "Аннотированные слова: $1"
+      highlightsTitle: "Отправится вместе с сообщением"
+      detachHighlights: "Не прикреплять аннотированные слова"
+      detachHighlight: "Не прикреплять «$1»"
     webAccess:
       label: "Доступ к интернету"
       turnedOn: "Chat может читать веб-страницы и искать в интернете. Нажмите, чтобы выключить."
@@ -2203,6 +2214,10 @@ annotation:
   markOnly: "Отмечено. Между этими строками нет места для значения."
   failed: "Не удалось получить значение"
   remove: "Удалить аннотацию"
+  askChat: "Спросить в чате"
+  chatWaiting: "Чтобы обсудить аннотированные слова, откройте боковую панель Read Frog."
+  chatWaitingShortcut: "Чтобы обсудить аннотированные слова, откройте боковую панель Read Frog или нажмите $1."
+  chatFailed: "Не удалось открыть чат. Попробуйте ещё раз."
 speak:
   readAloudIn: Язык озвучки
   auto: Авто

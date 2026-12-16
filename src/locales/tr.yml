@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Bu videoyu özetle"
       videoWords: "Bu videoda öğrenmeye değer kelimeleri seç"
       quizVideo: "Bu videoda söylenenlerden beni sına"
+      saveHighlightsOne: "Not eklediğim kelimeyi Notebase'ime kaydet"
+      saveHighlightsOther: "Not eklediğim $1 kelimeyi Notebase'ime kaydet"
+      explainHighlightsOne: "Not eklediğim kelime burada ne anlama geliyor?"
+      explainHighlightsOther: "Not eklediğim $1 kelime burada ne anlama geliyor?"
+      quizHighlightsOne: "Not eklediğim kelimeden beni sına"
+      quizHighlightsOther: "Not eklediğim $1 kelimeden beni sına"
     context:
       attachPage: "Bu sayfayı ekle"
       detachPage: "Bu sayfayı ekleme"
       detachSelection: "Seçimi ekleme"
+      highlightsOne: "Not eklenmiş $1 kelime"
+      highlightsOther: "Not eklenmiş $1 kelime"
+      highlightsTitle: "Mesajınızla birlikte gönderilir"
+      detachHighlights: "Not eklenmiş kelimeleri ekleme"
+      detachHighlight: "“$1” ifadesini ekleme"
     webAccess:
       label: "Web erişimi"
       turnedOn: "Chat web sayfalarını okuyabilir ve web'de arama yapabilir. Kapatmak için tıklayın."
@@ -2203,6 +2214,10 @@ annotation:
   markOnly: "İşaretlendi. Bu satırların arasında anlamı için yer yok."
   failed: "Anlam alınamadı"
   remove: "Notu kaldır"
+  askChat: "Sohbette sor"
+  chatWaiting: "Not eklediğiniz kelimeler hakkında sohbet etmek için Read Frog yan panelini açın."
+  chatWaitingShortcut: "Not eklediğiniz kelimeler hakkında sohbet etmek için Read Frog yan panelini açın veya $1 tuşlarına basın."
+  chatFailed: "Sohbet açılamadı. Tekrar deneyin."
 speak:
   readAloudIn: Sesli okuma dili
   auto: Otomatik

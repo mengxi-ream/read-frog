@@ -7,6 +7,12 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser } from "#imports"
 import { useActivePage, usePageState } from "../use-active-page"
 
+const mocks = vi.hoisted(() => ({
+  sendMessage: vi.fn<(type: string, data: unknown, target: unknown) => Promise<unknown>>(),
+}))
+
+vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
+
 const tab = (overrides: Partial<Browser.tabs.Tab>): Browser.tabs.Tab =>
   ({
     id: 1,
@@ -21,6 +27,8 @@ let activeTab: Browser.tabs.Tab | undefined
 
 beforeEach(() => {
   fakeBrowser.reset()
+  // A page Read Frog does not run in has nobody to answer.
+  mocks.sendMessage.mockRejectedValue(new Error("Could not establish connection"))
   activeTab = tab({})
   vi.spyOn(browser.tabs, "query").mockImplementation(async () => (activeTab ? [activeTab] : []))
 })
@@ -107,7 +115,11 @@ describe("usePageState", () => {
     const executeScript = selectionsOf("", "  ephemeral engineering ")
     const { result } = renderHook(() => usePageState(page))
     await waitFor(() =>
-      expect(result.current).toEqual({ readable: true, selection: "ephemeral engineering" }),
+      expect(result.current).toEqual({
+        readable: true,
+        selection: "ephemeral engineering",
+        highlights: [],
+      }),
     )
     expect(executeScript.mock.calls[0]![0]).toMatchObject({ target: { tabId: 1, allFrames: true } })
   })
@@ -128,7 +140,7 @@ describe("usePageState", () => {
     selectionsOf("", "")
     const { result } = renderHook(() => usePageState(page))
     await waitFor(() => expect(browser.scripting.executeScript).toHaveBeenCalled())
-    expect(result.current).toEqual({ readable: true, selection: "" })
+    expect(result.current).toEqual({ readable: true, selection: "", highlights: [] })
   })
 
   it("says a file the browser shows in its own viewer cannot be read", async () => {
@@ -136,7 +148,9 @@ describe("usePageState", () => {
       framesWith(["The goliath frog."], "application/pdf") as never,
     )
     const { result } = renderHook(() => usePageState(page))
-    await waitFor(() => expect(result.current).toEqual({ readable: false, selection: "" }))
+    await waitFor(() =>
+      expect(result.current).toEqual({ readable: false, selection: "", highlights: [] }),
+    )
   })
 
   it("says a page with a PDF in a frame of it can be read", async () => {
@@ -146,15 +160,55 @@ describe("usePageState", () => {
     ] as never)
     const { result } = renderHook(() => usePageState(page))
     await waitFor(() => expect(browser.scripting.executeScript).toHaveBeenCalled())
-    expect(result.current).toEqual({ readable: true, selection: "" })
+    expect(result.current).toEqual({ readable: true, selection: "", highlights: [] })
   })
 
   it("says a page the browser keeps extensions out of cannot be read, and has no selection", async () => {
     vi.spyOn(browser.scripting, "executeScript").mockRejectedValue(new Error("Cannot access"))
     const { result } = renderHook(() => usePageState(page))
     // Until it is read, a page is taken to be readable.
-    expect(result.current).toEqual({ readable: true, selection: "" })
-    await waitFor(() => expect(result.current).toEqual({ readable: false, selection: "" }))
+    expect(result.current).toEqual({ readable: true, selection: "", highlights: [] })
+    await waitFor(() =>
+      expect(result.current).toEqual({ readable: false, selection: "", highlights: [] }),
+    )
+  })
+
+  it("reads the words annotated on the page from its top frame", async () => {
+    selectionsOf("")
+    const highlights = [{ id: "h1", text: "aplomb", shown: "poise", sentence: "Avec aplomb." }]
+    mocks.sendMessage.mockResolvedValue(highlights)
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() =>
+      expect(result.current).toEqual({ readable: true, selection: "", highlights }),
+    )
+    expect(mocks.sendMessage).toHaveBeenCalledWith("getPageHighlights", undefined, {
+      tabId: 1,
+      frameId: 0,
+    })
+  })
+
+  it("reads them again when the user comes to the panel", async () => {
+    selectionsOf("")
+    mocks.sendMessage.mockResolvedValue([])
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledOnce())
+    expect(result.current.highlights).toEqual([])
+
+    const highlights = [{ id: "h2", text: "désormais", sentence: "Désormais, oui." }]
+    mocks.sendMessage.mockResolvedValue(highlights)
+    act(() => {
+      window.document.documentElement.dispatchEvent(new Event("pointerenter"))
+    })
+    await waitFor(() => expect(result.current.highlights).toEqual(highlights))
+  })
+
+  it("has none on a page that cannot be read", async () => {
+    vi.spyOn(browser.scripting, "executeScript").mockRejectedValue(new Error("Cannot access"))
+    mocks.sendMessage.mockResolvedValue([{ id: "h1", text: "aplomb", sentence: "Avec aplomb." }])
+    const { result } = renderHook(() => usePageState(page))
+    await waitFor(() =>
+      expect(result.current).toEqual({ readable: false, selection: "", highlights: [] }),
+    )
   })
 
   it("forgets a selection read on another page", async () => {
@@ -166,6 +220,6 @@ describe("usePageState", () => {
 
     vi.mocked(browser.scripting.executeScript).mockReturnValue(new Promise(() => {}) as never)
     rerender({ current: { ...page, url: "https://example.com/toad" } })
-    expect(result.current).toEqual({ readable: true, selection: "" })
+    expect(result.current).toEqual({ readable: true, selection: "", highlights: [] })
   })
 })

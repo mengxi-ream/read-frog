@@ -70,7 +70,7 @@ import {
   STOPPED_NOT_RUN_CALL_NOTE,
   withoutCutOffText,
 } from "@/utils/chat/endings"
-import { clipSelection, getMessageText } from "@/utils/chat/page-context"
+import { clipSelection, getMessageText, toChatHighlights } from "@/utils/chat/page-context"
 import { toolPermission } from "@/utils/chat/permissions"
 import { projectContext } from "@/utils/chat/projection"
 import {
@@ -195,6 +195,10 @@ function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): Chat
           ]
         case "data-selection":
           return [{ type: "data-selection", data: { text: clipSelection(part.data.text) } }]
+        case "data-highlights": {
+          const highlights = toChatHighlights(part.data)
+          return highlights ? [{ type: "data-highlights", data: highlights }] : []
+        }
         default:
           return []
       }

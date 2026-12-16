@@ -134,6 +134,12 @@ export default defineBackground({
           },
         })
       },
+      onHighlightsChatOpened: (count, shown) => {
+        void captureSidePanelEventInBackground({
+          event: "chat_highlights_opened",
+          properties: { count, shown },
+        })
+      },
     })
 
     onMessage("aiSegmentSubtitles", async (message) => {
