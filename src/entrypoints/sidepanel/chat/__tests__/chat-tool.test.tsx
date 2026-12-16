@@ -603,7 +603,7 @@ describe("the conversation once a turn is over", () => {
 })
 
 describe("an answer written again after earlier messages were summarized", () => {
-  const SUMMARIZED = "sidePanel.chat.compaction.summarized"
+  const SUMMARIZED = "sidePanel.chat.compaction.done"
   const line = {
     type: "data-compaction",
     id: "compaction-0",

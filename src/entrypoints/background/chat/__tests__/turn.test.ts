@@ -1446,8 +1446,7 @@ describe("startChatTurn", () => {
       expect(lastAnswer().metadata?.turn).toEqual({ status: "done" })
     })
 
-    // For a record of results left out, the panel says "Earlier messages were shortened to fit
-    // the model".
+    // For a record of results left out, the panel says "Context compacted".
     it("does not record results as left out of a full step that holds none from earlier turns", async () => {
       const limits = limitFor(0.94, 1_950)
       const { prompts } = useModel(

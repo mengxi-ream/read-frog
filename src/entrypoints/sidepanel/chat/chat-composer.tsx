@@ -3,46 +3,39 @@ import type { ChatImageInput, ComposerImages } from "./use-composer-images"
 import type { PageHighlight } from "@/utils/chat/types"
 import {
   IconArrowUp,
-  IconFileText,
+  IconPhoto,
   IconPlayerStopFilled,
   IconPlus,
-  IconQuote,
+  IconSettings,
   IconWorld,
   IconWorldOff,
   IconX,
 } from "@tabler/icons-react"
 import { useAtom } from "jotai"
-import { useState } from "react"
-import { Icon } from "@/components/icon"
+import { useRef, useState } from "react"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
 import { useFeatureProvider } from "@/components/llm-providers/use-feature-providers"
-import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentMedia,
-  AttachmentTitle,
-  AttachmentTrigger,
-} from "@/components/ui/base-ui/attachment"
 import { Button } from "@/components/ui/base-ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/base-ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/base-ui/input-group"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
+import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
-import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
-import { ComposerImageChip, ImageAttachMenu, ImagesUnsupportedNote } from "./chat-images"
-import { highlightsLabel } from "./highlights-label"
-import { imagesSendable, pastedImageFiles } from "./use-composer-images"
+import { ImagesUnsupportedNote, openProviderSettings } from "./chat-images"
+import { ComposerChips } from "./composer-chips"
+import { imageFilesOf, imagesSendable, pastedImageFiles } from "./use-composer-images"
 
-const CHIP_CLASS_NAME = "min-w-0 max-w-full shrink"
-
-const NOTE_CLASS_NAME = "w-full text-xs"
+const NOTE_CLASS_NAME = "w-full text-sm leading-normal"
 
 function ChatModelSelect() {
   const { providers, providerId, setProviderId } = useFeatureProvider("chat")
@@ -53,109 +46,99 @@ function ChatModelSelect() {
       onChange={setProviderId}
       placeholder={i18n.t("sidePanel.chat.model")}
       triggerSize="sm"
-      className="max-w-[60%] min-w-0 border-transparent bg-transparent shadow-none dark:bg-transparent"
+      triggerNameClassName="leading-normal"
+      // Its logo starts 9px after the "+".
+      className="-ml-0.5 w-auto max-w-full min-w-0 shrink border-transparent bg-transparent pl-1.5 leading-normal shadow-none hover:bg-muted dark:bg-transparent"
       selectContentProps={{ align: "start" }}
     />
   )
 }
 
 /**
- * The words annotated on the page that go with the message, as one chip.
- * Pressed, it lists them, each with the meaning the page showed under it, and
- * any one of them can be left out; its ✕ leaves them all out.
+ * The "+" beside the text: choosing images, and whether Chat may reach the
+ * web. The web is a switch kept with Chat's model in the config, and the web
+ * tools read it each time they are called: turned off, they reach nothing and
+ * tell the model so. Turning it does not close the menu. Off shows only here,
+ * by the globe crossed out. For a model that reads no images, the menu says so
+ * where choosing them was, and where to say the user's own model does.
  */
-function HighlightsChip({
-  highlights,
-  onDismiss,
-  onLeaveOut,
+function PlusMenu({
+  readsImages,
+  settingsProviderId,
+  onFiles,
 }: {
-  highlights: PageHighlight[]
-  onDismiss: () => void
-  onLeaveOut: (id: string) => void
+  readsImages: boolean
+  /** The user's own provider Chat is on, whose settings can say it reads images. */
+  settingsProviderId: string | null
+  onFiles: (files: File[]) => void
 }) {
-  const label = highlightsLabel(highlights.length)
-  return (
-    <Popover>
-      <Attachment size="xs" className={CHIP_CLASS_NAME}>
-        <AttachmentTrigger
-          render={<PopoverTrigger />}
-          aria-label={label}
-          title={highlights.map((highlight) => highlight.text).join(", ")}
-        />
-        <AttachmentMedia>
-          <Icon icon={ANNOTATION_ICON} />
-        </AttachmentMedia>
-        <AttachmentContent>
-          <AttachmentTitle className="font-normal">{label}</AttachmentTitle>
-        </AttachmentContent>
-        <AttachmentActions>
-          <AttachmentAction
-            aria-label={i18n.t("sidePanel.chat.context.detachHighlights")}
-            title={i18n.t("sidePanel.chat.context.detachHighlights")}
-            onClick={onDismiss}
-          >
-            <IconX />
-          </AttachmentAction>
-        </AttachmentActions>
-      </Attachment>
-      <PopoverContent side="top" align="start" sideOffset={6} className="w-72 gap-0 p-1.5">
-        <div className="flex items-center justify-between gap-2 px-1.5 pt-0.5 pb-1.5 text-xs text-muted-foreground">
-          <span className="truncate">{i18n.t("sidePanel.chat.context.highlightsTitle")}</span>
-          <span className="tabular-nums">{highlights.length}</span>
-        </div>
-        <ul className="flex max-h-64 flex-col overflow-y-auto">
-          {highlights.map((highlight) => (
-            <li
-              key={highlight.id}
-              className="flex items-center gap-2 rounded-md py-0.5 pl-1.5 hover:bg-muted"
-            >
-              <span className="min-w-0 flex-1 truncate" title={highlight.sentence}>
-                <span className="font-medium">{highlight.text}</span>
-                {highlight.shown && (
-                  <span className="text-muted-foreground"> · {highlight.shown}</span>
-                )}
-              </span>
-              <Button
-                variant="ghost-secondary"
-                size="icon-xs"
-                aria-label={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
-                title={i18n.t("sidePanel.chat.context.detachHighlight", [highlight.text])}
-                onClick={() => onLeaveOut(highlight.id)}
-              >
-                <IconX />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/**
- * Whether Chat may reach the web, kept with Chat's model in the config. The
- * web tools read it each time they are called: turned off, they reach nothing
- * and tell the model so.
- */
-function WebAccessToggle() {
+  const input = useRef<HTMLInputElement>(null)
   const [chat, setChat] = useAtom(configFieldsAtomMap.chat)
-  const on = chat.webAccess
+  const web = chat.webAccess
+  const label = i18n.t("sidePanel.chat.plusMenu")
+
   return (
-    <InputGroupButton
-      size="icon-xs"
-      variant="ghost"
-      aria-pressed={on}
-      aria-label={i18n.t("sidePanel.chat.webAccess.label")}
-      title={
-        on
-          ? i18n.t("sidePanel.chat.webAccess.turnedOn")
-          : i18n.t("sidePanel.chat.webAccess.turnedOff")
-      }
-      className={on ? "text-foreground" : "text-muted-foreground"}
-      onClick={() => void setChat({ webAccess: !on })}
-    >
-      {on ? <IconWorld /> : <IconWorldOff />}
-    </InputGroupButton>
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = imageFilesOf(event.target.files ?? [])
+          // The same files can be chosen again after they are taken off.
+          event.target.value = ""
+          if (files.length > 0) onFiles(files)
+        }}
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button size="icon-sm" variant="ghost-secondary" aria-label={label} title={label} />
+          }
+        >
+          <IconPlus />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-56">
+          {readsImages ? (
+            <DropdownMenuItem onClick={() => input.current?.click()}>
+              <IconPhoto />
+              {i18n.t("sidePanel.chat.images.choose")}
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <p className="px-2 py-1.5 text-sm leading-normal text-muted-foreground">
+                <ImagesUnsupportedNote settingsProviderId={settingsProviderId} />
+              </p>
+              {settingsProviderId && (
+                <DropdownMenuItem onClick={() => openProviderSettings(settingsProviderId)}>
+                  <IconSettings />
+                  {i18n.t("sidePanel.chat.images.openSettings")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem
+            role="menuitemcheckbox"
+            aria-checked={web}
+            closeOnClick={false}
+            onClick={() => void setChat({ webAccess: !web })}
+          >
+            {web ? <IconWorld /> : <IconWorldOff />}
+            <span className="flex-1">{i18n.t("sidePanel.chat.webAccess.label")}</span>
+            <Switch
+              size="sm"
+              checked={web}
+              tabIndex={-1}
+              aria-hidden
+              className="pointer-events-none"
+            />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }
 
@@ -224,85 +207,28 @@ export function ChatComposer({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-3">
+    <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-4">
       <InputGroup>
         {(page ||
           selection ||
           highlights.length > 0 ||
           images.images.length > 0 ||
           unsupported) && (
-          <InputGroupAddon align="block-start" className="flex-wrap gap-1.5">
-            {images.images.map((image) => (
-              <ComposerImageChip
-                key={image.id}
-                image={image}
-                className={CHIP_CLASS_NAME}
-                onRemove={() => images.remove(image.id)}
-              />
-            ))}
-            {page && (
-              <Attachment
-                size="xs"
-                state={pageAttached ? "done" : "idle"}
-                className={CHIP_CLASS_NAME}
-              >
-                <AttachmentMedia>
-                  <IconFileText />
-                </AttachmentMedia>
-                <AttachmentContent>
-                  <AttachmentTitle className="font-normal" title={page.url}>
-                    {pageAttached
-                      ? page.title || page.url
-                      : i18n.t("sidePanel.chat.context.attachPage")}
-                  </AttachmentTitle>
-                </AttachmentContent>
-                <AttachmentActions>
-                  <AttachmentAction
-                    aria-label={
-                      pageAttached
-                        ? i18n.t("sidePanel.chat.context.detachPage")
-                        : i18n.t("sidePanel.chat.context.attachPage")
-                    }
-                    title={
-                      pageAttached
-                        ? i18n.t("sidePanel.chat.context.detachPage")
-                        : i18n.t("sidePanel.chat.context.attachPage")
-                    }
-                    onClick={() => onPageAttachedChange(!pageAttached)}
-                  >
-                    {pageAttached ? <IconX /> : <IconPlus />}
-                  </AttachmentAction>
-                </AttachmentActions>
-              </Attachment>
-            )}
-            {selection && (
-              <Attachment size="xs" className={CHIP_CLASS_NAME}>
-                <AttachmentMedia>
-                  <IconQuote />
-                </AttachmentMedia>
-                <AttachmentContent>
-                  <AttachmentTitle className="font-normal" title={selection}>
-                    {selection}
-                  </AttachmentTitle>
-                </AttachmentContent>
-                <AttachmentActions>
-                  <AttachmentAction
-                    aria-label={i18n.t("sidePanel.chat.context.detachSelection")}
-                    title={i18n.t("sidePanel.chat.context.detachSelection")}
-                    onClick={onDismissSelection}
-                  >
-                    <IconX />
-                  </AttachmentAction>
-                </AttachmentActions>
-              </Attachment>
-            )}
-            {highlights.length > 0 && (
-              <HighlightsChip
-                highlights={highlights}
-                onDismiss={onDismissHighlights}
-                onLeaveOut={onLeaveOutHighlight}
-              />
-            )}
+          // Everything in the box starts 12px in: the chips, the text, the controls.
+          <InputGroupAddon align="block-start" className="flex-wrap gap-1.5 px-3 pt-3">
+            <ComposerChips
+              page={page}
+              pageAttached={pageAttached}
+              onPageAttachedChange={onPageAttachedChange}
+              selection={selection}
+              onDismissSelection={onDismissSelection}
+              highlights={highlights}
+              onDismissHighlights={onDismissHighlights}
+              onLeaveOutHighlight={onLeaveOutHighlight}
+              images={images.images}
+              onRemoveImage={images.remove}
+              onRemoveImages={images.clear}
+            />
             {tooMany && (
               <p role="status" className={`${NOTE_CLASS_NAME} text-destructive`}>
                 {i18n.t("sidePanel.chat.images.tooMany")}
@@ -317,15 +243,17 @@ export function ChatComposer({
                   <ImagesUnsupportedNote settingsProviderId={imageInput.settingsProviderId} />
                 </span>
                 {imagesRefused && images.ready.length === 0 && (
-                  <button
-                    type="button"
-                    className="shrink-0 hover:text-foreground"
+                  <Button
+                    variant="ghost-secondary"
+                    size="icon-xs"
+                    // A 24px target on an 18px line.
+                    className="-my-[3px]"
                     aria-label={i18n.t("sidePanel.chat.images.close")}
                     title={i18n.t("sidePanel.chat.images.close")}
                     onClick={onDismissImagesRefused}
                   >
-                    <IconX className="size-3.5" />
-                  </button>
+                    <IconX />
+                  </Button>
                 )}
               </p>
             )}
@@ -351,32 +279,29 @@ export function ChatComposer({
           placeholder={placeholder}
           aria-label={placeholder}
           rows={1}
-          className="max-h-40 min-h-10 text-base!"
+          className="max-h-40 min-h-10 px-3 text-base! leading-relaxed"
         />
-        <InputGroupAddon align="block-end">
-          <ImageAttachMenu
+        <InputGroupAddon align="block-end" className="gap-1 px-3 pb-3">
+          <PlusMenu
             readsImages={readsImages}
             settingsProviderId={imageInput.settingsProviderId}
             onFiles={onImages}
           />
           <ChatModelSelect />
-          <WebAccessToggle />
           {busy ? (
-            <InputGroupButton
-              size="icon-xs"
-              variant="default"
-              className="ml-auto rounded-full"
+            <Button
+              size="icon-sm"
+              className="ml-auto shrink-0 rounded-full"
               aria-label={i18n.t("sidePanel.chat.stop")}
               title={i18n.t("sidePanel.chat.stop")}
               onClick={onStop}
             >
-              <IconPlayerStopFilled />
-            </InputGroupButton>
+              <IconPlayerStopFilled className="size-3.5" />
+            </Button>
           ) : (
-            <InputGroupButton
-              size="icon-xs"
-              variant="default"
-              className="ml-auto rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-40"
+            <Button
+              size="icon-sm"
+              className="ml-auto shrink-0 rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-40"
               aria-label={i18n.t("sidePanel.chat.send")}
               title={i18n.t("sidePanel.chat.send")}
               // Not `disabled`: the group dims as a whole around a disabled control.
@@ -384,7 +309,7 @@ export function ChatComposer({
               onClick={send}
             >
               <IconArrowUp />
-            </InputGroupButton>
+            </Button>
           )}
         </InputGroupAddon>
       </InputGroup>

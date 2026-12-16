@@ -272,6 +272,13 @@ export interface ChatToolOutput {
    * origin pattern the browser asks the user to allow (`https://example.com/*`).
    */
   siteAccess?: string
+  /**
+   * The call worked and found nothing to give: a video without captions, a
+   * page without text, a search without results. The panel shows it as that,
+   * not as a failure. The model never sees it: it reads `text` as `isError`
+   * says.
+   */
+  outcome?: "empty"
 }
 
 export const CHAT_PORT_NAME = "chat"

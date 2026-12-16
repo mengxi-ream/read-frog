@@ -277,7 +277,7 @@ describe("renderTranscriptRead", () => {
 
   it("says a transcript with no text in it has nothing to read", () => {
     const output = renderTranscriptRead(transcript([{ start: 0, end: 1000, text: "  " }]), {})
-    expect(output).toMatchObject({ isError: true })
+    expect(output).toMatchObject({ isError: true, outcome: "empty" })
     expect(output.text).toContain("no text in them")
   })
 

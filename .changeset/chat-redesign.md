@@ -1,0 +1,5 @@
+---
+"@read-frog/extension": minor
+---
+
+feat(chat): redesign the Chat panel. An answer reads as a document: the steps the AI took (thinking, reading the page, searching the web) fold into one line that counts them, such as "17 steps · 4 sources", and opens to each. A step that needs you, such as allowing a site or upgrading, stays outside the fold with its button, and a tool that found nothing, such as a video without captions, no longer shows as a failure. The "+" beside the message box holds choosing images and a Web access switch. The page, the selection, the highlighted words and the images are chips; the images are one chip that opens to the list. Confirmation cards keep their three buttons, which now wrap from the left. Tables wrap before they scroll, and when they still don't fit they scroll with a fade and a button. Links take the text's colour, and bold next to Chinese or Japanese punctuation shows as bold. A new conversation shows what is due first, and its suggestions just above the message box.

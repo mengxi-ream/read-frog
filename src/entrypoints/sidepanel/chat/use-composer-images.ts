@@ -31,7 +31,7 @@ export interface ComposerImages {
   preparing: boolean
   add: (files: readonly File[]) => void
   remove: (id: string) => void
-  /** Takes every image off, once the message is sent. */
+  /** Takes every image off. */
   clear: () => void
 }
 

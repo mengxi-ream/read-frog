@@ -102,6 +102,7 @@
     "react-markdown": "^10.1.0",
     "react-rnd": "^10.5.6",
     "react-router": "^8.5.4",
+    "remark-cjk-friendly": "^2.3.4",
     "remark-gfm": "^4.0.1",
     "shadcn": "^4.24.1",
     "temml": "0.14.1",
