@@ -5,9 +5,10 @@ import { isHostedAiReasoning } from "@read-frog/providers"
 
 /**
  * What a Built-in AI call is for, as far as its reasoning level goes: a feature
- * a model can be picked for (`pageTranslation`, `chat`…), or an AI action, by
- * its id. Each model keeps a level per use (`builtInAi.models[model].reasoning`),
- * so a use switched back to a model finds the level it had there.
+ * a model can be picked for (`pageTranslation`, `chat`…), an AI action, by its
+ * id, or the Translation Hub's own use (`TRANSLATION_HUB_REASONING_USE`). Each
+ * model keeps a level per use (`builtInAi.models[model].reasoning`), so a use
+ * switched back to a model finds the level it had there.
  *
  * Language detection is no use of its own: the server always runs it at the
  * model's default, and it carries no level.
@@ -16,9 +17,10 @@ export type HostedAiReasoningUse = string
 
 /**
  * The Translation Hub's own use. It has no control, so the Hub always runs a
- * model at the default: it compares models, and a level picked for page
- * translation on a model would otherwise reach it unseen, from a panel that
- * shows the level only while page translation runs there.
+ * model at this use's default, the model's lowest level: it compares models,
+ * and a level picked for page translation on a model would otherwise reach it
+ * unseen, from a panel that shows the level only while page translation runs
+ * there.
  */
 export const TRANSLATION_HUB_REASONING_USE: HostedAiReasoningUse = "translationHub"
 

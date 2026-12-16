@@ -327,7 +327,8 @@ describe("TranslationCard built-in translation", () => {
     )
     // No cache keeps a Hub result, so the background picks the level when it
     // sends the request: the Hub's own use, which has no control and runs at
-    // the model's default, never a page translation level picked on the model.
+    // its default, the model's lowest level, never a page translation level
+    // picked on the model.
     expect(streamBackgroundTextMock.mock.calls[0]![0]).not.toHaveProperty("builtInAiReasoning")
     expect(streamBackgroundTextMock.mock.calls[0]![0]).toMatchObject({
       builtInAiReasoningUse: "translationHub",

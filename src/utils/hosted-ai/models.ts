@@ -65,12 +65,12 @@ export function watchStoredHostedAiModels(
 }
 
 /**
- * The reasoning level the user picked for one use of a model (a feature, or an
- * AI action by its id), read straight from the stored config. Raw on purpose:
- * the background resolves this for every hosted call, and parsing the whole
- * config each time would cost far more than the one field it needs. The value
- * is checked against the levels this client knows, so whatever is stored can
- * never reach the request unvetted.
+ * The reasoning level the user picked for one use of a model (a feature, an AI
+ * action by its id, or the Translation Hub's own use), read straight from the
+ * stored config. Raw on purpose: the background resolves this for every hosted
+ * call, and parsing the whole config each time would cost far more than the one
+ * field it needs. The value is checked against the levels this client knows, so
+ * whatever is stored can never reach the request unvetted.
  */
 export async function readHostedAiReasoningChoice(
   modelId: string,

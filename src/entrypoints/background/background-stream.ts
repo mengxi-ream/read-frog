@@ -705,8 +705,9 @@ export interface HostedModelRequest {
  *   server that reads tiers only (one that knows models goes by `model`);
  * - `reasoning`, the level a provider ref resolved for the cache entry this
  *   request fills, or, for a request no cache keeps, the level picked for its
- *   use on the model (`use`: the feature, or an AI action's id), else the
- *   use's default. Language detection never carries one.
+ *   use on the model (`use`: the feature, an AI action's id, or the
+ *   Translation Hub's own use), else the use's default. Language detection
+ *   never carries one.
  */
 export async function resolveHostedModelRequest(
   providerId: string,
