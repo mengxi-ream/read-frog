@@ -341,35 +341,31 @@ options:
     learn: "学習"
     settings: 設定
     product: 製品
+  fileTranslation:
+    title: "ファイル翻訳"
+    pageDescription: "Read Frog のウェブサイトで、PDF と EPUB の電子書籍を翻訳したり読んだりできます。"
+    settings: "設定"
   pdf:
     title: "PDF"
-    pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
+    description: "数式・表・画像をそのままに PDF 全体を翻訳し、原文と並べて読めます。パソコンの PDF を開いて、選択したテキストを翻訳することもできます。"
     demoImageAlt: "Read Frog のウェブサイトで PDF の原文と翻訳を左右に並べて表示し、選択した単語を辞書で調べているところ"
-    open: "開く"
     translate:
       title: "PDF を翻訳"
-      description: "数式・表・画像をそのままに PDF 全体を翻訳し、オンラインで原文と並べて読めます。"
     read:
       title: "PDF を読む"
-      description: "パソコンの PDF を Read Frog の PDF リーダーで開くと、テキストを選択して翻訳できます。PDF はブラウザ内にだけ保存され、アップロードされません。"
       viewerButton:
         title: "ブラウザ内蔵の PDF ビューアーに「Read Frog で開く」ボタンを表示"
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   ebooks:
     title: "電子書籍"
-    pageDescription: "Read Frog のウェブサイトのリーダーで EPUB の本を読めます。どの段落にも訳文が付きます。"
+    description: "EPUB の本を、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
     demoImageAlt: "Read Frog のリーダーで開いた電子書籍。各段落の下に訳文がある"
     library:
-      title: "ライブラリ"
       progress: "$1% 読了"
       continue: "続きを読む"
       start: "読み始める"
       open: "ライブラリを開く"
-      openDescription: "別の本を読むか、新しい本をアップロードします。"
-      empty:
-        title: "まだ本がありません"
-        description: "EPUB をアップロードすると、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
-        action: "本をアップロード"
+      upload: "本をアップロード"
     translation:
       title: "本の中の翻訳"
       description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"

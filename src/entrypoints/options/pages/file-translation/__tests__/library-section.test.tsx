@@ -3,7 +3,7 @@ import type { EbookListItem } from "@read-frog/api-contract"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { LibrarySection } from "../library-section"
+import { LibraryActions } from "../library-section"
 
 vi.mock("@/env", () => ({
   env: { WXT_WEBSITE_URL: "https://www.readfrog.app" },
@@ -60,11 +60,11 @@ function book(overrides: Partial<EbookListItem>): EbookListItem {
   }
 }
 
-function renderSection() {
+function renderActions() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
-      <LibrarySection />
+      <LibraryActions />
     </QueryClientProvider>,
   )
 }
@@ -78,30 +78,30 @@ beforeEach(() => {
   listEbooks.mockReset()
 })
 
-describe("the Ebooks page's library", () => {
-  it("shows a signed-out reader the empty library, and asks the server nothing", async () => {
-    renderSection()
+describe("the Ebooks card's actions", () => {
+  it("asks a signed-out reader to upload a book, and asks the server nothing", async () => {
+    renderActions()
 
-    expect(await screen.findByText("options.ebooks.library.empty.title")).toBeInTheDocument()
     expect(
-      screen.getByRole("link", { name: "options.ebooks.library.empty.action" }),
+      await screen.findByRole("link", { name: "options.ebooks.library.upload" }),
     ).toHaveAttribute("href", "https://www.readfrog.app/epub-reader")
+    expect(screen.queryByRole("link", { name: "options.ebooks.library.open" })).toBeNull()
     expect(listEbooks).not.toHaveBeenCalled()
   })
 
-  it("shows the empty library when the session request answers 401", async () => {
+  it("treats a session request that answers 401 as signed out", async () => {
     session.value = { data: null, isPending: false, error: { status: 401 } }
-    renderSection()
+    renderActions()
 
-    expect(await screen.findByText("options.ebooks.library.empty.title")).toBeInTheDocument()
+    expect(await screen.findByRole("link", { name: "options.ebooks.library.upload" })).toBeVisible()
   })
 
   it("says nothing about the library when the session can't be loaded", async () => {
     session.value = { data: null, isPending: false, error: { status: 500 } }
-    renderSection()
+    renderActions()
 
     expect(await screen.findByRole("link", { name: "options.ebooks.library.open" })).toBeVisible()
-    expect(screen.queryByText("options.ebooks.library.empty.title")).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "options.ebooks.library.upload" })).toBeNull()
     expect(listEbooks).not.toHaveBeenCalled()
   })
 
@@ -124,7 +124,7 @@ describe("the Ebooks page's library", () => {
         }),
       ],
     })
-    renderSection()
+    renderActions()
 
     expect(await screen.findByText("Read last")).toBeInTheDocument()
     expect(
@@ -138,6 +138,7 @@ describe("the Ebooks page's library", () => {
       "href",
       "https://www.readfrog.app/ebooks",
     )
+    expect(screen.queryByRole("link", { name: "options.ebooks.library.upload" })).toBeNull()
   })
 
   it("starts the newest book when none has been opened yet", async () => {
@@ -148,7 +149,7 @@ describe("the Ebooks page's library", () => {
         book({ id: "newer", title: "Newer", author: null, createdAt: new Date("2026-12-01") }),
       ],
     })
-    renderSection()
+    renderActions()
 
     expect(await screen.findByText("Newer")).toBeInTheDocument()
     expect(screen.getByText("options.ebooks.library.progress(0)")).toBeInTheDocument()
@@ -158,20 +159,20 @@ describe("the Ebooks page's library", () => {
     )
   })
 
-  it("shows the empty library to a signed-in reader with no book ready", async () => {
+  it("asks a signed-in reader with no book ready to upload one", async () => {
     signIn()
     listEbooks.mockResolvedValue({ items: [book({ status: "pending" })] })
-    renderSection()
+    renderActions()
 
-    expect(await screen.findByText("options.ebooks.library.empty.title")).toBeInTheDocument()
+    expect(await screen.findByRole("link", { name: "options.ebooks.library.upload" })).toBeVisible()
   })
 
   it("says nothing about the library when it can't be loaded, and still links to it", async () => {
     signIn()
     listEbooks.mockRejectedValue(new Error("offline"))
-    renderSection()
+    renderActions()
 
     expect(await screen.findByRole("link", { name: "options.ebooks.library.open" })).toBeVisible()
-    expect(screen.queryByText("options.ebooks.library.empty.title")).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "options.ebooks.library.upload" })).toBeNull()
   })
 })

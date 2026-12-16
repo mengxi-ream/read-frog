@@ -25,6 +25,9 @@ export const ROUTE_DEFS = [
   { path: "/selection-toolbar", feature: "selectionToolbar" },
   { path: "/context-menu", feature: "contextMenu" },
   { path: "/input-translation", feature: "inputTranslation" },
+  { path: "/file-translation" },
+  // PDFs and Ebooks were pages of their own before they shared File Translation; these paths only
+  // exist so links made before that change still land on it.
   { path: "/pdf" },
   { path: "/ebooks" },
   { path: "/tts" },

@@ -455,44 +455,35 @@ export const SEARCH_ITEMS: SearchItem[] = [
     pageKey: "options.translation.title",
   },
 
-  // PDF page
+  // File Translation page
   {
-    sectionId: "pdf-translate",
-    route: "/pdf",
-    titleKey: "options.pdf.translate.title",
-    descriptionKey: "options.pdf.translate.description",
-    pageKey: "options.pdf.title",
+    sectionId: "pdf",
+    route: "/file-translation",
+    titleKey: "options.pdf.title",
+    descriptionKey: "options.pdf.description",
+    pageKey: "options.fileTranslation.title",
   },
   {
-    sectionId: "pdf-read",
-    route: "/pdf",
-    titleKey: "options.pdf.read.title",
-    descriptionKey: "options.pdf.read.description",
-    pageKey: "options.pdf.title",
+    sectionId: "ebooks",
+    route: "/file-translation",
+    titleKey: "options.ebooks.title",
+    descriptionKey: "options.ebooks.description",
+    pageKey: "options.fileTranslation.title",
   },
   {
     sectionId: "pdf-viewer-button",
-    route: "/pdf",
+    route: "/file-translation",
     gate: "pdfViewerButton",
     titleKey: "options.pdf.read.viewerButton.title",
     descriptionKey: "options.pdf.read.viewerButton.description",
-    pageKey: "options.pdf.title",
-  },
-
-  // Ebooks page
-  {
-    sectionId: "ebook-library",
-    route: "/ebooks",
-    titleKey: "options.ebooks.library.title",
-    descriptionKey: "options.ebooks.pageDescription",
-    pageKey: "options.ebooks.title",
+    pageKey: "options.fileTranslation.title",
   },
   {
     sectionId: "ebook-translation",
-    route: "/ebooks",
+    route: "/file-translation",
     titleKey: "options.ebooks.translation.title",
     descriptionKey: "options.ebooks.translation.description",
-    pageKey: "options.ebooks.title",
+    pageKey: "options.fileTranslation.title",
   },
 
   // Notebase page

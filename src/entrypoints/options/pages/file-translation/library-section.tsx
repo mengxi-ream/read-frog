@@ -1,18 +1,7 @@
 import type { EbookListItem } from "@read-frog/api-contract"
 import { useQuery } from "@tanstack/react-query"
-import { IconSvg } from "@/components/icons/animated/animated-icon"
-import { book as bookIcon } from "@/components/icons/animated/defs"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/base-ui/empty"
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemDescription,
   ItemMedia,
@@ -22,12 +11,10 @@ import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { authClient } from "@/utils/auth/auth-client"
 import { i18n } from "@/utils/i18n"
 import { orpc } from "@/utils/orpc/client"
-import { ConfigItem } from "../../components/config-item"
-import { ConfigSection } from "../../components/config-section"
 import { WebsiteLink } from "../../components/website-link"
 
 /** The website's EPUB reader page: open to everyone, it uploads a book and opens it. */
-export const EPUB_READER_PATH = "/epub-reader"
+const EPUB_READER_PATH = "/epub-reader"
 /** The signed-in reader's library on the website; a book opens at `/ebooks/<id>`. */
 const LIBRARY_PATH = "/ebooks"
 
@@ -106,7 +93,7 @@ function BookRow({ book }: { book: EbookListItem }) {
     Math.round(book.progressFraction * 100),
   ])
   return (
-    <Item variant="muted">
+    <Item variant="muted" size="sm">
       <ItemMedia>
         <Cover book={book} />
       </ItemMedia>
@@ -116,63 +103,49 @@ function BookRow({ book }: { book: EbookListItem }) {
           {[book.author, progress].filter(Boolean).join(" · ")}
         </ItemDescription>
       </ItemContent>
-      <ItemActions>
-        <WebsiteLink path={`${LIBRARY_PATH}/${book.id}`}>
-          {book.lastReadAt === null
-            ? i18n.t("options.ebooks.library.start")
-            : i18n.t("options.ebooks.library.continue")}
-        </WebsiteLink>
-      </ItemActions>
     </Item>
   )
 }
 
-function OpenLibraryRow() {
-  return (
-    <ConfigItem description={i18n.t("options.ebooks.library.openDescription")}>
-      <WebsiteLink path={LIBRARY_PATH}>{i18n.t("options.ebooks.library.open")}</WebsiteLink>
-    </ConfigItem>
-  )
-}
-
-function LibraryEmpty() {
-  return (
-    <Empty className="border border-dashed">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <IconSvg icon={bookIcon} />
-        </EmptyMedia>
-        <EmptyTitle>{i18n.t("options.ebooks.library.empty.title")}</EmptyTitle>
-        <EmptyDescription>{i18n.t("options.ebooks.library.empty.description")}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <WebsiteLink path={EPUB_READER_PATH}>
-          {i18n.t("options.ebooks.library.empty.action")}
-        </WebsiteLink>
-      </EmptyContent>
-    </Empty>
-  )
-}
-
 /**
- * Back into the book being read, or with none, into the reader to upload one. Signed out is the
- * same as an empty library: the reader page takes a book signed out and asks for an account
- * itself.
+ * The Ebooks card's actions: back into the book being read, or with none, into the reader to
+ * upload one. Signed out is the same as an empty library: the reader page takes a book signed out
+ * and asks for an account itself.
  */
-export function LibrarySection() {
+export function LibraryActions() {
   const state = useLibraryState()
 
+  if (state.kind === "loading") {
+    return <Skeleton className="h-7 w-32 rounded-lg" />
+  }
+  if (state.kind === "book") {
+    const { book } = state
+    return (
+      <>
+        <BookRow book={book} />
+        <div className="flex flex-wrap gap-2">
+          <WebsiteLink path={`${LIBRARY_PATH}/${book.id}`} variant="default">
+            {book.lastReadAt === null
+              ? i18n.t("options.ebooks.library.start")
+              : i18n.t("options.ebooks.library.continue")}
+          </WebsiteLink>
+          <WebsiteLink path={LIBRARY_PATH}>{i18n.t("options.ebooks.library.open")}</WebsiteLink>
+        </div>
+      </>
+    )
+  }
+  if (state.kind === "unavailable") {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <WebsiteLink path={LIBRARY_PATH}>{i18n.t("options.ebooks.library.open")}</WebsiteLink>
+      </div>
+    )
+  }
   return (
-    <ConfigSection id="ebook-library" title={i18n.t("options.ebooks.library.title")}>
-      {state.kind === "loading" && <Skeleton className="h-20 w-full rounded-lg" />}
-      {state.kind === "empty" && <LibraryEmpty />}
-      {state.kind === "book" && (
-        <>
-          <BookRow book={state.book} />
-          <OpenLibraryRow />
-        </>
-      )}
-      {state.kind === "unavailable" && <OpenLibraryRow />}
-    </ConfigSection>
+    <div className="flex flex-wrap gap-2">
+      <WebsiteLink path={EPUB_READER_PATH} variant="default">
+        {i18n.t("options.ebooks.library.upload")}
+      </WebsiteLink>
+    </div>
   )
 }
