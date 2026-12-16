@@ -328,9 +328,10 @@ const OPEN_WINDOWS_KEY = "sidePanelOpenWindowIds"
 const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
- * The tool the panel was asked to show: by a shortcut, or by a question asked under a selection
- * toolbar card, which Chat answers. The panel takes it when it loads, or at once when it is
- * already open and told so; only the panel of the window the request came from.
+ * The tool the panel was asked to show: by a shortcut, by a question asked under a selection
+ * toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes it when it
+ * loads, or at once when it is already open and told so; only the panel of the window the
+ * request came from.
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null

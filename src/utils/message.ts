@@ -85,8 +85,8 @@ interface ProtocolMap {
   /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
   getSidePanelCommands: () => BrowserCommand[]
   /**
-   * The tool this window's panel was asked to show, by a shortcut or a follow-up, if it still
-   * waits; it is then gone.
+   * The tool this window's panel was asked to show, by a shortcut, a follow-up or annotation
+   * mode's Ask Chat, if it still waits; it is then gone.
    */
   takeSidePanelTool: (data: { windowId: number }) => SidePanelToolRequest | null
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
