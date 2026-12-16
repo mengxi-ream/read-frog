@@ -41,7 +41,9 @@ import type {
   ChatConversationSummary,
   ChatFollowUpRequest,
   ChatFollowUpResult,
+  ChatHighlightsOpenResult,
   ChatToolCatalog,
+  PageHighlight,
 } from "@/utils/chat/types"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
@@ -93,6 +95,13 @@ interface ProtocolMap {
    * a new conversation that starts with the card, in the side panel of the sender's window.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
+  /**
+   * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
+   * panel of the sender's window, and sends nothing. `count` is how many highlights the page has.
+   */
+  openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
+  /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
+  getPageHighlights: () => PageHighlight[]
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this

@@ -431,6 +431,66 @@ describe("startChatTurn", () => {
       expect(answer!.parts[1]).toMatchObject({ providerMetadata: SIGNATURE })
     })
 
+    it("keeps the highlights a message went with as Chat reads them, and gives them to the model", async () => {
+      const scripted = useModel([says("Both are saved.")])
+      const { record } = await run({
+        type: "send",
+        chatId: "chat-1",
+        tabId: 7,
+        trigger: "submit-message",
+        message: {
+          id: "u1",
+          role: "user",
+          parts: [
+            { type: "text", text: "Save the words I highlighted" },
+            {
+              type: "data-highlights",
+              // As a panel of another version might send them.
+              data: {
+                items: [
+                  { id: "h1", text: "croak", shown: " ", sentence: "Males croak at dusk." },
+                  { text: "", sentence: "Nothing was marked here." },
+                  { text: "chorus", shown: "song", sentence: "A chorus fills the pond." },
+                ],
+                omitted: 2.5,
+              } as never,
+            },
+          ],
+        },
+      })
+
+      expect(record.messages[0]!.parts).toEqual([
+        { type: "text", text: "Save the words I highlighted" },
+        {
+          type: "data-highlights",
+          data: {
+            items: [
+              { text: "croak", sentence: "Males croak at dusk." },
+              { text: "chorus", shown: "song", sentence: "A chorus fills the pond." },
+            ],
+            omitted: 2,
+          },
+        },
+      ])
+      const question = scripted.prompts[0]!.at(-1)!
+      expect(question).toMatchObject({
+        role: "user",
+        content: [
+          { type: "text", text: "Save the words I highlighted" },
+          {
+            type: "text",
+            text: [
+              "<highlights>",
+              '<highlight text="croak">Males croak at dusk.</highlight>',
+              '<highlight text="chorus" shown="song">A chorus fills the pond.</highlight>',
+              "[2 more not included: the message had no room for them]",
+              "</highlights>",
+            ].join("\n"),
+          },
+        ],
+      })
+    })
+
     it("sends each step what the AI SDK's own loop sends it", async () => {
       const script = (): Step[] => [
         callsReadPage("call_1"),

@@ -727,6 +727,11 @@ export function normalizeSidePanelEvent(
       }
       return action_id === undefined ? { event, properties: { card, shown } } : null
     })
+    .with({ event: "chat_highlights_opened" }, ({ event, properties }) =>
+      isCount(properties.count) && typeof properties.shown === "boolean"
+        ? { event, properties: { count: properties.count, shown: properties.shown } }
+        : null,
+    )
     .otherwise(() => null)
 }
 

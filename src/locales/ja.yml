@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "この動画を要約して"
       videoWords: "この動画から覚える価値のある単語を選んで"
       quizVideo: "この動画で話されている内容をクイズにして"
+      saveHighlightsOne: "注釈した単語を Notebase に保存して"
+      saveHighlightsOther: "注釈した $1 語を Notebase に保存して"
+      explainHighlightsOne: "注釈した単語はここでどういう意味？"
+      explainHighlightsOther: "注釈した $1 語はここでどういう意味？"
+      quizHighlightsOne: "注釈した単語でクイズを出して"
+      quizHighlightsOther: "注釈した $1 語でクイズを出して"
     context:
       attachPage: "このページを添付"
       detachPage: "このページを添付しない"
       detachSelection: "選択したテキストを添付しない"
+      highlightsOne: "注釈した単語 $1 件"
+      highlightsOther: "注釈した単語 $1 件"
+      highlightsTitle: "メッセージと一緒に送信"
+      detachHighlights: "注釈した単語を添付しない"
+      detachHighlight: "「$1」を添付しない"
     tools:
       readPage: "ページを読みました"
       readPagePart: "ページのパート $1 を読みました"
@@ -2181,6 +2192,10 @@ annotation:
   markOnly: "マークしました。この行間には意味を表示する余白がありません。"
   failed: "意味を取得できませんでした"
   remove: "注釈を削除"
+  askChat: "チャットで質問"
+  chatWaiting: "注釈した単語についてチャットするには、Read Frog のサイドパネルを開いてください。"
+  chatWaitingShortcut: "注釈した単語についてチャットするには、Read Frog のサイドパネルを開くか $1 を押してください。"
+  chatFailed: "チャットを開けませんでした。もう一度お試しください。"
 speak:
   readAloudIn: 読み上げ言語
   auto: 自動

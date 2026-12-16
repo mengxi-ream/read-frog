@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "總結這部影片"
       videoWords: "挑出這部影片裡值得學的單字"
       quizVideo: "考考我這部影片講了什麼"
+      saveHighlightsOne: "把我標註的詞存到我的筆記庫"
+      saveHighlightsOther: "把我標註的 $1 個詞存到我的筆記庫"
+      explainHighlightsOne: "我標註的這個詞在這裡是什麼意思？"
+      explainHighlightsOther: "我標註的 $1 個詞在這裡各是什麼意思？"
+      quizHighlightsOne: "用我標註的詞考考我"
+      quizHighlightsOther: "用我標註的 $1 個詞考考我"
     context:
       attachPage: "附上這個網頁"
       detachPage: "不附上這個網頁"
       detachSelection: "不附上選取的文字"
+      highlightsOne: "已標註 $1 個詞"
+      highlightsOther: "已標註 $1 個詞"
+      highlightsTitle: "隨訊息一起傳送"
+      detachHighlights: "不附上標註的詞"
+      detachHighlight: "不附上「$1」"
     tools:
       readPage: "讀了網頁"
       readPagePart: "讀了網頁的第 $1 部分"
@@ -2191,6 +2202,10 @@ annotation:
   markOnly: "已標記。這幾行之間放不下釋義。"
   failed: "無法取得釋義"
   remove: "移除標註"
+  askChat: "在對話中提問"
+  chatWaiting: "開啟陪讀蛙側邊欄，就能在對話中聊你標註的詞。"
+  chatWaitingShortcut: "開啟陪讀蛙側邊欄或按 $1，就能在對話中聊你標註的詞。"
+  chatFailed: "沒能開啟對話，請重試。"
 speak:
   readAloudIn: 朗讀語言
   auto: 自動

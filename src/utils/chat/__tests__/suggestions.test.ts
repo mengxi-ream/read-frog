@@ -10,6 +10,7 @@ import {
 const context = (overrides: Partial<ChatSuggestionContext>): ChatSuggestionContext => ({
   page: null,
   selection: "",
+  highlights: 0,
   signedIn: false,
   ...overrides,
 })
@@ -46,6 +47,21 @@ describe("pickChatSuggestions", () => {
     ],
     ["no page Chat can read, signed in", { signedIn: true }, ["quizSavedWords"]],
     ["no page Chat can read, signed out", {}, []],
+    [
+      "a page with words annotated",
+      { page: "page", highlights: 6, signedIn: true },
+      ["saveHighlights", "explainHighlights", "quizHighlights", "summarizePage"],
+    ],
+    [
+      "a page with words annotated, signed out",
+      { page: "page", highlights: 6 },
+      ["explainHighlights", "quizHighlights", "summarizePage", "pageWords"],
+    ],
+    [
+      "a word selected on a page with words annotated",
+      { page: "page", selection: "ubiquitous", highlights: 2, signedIn: true },
+      ["defineTerm", "saveTerm", "saveHighlights", "explainHighlights"],
+    ],
   ])("on %s", (_, overrides, ids) => {
     expect(idsFor(overrides)).toEqual(ids)
   })
@@ -54,6 +70,23 @@ describe("pickChatSuggestions", () => {
     expect(
       pickChatSuggestions(context({ page: "page", selection: "frog", signedIn: true })),
     ).toHaveLength(CHAT_SUGGESTIONS_SHOWN)
+  })
+
+  it("names one annotated word apart from several", () => {
+    const texts = (highlights: number) =>
+      pickChatSuggestions(context({ highlights, signedIn: true }))
+        .slice(0, 3)
+        .map(({ text }) => text)
+    expect(texts(1)).toEqual([
+      "sidePanel.chat.suggestions.saveHighlightsOne",
+      "sidePanel.chat.suggestions.explainHighlightsOne",
+      "sidePanel.chat.suggestions.quizHighlightsOne",
+    ])
+    expect(texts(6)).toEqual([
+      "sidePanel.chat.suggestions.saveHighlightsOther",
+      "sidePanel.chat.suggestions.explainHighlightsOther",
+      "sidePanel.chat.suggestions.quizHighlightsOther",
+    ])
   })
 
   it("sends a suggestion as its text says", () => {

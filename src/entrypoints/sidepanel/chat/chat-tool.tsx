@@ -4,7 +4,13 @@ import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
 import type { ChatSuggestion } from "@/utils/chat/suggestions"
-import type { ChatConversationSnapshot, ChatErrorPayload, ChatUIMessage } from "@/utils/chat/types"
+import type {
+  ChatConversationSnapshot,
+  ChatErrorPayload,
+  ChatHighlight,
+  ChatUIMessage,
+  PageHighlight,
+} from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
 import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
 import { getToolName } from "ai"
@@ -22,6 +28,7 @@ import {
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
+import { clipHighlights } from "@/utils/chat/page-context"
 import { chatPageKind, pickChatSuggestions } from "@/utils/chat/suggestions"
 import { chatToolTitle } from "@/utils/chat/tool-titles"
 import { lastTurnOf } from "@/utils/chat/types"
@@ -41,6 +48,13 @@ import { useActivePage, usePageState } from "./use-active-page"
 import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
 
 const log = createLogger("sidepanel/chat")
+
+const NO_HIGHLIGHTS: PageHighlight[] = []
+
+/** A highlight as a message keeps it: without the id it had on the page. */
+function toChatHighlight({ text, shown, sentence }: PageHighlight): ChatHighlight {
+  return { text, ...(shown && { shown }), sentence }
+}
 
 function toFailure(error: Error | undefined): ChatErrorPayload | null {
   if (!error) return null
@@ -105,12 +119,21 @@ function ChatSession({
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
-  const { readable, selection: pageSelection } = usePageState(page)
+  const { readable, selection: pageSelection, highlights: pageHighlights } = usePageState(page)
   const { data: session } = authClient.useSession()
   // A selection goes with one message: once sent or taken off, it stays off
   // until the user selects something else.
   const [usedSelection, setUsedSelection] = useState("")
   const selection = pageSelection === usedSelection ? "" : pageSelection
+  // So do the page's highlights, until one is annotated or removed. One the
+  // user takes off the list stays off until a message is sent.
+  const highlightsKey = pageHighlights.map((highlight) => highlight.id).join(" ")
+  const [usedHighlights, setUsedHighlights] = useState("")
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(() => new Set())
+  const highlights =
+    highlightsKey === usedHighlights
+      ? NO_HIGHLIGHTS
+      : pageHighlights.filter((highlight) => !leftOut.has(highlight.id))
 
   const attachedPage = pageAttached ? page : null
   const setChatConfig = useSetAtom(configFieldsAtomMap.chat)
@@ -173,6 +196,14 @@ function ChatSession({
     if (selection) {
       parts.push({ type: "data-selection", data: { text: selection } })
       setUsedSelection(selection)
+    }
+    if (highlights.length > 0) {
+      parts.push({
+        type: "data-highlights",
+        data: clipHighlights(highlights.map(toChatHighlight)),
+      })
+      setUsedHighlights(highlightsKey)
+      setLeftOut(new Set())
     }
     asked.current += 1
     void sendChatMessage(
@@ -255,6 +286,7 @@ function ChatSession({
             // A page the browser keeps Chat out of has nothing to ask about.
             page: attachedPage && readable ? chatPageKind(attachedPage.url) : null,
             selection,
+            highlights: highlights.length,
             signedIn: Boolean(session?.user),
           })}
           onPick={send}
@@ -281,6 +313,9 @@ function ChatSession({
         onPageAttachedChange={setPageAttached}
         selection={selection}
         onDismissSelection={() => setUsedSelection(pageSelection)}
+        highlights={highlights}
+        onDismissHighlights={() => setUsedHighlights(highlightsKey)}
+        onLeaveOutHighlight={(id) => setLeftOut((current) => new Set(current).add(id))}
       />
     </>
   )

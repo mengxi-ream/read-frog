@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "이 동영상 요약해 줘"
       videoWords: "이 동영상에서 배울 만한 단어를 골라 줘"
       quizVideo: "이 동영상에서 한 말로 퀴즈 내 줘"
+      saveHighlightsOne: "주석 단 단어를 Notebase에 저장해 줘"
+      saveHighlightsOther: "주석 단 단어 $1개를 Notebase에 저장해 줘"
+      explainHighlightsOne: "주석 단 단어가 여기서 무슨 뜻이야?"
+      explainHighlightsOther: "주석 단 단어 $1개가 여기서 무슨 뜻이야?"
+      quizHighlightsOne: "주석 단 단어로 퀴즈 내 줘"
+      quizHighlightsOther: "주석 단 단어 $1개로 퀴즈 내 줘"
     context:
       attachPage: "이 페이지 첨부"
       detachPage: "이 페이지 첨부 안 함"
       detachSelection: "선택한 텍스트 첨부 안 함"
+      highlightsOne: "주석 단 단어 $1개"
+      highlightsOther: "주석 단 단어 $1개"
+      highlightsTitle: "메시지와 함께 보냄"
+      detachHighlights: "주석 단 단어 첨부 안 함"
+      detachHighlight: "“$1” 첨부 안 함"
     tools:
       readPage: "페이지를 읽음"
       readPagePart: "페이지의 $1번째 부분을 읽음"
@@ -2181,6 +2192,10 @@ annotation:
   markOnly: "표시했습니다. 이 줄 사이에는 뜻을 넣을 공간이 없습니다."
   failed: "뜻을 가져오지 못했습니다"
   remove: "주석 삭제"
+  askChat: "채팅에서 질문"
+  chatWaiting: "주석 단 단어에 대해 채팅하려면 Read Frog 사이드 패널을 여세요."
+  chatWaitingShortcut: "주석 단 단어에 대해 채팅하려면 Read Frog 사이드 패널을 열거나 $1 키를 누르세요."
+  chatFailed: "채팅을 열지 못했습니다. 다시 시도하세요."
 speak:
   readAloudIn: 읽기 언어
   auto: 자동

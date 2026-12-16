@@ -15,6 +15,31 @@ export interface ChatSelectionContext {
   text: string
 }
 
+/** A word or phrase the user marked on that page with annotation, as a message takes it. */
+export interface ChatHighlight {
+  /** The text as it was marked. */
+  text: string
+  /**
+   * The meaning the page showed under it, from the selection toolbar's translation. None while
+   * it was still on its way, or where the lines had no room for one.
+   */
+  shown?: string
+  /** The sentence it is in, as the page has it. */
+  sentence: string
+}
+
+/** The highlights a message was sent with, in the order they were made (`clipHighlights`). */
+export interface ChatHighlightsContext {
+  items: ChatHighlight[]
+  /** How many more the page had than the message had room for. */
+  omitted?: number
+}
+
+/** A highlight as the page tells the side panel of it, with the id it has on the page. */
+export interface PageHighlight extends ChatHighlight {
+  id: string
+}
+
 /** A card of the selection toolbar: its translation, or one of its AI actions. */
 export type ChatCardSource = { kind: "translation" } | { kind: "action"; actionId: string }
 
@@ -61,6 +86,13 @@ export interface ChatFollowUpRequest {
 export type ChatFollowUpResult = { ok: true; shown: boolean } | { ok: false }
 
 /**
+ * Whether Chat was opened for the page's highlights, from annotation mode's
+ * pill, and whether the side panel shows it now. Not shown, it waits as the
+ * conversation the panel opens on next, as a follow-up does.
+ */
+export type ChatHighlightsOpenResult = ChatFollowUpResult
+
+/**
  * A place in an answer from which the model is given less than was said
  * before it (`projectContext`). Nothing is removed from the conversation: the
  * panel goes on showing every message, and an answer written again without
@@ -89,6 +121,7 @@ export interface ChatCompactionData {
 export type ChatDataParts = {
   page: ChatPageContext
   selection: ChatSelectionContext
+  highlights: ChatHighlightsContext
   compaction: ChatCompactionData
   cardRun: ChatCardRun
   card: ChatCard

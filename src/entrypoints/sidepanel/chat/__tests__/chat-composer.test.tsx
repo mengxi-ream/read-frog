@@ -27,6 +27,9 @@ function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>[0]> =
     onPageAttachedChange: vi.fn<(attached: boolean) => void>(),
     selection: "",
     onDismissSelection: vi.fn<() => void>(),
+    highlights: [],
+    onDismissHighlights: vi.fn<() => void>(),
+    onLeaveOutHighlight: vi.fn<(id: string) => void>(),
     ...overrides,
   }
   render(<ChatComposer {...props} />)
@@ -102,5 +105,54 @@ describe("ChatComposer", () => {
     expect(screen.getByText("ephemeral engineering")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.detachSelection" }))
     expect(onDismissSelection).toHaveBeenCalledOnce()
+  })
+
+  describe("the words annotated on the page", () => {
+    const highlights = [
+      { id: "h1", text: "aplomb", shown: "poise", sentence: "Avec un aplomb de voyageuse." },
+      { id: "h2", text: "feu de paille", sentence: "Un feu de paille." },
+    ]
+
+    it("go as one chip, whose ✕ leaves them all out", () => {
+      const { onDismissHighlights } = renderComposer({ highlights })
+      expect(screen.getByText("sidePanel.chat.context.highlightsOther")).toBeInTheDocument()
+      fireEvent.click(
+        screen.getByRole("button", { name: "sidePanel.chat.context.detachHighlights" }),
+      )
+      expect(onDismissHighlights).toHaveBeenCalledOnce()
+    })
+
+    it("are listed when the chip is pressed, each with its meaning, and one can be left out", async () => {
+      const { onLeaveOutHighlight, onDismissHighlights } = renderComposer({ highlights })
+      fireEvent.click(
+        screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther" }),
+      )
+      expect(await screen.findByText("sidePanel.chat.context.highlightsTitle")).toBeInTheDocument()
+      expect(screen.getByText("aplomb")).toBeInTheDocument()
+      expect(screen.getByText("· poise")).toBeInTheDocument()
+      // Its sentence shows on hover.
+      expect(screen.getByText("feu de paille").parentElement).toHaveAttribute(
+        "title",
+        "Un feu de paille.",
+      )
+
+      const leaveOut = screen.getAllByRole("button", {
+        name: "sidePanel.chat.context.detachHighlight",
+      })
+      expect(leaveOut).toHaveLength(2)
+      fireEvent.click(leaveOut[1]!)
+      expect(onLeaveOutHighlight).toHaveBeenCalledWith("h2")
+      expect(onDismissHighlights).not.toHaveBeenCalled()
+    })
+
+    it("says one word as one", () => {
+      renderComposer({ highlights: highlights.slice(0, 1) })
+      expect(screen.getByText("sidePanel.chat.context.highlightsOne")).toBeInTheDocument()
+    })
+
+    it("have no chip when there are none", () => {
+      renderComposer({ page: null })
+      expect(screen.queryByText(/sidePanel\.chat\.context\.highlights/)).toBeNull()
+    })
   })
 })

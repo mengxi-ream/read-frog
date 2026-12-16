@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import type { ToolCallPart } from "./call-title"
 import type {
   ChatCompactionData,
+  ChatHighlightsContext,
   ChatPageContext,
   ChatSelectionContext,
   ChatToolOutput,
@@ -12,12 +13,19 @@ import {
   IconBadgeCc,
   IconBan,
   IconBook2,
+  IconChevronDown,
   IconFileText,
   IconQuote,
   IconSearch,
   IconSparkles,
 } from "@tabler/icons-react"
 import { getToolName } from "ai"
+import { Icon } from "@/components/icon"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/base-ui/collapsible"
 import { Marker, MarkerContent } from "@/components/ui/base-ui/marker"
 import {
   Trace,
@@ -31,8 +39,10 @@ import {
 import { parseVideoTime } from "@/utils/chat/read-transcript"
 import { notebookToolTitle } from "@/utils/chat/tool-titles"
 import { i18n } from "@/utils/i18n"
+import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
 import { callTitle } from "./call-title"
+import { highlightsLabel } from "./highlights-label"
 
 type TraceStatus = "running" | "error" | undefined
 
@@ -249,5 +259,53 @@ export function SelectionQuote({ selection }: { selection: ChatSelectionContext 
       <IconQuote className="mt-0.5 size-3.5 shrink-0" />
       <span className="line-clamp-3 min-w-0 break-words">{selection.text}</span>
     </div>
+  )
+}
+
+/**
+ * The words annotated on the page a message was sent with, as a card above it:
+ * how many, and, opened, each with the meaning the page showed under it and
+ * the sentence it is in.
+ */
+export function HighlightsCard({ highlights }: { highlights: ChatHighlightsContext }) {
+  const { items, omitted = 0 } = highlights
+  return (
+    <Collapsible className="w-[85%] max-w-full min-w-0 self-end rounded-lg border bg-card text-sm text-card-foreground">
+      <CollapsibleTrigger className="group/highlights flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Icon icon={ANNOTATION_ICON} className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-left">
+          {highlightsLabel(items.length + omitted)}
+        </span>
+        <IconChevronDown className="size-3.5 shrink-0 transition-transform group-data-panel-open/highlights:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ul className="flex flex-col gap-2 border-t px-2.5 py-2">
+          {items.map((highlight, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- a sent message's highlights never change
+            <li key={index} className="min-w-0">
+              <div className="truncate">
+                <span className="font-medium">{highlight.text}</span>
+                {highlight.shown && (
+                  <span className="text-muted-foreground"> · {highlight.shown}</span>
+                )}
+              </div>
+              <div className="truncate text-xs text-muted-foreground" title={highlight.sentence}>
+                {highlight.sentence}
+              </div>
+            </li>
+          ))}
+          {omitted > 0 && (
+            <li className="text-xs text-muted-foreground">
+              {i18n.t(
+                omitted === 1
+                  ? "sidePanel.chat.approval.moreOne"
+                  : "sidePanel.chat.approval.moreOther",
+                [omitted],
+              )}
+            </li>
+          )}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

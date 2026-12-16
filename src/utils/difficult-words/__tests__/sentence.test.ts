@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { sentenceAround } from "../sentence"
+import { sentenceAround, sentenceWith } from "../sentence"
 
 /** The sentence around the first `word` of `text`. */
 function around(text: string, word: string, lang = "en") {
@@ -60,5 +60,37 @@ describe("sentenceAround", () => {
       before: "Supplies ran low. A ",
       after: " deal.",
     })
+  })
+})
+
+describe("sentenceWith", () => {
+  /** The sentence of the first `word` of `text`, with up to `sideMax` characters a side. */
+  function sentenceOf(text: string, word: string, lang: string | undefined, sideMax = 160) {
+    const start = text.indexOf(word)
+    return sentenceWith(text, start, start + word.length, lang, sideMax)
+  }
+
+  it("gives the word's sentence whole, as one line", () => {
+    const text = "Supplies ran low. The two crews\n reached a tentative\nagreement.  Nobody slept."
+    expect(sentenceOf(text, "tentative", "en")).toBe("The two crews reached a tentative agreement.")
+    expect(sentenceOf("Le train de nuit\nrepart. Il roule.", "de nuit\nrepart", "fr")).toBe(
+      "Le train de nuit repart.",
+    )
+  })
+
+  it("keeps up to the characters asked for a side, half as many in Chinese and Japanese", () => {
+    const text = `${"a ".repeat(60)}tentative${" b".repeat(60)}.`
+    expect(sentenceOf(text, "tentative", "en", 20)).toBe(
+      `…${"a ".repeat(9)}tentative${" b".repeat(9)}…`,
+    )
+    const wide = `${"前".repeat(40)}躊躇${"後".repeat(40)}。`
+    expect(sentenceOf(wide, "躊躇", "ja-JP", 20)).toBe(`…${"前".repeat(10)}躊躇${"後".repeat(10)}…`)
+    expect(sentenceOf(wide, "躊躇", "ZH-tw", 20)).toBe(`…${"前".repeat(10)}躊躇${"後".repeat(10)}…`)
+  })
+
+  it("reads a sentence where the page names no language, or one Intl does not know", () => {
+    const text = "Supplies ran low. A tentative deal. Nobody slept."
+    expect(sentenceOf(text, "tentative", undefined)).toBe("A tentative deal.")
+    expect(sentenceOf(text, "tentative", "not a language!")).toBe("A tentative deal.")
   })
 })

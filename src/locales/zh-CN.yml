@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "总结这个视频"
       videoWords: "挑出这个视频里值得学的词"
       quizVideo: "考考我这个视频讲了什么"
+      saveHighlightsOne: "把我标注的词存到我的笔记库"
+      saveHighlightsOther: "把我标注的 $1 个词存到我的笔记库"
+      explainHighlightsOne: "我标注的这个词在这里是什么意思？"
+      explainHighlightsOther: "我标注的 $1 个词在这里分别是什么意思？"
+      quizHighlightsOne: "用我标注的词考考我"
+      quizHighlightsOther: "用我标注的 $1 个词考考我"
     context:
       attachPage: "附上这个网页"
       detachPage: "不附上这个网页"
       detachSelection: "不附上选中的文字"
+      highlightsOne: "已标注 $1 个词"
+      highlightsOther: "已标注 $1 个词"
+      highlightsTitle: "随消息一起发送"
+      detachHighlights: "不附上标注的词"
+      detachHighlight: "不附上“$1”"
     tools:
       readPage: "读了网页"
       readPagePart: "读了网页的第 $1 部分"
@@ -2191,6 +2202,10 @@ annotation:
   markOnly: "已标记。这几行之间放不下释义。"
   failed: "获取释义失败"
   remove: "移除标注"
+  askChat: "在对话中提问"
+  chatWaiting: "打开陪读蛙侧边栏，就能在对话中聊你标注的词。"
+  chatWaitingShortcut: "打开陪读蛙侧边栏或按 $1，就能在对话中聊你标注的词。"
+  chatFailed: "没能打开对话，请重试。"
 speak:
   readAloudIn: 朗读语言
   auto: 自动

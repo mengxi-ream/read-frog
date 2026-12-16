@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Bu videonu xülasə et"
       videoWords: "Bu videoda öyrənməyə dəyər sözləri seç"
       quizVideo: "Bu videoda deyilənlər üzrə məni yoxla"
+      saveHighlightsOne: "Qeyd etdiyim sözü Notebase-ə saxla"
+      saveHighlightsOther: "Qeyd etdiyim $1 sözü Notebase-ə saxla"
+      explainHighlightsOne: "Qeyd etdiyim söz burada nə deməkdir?"
+      explainHighlightsOther: "Qeyd etdiyim $1 söz burada nə deməkdir?"
+      quizHighlightsOne: "Qeyd etdiyim söz üzrə məni yoxla"
+      quizHighlightsOther: "Qeyd etdiyim $1 söz üzrə məni yoxla"
     context:
       attachPage: "Bu səhifəni əlavə et"
       detachPage: "Bu səhifəni əlavə etmə"
       detachSelection: "Seçilmiş mətni əlavə etmə"
+      highlightsOne: "$1 qeyd edilmiş söz"
+      highlightsOther: "$1 qeyd edilmiş söz"
+      highlightsTitle: "Mesajınızla birlikte göndərilir"
+      detachHighlights: "Qeyd edilmiş sözləri əlavə etmə"
+      detachHighlight: "“$1” əlavə etmə"
     tools:
       readPage: "Səhifə oxundu"
       readPagePart: "Səhifənin $1 nömrəli hissəsi oxundu"
@@ -2186,6 +2197,10 @@ annotation:
   markOnly: "İşarələndi. Bu sətirlər arasında mənası üçün yer yoxdur."
   failed: "Mənanı almaq mümkün olmadı"
   remove: "Qeydi sil"
+  askChat: "Söhbətdə soruş"
+  chatWaiting: "Qeyd etdiyiniz sözlər haqqında söhbət etmək üçün Read Frog yan panelini açın."
+  chatWaitingShortcut: "Qeyd etdiyiniz sözlər haqqında söhbət etmək üçün Read Frog yan panelini açın və ya $1 düymələrini basın."
+  chatFailed: "Söhbəti açmaq alınmadı. Yenidən cəhd edin."
 speak:
   readAloudIn: Səsləndirmə dili
   auto: Avtomatik

@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Resume este vídeo"
       videoWords: "Elige las palabras de este vídeo que vale la pena aprender"
       quizVideo: "Hazme un test sobre lo que dice este vídeo"
+      saveHighlightsOne: "Guarda la palabra que anoté en mi Notebase"
+      saveHighlightsOther: "Guarda las $1 palabras que anoté en mi Notebase"
+      explainHighlightsOne: "¿Qué significa aquí la palabra que anoté?"
+      explainHighlightsOther: "¿Qué significan aquí las $1 palabras que anoté?"
+      quizHighlightsOne: "Hazme un test con la palabra que anoté"
+      quizHighlightsOther: "Hazme un test con las $1 palabras que anoté"
     context:
       attachPage: "Adjuntar esta página"
       detachPage: "No adjuntar esta página"
       detachSelection: "No adjuntar la selección"
+      highlightsOne: "$1 palabra anotada"
+      highlightsOther: "$1 palabras anotadas"
+      highlightsTitle: "Se envía con tu mensaje"
+      detachHighlights: "No adjuntar las palabras anotadas"
+      detachHighlight: "No adjuntar «$1»"
     tools:
       readPage: "Leyó la página"
       readPagePart: "Leyó la parte $1 de la página"
@@ -2186,6 +2197,10 @@ annotation:
   markOnly: "Marcado. No hay espacio entre estas líneas para su significado."
   failed: "No se pudo obtener el significado"
   remove: "Quitar anotación"
+  askChat: "Preguntar en el chat"
+  chatWaiting: "Para hablar de tus palabras anotadas, abre el panel lateral de Read Frog."
+  chatWaitingShortcut: "Para hablar de tus palabras anotadas, abre el panel lateral de Read Frog o pulsa $1."
+  chatFailed: "No se pudo abrir el chat. Inténtalo de nuevo."
 speak:
   readAloudIn: Leer en voz alta en
   auto: Auto
