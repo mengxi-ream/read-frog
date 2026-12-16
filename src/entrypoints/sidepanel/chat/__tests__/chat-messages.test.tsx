@@ -97,6 +97,44 @@ describe("ChatMessages", () => {
     )
   })
 
+  it("shows the words annotated on the page a question was sent with, as a card that opens to each", () => {
+    renderMessages({
+      messages: [
+        {
+          id: "u2",
+          role: "user",
+          parts: [
+            { type: "text", text: "Save the 3 words I highlighted to my Notebase" },
+            {
+              type: "data-highlights",
+              data: {
+                items: [
+                  {
+                    text: "bousculent",
+                    shown: "jostling",
+                    sentence: "Ces convois bousculent les habitudes.",
+                  },
+                  { text: "feu de paille", sentence: "Ce sera un feu de paille." },
+                ],
+                omitted: 1,
+              },
+            },
+          ],
+        },
+      ],
+    })
+    // Closed, it says how many went, the ones left out for room too.
+    const card = screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther(3)" })
+    expect(screen.queryByText("bousculent")).toBeNull()
+
+    fireEvent.click(card)
+    expect(screen.getByText("bousculent")).toBeInTheDocument()
+    expect(screen.getByText("· jostling")).toBeInTheDocument()
+    expect(screen.getByText("Ces convois bousculent les habitudes.")).toBeInTheDocument()
+    expect(screen.getByText("feu de paille")).toBeInTheDocument()
+    expect(screen.getByText("sidePanel.chat.approval.moreOne(1)")).toBeInTheDocument()
+  })
+
   it("starts a conversation from a selection card with the card the user ran, and its answer", () => {
     const run = {
       source: { kind: "action" as const, actionId: "an-action-since-deleted" },

@@ -19,7 +19,11 @@ import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
-import { disposeAnnotationController, getAnnotationController } from "@/utils/annotate"
+import {
+  disposeAnnotationController,
+  getAnnotationController,
+  readPageHighlights,
+} from "@/utils/annotate"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
   getAnnotationModeShortcut,
@@ -29,6 +33,7 @@ import {
 import { promptForBuiltInAiRefusal } from "@/utils/content-runtime/built-in-ai-prompt"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
+import { onMessage } from "@/utils/message"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import {
   isSelectionToolbarOpenAtom,
@@ -128,6 +133,12 @@ function useAnnotationController(): AnnotationContextValue {
       disposeAnnotationController()
     }
   }, [getController])
+
+  // The side panel's Chat asks for them, to send with a message.
+  useEffect(
+    () => onMessage("getPageHighlights", () => readPageHighlights(getController().registry)),
+    [getController],
+  )
 
   const subscribe = useCallback(
     (listener: () => void) => getController().registry.subscribe(listener),

@@ -3,8 +3,9 @@ import { useEffect, useEffectEvent } from "react"
 import { onMessage, sendMessage } from "@/utils/message"
 
 /**
- * Shows the tool a keyboard shortcut or a follow-up asked for (background/side-panel.ts): as
- * the panel loads after the request opened it, or at once when it was already open.
+ * Shows the tool a keyboard shortcut, a follow-up or annotation mode's Ask Chat asked for
+ * (background/side-panel.ts): as the panel loads after the request opened it, or at once when it
+ * was already open.
  */
 export function useRequestedTool(
   windowId: number | null,

@@ -114,10 +114,21 @@ sidePanel:
       summarizeVideo: "Tóm tắt video này"
       videoWords: "Chọn ra những từ đáng học trong video này"
       quizVideo: "Kiểm tra tôi về nội dung video này"
+      saveHighlightsOne: "Lưu từ tôi đã chú thích vào Notebase của tôi"
+      saveHighlightsOther: "Lưu $1 từ tôi đã chú thích vào Notebase của tôi"
+      explainHighlightsOne: "Từ tôi đã chú thích có nghĩa gì ở đây?"
+      explainHighlightsOther: "$1 từ tôi đã chú thích có nghĩa gì ở đây?"
+      quizHighlightsOne: "Kiểm tra tôi về từ tôi đã chú thích"
+      quizHighlightsOther: "Kiểm tra tôi về $1 từ tôi đã chú thích"
     context:
       attachPage: "Đính kèm trang này"
       detachPage: "Không đính kèm trang này"
       detachSelection: "Không đính kèm phần đã chọn"
+      highlightsOne: "$1 từ đã chú thích"
+      highlightsOther: "$1 từ đã chú thích"
+      highlightsTitle: "Gửi kèm tin nhắn của bạn"
+      detachHighlights: "Không đính kèm các từ đã chú thích"
+      detachHighlight: "Không đính kèm “$1”"
     webAccess:
       label: "Truy cập web"
       turnedOn: "Chat có thể đọc trang web và tìm kiếm trên web. Nhấp để tắt."
@@ -2203,6 +2214,10 @@ annotation:
   markOnly: "Đã đánh dấu. Giữa các dòng này không có chỗ cho nghĩa."
   failed: "Không lấy được nghĩa"
   remove: "Xóa chú thích"
+  askChat: "Hỏi trong Trò chuyện"
+  chatWaiting: "Để trò chuyện về các từ bạn đã chú thích, hãy mở bảng điều khiển bên của Read Frog."
+  chatWaitingShortcut: "Để trò chuyện về các từ bạn đã chú thích, hãy mở bảng điều khiển bên của Read Frog hoặc nhấn $1."
+  chatFailed: "Không mở được Trò chuyện. Hãy thử lại."
 speak:
   readAloudIn: Đọc to bằng
   auto: Tự động

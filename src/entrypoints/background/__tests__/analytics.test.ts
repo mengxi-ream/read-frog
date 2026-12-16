@@ -1119,6 +1119,33 @@ describe("background analytics", () => {
     ])
   })
 
+  it("sends Chat opened from annotation mode with the number of highlights, and drops a malformed one", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureSidePanelEventInBackground } = createAnalytics()
+
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 6, shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 2, shown: false, words: ["aplomb"] },
+    } as never)
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: -1, shown: true },
+    })
+    await captureSidePanelEventInBackground({
+      event: "chat_highlights_opened",
+      properties: { count: 3 },
+    } as never)
+
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["chat_highlights_opened", { count: 6, shown: true }],
+      ["chat_highlights_opened", { count: 2, shown: false }],
+    ])
+  })
+
   it("sends no side panel event with analytics off", async () => {
     storageGetItemMock.mockImplementation(async (key: string) =>
       key === "local:analyticsEnabled" ? false : undefined,

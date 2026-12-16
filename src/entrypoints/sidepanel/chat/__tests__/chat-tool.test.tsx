@@ -6,6 +6,7 @@ import type {
   ChatFailureKind,
   ChatTurnState,
   ChatUIMessage,
+  PageHighlight,
 } from "@/utils/chat/types"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -22,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   snapshot: null as unknown,
   questions: 0,
   page: null as { tabId: number; title: string; url: string } | null,
-  pageState: { readable: true, selection: "" },
+  pageState: { readable: true, selection: "", highlights: [] as PageHighlight[] },
   session: null as { user: { id: string } } | null,
   /** Each write of Chat's settings, as the update it was given. */
   writeChat: vi.fn<(update: unknown) => Promise<void>>(async () => {}),
@@ -69,26 +70,54 @@ vi.mock("@/utils/auth/auth-client", () => ({
   authClient: { useSession: () => ({ data: mocks.session }) },
 }))
 
-// The message box, as the one button it has at a time: send a message, or stop the answer.
+// The message box, as the one button it has at a time (send a message, or
+// stop the answer) and the list of the highlights the message would go with.
 vi.mock("../chat-composer", () => ({
   ChatComposer: ({
     busy,
     onSend,
     onStop,
+    highlights,
+    onDismissHighlights,
+    onLeaveOutHighlight,
   }: {
     busy: boolean
     onSend: (text: string) => void
     onStop: () => void
-  }) =>
-    busy ? (
-      <button type="button" onClick={onStop}>
-        stop
-      </button>
-    ) : (
-      <button type="button" onClick={() => onSend(`Question ${(mocks.questions += 1)}`)}>
-        send
-      </button>
-    ),
+    highlights: PageHighlight[]
+    onDismissHighlights: () => void
+    onLeaveOutHighlight: (id: string) => void
+  }) => (
+    <>
+      {busy ? (
+        <button type="button" onClick={onStop}>
+          stop
+        </button>
+      ) : (
+        <button type="button" onClick={() => onSend(`Question ${(mocks.questions += 1)}`)}>
+          send
+        </button>
+      )}
+      <ul>
+        {highlights.map(({ id, text }) => (
+          <li key={id}>
+            <button
+              type="button"
+              aria-label={`leave out ${text}`}
+              onClick={() => onLeaveOutHighlight(id)}
+            >
+              {text}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {highlights.length > 0 && (
+        <button type="button" onClick={onDismissHighlights}>
+          take the highlights off
+        </button>
+      )}
+    </>
+  ),
 }))
 vi.mock("../chat-history", () => ({ ChatHistory: () => null }))
 // The review summary above the suggestions, tested on its own.
@@ -181,7 +210,7 @@ beforeEach(() => {
   mocks.questions = 0
   mocks.writeChat.mockClear()
   mocks.page = null
-  mocks.pageState = { readable: true, selection: "" }
+  mocks.pageState = { readable: true, selection: "", highlights: [] }
   mocks.session = null
 })
 
@@ -225,13 +254,152 @@ describe("what an empty conversation offers to ask", () => {
     ])
   })
 
+  it("offers to save the words annotated on the page, and sends them with what is picked", async () => {
+    mocks.page = { tabId: 7, title: "Frog song", url: "https://example.com/frogs" }
+    mocks.pageState = {
+      readable: true,
+      selection: "",
+      highlights: [
+        { id: "h1", text: "croak", sentence: "Males croak at dusk." },
+        { id: "h2", text: "chorus", sentence: "A chorus fills the pond." },
+      ],
+    }
+    mocks.session = { user: { id: "u" } }
+    mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "Saved."))
+    render(<ChatTool windowId={1} shown />)
+
+    await waitFor(() =>
+      expect(offered()).toEqual([
+        suggestion("saveHighlightsOther"),
+        suggestion("explainHighlightsOther"),
+        suggestion("quizHighlightsOther"),
+        suggestion("summarize"),
+      ]),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: suggestion("saveHighlightsOther") }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalled())
+    expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
+      { type: "text", text: suggestion("saveHighlightsOther") },
+      { type: "data-page", data: { title: "Frog song", url: "https://example.com/frogs" } },
+      {
+        type: "data-highlights",
+        data: {
+          items: [
+            { text: "croak", sentence: "Males croak at dusk." },
+            { text: "chorus", sentence: "A chorus fills the pond." },
+          ],
+        },
+      },
+    ])
+  })
+
   it("offers nothing about a page Chat cannot read, nor the user's notebooks signed out", async () => {
     mocks.page = { tabId: 7, title: "Read Frog", url: "https://chromewebstore.google.com/detail/x" }
-    mocks.pageState = { readable: false, selection: "" }
+    mocks.pageState = { readable: false, selection: "", highlights: [] }
     render(<ChatTool windowId={1} shown />)
 
     expect(await screen.findByText("sidePanel.chat.empty.title")).toBeInTheDocument()
     expect(offered()).toEqual([])
+  })
+})
+
+describe("the words annotated on the page", () => {
+  const croak: PageHighlight = {
+    id: "h1",
+    text: "croak",
+    shown: "a deep, rough call",
+    sentence: "Males croak to call a mate.",
+  }
+  const tadpole: PageHighlight = {
+    id: "h2",
+    text: "tadpole",
+    sentence: "Each tadpole grows legs in spring.",
+  }
+  const spawn: PageHighlight = { id: "h3", text: "spawn", sentence: "The spawn floats in clumps." }
+  /** The words the message box would send. */
+  const attached = () => screen.queryAllByRole("listitem").map((item) => item.textContent)
+  /** The highlights the `call`th message went with. */
+  const sentWith = (call: number) =>
+    mocks.sendTurn.mock.calls[call]![0].messages.at(-1)!.parts.flatMap((part) =>
+      part.type === "data-highlights" ? part.data.items.map(({ text }) => text) : [],
+    )
+  const annotated = (...highlights: PageHighlight[]) => {
+    mocks.pageState = { readable: true, selection: "", highlights }
+  }
+
+  beforeEach(() => {
+    annotated(croak, tadpole)
+    let answers = 0
+    mocks.sendTurn.mockImplementation(async () =>
+      turnStream(`a${(answers += 1)}`, "Noted.", { status: "done" }),
+    )
+  })
+
+  it("go with the next message as they are kept, without their ids on the page", async () => {
+    render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
+      { type: "text", text: "Question 1" },
+      {
+        type: "data-highlights",
+        data: {
+          items: [
+            { text: "croak", shown: "a deep, rough call", sentence: "Males croak to call a mate." },
+            { text: "tadpole", sentence: "Each tadpole grows legs in spring." },
+          ],
+        },
+      },
+    ])
+  })
+
+  it("stay off once sent, until the user annotates or removes a word", async () => {
+    const { rerender } = render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    expect(attached()).toEqual([])
+
+    rerender(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledTimes(2))
+    expect(sentWith(1)).toEqual([])
+
+    annotated(croak, tadpole, spawn)
+    rerender(<ChatTool windowId={1} shown />)
+    expect(attached()).toEqual(["croak", "tadpole", "spawn"])
+  })
+
+  it("leave out a word the user takes off, until a message is sent", async () => {
+    const { rerender } = render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByRole("button", { name: "leave out croak" }))
+    expect(attached()).toEqual(["tadpole"])
+
+    annotated(croak, tadpole, spawn)
+    rerender(<ChatTool windowId={1} shown />)
+    expect(attached()).toEqual(["tadpole", "spawn"])
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    expect(sentWith(0)).toEqual(["tadpole", "spawn"])
+
+    annotated(croak, tadpole)
+    rerender(<ChatTool windowId={1} shown />)
+    expect(attached()).toEqual(["croak", "tadpole"])
+  })
+
+  it("are all taken off until the user annotates or removes a word", async () => {
+    const { rerender } = render(<ChatTool windowId={1} shown />)
+    fireEvent.click(await screen.findByRole("button", { name: "take the highlights off" }))
+    expect(attached()).toEqual([])
+
+    fireEvent.click(await screen.findByRole("button", { name: "send" }))
+    await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
+    expect(sentWith(0)).toEqual([])
+
+    annotated(tadpole)
+    rerender(<ChatTool windowId={1} shown />)
+    expect(attached()).toEqual(["tadpole"])
   })
 })
 
