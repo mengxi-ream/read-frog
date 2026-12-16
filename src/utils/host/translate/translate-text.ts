@@ -246,7 +246,9 @@ export async function resolvePageProviderRef(
   // session snapshot was made from. Read here, before any ref is made below;
   // see setPageTranslationSessionProviderRef.
   const reasoningChoice =
-    feature === "pageTranslation" ? await readHostedAiReasoningChoice(provider.model) : undefined
+    feature === "pageTranslation"
+      ? await readHostedAiReasoningChoice(provider.model, "pageTranslation")
+      : undefined
 
   // The feature is part of the key: two features on the same model gate on
   // different tier statuses, so they must not share an in-flight fetch. The

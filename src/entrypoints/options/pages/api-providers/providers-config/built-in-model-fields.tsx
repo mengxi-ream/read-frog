@@ -1,14 +1,12 @@
 import type { HostedAiModel } from "@read-frog/providers"
+import type { HostedAiReasoningUse } from "@/utils/hosted-ai/reasoning"
 import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import type { I18nKey } from "@/utils/i18n"
 import type { BuiltInAiUnavailability } from "@/utils/providers/provider-display"
-import { getEffectiveHostedAiReasoning } from "@read-frog/providers"
 import { IconAlertTriangle } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { useId } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Badge } from "@/components/ui/base-ui/badge"
-import { Field, FieldDescription, FieldTitle } from "@/components/ui/base-ui/field"
 import {
   Select,
   SelectContent,
@@ -19,7 +17,13 @@ import {
 } from "@/components/ui/base-ui/select"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { formatHostedAiModelAlternatives } from "@/utils/hosted-ai/model-errors"
+import {
+  getDefaultHostedAiReasoning,
+  getHostedAiReasoningChoice,
+  getHostedAiReasoningForUse,
+} from "@/utils/hosted-ai/reasoning"
 import { i18n } from "@/utils/i18n"
+import { SELECT_CONTENT_PROPS } from "../../../components/select-content-props"
 
 const REASONING_LEVEL_LABEL_KEYS = {
   none: "options.apiProviders.builtInModel.reasoningLevels.none",
@@ -35,62 +39,66 @@ function getReasoningLevelLabel(level: HostedAiReasoning): string {
 }
 
 /**
- * How hard one Built-in AI model thinks, offered with the levels the server
- * lists for it. A model with one level has nothing to choose, so no field.
- * The choice is kept per model and goes with every request to it, except
- * language detection, which the server always runs at the default.
+ * How hard the model thinks for one use: a feature, or an AI action by its id.
+ * Sits at the end of the use's row in the model's panel, so each use keeps a
+ * level per model, and one switched back to this model finds the level it had
+ * here. The menu offers the levels the server lists for the model, with the
+ * use's default marked. A model with one level has nothing to choose, so no
+ * control.
  */
-export function BuiltInModelReasoningField({ model }: { model: HostedAiModel }) {
-  const choice = useAtomValue(configAtom).builtInAi.models[model.id]?.reasoning
+export function BuiltInModelReasoningSelect({
+  model,
+  use,
+}: {
+  model: HostedAiModel
+  use: HostedAiReasoningUse
+}) {
+  const choice = getHostedAiReasoningChoice(useAtomValue(configAtom).builtInAi, model.id, use)
   const setConfig = useSetAtom(writeConfigAtom)
-  const titleId = useId()
 
   if (model.reasoning.levels.length < 2) {
     return null
   }
 
-  const value = getEffectiveHostedAiReasoning(model, choice)
-  const defaultLabel = i18n.t("options.apiProviders.builtInModel.reasoningDefault")
+  const value = getHostedAiReasoningForUse(model, use, choice)
+  const defaultLevel = getDefaultHostedAiReasoning(model, use)
+  const title = i18n.t("options.apiProviders.form.reasoning.title")
 
   return (
-    <Field>
-      <FieldTitle id={titleId}>{i18n.t("options.apiProviders.form.reasoning.title")}</FieldTitle>
-      <Select<HostedAiReasoning>
-        value={value}
-        onValueChange={(level) => {
-          if (!level) return
-          void setConfig({ builtInAi: { models: { [model.id]: { reasoning: level } } } })
-        }}
-      >
-        <SelectTrigger className="w-full" aria-labelledby={titleId}>
-          {/* The level's name alone: "Default" marks a choice in the list, not the value. */}
-          <SelectValue placeholder={defaultLabel}>
-            {(level: HostedAiReasoning | null) =>
-              level ? getReasoningLevelLabel(level) : defaultLabel
-            }
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {model.reasoning.levels.map((level) => (
-              <SelectItem key={level} value={level}>
-                <span className="flex items-center gap-2">
-                  <span>{getReasoningLevelLabel(level)}</span>
-                  {level === model.reasoning.default && (
-                    <Badge variant="secondary" size="sm">
-                      {defaultLabel}
-                    </Badge>
-                  )}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <FieldDescription>
-        {i18n.t("options.apiProviders.builtInModel.reasoningDescription", [model.name])}
-      </FieldDescription>
-    </Field>
+    <Select<HostedAiReasoning>
+      value={value}
+      onValueChange={(level) => {
+        if (!level) return
+        void setConfig({ builtInAi: { models: { [model.id]: { reasoning: { [use]: level } } } } })
+      }}
+    >
+      <SelectTrigger size="sm" aria-label={title} className="w-[104px] shrink-0">
+        <SelectValue>
+          {(level: HostedAiReasoning | null) => (
+            <span className="flex items-center gap-1.5">
+              <span className="text-muted-foreground">{title}</span>
+              {level && <span>{getReasoningLevelLabel(level)}</span>}
+            </span>
+          )}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent {...SELECT_CONTENT_PROPS}>
+        <SelectGroup>
+          {model.reasoning.levels.map((level) => (
+            <SelectItem key={level} value={level}>
+              <span className="flex items-center gap-2">
+                <span>{getReasoningLevelLabel(level)}</span>
+                {level === defaultLevel && (
+                  <Badge variant="secondary" size="sm">
+                    {i18n.t("options.apiProviders.builtInModel.reasoningDefault")}
+                  </Badge>
+                )}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   )
 }
 

@@ -355,6 +355,7 @@ function buildCustomActionExecutionRequest({
       reasoning,
       temperature,
       builtInAiDiagnostics,
+      ...(provider.kind === "system" && { customActionId: action.id }),
     },
   }
 }

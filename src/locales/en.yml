@@ -503,7 +503,6 @@ options:
     builtInProvider: Built-in models
     thirdPartyProviders: Third-party providers
     builtInModel:
-      reasoningDescription: "How much $1 thinks before it answers. Higher levels handle hard text better, but answer more slowly and use more of your quota."
       reasoningDefault: "Default"
       reasoningLevels:
         none: "Off"

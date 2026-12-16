@@ -287,10 +287,13 @@ describe("the names of the sync format", () => {
 
   it("reads a Built-in AI model's settings as its fields, none for a setting it lacks", () => {
     const config = defaultConfig()
-    config.builtInAi.models = { "claude-haiku-5-5": { reasoning: "high" }, other: {} }
+    config.builtInAi.models = {
+      "claude-haiku-5-5": { reasoning: { chat: "high", pageTranslation: "none" } },
+      other: {},
+    }
     const records = kindOf("builtin_ai_model").read(config)
     expect(Object.fromEntries(records)).toEqual({
-      "claude-haiku-5-5": { reasoning: "high" },
+      "claude-haiku-5-5": { reasoning: { chat: "high", pageTranslation: "none" } },
       other: {},
     })
   })

@@ -392,9 +392,12 @@ function AdvancedFields() {
 function Assignments({
   children,
   defaultOpen = false,
+  className,
 }: {
   children: React.ReactNode
   defaultOpen?: boolean
+  /** For the list of rows. */
+  className?: string
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
 
@@ -407,7 +410,7 @@ function Assignments({
         <span>{i18n.t("options.apiProviders.featureProviders.title")}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-3">{children}</div>
+        <div className={cn("flex flex-col gap-3", className)}>{children}</div>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -419,22 +422,34 @@ function AssignmentRow({
   disabled = false,
   upgradeTo,
   onCheckedChange,
+  trailing,
 }: {
   checked: boolean
   children: React.ReactNode
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
   onCheckedChange: (checked: boolean) => void
+  /** A control at the row's end, such as the use's reasoning level. */
+  trailing?: React.ReactNode
 }) {
-  return (
-    // A wrapping label gives the switch its accessible name and makes the text
-    // itself a click target. The badge is a sibling of the label text rather
-    // than part of it, so the row's text node stays exactly the feature name.
+  // A wrapping label gives the switch its accessible name and makes the text
+  // itself a click target. The badge is a sibling of the label text rather
+  // than part of it, so the row's text node stays exactly the feature name.
+  const label = (
     <label className="flex w-fit items-center gap-2">
       <Switch checked={checked} disabled={checked || disabled} onCheckedChange={onCheckedChange} />
       <span className="text-sm">{children}</span>
       {upgradeTo && <UpgradePlanBadge plan={upgradeTo} />}
     </label>
+  )
+  if (trailing === undefined) {
+    return label
+  }
+  return (
+    <div className="flex items-center justify-between gap-3">
+      {label}
+      {trailing}
+    </div>
   )
 }
 
@@ -528,10 +543,13 @@ function FeatureAssignment({
   featureKey,
   disabled = false,
   upgradeTo,
+  trailing,
 }: {
   featureKey: FeatureKey
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
+  /** Shown at the row's end while the feature runs on this provider. */
+  trailing?: React.ReactNode
 }) {
   const {
     state: {
@@ -550,6 +568,7 @@ function FeatureAssignment({
       onCheckedChange={(checked) => {
         if (checked) void actions.assignFeature(featureKey)
       }}
+      trailing={trailing === undefined ? undefined : isAssigned ? trailing : null}
     >
       {i18n.t(getFeatureLabelI18nKey(featureKey))}
     </AssignmentRow>
@@ -559,9 +578,12 @@ function FeatureAssignment({
 function CustomActionAssignments({
   disabled = false,
   upgradeTo,
+  renderTrailing,
 }: {
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
+  /** Shown at the end of the row of an action that runs on this provider. */
+  renderTrailing?: (actionId: string) => React.ReactNode
 }) {
   const {
     state: {
@@ -591,6 +613,7 @@ function CustomActionAssignments({
         onCheckedChange={(checked) => {
           if (checked) void actions.assignCustomAction(action.id)
         }}
+        trailing={renderTrailing && (isAssigned ? renderTrailing(action.id) : null)}
       >
         {action.name}
       </AssignmentRow>

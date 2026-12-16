@@ -53,9 +53,16 @@ const STATUS = {
   featureStatus: { pageTranslation: { normal: tier, advance: tier } },
 }
 
-async function storeReasoning(model: string, reasoning: string | undefined) {
+/** The level picked for page translation on the model; other uses keep a level of their own. */
+async function storeReasoning(model: string, reasoning: string | undefined, chat = "high") {
   await fakeBrowser.storage.local.set({
-    config: { builtInAi: { models: reasoning ? { [model]: { reasoning } } : {} } },
+    config: {
+      builtInAi: {
+        models: {
+          [model]: { reasoning: reasoning ? { pageTranslation: reasoning, chat } : { chat } },
+        },
+      },
+    },
   })
 }
 
@@ -100,6 +107,17 @@ describe("page translation session ref and the reasoning level", () => {
       { reasoning: "high" },
     )
     expect(statusFetches()).toBe(2)
+  })
+
+  it("keeps the session's ref when only another use's level changes on the model", async () => {
+    await storeReasoning("gpt-6-luna", "low")
+    const sessionId = await startSession(LUNA, "low")
+
+    await storeReasoning("gpt-6-luna", "low", "medium")
+    await expect(resolvePageProviderRef(LUNA, sessionId, "pageTranslation")).resolves.toMatchObject(
+      { reasoning: "low" },
+    )
+    expect(statusFetches()).toBe(1)
   })
 
   it("keeps the session's ref when no level is stored and the model's default is sent", async () => {

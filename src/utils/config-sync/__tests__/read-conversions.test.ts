@@ -211,3 +211,32 @@ describe("the conversion v149 registers for the models dropped from the lists", 
     }
   })
 })
+
+describe("the conversion v153 registers for a Built-in AI model's reasoning level", () => {
+  const record = (reasoning: string | Record<string, string>) => ({
+    kind: "builtin_ai_model",
+    id: "gpt-6.2-sol",
+    data: { reasoning },
+    fieldTimes: { reasoning: "2026-12-16T00:00:00.000Z" },
+  })
+
+  it("reads the one level an older build picked for the model as that level for every use", () => {
+    expect(readRecordData(record("high"), READ_CONVERSIONS).reasoning).toEqual({
+      pageTranslation: "high",
+      videoSubtitles: "high",
+      selectionTranslation: "high",
+      inputTranslation: "high",
+      noteSuggestion: "high",
+      chat: "high",
+      "default-dictionary": "high",
+      "default-sentence-analysis": "high",
+      "default-improve-writing": "high",
+    })
+  })
+
+  it("leaves levels already picked per use as they are", () => {
+    const perUse = { chat: "medium", "action-1": "low" }
+
+    expect(readRecordData(record(perUse), READ_CONVERSIONS).reasoning).toEqual(perUse)
+  })
+})

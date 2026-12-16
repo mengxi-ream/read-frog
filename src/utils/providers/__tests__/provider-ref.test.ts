@@ -238,9 +238,13 @@ describe("serializeProviderRef per model", () => {
     vi.mocked(formatUiAlternatives).mockClear()
   })
 
-  it("files the ref under the model's revision and the level the user picked for it", async () => {
+  it("files the ref under the model's revision and the level picked for the feature on it", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "high" } } } },
+      config: {
+        builtInAi: {
+          models: { "gpt-6.2-sol": { reasoning: { pageTranslation: "high", chat: "medium" } } },
+        },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 
@@ -254,9 +258,38 @@ describe("serializeProviderRef per model", () => {
     })
   })
 
-  it("files a level the model does not take under the model's default", async () => {
+  it("runs a feature with no level picked at the model's lowest level", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "none" } } } },
+      config: { builtInAi: { models: { "gpt-6-luna": { reasoning: { chat: "high" } } } } },
+    })
+    hostedAiStatus.mockResolvedValue(status())
+
+    await expect(serializeProviderRef(SYSTEM_PROVIDER, "inputTranslation")).resolves.toMatchObject({
+      reasoning: "none",
+    })
+    await expect(serializeProviderRef(SOL_PROVIDER, "inputTranslation")).resolves.toMatchObject({
+      reasoning: "low",
+    })
+  })
+
+  it("runs subtitle segmentation at the level picked for video subtitles", async () => {
+    await fakeBrowser.storage.local.set({
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { videoSubtitles: "high" } } } },
+      },
+    })
+    hostedAiStatus.mockResolvedValue(status())
+
+    await expect(
+      serializeProviderRef(SOL_PROVIDER, "videoSubtitlesSegmentation"),
+    ).resolves.toMatchObject({ reasoning: "high" })
+  })
+
+  it("files a level the model does not take under the feature's default", async () => {
+    await fakeBrowser.storage.local.set({
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { pageTranslation: "none" } } } },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 
@@ -267,7 +300,9 @@ describe("serializeProviderRef per model", () => {
 
   it("asks for no level for language detection", async () => {
     await fakeBrowser.storage.local.set({
-      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "high" } } } },
+      config: {
+        builtInAi: { models: { "gpt-6.2-sol": { reasoning: { languageDetection: "high" } } } },
+      },
     })
     hostedAiStatus.mockResolvedValue(status())
 

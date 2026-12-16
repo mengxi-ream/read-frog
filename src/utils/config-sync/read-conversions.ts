@@ -1,5 +1,6 @@
 import type { SyncJson } from "./format"
 import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scripts/v148-to-v149"
+import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v153"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -91,6 +92,14 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     kind: "provider",
     field: "model",
     convert: (value, record) => moveOffRemovedModel(value, record, V149_REPLACEMENTS),
+  },
+  // v152-to-v153: a Built-in AI model's one reasoning level became one per use of
+  // the model. No releasedAt: a level an older build writes means that level for
+  // every use whenever it was written.
+  {
+    kind: "builtin_ai_model",
+    field: "reasoning",
+    convert: (value) => (typeof value === "string" ? spreadReasoningLevel(value) : value),
   },
 ]
 

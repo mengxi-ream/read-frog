@@ -104,6 +104,11 @@ export type BackgroundStructuredObjectStreamSnapshot = BackgroundStreamSnapshot<
 export type BackgroundStreamStructuredObjectSerializablePayload =
   BaseBackgroundStreamSerializablePayload & {
     outputSchema: BackgroundStructuredObjectOutputField[]
+    /**
+     * Built-in AI only: the AI action that runs, for the reasoning level picked
+     * for it on the model. Without it, the action runs at its default level.
+     */
+    customActionId?: string
   }
 
 export type BackgroundStreamNoteSuggestionSerializablePayload =

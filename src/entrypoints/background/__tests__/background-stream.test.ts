@@ -138,10 +138,10 @@ async function storeTestModels() {
   await storeHostedAiModels(sanitizeHostedAiModels(testHostedAiModels())!)
 }
 
-/** The level the user picked for a model in the API provider settings. */
-async function storeReasoningChoice(modelId: string, reasoning: string) {
+/** The level the user picked for one use of a model in the API provider settings. */
+async function storeReasoningChoice(modelId: string, use: string, level: string) {
   await fakeBrowser.storage.local.set({
-    config: { builtInAi: { models: { [modelId]: { reasoning } } } },
+    config: { builtInAi: { models: { [modelId]: { reasoning: { [use]: level } } } } },
   })
 }
 
@@ -1600,7 +1600,7 @@ describe("background-stream", () => {
     )
 
     await storeTestModels()
-    await storeReasoningChoice("gpt-6.2-sol", "high")
+    await storeReasoningChoice("gpt-6.2-sol", "noteSuggestion", "high")
 
     const { runNoteSuggestionStreamInBackground } = await import("../background-stream")
     const result = await runNoteSuggestionStreamInBackground({
@@ -1770,7 +1770,7 @@ describe("background-stream", () => {
 
     it("never asks for a level for language detection, even with one picked", async () => {
       await storeTestModels()
-      await storeReasoningChoice("gpt-6.2-sol", "high")
+      await storeReasoningChoice("gpt-6.2-sol", "languageDetection", "high")
       const hostedLanguageDetectionMock = vi.fn<(...args: any[]) => any>()
       mockHostedText(hostedLanguageDetectionMock)
       const { backgroundOrpcClient } = await import("@/utils/orpc/background-client")
@@ -1795,7 +1795,7 @@ describe("background-stream", () => {
 
     it("asks for no level when the provider ref resolved none", async () => {
       await storeTestModels()
-      await storeReasoningChoice("gpt-6-luna", "high")
+      await storeReasoningChoice("gpt-6-luna", "pageTranslation", "high")
       mockHostedText(hostedStreamTextMock)
 
       const { runStreamTextInBackground } = await import("../background-stream")
@@ -1812,10 +1812,10 @@ describe("background-stream", () => {
       expect(hostedStreamTextMock.mock.calls[0]![0]).not.toHaveProperty("reasoning")
     })
 
-    it("asks for the model's default for a picked level the model does not take", async () => {
+    it("asks for the action's default for a picked level the model does not take", async () => {
       await storeTestModels()
       // Haiku stops at high: a level picked before the list changed falls back.
-      await storeReasoningChoice("claude-haiku-5-5", "xhigh")
+      await storeReasoningChoice("claude-haiku-5-5", "action-1", "xhigh")
       hostedStreamStructuredObjectMock.mockResolvedValue(
         (async function* () {
           yield { type: "text-delta", id: "text-1", text: '{"score":1}' }
@@ -1826,6 +1826,7 @@ describe("background-stream", () => {
       const { runStructuredObjectStreamInBackground } = await import("../background-stream")
       await runStructuredObjectStreamInBackground({
         providerId: "read-frog-ai:claude-haiku-5-5",
+        customActionId: "action-1",
         instructions: "Return structured data",
         prompt: "Analyze selection",
         outputSchema: [{ name: "score", type: "number" }],
@@ -1836,6 +1837,53 @@ describe("background-stream", () => {
         modelTier: "normal",
         reasoning: "none",
       })
+    })
+
+    it("asks for the level picked for the AI action that runs, not another's", async () => {
+      await storeTestModels()
+      await fakeBrowser.storage.local.set({
+        config: {
+          builtInAi: {
+            models: { "gpt-6-luna": { reasoning: { "action-1": "high", "action-2": "medium" } } },
+          },
+        },
+      })
+      hostedStreamStructuredObjectMock.mockImplementation(async () =>
+        (async function* () {
+          yield { type: "text-delta", id: "text-1", text: '{"score":1}' }
+          yield { type: "finish", finishReason: "stop" }
+        })(),
+      )
+
+      const { runStructuredObjectStreamInBackground } = await import("../background-stream")
+      const run = (customActionId?: string) =>
+        runStructuredObjectStreamInBackground({
+          providerId: "read-frog-ai:gpt-6-luna",
+          ...(customActionId && { customActionId }),
+          instructions: "Return structured data",
+          prompt: "Analyze selection",
+          outputSchema: [{ name: "score", type: "number" }],
+        })
+      await run("action-1")
+      await run("action-3")
+      await run()
+
+      const levels = hostedStreamStructuredObjectMock.mock.calls.map(([input]) => input.reasoning)
+      // Its own pick, then the default (the model's lowest level) for actions with none.
+      expect(levels).toEqual(["high", "none", "none"])
+    })
+
+    it("runs Chat at low unless a level is picked for Chat on the model", async () => {
+      await storeTestModels()
+      await storeReasoningChoice("gpt-6.2-sol", "chat", "high")
+
+      const { resolveHostedModelRequest } = await import("../background-stream")
+      const levelOf = async (providerId: string) =>
+        (await resolveHostedModelRequest(providerId, "chat", undefined)).fields.reasoning
+
+      expect(await levelOf("read-frog-ai:gpt-6-luna")).toBe("low")
+      expect(await levelOf("read-frog-ai:claude-haiku-5-5")).toBe("low")
+      expect(await levelOf("read-frog-ai:gpt-6.2-sol")).toBe("high")
     })
 
     it("names the alternatives and offers to switch when the model is unavailable, never retrying", async () => {
