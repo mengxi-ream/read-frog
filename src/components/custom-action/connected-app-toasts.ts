@@ -2,7 +2,7 @@ import type { AnalyticsFailureReason } from "@/types/analytics"
 import type { ConnectedAppId } from "@/types/config/connected-apps"
 import type { ConnectedAppError, ConnectedAppSaveSuccess } from "@/utils/connected-apps/types"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { i18n } from "@/utils/i18n"
+import { formatUiList, i18n } from "@/utils/i18n"
 
 // What the reader sees after a save to Anki or Maimemo. Nothing is queued: a
 // save that failed says so at once, and offers what can be done now. The
@@ -17,6 +17,38 @@ export interface ConnectedAppToastActions {
 
 export function getConnectedAppName(app: ConnectedAppId): string {
   return i18n.t(`connectedApps.names.${app}`)
+}
+
+/**
+ * After a save to Anki that left out fields the reader hasn't decided on:
+ * names them, on every save until each one is mapped or skipped. Closing the
+ * toast decides nothing. The Notebase's save says the same.
+ */
+export function showAnkiSavedUndecidedToast(
+  fieldNames: readonly string[],
+  actions: { skipUndecided: () => void; openSettings: () => void },
+) {
+  const toastId = toastManager.add({
+    type: "warning",
+    title: i18n.t("connectedApps.toast.anki.savedUndecided"),
+    description: formatUiList(fieldNames),
+    actionProps: {
+      children: i18n.t("connectedApps.toast.skipUndecided"),
+      onClick: () => {
+        toastManager.close(toastId)
+        actions.skipUndecided()
+      },
+    },
+    data: {
+      secondaryAction: {
+        children: i18n.t("connectedApps.toast.goConfigure"),
+        onClick: () => {
+          toastManager.close(toastId)
+          actions.openSettings()
+        },
+      },
+    },
+  })
 }
 
 export function showConnectedAppSavedToast(
@@ -45,9 +77,11 @@ export function showConnectedAppSavedToast(
 function needsSetupTitle(app: ConnectedAppId, error: ConnectedAppError): string {
   // Maimemo has no setting to fix: only connecting (again) helps.
   if (app === "maimemo") return i18n.t("connectedApps.toast.maimemo.notConnected")
-  return error.reason === "not_connected"
-    ? i18n.t("connectedApps.toast.anki.notConnected")
-    : i18n.t("connectedApps.toast.anki.needsSetup")
+  if (error.reason === "not_connected") return i18n.t("connectedApps.toast.anki.notConnected")
+  if (error.reason === "first_field_unmapped") {
+    return i18n.t("connectedApps.toast.anki.firstFieldUnmapped")
+  }
+  return i18n.t("connectedApps.toast.anki.needsSetup")
 }
 
 function needsSetupDescription(app: ConnectedAppId, error: ConnectedAppError): string {
@@ -62,6 +96,10 @@ function needsSetupDescription(app: ConnectedAppId, error: ConnectedAppError): s
     case "model_field_missing":
       return i18n.t("connectedApps.toast.anki.modelFieldMissingDescription", [
         error.modelName ?? "",
+        error.fieldName ?? "",
+      ])
+    case "first_field_unmapped":
+      return i18n.t("connectedApps.toast.anki.firstFieldUnmappedDescription", [
         error.fieldName ?? "",
       ])
     case "not_connected":
@@ -150,9 +188,12 @@ export function getConnectedAppFailureReason(error: ConnectedAppError): Analytic
     return error.reason === "rate_limited" ? "rate_limited" : "network"
   }
   if (error.kind === "needs_setup") {
-    return error.reason === "model_missing" || error.reason === "model_field_missing"
-      ? "not_found"
-      : "provider_auth"
+    if (error.reason === "model_missing" || error.reason === "model_field_missing") {
+      return "not_found"
+    }
+    // What a save with nothing in the first field was counted as before it
+    // was caught early: a note Anki refused.
+    return error.reason === "first_field_unmapped" ? "validation" : "provider_auth"
   }
   return "validation"
 }

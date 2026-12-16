@@ -2612,10 +2612,13 @@ connectedApps:
     retry: "重試"
     goSettings: "去設定"
     saveToNotebaseInstead: "改存到筆記庫"
+    skipUndecided: "都不儲存"
+    goConfigure: "前往設定"
     anki:
       saved: "已存到 Anki"
       savedDeck: "牌組「$1」"
       savedDeckCreatedModel: "牌組「$1」。第一次存，建好了筆記類型「$2」。"
+      savedUndecided: "已存到 Anki。這些欄位還沒決定存不存"
       duplicate: "Anki 裡已經有這個詞了"
       unavailable: "Anki 沒開啟"
       unavailableDescription: "沒存進去。開啟 Anki 後點重試。"
@@ -2626,6 +2629,8 @@ connectedApps:
       permissionDeniedDescription: "沒存進去。Anki 沒讓陪讀蛙連接。"
       modelMissingDescription: "沒存進去。Anki 裡找不到筆記類型「$1」。"
       modelFieldMissingDescription: "沒存進去。筆記類型「$1」裡沒有欄位「$2」。"
+      firstFieldUnmapped: "沒存進 Anki：欄位還沒對應"
+      firstFieldUnmappedDescription: "第一個欄位「$1」還沒有對應的欄位。"
       rejected: "Anki 存不了這則筆記"
       emptyFieldDescription: "第一個欄位「$1」是空的。"
     maimemo:

@@ -220,6 +220,60 @@ describe("anki adapter", () => {
     })
   })
 
+  it("needs setup, before adding anything, when nothing goes into the note type's first field", async () => {
+    const anki = fakeAnki({
+      deckNames: () => ({ result: ["Default"], error: null }),
+      modelNames: () => ({ result: ["Basic"], error: null }),
+      modelFieldNames: () => ({ result: ["Front", "Back"], error: null }),
+    })
+    const { createModelFields: _created, ...base } = payload
+
+    expect(
+      await caught(
+        saveAnkiNotes(
+          { fetch: anki.fetch },
+          { url: URL },
+          {
+            ...base,
+            deckName: "Default",
+            modelName: "Basic",
+            requiredFields: ["Back"],
+            notes: [{ fields: { Back: "luck" } }],
+          },
+        ),
+      ),
+    ).toEqual({
+      kind: "needs_setup",
+      reason: "first_field_unmapped",
+      modelName: "Basic",
+      fieldName: "Front",
+    })
+    expect(anki.actions()).not.toContain("addNote")
+  })
+
+  it("makes no note type it would leave without a first field", async () => {
+    const anki = fakeAnki({
+      deckNames: () => ({ result: ["Read Frog"], error: null }),
+      modelNames: () => ({ result: ["Basic"], error: null }),
+    })
+
+    expect(
+      await caught(
+        saveAnkiNotes(
+          { fetch: anki.fetch },
+          { url: URL },
+          {
+            ...payload,
+            requiredFields: ["Definition"],
+            notes: [{ fields: { Definition: "luck" } }],
+          },
+        ),
+      ),
+    ).toMatchObject({ kind: "needs_setup", reason: "first_field_unmapped", fieldName: "Term" })
+    expect(anki.actions()).not.toContain("createModel")
+    expect(anki.actions()).not.toContain("addNote")
+  })
+
   it("rejects a note whose first field is empty, naming that field", async () => {
     const anki = fakeAnki({
       deckNames: () => ({ result: ["Read Frog"], error: null }),

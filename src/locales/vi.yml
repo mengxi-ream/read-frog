@@ -2602,10 +2602,13 @@ connectedApps:
     retry: "Thử lại"
     goSettings: "Cài đặt"
     saveToNotebaseInstead: "Lưu vào Notebase"
+    skipUndecided: "Không lưu các trường này"
+    goConfigure: "Cấu hình"
     anki:
       saved: "Đã lưu vào Anki"
       savedDeck: "Bộ thẻ “$1”"
       savedDeckCreatedModel: "Bộ thẻ “$1”. Đây là lần lưu đầu nên đã tạo kiểu ghi chú “$2”."
+      savedUndecided: "Đã lưu vào Anki. Bạn chưa quyết định có lưu các trường này không"
       duplicate: "Anki đã có từ này"
       unavailable: "Anki chưa mở"
       unavailableDescription: "Chưa lưu được. Mở Anki rồi thử lại."
@@ -2616,6 +2619,8 @@ connectedApps:
       permissionDeniedDescription: "Chưa lưu được. Anki không cho Read Frog kết nối."
       modelMissingDescription: "Chưa lưu được. Anki không có kiểu ghi chú “$1”."
       modelFieldMissingDescription: "Chưa lưu được. Kiểu ghi chú “$1” không có trường “$2”."
+      firstFieldUnmapped: "Chưa lưu vào Anki: các trường chưa được ghép"
+      firstFieldUnmappedDescription: "Chưa có trường nào ghép vào trường đầu tiên “$1”."
       rejected: "Anki không nhận ghi chú này"
       emptyFieldDescription: "Trường đầu tiên, “$1”, đang trống."
     maimemo:

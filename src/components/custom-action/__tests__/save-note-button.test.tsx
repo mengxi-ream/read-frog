@@ -14,6 +14,7 @@ import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
+import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
@@ -1326,6 +1327,7 @@ describe("saveNoteButton with connected apps", () => {
     modelName: "Read Frog · Summarize",
     createdModelFields: ["summary"],
     mappings: [{ fieldId: "field-summary", ankiField: "summary" }],
+    skippedFieldIds: [ANKI_ORIGIN_FIELD_ID],
   }
 
   // Stored too: the config atom reads storage again once mounted.
@@ -1456,6 +1458,103 @@ describe("saveNoteButton with connected apps", () => {
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith("saved"))
     expect(toastManagerMock.close).toHaveBeenCalled()
     expect(answers).toHaveLength(0)
+  })
+
+  it("names the fields a save to Anki left out, and leaves them out for good when asked", async () => {
+    const action = {
+      ...createAction(),
+      outputSchema: [
+        ...createAction().outputSchema,
+        { id: "field-tips", name: "tips", type: "string" as const, description: "" },
+      ],
+      saveDestination: "anki" as const,
+      anki: ankiSettings,
+    }
+    const config = await configWithApps(true)
+    config.selectionToolbar.customActions = [action]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0 }
+        : undefined) as unknown as typeof sendMessage)
+
+    const { store } = renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "warning",
+          title: "connectedApps.toast.anki.savedUndecided",
+          description: formatUiList(["tips"]),
+        }),
+      ),
+    )
+    const warning = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      actionProps: { children: string; onClick: () => void }
+      data: { secondaryAction: { children: string; onClick: () => void } }
+    }
+    expect(warning.actionProps.children).toBe("connectedApps.toast.skipUndecided")
+    expect(warning.data.secondaryAction.children).toBe("connectedApps.toast.goConfigure")
+
+    warning.data.secondaryAction.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "anki" }),
+    })
+
+    warning.actionProps.onClick()
+    await waitFor(() =>
+      expect(
+        store.get(configFieldsAtomMap.selectionToolbar).customActions[0]?.anki?.skippedFieldIds,
+      ).toEqual([ANKI_ORIGIN_FIELD_ID, "field-tips"]),
+    )
+  })
+
+  it("says what to map when nothing goes into Anki's first field, and links to the mapping", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? {
+            ok: false,
+            error: {
+              kind: "needs_setup",
+              reason: "first_field_unmapped",
+              modelName: "Basic",
+              fieldName: "Front",
+            },
+          }
+        : undefined) as unknown as typeof sendMessage)
+
+    // The test i18n drops substitutions: the field name is read off the call.
+    const translate = vi.spyOn(i18n, "t")
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.anki.firstFieldUnmapped",
+          actionProps: expect.objectContaining({ children: "connectedApps.toast.goSettings" }),
+        }),
+      ),
+    )
+    const failure = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      description: string
+      actionProps: { onClick: () => void }
+    }
+    expect(failure.description).toBe("connectedApps.toast.anki.firstFieldUnmappedDescription")
+    expect(translate).toHaveBeenCalledWith(
+      "connectedApps.toast.anki.firstFieldUnmappedDescription",
+      ["Front"],
+    )
+    failure.actionProps.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "anki" }),
+    })
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "failure" }),
+    ])
   })
 
   it("says a stopped Anki is not running, and offers to retry or save to the Notebase", async () => {

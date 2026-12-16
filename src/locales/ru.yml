@@ -2602,10 +2602,13 @@ connectedApps:
     retry: "Повторить"
     goSettings: "Настройки"
     saveToNotebaseInstead: "Сохранить в Notebase"
+    skipUndecided: "Не сохранять их"
+    goConfigure: "Настроить"
     anki:
       saved: "Сохранено в Anki"
       savedDeck: "Колода «$1»"
       savedDeckCreatedModel: "Колода «$1». Это первое сохранение, поэтому создан тип записи «$2»."
+      savedUndecided: "Сохранено в Anki. Вы ещё не решили, сохранять ли эти поля"
       duplicate: "В Anki это слово уже есть"
       unavailable: "Anki не открыта"
       unavailableDescription: "Не сохранено. Откройте Anki и повторите."
@@ -2616,6 +2619,8 @@ connectedApps:
       permissionDeniedDescription: "Не сохранено. Anki не разрешила Read Frog подключиться."
       modelMissingDescription: "Не сохранено. В Anki нет типа записи «$1»."
       modelFieldMissingDescription: "Не сохранено. В типе записи «$1» нет поля «$2»."
+      firstFieldUnmapped: "Не сохранено в Anki: поля не сопоставлены"
+      firstFieldUnmappedDescription: "С первым полем, «$1», пока не сопоставлено ни одно поле."
       rejected: "Anki не приняла эту запись"
       emptyFieldDescription: "Её первое поле, «$1», пустое."
     maimemo:

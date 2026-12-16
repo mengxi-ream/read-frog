@@ -2749,10 +2749,13 @@ connectedApps:
     retry: "Retry"
     goSettings: "Settings"
     saveToNotebaseInstead: "Save to Notebase instead"
+    skipUndecided: "Don't save them"
+    goConfigure: "Configure"
     anki:
       saved: "Saved to Anki"
       savedDeck: "Deck “$1”"
       savedDeckCreatedModel: "Deck “$1”. First save, so the note type “$2” was created."
+      savedUndecided: "Saved to Anki. You haven't decided whether to save these fields"
       duplicate: "Anki already has this one"
       unavailable: "Anki isn't open"
       unavailableDescription: "Not saved. Open Anki, then retry."
@@ -2763,6 +2766,8 @@ connectedApps:
       permissionDeniedDescription: "Not saved. Anki didn't let Read Frog connect."
       modelMissingDescription: "Not saved. Anki has no note type “$1”."
       modelFieldMissingDescription: "Not saved. The note type “$1” has no field “$2”."
+      firstFieldUnmapped: "Not saved to Anki: fields aren't mapped yet"
+      firstFieldUnmappedDescription: "No field is mapped to the first field, “$1”, yet."
       rejected: "Anki didn't take this note"
       emptyFieldDescription: "Its first field, “$1”, is empty."
     maimemo:

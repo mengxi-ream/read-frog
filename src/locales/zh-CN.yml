@@ -2612,10 +2612,13 @@ connectedApps:
     retry: "重试"
     goSettings: "去设置"
     saveToNotebaseInstead: "改存到笔记库"
+    skipUndecided: "都不保存"
+    goConfigure: "去配置"
     anki:
       saved: "已存到 Anki"
       savedDeck: "牌组「$1」"
       savedDeckCreatedModel: "牌组「$1」。第一次存，建好了笔记模板「$2」。"
+      savedUndecided: "已存到 Anki。这些字段还没决定存不存"
       duplicate: "Anki 里已经有这个词了"
       unavailable: "Anki 没打开"
       unavailableDescription: "没存进去。打开 Anki 后点重试。"
@@ -2626,6 +2629,8 @@ connectedApps:
       permissionDeniedDescription: "没存进去。Anki 没让陪读蛙连接。"
       modelMissingDescription: "没存进去。Anki 里找不到笔记模板「$1」。"
       modelFieldMissingDescription: "没存进去。笔记模板「$1」里没有字段「$2」。"
+      firstFieldUnmapped: "没存进 Anki：字段还没对应"
+      firstFieldUnmappedDescription: "第一个字段「$1」还没有对应的字段。"
       rejected: "Anki 存不了这条笔记"
       emptyFieldDescription: "第一个字段「$1」是空的。"
     maimemo:

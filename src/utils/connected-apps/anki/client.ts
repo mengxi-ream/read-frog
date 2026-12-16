@@ -112,6 +112,23 @@ export async function listAnkiModelFields(
 }
 
 /**
+ * Anki makes no note whose first field is empty. When nothing is mapped into
+ * the note type's first field, every note would be refused: said as a setting
+ * to change, before anything is sent.
+ */
+function throwIfFirstFieldUnmapped(modelFields: readonly string[], payload: AnkiSavePayload) {
+  const firstField = modelFields[0]
+  if (firstField !== undefined && !payload.requiredFields.includes(firstField)) {
+    throw new ConnectedAppRequestError({
+      kind: "needs_setup",
+      reason: "first_field_unmapped",
+      modelName: payload.modelName,
+      fieldName: firstField,
+    })
+  }
+}
+
+/**
  * Adds the notes. The deck, and the note type Read Frog makes, are made
  * here when Anki lacks them, so turning Anki on for an action never needs
  * Anki running. A note type that exists is never changed: one that lacks a
@@ -142,8 +159,10 @@ export async function saveAnkiNotes(
         fieldName: missing,
       })
     }
+    throwIfFirstFieldUnmapped(modelFields, payload)
   } else if (payload.createModelFields) {
     modelFields = payload.createModelFields
+    throwIfFirstFieldUnmapped(modelFields, payload)
     await invokeAnki(deps, connection, "createModel", {
       modelName: payload.modelName,
       inOrderFields: modelFields,

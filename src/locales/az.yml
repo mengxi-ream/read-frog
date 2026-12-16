@@ -2600,10 +2600,13 @@ connectedApps:
     retry: "Yenidən cəhd et"
     goSettings: "Ayarlar"
     saveToNotebaseInstead: "Notebase-də yadda saxla"
+    skipUndecided: "Heç birini saxlama"
+    goConfigure: "Tənzimlə"
     anki:
       saved: "Anki-də yadda saxlanıldı"
       savedDeck: "Dəst “$1”"
       savedDeckCreatedModel: "Dəst “$1”. İlk saxlama olduğu üçün “$2” qeyd növü yaradıldı."
+      savedUndecided: "Anki-də yadda saxlanıldı. Bu sahələri saxlayıb-saxlamamağa hələ qərar verməmisiniz"
       duplicate: "Bu söz Anki-də artıq var"
       unavailable: "Anki açıq deyil"
       unavailableDescription: "Yadda saxlanılmadı. Anki-ni açıb yenidən cəhd edin."
@@ -2614,6 +2617,8 @@ connectedApps:
       permissionDeniedDescription: "Yadda saxlanılmadı. Anki, Read Frog-un qoşulmasına icazə vermədi."
       modelMissingDescription: "Yadda saxlanılmadı. Anki-də “$1” qeyd növü yoxdur."
       modelFieldMissingDescription: "Yadda saxlanılmadı. “$1” qeyd növündə “$2” sahəsi yoxdur."
+      firstFieldUnmapped: "Anki-də yadda saxlanılmadı: sahələr uyğunlaşdırılmayıb"
+      firstFieldUnmappedDescription: "Birinci sahəyə, “$1”, hələ heç bir sahə uyğunlaşdırılmayıb."
       rejected: "Anki bu qeydi qəbul etmədi"
       emptyFieldDescription: "Onun ilk sahəsi, “$1”, boşdur."
     maimemo:

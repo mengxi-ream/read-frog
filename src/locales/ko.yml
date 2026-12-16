@@ -2602,10 +2602,13 @@ connectedApps:
     retry: "다시 시도"
     goSettings: "설정 열기"
     saveToNotebaseInstead: "Notebase에 저장"
+    skipUndecided: "모두 저장 안 함"
+    goConfigure: "설정하기"
     anki:
       saved: "Anki에 저장했습니다"
       savedDeck: "덱 “$1”"
       savedDeckCreatedModel: "덱 “$1”. 처음 저장이라 노트 유형 “$2”을(를) 만들었습니다."
+      savedUndecided: "Anki에 저장했습니다. 다음 필드는 저장할지 아직 정하지 않았습니다"
       duplicate: "Anki에 이미 있는 단어입니다"
       unavailable: "Anki가 열려 있지 않습니다"
       unavailableDescription: "저장되지 않았습니다. Anki를 연 뒤 다시 시도하세요."
@@ -2616,6 +2619,8 @@ connectedApps:
       permissionDeniedDescription: "저장되지 않았습니다. Anki가 Read Frog의 연결을 허용하지 않았습니다."
       modelMissingDescription: "저장되지 않았습니다. Anki에 노트 유형 “$1”이(가) 없습니다."
       modelFieldMissingDescription: "저장되지 않았습니다. 노트 유형 “$1”에 필드 “$2”이(가) 없습니다."
+      firstFieldUnmapped: "Anki에 저장되지 않음: 필드를 아직 연결하지 않았습니다"
+      firstFieldUnmappedDescription: "첫 번째 필드 “$1”에 연결된 필드가 아직 없습니다."
       rejected: "Anki가 이 노트를 받지 않았습니다"
       emptyFieldDescription: "첫 번째 필드 “$1”이(가) 비어 있습니다."
     maimemo:

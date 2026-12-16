@@ -2602,10 +2602,13 @@ connectedApps:
     retry: "再試行"
     goSettings: "設定を開く"
     saveToNotebaseInstead: "Notebase に保存する"
+    skipUndecided: "すべて保存しない"
+    goConfigure: "設定へ"
     anki:
       saved: "Anki に保存しました"
       savedDeck: "デッキ「$1」"
       savedDeckCreatedModel: "デッキ「$1」。初回の保存なので、ノートタイプ「$2」を作成しました。"
+      savedUndecided: "Anki に保存しました。次のフィールドは保存するかまだ決まっていません"
       duplicate: "この単語はすでに Anki にあります"
       unavailable: "Anki が開いていません"
       unavailableDescription: "保存されていません。Anki を開いてから再試行してください。"
@@ -2616,6 +2619,8 @@ connectedApps:
       permissionDeniedDescription: "保存されていません。Anki が Read Frog の接続を許可しませんでした。"
       modelMissingDescription: "保存されていません。Anki にノートタイプ「$1」がありません。"
       modelFieldMissingDescription: "保存されていません。ノートタイプ「$1」にフィールド「$2」がありません。"
+      firstFieldUnmapped: "Anki に保存されていません：フィールドが未対応です"
+      firstFieldUnmappedDescription: "最初のフィールド「$1」に対応するフィールドがまだありません。"
       rejected: "Anki がこのノートを受け付けませんでした"
       emptyFieldDescription: "最初のフィールド「$1」が空です。"
     maimemo:

@@ -2607,10 +2607,13 @@ connectedApps:
     retry: "Reintentar"
     goSettings: "Ajustes"
     saveToNotebaseInstead: "Guardar en Notebase"
+    skipUndecided: "No guardarlos"
+    goConfigure: "Configurar"
     anki:
       saved: "Guardado en Anki"
       savedDeck: "Mazo «$1»"
       savedDeckCreatedModel: "Mazo «$1». Al ser el primer guardado, se creó el tipo de nota «$2»."
+      savedUndecided: "Guardado en Anki. Aún no has decidido si guardar estos campos"
       duplicate: "Anki ya tiene esta palabra"
       unavailable: "Anki no está abierto"
       unavailableDescription: "No se guardó. Abre Anki y vuelve a intentarlo."
@@ -2621,6 +2624,8 @@ connectedApps:
       permissionDeniedDescription: "No se guardó. Anki no dejó conectarse a Read Frog."
       modelMissingDescription: "No se guardó. Anki no tiene el tipo de nota «$1»."
       modelFieldMissingDescription: "No se guardó. El tipo de nota «$1» no tiene el campo «$2»."
+      firstFieldUnmapped: "No se guardó en Anki: los campos no están asignados"
+      firstFieldUnmappedDescription: "Aún no hay ningún campo asignado al primer campo, «$1»."
       rejected: "Anki no aceptó esta nota"
       emptyFieldDescription: "Su primer campo, «$1», está vacío."
     maimemo:

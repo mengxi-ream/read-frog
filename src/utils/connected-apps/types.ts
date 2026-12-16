@@ -20,6 +20,7 @@ export type ConnectedAppErrorReason =
   | "permission_denied"
   | "model_missing"
   | "model_field_missing"
+  | "first_field_unmapped"
   | "empty_field"
   | "unknown_word"
   | "unknown"
@@ -29,7 +30,7 @@ export interface ConnectedAppError {
   reason: ConnectedAppErrorReason
   /** The note type a `model_missing` or `model_field_missing` error is about. */
   modelName?: string
-  /** The field a `model_field_missing` or `empty_field` error is about. */
+  /** The field a `model_field_missing`, `first_field_unmapped` or `empty_field` error is about. */
   fieldName?: string
   /** The word an `unknown_word` error is about. */
   word?: string
