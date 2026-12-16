@@ -10,7 +10,7 @@ export function CopyAnswerButton({ text }: { text: string }) {
   return (
     <Button
       variant="ghost-secondary"
-      size="icon-xs"
+      size="icon-sm"
       aria-label={label}
       title={label}
       onClick={() => copy(text)}

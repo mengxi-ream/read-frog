@@ -43,6 +43,7 @@ function isVideoSiteFrame(url: string | undefined): boolean {
 const NO_PAGE: ChatToolOutput = {
   text: "The user's message did not come with a page, so there is none to read. Ask them to open the page beside the chat and send the message with the page attached.",
   isError: true,
+  outcome: "empty",
 }
 
 const PAGE_GONE: ChatToolOutput = {
@@ -59,6 +60,7 @@ const UNREADABLE: ChatToolOutput = {
 const NO_VIDEO: ChatToolOutput = {
   text: "This page has no video whose transcript can be read. Transcripts come from the captions of videos on YouTube, X, Netflix, Bilibili, Udemy, edX, Coursera and Prime Video. If the user asked about a video, say so; for what the page itself says, use read_page.",
   isError: true,
+  outcome: "empty",
 }
 
 const VIDEO_TIMED_OUT: ChatToolOutput = {
@@ -78,6 +80,7 @@ function renderVideoRead(read: VideoRead, request: ReadTranscriptRequest): ChatT
     return {
       text: `${videoHeader(read.video)}\n\nThis video has no captions, so there is no transcript to read. Say so, and do not guess what is said in it.`,
       isError: true,
+      outcome: "empty",
     }
   }
   if (read.status === "not-ready") {

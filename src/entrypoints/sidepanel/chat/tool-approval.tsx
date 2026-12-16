@@ -30,30 +30,25 @@ function countedMore(count: number): string {
   )
 }
 
-function NoteRows({ preview }: { preview: ChatCallPreview }) {
+/** What a call would do, line by line: the notes it touches, how it changes them, its arguments. */
+function CallRows({ preview }: { preview: ChatCallPreview }) {
+  const more = preview.more ?? 0
   return (
-    <ul className="flex flex-col gap-1.5">
+    <ul className="flex flex-col gap-1.5 leading-normal">
       {preview.notes?.map((note, index) => (
         // Two notes can read the same.
         // oxlint-disable-next-line react/no-array-index-key
-        <li key={index} className="flex min-w-0 flex-col">
-          <span className="font-medium break-words">{note.term}</span>
+        <li key={`note-${index}`} className="flex min-w-0 flex-col">
+          <span className="text-base font-medium break-words">{note.term}</span>
           {note.detail && <span className="truncate text-muted-foreground">{note.detail}</span>}
         </li>
       ))}
-    </ul>
-  )
-}
-
-function ChangeRows({ preview }: { preview: ChatCallPreview }) {
-  return (
-    <ul className="flex flex-col gap-2">
       {preview.changes?.map((change, index) => (
         // A note can change one field the same way twice.
         // oxlint-disable-next-line react/no-array-index-key
-        <li key={index} className="flex min-w-0 flex-col gap-0.5">
+        <li key={`change-${index}`} className="flex min-w-0 flex-col gap-0.5">
           <span className="break-words">
-            <span className="font-medium">{change.term}</span>
+            <span className="text-base font-medium">{change.term}</span>
             <span className="text-muted-foreground">{` · ${change.field}`}</span>
           </span>
           {change.before && (
@@ -61,49 +56,52 @@ function ChangeRows({ preview }: { preview: ChatCallPreview }) {
               {change.before}
             </span>
           )}
-          <span className="break-words">{change.after}</span>
+          <span className="text-base break-words">{change.after}</span>
         </li>
       ))}
+      {preview.args && preview.args.length > 0 && (
+        <li>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            {preview.args.map((arg) => (
+              <div key={arg.name} className="contents">
+                <dt className="text-muted-foreground">{arg.name}</dt>
+                <dd className="truncate font-mono">{arg.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      )}
+      {more > 0 && <li className="text-muted-foreground">{countedMore(more)}</li>}
     </ul>
   )
 }
 
-function ArgumentRows({ preview }: { preview: ChatCallPreview }) {
-  return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-      {preview.args?.map((arg) => (
-        <div key={arg.name} className="contents">
-          <dt className="text-muted-foreground">{arg.name}</dt>
-          <dd className="truncate font-mono text-xs leading-5">{arg.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
+/** One call: a blue shield (it waits for you), what it would do, then its rows under the words. */
 function CallPreview({ part, first }: { part: ToolCallPart; first: boolean }) {
   const preview = previewOf(part)
-  const more = preview.more ?? 0
-  const hasRows = Boolean(preview.notes?.length || preview.changes?.length || preview.args?.length)
+  const hasRows = Boolean(
+    preview.notes?.length || preview.changes?.length || preview.args?.length || preview.more,
+  )
   return (
-    <div className={cn("flex flex-col gap-2", !first && "border-t pt-3")}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <IconShieldQuestion className="size-4 shrink-0 text-muted-foreground" />
-          {callTitle(part)}
-        </CardTitle>
-        {preview.notebase && (
-          <CardDescription>
-            {i18n.t("sidePanel.chat.approval.inNotebase", [preview.notebase])}
-          </CardDescription>
-        )}
+    <div className={cn("flex flex-col gap-2.5", !first && "border-t pt-3")}>
+      <CardHeader className="flex gap-2">
+        {/* The dark accent is a fill (Lc 31 on the panel); its 300 step stands out. */}
+        <IconShieldQuestion className="mt-0.5 size-4 shrink-0 text-accent dark:text-[var(--rf-cornflower-300)]" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <CardTitle className="text-base leading-normal font-semibold group-data-[size=sm]/card:text-base">
+            {callTitle(part)}
+          </CardTitle>
+          {preview.notebase && (
+            <CardDescription className="leading-normal">
+              {i18n.t("sidePanel.chat.approval.inNotebase", [preview.notebase])}
+            </CardDescription>
+          )}
+        </div>
       </CardHeader>
-      {(hasRows || more > 0) && (
-        <CardContent className="flex flex-col gap-1.5">
-          {preview.notes && <NoteRows preview={preview} />}
-          {preview.changes && <ChangeRows preview={preview} />}
-          {preview.args && <ArgumentRows preview={preview} />}
-          {more > 0 && <span className="text-muted-foreground">{countedMore(more)}</span>}
+      {hasRows && (
+        // Under the title's words: 12px inside the card, the 16px icon, 8px after it.
+        <CardContent className="pl-9">
+          <CallRows preview={preview} />
         </CardContent>
       )}
     </div>
@@ -145,17 +143,19 @@ export function ToolApprovalCard({
     // A border in place of the card's ring: the ring is drawn outside the
     // box, and a message list item (`content-visibility: auto`) clips what
     // its children draw outside it, which took the card's sides away.
-    <Card size="sm" className="my-1 gap-3 border border-foreground/10 ring-0">
+    <Card size="sm" className="gap-3 rounded-lg border ring-0">
       {calls.map((call, index) => (
         <CallPreview key={call.toolCallId} part={call} first={index === 0} />
       ))}
       {deletes && (
-        <CardContent className="flex items-start gap-1.5 text-destructive">
-          <IconAlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+        // Only the icon is red: the words are read, not alarmed at.
+        <CardContent className="flex items-start gap-2 pl-9 leading-normal">
+          <IconAlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
           <span>{i18n.t("sidePanel.chat.approval.irreversible")}</span>
         </CardContent>
       )}
-      <CardFooter className="flex-wrap gap-2">
+      {/* Three buttons that wrap from the left, so none sits alone on the right. */}
+      <CardFooter className="flex-wrap gap-2 border-t-0 bg-transparent pt-0">
         <Button size="sm" disabled={disabled} onClick={() => answer("once")}>
           {i18n.t("sidePanel.chat.approval.allowOnce")}
         </Button>
@@ -164,8 +164,7 @@ export function ToolApprovalCard({
         </Button>
         <Button
           size="sm"
-          variant="ghost"
-          className="ml-auto"
+          variant="ghost-secondary"
           disabled={disabled}
           onClick={() => answer("deny")}
         >

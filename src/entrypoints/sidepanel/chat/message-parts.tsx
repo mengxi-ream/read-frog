@@ -1,15 +1,13 @@
-import type { ReasoningUIPart } from "ai"
 import type { ReactNode } from "react"
+import type { StepRow, ToolStepRow } from "./answer-steps"
 import type { ToolCallPart } from "./call-title"
 import type {
   ChatCompactionData,
   ChatHighlightsContext,
   ChatPageContext,
   ChatSelectionContext,
-  ChatToolOutput,
   ChatWebSource,
 } from "@/utils/chat/types"
-import type { ErrorAction } from "@/utils/error-action"
 import {
   IconAlertTriangle,
   IconBadgeCc,
@@ -17,6 +15,9 @@ import {
   IconBook2,
   IconChevronDown,
   IconFileText,
+  IconListCheck,
+  IconLock,
+  IconPlayerStop,
   IconQuote,
   IconSearch,
   IconSparkles,
@@ -39,6 +40,7 @@ import {
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
+  TraceDescription,
   TraceIcon,
   TraceLine,
   TraceTitle,
@@ -49,39 +51,23 @@ import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { cn } from "@/utils/styles/utils"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
+import { rowsIn, sourcesOf, stepCount } from "./answer-steps"
 import { callTitle } from "./call-title"
 import { highlightsLabel } from "./highlights-label"
 
 const log = createLogger("sidepanel/chat/message-parts")
 
-type TraceStatus = "running" | "error" | undefined
+// A step is a 12px line: an 18px line height, its icon 14px in a 16px slot.
+// A line that opens is pulled out 3px above and below, so it is 24px to press.
+const LINE_CLASS_NAME = "leading-normal"
+const ICON_CLASS_NAME = "[&_svg:not([class*='size-'])]:size-3.5"
+const TRIGGER_CLASS_NAME = "-my-[3px] py-[3px]"
 
+/** What a line opens to: 12px, scrolled past about twelve lines. */
 const DETAIL_CLASS_NAME =
-  "max-h-48 overflow-y-auto text-sm break-words whitespace-pre-wrap text-muted-foreground"
-
-/** What the model thought before it answered, folded away. */
-export function ReasoningTrace({ part, live }: { part: ReasoningUIPart; live: boolean }) {
-  const thinking = live && part.state === "streaming"
-  const text = part.text.trim()
-  const line = (
-    <TraceLine status={thinking ? "running" : undefined}>
-      <TraceIcon>
-        <IconSparkles />
-      </TraceIcon>
-      <TraceTitle>{thinking ? i18n.t("thinking.label") : i18n.t("thinking.complete")}</TraceTitle>
-    </TraceLine>
-  )
-  if (!text) return <Trace>{line}</Trace>
-  return (
-    <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>{text}</TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
-  )
-}
+  "mt-1.5 mb-0.5 max-h-60 overflow-y-auto text-sm leading-normal break-words whitespace-pre-wrap"
 
 function readPageTitle(input: unknown, running: boolean): string {
   const { part, find } = (input ?? {}) as { part?: unknown; find?: unknown }
@@ -222,41 +208,78 @@ const NOTEBOOK_TOOL_VIEW: ToolView = {
   icon: () => <IconBook2 />,
 }
 
-function isErrorAction(value: unknown): value is ErrorAction {
-  const action = value as Partial<ErrorAction> | null | undefined
-  return typeof action?.label === "string" && typeof action.url === "string"
+function viewOf(part: ToolCallPart): ToolView {
+  const name = getToolName(part)
+  return Object.hasOwn(TOOL_VIEWS, name) ? TOOL_VIEWS[name]! : NOTEBOOK_TOOL_VIEW
 }
 
-/** The pages a tool's answer names that a link may open: web pages only. */
-function webSourcesOf(value: unknown): ChatWebSource[] {
-  if (!Array.isArray(value)) return []
-  return value.filter(
-    (source): source is ChatWebSource =>
-      typeof (source as Partial<ChatWebSource> | null)?.title === "string" &&
-      typeof (source as Partial<ChatWebSource> | null)?.url === "string" &&
-      /^https?:\/\//i.test((source as ChatWebSource).url),
-  )
+function rowTitle(row: StepRow): string {
+  if (row.kind === "reasoning") {
+    return row.state === "running" ? i18n.t("thinking.label") : i18n.t("thinking.complete")
+  }
+  const first = row.calls[0]!
+  // A call the user did not allow is named as its card named it.
+  if (row.state === "denied") {
+    return i18n.t("sidePanel.chat.approval.declined", [callTitle(first)])
+  }
+  return viewOf(first).title(first, row.state === "running")
 }
 
-function toolOutput(part: ToolCallPart): ChatToolOutput | null {
-  if (part.state === "output-error") return { text: part.errorText, isError: true }
-  if (part.state !== "output-available") return null
-  const output = part.output as Partial<ChatToolOutput> | null | undefined
-  if (typeof output?.text !== "string") return null
-  const sources = webSourcesOf(output.sources)
-  return {
-    text: output.text,
-    isError: output.isError === true,
-    ...(sources.length > 0 && { sources }),
-    ...(isErrorAction(output.action) && { action: output.action }),
-    ...(typeof output.siteAccess === "string" && { siteAccess: output.siteAccess }),
+function stepsLabel(n: number): string {
+  return i18n.t(n === 1 ? "sidePanel.chat.steps.countOne" : "sidePanel.chat.steps.countOther", [n])
+}
+
+function sourcesLabel(n: number): string {
+  return i18n.t(n === 1 ? "sidePanel.chat.steps.sourcesOne" : "sidePanel.chat.steps.sourcesOther", [
+    n,
+  ])
+}
+
+/** The short note after a step's title. */
+function rowNote(row: StepRow): string | null {
+  if (row.kind !== "tool") return null
+  if (row.calls.length > 1) {
+    const parts = row.calls.map((call) => ((call.input ?? {}) as { part?: number }).part ?? 1)
+    return i18n.t("sidePanel.chat.steps.parts", [parts[0]!, parts.at(-1)!])
+  }
+  if (row.state === "empty") return i18n.t("sidePanel.chat.steps.empty")
+  const sources = row.output?.sources?.length ?? 0
+  return sources > 0 ? sourcesLabel(sources) : null
+}
+
+/** The icon says how a step went. Only a failure is red, and only its icon. */
+function RowIcon({ row }: { row: StepRow }) {
+  if (row.kind === "reasoning") return <IconSparkles />
+  switch (row.state) {
+    case "failed":
+      return <IconAlertTriangle className="text-destructive" />
+    case "blocked":
+      return <IconLock />
+    case "denied":
+      return <IconBan />
+    default:
+      return viewOf(row.calls[0]!).icon(row.calls[0]!)
   }
 }
 
-/** The pages a search found, as links, in place of the text the model read. */
-function WebSources({ sources }: { sources: ChatWebSource[] }) {
+/** One step as one line: its icon, what it did, and a short note after it. */
+function StepLine({ row }: { row: StepRow }) {
+  const note = rowNote(row)
   return (
-    <ol className="flex max-h-48 flex-col gap-2 overflow-y-auto text-sm">
+    <TraceLine status={row.state === "running" ? "running" : undefined} className={LINE_CLASS_NAME}>
+      <TraceIcon className={ICON_CLASS_NAME}>
+        <RowIcon row={row} />
+      </TraceIcon>
+      <TraceTitle>{rowTitle(row)}</TraceTitle>
+      {note && <TraceDescription className="text-muted-foreground">· {note}</TraceDescription>}
+    </TraceLine>
+  )
+}
+
+/** The pages a search found, as links. */
+function SourceList({ sources }: { sources: ChatWebSource[] }) {
+  return (
+    <ol className="flex flex-col gap-2 whitespace-normal">
       {sources.map((source) => (
         <li key={source.url} className="min-w-0">
           <a
@@ -267,12 +290,21 @@ function WebSources({ sources }: { sources: ChatWebSource[] }) {
             className="flex min-w-0 flex-col text-muted-foreground hover:text-foreground"
           >
             <span className="truncate text-foreground">{source.title || source.url}</span>
-            <span className="truncate text-xs">{siteOf(source.url) ?? source.url}</span>
+            <span className="truncate">{siteOf(source.url) ?? source.url}</span>
           </a>
         </li>
       ))}
     </ol>
   )
+}
+
+/** What a step's line opens to: what the model thought, what the tool read, or the pages it found. */
+function rowDetail(row: StepRow): ReactNode {
+  if (row.kind === "reasoning") return row.part.text.trim() || null
+  if (row.output?.sources?.length) return <SourceList sources={row.output.sources} />
+  // Calls read on one after another are one line, and their text is the model's.
+  if (row.calls.length > 1) return null
+  return row.output?.text || null
 }
 
 /**
@@ -286,7 +318,9 @@ function SiteAccessButton({ pattern }: { pattern: string }) {
   const site = siteOf(pattern.replace(/\*$/, "")) ?? pattern
   if (allowed) {
     return (
-      <p className="text-sm text-muted-foreground">{i18n.t("sidePanel.chat.tools.siteAllowed")}</p>
+      <p className="text-sm leading-normal text-muted-foreground">
+        {i18n.t("sidePanel.chat.tools.siteAllowed")}
+      </p>
     )
   }
   return (
@@ -305,12 +339,11 @@ function SiteAccessButton({ pattern }: { pattern: string }) {
   )
 }
 
-/** What the user can do about a tool's answer: shown under its line, not folded away with it. */
-function ToolOutputActions({ output }: { output: ChatToolOutput }) {
-  const { action, siteAccess } = output
-  if (!action && !siteAccess) return null
+/** What the user can do so that a step works next time, under its line, on the title's edge. */
+function BlockedAction({ row }: { row: ToolStepRow }) {
+  const { action, siteAccess } = row.output ?? {}
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-6">
       {siteAccess && <SiteAccessButton pattern={siteAccess} />}
       {action && (
         <Button
@@ -326,65 +359,128 @@ function ToolOutputActions({ output }: { output: ChatToolOutput }) {
   )
 }
 
-/**
- * One tool call: what the model did, in a line, with what the tool answered
- * folded under it. `live` is whether the answer it belongs to is still being
- * written: a call without a result in an answer that is over was cut off.
- */
-export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean }) {
-  const output = toolOutput(part)
-  const running = output === null && live
-  const failed = output?.isError === true
-  const status: TraceStatus = running ? "running" : failed ? "error" : undefined
-  const name = getToolName(part)
-  const view = Object.hasOwn(TOOL_VIEWS, name) ? TOOL_VIEWS[name]! : NOTEBOOK_TOOL_VIEW
-  // A call the user did not allow is named as its card named it.
-  if (part.state === "output-denied") {
-    return (
-      <Trace>
-        <TraceLine>
-          <TraceIcon>
-            <IconBan />
-          </TraceIcon>
-          <TraceTitle>{i18n.t("sidePanel.chat.approval.declined", [callTitle(part)])}</TraceTitle>
-        </TraceLine>
-      </Trace>
-    )
-  }
-
-  const line = (
-    <TraceLine status={status}>
-      <TraceIcon>{failed ? <IconAlertTriangle /> : view.icon(part)}</TraceIcon>
-      <TraceTitle>{view.title(part, running)}</TraceTitle>
-    </TraceLine>
-  )
-
-  if (output === null) return <Trace>{line}</Trace>
+/** One step: its line, which opens to what it read when there is something to show. */
+function StepItem({ row }: { row: StepRow }) {
+  const detail = rowDetail(row)
+  const line = <StepLine row={row} />
   return (
-    <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-        {output.sources ? (
-          <TraceCollapsibleContent>
-            <WebSources sources={output.sources} />
-          </TraceCollapsibleContent>
-        ) : (
-          <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
-            {output.text}
-          </TraceCollapsibleContent>
-        )}
-      </TraceCollapsible>
-      <ToolOutputActions output={output} />
+    <Trace className="gap-0">
+      {detail ? (
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger className={TRIGGER_CLASS_NAME}>{line}</TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>{detail}</TraceCollapsibleContent>
+        </TraceCollapsible>
+      ) : (
+        line
+      )}
+      {row.kind === "tool" && row.state === "blocked" && <BlockedAction row={row} />}
     </Trace>
   )
 }
 
-/** Where the model stopped being given the earlier messages as they were said. */
+function groupSummary(rows: readonly StepRow[]): string {
+  const sources = sourcesOf(rows).length
+  const failed = rowsIn(rows, "failed").length
+  const blocked = rowsIn(rows, "blocked").length
+  return [
+    stepsLabel(stepCount(rows)),
+    sources > 0 && sourcesLabel(sources),
+    failed > 0 &&
+      i18n.t(failed === 1 ? "sidePanel.chat.steps.failedOne" : "sidePanel.chat.steps.failedOther", [
+        failed,
+      ]),
+    blocked > 0 &&
+      i18n.t(
+        blocked === 1 ? "sidePanel.chat.steps.needYouOne" : "sidePanel.chat.steps.needYouOther",
+        [blocked],
+      ),
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}
+
+/**
+ * The steps between two stretches of an answer, as one line that opens to
+ * them all. While the answer works on them, the line is the step it is on;
+ * after, it counts them ("14 steps · 4 sources"). A step the user can do
+ * something about is shown again under the line with its button, so the
+ * fold never hides a button.
+ */
+export function StepGroup({ rows, live }: { rows: readonly StepRow[]; live: boolean }) {
+  const current = rows.at(-1)
+  if (!current) return null
+  const failed = rowsIn(rows, "failed").length > 0
+  const header = live ? (
+    <TraceLine status="running" className={LINE_CLASS_NAME}>
+      <TraceIcon className={ICON_CLASS_NAME}>
+        <RowIcon row={current} />
+      </TraceIcon>
+      <TraceTitle>{rowTitle(current)}</TraceTitle>
+      <TraceDescription className="text-muted-foreground">
+        · {stepsLabel(stepCount(rows))}
+      </TraceDescription>
+    </TraceLine>
+  ) : (
+    <TraceLine className={LINE_CLASS_NAME}>
+      <TraceIcon className={ICON_CLASS_NAME}>
+        {failed ? <IconAlertTriangle className="text-destructive" /> : <IconListCheck />}
+      </TraceIcon>
+      <TraceTitle>{groupSummary(rows)}</TraceTitle>
+    </TraceLine>
+  )
+  return (
+    <>
+      <Trace className="gap-0">
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger className={TRIGGER_CLASS_NAME}>{header}</TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className="flex flex-col gap-1.5 py-0.5">
+            {rows.map((row) => (
+              <StepItem key={row.key} row={row} />
+            ))}
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      </Trace>
+      {rowsIn(rows, "blocked").map((row) => (
+        <StepItem key={row.key} row={row} />
+      ))}
+    </>
+  )
+}
+
+/** Before the answer's first word. */
+export function ThinkingLine() {
+  return (
+    <Trace>
+      <TraceLine status="running" className={LINE_CLASS_NAME}>
+        <TraceIcon className={ICON_CLASS_NAME}>
+          <IconSparkles />
+        </TraceIcon>
+        <TraceTitle>{i18n.t("thinking.label")}</TraceTitle>
+      </TraceLine>
+    </Trace>
+  )
+}
+
+/** Where the user stopped the answer, after the words it got to. */
+export function StoppedNote() {
+  return (
+    <p className="flex items-center gap-2 text-sm leading-normal text-muted-foreground">
+      <IconPlayerStop className="size-3.5 shrink-0" />
+      {i18n.t("sidePanel.chat.stopped")}
+    </p>
+  )
+}
+
+/**
+ * Where the model stopped being given the earlier messages as they were said.
+ * Summarized or cut, it reads the same; a summary opens to what it says.
+ */
 export function CompactionMarker({ data }: { data: ChatCompactionData }) {
+  const label = "leading-normal group-data-[variant=separator]/marker:flex-initial"
   if (data.state === "running") {
     return (
       <Marker variant="separator">
-        <MarkerContent className="shimmer">
+        <MarkerContent className={cn(label, "shimmer")}>
           {i18n.t("sidePanel.chat.compaction.running")}
         </MarkerContent>
       </Marker>
@@ -392,94 +488,81 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
   }
   // A record that says nothing, or that only left out what the panel never showed.
   if (data.kind === undefined || data.kind === "state") return null
-  if (data.kind === "images") {
+  if (data.kind === "summary" && data.summary) {
     return (
-      <Marker variant="separator">
-        <MarkerContent>{i18n.t("sidePanel.chat.compaction.images")}</MarkerContent>
-      </Marker>
-    )
-  }
-  if (data.kind === "trimmed" || !data.summary) {
-    return (
-      <Marker variant="separator">
-        <MarkerContent>{i18n.t("sidePanel.chat.compaction.trimmed")}</MarkerContent>
-      </Marker>
+      <TraceCollapsible>
+        <Marker variant="separator">
+          <TraceCollapsibleTrigger className={TRIGGER_CLASS_NAME}>
+            <MarkerContent className={label}>
+              {i18n.t("sidePanel.chat.compaction.done")}
+            </MarkerContent>
+          </TraceCollapsibleTrigger>
+        </Marker>
+        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+          {data.summary}
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
     )
   }
   return (
-    <TraceCollapsible>
-      <Marker variant="separator">
-        <TraceCollapsibleTrigger>
-          <MarkerContent>{i18n.t("sidePanel.chat.compaction.summarized")}</MarkerContent>
-        </TraceCollapsibleTrigger>
-      </Marker>
-      <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
-        {data.summary}
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+    // At least 16px of rule on each side, however long the words.
+    <Marker variant="separator" className="before:min-w-4 after:min-w-4">
+      <MarkerContent className={cn(label, "text-balance")}>
+        {data.kind === "images"
+          ? i18n.t("sidePanel.chat.compaction.images")
+          : i18n.t("sidePanel.chat.compaction.done")}
+      </MarkerContent>
+    </Marker>
   )
 }
 
-/** The page a message was sent from, under the message. */
-export function PageChip({ page }: { page: ChatPageContext }) {
+/** What went with a message, as a tag: it can't be taken off, so it has no border. */
+const TAG_CLASS_NAME =
+  "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md bg-muted/70 px-1.5 text-sm leading-normal text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+
+function PageTag({ page }: { page: ChatPageContext }) {
   return (
     <a
       href={page.url}
       target="_blank"
       rel="noreferrer noopener"
       title={page.url}
-      className="flex max-w-full min-w-0 items-center gap-1 self-end text-sm text-muted-foreground hover:text-foreground"
+      className={TAG_CLASS_NAME}
     >
-      <IconFileText className="size-3.5 shrink-0" />
+      <IconFileText />
       <span className="truncate">{page.title || page.url}</span>
     </a>
   )
 }
 
-/** The text a message was sent with, as a quote above it. */
-export function SelectionQuote({ selection }: { selection: ChatSelectionContext }) {
-  return (
-    <div className="flex max-w-[80%] min-w-0 gap-1.5 self-end text-sm text-muted-foreground">
-      <IconQuote className="mt-0.5 size-3.5 shrink-0" />
-      <span className="line-clamp-3 min-w-0 break-words">{selection.text}</span>
-    </div>
-  )
-}
-
-/**
- * The words annotated on the page a message was sent with, as a card above it:
- * how many, and, opened, each with the meaning the page showed under it and
- * the sentence it is in.
- */
-export function HighlightsCard({ highlights }: { highlights: ChatHighlightsContext }) {
+/** The words annotated on the page a message was sent with: how many, and, opened, which. */
+function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
   const { items, omitted = 0 } = highlights
   return (
-    <Collapsible className="w-[85%] max-w-full min-w-0 self-end rounded-lg border bg-card text-sm text-card-foreground">
-      <CollapsibleTrigger className="group/highlights flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-        <Icon icon={ANNOTATION_ICON} className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">
-          {highlightsLabel(items.length + omitted)}
-        </span>
-        <IconChevronDown className="size-3.5 shrink-0 transition-transform group-data-panel-open/highlights:rotate-180" />
+    <Collapsible className="flex max-w-full min-w-0 flex-col items-end gap-1">
+      <CollapsibleTrigger
+        className={cn(
+          TAG_CLASS_NAME,
+          "group/highlights cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        )}
+      >
+        <Icon icon={ANNOTATION_ICON} />
+        <span className="truncate">{highlightsLabel(items.length + omitted)}</span>
+        <IconChevronDown className="transition-transform group-data-panel-open/highlights:rotate-180" />
       </CollapsibleTrigger>
-      <CollapsibleContent>
-        <ul className="flex flex-col gap-2 border-t px-2.5 py-2">
+      <CollapsibleContent className="max-w-full min-w-0">
+        <ul className="flex flex-col items-end gap-1 text-sm leading-normal">
           {items.map((highlight, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- a sent message's highlights never change
-            <li key={index} className="min-w-0">
-              <div className="truncate">
-                <span className="font-medium">{highlight.text}</span>
-                {highlight.shown && (
-                  <span className="text-muted-foreground"> · {highlight.shown}</span>
-                )}
-              </div>
-              <div className="truncate text-xs text-muted-foreground" title={highlight.sentence}>
-                {highlight.sentence}
-              </div>
+            <li key={index} className="max-w-full truncate" title={highlight.sentence}>
+              <span className="font-medium">{highlight.text}</span>
+              {highlight.shown && (
+                <span className="text-muted-foreground"> · {highlight.shown}</span>
+              )}
             </li>
           ))}
           {omitted > 0 && (
-            <li className="text-xs text-muted-foreground">
+            <li className="text-muted-foreground">
               {i18n.t(
                 omitted === 1
                   ? "sidePanel.chat.approval.moreOne"
@@ -491,5 +574,36 @@ export function HighlightsCard({ highlights }: { highlights: ChatHighlightsConte
         </ul>
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+/**
+ * What went with the user's message, above it on the right: the page and the
+ * annotated words as tags, then the selection as a quote.
+ */
+export function MessageContext({
+  page,
+  highlights,
+  selection,
+}: {
+  page?: ChatPageContext
+  highlights?: ChatHighlightsContext
+  selection?: ChatSelectionContext
+}) {
+  return (
+    <>
+      {(page || highlights) && (
+        <div className="flex max-w-[85%] min-w-0 flex-wrap justify-end gap-1 self-end">
+          {page && <PageTag page={page} />}
+          {highlights && <HighlightsTag highlights={highlights} />}
+        </div>
+      )}
+      {selection && (
+        <p className="flex max-w-[85%] min-w-0 gap-1.5 self-end rounded-md bg-muted/70 px-2 py-1 text-sm leading-normal text-muted-foreground">
+          <IconQuote className="mt-0.5 size-3.5 shrink-0" />
+          <span className="line-clamp-2 min-w-0 break-words">{selection.text}</span>
+        </p>
+      )}
+    </>
   )
 }

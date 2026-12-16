@@ -36,17 +36,6 @@ export function formatHotkeyParts(hotkey: string): string[] {
   return formatShortcutParts(hotkey, getHotkeyPlatform())
 }
 
-/**
- * The keys that put a screenshot of part of the screen on the clipboard, to
- * paste into Chat; null where the system has none that does it everywhere.
- */
-export function getScreenshotToClipboardShortcut(): string | null {
-  const os = detectOS()
-  if (os === "MacOS") return "⌃⇧⌘4"
-  if (os === "Windows") return "Win+Shift+S"
-  return null
-}
-
 export function getCommandPaletteShortcutHint(): string {
   const os = detectOS()
   return os === "MacOS" || os === "iOS" ? "⌘K" : "Ctrl+K"

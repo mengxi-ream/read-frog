@@ -3,7 +3,7 @@ import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
 import type { ActivePage } from "./use-active-page"
-import type { ChatSuggestion } from "@/utils/chat/suggestions"
+import type { ChatSuggestion, ChatSuggestionId } from "@/utils/chat/suggestions"
 import type {
   ChatConversationSnapshot,
   ChatErrorPayload,
@@ -12,19 +12,19 @@ import type {
   PageHighlight,
 } from "@/utils/chat/types"
 import { useChat } from "@ai-sdk/react"
-import { IconEdit, IconMessageCircle } from "@tabler/icons-react"
+import {
+  IconBookmarkPlus,
+  IconBulb,
+  IconChecklist,
+  IconEdit,
+  IconFileDescription,
+  IconVocabulary,
+  IconWand,
+} from "@tabler/icons-react"
 import { getToolName } from "ai"
 import { useSetAtom } from "jotai"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/base-ui/empty"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { authClient } from "@/utils/auth/auth-client"
@@ -69,7 +69,30 @@ function toFailure(error: Error | undefined): ChatErrorPayload | null {
   return error instanceof ChatTurnError ? error.payload : { message: error.message }
 }
 
-/** What to ask first, sent as written: in the language the panel is in. */
+/** Each suggestion's icon: what it does to the words, the text or the page. */
+const SUGGESTION_ICONS: Record<ChatSuggestionId, ReactNode> = {
+  defineTerm: <IconVocabulary />,
+  saveTerm: <IconBookmarkPlus />,
+  explainSelection: <IconBulb />,
+  simplifySelection: <IconWand />,
+  saveHighlights: <IconBookmarkPlus />,
+  explainHighlights: <IconBulb />,
+  quizHighlights: <IconChecklist />,
+  summarizeVideo: <IconFileDescription />,
+  videoWords: <IconVocabulary />,
+  quizVideo: <IconChecklist />,
+  summarizePage: <IconFileDescription />,
+  pageWords: <IconVocabulary />,
+  quizPage: <IconChecklist />,
+  quizSavedWords: <IconChecklist />,
+}
+
+/**
+ * A new conversation: what is due first, under the header; then, just above
+ * the composer where the eye already is, what Chat is and what to ask first,
+ * sent as written (in the language the panel is in). The suggestions are rows,
+ * their icons on the text's edge; a long one wraps, none is cut.
+ */
 function ChatSuggestions({
   suggestions,
   onPick,
@@ -81,28 +104,36 @@ function ChatSuggestions({
   summary?: ReactNode
 }) {
   return (
-    <Empty className="px-4">
-      {summary}
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <IconMessageCircle className="size-6" />
-        </EmptyMedia>
-        <EmptyTitle>{i18n.t("sidePanel.chat.empty.title")}</EmptyTitle>
-        <EmptyDescription>{i18n.t("sidePanel.chatDescription")}</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent className="gap-2">
-        {suggestions.map((suggestion) => (
-          <Button
-            key={suggestion.id}
-            variant="outline"
-            className="h-auto w-full justify-start py-1.5 text-left font-normal whitespace-normal"
-            onClick={() => onPick(suggestion.text)}
-          >
-            {suggestion.text}
-          </Button>
-        ))}
-      </EmptyContent>
-    </Empty>
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col gap-6 px-4 pt-2 pb-4">
+        {summary}
+        <div className="mt-auto flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg leading-snug font-semibold">
+              {i18n.t("sidePanel.chat.empty.title")}
+            </h2>
+            <p className="text-sm leading-normal text-pretty text-muted-foreground">
+              {i18n.t("sidePanel.chatDescription")}
+            </p>
+          </div>
+          {/* Rows 8px out, so their icons start on the text's edge. */}
+          <ul className="-mx-2 flex flex-col">
+            {suggestions.map((suggestion) => (
+              <li key={suggestion.id}>
+                <Button
+                  variant="ghost"
+                  className="h-auto min-h-9 w-full items-start justify-start gap-2 px-[7px] py-[7px] text-left text-base leading-normal font-normal whitespace-normal [&_svg]:mt-[3px] [&_svg]:text-muted-foreground"
+                  onClick={() => onPick(suggestion.text)}
+                >
+                  {SUGGESTION_ICONS[suggestion.id]}
+                  <span className="min-w-0">{suggestion.text}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
   )
 }
 
