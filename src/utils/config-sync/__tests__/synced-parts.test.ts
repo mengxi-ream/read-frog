@@ -148,7 +148,7 @@ describe("a change of what cloud sync keeps in step", () => {
         config.siteRules.userRules = [{ id: "r1", matches: "example.com" }]
       },
       (config: Config) => {
-        config.builtInAi.models = { "some-model": { reasoning: "high" } }
+        config.builtInAi.models = { "some-model": { reasoning: { chat: "high" } } }
       },
     ]) {
       const after = structuredClone(before)
@@ -221,7 +221,7 @@ describe("a Google Drive config with what cloud sync keeps from here", () => {
         patterns: [{ id: "here", name: "Here", systemPrompt: "", prompt: "{{input}}" }],
       }
       config.siteRules.userRules = [{ id: "r-here", matches: "here.example" }]
-      config.builtInAi.models = { "model-here": { reasoning: "high" } }
+      config.builtInAi.models = { "model-here": { reasoning: { chat: "high" } } }
       config.sideContent.width = 400
       config.floatingButton.position = 0.25
     })
@@ -233,7 +233,7 @@ describe("a Google Drive config with what cloud sync keeps from here", () => {
         patterns: [{ id: "drive", name: "Drive's", systemPrompt: "", prompt: "{{input}}" }],
       }
       config.siteRules.userRules = [{ id: "r-drive", matches: "drive.example" }]
-      config.builtInAi.models = { "model-drive": { reasoning: "low" } }
+      config.builtInAi.models = { "model-drive": { reasoning: { chat: "low" } } }
       config.sideContent.width = 700
       config.floatingButton.position = 0.75
       config.videoSubtitles.position = { percent: 31, anchor: "top" }

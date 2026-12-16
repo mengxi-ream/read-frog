@@ -499,7 +499,6 @@ options:
     builtInProvider: 内置模型
     thirdPartyProviders: 第三方提供商
     builtInModel:
-      reasoningDescription: "$1 回答前思考的程度。档位越高，越能处理难懂的文本，但回答更慢，消耗的额度也更多。"
       reasoningDefault: "默认"
       reasoningLevels:
         none: "关闭"

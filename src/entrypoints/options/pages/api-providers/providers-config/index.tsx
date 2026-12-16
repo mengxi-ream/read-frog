@@ -67,7 +67,7 @@ import AddProviderDialog from "./add-provider-dialog"
 import { highlightedProviderFieldAtom, selectedProviderIdAtom } from "./atoms"
 import {
   BuiltInModelQuotaWarning,
-  BuiltInModelReasoningField,
+  BuiltInModelReasoningSelect,
   BuiltInModelUnavailableAlert,
 } from "./built-in-model-fields"
 import { ProviderConfigForm } from "./provider-config-form"
@@ -560,22 +560,40 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
               />
             )}
           </div>
-          <ProviderEditor.Assignments defaultOpen>
+          {/* Rows of one height, whether a level select ends them or not. */}
+          <ProviderEditor.Assignments defaultOpen className="*:min-h-7">
             {BUILT_IN_FEATURE_KEYS.filter((key) => availableFeatureKeys.includes(key)).map(
               (featureKey) => (
                 <ProviderEditor.FeatureAssignment
                   key={featureKey}
                   featureKey={featureKey}
                   {...getAssignmentStatus(featureKey)}
+                  renderTrailing={
+                    model &&
+                    ((nameId) => (
+                      <BuiltInModelReasoningSelect
+                        model={model}
+                        use={featureKey}
+                        labelledBy={nameId}
+                      />
+                    ))
+                  }
                 />
               ),
             )}
+            {/* No level: the server always runs language detection at the model's default. */}
             <ProviderEditor.LanguageDetectionAssignment
               {...getAssignmentStatus("languageDetection")}
             />
-            <ProviderEditor.CustomActionAssignments {...getAssignmentStatus("customAction")} />
+            <ProviderEditor.CustomActionAssignments
+              {...getAssignmentStatus("customAction")}
+              renderTrailing={(actionId, nameId) =>
+                model && (
+                  <BuiltInModelReasoningSelect model={model} use={actionId} labelledBy={nameId} />
+                )
+              }
+            />
           </ProviderEditor.Assignments>
-          {model && <BuiltInModelReasoningField model={model} />}
         </EntityEditor.Body>
       </EntityEditor.Root>
     </BuiltInProviderEditor.Provider>

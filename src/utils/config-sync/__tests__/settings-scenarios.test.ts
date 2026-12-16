@@ -417,7 +417,7 @@ describe("an update from the build that synced no settings", () => {
       config.pageTranslation.customPromptsConfig.patterns = [
         { id: "p1", name: "Mine", systemPrompt: "", prompt: "{{input}}" },
       ]
-      config.builtInAi.models = { "some-model": { reasoning: "high" } }
+      config.builtInAi.models = { "some-model": { reasoning: { chat: "high" } } }
     })
     await newer.sync()
     const before = structuredClone(older.config)
@@ -707,7 +707,7 @@ describe("every setting at once", () => {
     config.siteRules.userRules = [
       { id: "r1", matches: ["a.example", "b.example"], "excludeSelectors.add": [".ad"] },
     ]
-    config.builtInAi.models = { "some-model": { reasoning: "high" } }
+    config.builtInAi.models = { "some-model": { reasoning: { chat: "high" } } }
     const a = usedBefore("A", (draft) => Object.assign(draft, configSchema.parse(config)))
     const b = new Device("B", cloud)
 
@@ -1773,7 +1773,7 @@ describe("another account on the same browser", () => {
         patterns: [{ id: "p1", name: "Alice's", systemPrompt: "", prompt: "{{input}}" }],
       }
       config.siteRules.userRules = [{ id: "r1", matches: "alice.example" }]
-      config.builtInAi.models = { "some-model": { reasoning: "high" } }
+      config.builtInAi.models = { "some-model": { reasoning: { chat: "high" } } }
     })
     await device.sync()
     const before = structuredClone(device.config)
@@ -1930,7 +1930,12 @@ describe("any history of changes, syncs, restarts and updates", () => {
         const models = config.builtInAi.models
         const id = random.pick(["model-a", "model-b"])
         if (models[id] && random.chance(0.4)) delete models[id]
-        else models[id] = { reasoning: random.pick(["low", "medium", "high"]) }
+        else {
+          const use = random.pick(["chat", "pageTranslation"])
+          models[id] = {
+            reasoning: { ...models[id]?.reasoning, [use]: random.pick(["low", "medium", "high"]) },
+          }
+        }
         return config
       }
       if (roll === 8) {

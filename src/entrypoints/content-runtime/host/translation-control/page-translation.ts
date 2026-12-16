@@ -747,7 +747,7 @@ export class PageTranslationManager implements IPageTranslationManager {
     // setPageTranslationSessionProviderRef.
     const reasoningChoice =
       requestedProviderConfig.kind === "system"
-        ? await readHostedAiReasoningChoice(requestedProviderConfig.model)
+        ? await readHostedAiReasoningChoice(requestedProviderConfig.model, "pageTranslation")
         : undefined
     const availability = await checkProviderAvailability(requestedProviderConfig, "pageTranslation")
     if (this.pendingStart !== startToken) {

@@ -27,24 +27,41 @@ describe("stored model list and reasoning choice", () => {
     expect(after).toEqual(before)
   })
 
-  it("reads the level picked for a model straight from the stored config", async () => {
+  it("reads the level picked for one use of a model straight from the stored config", async () => {
     await fakeBrowser.storage.local.set({
       config: {
         builtInAi: {
-          models: { "gpt-6.2-sol": { reasoning: "high" }, "gpt-6-luna": { reasoning: "max" } },
+          models: {
+            "gpt-6.2-sol": { reasoning: { chat: "high", "action-1": "medium" } },
+            "gpt-6-luna": { reasoning: { chat: "max" } },
+          },
         },
       },
     })
 
-    expect(await readHostedAiReasoningChoice("gpt-6.2-sol")).toBe("high")
+    expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "chat")).toBe("high")
+    expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "action-1")).toBe("medium")
+    // Another use of the same model has its own level, none picked here.
+    expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "pageTranslation")).toBeUndefined()
     // A level this client does not know never reaches a request.
-    expect(await readHostedAiReasoningChoice("gpt-6-luna")).toBeUndefined()
-    expect(await readHostedAiReasoningChoice("claude-haiku-5-5")).toBeUndefined()
+    expect(await readHostedAiReasoningChoice("gpt-6-luna", "chat")).toBeUndefined()
+    expect(await readHostedAiReasoningChoice("claude-haiku-5-5", "chat")).toBeUndefined()
+    // Nothing from the object's prototype passes for a pick.
+    expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "toString")).toBeUndefined()
+  })
+
+  it("reads no level from the old form, one level for the whole model", async () => {
+    // What a UI context could meet before the background migrated the config.
+    await fakeBrowser.storage.local.set({
+      config: { builtInAi: { models: { "gpt-6.2-sol": { reasoning: "high" } } } },
+    })
+
+    expect(await readHostedAiReasoningChoice("gpt-6.2-sol", "chat")).toBeUndefined()
   })
 
   it("reads no level from a config stored before models could be chosen", async () => {
     await fakeBrowser.storage.local.set({ config: { pageTranslation: {} } })
 
-    expect(await readHostedAiReasoningChoice("gpt-6-luna")).toBeUndefined()
+    expect(await readHostedAiReasoningChoice("gpt-6-luna", "chat")).toBeUndefined()
   })
 })

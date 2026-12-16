@@ -499,7 +499,6 @@ options:
     builtInProvider: Встроенные модели
     thirdPartyProviders: Сторонние провайдеры
     builtInModel:
-      reasoningDescription: "Сколько модель $1 размышляет перед ответом. Более высокие уровни лучше справляются со сложным текстом, но отвечают медленнее и расходуют больше квоты."
       reasoningDefault: "По умолчанию"
       reasoningLevels:
         none: "Выкл."

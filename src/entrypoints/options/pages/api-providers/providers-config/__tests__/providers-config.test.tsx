@@ -46,10 +46,10 @@ const providerConfig = {
 }
 
 const config = {
-  builtInAi: { models: {} as Record<string, { reasoning?: string }> },
+  builtInAi: { models: {} as Record<string, { reasoning?: Record<string, string> }> },
   languageDetection: { mode: "basic", providerId: undefined as string | undefined },
   providersConfig: [providerConfig],
-  selectionToolbar: { customActions: [] },
+  selectionToolbar: { customActions: [] as { id: string; name: string; providerId: string }[] },
 }
 
 // Cloud sync's list of records that need an update: none here.
@@ -314,13 +314,28 @@ function getCard(container: HTMLElement, providerId: string): HTMLElement {
   return card
 }
 
-function getReasoningTrigger() {
-  return screen.getByRole("combobox", { name: "options.apiProviders.form.reasoning.title" })
+function getReasoningTriggers() {
+  return screen.queryAllByRole("combobox", {
+    name: /options\.apiProviders\.form\.reasoning\.title$/,
+  })
 }
 
-/** Opens the reasoning select, picks `optionText`, and returns every option's text as listed. */
-async function pickReasoning(optionText: string): Promise<(string | null)[]> {
-  const trigger = getReasoningTrigger()
+/**
+ * The reasoning select at the end of the assignment row named `rowName`, found
+ * by its name: the row's name, then the select's title.
+ */
+function getReasoningTrigger(rowName: string) {
+  return screen.getByRole("combobox", {
+    name: `${rowName} options.apiProviders.form.reasoning.title`,
+  })
+}
+
+/**
+ * Opens the reasoning select of the row named `rowName`, picks `optionText`,
+ * and returns every option's text as listed.
+ */
+async function pickReasoning(rowName: string, optionText: string): Promise<(string | null)[]> {
+  const trigger = getReasoningTrigger(rowName)
   await act(async () => {
     for (const type of ["pointerdown", "mousedown", "click"]) {
       trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }))
@@ -351,6 +366,7 @@ describe("ProvidersConfig", () => {
     testState.selectedProviderId = providerConfig.id
     config.languageDetection = { mode: "basic", providerId: undefined }
     config.builtInAi = { models: {} }
+    config.selectionToolbar = { customActions: [] }
     hostedAiState.value = { status: undefined, isPending: false, isError: true }
     builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
     sidePanelState.enabled = false
@@ -778,72 +794,90 @@ describe("ProvidersConfig", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("shows the model's default reasoning level until the user picks one", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
+  it("ends each use the model runs with its level, the use's default until one is picked", () => {
+    sidePanelState.enabled = true
+    config.selectionToolbar.customActions = [
+      { id: "action-1", name: "Explain", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID },
+    ]
+    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
 
     renderProvidersConfig()
 
-    expect(getReasoningTrigger()).toHaveTextContent(
+    // Chat starts at low; every other use at the model's lowest level, none on Haiku.
+    expect(getReasoningTrigger("feature.chat")).toHaveTextContent(
       "options.apiProviders.builtInModel.reasoningLevels.low",
     )
+    expect(getReasoningTrigger("Explain")).toHaveTextContent(
+      "options.apiProviders.builtInModel.reasoningLevels.none",
+    )
+    // A row the model does not run has none.
+    const pageRow = screen.getByRole("switch", { name: "feature.pageTranslation" }).closest("label")
+    expect(pageRow?.parentElement?.querySelector("[role=combobox]") ?? null).toBeNull()
+    // Chat, Explain and the three built-in AI actions, which start on Haiku; the
+    // panel has no level of its own.
+    expect(getReasoningTriggers()).toHaveLength(5)
+  })
+
+  it("gives language detection no level, even when the model runs it", () => {
+    config.languageDetection = { mode: "llm", providerId: SOL_PROVIDER_ID }
+    testState.selectedProviderId = SOL_PROVIDER_ID
+
+    renderProvidersConfig()
+
     expect(
-      screen.getByText("options.apiProviders.builtInModel.reasoningDescription:GPT-6.2 Sol"),
-    ).toBeInTheDocument()
+      screen.getByRole("switch", { name: "options.apiProviders.languageDetection.title" }),
+    ).toBeChecked()
+    expect(getReasoningTriggers()).toHaveLength(0)
   })
 
-  it("puts the reasoning field below the model's feature providers", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    const reasoning = getReasoningTrigger()
-    const switches = screen.getAllByRole("switch")
-    expect(switches.length).toBeGreaterThan(0)
-    for (const above of [
-      screen.getByRole("button", { name: "options.apiProviders.featureProviders.title" }),
-      ...switches,
-    ]) {
-      expect(above.compareDocumentPosition(reasoning) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
+  it("shows the level picked for the use on this model, not another use's or model's", () => {
+    sidePanelState.enabled = true
+    chatModelState.providerId = SOL_PROVIDER_ID
+    config.builtInAi = {
+      models: {
+        "gpt-6.2-sol": { reasoning: { chat: "high", pageTranslation: "xhigh" } },
+        "gpt-6-luna": { reasoning: { chat: "medium" } },
+      },
     }
-  })
-
-  it("shows the level the user picked for the model", () => {
-    config.builtInAi = { models: { "gpt-6.2-sol": { reasoning: "high" } } }
     testState.selectedProviderId = SOL_PROVIDER_ID
 
     renderProvidersConfig()
 
-    expect(getReasoningTrigger()).toHaveTextContent(
+    expect(getReasoningTrigger("feature.chat")).toHaveTextContent(
       "options.apiProviders.builtInModel.reasoningLevels.high",
     )
   })
 
-  it("lists the model's levels with its default marked, and keeps the pick per model", async () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
+  it("lists the model's levels with the use's default marked, and keeps the pick per use and model", async () => {
+    sidePanelState.enabled = true
+    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
 
     renderProvidersConfig()
-    const options = await pickReasoning("options.apiProviders.builtInModel.reasoningLevels.xhigh")
+    const options = await pickReasoning(
+      "feature.chat",
+      "options.apiProviders.builtInModel.reasoningLevels.high",
+    )
 
     expect(options).toEqual([
+      "options.apiProviders.builtInModel.reasoningLevels.none",
       "options.apiProviders.builtInModel.reasoningLevels.low" +
         "options.apiProviders.builtInModel.reasoningDefault",
       "options.apiProviders.builtInModel.reasoningLevels.medium",
       "options.apiProviders.builtInModel.reasoningLevels.high",
-      "options.apiProviders.builtInModel.reasoningLevels.xhigh",
     ])
     expect(writeConfigMock).toHaveBeenCalledWith({
-      builtInAi: { models: { "gpt-6.2-sol": { reasoning: "xhigh" } } },
+      builtInAi: { models: { "claude-haiku-5-5": { reasoning: { chat: "high" } } } },
     })
   })
 
-  it("hides the reasoning field for a model with a single level", () => {
+  it("gives no level to a model with a single level", () => {
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({
         "gpt-6-luna": { reasoning: { levels: ["none"], default: "none" } },
       }),
     )
+    sidePanelState.enabled = true
+    chatModelState.providerId = LUNA_PROVIDER_ID
     testState.selectedProviderId = LUNA_PROVIDER_ID
 
     renderProvidersConfig()
