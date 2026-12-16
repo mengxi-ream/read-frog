@@ -1,28 +1,51 @@
 import type { ReactNode } from "react"
 import type { Components } from "react-markdown"
 import { IconChevronRight } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkCjkFriendly from "remark-cjk-friendly"
 import remarkGfm from "remark-gfm"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 
+/** How a table is laid out: its columns' least widths and its outer cells' padding. */
+interface TableLayout {
+  column: string
+  first: string
+  edge: string
+}
+
 /**
- * A table first wraps: headers and cells break onto more lines, but no column
- * gets narrower than 3em, and the first (the row's name) not narrower than
- * 4.5em, so a CJK name keeps four characters a line. Only when that still
- * does not fit does the table scroll inside its box; then it squeezes less
- * (every column at least 4.5em, so a cell is not both cut off and three lines
- * tall), and the side with more shows a fade and, on the right, a button
- * that scrolls.
+ * The layouts a table tries, in order, until it fits its box. First the rule:
+ * headers and cells wrap, but no column gets narrower than 3em, and the first
+ * (the row's name) not narrower than 4.5em, so a CJK name keeps four
+ * characters a line; the outer cells are 12px in, as text in a box is. When
+ * that does not fit, the table is laid out as it comes, as tables were
+ * before: a table that showed whole still does.
+ */
+const TABLE_LAYOUTS: readonly TableLayout[] = [
+  { column: "3em", first: "4.5em", edge: "12px" },
+  { column: "0px", first: "0px", edge: "8px" },
+]
+
+/**
+ * Too wide even as it comes: the table scrolls inside its box, and squeezes
+ * less, so a cell is not both cut off and three lines tall.
+ */
+const SCROLLING_LAYOUT: TableLayout = { column: "4.5em", first: "4.5em", edge: "12px" }
+
+/**
+ * A table in its box: laid out by the first of `TABLE_LAYOUTS` that fits,
+ * else scrolled, the side with more showing a fade and, on the right, a
+ * button that scrolls.
  */
 function ScrollTable({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ left: false, right: false })
 
-  useEffect(() => {
+  // Before the table is painted, so it never shows in a layout it then leaves.
+  useLayoutEffect(() => {
     const outer = box.current
     const el = scroller.current
     if (!outer || !el) return undefined
@@ -31,12 +54,23 @@ function ScrollTable({ children }: { children: ReactNode }) {
         left: el.scrollLeft > 1,
         right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
       })
+    const apply = (layout: TableLayout) => {
+      outer.style.setProperty("--table-column-min", layout.column)
+      outer.style.setProperty("--table-first-min", layout.first)
+      outer.style.setProperty("--table-edge", layout.edge)
+    }
+    const fits = () => el.scrollWidth <= el.clientWidth + 1
     const fit = () => {
-      // Would it fit squeezed? Measured each time, so a wider panel goes back to wrapping.
+      // Tried each time, so a wider panel, or a table that grew, gets the first that fits.
       const left = el.scrollLeft
-      outer.style.setProperty("--col-min", "3em")
-      if (el.scrollWidth > el.clientWidth + 1) outer.style.setProperty("--col-min", "4.5em")
-      // Measuring squeezed pulls the scroll back: put it where the reader had it.
+      let fitted = false
+      for (const layout of TABLE_LAYOUTS) {
+        apply(layout)
+        fitted = fits()
+        if (fitted) break
+      }
+      if (!fitted) apply(SCROLLING_LAYOUT)
+      // Trying the layouts pulls the scroll back: put it where the reader had it.
       el.scrollLeft = left
       update()
     }
@@ -108,15 +142,16 @@ const COMPONENTS: Components = {
         {alt || src}
       </a>
     ) : null,
-  // A cell's minimum width is on a block inside it: a table ignores one on the cell.
+  // A cell's least width is on a block inside it: a table ignores one on the
+  // cell. The values are `ScrollTable`'s layout; the fallbacks, its first.
   th: ({ node: _node, children, ...props }) => (
     <th {...props}>
-      <div className="min-w-(--col-min)">{children}</div>
+      <div className="min-w-[var(--table-column-min,3em)]">{children}</div>
     </th>
   ),
   td: ({ node: _node, children, ...props }) => (
     <td {...props}>
-      <div className="min-w-(--col-min)">{children}</div>
+      <div className="min-w-[var(--table-column-min,3em)]">{children}</div>
     </td>
   ),
   table: ({ children }) => <ScrollTable>{children}</ScrollTable>,
@@ -151,9 +186,9 @@ export function ChatMarkdown({ text, className }: { text: string; className?: st
         "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
         "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
         "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
-        // Cells 8px apart, the outer ones 12px from the box, as text in a box is.
+        // Cells 8px apart; the outer ones and the first column as the table's layout has them.
         "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
-        "[&_td:first-child]:pl-3 [&_td:first-child>div]:min-w-[4.5em] [&_td:last-child]:pr-3 [&_th:first-child]:pl-3 [&_th:first-child>div]:min-w-[4.5em] [&_th:last-child]:pr-3",
+        "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
         className,
       )}
     >

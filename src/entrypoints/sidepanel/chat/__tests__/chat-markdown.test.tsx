@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+
+import { render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { ChatMarkdown } from "../chat-markdown"
+
+vi.mock("@/utils/i18n", () => ({
+  i18n: { t: (key: string) => key },
+  getUiLocale: () => "en",
+}))
+
+const TABLE = ["| Line | Since |", "| --- | --- |", "| Paris – Vienne | 2021 |"].join("\n")
+
+/**
+ * jsdom lays nothing out: a table's box is 250px wide, and the table as wide
+ * as `widthFor` says for the layout its box was given.
+ */
+function layOut(widthFor: (columnMin: string, edge: string) => number) {
+  const box = (el: HTMLElement) => el.parentElement?.style
+  const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth")
+  const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth")
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      const style = box(this)
+      if (!style?.getPropertyValue("--table-edge")) return 0
+      return widthFor(
+        style.getPropertyValue("--table-column-min"),
+        style.getPropertyValue("--table-edge"),
+      )
+    },
+  })
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get: () => 250,
+  })
+  return () => {
+    if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth)
+    if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth)
+  }
+}
+
+let restore: (() => void) | undefined
+afterEach(() => restore?.())
+
+/** The layout the table's box was given. */
+function layoutOf() {
+  const box = screen.getByRole("table").parentElement!.parentElement!
+  return {
+    column: box.style.getPropertyValue("--table-column-min"),
+    first: box.style.getPropertyValue("--table-first-min"),
+    edge: box.style.getPropertyValue("--table-edge"),
+  }
+}
+
+describe("ChatMarkdown tables", () => {
+  it("keep their columns at least 3em, the first 4.5em, when that fits", () => {
+    restore = layOut(() => 240)
+    render(<ChatMarkdown text={TABLE} />)
+    expect(layoutOf()).toEqual({ column: "3em", first: "4.5em", edge: "12px" })
+    expect(screen.queryByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeNull()
+  })
+
+  it("are laid out as they come when the least widths do not fit, and are still shown whole", () => {
+    restore = layOut((column) => (column === "3em" ? 290 : 245))
+    render(<ChatMarkdown text={TABLE} />)
+    expect(layoutOf()).toEqual({ column: "0px", first: "0px", edge: "8px" })
+    expect(screen.queryByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeNull()
+  })
+
+  it("scroll, squeezing less, only when even that does not fit", () => {
+    restore = layOut((column) => (column === "4.5em" ? 400 : 300))
+    render(<ChatMarkdown text={TABLE} />)
+    expect(layoutOf()).toEqual({ column: "4.5em", first: "4.5em", edge: "12px" })
+    expect(screen.getByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeInTheDocument()
+  })
+
+  it("bold text next to CJK punctuation", () => {
+    render(<ChatMarkdown text="**revival（复兴）**是一个词。" />)
+    expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
+  })
+})
