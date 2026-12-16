@@ -24,6 +24,7 @@ import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { CardAnswer, CardRunBubble } from "./card-message"
+import { MessageImages } from "./chat-images"
 import { ChatMarkdown } from "./chat-markdown"
 import { CopyAnswerButton } from "./copy-answer-button"
 import {
@@ -45,6 +46,7 @@ function waitingCalls(message: ChatUIMessage): ToolCallPart[] {
 
 function UserMessage({ message }: { message: ChatUIMessage }) {
   const text = getMessageText(message)
+  const images = message.parts.flatMap((part) => (part.type === "data-image" ? [part.data] : []))
   return (
     <Message align="end">
       <MessageContent>
@@ -60,6 +62,7 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
             <HighlightsCard key={index} highlights={part.data} />
           ) : null,
         )}
+        <MessageImages images={images} />
         {text && (
           <Bubble variant="muted" align="end">
             <BubbleContent className="rounded-lg text-base whitespace-pre-wrap">
@@ -183,11 +186,14 @@ function AssistantMessage({
 function TurnFailure({
   failure,
   onRetry,
+  onRetryWithoutImages,
   onNewChat,
 }: {
   failure: ChatErrorPayload
   /** Missing where trying again would only fail the same way. */
   onRetry?: () => void
+  /** Offered when the model could not take the images it was sent. */
+  onRetryWithoutImages?: () => void
   onNewChat?: () => void
 }) {
   const { action, builtInAiRequestId } = failure
@@ -206,6 +212,11 @@ function TurnFailure({
               onClick={() => void sendMessage("openPage", { url: action.url, active: true })}
             >
               {action.label}
+            </Button>
+          )}
+          {failure.imagesRefused && onRetryWithoutImages && (
+            <Button size="sm" onClick={onRetryWithoutImages}>
+              {i18n.t("sidePanel.chat.images.retryWithout")}
             </Button>
           )}
           {onRetry && (
@@ -242,7 +253,9 @@ function isBlank(message: ChatUIMessage): boolean {
     !message.parts.some((part) =>
       part.type === "data-compaction"
         ? // As `CompactionMarker` draws them once the answer is over.
-          part.data.kind === "trimmed" || part.data.kind === "summary"
+          part.data.kind === "trimmed" ||
+          part.data.kind === "summary" ||
+          part.data.kind === "images"
         : part.type !== "step-start",
     )
   )
@@ -253,6 +266,7 @@ export function ChatMessages({
   status,
   failure,
   onRetry,
+  onRetryWithoutImages,
   onNewChat,
   onRegenerate,
   onAnswer,
@@ -261,6 +275,7 @@ export function ChatMessages({
   status: ChatStatus
   failure: ChatErrorPayload | null
   onRetry?: () => void
+  onRetryWithoutImages?: () => void
   onNewChat?: () => void
   onRegenerate: () => void
   onAnswer: (calls: ToolCallPart[], answer: ApprovalAnswer) => void
@@ -312,7 +327,12 @@ export function ChatMessages({
             )}
             {failure && !busy && (
               <MessageScrollerItem>
-                <TurnFailure failure={failure} onRetry={onRetry} onNewChat={onNewChat} />
+                <TurnFailure
+                  failure={failure}
+                  onRetry={onRetry}
+                  onRetryWithoutImages={onRetryWithoutImages}
+                  onNewChat={onNewChat}
+                />
               </MessageScrollerItem>
             )}
           </MessageScrollerContent>

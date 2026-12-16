@@ -8,9 +8,11 @@ import {
 } from "@read-frog/api-contract"
 import { dynamicTool, isStepCount, jsonSchema, streamText } from "ai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { bytesToBase64 } from "@/utils/base64"
 import {
   ChatAnswerCutOffError,
   ChatContextOverflowError,
+  ChatImagesRefusedError,
   ChatStepTooLargeError,
 } from "@/utils/chat/recovery"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
@@ -291,17 +293,97 @@ describe("createHostedChatModel", () => {
       expect(refusal).toBeInstanceOf(BackgroundStreamError)
       expect(refusal).not.toBeInstanceOf(ChatContextOverflowError)
     })
+  })
 
-    it("is refused here when it carries a file, which a step cannot", async () => {
-      const withFile = [
+  describe("images the user attached", () => {
+    /** The header of a WebP image this size: all of one the server reads. */
+    function webp(width: number, height: number, padding = 0): Uint8Array {
+      const data = new Uint8Array(30 + padding)
+      const ascii = (offset: number, text: string) => {
+        for (let index = 0; index < text.length; index++) {
+          data[offset + index] = text.charCodeAt(index)
+        }
+      }
+      const uint24 = (offset: number, value: number) => {
+        data[offset] = value & 0xff
+        data[offset + 1] = (value >> 8) & 0xff
+        data[offset + 2] = (value >> 16) & 0xff
+      }
+      ascii(0, "RIFF")
+      ascii(8, "WEBP")
+      ascii(12, "VP8X")
+      uint24(24, width - 1)
+      uint24(27, height - 1)
+      return data
+    }
+
+    /** A question with an image before its text, as the conversation projects one. */
+    const withImage = (data: unknown, mediaType = "image/webp") =>
+      [
+        PROMPT[0]!,
         {
           role: "user",
-          content: [{ type: "file", mediaType: "image/png", data: { type: "data", data: "AAAA" } }],
+          content: [
+            { type: "file", mediaType, data },
+            { type: "text", text: "Which frog is this?" },
+          ],
         },
       ] as unknown as Prompt
-      await expect(model().doStream(call({ prompt: withFile }))).rejects.toThrow(
-        /cannot send a file/,
-      )
+
+    it("sends one as the server takes it, its bytes in base64 beside the text", async () => {
+      mocks.streamStep.mockResolvedValue(parts())
+      const image = bytesToBase64(webp(800, 600))
+      await model().doStream(call({ prompt: withImage({ type: "data", data: image }) }))
+
+      const [input] = mocks.streamStep.mock.calls[0]!
+      expect(input.messages[1]).toEqual({
+        role: "user",
+        content: [
+          { type: "file", mediaType: "image/webp", data: { type: "data", data: image } },
+          { type: "text", text: "Which frog is this?" },
+        ],
+      })
+    })
+
+    it("sends one given as bytes in base64 too", async () => {
+      mocks.streamStep.mockResolvedValue(parts())
+      const image = webp(800, 600)
+      await model().doStream(call({ prompt: withImage({ type: "data", data: image }) }))
+
+      expect(mocks.streamStep.mock.calls[0]![0].messages[1].content[0].data).toEqual({
+        type: "data",
+        data: bytesToBase64(image),
+      })
+    })
+
+    // As a provider refuses one: the turn can go on without the images.
+    it("refuses an image the server takes no image like, and never sends the step", async () => {
+      const refused = [
+        withImage({ type: "data", data: bytesToBase64(webp(800, 600)) }, "image/gif"),
+        withImage({ type: "url", url: new URL("https://example.com/frog.webp") }),
+        // Not an image of its media type.
+        withImage({ type: "data", data: "AAAA" }),
+        // More pixels a side than the server takes.
+        withImage({ type: "data", data: bytesToBase64(webp(9_000, 600)) }),
+      ]
+      for (const prompt of refused) {
+        await expect(model().doStream(call({ prompt }))).rejects.toBeInstanceOf(
+          ChatImagesRefusedError,
+        )
+      }
+      expect(mocks.streamStep).not.toHaveBeenCalled()
+    })
+
+    it("takes images past what a step may carry for a conversation too long, not for refused images", async () => {
+      const images = bytesToBase64(webp(800, 600, HOSTED_AI_CHAT_STEP_MAX_LIMITS.imageBytes))
+      const refusal = await model()
+        .doStream(call({ prompt: withImage({ type: "data", data: images }) }))
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        )
+      expect(refusal).toBeInstanceOf(ChatContextOverflowError)
+      expect(mocks.streamStep).not.toHaveBeenCalled()
     })
   })
 
@@ -342,7 +424,19 @@ describe("createHostedChatModel", () => {
         chars: 96_000,
         optionChars: 64_000,
         jsonValues: 16_384,
+        imageBytes: 4 * 1024 * 1024,
       })
+
+      // A server from before images names none for them.
+      const { imageBytes: _, ...before } = HOSTED_AI_CHAT_STEP_LIMITS.free
+      mocks.streamStep.mockRejectedValue(
+        Object.assign(new Error("Too large for this plan"), {
+          code: "HOSTED_AI_CHAT_STEP_TOO_LARGE",
+          data: { plan: "free", limits: before },
+        }),
+      )
+      const older = await failed(model().doStream(call()))
+      expect((older as ChatStepTooLargeError).limits).not.toHaveProperty("imageBytes")
     })
 
     it("still takes the refusal for a step too large when it cannot read the limits named", async () => {

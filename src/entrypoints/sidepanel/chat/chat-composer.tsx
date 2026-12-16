@@ -1,4 +1,5 @@
 import type { ActivePage } from "./use-active-page"
+import type { ChatImageInput, ComposerImages } from "./use-composer-images"
 import type { PageHighlight } from "@/utils/chat/types"
 import {
   IconArrowUp,
@@ -35,9 +36,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
+import { ComposerImageChip, ImageAttachMenu, ImagesUnsupportedNote } from "./chat-images"
 import { highlightsLabel } from "./highlights-label"
+import { imagesSendable, pastedImageFiles } from "./use-composer-images"
 
 const CHIP_CLASS_NAME = "min-w-0 max-w-full shrink"
+
+const NOTE_CLASS_NAME = "w-full text-xs"
 
 function ChatModelSelect() {
   const { providers, providerId, setProviderId } = useFeatureProvider("chat")
@@ -156,9 +161,9 @@ function WebAccessToggle() {
 
 /**
  * Where a message is written, with what goes along with it: the page beside
- * the panel, the text selected on it and the words annotated on it. Each shows
- * as a chip the user can take off before sending, so nothing about the page is
- * sent unseen.
+ * the panel, the text selected on it, the words annotated on it and the images
+ * the user attached. Each shows as a chip the user can take off before
+ * sending, so nothing is sent unseen.
  */
 export function ChatComposer({
   busy,
@@ -172,6 +177,11 @@ export function ChatComposer({
   highlights,
   onDismissHighlights,
   onLeaveOutHighlight,
+  images,
+  imageInput,
+  onImages,
+  imagesRefused,
+  onDismissImagesRefused,
 }: {
   /** An answer is being written: the button stops it. */
   busy: boolean
@@ -187,9 +197,21 @@ export function ChatComposer({
   highlights: PageHighlight[]
   onDismissHighlights: () => void
   onLeaveOutHighlight: (id: string) => void
+  images: ComposerImages
+  imageInput: ChatImageInput
+  /** Images the user pasted or chose, to attach if the model reads them. */
+  onImages: (files: File[]) => void
+  /** Images the user tried to attach were not, the model reading none. */
+  imagesRefused: boolean
+  onDismissImagesRefused: () => void
 }) {
   const [text, setText] = useState("")
-  const canSend = !busy && text.trim() !== ""
+  const readsImages = imageInput.allowance !== null
+  const sendable = imagesSendable(images, imageInput)
+  const canSend = !busy && sendable && (text.trim() !== "" || images.ready.length > 0)
+  // Images attached on a model that reads them, which the user then changed.
+  const unsupported = !readsImages && (imagesRefused || images.ready.length > 0)
+  const tooMany = readsImages && !images.preparing && !sendable
   const placeholder =
     page && pageAttached
       ? i18n.t("sidePanel.chat.placeholder")
@@ -204,8 +226,20 @@ export function ChatComposer({
   return (
     <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-3">
       <InputGroup>
-        {(page || selection || highlights.length > 0) && (
+        {(page ||
+          selection ||
+          highlights.length > 0 ||
+          images.images.length > 0 ||
+          unsupported) && (
           <InputGroupAddon align="block-start" className="flex-wrap gap-1.5">
+            {images.images.map((image) => (
+              <ComposerImageChip
+                key={image.id}
+                image={image}
+                className={CHIP_CLASS_NAME}
+                onRemove={() => images.remove(image.id)}
+              />
+            ))}
             {page && (
               <Attachment
                 size="xs"
@@ -269,11 +303,44 @@ export function ChatComposer({
                 onLeaveOut={onLeaveOutHighlight}
               />
             )}
+            {tooMany && (
+              <p role="status" className={`${NOTE_CLASS_NAME} text-destructive`}>
+                {i18n.t("sidePanel.chat.images.tooMany")}
+              </p>
+            )}
+            {unsupported && (
+              <p
+                role="status"
+                className={`${NOTE_CLASS_NAME} flex items-start gap-1 text-muted-foreground`}
+              >
+                <span className="min-w-0 flex-1">
+                  <ImagesUnsupportedNote settingsProviderId={imageInput.settingsProviderId} />
+                </span>
+                {imagesRefused && images.ready.length === 0 && (
+                  <button
+                    type="button"
+                    className="shrink-0 hover:text-foreground"
+                    aria-label={i18n.t("sidePanel.chat.images.close")}
+                    title={i18n.t("sidePanel.chat.images.close")}
+                    onClick={onDismissImagesRefused}
+                  >
+                    <IconX className="size-3.5" />
+                  </button>
+                )}
+              </p>
+            )}
           </InputGroupAddon>
         )}
         <InputGroupTextarea
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onPaste={(event) => {
+            // With no image to attach, the textarea pastes the text.
+            const files = pastedImageFiles(event.clipboardData)
+            if (files.length === 0) return
+            event.preventDefault()
+            onImages(files)
+          }}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter breaks the line. An Enter that picks a
             // candidate in an input method is the input method's.
@@ -287,6 +354,11 @@ export function ChatComposer({
           className="max-h-40 min-h-10 text-base!"
         />
         <InputGroupAddon align="block-end">
+          <ImageAttachMenu
+            readsImages={readsImages}
+            settingsProviderId={imageInput.settingsProviderId}
+            onFiles={onImages}
+          />
           <ChatModelSelect />
           <WebAccessToggle />
           {busy ? (

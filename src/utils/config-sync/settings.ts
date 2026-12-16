@@ -204,6 +204,7 @@ const SETTINGS: readonly Setting[] = [
   at("chat.providerId"),
   at("chat.toolPermissions"),
   at("chat.webAccess"),
+  at("chat.imageInput"),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(

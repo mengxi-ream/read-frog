@@ -267,8 +267,18 @@ const chatSchema = z
     // (`read_url`, `web_search`). `.default()` is load-bearing, as the object's:
     // a config stored before v151 parses ahead of the migration.
     webAccess: z.boolean().default(true),
+    // Whether Chat sends images to one of the user's own models, as the user set
+    // it in the provider's settings, by provider id. A provider left out is taken
+    // as its model is known (src/utils/chat/image-input.ts). `.default()` for a
+    // config stored before v152.
+    imageInput: z.record(z.string(), z.boolean()).default({}),
   })
-  .default({ providerId: DEFAULT_CHAT_PROVIDER_ID, toolPermissions: {}, webAccess: true })
+  .default({
+    providerId: DEFAULT_CHAT_PROVIDER_ID,
+    toolPermissions: {},
+    webAccess: true,
+    imageInput: {},
+  })
 
 // Complete config schema. Each part is checked on its own: a reference from
 // one part to another (a feature's provider, an action's provider, the action

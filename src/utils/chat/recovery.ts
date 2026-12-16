@@ -43,10 +43,23 @@ export class ChatAnswerCutOffError extends Error {
 }
 
 /**
+ * A step whose model was not sent its images: its provider said it left them
+ * out (an AI SDK warning that a file part is not supported), and the model
+ * answered without them; or Built-in AI could not carry them, and the step was
+ * not sent.
+ */
+export class ChatImagesRefusedError extends Error {
+  constructor(options?: ErrorOptions) {
+    super("The model was not sent the images", options)
+    this.name = "ChatImagesRefusedError"
+  }
+}
+
+/**
  * What a turn can do about a step a provider refused because of the
  * conversation it was sent, and then send the step again, once:
  * - `shrink`: the conversation is longer than the model takes, so leave the
- *   earlier tool results that are large out of it;
+ *   earlier tool results that are large, and the earlier images, out of it;
  * - `strip`: the provider no longer takes back what it attached to its earlier
  *   answers, so leave that out (`stripProviderState`).
  */
@@ -99,6 +112,27 @@ function errorText(error: unknown): string {
     current = cause ?? lastError
   }
   return texts.join("\n")
+}
+
+/**
+ * How a provider refuses an image, or a model that reads none says so: OpenAI
+ * "image_url is only supported by certain models", DeepSeek's text models
+ * "unknown variant `image_url`", OpenRouter "No endpoints found that support
+ * image input", Ollama and LM Studio "does not support images" or "vision",
+ * the AI SDK "'file part media type image/webp' functionality not supported"
+ * (or "DeepSeek image media type"), llama.cpp "Failed to load image or audio
+ * file" for a format it cannot decode, and a provider's own limits on an
+ * image's size or format.
+ */
+const IMAGE_REFUSED =
+  /image_url|image input|images? (?:are |is )?not supported|(?:does not|doesn't|do not|cannot|can't) (?:support|accept|process|read|handle) (?:images?|vision)|vision is not|unsupported image|invalid image|failed to load image|image (?:format|type|size|exceeds|is too large)|media type/i
+
+/**
+ * Whether a step was refused, or its model went without the images it was
+ * sent, because of those images: the turn can then go on without them.
+ */
+export function isImageRefusal(error: unknown): boolean {
+  return error instanceof ChatImagesRefusedError || IMAGE_REFUSED.test(errorText(error))
 }
 
 export function getContextRecovery(error: unknown): ContextRecovery | null {

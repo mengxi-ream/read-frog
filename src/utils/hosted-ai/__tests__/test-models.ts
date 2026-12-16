@@ -2,9 +2,10 @@ import type { HostedAiModelStatus, HostedAiStatus } from "@/utils/hosted-ai/type
 
 /**
  * `hostedAi.status.models` as the server's catalog lists it, in its order,
- * with each model's credit rate against Claude Haiku 5.5 as of 2026-12-13.
- * Tests use these instead of made-up models so names, tiers, reasoning levels
- * and rates look like what users see.
+ * with each model's credit rate against Claude Haiku 5.5 as of 2026-12-13,
+ * and what it reads as of 2026-12-15: every one reads images. Tests use these
+ * instead of made-up models so names, tiers, reasoning levels and rates look
+ * like what users see.
  */
 export const TEST_HOSTED_AI_MODELS = [
   {
@@ -16,6 +17,7 @@ export const TEST_HOSTED_AI_MODELS = [
     reasoning: { levels: ["none", "low", "medium", "high"], default: "none" },
     creditRate: { multiple: 1, baseline: "claude-haiku-5-5" },
     available: true,
+    inputs: ["text", "image"],
   },
   {
     id: "gpt-6-luna",
@@ -26,6 +28,7 @@ export const TEST_HOSTED_AI_MODELS = [
     reasoning: { levels: ["none", "low", "medium", "high", "xhigh"], default: "none" },
     creditRate: { multiple: 1, baseline: "claude-haiku-5-5" },
     available: true,
+    inputs: ["text", "image"],
   },
   {
     id: "deepseek-v4.1-flash",
@@ -36,6 +39,7 @@ export const TEST_HOSTED_AI_MODELS = [
     reasoning: { levels: ["none", "low", "medium", "high"], default: "none" },
     creditRate: { multiple: 3, baseline: "claude-haiku-5-5" },
     available: true,
+    inputs: ["text", "image"],
   },
   {
     id: "gpt-6.2-sol",
@@ -46,6 +50,7 @@ export const TEST_HOSTED_AI_MODELS = [
     reasoning: { levels: ["low", "medium", "high", "xhigh"], default: "low" },
     creditRate: { multiple: 20, baseline: "claude-haiku-5-5" },
     available: true,
+    inputs: ["text", "image"],
   },
   {
     id: "claude-sonnet-5-5",
@@ -56,6 +61,7 @@ export const TEST_HOSTED_AI_MODELS = [
     reasoning: { levels: ["low", "medium", "high"], default: "low" },
     creditRate: { multiple: 20, baseline: "claude-haiku-5-5" },
     available: true,
+    inputs: ["text", "image"],
   },
 ] as const satisfies readonly HostedAiModelStatus[]
 
@@ -68,6 +74,7 @@ export function testHostedAiModels(
   return TEST_HOSTED_AI_MODELS.map((model) => ({
     ...structuredClone(model),
     reasoning: { levels: [...model.reasoning.levels], default: model.reasoning.default },
+    inputs: [...model.inputs],
     ...overrides[model.id],
   }))
 }

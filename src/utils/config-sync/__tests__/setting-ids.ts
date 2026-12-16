@@ -313,6 +313,7 @@ export const SETTING_IDS: readonly string[] = [
   "chat.providerId",
   "chat.toolPermissions",
   "chat.webAccess",
+  "chat.imageInput",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to

@@ -2,6 +2,7 @@ import type { LocalGenerateTextParams } from "@read-frog/providers"
 import type { Instructions, JSONValue, LanguageModel } from "ai"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { ContextLimits } from "@/utils/chat/budget"
+import type { ChatImageFamily } from "@/utils/chat/images"
 import {
   buildLocalGenerateTextParams,
   getBuiltInAiModelId,
@@ -13,6 +14,7 @@ import {
 import { getLanguageModelForConfig } from "@read-frog/providers/ai-sdk"
 import { BUILT_IN_AI_FEATURE_PROVIDER, classifyProviderConfig } from "@/utils/analytics-provider"
 import { hostedChatLimits, OWN_PROVIDER_CHAT_LIMITS } from "@/utils/chat/budget"
+import { chatReadsImages, imageFamilyOf } from "@/utils/chat/image-input"
 import { getProviderConfigById } from "@/utils/config/helpers"
 import { getLocalConfig } from "@/utils/config/storage"
 import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
@@ -33,6 +35,10 @@ export interface ChatModel {
   settings: Partial<LocalGenerateTextParams>
   /** What a step may carry. */
   limits: ContextLimits
+  /** Whether the model is sent the images of the conversation, or a line in place of each. */
+  imageInput: boolean
+  /** How the model counts an image, for measuring a step. */
+  imageFamily: ChatImageFamily
   /**
    * Names the model and its settings for `contextFingerprint`: a conversation's
    * reasoning goes back to the model only while this is the same. How the
@@ -78,6 +84,8 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
       instructions: (system) => system,
       settings: {},
       limits: hostedChatLimits(plan),
+      imageInput: chatReadsImages(config, providerId, request.errorContext.models),
+      imageFamily: imageFamilyOf(builtInModelId),
       key: JSON.stringify([providerId, request.fields.reasoning ?? null]),
       builtIn: true,
       provider: { ...BUILT_IN_AI_FEATURE_PROVIDER, built_in_ai_model: builtInModelId },
@@ -109,6 +117,8 @@ export async function resolveChatModel(options: { conversationId: string }): Pro
     instructions: (system) => toModelInstructions([system], model) ?? system,
     settings,
     limits: OWN_PROVIDER_CHAT_LIMITS,
+    imageInput: chatReadsImages(config, providerId),
+    imageFamily: imageFamilyOf(resolveModelId(providerConfig.model)),
     key: JSON.stringify([
       providerConfig.id,
       providerConfig.provider,

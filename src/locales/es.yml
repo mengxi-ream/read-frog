@@ -185,6 +185,25 @@ sidePanel:
         setCardSuspended: "Suspender o reanudar una tarjeta"
         recordReview: "Registrar un repaso"
         undoReview: "Deshacer un repaso"
+    imageTitle: "Imagen"
+    images:
+      add: "Añadir imágenes"
+      choose: "Elegir imágenes"
+      pasteHint: "O haz una captura de pantalla y pégala aquí"
+      pasteHintShortcut: "O haz una captura con $1 y pégala aquí"
+      unsupported: "El modelo que elegiste no puede leer imágenes. Elige uno que pueda."
+      unsupportedOwn: "Si puede, activa «$1» en su configuración."
+      openSettings: "Abrir la configuración del modelo"
+      dropHere: "Suelta las imágenes aquí"
+      preparing: "Preparando la imagen"
+      remove: "Quitar imagen"
+      tooLarge: "Demasiado grande para leerla"
+      unreadable: "No se puede leer esta imagen"
+      tooMany: "Estas imágenes son demasiado para un solo mensaje. Quita algunas para enviarlo."
+      view: "Ver imagen"
+      missing: "Esta imagen ya no está en este dispositivo"
+      retryWithout: "Reintentar sin imágenes"
+      close: "Cerrar"
     approval:
       deleteNotesOne: "Eliminar $1 nota"
       deleteNotesOther: "Eliminar $1 notas"
@@ -209,12 +228,14 @@ sidePanel:
       running: "Resumiendo los mensajes anteriores"
       summarized: "Se resumieron los mensajes anteriores"
       trimmed: "Se acortaron los mensajes anteriores para que quepan en el modelo"
+      images: "Las imágenes de arriba ya no se envían al modelo"
     errors:
       noModel: "Elige primero un modelo para el chat."
       tooLong: "Esta conversación es demasiado larga para el modelo. Inicia un chat nuevo."
       cutOff: "La respuesta del modelo se cortó antes de terminar. Inténtalo de nuevo o pide menos cada vez."
       tooManySteps: "La respuesta necesitó demasiados pasos y se detuvo. Inténtalo de nuevo para que continúe, o pide menos cada vez."
       disconnected: "Se perdió la conexión con Read Frog. Inténtalo de nuevo."
+      imagesDropped: "El modelo no recibió las imágenes. Inténtalo de nuevo sin ellas o elige un modelo que pueda leer imágenes."
   tooNarrow:
     title: "El panel es demasiado estrecho"
     description: "Arrastra su borde para ensancharlo."
@@ -587,6 +608,9 @@ options:
       temperatureHint: Controla la aleatoriedad en las respuestas. Los valores más bajos (0) son más deterministas; los más altos son más creativos. El rango varía según el proveedor. Déjalo vacío para usar el valor predeterminado del proveedor.
       reasoning:
         title: Reasoning
+      chatImages:
+        title: "Lee imágenes en el chat"
+        hint: "Envía a este modelo las imágenes que adjuntes en el chat. Actívalo solo si el modelo puede leer imágenes."
       headers: Encabezados
       headersHint: Encabezados HTTP personalizados enviados al crear el cliente del proveedor de IA. Déjalo vacío para usar los valores predeterminados; usa {} para desactivarlos.
       providerOptions: Opciones del proveedor

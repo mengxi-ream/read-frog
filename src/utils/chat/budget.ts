@@ -1,10 +1,18 @@
 import type { HostedAiChatStepLimits } from "@read-frog/api-contract"
 import type { ModelMessage } from "ai"
+import type { ChatImageFamily } from "./images"
 import {
   HOSTED_AI_CHAT_STEP_LIMITS,
   HOSTED_AI_CHAT_STEP_MAX_LIMITS,
   hostedAiChatJsonValues,
 } from "@read-frog/api-contract"
+import {
+  base64Length,
+  CHAT_IMAGE_MAX_EDGE,
+  CHAT_STEP_IMAGE_BYTES,
+  imageTokens,
+  readWebpSize,
+} from "./images"
 import { estimateTokens } from "./tokens"
 
 /** How much of a conversation a model step would carry, in every unit something limits. */
@@ -18,10 +26,13 @@ export interface ContextSize {
   /** JSON values as `hostedAiChatJsonValues` weighs them. */
   jsonValues: number
   /**
-   * Tokens as `estimateTokens` counts them. A turn sets them right by what its
-   * model reported of the step before (`withTokenScale`).
+   * Tokens as `estimateTokens` counts them, and the images as their model
+   * counts them (`imageTokens`). A turn sets them right by what its model
+   * reported of the step before (`withTokenScale`).
    */
   tokens: number
+  /** The images, as the base64 a step carries them in. */
+  imageBytes: number
 }
 
 export type ContextLimits = Partial<ContextSize>
@@ -46,6 +57,10 @@ export function isHostedChatPlan(plan: string): plan is HostedChatPlan {
  * conversation well before them, even one in a script of three bytes a
  * character. The step's schema still holds it to the most bytes any plan
  * takes, and a step past them is cut like one past a limit counted here.
+ *
+ * A server from before images names no `imageBytes` (0), which is left out
+ * here rather than taken as none at all: that server says none of its models
+ * reads images, so no step to it carries one.
  */
 export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits {
   return {
@@ -53,6 +68,7 @@ export function hostedStepLimits(limits: HostedAiChatStepLimits): ContextLimits 
     chars: limits.chars,
     optionChars: limits.providerOptionsChars,
     jsonValues: limits.jsonValues,
+    ...(limits.imageBytes > 0 && { imageBytes: limits.imageBytes }),
   }
 }
 
@@ -90,7 +106,10 @@ export function hostedChatLimits(plan: HostedChatPlan | null): ContextLimits {
  * when that is refused too (`getContextRecovery`). The limit itself stays as
  * it is.
  */
-export const OWN_PROVIDER_CHAT_LIMITS: ContextLimits = { tokens: 80_000 }
+export const OWN_PROVIDER_CHAT_LIMITS: ContextLimits = {
+  tokens: 80_000,
+  imageBytes: CHAT_STEP_IMAGE_BYTES,
+}
 
 function jsonLength(value: unknown): number {
   if (value === undefined) return 0
@@ -124,6 +143,59 @@ function messageTexts(message: ModelMessage): string[] {
   return texts
 }
 
+type FileData = Extract<Exclude<ModelMessage["content"], string>[number], { type: "file" }>["data"]
+
+/** The bytes of a file part's data, or null for data held elsewhere (a URL, a provider's reference). */
+function fileBytes(data: FileData): Uint8Array | string | null {
+  if (data instanceof Uint8Array || typeof data === "string") return data
+  if (data instanceof ArrayBuffer) return new Uint8Array(data)
+  if (typeof data === "object" && "type" in data && data.type === "data") {
+    return fileBytes(data.data)
+  }
+  return null
+}
+
+/** An image of a message, as a step carries it and as its model counts it. */
+function measureImage(data: FileData, family: ChatImageFamily): { bytes: number; tokens: number } {
+  const content = fileBytes(data)
+  // Kept images are WebP. Any other is counted at the largest size one is kept at.
+  const size = (content !== null && readWebpSize(content)) || {
+    width: CHAT_IMAGE_MAX_EDGE,
+    height: CHAT_IMAGE_MAX_EDGE,
+  }
+  // Base64 is carried as it is; bytes are written as base64 on the way.
+  const bytes =
+    content === null
+      ? 0
+      : typeof content === "string"
+        ? content.length
+        : base64Length(content.length)
+  return { bytes, tokens: imageTokens(family, size.width, size.height) }
+}
+
+function isImagePart(
+  part: Exclude<ModelMessage["content"], string>[number],
+): part is Extract<typeof part, { type: "file" }> {
+  return part.type === "file" && part.mediaType.startsWith("image")
+}
+
+/**
+ * The messages with each image's data as an empty string: a Built-in AI step
+ * counts an image as one value (`hostedAiChatJsonValues`), not as every byte in it.
+ */
+function withoutImageData(messages: readonly ModelMessage[]): ModelMessage[] {
+  return messages.map((message) =>
+    typeof message.content === "string" || !message.content.some(isImagePart)
+      ? message
+      : ({
+          ...message,
+          content: message.content.map((part) =>
+            isImagePart(part) ? { ...part, data: "" } : part,
+          ),
+        } as ModelMessage),
+  )
+}
+
 function messageOptionChars(message: ModelMessage): number {
   let chars = jsonLength(message.providerOptions)
   if (typeof message.content !== "string") {
@@ -134,18 +206,33 @@ function messageOptionChars(message: ModelMessage): number {
   return chars
 }
 
+/**
+ * How much a step would carry, in every unit something limits. Images are
+ * counted as a model of `imageFamily` counts them, and as the bytes a step
+ * carries them in.
+ */
 export function measureContext(
   system: string,
   messages: readonly ModelMessage[],
   tools: unknown = [],
+  imageFamily: ChatImageFamily = "claude",
 ): ContextSize {
   let chars = system.length
   let tokens = estimateTokens(system) + estimateTokens(JSON.stringify(tools) ?? "")
   let optionChars = 0
+  let imageBytes = 0
   for (const message of messages) {
     for (const text of messageTexts(message)) {
       chars += text.length
       tokens += estimateTokens(text)
+    }
+    if (typeof message.content !== "string") {
+      for (const part of message.content) {
+        if (!isImagePart(part)) continue
+        const image = measureImage(part.data, imageFamily)
+        imageBytes += image.bytes
+        tokens += image.tokens
+      }
     }
     optionChars += messageOptionChars(message)
   }
@@ -153,8 +240,9 @@ export function measureContext(
     messages: messages.length + 1,
     chars,
     optionChars,
-    jsonValues: hostedAiChatJsonValues(messages) + hostedAiChatJsonValues(tools),
+    jsonValues: hostedAiChatJsonValues(withoutImageData(messages)) + hostedAiChatJsonValues(tools),
     tokens,
+    imageBytes,
   }
 }
 

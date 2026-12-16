@@ -6,6 +6,7 @@ import AiSegmentationCache from "./tables/ai-segmentation-cache"
 import ArticleSummaryCache from "./tables/article-summary-cache"
 import BatchRequestRecord from "./tables/batch-request-record"
 import ChatConversation from "./tables/chat-conversation"
+import ChatImage from "./tables/chat-image"
 import Glossary from "./tables/glossary"
 import GlossarySyncSnapshot from "./tables/glossary-sync-snapshot"
 import GlossaryTerm from "./tables/glossary-term"
@@ -34,6 +35,8 @@ export default class AppDB extends Dexie {
   pdfReaderHandoff!: EntityTable<PdfReaderHandoff, "id">
 
   chatConversation!: EntityTable<ChatConversation, "id">
+
+  chatImage!: EntityTable<ChatImage, "id">
 
   constructor() {
     super(`${upperCamelCase(APP_NAME)}DB`)
@@ -356,6 +359,51 @@ export default class AppDB extends Dexie {
         updatedAt,
         waitingSince`,
     })
+    // v12 adds the images attached to Chat messages. A conversation's are found
+    // by `conversationId`, and the ones no message names by `createdAt`.
+    this.version(12).stores({
+      translationCache: `
+        key,
+        translation,
+        createdAt`,
+      batchRequestRecord: `
+        key,
+        createdAt,
+        originalRequestCount,
+        provider,
+        model`,
+      articleSummaryCache: `
+        key,
+        createdAt`,
+      aiSegmentationCache: `
+        key,
+        createdAt`,
+      glossary: `
+        id,
+        enabled,
+        createdAt`,
+      glossaryTerm: `
+        id,
+        glossaryId,
+        &[glossaryId+targetLang+matchKey],
+        enabled,
+        updatedAt`,
+      glossarySyncSnapshot: `
+        id`,
+      logRecord: `
+        ++id`,
+      pdfReaderHandoff: `
+        id,
+        createdAt`,
+      chatConversation: `
+        id,
+        updatedAt,
+        waitingSince`,
+      chatImage: `
+        id,
+        conversationId,
+        createdAt`,
+    })
     this.translationCache.mapToClass(TranslationCache)
     this.batchRequestRecord.mapToClass(BatchRequestRecord)
     this.articleSummaryCache.mapToClass(ArticleSummaryCache)
@@ -366,5 +414,6 @@ export default class AppDB extends Dexie {
     this.logRecord.mapToClass(LogRecordEntry)
     this.pdfReaderHandoff.mapToClass(PdfReaderHandoff)
     this.chatConversation.mapToClass(ChatConversation)
+    this.chatImage.mapToClass(ChatImage)
   }
 }

@@ -72,6 +72,35 @@ describe("chatSystemPrompt", () => {
     })
   })
 
+  describe("for a model that is sent images", () => {
+    const READS_IMAGES = chatSystemPrompt(["read_page"], { readsImages: true })
+
+    it("has the model answer a question about an image from the image, before reading the page", () => {
+      expect(READS_IMAGES).toContain(
+        "answer a question about an image from the image itself, and call read_page only for what the image does not show",
+      )
+    })
+
+    it("says nothing of images to a model that is sent none", () => {
+      expect(chatSystemPrompt(["read_page"], { readsImages: false })).toBe(WITHOUT)
+      expect(WITHOUT).not.toMatch(/image/i)
+    })
+
+    it("leaves read_page out of it when the user turned that tool off", () => {
+      const prompt = chatSystemPrompt(["list_notebases"], { readsImages: true })
+      expect(prompt).toContain(
+        "You see them: answer a question about an image from the image itself.",
+      )
+      expect(prompt).not.toContain("call read_page")
+    })
+
+    it("adds that one line only", () => {
+      const lines = READS_IMAGES.split("\n")
+      expect(lines.filter((line) => !WITHOUT.split("\n").includes(line))).toHaveLength(1)
+      expect(lines).toHaveLength(WITHOUT.split("\n").length + 1)
+    })
+  })
+
   describe("the web", () => {
     const ONLINE = chatSystemPrompt([
       "read_page",
