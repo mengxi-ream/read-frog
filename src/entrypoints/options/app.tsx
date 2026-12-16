@@ -31,9 +31,8 @@ const TranslationPage = lazy(() =>
 const VideoSubtitlesPage = lazy(() =>
   import("./pages/video-subtitles").then((module) => ({ default: module.VideoSubtitlesPage })),
 )
-const PdfPage = lazy(() => import("./pages/pdf").then((module) => ({ default: module.PdfPage })))
-const EbooksPage = lazy(() =>
-  import("./pages/ebooks").then((module) => ({ default: module.EbooksPage })),
+const FileTranslationPage = lazy(() =>
+  import("./pages/file-translation").then((module) => ({ default: module.FileTranslationPage })),
 )
 const FloatingButtonPage = lazy(() =>
   import("./pages/floating-button").then((module) => ({ default: module.FloatingButtonPage })),
@@ -86,6 +85,11 @@ function AdvancedRedirect() {
 function ShortcutsRedirect() {
   const { search } = useLocation()
   return <Navigate to={{ pathname: "/preference/shortcuts", search }} replace />
+}
+/** PDFs and Ebooks share the File Translation page now; an old link to either lands there. */
+function FileTranslationRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: "/file-translation", search }} replace />
 }
 /** Sections that moved off Preferences, and the page each lives on now. */
 const MOVED_PREFERENCE_SECTIONS = new Map<string, RoutePath>([
@@ -190,8 +194,9 @@ const ROUTE_COMPONENTS: Record<RoutePath, ComponentType> = {
   "/selection-toolbar": SelectionToolbarPage,
   "/context-menu": ContextMenuPage,
   "/input-translation": InputTranslationPage,
-  "/pdf": PdfPage,
-  "/ebooks": EbooksPage,
+  "/file-translation": FileTranslationPage,
+  "/pdf": FileTranslationRedirect,
+  "/ebooks": FileTranslationRedirect,
   "/tts": TextToSpeechPage,
   "/chat": ChatPage,
   "/notebase": NotebasePage,

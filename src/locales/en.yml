@@ -341,35 +341,31 @@ options:
     learn: "Learn"
     settings: Settings
     product: Product
+  fileTranslation:
+    title: "File Translation"
+    pageDescription: "Translate and read PDFs and EPUB ebooks on the Read Frog website."
+    settings: "Settings"
   pdf:
     title: "PDFs"
-    pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
+    description: "Translate a whole PDF with formulas, tables and images kept in place, and read it side by side. Or open a PDF from your computer and select text to translate it."
     demoImageAlt: "A PDF and its translation side by side on the Read Frog website, with a word looked up in the Dictionary"
-    open: "Open"
     translate:
       title: "Translate PDF"
-      description: "Translate a whole PDF with formulas, tables and images kept in place, then read it side by side online."
     read:
       title: "Read PDF"
-      description: "Open a PDF from your computer in Read Frog's PDF reader, where selecting text translates it. The PDF stays in your browser and is never uploaded."
       viewerButton:
         title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
         description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
   ebooks:
     title: "Ebooks"
-    pageDescription: "Read EPUB books in Read Frog's reader on the website, every paragraph beside its translation."
+    description: "Read EPUB books with every paragraph beside its translation. Your place is saved as you read."
     demoImageAlt: "An ebook open in Read Frog's reader, each paragraph with its translation under it"
     library:
-      title: "Your library"
       progress: "$1% read"
       continue: "Continue reading"
       start: "Start reading"
       open: "Open library"
-      openDescription: "Read another book, or upload a new one."
-      empty:
-        title: "No books yet"
-        description: "Upload an EPUB and read it with every paragraph beside its translation. Your place is saved as you read."
-        action: "Upload a book"
+      upload: "Upload a book"
     translation:
       title: "Translation in the book"
       description: "Paragraph translation and selection translation in the reader use the same settings as web pages."

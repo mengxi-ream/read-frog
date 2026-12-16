@@ -341,35 +341,31 @@ options:
     learn: "Öğren"
     settings: Ayarlar
     product: Ürün
+  fileTranslation:
+    title: "Dosya çevirisi"
+    pageDescription: "PDF'leri ve EPUB e-kitapları Read Frog web sitesinde çevirin ve okuyun."
+    settings: "Ayarlar"
   pdf:
     title: "PDF'ler"
-    pageDescription: "PDF'leri Read Frog web sitesinde çevirin ya da Read Frog araçlarıyla okuyun."
+    description: "Formülleri, tabloları ve görselleri yerinde tutarak PDF'nin tamamını çevirin ve orijinalle yan yana okuyun. Ya da bilgisayarınızdaki bir PDF'yi açın, seçtiğiniz metni çevirin."
     demoImageAlt: "Read Frog web sitesinde yan yana bir PDF ve çevirisi, seçilen bir kelime Sözlük'te açık"
-    open: "Aç"
     translate:
       title: "PDF çevir"
-      description: "Formülleri, tabloları ve görselleri yerinde tutarak PDF'nin tamamını çevirin, ardından çevrimiçi olarak orijinalle yan yana okuyun."
     read:
       title: "PDF oku"
-      description: "Bilgisayarınızdaki bir PDF'yi Read Frog PDF okuyucuda açın; seçtiğiniz metin çevrilir. PDF tarayıcınızda kalır, hiçbir yere yüklenmez."
       viewerButton:
         title: 'Tarayıcının PDF görüntüleyicisinde "Read Frog''da aç" düğmesini göster'
         description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
   ebooks:
     title: "E-kitaplar"
-    pageDescription: "EPUB kitapları web sitesindeki Read Frog okuyucusunda, her paragrafın altında çevirisiyle okuyun."
+    description: "EPUB kitapları her paragrafın altında çevirisiyle okuyun. Kaldığınız yer okurken kaydedilir."
     demoImageAlt: "Read Frog okuyucusunda açılmış bir e-kitap, her paragrafın altında çevirisi var"
     library:
-      title: "Kitaplığınız"
       progress: "%$1 okundu"
       continue: "Okumaya devam et"
       start: "Okumaya başla"
       open: "Kitaplığı aç"
-      openDescription: "Başka bir kitap okuyun ya da yeni bir kitap yükleyin."
-      empty:
-        title: "Henüz kitap yok"
-        description: "Bir EPUB yükleyin ve her paragrafın altında çevirisiyle okuyun. Kaldığınız yer okurken kaydedilir."
-        action: "Kitap yükle"
+      upload: "Kitap yükle"
     translation:
       title: "Kitaptaki çeviri"
       description: "Okuyucudaki paragraf çevirisi ve seçili metin çevirisi, web sayfalarıyla aynı ayarları kullanır."
