@@ -1826,7 +1826,7 @@ describe("background-stream", () => {
       const { runStructuredObjectStreamInBackground } = await import("../background-stream")
       await runStructuredObjectStreamInBackground({
         providerId: "read-frog-ai:claude-haiku-5-5",
-        customActionId: "action-1",
+        builtInAiReasoningUse: "action-1",
         instructions: "Return structured data",
         prompt: "Analyze selection",
         outputSchema: [{ name: "score", type: "number" }],
@@ -1856,10 +1856,10 @@ describe("background-stream", () => {
       )
 
       const { runStructuredObjectStreamInBackground } = await import("../background-stream")
-      const run = (customActionId?: string) =>
+      const run = (actionId?: string) =>
         runStructuredObjectStreamInBackground({
           providerId: "read-frog-ai:gpt-6-luna",
-          ...(customActionId && { customActionId }),
+          ...(actionId && { builtInAiReasoningUse: actionId }),
           instructions: "Return structured data",
           prompt: "Analyze selection",
           outputSchema: [{ name: "score", type: "number" }],
@@ -1871,6 +1871,30 @@ describe("background-stream", () => {
       const levels = hostedStreamStructuredObjectMock.mock.calls.map(([input]) => input.reasoning)
       // Its own pick, then the default (the model's lowest level) for actions with none.
       expect(levels).toEqual(["high", "none", "none"])
+    })
+
+    it("runs the Translation Hub at the default, whatever page translation picked on the model", async () => {
+      await storeTestModels()
+      await storeReasoningChoice("gpt-6-luna", "pageTranslation", "high")
+      mockHostedText(hostedStreamTextMock)
+
+      const { runStreamTextInBackground } = await import("../background-stream")
+      const run = (builtInAiReasoningUse?: string) =>
+        runStreamTextInBackground({
+          providerKind: "system",
+          providerId: "read-frog-ai:gpt-6-luna",
+          hostedFeature: "pageTranslation",
+          ...(builtInAiReasoningUse && { builtInAiReasoningUse }),
+          instructions: "Translate text",
+          prompt: "Hello world",
+        })
+      await run("translationHub")
+      mockHostedText(hostedStreamTextMock)
+      await run()
+
+      const levels = hostedStreamTextMock.mock.calls.map(([input]) => input.reasoning)
+      // The Hub, then a page translation request no cache keeps.
+      expect(levels).toEqual(["none", "high"])
     })
 
     it("runs Chat at low unless a level is picked for Chat on the model", async () => {

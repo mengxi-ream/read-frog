@@ -6,7 +6,7 @@ import { findHostedAiModel, isLLMProvider } from "@read-frog/providers"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useSelector } from "@tanstack/react-store"
 import { useAtomValue, useSetAtom } from "jotai"
-import { createContext, use, useState } from "react"
+import { createContext, use, useId, useState } from "react"
 import { UpgradePlanBadge } from "@/components/badges/upgrade-plan-badge"
 import { useAutosave } from "@/components/form/use-autosave"
 import { ModelIcon } from "@/components/llm-providers/model-icon"
@@ -422,33 +422,39 @@ function AssignmentRow({
   disabled = false,
   upgradeTo,
   onCheckedChange,
-  trailing,
+  renderTrailing,
 }: {
   checked: boolean
   children: React.ReactNode
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
   onCheckedChange: (checked: boolean) => void
-  /** A control at the row's end, such as the use's reasoning level. */
-  trailing?: React.ReactNode
+  /**
+   * A control at the row's end, such as the use's reasoning level. Given the
+   * id of the row's name, so the control can be named after the row.
+   */
+  renderTrailing?: (nameId: string) => React.ReactNode
 }) {
+  const nameId = useId()
   // A wrapping label gives the switch its accessible name and makes the text
   // itself a click target. The badge is a sibling of the label text rather
   // than part of it, so the row's text node stays exactly the feature name.
   const label = (
     <label className="flex w-fit items-center gap-2">
       <Switch checked={checked} disabled={checked || disabled} onCheckedChange={onCheckedChange} />
-      <span className="text-sm">{children}</span>
+      <span id={nameId} className="text-sm">
+        {children}
+      </span>
       {upgradeTo && <UpgradePlanBadge plan={upgradeTo} />}
     </label>
   )
-  if (trailing === undefined) {
+  if (renderTrailing === undefined) {
     return label
   }
   return (
     <div className="flex items-center justify-between gap-3">
       {label}
-      {trailing}
+      {renderTrailing(nameId)}
     </div>
   )
 }
@@ -543,13 +549,13 @@ function FeatureAssignment({
   featureKey,
   disabled = false,
   upgradeTo,
-  trailing,
+  renderTrailing,
 }: {
   featureKey: FeatureKey
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
-  /** Shown at the row's end while the feature runs on this provider. */
-  trailing?: React.ReactNode
+  /** Shown at the row's end while the feature runs on this provider; see AssignmentRow. */
+  renderTrailing?: (nameId: string) => React.ReactNode
 }) {
   const {
     state: {
@@ -568,7 +574,7 @@ function FeatureAssignment({
       onCheckedChange={(checked) => {
         if (checked) void actions.assignFeature(featureKey)
       }}
-      trailing={trailing === undefined ? undefined : isAssigned ? trailing : null}
+      renderTrailing={renderTrailing && ((nameId) => (isAssigned ? renderTrailing(nameId) : null))}
     >
       {i18n.t(getFeatureLabelI18nKey(featureKey))}
     </AssignmentRow>
@@ -582,8 +588,8 @@ function CustomActionAssignments({
 }: {
   disabled?: boolean
   upgradeTo?: HostedAiUpgradePlan
-  /** Shown at the end of the row of an action that runs on this provider. */
-  renderTrailing?: (actionId: string) => React.ReactNode
+  /** Shown at the end of the row of an action that runs on this provider; see AssignmentRow. */
+  renderTrailing?: (actionId: string, nameId: string) => React.ReactNode
 }) {
   const {
     state: {
@@ -613,7 +619,9 @@ function CustomActionAssignments({
         onCheckedChange={(checked) => {
           if (checked) void actions.assignCustomAction(action.id)
         }}
-        trailing={renderTrailing && (isAssigned ? renderTrailing(action.id) : null)}
+        renderTrailing={
+          renderTrailing && ((nameId) => (isAssigned ? renderTrailing(action.id, nameId) : null))
+        }
       >
         {action.name}
       </AssignmentRow>

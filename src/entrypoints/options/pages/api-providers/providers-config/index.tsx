@@ -568,7 +568,16 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
                   key={featureKey}
                   featureKey={featureKey}
                   {...getAssignmentStatus(featureKey)}
-                  trailing={model && <BuiltInModelReasoningSelect model={model} use={featureKey} />}
+                  renderTrailing={
+                    model &&
+                    ((nameId) => (
+                      <BuiltInModelReasoningSelect
+                        model={model}
+                        use={featureKey}
+                        labelledBy={nameId}
+                      />
+                    ))
+                  }
                 />
               ),
             )}
@@ -578,8 +587,10 @@ function BuiltInProviderPanel({ providerId }: { providerId: BuiltInAiProviderId 
             />
             <ProviderEditor.CustomActionAssignments
               {...getAssignmentStatus("customAction")}
-              renderTrailing={(actionId) =>
-                model && <BuiltInModelReasoningSelect model={model} use={actionId} />
+              renderTrailing={(actionId, nameId) =>
+                model && (
+                  <BuiltInModelReasoningSelect model={model} use={actionId} labelledBy={nameId} />
+                )
               }
             />
           </ProviderEditor.Assignments>

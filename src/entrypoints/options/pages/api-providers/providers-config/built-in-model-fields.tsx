@@ -5,6 +5,7 @@ import type { I18nKey } from "@/utils/i18n"
 import type { BuiltInAiUnavailability } from "@/utils/providers/provider-display"
 import { IconAlertTriangle } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
+import { useId } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Badge } from "@/components/ui/base-ui/badge"
 import {
@@ -45,16 +46,22 @@ function getReasoningLevelLabel(level: HostedAiReasoning): string {
  * here. The menu offers the levels the server lists for the model, with the
  * use's default marked. A model with one level has nothing to choose, so no
  * control.
+ *
+ * Named after its row (`labelledBy`, the id of the row's name) and its own
+ * title, so each row's select reads apart from the others ("Chat Reasoning").
  */
 export function BuiltInModelReasoningSelect({
   model,
   use,
+  labelledBy,
 }: {
   model: HostedAiModel
   use: HostedAiReasoningUse
+  labelledBy: string
 }) {
   const choice = getHostedAiReasoningChoice(useAtomValue(configAtom).builtInAi, model.id, use)
   const setConfig = useSetAtom(writeConfigAtom)
+  const titleId = useId()
 
   if (model.reasoning.levels.length < 2) {
     return null
@@ -72,11 +79,20 @@ export function BuiltInModelReasoningSelect({
         void setConfig({ builtInAi: { models: { [model.id]: { reasoning: { [use]: level } } } } })
       }}
     >
-      <SelectTrigger size="sm" aria-label={title} className="w-[104px] shrink-0">
+      {/* As wide as its title and level need, so a longer title than Chinese's
+          never hides the level; at least as wide as the Chinese one, so short
+          ones line up. */}
+      <SelectTrigger
+        size="sm"
+        aria-labelledby={`${labelledBy} ${titleId}`}
+        className="min-w-[104px] shrink-0"
+      >
         <SelectValue>
           {(level: HostedAiReasoning | null) => (
             <span className="flex items-center gap-1.5">
-              <span className="text-muted-foreground">{title}</span>
+              <span id={titleId} className="text-muted-foreground">
+                {title}
+              </span>
               {level && <span>{getReasoningLevelLabel(level)}</span>}
             </span>
           )}

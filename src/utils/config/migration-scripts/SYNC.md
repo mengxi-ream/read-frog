@@ -409,6 +409,11 @@ These are how sync behaves today, accepted as they are.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list
   is in its backups.
+- **A Built-in AI model's reasoning levels go whole.** The levels picked for
+  each use of a model (`builtInAi.models[model].reasoning`) are one field, so
+  two devices that each picked a level for a different use of the same model,
+  before either took the other's, end with the later device's levels for that
+  model. Levels on other models are not touched.
 - **The website's guide sets the target language.** Its second step sends the
   site's language to the extension each time it is opened. On a browser that
   syncs, that is a change of the user's, and goes to the other devices.

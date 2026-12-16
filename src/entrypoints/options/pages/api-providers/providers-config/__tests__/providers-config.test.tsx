@@ -315,16 +315,19 @@ function getCard(container: HTMLElement, providerId: string): HTMLElement {
 }
 
 function getReasoningTriggers() {
-  return screen.queryAllByRole("combobox", { name: "options.apiProviders.form.reasoning.title" })
+  return screen.queryAllByRole("combobox", {
+    name: /options\.apiProviders\.form\.reasoning\.title$/,
+  })
 }
 
-/** The reasoning select at the end of the assignment row named `rowName`. */
+/**
+ * The reasoning select at the end of the assignment row named `rowName`, found
+ * by its name: the row's name, then the select's title.
+ */
 function getReasoningTrigger(rowName: string) {
-  const row = screen.getByRole("switch", { name: rowName }).closest("label")?.parentElement
-  if (!row) {
-    throw new Error(`No row ${rowName}`)
-  }
-  return within(row).getByRole("combobox", { name: "options.apiProviders.form.reasoning.title" })
+  return screen.getByRole("combobox", {
+    name: `${rowName} options.apiProviders.form.reasoning.title`,
+  })
 }
 
 /**

@@ -426,7 +426,7 @@ describe("useCustomActionExecution Built-in AI diagnostics", () => {
       meta: { v: 1, builtIn: false },
     })
     // The background picks the level set for this action on the model.
-    expect(payload.customActionId).toBe("my-glossary-action")
+    expect(payload.builtInAiReasoningUse).toBe("my-glossary-action")
   })
 
   it("marks one of the extension's own actions as built in", async () => {
@@ -445,6 +445,6 @@ describe("useCustomActionExecution Built-in AI diagnostics", () => {
     )
 
     expect(payload.builtInAiDiagnostics).toBeUndefined()
-    expect(payload).not.toHaveProperty("customActionId")
+    expect(payload).not.toHaveProperty("builtInAiReasoningUse")
   })
 })

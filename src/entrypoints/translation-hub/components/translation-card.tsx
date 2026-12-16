@@ -41,6 +41,7 @@ import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
+import { TRANSLATION_HUB_REASONING_USE } from "@/utils/hosted-ai/reasoning"
 import { getBuiltInAiRefusalKind } from "@/utils/hosted-ai/refusal"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
@@ -167,6 +168,7 @@ export function TranslationCard({
                 providerId: provider.id,
                 requestId: getRandomUUID(),
                 hostedFeature: "pageTranslation",
+                builtInAiReasoningUse: TRANSLATION_HUB_REASONING_USE,
                 instructions: systemPromptBlocks,
                 prompt,
                 builtInAiDiagnostics: getTranslationDiagnostics("pageTranslation", diagnostics, 1),

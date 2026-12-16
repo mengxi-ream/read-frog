@@ -14,6 +14,14 @@ import { isHostedAiReasoning } from "@read-frog/providers"
  */
 export type HostedAiReasoningUse = string
 
+/**
+ * The Translation Hub's own use. It has no control, so the Hub always runs a
+ * model at the default: it compares models, and a level picked for page
+ * translation on a model would otherwise reach it unseen, from a panel that
+ * shows the level only while page translation runs there.
+ */
+export const TRANSLATION_HUB_REASONING_USE: HostedAiReasoningUse = "translationHub"
+
 /** The level Chat starts at: enough to plan a step's tool calls. */
 export const CHAT_DEFAULT_REASONING: HostedAiReasoning = "low"
 

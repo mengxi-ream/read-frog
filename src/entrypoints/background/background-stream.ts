@@ -1008,6 +1008,7 @@ async function createHostedTextPartStream(
     providerId,
     feature,
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics(feature, {
     instructions,
@@ -1185,7 +1186,7 @@ async function createHostedStructuredObjectPartStream(
     providerId,
     "customAction",
     serializablePayload.builtInAiReasoning,
-    serializablePayload.customActionId,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics("customAction", {
     instructions,
@@ -1261,6 +1262,7 @@ async function createHostedNoteSuggestionPartStream(
     providerId,
     "noteSuggestion",
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics("noteSuggestion", {
     instructions,
