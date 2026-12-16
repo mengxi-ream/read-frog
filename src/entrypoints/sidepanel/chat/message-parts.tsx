@@ -7,7 +7,9 @@ import type {
   ChatPageContext,
   ChatSelectionContext,
   ChatToolOutput,
+  ChatWebSource,
 } from "@/utils/chat/types"
+import type { ErrorAction } from "@/utils/error-action"
 import {
   IconAlertTriangle,
   IconBadgeCc,
@@ -18,9 +20,14 @@ import {
   IconQuote,
   IconSearch,
   IconSparkles,
+  IconWorldSearch,
+  IconWorldWww,
 } from "@tabler/icons-react"
 import { getToolName } from "ai"
+import { useState } from "react"
+import { browser } from "#imports"
 import { Icon } from "@/components/icon"
+import { Button } from "@/components/ui/base-ui/button"
 import {
   Collapsible,
   CollapsibleContent,
@@ -40,9 +47,13 @@ import { parseVideoTime } from "@/utils/chat/read-transcript"
 import { notebookToolTitle } from "@/utils/chat/tool-titles"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
+import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
 import { callTitle } from "./call-title"
 import { highlightsLabel } from "./highlights-label"
+
+const log = createLogger("sidepanel/chat/message-parts")
 
 type TraceStatus = "running" | "error" | undefined
 
@@ -86,6 +97,37 @@ function readPageTitle(input: unknown, running: boolean): string {
     : i18n.t("sidePanel.chat.tools.readPage")
 }
 
+/** A web address's site, as a line names it: its host, without `www.`. */
+function siteOf(address: unknown): string | null {
+  if (typeof address !== "string") return null
+  try {
+    return new URL(address).hostname.replace(/^www\./, "") || null
+  } catch {
+    return null
+  }
+}
+
+function readUrlTitle(input: unknown, running: boolean): string {
+  const { url, part, find } = (input ?? {}) as { url?: unknown; part?: unknown; find?: unknown }
+  // Not there yet while the call's input streams in.
+  const site = siteOf(url)
+  if (site === null) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.readingWebPage" : "sidePanel.chat.tools.readWebPage",
+    )
+  }
+  if (typeof find === "string" && find.trim()) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingSite" : "sidePanel.chat.tools.searchedSite",
+      [site, find.trim()],
+    )
+  }
+  if (running) return i18n.t("sidePanel.chat.tools.readingSite", [site])
+  return typeof part === "number" && part > 1
+    ? i18n.t("sidePanel.chat.tools.readSitePart", [site, part])
+    : i18n.t("sidePanel.chat.tools.readSite", [site])
+}
+
 /** A stretch of the video a call asks for, as the tool reads it: only `to` reads from the start. */
 function transcriptRange(from: unknown, to: unknown): [string, string | null] | null {
   const given = (value: unknown) => value !== undefined && value !== null && value !== ""
@@ -94,6 +136,31 @@ function transcriptRange(from: unknown, to: unknown): [string, string | null] | 
   const end = given(to) ? parseVideoTime(to) : null
   if (start === null || (given(to) && end === null)) return null
   return [formatTimestamp(start), end === null ? null : formatTimestamp(end)]
+}
+
+function webSearchTitle(input: unknown, running: boolean): string {
+  const { queries } = (input ?? {}) as { queries?: unknown }
+  const terms = (Array.isArray(queries) ? queries : [queries]).filter(
+    (term): term is string => typeof term === "string" && term.trim() !== "",
+  )
+  const [first] = terms
+  if (first === undefined) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingWeb" : "sidePanel.chat.tools.searchedWeb",
+    )
+  }
+  if (terms.length === 1) {
+    return i18n.t(
+      running ? "sidePanel.chat.tools.searchingWebFor" : "sidePanel.chat.tools.searchedWebFor",
+      [first.trim()],
+    )
+  }
+  return i18n.t(
+    running
+      ? "sidePanel.chat.tools.searchingWebForMore"
+      : "sidePanel.chat.tools.searchedWebForMore",
+    [first.trim(), terms.length - 1],
+  )
 }
 
 function readTranscriptTitle(input: unknown, running: boolean): string {
@@ -139,6 +206,14 @@ const TOOL_VIEWS: Record<string, ToolView> = {
     title: (part, running) => readTranscriptTitle(part.input, running),
     icon: (part) => (findsIn(part) ? <IconSearch /> : <IconBadgeCc />),
   },
+  read_url: {
+    title: (part, running) => readUrlTitle(part.input, running),
+    icon: (part) => (findsIn(part) ? <IconSearch /> : <IconWorldWww />),
+  },
+  web_search: {
+    title: (part, running) => webSearchTitle(part.input, running),
+    icon: () => <IconWorldSearch />,
+  },
 }
 
 /** Every other tool is one of the notebook's, which the server lists. */
@@ -147,13 +222,108 @@ const NOTEBOOK_TOOL_VIEW: ToolView = {
   icon: () => <IconBook2 />,
 }
 
+function isErrorAction(value: unknown): value is ErrorAction {
+  const action = value as Partial<ErrorAction> | null | undefined
+  return typeof action?.label === "string" && typeof action.url === "string"
+}
+
+/** The pages a tool's answer names that a link may open: web pages only. */
+function webSourcesOf(value: unknown): ChatWebSource[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (source): source is ChatWebSource =>
+      typeof (source as Partial<ChatWebSource> | null)?.title === "string" &&
+      typeof (source as Partial<ChatWebSource> | null)?.url === "string" &&
+      /^https?:\/\//i.test((source as ChatWebSource).url),
+  )
+}
+
 function toolOutput(part: ToolCallPart): ChatToolOutput | null {
   if (part.state === "output-error") return { text: part.errorText, isError: true }
   if (part.state !== "output-available") return null
   const output = part.output as Partial<ChatToolOutput> | null | undefined
-  return typeof output?.text === "string"
-    ? { text: output.text, isError: output.isError === true }
-    : null
+  if (typeof output?.text !== "string") return null
+  const sources = webSourcesOf(output.sources)
+  return {
+    text: output.text,
+    isError: output.isError === true,
+    ...(sources.length > 0 && { sources }),
+    ...(isErrorAction(output.action) && { action: output.action }),
+    ...(typeof output.siteAccess === "string" && { siteAccess: output.siteAccess }),
+  }
+}
+
+/** The pages a search found, as links, in place of the text the model read. */
+function WebSources({ sources }: { sources: ChatWebSource[] }) {
+  return (
+    <ol className="flex max-h-48 flex-col gap-2 overflow-y-auto text-sm">
+      {sources.map((source) => (
+        <li key={source.url} className="min-w-0">
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            title={source.url}
+            className="flex min-w-0 flex-col text-muted-foreground hover:text-foreground"
+          >
+            <span className="truncate text-foreground">{source.title || source.url}</span>
+            <span className="truncate text-xs">{siteOf(source.url) ?? source.url}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * Asks the browser to let Read Frog read a site that the user has not allowed
+ * it on, so that `read_url` can. Asked in the click itself: Firefox grants a
+ * site only from what the user just did. The tool's answer told the model to
+ * have the user ask again once it is allowed.
+ */
+function SiteAccessButton({ pattern }: { pattern: string }) {
+  const [allowed, setAllowed] = useState(false)
+  const site = siteOf(pattern.replace(/\*$/, "")) ?? pattern
+  if (allowed) {
+    return (
+      <p className="text-sm text-muted-foreground">{i18n.t("sidePanel.chat.tools.siteAllowed")}</p>
+    )
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="w-fit"
+      onClick={() => {
+        browser.permissions.request({ origins: [pattern] }).then(setAllowed, (error: unknown) => {
+          log.warn("Could not ask for access to a site", { error })
+        })
+      }}
+    >
+      {i18n.t("sidePanel.chat.tools.allowSite", [site])}
+    </Button>
+  )
+}
+
+/** What the user can do about a tool's answer: shown under its line, not folded away with it. */
+function ToolOutputActions({ output }: { output: ChatToolOutput }) {
+  const { action, siteAccess } = output
+  if (!action && !siteAccess) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {siteAccess && <SiteAccessButton pattern={siteAccess} />}
+      {action && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-fit"
+          onClick={() => void sendMessage("openPage", { url: action.url, active: true })}
+        >
+          {action.label}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -194,10 +364,17 @@ export function ToolTrace({ part, live }: { part: ToolCallPart; live: boolean })
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
-          {output.text}
-        </TraceCollapsibleContent>
+        {output.sources ? (
+          <TraceCollapsibleContent>
+            <WebSources sources={output.sources} />
+          </TraceCollapsibleContent>
+        ) : (
+          <TraceCollapsibleContent className={DETAIL_CLASS_NAME}>
+            {output.text}
+          </TraceCollapsibleContent>
+        )}
       </TraceCollapsible>
+      <ToolOutputActions output={output} />
     </Trace>
   )
 }

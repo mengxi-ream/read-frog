@@ -52,6 +52,7 @@ import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
+import type { ReadablePage } from "@/utils/html-to-markdown"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -394,6 +395,9 @@ interface ProtocolMap {
   // offscreen internal
   ttsOffscreenPlay: (data: TTSPlaybackStartRequest) => Promise<TTSPlaybackStartResponse>
   ttsOffscreenStop: (data: TTSPlaybackStopRequest) => Promise<{ ok: true }>
+  // Chat's read_url: a fetched page's markup into text, in the offscreen
+  // document, which has the DOM the background service worker lacks.
+  chatParseHtml: (data: { html: string; url: string }) => ReadablePage
   // The side panel's Chat conversations, which the background keeps
   // (background/chat). A turn itself streams over a port (utils/chat/types.ts).
   chatLoad: (data: { chatId: string }) => ChatConversationSnapshot | null

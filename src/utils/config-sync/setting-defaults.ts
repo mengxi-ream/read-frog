@@ -174,6 +174,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "sidePanel.followSelection": [false],
   "chat.providerId": ["read-frog-ai:gpt-6-luna"],
   "chat.toolPermissions": [{}],
+  "chat.webAccess": [true],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */

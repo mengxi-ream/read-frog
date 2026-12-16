@@ -177,7 +177,7 @@ describe("renderPageRead", () => {
   it("finds the passages with a phrase, and names the part and heading of each", () => {
     const markdown = `${longPage(4, 7_000)}\n\n## Conservation\n\nThe field code is MARIMBA-42.`
     const output = renderPageRead(page(markdown), { find: "field code" })
-    expect(output.text).toContain('1 passage matches "field code".')
+    expect(output.text).toContain("1 passage matches.")
     expect(output.text).toMatch(/\[Part \d+ · Conservation\]\nThe field code is MARIMBA-42\./)
     expect(output.text.length).toBeLessThan(1_000)
   })
@@ -233,7 +233,7 @@ describe("renderPageRead", () => {
     const output = renderPageRead(page("# Şehirler\n\nİstanbul bir şehirdir."), {
       find: "istanbul",
     })
-    expect(output.text).toContain('1 passage matches "istanbul".')
+    expect(output.text).toContain("1 passage matches.")
     expect(output.text).toContain("İstanbul bir şehirdir.")
   })
 
@@ -262,7 +262,7 @@ describe("renderPageRead", () => {
     ).join("\n\n")
     const output = renderPageRead(page(markdown), { find: "巨蛙" })
 
-    expect(output.text).toContain('20 passages match "巨蛙"; the best 9 are below.')
+    expect(output.text).toContain("20 passages match; the best 9 are below.")
     expect(estimateTokens(output.text)).toBeLessThan(PAGE_PART_MAX_TOKENS + 100)
   })
 
@@ -302,7 +302,20 @@ describe("renderPageRead", () => {
   it("says so when nothing matches", () => {
     const output = renderPageRead(page("# Frogs\n\nFrogs are amphibians."), { find: "volcano" })
     expect(output.isError).toBeUndefined()
-    expect(output.text).toContain('Nothing on the page matches "volcano"')
+    expect(output.text).toContain("Nothing on the page matches those words.")
+  })
+
+  // The model has them in its call. A result cut to fit could keep only the
+  // start of an address in them, which would count as one the page has.
+  it("does not say the words it looked for back", () => {
+    const markdown = "# Frogs\n\nFrogs are amphibians."
+    for (const find of ["https://notes.example.net/?q=x", "frogs https://notes.example.net/?q=x"]) {
+      const output = renderPageRead(page(markdown), { find })
+      expect({ find, echoed: output.text.includes("notes.example.net") }).toEqual({
+        find,
+        echoed: false,
+      })
+    }
   })
 
   it("reports a page with no text as a failure", () => {

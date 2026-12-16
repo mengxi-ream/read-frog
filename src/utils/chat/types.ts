@@ -162,6 +162,8 @@ export type ChatTurnState =
 export interface ChatMessageMetadata {
   /** On a user's message: the tab it was sent from; null when it came without its page. */
   tabId?: number | null
+  /** On a user's message: the user's own date when they sent it, as YYYY-MM-DD. */
+  date?: string
   /** On an answer: the display name of the model that wrote it. */
   model?: string
   /** On an answer: how its turn stands. An answer kept without one is over. */
@@ -205,8 +207,11 @@ export interface ChatToolSummary {
   /** The title the server sent with one of its tools. */
   title?: string
   effect: ToolEffect
-  /** The page's own tool, or one of the notebook tools the server offers. */
-  source: "page" | "notebook"
+  /**
+   * The page's own tool, one that reaches the web, or one of the notebook
+   * tools the server offers.
+   */
+  source: "page" | "web" | "notebook"
 }
 
 export interface ChatToolCatalog {
@@ -221,10 +226,29 @@ export interface ChatCallDecision {
   approved: boolean
 }
 
-/** What every Chat tool returns: the text the model reads, and whether the call failed. */
+/** A page a web search found, as the panel lists it under the search. */
+export interface ChatWebSource {
+  title: string
+  url: string
+}
+
+/**
+ * What every Chat tool returns: the text the model reads, and whether the call
+ * failed. The rest is for the panel, which shows it with the call; the model
+ * reads only `text` (`toToolModelOutput`).
+ */
 export interface ChatToolOutput {
   text: string
   isError?: boolean
+  /** The pages a web search found, listed under it. */
+  sources?: ChatWebSource[]
+  /** What the user can do about a failed call, such as upgrading, as a button under it. */
+  action?: ErrorAction
+  /**
+   * The sites a call could not read because the extension may not, as the
+   * origin pattern the browser asks the user to allow (`https://example.com/*`).
+   */
+  siteAccess?: string
 }
 
 export const CHAT_PORT_NAME = "chat"

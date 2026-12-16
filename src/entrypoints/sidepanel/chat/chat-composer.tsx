@@ -6,8 +6,11 @@ import {
   IconPlayerStopFilled,
   IconPlus,
   IconQuote,
+  IconWorld,
+  IconWorldOff,
   IconX,
 } from "@tabler/icons-react"
+import { useAtom } from "jotai"
 import { useState } from "react"
 import { Icon } from "@/components/icon"
 import ProviderSelector from "@/components/llm-providers/provider-selector"
@@ -29,6 +32,7 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/base-ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { highlightsLabel } from "./highlights-label"
@@ -120,6 +124,33 @@ function HighlightsChip({
         </ul>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/**
+ * Whether Chat may reach the web, kept with Chat's model in the config. The
+ * web tools read it each time they are called: turned off, they reach nothing
+ * and tell the model so.
+ */
+function WebAccessToggle() {
+  const [chat, setChat] = useAtom(configFieldsAtomMap.chat)
+  const on = chat.webAccess
+  return (
+    <InputGroupButton
+      size="icon-xs"
+      variant="ghost"
+      aria-pressed={on}
+      aria-label={i18n.t("sidePanel.chat.webAccess.label")}
+      title={
+        on
+          ? i18n.t("sidePanel.chat.webAccess.turnedOn")
+          : i18n.t("sidePanel.chat.webAccess.turnedOff")
+      }
+      className={on ? "text-foreground" : "text-muted-foreground"}
+      onClick={() => void setChat({ webAccess: !on })}
+    >
+      {on ? <IconWorld /> : <IconWorldOff />}
+    </InputGroupButton>
   )
 }
 
@@ -257,6 +288,7 @@ export function ChatComposer({
         />
         <InputGroupAddon align="block-end">
           <ChatModelSelect />
+          <WebAccessToggle />
           {busy ? (
             <InputGroupButton
               size="icon-xs"

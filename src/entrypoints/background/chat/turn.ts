@@ -92,7 +92,7 @@ import { admitToolOutputs } from "@/utils/chat/tool-output"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
-import { recordFeatureActiveDay } from "@/utils/feature-active-days"
+import { getLocalDayKey, recordFeatureActiveDay } from "@/utils/feature-active-days"
 import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -106,6 +106,7 @@ import { createNotebookTools, listNotebookTools } from "./notebook-tools"
 import { createPageTools } from "./page-tools"
 import { readToolPermissionChoices } from "./tool-permissions"
 import { toToolSet } from "./tools"
+import { createWebTools } from "./web-tools"
 
 const log = createLogger("background/chat/turn")
 
@@ -171,12 +172,16 @@ function toErrorPayload(error: unknown): ChatErrorPayload {
   }
 }
 
-/** A user's message as it is kept: only the parts Chat knows, whatever the panel sent. */
+/**
+ * A user's message as it is kept: only the parts Chat knows, whatever the panel
+ * sent, and the user's date as it is sent. The date is kept with the message,
+ * so that the message reads the same to the model in every later turn.
+ */
 function toStoredUserMessage(message: ChatUIMessage, tabId: number | null): ChatUIMessage {
   return {
     id: typeof message.id === "string" && message.id ? message.id : getRandomUUID(),
     role: "user",
-    metadata: { tabId },
+    metadata: { tabId, date: getLocalDayKey(new Date()) },
     parts: message.parts.flatMap((part): Part[] => {
       switch (part.type) {
         case "text":
@@ -574,6 +579,7 @@ export async function startChatTurn(
         // tab only while it still is: see `expected`.
         expected: request.trigger === "submit-message" ? null : page,
       }),
+      ...createWebTools({ conversation }),
       ...notebookEntries,
     ].filter(given)
     const asked = new Set(

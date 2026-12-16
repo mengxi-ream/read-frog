@@ -203,6 +203,7 @@ const SETTINGS: readonly Setting[] = [
   at("sidePanel.followSelection"),
   at("chat.providerId"),
   at("chat.toolPermissions"),
+  at("chat.webAccess"),
 ]
 
 const SETTING_BY_ID: ReadonlyMap<string, Setting> = new Map(
