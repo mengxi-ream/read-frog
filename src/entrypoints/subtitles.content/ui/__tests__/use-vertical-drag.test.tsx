@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import type { SubtitlePosition } from "../../atoms"
 import { act, render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { currentVideoIdAtom, subtitlesPositionAtom } from "../../atoms"
+import { subtitlesPositionAtom } from "../../atoms"
 import { subtitlesHoveredAtom } from "../../learning/atoms"
-import { subtitlePositionSessionAtom } from "../../position-experiment/atoms"
 import { SubtitlesUIContext } from "../subtitles-ui-context"
 import { useVerticalDrag } from "../use-vertical-drag"
 
@@ -14,33 +14,29 @@ vi.mock("@/utils/atoms/config", async () => {
   // Imported here: the test reads this module's atom, so the factory runs before the
   // file's own imports are ready.
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
-  return { configFieldsAtomMap: { videoSubtitles: atom(DEFAULT_CONFIG.videoSubtitles) } }
+  type VideoSubtitlesConfig = typeof DEFAULT_CONFIG.videoSubtitles
+  const stored = atom<VideoSubtitlesConfig>(DEFAULT_CONFIG.videoSubtitles)
+  // Like the real atom, a write merges into the config it holds.
+  const videoSubtitles = atom(
+    (get) => get(stored),
+    (get, set, patch: Partial<VideoSubtitlesConfig>) => set(stored, { ...get(stored), ...patch }),
+  )
+  return { configFieldsAtomMap: { videoSubtitles } }
 })
 
 const controls = vi.hoisted(() => ({
   initiallyVisible: true,
-  // Like the real hook: nothing measured on the first render, the controls right after.
-  measureOnMount: false,
   setVisible: (_visible: boolean) => {},
 }))
-const countSubtitleUse = vi.hoisted(() => vi.fn<(use: string) => void>())
 
-vi.mock("../../position-experiment/stats", () => ({ countSubtitleUse }))
-
-// Controls 50px tall that start out shown, in a 500px player: 10% of its height.
+// Controls 50px tall that start out shown, in a 500px player: 10% of its height. The lowest
+// a box that keeps still goes, 8px, is 1.6%.
 vi.mock("../use-controls-visible", async () => {
-  const { useEffect, useState } = await import("react")
+  const { useState } = await import("react")
   const measuredInfo = (controlsVisible: boolean) => ({ controlsVisible, controlsHeight: 50 })
   return {
     useControlsInfo: () => {
-      const [info, setInfo] = useState(() =>
-        controls.measureOnMount
-          ? { controlsVisible: false, controlsHeight: 0 }
-          : measuredInfo(controls.initiallyVisible),
-      )
-      useEffect(() => {
-        if (controls.measureOnMount) setInfo(measuredInfo(controls.initiallyVisible))
-      }, [])
+      const [info, setInfo] = useState(() => measuredInfo(controls.initiallyVisible))
       // oxlint-disable-next-line react/globals -- test double hands its setter to the test
       controls.setVisible = (visible) => setInfo(measuredInfo(visible))
       return info
@@ -62,11 +58,30 @@ function SubtitlesBox() {
   )
 }
 
+/** A store with the subtitles saved at `position`, kept still when the controls appear or not. */
+function createBoxStore({
+  keepStill = false,
+  position = { anchor: "bottom", percent: 10 },
+}: { keepStill?: boolean; position?: SubtitlePosition } = {}) {
+  const store = createStore()
+  store.set(subtitlesPositionAtom, position)
+  setKeepStill(store, keepStill)
+  return store
+}
+
+function setKeepStill(store: ReturnType<typeof createStore>, keepStillWhenControlsAppear: boolean) {
+  const { style } = store.get(configFieldsAtomMap.videoSubtitles)
+  void store.set(configFieldsAtomMap.videoSubtitles, {
+    style: { ...style, keepStillWhenControlsAppear },
+  })
+}
+
+function savedPosition(store: ReturnType<typeof createStore>) {
+  return store.get(configFieldsAtomMap.videoSubtitles).position
+}
+
 /** Mounts the box the way the subtitles do: in a shadow root whose host sits in the player. */
-function renderBox(
-  store: ReturnType<typeof createStore>,
-  ui: Partial<React.ContextType<typeof SubtitlesUIContext>> = {},
-) {
+function renderBox(store: ReturnType<typeof createStore>) {
   const player = document.createElement("div")
   player.getBoundingClientRect = () =>
     ({ top: 0, left: 0, right: 800, bottom: 500, width: 800, height: 500 }) as DOMRect
@@ -78,13 +93,28 @@ function renderBox(
 
   render(
     <Provider store={store}>
-      <SubtitlesUIContext value={ui as React.ContextType<typeof SubtitlesUIContext>}>
+      <SubtitlesUIContext value={{} as React.ContextType<typeof SubtitlesUIContext>}>
         <SubtitlesBox />
       </SubtitlesUIContext>
     </Provider>,
     { container: mount },
   )
   return mount.querySelector<HTMLElement>('[data-testid="box"]')!
+}
+
+/** The box's drag handle, with the box low in the player so a drag stays in the lower half. */
+function lowBoxHandle(box: HTMLElement) {
+  box.getBoundingClientRect = () =>
+    ({ top: 400, bottom: 440, height: 40, left: 0, right: 800, width: 800 }) as DOMRect
+  const handle = box.firstElementChild as HTMLElement
+  handle.setPointerCapture = () => {}
+  return handle
+}
+
+function pointer(element: HTMLElement, type: string, clientY: number) {
+  act(() => {
+    element.dispatchEvent(new MouseEvent(type, { button: 0, clientY, bubbles: true }))
+  })
 }
 
 describe("useVerticalDrag", () => {
@@ -102,199 +132,137 @@ describe("useVerticalDrag", () => {
     vi.unstubAllGlobals()
     document.body.replaceChildren()
     controls.initiallyVisible = true
-    controls.measureOnMount = false
-    countSubtitleUse.mockReset()
   })
 
-  it("stays where it was shown while held, even when the controls appear as the pointer arrives", () => {
-    const store = createStore()
-    const box = renderBox(store)
-    act(() => controls.setVisible(false))
-
-    act(() => {
-      store.set(subtitlesHoveredAtom, true)
-      controls.setVisible(true)
-    })
-    expect(box.style.bottom).toBe("10%")
-
-    act(() => store.set(subtitlesHoveredAtom, false))
-    expect(box.style.bottom).toBe("20%")
-  })
-
-  it("makes room for the controls as they show and hide, in the experiment's control arm too", () => {
-    const store = storeInArm("control")
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    expect(box.style.bottom).toBe("20%")
-
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("10%")
-    act(() => controls.setVisible(true))
-    expect(box.style.bottom).toBe("20%")
-    expect(uses("moves")).toBe(2)
-    expect(uses("control_shows")).toBe(1)
-  })
-})
-
-/** A store whose video is in `variant` of the subtitle-position experiment. */
-function storeInArm(variant: "control" | "test", percent = 10) {
-  const store = createStore()
-  store.set(currentVideoIdAtom, "video-1")
-  store.set(subtitlesPositionAtom, { anchor: "bottom", percent })
-  store.set(subtitlePositionSessionAtom, {
-    videoId: "video-1",
-    settled: true,
-    variant,
-    exposed: true,
-  })
-  return store
-}
-
-function uses(use: string) {
-  return countSubtitleUse.mock.calls.filter(([counted]) => counted === use).length
-}
-
-function pointer(element: HTMLElement, type: string, clientY: number) {
-  act(() => {
-    element.dispatchEvent(new MouseEvent(type, { button: 0, clientY, bubbles: true }))
-  })
-}
-
-describe("useVerticalDrag in the subtitle-position experiment's test arm", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe() {}
-        disconnect() {}
-      },
-    )
-  })
-
-  afterEach(() => {
-    vi.unstubAllGlobals()
-    document.body.replaceChildren()
-    controls.initiallyVisible = true
-    controls.measureOnMount = false
-    countSubtitleUse.mockReset()
-  })
-
-  // The controls are 50px in a 500px player, so just above them is 58px: 11.6%.
-  it("stays just above the controls whether they show or not", () => {
-    const store = storeInArm("test")
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    expect(box.style.bottom).toBe("11.6%")
-
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("11.6%")
-    act(() => controls.setVisible(true))
-    expect(box.style.bottom).toBe("11.6%")
-
-    expect(uses("moves")).toBe(0)
-    expect(uses("control_shows")).toBe(1)
-  })
-
-  it("keeps a position the reader put higher than that", () => {
-    const store = storeInArm("test", 30)
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    expect(box.style.bottom).toBe("30%")
-
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("30%")
-  })
-
-  it("makes room as before until the controls have been seen, then holds still", () => {
-    controls.initiallyVisible = false
-    const store = storeInArm("test")
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    expect(box.style.bottom).toBe("10%")
-
-    act(() => controls.setVisible(true))
-    expect(box.style.bottom).toBe("11.6%")
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("11.6%")
-  })
-
-  it("doesn't apply on a player the experiment doesn't cover", () => {
-    const store = storeInArm("test")
-    const box = renderBox(store)
-    expect(box.style.bottom).toBe("20%")
-
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("10%")
-  })
-
-  it("drags from where the box is seen, and never below the controls", () => {
-    const store = storeInArm("test")
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    // Low in the player, so the drag stays in the lower half.
-    box.getBoundingClientRect = () =>
-      ({ top: 400, bottom: 440, height: 40, left: 0, right: 800, width: 800 }) as DOMRect
-    const handle = box.firstElementChild as HTMLElement
-    handle.setPointerCapture = () => {}
-
-    // Down 100px (20%): it stops just above the controls, where it already was. Nothing
-    // moved, so the reader's 10% stays saved and no drag counts.
-    pointer(handle, "pointerdown", 300)
-    pointer(handle, "pointermove", 400)
-    expect(box.style.bottom).toBe("11.6%")
-    pointer(handle, "pointerup", 400)
-    expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 10 })
-    expect(store.get(configFieldsAtomMap.videoSubtitles).position).toEqual({
-      anchor: "bottom",
-      percent: 10,
-    })
-    expect(uses("drags")).toBe(0)
-
-    // Up 100px from there: 20% above where it was seen, not where it was saved.
-    pointer(handle, "pointerdown", 300)
-    pointer(handle, "pointermove", 200)
-    expect(box.style.bottom).toBe("31.6%")
-    act(() => controls.setVisible(false))
-    expect(box.style.bottom).toBe("31.6%")
-    pointer(handle, "pointerup", 200)
-
-    expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 31.6 })
-    expect(store.get(configFieldsAtomMap.videoSubtitles).position).toEqual({
-      anchor: "bottom",
-      percent: 31.6,
-    })
-    expect(uses("drags")).toBe(1)
-  })
-
-  it("keeps the saved position through a twitch of the handle", () => {
-    const store = storeInArm("test")
-    const box = renderBox(store, { subtitlePositionExperiment: true })
-    box.getBoundingClientRect = () =>
-      ({ top: 400, bottom: 440, height: 40, left: 0, right: 800, width: 800 }) as DOMRect
-    const handle = box.firstElementChild as HTMLElement
-    handle.setPointerCapture = () => {}
-
-    pointer(handle, "pointerdown", 300)
-    pointer(handle, "pointermove", 300)
-    pointer(handle, "pointerup", 300)
-
-    expect(box.style.bottom).toBe("11.6%")
-    expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 10 })
-    expect(uses("drags")).toBe(0)
-  })
-
-  it("counts no controls shown and no move when the box mounts with the controls up", () => {
-    // Turning the subtitles back on from the controls: the box mounts unmeasured, then
-    // measures the controls already up.
-    for (const variant of ["control", "test"] as const) {
-      controls.measureOnMount = true
-      const store = storeInArm(variant)
-      const box = renderBox(store, { subtitlePositionExperiment: true })
-      expect(box.style.bottom).toBe(variant === "test" ? "11.6%" : "20%")
-      expect(uses("control_shows")).toBe(0)
-      expect(uses("moves")).toBe(0)
+  describe("moving with the controls (the switch off)", () => {
+    it("makes room for the controls as they show and hide", () => {
+      const box = renderBox(createBoxStore())
+      expect(box.style.bottom).toBe("20%")
 
       act(() => controls.setVisible(false))
+      expect(box.style.bottom).toBe("10%")
       act(() => controls.setVisible(true))
-      expect(uses("control_shows")).toBe(1)
-      expect(uses("moves")).toBe(variant === "test" ? 0 : 2)
+      expect(box.style.bottom).toBe("20%")
+    })
+
+    it("stays where it was shown while held, even when the controls appear as the pointer arrives", () => {
+      const store = createBoxStore()
+      const box = renderBox(store)
+      act(() => controls.setVisible(false))
+
+      act(() => {
+        store.set(subtitlesHoveredAtom, true)
+        controls.setVisible(true)
+      })
+      expect(box.style.bottom).toBe("10%")
+
+      act(() => store.set(subtitlesHoveredAtom, false))
+      expect(box.style.bottom).toBe("20%")
+    })
+
+    it("can't be dragged onto the controls while they show", () => {
+      const store = createBoxStore()
+      const box = renderBox(store)
+      const handle = lowBoxHandle(box)
+
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 400)
+      pointer(handle, "pointerup", 400)
+
+      expect(box.style.bottom).toBe("10%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+  })
+
+  describe("keeping still when the controls appear (the switch on)", () => {
+    it("stays where it was put whether the controls show or not", () => {
+      const box = renderBox(createBoxStore({ keepStill: true }))
+      expect(box.style.bottom).toBe("10%")
+
+      act(() => controls.setVisible(false))
+      expect(box.style.bottom).toBe("10%")
+      act(() => controls.setVisible(true))
+      expect(box.style.bottom).toBe("10%")
+    })
+
+    it("sits 8px above the player's bottom edge when saved lower, controls shown or not", () => {
+      const store = createBoxStore({ keepStill: true, position: { anchor: "bottom", percent: 0 } })
+      const box = renderBox(store)
+      expect(box.style.bottom).toBe("1.6%")
+
+      act(() => controls.setVisible(false))
+      expect(box.style.bottom).toBe("1.6%")
+      expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+
+    it("drags down over the controls to 8px above the player's bottom edge, and saves that", () => {
+      const store = createBoxStore({ keepStill: true })
+      const box = renderBox(store)
+      const handle = lowBoxHandle(box)
+
+      // Down 100px (20%), past the bottom: it stops at 8px, over the controls.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 400)
+      expect(box.style.bottom).toBe("1.6%")
+      pointer(handle, "pointerup", 400)
+
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 1.6 })
+      act(() => controls.setVisible(false))
+      expect(box.style.bottom).toBe("1.6%")
+    })
+
+    it("drags from where the box is seen when it was saved lower", () => {
+      const store = createBoxStore({ keepStill: true, position: { anchor: "bottom", percent: 0 } })
+      const box = renderBox(store)
+      const handle = lowBoxHandle(box)
+
+      // Up 100px (20%) from 1.6%, not from the 0% saved.
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 200)
+      pointer(handle, "pointerup", 200)
+
+      expect(box.style.bottom).toBe("21.6%")
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 21.6 })
+    })
+
+    it("keeps the position saved lower through a push down or a twitch of the handle", () => {
+      const store = createBoxStore({ keepStill: true, position: { anchor: "bottom", percent: 0 } })
+      const box = renderBox(store)
+      const handle = lowBoxHandle(box)
+
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 400)
+      pointer(handle, "pointerup", 400)
+      pointer(handle, "pointerdown", 300)
+      pointer(handle, "pointermove", 300)
+      pointer(handle, "pointerup", 300)
+
+      expect(box.style.bottom).toBe("1.6%")
+      expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
+      expect(savedPosition(store)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+
+    it("goes back to making room for the controls from the same saved position when turned off", () => {
+      const store = createBoxStore({ keepStill: true, position: { anchor: "bottom", percent: 0 } })
+      const box = renderBox(store)
+      expect(box.style.bottom).toBe("1.6%")
+
+      act(() => setKeepStill(store, false))
+      expect(box.style.bottom).toBe("10%")
+      act(() => controls.setVisible(false))
+      expect(box.style.bottom).toBe("0%")
+      expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
+    })
+  })
+
+  it("leaves a box in the upper half where it is, the switch on or off", () => {
+    for (const keepStill of [false, true]) {
+      const box = renderBox(createBoxStore({ keepStill, position: { anchor: "top", percent: 5 } }))
+      expect(box.style.top).toBe("5%")
+      act(() => controls.setVisible(false))
+      expect(box.style.top).toBe("5%")
       document.body.replaceChildren()
-      countSubtitleUse.mockReset()
+      controls.initiallyVisible = true
     }
   })
 })

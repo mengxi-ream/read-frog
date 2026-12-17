@@ -5,7 +5,6 @@ import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-ho
 import { subtitlesAnchoredToastManager } from "@/utils/subtitles/toast"
 import { subtitlesDisplayAtom, subtitlesShowContentAtom, subtitlesShowStateAtom } from "../atoms"
 import { WordLookupCard } from "../learning/word-lookup-card"
-import { useSubtitlePositionExperiment } from "../position-experiment/use-subtitle-position-experiment"
 import { StateMessage } from "./state-message"
 import { SubtitlesSettingsPanel } from "./subtitles-settings-panel"
 import { isMenuInControls } from "./subtitles-settings-panel/menu-placement"
@@ -26,7 +25,6 @@ export function SubtitlesContainer() {
   const shadowWrapper = use(ShadowWrapperContext)
 
   useSubtitlesCustomCSS()
-  useSubtitlePositionExperiment()
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-visible">

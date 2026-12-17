@@ -1978,6 +1978,7 @@ options:
         above: Phía trên
         below: Phía dưới
       blurTranslation: Làm mờ bản dịch
+      keepStillWhenControlsAppear: Giữ nguyên khi thanh điều khiển hiện ra
       generalSettings: Cài đặt chung
       mainSubtitle: Phụ đề chính
       translationSubtitle: Phụ đề dịch

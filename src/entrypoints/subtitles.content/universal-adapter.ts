@@ -53,10 +53,6 @@ export class UniversalVideoAdapter implements SubtitlesProvidersAdapter {
     return this.config.supportsSidebar ?? false
   }
 
-  get subtitlePositionExperiment() {
-    return this.config.subtitlePositionExperiment ?? false
-  }
-
   get platform() {
     return this.config.platform
   }

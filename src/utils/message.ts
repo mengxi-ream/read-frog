@@ -13,12 +13,10 @@ import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-
 import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
-  ExperimentVariant,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
   SiteIntroAction,
-  SubtitleDailyStatsCounts,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -184,11 +182,6 @@ interface ProtocolMap {
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
-  // The subtitle-position experiment (background/subtitle-position-experiment.ts). Asked
-  // only for subtitles it covers: on a YouTube watch page, in the lower half.
-  getSubtitlePositionVariant: () => ExperimentVariant | null
-  reportSubtitlePositionExposure: () => void
-  recordSubtitleDailyStats: (data: Partial<SubtitleDailyStatsCounts>) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean
