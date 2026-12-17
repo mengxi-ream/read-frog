@@ -2431,6 +2431,33 @@ describe("translate", () => {
           `${MOCK_ORIGINAL_TEXT}${MOCK_ORIGINAL_TEXT}(${MOCK_ORIGINAL_TEXT})${MOCK_ORIGINAL_TEXT}`,
         )
       })
+      // The shape of a Jira Cloud comment, whose @mention is a profile-card button.
+      it("bilingual mode: should not split paragraph at a mention button in its text", async () => {
+        render(
+          <p data-testid="test-node">
+            Hi{" "}
+            <button type="button">
+              <span>@Alex Kim</span>
+            </button>{" "}
+            is today the first time you have seen this?
+          </p>,
+        )
+        const node = screen.getByTestId("test-node")
+        vi.mocked(translateTextForPage).mockClear()
+        await removeOrShowPageTranslation("bilingual", true)
+
+        expect(translateTextForPage).toHaveBeenCalledTimes(1)
+        expect(translateTextForPage).toHaveBeenCalledWith(
+          "Hi @Alex Kim is today the first time you have seen this?",
+          "plain",
+          DEFAULT_PAGE_TRANSLATION_OPTIONS,
+        )
+        expectNodeLabels(node, [BLOCK_ATTRIBUTE, PARAGRAPH_ATTRIBUTE])
+        const wrapper = expectTranslationWrapper(node, "bilingual")
+        expect(wrapper).toBe(node.lastChild)
+        expectTranslatedContent(wrapper, BLOCK_CONTENT_CLASS)
+        expect(node.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`).length).toBe(1)
+      })
     })
   })
   describe("don't walk into siblings (SVG, style, etc.)", () => {

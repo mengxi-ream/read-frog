@@ -8,8 +8,8 @@ import {
 } from "@/utils/constants/dom-labels"
 import { DEFAULT_WALK_BUDGET_MS, yieldToMain } from "@/utils/scheduler"
 import {
-  getEffectiveTagSet,
   isDontWalkIntoAndDontTranslateAsChildElement,
+  isForceBlockTagElement,
   isHTMLElement,
   isShallowBlockHTMLElement,
   isShallowInlineHTMLElement,
@@ -193,7 +193,7 @@ function* walkNode(
   }
 
   // force block will force the current and ancestor elements to be block node
-  forceBlock = forceBlock || getEffectiveTagSet(config, "forceBlockTags").has(element.tagName)
+  forceBlock = forceBlock || isForceBlockTagElement(element, config)
 
   if (element.textContent?.trim() === "" && !forceBlock) {
     setNaturalTransNodeKind(element, "none")
