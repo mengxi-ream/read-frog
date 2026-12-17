@@ -419,8 +419,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1
       '@changesets/cli':
-        specifier: ^3.1.0
-        version: 3.1.0
+        specifier: ^3.2.0
+        version: 3.2.0
       '@commitlint/cli':
         specifier: ^21.3.0
         version: 21.3.0(typescript@7.0.2)
@@ -477,7 +477,7 @@ importers:
         version: 1.2.2(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))(wxt@0.21.5(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(typescript@7.0.2)(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))(web-ext@10.10.0(jiti@2.7.0)(supports-color@7.2.0)))
       autoprefixer:
         specifier: ^10.7.1
-        version: 10.7.1(postcss@8.5.34)
+        version: 10.7.1(postcss@8.5.35)
       eruda:
         specifier: ^3.4.3
         version: 3.4.3
@@ -485,8 +485,8 @@ importers:
         specifier: ^9.1.7
         version: 9.1.7
       jsdom:
-        specifier: ^31.2.0
-        version: 31.2.0(@noble/hashes@2.2.0)
+        specifier: ^31.3.0
+        version: 31.3.0(@noble/hashes@2.2.0)
       lexical:
         specifier: 0.54.0
         version: 0.54.0(typescript@7.0.2)
@@ -512,11 +512,11 @@ importers:
         specifier: ^7.0.2009
         version: 7.0.2009
       postcss:
-        specifier: ^8.5.34
-        version: 8.5.34
+        specifier: ^8.5.35
+        version: 8.5.35
       postcss-rem-to-responsive-pixel:
         specifier: ^7.0.9
-        version: 7.0.9(postcss@8.5.34)
+        version: 7.0.9(postcss@8.5.35)
       postcss-value-parser:
         specifier: ^4.2.0
         version: 4.2.0
@@ -534,7 +534,7 @@ importers:
         version: 8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.2.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
+        version: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.3.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
       web-ext:
         specifier: ^10.10.0
         version: 10.10.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -986,8 +986,8 @@ packages:
     resolution: {integrity: sha512-mIHmO9iMRPcdORzrhY1ZwyQ+rPj6PxjzjjidyIhYEYepr4Sqy9cZiVpzPCd5YMywEa3XR2t7BJk5CHVmtCx/DQ==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@changesets/cli@3.1.0':
-    resolution: {integrity: sha512-5kiOk7//PkF2M0kdSR/cAlGVSCRH7BGTLjoR3KL/AVUw5/mnT0xFsCh1atajczKbup8tKDnG4UIW2ZpFHn62fw==}
+  '@changesets/cli@3.2.0':
+    resolution: {integrity: sha512-nvhvc22zwAbkKSmI41TWmPRpd749zFxabr8rxl7cV8cUrp5N5d8o+I3QhOR3tjjypweY1QpV0b4Q2FEeqzeAfA==}
     engines: {node: ^22.11 || ^24 || >=26, npm: '>=10.9.0', pnpm: '>=10.0.0', yarn: '>=4.5.2'}
     hasBin: true
 
@@ -1035,8 +1035,8 @@ packages:
     resolution: {integrity: sha512-UmpOTft7EIMCJRpLy5oy8rLNXdyhTBMMOaNi5t4B/2zEiluyys3pKc1jBXDE22SXmmwMgKtJ/m2qxgD/w1iJJA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@changesets/write@1.1.0':
-    resolution: {integrity: sha512-kB0RCF6bybhXpkCi9Gc9gGksYRN/txIrTt6zJwMxhlcr1lCdZvhJz7QaMVLDaLPHBn+Jnr0CPivPPHfez5kLDA==}
+  '@changesets/write@1.1.1':
+    resolution: {integrity: sha512-IZOnD8uQMPUmVSYZcr7wKtZ31xDFuI1ftpAqZ7oHkKmy681jJstugmVqL/mlKU6s4CjC3r3gv2W9go6wancHPA==}
     engines: {node: ^22.11 || ^24 || >=26}
 
   '@clack/core@1.4.3':
@@ -4340,8 +4340,8 @@ packages:
     resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
     hasBin: true
 
-  jsdom@31.2.0:
-    resolution: {integrity: sha512-caXr7Roz//+6iDEMOs+qZr0Fs9CPMx2AErFoDQmmGA14mM4iefbbcikeY5odc8OtlqLaObaB/5P1nlgNzkh9RA==}
+  jsdom@31.3.0:
+    resolution: {integrity: sha512-hyf2HAV7ephSEDFJmJDEgNqPb303dTULcAgSJWnbNMzSd1Rcaj/CNZ6NUKnA3b59WvlMnq4jufTJ1x9TNY1fmQ==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     peerDependencies:
       '@napi-rs/canvas': ^1.0.13
@@ -5289,8 +5289,8 @@ packages:
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
 
-  postcss@8.5.34:
-    resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
+  postcss@8.5.35:
+    resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
   posthog-js@1.458.9:
@@ -5718,6 +5718,10 @@ packages:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
     engines: {node: '>=6.0.0'}
 
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+    engines: {node: '>=6.0.0'}
+
   source-map-support@0.5.21:
     resolution: {integrity: sha512-uBHU3L3czsIyYXKX88fdrGovxdSCoTGDRZ6SYXtSRxLZUzHg5P/66Ht6uoUlHu9EZod+inXhKo3qQgwXUT/y1w==}
 
@@ -5945,8 +5949,8 @@ packages:
     resolution: {integrity: sha512-KAB2lrSS48y91MzFPFuDg4hLbvDiyTjOVgaK7Erw+5AmZXNq4sFRVn8r6yxSLuNs15PaokrDRpS61ERY9uZOug==}
     engines: {node: '>=10'}
 
-  tough-cookie@6.1.0:
-    resolution: {integrity: sha512-FTxc8u8Kl2tz0Lat1u8ksvcy8bwHRyEMawwTWybo51JqaC6O7SvfuhAKg+Ld6VqyIe2QRJBzY9HA7y2WyFRT2w==}
+  tough-cookie@6.1.1:
+    resolution: {integrity: sha512-rc1lW5ADTz0l5vDXcz/9SU9ud2n5c3eNyDHOaQjf1Qxiu6F4s/DcyCDRsRQ1E2jrgxrS9ig3WhK50nZtuoQ0Dw==}
     engines: {node: '>=16'}
 
   tr46@7.0.0:
@@ -6245,8 +6249,8 @@ packages:
     resolution: {integrity: sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw==}
     engines: {node: '>=20'}
 
-  whatwg-url@17.3.1:
-    resolution: {integrity: sha512-PjZzw+QY5MEyuQkR+i/QYIEUk7/27xBTibgmox/azhKrvn/UzcZrIIE3JvLl7KHCD3LmIvUmkbvdLlSbyLRbLw==}
+  whatwg-url@17.3.2:
+    resolution: {integrity: sha512-geKklwTwLAni5atRuPoIyfEM4UnKir8/tK6UuloFwdtsZzf/7AHzqlKg0CAuY+ofhevq26WEub66RWVn9TTAAg==}
     engines: {node: ^22.14.0 || >=24.0.0}
 
   when-exit@2.1.5:
@@ -6888,7 +6892,7 @@ snapshots:
       '@changesets/get-github-info': 1.0.1
       '@changesets/types': 7.1.0
 
-  '@changesets/cli@3.1.0':
+  '@changesets/cli@3.2.0':
     dependencies:
       '@changesets/apply-release-plan': 8.2.0
       '@changesets/assemble-release-plan': 7.1.0
@@ -6901,7 +6905,7 @@ snapshots:
       '@changesets/read': 1.1.0
       '@changesets/should-skip-package': 1.0.1
       '@changesets/types': 7.1.0
-      '@changesets/write': 1.1.0
+      '@changesets/write': 1.1.1
       '@clack/prompts': 1.9.0
       '@manypkg/get-packages': 3.1.0
       '@pnpm/deps.graph-sequencer': 1100.0.1
@@ -6967,7 +6971,7 @@ snapshots:
 
   '@changesets/types@7.1.0': {}
 
-  '@changesets/write@1.1.0':
+  '@changesets/write@1.1.1':
     dependencies:
       '@changesets/format': 0.1.3
       '@changesets/types': 7.1.0
@@ -8167,7 +8171,7 @@ snapshots:
       fuzzysort: 3.1.0
       kleur: 4.1.5
       ora: 8.2.0
-      postcss: 8.5.34
+      postcss: 8.5.35
       prompts: 2.4.2
       recast: 0.23.11
       socks: 2.8.9
@@ -8358,7 +8362,7 @@ snapshots:
       '@alloc/quick-lru': 5.2.0
       '@tailwindcss/node': 4.3.5
       '@tailwindcss/oxide': 4.3.5
-      postcss: 8.5.34
+      postcss: 8.5.35
       tailwindcss: 4.3.5
 
   '@tanstack/devtools-event-client@0.5.1': {}
@@ -8455,7 +8459,7 @@ snapshots:
       picocolors: 1.1.1
       redent: 3.0.0
     optionalDependencies:
-      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.2.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.3.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@testing-library/react@16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -8672,7 +8676,7 @@ snapshots:
       magicast: 0.5.5
       obug: 3.0.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.2.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.3.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -8904,13 +8908,13 @@ snapshots:
       stubborn-fs: 2.0.0
       when-exit: 2.1.5
 
-  autoprefixer@10.7.1(postcss@8.5.34):
+  autoprefixer@10.7.1(postcss@8.5.35):
     dependencies:
       browserslist: 4.29.6
       caniuse-lite: 1.0.30001829
       fraction.js: 5.3.4
       picocolors: 1.1.1
-      postcss: 8.5.34
+      postcss: 8.5.35
       postcss-value-parser: 4.2.0
 
   aws4fetch@1.0.20: {}
@@ -8956,7 +8960,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       solid-js: 1.9.20
-      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.2.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
+      vitest: 5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.3.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -9297,7 +9301,7 @@ snapshots:
   data-urls@8.0.0(@noble/hashes@2.2.0):
     dependencies:
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.1(@noble/hashes@2.2.0)
+      whatwg-url: 17.3.2(@noble/hashes@2.2.0)
     transitivePeerDependencies:
       - '@noble/hashes'
 
@@ -9999,11 +10003,12 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  jsdom@31.2.0(@noble/hashes@2.2.0):
+  jsdom@31.3.0(@noble/hashes@2.2.0):
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.2.0)
       bcp-47: 3.0.1
       bcp-47-match: 3.0.0
+      character-entities: 2.0.2
       data-urls: 8.0.0(@noble/hashes@2.2.0)
       decimal.js: 10.6.0
       html-encoding-sniffer: 7.0.0(@noble/hashes@2.2.0)
@@ -10012,12 +10017,12 @@ snapshots:
       parse5: 8.1.1
       parse5-parser-stream: 8.1.1
       saxes: 6.0.0
-      tough-cookie: 6.1.0
+      tough-cookie: 6.1.1
       undici: 8.14.1
       w3c-xmlserializer: 6.0.0
       webidl-conversions: 8.0.1
       whatwg-mimetype: 5.0.0
-      whatwg-url: 17.3.1(@noble/hashes@2.2.0)
+      whatwg-url: 17.3.2(@noble/hashes@2.2.0)
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - '@noble/hashes'
@@ -11131,22 +11136,22 @@ snapshots:
       exsolve: 1.0.8
       pathe: 2.0.3
 
-  postcss-plugin-shared@1.2.0(postcss@8.5.34):
+  postcss-plugin-shared@1.2.0(postcss@8.5.35):
     dependencies:
       defu: 6.1.7
-      postcss: 8.5.34
+      postcss: 8.5.35
 
-  postcss-rem-to-responsive-pixel@7.0.9(postcss@8.5.34):
+  postcss-rem-to-responsive-pixel@7.0.9(postcss@8.5.35):
     dependencies:
-      postcss: 8.5.34
-      postcss-plugin-shared: 1.2.0(postcss@8.5.34)
-      postcss-rule-unit-converter: 0.3.0(postcss@8.5.34)
+      postcss: 8.5.35
+      postcss-plugin-shared: 1.2.0(postcss@8.5.35)
+      postcss-rule-unit-converter: 0.3.0(postcss@8.5.35)
 
-  postcss-rule-unit-converter@0.3.0(postcss@8.5.34):
+  postcss-rule-unit-converter@0.3.0(postcss@8.5.35):
     dependencies:
       '@csstools/css-tokenizer': 4.0.2
-      postcss: 8.5.34
-      postcss-plugin-shared: 1.2.0(postcss@8.5.34)
+      postcss: 8.5.35
+      postcss-plugin-shared: 1.2.0(postcss@8.5.35)
 
   postcss-selector-parser@7.1.7:
     dependencies:
@@ -11155,11 +11160,11 @@ snapshots:
 
   postcss-value-parser@4.2.0: {}
 
-  postcss@8.5.34:
+  postcss@8.5.35:
     dependencies:
       nanoid: 3.3.20
       picocolors: 1.1.1
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   posthog-js@1.458.9(@types/react@19.3.3)(react@19.3.1):
     dependencies:
@@ -11538,7 +11543,7 @@ snapshots:
       kleur: 4.1.5
       open: 11.0.4
       ora: 8.2.0
-      postcss: 8.5.34
+      postcss: 8.5.35
       postcss-selector-parser: 7.1.7
       prompts: 2.4.2
       recast: 0.23.11
@@ -11607,6 +11612,8 @@ snapshots:
       atomic-sleep: 1.0.0
 
   source-map-js@1.2.4: {}
+
+  source-map-js@1.3.0: {}
 
   source-map-support@0.5.21:
     dependencies:
@@ -11802,7 +11809,7 @@ snapshots:
 
   tosource@2.0.0-alpha.3: {}
 
-  tough-cookie@6.1.0:
+  tough-cookie@6.1.1:
     dependencies:
       tldts: 7.4.7
 
@@ -12017,7 +12024,7 @@ snapshots:
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
-      postcss: 8.5.34
+      postcss: 8.5.35
       rolldown: 1.4.0
       tinyglobby: 0.2.17
     optionalDependencies:
@@ -12027,7 +12034,7 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.0
 
-  vitest@5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.2.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0)):
+  vitest@5.1.2(@types/node@26.1.1)(@vitest/coverage-istanbul@5.1.2)(jsdom@31.3.0(@noble/hashes@2.2.0))(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -12046,7 +12053,7 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.1.1
       '@vitest/coverage-istanbul': 5.1.2(vitest@5.1.2)
-      jsdom: 31.2.0(@noble/hashes@2.2.0)
+      jsdom: 31.3.0(@noble/hashes@2.2.0)
     transitivePeerDependencies:
       - msw
 
@@ -12115,7 +12122,7 @@ snapshots:
 
   whatwg-mimetype@5.0.0: {}
 
-  whatwg-url@17.3.1(@noble/hashes@2.2.0):
+  whatwg-url@17.3.2(@noble/hashes@2.2.0):
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.2.0)
       tr46: 7.0.0
