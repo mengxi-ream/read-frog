@@ -63,6 +63,9 @@ function DropdownMenuContent({
     </MenuPrimitive.Portal>
   )
 }
+function DropdownMenuList({ ...props }: MenuPrimitive.List.Props) {
+  return <MenuPrimitive.List data-slot="dropdown-menu-list" {...props} />
+}
 function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
 }
@@ -251,6 +254,7 @@ export {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuList,
   DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,

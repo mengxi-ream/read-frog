@@ -96,6 +96,7 @@ sidePanel:
     scrollRight: "向右滚动"
     plusMenu: "图片和联网"
     model: "模型"
+    reasoning: "推理 · $1"
     scrollToEnd: "滚动到最新消息"
     empty:
       title: "你在读什么？"

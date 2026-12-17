@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+import type { HostedAiModel, ProviderConfig } from "@read-frog/providers"
+import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
+import { sanitizeHostedAiModels } from "@read-frog/providers"
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { createStore, Provider } from "jotai"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import {
+  HAIKU_PROVIDER_ID,
+  LUNA_PROVIDER_ID,
+  SOL_PROVIDER_ID,
+  testHostedAiModels,
+} from "@/utils/hosted-ai/__tests__/test-models"
+import { getBuiltInAiSelectorItems } from "@/utils/providers/provider-registry"
+import { ChatModelMenu } from "../chat-model-menu"
+
+const OWN_OPENAI: ProviderConfig = {
+  id: "openai-default",
+  name: "OpenAI",
+  enabled: true,
+  provider: "openai",
+  model: { model: "gpt-5.4-mini", isCustomModel: false, customModel: null },
+}
+
+interface TestBuiltInAi {
+  models: Record<string, { reasoning?: Record<string, string> }>
+}
+
+const state = vi.hoisted(() => {
+  /** The config's Built-in AI settings, as the menu reads and writes them. */
+  const builtInAi: TestBuiltInAi = { models: {} }
+  return {
+    providerId: "",
+    models: [] as HostedAiModel[],
+    setProviderId: (_id: string) => {},
+    builtInAi,
+  }
+})
+
+vi.mock("@/components/llm-providers/use-feature-providers", () => ({
+  useFeatureProvider: () => {
+    const providers: ProviderSelectorOption[] = [
+      ...getBuiltInAiSelectorItems(state.models),
+      OWN_OPENAI,
+    ]
+    return { providers, providerId: state.providerId, setProviderId: state.setProviderId }
+  },
+}))
+
+vi.mock("@/components/llm-providers/use-built-in-ai-models", () => ({
+  useBuiltInAiModels: () => ({ models: state.models, isLive: true }),
+}))
+
+vi.mock("@/utils/atoms/config", async () => {
+  const { atom } = await import("jotai")
+  const writes = atom(0)
+  const configAtom = atom((get) => {
+    get(writes)
+    return { builtInAi: state.builtInAi }
+  })
+  // Merges a level the way the real write does, so the slider reads it back.
+  const writeConfigAtom = atom(null, (_get, set, update: { builtInAi: TestBuiltInAi }) => {
+    const models = { ...state.builtInAi.models }
+    for (const [id, settings] of Object.entries(update.builtInAi.models)) {
+      models[id] = { reasoning: { ...models[id]?.reasoning, ...settings.reasoning } }
+    }
+    state.builtInAi = { models }
+    set(writes, (count) => count + 1)
+    return Promise.resolve()
+  })
+  return { configAtom, writeConfigAtom }
+})
+
+vi.mock("@/components/providers/theme-provider", () => ({
+  useTheme: () => ({ theme: "light" }),
+}))
+
+vi.mock("@/utils/content-script/background-asset-url", () => ({
+  resolveContentScriptAssetBlob: vi.fn<(url: string) => Promise<Blob | null>>(),
+  shouldProxyAssetUrl: () => false,
+}))
+
+vi.mock("@/utils/i18n", () => ({
+  i18n: {
+    t: (key: string, values?: Array<string | number>) =>
+      values ? `${key}:${values.join("|")}` : key,
+  },
+  formatUiAlternatives: (items: readonly string[]) => items.join(" or "),
+}))
+
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const LEVEL = (level: string) => `options.apiProviders.builtInModel.reasoningLevels.${level}`
+const SLIDER_NAME = (model: string) => `sidePanel.chat.reasoning:${model}`
+
+function renderMenu(providerId: string, reasoning: Record<string, Record<string, string>> = {}) {
+  state.providerId = providerId
+  state.builtInAi = {
+    models: Object.fromEntries(
+      Object.entries(reasoning).map(([id, levels]) => [id, { reasoning: levels }]),
+    ),
+  }
+  render(
+    <Provider store={createStore()}>
+      <ChatModelMenu />
+    </Provider>,
+  )
+}
+
+async function openMenu() {
+  const trigger = screen.getByRole("button", { expanded: false })
+  await act(async () => {
+    fireEvent.click(trigger)
+  })
+  return screen.findByRole("menu")
+}
+
+describe("ChatModelMenu", () => {
+  beforeEach(() => {
+    vi.stubGlobal("ResizeObserver", NoopResizeObserver)
+    state.models = sanitizeHostedAiModels(testHostedAiModels()) ?? []
+    state.setProviderId = vi.fn<(id: string) => void>()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("picks a model from the menu", async () => {
+    renderMenu(LUNA_PROVIDER_ID)
+    await openMenu()
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitemradio", { name: /^Claude Haiku 5\.5/ }))
+    })
+    expect(state.setProviderId).toHaveBeenCalledWith(HAIKU_PROVIDER_ID)
+  })
+
+  it("keeps the slider out of the menu's list of models", async () => {
+    // A click that opens the menu focuses the list when there is one, and
+    // otherwise the first control it can, the slider, where the arrow keys
+    // would change the level instead of moving through the models. jsdom has
+    // no layout to focus by, so this checks the structure the browser relies on.
+    renderMenu(LUNA_PROVIDER_ID)
+    const menu = await openMenu()
+    const slider = screen.getByRole("slider", { name: SLIDER_NAME("GPT-6 Luna") })
+    expect(menu.contains(screen.getByRole("menuitemradio", { name: /^GPT-6 Luna/ }))).toBe(true)
+    expect(menu.contains(slider)).toBe(false)
+  })
+
+  it("shows a Built-in model's Chat level on a slider, named for the model", async () => {
+    renderMenu(LUNA_PROVIDER_ID)
+    await openMenu()
+    const slider = screen.getByRole("slider", { name: SLIDER_NAME("GPT-6 Luna") })
+    // Chat starts at Low; GPT-6 Luna takes five levels, from Off.
+    expect(slider.getAttribute("aria-valuetext")).toBe(LEVEL("low"))
+    expect((slider as HTMLInputElement).max).toBe("4")
+  })
+
+  it("writes the level a key moves to for Chat on that model alone", async () => {
+    renderMenu(LUNA_PROVIDER_ID, { "gpt-6-luna": { pageTranslation: "none" } })
+    await openMenu()
+    const slider = screen.getByRole("slider", { name: SLIDER_NAME("GPT-6 Luna") })
+    await act(async () => {
+      fireEvent.keyDown(slider, { key: "ArrowRight" })
+    })
+    expect(state.builtInAi).toEqual({
+      models: { "gpt-6-luna": { reasoning: { pageTranslation: "none", chat: "medium" } } },
+    })
+    expect(slider.getAttribute("aria-valuetext")).toBe(LEVEL("medium"))
+  })
+
+  it("shows the level picked before, and only the levels the model takes", async () => {
+    renderMenu(SOL_PROVIDER_ID, { "gpt-6.2-sol": { chat: "high" } })
+    await openMenu()
+    const slider = screen.getByRole("slider", { name: SLIDER_NAME("GPT-6.2 Sol") })
+    expect(slider.getAttribute("aria-valuetext")).toBe(LEVEL("high"))
+    // Low, Medium, High, Extra high.
+    expect((slider as HTMLInputElement).max).toBe("3")
+  })
+
+  it("offers no level for the user's own provider", async () => {
+    renderMenu(OWN_OPENAI.id)
+    await openMenu()
+    expect(screen.queryByRole("slider")).toBeNull()
+  })
+
+  it("offers no level for a model that takes one", async () => {
+    state.models =
+      sanitizeHostedAiModels(
+        testHostedAiModels({ "gpt-6-luna": { reasoning: { levels: ["low"], default: "low" } } }),
+      ) ?? []
+    renderMenu(LUNA_PROVIDER_ID)
+    await openMenu()
+    expect(screen.queryByRole("slider")).toBeNull()
+  })
+
+  it("asks to choose again when the stored model is not one of the options", async () => {
+    renderMenu("read-frog-ai:retired-model")
+    expect(screen.getByRole("button", { expanded: false }).textContent).toContain(
+      "configReference.reselect",
+    )
+  })
+})
