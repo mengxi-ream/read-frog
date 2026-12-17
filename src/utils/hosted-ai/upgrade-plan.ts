@@ -27,8 +27,8 @@ let inflightPlan: Promise<BuiltInAiUpgradePlanRead | null> | null = null
 
 /**
  * The plan of an account whose pool is spent, for the upgrade it is offered, or null when
- * it is on Ultra: nothing sits above Ultra, so it is offered no upgrade and its caller
- * keeps its own message. A plan that can't be read counts as Free, since nearly everyone
+ * it is on Ultra: nothing sits above Ultra, so it is offered no upgrade, only an AI credit
+ * pack when it may buy one. A plan that can't be read counts as Free, since nearly everyone
  * who runs dry is on Free, and says so with `known: false`.
  *
  * Kept for a minute and shared by everyone in this frame who asks meanwhile: a refusal

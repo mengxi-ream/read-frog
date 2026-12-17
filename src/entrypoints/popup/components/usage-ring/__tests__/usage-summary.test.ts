@@ -100,6 +100,21 @@ describe("readBuiltInAiUsage", () => {
     ).toEqual({ state: "remaining", percent: 60, pool: "bonus" })
   })
 
+  it("counts a pool whose share left rounds to 0% as spent", () => {
+    const strandedWeekly = { ...WEEKLY, usedPercent: 99.99 }
+    const strandedGift = { ...ONE_TIME, usedPercent: 99.9, source: "grant" }
+    const packs = { ...ONE_TIME, usedPercent: 27, source: "creditPack" }
+    expect(
+      readBuiltInAiUsage({ status: hostedStatus([strandedWeekly, packs]), ...SETTLED }),
+    ).toEqual({ state: "remaining", percent: 73, pool: "creditPack" })
+    expect(
+      readBuiltInAiUsage({
+        status: hostedStatus([strandedWeekly, strandedGift, packs]),
+        ...SETTLED,
+      }),
+    ).toEqual({ state: "remaining", percent: 73, pool: "creditPack" })
+  })
+
   it("reads the spent weekly pool when no one-time pool has credit left", () => {
     const spent = { ...WEEKLY, usedPercent: 100 }
     const spentPacks = { ...ONE_TIME, usedPercent: 100, source: "creditPack" }

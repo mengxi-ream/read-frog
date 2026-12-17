@@ -149,9 +149,10 @@ function setTextWithUndo(
 /**
  * A Built-in AI refusal is a state the user can act on, not a defect: without a word the
  * spinner just appears and disappears and the feature reads as broken. A guest is asked to
- * log in and a spent pool to upgrade, whether the status check refused before the request
- * or the server during it; either can instead switch to machine translation and trigger it
- * again. Any other hosted denial, and Ultra's spent pool, says so in a toast. So
+ * log in and a spent pool to upgrade (Ultra's to buy a credit pack), whether the status
+ * check refused before the request or the server during it; either can instead switch to
+ * machine translation and trigger it again. Any other hosted denial, and Ultra's spent pool
+ * when it may not buy a pack, says so in a toast. So
  * does a Built-in AI call that failed, with its request id for the user to report it by.
  */
 async function reportInputTranslationFailure(error: unknown): Promise<void> {

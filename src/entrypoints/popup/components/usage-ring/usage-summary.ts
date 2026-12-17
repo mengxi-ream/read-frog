@@ -30,6 +30,10 @@ function remaining(percent: number, pool?: UsageReadingPool): UsageReading {
  * (the weekly one) until it is spent, then the first one-time pool with credit left, since the
  * server lists those in the order it draws on them. A spent weekly pool would otherwise read
  * as nothing left while a credit pack still pays. With nothing left anywhere, the weekly pool.
+ *
+ * A pool counts as spent once its share left rounds to 0%, not only at 100% used: the server
+ * stops drawing on a pool whose remainder is less than a call reserves, so a pool can stay at
+ * 99.9% used for good while calls are paid from the next one.
  */
 export function readBuiltInAiUsage({
   status,
@@ -43,12 +47,13 @@ export function readBuiltInAiUsage({
   if (isPending) return { state: "pending" }
   if (isError) return { state: "unavailable" }
   const pools = getHostedAiPools(status)
+  const hasShareLeft = (usedPercent: number) => getRemainingPercent(usedPercent) > 0
   const planPool = pools.find((candidate) => candidate.periodKind !== "once")
-  if (planPool && planPool.usedPercent < 100) {
+  if (planPool && hasShareLeft(planPool.usedPercent)) {
     return remaining(getRemainingPercent(planPool.usedPercent))
   }
   const oneTime = pools.find(
-    (candidate) => candidate.periodKind === "once" && candidate.usedPercent < 100,
+    (candidate) => candidate.periodKind === "once" && hasShareLeft(candidate.usedPercent),
   )
   if (oneTime?.periodKind === "once") {
     return remaining(

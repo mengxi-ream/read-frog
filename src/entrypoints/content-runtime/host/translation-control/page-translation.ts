@@ -765,9 +765,10 @@ export class PageTranslationManager implements IPageTranslationManager {
       }
 
       // Someone Built-in AI refused is asked to log in (a guest) or to upgrade (a spent
-      // pool), or to switch to machine translation and go on; see getPagePromptOptions.
-      // Frames leave that to the top frame: one page, one prompt. Anything else, and
-      // Ultra, which has no plan above it, keeps to a toast.
+      // pool; Ultra, which has no plan above it, to buy a credit pack), or to switch to
+      // machine translation and go on; see getPagePromptOptions. Frames leave that to the
+      // top frame: one page, one prompt. Anything else, and Ultra when it may not buy a
+      // pack, keeps to a toast.
       if (window !== window.top) {
         if (!isUserStarted(analyticsContext) || !getBuiltInAiRefusalKind(availability.error)) {
           toastManager.add({ type: "error", title: availability.message })
@@ -929,8 +930,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * shows its own inline error, but a page of them doesn't say what to do. The session
    * answers for every spent-pool failure in its frame, hover translation's included, so
    * nothing else asks again. Switching to machine translation from that prompt starts the
-   * page over, so the paragraphs that showed an error are translated too. Ultra keeps to
-   * the inline errors.
+   * page over, so the paragraphs that showed an error are translated too. Ultra is asked
+   * to buy a credit pack instead, and keeps to the inline errors when it may not.
    */
   private listenForRefusals(
     sessionVersion: number,
