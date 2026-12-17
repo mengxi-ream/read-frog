@@ -205,9 +205,7 @@ function restoreTranslationOnlyWrapper(wrapper: HTMLElement): ChildNode[] {
 
   const restored: ChildNode[] = []
   for (const node of originals) {
-    // A connected original outside the wrapper was re-attached by the host. One
-    // inside it is a button the fallback kept live (putBackDisplacedButtons).
-    if (node.isConnected && !wrapper.contains(node)) continue
+    if (node.isConnected) continue // the host re-attached this original itself
     parent.insertBefore(node, wrapper)
     restored.push(node)
   }
@@ -469,7 +467,7 @@ export function restoreSourceInCopy(live: Node, copy: Node): void {
       if (isTranslatedWrapperNode(liveNode)) {
         if (!isOwnTranslationOnlyWrapper(liveNode)) return
         for (const original of getTranslationOnlyOriginals(liveNode) ?? []) {
-          if (original.isConnected && !liveNode.contains(original)) continue
+          if (original.isConnected) continue
           const restored = copyElement.ownerDocument.importNode(original, true)
           // Into the tree before it is walked: an original that is a wrapper from an older
           // walk puts its own originals in before itself.
