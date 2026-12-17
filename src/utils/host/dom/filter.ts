@@ -143,8 +143,10 @@ const LETTER_RE = /\p{L}/u
  * comment, is part of that sentence, and making it a block splits the
  * paragraph at it. The sign is that its parent has text of
  * its own with a letter in it; a bare separator such as "|" between toolbar
- * buttons does not count. Its computed display decides after that, so a
- * full-width button next to text stays a block.
+ * buttons does not count. Its computed display decides after that: a button
+ * whose display is block-level (`display: block`, as in Atlaskit's full-width
+ * variant, or a flex or grid item) stays a block, while one only stretched with
+ * `width: 100%` is still inline-block and joins the text.
  */
 export function isForceBlockTagElement(element: HTMLElement, config?: Config): boolean {
   if (!getEffectiveTagSet(config, "forceBlockTags").has(element.tagName)) {
