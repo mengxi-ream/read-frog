@@ -80,6 +80,11 @@ interface ProtocolMap {
           | "requires-extension-user-action"
       }
   >
+  /**
+   * Whether the sender's tab can show the side panel: the browser has its API, and the tab is in
+   * a normal browser window, not a popup window or an installed app's.
+   */
+  canTabShowSidePanel: () => boolean
   /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
   getSidePanelCommands: () => BrowserCommand[]
   /**

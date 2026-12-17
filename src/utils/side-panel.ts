@@ -26,12 +26,26 @@ function chromiumMajorVersion(): number | undefined {
 }
 
 function canChromiumOpenSidePanel(): boolean {
-  const sidePanel = (globalThis as { chrome?: { sidePanel?: { open?: unknown } } }).chrome
-    ?.sidePanel
-  if (sidePanel) return typeof sidePanel.open === "function"
-  // A content script has no `chrome.sidePanel` to look at, so it goes by the version.
+  const chrome = (globalThis as { chrome?: { sidePanel?: { open?: unknown }; tabs?: unknown } })
+    .chrome
+  // The background and extension pages have `chrome.tabs`, and `chrome.sidePanel` wherever the
+  // browser has the API (the manifest asks for it; Opera before 135 lacks it). A content script
+  // has neither: it goes by the version until the background answers (`notePageCannotShowSidePanel`).
+  if (chrome?.sidePanel || chrome?.tabs) return typeof chrome.sidePanel?.open === "function"
   const version = chromiumMajorVersion()
   return version === undefined || version >= FIRST_CHROMIUM_WITH_PANEL_OPEN
+}
+
+let pageCanShowSidePanel = true
+
+/**
+ * In a content script: the background said its tab can't show the side panel
+ * (`canTabShowSidePanel`), as the tab is in a popup window or an installed app's, or the browser
+ * has no panel API after all; or opening it failed. The page's ways into the panel then step
+ * aside, as in a browser without one.
+ */
+export function notePageCannotShowSidePanel() {
+  pageCanShowSidePanel = false
 }
 
 /**
@@ -43,6 +57,7 @@ function canChromiumOpenSidePanel(): boolean {
  */
 export function hasSidePanel(): boolean {
   if (import.meta.env.BROWSER === "safari" || isPhoneOrTabletBrowser()) return false
+  if (!pageCanShowSidePanel) return false
   return import.meta.env.BROWSER === "firefox" || canChromiumOpenSidePanel()
 }
 

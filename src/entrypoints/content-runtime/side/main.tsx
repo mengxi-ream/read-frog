@@ -20,6 +20,7 @@ import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
+import { askWhetherPageCanShowSidePanel } from "@/utils/side-panel-page"
 import { isSiteEnabled } from "@/utils/site-control"
 import { mirrorDynamicStyles, protectInternalStyles } from "@/utils/styles"
 import { queryClient } from "@/utils/tanstack-query"
@@ -56,6 +57,7 @@ export async function runSideContent(ctx: ContentScriptContext) {
   if (!isSiteEnabled(window.location.href, config)) {
     return
   }
+  askWhetherPageCanShowSidePanel()
 
   await initI18n(config.uiLanguage)
 

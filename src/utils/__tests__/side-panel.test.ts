@@ -14,11 +14,11 @@ const FIREFOX =
 function browserAt(
   build: "chrome" | "edge" | "firefox" | "safari",
   userAgent: string,
-  extra: { userAgentData?: object; sidePanel?: object } = {},
+  extra: { userAgentData?: object; sidePanel?: object; tabs?: object } = {},
 ) {
   vi.stubEnv("BROWSER", build)
   vi.stubGlobal("navigator", { userAgent, userAgentData: extra.userAgentData })
-  vi.stubGlobal("chrome", extra.sidePanel ? { sidePanel: extra.sidePanel } : {})
+  vi.stubGlobal("chrome", { sidePanel: extra.sidePanel, tabs: extra.tabs })
 }
 
 afterEach(() => {
@@ -46,6 +46,9 @@ describe("hasSidePanel", () => {
   it("believes the API where an extension page can see it", () => {
     browserAt("chrome", CHROME_109, { sidePanel: { open: () => {} } })
     expect(hasSidePanel()).toBe(true)
+    // Opera before 135 reports a recent Chromium and has no `chrome.sidePanel`.
+    browserAt("chrome", CHROME_158, { tabs: {} })
+    expect(hasSidePanel()).toBe(false)
   })
 
   it("is false on Android, where Edge's open() succeeds and shows nothing", () => {
@@ -69,5 +72,26 @@ describe("hasSidePanel", () => {
   it("counts a Chromium browser it cannot place as having one", () => {
     browserAt("chrome", "Node.js/24")
     expect(hasSidePanel()).toBe(true)
+  })
+})
+
+describe("a page whose tab can't show the side panel", () => {
+  it("is told so by the background, once, and then has none", async () => {
+    vi.resetModules()
+    const sendMessage = vi
+      .fn<(type: string, data: unknown) => Promise<boolean>>()
+      .mockResolvedValue(false)
+    vi.doMock("@/utils/message", () => ({ sendMessage }))
+    browserAt("chrome", CHROME_158)
+    const { hasSidePanel: hasPanel } = await import("@/utils/side-panel")
+    const { askWhetherPageCanShowSidePanel } = await import("@/utils/side-panel-page")
+
+    expect(hasPanel()).toBe(true)
+    askWhetherPageCanShowSidePanel()
+    askWhetherPageCanShowSidePanel()
+    await vi.waitFor(() => expect(hasPanel()).toBe(false))
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+    expect(sendMessage).toHaveBeenCalledWith("canTabShowSidePanel", undefined)
+    vi.doUnmock("@/utils/message")
   })
 })

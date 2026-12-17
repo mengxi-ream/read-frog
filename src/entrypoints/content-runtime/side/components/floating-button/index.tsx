@@ -22,7 +22,7 @@ import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { isSidePanelEnabled, notePageCannotShowSidePanel } from "@/utils/side-panel"
 import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
@@ -232,8 +232,22 @@ export default function FloatingButton() {
     })
   }
 
-  const toggleSidePanel = () => {
+  /**
+   * `onCannotOpen` runs where the panel would not open: the browser has no API for it after all
+   * (Opera before 135), or turned it down (360's browsers, a popup window). The page then treats
+   * the browser as one without a panel.
+   */
+  const toggleSidePanel = (onCannotOpen?: () => void) => {
     void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then((result) => {
+      if (
+        result &&
+        !result.ok &&
+        (result.reason === "unsupported" || result.reason === "toggle-failed")
+      ) {
+        notePageCannotShowSidePanel()
+        onCannotOpen?.()
+        return
+      }
       if (result && !result.ok && result.reason === "requires-extension-user-action") {
         if (!mainButtonRef.current) return
 
@@ -252,16 +266,11 @@ export default function FloatingButton() {
   }
 
   const tools = useFloatingButtonTools({
-    toggleSidePanel,
+    toggleSidePanel: () => toggleSidePanel(),
     sidePanelShortcut,
   })
 
-  const handleFloatingButtonClick = () => {
-    if (getFrogClickAction(config) === "panel") {
-      toggleSidePanel()
-      return
-    }
-
+  const togglePageTranslation = () => {
     if (!isFeatureOn(config, "pageTranslation")) {
       showPageTranslationOffToast()
       return
@@ -277,6 +286,14 @@ export default function FloatingButton() {
           )
         : undefined,
     })
+  }
+
+  const handleFloatingButtonClick = () => {
+    if (getFrogClickAction(config) === "panel") {
+      toggleSidePanel(togglePageTranslation)
+      return
+    }
+    togglePageTranslation()
   }
 
   const startActiveDrag = () => {

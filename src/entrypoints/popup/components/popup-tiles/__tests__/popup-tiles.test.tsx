@@ -284,4 +284,18 @@ describe("popup tiles", () => {
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
     await waitFor(() => expect(window.close).toHaveBeenCalled())
   })
+
+  it("stays open where the browser turns the panel down", async () => {
+    sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
+    renderTiles()
+    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
+    const tile = await screen.findByRole("button", { name: PANEL })
+    await Promise.resolve()
+
+    fireEvent.click(tile)
+
+    expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(window.close).not.toHaveBeenCalled()
+  })
 })

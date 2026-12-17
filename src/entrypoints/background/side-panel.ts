@@ -152,6 +152,65 @@ function toFirefoxSidebarActionApi(
   }
 }
 
+interface WindowInfo {
+  id?: number
+  type?: string
+}
+
+interface WindowsApi {
+  getAll: () => Promise<WindowInfo[]>
+  onCreated: { addListener: (callback: (window: WindowInfo) => void) => void }
+  onRemoved: { addListener: (callback: (windowId: number) => void) => void }
+}
+
+/**
+ * The type of each window, kept as windows open and close, so `sidePanel.open()` can be refused
+ * for one that is not a normal browser window without awaiting anything first. Chrome's panel
+ * shows nothing in a popup window or an installed app's, and Brave's crashes the whole browser
+ * (brave/brave-browser#59256). A window this worker has not heard of yet, as when the click woke
+ * it, counts as normal: the page asked about its own window when it loaded
+ * (`canTabShowSidePanel`), and keeps the click away from the panel where it can't show.
+ */
+export function createWindowTypes(windows: WindowsApi | undefined) {
+  const types = new Map<number, string>()
+  const note = (window: WindowInfo) => {
+    if (typeof window.id === "number" && window.type) types.set(window.id, window.type)
+  }
+  windows?.onCreated.addListener(note)
+  windows?.onRemoved.addListener((windowId) => types.delete(windowId))
+  windows?.getAll().then(
+    (all) => all.forEach(note),
+    (error: unknown) => log.warn("Failed to read the windows' types", { error }),
+  )
+  return {
+    isBrowserWindow: (windowId: number) => (types.get(windowId) ?? "normal") === "normal",
+  }
+}
+
+/** The side panel API, with `open()` refused for a window that is not a normal browser window. */
+export function onlyInBrowserWindows(
+  sidePanel: BrowserSidePanelApi | null,
+  isBrowserWindow: (windowId: number) => boolean,
+): BrowserSidePanelApi | null {
+  if (sidePanel?.kind !== "chromium-side-panel") return sidePanel
+  const { api } = sidePanel
+  return {
+    kind: "chromium-side-panel",
+    api: {
+      open: (options) =>
+        isBrowserWindow(options.windowId)
+          ? api.open(options)
+          : Promise.reject(
+              new Error("The window is not a browser window, which has no side panel"),
+            ),
+      close: api.close?.bind(api),
+      setOptions: api.setOptions?.bind(api),
+      onOpened: api.onOpened,
+      onClosed: api.onClosed,
+    },
+  }
+}
+
 export function getSidePanelApi(extensionBrowser: typeof browser): BrowserSidePanelApi | null {
   const browserWithSidePanel = extensionBrowser
   if (typeof browserWithSidePanel.sidePanel?.open === "function") {
@@ -272,9 +331,12 @@ export function createToggleSidePanelHandler({
       }
     }
 
-    if (windowState.isOpen(windowId)) return close()
+    // Before Chrome 141 there is no close(), nor an event when the user closes the panel: opening
+    // it again is all the toggle can do, and it reopens one closed with the panel's own button.
+    const canClose = typeof sidePanel.close === "function"
+    if (canClose && windowState.isOpen(windowId)) return close()
 
-    const knownClosed = windowState.isLoaded()
+    const knownClosed = !canClose || windowState.isLoaded()
     try {
       // Chrome requires sidePanel.open() to run directly in the user-gesture
       // task. Do not await other async APIs before this call.
@@ -622,7 +684,15 @@ export function setupSidePanelMessageHandler({
   onFollowUpSent?: (request: ChatFollowUpRequest, shown: boolean) => void
   onHighlightsChatOpened?: (count: number, shown: boolean) => void
 }) {
-  const getApi = () => getSidePanelApi(extensionBrowser)
+  const browserSidePanel = getSidePanelApi(extensionBrowser)
+  const windowTypes =
+    browserSidePanel?.kind === "chromium-side-panel"
+      ? createWindowTypes(extensionBrowser.windows)
+      : undefined
+  const getApi = () =>
+    windowTypes
+      ? onlyInBrowserWindows(getSidePanelApi(extensionBrowser), windowTypes.isBrowserWindow)
+      : getSidePanelApi(extensionBrowser)
   const sidePanel = getApi()
   const session = extensionBrowser.storage?.session
   // Firefox's sidebar toggles itself; only Chrome's panel needs the record.
@@ -682,6 +752,13 @@ export function setupSidePanelMessageHandler({
       onOpened: onHighlightsChatOpened,
     }),
   )
+  registerMessageHandler("canTabShowSidePanel", async (message) => {
+    if (!getApi()) return false
+    const windowId = message.sender?.tab?.windowId
+    if (typeof windowId !== "number" || !extensionBrowser.windows) return true
+    const window = await extensionBrowser.windows.get(windowId).catch(() => undefined)
+    return window?.type === undefined || window.type === "normal"
+  })
   registerMessageHandler("getSidePanelCommands", async () => {
     const commands = (await extensionBrowser.commands?.getAll()) ?? []
     return commands.map(({ name, shortcut }) => ({ name, shortcut }))

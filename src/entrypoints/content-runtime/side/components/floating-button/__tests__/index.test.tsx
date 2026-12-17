@@ -9,6 +9,7 @@ import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey, formatHotkeyParts } from "@/utils/os"
+import { notePageCannotShowSidePanel } from "@/utils/side-panel"
 import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -64,6 +65,12 @@ vi.mock("@/utils/atoms/config", async () => {
     },
   }
 })
+
+// Kept from changing the page for the tests after one where the panel would not open.
+vi.mock("@/utils/side-panel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/side-panel")>()),
+  notePageCannotShowSidePanel: vi.fn<() => void>(),
+}))
 
 vi.mock("@/utils/difficult-words/tab-state", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/difficult-words/tab-state")>()),
@@ -526,6 +533,40 @@ describe("floatingButton controls", () => {
     )
     expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
   })
+
+  it.each(["unsupported", "toggle-failed"])(
+    "translates where the panel would not open (%s), and the page then has none",
+    async (reason) => {
+      vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+        type === "toggleSidePanel" ? { ok: false, reason } : undefined) as any)
+      renderFloatingButton({ clickAction: "panel" })
+
+      const mainButton = getMainButton()
+      fireEvent.pointerDown(mainButton, {
+        pointerId: 1,
+        pointerType: "mouse",
+        button: 0,
+        clientX: 900,
+        clientY: 500,
+      })
+      fireEvent.pointerUp(mainButton, {
+        pointerId: 1,
+        pointerType: "mouse",
+        button: 0,
+        clientX: 900,
+        clientY: 500,
+      })
+
+      expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel", undefined)
+      await waitFor(() =>
+        expect(sendMessage).toHaveBeenCalledWith(
+          "tryToSetEnablePageTranslationOnContentScript",
+          expect.objectContaining({ enabled: true }),
+        ),
+      )
+      expect(notePageCannotShowSidePanel).toHaveBeenCalled()
+    },
+  )
 
   it("leaves the difficult-words button out for an account it is not open to", () => {
     difficultWordsAccessMock.data = "denied"

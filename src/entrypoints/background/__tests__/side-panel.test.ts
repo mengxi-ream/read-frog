@@ -147,11 +147,11 @@ describe("background side panel", () => {
     expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
   })
 
-  it("returns an unsupported result when closing is unavailable", async () => {
-    const logs = captureLogs()
+  it("opens the panel again where it can't be closed, as before Chrome 141", async () => {
+    // No close(), and no event when the panel's own button closes it: the record may be stale.
     const windowState = createSidePanelWindowState()
     const sidePanel = {
-      open: vi.fn<(...args: any[]) => any>(),
+      open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
     }
     windowState.markOpened({ windowId: 456 })
 
@@ -160,17 +160,8 @@ describe("background side panel", () => {
       windowState,
     })
 
-    await expect(handler(senderWindowMessage)).resolves.toEqual({
-      ok: false,
-      reason: "unsupported",
-    })
-    expect(logs).toContainEqual(
-      expect.objectContaining({
-        level: "warn",
-        message: "Side panel close API is unavailable in this browser",
-      }),
-    )
-    expect(sidePanel.open).not.toHaveBeenCalled()
+    await expect(handler(senderWindowMessage)).resolves.toEqual({ ok: true, action: "opened" })
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 456 })
   })
 
   it("clears stale open state when Chrome rejects close", async () => {
@@ -541,6 +532,91 @@ describe("side panel keyboard shortcuts", () => {
       tool: "translate",
       via: "shortcut",
     })
+  })
+})
+
+describe("a window that is not a browser window", () => {
+  // Chrome's panel shows nothing in a popup window or an installed app's, and Brave's crashes.
+  function setup(windowsAtStart: { id: number; type: string }[]) {
+    const handlers = new Map<string, (message: any) => any>()
+    const created: Array<(window: { id?: number; type?: string }) => void> = []
+    const removed: Array<(windowId: number) => void> = []
+    const commandListeners: Array<(command: string, tab?: { windowId?: number }) => void> = []
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const windows = {
+      getAll: vi.fn<() => Promise<unknown[]>>().mockResolvedValue(windowsAtStart),
+      get: vi.fn<(windowId: number) => Promise<{ id: number; type: string }>>(async (windowId) => ({
+        id: windowId,
+        type: windowsAtStart.find((window) => window.id === windowId)?.type ?? "normal",
+      })),
+      onCreated: { addListener: (listener: (typeof created)[number]) => created.push(listener) },
+      onRemoved: { addListener: (listener: (typeof removed)[number]) => removed.push(listener) },
+    }
+    const commands = {
+      getAll: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
+      onCommand: { addListener: (listener: any) => commandListeners.push(listener) },
+    }
+    setupSidePanelMessageHandler({
+      extensionBrowser: { sidePanel, windows, commands } as any,
+      registerMessageHandler: ((type: string, handler: (message: any) => any) => {
+        handlers.set(type, handler)
+      }) as any,
+    })
+    const fromWindow = (windowId: number) => ({ sender: { tab: { id: 1, windowId } } })
+    return { handlers, created, removed, commandListeners, sidePanel, fromWindow }
+  }
+
+  it("is not given the panel by the frog, and the page hears that it can't show it", async () => {
+    const { handlers, sidePanel, fromWindow } = setup([
+      { id: 1, type: "normal" },
+      { id: 2, type: "popup" },
+    ])
+    await Promise.resolve()
+
+    await expect(handlers.get("toggleSidePanel")?.(fromWindow(2))).resolves.toEqual({
+      ok: false,
+      reason: "toggle-failed",
+    })
+    expect(sidePanel.open).not.toHaveBeenCalled()
+    await expect(handlers.get("canTabShowSidePanel")?.(fromWindow(2))).resolves.toBe(false)
+
+    await expect(handlers.get("toggleSidePanel")?.(fromWindow(1))).resolves.toEqual({
+      ok: true,
+      action: "opened",
+    })
+    await expect(handlers.get("canTabShowSidePanel")?.(fromWindow(1))).resolves.toBe(true)
+  })
+
+  it("knows the windows opened later, and a shortcut there opens nothing", async () => {
+    const { created, commandListeners, sidePanel } = setup([])
+    created.forEach((listener) => listener({ id: 3, type: "app" }))
+
+    commandListeners[0]?.(SIDE_PANEL_COMMANDS.translate, { windowId: 3 })
+    await Promise.resolve()
+    expect(sidePanel.open).not.toHaveBeenCalled()
+  })
+
+  it("lets a window it has not heard of open the panel, as when the click woke the worker", async () => {
+    const { handlers, sidePanel, fromWindow } = setup([])
+
+    await expect(handlers.get("toggleSidePanel")?.(fromWindow(9))).resolves.toEqual({
+      ok: true,
+      action: "opened",
+    })
+    expect(sidePanel.open).toHaveBeenCalledWith({ windowId: 9 })
+  })
+
+  it("tells a page the browser has no panel when it has no API", async () => {
+    const handlers = new Map<string, (message: any) => any>()
+    setupSidePanelMessageHandler({
+      extensionBrowser: {} as any,
+      registerMessageHandler: ((type: string, handler: (message: any) => any) => {
+        handlers.set(type, handler)
+      }) as any,
+    })
+    await expect(
+      handlers.get("canTabShowSidePanel")?.({ sender: { tab: { windowId: 1 } } }),
+    ).resolves.toBe(false)
   })
 })
 
