@@ -272,6 +272,7 @@ export const SETTING_IDS: readonly string[] = [
   "videoSubtitles.style.displayMode",
   "videoSubtitles.style.translationPosition",
   "videoSubtitles.style.blurTranslation",
+  "videoSubtitles.style.keepStillWhenControlsAppear",
   "videoSubtitles.style.main.fontFamily",
   "videoSubtitles.style.main.fontScale",
   "videoSubtitles.style.main.color",
