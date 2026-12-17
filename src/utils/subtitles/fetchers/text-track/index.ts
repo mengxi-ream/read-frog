@@ -84,8 +84,6 @@ export class TextTrackFetcher implements SubtitlesFetcher {
   async hasAvailableSubtitles(): Promise<boolean> {
     // The reader can pick another track while the cues load; the answer is for the one picked.
     for (;;) {
-      // A video missing for a moment is no track change; a navigation or a leave handles one gone.
-      if (!this.options.resolveVideo()) return true
       const picked = this.pickedTrackHash()
       const found = await this.fetch().then(
         () => true,
