@@ -8,7 +8,9 @@ export interface CustomActionRequest {
   actionId: string
   /**
    * The text the run was made from: as selected, or the reader's fix of it
-   * once Regenerate ran on that. The card shows it until the reader fixes it.
+   * once Regenerate ran on that. A card in a popover shows it until the reader
+   * fixes it. The translation hub's cards don't: the hub shows the selection
+   * once, above them.
    */
   selectionText: string
   /**

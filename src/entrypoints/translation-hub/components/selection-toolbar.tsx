@@ -128,6 +128,11 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       dragging = false
       read()
     }
+    // Instead of `pointerup` when the press becomes a drag of the selected text, or a scroll. A
+    // drag of the text is not over yet: its `dragend` reads the selection again.
+    const cancelDrag = () => {
+      dragging = false
+    }
     const dismissOutside = (event: PointerEvent) => {
       const target = event.target
       if (
@@ -151,9 +156,9 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     textarea.addEventListener("select", read)
     textarea.addEventListener("input", read)
     textarea.addEventListener("scroll", relayout)
+    textarea.addEventListener("dragend", read)
     document.addEventListener("pointerup", endDrag)
-    // Instead of `pointerup` when the press becomes a drag of the selected text, or a scroll.
-    document.addEventListener("pointercancel", endDrag)
+    document.addEventListener("pointercancel", cancelDrag)
     document.addEventListener("pointerdown", dismissOutside, true)
     // The box's width follows the window's, the side panel's included.
     window.addEventListener("resize", relayout)
@@ -163,8 +168,9 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       textarea.removeEventListener("select", read)
       textarea.removeEventListener("input", read)
       textarea.removeEventListener("scroll", relayout)
+      textarea.removeEventListener("dragend", read)
       document.removeEventListener("pointerup", endDrag)
-      document.removeEventListener("pointercancel", endDrag)
+      document.removeEventListener("pointercancel", cancelDrag)
       document.removeEventListener("pointerdown", dismissOutside, true)
       window.removeEventListener("resize", relayout)
     }

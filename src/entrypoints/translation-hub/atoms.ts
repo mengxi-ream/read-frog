@@ -32,7 +32,21 @@ export const targetLangCodeAtom = atom(
 )
 
 // === Input Atom ===
-export const inputTextAtom = atom("")
+const inputTextValueAtom = atom("")
+
+/**
+ * The input's text. Other text ends the AI action run on the old text for good: kept out of
+ * sight, the run would come back with its text, after an undo or when the side panel follows
+ * the same selection again, and its cards would send every model's request again.
+ */
+export const inputTextAtom = atom(
+  (get) => get(inputTextValueAtom),
+  (get, set, text: string) => {
+    set(inputTextValueAtom, text)
+    const run = get(hubActionRunAtom)
+    if (run && run.inputText !== text) set(hubActionRunAtom, null)
+  },
+)
 
 // === Detected Source LangCode (from input text) ===
 export const detectedSourceLangCodeAtom = atom<LanguageTag | null>(null)
@@ -130,21 +144,13 @@ export interface HubActionRun {
   targetLanguage: LanguageTag
 }
 
+/** Ended by other text in the input (`inputTextAtom`). */
 export const hubActionRunAtom = atom<HubActionRun | null>(null)
-
-/**
- * The run while the input still reads the text it ran on: typing, or a new selection on the
- * page that the side panel follows, leaves its results behind.
- */
-export const currentHubActionRunAtom = atom((get) => {
-  const run = get(hubActionRunAtom)
-  return run && run.inputText === get(inputTextAtom) ? run : null
-})
 
 /** Which results show while there is a run: the translations, or the action's. */
 export const hubResultViewAtom = atom<"translation" | "action">("translation")
 
 /** The results showing: the action's only while there is a run to show. */
 export const shownHubResultViewAtom = atom((get) =>
-  get(currentHubActionRunAtom) ? get(hubResultViewAtom) : "translation",
+  get(hubActionRunAtom) ? get(hubResultViewAtom) : "translation",
 )

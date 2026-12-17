@@ -125,7 +125,7 @@ describe("HubResults", () => {
     expect(screen.getByTestId("note-suggestion")).toHaveAttribute("data-shown", "false")
   })
 
-  it("drops the action's results once the input reads other text", () => {
+  it("drops the action's results once the input reads other text, for good", () => {
     const store = renderResults(RUN)
 
     act(() => store.set(inputTextAtom, `${INPUT} More.`))
@@ -133,5 +133,11 @@ describe("HubResults", () => {
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
     expect(screen.queryByTestId("action-results")).not.toBeInTheDocument()
     expect(screen.getByTestId("translations")).toBeVisible()
+
+    // Mounted again, the cards would send their requests again.
+    act(() => store.set(inputTextAtom, INPUT))
+
+    expect(screen.queryByTestId("action-results")).not.toBeInTheDocument()
+    expect(mounts.actionResults).toBe(1)
   })
 })

@@ -6,7 +6,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/base-ui/tabs"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
-import { currentHubActionRunAtom, hubResultViewAtom, shownHubResultViewAtom } from "../atoms"
+import { hubActionRunAtom, hubResultViewAtom, shownHubResultViewAtom } from "../atoms"
 import { ActionResults } from "./action-results"
 import { HubNoteSuggestion } from "./note-suggestion"
 import { TranslationPanel } from "./translation-panel"
@@ -24,7 +24,7 @@ export function HubResults({
   /** False while the side panel shows another tool in its place. */
   shown?: boolean
 }) {
-  const run = useAtomValue(currentHubActionRunAtom)
+  const run = useAtomValue(hubActionRunAtom)
   const view = useAtomValue(shownHubResultViewAtom)
   const gapClassName = compact ? "space-y-3" : "space-y-4"
 

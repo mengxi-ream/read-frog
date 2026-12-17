@@ -9,7 +9,7 @@ import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
-import { currentHubActionRunAtom, inputTextAtom, shownHubResultViewAtom } from "../../atoms"
+import { hubActionRunAtom, inputTextAtom, shownHubResultViewAtom } from "../../atoms"
 import { TextInput } from "../text-input"
 
 vi.mock("@/hooks/use-text-to-speech", () => ({
@@ -83,7 +83,7 @@ describe("HubSelectionToolbar", () => {
 
     fireEvent.click(dictionary)
 
-    expect(store.get(currentHubActionRunAtom)).toMatchObject({
+    expect(store.get(hubActionRunAtom)).toMatchObject({
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
       selectionText: "decision",
       paragraphsText: "The committee postponed the decision.",
@@ -140,6 +140,19 @@ describe("HubSelectionToolbar", () => {
 
     fireEvent.pointerDown(textarea, { button: 2 })
     select(textarea, "decision")
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // The toolbar would sit where the text can be dropped.
+  it("stays away while the selected text is dragged, and comes back when the drag ends", async () => {
+    const { textarea } = await renderInput()
+    select(textarea, "committee")
+
+    fireEvent.pointerDown(textarea)
+    fireEvent.pointerCancel(document)
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    fireEvent.dragEnd(textarea)
     expect(queryToolbar()).toBeInTheDocument()
   })
 

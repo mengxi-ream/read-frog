@@ -7,7 +7,7 @@ import { createStore, Provider } from "jotai"
 import { describe, expect, it } from "vitest"
 import { createHubActionRequest, useRunHubAction } from "../action-run"
 import {
-  currentHubActionRunAtom,
+  hubActionRunAtom,
   inputTextAtom,
   shownHubResultViewAtom,
   sourceLangCodeAtom,
@@ -37,7 +37,7 @@ describe("useRunHubAction", () => {
 
     act(() => result.current("default-dictionary", select("committee")))
 
-    expect(store.get(currentHubActionRunAtom)).toMatchObject({
+    expect(store.get(hubActionRunAtom)).toMatchObject({
       id: 1,
       actionId: "default-dictionary",
       inputText: INPUT,
@@ -52,18 +52,34 @@ describe("useRunHubAction", () => {
 
     act(() => result.current("default-dictionary", { value: INPUT, start: 18, end: 20 }))
 
-    expect(store.get(currentHubActionRunAtom)).toBeNull()
+    expect(store.get(hubActionRunAtom)).toBeNull()
     expect(store.get(shownHubResultViewAtom)).toBe("translation")
   })
 
-  it("leaves the run behind once the input reads other text", () => {
+  // Brought back with its text, after an undo or when the side panel follows the same selection
+  // again, its cards would send every model's request again.
+  it("ends the run once the input reads other text, and for good", () => {
     const { store, result } = renderInStore(() => useRunHubAction())
     act(() => result.current("default-dictionary", select("committee")))
 
     act(() => store.set(inputTextAtom, `${INPUT} More.`))
 
-    expect(store.get(currentHubActionRunAtom)).toBeNull()
+    expect(store.get(hubActionRunAtom)).toBeNull()
     expect(store.get(shownHubResultViewAtom)).toBe("translation")
+
+    act(() => store.set(inputTextAtom, INPUT))
+
+    expect(store.get(hubActionRunAtom)).toBeNull()
+    expect(store.get(shownHubResultViewAtom)).toBe("translation")
+  })
+
+  it("keeps the run when the input is set to the text it ran on", () => {
+    const { store, result } = renderInStore(() => useRunHubAction())
+    act(() => result.current("default-dictionary", select("committee")))
+
+    act(() => store.set(inputTextAtom, INPUT))
+
+    expect(store.get(hubActionRunAtom)).toMatchObject({ id: 1, inputText: INPUT })
   })
 
   it("shows the translations again on a new translation, keeping the run", () => {
@@ -76,7 +92,7 @@ describe("useRunHubAction", () => {
     act(() => result.current.requestTranslation(INPUT))
 
     expect(store.get(shownHubResultViewAtom)).toBe("translation")
-    expect(store.get(currentHubActionRunAtom)).not.toBeNull()
+    expect(store.get(hubActionRunAtom)).not.toBeNull()
   })
 
   it("reads the selection aloud in the hub's source language", async () => {
@@ -87,7 +103,7 @@ describe("useRunHubAction", () => {
 
     act(() => result.current("default-dictionary", select("committee")))
 
-    const run = store.get(currentHubActionRunAtom)!
+    const run = store.get(hubActionRunAtom)!
     expect(createHubActionRequest(run, "translation_hub").readAloud.origin.language).toBe("en")
   })
 })

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   markShownOnce: vi.fn<(sessionKey: string) => boolean>(),
   suggestion: { current: null as { sessionKey: string } | null },
   cardMarkShownOnce: { current: null as ((sessionKey: string) => boolean) | null },
+  cardMounts: { current: 0 },
 }))
 
 vi.mock("@/components/note-suggestion/use-note-suggestion", () => ({
@@ -29,18 +30,24 @@ vi.mock("@/components/note-suggestion/use-note-suggestion", () => ({
   }),
 }))
 
-vi.mock("@/components/note-suggestion/note-suggestion-card", () => ({
-  NoteSuggestionCard: ({
-    feature,
-    markShownOnce,
-  }: {
-    feature: string
-    markShownOnce: (sessionKey: string) => boolean
-  }) => {
-    mocks.cardMarkShownOnce.current = markShownOnce
-    return <div data-testid="note-suggestion-card">{feature}</div>
-  },
-}))
+vi.mock("@/components/note-suggestion/note-suggestion-card", async () => {
+  const { useEffect } = await import("react")
+  return {
+    NoteSuggestionCard: ({
+      feature,
+      markShownOnce,
+    }: {
+      feature: string
+      markShownOnce: (sessionKey: string) => boolean
+    }) => {
+      mocks.cardMarkShownOnce.current = markShownOnce
+      useEffect(() => {
+        mocks.cardMounts.current += 1
+      }, [])
+      return <div data-testid="note-suggestion-card">{feature}</div>
+    },
+  }
+})
 
 const INPUT = "The committee postponed the decision."
 
@@ -74,9 +81,17 @@ function turnOn(config: Config) {
   config.translationHub.noteSuggestion = true
 }
 
+/** As the card's own switch does. */
+function setSwitch(store: ReturnType<typeof createStore>, on: boolean) {
+  const config = structuredClone(store.get(configAtom))
+  config.translationHub.noteSuggestion = on
+  act(() => store.set(configAtom, config))
+}
+
 describe("HubNoteSuggestion", () => {
   beforeEach(() => {
     mocks.suggestion.current = null
+    mocks.cardMounts.current = 0
   })
 
   afterEach(() => {
@@ -144,6 +159,26 @@ describe("HubNoteSuggestion", () => {
 
     expect(screen.queryByTestId("note-suggestion-card")).not.toBeInTheDocument()
     expect(screen.getByRole("switch")).toBeChecked()
+  })
+
+  // What the card saved lives in the card: mounted anew, it would offer to save the same notes.
+  it("keeps the card mounted while its switch is off, with the row in its place", async () => {
+    mocks.suggestion.current = { sessionKey: "1000" }
+    mocks.markShownOnce.mockReturnValue(true)
+    const { store } = await renderRow(turnOn)
+
+    setSwitch(store, false)
+
+    expect(screen.getByTestId("note-suggestion-card")).not.toBeVisible()
+    expect(mocks.cardMarkShownOnce.current?.("1000")).toBe(false)
+    expect(screen.getByRole("switch")).not.toBeChecked()
+
+    setSwitch(store, true)
+
+    expect(screen.getByTestId("note-suggestion-card")).toBeVisible()
+    expect(mocks.cardMarkShownOnce.current?.("1000")).toBe(true)
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+    expect(mocks.cardMounts.current).toBe(1)
   })
 
   // It stays mounted under the action's tab and the side panel's other tools.

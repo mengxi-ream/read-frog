@@ -21,8 +21,8 @@ const FEATURE = "translationHub.noteSuggestion"
 /**
  * 猜你想存 under the hub's translations: words worth saving, picked from the text once per
  * translation, with the action and model set for 猜你想存. Its switch is the hub's own and
- * starts off; until there are suggestions to show, the row with the switch stands in for
- * the card.
+ * starts off; until there are suggestions to show, and while it is off, the row with the
+ * switch stands in for the card.
  */
 export function HubNoteSuggestion({
   shown,
@@ -47,11 +47,12 @@ export function HubNoteSuggestion({
   )
   const { suggestion, maybeFire, cancel, markShownOnce } = useNoteSuggestion(FEATURE)
   const sessionKey = request ? String(request.timestamp) : null
+  const cardSuggestion = suggestion?.sessionKey === sessionKey ? suggestion : null
   // The card counts itself shown from an effect on this function, which runs again once it is
   // in sight.
   const markShownOnceInSight = useCallback(
-    (key: string) => shown && markShownOnce(key),
-    [markShownOnce, shown],
+    (key: string) => shown && isOn && markShownOnce(key),
+    [isOn, markShownOnce, shown],
   )
 
   const fire = useEffectEvent(() => {
@@ -87,33 +88,37 @@ export function HubNoteSuggestion({
 
   useEffect(() => cancel, [cancel])
 
-  if (isOn && suggestion?.sessionKey === sessionKey) {
-    return (
-      <NoteSuggestionCard
-        key={suggestion.sessionKey}
-        suggestion={suggestion}
-        markShownOnce={markShownOnceInSight}
-        noteOrigin={null}
-        feature={FEATURE}
-        surface={surface}
-      />
-    )
-  }
-
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
-      <IconBookmarkPlus className="size-4 shrink-0 text-muted-foreground" />
-      <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-sm font-medium">{i18n.t("noteSuggestion.title")}</span>
-        <span className="block text-xs text-muted-foreground">
-          {i18n.t("translationHub.noteSuggestionDescription")}
-        </span>
-      </label>
-      <Switch
-        id={switchId}
-        checked={isFeatureSwitchOn(config, FEATURE)}
-        onCheckedChange={(checked) => void writeConfig(setFeatureOn(FEATURE, checked))}
-      />
-    </div>
+    <>
+      {cardSuggestion && (
+        // Only hidden while its switch is off: switched back on, it still knows what it saved.
+        <div hidden={!isOn}>
+          <NoteSuggestionCard
+            key={cardSuggestion.sessionKey}
+            suggestion={cardSuggestion}
+            markShownOnce={markShownOnceInSight}
+            noteOrigin={null}
+            feature={FEATURE}
+            surface={surface}
+          />
+        </div>
+      )}
+      {!(isOn && cardSuggestion) && (
+        <div className="flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
+          <IconBookmarkPlus className="size-4 shrink-0 text-muted-foreground" />
+          <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer">
+            <span className="block text-sm font-medium">{i18n.t("noteSuggestion.title")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {i18n.t("translationHub.noteSuggestionDescription")}
+            </span>
+          </label>
+          <Switch
+            id={switchId}
+            checked={isFeatureSwitchOn(config, FEATURE)}
+            onCheckedChange={(checked) => void writeConfig(setFeatureOn(FEATURE, checked))}
+          />
+        </div>
+      )}
+    </>
   )
 }
