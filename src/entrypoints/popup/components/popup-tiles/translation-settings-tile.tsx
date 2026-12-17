@@ -11,7 +11,7 @@ import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { getFeatureTitle } from "@/utils/feature-text"
 import { i18n } from "@/utils/i18n"
-import { setPopupMinHeight } from "../../popup-height"
+import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
 import { AlwaysTranslate } from "../always-translate"
 import Hotkey from "../node-translation-hotkey-selector"
 import { SiteControlToggle } from "../site-control-toggle"
@@ -21,7 +21,7 @@ import { TileButton, TileTooltipContent } from "./tile"
  * The browser sizes the popup window to its content, and the drawer is out of flow, so the
  * popup is held at this height while the drawer is open: enough for its three switches.
  */
-const DRAWER_MIN_HEIGHT = "380px"
+const DRAWER_MIN_HEIGHT = 380
 
 function GroupTitle({ children }: { children: string }) {
   return <p className="text-xs font-medium text-muted-foreground">{children}</p>
@@ -40,11 +40,11 @@ export function TranslationSettingsTile() {
   return (
     <Drawer
       onOpenChange={(open) => {
-        if (open) setPopupMinHeight(DRAWER_MIN_HEIGHT)
+        if (open) holdPopupMinHeight("translationSettings", DRAWER_MIN_HEIGHT)
       }}
       onOpenChangeComplete={(open) => {
         // Only once the drawer is gone, so the window does not shrink under it as it slides out.
-        if (!open) setPopupMinHeight("")
+        if (!open) releasePopupMinHeight("translationSettings")
       }}
     >
       <Tooltip>

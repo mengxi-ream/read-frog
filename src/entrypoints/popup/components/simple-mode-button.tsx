@@ -15,14 +15,14 @@ import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
 import { hasFeatureSwitch, TOP_LEVEL_FEATURES } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { setPopupMinHeight } from "../popup-height"
+import { holdPopupMinHeight, releasePopupMinHeight } from "../popup-height"
 
 /**
  * The browser sizes the popup window to its content, and the drawer is out of flow, so the
  * popup is held at this height while the drawer is open: enough for every switch (twelve, under
  * the popup's 600px cap).
  */
-const DRAWER_MIN_HEIGHT = "540px"
+const DRAWER_MIN_HEIGHT = 540
 
 /**
  * Simple mode's top-level switches, a click away from the popup's header. The switches below
@@ -39,11 +39,11 @@ export function SimpleModeButton() {
   return (
     <Drawer
       onOpenChange={(open) => {
-        if (open) setPopupMinHeight(DRAWER_MIN_HEIGHT)
+        if (open) holdPopupMinHeight("simpleMode", DRAWER_MIN_HEIGHT)
       }}
       onOpenChangeComplete={(open) => {
         // Only once the drawer is gone, so the window does not shrink under it as it slides out.
-        if (!open) setPopupMinHeight("")
+        if (!open) releasePopupMinHeight("simpleMode")
       }}
     >
       <DrawerTrigger render={<Button variant="outline" size="xs" />}>
