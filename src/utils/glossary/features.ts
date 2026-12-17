@@ -11,7 +11,7 @@ import type { FeatureKey } from "../constants/feature-providers"
  * builder with terms resolved by its caller.
  *
  * Whether a given feature currently RUNS on a prompt-driven provider is answered
- * by `options/components/llm-feature-status-list.tsx`, which resolves the
+ * by `featureRunsOnLlm` (`utils/providers/llm-feature-status.ts`), which resolves the
  * provider by capability — a plain `providersConfig` lookup reports Built-in AI
  * as unconfigured forever, since the registry synthesizes it and it is never a
  * row there.

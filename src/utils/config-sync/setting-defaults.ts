@@ -78,7 +78,10 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "floatingButton.enabled": [true],
   "floatingButton.visible": [true],
   "floatingButton.disabledFloatingButtonPatterns": [[]],
-  "floatingButton.clickAction": ["panel", "translate"],
+  // "panel" was the default until 2026-02-21 and is again for installs from
+  // v155 on, but on Firefox; v155 moved the configs where a click translated to
+  // "translate".
+  "floatingButton.clickAction": ["translate", "panel"],
   "floatingButton.locked": [false, true],
   "floatingButton.order": [["sidePanel", "difficultWords", "translate"]],
   "floatingButton.unpinned": [[]],
@@ -171,7 +174,9 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "difficultWords.shortcut": ["", "Alt+Shift+V"],
   "difficultWords.lookupActionId": ["default-dictionary"],
   "pdf.viewerButton": [true],
+  "fileTranslation.enabled": [true],
   "siteIntros.enabled": [true],
+  "sidePanel.enabled": [true],
   "sidePanel.followSelection": [false],
   "chat.providerId": ["read-frog-ai:gpt-6-luna"],
   "chat.toolPermissions": [{}],

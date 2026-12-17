@@ -23,7 +23,7 @@ const CHAT_LABEL = "options.apiProviders.featureProviders.features.chat"
 
 async function renderSection(sidePanel: boolean) {
   const config = structuredClone<Config>(DEFAULT_CONFIG)
-  config.betaExperience.sidePanel = sidePanel
+  config.sidePanel.enabled = sidePanel
   // A write reads the stored config and changes that, so the store alone is not enough.
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()

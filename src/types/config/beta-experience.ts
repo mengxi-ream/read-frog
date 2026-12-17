@@ -3,7 +3,7 @@ import { z } from "zod"
 /**
  * A config stored before v142 has `{ enabled }`, one switch for every beta feature. Read it as
  * the v141→v142 migration does, so writing back a config read ahead of the migration (the guide
- * page does) keeps a user's opt-in instead of turning the Side panel off.
+ * page does) keeps a user's opt-in, which the v155 migration reads to decide the frog's click.
  */
 function readLegacyBetaExperience(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value
@@ -23,16 +23,18 @@ export const betaExperienceSchema = z
   .preprocess(
     readLegacyBetaExperience,
     z.object({
-      sidePanel: z.boolean().default(false),
+      // The side panel left the beta in v155 (`sidePanel.enabled`), and is no beta feature. Kept,
+      // with no default, for a config read ahead of the v155 migration and written back: the
+      // migration decides the frog's click by it.
+      sidePanel: z.boolean().optional(),
       cloudSync: z.boolean().default(false),
       toolkit: z.boolean().default(false),
     }),
   )
   .default({
-    sidePanel: false,
     cloudSync: false,
     toolkit: false,
   })
 
 export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>
-export type BetaFeatureId = keyof BetaExperienceConfig
+export type BetaFeatureId = Exclude<keyof BetaExperienceConfig, "sidePanel">

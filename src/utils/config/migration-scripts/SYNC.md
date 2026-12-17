@@ -191,6 +191,21 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    more migrations of that kind. Decide at run time instead, where the
    device's own state belongs.
 
+   Only where nothing at run time can decide may a migration do it, and then
+   its read conversion names it (`deviceMigration`): every device reads the
+   cloud's value as it is, and at the first count of the changes after the
+   update, a value that differs from the cloud's only as the migration would
+   have made it is taken for the migration's, and the cloud's value lands
+   instead of going up. A value that differs after that count is the user's,
+   counted like any other (see "Known limits" for one the user made before
+   it). `v154-to-v155` is one: a stored "panel" for the
+   frog's click is either an old default or a new install's, which nothing
+   tells apart, and it became "translate" where the side panel's beta, which
+   stays on the device, was off. Scenario tests cover it ("the click on the
+   frog"): the device that migrates changing something after the user's pick
+   elsewhere and before it, and the user picking "translate" there later with
+   the Beta off.
+
 ## Adding a field to a synced record
 
 Give the field a default in the schema, or leave it optional with no
@@ -336,7 +351,8 @@ the `model` field only.
     model taken off the list, the test covers the `model` field (see "Moving
     providers off a removed model").
 - Does it decide from API keys, or anything else only this device has?
-  Then it should not be a migration.
+  Then it should not be a migration, unless nothing at run time can decide
+  (rule 3 under "What a migration that touches a synced value must do").
 - Does it add, move, rename or take out a setting, or change a default? See
   "The settings".
 - Does it add a field to a synced record? Give the field a schema default
@@ -406,6 +422,13 @@ These are how sync behaves today, accepted as they are.
   `floatingButton.locked`, `videoSubtitles.style.translationPosition`), that
   is every value. Each device keeps what it has until the user changes the
   setting with the Beta on.
+- **A device migration takes an unnoted pick of the user's for its own.** At
+  the first count after the update, a value that differs from the cloud's only
+  as the device migration would have made it lands the cloud's value, whoever
+  made it. So with the Beta off at the update, a "translate" the user picked
+  for the frog's click before that count, on a device whose side panel beta
+  kept "panel", gives way to a "panel" in the cloud (`v154-to-v155`). Picking
+  it again keeps it.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list
   is in its backups.

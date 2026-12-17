@@ -295,7 +295,7 @@ describe("initializeConfig", () => {
       expect(setItemMock).toHaveBeenCalledTimes(1)
       const stored = setItemMock.mock.calls[0]?.[1] as Config
       expect(stored.theme).toBe("dark")
-      expect(stored.sidePanel).toEqual({ followSelection: true })
+      expect(stored.sidePanel).toEqual({ enabled: true, followSelection: true })
       // Neither date moves: cloud sync dates what nothing noted by them.
       expect(setMetaMock).toHaveBeenCalledWith("local:config", META)
       // The old items go, once the config that holds them is stored.
@@ -343,7 +343,7 @@ describe("initializeConfig", () => {
 
       const stored = setItemMock.mock.calls[0]?.[1] as Config
       expect(stored.theme).toBe("system")
-      expect(stored.sidePanel).toEqual({ followSelection: false })
+      expect(stored.sidePanel).toEqual({ enabled: true, followSelection: false })
     })
   })
 

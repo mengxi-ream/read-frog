@@ -12,8 +12,9 @@ const BADGE_COLOR = "#16a34a"
 
 /**
  * Whether the user can open Chat to answer what waits there. Chrome and Edge
- * turn their panel off with the side panel beta (`syncSidePanelEnabled`), and
- * nothing else reaches Chat; Firefox's sidebar stays.
+ * turn their panel off with simple mode's side panel switch
+ * (`syncSidePanelEnabled`), and nothing else reaches Chat; Firefox's sidebar
+ * stays.
  */
 function canOpenChat(config: Config | null): boolean {
   return config === null || import.meta.env.BROWSER === "firefox" || isSidePanelEnabled(config)
@@ -26,7 +27,7 @@ function canOpenChat(config: Config | null): boolean {
  * panel. Nothing either while the user cannot open Chat, where a count would
  * stay with nothing to clear it. Called when the background starts, whenever
  * a conversation can have begun or stopped waiting, and when the side panel
- * beta is turned on or off.
+ * is turned on or off.
  */
 export async function refreshChatBadge(): Promise<void> {
   try {

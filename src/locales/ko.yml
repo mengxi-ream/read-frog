@@ -291,6 +291,19 @@ popup:
     notification: Read Frog의 새로운 소식
   aiSmartContext: AI 스마트 컨텍스트
   aiSmartContextDescription: 웹페이지 컨텍스트를 사용하여 번역 품질을 향상시킵니다. LLM 제공업체가 필요합니다.
+  aiSmartContextNotice:
+    upgrade: "이 기능을 쓰려면 유료 플랜으로 업그레이드하거나 직접 LLM을 설정해야 합니다"
+    noLlm:
+      title: "일부 기능에는 적용되지 않습니다"
+      description: "$1에 LLM이 선택되지 않아 AI 스마트 컨텍스트가 적용되지 않습니다."
+      action: "설정 열기"
+  tiles:
+    difficultWords:
+      signedOut: "로그인하면 모를 만한 단어를 강조 표시할 수 있습니다"
+  translationSettings:
+    title: "번역 설정"
+    tooltip: "이 사이트와 페이지 번역 스위치"
+    thisSite: "이 사이트"
   storeReview:
     title: Read Frog 잘 쓰고 계신가요?
     description: 스토어에 리뷰를 남기면 더 많은 사람이 찾을 수 있어요.
@@ -930,9 +943,6 @@ options:
       title: Beta 체험
       description: 아직 불안정할 수 있는 실험적 기능을 켭니다
       features:
-        sidePanel:
-          title: 사이드 패널
-          description: 플로팅 버튼으로 브라우저 사이드 패널에서 Read Frog를 엽니다
         cloudSync:
           title: "클라우드 자동 동기화"
           description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
@@ -1051,6 +1061,7 @@ options:
     closeMenu:
       title: 플로팅 버튼 숨기기
     pageTranslationOff: "페이지 번역이 심플 모드에서 꺼져 있습니다"
+    sidePanelCannotOpen: "여기에서는 사이드 패널을 열 수 없습니다"
     tooltips:
       togglePageTranslation: 페이지 번역 전환
       toggleSidePanel: "사이드 패널 전환"
@@ -1655,9 +1666,6 @@ options:
   difficultWords:
     title: 어려운 단어
     pageDescription: 페이지에서 모를 가능성이 높은 단어를 강조 표시합니다. 단어를 클릭해 뜻을 찾고, 아는 단어를 표시해 두면 다시 강조 표시되지 않습니다.
-    enable:
-      title: 어려운 단어 활성화
-      description: 팝업과 플로팅 버튼에 스캔 버튼을 표시하고 단축키를 켭니다
     usage:
       title: 사용
     lookupAction:
@@ -2117,6 +2125,15 @@ options:
       glossary:
         title: "용어집"
         description: "중요한 단어를 정해 둔 번역으로 옮깁니다"
+      fileTranslation:
+        title: "파일 번역"
+        description: "Read Frog 웹사이트에서 PDF를 번역하고 전자책을 읽습니다"
+      sidePanel:
+        title: "사이드 패널"
+        description: "페이지 옆 패널에서 채팅하고 번역합니다"
+      difficultWords:
+        title: "어려운 단어"
+        description: "페이지에서 모를 만한 단어를 강조 표시합니다"
   gift:
     title: "친구에게 Pro 선물"
     pageDescription: "친구에게 Pro 1개월 체험을 선물하세요. 친구가 체험 후 결제하면 1,000만 토큰을 받아요."
@@ -2191,7 +2208,6 @@ translateService:
   configureAPI: API 설정
 translatePrompt:
   title: AI 번역 스타일
-  description: 번역 시 사용할 프롬프트를 선택할 수 있습니다. 설정 페이지에서 사용자 정의 프롬프트를 추가하거나 수정할 수 있습니다
 languageLevel: 원본 언어 수준
 languageLevels:
   beginner: 초급
@@ -2569,8 +2585,6 @@ translationHub:
   retryTranslation: 번역 재시도
 difficultWords:
   name: 어려운 단어
-  scan: 단어 스캔
-  clear: 지우기
   clearCount: 어려운 단어 $1개 지우기
   scanTooltip: 모를 만한 단어를 계속 강조 표시합니다
   clearTooltip: 강조 표시를 지우고 멈춥니다

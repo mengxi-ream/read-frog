@@ -291,6 +291,19 @@ popup:
     notification: 陪读蛙更新动态
   aiSmartContext: AI 智能上下文
   aiSmartContextDescription: 结合网页上下文提升翻译效果。需要使用 LLM 提供商。
+  aiSmartContextNotice:
+    upgrade: "此功能需要升级会员或者自行配置大模型才能生效"
+    noLlm:
+      title: "部分功能不生效"
+      description: "$1没有选大模型，AI 智能上下文对它们不生效。"
+      action: "去设置"
+  tiles:
+    difficultWords:
+      signedOut: "登录后就能标出你可能不认识的词"
+  translationSettings:
+    title: "翻译设置"
+    tooltip: "这个网站和网页翻译的开关"
+    thisSite: "这个网站"
   storeReview:
     title: 用得还顺手吗？
     description: 去商店留个评价，能帮更多人发现陪读蛙。
@@ -931,9 +944,6 @@ options:
       title: Beta 体验
       description: 开启可能还不稳定的实验性功能
       features:
-        sidePanel:
-          title: 侧边栏
-          description: 通过悬浮按钮在浏览器侧边栏中打开 Read Frog
         cloudSync:
           title: "云端自动同步"
           description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
@@ -1052,6 +1062,7 @@ options:
     closeMenu:
       title: 隐藏悬浮按钮
     pageTranslationOff: "网页翻译已在简洁模式中关闭"
+    sidePanelCannotOpen: "侧边栏无法在这里打开"
     tooltips:
       togglePageTranslation: 切换页面翻译
       toggleSidePanel: "切换侧边栏"
@@ -1665,9 +1676,6 @@ options:
   difficultWords:
     title: 难词扫描
     pageDescription: 在网页上标出你可能不认识的词。点一下看释义；认识的词点「认识」，以后就不再标。
-    enable:
-      title: 启用难词扫描
-      description: 在 popup 和悬浮球上显示「扫描难词」，并启用它的快捷键
     usage:
       title: 使用
     lookupAction:
@@ -2127,6 +2135,15 @@ options:
       glossary:
         title: "术语库"
         description: "让你在意的词按你定的译法翻译"
+      fileTranslation:
+        title: "文件翻译"
+        description: "在陪读蛙网站上翻译 PDF、阅读电子书"
+      sidePanel:
+        title: "侧边栏"
+        description: "在网页旁边的侧边栏里对话和翻译"
+      difficultWords:
+        title: "难词扫描"
+        description: "标出网页上你可能不认识的词"
   gift:
     title: "送朋友 Pro"
     pageDescription: "送朋友一个月 Pro 试用。朋友试用期过后付款，你得到 1000 万 token。"
@@ -2201,7 +2218,6 @@ translateService:
   configureAPI: 配置 API
 translatePrompt:
   title: AI 翻译风格
-  description: 选择在翻译时使用的 Prompt，可在选项页新增或修改自定义 Prompt
 languageLevel: 你的来源语言水平
 languageLevels:
   beginner: 初级
@@ -2579,8 +2595,6 @@ translationHub:
   retryTranslation: 重试翻译
 difficultWords:
   name: 难词扫描
-  scan: 扫描难词
-  clear: 清除难词
   clearCount: 清除难词 $1
   scanTooltip: 持续标出你可能不认识的词
   clearTooltip: 清除标记并停止扫描

@@ -29,8 +29,9 @@ export interface FeatureProviderDef {
    */
   feature?: FeatureTag
   /**
-   * Whether the feature is there at all, where no simple mode switch says so. One that is
-   * not has no provider picker anywhere.
+   * Whether the feature is there at all, where `feature` cannot say so: Chat is there only with
+   * a side panel, which a browser may lack and simple mode can turn off. One that is not has no
+   * provider picker anywhere.
    */
   isAvailable?: (config: Config) => boolean
 }
@@ -69,12 +70,15 @@ export const FEATURE_PROVIDER_DEFS = {
     isProvider: isLLMProvider,
     getProviderId: (c: Config) => c.chat.providerId,
     configPath: ["chat", "providerId"],
-    // Chat lives in the side panel, which a browser may lack and a Beta switch turns on.
+    // Chat lives in the side panel, which a browser may lack and simple mode can turn off.
     isAvailable: isSidePanelEnabled,
   },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>
 
-/** The features this browser and config have, switched on or not: the ones a provider can be assigned to. */
+/**
+ * The features this browser and config have, their `feature` switched on or not: the ones a
+ * provider can be assigned to.
+ */
 export function getAvailableFeatureKeys(config: Config): FeatureKey[] {
   return FEATURE_KEYS.filter(
     (key) => (FEATURE_PROVIDER_DEFS[key] as FeatureProviderDef).isAvailable?.(config) ?? true,

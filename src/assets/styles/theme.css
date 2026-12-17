@@ -36,6 +36,7 @@
   --color-muted-foreground: var(--rf-muted-foreground);
   --color-accent: var(--rf-accent);
   --color-accent-foreground: var(--rf-accent-foreground);
+  --color-accent-stroke: var(--rf-accent-stroke);
   --color-destructive: var(--rf-destructive);
   --color-success: var(--rf-success);
   --color-warning: var(--rf-warning);
@@ -350,6 +351,8 @@
      Neutral hovers and highlights are `muted` and `secondary`, never this. */
   --rf-accent: var(--rf-cornflower-450);
   --rf-accent-foreground: var(--color-white);
+  /* The accent as a 2px line, such as the moving stroke of the popup tiles' icons (3.21:1 here). */
+  --rf-accent-stroke: var(--rf-accent);
   /* White on lemon is chosen for looks over readability. Reserve it for the few things we most
      want pressed. */
   --rf-brand: var(--rf-lemon-450);
@@ -458,6 +461,8 @@
   --rf-muted-foreground: var(--rf-neutral-400);
   --rf-accent: var(--rf-cornflower-550);
   --rf-accent-foreground: var(--color-white);
+  /* The accent reaches only APCA Lc 30 as a 2px line on this background; this lighter step, 6.5:1. */
+  --rf-accent-stroke: var(--rf-cornflower-400);
   --rf-brand: var(--rf-lemon-550);
   --rf-brand-foreground: var(--color-white);
   /* Lighter and a touch whiter: each clears Lc 60 on the popover, the lightest dark surface. */
