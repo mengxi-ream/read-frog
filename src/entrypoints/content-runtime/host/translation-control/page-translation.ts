@@ -1453,12 +1453,12 @@ export class PageTranslationManager implements IPageTranslationManager {
       // guard exists to prevent (gating dies, and the translated-region
       // querySelector becomes a document-wide silent skip).
       element !== element.ownerDocument.body &&
-      !canSplitGiantWithoutStrandingOwnText(element)
+      !canSplitGiantWithoutStrandingOwnText(element, config, walkId)
     ) {
       this.observeUnit(observer, element, walkId)
       return
     }
-    if (!canSplitParagraphIntoDescendants(element, innerTopLevelParagraphs, config)) {
+    if (!canSplitParagraphIntoDescendants(element, innerTopLevelParagraphs, config, walkId)) {
       // A newline-preserving flow (X note tweet: pre-wrap div of inline
       // rich-text <span> paragraphs,
       // https://x.com/davidjpark96/status/1789773192435060737) must not be
