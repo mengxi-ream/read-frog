@@ -2125,6 +2125,7 @@ options:
         above: Above
         below: Below
       blurTranslation: Blur translation
+      keepStillWhenControlsAppear: Keep still when controls appear
       generalSettings: General
       mainSubtitle: Main subtitle
       translationSubtitle: Translation subtitle

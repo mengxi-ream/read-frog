@@ -1988,6 +1988,7 @@ options:
         above: 原文上方
         below: 原文下方
       blurTranslation: 模糊譯文
+      keepStillWhenControlsAppear: 控制列出現時保持不動
       generalSettings: 通用設定
       mainSubtitle: 主字幕
       translationSubtitle: 翻譯字幕

@@ -1978,6 +1978,7 @@ options:
         above: Сверху
         below: Снизу
       blurTranslation: Размыть перевод
+      keepStillWhenControlsAppear: Не сдвигать при появлении панели управления
       generalSettings: Общие настройки
       mainSubtitle: Основные субтитры
       translationSubtitle: Перевод субтитров

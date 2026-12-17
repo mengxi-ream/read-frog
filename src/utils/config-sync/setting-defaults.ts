@@ -130,6 +130,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "videoSubtitles.style.displayMode": ["bilingual"],
   "videoSubtitles.style.translationPosition": ["above", "below"],
   "videoSubtitles.style.blurTranslation": [false],
+  "videoSubtitles.style.keepStillWhenControlsAppear": [false],
   "videoSubtitles.style.main.fontFamily": ["system"],
   "videoSubtitles.style.main.fontScale": [100],
   "videoSubtitles.style.main.color": ["#FFFFFF"],

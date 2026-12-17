@@ -4,12 +4,10 @@ import type {
   AnalyticsFailureReason,
   AnalyticsFeature,
   BuiltInAiPromptEvent,
-  ExperimentExposedEventProperties,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
   SiteIntroEvent,
-  SubtitleDailyStatsEventProperties,
   SurfaceByFeature,
 } from "@/types/analytics"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
@@ -38,10 +36,8 @@ import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
   ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT,
   ANALYTICS_ENABLED_STORAGE_KEY,
-  ANALYTICS_EXPERIMENT_EXPOSED_EVENT,
   ANALYTICS_FEATURE_USED_EVENT,
   ANALYTICS_INSTALL_ID_STORAGE_KEY,
-  ANALYTICS_SUBTITLE_DAILY_STATS_EVENT,
   DEFAULT_ANALYTICS_ENABLED,
 } from "@/utils/constants/analytics"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
@@ -753,22 +749,7 @@ export function createBackgroundAnalytics(
     return typeof enabled === "boolean" ? enabled : runtime.defaultAnalyticsEnabled
   }
 
-  let installIdPromise: Promise<string> | null = null
-
-  /**
-   * The install's analytics ID (PostHog's distinct ID), made the first time it's needed.
-   * Callers share one read, so two that come in together on a fresh install can't each
-   * make one and split the install across two IDs.
-   */
-  function getAnalyticsInstallId(): Promise<string> {
-    installIdPromise ??= readOrCreateAnalyticsInstallId().catch((error: unknown) => {
-      installIdPromise = null
-      throw error
-    })
-    return installIdPromise
-  }
-
-  async function readOrCreateAnalyticsInstallId(): Promise<string> {
+  async function getAnalyticsInstallId(): Promise<string> {
     const distinctIdOverride = normalizeDistinctIdOverride(runtime.distinctIdOverride)
     if (distinctIdOverride) {
       return distinctIdOverride
@@ -1043,48 +1024,11 @@ export function createBackgroundAnalytics(
     }
   }
 
-  /**
-   * An experiment's events: `experiment_exposed` and `subtitle_daily_stats`. Their callers
-   * decide when one is due (background/subtitle-position-experiment.ts); this only sends,
-   * and not with analytics off. A `timestamp` backdates an event sent after what it
-   * records.
-   */
-  async function captureExperimentEventInBackground(
-    input: (
-      | {
-          event: typeof ANALYTICS_EXPERIMENT_EXPOSED_EVENT
-          properties: ExperimentExposedEventProperties
-        }
-      | {
-          event: typeof ANALYTICS_SUBTITLE_DAILY_STATS_EVENT
-          properties: SubtitleDailyStatsEventProperties
-        }
-    ) & { timestamp?: Date },
-  ): Promise<void> {
-    if (!(await isAnalyticsEnabled())) {
-      return
-    }
-
-    try {
-      const client = await getPostHogClient()
-      client?.capture(
-        input.event,
-        input.properties,
-        input.timestamp ? { timestamp: input.timestamp } : undefined,
-      )
-    } catch (error) {
-      runtime.warn(`Failed to capture ${input.event} in background`, { error })
-    }
-  }
-
   return {
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
     captureSidePanelEventInBackground,
-    captureExperimentEventInBackground,
-    isAnalyticsEnabled,
-    getAnalyticsInstallId,
   }
 }
 
@@ -1095,7 +1039,4 @@ export const {
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
   captureSidePanelEventInBackground,
-  captureExperimentEventInBackground,
-  isAnalyticsEnabled,
-  getAnalyticsInstallId,
 } = backgroundAnalytics

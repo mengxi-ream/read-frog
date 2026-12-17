@@ -5,7 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v153 would
  * silently change what v154 asserts.
  *
- * Delta from v153: `translationHub.noteSuggestion: false` in every series.
+ * Delta from v153: `videoSubtitles.style.keepStillWhenControlsAppear` is added,
+ * off.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -19,7 +20,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "123e4567-e89b-12d3-a456-426614174000",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -465,6 +465,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -564,7 +565,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -953,6 +953,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1052,7 +1053,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "legacy-translate-prompt",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -1535,6 +1535,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1642,7 +1643,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -2031,6 +2031,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2130,7 +2131,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -2574,6 +2574,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,

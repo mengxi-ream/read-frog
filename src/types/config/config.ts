@@ -175,7 +175,7 @@ const translationHubSchema = z
     // the page prompt; another UI context may write this config first.
     promptId: z.string().min(1).nullable().default(null),
     // The hub's own 猜你想存 switch, apart from the selection popover's. `.default()` lets a
-    // config stored before v154 parse until the migration runs.
+    // config stored before v155 parse until the migration runs.
     noteSuggestion: z.boolean().default(false),
   })
   .default({

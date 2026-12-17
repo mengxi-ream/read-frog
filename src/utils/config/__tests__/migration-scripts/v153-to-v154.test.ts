@@ -2,21 +2,36 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v153-to-v154"
 
 describe("v153-to-v154 migration", () => {
-  it("adds the hub's note suggestion switch, off", () => {
-    const oldConfig = { translationHub: { enabled: true, promptId: "default" } }
+  it("adds keeping still when the controls appear, off", () => {
+    const oldConfig = {
+      videoSubtitles: {
+        enabled: true,
+        position: { percent: 4, anchor: "bottom" },
+        style: { displayMode: "bilingual", blurTranslation: true, customCSS: null },
+      },
+    }
     const snapshot = structuredClone(oldConfig)
 
     const migrated = migrate(oldConfig)
 
     expect(migrated).toEqual({
-      translationHub: { enabled: true, promptId: "default", noteSuggestion: false },
+      videoSubtitles: {
+        enabled: true,
+        position: { percent: 4, anchor: "bottom" },
+        style: {
+          displayMode: "bilingual",
+          blurTranslation: true,
+          customCSS: null,
+          keepStillWhenControlsAppear: false,
+        },
+      },
     })
     expect(oldConfig).toEqual(snapshot)
     expect(migrate(migrated)).toBe(migrated)
   })
 
   it("keeps a choice the reader already made", () => {
-    const config = { translationHub: { noteSuggestion: true } }
+    const config = { videoSubtitles: { style: { keepStillWhenControlsAppear: true } } }
 
     expect(migrate(config)).toBe(config)
   })
@@ -25,7 +40,10 @@ describe("v153-to-v154 migration", () => {
     expect(migrate(null)).toBeNull()
     expect(migrate([])).toEqual([])
     expect(migrate({})).toEqual({})
-    expect(migrate({ translationHub: null })).toEqual({ translationHub: null })
-    expect(migrate({ translationHub: [] })).toEqual({ translationHub: [] })
+    expect(migrate({ videoSubtitles: null })).toEqual({ videoSubtitles: null })
+    expect(migrate({ videoSubtitles: [] })).toEqual({ videoSubtitles: [] })
+    expect(migrate({ videoSubtitles: { style: null } })).toEqual({
+      videoSubtitles: { style: null },
+    })
   })
 })
