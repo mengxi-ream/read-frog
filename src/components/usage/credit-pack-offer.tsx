@@ -7,27 +7,30 @@ import { orpc } from "@/utils/orpc/client"
 
 /**
  * Whether the account may buy this credit pack now, and if not, why not. Asked only on a paid
- * plan: no other account can buy one. Undefined until it is read, and when it can't be, as from
- * a server that predates credit packs.
+ * plan, since no other account can buy one, and only when `enabled`. Undefined until it is read,
+ * and when it can't be, as from a server that predates credit packs.
  *
  * Keyed by user, as the plan is (`useAccountPlanQuery`), and read again when the page comes back
- * into view: someone who upgrades to Ultra on the website returns to a page that would still
- * offer them the upgrade.
+ * into view: someone who upgrades to Ultra or pays an overdue renewal on the website returns to a
+ * page that would not yet offer them the pack.
  */
-export function useCreditPackOffer(pack: CreditPackId): CreditPackOffer | undefined {
+export function useCreditPackOffer(
+  pack: CreditPackId,
+  { enabled = true }: { enabled?: boolean } = {},
+): CreditPackOffer | undefined {
   const { data: session } = authClient.useSession()
   const plan = useResolvedAccountPlan()
   const { data } = useQuery(
     orpc.billing.listCreditPacks.queryOptions({
       queryKey: [...orpc.billing.listCreditPacks.queryKey(), session?.user?.id ?? "guest"],
-      enabled: plan === "pro" || plan === "ultra",
+      enabled: enabled && (plan === "pro" || plan === "ultra"),
       retry: false,
       staleTime: 60_000,
       refetchOnWindowFocus: "always",
       meta: { suppressToast: true },
     }),
   )
-  return data?.packs.find((offer) => offer.id === pack)
+  return enabled ? data?.packs.find((offer) => offer.id === pack) : undefined
 }
 
 /** What a usage group offers beside its title, as a link: the bars stay the group's content. */

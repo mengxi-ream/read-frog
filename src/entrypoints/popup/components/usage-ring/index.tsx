@@ -130,11 +130,11 @@ export function UsageRing() {
         className="w-72 gap-0 p-0"
       >
         <div className="flex flex-col gap-3.5 p-4">
-          <BuiltInAiUsage />
+          <BuiltInAiUsage showBuyLink={false} />
           {subtitlesOn && (
             <>
               <Separator />
-              <AiSubtitlesUsage showDescription={false} />
+              <AiSubtitlesUsage showDescription={false} showBuyLink={false} />
             </>
           )}
         </div>

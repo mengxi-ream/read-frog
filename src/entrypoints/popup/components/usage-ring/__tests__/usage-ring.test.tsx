@@ -31,7 +31,9 @@ vi.mock("@/components/llm-providers/use-hosted-ai-status", () => ({
 }))
 
 vi.mock("@/components/usage/ai-subtitles-usage", () => ({
-  AiSubtitlesUsage: () => <div data-testid="ai-subtitles-usage" />,
+  AiSubtitlesUsage: ({ showBuyLink }: { showBuyLink?: boolean }) => (
+    <div data-testid="ai-subtitles-usage" data-show-buy-link={String(showBuyLink)} />
+  ),
   useAiSubtitlesUsage: ({ enabled }: { enabled: boolean }) => {
     state.subtitlesEnabled.push(enabled)
     return {
@@ -44,7 +46,9 @@ vi.mock("@/components/usage/ai-subtitles-usage", () => ({
 }))
 
 vi.mock("@/components/usage/built-in-ai-usage", () => ({
-  BuiltInAiUsage: () => <div data-testid="built-in-ai-usage" />,
+  BuiltInAiUsage: ({ showBuyLink }: { showBuyLink?: boolean }) => (
+    <div data-testid="built-in-ai-usage" data-show-buy-link={String(showBuyLink)} />
+  ),
 }))
 
 // The readings are tested on their own; here they are whatever the test sets.
@@ -168,8 +172,9 @@ describe("UsageRing", () => {
   it("opens the usage bars, with a way to the usage page", () => {
     renderRing()
     fireEvent.click(ringButton())
-    expect(screen.getByTestId("built-in-ai-usage")).toBeInTheDocument()
-    expect(screen.getByTestId("ai-subtitles-usage")).toBeInTheDocument()
+    // The bars only: the packs' buy links stay on the usage page.
+    expect(screen.getByTestId("built-in-ai-usage")).toHaveAttribute("data-show-buy-link", "false")
+    expect(screen.getByTestId("ai-subtitles-usage")).toHaveAttribute("data-show-buy-link", "false")
     expect(screen.queryByText("options.usage.footer.upgradeAction")).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "popup.usage.openUsagePage" }))

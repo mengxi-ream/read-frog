@@ -22,7 +22,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/components/usage/credit-pack-offer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/usage/credit-pack-offer")>()),
-  useCreditPackOffer: () => state.creditPackOffer,
+  useCreditPackOffer: (_pack: string, { enabled = true }: { enabled?: boolean } = {}) =>
+    enabled ? state.creditPackOffer : undefined,
 }))
 
 vi.mock("@/utils/navigation", () => ({ openInNewTab: state.openInNewTab }))
@@ -300,7 +301,7 @@ describe("AiSubtitlesUsage", () => {
     )
   })
 
-  it("offers Pro the upgrade to Ultra there instead: only Ultra may buy minutes", () => {
+  it("offers Pro nothing there: only Ultra may buy minutes", async () => {
     state.getUsage.mockResolvedValue(PAID_USAGE)
     state.creditPackOffer = {
       id: "subtitleMinutes",
@@ -310,11 +311,29 @@ describe("AiSubtitlesUsage", () => {
     }
 
     renderUsage()
-    fireEvent.click(screen.getByRole("button", { name: "action.upgradeToUltra" }))
 
-    expect(state.openInNewTab).toHaveBeenCalledWith(
-      "https://www.readfrog.app/pricing?entry=extension_upgrade&feature=video_subtitles",
+    await screen.findAllByRole("progressbar")
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("leaves the minute pack out where the link is turned off, as in the popup", async () => {
+    state.getUsage.mockResolvedValue(PAID_USAGE)
+    state.creditPackOffer = {
+      id: "subtitleMinutes",
+      buyable: true,
+      blockedReason: null,
+      balance: null,
+    }
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AiSubtitlesUsage showDescription={false} showBuyLink={false} />
+      </QueryClientProvider>,
     )
+
+    await screen.findAllByRole("progressbar")
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
   it("offers nothing there when Ultra may not buy minutes now, as on a trial", () => {

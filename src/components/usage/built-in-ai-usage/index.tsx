@@ -134,11 +134,13 @@ function OneTimeCreditUsage({ credit }: { credit: HostedAiOneTimeCreditStatus })
  * The Built-in AI pools, in the order the server draws on them: recurring
  * pools, then one-time ones. Guests are told to log in rather than shown their
  * pool — all a guest holds is an ephemeral IP-keyed trial, not worth a bar.
+ * The AI pack's link sits beside the title for an account that may buy it,
+ * unless `showBuyLink` is off, as in the popup's usage panel.
  */
-export function BuiltInAiUsage() {
+export function BuiltInAiUsage({ showBuyLink = true }: { showBuyLink?: boolean }) {
   const { status, isSignedIn, isPending, isError } = useHostedAiStatus()
   const pools = getHostedAiPools(status)
-  const creditPackOffer = useCreditPackOffer("aiCredit")
+  const creditPackOffer = useCreditPackOffer("aiCredit", { enabled: showBuyLink })
 
   function renderContent() {
     if (isPending) {

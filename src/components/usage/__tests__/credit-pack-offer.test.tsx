@@ -42,12 +42,12 @@ const OFFERS: BillingListCreditPacksOutput = {
   planEndsAt: null,
 }
 
-function renderOffer(pack: "aiCredit" | "subtitleMinutes") {
+function renderOffer(pack: "aiCredit" | "subtitleMinutes", enabled?: boolean) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
-  return { ...renderHook(() => useCreditPackOffer(pack), { wrapper }), queryClient }
+  return { ...renderHook(() => useCreditPackOffer(pack, { enabled }), { wrapper }), queryClient }
 }
 
 describe("useCreditPackOffer", () => {
@@ -83,5 +83,15 @@ describe("useCreditPackOffer", () => {
       }),
     )
     expect(queryClient.getQueryData(["billing", "listCreditPacks", "user-1"])).toEqual(OFFERS)
+  })
+
+  it("doesn't ask when it isn't enabled, as in the popup", async () => {
+    state.plan = "ultra"
+
+    const { result } = renderOffer("aiCredit", false)
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(result.current).toBeUndefined()
+    expect(state.listCreditPacks).not.toHaveBeenCalled()
   })
 })

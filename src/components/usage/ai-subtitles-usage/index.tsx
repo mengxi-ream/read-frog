@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { authClient } from "@/utils/auth/auth-client"
-import { creditPackUrl, pricingUrl } from "@/utils/error-action"
+import { creditPackUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { orpc } from "@/utils/orpc/client"
@@ -75,17 +75,21 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
  * account bought, folded into one (each labeled with its expiry).
  *
  * The walls are a line each, not a button: logging in and upgrading are the
- * usage card's footer, so a second button here would ask twice. The footer
- * has nothing for a paid plan, so a subscriber's one action sits beside the
- * title: the minute pack on Ultra, the only plan that may buy it, and the
- * upgrade to Ultra on Pro.
+ * usage card's footer, so a second button here would ask twice. The minute
+ * pack's link sits beside the title, and only for an account that may buy it.
  *
  * `showDescription` is off in the popup's usage panel, where the group has no room for a line
- * about what AI subtitles are.
+ * about what AI subtitles are, and so is `showBuyLink`.
  */
-export function AiSubtitlesUsage({ showDescription = true }: { showDescription?: boolean }) {
+export function AiSubtitlesUsage({
+  showDescription = true,
+  showBuyLink = true,
+}: {
+  showDescription?: boolean
+  showBuyLink?: boolean
+}) {
   const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage()
-  const creditPackOffer = useCreditPackOffer("subtitleMinutes")
+  const creditPackOffer = useCreditPackOffer("subtitleMinutes", { enabled: showBuyLink })
 
   function renderContent() {
     if (isSessionPending || (isSignedIn && usageQuery.isPending)) {
@@ -120,7 +124,7 @@ export function AiSubtitlesUsage({ showDescription = true }: { showDescription?:
         showDescription ? i18n.t("options.videoSubtitles.aiQuota.description") : undefined
       }
       action={
-        creditPackOffer?.buyable ? (
+        creditPackOffer?.buyable && (
           <UsageGroupLink
             label={i18n.t("action.buySubtitleMinutePack")}
             url={creditPackUrl(
@@ -129,12 +133,7 @@ export function AiSubtitlesUsage({ showDescription = true }: { showDescription?:
               ANALYTICS_FEATURE.VIDEO_SUBTITLES,
             )}
           />
-        ) : creditPackOffer?.blockedReason === "ultraRequired" ? (
-          <UsageGroupLink
-            label={i18n.t("action.upgradeToUltra")}
-            url={pricingUrl("extension_upgrade", ANALYTICS_FEATURE.VIDEO_SUBTITLES)}
-          />
-        ) : undefined
+        )
       }
     >
       {renderContent()}

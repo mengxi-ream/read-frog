@@ -21,7 +21,8 @@ const { hostedAiState, creditPackOffer, openInNewTab } = vi.hoisted(() => {
 
 vi.mock("@/components/usage/credit-pack-offer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/usage/credit-pack-offer")>()),
-  useCreditPackOffer: () => creditPackOffer.value,
+  useCreditPackOffer: (_pack: string, { enabled = true }: { enabled?: boolean } = {}) =>
+    enabled ? creditPackOffer.value : undefined,
 }))
 
 vi.mock("@/utils/navigation", () => ({ openInNewTab }))
@@ -403,6 +404,14 @@ describe("BuiltInAiUsage", () => {
     expect(openInNewTab).toHaveBeenCalledWith(
       "https://www.readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_upgrade",
     )
+  })
+
+  it("leaves the pack out where the link is turned off, as in the popup", () => {
+    creditPackOffer.value = { id: "aiCredit", buyable: true, blockedReason: null, balance: null }
+
+    render(<BuiltInAiUsage showBuyLink={false} />)
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
   it.each([
