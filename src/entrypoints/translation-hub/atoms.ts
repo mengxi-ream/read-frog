@@ -138,6 +138,8 @@ export interface HubActionRun {
    */
   id: number
   actionId: string
+  /** The action's name when it ran: its tab keeps it if the action is deleted meanwhile. */
+  actionName: string
   /** The input as it read when the action ran. */
   inputText: string
   selectionText: string

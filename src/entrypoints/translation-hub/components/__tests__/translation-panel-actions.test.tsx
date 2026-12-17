@@ -25,6 +25,7 @@ const INPUT = "The committee postponed the decision."
 const RUN: HubActionRun = {
   id: 1,
   actionId: BUILT_IN_DICTIONARY_ACTION_ID,
+  actionName: "Dictionary",
   inputText: INPUT,
   selectionText: "committee",
   paragraphsText: INPUT,

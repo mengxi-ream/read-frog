@@ -1,4 +1,5 @@
 import type { CSSProperties, RefObject } from "react"
+import type { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import {
   IconDotsVertical,
@@ -7,7 +8,7 @@ import {
   IconVolume,
 } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
-import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Icon } from "@/components/icon"
 import {
   DropdownMenu,
@@ -18,7 +19,6 @@ import {
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
 import { SelectionCustomActionContext } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/context"
 import { SelectionToolbarCustomActionTrigger } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/custom-action-trigger"
-import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -27,11 +27,15 @@ import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import { measureTextControlOffset } from "@/utils/text-control-caret"
 import { useRunHubAction } from "../action-run"
 import { sourceLangCodeAtom } from "../atoms"
-import { TranslationHubSurfaceContext } from "../surface"
 import { getShownRows, placeHubSelectionToolbar } from "./selection-toolbar-placement"
 
 // On the toolbar and its menu: a press there keeps the selection's toolbar up.
 const TOOLBAR_PART_ATTRIBUTE = "data-hub-selection-toolbar"
+
+type HubSpeech = Pick<
+  ReturnType<typeof useTextToSpeech>,
+  "play" | "stop" | "isFetching" | "isPlaying"
+>
 
 interface TextareaSelection {
   start: number
@@ -197,12 +201,18 @@ export function HubSelectionToolbar({
   textareaRef,
   value,
   bottomBarRef,
+  speech,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   /** The box's text. */
   value: string
   /** The box's buttons along its bottom, which the toolbar keeps clear of. */
   bottomBarRef: RefObject<HTMLElement | null>
+  /**
+   * The box's own read-aloud. A reading started here plays on after the toolbar goes, on the
+   * next click or key, and the box's button, or the toolbar when it is back, shows it and stops it.
+   */
+  speech: HubSpeech
 }) {
   const { selection, dismiss } = useTextareaSelection(textareaRef, value)
   const { pinned, more } = useHubToolbarActions()
@@ -278,7 +288,7 @@ export function HubSelectionToolbar({
         // The box keeps focus, and with it the selection's highlight.
         onMouseDown={(event) => event.preventDefault()}
       >
-        <SpeakSelectionButton text={selection.text} />
+        <SpeakSelectionButton text={selection.text} speech={speech} />
         {pinned.map((action) => (
           <SelectionToolbarCustomActionTrigger
             key={action.id}
@@ -297,11 +307,15 @@ export function HubSelectionToolbar({
   )
 }
 
-function SpeakSelectionButton({ text }: { text: string }) {
+function SpeakSelectionButton({
+  text,
+  speech: { play, stop, isFetching, isPlaying },
+}: {
+  text: string
+  speech: HubSpeech
+}) {
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const sourceLanguage = useAtomValue(sourceLangCodeAtom)
-  const surface = use(TranslationHubSurfaceContext)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
   const label = i18n.t(
     isFetching ? "speak.fetchingAudio" : isPlaying ? "action.playing" : "action.speak",
   )

@@ -50,6 +50,7 @@ const INPUT = "The committee postponed the decision."
 const RUN: HubActionRun = {
   id: 1,
   actionId: BUILT_IN_DICTIONARY_ACTION_ID,
+  actionName: "Dictionary",
   inputText: INPUT,
   selectionText: "committee",
   paragraphsText: INPUT,
@@ -108,6 +109,13 @@ describe("HubResults", () => {
 
     expect(screen.getByTestId("action-results")).toBeVisible()
     expect(mounts).toEqual({ translations: 1, actionResults: 1 })
+  })
+
+  // Deleted while its results show, say on the options page its Customize button opens.
+  it("names the action's tab after the action as it ran, once the action is gone", () => {
+    renderResults({ ...RUN, actionId: "3f1c2b7e-deleted-action", actionName: "Phrasal verbs" })
+
+    expect(screen.getByRole("tab", { name: "Phrasal verbs" })).toBeInTheDocument()
   })
 
   it("tells the suggestion whether it is in sight", () => {

@@ -38,4 +38,19 @@ describe("placeHubSelectionToolbar", () => {
 
     expect(position.y).toBeGreaterThanOrEqual(ONE_LINE_BOX.box.bottom)
   })
+
+  // A long text, all of it selected, in the side panel's tallest box (240 px) scrolled to the top:
+  // the selection's end is far below what the box shows.
+  it("puts the toolbar right under the box, not under a caret scrolled out of it", () => {
+    const position = placeHubSelectionToolbar({
+      anchor: { x: 120, y: 340.9 },
+      toolbar: TOOLBAR,
+      inside: { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 },
+      lines: { top: 10, bottom: 352.25 },
+      box: { top: 0, bottom: 240 },
+      shown: { top: 0, bottom: 700 },
+    })
+
+    expect(position.y).toBe(260)
+  })
 })

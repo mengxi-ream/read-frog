@@ -63,7 +63,7 @@ function ResultTabs({ run }: { run: HubActionRun }) {
         <TabsTrigger value="translation">{i18n.t("translationHub.translationTab")}</TabsTrigger>
         <TabsTrigger value="action">
           {action && <Icon icon={action.icon} className="size-4" />}
-          {action?.name ?? run.actionId}
+          {action?.name ?? run.actionName}
         </TabsTrigger>
       </TabsList>
     </Tabs>

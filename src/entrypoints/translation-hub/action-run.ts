@@ -3,6 +3,8 @@ import type { CustomActionRequest } from "@/components/custom-action/atoms"
 import type { SurfaceByFeature } from "@/types/analytics"
 import { useAtomValue, useSetAtom } from "jotai"
 import { normalizeSelectedText } from "@/entrypoints/content-runtime/selection/utils"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { pastedTextPageSource } from "@/utils/page-source"
 import { canWriteText } from "@/utils/read-aloud/language"
 import { collectTextControlParagraphs } from "@/utils/text-control-paragraphs"
@@ -22,6 +24,7 @@ export interface TextControlSelection {
  */
 export function useRunHubAction() {
   const startRun = useSetAtom(startHubActionRunAtom)
+  const selectionToolbar = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const sourceLanguage = useAtomValue(sourceLangCodeAtom)
   const targetLanguage = useAtomValue(targetLangCodeAtom)
 
@@ -35,6 +38,7 @@ export function useRunHubAction() {
     })
     startRun({
       actionId,
+      actionName: findSelectionToolbarAction(selectionToolbar, actionId)?.name ?? "",
       inputText: value,
       selectionText,
       paragraphsText: paragraphs.join(PARAGRAPH_SEPARATOR),

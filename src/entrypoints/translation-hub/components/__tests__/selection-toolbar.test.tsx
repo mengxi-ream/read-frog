@@ -12,14 +12,21 @@ import { i18n } from "@/utils/i18n"
 import { hubActionRunAtom, inputTextAtom, shownHubResultViewAtom } from "../../atoms"
 import { TextInput } from "../text-input"
 
-vi.mock("@/hooks/use-text-to-speech", () => ({
-  useTextToSpeech: () => ({
-    play: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    stop: vi.fn<() => void>(),
-    isFetching: false,
-    isPlaying: false,
-  }),
-}))
+// Per instance, as the real hook's state is.
+vi.mock("@/hooks/use-text-to-speech", async () => {
+  const { useState } = await import("react")
+  return {
+    useTextToSpeech: () => {
+      const [isPlaying, setIsPlaying] = useState(false)
+      return {
+        play: async () => setIsPlaying(true),
+        stop: () => setIsPlaying(false),
+        isFetching: false,
+        isPlaying,
+      }
+    },
+  }
+})
 
 const INPUT = "The committee postponed the decision.\n\nIt cited concerns."
 const DICTIONARY = findSelectionToolbarAction(
@@ -178,6 +185,22 @@ describe("HubSelectionToolbar", () => {
     select(textarea, "committee")
 
     expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // The toolbar goes on the next click or key, while the reading plays on.
+  it("reads the selection aloud with the box's own read-aloud, which can stop it", async () => {
+    const { textarea } = await renderInput()
+    select(textarea, "committee")
+
+    fireEvent.click(within(queryToolbar()!).getByRole("button", { name: i18n.t("action.speak") }))
+    fireEvent.keyUp(textarea, { key: "Escape" })
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.playing") }))
+
+    expect(
+      screen.getByRole("button", { name: i18n.t("translationHub.speakSourceText") }),
+    ).toBeInTheDocument()
   })
 
   it("shows nothing for a selection of only whitespace", async () => {

@@ -20,7 +20,8 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
   const sourceLanguage = useAtomValue(sourceLangCodeAtom)
   const requestTranslation = useRequestTranslation()
   const surface = use(TranslationHubSurfaceContext)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
+  const speech = useTextToSpeech(surface)
+  const { play, stop, isFetching, isPlaying } = speech
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const bottomBarRef = useRef<HTMLDivElement>(null)
 
@@ -68,7 +69,12 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
         style={{ userSelect: "text" }}
       />
 
-      <HubSelectionToolbar textareaRef={textareaRef} value={value} bottomBarRef={bottomBarRef} />
+      <HubSelectionToolbar
+        textareaRef={textareaRef}
+        value={value}
+        bottomBarRef={bottomBarRef}
+        speech={speech}
+      />
 
       <div ref={bottomBarRef} className="absolute right-3 bottom-3 flex items-center gap-1">
         <Button

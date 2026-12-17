@@ -5,6 +5,8 @@ import type { HubActionRun } from "../atoms"
 import { act, renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it } from "vitest"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { createHubActionRequest, getHubActionReadAloudSource, useRunHubAction } from "../action-run"
 import {
   hubActionRunAtom,
@@ -40,6 +42,8 @@ describe("useRunHubAction", () => {
     expect(store.get(hubActionRunAtom)).toMatchObject({
       id: 1,
       actionId: "default-dictionary",
+      actionName: findSelectionToolbarAction(DEFAULT_CONFIG.selectionToolbar, "default-dictionary")!
+        .name,
       inputText: INPUT,
       selectionText: "committee",
       paragraphsText: "The committee postponed the decision. It cited concerns.",
@@ -126,6 +130,7 @@ describe("createHubActionRequest", () => {
   const run: HubActionRun = {
     id: 3,
     actionId: "default-sentence-analysis",
+    actionName: "Sentence Analysis",
     inputText: INPUT,
     selectionText: "The committee postponed the decision.",
     paragraphsText: "The committee postponed the decision. It cited concerns.",

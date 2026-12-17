@@ -49,9 +49,11 @@ export function placeHubSelectionToolbar({
     lines,
   )
   if (position.y >= lines.bottom || position.y + toolbar.height <= lines.top) return position
+  // Next to the box, not to a caret scrolled out of it.
+  const anchorInBox = { x: anchor.x, y: Math.min(Math.max(anchor.y, box.top), box.bottom) }
   return getToolbarViewportPosition(
     SelectionDirection.BOTTOM_RIGHT,
-    anchor,
+    anchorInBox,
     toolbar,
     { ...inside, top: shown.top, bottom: shown.bottom, height: shown.bottom - shown.top },
     TOOLBAR_MARGIN,
