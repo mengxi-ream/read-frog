@@ -29,18 +29,14 @@ vi.mock("@/components/config-sync/config-sync-notices", () => ({
   ConfigSyncNotices: () => null,
   ConfigSyncOnOpen: () => null,
 }))
-vi.mock("../components/ai-smart-context", () => ({ AISmartContext: () => null }))
-vi.mock("../components/always-translate", () => ({ AlwaysTranslate: () => null }))
-vi.mock("../components/difficult-words-button", () => ({ DifficultWordsButton: () => null }))
-vi.mock("../components/language-options-selector", () => ({ default: () => null }))
+vi.mock("../components/ai-smart-context", () => ({ AISmartContext: stub("ai-smart-context") }))
+vi.mock("../components/language-options-selector", () => ({ default: stub("languages") }))
 vi.mock("../components/more-menu", () => ({ MoreMenu: () => null }))
-vi.mock("../components/node-translation-hotkey-selector", () => ({ default: () => null }))
-vi.mock("../components/providers-field", () => ({ default: () => null }))
-vi.mock("../components/site-control-toggle", () => ({ SiteControlToggle: () => null }))
+vi.mock("../components/popup-tiles", () => ({ PopupTiles: stub("tiles") }))
+vi.mock("../components/providers-field", () => ({ default: stub("providers") }))
 vi.mock("../components/store-review-prompt", () => ({ StoreReviewPrompt: () => null }))
-vi.mock("../components/translate-button", () => ({ default: () => null }))
-vi.mock("../components/translate-prompt-selector", () => ({ default: () => null }))
-vi.mock("../components/translation-mode-selector", () => ({ default: () => null }))
+vi.mock("../components/translate-button", () => ({ default: stub("translate") }))
+vi.mock("../components/translation-mode-selector", () => ({ default: stub("mode") }))
 
 /** The header's right-hand buttons, left to right. */
 function headerButtons() {
@@ -81,5 +77,33 @@ describe("popup header", () => {
     state.sessionPending = true
     rerender(<App />)
     expect(headerButtons()).toEqual(["translation-hub", "usage-ring", "simple-mode"])
+  })
+})
+
+/** The main panel under the header, top to bottom. */
+function panel() {
+  return [...document.querySelectorAll("[data-testid]")]
+    .map((el) => el.getAttribute("data-testid"))
+    .filter((id) => !["account", "translation-hub", "usage-ring", "simple-mode"].includes(id!))
+}
+
+describe("popup panel", () => {
+  it("has the languages, providers, AI Smart Context, the translate row and the tiles", () => {
+    render(<App />)
+    expect(panel()).toEqual([
+      "languages",
+      "providers",
+      "ai-smart-context",
+      "mode",
+      "translate",
+      "tiles",
+    ])
+  })
+
+  // AI Smart Context changes subtitles, selection and input translation too.
+  it("keeps AI Smart Context and the tiles while simple mode has page translation off", () => {
+    state.off = new Set(["pageTranslation"])
+    render(<App />)
+    expect(panel()).toEqual(["languages", "providers", "ai-smart-context", "tiles"])
   })
 })

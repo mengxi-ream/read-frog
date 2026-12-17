@@ -291,6 +291,19 @@ popup:
     notification: Read Frog yenilikləri
   aiSmartContext: Süni intellektlə ağıllı kontekst
   aiSmartContextDescription: Tərcümənin keyfiyyətini artırmaq üçün səhifənin kontekstindən istifadə edir. LLM provayderi tələb olunur.
+  aiSmartContextNotice:
+    upgrade: "Bu funksiya üçün ödənişli plan və ya özünüzün qurduğunuz LLM lazımdır"
+    noLlm:
+      title: "Hər yerdə işləmir"
+      description: "$1 üçün LLM seçilməyib, ona görə Süni intellektlə ağıllı kontekst orada işləmir."
+      action: "Parametrləri aç"
+  tiles:
+    difficultWords:
+      signedOut: "Yəqin ki, bilmədiyiniz sözləri işarələmək üçün daxil olun"
+  translationSettings:
+    title: "Tərcümə ayarları"
+    tooltip: "Bu sayt və səhifə tərcüməsi üçün açarlar"
+    thisSite: "Bu sayt"
   storeReview:
     title: Read Frog xoşunuza gəlir?
     description: Mağazada yazacağınız qısa rəy digər oxucuların onu tapmasına kömək edir.
@@ -930,9 +943,6 @@ options:
       title: Beta imkanları
       description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
       features:
-        sidePanel:
-          title: Yan panel
-          description: Üzən düymədən Read Frog-u brauzerin yan panelində açın
         cloudSync:
           title: "Avtomatik bulud sinxronizasiyası"
           description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
@@ -1659,9 +1669,6 @@ options:
   difficultWords:
     title: Çətin sözlər
     pageDescription: Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir. Mənasına baxmaq üçün birinə klikləyin, bildiklərinizi isə qeyd edin ki, bir daha işarələnməsin.
-    enable:
-      title: Çətin sözləri aktiv et
-      description: Axtarış düyməsini açılan pəncərədə və üzən düymədə göstərir, qısayolunu aktiv edir
     usage:
       title: İstifadə
     lookupAction:
@@ -2119,6 +2126,15 @@ options:
       glossary:
         title: "Terminlər lüğəti"
         description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
+      fileTranslation:
+        title: "Fayl tərcüməsi"
+        description: "Read Frog saytında PDF-ləri tərcümə edin və elektron kitablar oxuyun"
+      sidePanel:
+        title: "Yan panel"
+        description: "Səhifənin yanındakı paneldə söhbət edin və tərcümə edin"
+      difficultWords:
+        title: "Çətin sözlər"
+        description: "Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir"
   gift:
     title: "Pro hədiyyə et"
     pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
@@ -2193,7 +2209,6 @@ translateService:
   configureAPI: API-ni tənzimlə
 translatePrompt:
   title: Süni intellekt tərcüməsinin üslubu
-  description: Tərcümə zamanı istifadə ediləcək təlimatı seçin. Parametrlər səhifəsində fərdi təlimatlar əlavə edin və ya dəyişin.
 languageLevel: Mənbə dili üzrə səviyyəniz
 languageLevels:
   beginner: Başlanğıc
@@ -2559,8 +2574,6 @@ translationHub:
   retryTranslation: Yenidən tərcümə et
 difficultWords:
   name: Çətin sözlər
-  scan: Sözləri axtar
-  clear: Təmizlə
   clearCount: $1 çətin sözü təmizlə
   scanTooltip: Yəqin ki, bilmədiyiniz sözləri daim işarələyir
   clearTooltip: İşarələri silir və dayanır

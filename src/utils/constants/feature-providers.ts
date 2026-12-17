@@ -69,7 +69,7 @@ export const FEATURE_PROVIDER_DEFS = {
     isProvider: isLLMProvider,
     getProviderId: (c: Config) => c.chat.providerId,
     configPath: ["chat", "providerId"],
-    // Chat lives in the side panel, which a browser may lack and a Beta switch turns on.
+    // Chat lives in the side panel, which a browser may lack and simple mode can turn off.
     isAvailable: isSidePanelEnabled,
   },
 } as const satisfies Record<FeatureKey, FeatureProviderDef>

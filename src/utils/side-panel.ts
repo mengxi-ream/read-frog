@@ -10,9 +10,9 @@ export function hasSidePanel(): boolean {
 }
 
 /**
- * Whether the side panel feature is currently enabled for the user: the browser
- * must support a side panel / sidebar and the Side panel beta toggle must be on.
+ * Whether there is a side panel for the user: the browser has one, and simple mode has not
+ * turned it off.
  */
-export function isSidePanelEnabled(config: Pick<Config, "betaExperience">): boolean {
-  return hasSidePanel() && config.betaExperience.sidePanel
+export function isSidePanelEnabled(config: Pick<Config, "sidePanel">): boolean {
+  return hasSidePanel() && config.sidePanel.enabled
 }

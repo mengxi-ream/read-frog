@@ -14,9 +14,9 @@ vi.mock("@/utils/chat/store", () => ({
   countWaitingConversations: vi.fn<() => Promise<number>>(async () => state.waiting),
 }))
 
-const withSidePanel = (sidePanel: boolean): Config => ({
+const withSidePanel = (enabled: boolean): Config => ({
   ...DEFAULT_CONFIG,
-  betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel },
+  sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled },
 })
 
 describe("refreshChatBadge", () => {
@@ -44,7 +44,7 @@ describe("refreshChatBadge", () => {
 
   // Nothing else reaches Chat there, and so nothing would clear the count.
   it.each(["chrome", "edge"])(
-    "shows no count in %s while the side panel beta is off",
+    "shows no count in %s while the side panel is off",
     async (target) => {
       vi.stubEnv("BROWSER", target)
       state.config = withSidePanel(false)
@@ -53,7 +53,7 @@ describe("refreshChatBadge", () => {
     },
   )
 
-  it("counts them in Firefox, whose sidebar stays with the beta off", async () => {
+  it("counts them in Firefox, whose sidebar stays with the side panel off", async () => {
     vi.stubEnv("BROWSER", "firefox")
     state.config = withSidePanel(false)
     await refreshChatBadge()

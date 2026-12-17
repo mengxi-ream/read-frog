@@ -291,6 +291,19 @@ popup:
     notification: 陪讀蛙更新動態
   aiSmartContext: AI 智慧上下文
   aiSmartContextDescription: 結合網頁前後文提升翻譯品質。需要使用 LLM 提供者。
+  aiSmartContextNotice:
+    upgrade: "此功能需要升級會員或自行設定大型語言模型才能生效"
+    noLlm:
+      title: "部分功能不生效"
+      description: "$1沒有選大型語言模型，AI 智慧上下文對它們不生效。"
+      action: "前往設定"
+  tiles:
+    difficultWords:
+      signedOut: "登入後就能標出你可能不認識的詞"
+  translationSettings:
+    title: "翻譯設定"
+    tooltip: "這個網站和網頁翻譯的開關"
+    thisSite: "這個網站"
   storeReview:
     title: 用得還順手嗎？
     description: 到商店留個評價，能幫助更多人發現陪讀蛙。
@@ -930,9 +943,6 @@ options:
       title: Beta 體驗
       description: 開啟可能還不穩定的實驗性功能
       features:
-        sidePanel:
-          title: 側邊欄
-          description: 透過浮動按鈕在瀏覽器側邊欄中開啟陪讀蛙
         cloudSync:
           title: "雲端自動同步"
           description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
@@ -1664,9 +1674,6 @@ options:
   difficultWords:
     title: 難詞掃描
     pageDescription: 在網頁上標出你可能不認識的詞。點一下看釋義；認識的詞點「認識」，以後就不再標。
-    enable:
-      title: 啟用難詞掃描
-      description: 在彈出視窗和浮動按鈕上顯示「掃描難詞」，並啟用它的快速鍵
     usage:
       title: 使用
     lookupAction:
@@ -2124,6 +2131,15 @@ options:
       glossary:
         title: "術語庫"
         description: "讓你在意的詞語按你定的譯法翻譯"
+      fileTranslation:
+        title: "檔案翻譯"
+        description: "在陪讀蛙網站上翻譯 PDF、閱讀電子書"
+      sidePanel:
+        title: "側邊欄"
+        description: "在網頁旁邊的側邊欄裡對話和翻譯"
+      difficultWords:
+        title: "難詞掃描"
+        description: "標出網頁上你可能不認識的詞"
   gift:
     title: "送朋友 Pro"
     pageDescription: "送朋友一個月 Pro 試用。朋友試用期過後付款，你得到 1000 萬 token。"
@@ -2198,7 +2214,6 @@ translateService:
   configureAPI: 設定 API
 translatePrompt:
   title: AI 翻譯風格
-  description: 選擇在翻譯時使用的提示詞。可在選項頁面新增或修改自訂提示詞
 languageLevel: 來源語言程度
 languageLevels:
   beginner: 初級
@@ -2571,8 +2586,6 @@ translationHub:
   retryTranslation: 重試翻譯
 difficultWords:
   name: 難詞掃描
-  scan: 掃描難詞
-  clear: 清除難詞
   clearCount: 清除難詞 $1
   scanTooltip: 持續標出你可能不認識的詞
   clearTooltip: 清除標記並停止掃描

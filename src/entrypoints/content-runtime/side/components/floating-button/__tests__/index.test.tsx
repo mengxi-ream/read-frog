@@ -33,10 +33,7 @@ vi.mock("@/utils/atoms/config", async () => {
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
   const mockConfigAtom = atom<Config>({
     ...DEFAULT_CONFIG,
-    betaExperience: {
-      ...DEFAULT_CONFIG.betaExperience,
-      sidePanel: true,
-    },
+    sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: true },
     floatingButton: {
       enabled: true,
       visible: true,
@@ -153,17 +150,17 @@ function setViewport(width: number, height: number) {
 
 function renderFloatingButton(
   floatingButtonOverrides: Partial<FloatingButtonConfig> = {},
-  options: { sidePanelBetaEnabled?: boolean; toolkitBetaEnabled?: boolean } = {},
+  options: { sidePanelOn?: boolean; toolkitBetaEnabled?: boolean } = {},
 ) {
   const store = createStore()
   const currentConfig = store.get(configAtom)
   store.set(configAtom, {
     ...currentConfig,
+    ...(options.sidePanelOn !== undefined && {
+      sidePanel: { ...currentConfig.sidePanel, enabled: options.sidePanelOn },
+    }),
     betaExperience: {
       ...currentConfig.betaExperience,
-      ...(options.sidePanelBetaEnabled !== undefined && {
-        sidePanel: options.sidePanelBetaEnabled,
-      }),
       ...(options.toolkitBetaEnabled !== undefined && { toolkit: options.toolkitBetaEnabled }),
     },
   })
@@ -501,9 +498,9 @@ describe("floatingButton controls", () => {
     expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
   })
 
-  it("translates on a panel click while the side panel beta feature is off", () => {
+  it("translates on a panel click while simple mode has the side panel off", () => {
     vi.useFakeTimers()
-    renderFloatingButton({ clickAction: "panel" }, { sidePanelBetaEnabled: false })
+    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: false })
 
     const mainButton = getMainButton()
 
@@ -1057,7 +1054,7 @@ describe("toolkit", () => {
     answerSidePanelCommands("Alt+Shift+S")
     renderFloatingButton(
       { clickAction: "translate" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
 
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
@@ -1070,7 +1067,7 @@ describe("toolkit", () => {
     answerSidePanelCommands("Alt+Umschalttaste+S")
     renderFloatingButton(
       { clickAction: "translate" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
 
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("getSidePanelCommands", undefined))
@@ -1081,19 +1078,16 @@ describe("toolkit", () => {
 
   it("keeps keys out of the translate button's tooltip", async () => {
     answerSidePanelCommands("Alt+Shift+S")
-    renderFloatingButton(
-      { clickAction: "panel" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
-    )
+    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true, toolkitBetaEnabled: true })
 
     const popup = await openTooltip(TRANSLATE)
 
     expect(keyCaps(popup)).toEqual([])
   })
 
-  it("does not ask for the side panel's keys while its beta is off", () => {
+  it("does not ask for the side panel's keys while simple mode has it off", () => {
     answerSidePanelCommands("Alt+Shift+S")
-    renderFloatingButton({ clickAction: "translate" }, { sidePanelBetaEnabled: false })
+    renderFloatingButton({ clickAction: "translate" }, { sidePanelOn: false })
 
     expect(sendMessage).not.toHaveBeenCalledWith("getSidePanelCommands", undefined)
   })
@@ -1110,7 +1104,7 @@ describe("toolkit", () => {
     difficultWordsAccessMock.data = "allowed"
     renderFloatingButton(
       { clickAction: "translate" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
 
     const sidePanelButton = screen.getByRole("button", { name: SIDE_PANEL })
@@ -1131,10 +1125,7 @@ describe("toolkit", () => {
   })
 
   it("leaves the side panel out where the frog opens it, and shows translate instead", () => {
-    renderFloatingButton(
-      { clickAction: "panel" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
-    )
+    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true, toolkitBetaEnabled: true })
 
     expect(screen.queryByRole("button", { name: SIDE_PANEL })).toBeNull()
     expect(screen.getByRole("button", { name: TRANSLATE })).toBeInTheDocument()
@@ -1144,7 +1135,7 @@ describe("toolkit", () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
       { clickAction: "panel" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
 
     let panel = openToolkit()
@@ -1179,7 +1170,7 @@ describe("toolkit", () => {
   it("sets what a click on the frog does, and the tools follow", async () => {
     const { store } = renderFloatingButton(
       { clickAction: "translate" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
 
     const panel = openToolkit()
@@ -1200,7 +1191,7 @@ describe("toolkit", () => {
   })
 
   it("leaves the frog click out where the frog can only translate", () => {
-    renderFloatingButton({}, { sidePanelBetaEnabled: false, toolkitBetaEnabled: true })
+    renderFloatingButton({}, { sidePanelOn: false, toolkitBetaEnabled: true })
 
     const panel = openToolkit()
     expect(
@@ -1268,7 +1259,7 @@ describe("toolkit", () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
       { clickAction: "translate" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
     const panel = openToolkit()
     const grip = await startKeyboardDrag(
@@ -1287,10 +1278,7 @@ describe("toolkit", () => {
 
   it("does not run a tool clicked during a keyboard reorder, and closes once it ends", async () => {
     difficultWordsAccessMock.data = "allowed"
-    renderFloatingButton(
-      { clickAction: "panel" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
-    )
+    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true, toolkitBetaEnabled: true })
     const panel = openToolkit()
     const grip = await startKeyboardDrag(
       panel,
@@ -1310,7 +1298,7 @@ describe("toolkit", () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
       { clickAction: "panel" },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
     const panel = openToolkit()
     const grip = within(
@@ -1340,7 +1328,7 @@ describe("toolkit", () => {
     difficultWordsAccessMock.data = "allowed"
     const { store } = renderFloatingButton(
       { clickAction: "translate", side: "right", position: 0.5 },
-      { sidePanelBetaEnabled: true, toolkitBetaEnabled: true },
+      { sidePanelOn: true, toolkitBetaEnabled: true },
     )
     const panel = openToolkit()
     await startKeyboardDrag(panel, "options.floatingButton.toolkit.tools.difficultWords")

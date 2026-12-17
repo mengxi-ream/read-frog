@@ -1,0 +1,55 @@
+/**
+ * Migration script from v153 to v154.
+ *
+ * - Adds `fileTranslation.enabled`, simple mode's switch for File Translation,
+ *   on.
+ * - The side panel leaves the beta: `sidePanel.enabled`, simple mode's switch
+ *   for it, replaces `betaExperience.sidePanel`, and is on for everyone, who
+ *   had the beta on or not.
+ * - `floatingButton.clickAction` keeps what a click on the frog did. Installs
+ *   from before 2026-02-21 still hold "panel", the default then, and a click
+ *   only opened the panel with its beta on: without it the frog translated,
+ *   and the options page did not offer the setting. Those configs get
+ *   "translate". With the beta on, "panel" stays.
+ *
+ * `sidePanel.enabled` and `fileTranslation.enabled` are added only where they
+ * are missing: a UI context that loaded ahead of this migration and saved a
+ * setting has stored them already, with the config still marked v153.
+ *
+ * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
+ * helpers, or shared types.
+ */
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+}
+
+export function migrate(oldConfig: any): any {
+  if (!isPlainObject(oldConfig)) {
+    return oldConfig
+  }
+
+  const oldBeta = isPlainObject(oldConfig.betaExperience) ? oldConfig.betaExperience : undefined
+  const { sidePanel: hadSidePanelBeta, ...betaExperience } = oldBeta ?? {}
+
+  const sidePanel = isPlainObject(oldConfig.sidePanel) ? oldConfig.sidePanel : {}
+  const fileTranslation = isPlainObject(oldConfig.fileTranslation) ? oldConfig.fileTranslation : {}
+  const floatingButton = isPlainObject(oldConfig.floatingButton)
+    ? oldConfig.floatingButton
+    : undefined
+  const clicksTranslated = floatingButton?.clickAction === "panel" && hadSidePanelBeta !== true
+
+  return {
+    ...oldConfig,
+    ...(oldBeta && { betaExperience }),
+    sidePanel: {
+      ...sidePanel,
+      enabled: typeof sidePanel.enabled === "boolean" ? sidePanel.enabled : true,
+    },
+    fileTranslation: {
+      ...fileTranslation,
+      enabled: typeof fileTranslation.enabled === "boolean" ? fileTranslation.enabled : true,
+    },
+    ...(clicksTranslated && { floatingButton: { ...floatingButton, clickAction: "translate" } }),
+  }
+}

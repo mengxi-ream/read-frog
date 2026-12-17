@@ -20,14 +20,11 @@ vi.mock("../floating-button-preview", () => ({ FloatingButtonPreview: () => null
 vi.mock("../display", () => ({ DisplaySection: () => <section>display</section> }))
 vi.mock("../click-action", () => ({ ClickActionSection: () => <section>click action</section> }))
 
-function renderFloatingButtonPage(sidePanelBetaEnabled: boolean) {
+function renderFloatingButtonPage(sidePanelOn: boolean) {
   const store = createStore()
   store.set(configAtom, {
     ...DEFAULT_CONFIG,
-    betaExperience: {
-      ...DEFAULT_CONFIG.betaExperience,
-      sidePanel: sidePanelBetaEnabled,
-    },
+    sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: sidePanelOn },
   })
 
   return render(
@@ -43,7 +40,7 @@ describe("floating button page", () => {
   })
 
   it.each(["chrome", "edge", "firefox"])(
-    "hides click action in %s while the side panel beta feature is off",
+    "hides click action in %s while simple mode turned the side panel off",
     (target) => {
       vi.stubEnv("BROWSER", target)
       renderFloatingButtonPage(false)
@@ -57,7 +54,7 @@ describe("floating button page", () => {
   )
 
   it.each(["chrome", "edge", "firefox"])(
-    "lets a click open the side panel in %s when the side panel beta feature is on",
+    "lets a click open the side panel in %s while the side panel is on",
     (target) => {
       vi.stubEnv("BROWSER", target)
       renderFloatingButtonPage(true)
@@ -67,7 +64,7 @@ describe("floating button page", () => {
     },
   )
 
-  it("has no click action to set in Safari, even when the side panel beta flag is on", () => {
+  it("has no click action to set in Safari, even with the side panel switch on", () => {
     vi.stubEnv("BROWSER", "safari")
     renderFloatingButtonPage(true)
 

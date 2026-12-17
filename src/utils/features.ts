@@ -44,8 +44,10 @@ export const FEATURES = {
   pageTranslation: switchAt("pageTranslation", "enabled"),
   "pageTranslation.hover": switchAt("pageTranslation", "node", "enabled"),
   videoSubtitles: switchAt("videoSubtitles", "enabled"),
+  fileTranslation: switchAt("fileTranslation", "enabled"),
   inputTranslation: switchAt("inputTranslation", "enabled"),
   customActions: switchAt("customActions", "enabled"),
+  sidePanel: switchAt("sidePanel", "enabled"),
   floatingButton: switchAt("floatingButton", "enabled"),
   selectionToolbar: switchAt("selectionToolbar", "enabled"),
   "selectionToolbar.annotation": switchAt("selectionToolbar", "annotation", "enabled"),
@@ -58,6 +60,7 @@ export const FEATURES = {
   "selectionToolbar.speak": switchAt("selectionToolbar", "features", "speak", "enabled"),
   contextMenu: switchAt("contextMenu", "enabled"),
   translationHub: switchAt("translationHub", "enabled"),
+  difficultWords: switchAt("difficultWords", "enabled"),
   glossary: switchAt("glossary", "enabled"),
 } as const
 

@@ -35,11 +35,11 @@ export interface SelectionFollowUp {
 /**
  * Whether a selection card offers Ask follow-up, in place of its provider
  * picker: only with a side panel to answer it in, so not in Safari, nor with
- * the side panel Beta off.
+ * the side panel off in simple mode.
  */
 export function useSelectionFollowUpOn(): boolean {
-  const betaExperience = useAtomValue(configFieldsAtomMap.betaExperience)
-  return isSidePanelEnabled({ betaExperience })
+  const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
+  return isSidePanelEnabled({ sidePanel })
 }
 
 // Stands in for the keys in the localized text, which draws them as key caps.

@@ -11,6 +11,7 @@ import { dequal } from "dequal"
 import { beforeEach, describe, expect, it } from "vitest"
 import { configSchema } from "@/types/config/config"
 import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
+import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v153-to-v154"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -668,6 +669,103 @@ describe("the fallback voice v145 moves off an English-only default", () => {
 
     expect(pushedKeys(b, since)).toEqual([])
     expect(b.config.tts.defaultVoice).toBe("en-US-GuyNeural")
+  })
+})
+
+describe("the click on the frog, which v154 leaves doing what it did", () => {
+  // Installs from before 2026-02-21 hold "panel", the default then, and a click opened the panel
+  // only with its beta on (a switch each device keeps to itself). v154 gives a device with the
+  // beta off "translate", what its click did; the default is "panel" again for new installs.
+  const CLICK = "floatingButton.clickAction"
+
+  function withClick(clickAction: "panel" | "translate") {
+    const config = defaultConfig()
+    config.floatingButton.clickAction = clickAction
+    return config
+  }
+
+  function update(device: Device, { sidePanelBeta }: { sidePanelBeta: boolean }) {
+    device.writeUnnoted((config) =>
+      migrateSidePanelOutOfBeta({
+        ...config,
+        betaExperience: { ...config.betaExperience, sidePanel: sidePanelBeta },
+      }),
+    )
+    device.restart()
+  }
+
+  it("is the same on every device of an old account after the update, and nothing is sent", async () => {
+    const a = new Device("A", cloud, { config: withClick("panel") })
+    const b = new Device("B", cloud, { config: withClick("panel") })
+    const c = new Device("C", cloud, { config: withClick("translate") })
+    await settle(a, b, c)
+    const since = a.server().requests.length
+
+    update(a, { sidePanelBeta: false })
+    update(b, { sidePanelBeta: true })
+    update(c, { sidePanelBeta: false })
+    await settle(a, b, c)
+
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(cloudSetting(a, CLICK)).toBeUndefined()
+    // A translated and B opened the panel before; C had the default after 2026-02-21.
+    expect(a.config.floatingButton.clickAction).toBe("translate")
+    expect(b.config.floatingButton.clickAction).toBe("panel")
+    expect(c.config.floatingButton.clickAction).toBe("translate")
+  })
+
+  it("keeps the panel a user picked on one device, when another device with the beta off updates", async () => {
+    const a = new Device("A", cloud, { config: withClick("translate") })
+    const b = new Device("B", cloud, { config: withClick("translate") })
+    await settle(a, b)
+    // A has the side panel beta on, and the user has the frog open it.
+    await set(a, CLICK, "panel")
+    await settle(a, b)
+    expect(b.config.floatingButton.clickAction).toBe("panel")
+    const since = b.server().requests.length
+
+    update(b, { sidePanelBeta: false })
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(cloudSetting(a, CLICK)).toBe("panel")
+    expect(a.config.floatingButton.clickAction).toBe("panel")
+    update(a, { sidePanelBeta: true })
+    await settle(a, b)
+    expect(pushedKeys(a, since)).toEqual([])
+    expect(a.config.floatingButton.clickAction).toBe("panel")
+  })
+
+  it("opens the panel on a new install, and leaves an old user's other device as it was", async () => {
+    const old = new Device("Old", cloud, { config: withClick("panel") })
+    await settle(old)
+    update(old, { sidePanelBeta: false })
+    const fresh = new Device("New", cloud, {
+      config: configSchema.parse(buildFreshDefaultConfig()),
+    })
+    const since = old.server().requests.length
+
+    await settle(old, fresh)
+
+    expect(pushedKeys(old, since)).toEqual([])
+    expect(fresh.config.floatingButton.clickAction).toBe("panel")
+    expect(old.config.floatingButton.clickAction).toBe("translate")
+  })
+
+  it("gives a new install the click the user picked on the account", async () => {
+    const old = new Device("Old", cloud, { config: withClick("panel") })
+    await settle(old)
+    // The user had the beta on, and turned the frog to translating.
+    await set(old, CLICK, "translate")
+    await settle(old)
+    update(old, { sidePanelBeta: true })
+    const fresh = new Device("New", cloud, {
+      config: configSchema.parse(buildFreshDefaultConfig()),
+    })
+
+    await settle(old, fresh)
+
+    expect(fresh.config.floatingButton.clickAction).toBe("translate")
   })
 })
 
@@ -1672,7 +1770,7 @@ describe("what stays on the device", () => {
     config.floatingButton.side = "left"
     config.sideContent.width = WIDTH
     config.videoSubtitles.position = { percent: PERCENT, anchor: "top" }
-    config.betaExperience = { sidePanel: true, cloudSync: true, toolkit: true }
+    config.betaExperience = { cloudSync: true, toolkit: true }
     // And things that do go, around them.
     config.tts.rate = 10
     config.pageTranslation.mode = "translationOnly"

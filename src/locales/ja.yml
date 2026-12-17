@@ -291,6 +291,19 @@ popup:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト
   aiSmartContextDescription: ウェブページのコンテキストを使用して翻訳品質を向上させます。LLM プロバイダーが必要です。
+  aiSmartContextNotice:
+    upgrade: "この機能を使うには、有料プランへのアップグレードか、自分で設定した LLM が必要です"
+    noLlm:
+      title: "一部の機能では効きません"
+      description: "$1では LLM が選ばれていないため、AI スマートコンテキストは効きません。"
+      action: "設定を開く"
+  tiles:
+    difficultWords:
+      signedOut: "ログインすると、知らなそうな単語をハイライトできます"
+  translationSettings:
+    title: "翻訳設定"
+    tooltip: "このサイトとページ翻訳のスイッチ"
+    thisSite: "このサイト"
   storeReview:
     title: Read Frog はいかがですか？
     description: ストアでのレビューが、他の読者に見つけてもらう助けになります。
@@ -929,9 +942,6 @@ options:
       title: Beta 体験
       description: まだ不安定な可能性がある実験的機能を有効にします
       features:
-        sidePanel:
-          title: サイドパネル
-          description: フローティングボタンからブラウザのサイドパネルで Read Frog を開きます
         cloudSync:
           title: "クラウド自動同期"
           description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
@@ -1654,9 +1664,6 @@ options:
   difficultWords:
     title: 難しい単語
     pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
-    enable:
-      title: 難しい単語を有効化
-      description: ポップアップとフローティングボタンにスキャンボタンを表示し、ショートカットを有効にします
     usage:
       title: 使い方
     lookupAction:
@@ -2114,6 +2121,15 @@ options:
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
+      fileTranslation:
+        title: "ファイル翻訳"
+        description: "Read Frog のウェブサイトで PDF を翻訳し、電子書籍を読みます"
+      sidePanel:
+        title: "サイドパネル"
+        description: "ページの横のパネルでチャットや翻訳をします"
+      difficultWords:
+        title: "難しい単語"
+        description: "ページ上の知らなそうな単語をハイライトします"
   gift:
     title: "友だちに Pro を贈る"
     pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
@@ -2188,7 +2204,6 @@ translateService:
   configureAPI: API設定
 translatePrompt:
   title: AI翻訳スタイル
-  description: 翻訳時に使用するプロンプトを選択できます。オプションページでカスタムプロンプトを追加または変更できます
 languageLevel: ソース言語のレベル
 languageLevels:
   beginner: 初級
@@ -2561,8 +2576,6 @@ translationHub:
   retryTranslation: 翻訳を再試行
 difficultWords:
   name: 難しい単語
-  scan: 単語をスキャン
-  clear: クリア
   clearCount: 難しい単語 $1 件をクリア
   scanTooltip: 知らなそうな単語をハイライトし続けます
   clearTooltip: ハイライトを消して停止します

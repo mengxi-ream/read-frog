@@ -39,12 +39,15 @@ describe("feature tree", () => {
     expect(TOP_LEVEL_FEATURES).toEqual([
       "pageTranslation",
       "videoSubtitles",
+      "fileTranslation",
       "inputTranslation",
       "customActions",
+      "sidePanel",
       "floatingButton",
       "selectionToolbar",
       "contextMenu",
       "translationHub",
+      "difficultWords",
       "glossary",
     ])
   })

@@ -21,7 +21,7 @@ vi.mock("../provider", () => ({
 
 vi.mock("@/utils/atoms/config", async () => {
   const { atom } = await import("jotai")
-  return { configFieldsAtomMap: { betaExperience: atom({}) } }
+  return { configFieldsAtomMap: { sidePanel: atom({}) } }
 })
 
 // Whether this browser has a side panel for Chat, with the Beta on.

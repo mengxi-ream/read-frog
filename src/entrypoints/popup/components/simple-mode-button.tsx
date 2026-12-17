@@ -11,6 +11,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/base-ui/drawer"
+import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
 import { TOP_LEVEL_FEATURES } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -18,9 +19,10 @@ import { setPopupMinHeight } from "../popup-height"
 
 /**
  * The browser sizes the popup window to its content, and the drawer is out of flow, so the
- * popup is held at this height while the drawer is open: enough for every switch.
+ * popup is held at this height while the drawer is open: enough for every switch (twelve, under
+ * the popup's 600px cap).
  */
-const DRAWER_MIN_HEIGHT = "440px"
+const DRAWER_MIN_HEIGHT = "540px"
 
 /**
  * Simple mode's top-level switches, a click away from the popup's header. The switches below
@@ -28,6 +30,11 @@ const DRAWER_MIN_HEIGHT = "440px"
  */
 export function SimpleModeButton() {
   const title = i18n.t("options.simpleMode.title")
+  // While it is in testing, an account difficult words is closed to has no switch for it.
+  const difficultWordsDenied = useDifficultWordsAccess(true).data === "denied"
+  const features = TOP_LEVEL_FEATURES.filter(
+    (id) => id !== "difficultWords" || !difficultWordsDenied,
+  )
 
   return (
     <Drawer
@@ -53,7 +60,7 @@ export function SimpleModeButton() {
         </DrawerHeader>
         <DrawerBody className="px-4 pb-4" data-base-ui-swipe-ignore="">
           <div className="flex flex-col gap-2.5">
-            {TOP_LEVEL_FEATURES.map((id) => (
+            {features.map((id) => (
               <div key={id} className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[13px] font-medium">
                   {getFeatureTitle(id)}

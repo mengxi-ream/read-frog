@@ -45,7 +45,7 @@ describe("v143-to-v144 migration", () => {
     const parsed = configSchema.parse(v143)
 
     expect(parsed.theme).toBe("system")
-    expect(parsed.sidePanel).toEqual({ followSelection: false })
+    expect(parsed.sidePanel).toEqual({ enabled: true, followSelection: false })
     expect(configSchema.parse(migrate(v143))).toEqual(parsed)
   })
 })

@@ -316,8 +316,7 @@ const HELD_BY_ANOTHER_KIND = [
 
 /**
  * What stays on the device: where things were dragged to on this screen, and
- * the Beta switches, all of them per device (cloud sync's own has to be, and
- * the side panel is not in every browser).
+ * the Beta switches, all of them per device (cloud sync's own has to be).
  */
 const STAYS_ON_THE_DEVICE = [
   "floatingButton.position",
@@ -325,7 +324,6 @@ const STAYS_ON_THE_DEVICE = [
   "sideContent.width",
   "videoSubtitles.position.percent",
   "videoSubtitles.position.anchor",
-  "betaExperience.sidePanel",
   "betaExperience.cloudSync",
   "betaExperience.toolkit",
 ]

@@ -43,12 +43,9 @@ vi.mock("@/utils/atoms/config", async () => {
   }
 })
 
-function renderBetaExperienceSection(sidePanel = false) {
+function renderBetaExperienceSection() {
   const store = createStore()
-  store.set(configAtom, {
-    ...structuredClone(DEFAULT_CONFIG),
-    betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel },
-  })
+  store.set(configAtom, structuredClone(DEFAULT_CONFIG))
 
   return {
     store,
@@ -66,43 +63,39 @@ describe("BetaExperienceSection", () => {
     betaFeatures.none = false
   })
 
-  it("renders the beta section with the side panel toggle and updates config", () => {
+  it("renders the beta section with each feature's toggle and updates config", () => {
     vi.stubEnv("BROWSER", "chrome")
-    const { store } = renderBetaExperienceSection(false)
+    const { store } = renderBetaExperienceSection()
 
     expect(
       screen.getByRole("heading", { name: "options.preference.betaExperience.title" }),
     ).toBeInTheDocument()
     const toggle = screen.getByRole("switch", {
-      name: "options.preference.betaExperience.features.sidePanel.title",
+      name: "options.preference.betaExperience.features.toolkit.title",
     })
     expect(toggle).toHaveAttribute("aria-checked", "false")
 
     fireEvent.click(toggle)
 
-    expect(store.get(configAtom).betaExperience.sidePanel).toBe(true)
+    expect(store.get(configAtom).betaExperience.toolkit).toBe(true)
     expect(toggle).toHaveAttribute("aria-checked", "true")
   })
 
-  it("leaves the side panel out in Safari, which has cloud sync all the same", () => {
-    vi.stubEnv("BROWSER", "safari")
-    renderBetaExperienceSection(false)
+  it("has no side panel switch: the side panel left the beta for simple mode", () => {
+    vi.stubEnv("BROWSER", "chrome")
+    renderBetaExperienceSection()
 
     expect(
-      screen.queryByRole("switch", {
-        name: "options.preference.betaExperience.features.sidePanel.title",
-      }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole("switch", {
-        name: "options.preference.betaExperience.features.cloudSync.title",
-      }),
-    ).toBeInTheDocument()
+      screen.getAllByRole("switch").map((toggle) => toggle.getAttribute("aria-label")),
+    ).toEqual([
+      "options.preference.betaExperience.features.cloudSync.title",
+      "options.preference.betaExperience.features.toolkit.title",
+    ])
   })
 
   it("hides the beta section when no beta features are available", () => {
     betaFeatures.none = true
-    const { container } = renderBetaExperienceSection(false)
+    const { container } = renderBetaExperienceSection()
 
     expect(container).toBeEmptyDOMElement()
   })

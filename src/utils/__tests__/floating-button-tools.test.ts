@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   getFloatingButtonTools,
+  getFrogClickAction,
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
 } from "@/utils/floating-button-tools"
@@ -24,7 +25,8 @@ function configWith({
 } = {}): Config {
   return {
     ...DEFAULT_CONFIG,
-    betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit, sidePanel },
+    betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit },
+    sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: sidePanel },
     floatingButton: { ...DEFAULT_CONFIG.floatingButton, clickAction, order, unpinned },
     difficultWords: { ...DEFAULT_CONFIG.difficultWords, enabled: true },
   }
@@ -33,9 +35,11 @@ function configWith({
 const ids = (config: Config) => getFloatingButtonTools(config).map((tool) => tool.id)
 
 describe("getFloatingButtonTools", () => {
-  it("starts new installs locked, with the side panel first", () => {
+  it("starts new installs locked, with the side panel first, and a click opening it", () => {
     expect(DEFAULT_CONFIG.floatingButton.locked).toBe(true)
     expect(DEFAULT_CONFIG.floatingButton.order[0]).toBe("sidePanel")
+    expect(DEFAULT_CONFIG.floatingButton.clickAction).toBe("panel")
+    expect(getFrogClickAction(DEFAULT_CONFIG)).toBe("panel")
   })
 
   it("leaves out translate where the frog translates", () => {
@@ -46,7 +50,7 @@ describe("getFloatingButtonTools", () => {
     expect(ids(configWith({ clickAction: "panel" }))).toEqual(["difficultWords", "translate"])
   })
 
-  it("leaves out the side panel while its beta is off, where the frog translates", () => {
+  it("leaves out the side panel while simple mode has it off, where the frog translates", () => {
     expect(ids(configWith({ sidePanel: false, clickAction: "panel" }))).toEqual(["difficultWords"])
   })
 

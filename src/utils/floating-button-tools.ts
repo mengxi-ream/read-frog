@@ -12,7 +12,7 @@ export interface FloatingButtonTool {
 }
 
 /** What a click on the frog does: the side panel only where it is enabled. */
-export function getFrogClickAction(config: Pick<Config, "betaExperience" | "floatingButton">) {
+export function getFrogClickAction(config: Pick<Config, "sidePanel" | "floatingButton">) {
   return config.floatingButton.clickAction === "panel" && isSidePanelEnabled(config)
     ? "panel"
     : "translate"

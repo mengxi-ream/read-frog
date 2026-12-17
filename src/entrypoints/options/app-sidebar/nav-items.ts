@@ -25,16 +25,17 @@ export const ROUTE_DEFS = [
   { path: "/selection-toolbar", feature: "selectionToolbar" },
   { path: "/context-menu", feature: "contextMenu" },
   { path: "/input-translation", feature: "inputTranslation" },
-  { path: "/file-translation" },
+  { path: "/file-translation", feature: "fileTranslation" },
   // PDFs and Ebooks were pages of their own before they shared File Translation; these paths only
   // exist so links made before that change still land on it.
-  { path: "/pdf" },
-  { path: "/ebooks" },
+  { path: "/pdf", feature: "fileTranslation" },
+  { path: "/ebooks", feature: "fileTranslation" },
   { path: "/tts" },
-  { path: "/chat" },
+  // Chat lives in the side panel.
+  { path: "/chat", feature: "sidePanel" },
   { path: "/notebase" },
   { path: "/mcp" },
-  { path: "/difficult-words" },
+  { path: "/difficult-words", feature: "difficultWords" },
   // Advanced is a sidebar GROUP with no page of its own; this path only exists
   // so links made before that change still land somewhere.
   { path: "/advanced" },
