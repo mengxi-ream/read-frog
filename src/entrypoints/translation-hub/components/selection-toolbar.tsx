@@ -46,9 +46,11 @@ interface TextareaSelection {
 }
 
 /**
- * The actions the hub's toolbar offers: the selection toolbar's, pinned and in its "more"
- * menu as there. The web toolbar's own on/off switch doesn't take them away here: it is
- * about the toolbar on pages, while the actions follow custom actions' switch.
+ * The actions the hub's toolbar offers: the selection toolbar's, with a button for each one
+ * pinned there. Its "more" menu lists only the others: unlike the web toolbar's, which lists every
+ * shown item, it has no pins to change, so a pinned action there would only repeat its button.
+ * The web toolbar's own on/off switch doesn't take them away here: it is about the toolbar on
+ * pages, while the actions follow custom actions' switch.
  */
 function useHubToolbarActions() {
   const config = useAtomValue(configAtom)
