@@ -62,13 +62,32 @@ function useHubToolbarActions() {
   }, [config])
 }
 
+function readTextareaSelection(textarea: HTMLTextAreaElement): TextareaSelection {
+  const { selectionStart: start, selectionEnd: end } = textarea
+  return { start, end, text: textarea.value.slice(start, end) }
+}
+
+function isSameSelection(a: TextareaSelection | null, b: TextareaSelection) {
+  return a?.start === b.start && a.end === b.end && a.text === b.text
+}
+
 /**
  * The textarea's selection once it is made: not while a drag is still going on, and none
  * while it is empty or only whitespace. A textarea keeps its selection while something else
- * has focus, so the toolbar stays while its "more" menu is open.
+ * has focus, so the toolbar stays while its "more" menu is open. Once dismissed, the toolbar
+ * stays away until the selection changes or a press starts a new one.
  */
 function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>) {
   const [selection, setSelection] = useState<TextareaSelection | null>(null)
+  // Chrome fires `select` when the box gets its focus back, as it does after an action runs,
+  // which would otherwise bring the toolbar back for the selection it was dismissed from.
+  const dismissedRef = useRef<TextareaSelection | null>(null)
+
+  const dismiss = useCallback(() => {
+    const textarea = textareaRef.current
+    dismissedRef.current = textarea && readTextareaSelection(textarea)
+    setSelection(null)
+  }, [textareaRef])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -77,20 +96,19 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
 
     const read = () => {
       if (dragging) return
-      const { selectionStart: start, selectionEnd: end } = textarea
-      const text = textarea.value.slice(start, end)
-      if (!text.trim()) {
+      const next = readTextareaSelection(textarea)
+      if (!next.text.trim()) {
+        dismissedRef.current = null
         setSelection(null)
         return
       }
-      setSelection((previous) =>
-        previous?.start === start && previous.end === end && previous.text === text
-          ? previous
-          : { start, end, text },
-      )
+      if (isSameSelection(dismissedRef.current, next)) return
+      dismissedRef.current = null
+      setSelection((previous) => (isSameSelection(previous, next) ? previous : next))
     }
     const startDrag = () => {
       dragging = true
+      dismissedRef.current = null
       setSelection(null)
     }
     const endDrag = () => {
@@ -107,10 +125,10 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       ) {
         return
       }
-      setSelection(null)
+      dismiss()
     }
     const dismissOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelection(null)
+      if (event.key === "Escape") dismiss()
       else read()
     }
     // A new object for the same selection places the toolbar again.
@@ -135,9 +153,8 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       document.removeEventListener("pointerdown", dismissOutside, true)
       window.removeEventListener("resize", relayout)
     }
-  }, [textareaRef])
+  }, [dismiss, textareaRef])
 
-  const dismiss = useCallback(() => setSelection(null), [])
   return { selection, dismiss }
 }
 

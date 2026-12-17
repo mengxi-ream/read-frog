@@ -92,6 +92,27 @@ describe("HubSelectionToolbar", () => {
     expect(queryToolbar()).not.toBeInTheDocument()
   })
 
+  // Chrome fires `select` when the box gets its focus back after an action runs.
+  it("stays away after an action runs or Escape, until the selection changes", async () => {
+    const { textarea } = await renderInput()
+    select(textarea, "committee")
+    fireEvent.click(within(queryToolbar()!).getByRole("button", { name: DICTIONARY }))
+
+    fireEvent.select(textarea)
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    select(textarea, "decision")
+    expect(queryToolbar()).toBeInTheDocument()
+    fireEvent.keyUp(textarea, { key: "Escape" })
+    fireEvent.keyUp(textarea, { key: "Shift" })
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(textarea)
+    select(textarea, "decision")
+    fireEvent.pointerUp(document)
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
   it("shows nothing for a selection of only whitespace", async () => {
     const { textarea } = await renderInput()
 
