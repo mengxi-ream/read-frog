@@ -291,6 +291,19 @@ popup:
     notification: Read Frog'da yenilikler
   aiSmartContext: AI Akıllı Bağlam
   aiSmartContextDescription: Çeviri kalitesini artırmak için web sayfası bağlamını kullanır. LLM sağlayıcısı gerektirir.
+  aiSmartContextNotice:
+    upgrade: "Bu özellik için ücretli bir plan veya kendi ayarladığınız bir LLM gerekir"
+    noLlm:
+      title: "Her yerde çalışmıyor"
+      description: "$1 için LLM seçilmedi, bu yüzden AI Akıllı Bağlam orada çalışmaz."
+      action: "Ayarları aç"
+  tiles:
+    difficultWords:
+      signedOut: "Muhtemelen bilmediğiniz kelimeleri vurgulamak için giriş yapın"
+  translationSettings:
+    title: "Çeviri ayarları"
+    tooltip: "Bu site ve Sayfa Çevirisi için anahtarlar"
+    thisSite: "Bu site"
   storeReview:
     title: Read Frog'u beğendiniz mi?
     description: Mağazaya bırakacağınız kısa bir değerlendirme, diğer okurların onu bulmasına yardımcı olur.
@@ -930,9 +943,6 @@ options:
       title: Beta deneyimi
       description: Henüz kararsız olabilecek deneysel özellikleri açın
       features:
-        sidePanel:
-          title: Yan panel
-          description: Yüzen butondan Read Frog'u tarayıcı yan panelinde açın
         cloudSync:
           title: "Otomatik bulut eşitleme"
           description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. API anahtarları bu cihazda kalır ve asla yüklenmez."
@@ -1051,6 +1061,7 @@ options:
     closeMenu:
       title: Yüzen butonu gizle
     pageTranslationOff: "Sayfa Çevirisi sade modda kapalı"
+    sidePanelCannotOpen: "Yan panel burada açılamıyor"
     tooltips:
       togglePageTranslation: Sayfa çevirisini aç/kapat
       toggleSidePanel: "Yan paneli aç/kapat"
@@ -1655,9 +1666,6 @@ options:
   difficultWords:
     title: Zor kelimeler
     pageDescription: Bir sayfada muhtemelen bilmediğiniz kelimeleri vurgular. Anlamına bakmak için birine tıklayın; bildiklerinizi işaretleyin ki bir daha vurgulanmasın.
-    enable:
-      title: Zor kelimeleri etkinleştir
-      description: Tarama butonunu açılır pencerede ve yüzen butonda gösterir, kısayolunu açar
     usage:
       title: Kullanım
     lookupAction:
@@ -2120,6 +2128,15 @@ options:
       glossary:
         title: "Terim sözlüğü"
         description: "Sizin için önemli sözcükleri belirlediğiniz şekilde çevirir"
+      fileTranslation:
+        title: "Dosya çevirisi"
+        description: "Read Frog web sitesinde PDF çevirin ve e-kitap okuyun"
+      sidePanel:
+        title: "Yan panel"
+        description: "Sayfanın yanındaki panelde sohbet edin ve çeviri yapın"
+      difficultWords:
+        title: "Zor kelimeler"
+        description: "Sayfada muhtemelen bilmediğiniz kelimeleri vurgular"
   gift:
     title: "Pro hediye et"
     pageDescription: "Arkadaşlarına bir aylık Pro denemesi hediye et. Arkadaşın denemeden sonra ödediğinde 10 milyon token kazanırsın."
@@ -2194,7 +2211,6 @@ translateService:
   configureAPI: API Yapılandır
 translatePrompt:
   title: AI Çeviri Stili
-  description: Çeviri sırasında kullanılacak bir Prompt seçin. Seçenekler sayfasında özel Promptlar ekleyin veya değiştirin.
 languageLevel: Kaynak Dil Seviyeniz
 languageLevels:
   beginner: Başlangıç
@@ -2581,8 +2597,6 @@ translationHub:
   noteSuggestionDescription: "Her çeviriden sonra metinden Notebase'inize kaydetmeye değer kelimeleri seçer"
 difficultWords:
   name: Zor kelimeler
-  scan: Kelimeleri tara
-  clear: Temizle
   clearCount: $1 zor kelimeyi temizle
   scanTooltip: Muhtemelen bilmediğiniz kelimeleri sürekli vurgular
   clearTooltip: Vurguları kaldırır ve durur

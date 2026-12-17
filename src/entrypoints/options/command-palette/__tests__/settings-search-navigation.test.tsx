@@ -25,7 +25,7 @@ const mockedSectionScroll = vi.hoisted(() => ({
     .mockResolvedValue(true),
 }))
 
-const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false }))
+const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false, sidePanelOff: false }))
 
 // No beta feature left, as once every one has graduated.
 const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
@@ -42,7 +42,9 @@ vi.mock("../../pages/advanced/simple-mode/links", () => ({
   buildTurnOnLink: (_config: unknown, tag: unknown) =>
     tag === "videoSubtitles" && mockedSimpleMode.subtitlesOff
       ? "/advanced/simple-mode?section=simple-mode-videoSubtitles"
-      : undefined,
+      : tag === "sidePanel" && mockedSimpleMode.sidePanelOff
+        ? "/advanced/simple-mode?section=simple-mode-sidePanel"
+        : undefined,
 }))
 
 vi.mock("#imports", () => ({
@@ -84,7 +86,8 @@ vi.mock("../search-items", () => ({
     {
       sectionId: "floating-button-click-action",
       route: "/floating-button",
-      gate: "sidePanel",
+      gate: "frogPanel",
+      feature: "sidePanel",
       titleKey: "click-action-title",
       pageKey: "floating-button-page",
     },
@@ -96,10 +99,10 @@ vi.mock("../search-items", () => ({
       pageKey: "preference-page",
     },
     {
-      sectionId: "beta-feature-sidePanel",
+      sectionId: "beta-feature-toolkit",
       route: "/preference",
-      betaFeatureId: "sidePanel",
-      titleKey: "beta-side-panel-title",
+      betaFeatureId: "toolkit",
+      titleKey: "beta-toolkit-title",
       pageKey: "preference-page",
     },
   ],
@@ -129,15 +132,9 @@ vi.mock("@/components/ui/base-ui/command", () => ({
   ),
 }))
 
-function renderSettingsSearch(sidePanelBetaEnabled = false) {
+function renderSettingsSearch() {
   const store = createStore()
-  store.set(configAtom, {
-    ...DEFAULT_CONFIG,
-    betaExperience: {
-      ...DEFAULT_CONFIG.betaExperience,
-      sidePanel: sidePanelBetaEnabled,
-    },
-  })
+  store.set(configAtom, DEFAULT_CONFIG)
   return render(
     <Provider store={store}>
       <SettingsSearch />
@@ -152,6 +149,7 @@ describe("settings search navigation", () => {
     mockedRouter.location.search = ""
     mockedRouter.location.key = "loc-1"
     mockedSimpleMode.subtitlesOff = false
+    mockedSimpleMode.sidePanelOff = false
 
     mockedSectionScroll.buildSectionSearch.mockClear()
     mockedSectionScroll.buildSectionSearch.mockImplementation(
@@ -168,42 +166,42 @@ describe("settings search navigation", () => {
     mockedBetaFeatures.none = false
   })
 
-  it.each(["chrome", "edge", "firefox"])(
-    "hides the floating button's click action in %s while the side panel beta feature is off",
+  it.each(["chrome", "edge"])(
+    "finds the floating button's click action in %s, whose side panel a click in the page opens",
     (target) => {
       vi.stubEnv("BROWSER", target)
-      renderSettingsSearch(false)
-
-      expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
-      expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "beta-side-panel-title" })).toBeInTheDocument()
-    },
-  )
-
-  it.each(["chrome", "edge", "firefox"])(
-    "finds the floating button's click action in %s when the side panel beta feature is on",
-    (target) => {
-      vi.stubEnv("BROWSER", target)
-      renderSettingsSearch(true)
+      renderSettingsSearch()
 
       expect(screen.getByRole("button", { name: "click-action-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-toolkit-title" })).toBeInTheDocument()
     },
   )
 
-  it("leaves side panel click action and unavailable beta features out in Safari", () => {
-    vi.stubEnv("BROWSER", "safari")
-    renderSettingsSearch(true)
+  it("lands on the side panel's switch from the click action while simple mode turned it off", () => {
+    mockedSimpleMode.sidePanelOff = true
+    renderSettingsSearch()
+
+    fireEvent.click(screen.getByRole("button", { name: "click-action-title" }))
+
+    expect(mockedRouter.navigate).toHaveBeenCalledWith(
+      "/advanced/simple-mode?section=simple-mode-sidePanel",
+    )
+  })
+
+  // Safari has no side panel, and Firefox opens its sidebar from no click in the page.
+  it.each(["safari", "firefox"])("leaves the frog's click action out in %s", (target) => {
+    vi.stubEnv("BROWSER", target)
+    renderSettingsSearch()
 
     expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
-    // Safari has cloud sync, a beta feature too: the section stays.
     expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "beta-side-panel-title" })).toBeNull()
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
   })
 
   it("leaves the beta section out when no beta feature is available", () => {
     mockedBetaFeatures.none = true
-    renderSettingsSearch(true)
+    renderSettingsSearch()
 
     expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()

@@ -12,7 +12,10 @@ import { ReadAndTranslateNav } from "../read-and-translate-nav"
 import { SettingsNav } from "../settings-nav"
 import { ToolsNav } from "../tools-nav"
 
-const state = vi.hoisted(() => ({ config: undefined as unknown as Config }))
+const state = vi.hoisted(() => ({
+  config: undefined as unknown as Config,
+  difficultWordsOpen: true,
+}))
 
 vi.mock("jotai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("jotai")>()),
@@ -25,7 +28,7 @@ vi.mock("@/utils/i18n", () => ({
 
 vi.mock("../../pages/difficult-words/access", () => ({
   DIFFICULT_WORDS_ROUTE: "/difficult-words",
-  useIsDifficultWordsOpen: () => false,
+  useIsDifficultWordsOpen: () => state.difficultWordsOpen,
 }))
 
 vi.mock("@/components/ui/base-ui/sidebar", () => {
@@ -81,6 +84,7 @@ function withFeaturesOff(...ids: Parameters<typeof setFeatureOn>[0][]): Config {
 
 beforeEach(() => {
   state.config = DEFAULT_CONFIG
+  state.difficultWordsOpen = true
 })
 
 describe("Read & Translate", () => {
@@ -110,9 +114,30 @@ describe("Read & Translate", () => {
 
     expect(linkTargets()).toEqual(["/page-translation", "/file-translation"])
   })
+
+  it("drops File Translation while simple mode has it off", () => {
+    state.config = withFeaturesOff("fileTranslation")
+    renderAt("/preference", <ReadAndTranslateNav />)
+
+    expect(linkTargets()).toEqual(["/page-translation", "/video-subtitles", "/input-translation"])
+  })
 })
 
 describe("Tools", () => {
+  it("has Chat while the side panel is on, and difficult words no more", () => {
+    renderAt("/preference", <ToolsNav />)
+
+    expect(screen.getByText("options.chat.title")).toBeInTheDocument()
+    expect(screen.queryByText("options.difficultWords.title")).not.toBeInTheDocument()
+  })
+
+  it("drops Chat while simple mode has the side panel off", () => {
+    state.config = withFeaturesOff("sidePanel")
+    renderAt("/preference", <ToolsNav />)
+
+    expect(screen.queryByText("options.chat.title")).not.toBeInTheDocument()
+  })
+
   it("drops the Overlay Tools group once simple mode turned off all three of its pages", () => {
     state.config = withFeaturesOff("floatingButton", "selectionToolbar", "contextMenu")
     renderAt("/preference", <ToolsNav />)
@@ -123,9 +148,21 @@ describe("Tools", () => {
 })
 
 describe("Learn", () => {
-  it("lists the notebase page and the page for connecting AI assistants", () => {
+  it("lists difficult words first, then the notebase page and the page for connecting AI assistants", () => {
     renderAt("/preference", <LearnNav />)
 
+    expect(linkTargets()).toEqual(["/difficult-words", "/notebase", "/mcp"])
+  })
+
+  it("drops difficult words for an account it is closed to, or while simple mode has it off", () => {
+    state.difficultWordsOpen = false
+    const { unmount } = renderAt("/preference", <LearnNav />)
+    expect(linkTargets()).toEqual(["/notebase", "/mcp"])
+    unmount()
+
+    state.difficultWordsOpen = true
+    state.config = withFeaturesOff("difficultWords")
+    renderAt("/preference", <LearnNav />)
     expect(linkTargets()).toEqual(["/notebase", "/mcp"])
   })
 

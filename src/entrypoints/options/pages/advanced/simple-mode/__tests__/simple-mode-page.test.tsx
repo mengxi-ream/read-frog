@@ -2,7 +2,7 @@
 
 import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { FEATURE_IDS } from "@/utils/features"
 import {
@@ -49,11 +49,16 @@ vi.mock("@/utils/atoms/config", () => ({
   configFieldsAtomMap: { siteIntros: siteIntrosAtom },
 }))
 
+const difficultWords = vi.hoisted(() => ({ access: "allowed" as string | undefined }))
+vi.mock("@/utils/difficult-words/tab-state", () => ({
+  useDifficultWordsAccess: () => ({ data: difficultWords.access }),
+}))
+
 // Part of the accent outline the page draws around the row a link pointed at.
 const HIGHLIGHT = "outline-accent/8"
 
 function renderAt(entry: string) {
-  render(
+  return render(
     <MemoryRouter initialEntries={[entry]}>
       <SimpleModePage />
     </MemoryRouter>,
@@ -67,6 +72,11 @@ function highlightedRows() {
 }
 
 describe("simple mode page", () => {
+  afterEach(() => {
+    difficultWords.access = "allowed"
+    vi.unstubAllEnvs()
+  })
+
   it("opens at its list of switches from its search result, with no row highlighted", () => {
     const item = SEARCH_ITEMS.find((searchItem) => searchItem.sectionId === SIMPLE_MODE_SECTION_ID)!
 
@@ -95,6 +105,38 @@ describe("simple mode page", () => {
     )
     // A card's Hide tips lights up this switch, and no feature's row.
     expect(highlightedRows()).toEqual([SITE_INTROS_SECTION_ID])
+  })
+
+  it("has difficult words' switch for every account but one it is closed to", () => {
+    const row = () => document.getElementById(getSimpleModeRowId("difficultWords"))
+
+    for (const access of ["allowed", "unknown", "signedOut"]) {
+      difficultWords.access = access
+      const { unmount } = render(
+        <MemoryRouter>
+          <SimpleModePage />
+        </MemoryRouter>,
+      )
+      expect({ access, shown: row() !== null }).toEqual({ access, shown: true })
+      unmount()
+    }
+
+    difficultWords.access = "denied"
+    renderAt("/advanced/simple-mode")
+    expect(row()).toBeNull()
+    expect(document.getElementById(getSimpleModeRowId("sidePanel"))).toBeInTheDocument()
+  })
+
+  it("has no side panel switch on Safari, which has no side panel", () => {
+    const row = () => document.getElementById(getSimpleModeRowId("sidePanel"))
+    const { unmount } = renderAt("/advanced/simple-mode")
+    expect(row()).toBeInTheDocument()
+    unmount()
+
+    vi.stubEnv("BROWSER", "safari")
+    renderAt("/advanced/simple-mode")
+    expect(row()).toBeNull()
+    expect(document.getElementById(getSimpleModeRowId("fileTranslation"))).toBeInTheDocument()
   })
 
   it("finds the cards' switch in the settings search, on this page", () => {

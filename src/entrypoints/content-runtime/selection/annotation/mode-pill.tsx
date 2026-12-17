@@ -14,7 +14,7 @@ import {
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { sendMessage } from "@/utils/message"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { canSidePanelOpenHere, isSidePanelEnabled } from "@/utils/side-panel"
 import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { useAnnotation } from "./provider"
 
@@ -66,14 +66,15 @@ function AskChatButton({ count }: { count: number }) {
  * says the mode is on, counts what was annotated, and switches it off. With
  * the toolbar out of the way, it (and Esc) is the way out. Once something is
  * annotated, it also opens Chat about it, where there is a side panel for it:
- * not in Safari, nor with the side panel Beta off.
+ * not in Safari, nor with the side panel off in simple mode, nor in a popup
+ * window.
  */
 export function AnnotationModePill() {
   const { mode, setMode, count } = useAnnotation()
-  const betaExperience = useAtomValue(configFieldsAtomMap.betaExperience)
+  const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
   const label = i18n.t("annotation.modeLabel")
   const reduceMotion = useReducedMotion()
-  const askChat = count > 0 && isSidePanelEnabled({ betaExperience })
+  const askChat = count > 0 && isSidePanelEnabled({ sidePanel }) && canSidePanelOpenHere()
 
   return (
     <AnimatePresence>

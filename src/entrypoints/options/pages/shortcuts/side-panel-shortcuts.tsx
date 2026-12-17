@@ -8,11 +8,9 @@ import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { configAtom } from "@/utils/atoms/config"
-import { getBetaFeatureById } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { hasSidePanel, isSidePanelEnabled } from "@/utils/side-panel"
 import { getBrowserShortcutParts } from "@/utils/side-panel-shortcuts"
-import { buildSectionLink } from "../../command-palette/section-scroll"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { buildTurnOnLink } from "../advanced/simple-mode/links"
@@ -23,8 +21,6 @@ import {
   SIDE_PANEL_SHORTCUT_IDS,
 } from "./shortcut-bindings"
 import { ShortcutTitle } from "./shortcut-title"
-
-const SIDE_PANEL_BETA_SECTION_ID = getBetaFeatureById("sidePanel")!.sectionId
 
 /** The side panel commands' keys, read in one place for the whole Shortcuts page. */
 export const SidePanelShortcutsContext = createContext<SidePanelShortcuts | null>(null)
@@ -91,19 +87,20 @@ const ROWS = [
 
 /**
  * Where a row's "Turn on" goes while its key does nothing. Chrome and Edge turn their panel off
- * with the side panel beta (`syncSidePanelEnabled`); Firefox's sidebar stays, and its keys with
- * it. Without the Translation Hub the panel has no Translate, and that key opens it on Chat.
+ * with simple mode's side panel switch (`syncSidePanelEnabled`); Firefox's sidebar stays, and its
+ * keys with it. Without the Translation Hub the panel has no Translate, and that key opens it on
+ * Chat.
  */
 function getTurnOnLink(config: Config, command: SidePanelCommandId): To | undefined {
   if (!isSidePanelEnabled(config) && import.meta.env.BROWSER !== "firefox") {
-    return buildSectionLink("/preference", SIDE_PANEL_BETA_SECTION_ID)
+    return buildTurnOnLink(config, "sidePanel")
   }
   return command === "translate" ? buildTurnOnLink(config, "translationHub") : undefined
 }
 
 /**
  * The browser's keys for the side panel, shown here and changed in the browser's settings.
- * Shown whatever the beta says: the browser has the keys either way, and takes them before
+ * Shown whatever simple mode says: the browser has the keys either way, and takes them before
  * the page, so the other rows' clash check names these.
  */
 export function SidePanelShortcutRows() {

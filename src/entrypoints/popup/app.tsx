@@ -8,17 +8,13 @@ import { i18n } from "@/utils/i18n"
 import { openOptionsPage } from "@/utils/navigation"
 import { version } from "../../../package.json"
 import { AISmartContext } from "./components/ai-smart-context"
-import { AlwaysTranslate } from "./components/always-translate"
-import { DifficultWordsButton } from "./components/difficult-words-button"
 import LanguageOptionsSelector from "./components/language-options-selector"
 import { MoreMenu } from "./components/more-menu"
-import Hotkey from "./components/node-translation-hotkey-selector"
+import { PopupTiles } from "./components/popup-tiles"
 import ProvidersField from "./components/providers-field"
 import { SimpleModeButton } from "./components/simple-mode-button"
-import { SiteControlToggle } from "./components/site-control-toggle"
 import { StoreReviewPrompt } from "./components/store-review-prompt"
 import TranslateButton from "./components/translate-button"
-import TranslatePromptSelector from "./components/translate-prompt-selector"
 import { TranslationHubButton } from "./components/translation-hub-button"
 import TranslationModeSelector from "./components/translation-mode-selector"
 import { UsageRing } from "./components/usage-ring"
@@ -47,7 +43,7 @@ function App() {
         <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4">
           {/* The account side is just the avatar (or the avatar and Log in), with the
               name and plan in the avatar's menu: a name beside these buttons in the
-              320px popup was cut to a letter or two. */}
+              popup, 320px wide then, was cut to a letter or two. */}
           <div className="flex items-center justify-between gap-2">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">
@@ -60,26 +56,16 @@ function App() {
           <ConfigSyncNotices />
           <LanguageOptionsSelector />
           <ProvidersField />
-          {pageTranslationOn && <TranslatePromptSelector />}
-          {/* Difficult words is not part of page translation: its button stays when simple
-              mode turns page translation off, and the row goes when it has nothing in it. */}
-          <div className="flex w-full items-center gap-2 empty:hidden">
-            {pageTranslationOn && (
-              <>
-                <TranslationModeSelector />
-                <TranslateButton className="min-w-0 flex-1" />
-              </>
-            )}
-            <DifficultWordsButton />
-          </div>
-          <SiteControlToggle />
+          {/* Not page translation's alone: it changes subtitles, selection and input
+              translation too, so it stays when simple mode turns page translation off. */}
+          <AISmartContext />
           {pageTranslationOn && (
-            <>
-              <AlwaysTranslate />
-              <Hotkey />
-              <AISmartContext />
-            </>
+            <div className="flex w-full items-center gap-2">
+              <TranslationModeSelector />
+              <TranslateButton className="min-w-0 flex-1" />
+            </div>
           )}
+          <PopupTiles />
         </div>
         {/* Out of flow on purpose: the card appears on its own schedule, and letting it
             grow the popup would shift every control out from under the user's cursor. */}

@@ -291,6 +291,19 @@ popup:
     notification: What's new in Read Frog
   aiSmartContext: AI Smart Context
   aiSmartContextDescription: Uses webpage context to improve translation quality. Requires an LLM provider.
+  aiSmartContextNotice:
+    upgrade: "AI Smart Context needs a paid plan or an LLM you set up yourself"
+    noLlm:
+      title: "Not working everywhere"
+      description: "No LLM is selected for $1, so AI Smart Context doesn't work there."
+      action: "Open settings"
+  tiles:
+    difficultWords:
+      signedOut: "Log in to highlight the words you may not know"
+  translationSettings:
+    title: "Translation settings"
+    tooltip: "Switches for this site and for Page Translation"
+    thisSite: "This site"
   storeReview:
     title: Enjoying Read Frog?
     description: A quick store review helps other readers find it.
@@ -931,9 +944,6 @@ options:
       title: Beta experience
       description: Turn on experimental features that may still be unstable
       features:
-        sidePanel:
-          title: Side panel
-          description: Open Read Frog in the browser side panel from the floating button
         cloudSync:
           title: "Automatic cloud sync"
           description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
@@ -1052,6 +1062,7 @@ options:
     closeMenu:
       title: Hide floating button
     pageTranslationOff: "Page Translation is turned off in Simple mode"
+    sidePanelCannotOpen: "The side panel can't open here"
     tooltips:
       togglePageTranslation: Toggle page translation
       toggleSidePanel: "Toggle side panel"
@@ -1802,9 +1813,6 @@ options:
   difficultWords:
     title: Difficult words
     pageDescription: Highlights the words on a page you probably don't know. Click one to look it up, and mark the ones you know so they aren't highlighted again.
-    enable:
-      title: Enable difficult words
-      description: Shows the scan button in the popup and on the floating button, and turns on its shortcut
     usage:
       title: Using it
     lookupAction:
@@ -2267,6 +2275,15 @@ options:
       glossary:
         title: "Glossary"
         description: "Translate the words you care about the way you decided"
+      fileTranslation:
+        title: "File Translation"
+        description: "Translate PDFs and read ebooks on the Read Frog website"
+      sidePanel:
+        title: "Side panel"
+        description: "Chat and translate in a panel beside the page"
+      difficultWords:
+        title: "Difficult words"
+        description: "Highlight the words on a page you may not know"
   gift:
     title: "Gift Pro"
     pageDescription: "Gift friends a month of Pro to try. When a friend pays after the trial, you get 10 million tokens."
@@ -2341,7 +2358,6 @@ translateService:
   configureAPI: Configure API
 translatePrompt:
   title: AI Translation Style
-  description: Select a Prompt to use during translation. Add or modify custom Prompts on the options page.
 languageLevel: Your Source Lang Level
 languageLevels:
   beginner: Beginner
@@ -2728,8 +2744,6 @@ translationHub:
   noteSuggestionDescription: "After each translation, pick words from the text worth saving to your Notebase"
 difficultWords:
   name: Difficult words
-  scan: Scan words
-  clear: Clear
   clearCount: Clear $1 difficult words
   scanTooltip: Keep highlighting words you may not know
   clearTooltip: Remove the highlights and stop

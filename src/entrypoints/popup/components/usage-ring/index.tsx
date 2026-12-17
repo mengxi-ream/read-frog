@@ -16,7 +16,7 @@ import { pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { openInNewTab, openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
-import { setPopupMinHeight } from "../../popup-height"
+import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
 import { getRingPercent, readAiSubtitlesUsage, readBuiltInAiUsage } from "./usage-summary"
 
 const RING_SIZE = 16
@@ -83,7 +83,7 @@ export function UsageRing() {
       onOpenChange={setPopoverOpen}
       onOpenChangeComplete={(open) => {
         // Only once the panel is gone, so the window does not shrink under it as it fades out.
-        if (!open) setPopupMinHeight("")
+        if (!open) releasePopupMinHeight("usage")
       }}
     >
       {/* The tooltip steps aside while the popover is open: both would sit under the ring. */}
@@ -184,7 +184,7 @@ function useHoldPopupTallEnough(trigger: HTMLElement | null, panel: HTMLElement 
         PANEL_SIDE_OFFSET +
         panel.offsetHeight +
         PANEL_BOTTOM_GAP
-      setPopupMinHeight(`${Math.ceil(bottom)}px`)
+      holdPopupMinHeight("usage", Math.ceil(bottom))
     }
     fit()
     const observer = new ResizeObserver(fit)

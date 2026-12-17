@@ -146,6 +146,15 @@ const pdfSchema = z
   })
   .default({ viewerButton: true })
 
+// Simple mode's switch for File Translation: the popup's tile, the button over the browser's
+// PDF viewer and the options page. `.default()` lets a config stored before v155 parse in UI
+// contexts that load ahead of the background migration.
+const fileTranslationSchema = z
+  .object({
+    enabled: z.boolean(),
+  })
+  .default({ enabled: true })
+
 // Cards on certain websites that say what Read Frog can do there. `.default()` lets a config
 // stored before v137 parse in UI contexts that load ahead of the background migration.
 const siteIntrosSchema = z
@@ -175,7 +184,7 @@ const translationHubSchema = z
     // the page prompt; another UI context may write this config first.
     promptId: z.string().min(1).nullable().default(null),
     // The hub's own 猜你想存 switch, apart from the selection popover's. `.default()` lets a
-    // config stored before v155 parse until the migration runs.
+    // config stored before v156 parse until the migration runs.
     noteSuggestion: z.boolean().default(false),
   })
   .default({
@@ -247,15 +256,17 @@ const uiLanguageSchema = z
   .default("auto")
 export type UiLanguage = z.infer<typeof uiLanguageSchema>
 
-// The side panel's own settings; whether there is a side panel at all is
-// `betaExperience.sidePanel`. `.default()` lets a config stored before v144
-// parse in UI contexts that load ahead of the background migration.
+// The side panel. `.default()` lets a config stored before v144 parse in UI
+// contexts that load ahead of the background migration.
 const sidePanelSchema = z
   .object({
+    // Simple mode's switch. `.default()` for a config stored before v155, when the
+    // panel was a beta feature (`betaExperience.sidePanel`).
+    enabled: z.boolean().default(true),
     // The Translate tool translates each new selection on the page.
     followSelection: z.boolean(),
   })
-  .default({ followSelection: false })
+  .default({ enabled: true, followSelection: false })
 
 // The AI Chat in the side panel. `.default()` lets a config stored before v147
 // parse in UI contexts that load ahead of the background migration.
@@ -317,6 +328,7 @@ export const configSchema = z.object({
   builtInAi: builtInAiConfigSchema,
   difficultWords: difficultWordsSchema,
   pdf: pdfSchema,
+  fileTranslation: fileTranslationSchema,
   siteIntros: siteIntrosSchema,
   sidePanel: sidePanelSchema,
   chat: chatSchema,

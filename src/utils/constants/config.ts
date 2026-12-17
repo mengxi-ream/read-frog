@@ -81,7 +81,7 @@ export const LAST_SYNCED_CONFIG_STORAGE_KEY = "lastSyncedConfig"
 export const GOOGLE_DRIVE_TOKEN_STORAGE_KEY = "__googleDriveToken"
 
 export const DEFAULT_DETECTED_CODE = "en" as const
-export const CONFIG_SCHEMA_VERSION = 155
+export const CONFIG_SCHEMA_VERSION = 156
 
 export const DEFAULT_FLOATING_BUTTON_POSITION = 0.66
 export const DEFAULT_FLOATING_BUTTON_SIDE: FloatingButtonSide = "right"
@@ -231,7 +231,9 @@ export const DEFAULT_CONFIG: Config = {
     position: DEFAULT_FLOATING_BUTTON_POSITION,
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
-    clickAction: "translate",
+    // Firefox opens its sidebar from the extension's own controls only, never from a click in
+    // the page (side-panel-commands.ts), so there the frog translates.
+    clickAction: import.meta.env.BROWSER === "firefox" ? "translate" : "panel",
     locked: true,
     order: [...FLOATING_BUTTON_TOOL_IDS],
     unpinned: [],
@@ -291,7 +293,6 @@ export const DEFAULT_CONFIG: Config = {
     width: DEFAULT_SIDE_CONTENT_WIDTH,
   },
   betaExperience: {
-    sidePanel: false,
     cloudSync: false,
     toolkit: false,
   },
@@ -390,8 +391,9 @@ export const DEFAULT_CONFIG: Config = {
     lookupActionId: BUILT_IN_DICTIONARY_ACTION_ID,
   },
   pdf: { viewerButton: true },
+  fileTranslation: { enabled: true },
   siteIntros: { enabled: true },
-  sidePanel: { followSelection: false },
+  sidePanel: { enabled: true, followSelection: false },
   chat: {
     providerId: DEFAULT_CHAT_PROVIDER_ID,
     toolPermissions: {},

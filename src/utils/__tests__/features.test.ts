@@ -1,10 +1,11 @@
 import type { Config } from "@/types/config/config"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { mergeWithArrayOverwrite } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   childrenOf,
   FEATURE_IDS,
+  hasFeatureSwitch,
   isFeatureOn,
   isFeatureSwitchOn,
   isShown,
@@ -22,6 +23,10 @@ function withFeatures(...patches: Partial<Config>[]): Config {
 }
 
 describe("feature tree", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it("reads parents and children off the dotted ids", () => {
     expect(parentOf("selectionToolbar.translate.noteSuggestion")).toBe("selectionToolbar.translate")
     expect(parentOf("selectionToolbar.translate")).toBe("selectionToolbar")
@@ -40,14 +45,24 @@ describe("feature tree", () => {
     expect(TOP_LEVEL_FEATURES).toEqual([
       "pageTranslation",
       "videoSubtitles",
+      "fileTranslation",
       "inputTranslation",
       "customActions",
+      "sidePanel",
       "floatingButton",
       "selectionToolbar",
       "contextMenu",
       "translationHub",
+      "difficultWords",
       "glossary",
     ])
+  })
+
+  it("lists every switch but the side panel's on Safari, which has no side panel", () => {
+    vi.stubEnv("BROWSER", "chrome")
+    expect(TOP_LEVEL_FEATURES.filter(hasFeatureSwitch)).toEqual(TOP_LEVEL_FEATURES)
+    vi.stubEnv("BROWSER", "safari")
+    expect(TOP_LEVEL_FEATURES.filter((id) => !hasFeatureSwitch(id))).toEqual(["sidePanel"])
   })
 
   it("has a parent for every dotted id", () => {

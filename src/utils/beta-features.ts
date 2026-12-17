@@ -1,6 +1,5 @@
 import type { BetaExperienceConfig, BetaFeatureId } from "@/types/config/beta-experience"
 import type { Config } from "@/types/config/config"
-import { hasSidePanel } from "./side-panel"
 
 export type BetaFeatureTitleKey =
   `options.preference.betaExperience.features.${BetaFeatureId}.title`
@@ -23,13 +22,6 @@ export interface BetaFeatureDefinition {
  * surfaces as a regular feature.
  */
 export const BETA_FEATURES: readonly BetaFeatureDefinition[] = [
-  {
-    id: "sidePanel",
-    sectionId: "beta-feature-sidePanel",
-    titleKey: "options.preference.betaExperience.features.sidePanel.title",
-    descriptionKey: "options.preference.betaExperience.features.sidePanel.description",
-    isAvailable: hasSidePanel,
-  },
   {
     id: "cloudSync",
     sectionId: "beta-feature-cloudSync",
@@ -71,7 +63,6 @@ export function isBetaFeatureOn(
 
 export function buildAllBetaFeaturesConfig(enabled: boolean): BetaExperienceConfig {
   return {
-    sidePanel: enabled,
     cloudSync: enabled,
     toolkit: enabled,
   }

@@ -68,7 +68,8 @@ function FailureMessage({ reason }: { reason: PdfReadFailure }) {
  * "Open in Read Frog", over the browser's own PDF viewer: the extension can't
  * reach into that viewer, so the button hands the PDF to the website's reader,
  * where the selection toolbar works. Its × hides it until the page reloads;
- * the PDF options page turns it off.
+ * the File Translation options page turns it off, and so does simple mode
+ * with File Translation.
  */
 export default function PdfViewerButton() {
   const config = useAtomValue(configAtom)
@@ -77,7 +78,13 @@ export default function PdfViewerButton() {
   const [isOpening, setIsOpening] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  if (!config.pdf.viewerButton || isHidden || isFullscreen || !isBrowserPdfViewer()) {
+  if (
+    !config.fileTranslation.enabled ||
+    !config.pdf.viewerButton ||
+    isHidden ||
+    isFullscreen ||
+    !isBrowserPdfViewer()
+  ) {
     return null
   }
 

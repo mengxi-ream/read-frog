@@ -31,9 +31,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function sidePanelConfig({ beta = true }: { beta?: boolean } = {}) {
+function sidePanelConfig({ on = true }: { on?: boolean } = {}) {
   const config = structuredClone(DEFAULT_CONFIG)
-  config.betaExperience.sidePanel = beta
+  config.sidePanel.enabled = on
   return config
 }
 
@@ -138,18 +138,20 @@ describe("the side panel's shortcuts", () => {
     return within(row(id)).queryByRole("link", { name: /options\.shortcuts\.turnOn/ })
   }
 
-  it("stays while the side panel beta is off, and offers to turn it on where that stops the keys", async () => {
-    await renderRows(sidePanelConfig({ beta: false }), { panel: "Alt+Shift+S" })
+  it("stays while simple mode has the side panel off, and offers its switch where that stops the keys", async () => {
+    await renderRows(sidePanelConfig({ on: false }), { panel: "Alt+Shift+S" })
 
     expect(screen.getByText("options.shortcuts.sidePanel.title")).toBeInTheDocument()
     for (const id of ["side-panel-shortcut", "side-panel-translate-shortcut"]) {
-      expect(turnOnLink(id)).toHaveAttribute("href", "/preference?section=beta-feature-sidePanel")
+      expect(turnOnLink(id)?.getAttribute("href")).toMatch(
+        /^\/advanced\/simple-mode\?section=simple-mode-sidePanel/,
+      )
     }
   })
 
-  it("has nothing to turn on in Firefox, whose sidebar keeps working with the beta off", async () => {
+  it("has nothing to turn on in Firefox, whose sidebar keeps working with the side panel off", async () => {
     vi.stubEnv("BROWSER", "firefox")
-    await renderRows(sidePanelConfig({ beta: false }), { panel: "Alt+Shift+S" })
+    await renderRows(sidePanelConfig({ on: false }), { panel: "Alt+Shift+S" })
 
     expect(turnOnLink("side-panel-shortcut")).toBeNull()
     expect(turnOnLink("side-panel-translate-shortcut")).toBeNull()

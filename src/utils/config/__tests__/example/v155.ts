@@ -5,7 +5,11 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v154 would
  * silently change what v155 asserts.
  *
- * Delta from v154: `translationHub.noteSuggestion: false` in every series.
+ * Delta from v154: the side panel left the beta, so `betaExperience.sidePanel`
+ * is gone and `sidePanel.enabled` is on; `fileTranslation.enabled` is new and
+ * on. Every series held the old "panel" click action with the side panel beta
+ * off, where a click translated, so each now holds "translate". The
+ * migration's own test covers a config with the beta on.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -19,7 +23,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "123e4567-e89b-12d3-a456-426614174000",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -378,7 +381,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.75,
         disabledFloatingButtonPatterns: ["*.github.com"],
-        clickAction: "panel",
+        clickAction: "translate",
         locked: false,
         side: "right",
       },
@@ -439,9 +442,7 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {
-        sidePanel: false,
-      },
+      betaExperience: {},
       contextMenu: {
         enabled: true,
       },
@@ -540,10 +541,14 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      fileTranslation: {
+        enabled: true,
+      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
+        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -565,7 +570,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -867,7 +871,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "panel",
+        clickAction: "translate",
         locked: false,
         side: "right",
       },
@@ -928,9 +932,7 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {
-        sidePanel: false,
-      },
+      betaExperience: {},
       contextMenu: {
         enabled: true,
       },
@@ -1029,10 +1031,14 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      fileTranslation: {
+        enabled: true,
+      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
+        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -1054,7 +1060,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "legacy-translate-prompt",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -1365,7 +1370,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "panel",
+        clickAction: "translate",
         locked: false,
         side: "right",
       },
@@ -1511,9 +1516,7 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {
-        sidePanel: false,
-      },
+      betaExperience: {},
       contextMenu: {
         enabled: true,
       },
@@ -1621,10 +1624,14 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      fileTranslation: {
+        enabled: true,
+      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
+        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -1645,7 +1652,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -1947,7 +1953,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "panel",
+        clickAction: "translate",
         locked: false,
         side: "right",
       },
@@ -2008,9 +2014,7 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {
-        sidePanel: false,
-      },
+      betaExperience: {},
       contextMenu: {
         enabled: true,
       },
@@ -2109,10 +2113,14 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      fileTranslation: {
+        enabled: true,
+      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
+        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -2134,7 +2142,6 @@ export const testSeries: TestSeriesObject = {
         sourceCode: null,
         targetCode: null,
         promptId: "default",
-        noteSuggestion: false,
       },
       siteRules: {
         userRules: [],
@@ -2436,7 +2443,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "panel",
+        clickAction: "translate",
         locked: false,
         side: "right",
       },
@@ -2552,9 +2559,7 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {
-        sidePanel: false,
-      },
+      betaExperience: {},
       contextMenu: {
         enabled: true,
       },
@@ -2653,10 +2658,14 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
+      fileTranslation: {
+        enabled: true,
+      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
+        enabled: true,
         followSelection: false,
       },
       chat: {

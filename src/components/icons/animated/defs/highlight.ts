@@ -10,6 +10,7 @@ export const highlight = defineAnimatedIcon({
     ],
     ink: ["M13 19h8v-4h-4z"],
   },
+  accent: ["ink"],
   duration: 950,
   pose: (t) => {
     const down = 0.9 * press(t, 90, 2.2, 0.45)

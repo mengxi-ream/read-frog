@@ -14,13 +14,15 @@ const leftTrack = (x: number, y: number) => `M4 ${y}H${round(x - 2)}`
 const rightTrack = (x: number, y: number) => `M${round(x + 2)} ${y}H20`
 
 export const adjustmentsHorizontal = defineAnimatedIcon<string>({
-  parts: Object.fromEntries(
-    ROWS.flatMap(({ y, at }, i) => [
-      [`knob${i}`, [knob(at, y)]],
+  // Tracks first: a knob in another colour than its track has to cover the track's round caps.
+  parts: Object.fromEntries([
+    ...ROWS.flatMap(({ y, at }, i) => [
       [`left${i}`, [leftTrack(at, y)]],
       [`right${i}`, [rightTrack(at, y)]],
     ]),
-  ),
+    ...ROWS.map(({ y, at }, i) => [`knob${i}`, [knob(at, y)]]),
+  ]),
+  accent: ROWS.map((_, i) => `knob${i}`),
   duration: 1150,
   pose(t) {
     const pose: Record<string, PartPose> = {}

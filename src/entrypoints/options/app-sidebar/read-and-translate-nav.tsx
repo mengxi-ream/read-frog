@@ -44,12 +44,14 @@ export function ReadAndTranslateNav() {
               isActive={isAt(pathname, "/video-subtitles")}
             />
           )}
-          <NavLinkItem
-            to="/file-translation"
-            icon={fileText}
-            label={i18n.t("options.fileTranslation.title")}
-            isActive={isAt(pathname, "/file-translation")}
-          />
+          {shows("/file-translation") && (
+            <NavLinkItem
+              to="/file-translation"
+              icon={fileText}
+              label={i18n.t("options.fileTranslation.title")}
+              isActive={isAt(pathname, "/file-translation")}
+            />
+          )}
           {shows("/input-translation") && (
             <NavLinkItem
               to="/input-translation"

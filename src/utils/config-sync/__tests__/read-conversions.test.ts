@@ -1,6 +1,6 @@
 import type { ConvertedRecord, ReadConversion } from "../read-conversions"
 import { describe, expect, it } from "vitest"
-import { READ_CONVERSIONS, readRecordData } from "../read-conversions"
+import { deviceMigrationNames, READ_CONVERSIONS, readRecordData } from "../read-conversions"
 
 describe("read conversions", () => {
   it("gives each conversion the record as the cloud has it", () => {
@@ -238,5 +238,52 @@ describe("the conversion v153 registers for a Built-in AI model's reasoning leve
     const perUse = { chat: "medium", "action-1": "low" }
 
     expect(readRecordData(record(perUse), READ_CONVERSIONS).reasoning).toEqual(perUse)
+  })
+})
+
+describe("the conversion v155 registers for the click on the frog", () => {
+  const record = (id: string, value: string, fieldTimes: Record<string, string> = {}) => ({
+    kind: "setting",
+    id,
+    data: { value },
+    fieldTimes,
+  })
+
+  it('reads the cloud\'s "panel" as it is, with a time or without', () => {
+    const click = record("floatingButton.clickAction", "panel", {
+      value: "2026-01-01T00:00:00.000Z",
+    })
+
+    expect(readRecordData(click, READ_CONVERSIONS)).toEqual({ value: "panel" })
+    expect(readRecordData(record("floatingButton.clickAction", "panel"), READ_CONVERSIONS)).toEqual(
+      { value: "panel" },
+    )
+  })
+
+  it("tells what the migration made of it, for that setting only, while not counted yet", () => {
+    const firstCount = { asMigrated: true, deviceMigrations: new Set(["v155-frog-click"]) }
+    const click = (value: string) => record("floatingButton.clickAction", value)
+
+    expect(readRecordData(click("panel"), READ_CONVERSIONS, firstCount)).toEqual({
+      value: "translate",
+    })
+    expect(readRecordData(click("translate"), READ_CONVERSIONS, firstCount)).toEqual({
+      value: "translate",
+    })
+    expect(
+      readRecordData(record("some.other.setting", "panel"), READ_CONVERSIONS, firstCount),
+    ).toEqual({ value: "panel" })
+    // Once counted, a "translate" that differs is the user's.
+    expect(readRecordData(click("panel"), READ_CONVERSIONS, { asMigrated: true })).toEqual({
+      value: "panel",
+    })
+  })
+})
+
+describe("device migrations", () => {
+  it("have names of their own", () => {
+    const names = deviceMigrationNames(READ_CONVERSIONS)
+    expect(names).toContain("v155-frog-click")
+    expect(new Set(names).size).toBe(names.length)
   })
 })

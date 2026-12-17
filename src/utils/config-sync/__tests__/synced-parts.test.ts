@@ -172,7 +172,7 @@ describe("a change of what cloud sync keeps in step", () => {
         config.betaExperience.cloudSync = !config.betaExperience.cloudSync
       },
       (config: Config) => {
-        config.betaExperience.sidePanel = !config.betaExperience.sidePanel
+        config.betaExperience.toolkit = !config.betaExperience.toolkit
       },
       (config: Config) => {
         config.floatingButton.position = 0.25

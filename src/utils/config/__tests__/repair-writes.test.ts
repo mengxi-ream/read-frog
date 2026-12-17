@@ -45,6 +45,8 @@ const GATEWAY_ID = "my-gateway"
 function userConfig(): RawConfig {
   const config: RawConfig = structuredClone(DEFAULT_CONFIG)
   config.betaExperience = buildAllBetaFeaturesConfig(true)
+  // Stored as the version before too: v155 moves a v154 "panel" click to "translate".
+  config.floatingButton.clickAction = "translate"
   config.providersConfig = config.providersConfig.map((provider: RawConfig) =>
     provider.id === OPENAI_ID ? { ...provider, apiKey: "sk-user-openai" } : provider,
   )
