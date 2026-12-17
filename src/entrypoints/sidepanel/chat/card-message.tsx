@@ -34,8 +34,8 @@ function CardIcon({ card, className }: { card: ChatCardRun; className?: string }
 /** The card the user ran on what they selected, as their message. */
 export function CardRunBubble({ run }: { run: ChatCardRun }) {
   return (
-    <Bubble variant="muted" align="end">
-      <BubbleContent className="flex items-center gap-1.5 rounded-lg text-base">
+    <Bubble variant="muted" align="end" className="max-w-[85%]">
+      <BubbleContent className="flex items-center gap-2 rounded-lg px-3 py-2 text-base leading-relaxed">
         <CardIcon card={run} className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 break-words">{cardName(run)}</span>
       </BubbleContent>
@@ -84,9 +84,10 @@ export function CardAnswer({ card }: { card: ChatCard }) {
       ) : (
         <AnswerText text={cardAnswerText(card)} />
       )}
-      <MessageFooter className="-ml-1 gap-0.5 px-0">
+      {/* Pulled left, so the first icon starts on the text's edge. */}
+      <MessageFooter className="-ml-1.5 gap-0.5 px-0">
         <CopyAnswerButton text={cardAnswerText(card)} />
-        <span className="ml-1 truncate font-normal">{label}</span>
+        <span className="ml-1 truncate text-sm leading-normal font-normal">{label}</span>
       </MessageFooter>
     </>
   )

@@ -5,9 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v152 would
  * silently change what v153 asserts.
  *
- * Delta from v152: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v152: none. A Built-in AI model's `reasoning` became a level per
+ * use, and no series here picked a level for a model (`builtInAi.models` is
+ * empty in each). The migration's own test covers a picked level.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -552,12 +552,6 @@ export const testSeries: TestSeriesObject = {
         webAccess: true,
         imageInput: {},
       },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
-      },
     },
   },
   "config-with-llm-detection-enabled": {
@@ -1044,12 +1038,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -1641,12 +1629,6 @@ export const testSeries: TestSeriesObject = {
         webAccess: true,
         imageInput: {},
       },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
-      },
     },
   },
   "default-dictionary-wording": {
@@ -2132,12 +2114,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2680,12 +2656,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },

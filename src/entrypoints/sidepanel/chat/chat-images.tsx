@@ -1,38 +1,16 @@
-import type { ComposerImage } from "./use-composer-images"
 import type { ChatImageData } from "@/utils/chat/types"
-import { IconPhoto, IconPhotoOff, IconSettings, IconX } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { IconPhoto, IconPhotoOff } from "@tabler/icons-react"
+import { useEffect, useState } from "react"
 import { browser } from "#imports"
-import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/base-ui/attachment"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/base-ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/base-ui/dropdown-menu"
-import { InputGroupButton } from "@/components/ui/base-ui/input-group"
-import { Spinner } from "@/components/ui/base-ui/spinner"
 import { readChatImages } from "@/utils/chat/image-store"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { buildProviderConfigRoute } from "@/utils/navigation"
-import { getScreenshotToClipboardShortcut } from "@/utils/os"
 import { cn } from "@/utils/styles/utils"
-import { imageFilesOf } from "./use-composer-images"
 
 const log = createLogger("sidepanel/chat/images")
-
-const MENU_NOTE_CLASS_NAME = "px-1.5 py-1 text-xs text-muted-foreground"
 
 /** Why the model the user chose takes no images, and where to change that. */
 export function ImagesUnsupportedNote({
@@ -51,136 +29,12 @@ export function ImagesUnsupportedNote({
   )
 }
 
-function openProviderSettings(providerId: string) {
+/** Opens the options page at the settings of the user's own provider. */
+export function openProviderSettings(providerId: string) {
   const url = browser.runtime.getURL(`/options.html#${buildProviderConfigRoute(providerId)}`)
   void sendMessage("openPage", { url, active: true }).catch((error: unknown) => {
     log.warn("Could not open the provider's settings", { error })
   })
-}
-
-/**
- * The button images are attached with: a menu to choose them from files, which
- * says a screenshot can be pasted too. For a model that reads none, the menu
- * says so instead, and where to say the user's own model does.
- */
-export function ImageAttachMenu({
-  readsImages,
-  settingsProviderId,
-  onFiles,
-}: {
-  readsImages: boolean
-  /** The user's own provider Chat is on, whose settings can say it reads images. */
-  settingsProviderId: string | null
-  onFiles: (files: File[]) => void
-}) {
-  const input = useRef<HTMLInputElement>(null)
-  const shortcut = getScreenshotToClipboardShortcut()
-  const label = i18n.t("sidePanel.chat.images.add")
-
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        onChange={(event) => {
-          const files = imageFilesOf(event.target.files ?? [])
-          // The same files can be chosen again after they are taken off.
-          event.target.value = ""
-          if (files.length > 0) onFiles(files)
-        }}
-      />
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<InputGroupButton size="icon-xs" aria-label={label} title={label} />}
-        >
-          <IconPhoto />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" className="w-64">
-          {readsImages ? (
-            <>
-              <DropdownMenuItem onClick={() => input.current?.click()}>
-                <IconPhoto />
-                {i18n.t("sidePanel.chat.images.choose")}
-              </DropdownMenuItem>
-              <p className={MENU_NOTE_CLASS_NAME}>
-                {shortcut
-                  ? i18n.t("sidePanel.chat.images.pasteHintShortcut", [shortcut])
-                  : i18n.t("sidePanel.chat.images.pasteHint")}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className={MENU_NOTE_CLASS_NAME}>
-                <ImagesUnsupportedNote settingsProviderId={settingsProviderId} />
-              </p>
-              {settingsProviderId && (
-                <DropdownMenuItem onClick={() => openProviderSettings(settingsProviderId)}>
-                  <IconSettings />
-                  {i18n.t("sidePanel.chat.images.openSettings")}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  )
-}
-
-/** An image attached to the message being written: being prepared, ready, or not readable. */
-export function ComposerImageChip({
-  image,
-  onRemove,
-  className,
-}: {
-  image: ComposerImage
-  onRemove: () => void
-  className?: string
-}) {
-  const problem =
-    image.state === "error"
-      ? i18n.t(
-          image.problem === "tooLarge"
-            ? "sidePanel.chat.images.tooLarge"
-            : "sidePanel.chat.images.unreadable",
-        )
-      : null
-  return (
-    <Attachment size="xs" state={image.state} className={className}>
-      <AttachmentMedia variant={image.state === "done" ? "image" : "icon"}>
-        {image.state === "done" ? (
-          <img src={image.url} alt="" />
-        ) : image.state === "processing" ? (
-          <Spinner />
-        ) : (
-          <IconPhotoOff />
-        )}
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle
-          className="font-normal"
-          title={
-            image.state === "processing" ? i18n.t("sidePanel.chat.images.preparing") : image.name
-          }
-        >
-          {image.name}
-        </AttachmentTitle>
-        {problem && <AttachmentDescription>{problem}</AttachmentDescription>}
-      </AttachmentContent>
-      <AttachmentActions>
-        <AttachmentAction
-          aria-label={i18n.t("sidePanel.chat.images.remove")}
-          title={i18n.t("sidePanel.chat.images.remove")}
-          onClick={onRemove}
-        >
-          <IconX />
-        </AttachmentAction>
-      </AttachmentActions>
-    </Attachment>
-  )
 }
 
 /** Over the conversation while files are dragged over it. */

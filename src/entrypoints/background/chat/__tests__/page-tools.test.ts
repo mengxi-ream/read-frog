@@ -96,7 +96,8 @@ describe("read_page", () => {
 
   it("tells the model there is no page when the message came without one", async () => {
     const output = await read(turnTools(null))
-    expect(output).toMatchObject({ isError: true })
+    // Nothing to read, which the panel shows as such and not as a failure.
+    expect(output).toMatchObject({ isError: true, outcome: "empty" })
     expect(output.text).toContain("did not come with a page")
     expect(executeScript).not.toHaveBeenCalled()
   })
@@ -375,7 +376,7 @@ describe("read_transcript", () => {
     tabUrl = "https://example.com/frog"
     frames = [{ frameId: 0, url: tabUrl }]
     const output = await transcript(turnTools(7))
-    expect(output).toMatchObject({ isError: true })
+    expect(output).toMatchObject({ isError: true, outcome: "empty" })
     expect(output.text).toContain("This page has no video whose transcript can be read")
     expect(output.text).toContain("use read_page")
     expect(executeScript).not.toHaveBeenCalled()
@@ -391,7 +392,7 @@ describe("read_transcript", () => {
   it("says a video with no captions has no transcript, and not to guess", async () => {
     reads = { 0: { status: "no-captions", video: VIDEO_ASKED_ABOUT } }
     const output = await transcript(turnTools(7))
-    expect(output).toMatchObject({ isError: true })
+    expect(output).toMatchObject({ isError: true, outcome: "empty" })
     expect(output.text).toContain("Video: Goliath frogs - YouTube")
     expect(output.text).toContain("This video has no captions")
     expect(output.text).toContain("do not guess")
@@ -404,6 +405,8 @@ describe("read_transcript", () => {
     const tools = turnTools(7)
     const output = await transcript(tools)
     expect(output).toMatchObject({ isError: true })
+    // A failure, which trying again may get past: not "found nothing".
+    expect(output).not.toHaveProperty("outcome")
     expect(output.text).toContain("could not be loaded: Fetching captions timed out")
     reads = { 0: READ }
     expect((await transcript(tools)).isError).toBeUndefined()

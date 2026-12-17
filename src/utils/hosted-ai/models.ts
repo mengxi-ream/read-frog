@@ -1,4 +1,5 @@
 import type { HostedAiModel } from "@read-frog/providers"
+import type { HostedAiReasoningUse } from "./reasoning"
 import type { HostedAiReasoning } from "./types"
 import { isHostedAiReasoning, sanitizeHostedAiModels } from "@read-frog/providers"
 import { dequal } from "dequal"
@@ -64,22 +65,26 @@ export function watchStoredHostedAiModels(
 }
 
 /**
- * The reasoning level the user picked for a model, read straight from the
+ * The reasoning level the user picked for one use of a model (a feature, an AI
+ * action by its id, or the Translation Hub's own use), read straight from the
  * stored config. Raw on purpose: the background resolves this for every hosted
- * call, and parsing the whole config each time would cost far more than the
- * one field it needs. The value is checked against the levels this client
- * knows, so whatever is stored can never reach the request unvetted.
+ * call, and parsing the whole config each time would cost far more than the one
+ * field it needs. The value is checked against the levels this client knows, so
+ * whatever is stored can never reach the request unvetted.
  */
 export async function readHostedAiReasoningChoice(
   modelId: string,
+  use: HostedAiReasoningUse,
 ): Promise<HostedAiReasoning | undefined> {
   try {
     const config = await storage.getItem<unknown>(`local:${CONFIG_STORAGE_KEY}`)
     const models =
       isRecord(config) && isRecord(config.builtInAi) ? config.builtInAi.models : undefined
-    const settings = isRecord(models) ? models[modelId] : undefined
+    const settings =
+      isRecord(models) && Object.hasOwn(models, modelId) ? models[modelId] : undefined
     const reasoning = isRecord(settings) ? settings.reasoning : undefined
-    return isHostedAiReasoning(reasoning) ? reasoning : undefined
+    const level = isRecord(reasoning) && Object.hasOwn(reasoning, use) ? reasoning[use] : undefined
+    return isHostedAiReasoning(level) ? level : undefined
   } catch (error) {
     log.warn("Failed to read the reasoning level", { error })
     return undefined

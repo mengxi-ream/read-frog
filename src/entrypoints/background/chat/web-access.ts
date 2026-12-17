@@ -5,7 +5,7 @@ const log = createLogger("background/chat/web-access")
 
 /** What a web tool answers while the user has web access off. */
 export const WEB_ACCESS_OFF_NOTE =
-  "Web access is off: the user turned it off for Chat with the globe button next to its model picker, so nothing on the web was reached. Tell them that they can turn it on there, and answer from what you know where you can."
+  "Web access is off: the user turned it off for Chat with the Web access switch in the + menu at the bottom left of the message box, so nothing on the web was reached. Tell them that they can turn it on there, and answer from what you know where you can."
 
 /**
  * Whether the user lets Chat reach the web, read each time a web tool is

@@ -284,7 +284,11 @@ function renderFind(page: ExtractedPage, parts: readonly PagePart[], query: stri
 export function renderPageRead(page: ExtractedPage, request: ReadPageRequest): ChatToolOutput {
   const parts = splitPageIntoParts(page.markdown)
   if (parts.length === 0) {
-    return { text: `${header(page)}\n\nThe page has no text that could be read.`, isError: true }
+    return {
+      text: `${header(page)}\n\nThe page has no text that could be read.`,
+      isError: true,
+      outcome: "empty",
+    }
   }
 
   // A `find` that is no string is read as none, as the panel reads it for the

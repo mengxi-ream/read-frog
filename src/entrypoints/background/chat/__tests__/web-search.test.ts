@@ -103,6 +103,7 @@ describe("renderSearchResults", () => {
   it("says when nothing was found, which is no failure", () => {
     expect(renderSearchResults([])).toEqual({
       text: "No results. Try other words, or answer from what you know.",
+      outcome: "empty",
     })
   })
 

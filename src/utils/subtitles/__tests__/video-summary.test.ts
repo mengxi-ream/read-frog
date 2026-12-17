@@ -100,18 +100,19 @@ describe("videoSummaryQueryKey", () => {
     expect(hashKey(before)).not.toBe(hashKey(after))
   })
 
-  it("separates a Built-in AI model's summary per reasoning level picked for it", () => {
+  it("separates a Built-in AI model's summary per reasoning level picked for subtitles on it", () => {
     const ref = systemRef("read-frog-ai:gpt-6-luna", "gpt-6-luna")
-    const keyWith = (models: Record<string, { reasoning?: string }>) =>
+    const keyWith = (models: Record<string, { reasoning?: Record<string, string> }>) =>
       hashKey(videoSummaryQueryKey("video-1", "cmn", ref, { models }))
 
     const unset = keyWith({})
-    const low = keyWith({ "gpt-6-luna": { reasoning: "low" } })
-    const high = keyWith({ "gpt-6-luna": { reasoning: "high" } })
+    const low = keyWith({ "gpt-6-luna": { reasoning: { videoSubtitles: "low" } } })
+    const high = keyWith({ "gpt-6-luna": { reasoning: { videoSubtitles: "high" } } })
 
     expect(new Set([unset, low, high]).size).toBe(3)
-    // Another model's level leaves this model's summary alone.
-    expect(keyWith({ "gpt-6.2-sol": { reasoning: "high" } })).toBe(unset)
+    // Another model's level, or another use's on this model, leaves the summary alone.
+    expect(keyWith({ "gpt-6.2-sol": { reasoning: { videoSubtitles: "high" } } })).toBe(unset)
+    expect(keyWith({ "gpt-6-luna": { reasoning: { chat: "high" } } })).toBe(unset)
   })
 
   it("hashes the same regardless of the order fields were written in", () => {

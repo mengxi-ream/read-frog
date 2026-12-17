@@ -104,6 +104,16 @@ function renderMessages(overrides: Partial<Parameters<typeof ChatMessages>[0]> =
   return props
 }
 
+/** Opens the steps of an answer, folded into one line, whose line says `name`. */
+function openSteps(name: RegExp | string) {
+  fireEvent.click(screen.getByRole("button", { name }))
+}
+
+/** The line a step's title is on. */
+function lineOf(title: string) {
+  return screen.getByText(title).closest('[data-slot="trace-line"]')
+}
+
 describe("ChatMessages", () => {
   it("shows a question with what was sent along: the selection, and the page as a link", () => {
     renderMessages()
@@ -115,7 +125,7 @@ describe("ChatMessages", () => {
     )
   })
 
-  it("shows the words annotated on the page a question was sent with, as a card that opens to each", () => {
+  it("shows the words annotated on the page a question was sent with, as a tag that opens to each", () => {
     renderMessages({
       messages: [
         {
@@ -142,13 +152,17 @@ describe("ChatMessages", () => {
       ],
     })
     // Closed, it says how many went, the ones left out for room too.
-    const card = screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther(3)" })
+    const tag = screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther(3)" })
     expect(screen.queryByText("bousculent")).toBeNull()
 
-    fireEvent.click(card)
+    fireEvent.click(tag)
     expect(screen.getByText("bousculent")).toBeInTheDocument()
     expect(screen.getByText("· jostling")).toBeInTheDocument()
-    expect(screen.getByText("Ces convois bousculent les habitudes.")).toBeInTheDocument()
+    // Its sentence shows on hover.
+    expect(screen.getByText("bousculent").parentElement).toHaveAttribute(
+      "title",
+      "Ces convois bousculent les habitudes.",
+    )
     expect(screen.getByText("feu de paille")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.chat.approval.moreOne(1)")).toBeInTheDocument()
   })
@@ -226,20 +240,28 @@ describe("ChatMessages", () => {
     expect(screen.getByText("action.translation · Google")).toBeInTheDocument()
   })
 
-  it("shows an answer as what the model did, in order, and what it said", () => {
+  it("shows an answer as what the model did, folded into one line once done, and what it said", () => {
     renderMessages()
+    // One line counts the steps, and how many failed.
+    const steps = screen.getByRole("button", { name: /sidePanel\.chat\.steps\.countOther\(4\)/ })
+    expect(steps).toHaveTextContent(
+      "sidePanel.chat.steps.countOther(4) · sidePanel.chat.steps.failedOne(1)",
+    )
+    expect(screen.queryByText("thinking.complete")).toBeNull()
+
+    fireEvent.click(steps)
     expect(screen.getByText("thinking.complete")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.chat.tools.searchedPage(ephemeral)")).toBeInTheDocument()
     // The server's titles are in English: a tool this version knows gets its own, a newer one the server's.
     expect(screen.getByText("sidePanel.chat.tools.notebook.createNotes")).toBeInTheDocument()
     expect(screen.queryByText("Create notes")).not.toBeInTheDocument()
     expect(screen.getByText("Merge notebases")).toBeInTheDocument()
-    expect(screen.getByText("sidePanel.chat.compaction.summarized")).toBeInTheDocument()
+    expect(screen.getByText("sidePanel.chat.compaction.done")).toBeInTheDocument()
     expect(screen.getByText("short-lived").tagName).toBe("STRONG")
     expect(screen.getByText("Claude Haiku 5.5")).toBeInTheDocument()
   })
 
-  it("marks a tool call that failed, and one still running only while the answer is written", () => {
+  it("marks a tool call that failed by its icon, and one still running only while the answer is written", () => {
     const pending: ChatUIMessage = {
       id: "a2",
       role: "assistant",
@@ -263,15 +285,22 @@ describe("ChatMessages", () => {
         onAnswer={() => {}}
       />,
     )
-    const status = (title: string) =>
-      screen.getByText(title).closest('[data-slot="trace-line"]')?.getAttribute("data-status")
-    expect(status("sidePanel.chat.tools.notebook.createNotes")).toBe("error")
-    expect(status("sidePanel.chat.tools.readingPage")).toBe("running")
+    // The steps being taken: the one it is on, and how many so far.
+    const live = lineOf("sidePanel.chat.tools.readingPage")
+    expect(live).toHaveAttribute("data-status", "running")
+    expect(live).toHaveTextContent("· sidePanel.chat.steps.countOne(1)")
+
+    // Only the icon of a step that failed is red: the line is not.
+    openSteps(/sidePanel\.chat\.steps\.failedOne\(1\)/)
+    const failed = lineOf("sidePanel.chat.tools.notebook.createNotes")
+    expect(failed).not.toHaveAttribute("data-status")
+    expect(failed?.querySelector(".tabler-icon-alert-triangle")).toHaveClass("text-destructive")
     unmount()
 
     // The turn was cut off: the call never got its result, and is not shown as running.
     renderMessages({ messages: [question, pending] })
-    expect(status("sidePanel.chat.tools.readPage")).not.toBe("running")
+    openSteps("sidePanel.chat.steps.countOne(1)")
+    expect(lineOf("sidePanel.chat.tools.readPage")).not.toHaveAttribute("data-status")
   })
 
   it("shows what each call to the video's transcript did, by what it asked for", () => {
@@ -301,6 +330,7 @@ describe("ChatMessages", () => {
       ],
     }
     renderMessages({ messages: [question, transcriptAnswer], status: "streaming" })
+    openSteps(/sidePanel\.chat\.steps\.countOther\(9\)/)
     for (const title of [
       "sidePanel.chat.tools.readTranscriptPart(3)",
       "sidePanel.chat.tools.readTranscriptRange(1:00,1:30)",
@@ -308,11 +338,80 @@ describe("ChatMessages", () => {
       "sidePanel.chat.tools.readTranscriptRange(0:00,2:00)",
       "sidePanel.chat.tools.searchedTranscript(dance)",
       "sidePanel.chat.tools.searchingTranscript(dance)",
-      "sidePanel.chat.tools.readingTranscript",
     ]) {
       expect(screen.getByText(title)).toBeInTheDocument()
     }
     expect(screen.getAllByText("sidePanel.chat.tools.readTranscript")).toHaveLength(2)
+    // The last, on its line and on the group's.
+    expect(screen.getAllByText("sidePanel.chat.tools.readingTranscript")).toHaveLength(2)
+  })
+
+  it("does not count a call that found nothing as failed, and says it found nothing", () => {
+    renderMessages({
+      messages: [
+        question,
+        {
+          id: "a-empty",
+          role: "assistant",
+          parts: [
+            {
+              type: "dynamic-tool",
+              toolName: "read_transcript",
+              toolCallId: "call_empty",
+              state: "output-available",
+              input: {},
+              output: { text: "This video has no captions.", isError: true, outcome: "empty" },
+            },
+            { type: "text", text: "It has no captions." },
+          ],
+        },
+      ],
+    })
+    openSteps("sidePanel.chat.steps.countOne(1)")
+    const line = lineOf("sidePanel.chat.tools.readTranscript")
+    expect(line).toHaveTextContent("· sidePanel.chat.steps.empty")
+    expect(line?.querySelector(".tabler-icon-alert-triangle")).toBeNull()
+  })
+
+  it("shows the parts of a page read one after another as one line", () => {
+    const part = (toolCallId: string, input: Record<string, unknown>) => ({
+      type: "dynamic-tool" as const,
+      toolName: "read_page",
+      toolCallId,
+      state: "output-available" as const,
+      input,
+      output: { text: "…" },
+    })
+    renderMessages({
+      messages: [
+        question,
+        {
+          id: "a-parts",
+          role: "assistant",
+          parts: [part("p1", {}), part("p2", { part: 2 }), part("p3", { part: 3 })],
+        },
+      ],
+    })
+    openSteps("sidePanel.chat.steps.countOther(3)")
+    expect(lineOf("sidePanel.chat.tools.readPage")).toHaveTextContent(
+      "· sidePanel.chat.steps.parts(1,3)",
+    )
+    expect(screen.queryByText("sidePanel.chat.tools.readPagePart(2)")).toBeNull()
+  })
+
+  it("says where the user stopped an answer, under what it got to", () => {
+    renderMessages({
+      messages: [
+        question,
+        {
+          id: "a-stopped",
+          role: "assistant",
+          metadata: { turn: { status: "stopped" } },
+          parts: [{ type: "text", text: "The goliath frog is" }],
+        },
+      ],
+    })
+    expect(screen.getByText("sidePanel.chat.stopped")).toBeInTheDocument()
   })
 
   // A provider that streams a call's input has the AI SDK keep such a call by its name.
@@ -331,8 +430,8 @@ describe("ChatMessages", () => {
       ],
     }
     renderMessages({ messages: [question, madeUp] })
-    const line = screen.getByText("functions.read page").closest('[data-slot="trace-line"]')
-    expect(line?.getAttribute("data-status")).toBe("error")
+    openSteps(/sidePanel\.chat\.steps\.failedOne\(1\)/)
+    expect(lineOf("functions.read page")?.querySelector(".tabler-icon-alert-triangle")).toBeTruthy()
   })
 
   it("says once in an answer that earlier results were cut, however often they were", () => {
@@ -351,7 +450,7 @@ describe("ChatMessages", () => {
       ],
     }
     renderMessages({ messages: [question, shortened] })
-    expect(screen.getAllByText("sidePanel.chat.compaction.trimmed")).toHaveLength(1)
+    expect(screen.getAllByText("sidePanel.chat.compaction.done")).toHaveLength(1)
   })
 
   it("shows nothing for an answer that ended before it had written a thing", () => {
@@ -396,7 +495,7 @@ describe("ChatMessages", () => {
       parts: [{ type: "data-compaction", id: "c0", data: { state: "done", kind: "trimmed" } }],
     }
     renderMessages({ messages: [question, cut] })
-    expect(screen.getByText("sidePanel.chat.compaction.trimmed")).toBeInTheDocument()
+    expect(screen.getByText("sidePanel.chat.compaction.done")).toBeInTheDocument()
   })
 
   it("offers to answer again under the last answer only, once it is over", () => {
@@ -574,6 +673,7 @@ describe("ChatMessages", () => {
           ),
         ],
       })
+      openSteps("sidePanel.chat.steps.countOther(3)")
       expect(screen.getByText("sidePanel.chat.tools.readSite(example.com)")).toBeInTheDocument()
       expect(
         screen.getByText("sidePanel.chat.tools.readSitePart(example.com,2)"),
@@ -591,8 +691,10 @@ describe("ChatMessages", () => {
         ],
         status: "streaming",
       })
+      openSteps(/sidePanel\.chat\.steps\.countOther\(2\)/)
       expect(screen.getByText("sidePanel.chat.tools.readingSite(example.com)")).toBeInTheDocument()
-      expect(screen.getByText("sidePanel.chat.tools.readingWebPage")).toBeInTheDocument()
+      // The last, on its line and on the group's.
+      expect(screen.getAllByText("sidePanel.chat.tools.readingWebPage")).toHaveLength(2)
     })
 
     it("offers to allow a site the browser keeps Read Frog off, asking from the click itself", async () => {
@@ -690,13 +792,14 @@ describe("ChatMessages", () => {
         ],
         status: "streaming",
       })
+      openSteps(/sidePanel\.chat\.steps\.countOther\(3\)/)
       expect(
         screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"),
       ).toBeInTheDocument()
       expect(
         screen.getByText("sidePanel.chat.tools.searchedWebForMore(goliath frog,2)"),
       ).toBeInTheDocument()
-      expect(screen.getByText("sidePanel.chat.tools.searchingWeb")).toBeInTheDocument()
+      expect(screen.getAllByText("sidePanel.chat.tools.searchingWeb")).toHaveLength(2)
     })
 
     it("lists the pages it found as links, and only web pages", () => {
@@ -726,6 +829,8 @@ describe("ChatMessages", () => {
           },
         ],
       })
+      // The group counts the pages found; its search opens to them.
+      openSteps("sidePanel.chat.steps.countOne(1) · sidePanel.chat.steps.sourcesOther(2)")
       fireEvent.click(screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"))
       expect(screen.getByRole("link", { name: /Goliath frog - Wikipedia/ })).toHaveAttribute(
         "href",
@@ -861,11 +966,36 @@ describe("ChatMessages", () => {
           },
         ],
       })
+      openSteps("sidePanel.chat.steps.countOne(1)")
       expect(
         screen.getByText(
           "sidePanel.chat.approval.declined(sidePanel.chat.approval.deleteNotesOther(2))",
         ),
       ).toBeInTheDocument()
+    })
+
+    // The background ends that answer as stopped, though the user pressed no Stop.
+    it("does not say the user stopped an answer whose calls a new message declined", () => {
+      renderMessages({
+        messages: [
+          question,
+          {
+            ...waiting,
+            metadata: { turn: { status: "stopped" } },
+            parts: [
+              { type: "step-start" },
+              { type: "text", text: "I will delete them.", state: "done" },
+              deleteCall("call_1", {
+                state: "output-denied",
+                approval: { id: "ap_1", approved: false },
+              }),
+            ],
+          },
+          { id: "u2", role: "user", parts: [{ type: "text", text: "No, keep them." }] },
+        ],
+      })
+      expect(screen.getByText("I will delete them.")).toBeInTheDocument()
+      expect(screen.queryByText("sidePanel.chat.stopped")).toBeNull()
     })
   })
 })

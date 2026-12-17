@@ -6,6 +6,7 @@ import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, DEFAULT_PROVIDER_CONFIG } from "@read-
 import { beforeEach, describe, expect, it } from "vitest"
 import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
+import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
@@ -1999,6 +2000,112 @@ describe("models dropped from the lists (v148-to-v149)", () => {
     for (const { id, now } of MOVES) {
       expect(providerModel(c.config, id).model).toBe(now)
     }
+  })
+})
+
+describe("one reasoning level per use of a Built-in AI model (v152-to-v153)", () => {
+  // The build before: a model's level read as it is.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "builtin_ai_model" && conversion.field === "reasoning"),
+    ),
+  }
+
+  // This build's schema no longer takes one level for the whole model, so the build before
+  // is played with a record of levels standing for it. Once the devices are in step, the
+  // stand-in becomes the one level wherever the build before kept it: in the cloud's
+  // records, in each device's base and in the config its update migrates.
+  const standIn = (level: string) => ({ "old-form": level })
+
+  function asWrittenBefore<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value).replaceAll(/\{"old-form":("[a-z]+")\}/g, "$1")) as T
+  }
+
+  function keptAsOld(...devices: Device[]) {
+    const record = devices[0]!.server().record("builtin_ai_model", "gpt-6.2-sol")!
+    record.data = asWrittenBefore(record.data)
+    for (const device of devices) device.storedState = asWrittenBefore(device.storedState)
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV152ToV153(asWrittenBefore(config)))
+    device.restart()
+  }
+
+  const spread = (level: string) => ({
+    pageTranslation: level,
+    videoSubtitles: level,
+    selectionTranslation: level,
+    inputTranslation: level,
+    noteSuggestion: level,
+    chat: level,
+    "default-dictionary": level,
+    "default-sentence-analysis": level,
+    "default-improve-writing": level,
+  })
+
+  it("gives every use the level picked for the model, on every device, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.builtInAi.models = {
+        "gpt-6.2-sol": { reasoning: standIn("high") },
+      }
+    })
+    await settle(a, b)
+    keptAsOld(a, b)
+    expect(b.server().record("builtin_ai_model", "gpt-6.2-sol")!.data.reasoning).toBe("high")
+
+    update(b)
+    const sinceB = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, sinceB)).toEqual([])
+    expect(b.state.unlandable).toEqual({})
+    expect(b.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual(spread("high"))
+
+    update(a)
+    const sinceA = a.server().requests.length
+    await settle(a, b)
+    expect(pushedKeys(a, sinceA)).toEqual([])
+    expect(a.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual(spread("high"))
+
+    // A new install reads the cloud's one level the same way.
+    const c = new Device("C", cloud)
+    await c.sync()
+    expect(c.state.unlandable).toEqual({})
+    expect(c.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual(spread("high"))
+
+    // A level then picked for one use goes up, and lands on the other devices as it is.
+    await b.edit((config) => {
+      config.builtInAi.models["gpt-6.2-sol"]!.reasoning!.chat = "medium"
+    })
+    await settle(a, b, c)
+    for (const device of [a, b, c]) {
+      expect(device.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual({
+        ...spread("high"),
+        chat: "medium",
+      })
+    }
+  })
+
+  it("reads a level a device not yet updated picks later as one for every use", async () => {
+    const old = new Device("Old", cloud, { context: before })
+    const updated = new Device("Updated", cloud)
+    await settle(old, updated)
+
+    await old.edit((config) => {
+      config.builtInAi.models = {
+        "gpt-6.2-sol": { reasoning: standIn("medium") },
+      }
+    })
+    await old.sync()
+    keptAsOld(old, updated)
+    await updated.sync()
+
+    expect(updated.state.unlandable).toEqual({})
+    expect(updated.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual(spread("medium"))
   })
 })
 

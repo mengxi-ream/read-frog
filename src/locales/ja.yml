@@ -92,6 +92,9 @@ sidePanel:
     send: "送信"
     stop: "停止"
     retry: "再試行"
+    stopped: "この回答を停止しました"
+    scrollRight: "右へスクロール"
+    plusMenu: "画像とウェブアクセス"
     model: "モデル"
     scrollToEnd: "最新のメッセージへスクロール"
     empty:
@@ -126,13 +129,24 @@ sidePanel:
       detachSelection: "選択したテキストを添付しない"
       highlightsOne: "注釈した単語 $1 件"
       highlightsOther: "注釈した単語 $1 件"
-      highlightsTitle: "メッセージと一緒に送信"
+      wordsOne: "$1 語"
+      wordsOther: "$1 語"
+      goesWithMessage: "メッセージと一緒に送信"
       detachHighlights: "注釈した単語を添付しない"
       detachHighlight: "「$1」を添付しない"
     webAccess:
       label: "ウェブアクセス"
-      turnedOn: "Chat はウェブページを読み、ウェブを検索できます。クリックでオフにします。"
-      turnedOff: "Chat はウェブを使いません。クリックでオンにします。"
+    steps:
+      countOne: "$1 ステップ"
+      countOther: "$1 ステップ"
+      sourcesOne: "ソース $1 件"
+      sourcesOther: "ソース $1 件"
+      failedOne: "$1 件失敗"
+      failedOther: "$1 件失敗"
+      needYouOne: "$1 件は操作が必要"
+      needYouOther: "$1 件は操作が必要"
+      parts: "パート $1–$2"
+      empty: "見つかりませんでした"
     tools:
       readPage: "ページを読みました"
       readPagePart: "ページのパート $1 を読みました"
@@ -187,16 +201,16 @@ sidePanel:
         undoReview: "復習を取り消す"
     imageTitle: "画像"
     images:
-      add: "画像を追加"
       choose: "画像を選択"
-      pasteHint: "スクリーンショットを撮ってここに貼り付けることもできます"
-      pasteHintShortcut: "$1 でスクリーンショットを撮ってここに貼り付けることもできます"
+      countOne: "画像 $1 枚"
+      countOther: "画像 $1 枚"
       unsupported: "選択中のモデルは画像を読めません。画像を読めるモデルを選んでください。"
       unsupportedOwn: "画像を読めるモデルなら、設定で「$1」をオンにしてください。"
       openSettings: "モデルの設定を開く"
       dropHere: "ここに画像をドロップ"
       preparing: "画像を準備中"
       remove: "画像を削除"
+      removeAll: "すべての画像を削除"
       tooLarge: "大きすぎて読み込めません"
       unreadable: "この画像は読み込めません"
       tooMany: "1 つのメッセージには画像が多すぎます。いくつか削除してから送信してください。"
@@ -225,9 +239,8 @@ sidePanel:
       changeSetting: "変更"
       waiting: "確認待ち"
     compaction:
-      running: "これまでのメッセージを要約しています"
-      summarized: "これまでのメッセージを要約しました"
-      trimmed: "モデルに収まるよう、これまでのメッセージを短くしました"
+      running: "コンテキストを圧縮しています"
+      done: "コンテキストを圧縮しました"
       images: "上の画像はモデルに送られなくなりました"
     errors:
       noModel: "先にチャットのモデルを選択してください。"
@@ -341,35 +354,31 @@ options:
     learn: "学習"
     settings: 設定
     product: 製品
+  fileTranslation:
+    title: "ファイル翻訳"
+    pageDescription: "Read Frog のウェブサイトで、PDF と EPUB の電子書籍を翻訳したり読んだりできます。"
+    settings: "設定"
   pdf:
     title: "PDF"
-    pageDescription: "Read Frog のウェブサイトで、PDF を翻訳したり、Read Frog のツールで読んだりできます。"
+    description: "数式・表・画像をそのままに PDF 全体を翻訳し、原文と並べて読めます。パソコンの PDF を開いて、選択したテキストを翻訳することもできます。"
     demoImageAlt: "Read Frog のウェブサイトで PDF の原文と翻訳を左右に並べて表示し、選択した単語を辞書で調べているところ"
-    open: "開く"
     translate:
       title: "PDF を翻訳"
-      description: "数式・表・画像をそのままに PDF 全体を翻訳し、オンラインで原文と並べて読めます。"
     read:
       title: "PDF を読む"
-      description: "パソコンの PDF を Read Frog の PDF リーダーで開くと、テキストを選択して翻訳できます。PDF はブラウザ内にだけ保存され、アップロードされません。"
       viewerButton:
         title: "ブラウザ内蔵の PDF ビューアーに「Read Frog で開く」ボタンを表示"
         description: "拡張機能はブラウザ内蔵の PDF ビューアーでは動作しません。このボタンで、同じ PDF を Read Frog の PDF リーダーで開けます。"
   ebooks:
     title: "電子書籍"
-    pageDescription: "Read Frog のウェブサイトのリーダーで EPUB の本を読めます。どの段落にも訳文が付きます。"
+    description: "EPUB の本を、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
     demoImageAlt: "Read Frog のリーダーで開いた電子書籍。各段落の下に訳文がある"
     library:
-      title: "ライブラリ"
       progress: "$1% 読了"
       continue: "続きを読む"
       start: "読み始める"
       open: "ライブラリを開く"
-      openDescription: "別の本を読むか、新しい本をアップロードします。"
-      empty:
-        title: "まだ本がありません"
-        description: "EPUB をアップロードすると、各段落の下に訳文を付けて読めます。読んだ位置は自動で保存されます。"
-        action: "本をアップロード"
+      upload: "本をアップロード"
     translation:
       title: "本の中の翻訳"
       description: "リーダーでの段落翻訳と選択範囲の翻訳には、ウェブページと同じ設定が使われます。"
@@ -503,7 +512,6 @@ options:
     builtInProvider: 組み込みモデル
     thirdPartyProviders: サードパーティのプロバイダー
     builtInModel:
-      reasoningDescription: "$1 が回答する前にどれだけ考えるかです。レベルが高いほど難しい文章をうまく扱えますが、回答が遅くなり、クォータの消費も増えます。"
       reasoningDefault: "デフォルト"
       reasoningLevels:
         none: "オフ"

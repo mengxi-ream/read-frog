@@ -92,6 +92,9 @@ sidePanel:
     send: "Send"
     stop: "Stop"
     retry: "Try again"
+    stopped: "You stopped this answer"
+    scrollRight: "Scroll right"
+    plusMenu: "Images and web access"
     model: "Model"
     scrollToEnd: "Scroll to the latest message"
     empty:
@@ -126,13 +129,24 @@ sidePanel:
       detachSelection: "Don't attach the selection"
       highlightsOne: "$1 highlighted word"
       highlightsOther: "$1 highlighted words"
-      highlightsTitle: "Goes with your message"
+      wordsOne: "$1 word"
+      wordsOther: "$1 words"
+      goesWithMessage: "Goes with your message"
       detachHighlights: "Don't attach the highlighted words"
       detachHighlight: "Don't attach “$1”"
     webAccess:
       label: "Web access"
-      turnedOn: "Chat can read web pages and search the web. Click to turn this off."
-      turnedOff: "Chat can't use the web. Click to turn this on."
+    steps:
+      countOne: "$1 step"
+      countOther: "$1 steps"
+      sourcesOne: "$1 source"
+      sourcesOther: "$1 sources"
+      failedOne: "$1 failed"
+      failedOther: "$1 failed"
+      needYouOne: "$1 needs you"
+      needYouOther: "$1 need you"
+      parts: "parts $1–$2"
+      empty: "nothing found"
     tools:
       readPage: "Read the page"
       readPagePart: "Read part $1 of the page"
@@ -187,16 +201,16 @@ sidePanel:
         undoReview: "Undo a review"
     imageTitle: "Image"
     images:
-      add: "Add images"
       choose: "Choose images"
-      pasteHint: "Or take a screenshot and paste it here"
-      pasteHintShortcut: "Or take a screenshot with $1 and paste it here"
+      countOne: "$1 image"
+      countOther: "$1 images"
       unsupported: "The model you chose can't read images. Choose one that can."
       unsupportedOwn: "If it can, turn on “$1” in its settings."
       openSettings: "Open model settings"
       dropHere: "Drop images here"
       preparing: "Preparing image"
       remove: "Remove image"
+      removeAll: "Remove all images"
       tooLarge: "Too large to read"
       unreadable: "Can't read this image"
       tooMany: "These images are too much for one message. Remove some to send."
@@ -225,9 +239,8 @@ sidePanel:
       changeSetting: "Change"
       waiting: "Needs you"
     compaction:
-      running: "Summarizing earlier messages"
-      summarized: "Earlier messages were summarized"
-      trimmed: "Earlier messages were shortened to fit the model"
+      running: "Compacting context"
+      done: "Context compacted"
       images: "The images above are no longer sent to the model"
     errors:
       noModel: "Choose a model for Chat first."
@@ -341,35 +354,31 @@ options:
     learn: "Learn"
     settings: Settings
     product: Product
+  fileTranslation:
+    title: "File Translation"
+    pageDescription: "Translate and read PDFs and EPUB ebooks on the Read Frog website."
+    settings: "Settings"
   pdf:
     title: "PDFs"
-    pageDescription: "Translate PDFs, or read them with Read Frog's tools, on the Read Frog website."
+    description: "Translate a whole PDF with formulas, tables and images kept in place, and read it side by side. Or open a PDF from your computer and select text to translate it."
     demoImageAlt: "A PDF and its translation side by side on the Read Frog website, with a word looked up in the Dictionary"
-    open: "Open"
     translate:
       title: "Translate PDF"
-      description: "Translate a whole PDF with formulas, tables and images kept in place, then read it side by side online."
     read:
       title: "Read PDF"
-      description: "Open a PDF from your computer in Read Frog's PDF reader, where selecting text translates it. The PDF stays in your browser and is never uploaded."
       viewerButton:
         title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
         description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
   ebooks:
     title: "Ebooks"
-    pageDescription: "Read EPUB books in Read Frog's reader on the website, every paragraph beside its translation."
+    description: "Read EPUB books with every paragraph beside its translation. Your place is saved as you read."
     demoImageAlt: "An ebook open in Read Frog's reader, each paragraph with its translation under it"
     library:
-      title: "Your library"
       progress: "$1% read"
       continue: "Continue reading"
       start: "Start reading"
       open: "Open library"
-      openDescription: "Read another book, or upload a new one."
-      empty:
-        title: "No books yet"
-        description: "Upload an EPUB and read it with every paragraph beside its translation. Your place is saved as you read."
-        action: "Upload a book"
+      upload: "Upload a book"
     translation:
       title: "Translation in the book"
       description: "Paragraph translation and selection translation in the reader use the same settings as web pages."
@@ -503,7 +512,6 @@ options:
     builtInProvider: Built-in models
     thirdPartyProviders: Third-party providers
     builtInModel:
-      reasoningDescription: "How much $1 thinks before it answers. Higher levels handle hard text better, but answer more slowly and use more of your quota."
       reasoningDefault: "Default"
       reasoningLevels:
         none: "Off"

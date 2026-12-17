@@ -8,6 +8,7 @@ import { getLocalConfig } from "@/utils/config/storage"
 import { VIDEO_SUMMARY_TRANSCRIPT_CHAR_BUDGET } from "@/utils/constants/subtitles"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
+import { getHostedAiReasoningChoice } from "@/utils/hosted-ai/reasoning"
 import { sendMessage } from "@/utils/message"
 import { getVideoSummaryPrompt } from "@/utils/prompts/summary"
 import { resolveSubtitlesProvider, resolveSubtitlesProviderRef } from "./processor/translator"
@@ -49,10 +50,10 @@ export const VIDEO_SUMMARY_QUERY_SCOPE = ["subtitles", "video-summary"] as const
 /**
  * The summary on screen for a video, language and provider. A local provider
  * keys on its whole config, so an edit under the same id asks again. A
- * Built-in AI model keys on its id and the reasoning level picked for it,
- * which every request sends: picking another level asks again too. A pick
- * that ends at the same level is served from the background's cache, which
- * keys on the level the request runs at.
+ * Built-in AI model keys on its id and the reasoning level picked for video
+ * subtitles on it, which every request sends: picking another level asks
+ * again too. A pick that ends at the same level is served from the
+ * background's cache, which keys on the level the request runs at.
  */
 export function videoSummaryQueryKey(
   videoId: string | null,
@@ -66,7 +67,8 @@ export function videoSummaryQueryKey(
       ? resolved.config
       : {
           providerId: resolved.id,
-          reasoning: builtInAi.models[resolved.model]?.reasoning ?? null,
+          reasoning:
+            getHostedAiReasoningChoice(builtInAi, resolved.model, "videoSubtitles") ?? null,
         }
 
   return [...VIDEO_SUMMARY_QUERY_SCOPE, videoId, targetCode, providerIdentity] as const

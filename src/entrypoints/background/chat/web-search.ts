@@ -50,7 +50,7 @@ function escapeClosingTag(text: string): string {
  */
 export function renderSearchResults(results: readonly WebSearchResult[]): ChatToolOutput {
   if (results.length === 0) {
-    return { text: "No results. Try other words, or answer from what you know." }
+    return { text: "No results. Try other words, or answer from what you know.", outcome: "empty" }
   }
   const entries = results.map((result, index) => {
     const title = oneLine(result.title) || result.url

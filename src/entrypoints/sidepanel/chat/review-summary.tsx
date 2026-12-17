@@ -1,4 +1,3 @@
-import { IconCards } from "@tabler/icons-react"
 import { useEffect, useRef } from "react"
 import { StreakFlame } from "@/components/streak-flame"
 import {
@@ -6,7 +5,6 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
-  ItemMedia,
   ItemTitle,
 } from "@/components/ui/base-ui/item"
 import { useReviewDue } from "@/hooks/use-review-due-count"
@@ -63,17 +61,14 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
       : null
 
   return (
-    // A container, so the icon can leave a narrow panel's card to its words and button.
+    // A peer of the column's boxes: 12px inside, its words on the 12px line.
     <Item
       variant="outline"
       size="sm"
-      className="@container w-full flex-nowrap rounded-lg text-left"
+      className="w-full flex-nowrap gap-3 rounded-lg px-3 py-2.5 text-left"
     >
-      <ItemMedia variant="icon" className="hidden rounded-md @[15rem]:flex">
-        <IconCards />
-      </ItemMedia>
       <ItemContent className="min-w-0 gap-0.5">
-        <ItemTitle className="w-full">
+        <ItemTitle className="w-full text-base">
           <span className="min-w-0 text-pretty">
             {due.count > 0 ? (
               <TextWithNumber
@@ -86,8 +81,7 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
                   )
                 }
                 value={due.count}
-                // The dark accent is a fill (Lc 31 as text on the panel); its 300 step clears Lc 60.
-                className="text-accent tabular-nums dark:text-[var(--rf-cornflower-300)]"
+                className="font-semibold tabular-nums"
               />
             ) : progress.answersToday > 0 ? (
               i18n.t("sidePanel.review.doneTitle")
@@ -97,8 +91,8 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
           </span>
         </ItemTitle>
         {streak && (
-          <ItemDescription className="flex items-start gap-1 text-xs">
-            <StreakFlame lit={progress.streak > 0} className="mt-px h-3.5 w-2.5 shrink-0" />
+          <ItemDescription className="flex items-start gap-1 text-sm leading-normal">
+            <StreakFlame lit={progress.streak > 0} className="mt-0.5 h-3.5 w-2.5 shrink-0" />
             <span className="min-w-0 text-pretty tabular-nums">
               {answers ? `${streak} · ${answers}` : streak}
             </span>
@@ -107,12 +101,7 @@ export function ChatReviewSummary({ shown }: { shown: boolean }) {
       </ItemContent>
       {due.count > 0 && (
         <ItemActions>
-          <StartReviewButton
-            surface="chat_summary"
-            dueCount={due.count}
-            size="sm"
-            variant="outline"
-          >
+          <StartReviewButton surface="chat_summary" dueCount={due.count} size="sm">
             {i18n.t("sidePanel.chat.reviewSummary.review")}
           </StartReviewButton>
         </ItemActions>

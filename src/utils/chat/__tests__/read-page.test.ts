@@ -318,9 +318,10 @@ describe("renderPageRead", () => {
     }
   })
 
-  it("reports a page with no text as a failure", () => {
+  it("reports a page with no text as having nothing to read", () => {
     const output = renderPageRead(page("  \n\n "), {})
     expect(output.isError).toBe(true)
+    expect(output.outcome).toBe("empty")
     expect(output.text).toContain("no text that could be read")
   })
 })

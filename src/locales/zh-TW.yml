@@ -92,6 +92,9 @@ sidePanel:
     send: "傳送"
     stop: "停止"
     retry: "重試"
+    stopped: "你停止了這個回答"
+    scrollRight: "向右捲動"
+    plusMenu: "圖片和連網"
     model: "模型"
     scrollToEnd: "捲動到最新訊息"
     empty:
@@ -126,13 +129,24 @@ sidePanel:
       detachSelection: "不附上選取的文字"
       highlightsOne: "已標註 $1 個詞"
       highlightsOther: "已標註 $1 個詞"
-      highlightsTitle: "隨訊息一起傳送"
+      wordsOne: "$1 個詞"
+      wordsOther: "$1 個詞"
+      goesWithMessage: "隨訊息一起傳送"
       detachHighlights: "不附上標註的詞"
       detachHighlight: "不附上「$1」"
     webAccess:
       label: "連網"
-      turnedOn: "Chat 可以讀網頁、上網搜尋。點按關閉。"
-      turnedOff: "Chat 不會上網。點按開啟。"
+    steps:
+      countOne: "$1 個步驟"
+      countOther: "$1 個步驟"
+      sourcesOne: "$1 個來源"
+      sourcesOther: "$1 個來源"
+      failedOne: "$1 個失敗"
+      failedOther: "$1 個失敗"
+      needYouOne: "$1 個要你處理"
+      needYouOther: "$1 個要你處理"
+      parts: "第 $1–$2 部分"
+      empty: "沒找到內容"
     tools:
       readPage: "讀了網頁"
       readPagePart: "讀了網頁的第 $1 部分"
@@ -187,16 +201,16 @@ sidePanel:
         undoReview: "復原複習"
     imageTitle: "圖片"
     images:
-      add: "新增圖片"
       choose: "選擇圖片"
-      pasteHint: "也可以截圖後直接貼到這裡"
-      pasteHintShortcut: "也可以用 $1 截圖後直接貼到這裡"
+      countOne: "$1 張圖片"
+      countOther: "$1 張圖片"
       unsupported: "目前的模型看不了圖片，請換一個能看圖的模型。"
       unsupportedOwn: "如果它能看圖，可以在它的設定裡開啟「$1」。"
       openSettings: "開啟模型設定"
       dropHere: "把圖片拖到這裡"
       preparing: "正在處理圖片"
       remove: "移除圖片"
+      removeAll: "移除所有圖片"
       tooLarge: "圖片太大，讀不了"
       unreadable: "讀不了這張圖片"
       tooMany: "這些圖片超出了一則訊息能帶的量，請移除一些再傳送。"
@@ -225,9 +239,8 @@ sidePanel:
       changeSetting: "變更"
       waiting: "等你確認"
     compaction:
-      running: "正在總結先前的訊息"
-      summarized: "先前的訊息已總結"
-      trimmed: "先前的訊息已縮短，以符合模型的限制"
+      running: "正在壓縮上下文"
+      done: "上下文已壓縮"
       images: "上面的圖片不再傳給模型"
     errors:
       noModel: "請先為對話選擇一個模型。"
@@ -341,35 +354,31 @@ options:
     learn: "學習"
     settings: 設定
     product: 產品
+  fileTranslation:
+    title: "檔案翻譯"
+    pageDescription: "在陪讀蛙網站上翻譯和閱讀 PDF 與 EPUB 電子書。"
+    settings: "設定"
   pdf:
     title: "PDF"
-    pageDescription: "在陪讀蛙網站上翻譯 PDF，或用陪讀蛙的工具閱讀 PDF。"
+    description: "整份翻譯，公式、表格和圖片留在原位，左右對照閱讀。也能開啟電腦上的 PDF，選取文字就翻譯。"
     demoImageAlt: "陪讀蛙網站上左右對照的 PDF 原文和譯文，選取的詞開啟了字典"
-    open: "開啟"
     translate:
       title: "翻譯 PDF"
-      description: "整份翻譯，公式、表格和圖片留在原位，線上左右對照閱讀。"
     read:
       title: "閱讀 PDF"
-      description: "在陪讀蛙 PDF 閱讀器裡開啟電腦上的 PDF，選取文字就能翻譯。PDF 只存放在你的瀏覽器裡，不會上傳。"
       viewerButton:
         title: "在瀏覽器內建的 PDF 閱讀器裡顯示「在陪讀蛙開啟」按鈕"
         description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
   ebooks:
     title: "電子書"
-    pageDescription: "在 Read Frog 網站的閱讀器裡讀 EPUB 電子書，每段下面都有譯文。"
+    description: "讀 EPUB 電子書，每段下面都有譯文。讀到哪裡會自動儲存。"
     demoImageAlt: "一本電子書在 Read Frog 閱讀器裡開啟，每段下面都有譯文"
     library:
-      title: "我的書庫"
       progress: "已讀 $1%"
       continue: "繼續閱讀"
       start: "開始閱讀"
       open: "開啟書庫"
-      openDescription: "讀另一本書，或上傳一本新書。"
-      empty:
-        title: "還沒有書"
-        description: "上傳一本 EPUB，讀的時候每段下面都有譯文。讀到哪裡會自動儲存。"
-        action: "上傳一本書"
+      upload: "上傳一本書"
     translation:
       title: "書裡的翻譯"
       description: "閱讀器裡的段落翻譯和選取文字翻譯，用的是和網頁相同的設定。"
@@ -503,7 +512,6 @@ options:
     builtInProvider: 內建模型
     thirdPartyProviders: 第三方提供者
     builtInModel:
-      reasoningDescription: "$1 回答前思考的程度。檔位越高，越能處理艱深的文字，但回答較慢，消耗的額度也較多。"
       reasoningDefault: "預設"
       reasoningLevels:
         none: "關閉"

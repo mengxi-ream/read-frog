@@ -384,6 +384,7 @@ export function renderTranscriptRead(
     return {
       text: `${header(read)}\n\nThe video's captions have no text in them, so there is no transcript to read.`,
       isError: true,
+      outcome: "empty",
     }
   }
 

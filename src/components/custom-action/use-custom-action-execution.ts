@@ -355,6 +355,8 @@ function buildCustomActionExecutionRequest({
       reasoning,
       temperature,
       builtInAiDiagnostics,
+      // The background runs the action at the level picked for it on the model.
+      ...(provider.kind === "system" && { builtInAiReasoningUse: action.id }),
     },
   }
 }

@@ -92,6 +92,9 @@ sidePanel:
     send: "Enviar"
     stop: "Detener"
     retry: "Reintentar"
+    stopped: "Detuviste esta respuesta"
+    scrollRight: "Desplazar a la derecha"
+    plusMenu: "Imágenes y acceso a la web"
     model: "Modelo"
     scrollToEnd: "Ir al último mensaje"
     empty:
@@ -126,13 +129,24 @@ sidePanel:
       detachSelection: "No adjuntar la selección"
       highlightsOne: "$1 palabra anotada"
       highlightsOther: "$1 palabras anotadas"
-      highlightsTitle: "Se envía con tu mensaje"
+      wordsOne: "$1 palabra"
+      wordsOther: "$1 palabras"
+      goesWithMessage: "Se envía con tu mensaje"
       detachHighlights: "No adjuntar las palabras anotadas"
       detachHighlight: "No adjuntar «$1»"
     webAccess:
       label: "Acceso a la web"
-      turnedOn: "Chat puede leer páginas web y buscar en la web. Haz clic para desactivarlo."
-      turnedOff: "Chat no usa la web. Haz clic para activarlo."
+    steps:
+      countOne: "$1 paso"
+      countOther: "$1 pasos"
+      sourcesOne: "$1 fuente"
+      sourcesOther: "$1 fuentes"
+      failedOne: "$1 con error"
+      failedOther: "$1 con errores"
+      needYouOne: "$1 te necesita"
+      needYouOther: "$1 te necesitan"
+      parts: "partes $1–$2"
+      empty: "no se encontró nada"
     tools:
       readPage: "Leyó la página"
       readPagePart: "Leyó la parte $1 de la página"
@@ -187,16 +201,16 @@ sidePanel:
         undoReview: "Deshacer un repaso"
     imageTitle: "Imagen"
     images:
-      add: "Añadir imágenes"
       choose: "Elegir imágenes"
-      pasteHint: "O haz una captura de pantalla y pégala aquí"
-      pasteHintShortcut: "O haz una captura con $1 y pégala aquí"
+      countOne: "$1 imagen"
+      countOther: "$1 imágenes"
       unsupported: "El modelo que elegiste no puede leer imágenes. Elige uno que pueda."
       unsupportedOwn: "Si puede, activa «$1» en su configuración."
       openSettings: "Abrir la configuración del modelo"
       dropHere: "Suelta las imágenes aquí"
       preparing: "Preparando la imagen"
       remove: "Quitar imagen"
+      removeAll: "Quitar todas las imágenes"
       tooLarge: "Demasiado grande para leerla"
       unreadable: "No se puede leer esta imagen"
       tooMany: "Estas imágenes son demasiado para un solo mensaje. Quita algunas para enviarlo."
@@ -225,9 +239,8 @@ sidePanel:
       changeSetting: "Cambiar"
       waiting: "Te espera"
     compaction:
-      running: "Resumiendo los mensajes anteriores"
-      summarized: "Se resumieron los mensajes anteriores"
-      trimmed: "Se acortaron los mensajes anteriores para que quepan en el modelo"
+      running: "Compactando el contexto"
+      done: "Contexto compactado"
       images: "Las imágenes de arriba ya no se envían al modelo"
     errors:
       noModel: "Elige primero un modelo para el chat."
@@ -341,35 +354,31 @@ options:
     learn: "Aprender"
     settings: Configuración
     product: Producto
+  fileTranslation:
+    title: "Traducción de archivos"
+    pageDescription: "Traduce y lee PDF y libros electrónicos EPUB en el sitio web de Read Frog."
+    settings: "Configuración"
   pdf:
     title: "PDF"
-    pageDescription: "Traduce PDF, o léelos con las herramientas de Read Frog, en el sitio web de Read Frog."
+    description: "Traduce un PDF entero con las fórmulas, tablas e imágenes en su sitio, y léelo junto al original. O abre un PDF de tu ordenador y traduce el texto que selecciones."
     demoImageAlt: "Un PDF y su traducción lado a lado en el sitio web de Read Frog, con una palabra buscada en el Diccionario"
-    open: "Abrir"
     translate:
       title: "Traducir PDF"
-      description: "Traduce un PDF entero con las fórmulas, tablas e imágenes en su sitio, y léelo en línea junto al original."
     read:
       title: "Leer PDF"
-      description: "Abre un PDF de tu ordenador en el lector de PDF de Read Frog, donde al seleccionar texto se traduce. El PDF se queda en tu navegador y nunca se sube."
       viewerButton:
         title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
         description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
   ebooks:
     title: "Libros electrónicos"
-    pageDescription: "Lee libros EPUB en el lector de Read Frog en el sitio web, con cada párrafo junto a su traducción."
+    description: "Lee libros EPUB con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
     demoImageAlt: "Un libro electrónico abierto en el lector de Read Frog, con la traducción bajo cada párrafo"
     library:
-      title: "Tu biblioteca"
       progress: "$1 % leído"
       continue: "Seguir leyendo"
       start: "Empezar a leer"
       open: "Abrir biblioteca"
-      openDescription: "Lee otro libro o sube uno nuevo."
-      empty:
-        title: "Aún no hay libros"
-        description: "Sube un EPUB y léelo con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
-        action: "Subir un libro"
+      upload: "Subir un libro"
     translation:
       title: "Traducción en el libro"
       description: "La traducción de párrafos y de texto seleccionado en el lector usa la misma configuración que las páginas web."
@@ -503,7 +512,6 @@ options:
     builtInProvider: Modelos integrados
     thirdPartyProviders: Proveedores de terceros
     builtInModel:
-      reasoningDescription: "Cuánto piensa $1 antes de responder. Los niveles más altos manejan mejor los textos difíciles, pero responden más despacio y consumen más de tu cuota."
       reasoningDefault: "Predeterminado"
       reasoningLevels:
         none: "Desactivado"

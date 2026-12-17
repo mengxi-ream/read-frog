@@ -92,6 +92,9 @@ sidePanel:
     send: "Gửi"
     stop: "Dừng"
     retry: "Thử lại"
+    stopped: "Bạn đã dừng câu trả lời này"
+    scrollRight: "Cuộn sang phải"
+    plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"
     scrollToEnd: "Cuộn đến tin nhắn mới nhất"
     empty:
@@ -126,13 +129,24 @@ sidePanel:
       detachSelection: "Không đính kèm phần đã chọn"
       highlightsOne: "$1 từ đã chú thích"
       highlightsOther: "$1 từ đã chú thích"
-      highlightsTitle: "Gửi kèm tin nhắn của bạn"
+      wordsOne: "$1 từ"
+      wordsOther: "$1 từ"
+      goesWithMessage: "Gửi kèm tin nhắn của bạn"
       detachHighlights: "Không đính kèm các từ đã chú thích"
       detachHighlight: "Không đính kèm “$1”"
     webAccess:
       label: "Truy cập web"
-      turnedOn: "Chat có thể đọc trang web và tìm kiếm trên web. Nhấp để tắt."
-      turnedOff: "Chat không dùng web. Nhấp để bật."
+    steps:
+      countOne: "$1 bước"
+      countOther: "$1 bước"
+      sourcesOne: "$1 nguồn"
+      sourcesOther: "$1 nguồn"
+      failedOne: "$1 lỗi"
+      failedOther: "$1 lỗi"
+      needYouOne: "$1 cần bạn xử lý"
+      needYouOther: "$1 cần bạn xử lý"
+      parts: "phần $1–$2"
+      empty: "không tìm thấy gì"
     tools:
       readPage: "Đã đọc trang"
       readPagePart: "Đã đọc phần $1 của trang"
@@ -187,16 +201,16 @@ sidePanel:
         undoReview: "Hoàn tác lượt ôn tập"
     imageTitle: "Hình ảnh"
     images:
-      add: "Thêm hình ảnh"
       choose: "Chọn hình ảnh"
-      pasteHint: "Hoặc chụp màn hình rồi dán vào đây"
-      pasteHintShortcut: "Hoặc chụp màn hình bằng $1 rồi dán vào đây"
+      countOne: "$1 hình ảnh"
+      countOther: "$1 hình ảnh"
       unsupported: "Mô hình bạn chọn không đọc được hình ảnh. Hãy chọn mô hình đọc được."
       unsupportedOwn: "Nếu mô hình đọc được, hãy bật “$1” trong phần cài đặt của nó."
       openSettings: "Mở cài đặt mô hình"
       dropHere: "Thả hình ảnh vào đây"
       preparing: "Đang chuẩn bị hình ảnh"
       remove: "Xóa hình ảnh"
+      removeAll: "Xóa tất cả hình ảnh"
       tooLarge: "Quá lớn, không đọc được"
       unreadable: "Không đọc được hình ảnh này"
       tooMany: "Số hình ảnh này quá nhiều cho một tin nhắn. Hãy xóa bớt để gửi."
@@ -225,9 +239,8 @@ sidePanel:
       changeSetting: "Thay đổi"
       waiting: "Chờ bạn xác nhận"
     compaction:
-      running: "Đang tóm tắt các tin nhắn trước"
-      summarized: "Các tin nhắn trước đã được tóm tắt"
-      trimmed: "Các tin nhắn trước đã được rút gọn cho vừa với mô hình"
+      running: "Đang nén ngữ cảnh"
+      done: "Đã nén ngữ cảnh"
       images: "Các hình ảnh ở trên không còn được gửi cho mô hình"
     errors:
       noModel: "Hãy chọn một mô hình cho Trò chuyện trước."
@@ -341,35 +354,31 @@ options:
     learn: "Học"
     settings: Cài đặt
     product: Sản phẩm
+  fileTranslation:
+    title: "Dịch tệp"
+    pageDescription: "Dịch và đọc PDF cùng sách điện tử EPUB trên trang web Read Frog."
+    settings: "Cài đặt"
   pdf:
     title: "PDF"
-    pageDescription: "Dịch PDF, hoặc đọc PDF bằng các công cụ của Read Frog, trên trang web Read Frog."
+    description: "Dịch toàn bộ PDF, giữ nguyên công thức, bảng và hình ảnh, rồi đọc song song với bản gốc. Hoặc mở PDF trên máy tính và chọn văn bản để dịch."
     demoImageAlt: "PDF và bản dịch đặt cạnh nhau trên trang web Read Frog, một từ được chọn đang mở trong Từ điển"
-    open: "Mở"
     translate:
       title: "Dịch PDF"
-      description: "Dịch toàn bộ PDF, giữ nguyên công thức, bảng và hình ảnh, rồi đọc song song với bản gốc ngay trên web."
     read:
       title: "Đọc PDF"
-      description: "Mở PDF trên máy tính trong trình đọc PDF của Read Frog, chọn văn bản là được dịch. PDF chỉ lưu trong trình duyệt của bạn và không bao giờ được tải lên."
       viewerButton:
         title: 'Hiện nút "Mở trong Read Frog" trong trình xem PDF của trình duyệt'
         description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
   ebooks:
     title: "Sách điện tử"
-    pageDescription: "Đọc sách EPUB trong trình đọc của Read Frog trên trang web, mỗi đoạn kèm bản dịch bên dưới."
+    description: "Đọc sách EPUB với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
     demoImageAlt: "Một cuốn sách điện tử mở trong trình đọc của Read Frog, mỗi đoạn có bản dịch bên dưới"
     library:
-      title: "Thư viện của bạn"
       progress: "Đã đọc $1%"
       continue: "Đọc tiếp"
       start: "Bắt đầu đọc"
       open: "Mở thư viện"
-      openDescription: "Đọc cuốn khác, hoặc tải lên một cuốn mới."
-      empty:
-        title: "Chưa có sách nào"
-        description: "Tải lên một tệp EPUB và đọc với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
-        action: "Tải sách lên"
+      upload: "Tải sách lên"
     translation:
       title: "Dịch trong sách"
       description: "Dịch đoạn văn và dịch văn bản được chọn trong trình đọc dùng cùng cài đặt như trang web."
@@ -503,7 +512,6 @@ options:
     builtInProvider: Mô hình tích hợp
     thirdPartyProviders: Nhà cung cấp bên thứ ba
     builtInModel:
-      reasoningDescription: "Mức độ $1 suy nghĩ trước khi trả lời. Mức càng cao càng xử lý tốt văn bản khó, nhưng trả lời chậm hơn và dùng nhiều hạn mức hơn."
       reasoningDefault: "Mặc định"
       reasoningLevels:
         none: "Tắt"

@@ -20,10 +20,17 @@ interface BaseBackgroundStreamSerializablePayload {
    * Built-in AI only: the reasoning level a provider ref resolved together with
    * the cache identity this request's output is filed under, so the entry holds
    * what that level wrote. Null asks for none. Left out by a request no cache
-   * keeps, for which the background asks for the level the user picked for the
-   * model.
+   * keeps, for which the background asks for the level picked for the
+   * request's use on the model (`builtInAiReasoningUse`), else the use's
+   * default.
    */
   builtInAiReasoning?: HostedAiReasoning | null
+  /**
+   * Built-in AI only: the use whose level a request without `builtInAiReasoning`
+   * runs at (`HostedAiReasoningUse`): an AI action's id, or the Translation
+   * Hub's own use. Left out, the request's feature.
+   */
+  builtInAiReasoningUse?: string
   /** Built-in AI only: what the prompt was made of, for the request's ledger row. */
   builtInAiDiagnostics?: BuiltInAiPromptDiagnostics
   /** Hosted billing idempotency key. Ignored by local/BYOK providers. */

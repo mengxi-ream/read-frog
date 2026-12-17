@@ -26,6 +26,7 @@ import type {
   ThinkingSnapshot,
 } from "@/types/background-stream"
 import type { ErrorAction } from "@/utils/error-action"
+import type { HostedAiReasoningUse } from "@/utils/hosted-ai/reasoning"
 import type { HostedAiModelTier, HostedAiReasoning } from "@/utils/hosted-ai/types"
 import {
   HostedAiModelUnavailableDataSchema,
@@ -43,7 +44,6 @@ import {
   findHostedAiModel,
   getBuiltInAiModelId,
   getHostedAiModelName,
-  getRequestedHostedAiReasoning,
   isLLMProviderConfig,
   llmProviderConfigItemSchema,
 } from "@read-frog/providers"
@@ -65,6 +65,7 @@ import {
   getHostedAiModelUnavailableMessage,
 } from "@/utils/hosted-ai/model-errors"
 import { readHostedAiReasoningChoice, readStoredHostedAiModels } from "@/utils/hosted-ai/models"
+import { getRequestedHostedAiReasoningForUse } from "@/utils/hosted-ai/reasoning"
 import { getBuiltInAiRequestId, withBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { hostedTextStreamRouteSchema, requireHostedFeature } from "@/utils/hosted-ai/routing"
 import { i18n } from "@/utils/i18n"
@@ -703,13 +704,16 @@ export interface HostedModelRequest {
  * - `modelTier`, the model's tier in the last list this extension saw, for a
  *   server that reads tiers only (one that knows models goes by `model`);
  * - `reasoning`, the level a provider ref resolved for the cache entry this
- *   request fills, or, for a request no cache keeps, the level the user picked
- *   for the model. Language detection never carries one.
+ *   request fills, or, for a request no cache keeps, the level picked for its
+ *   use on the model (`use`: the feature, an AI action's id, or the
+ *   Translation Hub's own use), else the use's default. Language detection
+ *   never carries one.
  */
 export async function resolveHostedModelRequest(
   providerId: string,
   feature: HostedAiFeature,
   resolvedReasoning: HostedAiReasoning | null | undefined,
+  use: HostedAiReasoningUse = feature,
 ): Promise<HostedModelRequest> {
   const modelId = getBuiltInAiModelId(providerId)
   if (modelId === null) {
@@ -721,14 +725,14 @@ export async function resolveHostedModelRequest(
     readStoredHostedAiModels(),
     languageDetection || resolvedReasoning !== undefined
       ? undefined
-      : readHostedAiReasoningChoice(modelId),
+      : readHostedAiReasoningChoice(modelId, use),
   ])
   const model = findHostedAiModel(models, modelId)
   const reasoning = languageDetection
     ? undefined
     : resolvedReasoning !== undefined
       ? (resolvedReasoning ?? undefined)
-      : getRequestedHostedAiReasoning(model, choice, { languageDetection })
+      : getRequestedHostedAiReasoningForUse(model, use, choice)
 
   return {
     fields: {
@@ -1005,6 +1009,7 @@ async function createHostedTextPartStream(
     providerId,
     feature,
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics(feature, {
     instructions,
@@ -1182,6 +1187,7 @@ async function createHostedStructuredObjectPartStream(
     providerId,
     "customAction",
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics("customAction", {
     instructions,
@@ -1257,6 +1263,7 @@ async function createHostedNoteSuggestionPartStream(
     providerId,
     "noteSuggestion",
     serializablePayload.builtInAiReasoning,
+    serializablePayload.builtInAiReasoningUse,
   )
   const diagnostics = await buildHostedAiDiagnostics("noteSuggestion", {
     instructions,
