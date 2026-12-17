@@ -241,7 +241,7 @@ describe("the conversion v153 registers for a Built-in AI model's reasoning leve
   })
 })
 
-describe("the conversion v154 registers for the click on the frog", () => {
+describe("the conversion v155 registers for the click on the frog", () => {
   const record = (id: string, value: string, fieldTimes: Record<string, string> = {}) => ({
     kind: "setting",
     id,
@@ -261,7 +261,7 @@ describe("the conversion v154 registers for the click on the frog", () => {
   })
 
   it("tells what the migration made of it, for that setting only, while not counted yet", () => {
-    const firstCount = { asMigrated: true, deviceMigrations: new Set(["v154-frog-click"]) }
+    const firstCount = { asMigrated: true, deviceMigrations: new Set(["v155-frog-click"]) }
     const click = (value: string) => record("floatingButton.clickAction", value)
 
     expect(readRecordData(click("panel"), READ_CONVERSIONS, firstCount)).toEqual({
@@ -283,7 +283,7 @@ describe("the conversion v154 registers for the click on the frog", () => {
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)
-    expect(names).toContain("v154-frog-click")
+    expect(names).toContain("v155-frog-click")
     expect(new Set(names).size).toBe(names.length)
   })
 })

@@ -111,13 +111,13 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     field: "reasoning",
     convert: (value) => (typeof value === "string" ? spreadReasoningLevel(value) : value),
   },
-  // v153-to-v154: "panel" became "translate" where the side panel's beta was off, a switch each
+  // v154-to-v155: "panel" became "translate" where the side panel's beta was off, a switch each
   // device keeps to itself. A "panel" in the cloud is a pick the user made, and a device whose
   // migration replaced it takes it back.
   {
     kind: "setting",
     field: "value",
-    deviceMigration: "v154-frog-click",
+    deviceMigration: "v155-frog-click",
     convert: (value, record) =>
       record.id === "floatingButton.clickAction" && value === "panel" ? "translate" : value,
   },

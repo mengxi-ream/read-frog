@@ -79,7 +79,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "floatingButton.visible": [true],
   "floatingButton.disabledFloatingButtonPatterns": [[]],
   // "panel" was the default until 2026-02-21 and is again for installs from
-  // v154 on, but on Firefox; v154 moved the configs where a click translated to
+  // v155 on, but on Firefox; v155 moved the configs where a click translated to
   // "translate".
   "floatingButton.clickAction": ["translate", "panel"],
   "floatingButton.locked": [false, true],
@@ -133,6 +133,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "videoSubtitles.style.displayMode": ["bilingual"],
   "videoSubtitles.style.translationPosition": ["above", "below"],
   "videoSubtitles.style.blurTranslation": [false],
+  "videoSubtitles.style.keepStillWhenControlsAppear": [false],
   "videoSubtitles.style.main.fontFamily": ["system"],
   "videoSubtitles.style.main.fontScale": [100],
   "videoSubtitles.style.main.color": ["#FFFFFF"],

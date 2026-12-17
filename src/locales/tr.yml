@@ -1985,6 +1985,7 @@ options:
         above: Üstte
         below: Altta
       blurTranslation: Çeviriyi bulanıklaştır
+      keepStillWhenControlsAppear: Kontrol çubuğu görününce sabit tut
       generalSettings: Genel
       mainSubtitle: Ana altyazı
       translationSubtitle: Çeviri altyazısı

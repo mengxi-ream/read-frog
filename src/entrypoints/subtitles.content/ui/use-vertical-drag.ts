@@ -1,20 +1,20 @@
 import type { RefObject } from "react"
 import type { SubtitlePosition } from "../atoms"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_SUBTITLE_POSITION } from "@/utils/constants/subtitles"
 import { getContainingShadowRoot } from "@/utils/host/dom/node"
 import { subtitlesPositionAtom } from "../atoms"
 import { subtitlesHeldAtom } from "../learning/atoms"
-import { shownControlsHeightAtom, stableSubtitlePositionAtom } from "../position-experiment/atoms"
-import { getStableBottomPercent } from "../position-experiment/stable-position"
-import { countSubtitleUse } from "../position-experiment/stats"
 import { useSubtitlesUI } from "./subtitles-ui-context"
 import { useControlsInfo } from "./use-controls-visible"
 
 const BASE_FONT_RATIO = 0.03
 const MAX_LAYOUT_RETRY_FRAMES = 120
+
+/** How close to the player's bottom edge a box that keeps still can go, in px. */
+const KEEP_STILL_MIN_BOTTOM_PX = 8
 
 /** A drag that ends closer than this to where the box was seen moved nothing, in percent. */
 const SAME_PLACE_PERCENT = 0.01
@@ -88,25 +88,18 @@ function calculateAnchorPosition(ctx: AnchorPositionContext): SubtitlePosition {
   return { percent: Math.max(0, percent), anchor: "bottom" }
 }
 
+/** The lowest bottom edge of a box that keeps still, in percent of the player's height. */
+function getKeepStillMinPercent(playerHeight: number): number {
+  return playerHeight > 0 ? (KEEP_STILL_MIN_BOTTOM_PX / playerHeight) * 100 : 0
+}
+
 export function useVerticalDrag() {
-  const { controlsConfig, containerShrinkRatio, subtitlePositionExperiment } = useSubtitlesUI()
+  const { controlsConfig, containerShrinkRatio } = useSubtitlesUI()
   const windowRef = useRef<HTMLDivElement>(null)
   const { controlsVisible: liveControlsVisible, controlsHeight } = useControlsInfo(
     windowRef,
     controlsConfig,
   )
-  // The subtitle-position experiment's test arm keeps the box still above where the
-  // controls are, shown or not, rather than making room for them as they come and go. It
-  // needs their height while they're hidden, so it keeps the last one measured while they
-  // showed; until there is one, the box makes room as before.
-  const [shownControlsHeight, setShownControlsHeight] = useAtom(shownControlsHeightAtom)
-  const stableArm = useAtomValue(stableSubtitlePositionAtom) && subtitlePositionExperiment === true
-  useEffect(() => {
-    if (subtitlePositionExperiment && liveControlsVisible && controlsHeight > 0) {
-      setShownControlsHeight(controlsHeight)
-    }
-  }, [controlsHeight, liveControlsVisible, setShownControlsHeight, subtitlePositionExperiment])
-
   // The box makes room for the player's controls, which show and hide as the
   // pointer moves, except while the subtitles are held: then it stays where it
   // was shown, so the words never move out from under the pointer. The pointer
@@ -116,7 +109,9 @@ export function useVerticalDrag() {
   if (!held && controlsVisible !== liveControlsVisible) {
     setControlsVisible(liveControlsVisible)
   }
-  const setVideoSubtitles = useSetAtom(configFieldsAtomMap.videoSubtitles)
+  const [videoSubtitles, setVideoSubtitles] = useAtom(configFieldsAtomMap.videoSubtitles)
+  // Kept still, a box in the lower half ignores the controls, and may sit over them.
+  const keepStill = videoSubtitles.style.keepStillWhenControlsAppear
   const containerRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HTMLDivElement>(null)
   const isDraggingRef = useRef(false)
@@ -132,21 +127,17 @@ export function useVerticalDrag() {
     fontSize: 16,
   })
 
-  // The test arm's bottom edge, or null when the box makes room for the controls as before.
-  const stableBottomPercent =
-    stableArm && position.anchor === "bottom" && windowStyle.height > 0
-      ? getStableBottomPercent({
-          userPercent: position.percent,
-          controlsHeight: shownControlsHeight ?? 0,
-          playerHeight: windowStyle.height,
-        })
-      : null
-
-  /** Where the box is seen, as a position: in the test arm it may be above the one saved. */
+  /**
+   * Where the box is seen, as a position, leaving the controls aside: kept still, it may be
+   * above the one saved, which can be lower than a box that keeps still goes.
+   */
   function getSeenPosition(): SubtitlePosition {
-    return stableBottomPercent === null
-      ? { ...position }
-      : { anchor: "bottom", percent: stableBottomPercent }
+    return keepStill && position.anchor === "bottom"
+      ? {
+          anchor: "bottom",
+          percent: Math.max(position.percent, getKeepStillMinPercent(windowStyle.height)),
+        }
+      : { ...position }
   }
 
   const updateWindowStyle = useEffectEvent(() => {
@@ -169,8 +160,8 @@ export function useVerticalDrag() {
     setIsDragging(true)
     startYRef.current = e.clientY
     dragOriginRef.current = { ...position }
-    // Held above the controls, the box may sit higher than the position saved: the drag
-    // starts from where it is seen.
+    // Kept still, the box may sit higher than the position saved: the drag starts from where
+    // it is seen.
     startPositionRef.current = getSeenPosition()
     dragStartSeenRef.current = getSeenPosition()
     e.preventDefault()
@@ -196,20 +187,11 @@ export function useVerticalDrag() {
       ? startPositionRef.current.percent - deltaPercent
       : startPositionRef.current.percent + deltaPercent
 
-    // In the experiment's test arm the controls never push the box up, and it never goes
-    // below them.
-    const makesRoomForControls = controlsVisible && !stableArm
+    const makesRoomForControls = controlsVisible && !keepStill
     const reservedHeight =
       makesRoomForControls && startPositionRef.current.anchor === "bottom" ? controlsHeight : 0
     const maxPercent = ((videoHeight - containerRect.height - reservedHeight) / videoHeight) * 100
-    const minPercent =
-      stableArm && isBottomAnchor
-        ? getStableBottomPercent({
-            userPercent: 0,
-            controlsHeight: shownControlsHeight ?? 0,
-            playerHeight: videoHeight,
-          })
-        : 0
+    const minPercent = keepStill && isBottomAnchor ? getKeepStillMinPercent(videoHeight) : 0
     newPercent = Math.max(minPercent, Math.min(maxPercent, newPercent))
 
     // Check if we need to switch anchor (crossed midline)
@@ -236,17 +218,14 @@ export function useVerticalDrag() {
     isDraggingRef.current = false
     setIsDragging(false)
 
-    // A drag that leaves the box where it was seen keeps the position the reader saved. In
-    // the test arm that may be below where the box shows, and a push down against the
-    // controls, or a twitch, would otherwise save the spot just above them in its place,
-    // which outlives the experiment and is too high for the control rule.
+    // A drag that leaves the box where it was seen keeps the position the reader saved. Kept
+    // still, that may be below where the box shows, and a push down against the lowest spot,
+    // or a twitch, would otherwise save that spot in its place, which outlives the switch.
     const seen = getSeenPosition()
     const start = dragStartSeenRef.current
     const moved =
       seen.anchor !== start.anchor || Math.abs(seen.percent - start.percent) >= SAME_PLACE_PERCENT
-    if (moved) {
-      countSubtitleUse("drags")
-    } else {
+    if (!moved) {
       setPosition(dragOriginRef.current)
     }
     void setVideoSubtitles({ position: moved ? position : dragOriginRef.current })
@@ -314,42 +293,14 @@ export function useVerticalDrag() {
   }, [])
 
   const controlsOffsetPercent =
-    controlsVisible && position.anchor === "bottom" && windowStyle.height > 0
+    !keepStill && controlsVisible && position.anchor === "bottom" && windowStyle.height > 0
       ? (controlsHeight / windowStyle.height) * 100
       : 0
 
   const positionStyle: SubtitlePositionStyle =
     position.anchor === "top"
       ? { top: `${position.percent}%`, bottom: "unset" }
-      : {
-          bottom: `${stableBottomPercent ?? position.percent + controlsOffsetPercent}%`,
-          top: "unset",
-        }
-
-  // For the experiment's counts: each time the controls came up, and each time the box
-  // moved because they came or went. Both count only while the experiment counts use, and
-  // only from the first render with the player and its controls measured: a box mounting
-  // (subtitles turned back on) goes from unmeasured to measured with nothing on screen
-  // showing or moving, as it is invisible until then.
-  const measured = windowStyle.height > 0 && controlsHeight > 0
-  const lastLiveControlsVisibleRef = useRef<boolean | null>(null)
-  useEffect(() => {
-    if (!measured) return
-    if (liveControlsVisible && lastLiveControlsVisibleRef.current === false) {
-      countSubtitleUse("control_shows")
-    }
-    lastLiveControlsVisibleRef.current = liveControlsVisible
-  }, [liveControlsVisible, measured])
-
-  const lastPlacementRef = useRef<{ controlsVisible: boolean; bottom?: string } | null>(null)
-  useEffect(() => {
-    if (!measured) return
-    const last = lastPlacementRef.current
-    if (last && last.controlsVisible !== controlsVisible && last.bottom !== positionStyle.bottom) {
-      countSubtitleUse("moves")
-    }
-    lastPlacementRef.current = { controlsVisible, bottom: positionStyle.bottom }
-  }, [controlsVisible, measured, positionStyle.bottom])
+      : { bottom: `${getSeenPosition().percent + controlsOffsetPercent}%`, top: "unset" }
 
   return {
     refs: { window: windowRef, container: containerRef, handle: handleRef },

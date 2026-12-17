@@ -198,7 +198,7 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    have made it is taken for the migration's, and the cloud's value lands
    instead of going up. A value that differs after that count is the user's,
    counted like any other (see "Known limits" for one the user made before
-   it). `v153-to-v154` is one: a stored "panel" for the
+   it). `v154-to-v155` is one: a stored "panel" for the
    frog's click is either an old default or a new install's, which nothing
    tells apart, and it became "translate" where the side panel's beta, which
    stays on the device, was off. Scenario tests cover it ("the click on the
@@ -427,7 +427,7 @@ These are how sync behaves today, accepted as they are.
   as the device migration would have made it lands the cloud's value, whoever
   made it. So with the Beta off at the update, a "translate" the user picked
   for the frog's click before that count, on a device whose side panel beta
-  kept "panel", gives way to a "panel" in the cloud (`v153-to-v154`). Picking
+  kept "panel", gives way to a "panel" in the cloud (`v154-to-v155`). Picking
   it again keeps it.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list

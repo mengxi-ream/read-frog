@@ -43,6 +43,12 @@ export const subtitlesStyleSchema = z.object({
   // `.default()` is load-bearing: it lets configs stored before this field existed still parse
   // during the upgrade window, before the v146 migration runs.
   blurTranslation: z.boolean().default(false),
+  /**
+   * Subtitles in the lower half stay put when the player's controls show or hide, rather than
+   * moving up out of their way. `.default()` is load-bearing, as for `blurTranslation`: a config
+   * stored before the field existed parses before the v154 migration runs.
+   */
+  keepStillWhenControlsAppear: z.boolean().default(false),
   main: subtitleTextStyleSchema,
   translation: subtitleTextStyleSchema,
   container: subtitleContainerStyleSchema,

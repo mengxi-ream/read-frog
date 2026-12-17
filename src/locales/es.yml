@@ -1990,6 +1990,7 @@ options:
         above: Arriba
         below: Abajo
       blurTranslation: Difuminar traducción
+      keepStillWhenControlsAppear: Mantener fijos al aparecer los controles
       generalSettings: General
       mainSubtitle: Subtítulo principal
       translationSubtitle: Subtítulo de traducción

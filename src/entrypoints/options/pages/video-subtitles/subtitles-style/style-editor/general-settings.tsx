@@ -32,11 +32,17 @@ export function GeneralSettings() {
   const [videoSubtitlesConfig, setVideoSubtitlesConfig] = useAtom(
     configFieldsAtomMap.videoSubtitles,
   )
-  const { displayMode, translationPosition, blurTranslation, container } =
-    videoSubtitlesConfig.style
+  const {
+    displayMode,
+    translationPosition,
+    blurTranslation,
+    keepStillWhenControlsAppear,
+    container,
+  } = videoSubtitlesConfig.style
   const displayModeId = "video-subtitles-display-mode"
   const translationPositionId = "video-subtitles-translation-position"
   const blurTranslationId = "video-subtitles-blur-translation"
+  const keepStillId = "video-subtitles-keep-still-when-controls-appear"
   const [draftBackgroundOpacity, setDraftBackgroundOpacity] = useState(container.backgroundOpacity)
 
   useEffect(() => {
@@ -62,6 +68,12 @@ export function GeneralSettings() {
     )
   }
 
+  const handleKeepStillChange = (checked: boolean) => {
+    void setVideoSubtitlesConfig(
+      deepmerge(videoSubtitlesConfig, { style: { keepStillWhenControlsAppear: checked } }),
+    )
+  }
+
   const handleContainerChange = (style: Partial<typeof container>) => {
     void setVideoSubtitlesConfig(deepmerge(videoSubtitlesConfig, { style: { container: style } }))
   }
@@ -73,6 +85,7 @@ export function GeneralSettings() {
           displayMode: DEFAULT_DISPLAY_MODE,
           translationPosition: DEFAULT_TRANSLATION_POSITION,
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           container: {
             backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
           },
@@ -168,6 +181,17 @@ export function GeneralSettings() {
             />
           </Field>
         )}
+
+        <Field orientation="horizontal">
+          <FieldLabel htmlFor={keepStillId}>
+            {i18n.t("options.videoSubtitles.style.keepStillWhenControlsAppear")}
+          </FieldLabel>
+          <Switch
+            id={keepStillId}
+            checked={keepStillWhenControlsAppear}
+            onCheckedChange={handleKeepStillChange}
+          />
+        </Field>
 
         <Field orientation="responsive">
           <FieldTitle>{i18n.t("options.videoSubtitles.style.backgroundOpacity")}</FieldTitle>

@@ -1990,6 +1990,7 @@ options:
         above: Yuxarıda
         below: Aşağıda
       blurTranslation: Tərcüməni bulanıqlaşdır
+      keepStillWhenControlsAppear: İdarəetmə paneli görünəndə yerində saxla
       generalSettings: Ümumi
       mainSubtitle: Əsas subtitr
       translationSubtitle: Tərcümə subtitri

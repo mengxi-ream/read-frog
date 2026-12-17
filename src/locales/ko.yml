@@ -1985,6 +1985,7 @@ options:
         above: 위
         below: 아래
       blurTranslation: 번역문 흐리게
+      keepStillWhenControlsAppear: 컨트롤 바가 나타나도 움직이지 않기
       generalSettings: 일반 설정
       mainSubtitle: 메인 자막
       translationSubtitle: 번역 자막

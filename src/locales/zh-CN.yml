@@ -1995,6 +1995,7 @@ options:
         above: 原文上方
         below: 原文下方
       blurTranslation: 模糊译文
+      keepStillWhenControlsAppear: 控制栏出现时保持不动
       generalSettings: 通用设置
       mainSubtitle: 主字幕
       translationSubtitle: 翻译字幕

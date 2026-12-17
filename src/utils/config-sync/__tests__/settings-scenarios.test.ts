@@ -11,7 +11,7 @@ import { dequal } from "dequal"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { configSchema } from "@/types/config/config"
 import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
-import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v153-to-v154"
+import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v154-to-v155"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
@@ -673,25 +673,25 @@ describe("the fallback voice v145 moves off an English-only default", () => {
   })
 })
 
-describe("the click on the frog, which v154 leaves doing what it did", () => {
+describe("the click on the frog, which v155 leaves doing what it did", () => {
   // Installs from before 2026-02-21 hold "panel", the default then, and a click opened the panel
-  // only with its beta on (a switch each device keeps to itself). v154 gives a device with the
+  // only with its beta on (a switch each device keeps to itself). v155 gives a device with the
   // beta off "translate", what its click did; the default is "panel" again for new installs.
   const CLICK = "floatingButton.clickAction"
 
-  // The build before v154, which counts no change by the migration's conversion.
-  const BEFORE_V154: SyncFormatContext = {
+  // The build before v155, which counts no change by the migration's conversion.
+  const BEFORE_V155: SyncFormatContext = {
     ...DEFAULT_FORMAT_CONTEXT,
     conversions: DEFAULT_FORMAT_CONTEXT.conversions.filter(
-      (conversion) => conversion.deviceMigration !== "v154-frog-click",
+      (conversion) => conversion.deviceMigration !== "v155-frog-click",
     ),
   }
 
-  /** A device on the build before v154, its frog's click set to `clickAction`. */
+  /** A device on the build before v155, its frog's click set to `clickAction`. */
   function before(name: string, clickAction: "panel" | "translate") {
     const config = defaultConfig()
     config.floatingButton.clickAction = clickAction
-    return new Device(name, cloud, { config, context: BEFORE_V154 })
+    return new Device(name, cloud, { config, context: BEFORE_V155 })
   }
 
   function update(device: Device, { sidePanelBeta }: { sidePanelBeta: boolean }) {

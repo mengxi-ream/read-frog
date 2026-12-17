@@ -5,11 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v153 would
  * silently change what v154 asserts.
  *
- * Delta from v153: the side panel left the beta, so `betaExperience.sidePanel`
- * is gone and `sidePanel.enabled` is on; `fileTranslation.enabled` is new and
- * on. Every series held the old "panel" click action with the side panel beta
- * off, where a click translated, so each now holds "translate". The
- * migration's own test covers a config with the beta on.
+ * Delta from v153: `videoSubtitles.style.keepStillWhenControlsAppear` is added,
+ * off.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -381,7 +378,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.75,
         disabledFloatingButtonPatterns: ["*.github.com"],
-        clickAction: "translate",
+        clickAction: "panel",
         locked: false,
         side: "right",
       },
@@ -442,7 +439,9 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {},
+      betaExperience: {
+        sidePanel: false,
+      },
       contextMenu: {
         enabled: true,
       },
@@ -466,6 +465,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -540,14 +540,10 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
-      fileTranslation: {
-        enabled: true,
-      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
-        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -870,7 +866,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "translate",
+        clickAction: "panel",
         locked: false,
         side: "right",
       },
@@ -931,7 +927,9 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {},
+      betaExperience: {
+        sidePanel: false,
+      },
       contextMenu: {
         enabled: true,
       },
@@ -955,6 +953,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1029,14 +1028,10 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
-      fileTranslation: {
-        enabled: true,
-      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
-        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -1368,7 +1363,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "translate",
+        clickAction: "panel",
         locked: false,
         side: "right",
       },
@@ -1514,7 +1509,9 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {},
+      betaExperience: {
+        sidePanel: false,
+      },
       contextMenu: {
         enabled: true,
       },
@@ -1538,6 +1535,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1621,14 +1619,10 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
-      fileTranslation: {
-        enabled: true,
-      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
-        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -1950,7 +1944,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "translate",
+        clickAction: "panel",
         locked: false,
         side: "right",
       },
@@ -2011,7 +2005,9 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {},
+      betaExperience: {
+        sidePanel: false,
+      },
       contextMenu: {
         enabled: true,
       },
@@ -2035,6 +2031,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2109,14 +2106,10 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
-      fileTranslation: {
-        enabled: true,
-      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
-        enabled: true,
         followSelection: false,
       },
       chat: {
@@ -2439,7 +2432,7 @@ export const testSeries: TestSeriesObject = {
         enabled: true,
         position: 0.5,
         disabledFloatingButtonPatterns: [],
-        clickAction: "translate",
+        clickAction: "panel",
         locked: false,
         side: "right",
       },
@@ -2555,7 +2548,9 @@ export const testSeries: TestSeriesObject = {
           },
         },
       },
-      betaExperience: {},
+      betaExperience: {
+        sidePanel: false,
+      },
       contextMenu: {
         enabled: true,
       },
@@ -2579,6 +2574,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2653,14 +2649,10 @@ export const testSeries: TestSeriesObject = {
       pdf: {
         viewerButton: true,
       },
-      fileTranslation: {
-        enabled: true,
-      },
       siteIntros: {
         enabled: true,
       },
       sidePanel: {
-        enabled: true,
         followSelection: false,
       },
       chat: {

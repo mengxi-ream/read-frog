@@ -324,7 +324,7 @@ const STAYS_ON_THE_DEVICE = [
   "sideContent.width",
   "videoSubtitles.position.percent",
   "videoSubtitles.position.anchor",
-  // Kept only for a config read ahead of the v154 migration (beta-experience.ts).
+  // Kept only for a config read ahead of the v155 migration (beta-experience.ts).
   "betaExperience.sidePanel",
   "betaExperience.cloudSync",
   "betaExperience.toolkit",

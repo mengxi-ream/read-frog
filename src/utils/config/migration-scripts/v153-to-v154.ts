@@ -1,26 +1,13 @@
 /**
- * Migration script from v153 to v154.
+ * Migration script from v153 to v154
+ * - Adds `videoSubtitles.style.keepStillWhenControlsAppear`, whether
+ *   bottom-anchored subtitles stay where they are when the player's controls
+ *   show or hide. Off.
  *
- * - Adds `fileTranslation.enabled`, simple mode's switch for File Translation,
- *   on.
- * - The side panel leaves the beta: `sidePanel.enabled`, simple mode's switch
- *   for it, replaces `betaExperience.sidePanel`, and is on for everyone, who
- *   had the beta on or not.
- * - `floatingButton.clickAction` keeps what a click on the frog did. Installs
- *   from before 2026-02-21 still hold "panel", the default then, and a click
- *   only opened the panel with its beta on: without it the frog translated,
- *   and the options page did not offer the setting. Those configs get
- *   "translate". With the beta on, "panel" stays. The beta stays on the
- *   device, so on a device that syncs the cloud's value wins over what this
- *   made of it, at the first count of the changes after the update: its read
- *   conversion names it (`deviceMigration`, config-sync/read-conversions.ts).
+ * Idempotent: a config that already has the field is returned by identity.
  *
- * `sidePanel.enabled` and `fileTranslation.enabled` are added only where they
- * are missing: a UI context that loaded ahead of this migration and saved a
- * setting has stored them already, with the config still marked v153.
- *
- * IMPORTANT: Migration scripts are frozen snapshots - never import constants,
- * helpers, or shared types.
+ * IMPORTANT: The default is hardcoded inline. Migration scripts are frozen
+ * snapshots - never import constants, helpers, or shared types.
  */
 
 function isPlainObject(value: unknown): value is Record<string, any> {
@@ -28,31 +15,21 @@ function isPlainObject(value: unknown): value is Record<string, any> {
 }
 
 export function migrate(oldConfig: any): any {
-  if (!isPlainObject(oldConfig)) {
+  const style = oldConfig?.videoSubtitles?.style
+  if (
+    !isPlainObject(oldConfig) ||
+    !isPlainObject(oldConfig.videoSubtitles) ||
+    !isPlainObject(style) ||
+    typeof style.keepStillWhenControlsAppear === "boolean"
+  ) {
     return oldConfig
   }
 
-  const oldBeta = isPlainObject(oldConfig.betaExperience) ? oldConfig.betaExperience : undefined
-  const { sidePanel: hadSidePanelBeta, ...betaExperience } = oldBeta ?? {}
-
-  const sidePanel = isPlainObject(oldConfig.sidePanel) ? oldConfig.sidePanel : {}
-  const fileTranslation = isPlainObject(oldConfig.fileTranslation) ? oldConfig.fileTranslation : {}
-  const floatingButton = isPlainObject(oldConfig.floatingButton)
-    ? oldConfig.floatingButton
-    : undefined
-  const clicksTranslated = floatingButton?.clickAction === "panel" && hadSidePanelBeta !== true
-
   return {
     ...oldConfig,
-    ...(oldBeta && { betaExperience }),
-    sidePanel: {
-      ...sidePanel,
-      enabled: typeof sidePanel.enabled === "boolean" ? sidePanel.enabled : true,
+    videoSubtitles: {
+      ...oldConfig.videoSubtitles,
+      style: { ...style, keepStillWhenControlsAppear: false },
     },
-    fileTranslation: {
-      ...fileTranslation,
-      enabled: typeof fileTranslation.enabled === "boolean" ? fileTranslation.enabled : true,
-    },
-    ...(clicksTranslated && { floatingButton: { ...floatingButton, clickAction: "translate" } }),
   }
 }

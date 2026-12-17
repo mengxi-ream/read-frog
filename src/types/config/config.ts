@@ -147,7 +147,7 @@ const pdfSchema = z
   .default({ viewerButton: true })
 
 // Simple mode's switch for File Translation: the popup's tile, the button over the browser's
-// PDF viewer and the options page. `.default()` lets a config stored before v154 parse in UI
+// PDF viewer and the options page. `.default()` lets a config stored before v155 parse in UI
 // contexts that load ahead of the background migration.
 const fileTranslationSchema = z
   .object({
@@ -256,7 +256,7 @@ export type UiLanguage = z.infer<typeof uiLanguageSchema>
 // contexts that load ahead of the background migration.
 const sidePanelSchema = z
   .object({
-    // Simple mode's switch. `.default()` for a config stored before v154, when the
+    // Simple mode's switch. `.default()` for a config stored before v155, when the
     // panel was a beta feature (`betaExperience.sidePanel`).
     enabled: z.boolean().default(true),
     // The Translate tool translates each new selection on the page.
