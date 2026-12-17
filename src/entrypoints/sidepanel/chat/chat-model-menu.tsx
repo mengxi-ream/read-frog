@@ -1,4 +1,5 @@
 import type { HostedAiModel } from "@read-frog/providers"
+import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import { findHostedAiModel, getBuiltInAiModelId } from "@read-frog/providers"
 import { IconChevronDown } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -24,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/base-ui/dropdown-menu"
 import { SliderComfortable } from "@/components/ui/base-ui/slider"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { getHostedAiReasoningChoice, getHostedAiReasoningForUse } from "@/utils/hosted-ai/reasoning"
 import { i18n } from "@/utils/i18n"
@@ -33,9 +35,9 @@ import { cn } from "@/utils/styles/utils"
 /**
  * Chat's model, and how hard a Built-in model thinks in Chat. The models are
  * the rows of every provider menu; under them, a Built-in model that takes more
- * than one level gets its level on a slider. A menu rather than the shared
- * select, which holds one choice. The user's own providers get no level: Chat
- * offers them the model choice only.
+ * than one level gets its level on a slider, and the button shows that level
+ * as bars. A menu rather than the shared select, which holds one choice. The
+ * user's own providers get no level: Chat offers them the model choice only.
  */
 export function ChatModelMenu() {
   const { theme } = useTheme()
@@ -47,6 +49,7 @@ export function ChatModelMenu() {
   const groups = getProviderSelectorGroups(providers)
   const modelId = getBuiltInAiModelId(providerId)
   const model = modelId ? findHostedAiModel(models, modelId) : undefined
+  const level = useChatReasoning(model)
 
   return (
     <DropdownMenu>
@@ -66,7 +69,11 @@ export function ChatModelMenu() {
           theme={theme}
           nameClassName="leading-normal"
         />
-        <IconChevronDown className="size-4 text-muted-foreground" />
+        {model && level ? (
+          <ReasoningBars model={model} level={level} />
+        ) : (
+          <IconChevronDown className="size-4 text-muted-foreground" />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-auto min-w-56">
         {/* The rows sit in a list, so a click that opens the menu focuses the
@@ -101,30 +108,69 @@ export function ChatModelMenu() {
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuList>
-        {model && <ChatReasoningSlider model={model} />}
+        {model && level && <ChatReasoningSlider model={model} level={level} />}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
 /**
- * The model's level for Chat, the same one the options page sets on the
- * model's panel, so each model keeps its own. The steps are the levels the
- * model takes, from the least reasoning to the most. A model with one level
- * has nothing to choose.
+ * The level Chat runs a Built-in model at: the model's Chat level, the same
+ * one the options page sets on the model's panel, so each model keeps its own.
+ * Null for a model with one level, which has nothing to choose.
  */
-function ChatReasoningSlider({ model }: { model: HostedAiModel }) {
-  const choice = getHostedAiReasoningChoice(useAtomValue(configAtom).builtInAi, model.id, "chat")
+function useChatReasoning(model: HostedAiModel | undefined): HostedAiReasoning | null {
+  const { builtInAi } = useAtomValue(configAtom)
+  if (!model || model.reasoning.levels.length < 2) {
+    return null
+  }
+  const choice = getHostedAiReasoningChoice(builtInAi, model.id, "chat")
+  return getHostedAiReasoningForUse(model, "chat", choice)
+}
+
+/**
+ * The level on the closed button, in place of its chevron: one bar per level
+ * above Off, filled up to the level. Up to four bars fit in the chevron's
+ * width, so the level costs the model's name no room in a narrow panel.
+ * Hovering the bars names the level; the button's accessible name says it too.
+ */
+function ReasoningBars({ model, level }: { model: HostedAiModel; level: HostedAiReasoning }) {
+  const steps = model.reasoning.levels.filter((step) => step !== "none")
+  const filled = level === "none" ? 0 : steps.indexOf(level) + 1
+  const label = i18n.t("sidePanel.chat.reasoning", [getReasoningLevelLabel(level)])
+
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger render={<span className="flex shrink-0 items-center" />}>
+          <span
+            aria-hidden
+            data-slot="reasoning-bars"
+            className="flex h-3.5 items-end gap-[1.5px] pb-px"
+          >
+            {steps.map((step, index) => (
+              <span
+                key={step}
+                data-filled={index < filled || undefined}
+                className="w-[2.5px] rounded-[1px] bg-muted-foreground/30 data-filled:bg-foreground/70"
+                style={{ height: `${4 + index * 2.5}px` }}
+              />
+            ))}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top">{label}</TooltipContent>
+      </Tooltip>
+      <span className="sr-only">{label}</span>
+    </>
+  )
+}
+
+/** The slider over the model's levels, from the least reasoning to the most. */
+function ChatReasoningSlider({ model, level }: { model: HostedAiModel; level: HostedAiReasoning }) {
   const setConfig = useSetAtom(writeConfigAtom)
   // A drag shows the steps it passes; letting go writes the level.
   const [draft, setDraft] = useState<number | null>(null)
   const { levels } = model.reasoning
-
-  if (levels.length < 2) {
-    return null
-  }
-
-  const level = getHostedAiReasoningForUse(model, "chat", choice)
   const title = i18n.t("sidePanel.chat.reasoning", [model.name])
 
   return (
@@ -139,7 +185,7 @@ function ChatReasoningSlider({ model }: { model: HostedAiModel }) {
             min={0}
             max={levels.length - 1}
             step={1}
-            value={draft ?? (level ? levels.indexOf(level) : 0)}
+            value={draft ?? levels.indexOf(level)}
             onChange={setDraft}
             onCommit={(step) => {
               setDraft(null)
