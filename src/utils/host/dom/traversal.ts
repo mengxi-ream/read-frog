@@ -320,17 +320,21 @@ const OWN_PROSE_RE = /\p{L}/u
  * blind to <script>, <style>, <pre>, hidden subtrees and our own translation
  * wrappers, none of which can be a bare Text child.
  *
- * The refusal additionally requires a block-labeled child, i.e. that
- * translateWalkedElement will really take its run path and re-segment the
- * container. Without one it takes the single-node path and the whole giant
- * ships as ONE request — a single node is never split by length. Note this is
- * the MIRROR-OPPOSITE precondition to the pre-wrap clause in
- * `canSplitParagraphIntoDescendants`, which refuses only in the all-inline
- * shape; the two refusal domains are disjoint by construction.
+ * The refusal additionally requires a child that ends a run
+ * (`endsParagraphRun`), i.e. that translateWalkedElement will really take its
+ * run path and re-segment the container. Without one it takes the single-node
+ * path and the whole giant ships as ONE request — a single node is never split
+ * by length. Note this is the MIRROR-OPPOSITE precondition to the pre-wrap
+ * clause in `canSplitParagraphIntoDescendants`, which refuses only when no
+ * descendant ends a run; the two refusal domains are disjoint by construction.
  */
-export function canSplitGiantWithoutStrandingOwnText(element: HTMLElement): boolean {
+export function canSplitGiantWithoutStrandingOwnText(
+  element: HTMLElement,
+  config: Config,
+  walkId: string,
+): boolean {
   let hasOwnProse = false
-  let hasBlockChild = false
+  let hasRunEndingChild = false
 
   for (const child of element.childNodes) {
     // nodeType directly, matching walkNode above — this predicate runs inside
@@ -341,11 +345,41 @@ export function canSplitGiantWithoutStrandingOwnText(element: HTMLElement): bool
       }
       continue
     }
-    if (!hasBlockChild && isHTMLElement(child) && child.hasAttribute(BLOCK_ATTRIBUTE)) {
-      hasBlockChild = true
+    if (!hasRunEndingChild && endsParagraphRun(child, config, walkId)) {
+      hasRunEndingChild = true
     }
-    if (hasOwnProse && hasBlockChild) return false
+    if (hasOwnProse && hasRunEndingChild) return false
   }
 
-  return !(hasOwnProse && hasBlockChild)
+  return !(hasOwnProse && hasRunEndingChild)
+}
+
+/**
+ * Whether `child` ends a run of its paragraph's inline nodes, so
+ * translateWalkedElement translates it on its own: a block node, or, in
+ * translationOnly mode, a <button> this walk entered or an element holding one.
+ * A walked button is not a block when it sits in a line of text
+ * (`isForceBlockTagElement`) or a site rule took BUTTON out of
+ * `forceBlockTags`. translationOnly rebuilds a run from the
+ * provider's reply, and a reply that moves the button (a Jira @mention put
+ * first in Japanese) cannot be lined up with the live one again: the page would
+ * get a copy without its listeners, or one button would get another's label.
+ * A button the walk did not enter (excluded, hidden, notranslate) stays in its
+ * run, as it always has. Bilingual mode leaves the source nodes alone, so the
+ * button stays in its sentence there.
+ *
+ * Reads only attributes and nodeType: the observation gate calls it while the
+ * filter module may be stubbed out.
+ */
+export function endsParagraphRun(
+  child: Node,
+  config: Config,
+  walkId: string,
+): child is HTMLElement {
+  if (child.nodeType !== Node.ELEMENT_NODE) return false
+  const element = child as HTMLElement
+  if (element.hasAttribute(BLOCK_ATTRIBUTE)) return true
+  if (config.pageTranslation.mode !== "translationOnly") return false
+  const buttons = element.tagName === "BUTTON" ? [element] : element.querySelectorAll("button")
+  return [...buttons].some((button) => button.getAttribute(WALKED_ATTRIBUTE) === walkId)
 }

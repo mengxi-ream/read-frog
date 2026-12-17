@@ -13,6 +13,7 @@ import {
   isNaturalBlockTransNode,
   isSiteRuleForceBlockStyleElement,
 } from "../../dom/filter"
+import { endsParagraphRun } from "../../dom/traversal"
 import { translateNodes } from "./translation-modes"
 import { getTranslationOnlyAnchorState } from "./translation-state"
 
@@ -32,25 +33,6 @@ function hasLiveTranslationOnlyAnchor(element: HTMLElement): boolean {
     else candidate.removeAttribute(TRANSLATION_ONLY_ATTRIBUTE)
   }
   return live
-}
-
-/**
- * Whether `child` ends a run of a paragraph's inline nodes and is translated
- * on its own: a block node, or, in translationOnly mode, a <button> in a line
- * of text or an element holding one. translationOnly rebuilds a run from the
- * provider's reply, and a reply that moves such a button (a Jira @mention put
- * first in Japanese) cannot be lined up with the live one again: the page
- * would get a copy without its listeners, or one button would get another's
- * label. Bilingual mode leaves the source nodes alone, so the button stays in
- * its sentence there.
- */
-function endsRun(child: ChildNode, config: Config): child is HTMLElement {
-  if (!isHTMLElement(child)) return false
-  if (child.hasAttribute(BLOCK_ATTRIBUTE)) return true
-  return (
-    config.pageTranslation.mode === "translationOnly" &&
-    (child.tagName === "BUTTON" || child.querySelector("button") !== null)
-  )
 }
 
 export async function translateWalkedElement(
@@ -94,7 +76,7 @@ export async function translateWalkedElement(
 
     for (const child of element.childNodes) {
       if (isHTMLElement(child)) {
-        if (endsRun(child, config)) {
+        if (endsParagraphRun(child, config, walkId)) {
           hasRunEndingChild = true
         }
         if (
@@ -116,7 +98,7 @@ export async function translateWalkedElement(
       const children = [...element.childNodes]
       let consecutiveInlineNodes: ChildNode[] = []
       for (const child of children) {
-        if (endsRun(child, config)) {
+        if (endsParagraphRun(child, config, walkId)) {
           // A Node-only forced block may split the translation run without
           // changing wrapper layout. Natural block children and the combined
           // Node+Style shape produced by legacy force-block migration retain

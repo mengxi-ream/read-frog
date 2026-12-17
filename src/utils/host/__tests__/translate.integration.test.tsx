@@ -3205,6 +3205,26 @@ describe("translate", () => {
       expect(node.textContent).toBe("Thanks @Alex for helping @Bob today.")
     })
 
+    // A button the walk refused (here notranslate; also site-rule excluded or
+    // hidden) was never a run boundary: its sentence stays one request.
+    it("keeps a button the walk did not enter in its sentence's run", async () => {
+      vi.mocked(translateTextForPage).mockImplementation(async (request) => request)
+      render(
+        <p data-testid="test-node">
+          Click{" "}
+          <button type="button" className="notranslate">
+            x
+          </button>{" "}
+          to keep reading the article.
+        </p>,
+      )
+
+      await removeOrShowPageTranslation("translationOnly", true)
+
+      expect(translateTextForPage).toHaveBeenCalledOnce()
+      expect(vi.mocked(translateTextForPage).mock.calls[0]![0]).toContain("<button")
+    })
+
     it("keeps the original DOM when only restored attribute order differs", async () => {
       vi.mocked(translateTextForPage).mockImplementation(async (request) => request)
       render(
