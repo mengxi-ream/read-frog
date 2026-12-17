@@ -256,9 +256,10 @@ export default function FloatingButton() {
 
   /**
    * Where the panel would not open, says so, and the page's other ways into it step aside: in a
-   * popup window the worker had not heard of, or where the browser turns `open()` down (360's
-   * browsers). A browser with no API for it after all (Opera before 135) is then one without a
-   * panel, where the frog translates, as Options offers no other click there.
+   * popup window the background has recorded, before the page has its own answer
+   * (`getTabSidePanelSupport`), or where the browser turns `open()` down (360's browsers). A
+   * browser with no API for it after all (Opera before 135) is then one without a panel, where
+   * the frog translates, as Options offers no other click there.
    */
   const toggleSidePanel = () => {
     void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then((result) => {
