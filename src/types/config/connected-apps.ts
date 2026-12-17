@@ -83,8 +83,9 @@ export const actionMaimemoSettingsSchema = z.object({
 export const connectedAppsSchema = z
   .object({
     anki: z.object({
-      // Whether the reader connected Anki. Whether it is running is only
-      // known when a save tries it, on each computer.
+      // Whether the reader connected Anki. Whether it is running is checked on
+      // each computer, by the settings card (use-anki-status.ts) and by each
+      // save, and never written here.
       connected: z.boolean(),
       url: z.string().trim().refine(isAnkiConnectUrl),
       // AnkiConnect's optional API key. Not called `apiKey`, which a config
