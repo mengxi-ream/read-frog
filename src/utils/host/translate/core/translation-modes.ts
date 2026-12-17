@@ -904,6 +904,26 @@ function endVirtualTranslationOnlyGeneration(layoutSource: HTMLElement): void {
 }
 
 /**
+ * The fallback shows a copy parsed from the provider's HTML, and a copied
+ * <button> has none of the page's listeners: a Jira @mention would stop
+ * opening its profile card. So each displaced button goes back in place of
+ * its copy, paired in source order, and keeps its untranslated label. A button
+ * inside another displaced element keeps its copy, because moving it would
+ * leave that element without it when the restore puts it back.
+ */
+function putBackDisplacedButtons(wrapper: HTMLElement, displaced: readonly TransNode[]): void {
+  const copies = wrapper.querySelectorAll("button")
+  const originals = displaced.flatMap((node) => {
+    if (isTextNode(node)) return []
+    return node.tagName === "BUTTON" ? [node] : [...node.querySelectorAll("button")]
+  })
+  if (copies.length !== originals.length) return
+  originals.forEach((original, index) => {
+    if (displaced.includes(original)) copies[index]!.replaceWith(original)
+  })
+}
+
+/**
  * Translate one run of sibling nodes: protect attributes, send the run's HTML
  * as a single request, then swap the translation into the site's own text
  * nodes (falling back to a wrapper when the response cannot be aligned).
@@ -1164,6 +1184,7 @@ async function translateTranslationOnlyRun(
 
       registerTranslationOnlyOriginals(translatedWrapperNode, allChildNodes)
       allChildNodes.forEach((childNode) => childNode.remove())
+      putBackDisplacedButtons(translatedWrapperNode, transNodes)
       // The wrapper now owns this run; kept swap records (restore-first
       // retranslation) would reference displaced nodes and read as
       // permanently stale — drop them.

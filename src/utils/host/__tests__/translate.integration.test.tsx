@@ -21,6 +21,7 @@ import {
 } from "@/utils/constants/dom-labels"
 import { flushBatchedOperations } from "@/utils/host/dom/batch-dom"
 import { walkAndLabelElement } from "@/utils/host/dom/traversal"
+import { restoreSourceInCopy } from "@/utils/host/translate/dom/translation-cleanup"
 import {
   removeAllTranslatedWrapperNodes,
   translateNodeTranslationOnlyMode,
@@ -3159,6 +3160,48 @@ describe("translate", () => {
       expect(restoredStrong?.getAttribute("data-place")).toBe("yvr")
       expect(restoredStrong?.getAttribute("title")).toBe("City")
       expect(restoredStrong?.textContent).toBe("Vancouver")
+    })
+
+    // A Jira @mention is a <button> the page listens on. A reply that moves it
+    // to the front cannot be swapped into the source text nodes in place.
+    it("keeps a live in-text button when the reply cannot be swapped in place", async () => {
+      const onMentionClick = vi.fn<() => void>()
+      vi.mocked(translateTextForPage).mockImplementation(async (request) => {
+        const button = request.match(/<button[\s\S]*<\/button>/)?.[0]
+        return button ? `${button}さん、こんにちは。今日が初めてですか？` : MOCK_TRANSLATION
+      })
+
+      render(
+        <p data-testid="test-node">
+          Hi{" "}
+          <button type="button" onClick={onMentionClick}>
+            <span>@Alex Kim</span>
+          </button>{" "}
+          is today the first time?
+        </p>,
+      )
+      const node = screen.getByTestId("test-node")
+      const button = node.querySelector("button")!
+
+      await removeOrShowPageTranslation("translationOnly", true)
+
+      expect(translateTextForPage).toHaveBeenCalledOnce()
+      const wrapper = expectTranslationWrapper(node, "translationOnly")
+      expect(wrapper?.textContent).toBe("@Alex Kimさん、こんにちは。今日が初めてですか？")
+      expect(node.querySelectorAll("button")).toHaveLength(1)
+      expect(wrapper).toContainElement(button)
+      button.click()
+      expect(onMentionClick).toHaveBeenCalledOnce()
+
+      // What a page reader copies still has the button in its source text.
+      const sourceCopy = node.cloneNode(true) as HTMLElement
+      restoreSourceInCopy(node, sourceCopy)
+      expect(sourceCopy.textContent).toBe("Hi @Alex Kim is today the first time?")
+
+      await removeOrShowPageTranslation("translationOnly", true)
+      expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
+      expect(node.querySelector("button")).toBe(button)
+      expect(node.textContent).toBe("Hi @Alex Kim is today the first time?")
     })
 
     it("keeps the original DOM when only restored attribute order differs", async () => {
