@@ -395,7 +395,6 @@ export function useCustomActionExecution({
   const [result, setResult] = useState<Record<string, unknown> | null>(null)
   const [error, setError] = useState<SelectionToolbarInlineError | null>(null)
   const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null)
-  const lastRunKeyRef = useRef<string | null>(null)
   const bodyRefRef = useRef(bodyRef)
   // oxlint-disable-next-line react/refs -- latest-value ref: writing it during render is what keeps callbacks in sync
   bodyRefRef.current = bodyRef
@@ -432,11 +431,7 @@ export function useCustomActionExecution({
       return undefined
     }
 
-    if (lastRunKeyRef.current === executionRequestKey) {
-      return undefined
-    }
-    lastRunKeyRef.current = executionRequestKey
-
+    // A key that ran before runs again: its cleanup cancelled that run, as StrictMode does at mount.
     let isCancelled = false
     const abortController = new AbortController()
 
@@ -523,12 +518,6 @@ export function useCustomActionExecution({
       abortController.abort()
     }
   }, [executionRequestKey, open])
-
-  useEffect(() => {
-    if (!open) {
-      lastRunKeyRef.current = null
-    }
-  }, [open])
 
   return {
     error,

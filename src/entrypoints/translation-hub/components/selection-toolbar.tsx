@@ -41,6 +41,8 @@ interface TextareaSelection {
   start: number
   end: number
   text: string
+  /** The box's text it was made in. */
+  value: string
 }
 
 /**
@@ -63,22 +65,30 @@ function useHubToolbarActions() {
 }
 
 function readTextareaSelection(textarea: HTMLTextAreaElement): TextareaSelection {
-  const { selectionStart: start, selectionEnd: end } = textarea
-  return { start, end, text: textarea.value.slice(start, end) }
+  const { selectionStart: start, selectionEnd: end, value } = textarea
+  return { start, end, text: value.slice(start, end), value }
 }
 
 function isSameSelection(a: TextareaSelection | null, b: TextareaSelection) {
-  return a?.start === b.start && a.end === b.end && a.text === b.text
+  return a?.start === b.start && a.end === b.end && a.value === b.value
 }
 
 /**
  * The textarea's selection once it is made: not while a drag is still going on, and none
  * while it is empty or only whitespace. A textarea keeps its selection while something else
  * has focus, so the toolbar stays while its "more" menu is open. Once dismissed, the toolbar
- * stays away until the selection changes or a press starts a new one.
+ * stays away until the selection changes or a press starts a new one. A new `value` ends the
+ * selection too.
  */
-function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>) {
+function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>, value: string) {
   const [selection, setSelection] = useState<TextareaSelection | null>(null)
+  // Text set from code, as the side panel sets the page's selection, fires none of the events
+  // read below.
+  const [selectionValue, setSelectionValue] = useState(value)
+  if (selectionValue !== value) {
+    setSelectionValue(value)
+    setSelection(null)
+  }
   // Chrome fires `select` when the box gets its focus back, as it does after an action runs,
   // which would otherwise bring the toolbar back for the selection it was dismissed from.
   const dismissedRef = useRef<TextareaSelection | null>(null)
@@ -106,7 +116,9 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       dismissedRef.current = null
       setSelection((previous) => (isSameSelection(previous, next) ? previous : next))
     }
-    const startDrag = () => {
+    const startDrag = (event: PointerEvent) => {
+      // Only the main button selects by dragging; on macOS a right-click's menu can take the release.
+      if (event.button !== 0) return
       dragging = true
       dismissedRef.current = null
       setSelection(null)
@@ -140,6 +152,8 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     textarea.addEventListener("input", read)
     textarea.addEventListener("scroll", relayout)
     document.addEventListener("pointerup", endDrag)
+    // Instead of `pointerup` when the press becomes a drag of the selected text, or a scroll.
+    document.addEventListener("pointercancel", endDrag)
     document.addEventListener("pointerdown", dismissOutside, true)
     // The box's width follows the window's, the side panel's included.
     window.addEventListener("resize", relayout)
@@ -150,6 +164,7 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       textarea.removeEventListener("input", read)
       textarea.removeEventListener("scroll", relayout)
       document.removeEventListener("pointerup", endDrag)
+      document.removeEventListener("pointercancel", endDrag)
       document.removeEventListener("pointerdown", dismissOutside, true)
       window.removeEventListener("resize", relayout)
     }
@@ -165,13 +180,16 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
  */
 export function HubSelectionToolbar({
   textareaRef,
+  value,
   bottomBarRef,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>
+  /** The box's text. */
+  value: string
   /** The box's buttons along its bottom, which the toolbar keeps clear of. */
   bottomBarRef: RefObject<HTMLElement | null>
 }) {
-  const { selection, dismiss } = useTextareaSelection(textareaRef)
+  const { selection, dismiss } = useTextareaSelection(textareaRef, value)
   const { pinned, more } = useHubToolbarActions()
   const runAction = useRunHubAction()
   const toolbarRef = useRef<HTMLDivElement>(null)

@@ -15,7 +15,9 @@ import { HubNoteSuggestion } from "../note-suggestion"
 const mocks = vi.hoisted(() => ({
   maybeFire: vi.fn<(input: NoteSuggestionFireInput) => void>(),
   cancel: vi.fn<() => void>(),
+  markShownOnce: vi.fn<(sessionKey: string) => boolean>(),
   suggestion: { current: null as { sessionKey: string } | null },
+  cardMarkShownOnce: { current: null as ((sessionKey: string) => boolean) | null },
 }))
 
 vi.mock("@/components/note-suggestion/use-note-suggestion", () => ({
@@ -23,14 +25,21 @@ vi.mock("@/components/note-suggestion/use-note-suggestion", () => ({
     suggestion: mocks.suggestion.current,
     maybeFire: mocks.maybeFire,
     cancel: mocks.cancel,
-    markShownOnce: () => false,
+    markShownOnce: mocks.markShownOnce,
   }),
 }))
 
 vi.mock("@/components/note-suggestion/note-suggestion-card", () => ({
-  NoteSuggestionCard: ({ feature }: { feature: string }) => (
-    <div data-testid="note-suggestion-card">{feature}</div>
-  ),
+  NoteSuggestionCard: ({
+    feature,
+    markShownOnce,
+  }: {
+    feature: string
+    markShownOnce: (sessionKey: string) => boolean
+  }) => {
+    mocks.cardMarkShownOnce.current = markShownOnce
+    return <div data-testid="note-suggestion-card">{feature}</div>
+  },
 }))
 
 const INPUT = "The committee postponed the decision."
@@ -45,19 +54,20 @@ function translateRequest(timestamp: number): TranslateRequest {
   }
 }
 
-async function renderRow(configure?: (config: Config) => void) {
+async function renderRow(configure?: (config: Config) => void, shown = true) {
   const config = structuredClone(DEFAULT_CONFIG)
   configure?.(config)
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
   store.set(translateRequestAtom, translateRequest(1000))
-  render(
+  const row = (inSight: boolean) => (
     <Provider store={store}>
-      <HubNoteSuggestion />
-    </Provider>,
+      <HubNoteSuggestion shown={inSight} />
+    </Provider>
   )
-  return store
+  const { rerender } = render(row(shown))
+  return { store, setShown: (next: boolean) => rerender(row(next)) }
 }
 
 function turnOn(config: Config) {
@@ -83,7 +93,7 @@ describe("HubNoteSuggestion", () => {
   })
 
   it("asks for the translation on screen once its switch turns on, with the input as the page", async () => {
-    const store = await renderRow()
+    const { store } = await renderRow()
 
     fireEvent.click(screen.getByRole("switch"))
 
@@ -101,7 +111,7 @@ describe("HubNoteSuggestion", () => {
   })
 
   it("asks once per translation", async () => {
-    const store = await renderRow(turnOn)
+    const { store } = await renderRow(turnOn)
     expect(mocks.maybeFire).toHaveBeenCalledTimes(1)
 
     act(() => store.set(translateRequestAtom, translateRequest(2000)))
@@ -113,7 +123,7 @@ describe("HubNoteSuggestion", () => {
   })
 
   it("asks for nothing while the hub's switch is off, whatever the popover's is", async () => {
-    const store = await renderRow((config) => {
+    const { store } = await renderRow((config) => {
       config.selectionToolbar.noteSuggestion.enabled = true
     })
 
@@ -124,7 +134,7 @@ describe("HubNoteSuggestion", () => {
 
   it("shows the card in place of the row for the translation on screen only", async () => {
     mocks.suggestion.current = { sessionKey: "1000" }
-    const store = await renderRow(turnOn)
+    const { store } = await renderRow(turnOn)
 
     expect(screen.getByTestId("note-suggestion-card")).toHaveTextContent(
       "translationHub.noteSuggestion",
@@ -134,5 +144,20 @@ describe("HubNoteSuggestion", () => {
 
     expect(screen.queryByTestId("note-suggestion-card")).not.toBeInTheDocument()
     expect(screen.getByRole("switch")).toBeChecked()
+  })
+
+  // It stays mounted under the action's tab and the side panel's other tools.
+  it("lets the card count itself shown only while it is in sight", async () => {
+    mocks.suggestion.current = { sessionKey: "1000" }
+    mocks.markShownOnce.mockReturnValue(true)
+    const { setShown } = await renderRow(turnOn, false)
+
+    expect(mocks.cardMarkShownOnce.current?.("1000")).toBe(false)
+    expect(mocks.markShownOnce).not.toHaveBeenCalled()
+
+    setShown(true)
+
+    expect(mocks.cardMarkShownOnce.current?.("1000")).toBe(true)
+    expect(mocks.markShownOnce).toHaveBeenCalledWith("1000")
   })
 })

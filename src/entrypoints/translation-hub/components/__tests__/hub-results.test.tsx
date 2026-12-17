@@ -24,7 +24,13 @@ vi.mock("../translation-panel", async () => {
 })
 
 vi.mock("../note-suggestion", () => ({
-  HubNoteSuggestion: () => <div data-testid="note-suggestion" />,
+  HubNoteSuggestion: ({ shown }: { shown: boolean }) => (
+    <div data-testid="note-suggestion" data-shown={shown} />
+  ),
+}))
+
+vi.mock("@/components/custom-action/save-to-notebase-dialog-host", () => ({
+  SaveToNotebaseDialogHost: () => <div data-testid="save-dialog-host" />,
 }))
 
 vi.mock("../action-results", async () => {
@@ -51,14 +57,14 @@ const RUN: HubActionRun = {
   targetLanguage: "zh-Hans",
 }
 
-function renderResults(run: HubActionRun | null) {
+function renderResults(run: HubActionRun | null, shown?: boolean) {
   const store = createStore()
   store.set(inputTextAtom, INPUT)
   store.set(hubActionRunAtom, run)
   if (run) store.set(hubResultViewAtom, "action")
   render(
     <Provider store={store}>
-      <HubResults />
+      <HubResults shown={shown} />
     </Provider>,
   )
   return store
@@ -79,6 +85,14 @@ describe("HubResults", () => {
     expect(screen.queryByTestId("action-results")).not.toBeInTheDocument()
   })
 
+  // Save on an action card or on the suggestion card only sets the dialog's atom when it needs
+  // a dialog, so without the host the press does nothing.
+  it("hosts the dialogs that Save opens", () => {
+    renderResults(RUN)
+
+    expect(screen.getByTestId("save-dialog-host")).toBeInTheDocument()
+  })
+
   // A card that mounts anew sends its request again.
   it("keeps both results mounted while the tabs switch between them", () => {
     renderResults(RUN)
@@ -94,6 +108,21 @@ describe("HubResults", () => {
 
     expect(screen.getByTestId("action-results")).toBeVisible()
     expect(mounts).toEqual({ translations: 1, actionResults: 1 })
+  })
+
+  it("tells the suggestion whether it is in sight", () => {
+    renderResults(RUN)
+    expect(screen.getByTestId("note-suggestion")).toHaveAttribute("data-shown", "false")
+
+    fireEvent.click(screen.getByRole("tab", { name: i18n.t("translationHub.translationTab") }))
+
+    expect(screen.getByTestId("note-suggestion")).toHaveAttribute("data-shown", "true")
+  })
+
+  it("tells the suggestion it is out of sight under another side panel tool", () => {
+    renderResults(null, false)
+
+    expect(screen.getByTestId("note-suggestion")).toHaveAttribute("data-shown", "false")
   })
 
   it("drops the action's results once the input reads other text", () => {

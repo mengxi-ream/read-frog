@@ -1,4 +1,5 @@
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
+import { truncateWebPageContent } from "@/utils/host/translate/webpage-content"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 
 /**
@@ -18,10 +19,11 @@ export function pastedTextPageSource(text: string): PageSource {
   return { kind: "given", title: "", url: "", content: text }
 }
 
+/** Its text cut as a document's is, to the length {{webContent}}'s help promises. */
 export function givenPageContext(
   page: Extract<PageSource, { kind: "given" }>,
 ): CachedWebPageContext {
-  return { webTitle: page.title, url: page.url, webContent: page.content }
+  return { webTitle: page.title, url: page.url, webContent: truncateWebPageContent(page.content) }
 }
 
 /** The page's title, address and text; null when the document could not be read. */

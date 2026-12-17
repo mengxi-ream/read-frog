@@ -106,7 +106,7 @@ export function TranslateTool({ windowId, shown }: { windowId: number | null; sh
               />
             </div>
             <div className="mt-1">
-              <HubResults compact />
+              <HubResults compact shown={shown} />
             </div>
           </div>
         </ScrollArea>

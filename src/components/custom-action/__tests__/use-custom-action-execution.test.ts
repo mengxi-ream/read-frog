@@ -2,7 +2,7 @@ import type { CachedWebPageContext } from "@/utils/host/translate/webpage-contex
 import type { PageSource } from "@/utils/page-source"
 // @vitest-environment jsdom
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react"
-import { createElement } from "react"
+import { createElement, StrictMode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { trackFeatureUsed } from "@/utils/analytics"
@@ -384,6 +384,52 @@ describe("useCustomActionExecution", () => {
         outcome: "success",
       }),
     )
+  })
+})
+
+describe("useCustomActionExecution under StrictMode", () => {
+  beforeEach(() => {
+    streamBackgroundStructuredObjectMock.mockReset()
+  })
+
+  // StrictMode runs a mount's effects twice in development, and a card on an extension page has
+  // its request ready at mount.
+  it("runs the request again after the first run is cancelled, and answers", async () => {
+    const { action, provider } = createCustomActionRequest()
+    streamBackgroundStructuredObjectMock.mockResolvedValue({
+      output: { definition: "a thing kept from the past" },
+      thinking: { status: "complete", text: "" },
+    })
+
+    const { result } = renderHook(
+      () =>
+        useCustomActionExecution({
+          analyticsSurface: ANALYTICS_SURFACE.TRANSLATION_HUB,
+          bodyRef: { current: null },
+          executionContext: {
+            action,
+            provider,
+            targetCode: "zh-Hans",
+            promptTokens: {
+              selection: "relic",
+              paragraphs: "relic",
+              targetLanguage: "Simplified Chinese",
+              webTitle: "",
+              webUrl: "",
+              webContent: "relic",
+            },
+          },
+          open: true,
+          popoverSessionKey: 1,
+          rerunNonce: 0,
+        }),
+      { wrapper: StrictMode },
+    )
+
+    await waitFor(() => expect(result.current.isRunning).toBe(false))
+    expect(result.current.result).toMatchObject({ definition: "a thing kept from the past" })
+    expect(streamBackgroundStructuredObjectMock).toHaveBeenCalledTimes(2)
+    expect(streamBackgroundStructuredObjectMock.mock.calls[0]![1].signal.aborted).toBe(true)
   })
 })
 

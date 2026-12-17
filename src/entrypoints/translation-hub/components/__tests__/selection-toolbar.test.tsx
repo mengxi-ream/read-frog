@@ -113,6 +113,36 @@ describe("HubSelectionToolbar", () => {
     expect(queryToolbar()).toBeInTheDocument()
   })
 
+  // The side panel sets the box's text to the page's selection while it follows it.
+  it("goes when the box's text is set from code, and forgets what was dismissed", async () => {
+    const { store, textarea } = await renderInput()
+    select(textarea, "committee")
+
+    act(() => store.set(inputTextAtom, `${INPUT} More.`))
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    select(textarea, "decision")
+    fireEvent.keyUp(textarea, { key: "Escape" })
+    act(() => store.set(inputTextAtom, `${INPUT} Even more.`))
+    select(textarea, "decision")
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // A press that drags the selected text ends in `pointercancel`, not `pointerup`, and on macOS a
+  // right-click's menu can take the release.
+  it("ends a drag the browser cancels, and starts none on a right-click", async () => {
+    const { textarea } = await renderInput()
+
+    fireEvent.pointerDown(textarea)
+    fireEvent.pointerCancel(document)
+    select(textarea, "committee")
+    expect(queryToolbar()).toBeInTheDocument()
+
+    fireEvent.pointerDown(textarea, { button: 2 })
+    select(textarea, "decision")
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
   it("shows nothing for a selection of only whitespace", async () => {
     const { textarea } = await renderInput()
 

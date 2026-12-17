@@ -2,7 +2,7 @@ import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isLLMProviderConfig } from "@read-frog/providers"
 import { IconBookmarkPlus } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { use, useEffect, useEffectEvent, useId, useMemo } from "react"
+import { use, useCallback, useEffect, useEffectEvent, useId, useMemo } from "react"
 import { NoteSuggestionCard } from "@/components/note-suggestion/note-suggestion-card"
 import { useNoteSuggestion } from "@/components/note-suggestion/use-note-suggestion"
 import { Switch } from "@/components/ui/base-ui/switch"
@@ -24,7 +24,12 @@ const FEATURE = "translationHub.noteSuggestion"
  * starts off; until there are suggestions to show, the row with the switch stands in for
  * the card.
  */
-export function HubNoteSuggestion() {
+export function HubNoteSuggestion({
+  shown,
+}: {
+  /** False under the action's tab or another side panel tool, where it stays mounted. */
+  shown: boolean
+}) {
   const config = useAtomValue(configAtom)
   const writeConfig = useSetAtom(writeConfigAtom)
   const request = useAtomValue(translateRequestAtom)
@@ -42,6 +47,12 @@ export function HubNoteSuggestion() {
   )
   const { suggestion, maybeFire, cancel, markShownOnce } = useNoteSuggestion(FEATURE)
   const sessionKey = request ? String(request.timestamp) : null
+  // The card counts itself shown from an effect on this function, which runs again once it is
+  // in sight.
+  const markShownOnceInSight = useCallback(
+    (key: string) => shown && markShownOnce(key),
+    [markShownOnce, shown],
+  )
 
   const fire = useEffectEvent(() => {
     // A suggestion still on its way is for text the hub no longer shows.
@@ -81,7 +92,7 @@ export function HubNoteSuggestion() {
       <NoteSuggestionCard
         key={suggestion.sessionKey}
         suggestion={suggestion}
-        markShownOnce={markShownOnce}
+        markShownOnce={markShownOnceInSight}
         noteOrigin={null}
         feature={FEATURE}
         surface={surface}

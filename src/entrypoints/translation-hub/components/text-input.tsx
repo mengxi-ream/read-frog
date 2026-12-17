@@ -68,7 +68,7 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
         style={{ userSelect: "text" }}
       />
 
-      <HubSelectionToolbar textareaRef={textareaRef} bottomBarRef={bottomBarRef} />
+      <HubSelectionToolbar textareaRef={textareaRef} value={value} bottomBarRef={bottomBarRef} />
 
       <div ref={bottomBarRef} className="absolute right-3 bottom-3 flex items-center gap-1">
         <Button

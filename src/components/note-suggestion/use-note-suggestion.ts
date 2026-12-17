@@ -80,15 +80,15 @@ export interface NoteSuggestionFireInput {
 /**
  * Owns the "guess you want to save" AI request lifecycle, running on the save
  * suggestion's own provider — a local LLM or hosted Built-in AI. Fired when a
- * translation run starts; the card renders the result only after the
- * translation finishes. Every eligible fire attempts a request (no failure
- * backoff — selection translation is human-paced, and a failed LLM call is
- * near-free): failures are silent, at most once per session key. The one
- * pre-request gate is hosted status: a Built-in provider whose tier is
- * explicitly unavailable (not signed in, needs Ultra, quota exhausted,
- * service down) skips without issuing the doomed stream call. A valid
- * response with zero notes is a success (nothing worth saving) that renders
- * no card.
+ * translation run starts; the selection popover shows the card only after its
+ * translation finishes, the hub as soon as the result arrives. Every eligible
+ * fire attempts a request (no failure backoff — selection translation is
+ * human-paced, and a failed LLM call is near-free): failures are silent, at
+ * most once per session key. The one pre-request gate is hosted status: a
+ * Built-in provider whose tier is explicitly unavailable (not signed in, needs
+ * Ultra, quota exhausted, service down) skips without issuing the doomed
+ * stream call. A valid response with zero notes is a success (nothing worth
+ * saving) that renders no card.
  */
 export function useNoteSuggestion(feature: NoteSuggestionFeature) {
   const config = useAtomValue(configAtom)
@@ -96,8 +96,9 @@ export function useNoteSuggestion(feature: NoteSuggestionFeature) {
   const abortControllerRef = useRef<AbortController | null>(null)
   // Sets rather than single slots so an A→B→A key round-trip inside one
   // popover (e.g. peeking at another target language) neither re-fires a
-  // completed request nor double-counts the shown analytics event. Cleared
-  // when the popover closes to keep them bounded.
+  // completed request nor double-counts the shown analytics event. The
+  // popover clears them when it closes (resetSession); the hub never does,
+  // and adds a key per translation.
   const completedSessionKeysRef = useRef<Set<string>>(new Set())
   const shownSessionKeysRef = useRef<Set<string>>(new Set())
   const latestRef = useRef(config)
