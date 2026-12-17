@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { hasSidePanel } from "@/utils/side-panel"
 
 const CHROME_158 =
@@ -75,23 +75,42 @@ describe("hasSidePanel", () => {
   })
 })
 
-describe("a page whose tab can't show the side panel", () => {
-  it("is told so by the background, once, and then has none", async () => {
+describe("what the background tells a page about its tab", () => {
+  async function pageTold(support: string) {
     vi.resetModules()
     const sendMessage = vi
-      .fn<(type: string, data: unknown) => Promise<boolean>>()
-      .mockResolvedValue(false)
+      .fn<(type: string, data: unknown) => Promise<string>>()
+      .mockResolvedValue(support)
     vi.doMock("@/utils/message", () => ({ sendMessage }))
+    onTestFinished(() => {
+      vi.doUnmock("@/utils/message")
+    })
     browserAt("chrome", CHROME_158)
-    const { hasSidePanel: hasPanel } = await import("@/utils/side-panel")
+    const sidePanel = await import("@/utils/side-panel")
     const { askWhetherPageCanShowSidePanel } = await import("@/utils/side-panel-page")
+    expect(sidePanel.hasSidePanel()).toBe(true)
+    askWhetherPageCanShowSidePanel()
+    askWhetherPageCanShowSidePanel()
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+    expect(sendMessage).toHaveBeenCalledWith("getTabSidePanelSupport", undefined)
+    await Promise.resolve()
+    return sidePanel
+  }
 
-    expect(hasPanel()).toBe(true)
-    askWhetherPageCanShowSidePanel()
-    askWhetherPageCanShowSidePanel()
-    await vi.waitFor(() => expect(hasPanel()).toBe(false))
-    expect(sendMessage).toHaveBeenCalledTimes(1)
-    expect(sendMessage).toHaveBeenCalledWith("canTabShowSidePanel", undefined)
-    vi.doUnmock("@/utils/message")
+  it("keeps the panel where the tab is in a normal window", async () => {
+    const sidePanel = await pageTold("yes")
+    expect(sidePanel.hasSidePanel()).toBe(true)
+    expect(sidePanel.canSidePanelOpenHere()).toBe(true)
+  })
+
+  it("leaves the browser its panel, but not this tab, in a popup window", async () => {
+    const sidePanel = await pageTold("not-browser-window")
+    await vi.waitFor(() => expect(sidePanel.canSidePanelOpenHere()).toBe(false))
+    expect(sidePanel.hasSidePanel()).toBe(true)
+  })
+
+  it("has no panel where the browser has no API for it, as Opera before 135", async () => {
+    const sidePanel = await pageTold("no-side-panel")
+    await vi.waitFor(() => expect(sidePanel.hasSidePanel()).toBe(false))
   })
 })

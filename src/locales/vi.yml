@@ -1060,6 +1060,7 @@ options:
     closeMenu:
       title: Ẩn nút nổi
     pageTranslationOff: "Dịch trang đang tắt trong chế độ đơn giản"
+    sidePanelCannotOpen: "Không thể mở bảng bên ở đây"
     tooltips:
       togglePageTranslation: Bật/tắt dịch trang
       toggleSidePanel: "Bật/tắt bảng điều khiển bên"

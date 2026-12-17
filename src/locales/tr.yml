@@ -1060,6 +1060,7 @@ options:
     closeMenu:
       title: Yüzen butonu gizle
     pageTranslationOff: "Sayfa Çevirisi sade modda kapalı"
+    sidePanelCannotOpen: "Yan panel burada açılamıyor"
     tooltips:
       togglePageTranslation: Sayfa çevirisini aç/kapat
       toggleSidePanel: "Yan paneli aç/kapat"

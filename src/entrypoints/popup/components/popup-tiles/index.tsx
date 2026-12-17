@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 import { useAtomValue } from "jotai"
+import { useEffect, useState } from "react"
+import { browser } from "#imports"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
 import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
@@ -12,6 +14,26 @@ import {
 import { FileTranslationTile } from "./file-translation-tile"
 import { SidePanelTile } from "./side-panel-tile"
 import { TranslationSettingsTile } from "./translation-settings-tile"
+
+interface PopupWindow {
+  id: number | null
+  type: string | undefined
+}
+
+/**
+ * The popup's window, read as it opens: the Side panel tile opens the panel for it, and only in a
+ * normal browser window. Chrome and Brave show the extensions button in an installed web app's
+ * title bar too, and there Chrome's panel shows nothing and Brave's crashes the browser.
+ */
+function usePopupWindow(): PopupWindow | null {
+  const [popupWindow, setPopupWindow] = useState<PopupWindow | null>(null)
+  useEffect(() => {
+    void browser.windows
+      .getCurrent()
+      .then((window) => setPopupWindow({ id: window.id ?? null, type: window.type }))
+  }, [])
+  return popupWindow
+}
 
 /**
  * One row of tiles under the translate button, as many columns as tiles: difficult words, File
@@ -26,6 +48,8 @@ export function PopupTiles() {
   // clears the cache.
   const access = useDifficultWordsAccess(difficultWordsOn)
   const scan = useDifficultWordsScan(difficultWordsOn)
+  const popupWindow = usePopupWindow()
+  const inBrowserWindow = popupWindow?.type === undefined || popupWindow.type === "normal"
 
   const tiles: Array<{ id: string; node: ReactNode }> = []
   if (difficultWordsOn && isDifficultWordsTileShown(access.data, scan.state)) {
@@ -37,8 +61,8 @@ export function PopupTiles() {
   if (fileTranslationOn) {
     tiles.push({ id: "fileTranslation", node: <FileTranslationTile /> })
   }
-  if (isSidePanelEnabled(config)) {
-    tiles.push({ id: "sidePanel", node: <SidePanelTile /> })
+  if (isSidePanelEnabled(config) && inBrowserWindow) {
+    tiles.push({ id: "sidePanel", node: <SidePanelTile windowId={popupWindow?.id ?? null} /> })
   }
   tiles.push({ id: "translationSettings", node: <TranslationSettingsTile /> })
 

@@ -1060,6 +1060,7 @@ options:
     closeMenu:
       title: フローティングボタンを非表示
     pageTranslationOff: "ページ翻訳はシンプルモードでオフになっています"
+    sidePanelCannotOpen: "ここではサイドパネルを開けません"
     tooltips:
       togglePageTranslation: ページ翻訳を切り替え
       toggleSidePanel: "サイドパネルを切り替え"

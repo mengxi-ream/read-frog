@@ -1061,6 +1061,7 @@ options:
     closeMenu:
       title: Hide floating button
     pageTranslationOff: "Page Translation is turned off in Simple mode"
+    sidePanelCannotOpen: "The side panel can't open here"
     tooltips:
       togglePageTranslation: Toggle page translation
       toggleSidePanel: "Toggle side panel"

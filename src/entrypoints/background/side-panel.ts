@@ -169,7 +169,7 @@ interface WindowsApi {
  * shows nothing in a popup window or an installed app's, and Brave's crashes the whole browser
  * (brave/brave-browser#59256). A window this worker has not heard of yet, as when the click woke
  * it, counts as normal: the page asked about its own window when it loaded
- * (`canTabShowSidePanel`), and keeps the click away from the panel where it can't show.
+ * (`getTabSidePanelSupport`), and keeps the click away from the panel where it can't show.
  */
 export function createWindowTypes(windows: WindowsApi | undefined) {
   const types = new Map<number, string>()
@@ -752,12 +752,12 @@ export function setupSidePanelMessageHandler({
       onOpened: onHighlightsChatOpened,
     }),
   )
-  registerMessageHandler("canTabShowSidePanel", async (message) => {
-    if (!getApi()) return false
+  registerMessageHandler("getTabSidePanelSupport", async (message) => {
+    if (!getApi()) return "no-side-panel"
     const windowId = message.sender?.tab?.windowId
-    if (typeof windowId !== "number" || !extensionBrowser.windows) return true
+    if (typeof windowId !== "number" || !extensionBrowser.windows) return "yes"
     const window = await extensionBrowser.windows.get(windowId).catch(() => undefined)
-    return window?.type === undefined || window.type === "normal"
+    return window?.type === undefined || window.type === "normal" ? "yes" : "not-browser-window"
   })
   registerMessageHandler("getSidePanelCommands", async () => {
     const commands = (await extensionBrowser.commands?.getAll()) ?? []

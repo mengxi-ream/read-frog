@@ -81,6 +81,18 @@ describe("getFloatingButtonTools", () => {
     }
   })
 
+  it("keeps the frog on the panel but leaves out the side panel button in a popup window", async () => {
+    vi.resetModules()
+    const tools = await import("@/utils/floating-button-tools")
+    const sidePanel = await import("@/utils/side-panel")
+    sidePanel.noteSidePanelCannotOpenHere()
+
+    const config = configWith({ clickAction: "translate" })
+    expect(tools.getFloatingButtonTools(config).map((tool) => tool.id)).toEqual(["difficultWords"])
+    // The frog's click stays on the panel, and says it can't open there.
+    expect(tools.getFrogClickAction(configWith({ clickAction: "panel" }))).toBe("panel")
+  })
+
   it("leaves out translate where the frog translates", () => {
     expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
   })

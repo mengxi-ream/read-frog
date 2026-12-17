@@ -170,6 +170,14 @@ describe("popup tiles", () => {
     }
   })
 
+  it("has no side panel tile in an installed web app's window, where the panel can't show", async () => {
+    vi.mocked(browser.windows.getCurrent).mockResolvedValue({ id: 3, type: "app" } as any)
+    renderTiles()
+
+    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
+    await waitFor(async () => expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS]))
+  })
+
   describe("difficult words", () => {
     it("starts marking the page", async () => {
       renderTiles()

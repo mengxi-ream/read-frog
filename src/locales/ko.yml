@@ -1060,6 +1060,7 @@ options:
     closeMenu:
       title: 플로팅 버튼 숨기기
     pageTranslationOff: "페이지 번역이 심플 모드에서 꺼져 있습니다"
+    sidePanelCannotOpen: "여기에서는 사이드 패널을 열 수 없습니다"
     tooltips:
       togglePageTranslation: 페이지 번역 전환
       toggleSidePanel: "사이드 패널 전환"

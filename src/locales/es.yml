@@ -1061,6 +1061,7 @@ options:
     closeMenu:
       title: Ocultar botón flotante
     pageTranslationOff: "La traducción de páginas está desactivada en el modo simple"
+    sidePanelCannotOpen: "El panel lateral no se puede abrir aquí"
     tooltips:
       togglePageTranslation: Alternar traducción de página
       toggleSidePanel: "Alternar panel lateral"

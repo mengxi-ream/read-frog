@@ -1061,6 +1061,7 @@ options:
     closeMenu:
       title: 隐藏悬浮按钮
     pageTranslationOff: "网页翻译已在简洁模式中关闭"
+    sidePanelCannotOpen: "侧边栏无法在这里打开"
     tooltips:
       togglePageTranslation: 切换页面翻译
       toggleSidePanel: "切换侧边栏"

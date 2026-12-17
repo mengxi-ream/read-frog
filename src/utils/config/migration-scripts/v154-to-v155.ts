@@ -40,7 +40,10 @@ export function migrate(oldConfig: any): any {
   const floatingButton = isPlainObject(oldConfig.floatingButton)
     ? oldConfig.floatingButton
     : undefined
-  const clicksTranslated = floatingButton?.clickAction === "panel" && hadSidePanelBeta !== true
+  // `=== false`, not `!== true`: a run on this migration's own output, which has no beta switch
+  // left, must keep the click as it is (init stores the config and its version apart). A config
+  // that reaches v154 has the switch: v141-to-v142 writes it, and the schema defaults it.
+  const clicksTranslated = floatingButton?.clickAction === "panel" && hadSidePanelBeta === false
 
   return {
     ...oldConfig,

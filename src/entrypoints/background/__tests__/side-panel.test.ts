@@ -578,13 +578,15 @@ describe("a window that is not a browser window", () => {
       reason: "toggle-failed",
     })
     expect(sidePanel.open).not.toHaveBeenCalled()
-    await expect(handlers.get("canTabShowSidePanel")?.(fromWindow(2))).resolves.toBe(false)
+    await expect(handlers.get("getTabSidePanelSupport")?.(fromWindow(2))).resolves.toBe(
+      "not-browser-window",
+    )
 
     await expect(handlers.get("toggleSidePanel")?.(fromWindow(1))).resolves.toEqual({
       ok: true,
       action: "opened",
     })
-    await expect(handlers.get("canTabShowSidePanel")?.(fromWindow(1))).resolves.toBe(true)
+    await expect(handlers.get("getTabSidePanelSupport")?.(fromWindow(1))).resolves.toBe("yes")
   })
 
   it("knows the windows opened later, and a shortcut there opens nothing", async () => {
@@ -615,8 +617,8 @@ describe("a window that is not a browser window", () => {
       }) as any,
     })
     await expect(
-      handlers.get("canTabShowSidePanel")?.({ sender: { tab: { windowId: 1 } } }),
-    ).resolves.toBe(false)
+      handlers.get("getTabSidePanelSupport")?.({ sender: { tab: { windowId: 1 } } }),
+    ).resolves.toBe("no-side-panel")
   })
 })
 

@@ -3,7 +3,7 @@ import type { FloatingButtonConfig, FloatingButtonToolId } from "@/types/config/
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
 import { isBetaFeatureOn } from "./beta-features"
 import { isFeatureOn } from "./features"
-import { canPageOpenSidePanel, isSidePanelEnabled } from "./side-panel"
+import { canPageOpenSidePanel, canSidePanelOpenHere, isSidePanelEnabled } from "./side-panel"
 
 export interface FloatingButtonTool {
   id: FloatingButtonToolId
@@ -51,7 +51,8 @@ export function getFloatingButtonTools(config: Config): FloatingButtonTool[] {
   const toolkit = isBetaFeatureOn(config, "toolkit")
   const frogAction = getFrogClickAction(config)
   const available: Record<FloatingButtonToolId, boolean> = {
-    sidePanel: toolkit && isSidePanelEnabled(config) && frogAction !== "panel",
+    sidePanel:
+      toolkit && isSidePanelEnabled(config) && canSidePanelOpenHere() && frogAction !== "panel",
     difficultWords: config.difficultWords.enabled,
     translate: isFeatureOn(config, "pageTranslation") && (!toolkit || frogAction !== "translate"),
   }

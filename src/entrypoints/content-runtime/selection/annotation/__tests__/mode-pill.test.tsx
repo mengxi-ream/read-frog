@@ -11,6 +11,8 @@ import { AnnotationModePill } from "../mode-pill"
 const mocks = vi.hoisted(() => ({
   count: 2,
   sidePanel: true,
+  /** Whether the panel can open for this tab: not in a popup window. */
+  openHere: true,
   /** The panel key's shortcut, as the browser lists it: "" for none set. */
   panelKey: "Alt+Shift+S",
 }))
@@ -25,7 +27,10 @@ vi.mock("@/utils/atoms/config", async () => {
 })
 
 // Whether this browser has a side panel for Chat, and simple mode has not turned it off.
-vi.mock("@/utils/side-panel", () => ({ isSidePanelEnabled: () => mocks.sidePanel }))
+vi.mock("@/utils/side-panel", () => ({
+  isSidePanelEnabled: () => mocks.sidePanel,
+  canSidePanelOpenHere: () => mocks.openHere,
+}))
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))
 
@@ -70,6 +75,7 @@ const toasts = () => vi.mocked(toastManager.add).mock.calls.map(([toast]) => toa
 beforeEach(() => {
   mocks.count = 2
   mocks.sidePanel = true
+  mocks.openHere = true
   mocks.panelKey = "Alt+Shift+S"
   vi.mocked(sendMessage).mockReset()
   vi.spyOn(toastManager, "add").mockReturnValue("toast")
@@ -91,6 +97,11 @@ describe("Ask Chat in annotation mode's pill", () => {
     expect(screen.getByRole("button", { name: ASK_CHAT })).toBeInTheDocument()
 
     mocks.sidePanel = false
+    rerender(<AnnotationModePill />)
+    expect(screen.queryByRole("button", { name: ASK_CHAT })).not.toBeInTheDocument()
+
+    mocks.sidePanel = true
+    mocks.openHere = false
     rerender(<AnnotationModePill />)
     expect(screen.queryByRole("button", { name: ASK_CHAT })).not.toBeInTheDocument()
     await act(async () => {})

@@ -1061,6 +1061,7 @@ options:
     closeMenu:
       title: Üzən düyməni gizlət
     pageTranslationOff: "Səhifə tərcüməsi sadə rejimdə söndürülüb"
+    sidePanelCannotOpen: "Yan panel burada açıla bilmir"
     tooltips:
       togglePageTranslation: Səhifə tərcüməsini aktiv və ya deaktiv et
       toggleSidePanel: "Yan paneli aç və ya bağla"

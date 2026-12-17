@@ -9,7 +9,7 @@ import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey, formatHotkeyParts } from "@/utils/os"
-import { notePageCannotShowSidePanel } from "@/utils/side-panel"
+import { noteBrowserHasNoSidePanel, noteSidePanelCannotOpenHere } from "@/utils/side-panel"
 import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -66,10 +66,13 @@ vi.mock("@/utils/atoms/config", async () => {
   }
 })
 
-// Kept from changing the page for the tests after one where the panel would not open.
+// What the page knows about its tab, kept from leaking into the next test.
+const sidePanelHere = { canOpen: true }
 vi.mock("@/utils/side-panel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/side-panel")>()),
-  notePageCannotShowSidePanel: vi.fn<() => void>(),
+  canSidePanelOpenHere: () => sidePanelHere.canOpen,
+  noteBrowserHasNoSidePanel: vi.fn<() => void>(),
+  noteSidePanelCannotOpenHere: vi.fn<() => void>(),
 }))
 
 vi.mock("@/utils/difficult-words/tab-state", async (importOriginal) => ({
@@ -534,39 +537,71 @@ describe("floatingButton controls", () => {
     expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
   })
 
+  function clickFrog() {
+    const mainButton = getMainButton()
+    fireEvent.pointerDown(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+    fireEvent.pointerUp(mainButton, {
+      pointerId: 1,
+      pointerType: "mouse",
+      button: 0,
+      clientX: 900,
+      clientY: 500,
+    })
+    return mainButton
+  }
+
+  const cannotOpenToast = (anchor: HTMLElement) => ({
+    id: "side-panel-cannot-open",
+    positionerProps: { anchor, side: "left", sideOffset: 8 },
+    type: "info",
+    title: "options.floatingButton.sidePanelCannotOpen",
+  })
+
   it.each(["unsupported", "toggle-failed"])(
-    "translates where the panel would not open (%s), and the page then has none",
+    "says the panel can't open where it would not (%s), and does nothing else",
     async (reason) => {
       vi.mocked(sendMessage).mockImplementation((async (type: string) =>
         type === "toggleSidePanel" ? { ok: false, reason } : undefined) as any)
       renderFloatingButton({ clickAction: "panel" })
 
-      const mainButton = getMainButton()
-      fireEvent.pointerDown(mainButton, {
-        pointerId: 1,
-        pointerType: "mouse",
-        button: 0,
-        clientX: 900,
-        clientY: 500,
-      })
-      fireEvent.pointerUp(mainButton, {
-        pointerId: 1,
-        pointerType: "mouse",
-        button: 0,
-        clientX: 900,
-        clientY: 500,
-      })
+      const mainButton = clickFrog()
 
       expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel", undefined)
-      await waitFor(() =>
-        expect(sendMessage).toHaveBeenCalledWith(
-          "tryToSetEnablePageTranslationOnContentScript",
-          expect.objectContaining({ enabled: true }),
-        ),
+      await waitFor(() => expect(toastAddMock).toHaveBeenCalledWith(cannotOpenToast(mainButton)))
+      expect(sendMessage).not.toHaveBeenCalledWith(
+        "tryToSetEnablePageTranslationOnContentScript",
+        expect.anything(),
       )
-      expect(notePageCannotShowSidePanel).toHaveBeenCalled()
+      expect(noteSidePanelCannotOpenHere).toHaveBeenCalled()
+      // Opera before 135 has no panel API: the page then treats it as a browser without a panel.
+      expect(vi.mocked(noteBrowserHasNoSidePanel).mock.calls.length > 0).toBe(
+        reason === "unsupported",
+      )
     },
   )
+
+  it("says the panel can't open in a popup window, without asking for it", () => {
+    sidePanelHere.canOpen = false
+    onTestFinished(() => {
+      sidePanelHere.canOpen = true
+    })
+    renderFloatingButton({ clickAction: "panel" })
+
+    const mainButton = clickFrog()
+
+    expect(toastAddMock).toHaveBeenCalledWith(cannotOpenToast(mainButton))
+    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel", undefined)
+    expect(sendMessage).not.toHaveBeenCalledWith(
+      "tryToSetEnablePageTranslationOnContentScript",
+      expect.anything(),
+    )
+  })
 
   it("leaves the difficult-words button out for an account it is not open to", () => {
     difficultWordsAccessMock.data = "denied"

@@ -1061,6 +1061,7 @@ options:
     closeMenu:
       title: 隱藏浮動按鈕
     pageTranslationOff: "網頁翻譯已在簡潔模式中關閉"
+    sidePanelCannotOpen: "側邊欄無法在這裡開啟"
     tooltips:
       togglePageTranslation: 切換頁面翻譯
       toggleSidePanel: "切換側邊欄"

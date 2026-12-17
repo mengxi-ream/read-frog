@@ -15,7 +15,7 @@ import { SelectionPopover, useSelectionPopoverClose } from "@/components/ui/sele
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { canSidePanelOpenHere, isSidePanelEnabled } from "@/utils/side-panel"
 import { getBrowserShortcutParts, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 
@@ -35,11 +35,11 @@ export interface SelectionFollowUp {
 /**
  * Whether a selection card offers Ask follow-up, in place of its provider
  * picker: only with a side panel to answer it in, so not in Safari, nor with
- * the side panel off in simple mode.
+ * the side panel off in simple mode, nor in a popup window.
  */
 export function useSelectionFollowUpOn(): boolean {
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
-  return isSidePanelEnabled({ sidePanel })
+  return isSidePanelEnabled({ sidePanel }) && canSidePanelOpenHere()
 }
 
 // Stands in for the keys in the localized text, which draws them as key caps.

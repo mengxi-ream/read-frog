@@ -81,10 +81,10 @@ interface ProtocolMap {
       }
   >
   /**
-   * Whether the sender's tab can show the side panel: the browser has its API, and the tab is in
-   * a normal browser window, not a popup window or an installed app's.
+   * Whether the side panel can open for the sender's tab: the browser has its API, and the tab
+   * is in a normal browser window, not a popup window or an installed app's.
    */
-  canTabShowSidePanel: () => boolean
+  getTabSidePanelSupport: () => "yes" | "no-side-panel" | "not-browser-window"
   /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
   getSidePanelCommands: () => BrowserCommand[]
   /**

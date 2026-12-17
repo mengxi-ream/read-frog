@@ -66,6 +66,15 @@ describe("v154-to-v155 migration", () => {
     }
   })
 
+  it("changes nothing when it runs again on its own output", () => {
+    for (const beta of [true, false]) {
+      for (const clickAction of ["panel", "translate"] as const) {
+        const migrated = migrate(v154({ beta, clickAction }))
+        expect(migrate(structuredClone(migrated))).toEqual(migrated)
+      }
+    }
+  })
+
   it("returns what is not a config as it is", () => {
     expect(migrate(null)).toBeNull()
     expect(migrate("config")).toBe("config")

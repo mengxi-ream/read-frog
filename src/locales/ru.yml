@@ -1060,6 +1060,7 @@ options:
     closeMenu:
       title: Скрыть плавающую кнопку
     pageTranslationOff: "Перевод страниц отключён в простом режиме"
+    sidePanelCannotOpen: "Здесь боковую панель открыть нельзя"
     tooltips:
       togglePageTranslation: Переключить перевод страницы
       toggleSidePanel: "Переключить боковую панель"
