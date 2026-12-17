@@ -157,6 +157,19 @@ describe("popup tiles", () => {
     expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS])
   })
 
+  it("has no side panel tile in a browser that cannot show one, such as Edge for Android", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0",
+    })
+    try {
+      renderTiles()
+      expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   describe("difficult words", () => {
     it("starts marking the page", async () => {
       renderTiles()

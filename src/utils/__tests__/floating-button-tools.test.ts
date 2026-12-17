@@ -65,6 +65,22 @@ describe("getFloatingButtonTools", () => {
     }
   })
 
+  it("translates on a click in a browser that cannot show the panel, such as Chromium 109", () => {
+    // As a content script sees it: no `chrome.sidePanel`, only the user agent.
+    vi.stubGlobal("chrome", {})
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+    })
+    try {
+      const config = configWith({ clickAction: "panel" })
+      expect(getFrogClickAction(config)).toBe("translate")
+      expect(ids(config)).toEqual(["difficultWords"])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("leaves out translate where the frog translates", () => {
     expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
   })

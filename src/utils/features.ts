@@ -84,8 +84,9 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
 
 /**
- * Whether this browser lists the feature's switch. Safari has no side panel, and a switch for one
- * there would do nothing but turn it off on the user's other browsers, as it syncs.
+ * Whether this browser lists the feature's switch. In a browser with no side panel (Safari,
+ * Android, `hasSidePanel`) a switch for one would do nothing but turn it off on the user's other
+ * browsers, as it syncs.
  */
 export function hasFeatureSwitch(id: FeatureId): boolean {
   return id !== "sidePanel" || hasSidePanel()
