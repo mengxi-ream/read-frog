@@ -15,12 +15,14 @@ import {
 } from "../built-in-ai-prompt"
 
 const {
+  mockCanBuyCreditPack,
   mockGetBuiltInAiUpgradePlan,
   mockGetSession,
   mockSendMessage,
   mockToastAdd,
   mockToastClose,
 } = vi.hoisted(() => ({
+  mockCanBuyCreditPack: vi.fn<(pack: string) => Promise<boolean>>(),
   mockGetBuiltInAiUpgradePlan: vi.fn<() => Promise<BuiltInAiUpgradePlanRead | null>>(),
   mockGetSession: vi.fn<() => Promise<{ data: { user: { id: string } } | null }>>(),
   mockSendMessage: vi.fn<(...args: any[]) => any>(),
@@ -37,6 +39,8 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: mockGetBuiltInAiUpgradePlan,
 }))
+
+vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: mockCanBuyCreditPack }))
 
 vi.mock("@/utils/message", () => ({
   sendMessage: mockSendMessage,
@@ -79,6 +83,7 @@ function renderDialogHost() {
 beforeEach(() => {
   vi.clearAllMocks()
   mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan: "free", known: true })
+  mockCanBuyCreditPack.mockResolvedValue(false)
   // No account to split by: the quota-wall experiment takes no one but in its own tests.
   mockGetSession.mockResolvedValue({ data: null })
   mockSendMessage.mockResolvedValue(undefined)
@@ -172,7 +177,7 @@ describe("promptForBuiltInAiRefusal", () => {
     },
   )
 
-  it("offers Ultra nothing: it has no plan to upgrade to", async () => {
+  it("offers Ultra nothing when it may not buy a credit pack: it has no plan to upgrade to", async () => {
     mockGetBuiltInAiUpgradePlan.mockResolvedValue(null)
     const host = renderDialogHost()
 
@@ -496,5 +501,148 @@ describe("promptForBuiltInAiRefusal in the quota-wall experiment", () => {
     expect(host.result.current).not.toHaveProperty("quotaWall")
     expect(mockGetSession).not.toHaveBeenCalled()
     expect(trackedEvents()[0]!.properties).not.toHaveProperty("variant")
+  })
+})
+
+describe("promptForBuiltInAiRefusal with credit packs", () => {
+  const PACK_URL =
+    "https://www.readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted&feature=input_translation"
+
+  function openedUrl() {
+    return mockSendMessage.mock.calls.find(([type]) => type === "openPage")?.[1].url
+  }
+
+  it.each([
+    ["Free", { plan: "free", known: true }],
+    ["an unreadable plan", { plan: "free", known: false }],
+  ] as const)("doesn't ask whether %s may buy one", async (_, planRead) => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue(planRead)
+    const host = renderDialogHost()
+
+    await promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)
+
+    await vi.waitFor(() => expect(host.result.current).toMatchObject({ kind: "upgrade" }))
+    expect(mockCanBuyCreditPack).not.toHaveBeenCalled()
+    expect(host.result.current).not.toHaveProperty("creditPack")
+  })
+
+  it("offers a Pro account that may buy one the pack beside the upgrade", async () => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan: "pro", known: true })
+    mockCanBuyCreditPack.mockResolvedValue(true)
+    const host = renderDialogHost()
+
+    await expect(promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)).resolves.toBe(true)
+
+    await vi.waitFor(() =>
+      expect(host.result.current).toEqual({
+        kind: "upgrade",
+        plan: "pro",
+        creditPack: true,
+        feature: "inputTranslation",
+        analyticsFeature: "input_translation",
+        trigger: "user",
+        retry: undefined,
+      }),
+    )
+    expect(mockCanBuyCreditPack).toHaveBeenCalledWith("aiCredit")
+    expect(trackedEvents()).toEqual([
+      {
+        event: "built_in_ai_prompt_shown",
+        properties: {
+          feature: "input_translation",
+          kind: "upgrade",
+          presentation: "dialog",
+          trigger: "user",
+          credit_pack: true,
+        },
+      },
+    ])
+  })
+
+  it("keeps a Pro account that may not buy one, as on a trial, on the prompt as it was", async () => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan: "pro", known: true })
+    const host = renderDialogHost()
+
+    await promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)
+
+    await vi.waitFor(() => expect(host.result.current).toMatchObject({ plan: "pro" }))
+    expect(host.result.current).not.toHaveProperty("creditPack")
+    expect(trackedEvents()[0]!.properties).not.toHaveProperty("credit_pack")
+  })
+
+  it("offers Ultra the pack when it may buy one", async () => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue(null)
+    mockCanBuyCreditPack.mockResolvedValue(true)
+    const host = renderDialogHost()
+
+    await expect(promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)).resolves.toBe(true)
+
+    await vi.waitFor(() =>
+      expect(host.result.current).toMatchObject({
+        kind: "upgrade",
+        plan: "ultra",
+        creditPack: true,
+      }),
+    )
+    expect(host.result.current).not.toHaveProperty("quotaWall")
+    expect(trackedEvents()).toEqual([
+      {
+        event: "built_in_ai_prompt_shown",
+        properties: {
+          feature: "input_translation",
+          kind: "upgrade",
+          presentation: "dialog",
+          trigger: "user",
+          credit_pack: true,
+        },
+      },
+    ])
+  })
+
+  it("gives Ultra's toast the pack button, where no dialog is drawn", async () => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue(null)
+    mockCanBuyCreditPack.mockResolvedValue(true)
+
+    await expect(promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)).resolves.toBe(true)
+
+    const toast = mockToastAdd.mock.calls[0]![0]
+    expect(toast).toMatchObject({
+      title: "Built-in AI quota used up",
+      actionProps: { children: "action.buyAiCreditPack" },
+    })
+    toast.actionProps.onClick()
+
+    expect(openedUrl()).toBe(PACK_URL)
+    const properties = {
+      feature: "input_translation",
+      kind: "upgrade",
+      presentation: "toast",
+      trigger: "user",
+      credit_pack: true,
+    }
+    expect(trackedEvents()).toEqual([
+      { event: "built_in_ai_prompt_shown", properties },
+      {
+        event: "built_in_ai_prompt_action",
+        properties: { ...properties, action: "buy_credit_pack" },
+      },
+    ])
+  })
+
+  it("leads a Pro account's toast with the upgrade, as the dialog does, and offers no pack there", async () => {
+    mockGetBuiltInAiUpgradePlan.mockResolvedValue({ plan: "pro", known: true })
+    mockCanBuyCreditPack.mockResolvedValue(true)
+
+    await promptForBuiltInAiRefusal(spentPoolError(), OPTIONS)
+
+    const toast = mockToastAdd.mock.calls[0]![0]
+    expect(toast).toMatchObject({ actionProps: { children: "action.upgrade" } })
+    toast.actionProps.onClick()
+
+    expect(new URL(openedUrl()).pathname).toBe("/pricing")
+    for (const { properties } of trackedEvents()) {
+      expect(properties).not.toHaveProperty("credit_pack")
+    }
+    expect(trackedEvents()[1]!.properties).toMatchObject({ action: "upgrade" })
   })
 })

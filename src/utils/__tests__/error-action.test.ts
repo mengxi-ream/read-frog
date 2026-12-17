@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
-import { checkoutUrl, getCheckoutCurrency, pricingUrl, upgradeAction } from "@/utils/error-action"
+import {
+  checkoutUrl,
+  creditPackAction,
+  creditPackUrl,
+  getCheckoutCurrency,
+  isCreditPackAction,
+  pricingUrl,
+  upgradeAction,
+} from "@/utils/error-action"
 import { SUPPORTED_UI_LOCALES } from "@/utils/i18n/locales"
 
 /** The website reads both: `entry` says which wall, `feature` which feature hit it. */
@@ -43,6 +51,45 @@ describe("pricing links", () => {
     expect(url.search).toBe(
       "?entry=extension_quota_exhausted&feature=page_translation&campaign=qwa-control",
     )
+  })
+})
+
+describe("credit pack links", () => {
+  it("chooses the pack on the pack page, then attributes it as pricing does", () => {
+    const url = new URL(
+      creditPackUrl("subtitleMinutes", "extension_video_quota", ANALYTICS_FEATURE.VIDEO_SUBTITLES),
+    )
+
+    expect(url.pathname).toBe("/billing/credit-packs")
+    expect(url.search).toBe(
+      "?pack=subtitleMinutes&entry=extension_video_quota&feature=video_subtitles",
+    )
+  })
+
+  it("leaves the feature off a link no single feature raised", () => {
+    expect(new URL(creditPackUrl("aiCredit", "extension_upgrade")).search).toBe(
+      "?pack=aiCredit&entry=extension_upgrade",
+    )
+  })
+
+  it("names each pack's button after the pack", () => {
+    expect(creditPackAction("aiCredit", "extension_quota_exhausted").label).toBe(
+      "action.buyAiCreditPack",
+    )
+    expect(creditPackAction("subtitleMinutes", "extension_video_quota").label).toBe(
+      "action.buySubtitleMinutePack",
+    )
+  })
+
+  it("tells a pack button from an upgrade one, as an error carries it across a port", () => {
+    const pack = creditPackAction("aiCredit", "extension_quota_exhausted")
+
+    expect(isCreditPackAction(pack)).toBe(true)
+    expect(isCreditPackAction({ ...pack })).toBe(true)
+    expect(isCreditPackAction(upgradeAction("extension_quota_exhausted"))).toBe(false)
+    expect(isCreditPackAction({ label: "x", url: "not a url" })).toBe(false)
+    expect(isCreditPackAction({ label: "x" })).toBe(false)
+    expect(isCreditPackAction(undefined)).toBe(false)
   })
 })
 

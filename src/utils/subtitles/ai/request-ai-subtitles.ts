@@ -9,6 +9,7 @@ import { isORPCPublicAppError } from "@/utils/notebase/errors"
 import { orpcClient } from "@/utils/orpc/client"
 import { sleep } from "@/utils/sleep"
 import { OverlaySubtitlesError, ToastSubtitlesError } from "@/utils/subtitles/errors"
+import { getAiSubtitlesQuotaAction } from "./quota-action"
 
 export interface AiSubtitlesContext {
   videoId: string
@@ -53,7 +54,7 @@ function pollTimeoutMs(durationSec: number): number {
  * Walls the user can act on become toasts carrying a button; everything else
  * is an overlay. Nothing here navigates on its own.
  */
-function mapTranscriptError(error: unknown): SubtitlesError {
+async function mapTranscriptError(error: unknown): Promise<SubtitlesError> {
   if (isORPCPublicAppError(error, "VIDEO_TRANSCRIPTION_SUBSCRIPTION_REQUIRED")) {
     return new ToastSubtitlesError(
       i18n.t("subtitles.errors.aiSubscriptionRequired"),
@@ -64,11 +65,12 @@ function mapTranscriptError(error: unknown): SubtitlesError {
     return new ToastSubtitlesError(i18n.t("subtitles.errors.aiPaymentRequired"), billingAction())
   }
   if (isORPCPublicAppError(error, "VIDEO_TRANSCRIPTION_QUOTA_EXCEEDED")) {
-    // The pre-flight normally catches this and can name the reset date; by the
-    // time the server refuses, only it knows the remainder and we do not.
+    // The pre-flight catches an empty quota and can name the reset date; this is
+    // a video longer than the minutes left, or a race, and only the server knows
+    // the remainder.
     return new ToastSubtitlesError(
       i18n.t("subtitles.errors.aiQuotaExceeded"),
-      upgradeAction("extension_video_quota", ANALYTICS_FEATURE.VIDEO_SUBTITLES),
+      await getAiSubtitlesQuotaAction(undefined),
     )
   }
   if (isORPCPublicAppError(error, "VIDEO_TRANSCRIPTION_UNSUPPORTED_LENGTH")) {
@@ -119,7 +121,7 @@ async function pollUntilCompleted(
       orpcClient.videoTranscript.get({ id: initial.id, durationSec }),
     )
     if (error) {
-      throw mapTranscriptError(error)
+      throw await mapTranscriptError(error)
     }
     if (job.status === "completed") {
       return job
@@ -152,7 +154,7 @@ export async function requestAiSubtitles(
     // walls reaching here are races (a subscription that lapsed since the
     // pre-flight) and the codes the pre-flight cannot see, like an unsupported
     // video length.
-    throw mapTranscriptError(error)
+    throw await mapTranscriptError(error)
   }
 
   const completed = await pollUntilCompleted(data, durationSec, signal)
@@ -163,7 +165,7 @@ export async function requestAiSubtitles(
     orpcClient.videoTranscript.getSubtitles({ id: completed.id, durationSec }),
   )
   if (subtitlesError) {
-    throw mapTranscriptError(subtitlesError)
+    throw await mapTranscriptError(subtitlesError)
   }
 
   const segments: SubtitlesFragment[] = subtitles.segments.map(

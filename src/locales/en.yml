@@ -547,6 +547,7 @@ options:
       daily: Daily quota
       weekly: Weekly quota
       oneTime: Bonus quota
+      creditPack: "Credit pack"
       expiresAt: "Expires at $1"
       features:
         pageTranslation: Page translation
@@ -2114,6 +2115,7 @@ options:
       pools:
         subscription: Monthly quota
         launchBonus: Launch gift
+        creditPack: "Minute pack"
       resetsOn: Resets on $1
       expiresOn: Expires on $1
       loadError: Unable to load your quota. Please try again later.
@@ -2507,6 +2509,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: After login, Read Frog will save to the connected Notebase when possible. If this account cannot use it, Read Frog will create a new Notebase and save this result.
   upgrade: Upgrade
   updatePayment: Update payment
+  buyAiCreditPack: "Buy AI credit pack"
+  buySubtitleMinutePack: "Buy minute pack"
+  upgradeToUltra: "Upgrade to Ultra"
   openCustomActions: Open Custom AI Actions
   openNotebase: Open Notebase
   reviewDueOne: "$1 card to review"
@@ -2669,6 +2674,8 @@ hostedAi:
     upgradeTitle: "You've used this week's Built-in AI"
     upgradeDescription: "Pro translates about 3,000 web pages a month, Ultra about 10,000."
     upgradeDescriptionPro: "Ultra translates about 10,000 web pages a month."
+    creditPackDescription: "Can't wait for it to reset? An AI credit pack adds about $1 tokens and lasts 12 months."
+    creditPackDescriptionPro: "Ultra translates about 10,000 web pages a month. If you only need more for the next few days, an AI credit pack adds about $1 tokens."
     useMachineTranslation: "Use machine translation"
     switched: "$1 now uses $2."
     switchFailed: "Couldn't switch to machine translation. Please try again."

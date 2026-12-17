@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import type { VideoTranscriptUsage, VideoTranscriptUsagePool } from "@read-frog/api-contract"
+import type {
+  CreditPackOffer,
+  VideoTranscriptUsage,
+  VideoTranscriptUsagePool,
+} from "@read-frog/api-contract"
 import { ORPCError } from "@orpc/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
 
@@ -12,7 +16,17 @@ const state = vi.hoisted(() => ({
   getUsage: vi.fn<() => Promise<VideoTranscriptUsage>>(),
   refetchSession: vi.fn<() => Promise<void>>(),
   sendMessage: vi.fn<(type: string) => Promise<void>>(),
+  creditPackOffer: undefined as CreditPackOffer | undefined,
+  openInNewTab: vi.fn<(url: string) => Promise<void>>(),
 }))
+
+vi.mock("@/components/usage/credit-pack-offer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/usage/credit-pack-offer")>()),
+  useCreditPackOffer: (_pack: string, { enabled = true }: { enabled?: boolean } = {}) =>
+    enabled ? state.creditPackOffer : undefined,
+}))
+
+vi.mock("@/utils/navigation", () => ({ openInNewTab: state.openInNewTab }))
 
 /** Changes the session the way better-auth's store does: every reader re-renders. */
 function setSignedIn(signedIn: boolean) {
@@ -107,6 +121,8 @@ describe("AiSubtitlesUsage", () => {
     state.getUsage.mockReset()
     state.refetchSession.mockReset().mockResolvedValue(undefined)
     state.sendMessage.mockReset().mockResolvedValue(undefined)
+    state.creditPackOffer = undefined
+    state.openInNewTab.mockReset()
   })
 
   it("asks a guest to log in without requesting usage", () => {
@@ -237,5 +253,100 @@ describe("AiSubtitlesUsage", () => {
     renderUsage()
 
     expect(await screen.findByText("options.videoSubtitles.aiQuota.loadError")).toBeInTheDocument()
+  })
+
+  it("names the minute packs' pool, and gives it the date it expires", async () => {
+    state.getUsage.mockResolvedValue({
+      ...PAID_USAGE,
+      plan: "ultra",
+      pools: [
+        PAID_USAGE.pools[0]!,
+        {
+          id: "creditPack",
+          usedMinutes: 80,
+          limitMinutes: 900,
+          remainingMinutes: 820,
+          resetAt: null,
+          expiresAt: "2027-12-16T00:00:00.000Z",
+          source: "creditPack",
+        },
+      ],
+    })
+
+    renderUsage()
+
+    expect(
+      await screen.findByText("options.videoSubtitles.aiQuota.pools.creditPack"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("options.videoSubtitles.aiQuota.remainingOf:820,900"),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/^options\.videoSubtitles\.aiQuota\.expiresOn:/)).toBeInTheDocument()
+  })
+
+  it("offers Ultra the minute pack beside the title when it may buy one", () => {
+    state.getUsage.mockResolvedValue(PAID_USAGE)
+    state.creditPackOffer = {
+      id: "subtitleMinutes",
+      buyable: true,
+      blockedReason: null,
+      balance: null,
+    }
+
+    renderUsage()
+    fireEvent.click(screen.getByRole("button", { name: "action.buySubtitleMinutePack" }))
+
+    expect(state.openInNewTab).toHaveBeenCalledWith(
+      "https://www.readfrog.app/billing/credit-packs?pack=subtitleMinutes&entry=extension_upgrade&feature=video_subtitles",
+    )
+  })
+
+  it("offers Pro nothing there: only Ultra may buy minutes", async () => {
+    state.getUsage.mockResolvedValue(PAID_USAGE)
+    state.creditPackOffer = {
+      id: "subtitleMinutes",
+      buyable: false,
+      blockedReason: "ultraRequired",
+      balance: null,
+    }
+
+    renderUsage()
+
+    await screen.findAllByRole("progressbar")
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("leaves the minute pack out where the link is turned off, as in the popup", async () => {
+    state.getUsage.mockResolvedValue(PAID_USAGE)
+    state.creditPackOffer = {
+      id: "subtitleMinutes",
+      buyable: true,
+      blockedReason: null,
+      balance: null,
+    }
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AiSubtitlesUsage showDescription={false} showBuyLink={false} />
+      </QueryClientProvider>,
+    )
+
+    await screen.findAllByRole("progressbar")
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("offers nothing there when Ultra may not buy minutes now, as on a trial", () => {
+    state.getUsage.mockResolvedValue(PAID_USAGE)
+    state.creditPackOffer = {
+      id: "subtitleMinutes",
+      buyable: false,
+      blockedReason: "trialing",
+      balance: null,
+    }
+
+    renderUsage()
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })

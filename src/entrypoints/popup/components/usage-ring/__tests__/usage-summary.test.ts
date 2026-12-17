@@ -73,23 +73,63 @@ describe("readBuiltInAiUsage", () => {
     })
   })
 
-  it("reads the weekly pool, not a one-time gift, even when the weekly pool is spent", () => {
-    const spent = { ...WEEKLY, usedPercent: 100 }
-    expect(readBuiltInAiUsage({ status: hostedStatus([spent, ONE_TIME]), ...SETTLED })).toEqual({
+  it("reads the weekly pool while it has credit, even beside a one-time pool", () => {
+    expect(readBuiltInAiUsage({ status: hostedStatus([WEEKLY, ONE_TIME]), ...SETTLED })).toEqual({
       state: "remaining",
-      percent: 0,
+      percent: 62,
     })
-    expect(readBuiltInAiUsage({ status: hostedStatus([ONE_TIME, spent]), ...SETTLED })).toEqual({
+  })
+
+  it("reads the credit packs once the weekly pool is spent, and names them", () => {
+    const spent = { ...WEEKLY, usedPercent: 100 }
+    const packs = { ...ONE_TIME, usedPercent: 27, source: "creditPack" }
+    expect(readBuiltInAiUsage({ status: hostedStatus([spent, packs]), ...SETTLED })).toEqual({
+      state: "remaining",
+      percent: 73,
+      pool: "creditPack",
+    })
+  })
+
+  it("reads the first one-time pool with credit left, in the order the server draws on them", () => {
+    const spent = { ...WEEKLY, usedPercent: 100 }
+    const spentGift = { ...ONE_TIME, usedPercent: 100, source: "grant" }
+    const gift = { ...ONE_TIME, usedPercent: 40, source: "grant" }
+    const packs = { ...ONE_TIME, usedPercent: 0, source: "creditPack" }
+    expect(
+      readBuiltInAiUsage({ status: hostedStatus([spent, spentGift, gift, packs]), ...SETTLED }),
+    ).toEqual({ state: "remaining", percent: 60, pool: "bonus" })
+  })
+
+  it("counts a pool whose share left rounds to 0% as spent", () => {
+    const strandedWeekly = { ...WEEKLY, usedPercent: 99.99 }
+    const strandedGift = { ...ONE_TIME, usedPercent: 99.9, source: "grant" }
+    const packs = { ...ONE_TIME, usedPercent: 27, source: "creditPack" }
+    expect(
+      readBuiltInAiUsage({ status: hostedStatus([strandedWeekly, packs]), ...SETTLED }),
+    ).toEqual({ state: "remaining", percent: 73, pool: "creditPack" })
+    expect(
+      readBuiltInAiUsage({
+        status: hostedStatus([strandedWeekly, strandedGift, packs]),
+        ...SETTLED,
+      }),
+    ).toEqual({ state: "remaining", percent: 73, pool: "creditPack" })
+  })
+
+  it("reads the spent weekly pool when no one-time pool has credit left", () => {
+    const spent = { ...WEEKLY, usedPercent: 100 }
+    const spentPacks = { ...ONE_TIME, usedPercent: 100, source: "creditPack" }
+    expect(readBuiltInAiUsage({ status: hostedStatus([spent, spentPacks]), ...SETTLED })).toEqual({
       state: "remaining",
       percent: 0,
     })
   })
 
-  it("falls back to a one-time pool when there is nothing else", () => {
+  it("names a one-time pool read when there is nothing else", () => {
     const gift = { ...ONE_TIME, usedPercent: 25 }
     expect(readBuiltInAiUsage({ status: hostedStatus([gift]), ...SETTLED })).toEqual({
       state: "remaining",
       percent: 75,
+      pool: "bonus",
     })
   })
 })
@@ -119,6 +159,69 @@ describe("readAiSubtitlesUsage", () => {
   it("reads the monthly pool and leaves the launch gift out", () => {
     const reading = readAiSubtitlesUsage({ data: subtitlesUsage(), ...SETTLED, status: null })
     expect(reading).toEqual({ state: "remaining", percent: (340 / 600) * 100 })
+  })
+
+  it("reads the minute packs once the monthly pool is spent, and names them", () => {
+    const [subscription] = subtitlesUsage().pools
+    const reading = readAiSubtitlesUsage({
+      data: subtitlesUsage({
+        plan: "ultra",
+        pools: [
+          { ...subscription!, usedMinutes: 600, remainingMinutes: 0 },
+          {
+            id: "creditPack",
+            usedMinutes: 80,
+            limitMinutes: 900,
+            remainingMinutes: 820,
+            resetAt: null,
+            expiresAt: "2027-12-16T00:00:00.000Z",
+            source: "creditPack",
+          },
+        ],
+      }),
+      ...SETTLED,
+      status: null,
+    })
+    expect(reading).toEqual({ state: "remaining", percent: (820 / 900) * 100, pool: "creditPack" })
+  })
+
+  it("reads the launch gift before the packs, as a job draws on it first", () => {
+    const [subscription, launchBonus] = subtitlesUsage().pools
+    const reading = readAiSubtitlesUsage({
+      data: subtitlesUsage({
+        pools: [
+          { ...subscription!, usedMinutes: 600, remainingMinutes: 0 },
+          launchBonus!,
+          {
+            id: "creditPack",
+            usedMinutes: 0,
+            limitMinutes: 300,
+            remainingMinutes: 300,
+            resetAt: null,
+            expiresAt: "2027-12-16T00:00:00.000Z",
+            source: "creditPack",
+          },
+        ],
+      }),
+      ...SETTLED,
+      status: null,
+    })
+    expect(reading).toEqual({ state: "remaining", percent: 100, pool: "bonus" })
+  })
+
+  it("reads the spent monthly pool when no other pool has minutes left", () => {
+    const [subscription, launchBonus] = subtitlesUsage().pools
+    const reading = readAiSubtitlesUsage({
+      data: subtitlesUsage({
+        pools: [
+          { ...subscription!, usedMinutes: 600, remainingMinutes: 0 },
+          { ...launchBonus!, usedMinutes: 120, remainingMinutes: 0 },
+        ],
+      }),
+      ...SETTLED,
+      status: null,
+    })
+    expect(reading).toEqual({ state: "remaining", percent: 0 })
   })
 
   it("reads the totals of a server that predates pools", () => {
