@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/base-ui/drawer"
 import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { TOP_LEVEL_FEATURES } from "@/utils/features"
+import { hasFeatureSwitch, TOP_LEVEL_FEATURES } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { setPopupMinHeight } from "../popup-height"
 
@@ -33,7 +33,7 @@ export function SimpleModeButton() {
   // While it is in testing, an account difficult words is closed to has no switch for it.
   const difficultWordsDenied = useDifficultWordsAccess(true).data === "denied"
   const features = TOP_LEVEL_FEATURES.filter(
-    (id) => id !== "difficultWords" || !difficultWordsDenied,
+    (id) => hasFeatureSwitch(id) && (id !== "difficultWords" || !difficultWordsDenied),
   )
 
   return (

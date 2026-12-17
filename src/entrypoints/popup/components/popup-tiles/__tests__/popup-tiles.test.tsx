@@ -49,7 +49,7 @@ vi.mock("../../../atoms/site-control", () => ({
   isCurrentSiteInWhitelistAtom: atom(false),
   isCurrentSiteInBlacklistAtom: atom(() => siteBlocked.value),
 }))
-// The drawer's switches have tests of their own.
+// Stubbed: these tests are about the tiles, not the switches in the settings drawer.
 vi.mock("../../always-translate", () => ({ AlwaysTranslate: () => null }))
 vi.mock("../../node-translation-hotkey-selector", () => ({ default: () => null }))
 vi.mock("../../site-control-toggle", () => ({ SiteControlToggle: () => null }))

@@ -24,7 +24,7 @@ vi.mock("@/utils/atoms/config", async () => {
   return { configFieldsAtomMap: { sidePanel: atom({}) } }
 })
 
-// Whether this browser has a side panel for Chat, with the Beta on.
+// Whether this browser has a side panel for Chat, and simple mode has not turned it off.
 vi.mock("@/utils/side-panel", () => ({ isSidePanelEnabled: () => mocks.sidePanel }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))

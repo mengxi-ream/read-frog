@@ -5,7 +5,13 @@ import { FeatureSwitch } from "@/components/feature-switch"
 import { configAtom } from "@/utils/atoms/config"
 import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { childrenOf, isFeatureOn, parentOf, TOP_LEVEL_FEATURES } from "@/utils/features"
+import {
+  childrenOf,
+  hasFeatureSwitch,
+  isFeatureOn,
+  parentOf,
+  TOP_LEVEL_FEATURES,
+} from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { getSimpleModeRowId, SIMPLE_MODE_SECTION_ID } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
@@ -25,7 +31,7 @@ export function SimpleModePage() {
   // While it is in testing, an account difficult words is closed to has no switch for it.
   const difficultWordsDenied = useDifficultWordsAccess(true, { fresh: true }).data === "denied"
   const features = TOP_LEVEL_FEATURES.filter(
-    (id) => id !== "difficultWords" || !difficultWordsDenied,
+    (id) => hasFeatureSwitch(id) && (id !== "difficultWords" || !difficultWordsDenied),
   )
 
   return (

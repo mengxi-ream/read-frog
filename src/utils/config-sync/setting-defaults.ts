@@ -79,7 +79,8 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "floatingButton.visible": [true],
   "floatingButton.disabledFloatingButtonPatterns": [[]],
   // "panel" was the default until 2026-02-21 and is again for installs from
-  // v154 on; v154 moved the configs where a click translated to "translate".
+  // v154 on, but on Firefox; v154 moved the configs where a click translated to
+  // "translate".
   "floatingButton.clickAction": ["translate", "panel"],
   "floatingButton.locked": [false, true],
   "floatingButton.order": [["sidePanel", "difficultWords", "translate"]],

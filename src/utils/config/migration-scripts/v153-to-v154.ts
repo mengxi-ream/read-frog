@@ -10,7 +10,10 @@
  *   from before 2026-02-21 still hold "panel", the default then, and a click
  *   only opened the panel with its beta on: without it the frog translated,
  *   and the options page did not offer the setting. Those configs get
- *   "translate". With the beta on, "panel" stays.
+ *   "translate". With the beta on, "panel" stays. The beta stays on the
+ *   device, so on a device that syncs the cloud's value wins over what this
+ *   made of it: its read conversion is `onlyAsMigrated`
+ *   (config-sync/read-conversions.ts).
  *
  * `sidePanel.enabled` and `fileTranslation.enabled` are added only where they
  * are missing: a UI context that loaded ahead of this migration and saved a

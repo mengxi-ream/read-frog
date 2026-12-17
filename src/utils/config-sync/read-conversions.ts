@@ -26,6 +26,13 @@ export interface ReadConversion {
    */
   releasedAt?: number
   /**
+   * Converts only to tell what this build's migration made of the cloud's value on a device that
+   * had it (`asMigrated`), never as the value is read. For a migration that moved a value by
+   * something only the device knows: every device reads the cloud's value as it is, and one whose
+   * migration moved it takes that value back rather than sending its own (SYNC.md, rule 3).
+   */
+  onlyAsMigrated?: boolean
+  /**
    * The value as this build reads it; undefined for no value. `record` is the
    * record as the cloud has it, every field as written, with this build's
    * defaults under it for a record every device starts with
@@ -101,6 +108,16 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     field: "reasoning",
     convert: (value) => (typeof value === "string" ? spreadReasoningLevel(value) : value),
   },
+  // v153-to-v154: "panel" became "translate" where the side panel's beta was off, a switch each
+  // device keeps to itself. Only as migrated: a "panel" in the cloud is a pick the user made, and
+  // a device whose migration replaced it takes it back.
+  {
+    kind: "setting",
+    field: "value",
+    onlyAsMigrated: true,
+    convert: (value, record) =>
+      record.id === "floatingButton.clickAction" && value === "panel" ? "translate" : value,
+  },
 ]
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:
@@ -161,6 +178,7 @@ export function readRecordData(
   const seen = record.defaults ? { ...record.defaults, ...record.data } : record.data
   for (const conversion of conversions) {
     if (conversion.kind !== record.kind || !Object.hasOwn(data, conversion.field)) continue
+    if (conversion.onlyAsMigrated && !asMigrated) continue
     if (conversion.releasedAt !== undefined && !asMigrated) {
       const changedAt = Date.parse(record.fieldTimes[conversion.field] ?? "")
       // A value with no time of its own counts as from before.

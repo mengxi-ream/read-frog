@@ -50,16 +50,9 @@ export default function TranslateButton({ className }: { className?: string }) {
     : formatHotkeyParts(translateConfig.page.shortcut)
 
   const label = isPageTranslated ? i18n.t("popup.showOriginal") : i18n.t("popup.translate")
-  // `data-fit-label`: the difficult-words button beside it gives up its label
-  // before this one is cut short (see difficult-words-button.tsx).
-  const content = (
-    <span data-fit-label className="min-w-0 truncate">
-      {label}
-    </span>
-  )
+  const content = <span className="min-w-0 truncate">{label}</span>
 
-  // The key sits in the tooltip, as on the Translation Hub button: on the
-  // button it left no room for the difficult-words button beside it.
+  // The key sits in the tooltip, as on the Translation Hub button.
   if (shortcutParts.length === 0) {
     return (
       <Button

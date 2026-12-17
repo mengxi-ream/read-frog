@@ -1,4 +1,5 @@
 import type { Config } from "@/types/config/config"
+import { hasSidePanel } from "./side-panel"
 
 /** The value at `Path` in `T`, or `never` when the path leaves `T`. */
 type ValueAt<T, Path extends readonly string[]> = Path extends readonly [
@@ -29,7 +30,9 @@ function switchAt<const Path extends readonly string[]>(
  * A feature that is off behaves as if it were not installed. Nothing of it shows on web
  * pages, its shortcuts do nothing, it leaves the context menu and the popup, and its pages
  * leave the options sidebar, except pages other features use too (see nav-items.ts). Its
- * settings are kept, so turning it back on restores it as it was.
+ * settings are kept, so turning it back on restores it as it was. The side panel is the
+ * exception on Firefox: the sidebar is the browser's, and it stays there with its shortcuts
+ * (side-panel-shortcuts.tsx).
  *
  * The id is the tree. "selectionToolbar.speak" sits under "selectionToolbar", so turning the
  * toolbar off turns its speak button off too, without touching the speak switch itself. The
@@ -79,6 +82,14 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 }
 
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
+
+/**
+ * Whether this browser lists the feature's switch. Safari has no side panel, and a switch for one
+ * there would do nothing but turn it off on the user's other browsers, as it syncs.
+ */
+export function hasFeatureSwitch(id: FeatureId): boolean {
+  return id !== "sidePanel" || hasSidePanel()
+}
 
 /**
  * The feature's own switch, whatever its parent says. A switch a config has not got yet (one

@@ -42,6 +42,17 @@ describe("getFloatingButtonTools", () => {
     expect(getFrogClickAction(DEFAULT_CONFIG)).toBe("panel")
   })
 
+  it("starts new Firefox installs translating, as a click in the page cannot open its sidebar", async () => {
+    vi.resetModules()
+    vi.stubEnv("BROWSER", "firefox")
+    try {
+      const { DEFAULT_CONFIG: firefoxDefaults } = await import("@/utils/constants/config")
+      expect(firefoxDefaults.floatingButton.clickAction).toBe("translate")
+    } finally {
+      vi.stubEnv("BROWSER", "chrome")
+    }
+  })
+
   it("leaves out translate where the frog translates", () => {
     expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
   })

@@ -191,6 +191,16 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    more migrations of that kind. Decide at run time instead, where the
    device's own state belongs.
 
+   Only where nothing at run time can decide may a migration do it, and then
+   its read conversion is `onlyAsMigrated`: every device reads the cloud's
+   value as it is, and a device whose migration replaced it takes it back
+   instead of sending its own. `v153-to-v154` is one: a stored "panel" for the
+   frog's click is either an old default or a new install's, which nothing
+   tells apart, and it became "translate" where the side panel's beta, which
+   stays on the device, was off. A scenario test covers it, with the device
+   that migrates changing something after the user's pick elsewhere and
+   before it ("the click on the frog").
+
 ## Adding a field to a synced record
 
 Give the field a default in the schema, or leave it optional with no
@@ -336,7 +346,8 @@ the `model` field only.
     model taken off the list, the test covers the `model` field (see "Moving
     providers off a removed model").
 - Does it decide from API keys, or anything else only this device has?
-  Then it should not be a migration.
+  Then it should not be a migration, unless nothing at run time can decide
+  (rule 3 under "What a migration that touches a synced value must do").
 - Does it add, move, rename or take out a setting, or change a default? See
   "The settings".
 - Does it add a field to a synced record? Give the field a schema default

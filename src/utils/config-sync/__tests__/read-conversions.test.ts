@@ -240,3 +240,41 @@ describe("the conversion v153 registers for a Built-in AI model's reasoning leve
     expect(readRecordData(record(perUse), READ_CONVERSIONS).reasoning).toEqual(perUse)
   })
 })
+
+describe("the conversion v154 registers for the click on the frog", () => {
+  const record = (id: string, value: string, fieldTimes: Record<string, string> = {}) => ({
+    kind: "setting",
+    id,
+    data: { value },
+    fieldTimes,
+  })
+
+  it('reads the cloud\'s "panel" as it is, with a time or without', () => {
+    const click = record("floatingButton.clickAction", "panel", {
+      value: "2026-01-01T00:00:00.000Z",
+    })
+
+    expect(readRecordData(click, READ_CONVERSIONS)).toEqual({ value: "panel" })
+    expect(readRecordData(record("floatingButton.clickAction", "panel"), READ_CONVERSIONS)).toEqual(
+      { value: "panel" },
+    )
+  })
+
+  it("tells what the migration made of it, for that setting only", () => {
+    const asMigrated = { asMigrated: true }
+
+    expect(
+      readRecordData(record("floatingButton.clickAction", "panel"), READ_CONVERSIONS, asMigrated),
+    ).toEqual({ value: "translate" })
+    expect(
+      readRecordData(
+        record("floatingButton.clickAction", "translate"),
+        READ_CONVERSIONS,
+        asMigrated,
+      ),
+    ).toEqual({ value: "translate" })
+    expect(
+      readRecordData(record("some.other.setting", "panel"), READ_CONVERSIONS, asMigrated),
+    ).toEqual({ value: "panel" })
+  })
+})

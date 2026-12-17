@@ -730,10 +730,33 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
     expect(pushedKeys(b, since)).toEqual([])
     expect(cloudSetting(a, CLICK)).toBe("panel")
     expect(a.config.floatingButton.clickAction).toBe("panel")
+    // B takes the user's pick back: the account says "panel", and B's beta no longer decides.
+    expect(b.config.floatingButton.clickAction).toBe("panel")
     update(a, { sidePanelBeta: true })
     await settle(a, b)
     expect(pushedKeys(a, since)).toEqual([])
     expect(a.config.floatingButton.clickAction).toBe("panel")
+  })
+
+  it("keeps that pick too when the device with the beta off changed another setting since", async () => {
+    const a = new Device("A", cloud, { config: withClick("translate") })
+    const b = new Device("B", cloud, { config: withClick("translate") })
+    await settle(a, b)
+    await set(a, CLICK, "panel")
+    await settle(a, b)
+    // B's last change of a synced part is now later than the user's pick on A.
+    clock.advance(60_000)
+    await set(b, "tts.rate", 10)
+    await settle(a, b)
+    const since = b.server().requests.length
+
+    update(b, { sidePanelBeta: false })
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(cloudSetting(a, CLICK)).toBe("panel")
+    expect(a.config.floatingButton.clickAction).toBe("panel")
+    expect(b.config.floatingButton.clickAction).toBe("panel")
   })
 
   it("opens the panel on a new install, and leaves an old user's other device as it was", async () => {

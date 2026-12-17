@@ -58,7 +58,7 @@ vi.mock("@/utils/difficult-words/tab-state", () => ({
 const HIGHLIGHT = "outline-accent/8"
 
 function renderAt(entry: string) {
-  render(
+  return render(
     <MemoryRouter initialEntries={[entry]}>
       <SimpleModePage />
     </MemoryRouter>,
@@ -74,6 +74,7 @@ function highlightedRows() {
 describe("simple mode page", () => {
   afterEach(() => {
     difficultWords.access = "allowed"
+    vi.unstubAllEnvs()
   })
 
   it("opens at its list of switches from its search result, with no row highlighted", () => {
@@ -124,6 +125,18 @@ describe("simple mode page", () => {
     renderAt("/advanced/simple-mode")
     expect(row()).toBeNull()
     expect(document.getElementById(getSimpleModeRowId("sidePanel"))).toBeInTheDocument()
+  })
+
+  it("has no side panel switch on Safari, which has no side panel", () => {
+    const row = () => document.getElementById(getSimpleModeRowId("sidePanel"))
+    const { unmount } = renderAt("/advanced/simple-mode")
+    expect(row()).toBeInTheDocument()
+    unmount()
+
+    vi.stubEnv("BROWSER", "safari")
+    renderAt("/advanced/simple-mode")
+    expect(row()).toBeNull()
+    expect(document.getElementById(getSimpleModeRowId("fileTranslation"))).toBeInTheDocument()
   })
 
   it("finds the cards' switch in the settings search, on this page", () => {

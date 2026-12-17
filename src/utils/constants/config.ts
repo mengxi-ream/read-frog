@@ -231,7 +231,9 @@ export const DEFAULT_CONFIG: Config = {
     position: DEFAULT_FLOATING_BUTTON_POSITION,
     side: DEFAULT_FLOATING_BUTTON_SIDE,
     disabledFloatingButtonPatterns: [],
-    clickAction: "panel",
+    // Firefox opens its sidebar from the extension's own controls only, never from a click in
+    // the page (side-panel-commands.ts), so there the frog translates.
+    clickAction: import.meta.env.BROWSER === "firefox" ? "translate" : "panel",
     locked: true,
     order: [...FLOATING_BUTTON_TOOL_IDS],
     unpinned: [],

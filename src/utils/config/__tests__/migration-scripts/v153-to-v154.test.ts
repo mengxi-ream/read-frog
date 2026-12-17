@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { configSchema } from "@/types/config/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { migrate } from "../../migration-scripts/v153-to-v154"
 
 function v153({ beta, clickAction }: { beta: boolean; clickAction: "panel" | "translate" }) {
@@ -49,6 +51,19 @@ describe("v153-to-v154 migration", () => {
     const migrated = migrate(config)
     expect(migrated.sidePanel).toEqual({ enabled: false, followSelection: false })
     expect(migrated.fileTranslation).toEqual({ enabled: false })
+  })
+
+  it("keeps the beta's answer in a config read before the migration and written back", () => {
+    // The guide page reads the config, waits, then writes `{ ...config, language }`.
+    for (const beta of [true, false]) {
+      const stored = structuredClone(DEFAULT_CONFIG) as any
+      stored.betaExperience = { sidePanel: beta, cloudSync: false, toolkit: false }
+      stored.floatingButton.clickAction = "panel"
+      const readBeforeMigration = configSchema.parse(stored)
+      const writtenBack = { ...readBeforeMigration, language: { ...readBeforeMigration.language } }
+
+      expect(migrate(writtenBack).floatingButton.clickAction).toBe(beta ? "panel" : "translate")
+    }
   })
 
   it("returns what is not a config as it is", () => {
