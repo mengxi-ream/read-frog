@@ -31,7 +31,12 @@ import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import {
+  creditPackAction,
+  isCreditPackAction,
+  logInAction,
+  upgradeAction,
+} from "@/utils/error-action"
 import { resolveGlossaryTerms } from "@/utils/glossary/active-matcher"
 import { executeTranslate } from "@/utils/host/translate/execute-translate"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
@@ -52,9 +57,9 @@ import { HubCard, HubCardHeader } from "./hub-card"
 
 /**
  * The button a card's error leads with when Built-in AI refused it: log in for a guest,
- * upgrade for a spent pool. The server leaves the upgrade off Ultra's refusal, which has
- * no plan above it, so the card does too. The card has room for the button, so it gets no
- * dialog.
+ * upgrade for a spent pool, or the AI credit pack on Ultra, which has no plan above it.
+ * The background picked between the last two, so the card keeps its pick and only names
+ * itself as the feature. The card has room for the button, so it gets no dialog.
  */
 export function getTranslationHubErrorAction(error: unknown): ErrorAction | undefined {
   switch (getBuiltInAiRefusalKind(error)) {
@@ -63,9 +68,16 @@ export function getTranslationHubErrorAction(error: unknown): ErrorAction | unde
     case "upgrade": {
       const serverAction =
         typeof error === "object" && error !== null && "action" in error ? error.action : undefined
-      return serverAction
-        ? upgradeAction("extension_quota_exhausted", ANALYTICS_FEATURE.TRANSLATION_HUB)
-        : undefined
+      if (!serverAction) {
+        return undefined
+      }
+      return isCreditPackAction(serverAction)
+        ? creditPackAction(
+            "aiCredit",
+            "extension_quota_exhausted",
+            ANALYTICS_FEATURE.TRANSLATION_HUB,
+          )
+        : upgradeAction("extension_quota_exhausted", ANALYTICS_FEATURE.TRANSLATION_HUB)
     }
     default:
       return undefined

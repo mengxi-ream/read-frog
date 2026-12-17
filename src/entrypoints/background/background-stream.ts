@@ -55,7 +55,7 @@ import { createStructuredObjectSchema } from "@/utils/ai/structured-object-schem
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { PROVIDER_ATTRIBUTION } from "@/utils/constants/providers"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
 import { extractAISDKErrorMessage } from "@/utils/error/extract-message"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
 import { buildHostedAiDiagnostics } from "@/utils/hosted-ai/diagnostics"
@@ -548,23 +548,24 @@ function createHostedAiModelUnavailableError(
 
 /**
  * Every pool but Ultra's has a bigger plan above it, so running one dry offers
- * the upgrade. Ultra is the top of the ladder: pricing has nothing to sell a
- * subscriber there, so the message stands alone. A payload that fails to parse
- * still offers it — nearly everyone who hits a wall is below Ultra.
+ * the upgrade. Ultra is the top of the ladder: it is offered an AI credit pack
+ * instead. Unlike the content runtime, this does not first ask whether the
+ * account may buy one now, since the error is built synchronously; the pack page
+ * tells an account on a trial or with an unpaid renewal why not and what to do.
+ * A payload that fails to parse still offers the upgrade — nearly everyone who
+ * hits a wall is below Ultra.
  */
 function getHostedAiQuotaExhaustedAction(
   error: unknown,
   context: HostedAiErrorContext,
-): ErrorAction | undefined {
+): ErrorAction {
   const parsed = HostedAiQuotaExhaustedDataSchema.safeParse(
     isRecord(error) ? error.data : undefined,
   )
+  const feature = context.feature && getAnalyticsFeatureForHostedFeature(context.feature)
   return parsed.success && parsed.data.policyId === "ultra-weekly-v1"
-    ? undefined
-    : upgradeAction(
-        "extension_quota_exhausted",
-        context.feature && getAnalyticsFeatureForHostedFeature(context.feature),
-      )
+    ? creditPackAction("aiCredit", "extension_quota_exhausted", feature)
+    : upgradeAction("extension_quota_exhausted", feature)
 }
 
 /**

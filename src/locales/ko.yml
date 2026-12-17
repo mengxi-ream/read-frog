@@ -534,6 +534,7 @@ options:
       daily: 일일 할당량
       weekly: 주간 할당량
       oneTime: 보너스 할당량
+      creditPack: "크레딧 팩"
       expiresAt: "$1에 만료"
       features:
         pageTranslation: 페이지 번역
@@ -1959,6 +1960,7 @@ options:
       pools:
         subscription: 월간 할당량
         launchBonus: 출시 기념 보너스
+        creditPack: "자막 팩"
       resetsOn: $1에 초기화
       expiresOn: $1에 만료
       loadError: 사용량을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.
@@ -2347,6 +2349,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: 로그인 후 Read Frog는 가능하면 연결된 Notebase에 저장합니다. 이 계정에서 사용할 수 없으면 새 Notebase를 만들고 저장합니다.
   upgrade: 업그레이드
   updatePayment: 결제 수단 업데이트
+  buyAiCreditPack: "AI 크레딧 팩 구매"
+  buySubtitleMinutePack: "자막 팩 구매"
+  upgradeToUltra: "Ultra로 업그레이드"
   openCustomActions: Custom AI Actions 열기
   openNotebase: Notebase 열기
   reviewDueOne: "복습할 카드 $1장"
@@ -2509,6 +2514,8 @@ hostedAi:
     upgradeTitle: "이번 주 내장 AI를 모두 사용했습니다"
     upgradeDescription: "Pro는 매달 웹페이지 약 3,000개, Ultra는 약 10,000개를 번역할 수 있습니다."
     upgradeDescriptionPro: "Ultra는 매달 웹페이지 약 10,000개를 번역할 수 있습니다."
+    creditPackDescription: "초기화를 기다리기 어렵다면 AI 크레딧 팩으로 계속 사용할 수 있습니다. 팩당 약 $1 토큰이며 구매 후 12개월간 유효합니다."
+    creditPackDescriptionPro: "Ultra는 매달 웹페이지 약 10,000개를 번역할 수 있습니다. 며칠만 부족하다면 AI 크레딧 팩(팩당 약 $1 토큰)을 구매할 수도 있습니다."
     useMachineTranslation: "기계 번역 사용"
     switched: "이제 $1에 $2을(를) 사용합니다."
     switchFailed: "기계 번역으로 바꾸지 못했습니다. 다시 시도해 주세요."

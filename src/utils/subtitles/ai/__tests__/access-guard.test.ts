@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const getSession = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const getUsage = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const showAiSubtitlesWallToast = vi.fn<(...args: unknown[]) => void>()
+const canBuyCreditPack = vi.fn<(pack: string) => Promise<boolean>>()
 
 vi.mock("@/env", () => ({
   env: { WXT_WEBSITE_URL: "https://readfrog.app" },
@@ -21,6 +22,10 @@ vi.mock("@/utils/orpc/client", () => ({
       getUsage: (...args: unknown[]) => getUsage(...args),
     },
   },
+}))
+
+vi.mock("@/utils/credit-packs", () => ({
+  canBuyCreditPack: (pack: string) => canBuyCreditPack(pack),
 }))
 
 vi.mock("@/utils/subtitles/toast", () => ({
@@ -63,6 +68,8 @@ describe("ai subtitles access guard", () => {
     getSession.mockReset()
     getUsage.mockReset()
     showAiSubtitlesWallToast.mockReset()
+    canBuyCreditPack.mockReset()
+    canBuyCreditPack.mockResolvedValue(false)
   })
 
   it("prompts to log in and short-circuits when signed out", async () => {
@@ -133,12 +140,36 @@ describe("ai subtitles access guard", () => {
     expect(lastToast().title).toBe("subtitles.errors.aiQuotaExceeded")
   })
 
-  // Ultra is the top plan — there is nothing left to sell someone already on it.
-  it("offers no upgrade when an Ultra subscriber runs the quota dry", async () => {
+  it("offers Pro the upgrade when it runs the quota dry: only Ultra may buy minutes", async () => {
+    getUsage.mockResolvedValue(usage({ plan: "pro", remainingMinutes: 0 }))
+
+    await expect(ensureAiSubtitlesEntitled()).resolves.toBe(false)
+    expect(lastToast().action).toEqual({
+      label: "action.upgrade",
+      url: "https://readfrog.app/pricing?entry=extension_video_quota&feature=video_subtitles",
+    })
+    expect(canBuyCreditPack).not.toHaveBeenCalled()
+  })
+
+  // Ultra is the top plan: the minute pack is all there is left to offer.
+  it("offers an Ultra subscriber who runs the quota dry the minute pack", async () => {
+    canBuyCreditPack.mockResolvedValue(true)
     getUsage.mockResolvedValue(usage({ plan: "ultra", remainingMinutes: 0 }))
 
     await expect(ensureAiSubtitlesEntitled()).resolves.toBe(false)
     expect(lastToast().title).toBe("subtitles.errors.aiQuotaExceededWithReset")
+    expect(lastToast().action).toEqual({
+      label: "action.buySubtitleMinutePack",
+      url: "https://readfrog.app/billing/credit-packs?pack=subtitleMinutes&entry=extension_video_quota&feature=video_subtitles",
+    })
+    expect(canBuyCreditPack).toHaveBeenCalledWith("subtitleMinutes")
+  })
+
+  it("offers Ultra nothing when it may not buy a minute pack now, as on a trial", async () => {
+    canBuyCreditPack.mockResolvedValue(false)
+    getUsage.mockResolvedValue(usage({ plan: "ultra", remainingMinutes: 0 }))
+
+    await expect(ensureAiSubtitlesEntitled()).resolves.toBe(false)
     expect(lastToast().action).toBeUndefined()
   })
 

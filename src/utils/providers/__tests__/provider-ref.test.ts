@@ -31,6 +31,13 @@ vi.mock("@/utils/hosted-ai/upgrade-plan", () => ({
   getBuiltInAiUpgradePlan: () => getBuiltInAiUpgradePlan(),
 }))
 
+// Ultra has no plan above it: whether it may buy a credit pack decides what it is offered.
+const canBuyCreditPack = vi.fn<(pack: string) => Promise<boolean>>()
+
+vi.mock("@/utils/credit-packs", () => ({
+  canBuyCreditPack: (pack: string) => canBuyCreditPack(pack),
+}))
+
 const {
   canProviderRefGenerateText,
   canResolvedProviderRefGenerateText,
@@ -438,8 +445,27 @@ describe("serializeProviderRef per model", () => {
     expect(url.searchParams.get("feature")).toBe("video_subtitles")
   })
 
-  it("offers Ultra's spent pool nothing: no plan sits above it", async () => {
+  it("offers Ultra's spent pool the AI credit pack when it may buy one", async () => {
     getBuiltInAiUpgradePlan.mockResolvedValue(null)
+    canBuyCreditPack.mockResolvedValue(true)
+    spendPool("pageTranslation")
+
+    const availability = await checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")
+
+    expect(canBuyCreditPack).toHaveBeenCalledWith("aiCredit")
+    expect(availability).toMatchObject({
+      available: false,
+      reason: "quota_exhausted",
+      action: {
+        label: "action.buyAiCreditPack",
+        url: "https://www.readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted&feature=page_translation",
+      },
+    })
+  })
+
+  it("offers Ultra's spent pool nothing when it may not buy a pack: no plan sits above it", async () => {
+    getBuiltInAiUpgradePlan.mockResolvedValue(null)
+    canBuyCreditPack.mockResolvedValue(false)
     spendPool("pageTranslation")
 
     await expect(checkProviderAvailability(SYSTEM_PROVIDER, "pageTranslation")).resolves.toEqual(

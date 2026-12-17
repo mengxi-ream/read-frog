@@ -534,6 +534,7 @@ options:
       daily: 每日額度
       weekly: 每週額度
       oneTime: 贈送額度
+      creditPack: "額度包"
       expiresAt: "$1 到期"
       features:
         pageTranslation: 網頁翻譯
@@ -1969,6 +1970,7 @@ options:
       pools:
         subscription: 每月額度
         launchBonus: 上線贈送
+        creditPack: "分鐘包"
       resetsOn: $1 重設
       expiresOn: $1 過期
       loadError: 無法載入額度，請稍後重試。
@@ -2357,6 +2359,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: 登入完成後，陪讀蛙會優先儲存到已連線的筆記庫；如果目前帳號無法使用它，會建立新的筆記庫並儲存目前結果。
   upgrade: 升級
   updatePayment: 更新付款方式
+  buyAiCreditPack: "加購 AI 額度包"
+  buySubtitleMinutePack: "加購分鐘包"
+  upgradeToUltra: "升級 Ultra"
   openCustomActions: 開啟自訂 AI 指令
   openNotebase: 開啟筆記庫
   reviewDueOne: "$1 張卡片需複習"
@@ -2519,6 +2524,8 @@ hostedAi:
     upgradeTitle: "本週的內建 AI 額度用完了"
     upgradeDescription: "Pro 每月約可翻譯 3,000 個網頁，Ultra 約 10,000 個。"
     upgradeDescriptionPro: "Ultra 每月約可翻譯 10,000 個網頁。"
+    creditPackDescription: "等不及重置的話，可以加購 AI 額度包接著用，每份約 $1 token，購買後 12 個月內有效。"
+    creditPackDescriptionPro: "Ultra 每月約可翻譯 10,000 個網頁。只是這幾天不夠用的話，也可以加購 AI 額度包，每份約 $1 token。"
     useMachineTranslation: "改用機器翻譯"
     switched: "$1已改用 $2"
     switchFailed: "無法切換到機器翻譯，請再試一次"
