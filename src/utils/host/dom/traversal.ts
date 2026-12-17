@@ -358,18 +358,19 @@ export function canSplitGiantWithoutStrandingOwnText(
  * Whether `child` ends a run of its paragraph's inline nodes, so
  * translateWalkedElement translates it on its own: a block node, or, in
  * translationOnly mode, a <button> this walk entered or an element holding one.
- * A walked button is not a block when it sits in a line of text
- * (`isForceBlockTagElement`) or a site rule took BUTTON out of
- * `forceBlockTags`. translationOnly rebuilds a run from the
- * provider's reply, and a reply that moves the button (a Jira @mention put
- * first in Japanese) cannot be lined up with the live one again: the page would
- * get a copy without its listeners, or one button would get another's label.
+ * A walked button need not be a block: in a line of text
+ * `isForceBlockTagElement` stops its tag from forcing one, as does a site rule
+ * that takes BUTTON out of `forceBlockTags`, and its display decides.
+ * translationOnly rebuilds a run from the provider's reply, and a reply that
+ * moves the button (a Jira @mention put first in Japanese) cannot be lined up
+ * with the live one again: the page would get a copy without its listeners, or
+ * one button would get another's label.
  * A button the walk did not enter (excluded, hidden, notranslate) stays in its
  * run, as it always has. Bilingual mode leaves the source nodes alone, so the
  * button stays in its sentence there.
  *
- * Reads only attributes and nodeType: the observation gate calls it while the
- * filter module may be stubbed out.
+ * Uses no filter-module helpers (raw DOM reads only): the observation gate
+ * calls it while the filter module may be stubbed out.
  */
 export function endsParagraphRun(
   child: Node,
