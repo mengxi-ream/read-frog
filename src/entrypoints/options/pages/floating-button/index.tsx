@@ -1,7 +1,7 @@
 import { useAtomValue } from "jotai"
 import { configAtom } from "@/utils/atoms/config"
+import { canFrogOpenSidePanel } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
-import { isSidePanelEnabled } from "@/utils/side-panel"
 import { PageLayout } from "../../components/page-layout"
 import { ClickActionSection } from "./click-action"
 import { DisplaySection } from "./display"
@@ -9,8 +9,8 @@ import { FloatingButtonPreview } from "./floating-button-preview"
 
 export function FloatingButtonPage() {
   const config = useAtomValue(configAtom)
-  // Without an enabled side panel, translating is the only thing a click can do.
-  const hasClickAction = isSidePanelEnabled(config)
+  // Where the frog cannot open the side panel, translating is the only thing a click can do.
+  const hasClickAction = canFrogOpenSidePanel(config)
 
   return (
     <PageLayout

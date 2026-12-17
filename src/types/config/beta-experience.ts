@@ -3,7 +3,7 @@ import { z } from "zod"
 /**
  * A config stored before v142 has `{ enabled }`, one switch for every beta feature. Read it as
  * the v141→v142 migration does, so writing back a config read ahead of the migration (the guide
- * page does) keeps a user's opt-in instead of turning the Side panel off.
+ * page does) keeps a user's opt-in, which the v154 migration reads to decide the frog's click.
  */
 function readLegacyBetaExperience(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value

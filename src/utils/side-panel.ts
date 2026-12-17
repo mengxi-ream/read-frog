@@ -16,3 +16,11 @@ export function hasSidePanel(): boolean {
 export function isSidePanelEnabled(config: Pick<Config, "sidePanel">): boolean {
   return hasSidePanel() && config.sidePanel.enabled
 }
+
+/**
+ * Whether a click in the page can open the panel. Firefox opens its sidebar from the extension's
+ * own controls only, never from a page's click (side-panel-commands.ts).
+ */
+export function canPageOpenSidePanel(): boolean {
+  return hasSidePanel() && import.meta.env.BROWSER !== "firefox"
+}

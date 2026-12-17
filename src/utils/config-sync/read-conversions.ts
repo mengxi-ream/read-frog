@@ -26,12 +26,13 @@ export interface ReadConversion {
    */
   releasedAt?: number
   /**
-   * Converts only to tell what this build's migration made of the cloud's value on a device that
-   * had it (`asMigrated`), never as the value is read. For a migration that moved a value by
-   * something only the device knows: every device reads the cloud's value as it is, and one whose
-   * migration moved it takes that value back rather than sending its own (SYNC.md, rule 3).
+   * For a migration that moved a value by something only the device knows (SYNC.md, rule 3): its
+   * name, unique among the conversions. Such a conversion never applies as the value is read. It
+   * tells what this device's migration made of the cloud's value only in the first count of the
+   * changes on a build that has it (`ConfigSyncState.knownDeviceMigrations`), so the device takes
+   * the cloud's value back rather than sending its own. A value that differs later is the user's.
    */
-  onlyAsMigrated?: boolean
+  deviceMigration?: string
   /**
    * The value as this build reads it; undefined for no value. `record` is the
    * record as the cloud has it, every field as written, with this build's
@@ -109,12 +110,12 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     convert: (value) => (typeof value === "string" ? spreadReasoningLevel(value) : value),
   },
   // v153-to-v154: "panel" became "translate" where the side panel's beta was off, a switch each
-  // device keeps to itself. Only as migrated: a "panel" in the cloud is a pick the user made, and
-  // a device whose migration replaced it takes it back.
+  // device keeps to itself. A "panel" in the cloud is a pick the user made, and a device whose
+  // migration replaced it takes it back.
   {
     kind: "setting",
     field: "value",
-    onlyAsMigrated: true,
+    deviceMigration: "v154-frog-click",
     convert: (value, record) =>
       record.id === "floatingButton.clickAction" && value === "panel" ? "translate" : value,
   },
@@ -167,18 +168,28 @@ interface ConvertibleRecord extends ConvertedRecord {
  * build's migrations made of the value on a device that had it. A value the
  * user chose after a migration's release is still theirs, but a device whose
  * migration replaced it did not choose otherwise, so it takes the user's
- * value back rather than pushing its own.
+ * value back rather than pushing its own. Of the conversions with a
+ * `deviceMigration`, only those named in `deviceMigrations` apply, and only
+ * then.
  */
 export function readRecordData(
   record: ConvertibleRecord,
   conversions: readonly ReadConversion[] = READ_CONVERSIONS,
-  { asMigrated = false }: { asMigrated?: boolean } = {},
+  {
+    asMigrated = false,
+    deviceMigrations,
+  }: { asMigrated?: boolean; deviceMigrations?: ReadonlySet<string> } = {},
 ): Record<string, SyncJson> {
   let data: Record<string, SyncJson> = record.data
   const seen = record.defaults ? { ...record.defaults, ...record.data } : record.data
   for (const conversion of conversions) {
     if (conversion.kind !== record.kind || !Object.hasOwn(data, conversion.field)) continue
-    if (conversion.onlyAsMigrated && !asMigrated) continue
+    if (
+      conversion.deviceMigration !== undefined &&
+      !(asMigrated && deviceMigrations?.has(conversion.deviceMigration))
+    ) {
+      continue
+    }
     if (conversion.releasedAt !== undefined && !asMigrated) {
       const changedAt = Date.parse(record.fieldTimes[conversion.field] ?? "")
       // A value with no time of its own counts as from before.
@@ -197,4 +208,9 @@ export function readRecordData(
     }
   }
   return data
+}
+
+/** The names of the conversions' device migrations (`ReadConversion.deviceMigration`). */
+export function deviceMigrationNames(conversions: readonly ReadConversion[]): string[] {
+  return conversions.flatMap((conversion) => conversion.deviceMigration ?? [])
 }

@@ -53,6 +53,18 @@ describe("getFloatingButtonTools", () => {
     }
   })
 
+  it("translates on a click in Firefox, which opens its sidebar from no click in the page", () => {
+    vi.stubEnv("BROWSER", "firefox")
+    try {
+      const config = configWith({ clickAction: "panel" })
+      expect(getFrogClickAction(config)).toBe("translate")
+      // Its side panel button stays, and the translate button goes.
+      expect(ids(config)).toEqual(["sidePanel", "difficultWords"])
+    } finally {
+      vi.stubEnv("BROWSER", "chrome")
+    }
+  })
+
   it("leaves out translate where the frog translates", () => {
     expect(ids(configWith({ clickAction: "translate" }))).toEqual(["sidePanel", "difficultWords"])
   })

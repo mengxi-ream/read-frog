@@ -8,13 +8,14 @@ import {
 } from "@read-frog/api-contract"
 import { getBuiltInAiProviderId } from "@read-frog/providers"
 import { dequal } from "dequal"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { configSchema } from "@/types/config/config"
 import { migrate as migrateFallbackVoice } from "@/utils/config/migration-scripts/v144-to-v145"
 import { migrate as migrateSidePanelOutOfBeta } from "@/utils/config/migration-scripts/v153-to-v154"
 import { parseConfig } from "@/utils/config/repair"
 import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_PAGE_TRANSLATE_PROMPT_IDS } from "@/utils/constants/prompt"
+import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { reorderSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import {
   DEFAULT_FORMAT_CONTEXT,
@@ -678,10 +679,19 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
   // beta off "translate", what its click did; the default is "panel" again for new installs.
   const CLICK = "floatingButton.clickAction"
 
-  function withClick(clickAction: "panel" | "translate") {
+  // The build before v154, which counts no change by the migration's conversion.
+  const BEFORE_V154: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: DEFAULT_FORMAT_CONTEXT.conversions.filter(
+      (conversion) => conversion.deviceMigration !== "v154-frog-click",
+    ),
+  }
+
+  /** A device on the build before v154, its frog's click set to `clickAction`. */
+  function before(name: string, clickAction: "panel" | "translate") {
     const config = defaultConfig()
     config.floatingButton.clickAction = clickAction
-    return config
+    return new Device(name, cloud, { config, context: BEFORE_V154 })
   }
 
   function update(device: Device, { sidePanelBeta }: { sidePanelBeta: boolean }) {
@@ -695,9 +705,9 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
   }
 
   it("is the same on every device of an old account after the update, and nothing is sent", async () => {
-    const a = new Device("A", cloud, { config: withClick("panel") })
-    const b = new Device("B", cloud, { config: withClick("panel") })
-    const c = new Device("C", cloud, { config: withClick("translate") })
+    const a = before("A", "panel")
+    const b = before("B", "panel")
+    const c = before("C", "translate")
     await settle(a, b, c)
     const since = a.server().requests.length
 
@@ -715,8 +725,8 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
   })
 
   it("keeps the panel a user picked on one device, when another device with the beta off updates", async () => {
-    const a = new Device("A", cloud, { config: withClick("translate") })
-    const b = new Device("B", cloud, { config: withClick("translate") })
+    const a = before("A", "translate")
+    const b = before("B", "translate")
     await settle(a, b)
     // A has the side panel beta on, and the user has the frog open it.
     await set(a, CLICK, "panel")
@@ -739,8 +749,8 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
   })
 
   it("keeps that pick too when the device with the beta off changed another setting since", async () => {
-    const a = new Device("A", cloud, { config: withClick("translate") })
-    const b = new Device("B", cloud, { config: withClick("translate") })
+    const a = before("A", "translate")
+    const b = before("B", "translate")
     await settle(a, b)
     await set(a, CLICK, "panel")
     await settle(a, b)
@@ -759,8 +769,55 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
     expect(b.config.floatingButton.clickAction).toBe("panel")
   })
 
+  it("sends a translate the user picks later on that device while the sync beta is off", async () => {
+    const a = before("A", "translate")
+    const b = before("B", "translate")
+    await settle(a, b)
+    await set(a, CLICK, "panel")
+    await settle(a, b)
+    update(b, { sidePanelBeta: false })
+    await settle(b, a)
+    expect(b.config.floatingButton.clickAction).toBe("panel")
+    const since = b.server().requests.length
+
+    // Nothing notes the pick: the beta is off. Turning it back on counts it.
+    b.writeUnnoted(
+      (config) => {
+        config.floatingButton.clickAction = "translate"
+      },
+      { touch: true },
+    )
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([`setting/${CLICK}`])
+    expect(cloudSetting(a, CLICK)).toBe("translate")
+    expect(a.config.floatingButton.clickAction).toBe("translate")
+    expect(b.config.floatingButton.clickAction).toBe("translate")
+  })
+
+  it("leaves the frog translating on a Firefox device the user's pick of the panel reaches", async () => {
+    const a = before("A", "translate")
+    const b = before("B", "translate")
+    await settle(a, b)
+    await set(a, CLICK, "panel")
+    await settle(a, b)
+    update(b, { sidePanelBeta: false })
+    await settle(b, a)
+    expect(b.config.floatingButton.clickAction).toBe("panel")
+
+    // A click in the page cannot open Firefox's sidebar.
+    vi.stubEnv("BROWSER", "firefox")
+    try {
+      expect(getFrogClickAction(b.config)).toBe("translate")
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect(getFrogClickAction(b.config)).toBe("panel")
+  })
+
   it("opens the panel on a new install, and leaves an old user's other device as it was", async () => {
-    const old = new Device("Old", cloud, { config: withClick("panel") })
+    const old = before("Old", "panel")
     await settle(old)
     update(old, { sidePanelBeta: false })
     const fresh = new Device("New", cloud, {
@@ -776,7 +833,7 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
   })
 
   it("gives a new install the click the user picked on the account", async () => {
-    const old = new Device("Old", cloud, { config: withClick("panel") })
+    const old = before("Old", "panel")
     await settle(old)
     // The user had the beta on, and turned the frog to translating.
     await set(old, CLICK, "translate")

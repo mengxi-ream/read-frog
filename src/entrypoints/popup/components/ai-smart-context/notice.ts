@@ -1,7 +1,7 @@
 import type { Plan } from "@/components/badges/plan-badge"
 
 /**
- * What turning AI Smart Context on tells the user, beside its switch: why it may not work.
+ * What turning AI Smart Context on tells the user, in a toast: why it may not work.
  *
  * - `upgrade`: not a member (a guest, or a free account). Shown whatever providers the
  *   features use, as MengXi decided: the switch is sold with the plan.

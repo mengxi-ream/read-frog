@@ -192,14 +192,17 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    device's own state belongs.
 
    Only where nothing at run time can decide may a migration do it, and then
-   its read conversion is `onlyAsMigrated`: every device reads the cloud's
-   value as it is, and a device whose migration replaced it takes it back
-   instead of sending its own. `v153-to-v154` is one: a stored "panel" for the
+   its read conversion names it (`deviceMigration`): every device reads the
+   cloud's value as it is, and at the first count of the changes after the
+   update, a device whose migration replaced that value takes it back instead
+   of sending its own. A value that differs after that count is the user's,
+   counted like any other. `v153-to-v154` is one: a stored "panel" for the
    frog's click is either an old default or a new install's, which nothing
    tells apart, and it became "translate" where the side panel's beta, which
-   stays on the device, was off. A scenario test covers it, with the device
-   that migrates changing something after the user's pick elsewhere and
-   before it ("the click on the frog").
+   stays on the device, was off. Scenario tests cover it ("the click on the
+   frog"): the device that migrates changing something after the user's pick
+   elsewhere and before it, and the user picking "translate" there later with
+   the Beta off.
 
 ## Adding a field to a synced record
 

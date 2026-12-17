@@ -53,7 +53,7 @@ describe("floating button page", () => {
     },
   )
 
-  it.each(["chrome", "edge", "firefox"])(
+  it.each(["chrome", "edge"])(
     "lets a click open the side panel in %s while the side panel is on",
     (target) => {
       vi.stubEnv("BROWSER", target)
@@ -64,14 +64,18 @@ describe("floating button page", () => {
     },
   )
 
-  it("has no click action to set in Safari, even with the side panel switch on", () => {
-    vi.stubEnv("BROWSER", "safari")
-    renderFloatingButtonPage(true)
+  // Safari has no side panel, and Firefox opens its sidebar from no click in the page.
+  it.each(["safari", "firefox"])(
+    "has no click action to set in %s, even with the side panel switch on",
+    (target) => {
+      vi.stubEnv("BROWSER", target)
+      renderFloatingButtonPage(true)
 
-    expect(screen.queryByText("click action")).toBeNull()
-    expect(screen.getByText("display")).toBeInTheDocument()
-    expect(
-      screen.getByText("options.floatingButton.pageDescriptionWithoutClickAction"),
-    ).toBeInTheDocument()
-  })
+      expect(screen.queryByText("click action")).toBeNull()
+      expect(screen.getByText("display")).toBeInTheDocument()
+      expect(
+        screen.getByText("options.floatingButton.pageDescriptionWithoutClickAction"),
+      ).toBeInTheDocument()
+    },
+  )
 })

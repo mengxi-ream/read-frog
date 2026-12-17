@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/components/ui/base-ui/toast", () => ({
-  anchoredToastManager: { add: mocks.toastAdd, close: mocks.toastClose },
+  toastManager: { add: mocks.toastAdd, close: mocks.toastClose },
 }))
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string, args?: string[]) => (args ? `${key}(${args.join("|")})` : key) },
@@ -74,7 +74,7 @@ afterEach(() => {
 })
 
 describe("AI Smart Context in the popup", () => {
-  it("turns on, and asks a guest to upgrade beside the switch even with every feature on an LLM", () => {
+  it("turns on, and asks a guest to upgrade in a toast even with every feature on an LLM", () => {
     mocks.statuses = ON_LLM
     const toggle = turnOn()
 
@@ -82,8 +82,8 @@ describe("AI Smart Context in the popup", () => {
     expect(mocks.toastAdd).toHaveBeenCalledTimes(1)
     const toast = mocks.toastAdd.mock.calls[0]![0]
     expect(toast).toMatchObject({ type: "warning", title: "popup.aiSmartContextNotice.upgrade" })
-    // By identity: a deep comparison of an element walks all of React's tree.
-    expect(toast.positionerProps.anchor).toBe(toggle)
+    // A toast from the bottom of the popup, as MengXi asked: none anchored on the switch.
+    expect(toast.positionerProps).toBeUndefined()
     toast.actionProps.onClick()
     expect(mocks.openInNewTab).toHaveBeenCalledWith(
       expect.stringContaining("entry=extension_upgrade"),

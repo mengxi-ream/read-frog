@@ -1,6 +1,6 @@
 import type { ConvertedRecord, ReadConversion } from "../read-conversions"
 import { describe, expect, it } from "vitest"
-import { READ_CONVERSIONS, readRecordData } from "../read-conversions"
+import { deviceMigrationNames, READ_CONVERSIONS, readRecordData } from "../read-conversions"
 
 describe("read conversions", () => {
   it("gives each conversion the record as the cloud has it", () => {
@@ -260,21 +260,30 @@ describe("the conversion v154 registers for the click on the frog", () => {
     )
   })
 
-  it("tells what the migration made of it, for that setting only", () => {
-    const asMigrated = { asMigrated: true }
+  it("tells what the migration made of it, for that setting only, while not counted yet", () => {
+    const firstCount = { asMigrated: true, deviceMigrations: new Set(["v154-frog-click"]) }
+    const click = (value: string) => record("floatingButton.clickAction", value)
 
+    expect(readRecordData(click("panel"), READ_CONVERSIONS, firstCount)).toEqual({
+      value: "translate",
+    })
+    expect(readRecordData(click("translate"), READ_CONVERSIONS, firstCount)).toEqual({
+      value: "translate",
+    })
     expect(
-      readRecordData(record("floatingButton.clickAction", "panel"), READ_CONVERSIONS, asMigrated),
-    ).toEqual({ value: "translate" })
-    expect(
-      readRecordData(
-        record("floatingButton.clickAction", "translate"),
-        READ_CONVERSIONS,
-        asMigrated,
-      ),
-    ).toEqual({ value: "translate" })
-    expect(
-      readRecordData(record("some.other.setting", "panel"), READ_CONVERSIONS, asMigrated),
+      readRecordData(record("some.other.setting", "panel"), READ_CONVERSIONS, firstCount),
     ).toEqual({ value: "panel" })
+    // Once counted, a "translate" that differs is the user's.
+    expect(readRecordData(click("panel"), READ_CONVERSIONS, { asMigrated: true })).toEqual({
+      value: "panel",
+    })
+  })
+})
+
+describe("device migrations", () => {
+  it("have names of their own", () => {
+    const names = deviceMigrationNames(READ_CONVERSIONS)
+    expect(names).toContain("v154-frog-click")
+    expect(new Set(names).size).toBe(names.length)
   })
 })

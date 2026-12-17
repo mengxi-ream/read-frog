@@ -25,10 +25,11 @@ export interface SearchItem {
   /**
    * Found only where its section can show. difficultWords: while the feature is not closed to
    * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
+   * frogPanel: in a browser whose side panel a click in the page can open (not Firefox).
    * betaFeatures: while at least one beta feature is available in this browser. pdfViewerButton:
    * in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  gate?: "difficultWords" | "sidePanel" | "frogPanel" | "betaFeatures" | "pdfViewerButton"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -551,7 +552,7 @@ export const SEARCH_ITEMS: SearchItem[] = [
   {
     sectionId: "floating-button-click-action",
     route: "/floating-button",
-    gate: "sidePanel",
+    gate: "frogPanel",
     feature: "sidePanel",
     titleKey: "options.floatingButton.clickAction.title",
     descriptionKey: "options.floatingButton.clickAction.description",

@@ -144,6 +144,14 @@ export interface ConfigSyncState {
    * like `knownFields`.
    */
   knownFixedIds: Record<string, string[]>
+  /**
+   * The device migrations (`ReadConversion.deviceMigration`) of the build that
+   * last counted the changes. One the build counting now adds is told at that
+   * count only: a value its migration made of the cloud's lands, and after it
+   * a value that differs is the user's. Empty in a state from before; kept
+   * through resets, like `knownFields`.
+   */
+  knownDeviceMigrations: string[]
 }
 
 export function createConfigSyncState(): ConfigSyncState {
@@ -173,6 +181,7 @@ export function createConfigSyncState(): ConfigSyncState {
     notices: { accountSwitchedAt: null },
     knownFields: {},
     knownFixedIds: {},
+    knownDeviceMigrations: [],
   }
 }
 
@@ -259,6 +268,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
   notices: z.object({ accountSwitchedAt: nullableNumber }).catch({ accountSwitchedAt: null }),
   knownFields: z.record(z.string(), z.record(z.string(), z.array(z.string()))).catch({}),
   knownFixedIds: z.record(z.string(), z.array(z.string())).catch({}),
+  knownDeviceMigrations: z.array(z.string()).catch([]),
 })
 
 export function readConfigSyncState(raw: unknown): ConfigSyncState {

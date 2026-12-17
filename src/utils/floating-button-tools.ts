@@ -3,7 +3,7 @@ import type { FloatingButtonConfig, FloatingButtonToolId } from "@/types/config/
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
 import { isBetaFeatureOn } from "./beta-features"
 import { isFeatureOn } from "./features"
-import { isSidePanelEnabled } from "./side-panel"
+import { canPageOpenSidePanel, isSidePanelEnabled } from "./side-panel"
 
 export interface FloatingButtonTool {
   id: FloatingButtonToolId
@@ -11,9 +11,17 @@ export interface FloatingButtonTool {
   pinned: boolean
 }
 
-/** What a click on the frog does: the side panel only where it is enabled. */
+/**
+ * Whether a click on the frog can open the side panel: it is enabled, and a click in the page can
+ * open it. Where it cannot, the frog translates, whatever its click action says.
+ */
+export function canFrogOpenSidePanel(config: Pick<Config, "sidePanel">): boolean {
+  return isSidePanelEnabled(config) && canPageOpenSidePanel()
+}
+
+/** What a click on the frog does: the side panel only where the frog can open it. */
 export function getFrogClickAction(config: Pick<Config, "sidePanel" | "floatingButton">) {
-  return config.floatingButton.clickAction === "panel" && isSidePanelEnabled(config)
+  return config.floatingButton.clickAction === "panel" && canFrogOpenSidePanel(config)
     ? "panel"
     : "translate"
 }
