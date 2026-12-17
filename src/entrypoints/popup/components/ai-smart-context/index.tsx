@@ -62,7 +62,8 @@ function showNotice(
  * AI Smart Context's switch. It changes four features (page translation, video subtitles,
  * selection and input translation), so it shows whatever simple mode turned off. Turning it on
  * says beside the switch why it may not work: the account is not a member, or a feature runs on
- * no LLM (`getSmartContextNotice`). The switch turns on all the same.
+ * no LLM (`getSmartContextNotice`). The switch turns on all the same, and turning it off takes
+ * the notice away.
  */
 export function AISmartContext() {
   const [translateConfig, setTranslateConfig] = useAtom(configFieldsAtomMap.pageTranslation)
@@ -85,7 +86,11 @@ export function AISmartContext() {
         checked={translateConfig.enableAIContentAware}
         onCheckedChange={(checked) => {
           void setTranslateConfig({ enableAIContentAware: checked })
-          if (!checked) return
+          // The notice is about turning it on: it would stay over the popup for its timeout.
+          if (!checked) {
+            anchoredToastManager.close(NOTICE_TOAST_ID)
+            return
+          }
           const notice = getSmartContextNotice({ member, statuses })
           if (notice && switchRef.current) showNotice(notice, switchRef.current)
         }}

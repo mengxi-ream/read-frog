@@ -7,6 +7,7 @@ import { AISmartContext } from ".."
 
 const mocks = vi.hoisted(() => ({
   toastAdd: vi.fn<(toast: Record<string, any>) => string>(() => "toast"),
+  toastClose: vi.fn<(id?: string) => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
   openOptionsPage: vi.fn<(options: { route: string }) => Promise<void>>(async () => {}),
   session: { data: null as { user: { id: string } } | null, isPending: false },
@@ -14,7 +15,9 @@ const mocks = vi.hoisted(() => ({
   statuses: [] as Array<{ featureKey: string; hasLLMProvider: boolean }>,
 }))
 
-vi.mock("@/components/ui/base-ui/toast", () => ({ anchoredToastManager: { add: mocks.toastAdd } }))
+vi.mock("@/components/ui/base-ui/toast", () => ({
+  anchoredToastManager: { add: mocks.toastAdd, close: mocks.toastClose },
+}))
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string, args?: string[]) => (args ? `${key}(${args.join("|")})` : key) },
   formatUiList: (items: string[]) => items.join("、"),
@@ -128,5 +131,14 @@ describe("AI Smart Context in the popup", () => {
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute("aria-checked", "false")
     expect(mocks.toastAdd).not.toHaveBeenCalled()
+  })
+
+  it("takes the notice away when turned off again", () => {
+    const toggle = turnOn()
+    const [{ id }] = mocks.toastAdd.mock.calls[0]!
+    expect(mocks.toastClose).not.toHaveBeenCalled()
+
+    fireEvent.click(toggle)
+    expect(mocks.toastClose).toHaveBeenCalledExactlyOnceWith(id)
   })
 })

@@ -4,9 +4,13 @@ import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { TooltipContent } from "@/components/ui/base-ui/tooltip"
 import { cn } from "@/utils/styles/utils"
 
-/** An outline tile of the popup's row: its icon, with its name under it. */
+/**
+ * An outline tile of the popup's row: its icon, with its name under it. The side padding is
+ * 2px because the longest names need the 56px that leaves: with 4px, Russian "Настройки" was
+ * clipped and Spanish "Traducción de archivos" took three lines.
+ */
 export const tileClassName =
-  "relative h-auto min-h-[60px] w-full min-w-0 flex-col justify-start gap-1 px-1 py-2.5 text-xs leading-tight font-medium whitespace-normal [&_svg:not([class*='size-'])]:size-5"
+  "relative h-auto min-h-[60px] w-full min-w-0 flex-col justify-start gap-1 px-0.5 py-2.5 text-xs leading-tight font-medium whitespace-normal [&_svg:not([class*='size-'])]:size-5"
 
 /**
  * The tiles of a row are as tall as the tallest, so the name takes the room left under the
