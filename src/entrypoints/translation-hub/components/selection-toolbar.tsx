@@ -223,6 +223,8 @@ export function HubSelectionToolbar({
   const toolbarRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
 
+  // Placed again when the actions change while it shows, as from the options page: they set its
+  // width.
   useLayoutEffect(() => {
     const textarea = textareaRef.current
     const toolbar = toolbarRef.current
@@ -230,8 +232,8 @@ export function HubSelectionToolbar({
       setPosition(null)
       return
     }
-    const start = measureTextControlOffset(textarea, selection.start)
-    const end = measureTextControlOffset(textarea, selection.end)
+    const start = measureTextControlOffset(textarea, selection.start, "start")
+    const end = measureTextControlOffset(textarea, selection.end, "end")
     const left = textarea.offsetLeft
     const top = textarea.offsetTop
     const bottom = bottomBarRef.current?.offsetTop ?? top + textarea.offsetHeight
@@ -253,7 +255,8 @@ export function HubSelectionToolbar({
         shown: { top: top + shown.top, bottom: top + shown.bottom },
       }),
     )
-  }, [bottomBarRef, selection, textareaRef])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `more` and `pinned` are re-run triggers, not values the effect body reads
+  }, [bottomBarRef, more, pinned, selection, textareaRef])
 
   const contextValue = useMemo(
     () => ({

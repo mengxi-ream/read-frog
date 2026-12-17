@@ -278,4 +278,40 @@ describe("HubSelectionToolbar", () => {
 
     expect(within(queryToolbar()!).getAllByRole("button")).toHaveLength(1)
   })
+
+  // Turned on from the options page while the toolbar shows.
+  it("is placed again when its actions change, as they set its width", async () => {
+    // jsdom lays nothing out: the box is 300 px wide, each of the toolbar's buttons 30 px, and the
+    // selection ends 280 px in.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this instanceof HTMLTextAreaElement) return 300
+      return this.getAttribute("role") === "toolbar"
+        ? this.querySelectorAll("button").length * 30
+        : 0
+    })
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.tagName === "SPAN" ? 280 : 0
+    })
+    const { store, textarea } = await renderInput((config) => {
+      config.customActions.enabled = false
+    })
+    select(textarea, "committee")
+    expect(queryToolbar()).toHaveStyle({ left: "266px" })
+
+    const config = store.get(configAtom)
+    act(() =>
+      store.set(configAtom, {
+        ...config,
+        customActions: { ...config.customActions, enabled: true },
+      }),
+    )
+
+    const buttons = within(queryToolbar()!).getAllByRole("button").length
+    expect(buttons).toBeGreaterThan(1)
+    expect(queryToolbar()).toHaveStyle({ left: `${300 - buttons * 30 - 4}px` })
+  })
 })
