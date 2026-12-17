@@ -4,12 +4,15 @@ import { useCallback } from "react"
 import { Icon } from "@/components/icon"
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
 import { ShortcutTooltipLabel } from "../shortcut-hint"
-import { useSelectionCustomActionPopover } from "./provider"
+import { useSelectionCustomActionPopover } from "./context"
 
 export function SelectionToolbarCustomActionTrigger({
   action,
+  showShortcut = true,
 }: {
   action: SelectionToolbarCustomAction
+  /** Off where the action's keys don't run it: they work on web pages only. */
+  showShortcut?: boolean
 }) {
   const { openToolbarCustomAction } = useSelectionCustomActionPopover()
 
@@ -23,7 +26,12 @@ export function SelectionToolbarCustomActionTrigger({
 
   return (
     <SelectionToolbarTooltip
-      content={<ShortcutTooltipLabel label={action.name} shortcut={action.shortcut} />}
+      content={
+        <ShortcutTooltipLabel
+          label={action.name}
+          shortcut={showShortcut ? action.shortcut : undefined}
+        />
+      }
       render={
         <button
           type="button"

@@ -2127,6 +2127,9 @@ options:
       translationHub:
         title: "Centro de traducción"
         description: "Traduce texto con varios modelos al mismo tiempo"
+        noteSuggestion:
+          title: "Sugerencias de notas"
+          description: "Después de cada traducción en el centro, sugerir palabras para guardar en tu Notebase"
       glossary:
         title: "Glosario"
         description: "Traduce las palabras que te importan como tú decidiste"
@@ -2588,6 +2591,15 @@ translationHub:
   translationFailed: Falló la traducción
   translationFailedFallback: Falló la traducción
   retryTranslation: Reintentar traducción
+  results: "Resultados"
+  translationTab: "Traducción"
+  selectionActions: "Acciones para el texto seleccionado"
+  aiModels: "Modelos de IA"
+  selectAiModels: "Selecciona modelos de IA"
+  translationOnlyProviders: "Solo traducen, no se muestran aquí: $1"
+  noAiModels: "No hay modelos de IA seleccionados"
+  noAiModelsDescription: "Las acciones de IA se ejecutan con modelos de IA. Elige uno en Modelos de IA, arriba."
+  noteSuggestionDescription: "Después de cada traducción, elige del texto las palabras que vale la pena guardar en tu Notebase"
 difficultWords:
   name: Palabras difíciles
   clearCount: Borrar $1 palabras difíciles

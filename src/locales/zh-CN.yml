@@ -2132,6 +2132,9 @@ options:
       translationHub:
         title: "翻译中心"
         description: "一次性调用多个翻译模型翻译文本"
+        noteSuggestion:
+          title: "猜你想存"
+          description: "在翻译中心每次翻译后，推荐可存入笔记库的词条"
       glossary:
         title: "术语库"
         description: "让你在意的词按你定的译法翻译"
@@ -2593,6 +2596,15 @@ translationHub:
   translationFailed: 翻译失败
   translationFailedFallback: 翻译失败
   retryTranslation: 重试翻译
+  results: "结果"
+  translationTab: "翻译"
+  selectionActions: "选中文字的操作"
+  aiModels: "AI 模型"
+  selectAiModels: "选择 AI 模型"
+  translationOnlyProviders: "$1 只能翻译，不能运行 AI 指令，这里没有显示。"
+  noAiModels: "没有选 AI 模型"
+  noAiModelsDescription: "AI 指令要用 AI 模型来运行，在上面的「AI 模型」里选一个。"
+  noteSuggestionDescription: "翻译完，从原文里挑出值得存进笔记库的词"
 difficultWords:
   name: 难词扫描
   clearCount: 清除难词 $1

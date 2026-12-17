@@ -2,6 +2,10 @@ import { browser } from "#imports"
 import { ANNOTATION_HOST_ATTRIBUTE } from "@/utils/annotate/styles"
 import { REACT_SHADOW_HOST_CLASS } from "@/utils/constants/dom-labels"
 import { PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
+import {
+  collectTextControlParagraphs,
+  normalizeParagraphText,
+} from "@/utils/text-control-paragraphs"
 import { readPdfTextLayerSelection } from "./pdf-text-layer"
 
 export interface SelectionRangeSnapshot {
@@ -52,7 +56,6 @@ type ParagraphOwner = Element
 const ZERO_WIDTH_CHAR_REGEX = /\u200B/g
 const WHITESPACE_REGEX = /\s+/g
 const PARAGRAPH_SEPARATOR = "\n\n"
-const TEXT_CONTROL_PARAGRAPH_BREAK_REGEX = /(\n[^\S\n]*\n)/
 // Password fields are deliberately absent: their value must never reach a prompt.
 const TEXT_CONTROL_INPUT_TYPES = new Set(["email", "search", "tel", "text", "url"])
 // Text inside these is never rendered as page content: a textarea's is only its
@@ -143,10 +146,6 @@ const COMPARABLE_ZERO_WIDTH_CHAR_REGEX = /[\u200B-\u200D\uFEFF]/g
 /** Text to compare two readings of a selection by. */
 export function toComparableSelectionText(text: string) {
   return text.replace(COMPARABLE_ZERO_WIDTH_CHAR_REGEX, "").replace(WHITESPACE_REGEX, " ").trim()
-}
-
-function normalizeParagraphText(value: string) {
-  return value.replace(ZERO_WIDTH_CHAR_REGEX, "").replace(WHITESPACE_REGEX, " ").trim()
 }
 
 export function createRangeSnapshot(rangeSource: SelectionRangeSource): SelectionRangeSnapshot {
@@ -1142,29 +1141,6 @@ function collectParagraphOwners(rangeSnapshots: SelectionRangeSnapshot[]) {
   }
 
   return placeHoldersFirst([...paragraphOwners])
-}
-
-// Blank-line separated blocks of the control's value that overlap the selection.
-function collectTextControlParagraphs({
-  value,
-  selectionStart,
-  selectionEnd,
-}: TextControlSelectionSnapshot) {
-  const start = selectionStart ?? 0
-  const end = selectionEnd ?? value.length
-  const paragraphs: string[] = []
-  let blockStart = 0
-
-  for (const block of value.split(TEXT_CONTROL_PARAGRAPH_BREAK_REGEX)) {
-    const blockEnd = blockStart + block.length
-    const paragraph = normalizeParagraphText(block)
-    if (paragraph !== "" && blockStart < end && blockEnd > start) {
-      paragraphs.push(paragraph)
-    }
-    blockStart = blockEnd
-  }
-
-  return paragraphs
 }
 
 export function buildContextSnapshot(selection: SelectionSnapshot | null): ContextSnapshot | null {

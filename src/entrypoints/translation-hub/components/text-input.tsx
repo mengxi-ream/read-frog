@@ -1,6 +1,6 @@
 import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
 import { useAtom, useAtomValue } from "jotai"
-import { use } from "react"
+import { use, useRef } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Textarea } from "@/components/ui/base-ui/textarea"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
@@ -11,6 +11,7 @@ import { cn } from "@/utils/styles/utils"
 import { inputTextAtom, sourceLangCodeAtom } from "../atoms"
 import { TranslationHubSurfaceContext } from "../surface"
 import { useRequestTranslation } from "../use-request-translation"
+import { HubSelectionToolbar } from "./selection-toolbar"
 
 /** `textareaClassName` lets a host size and pad the box, as the side panel does. */
 export function TextInput({ textareaClassName }: { textareaClassName?: string } = {}) {
@@ -19,7 +20,10 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
   const sourceLanguage = useAtomValue(sourceLangCodeAtom)
   const requestTranslation = useRequestTranslation()
   const surface = use(TranslationHubSurfaceContext)
-  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
+  const speech = useTextToSpeech(surface)
+  const { play, stop, isFetching, isPlaying } = speech
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const bottomBarRef = useRef<HTMLDivElement>(null)
 
   const speechAction = isFetching
     ? "speak.fetchingAudio"
@@ -56,6 +60,7 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
   return (
     <div className="relative">
       <Textarea
+        ref={textareaRef}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -64,7 +69,14 @@ export function TextInput({ textareaClassName }: { textareaClassName?: string } 
         style={{ userSelect: "text" }}
       />
 
-      <div className="absolute right-3 bottom-3 flex items-center gap-1">
+      <HubSelectionToolbar
+        textareaRef={textareaRef}
+        value={value}
+        bottomBarRef={bottomBarRef}
+        speech={speech}
+      />
+
+      <div ref={bottomBarRef} className="absolute right-3 bottom-3 flex items-center gap-1">
         <Button
           variant="ghost"
           size="icon-sm"

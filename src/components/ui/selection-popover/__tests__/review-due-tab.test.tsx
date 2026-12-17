@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { env } from "@/env"
 import { sendMessage } from "@/utils/message"
-import { ReviewDueTab } from "../review-due-tab"
+import { ReviewDueLink, ReviewDueTab } from "../review-due-tab"
 
 const mockAuthState = vi.hoisted(() => ({
   session: { user: { id: "user-1" } } as { user: { id: string } } | null,
@@ -207,4 +207,20 @@ describe("reviewDueTab", () => {
       })
     },
   )
+
+  it("opens the combined review from the translation hub's link with its source", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ReviewDueLink source="extension_translation_hub" />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: "7 cards to review" }))
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("openPage", {
+      url: new URL("/review?source=extension_translation_hub", env.WXT_WEBSITE_URL).toString(),
+      active: true,
+    })
+  })
 })

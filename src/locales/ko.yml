@@ -2122,6 +2122,9 @@ options:
       translationHub:
         title: "번역 허브"
         description: "여러 번역 모델로 동시에 텍스트 번역"
+        noteSuggestion:
+          title: "노트 제안"
+          description: "번역 허브에서 번역할 때마다 Notebase에 저장할 단어를 추천합니다"
       glossary:
         title: "용어집"
         description: "중요한 단어를 정해 둔 번역으로 옮깁니다"
@@ -2583,6 +2586,15 @@ translationHub:
   translationFailed: 번역 실패
   translationFailedFallback: 번역 실패
   retryTranslation: 번역 재시도
+  results: "결과"
+  translationTab: "번역"
+  selectionActions: "선택한 텍스트 작업"
+  aiModels: "AI 모델"
+  selectAiModels: "AI 모델 선택"
+  translationOnlyProviders: "번역만 지원하여 여기에 표시되지 않음: $1"
+  noAiModels: "선택한 AI 모델이 없습니다"
+  noAiModelsDescription: "AI 작업은 AI 모델로 실행됩니다. 위의 'AI 모델'에서 하나를 선택하세요."
+  noteSuggestionDescription: "번역 후 원문에서 Notebase에 저장할 만한 단어를 골라 줍니다"
 difficultWords:
   name: 어려운 단어
   clearCount: 어려운 단어 $1개 지우기

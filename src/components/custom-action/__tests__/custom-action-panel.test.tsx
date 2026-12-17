@@ -10,6 +10,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { configSyncLockedAtom } from "@/utils/config-sync/locked"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { customActionRequestAtom } from "../atoms"
 import { CustomActionPanel } from "../custom-action-panel"
 
@@ -44,6 +45,7 @@ const request: CustomActionRequest = {
   selectionText: "word",
   cleanSelection: "word",
   contextText: "",
+  page: DOCUMENT_PAGE_SOURCE,
   surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
   noteOrigin: null,
   readAloud: { key: "selection:1", text: "word", origin: {} },

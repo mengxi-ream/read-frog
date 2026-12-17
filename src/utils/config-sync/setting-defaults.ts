@@ -168,6 +168,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "translationHub.sourceCode": [null],
   "translationHub.targetCode": [null],
   "translationHub.promptId": [null, "default"],
+  "translationHub.noteSuggestion": [false],
 
   "glossary.enabled": [true],
   "difficultWords.enabled": [true],

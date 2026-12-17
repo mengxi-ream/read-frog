@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
+import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
@@ -109,6 +110,8 @@ function renderCard(
       suggestion={createSuggestion(actionSnapshot, notes)}
       markShownOnce={() => false}
       noteOrigin={PAGE_ORIGIN}
+      feature="selectionToolbar.translate.noteSuggestion"
+      surface={ANALYTICS_SURFACE.SELECTION_TOOLBAR}
     />,
     { wrapper: wrapper(store) },
   )
@@ -124,6 +127,34 @@ describe("NoteSuggestionCard", () => {
     mocks.save.mockResolvedValue("saved")
   })
 
+  // The hub passes one that says no while the card is out of sight, and a new one once it is in
+  // sight.
+  it("counts itself shown when markShownOnce agrees, asking again when it changes", () => {
+    const action = createAction()
+    const store = createStoreWithAction(action)
+    const suggestion = createSuggestion(action)
+    const card = (markShownOnce: (sessionKey: string) => boolean) => (
+      <NoteSuggestionCard
+        suggestion={suggestion}
+        markShownOnce={markShownOnce}
+        noteOrigin={null}
+        feature="translationHub.noteSuggestion"
+        surface={ANALYTICS_SURFACE.TRANSLATION_HUB}
+      />
+    )
+    const shown = expect.objectContaining({ action_id: "suggestion_shown" })
+    const { rerender } = render(
+      card(() => false),
+      { wrapper: wrapper(store) },
+    )
+
+    expect(mocks.track).not.toHaveBeenCalledWith(shown)
+
+    rerender(card(() => true))
+
+    expect(mocks.track).toHaveBeenCalledWith(shown)
+  })
+
   it("saves through the same action after it is disabled", async () => {
     const snapshot = createAction({ enabled: true })
     const liveAction = createAction({ enabled: false })
@@ -137,6 +168,7 @@ describe("NoteSuggestionCard", () => {
       action: liveAction,
       results: [{ Term: "ephemeral", Definition: "lasting a very short time" }],
       analyticsSource: "note_suggestion",
+      surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
       origin: PAGE_ORIGIN,
     })
     expect(mocks.toastAdd).not.toHaveBeenCalled()

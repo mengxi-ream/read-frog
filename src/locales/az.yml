@@ -2127,6 +2127,9 @@ options:
       translationHub:
         title: "Tərcümə mərkəzi"
         description: "Mətni eyni anda bir neçə modellə tərcümə edin"
+        noteSuggestion:
+          title: "Qeyd təklifləri"
+          description: "Mərkəzdə hər tərcümədən sonra Notebase-də saxlamaq üçün sözlər təklif edin"
       glossary:
         title: "Terminlər lüğəti"
         description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
@@ -2581,6 +2584,15 @@ translationHub:
   translationFailed: Tərcümə alınmadı
   translationFailedFallback: Tərcümə alınmadı
   retryTranslation: Yenidən tərcümə et
+  results: "Nəticələr"
+  translationTab: "Tərcümə"
+  selectionActions: "Seçilmiş mətn üçün əməliyyatlar"
+  aiModels: "Süni intellekt modelləri"
+  selectAiModels: "Süni intellekt modellərini seçin"
+  translationOnlyProviders: "Yalnız tərcümə edir, burada göstərilmir: $1"
+  noAiModels: "Süni intellekt modeli seçilməyib"
+  noAiModelsDescription: "Süni intellekt əməliyyatları süni intellekt modelləri ilə işləyir. Yuxarıdakı Süni intellekt modelləri siyahısından birini seçin."
+  noteSuggestionDescription: "Hər tərcümədən sonra mətndən Notebase-də saxlamağa dəyər sözləri seçir"
 difficultWords:
   name: Çətin sözlər
   clearCount: $1 çətin sözü təmizlə

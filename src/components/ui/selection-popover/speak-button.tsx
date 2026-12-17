@@ -1,4 +1,5 @@
 import type { LanguageTag } from "@read-frog/definitions"
+import type { SurfaceByFeature } from "@/types/analytics"
 import type { ReadAloudSource } from "@/utils/read-aloud/language"
 import { IconLoader2, IconPlayerStopFilled, IconVolume } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
@@ -36,29 +37,35 @@ function getSpeechLabel({ isFetching, isPlaying }: Pick<Speech, "isFetching" | "
   return i18n.t("action.speak")
 }
 
+type SpeakSurface = SurfaceByFeature["text_to_speech"]
+
 // Pass `language` when the text's language is known, as for a translation.
 // Without it the text is the popover's selection, read in the selection's
 // language, and hovering the button offers "Read aloud in".
 export function SpeakButton({
   text,
   language,
+  surface = ANALYTICS_SURFACE.SELECTION_TOOLBAR,
 }: {
   text: string | undefined
   language?: LanguageTag
+  surface?: SpeakSurface
 }) {
   return language ? (
-    <KnownLanguageSpeakButton text={text} language={language} />
+    <KnownLanguageSpeakButton text={text} language={language} surface={surface} />
   ) : (
-    <SelectionSpeakButton text={text} />
+    <SelectionSpeakButton text={text} surface={surface} />
   )
 }
 
 function KnownLanguageSpeakButton({
   text,
   language,
+  surface,
 }: {
   text: string | undefined
   language: LanguageTag
+  surface: SpeakSurface
 }) {
   const {
     handlePress,
@@ -66,7 +73,7 @@ function KnownLanguageSpeakButton({
     open: tooltipOpen,
   } = useSelectionTooltipState()
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
-  const speech = useTextToSpeech(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
+  const speech = useTextToSpeech(surface)
   const { play, stop, isFetching, isPlaying } = speech
 
   const handleClick = useCallback(() => {
@@ -100,7 +107,13 @@ function KnownLanguageSpeakButton({
   )
 }
 
-function SelectionSpeakButton({ text }: { text: string | undefined }) {
+function SelectionSpeakButton({
+  text,
+  surface,
+}: {
+  text: string | undefined
+  surface: SpeakSurface
+}) {
   const contextSource = use(ReadAloudSourceContext)
   // A popover that names no selection reads its text as text on the page:
   // in the page's language when its script can write it, else by detection.
@@ -111,7 +124,7 @@ function SelectionSpeakButton({ text }: { text: string | undefined }) {
   const selection = useReadAloudSelection(source)
   const overlay = useSelectionPopoverOverlayProps()
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
-  const speech = useTextToSpeech(ANALYTICS_SURFACE.SELECTION_TOOLBAR)
+  const speech = useTextToSpeech(surface)
   const { play, stop, isFetching, isPlaying } = speech
   const [open, setOpen] = useState<"menu" | "more" | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)

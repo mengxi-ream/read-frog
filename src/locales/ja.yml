@@ -2122,6 +2122,9 @@ options:
       translationHub:
         title: "翻訳ハブ"
         description: "複数の翻訳モデルで同時にテキストを翻訳"
+        noteSuggestion:
+          title: "ノートの提案"
+          description: "翻訳ハブで翻訳するたびに、Notebase に保存する単語を提案します"
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
@@ -2583,6 +2586,15 @@ translationHub:
   translationFailed: 翻訳に失敗しました
   translationFailedFallback: 翻訳に失敗しました
   retryTranslation: 翻訳を再試行
+  results: "結果"
+  translationTab: "翻訳"
+  selectionActions: "選択したテキストの操作"
+  aiModels: "AI モデル"
+  selectAiModels: "AI モデルを選択"
+  translationOnlyProviders: "翻訳のみのため、ここには表示されません：$1"
+  noAiModels: "AI モデルが選択されていません"
+  noAiModelsDescription: "AI アクションは AI モデルで実行されます。上の「AI モデル」から選んでください。"
+  noteSuggestionDescription: "翻訳のあと、原文から Notebase に保存する価値のある単語を選びます"
 difficultWords:
   name: 難しい単語
   clearCount: 難しい単語 $1 件をクリア

@@ -1,16 +1,28 @@
+import { useAtomValue } from "jotai"
 import { PageLayout } from "@/components/page-layout"
+import { ReviewDueLink } from "@/components/ui/selection-popover/review-due-tab"
 import { i18n } from "@/utils/i18n"
+import { shownHubResultViewAtom } from "./atoms"
+import { HubResults } from "./components/hub-results"
 import { LanguageControlPanel } from "./components/language-control-panel"
 import { PromptSelector } from "./components/prompt-selector"
 import { TextInput } from "./components/text-input"
-import { TranslationPanel } from "./components/translation-panel"
 import { TranslationPanelActions } from "./components/translation-panel-actions"
-import { TranslationServiceDropdown } from "./components/translation-service-dropdown"
+import {
+  AiModelDropdown,
+  TranslationServiceDropdown,
+} from "./components/translation-service-dropdown"
 
 export default function App() {
+  const resultView = useAtomValue(shownHubResultViewAtom)
   return (
     <div className="min-h-screen">
-      <PageLayout title={i18n.t("translationHub.title")}>
+      <PageLayout
+        title={i18n.t("translationHub.title")}
+        actions={
+          <ReviewDueLink source="extension_translation_hub" className="rounded-md text-sm" />
+        }
+      >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Row 1: Controls */}
           <div className="order-1">
@@ -18,8 +30,15 @@ export default function App() {
           </div>
           <div className="order-3 flex justify-end lg:order-2 lg:h-full lg:items-end">
             <div className="flex max-w-full min-w-0 items-center gap-2">
-              <PromptSelector />
-              <TranslationServiceDropdown />
+              {/* The translation prompt has nothing to do with an AI action's answer. */}
+              {resultView === "action" ? (
+                <AiModelDropdown />
+              ) : (
+                <>
+                  <PromptSelector />
+                  <TranslationServiceDropdown />
+                </>
+              )}
               <TranslationPanelActions />
             </div>
           </div>
@@ -29,7 +48,7 @@ export default function App() {
             <TextInput />
           </div>
           <div className="order-4">
-            <TranslationPanel />
+            <HubResults />
           </div>
         </div>
       </PageLayout>

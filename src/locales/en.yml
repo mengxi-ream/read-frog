@@ -2269,6 +2269,9 @@ options:
       translationHub:
         title: "Translation Hub"
         description: "Translate text with multiple models simultaneously"
+        noteSuggestion:
+          title: "Note suggestions"
+          description: "After each translation in the hub, suggest words to save to your Notebase"
       glossary:
         title: "Glossary"
         description: "Translate the words you care about the way you decided"
@@ -2730,6 +2733,15 @@ translationHub:
   translationFailed: Translation Failed
   translationFailedFallback: Translation failed
   retryTranslation: Retry translation
+  results: "Results"
+  translationTab: "Translation"
+  selectionActions: "Actions for the selected text"
+  aiModels: "AI models"
+  selectAiModels: "Select AI models"
+  translationOnlyProviders: "Translation only, not shown here: $1"
+  noAiModels: "No AI models selected"
+  noAiModelsDescription: "AI actions run on AI models. Pick one under AI models above."
+  noteSuggestionDescription: "After each translation, pick words from the text worth saving to your Notebase"
 difficultWords:
   name: Difficult words
   clearCount: Clear $1 difficult words

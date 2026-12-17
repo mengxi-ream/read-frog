@@ -48,7 +48,7 @@ import {
 import { cn } from "@/utils/styles/utils"
 import { shadowWrapper } from "../main"
 import { DropEvent } from "./close-button"
-import { useSelectionCustomActionPopover } from "./custom-action-button/provider"
+import { useSelectionCustomActionPopover } from "./custom-action-button/context"
 import { useSelectionSpeech } from "./speak-button"
 import { useSelectionTranslationPopover } from "./translate-button/provider"
 

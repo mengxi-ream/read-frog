@@ -37,6 +37,7 @@ describe("feature tree", () => {
       "selectionToolbar.speak",
     ])
     expect(childrenOf("pageTranslation")).toEqual(["pageTranslation.hover"])
+    expect(childrenOf("translationHub")).toEqual(["translationHub.noteSuggestion"])
     expect(childrenOf("glossary")).toEqual([])
   })
 
@@ -83,6 +84,11 @@ describe("isFeatureOn", () => {
     expect(isFeatureOn(translateOff, "selectionToolbar")).toBe(true)
     expect(isFeatureOn(translateOff, "selectionToolbar.translate.noteSuggestion")).toBe(false)
     expect(isFeatureOn(translateOff, "selectionToolbar.speak")).toBe(true)
+  })
+
+  it("starts the hub's Note suggestion off, apart from the selection popover's", () => {
+    expect(isFeatureOn(DEFAULT_CONFIG, "translationHub.noteSuggestion")).toBe(false)
+    expect(isFeatureOn(DEFAULT_CONFIG, "selectionToolbar.translate.noteSuggestion")).toBe(true)
   })
 
   it("counts a switch the config has not got yet as on", () => {
