@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { protectSelectAllShadowRoot } from "../select-all"
+import {
+  PROTECTED_FRAME_HOST,
+  PROTECTED_HOST_ATTRIBUTE,
+  protectSelectAllShadowRoot,
+} from "../select-all"
 
 // Each call adds a window listener that outlives its test, so every test mounts
 // new hosts. The selection toolbar and the floating button each protect their
@@ -104,6 +108,23 @@ describe("protectSelectAllShadowRoot", () => {
     const range = addRange.mock.calls[0]![0]
     expect(range.startContainer).toBe(toolbar.wrapper)
     expect(range.toString()).toBe("read-frog-selection text")
+  })
+
+  // Firefox counts the pointer over the side panel's frame as over the frame's host.
+  it("selects the page without the side panel in it while the pointer is over the panel", () => {
+    const toolbar = createHost("read-frog-selection")
+    protect(toolbar)
+    const panel = createHost("read-frog-side-panel")
+    panel.shadowHost.setAttribute(PROTECTED_HOST_ATTRIBUTE, PROTECTED_FRAME_HOST)
+    hover(panel)
+
+    const event = pressSelectAll()
+
+    const range = window.getSelection()!.getRangeAt(0)
+    expect(event.defaultPrevented).toBe(true)
+    expect(range.intersectsNode(article)).toBe(true)
+    expect(range.intersectsNode(toolbar.shadowHost)).toBe(false)
+    expect(range.intersectsNode(panel.shadowHost)).toBe(false)
   })
 
   // Opening the translation card puts the focus on one of its buttons.

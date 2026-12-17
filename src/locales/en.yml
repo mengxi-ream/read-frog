@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: Read aloud "%s"
   showOriginal: Show Original
 sidePanel:
-  firefoxUserActionHint: In Firefox, open Read Frog from the browser sidebar.
-  firefoxUserActionShortcutHint: "In Firefox, open Read Frog from the browser sidebar, or press $1."
-  commands:
-    panel: "Open or close the side panel"
-    translate: "Open Translate in the side panel"
-  firefoxUserActionHelpText: Learn how to open the Firefox sidebar
-  firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "Tools"
     chat: "Chat"
     translate: "Translate"
     review: "Review"
   settings: "Settings"
+  close: "Close side panel"
   openFullPage: "Open as a full page"
   followSelection: "Translate what I select on the page"
   chatDescription: "Ask AI about the page you're reading, and save words as you go."
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "Reading a web page"
       allowSite: "Allow access to $1"
       siteAllowed: "Access allowed. Ask again to read the page."
+      allowSiteInBrowser: "To let Read Frog read $1, allow it on that site in your browser's extension settings, then ask again."
       searchedWeb: "Searched the web"
       searchingWeb: "Searching the web"
       searchedWebFor: "Searched the web for “$1”"
@@ -995,15 +990,12 @@ options:
       description: "Run an AI action on the text you selected. Custom actions have no key until you set one here."
     sidePanel:
       title: "Side panel"
-      description: "These are your browser's shortcuts, so you change them in its shortcut settings."
       panel:
         title: "Open side panel"
         description: "Opens the side panel on Chat. Press again to close it."
       translate:
         title: "Translate in side panel"
         description: "Opens the side panel on Translate."
-      change: "Change"
-      notSet: "Not set"
     turnedOff: "Turned off, so this key does nothing until you turn it back on."
     turnOn: "Turn on"
     clash: "Same key as “$1”. Change one of them."

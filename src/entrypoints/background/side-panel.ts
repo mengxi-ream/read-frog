@@ -1,21 +1,22 @@
 import type { browser } from "#imports"
 import type { ChatFollowUpTab } from "./chat/follow-up"
+import type { InPagePanels } from "./in-page-panel"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   ChatFollowUpRequest,
   ChatFollowUpResult,
   ChatHighlightsOpenResult,
 } from "@/utils/chat/types"
-import type { onMessage } from "@/utils/message"
+import type { onMessage, SidePanelToggleResult } from "@/utils/message"
 import { storage } from "#imports"
 import { sidePanelChatKey } from "@/utils/chat/current-conversation"
-import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 
 const log = createLogger("background/side-panel")
 
-interface ChromiumSidePanelApi {
+/** Chrome's and Edge's side panel API, from 116. */
+export interface ChromiumSidePanelApi {
   close?: (options: { windowId: number }) => Promise<void> | void
   open: (options: { windowId: number }) => Promise<void> | void
   setOptions?: (options: {
@@ -27,17 +28,6 @@ interface ChromiumSidePanelApi {
   onOpened?: SidePanelEvent<SidePanelStateInfo>
 }
 
-interface FirefoxSidebarActionApi {
-  close?: () => Promise<void> | void
-  isOpen?: (details: { windowId?: number }) => Promise<boolean>
-  open?: () => Promise<void> | void
-  toggle?: () => Promise<void> | void
-}
-
-type BrowserSidePanelApi =
-  | { kind: "chromium-side-panel"; api: ChromiumSidePanelApi }
-  | { kind: "firefox-sidebar-action"; api: FirefoxSidebarActionApi }
-
 interface SidePanelEvent<TInfo> {
   addListener: (callback: (info: TInfo) => void) => void
 }
@@ -46,24 +36,11 @@ interface SidePanelStateInfo {
   windowId?: number
 }
 
-interface ToggleSidePanelMessage {
-  data?: {
-    source?: "content-script" | "extension-user-action"
-  }
-  sender?: {
-    tab?: {
-      id?: number
-      windowId?: number
-    }
-  }
+/** The tab a page's message came from. */
+interface SenderTab {
+  id?: number
+  windowId?: number
 }
-
-type ToggleSidePanelResult =
-  | { ok: true; action: "opened" | "closed" }
-  | {
-      ok: false
-      reason: "missing-window" | "unsupported" | "toggle-failed" | "requires-extension-user-action"
-    }
 
 /** Where the windows with an open panel are kept for the next service worker. */
 export interface SidePanelWindowStore {
@@ -122,36 +99,6 @@ export function createSidePanelWindowState(store?: SidePanelWindowStore) {
   }
 }
 
-function getToggleSource(message: ToggleSidePanelMessage) {
-  return message.data?.source ?? "content-script"
-}
-
-function toChromiumSidePanelApi(
-  api: Partial<ChromiumSidePanelApi> | undefined,
-): BrowserSidePanelApi | null {
-  if (typeof api?.open !== "function") {
-    return null
-  }
-
-  return {
-    kind: "chromium-side-panel",
-    api: api as ChromiumSidePanelApi,
-  }
-}
-
-function toFirefoxSidebarActionApi(
-  api: Partial<FirefoxSidebarActionApi> | undefined,
-): BrowserSidePanelApi | null {
-  if (typeof api?.open !== "function" && typeof api?.toggle !== "function") {
-    return null
-  }
-
-  return {
-    kind: "firefox-sidebar-action",
-    api,
-  }
-}
-
 interface WindowInfo {
   id?: number
   type?: string
@@ -167,9 +114,8 @@ interface WindowsApi {
  * The type of each window, kept as windows open and close, so `sidePanel.open()` can be refused
  * for one that is not a normal browser window without awaiting anything first. Chrome's panel
  * shows nothing in a popup window or an installed app's, and Brave's crashes the whole browser
- * (brave/brave-browser#59256). A window this worker has not heard of yet, as when the click woke
- * it, counts as normal: the page asked about its own window when it loaded
- * (`getTabSidePanelSupport`), and keeps the click away from the panel where it can't show.
+ * (brave/brave-browser#59256): there the panel opens in the page instead. A window this worker
+ * has not heard of yet, as when the click woke it, counts as normal.
  */
 export function createWindowTypes(windows: WindowsApi | undefined) {
   const types = new Map<number, string>()
@@ -189,137 +135,99 @@ export function createWindowTypes(windows: WindowsApi | undefined) {
 
 /** The side panel API, with `open()` refused for a window that is not a normal browser window. */
 export function onlyInBrowserWindows(
-  sidePanel: BrowserSidePanelApi | null,
+  sidePanel: ChromiumSidePanelApi | null,
   isBrowserWindow: (windowId: number) => boolean,
-): BrowserSidePanelApi | null {
-  if (sidePanel?.kind !== "chromium-side-panel") return sidePanel
-  const { api } = sidePanel
+): ChromiumSidePanelApi | null {
+  if (!sidePanel) return null
   return {
-    kind: "chromium-side-panel",
-    api: {
-      open: (options) =>
-        isBrowserWindow(options.windowId)
-          ? api.open(options)
-          : Promise.reject(
-              new Error("The window is not a browser window, which has no side panel"),
-            ),
-      close: api.close?.bind(api),
-      setOptions: api.setOptions?.bind(api),
-      onOpened: api.onOpened,
-      onClosed: api.onClosed,
-    },
+    open: (options) =>
+      isBrowserWindow(options.windowId)
+        ? sidePanel.open(options)
+        : Promise.reject(new Error("The window is not a browser window, which has no side panel")),
+    close: sidePanel.close?.bind(sidePanel),
+    setOptions: sidePanel.setOptions?.bind(sidePanel),
+    onOpened: sidePanel.onOpened,
+    onClosed: sidePanel.onClosed,
   }
 }
 
-export function getSidePanelApi(extensionBrowser: typeof browser): BrowserSidePanelApi | null {
-  const browserWithSidePanel = extensionBrowser
-  if (typeof browserWithSidePanel.sidePanel?.open === "function") {
-    return toChromiumSidePanelApi(browserWithSidePanel.sidePanel)
-  }
+/** Chrome's and Edge's side panel API; null in browsers without one, which show the panel in the page. */
+export function getSidePanelApi(extensionBrowser: typeof browser): ChromiumSidePanelApi | null {
+  const { sidePanel } = extensionBrowser as { sidePanel?: Partial<ChromiumSidePanelApi> }
+  if (typeof sidePanel?.open === "function") return sidePanel as ChromiumSidePanelApi
 
   const globalWithChrome = globalThis as typeof globalThis & {
     chrome?: { sidePanel?: Partial<ChromiumSidePanelApi> }
   }
-  if (typeof globalWithChrome.chrome?.sidePanel?.open === "function") {
-    return toChromiumSidePanelApi(globalWithChrome.chrome.sidePanel)
-  }
-
-  const browserWithSidebarAction = extensionBrowser as typeof extensionBrowser & {
-    sidebarAction?: Partial<FirefoxSidebarActionApi>
-  }
-  const sidebarAction = toFirefoxSidebarActionApi(browserWithSidebarAction.sidebarAction)
-  if (sidebarAction) {
-    return sidebarAction
-  }
-
-  const globalWithBrowser = globalThis as typeof globalThis & {
-    browser?: { sidebarAction?: Partial<FirefoxSidebarActionApi> }
-  }
-  const globalSidebarAction = toFirefoxSidebarActionApi(globalWithBrowser.browser?.sidebarAction)
-  if (globalSidebarAction) {
-    return globalSidebarAction
-  }
+  const chromeSidePanel = globalWithChrome.chrome?.sidePanel
+  if (typeof chromeSidePanel?.open === "function") return chromeSidePanel as ChromiumSidePanelApi
 
   return null
 }
 
-function toggleFirefoxSidebarAction({
-  api,
-  source,
-}: {
-  api: FirefoxSidebarActionApi
-  source: ReturnType<typeof getToggleSource>
-}): Promise<ToggleSidePanelResult> {
-  if (source !== "extension-user-action") {
-    log.warn("Firefox sidebar requires an extension user action")
-    return Promise.resolve({ ok: false, reason: "requires-extension-user-action" } as const)
-  }
+type SidePanelWindowState = ReturnType<typeof createSidePanelWindowState>
 
-  const openSidebar =
-    typeof api.open === "function"
-      ? () => api.open?.()
-      : typeof api.toggle === "function"
-        ? () => api.toggle?.()
-        : null
-  if (!openSidebar) {
-    log.warn("Firefox sidebar open API is unavailable in this browser")
-    return Promise.resolve({ ok: false, reason: "unsupported" } as const)
-  }
-
+/**
+ * Opens the browser's own panel in the window, which Chrome and Edge do only while the page's
+ * click or key is being handled: called before anything is awaited. Resolves with whether it
+ * opened, false where the browser turned it down (360's browsers turn every `open()` down, and
+ * `onlyInBrowserWindows` the windows it can't show in); null where there is no panel to open.
+ */
+function openBrowserPanel(
+  sidePanel: ChromiumSidePanelApi | null,
+  windowId: number | undefined,
+  windowState: SidePanelWindowState,
+): Promise<boolean> | null {
+  if (!sidePanel || typeof windowId !== "number") return null
   try {
-    const openResult = openSidebar()
-    return Promise.resolve(openResult)
-      .then(() => ({ ok: true, action: "opened" }) as const)
-      .catch((error) => {
-        log.error("Failed to open Firefox sidebar", { error })
-        return { ok: false, reason: "toggle-failed" } as const
-      })
+    return Promise.resolve(sidePanel.open({ windowId })).then(
+      () => {
+        windowState.markOpened({ windowId })
+        return true
+      },
+      (error: unknown) => {
+        log.warn("The browser didn't open its side panel", { error })
+        return false
+      },
+    )
   } catch (error) {
-    log.error("Failed to open Firefox sidebar", { error })
-    return Promise.resolve({ ok: false, reason: "toggle-failed" } as const)
+    log.warn("The browser didn't open its side panel", { error })
+    return Promise.resolve(false)
   }
 }
 
+/**
+ * Opens or closes the side panel for the tab a page's click or key came from: the browser's own
+ * where it opens one, the one in the page elsewhere.
+ */
 export function createToggleSidePanelHandler({
   getApi,
   windowState = createSidePanelWindowState(),
+  inPage,
 }: {
-  getApi: () => BrowserSidePanelApi | null
-  windowState?: ReturnType<typeof createSidePanelWindowState>
+  getApi: () => ChromiumSidePanelApi | null
+  windowState?: SidePanelWindowState
+  inPage: Pick<InPagePanels, "toggle">
 }) {
-  return (message: ToggleSidePanelMessage): Promise<ToggleSidePanelResult> => {
-    const browserSidePanel = getApi()
-    if (!browserSidePanel) {
-      log.warn("Side panel API is unavailable in this browser")
-      return Promise.resolve({ ok: false, reason: "unsupported" } as const)
+  return (message: { sender?: { tab?: SenderTab } }): Promise<SidePanelToggleResult> => {
+    const tab = message.sender?.tab
+    if (typeof tab?.id !== "number") {
+      log.warn("Cannot toggle the side panel without the sender's tab", { sender: message.sender })
+      return Promise.resolve({ ok: false, reason: "missing-tab" })
     }
+    const tabId = tab.id
+    const windowId = tab.windowId
+    const sidePanel = getApi()
+    if (!sidePanel || typeof windowId !== "number") return inPage.toggle(tabId)
 
-    if (browserSidePanel.kind === "firefox-sidebar-action") {
-      return toggleFirefoxSidebarAction({
-        api: browserSidePanel.api,
-        source: getToggleSource(message),
-      })
-    }
-
-    const windowId = message.sender?.tab?.windowId
-    if (typeof windowId !== "number") {
-      log.warn("Cannot toggle side panel without a sender window", { sender: message.sender })
-      return Promise.resolve({ ok: false, reason: "missing-window" } as const)
-    }
-
-    const sidePanel = browserSidePanel.api
-    const close = (): Promise<ToggleSidePanelResult> => {
-      if (typeof sidePanel.close !== "function") {
-        log.warn("Side panel close API is unavailable in this browser")
-        return Promise.resolve({ ok: false, reason: "unsupported" } as const)
-      }
+    const close = (): Promise<SidePanelToggleResult> => {
       try {
-        return Promise.resolve(sidePanel.close({ windowId }))
+        return Promise.resolve(sidePanel.close?.({ windowId }))
           .then(() => {
             windowState.markClosed({ windowId })
             return { ok: true, action: "closed" } as const
           })
-          .catch((error) => {
+          .catch((error: unknown) => {
             windowState.markClosed({ windowId })
             log.error("Failed to close side panel", { error })
             return { ok: false, reason: "toggle-failed" } as const
@@ -327,7 +235,7 @@ export function createToggleSidePanelHandler({
       } catch (error) {
         windowState.markClosed({ windowId })
         log.error("Failed to close side panel", { error })
-        return Promise.resolve({ ok: false, reason: "toggle-failed" } as const)
+        return Promise.resolve({ ok: false, reason: "toggle-failed" })
       }
     }
 
@@ -337,26 +245,14 @@ export function createToggleSidePanelHandler({
     if (canClose && windowState.isOpen(windowId)) return close()
 
     const knownClosed = !canClose || windowState.isLoaded()
-    try {
-      // Chrome requires sidePanel.open() to run directly in the user-gesture
-      // task. Do not await other async APIs before this call.
-      const openResult = sidePanel.open({ windowId })
-      return Promise.resolve(openResult)
-        .then(async () => {
-          windowState.markOpened({ windowId })
-          // A worker this toggle woke can't tell yet whether the panel was open already, and
-          // opening an open panel does nothing: close it if the last worker had it open.
-          if (!knownClosed && (await windowState.openAtStart).has(windowId)) return await close()
-          return { ok: true, action: "opened" } as const
-        })
-        .catch((error) => {
-          log.error("Failed to open side panel", { error })
-          return { ok: false, reason: "toggle-failed" } as const
-        })
-    } catch (error) {
-      log.error("Failed to open side panel", { error })
-      return Promise.resolve({ ok: false, reason: "toggle-failed" } as const)
-    }
+    const opened = openBrowserPanel(sidePanel, windowId, windowState)!
+    return opened.then(async (ok): Promise<SidePanelToggleResult> => {
+      if (!ok) return await inPage.toggle(tabId)
+      // A worker this toggle woke can't tell yet whether the panel was open already, and
+      // opening an open panel does nothing: close it if the last worker had it open.
+      if (!knownClosed && (await windowState.openAtStart).has(windowId)) return await close()
+      return { ok: true, action: "opened" }
+    })
   }
 }
 
@@ -368,19 +264,13 @@ export async function syncSidePanelEnabled({
   enabled: boolean
 }): Promise<void> {
   const sidePanel = getSidePanelApi(extensionBrowser)
-  if (sidePanel?.kind !== "chromium-side-panel" || typeof sidePanel.api.setOptions !== "function") {
-    return
-  }
+  if (typeof sidePanel?.setOptions !== "function") return
 
   try {
-    await sidePanel.api.setOptions({ enabled })
+    await sidePanel.setOptions({ enabled })
   } catch (error) {
     log.warn("Failed to sync side panel enabled state", { enabled, error })
   }
-}
-
-interface CommandTab {
-  windowId?: number
 }
 
 /** In `storage.session`: the windows whose panel is open, for the next service worker. */
@@ -390,10 +280,10 @@ const OPEN_WINDOWS_KEY = "sidePanelOpenWindowIds"
 const TOOL_REQUEST_TTL_MS = 10_000
 
 /**
- * The tool the panel was asked to show: by a shortcut, by a question asked under a selection
- * toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes it when it
- * loads, or at once when it is already open and told so; only the panel of the window the
- * request came from.
+ * The tool the browser's own panel was asked to show: by a shortcut, by a question asked under a
+ * selection toolbar card, which Chat answers, or by annotation mode's Ask Chat. The panel takes
+ * it when it loads, or at once when it is already open and told so; only the panel of the window
+ * the request came from. The panel in a page is handed it instead (`InPagePanels.show`).
  */
 export function createSidePanelToolRequests(now: () => number = Date.now) {
   let request: (SidePanelToolRequest & { windowId: number | undefined; at: number }) | null = null
@@ -419,80 +309,67 @@ export function createSidePanelToolRequests(now: () => number = Date.now) {
   }
 }
 
-function openFirefoxSidebarFromCommand(api: FirefoxSidebarActionApi, toggle: boolean) {
-  const run =
-    toggle && typeof api.toggle === "function"
-      ? () => api.toggle?.()
-      : typeof api.open === "function"
-        ? () => api.open?.()
-        : null
-  if (!run) {
-    log.warn("Firefox sidebar open API is unavailable in this browser")
-    return
-  }
-  try {
-    Promise.resolve(run()).catch((error) => {
-      log.error("Failed to open Firefox sidebar from a shortcut", { error })
-    })
-  } catch (error) {
-    log.error("Failed to open Firefox sidebar from a shortcut", { error })
-  }
+interface PanelRouting {
+  getApi: () => ChromiumSidePanelApi | null
+  windowState: SidePanelWindowState
+  toolRequests: ReturnType<typeof createSidePanelToolRequests>
+  /** Tells the browser's open panels a tool was asked for. */
+  notifyToolRequested: () => void
+  inPage: Pick<InPagePanels, "show" | "showConversation">
 }
 
 /**
- * Runs the side panel's keyboard shortcuts. The panel opens before anything is awaited: Chrome
- * and Firefox both count the key press as the user's only while this listener runs.
+ * Shows a tool in the side panel for the tab a page's key or press came from: opens the
+ * browser's own panel before anything is awaited, and the one in the page where that doesn't
+ * open. `chatId`, when given, is the conversation Chat shows, resolved after the panel was told
+ * to open; the panel is pointed at it only once it is there. Resolves with whether a panel shows
+ * the tool now.
  */
-export function createSidePanelCommandHandler({
-  getApi,
-  windowState,
-  toolRequests,
-  notifyToolRequested,
-}: {
-  getApi: () => BrowserSidePanelApi | null
-  windowState: ReturnType<typeof createSidePanelWindowState>
-  toolRequests: ReturnType<typeof createSidePanelToolRequests>
-  notifyToolRequested: () => void
-}) {
-  const toggle = createToggleSidePanelHandler({ getApi, windowState })
+function showToolForTab(
+  { getApi, windowState, toolRequests, notifyToolRequested, inPage }: PanelRouting,
+  tab: SenderTab & { id: number },
+  request: SidePanelToolRequest,
+  chatId?: () => Promise<string>,
+): Promise<boolean> {
+  const opened = openBrowserPanel(getApi(), tab.windowId, windowState)
+  // Asked for before the panel loads, which takes it as it does.
+  if (opened && !chatId) toolRequests.request(request.tool, tab.windowId, request.via)
+  const conversation = chatId?.()
 
-  return (command: string, tab: CommandTab | undefined): void => {
-    if (command !== SIDE_PANEL_COMMANDS.panel && command !== SIDE_PANEL_COMMANDS.translate) return
-    const browserSidePanel = getApi()
-    if (!browserSidePanel) {
-      log.warn("Side panel API is unavailable in this browser")
-      return
+  return (async () => {
+    const id = await conversation
+    if (opened && (await opened) && typeof tab.windowId === "number") {
+      if (id !== undefined) {
+        await storage.setItem(sidePanelChatKey(tab.windowId), id)
+        toolRequests.request(request.tool, tab.windowId, request.via)
+      }
+      notifyToolRequested()
+      return true
     }
+    if (id !== undefined) await inPage.showConversation(tab.id, id)
+    return await inPage.show(tab.id, [
+      ...(id !== undefined ? [{ kind: "conversation" as const, chatId: id }] : []),
+      { kind: "tool", request },
+    ])
+  })()
+}
 
-    if (command === SIDE_PANEL_COMMANDS.panel) {
-      if (browserSidePanel.kind === "firefox-sidebar-action") {
-        openFirefoxSidebarFromCommand(browserSidePanel.api, true)
-      } else {
-        void toggle({ data: { source: "extension-user-action" }, sender: { tab } })
-      }
-      return
-    }
-
-    toolRequests.request("translate", tab?.windowId)
-    if (browserSidePanel.kind === "firefox-sidebar-action") {
-      openFirefoxSidebarFromCommand(browserSidePanel.api, false)
-    } else {
-      const windowId = tab?.windowId
-      if (typeof windowId !== "number") {
-        log.warn("Cannot open the side panel without the shortcut's window")
-        return
-      }
-      try {
-        Promise.resolve(browserSidePanel.api.open({ windowId })).then(
-          () => windowState.markOpened({ windowId }),
-          (error) => log.error("Failed to open side panel from a shortcut", { error }),
-        )
-      } catch (error) {
-        log.error("Failed to open side panel from a shortcut", { error })
-      }
-    }
-    // A panel that is already open shows Translate now; one that is opening asks as it loads.
-    notifyToolRequested()
+/** Shows a tool in the side panel for the page's key: the Translate shortcut's. */
+export function createOpenSidePanelToolHandler(routing: PanelRouting) {
+  return async (message: {
+    data: { tool: SidePanelToolId }
+    sender?: { tab?: SenderTab }
+  }): Promise<boolean> => {
+    const tab = message.sender?.tab
+    if (typeof tab?.id !== "number") return false
+    return await showToolForTab(
+      routing,
+      { ...tab, id: tab.id },
+      {
+        tool: message.data.tool,
+        via: "shortcut",
+      },
+    )
   }
 }
 
@@ -503,172 +380,89 @@ interface ChatFollowUpMessage {
 
 interface ChatHighlightsMessage {
   data: { count: number }
-  sender?: { tab?: { windowId?: number } }
-}
-
-/** Opens Chrome's or Edge's panel for Chat, and says whether it is open. */
-function openChromiumPanel(
-  api: ChromiumSidePanelApi,
-  windowId: number,
-  windowState: ReturnType<typeof createSidePanelWindowState>,
-): Promise<boolean> {
-  try {
-    return Promise.resolve(api.open({ windowId })).then(
-      () => {
-        windowState.markOpened({ windowId })
-        return true
-      },
-      (error: unknown) => {
-        log.warn("Could not open the side panel for Chat", { error })
-        return false
-      },
-    )
-  } catch (error) {
-    log.warn("Could not open the side panel for Chat", { error })
-    return Promise.resolve(false)
-  }
-}
-
-/** Whether this extension's sidebar is open in the window: Firefox won't open it for a page. */
-function isFirefoxSidebarOpen(api: FirefoxSidebarActionApi, windowId: number): Promise<boolean> {
-  if (typeof api.isOpen !== "function") return Promise.resolve(false)
-  try {
-    return Promise.resolve(api.isOpen({ windowId })).then(
-      (open) => open,
-      () => false,
-    )
-  } catch {
-    return Promise.resolve(false)
-  }
+  sender?: { tab?: SenderTab }
 }
 
 /**
- * Opens the window's panel for Chat, as a page asked: Chrome's and Edge's at
- * once, which they allow only while the page's click or key is being handled,
- * so before anything is awaited. Firefox opens its sidebar only from the
- * extension's own buttons, menus and shortcuts: there this only says whether
- * it is open already. Resolves with whether the panel shows Chat now.
- */
-function showPanelForChat(
-  browserSidePanel: BrowserSidePanelApi,
-  windowId: number,
-  windowState: ReturnType<typeof createSidePanelWindowState>,
-): Promise<boolean> {
-  return browserSidePanel.kind === "chromium-side-panel"
-    ? openChromiumPanel(browserSidePanel.api, windowId, windowState)
-    : isFirefoxSidebarOpen(browserSidePanel.api, windowId)
-}
-
-/**
- * Takes a question asked under a selection toolbar card to Chat: starts its
- * conversation, points the window's panel at it and has the panel show Chat.
- * Chrome and Edge open the panel only while the press that sent the question
- * is being handled, so it is opened before anything is awaited, as the
- * floating button's toggle does. Firefox opens its sidebar only from the
- * extension's own buttons, menus and shortcuts: there the answer waits in the
- * conversation the sidebar opens on, unless the sidebar is open already.
+ * Takes a question asked under a selection toolbar card to Chat: starts its conversation, and
+ * shows it in Chat in the side panel for the sender's tab (`showToolForTab`). The conversation is
+ * saved with the question in it before the panel is pointed at it: a panel that loaded it sooner
+ * would show the answer without the question.
  */
 export function createChatFollowUpHandler({
-  getApi,
-  windowState,
-  toolRequests,
-  notifyToolRequested,
   startFollowUp,
-  showConversation,
   onSent = () => {},
-}: {
-  getApi: () => BrowserSidePanelApi | null
-  windowState: ReturnType<typeof createSidePanelWindowState>
-  toolRequests: ReturnType<typeof createSidePanelToolRequests>
-  notifyToolRequested: () => void
+  ...routing
+}: PanelRouting & {
   startFollowUp: (request: ChatFollowUpRequest, tab: ChatFollowUpTab | undefined) => Promise<string>
-  /** Points the window's panel at the conversation (`sidePanelChatKey`). */
-  showConversation: (windowId: number, chatId: string) => Promise<void>
   onSent?: (request: ChatFollowUpRequest, shown: boolean) => void
 }) {
   return async (message: ChatFollowUpMessage): Promise<ChatFollowUpResult> => {
-    const browserSidePanel = getApi()
     const tab = message.sender?.tab
-    const windowId = tab?.windowId
-    if (!browserSidePanel || typeof windowId !== "number") {
-      log.warn("A follow-up came with no side panel or window to show it in")
+    if (typeof tab?.id !== "number") {
+      log.warn("A follow-up came with no tab to show it in")
       return { ok: false }
     }
 
-    const shown = showPanelForChat(browserSidePanel, windowId, windowState)
-
+    let shown: boolean
     try {
-      // The conversation is saved with the question in it before the panel is
-      // pointed at it: a panel that loaded it sooner would show the answer
-      // without the question.
-      const chatId = await startFollowUp(message.data, tab)
-      await showConversation(windowId, chatId)
+      shown = await showToolForTab(
+        routing,
+        { ...tab, id: tab.id },
+        { tool: "chat", via: "follow_up" },
+        () => startFollowUp(message.data, tab),
+      )
     } catch (error) {
       log.error("Could not start the conversation of a follow-up", { error })
       return { ok: false }
     }
-    toolRequests.request("chat", windowId, "follow_up")
-    notifyToolRequested()
-
-    const isShown = await shown
-    onSent(message.data, isShown)
-    return { ok: true, shown: isShown }
+    onSent(message.data, shown)
+    return { ok: true, shown }
   }
 }
 
 /**
- * Opens Chat for the words annotated on a page, from annotation mode's pill:
- * in a new conversation, which sends nothing. The panel reads the page's
- * highlights itself and offers them with the next message. Opened as a
- * follow-up's is (`showPanelForChat`): in Firefox with the sidebar closed, the
- * new conversation waits for the sidebar to be opened.
+ * Opens Chat for the words annotated on a page, from annotation mode's pill: in a new
+ * conversation, which sends nothing. The panel reads the page's highlights itself and offers
+ * them with the next message.
  */
 export function createChatHighlightsHandler({
-  getApi,
-  windowState,
-  toolRequests,
-  notifyToolRequested,
-  showConversation,
   newChatId = getRandomUUID,
   onOpened = () => {},
-}: {
-  getApi: () => BrowserSidePanelApi | null
-  windowState: ReturnType<typeof createSidePanelWindowState>
-  toolRequests: ReturnType<typeof createSidePanelToolRequests>
-  notifyToolRequested: () => void
-  /** Points the window's panel at the conversation (`sidePanelChatKey`). */
-  showConversation: (windowId: number, chatId: string) => Promise<void>
+  ...routing
+}: PanelRouting & {
   newChatId?: () => string
   onOpened?: (count: number, shown: boolean) => void
 }) {
   return async (message: ChatHighlightsMessage): Promise<ChatHighlightsOpenResult> => {
-    const browserSidePanel = getApi()
-    const windowId = message.sender?.tab?.windowId
-    if (!browserSidePanel || typeof windowId !== "number") {
-      log.warn("Ask Chat came with no side panel or window to open Chat in")
+    const tab = message.sender?.tab
+    if (typeof tab?.id !== "number") {
+      log.warn("Ask Chat came with no tab to open Chat in")
       return { ok: false }
     }
 
-    const shown = showPanelForChat(browserSidePanel, windowId, windowState)
+    let shown: boolean
     try {
-      await showConversation(windowId, newChatId())
+      shown = await showToolForTab(
+        routing,
+        { ...tab, id: tab.id },
+        { tool: "chat", via: "annotation" },
+        async () => newChatId(),
+      )
     } catch (error) {
       log.error("Could not start a conversation for the page's highlights", { error })
       return { ok: false }
     }
-    toolRequests.request("chat", windowId, "annotation")
-    notifyToolRequested()
-
-    const isShown = await shown
     const count = message.data?.count
-    onOpened(typeof count === "number" && count >= 0 ? Math.floor(count) : 0, isShown)
-    return { ok: true, shown: isShown }
+    onOpened(typeof count === "number" && count >= 0 ? Math.floor(count) : 0, shown)
+    return { ok: true, shown }
   }
 }
 
 export function setupSidePanelMessageHandler({
   extensionBrowser,
   registerMessageHandler,
+  inPage,
   notifyToolRequested = () => {},
   startFollowUp,
   onFollowUpSent,
@@ -676,6 +470,7 @@ export function setupSidePanelMessageHandler({
 }: {
   extensionBrowser: typeof browser
   registerMessageHandler: typeof onMessage
+  inPage: InPagePanels
   notifyToolRequested?: () => void
   startFollowUp?: (
     request: ChatFollowUpRequest,
@@ -684,20 +479,15 @@ export function setupSidePanelMessageHandler({
   onFollowUpSent?: (request: ChatFollowUpRequest, shown: boolean) => void
   onHighlightsChatOpened?: (count: number, shown: boolean) => void
 }) {
-  const browserSidePanel = getSidePanelApi(extensionBrowser)
-  const windowTypes =
-    browserSidePanel?.kind === "chromium-side-panel"
-      ? createWindowTypes(extensionBrowser.windows)
-      : undefined
+  const sidePanel = getSidePanelApi(extensionBrowser)
+  const windowTypes = sidePanel ? createWindowTypes(extensionBrowser.windows) : undefined
   const getApi = () =>
     windowTypes
       ? onlyInBrowserWindows(getSidePanelApi(extensionBrowser), windowTypes.isBrowserWindow)
-      : getSidePanelApi(extensionBrowser)
-  const sidePanel = getApi()
+      : null
   const session = extensionBrowser.storage?.session
-  // Firefox's sidebar toggles itself; only Chrome's panel needs the record.
   const windowState = createSidePanelWindowState(
-    sidePanel?.kind === "chromium-side-panel" && session
+    sidePanel && session
       ? {
           load: async () => {
             const windowIds: unknown = (await session.get(OPEN_WINDOWS_KEY))[OPEN_WINDOWS_KEY]
@@ -712,61 +502,24 @@ export function setupSidePanelMessageHandler({
       : undefined,
   )
   const toolRequests = createSidePanelToolRequests()
-  if (sidePanel?.kind === "chromium-side-panel") {
-    sidePanel.api.onOpened?.addListener((info) => {
-      windowState.markOpened(info)
-    })
-    sidePanel.api.onClosed?.addListener((info) => {
-      windowState.markClosed(info)
-    })
-  }
+  sidePanel?.onOpened?.addListener((info) => windowState.markOpened(info))
+  sidePanel?.onClosed?.addListener((info) => windowState.markClosed(info))
+  const routing: PanelRouting = { getApi, windowState, toolRequests, notifyToolRequested, inPage }
 
-  registerMessageHandler("toggleSidePanel", createToggleSidePanelHandler({ getApi, windowState }))
+  registerMessageHandler(
+    "toggleSidePanel",
+    createToggleSidePanelHandler({ getApi, windowState, inPage }),
+  )
+  registerMessageHandler("openSidePanelTool", createOpenSidePanelToolHandler(routing))
   registerMessageHandler("takeSidePanelTool", (message) => toolRequests.take(message.data.windowId))
   if (startFollowUp) {
     registerMessageHandler(
       "chatFollowUp",
-      createChatFollowUpHandler({
-        getApi,
-        windowState,
-        toolRequests,
-        notifyToolRequested,
-        startFollowUp,
-        showConversation: async (windowId, chatId) => {
-          await storage.setItem(sidePanelChatKey(windowId), chatId)
-        },
-        onSent: onFollowUpSent,
-      }),
+      createChatFollowUpHandler({ ...routing, startFollowUp, onSent: onFollowUpSent }),
     )
   }
   registerMessageHandler(
     "openChatWithHighlights",
-    createChatHighlightsHandler({
-      getApi,
-      windowState,
-      toolRequests,
-      notifyToolRequested,
-      showConversation: async (windowId, chatId) => {
-        await storage.setItem(sidePanelChatKey(windowId), chatId)
-      },
-      onOpened: onHighlightsChatOpened,
-    }),
+    createChatHighlightsHandler({ ...routing, onOpened: onHighlightsChatOpened }),
   )
-  registerMessageHandler("getTabSidePanelSupport", async (message) => {
-    if (!getApi()) return "no-side-panel"
-    const windowId = message.sender?.tab?.windowId
-    if (typeof windowId !== "number" || !extensionBrowser.windows) return "yes"
-    const window = await extensionBrowser.windows.get(windowId).catch(() => undefined)
-    return window?.type === undefined || window.type === "normal" ? "yes" : "not-browser-window"
-  })
-  registerMessageHandler("getSidePanelCommands", async () => {
-    const commands = (await extensionBrowser.commands?.getAll()) ?? []
-    return commands.map(({ name, shortcut }) => ({ name, shortcut }))
-  })
-
-  if (sidePanel) {
-    extensionBrowser.commands?.onCommand.addListener(
-      createSidePanelCommandHandler({ getApi, windowState, toolRequests, notifyToolRequested }),
-    )
-  }
 }

@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: 朗讀「%s」
   showOriginal: 顯示原文
 sidePanel:
-  firefoxUserActionHint: 在 Firefox 中，請從瀏覽器側邊欄開啟陪讀蛙。
-  firefoxUserActionShortcutHint: "在 Firefox 中，請從瀏覽器側邊欄開啟陪讀蛙，或按 $1。"
-  commands:
-    panel: "開啟或關閉側邊欄"
-    translate: "在側邊欄中開啟翻譯"
-  firefoxUserActionHelpText: 檢視 Firefox 側邊欄說明
-  firefoxUserActionHelpUrl: https://support.mozilla.org/zh-TW/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "工具"
     chat: "對話"
     translate: "翻譯"
     review: "複習"
   settings: "設定"
+  close: "關閉側邊欄"
   openFullPage: "在完整頁面中開啟"
   followSelection: "翻譯我在網頁上選取的文字"
   chatDescription: "針對正在閱讀的網頁向 AI 提問，邊讀邊儲存生字。"
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "正在讀一個網頁"
       allowSite: "允許存取 $1"
       siteAllowed: "已允許。再問一次就能讀這個網頁。"
+      allowSiteInBrowser: "要讓 Read Frog 讀取 $1，請在瀏覽器的擴充功能設定裡允許它存取這個網站，然後再問一次。"
       searchedWeb: "上網搜尋了"
       searchingWeb: "正在上網搜尋"
       searchedWebFor: "上網搜尋了「$1」"
@@ -995,15 +990,12 @@ options:
       description: "對選取的文字執行 AI 指令。自訂指令預設沒有快速鍵，在這裡設定即可。"
     sidePanel:
       title: "側邊欄"
-      description: "這些是瀏覽器的快速鍵，要到瀏覽器的快速鍵設定裡修改。"
       panel:
         title: "開啟側邊欄"
         description: "開啟側邊欄並顯示對話，再按一次關閉。"
       translate:
         title: "側邊欄翻譯"
         description: "開啟側邊欄並顯示翻譯。"
-      change: "修改"
-      notSet: "未設定"
     turnedOff: "此功能已關閉，重新開啟前快速鍵不會生效。"
     turnOn: "去開啟"
     clash: "與「$1」的快速鍵相同，請修改其中一個。"

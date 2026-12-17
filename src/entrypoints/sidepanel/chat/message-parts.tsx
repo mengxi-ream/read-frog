@@ -26,7 +26,6 @@ import {
 } from "@tabler/icons-react"
 import { getToolName } from "ai"
 import { useState } from "react"
-import { browser } from "#imports"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import {
@@ -53,6 +52,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { cn } from "@/utils/styles/utils"
 import { formatTimestamp } from "@/utils/subtitles/transcript"
+import { usePanelHost } from "../host/context"
 import { isRecordDrawn, rowsIn, sourcesOf, stepCount } from "./answer-steps"
 import { callTitle } from "./call-title"
 import { highlightsLabel } from "./highlights-label"
@@ -311,11 +311,20 @@ function rowDetail(row: StepRow): ReactNode {
  * Asks the browser to let Read Frog read a site that the user has not allowed
  * it on, so that `read_url` can. Asked in the click itself: Firefox grants a
  * site only from what the user just did. The tool's answer told the model to
- * have the user ask again once it is allowed.
+ * have the user ask again once it is allowed. The panel in a page can't ask in
+ * Firefox or Safari: it says where the user can allow the site instead.
  */
 function SiteAccessButton({ pattern }: { pattern: string }) {
+  const { requestSiteAccess } = usePanelHost()
   const [allowed, setAllowed] = useState(false)
   const site = siteOf(pattern.replace(/\*$/, "")) ?? pattern
+  if (!requestSiteAccess) {
+    return (
+      <p className="text-sm leading-normal text-muted-foreground">
+        {i18n.t("sidePanel.chat.tools.allowSiteInBrowser", [site])}
+      </p>
+    )
+  }
   if (allowed) {
     return (
       <p className="text-sm leading-normal text-muted-foreground">
@@ -329,7 +338,7 @@ function SiteAccessButton({ pattern }: { pattern: string }) {
       variant="outline"
       className="w-fit"
       onClick={() => {
-        browser.permissions.request({ origins: [pattern] }).then(setAllowed, (error: unknown) => {
+        requestSiteAccess([pattern]).then(setAllowed, (error: unknown) => {
           log.warn("Could not ask for access to a site", { error })
         })
       }}

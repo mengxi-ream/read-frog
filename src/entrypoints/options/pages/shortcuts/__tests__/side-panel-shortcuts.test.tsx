@@ -1,22 +1,24 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { MemoryRouter } from "react-router"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
-import { formatHotkeyParts } from "@/utils/os"
-import { readSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
-import { SidePanelShortcutRows, SidePanelShortcutsContext } from "../side-panel-shortcuts"
+import { formatShortcut } from "@/utils/shortcut"
+import { SidePanelShortcutRows } from "../side-panel-shortcuts"
 
 vi.mock("@/utils/i18n", () => ({
   i18n: {
     t: (key: string, substitutions?: string[]) =>
       substitutions ? `${key}:${substitutions.join("|")}` : key,
   },
+}))
+
+vi.mock("@/components/ui/base-ui/toast", () => ({
+  toastManager: { add: vi.fn<(toast: unknown) => void>() },
 }))
 
 vi.mock("../../difficult-words/access", () => ({
@@ -26,9 +28,7 @@ vi.mock("../../difficult-words/access", () => ({
 afterEach(() => {
   cleanup()
   fakeBrowser.reset()
-  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
-  vi.restoreAllMocks()
 })
 
 function sidePanelConfig({ on = true }: { on?: boolean } = {}) {
@@ -37,109 +37,68 @@ function sidePanelConfig({ on = true }: { on?: boolean } = {}) {
   return config
 }
 
-async function renderRows(config: Config, keys: { panel?: string; translate?: string }) {
+async function renderRows(config: Config) {
+  // The config atom reloads from storage once mounted.
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   const store = createStore()
   store.set(configAtom, config)
-  const shortcuts = readSidePanelShortcuts([
-    { name: SIDE_PANEL_COMMANDS.panel, shortcut: keys.panel ?? "" },
-    { name: SIDE_PANEL_COMMANDS.translate, shortcut: keys.translate ?? "" },
-  ])
   render(
     <MemoryRouter>
       <Provider store={store}>
-        <SidePanelShortcutsContext value={shortcuts}>
-          <SidePanelShortcutRows />
-        </SidePanelShortcutsContext>
+        <SidePanelShortcutRows />
       </Provider>
     </MemoryRouter>,
   )
+  return store
 }
 
 function row(id: string) {
   return document.getElementById(id)!
 }
 
-function keyCaps(element: HTMLElement) {
-  return [...element.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)
+function keyField(id: string) {
+  return within(row(id)).getByPlaceholderText<HTMLInputElement>("shortcutKeySelector.placeholder")
+}
+
+function turnOnLink(id: string) {
+  return within(row(id)).queryByRole("link", { name: /options\.shortcuts\.turnOn/ })
 }
 
 describe("the side panel's shortcuts", () => {
-  it("shows each key as the browser has it, or that it has none", async () => {
-    await renderRows(sidePanelConfig(), { panel: "Alt+Shift+S" })
+  it("shows each key from the settings, the default where the settings have none", async () => {
+    const config = sidePanelConfig()
+    config.sidePanel.translateShortcut = "Alt+Shift+K"
+    delete config.sidePanel.shortcut
+    await renderRows(config)
 
-    expect(keyCaps(row("side-panel-shortcut"))).toEqual(formatHotkeyParts("Alt+Shift+S"))
-    expect(keyCaps(row("side-panel-translate-shortcut"))).toEqual([])
-    expect(
-      within(row("side-panel-translate-shortcut")).getByText("options.shortcuts.sidePanel.notSet"),
-    ).toBeInTheDocument()
+    expect(keyField("side-panel-shortcut").value).toBe(formatShortcut("Alt+Shift+S"))
+    expect(keyField("side-panel-translate-shortcut").value).toBe(formatShortcut("Alt+Shift+K"))
   })
 
-  it("shows the browser's own text for keys it can't read", async () => {
-    await renderRows(sidePanelConfig(), { panel: "Strg+Umschalt+S" })
+  it("records a new key into the settings", async () => {
+    const store = await renderRows(sidePanelConfig())
 
-    expect(keyCaps(row("side-panel-shortcut"))).toEqual(["Strg+Umschalt+S"])
-  })
+    fireEvent.focus(keyField("side-panel-translate-shortcut"))
+    fireEvent.keyDown(document, { key: "k", altKey: true, shiftKey: true, code: "KeyK" })
 
-  it("sends the user to Chrome's shortcut settings to change a key", async () => {
-    const create = vi.spyOn(fakeBrowser.tabs, "create")
-    await renderRows(sidePanelConfig(), { panel: "Alt+Shift+S" })
-
-    fireEvent.click(
-      within(row("side-panel-shortcut")).getByRole("button", {
-        name: "options.shortcuts.sidePanel.change",
-      }),
+    await waitFor(() =>
+      expect(store.get(configAtom).sidePanel.translateShortcut).toBe("Alt+Shift+K"),
     )
-
-    expect(create).toHaveBeenCalledWith({ url: "chrome://extensions/shortcuts" })
-  })
-
-  it("sends the user to Edge's own settings in Edge, which runs the Chrome build", async () => {
-    const chromeUserAgent = navigator.userAgent
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(`${chromeUserAgent} Edg/158.0.0.0`)
-    const create = vi.spyOn(fakeBrowser.tabs, "create")
-    await renderRows(sidePanelConfig(), { panel: "Alt+Shift+S" })
-
-    fireEvent.click(
-      within(row("side-panel-translate-shortcut")).getByRole("button", {
-        name: "options.shortcuts.sidePanel.change",
-      }),
-    )
-
-    expect(create).toHaveBeenCalledWith({ url: "edge://extensions/shortcuts" })
-  })
-
-  it("opens Firefox's shortcut settings in Firefox", async () => {
-    vi.stubEnv("BROWSER", "firefox")
-    const openShortcutSettings = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
-    Object.assign(fakeBrowser.commands, { openShortcutSettings })
-    await renderRows(sidePanelConfig(), { panel: "Alt+Shift+S" })
-
-    fireEvent.click(
-      within(row("side-panel-shortcut")).getByRole("button", {
-        name: "options.shortcuts.sidePanel.change",
-      }),
-    )
-
-    expect(openShortcutSettings).toHaveBeenCalledOnce()
+    expect(store.get(configAtom).sidePanel.shortcut).toBe("Alt+Shift+S")
   })
 
   it("flags a page shortcut on the same keys", async () => {
     const config = sidePanelConfig()
     config.pageTranslation.page.shortcut = "Alt+Shift+S"
-    await renderRows(config, { panel: "Alt+Shift+S" })
+    await renderRows(config)
 
     expect(
       within(row("side-panel-shortcut")).getByText(/^options\.shortcuts\.clash:/),
     ).toHaveTextContent("options.shortcuts.clash:options.shortcuts.pageTranslation.title")
   })
 
-  function turnOnLink(id: string) {
-    return within(row(id)).queryByRole("link", { name: /options\.shortcuts\.turnOn/ })
-  }
-
-  it("stays while simple mode has the side panel off, and offers its switch where that stops the keys", async () => {
-    await renderRows(sidePanelConfig({ on: false }), { panel: "Alt+Shift+S" })
+  it("offers the side panel's switch while simple mode has it off", async () => {
+    await renderRows(sidePanelConfig({ on: false }))
 
     expect(screen.getByText("options.shortcuts.sidePanel.title")).toBeInTheDocument()
     for (const id of ["side-panel-shortcut", "side-panel-translate-shortcut"]) {
@@ -149,22 +108,23 @@ describe("the side panel's shortcuts", () => {
     }
   })
 
-  it("has nothing to turn on in Firefox, whose sidebar keeps working with the side panel off", async () => {
-    vi.stubEnv("BROWSER", "firefox")
-    await renderRows(sidePanelConfig({ on: false }), { panel: "Alt+Shift+S" })
-
-    expect(turnOnLink("side-panel-shortcut")).toBeNull()
-    expect(turnOnLink("side-panel-translate-shortcut")).toBeNull()
-  })
-
   it("offers to turn the Translation Hub on for the Translate key while simple mode has it off", async () => {
     const config = sidePanelConfig()
     config.translationHub.enabled = false
-    await renderRows(config, { panel: "Alt+Shift+S", translate: "Alt+Shift+L" })
+    await renderRows(config)
 
     expect(turnOnLink("side-panel-shortcut")).toBeNull()
     expect(turnOnLink("side-panel-translate-shortcut")?.getAttribute("href")).toMatch(
       /^\/advanced\/simple-mode\?section=simple-mode-translationHub/,
     )
+  })
+
+  it("has no rows on a phone, which has no side panel", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+    })
+    await renderRows(sidePanelConfig())
+
+    expect(screen.queryByText("options.shortcuts.sidePanel.title")).toBeNull()
   })
 })

@@ -10,6 +10,8 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { SidePanelApp } from "../app"
+import { browserPanelHost } from "../host/browser"
+import { PanelHostContext } from "../host/context"
 
 const { translateToolMounts, chatToolMounts, reviewDue, trackSidePanelEvent, requestedTool } =
   vi.hoisted(() => ({
@@ -49,15 +51,11 @@ vi.mock("../chat/chat-tool", () => ({
   },
 }))
 
-vi.mock("../panel-api", () => ({
-  useCurrentWindowId: () => 1,
-  usePanelSide: () => "right",
-}))
-
 // Its own test covers it; here it would reach for the extension's messaging. A test asks for a
 // tool the way a shortcut or a follow-up does through `requestedTool.open`.
-vi.mock("../use-requested-tool", () => ({
-  useRequestedTool: (_windowId: number | null, open: (request: SidePanelToolRequest) => void) => {
+vi.mock("../host/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../host/hooks")>()),
+  useRequestedTool: (_target: unknown, open: (request: SidePanelToolRequest) => void) => {
     requestedTool.open = open
   },
 }))
@@ -74,6 +72,7 @@ vi.mock("@/utils/i18n", () => ({
 describe("SidePanelApp", () => {
   beforeEach(() => {
     fakeBrowser.reset()
+    vi.spyOn(fakeBrowser.windows, "getCurrent").mockResolvedValue({ id: 1 } as never)
     translateToolMounts.count = 0
     chatToolMounts.count = 0
     reviewDue.status = "ready"
@@ -83,6 +82,47 @@ describe("SidePanelApp", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  /** The panel in a page, which the shell closes when told. */
+  function renderInPage() {
+    const close = vi.fn<() => void>()
+    render(
+      <Provider>
+        <PanelHostContext value={{ ...browserPanelHost, kind: "page", close }}>
+          <SidePanelApp />
+        </PanelHostContext>
+      </Provider>,
+    )
+    return close
+  }
+
+  it("has a close button on the rail in a page, where the browser draws none", () => {
+    const close = renderInPage()
+
+    fireEvent.click(screen.getByRole("button", { name: "sidePanel.close" }))
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it("leaves closing the browser's own panel to the browser's button", () => {
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+
+    expect(screen.queryByRole("button", { name: "sidePanel.close" })).toBeNull()
+  })
+
+  it("hears the side panel's keys while it has the focus: one closes it, the other shows Translate", () => {
+    const close = renderInPage()
+
+    fireEvent.keyDown(document, { key: "L", code: "KeyL", altKey: true, shiftKey: true })
+    expect(screen.getByTestId("translate-tool")).toHaveAttribute("data-shown", "true")
+    expect(close).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document, { key: "S", code: "KeyS", altKey: true, shiftKey: true })
+    expect(close).toHaveBeenCalledOnce()
   })
 
   it("opens on Chat, with Translate mounted behind it", () => {

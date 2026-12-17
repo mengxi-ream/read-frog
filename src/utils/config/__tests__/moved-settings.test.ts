@@ -182,7 +182,7 @@ describe("a config from before v144 that comes from elsewhere", () => {
     expect(configSchema.parse(kept)).toEqual({
       ...migrated,
       theme: "dark",
-      sidePanel: { enabled: true, followSelection: true },
+      sidePanel: { ...migrated.sidePanel, followSelection: true },
     })
   })
 

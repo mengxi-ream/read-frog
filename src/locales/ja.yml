@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: 「%s」を読み上げ
   showOriginal: 原文を表示
 sidePanel:
-  firefoxUserActionHint: Firefox では、ブラウザーのサイドバーから Read Frog を開いてください。
-  firefoxUserActionShortcutHint: "Firefox では、ブラウザーのサイドバーから Read Frog を開くか、$1 を押してください。"
-  commands:
-    panel: "サイドパネルを開く・閉じる"
-    translate: "サイドパネルで翻訳を開く"
-  firefoxUserActionHelpText: Firefox サイドバーの開き方を見る
-  firefoxUserActionHelpUrl: https://support.mozilla.org/ja/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "ツール"
     chat: "チャット"
     translate: "翻訳"
     review: "復習"
   settings: "設定"
+  close: "サイドパネルを閉じる"
   openFullPage: "フルページで開く"
   followSelection: "ページで選択したテキストを翻訳"
   chatDescription: "読んでいるページについて AI に質問し、単語をその場で保存できます。"
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "ウェブページを読んでいます"
       allowSite: "$1 へのアクセスを許可"
       siteAllowed: "許可しました。もう一度質問すると、このページを読めます。"
+      allowSiteInBrowser: "Read Frog に $1 を読ませるには、ブラウザーの拡張機能の設定でこのサイトへのアクセスを許可してから、もう一度質問してください。"
       searchedWeb: "ウェブを検索しました"
       searchingWeb: "ウェブを検索しています"
       searchedWebFor: "ウェブで「$1」を検索しました"
@@ -994,15 +989,12 @@ options:
       description: "選択したテキストに AI アクションを実行します。カスタムアクションには最初はショートカットがないので、ここで設定してください。"
     sidePanel:
       title: "サイドパネル"
-      description: "これらはブラウザーのショートカットなので、変更はブラウザーのショートカット設定で行います。"
       panel:
         title: "サイドパネルを開く"
         description: "サイドパネルをチャットで開きます。もう一度押すと閉じます。"
       translate:
         title: "サイドパネルで翻訳"
         description: "サイドパネルを翻訳で開きます。"
-      change: "変更"
-      notSet: "未設定"
     turnedOff: "この機能はオフのため、オンに戻すまでこのキーは何もしません。"
     turnOn: "オンにする"
     clash: "「$1」と同じキーです。どちらかを変更してください。"

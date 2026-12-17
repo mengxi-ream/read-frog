@@ -105,6 +105,7 @@ describe("feature providers", () => {
   describe("the features a provider can be assigned to", () => {
     afterEach(() => {
       vi.unstubAllEnvs()
+      vi.unstubAllGlobals()
     })
 
     const sidePanelOn = DEFAULT_CONFIG
@@ -120,8 +121,10 @@ describe("feature providers", () => {
       expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
     })
 
-    it("has no Chat in a browser without a side panel, whatever the switch says", () => {
-      vi.stubEnv("BROWSER", "safari")
+    it("has no Chat on a phone, which has no side panel, whatever the switch says", () => {
+      vi.stubGlobal("navigator", {
+        userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/146.0.0.0 Mobile Safari/537.36",
+      })
       expect(getAvailableFeatureKeys(sidePanelOn)).not.toContain("chat")
     })
 

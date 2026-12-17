@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: Đọc to "%s"
   showOriginal: Hiển thị bản gốc
 sidePanel:
-  firefoxUserActionHint: Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt.
-  firefoxUserActionShortcutHint: "Trong Firefox, hãy mở Read Frog từ thanh bên của trình duyệt hoặc nhấn $1."
-  commands:
-    panel: "Mở hoặc đóng bảng bên"
-    translate: "Mở Dịch trong bảng bên"
-  firefoxUserActionHelpText: Xem cách mở thanh bên Firefox
-  firefoxUserActionHelpUrl: https://support.mozilla.org/vi/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "Công cụ"
     chat: "Trò chuyện"
     translate: "Dịch"
     review: "Ôn tập"
   settings: "Cài đặt"
+  close: "Đóng bảng bên"
   openFullPage: "Mở thành trang đầy đủ"
   followSelection: "Dịch văn bản tôi chọn trên trang"
   chatDescription: "Hỏi AI về trang bạn đang đọc và lưu từ vựng ngay khi đọc."
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "Đang đọc một trang web"
       allowSite: "Cho phép truy cập $1"
       siteAllowed: "Đã cho phép. Hãy hỏi lại để đọc trang."
+      allowSiteInBrowser: "Để Read Frog đọc được $1, hãy cho phép tiện ích truy cập trang đó trong phần cài đặt tiện ích của trình duyệt, rồi hỏi lại."
       searchedWeb: "Đã tìm trên web"
       searchingWeb: "Đang tìm trên web"
       searchedWebFor: "Đã tìm “$1” trên web"
@@ -994,15 +989,12 @@ options:
       description: "Chạy một hành động AI trên văn bản đã chọn. Hành động tùy chỉnh chưa có phím tắt cho đến khi bạn đặt ở đây."
     sidePanel:
       title: "Bảng bên"
-      description: "Đây là phím tắt của trình duyệt, nên bạn đổi chúng trong phần cài đặt phím tắt của trình duyệt."
       panel:
         title: "Mở bảng bên"
         description: "Mở bảng bên ở mục Trò chuyện. Nhấn lần nữa để đóng."
       translate:
         title: "Dịch trong bảng bên"
         description: "Mở bảng bên ở mục Dịch."
-      change: "Đổi"
-      notSet: "Chưa đặt"
     turnedOff: "Tính năng đang tắt nên phím tắt này không có tác dụng cho đến khi bạn bật lại."
     turnOn: "Bật"
     clash: "Trùng phím tắt với “$1”. Hãy đổi một trong hai."

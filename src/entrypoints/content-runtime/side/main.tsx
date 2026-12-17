@@ -20,13 +20,13 @@ import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
-import { askWhetherPageCanShowSidePanel } from "@/utils/side-panel-page"
 import { isSiteEnabled } from "@/utils/site-control"
 import { mirrorDynamicStyles, protectInternalStyles } from "@/utils/styles"
 import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
 import App from "./app"
 import { store } from "./atoms"
+import { bindInPagePanel } from "./in-page-panel"
 
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -57,7 +57,7 @@ export async function runSideContent(ctx: ContentScriptContext) {
   if (!isSiteEnabled(window.location.href, config)) {
     return
   }
-  askWhetherPageCanShowSidePanel()
+  bindInPagePanel(ctx)
 
   await initI18n(config.uiLanguage)
 

@@ -5,6 +5,10 @@ import { isBodyRendered } from "@/utils/shadow-root"
 // 这样不管哪个监听器先跑，结果都一样。
 export const PROTECTED_HOST_ATTRIBUTE = "data-read-frog-select-all-protected"
 
+// 页内侧边栏的 host 用这个值：里面是 iframe，焦点在面板里时它自己的文档自己全选。
+// Firefox 把鼠标在 iframe 上算作 hover 它的 host，按 D 处理会吞掉网页的全选。
+export const PROTECTED_FRAME_HOST = "frame"
+
 export function protectSelectAllShadowRoot(shadowHost: HTMLElement, wrapper: HTMLElement) {
   shadowHost.setAttribute(PROTECTED_HOST_ATTRIBUTE, "")
 
@@ -39,7 +43,11 @@ export function protectSelectAllShadowRoot(shadowHost: HTMLElement, wrapper: HTM
           }
         }
 
-        const hoveredHost = hosts.find((host) => host.matches(":hover"))
+        const hoveredHost = hosts.find(
+          (host) =>
+            host.matches(":hover") &&
+            host.getAttribute(PROTECTED_HOST_ATTRIBUTE) !== PROTECTED_FRAME_HOST,
+        )
         if (hoveredHost) {
           // D. 鼠标悬停在某个组件里 → 自定义"组件专选"，由那个组件自己的监听器执行
           e.preventDefault()

@@ -1,6 +1,6 @@
-import type { PanelSide } from "../panel-api"
+import type { PanelSide } from "../host/types"
 import type { SidePanelTool, SidePanelToolId } from "../tools"
-import { IconSettings } from "@tabler/icons-react"
+import { IconSettings, IconX } from "@tabler/icons-react"
 import { Icon } from "@/components/icon"
 import { Button } from "@/components/ui/base-ui/button"
 import { UserAccountMenuSidePanel } from "@/components/user-account-menu"
@@ -9,11 +9,10 @@ import { openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 
 /**
- * The panel's edge: the tools at the top, then settings and the account. It has no close
- * button, since the browser draws its own on the panel. Where the browser says which side the
- * panel is on (Chrome 140 and later), it keeps to the window's outer edge, left with a panel
- * on the left. Elsewhere it stays on the right, which is the edge by the page for Firefox's
- * sidebar, on the left by default.
+ * The panel's edge: the tools at the top, then settings and the account. The browser draws a
+ * close button on its own panel; the panel in a page has one here, above the tools. Where the
+ * browser says which side its panel is on (Chrome 140 and later), the rail keeps to the window's
+ * outer edge, left with a panel on the left. Elsewhere it stays on the right.
  *
  * It uses the options sidebar's colours, but only the icon's well is filled, never the label
  * under it: the well keeps one shape however long a label runs in another language. Every
@@ -25,6 +24,7 @@ export function SidePanelRail({
   onToolChange,
   side,
   badges,
+  onClose,
 }: {
   tools: readonly SidePanelTool[]
   activeToolId: SidePanelToolId
@@ -32,6 +32,8 @@ export function SidePanelRail({
   side: PanelSide
   /** A number on a tool's icon (Review's cards due), with what it says for a screen reader. */
   badges?: Partial<Record<SidePanelToolId, { count: number; label: string }>>
+  /** For the panel in a page, which has no close button of the browser's. */
+  onClose?: () => void
 }) {
   const locale = getUiLocale()
 
@@ -43,6 +45,18 @@ export function SidePanelRail({
         side === "right" ? "border-l" : "border-r",
       )}
     >
+      {onClose && (
+        <Button
+          variant="ghost-secondary"
+          size="icon"
+          className="mt-3"
+          onClick={onClose}
+          title={i18n.t("sidePanel.close")}
+          aria-label={i18n.t("sidePanel.close")}
+        >
+          <IconX className="size-[18px]" />
+        </Button>
+      )}
       <div className="flex w-full flex-col gap-2 pt-3">
         {tools.map((tool) => {
           const active = tool.id === activeToolId

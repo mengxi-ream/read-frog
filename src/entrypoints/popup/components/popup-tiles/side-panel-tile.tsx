@@ -1,36 +1,52 @@
+import { useAtomValue } from "jotai"
 import { browser } from "#imports"
 import { layoutSidebarRight } from "@/components/icons/animated/defs"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
-import { getBrowserShortcutParts, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
+import { sendMessage } from "@/utils/message"
+import { formatHotkeyParts } from "@/utils/os"
+import { isShortcutEmpty } from "@/utils/shortcut"
 import { TileButton, TileTooltipContent } from "./tile"
 
-interface PanelApis {
-  sidePanel?: { open?: (options: { windowId: number }) => Promise<void> }
-  sidebarAction?: { open?: () => Promise<void> }
+export interface PopupWindow {
+  id: number | null
+  type: string | undefined
+  /** The tab the popup is for, whose page shows the panel where the browser has none. */
+  tabId: number | null
 }
 
-function getBrowserCommands() {
-  return browser.commands.getAll()
+interface ChromiumSidePanelApi {
+  open?: (options: { windowId: number }) => Promise<void>
 }
 
 /**
- * Opens the side panel. Chrome and Edge open their panel only while the click is being handled,
- * so the popup's window is read as the popup opens (`usePopupWindow`) and nothing is awaited
- * before `open`. Firefox counts
- * a click in the popup as the user's own, which its sidebar needs. The background learns the
- * panel opened from the panel's own `onOpened`, so its shortcut then closes it.
+ * Opens the side panel: Chrome's and Edge's own where they open it, which they do only while the
+ * click is being handled, so the popup's window is read as the popup opens and nothing is awaited
+ * before `open`. Not in an installed web app's window, where Chrome's panel shows nothing and
+ * Brave's crashes the browser (the extensions button shows in its title bar too). Elsewhere, and
+ * where the browser turns `open` down (360's browsers), the panel opens in the tab's page.
+ * Resolves with whether either opened.
  */
-function openSidePanel(windowId: number | null): Promise<void> | undefined {
-  const apis = browser as typeof browser & PanelApis
-  if (typeof apis.sidePanel?.open === "function") {
-    return windowId === null ? undefined : apis.sidePanel.open({ windowId })
-  }
-  return apis.sidebarAction?.open?.()
+async function openSidePanel(popupWindow: PopupWindow | null): Promise<boolean> {
+  const { sidePanel } = browser as unknown as { sidePanel?: ChromiumSidePanelApi }
+  const inBrowserWindow = popupWindow?.type === undefined || popupWindow.type === "normal"
+  const browserPanel =
+    typeof sidePanel?.open === "function" && typeof popupWindow?.id === "number" && inBrowserWindow
+      ? sidePanel.open({ windowId: popupWindow.id }).then(
+          () => true,
+          () => false,
+        )
+      : undefined
+  if (browserPanel && (await browserPanel)) return true
+  if (typeof popupWindow?.tabId !== "number") return false
+  return await sendMessage("openInPagePanel", { tabId: popupWindow.tabId }).catch(() => false)
 }
 
-export function SidePanelTile({ windowId }: { windowId: number | null }) {
-  const shortcuts = useSidePanelShortcuts(getBrowserCommands)
+export function SidePanelTile({ popupWindow }: { popupWindow: PopupWindow | null }) {
+  const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
+  const shortcut = getSidePanelShortcuts(sidePanel).panel
 
   return (
     <Tooltip>
@@ -40,17 +56,16 @@ export function SidePanelTile({ windowId }: { windowId: number | null }) {
             icon={layoutSidebarRight}
             label={getFeatureTitle("sidePanel")}
             onClick={() => {
-              // The popup closes once the panel is open. Where it would not open (360's browsers
-              // turn `open` down), the popup stays rather than seem to have done something.
-              openSidePanel(windowId)?.then(
-                () => window.close(),
-                () => {},
-              )
+              // The popup closes once the panel is open. Where none opened, as on a page the
+              // browser keeps extensions out of, it stays rather than seem to have done something.
+              void openSidePanel(popupWindow).then((opened) => {
+                if (opened) window.close()
+              })
             }}
           />
         }
       />
-      <TileTooltipContent keys={getBrowserShortcutParts(shortcuts?.panel)}>
+      <TileTooltipContent keys={isShortcutEmpty(shortcut) ? [] : formatHotkeyParts(shortcut)}>
         {getFeatureDescription("sidePanel")}
       </TileTooltipContent>
     </Tooltip>

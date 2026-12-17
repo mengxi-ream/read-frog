@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import type { PanelTarget } from "../host/types"
 import type { ToolCallPart } from "./call-title"
 import type { ApprovalAnswer } from "./tool-approval"
 import type { ChatRequestMetadata } from "./transport"
@@ -40,20 +41,22 @@ import { sendMessage } from "@/utils/message"
 import { openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
+import { usePanelHost } from "../host/context"
+import { useActivePage, useCurrentConversation } from "../host/hooks"
 import { ChatComposer } from "./chat-composer"
 import { ChatHistory } from "./chat-history"
 import { ImageDropOverlay } from "./chat-images"
 import { ChatMessages } from "./chat-messages"
 import { ChatReviewSummary } from "./review-summary"
 import { ChatTurnError, portChatTransport } from "./transport"
-import { useActivePage, usePageState } from "./use-active-page"
+import { usePageState } from "./use-active-page"
 import {
   imageFilesOf,
   imagesSendable,
   useChatImageInput,
   useComposerImages,
 } from "./use-composer-images"
-import { useConversationSnapshot, useCurrentConversation } from "./use-conversation"
+import { useConversationSnapshot } from "./use-conversation"
 
 const log = createLogger("sidepanel/chat")
 
@@ -158,7 +161,12 @@ function ChatSession({
   onNewChat: () => void
 }) {
   const [pageAttached, setPageAttached] = useState(true)
-  const { readable, selection: pageSelection, highlights: pageHighlights } = usePageState(page)
+  const host = usePanelHost()
+  const {
+    readable,
+    selection: pageSelection,
+    highlights: pageHighlights,
+  } = usePageState(page, host.readPageState)
   const { data: session } = authClient.useSession()
   // A selection goes with one message: once sent or taken off, it stays off
   // until the user selects something else.
@@ -456,10 +464,10 @@ function ChatSession({
  * Like Translate, it stays mounted while another tool shows (`shown` false),
  * so coming back finds the conversation where it was.
  */
-export function ChatTool({ windowId, shown }: { windowId: number | null; shown: boolean }) {
-  const conversation = useCurrentConversation(windowId)
+export function ChatTool({ target, shown }: { target: PanelTarget | null; shown: boolean }) {
+  const conversation = useCurrentConversation(target)
   const snapshot = useConversationSnapshot(conversation.chatId)
-  const page = useActivePage(windowId)
+  const page = useActivePage(target)
 
   return (
     <div className={cn("min-h-0 flex-1 flex-col", shown ? "flex" : "hidden")}>

@@ -5,7 +5,8 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser } from "#imports"
-import { useActivePage, usePageState } from "../use-active-page"
+import { useActivePage } from "../../host/hooks"
+import { usePageState } from "../use-active-page"
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(type: string, data: unknown, target: unknown) => Promise<unknown>>(),
@@ -25,6 +26,9 @@ const tab = (overrides: Partial<Browser.tabs.Tab>): Browser.tabs.Tab =>
 
 let activeTab: Browser.tabs.Tab | undefined
 
+/** The browser's own panel in window 5. */
+const window5 = { kind: "window", windowId: 5 } as const
+
 beforeEach(() => {
   fakeBrowser.reset()
   // A page Read Frog does not run in has nobody to answer.
@@ -39,7 +43,7 @@ afterEach(() => {
 
 describe("useActivePage", () => {
   it("is the active tab of the panel's window", async () => {
-    const { result } = renderHook(() => useActivePage(5))
+    const { result } = renderHook(() => useActivePage(window5))
     await waitFor(() =>
       expect(result.current).toEqual({
         tabId: 1,
@@ -51,7 +55,7 @@ describe("useActivePage", () => {
   })
 
   it("follows the user to another tab of that window, and ignores other windows", async () => {
-    const { result } = renderHook(() => useActivePage(5))
+    const { result } = renderHook(() => useActivePage(window5))
     await waitFor(() => expect(result.current?.tabId).toBe(1))
 
     activeTab = tab({ id: 2, title: "Tree frog", url: "https://example.com/tree-frog" })
@@ -67,7 +71,7 @@ describe("useActivePage", () => {
   })
 
   it("follows the tab as it goes to another page", async () => {
-    const { result } = renderHook(() => useActivePage(5))
+    const { result } = renderHook(() => useActivePage(window5))
     await waitFor(() => expect(result.current?.tabId).toBe(1))
 
     const next = tab({ title: "Toad", url: "https://example.com/toad" })
@@ -91,7 +95,7 @@ describe("useActivePage", () => {
     "has no page on %s, which Chat cannot read",
     async (url) => {
       activeTab = tab({ url })
-      const { result } = renderHook(() => useActivePage(5))
+      const { result } = renderHook(() => useActivePage(window5))
       await waitFor(() => expect(browser.tabs.query).toHaveBeenCalled())
       expect(result.current).toBeNull()
     },

@@ -1,6 +1,7 @@
+import type { PanelTarget } from "../host/types"
 import { IconArrowsDiagonal } from "@tabler/icons-react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useEffectEvent, useId } from "react"
+import { useId } from "react"
 import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { ScrollArea } from "@/components/ui/base-ui/scroll-area"
@@ -18,11 +19,11 @@ import { useRequestTranslation } from "@/entrypoints/translation-hub/use-request
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { i18n } from "@/utils/i18n"
-import { onMessage } from "@/utils/message"
 import { openInNewTab } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
 import { SidePanelToolHeader } from "../components/tool-header"
-import { followSelectionAtom, shouldFollowSelection } from "./follow-selection"
+import { usePageSelection } from "../host/hooks"
+import { followSelectionAtom } from "./follow-selection"
 import { LanguageRow } from "./language-row"
 
 /**
@@ -35,30 +36,18 @@ import { LanguageRow } from "./language-row"
  * page. Its cards keep their results, where new cards would send the last text to every
  * service again.
  */
-export function TranslateTool({ windowId, shown }: { windowId: number | null; shown: boolean }) {
+export function TranslateTool({ target, shown }: { target: PanelTarget | null; shown: boolean }) {
   const [followSelection, setFollowSelection] = useAtom(followSelectionAtom)
   const setInputText = useSetAtom(inputTextAtom)
   const resultView = useAtomValue(shownHubResultViewAtom)
   const requestTranslation = useRequestTranslation()
   const followLabelId = useId()
 
-  const handlePageSelection = useEffectEvent((text: string, senderWindowId: number | undefined) => {
-    if (
-      !shouldFollowSelection({ shown, followSelection, panelWindowId: windowId, senderWindowId })
-    ) {
-      return
-    }
+  usePageSelection(target, (text) => {
+    if (!shown || !followSelection) return
     setInputText(text)
     requestTranslation(text)
   })
-
-  useEffect(
-    () =>
-      onMessage("sidePanelSelectionChanged", (message) => {
-        handlePageSelection(message.data.text, message.sender.tab?.windowId)
-      }),
-    [],
-  )
 
   return (
     <TranslationHubSurfaceContext value={ANALYTICS_SURFACE.SIDE_PANEL}>

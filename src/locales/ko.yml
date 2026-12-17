@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: '"%s" 읽어주기'
   showOriginal: 원문 보기
 sidePanel:
-  firefoxUserActionHint: Firefox에서는 브라우저 사이드바에서 Read Frog를 열어 주세요.
-  firefoxUserActionShortcutHint: "Firefox에서는 브라우저 사이드바에서 Read Frog를 열거나 $1 키를 누르세요."
-  commands:
-    panel: "사이드 패널 열기/닫기"
-    translate: "사이드 패널에서 번역 열기"
-  firefoxUserActionHelpText: Firefox 사이드바 여는 방법 보기
-  firefoxUserActionHelpUrl: https://support.mozilla.org/ko/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "도구"
     chat: "채팅"
     translate: "번역"
     review: "복습"
   settings: "설정"
+  close: "사이드 패널 닫기"
   openFullPage: "전체 페이지로 열기"
   followSelection: "페이지에서 선택한 텍스트 번역"
   chatDescription: "읽고 있는 페이지에 대해 AI에게 묻고, 읽으면서 단어를 저장하세요."
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "웹 페이지를 읽는 중"
       allowSite: "$1 액세스 허용"
       siteAllowed: "허용했습니다. 다시 물어보면 페이지를 읽을 수 있습니다."
+      allowSiteInBrowser: "Read Frog가 $1을(를) 읽으려면 브라우저의 확장 프로그램 설정에서 이 사이트 접근을 허용한 다음 다시 질문하세요."
       searchedWeb: "웹을 검색함"
       searchingWeb: "웹을 검색하는 중"
       searchedWebFor: "웹에서 “$1” 검색함"
@@ -994,15 +989,12 @@ options:
       description: "선택한 텍스트에 AI 액션을 실행합니다. 커스텀 액션은 처음에 단축키가 없으니 여기서 설정하세요."
     sidePanel:
       title: "사이드 패널"
-      description: "브라우저의 단축키이므로 브라우저의 단축키 설정에서 변경합니다."
       panel:
         title: "사이드 패널 열기"
         description: "사이드 패널을 채팅 화면으로 엽니다. 다시 누르면 닫힙니다."
       translate:
         title: "사이드 패널에서 번역"
         description: "사이드 패널을 번역 화면으로 엽니다."
-      change: "변경"
-      notSet: "설정 안 됨"
     turnedOff: "이 기능이 꺼져 있어 다시 켤 때까지 이 키는 동작하지 않습니다."
     turnOn: "켜기"
     clash: "“$1”과(와) 같은 키입니다. 하나를 바꾸세요."

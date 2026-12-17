@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: 朗读“%s”
   showOriginal: 显示原文
 sidePanel:
-  firefoxUserActionHint: 在 Firefox 中，请从浏览器侧边栏打开陪读蛙。
-  firefoxUserActionShortcutHint: "在 Firefox 中，请从浏览器侧边栏打开陪读蛙，或按 $1。"
-  commands:
-    panel: "打开或关闭侧边栏"
-    translate: "在侧边栏中打开翻译"
-  firefoxUserActionHelpText: 查看 Firefox 侧边栏说明
-  firefoxUserActionHelpUrl: https://support.mozilla.org/zh-CN/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "工具"
     chat: "对话"
     translate: "翻译"
     review: "复习"
   settings: "设置"
+  close: "关闭侧边栏"
   openFullPage: "在完整页面中打开"
   followSelection: "翻译我在网页上选中的文字"
   chatDescription: "就正在读的网页向 AI 提问，边读边保存生词。"
@@ -162,6 +156,7 @@ sidePanel:
       readingWebPage: "正在读一个网页"
       allowSite: "允许访问 $1"
       siteAllowed: "已允许。再问一次就能读这个网页。"
+      allowSiteInBrowser: "要让 Read Frog 读取 $1，请在浏览器的扩展设置里允许它访问这个网站，然后再问一次。"
       searchedWeb: "上网搜索了"
       searchingWeb: "正在上网搜索"
       searchedWebFor: "上网搜索了“$1”"
@@ -995,15 +990,12 @@ options:
       description: "对选中的文本运行 AI 指令。自定义指令默认没有快捷键，在这里设置即可。"
     sidePanel:
       title: "侧边栏"
-      description: "这些是浏览器的快捷键，要到浏览器的快捷键设置里修改。"
       panel:
         title: "打开侧边栏"
         description: "打开侧边栏并显示对话，再按一次关闭。"
       translate:
         title: "侧边栏翻译"
         description: "打开侧边栏并显示翻译。"
-      change: "修改"
-      notSet: "未设置"
     turnedOff: "该功能已关闭，重新开启前快捷键不会生效。"
     turnOn: "去开启"
     clash: "与「$1」的快捷键相同，请修改其中一个。"

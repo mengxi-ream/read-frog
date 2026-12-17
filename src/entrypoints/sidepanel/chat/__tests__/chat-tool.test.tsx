@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { UIMessageChunk } from "ai"
+import type { PanelTarget } from "../../host/types"
 import type {
   ChatConversationSnapshot,
   ChatFailureKind,
@@ -12,6 +13,9 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatTool } from "../chat-tool"
 import { ChatTurnError } from "../transport"
+
+/** The browser's own panel, in window 1. */
+const target: PanelTarget = { kind: "window", windowId: 1 }
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(type: string, data: unknown) => Promise<unknown>>(),
@@ -82,13 +86,16 @@ vi.mock("../transport", async (importOriginal) => ({
   },
 }))
 
-vi.mock("../use-conversation", () => ({
+vi.mock("../../host/hooks", () => ({
   useCurrentConversation: () => ({ chatId: "chat-1", open: () => {}, startNew: mocks.startNew }),
+  useActivePage: () => mocks.page,
+}))
+
+vi.mock("../use-conversation", () => ({
   useConversationSnapshot: () => mocks.snapshot,
 }))
 
 vi.mock("../use-active-page", () => ({
-  useActivePage: () => mocks.page,
   usePageState: () => mocks.pageState,
 }))
 
@@ -277,7 +284,7 @@ describe("what an empty conversation offers to ask", () => {
     mocks.page = video
     mocks.session = { user: { id: "u" } }
     mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "A frog video."))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     await waitFor(() =>
       expect(offered()).toEqual([
@@ -308,7 +315,7 @@ describe("what an empty conversation offers to ask", () => {
     }
     mocks.session = { user: { id: "u" } }
     mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "Saved."))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     await waitFor(() =>
       expect(offered()).toEqual([
@@ -339,7 +346,7 @@ describe("what an empty conversation offers to ask", () => {
   it("offers nothing about a page Chat cannot read, nor the user's notebooks signed out", async () => {
     mocks.page = { tabId: 7, title: "Read Frog", url: "https://chromewebstore.google.com/detail/x" }
     mocks.pageState = { readable: false, selection: "", highlights: [] }
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     expect(await screen.findByText("sidePanel.chat.empty.title")).toBeInTheDocument()
     expect(offered()).toEqual([])
@@ -379,7 +386,7 @@ describe("the words annotated on the page", () => {
   })
 
   it("go with the next message as they are kept, without their ids on the page", async () => {
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
     expect(mocks.sendTurn.mock.calls[0]![0].messages.at(-1)!.parts).toEqual([
@@ -397,28 +404,28 @@ describe("the words annotated on the page", () => {
   })
 
   it("stay off once sent, until the user annotates or removes a word", async () => {
-    const { rerender } = render(<ChatTool windowId={1} shown />)
+    const { rerender } = render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledOnce())
     expect(attached()).toEqual([])
 
-    rerender(<ChatTool windowId={1} shown />)
+    rerender(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     await waitFor(() => expect(mocks.sendTurn).toHaveBeenCalledTimes(2))
     expect(sentWith(1)).toEqual([])
 
     annotated(croak, tadpole, spawn)
-    rerender(<ChatTool windowId={1} shown />)
+    rerender(<ChatTool target={target} shown />)
     expect(attached()).toEqual(["croak", "tadpole", "spawn"])
   })
 
   it("leave out a word the user takes off, until a message is sent", async () => {
-    const { rerender } = render(<ChatTool windowId={1} shown />)
+    const { rerender } = render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByRole("button", { name: "leave out croak" }))
     expect(attached()).toEqual(["tadpole"])
 
     annotated(croak, tadpole, spawn)
-    rerender(<ChatTool windowId={1} shown />)
+    rerender(<ChatTool target={target} shown />)
     expect(attached()).toEqual(["tadpole", "spawn"])
 
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
@@ -426,12 +433,12 @@ describe("the words annotated on the page", () => {
     expect(sentWith(0)).toEqual(["tadpole", "spawn"])
 
     annotated(croak, tadpole)
-    rerender(<ChatTool windowId={1} shown />)
+    rerender(<ChatTool target={target} shown />)
     expect(attached()).toEqual(["croak", "tadpole"])
   })
 
   it("are all taken off until the user annotates or removes a word", async () => {
-    const { rerender } = render(<ChatTool windowId={1} shown />)
+    const { rerender } = render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByRole("button", { name: "take the highlights off" }))
     expect(attached()).toEqual([])
 
@@ -440,7 +447,7 @@ describe("the words annotated on the page", () => {
     expect(sentWith(0)).toEqual([])
 
     annotated(tadpole)
-    rerender(<ChatTool windowId={1} shown />)
+    rerender(<ChatTool target={target} shown />)
     expect(attached()).toEqual(["tadpole"])
   })
 })
@@ -450,7 +457,7 @@ describe("a turn that failed", () => {
 
   it("says how under what it kept, and asks the background for nothing while no turn runs", async () => {
     mocks.snapshot = conversation(question, rateLimited)
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     expect(await screen.findByText("The goliath")).toBeInTheDocument()
     expect(screen.getByText("Rate limit reached")).toBeInTheDocument()
@@ -464,7 +471,7 @@ describe("a turn that failed", () => {
     const kept = conversation(question, rateLimited, answer("a2", "frog is the largest."))
     keeps(kept)
     goesOnWith(turnStream("a2", "frog is the largest.", { status: "done" }))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: RETRY }))
 
@@ -481,7 +488,7 @@ describe("a turn that failed", () => {
       turnStream("a2", "frog", failed("Rate limit reached again")),
       turnStream("a3", "is the largest.", { status: "done" }),
     )
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: RETRY }))
     expect(await screen.findByText("Rate limit reached again")).toBeInTheDocument()
@@ -495,7 +502,7 @@ describe("a turn that failed", () => {
   // Trying again would be refused the same way: the conversation is as full as it was.
   it("offers a new conversation in place of another try once the conversation is full", async () => {
     mocks.snapshot = conversation(question, answer("a1", "", failed("Too long", "full")))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     expect(await screen.findByText("Too long")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument()
@@ -512,7 +519,7 @@ describe("a turn that failed", () => {
           },
         }),
     )
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
 
@@ -535,7 +542,7 @@ describe("the conversation once a turn is over", () => {
     mocks.sendTurn.mockImplementationOnce(async () =>
       turnStream("a1", "Up to 3.3 kilograms, which", failed("Rate limit reached")),
     )
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     expect(await screen.findByText(/Up to 3\.3 kilograms/)).toBeInTheDocument()
@@ -566,7 +573,7 @@ describe("the conversation once a turn is over", () => {
     mocks.sendTurn.mockImplementationOnce(async () =>
       turnStream("a1", "Up to 3.3 kilograms, which"),
     )
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     expect(await screen.findByText(/Up to 3\.3 kilograms/)).toBeInTheDocument()
@@ -588,7 +595,7 @@ describe("the conversation once a turn is over", () => {
     mocks.sendTurn
       .mockImplementationOnce(async () => turnStream("a1", "First answer.", { status: "done" }))
       .mockImplementationOnce(async () => turnStream("a2", "Second answer"))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "send" }))
     await waitFor(() => expect(loads).toHaveLength(1))
@@ -636,7 +643,7 @@ describe("an answer written again after earlier messages were summarized", () =>
       parts: [line, { type: "step-start" }, { type: "text", text: "Probably a toad." }],
     })
     mocks.sendTurn.mockImplementationOnce(async () => streamOf(newAnswer))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     expect(await screen.findByText(SUMMARIZED)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "action.regenerate" }))
@@ -652,7 +659,7 @@ describe("an answer written again after earlier messages were summarized", () =>
   it("shows the line once in a panel that was loaded anew while the answer was written", async () => {
     mocks.snapshot = conversation(question, { id: "a2", role: "assistant", parts: [line] })
     mocks.reconnect.mockImplementationOnce(async () => streamOf(newAnswer))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     expect(await screen.findByText("It is the goliath frog.")).toBeInTheDocument()
     expect(screen.getAllByText(SUMMARIZED)).toHaveLength(1)
@@ -665,7 +672,7 @@ describe("images", () => {
   it("keeps the images attached before it sends the message that names them", async () => {
     mocks.snapshot = conversation()
     mocks.sendTurn.mockImplementationOnce(async () => turnStream("a1", "A goliath frog."))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "attach" }))
     await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
@@ -703,7 +710,7 @@ describe("images", () => {
       async () => await new Promise<void>((resolve) => (kept = resolve)),
     )
     mocks.sendTurn.mockImplementation(async () => turnStream("a1", "A goliath frog."))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(await screen.findByRole("button", { name: "attach" }))
     await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
@@ -725,7 +732,7 @@ describe("images", () => {
 
   it("takes images dropped on the conversation, and shows where to drop them", async () => {
     mocks.snapshot = conversation()
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     const area = (await screen.findByRole("button", { name: "attach" })).parentElement!
     const files = [new File(["x"], "shot.png", { type: "image/png" })]
 
@@ -744,7 +751,7 @@ describe("images", () => {
       error: { message: "No images", imagesRefused: true },
     }
     mocks.snapshot = conversation(question, answer("a1", "", refused))
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
 
     fireEvent.click(
       await screen.findByRole("button", { name: "sidePanel.chat.images.retryWithout" }),
@@ -785,7 +792,7 @@ describe("a turn that waits for the user", () => {
   })
 
   it("shows what the call would do, and goes on with the turn as the user answered", async () => {
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     expect(await screen.findByText("frog")).toBeInTheDocument()
     expect(screen.getByText("sidePanel.chat.approval.irreversible")).toBeInTheDocument()
 
@@ -795,13 +802,13 @@ describe("a turn that waits for the user", () => {
   })
 
   it("goes on with the calls not run when the user does not allow them", async () => {
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByText("sidePanel.chat.approval.deny"))
     await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: false }]]))
   })
 
   it("lets the tool run without asking from then on, saved before the turn goes on", async () => {
-    render(<ChatTool windowId={1} shown />)
+    render(<ChatTool target={target} shown />)
     fireEvent.click(await screen.findByText("sidePanel.chat.approval.allowAlways"))
     await waitFor(() => expect(decided()).toEqual([[{ approvalId: "ap_1", approved: true }]]))
 

@@ -11,26 +11,24 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
+import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
 import { sendMessage } from "@/utils/message"
-import { canSidePanelOpenHere, isSidePanelEnabled } from "@/utils/side-panel"
-import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
+import { formatHotkey } from "@/utils/os"
+import { isShortcutEmpty } from "@/utils/shortcut"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { useAnnotation } from "./provider"
-
-function getSidePanelCommands() {
-  return sendMessage("getSidePanelCommands", undefined)
-}
 
 /**
  * Opens Chat in the side panel, in a new conversation that sends nothing: the
- * panel offers the page's highlights with the next message. Firefox opens its
- * sidebar only from the extension's own buttons, menus and shortcuts, so with
- * the sidebar closed a note says how to open it.
+ * panel offers the page's highlights with the next message. Where the panel
+ * didn't open, as where the page can't show it, a note says how to open it.
  */
 function AskChatButton({ count }: { count: number }) {
-  // Read beforehand: once the click is over, Firefox's note has the keys to hand.
-  const shortcut = formatBrowserShortcut(useSidePanelShortcuts(getSidePanelCommands)?.panel)
+  const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
+  const key = getSidePanelShortcuts(sidePanel).panel
+  const shortcut = isShortcutEmpty(key) ? "" : formatHotkey(key)
 
   const ask = () => {
     const failed = () => {
@@ -66,15 +64,14 @@ function AskChatButton({ count }: { count: number }) {
  * says the mode is on, counts what was annotated, and switches it off. With
  * the toolbar out of the way, it (and Esc) is the way out. Once something is
  * annotated, it also opens Chat about it, where there is a side panel for it:
- * not in Safari, nor with the side panel off in simple mode, nor in a popup
- * window.
+ * not on phones and tablets, nor with the side panel off in simple mode.
  */
 export function AnnotationModePill() {
   const { mode, setMode, count } = useAnnotation()
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
   const label = i18n.t("annotation.modeLabel")
   const reduceMotion = useReducedMotion()
-  const askChat = count > 0 && isSidePanelEnabled({ sidePanel }) && canSidePanelOpenHere()
+  const askChat = count > 0 && isSidePanelEnabled({ sidePanel })
 
   return (
     <AnimatePresence>

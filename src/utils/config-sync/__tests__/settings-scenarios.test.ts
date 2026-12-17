@@ -821,7 +821,7 @@ describe("the click on the frog, which v155 leaves doing what it did", () => {
     expect(cloudSetting(a, CLICK)).toBe("panel")
   })
 
-  it("leaves the frog translating on a Firefox device the user's pick of the panel reaches", async () => {
+  it("opens the panel on a Firefox device the user's pick of the panel reaches", async () => {
     const a = before("A", "translate")
     const b = before("B", "translate")
     await settle(a, b)
@@ -831,14 +831,13 @@ describe("the click on the frog, which v155 leaves doing what it did", () => {
     await settle(b, a)
     expect(b.config.floatingButton.clickAction).toBe("panel")
 
-    // A click in the page cannot open Firefox's sidebar.
+    // Firefox shows the panel in the page.
     vi.stubEnv("BROWSER", "firefox")
     try {
-      expect(getFrogClickAction(b.config)).toBe("translate")
+      expect(getFrogClickAction(b.config)).toBe("panel")
     } finally {
       vi.unstubAllEnvs()
     }
-    expect(getFrogClickAction(b.config)).toBe("panel")
   })
 
   it("opens the panel on a new install, and leaves an old user's other device as it was", async () => {
