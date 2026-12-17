@@ -106,6 +106,7 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     // From the selected text's `dragstart` to its `dragend`: the toolbar would sit where the text
     // can be dropped.
     let draggingText = false
+    let releaseTimer: number | undefined
 
     const read = () => {
       if (dragging || draggingText) return
@@ -128,11 +129,12 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     }
     // Also where no `pointerup` comes: `pointercancel` stands in for it when the press turns into
     // a scroll or a drag of the selected text, and on macOS a Ctrl+click's context menu takes the
-    // release.
+    // release. Read once the release is done: a click inside the selection collapses it only after
+    // `pointerup`, `mouseup` and `click`, and Chrome's `selectionchange` for that comes a frame later.
     const endDrag = () => {
       if (!dragging) return
       dragging = false
-      read()
+      releaseTimer = window.setTimeout(read)
     }
     const startTextDrag = () => {
       draggingText = true
@@ -186,6 +188,7 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       document.removeEventListener("pointercancel", endDrag)
       document.removeEventListener("pointerdown", dismissOutside, true)
       window.removeEventListener("resize", relayout)
+      window.clearTimeout(releaseTimer)
     }
   }, [dismiss, textareaRef])
 
@@ -194,8 +197,8 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
 
 /**
  * The selection toolbar of the hub's input: read aloud and the AI actions, as on web pages.
- * It sits by the selection inside the box, and above it where below would cover the box's
- * bottom bar; a box too short for both has it outside (`placeHubSelectionToolbar`).
+ * It sits by the selection in the part of the box that shows, and above it where below would
+ * cover the box's bottom bar; where neither has room, it goes outside (`placeHubSelectionToolbar`).
  */
 export function HubSelectionToolbar({
   textareaRef,

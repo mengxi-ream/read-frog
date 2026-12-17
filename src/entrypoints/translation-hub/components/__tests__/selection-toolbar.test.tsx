@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -62,9 +62,27 @@ function queryToolbar() {
   return screen.queryByRole("toolbar", { name: i18n.t("translationHub.selectionActions") })
 }
 
+/** Runs what is queued: the box's read after a release, and jsdom's `select` for `setSelectionRange`. */
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve))
+    await new Promise((resolve) => setImmediate(resolve))
+  })
+}
+
 describe("HubSelectionToolbar", () => {
+  // jsdom has no rects for a range, where the toolbar measures the selection's caret.
+  beforeAll(() => {
+    Range.prototype.getBoundingClientRect = () => new DOMRect()
+  })
+
+  afterAll(() => {
+    Reflect.deleteProperty(Range.prototype, "getBoundingClientRect")
+  })
+
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
     fakeBrowser.reset()
   })
 
@@ -117,6 +135,7 @@ describe("HubSelectionToolbar", () => {
     fireEvent.pointerDown(textarea)
     select(textarea, "decision")
     fireEvent.pointerUp(document)
+    await settle()
     expect(queryToolbar()).toBeInTheDocument()
   })
 
@@ -172,8 +191,29 @@ describe("HubSelectionToolbar", () => {
     fireEvent.pointerDown(textarea, { pointerType: "touch" })
     expect(queryToolbar()).not.toBeInTheDocument()
     fireEvent.pointerCancel(document, { pointerType: "touch" })
+    await settle()
 
     expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // Chrome collapses the selection only after the click's `pointerup`, `mouseup` and `click`, with
+  // no event for it before the next frame.
+  it("stays away after a click inside the selection takes it away", async () => {
+    const { textarea } = await renderInput()
+    select(textarea, "committee")
+    // jsdom's own `select` for it, which would otherwise come after the click and read the caret.
+    await settle()
+
+    fireEvent.pointerDown(textarea)
+    fireEvent.pointerUp(document)
+    fireEvent.mouseUp(textarea)
+    fireEvent.click(textarea)
+    const caret = INPUT.indexOf("committee") + 5
+    vi.spyOn(textarea, "selectionStart", "get").mockReturnValue(caret)
+    vi.spyOn(textarea, "selectionEnd", "get").mockReturnValue(caret)
+    await settle()
+
+    expect(queryToolbar()).not.toBeInTheDocument()
   })
 
   // On macOS a Ctrl+click presses the main button, and its context menu takes the release.
@@ -218,6 +258,7 @@ describe("HubSelectionToolbar", () => {
     select(textarea, "committee")
     expect(queryToolbar()).not.toBeInTheDocument()
     fireEvent.pointerUp(document)
+    await settle()
     expect(queryToolbar()).toBeInTheDocument()
 
     fireEvent.keyUp(textarea, { key: "Escape" })

@@ -53,4 +53,20 @@ describe("placeHubSelectionToolbar", () => {
 
     expect(position.y).toBe(260)
   })
+
+  // The side panel's tallest box with its last two lines selected: the bottom bar is below them,
+  // so the toolbar goes above them while those rows show.
+  it("puts the toolbar inside the box only in rows that show", () => {
+    const lastLines = {
+      anchor: { x: 120, y: 178 },
+      toolbar: TOOLBAR,
+      inside: { left: 0, top: 0, right: 300, bottom: 200, width: 300, height: 200 },
+      lines: { top: 139, bottom: 191 },
+      box: { top: 0, bottom: 240 },
+    }
+
+    expect(placeHubSelectionToolbar({ ...lastLines, shown: { top: 40, bottom: 700 } }).y).toBe(101)
+    // Scrolled further, the rows above the lines are out of sight: right under the box instead.
+    expect(placeHubSelectionToolbar({ ...lastLines, shown: { top: 131, bottom: 700 } }).y).toBe(248)
+  })
 })

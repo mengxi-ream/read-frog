@@ -17,9 +17,9 @@ interface VerticalRange {
 
 /**
  * Where the toolbar's top left corner goes, in the coordinates of the box's wrapper: by the
- * selected lines inside the box, clear of its bottom bar. A box too short for that, as the side
- * panel's often is with a line or two in it, has the toolbar above the box, or below it, in the
- * rows of the page that show.
+ * selected lines, in the rows of the box that show above its bottom bar. Where those have no
+ * room, as in the side panel's box with a line or two in it, or in a box scrolled mostly out of
+ * sight, the toolbar goes above the box, or below it, in the rows of the page that show.
  */
 export function placeHubSelectionToolbar({
   anchor,
@@ -39,11 +39,13 @@ export function placeHubSelectionToolbar({
   box: VerticalRange
   shown: VerticalRange
 }) {
+  const top = Math.max(inside.top, shown.top)
+  const bottom = Math.min(inside.bottom, shown.bottom)
   const position = getToolbarViewportPosition(
     SelectionDirection.BOTTOM_RIGHT,
     anchor,
     toolbar,
-    inside,
+    { ...inside, top, bottom, height: bottom - top },
     TOOLBAR_MARGIN,
     "below",
     lines,

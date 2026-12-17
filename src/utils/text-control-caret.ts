@@ -35,10 +35,10 @@ export interface TextControlOffsetPosition {
 }
 
 /**
- * Where the character at `offset` sits in a textarea: measured on a hidden copy laid out the
- * same way, as a textarea tells nothing about where its text is on screen. The copy holds the
- * text after `offset` too, inside the marker: an empty marker after a space that ends a line
- * stays at the end of that line, where the word after the space wrapped to the next one.
+ * Where the caret before the character at `offset` sits in a textarea: measured on a hidden copy
+ * laid out the same way, as a textarea tells nothing about where its text is on screen. The copy
+ * holds the text after `offset` too, inside the marker: an empty marker after a space that ends a
+ * line stays at the end of that line, where the word after the space wrapped to the next one.
  */
 export function measureTextControlOffset(
   textarea: HTMLTextAreaElement,
@@ -60,14 +60,26 @@ export function measureTextControlOffset(
   mirror.textContent = textarea.value.slice(0, offset)
 
   const marker = textarea.ownerDocument.createElement("span")
-  marker.textContent = textarea.value.slice(offset) || "."
+  const rest = textarea.ownerDocument.createTextNode(textarea.value.slice(offset) || ".")
+  marker.append(rest)
   mirror.append(marker)
   textarea.ownerDocument.body.append(mirror)
 
-  const lineHeight = Number.parseFloat(style.lineHeight)
+  // The caret before the marker's first character, not the marker's left end: in text that runs
+  // right to left, the marker starts at its right end. Before a line break, where Chrome gives the
+  // caret no box, the marker's left end is the caret.
+  const caret = textarea.ownerDocument.createRange()
+  caret.setStart(rest, 0)
+  caret.collapse(true)
+  const caretBox = caret.getBoundingClientRect()
   // The marker's offsets start inside the copy's border.
+  const left =
+    caretBox.height > 0
+      ? caretBox.left - mirror.getBoundingClientRect().left
+      : Number.parseFloat(style.borderLeftWidth) + marker.offsetLeft
+  const lineHeight = Number.parseFloat(style.lineHeight)
   const position = {
-    left: Number.parseFloat(style.borderLeftWidth) + marker.offsetLeft - textarea.scrollLeft,
+    left: left - textarea.scrollLeft,
     top: Number.parseFloat(style.borderTopWidth) + marker.offsetTop - textarea.scrollTop,
     lineHeight: Number.isFinite(lineHeight)
       ? lineHeight
