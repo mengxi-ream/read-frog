@@ -91,7 +91,7 @@ export function isShallowInlineHTMLElement(
     return false
   }
 
-  if (getEffectiveTagSet(config, "forceBlockTags").has(element.tagName)) {
+  if (isForceBlockTagElement(element, config)) {
     return false
   }
 
@@ -119,7 +119,7 @@ export function isShallowBlockHTMLElement(
   computedStyle?: CSSStyleDeclaration,
   config?: Config,
 ): boolean {
-  if (getEffectiveTagSet(config, "forceBlockTags").has(element.tagName)) {
+  if (isForceBlockTagElement(element, config)) {
     return true
   }
 
@@ -130,6 +130,38 @@ export function isShallowBlockHTMLElement(
   }
 
   return !isInlineDisplay(style.display)
+}
+
+const LETTER_RE = /\p{L}/u
+
+/**
+ * Whether the element's tag (`forceBlockTags`) makes it a block node whatever
+ * its computed display.
+ *
+ * A <button> is in that set because it is usually a control, translated on its
+ * own. One that sits in a line of text, such as an @mention in a Jira
+ * comment, is part of that sentence, and making it a block splits the
+ * paragraph at it. The sign is that its parent has text of
+ * its own with a letter in it; a bare separator such as "|" between toolbar
+ * buttons does not count. Its computed display decides after that: a button
+ * whose display is block-level (`display: block`, as in Atlaskit's full-width
+ * variant, or a flex or grid item) stays a block, while one only stretched with
+ * `width: 100%` is still inline-block and joins the text.
+ */
+export function isForceBlockTagElement(element: HTMLElement, config?: Config): boolean {
+  if (!getEffectiveTagSet(config, "forceBlockTags").has(element.tagName)) {
+    return false
+  }
+  return !(element.tagName === "BUTTON" && hasSiblingProse(element))
+}
+
+function hasSiblingProse(element: HTMLElement): boolean {
+  for (const sibling of element.parentElement?.childNodes ?? []) {
+    if (isTextNode(sibling) && LETTER_RE.test(sibling.data)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**

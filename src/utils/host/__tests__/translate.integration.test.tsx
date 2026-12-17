@@ -2431,6 +2431,33 @@ describe("translate", () => {
           `${MOCK_ORIGINAL_TEXT}${MOCK_ORIGINAL_TEXT}(${MOCK_ORIGINAL_TEXT})${MOCK_ORIGINAL_TEXT}`,
         )
       })
+      // The shape of a Jira Cloud comment, whose @mention is a profile-card button.
+      it("bilingual mode: should not split paragraph at a mention button in its text", async () => {
+        render(
+          <p data-testid="test-node">
+            Hi{" "}
+            <button type="button">
+              <span>@Alex Kim</span>
+            </button>{" "}
+            is today the first time you have seen this?
+          </p>,
+        )
+        const node = screen.getByTestId("test-node")
+        vi.mocked(translateTextForPage).mockClear()
+        await removeOrShowPageTranslation("bilingual", true)
+
+        expect(translateTextForPage).toHaveBeenCalledTimes(1)
+        expect(translateTextForPage).toHaveBeenCalledWith(
+          "Hi @Alex Kim is today the first time you have seen this?",
+          "plain",
+          DEFAULT_PAGE_TRANSLATION_OPTIONS,
+        )
+        expectNodeLabels(node, [BLOCK_ATTRIBUTE, PARAGRAPH_ATTRIBUTE])
+        const wrapper = expectTranslationWrapper(node, "bilingual")
+        expect(wrapper).toBe(node.lastChild)
+        expectTranslatedContent(wrapper, BLOCK_CONTENT_CLASS)
+        expect(node.querySelectorAll(`.${CONTENT_WRAPPER_CLASS}`).length).toBe(1)
+      })
     })
   })
   describe("don't walk into siblings (SVG, style, etc.)", () => {
@@ -3132,6 +3159,70 @@ describe("translate", () => {
       expect(restoredStrong?.getAttribute("data-place")).toBe("yvr")
       expect(restoredStrong?.getAttribute("title")).toBe("City")
       expect(restoredStrong?.textContent).toBe("Vancouver")
+    })
+
+    // Jira @mentions are <button>s the page listens on. A reply that reorders
+    // them, as Japanese can, must not reach them: each is its own run here.
+    it("translates in-text buttons as their own runs", async () => {
+      const onAlexClick = vi.fn<() => void>()
+      const onBobClick = vi.fn<() => void>()
+      vi.mocked(translateTextForPage).mockImplementation(async (request) => {
+        const buttons = request.match(/<button[\s\S]*?<\/button>/g)
+        if (buttons?.length === 2)
+          return `${buttons[1]}を手伝ってくれた${buttons[0]}さん、ありがとう。`
+        return `译${request.trim()}`
+      })
+
+      render(
+        <p data-testid="test-node">
+          Thanks{" "}
+          <button type="button" onClick={onAlexClick}>
+            <span data-mention-id="1">@Alex</span>
+          </button>{" "}
+          for helping{" "}
+          <button type="button" onClick={onBobClick}>
+            <span data-mention-id="2">@Bob</span>
+          </button>{" "}
+          today.
+        </p>,
+      )
+      const node = screen.getByTestId("test-node")
+      const [alex, bob] = [...node.querySelectorAll("button")]
+
+      await removeOrShowPageTranslation("translationOnly", true)
+
+      const requests = vi.mocked(translateTextForPage).mock.calls.map(([request]) => request)
+      expect(requests).toEqual(["Thanks ", " for helping ", " today."])
+      expect(node.querySelector(`.${CONTENT_WRAPPER_CLASS}`)).toBeFalsy()
+      expect(node.textContent).toBe("译Thanks @Alex 译for helping @Bob 译today.")
+      expect([...node.querySelectorAll("button")]).toEqual([alex, bob])
+      alex!.click()
+      expect(onAlexClick).toHaveBeenCalledOnce()
+      expect(onBobClick).not.toHaveBeenCalled()
+
+      await removeOrShowPageTranslation("translationOnly", true)
+      expect([...node.querySelectorAll("button")]).toEqual([alex, bob])
+      expect(node.textContent).toBe("Thanks @Alex for helping @Bob today.")
+    })
+
+    // A button the walk refused (here notranslate; also site-rule excluded or
+    // hidden) was never a run boundary: its sentence stays one request.
+    it("keeps a button the walk did not enter in its sentence's run", async () => {
+      vi.mocked(translateTextForPage).mockImplementation(async (request) => request)
+      render(
+        <p data-testid="test-node">
+          Click{" "}
+          <button type="button" className="notranslate">
+            x
+          </button>{" "}
+          to keep reading the article.
+        </p>,
+      )
+
+      await removeOrShowPageTranslation("translationOnly", true)
+
+      expect(translateTextForPage).toHaveBeenCalledOnce()
+      expect(vi.mocked(translateTextForPage).mock.calls[0]![0]).toContain("<button")
     })
 
     it("keeps the original DOM when only restored attribute order differs", async () => {
