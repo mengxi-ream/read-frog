@@ -521,7 +521,8 @@ export async function translateSubtitles(
   }
 
   // A guest or a spent pool is thrown rather than blanked: the cues stay untranslated
-  // instead of passing as translated, and the caller asks to log in or upgrade.
+  // instead of passing as translated, and the caller asks to log in, upgrade or buy a credit
+  // pack.
   const resolution = await resolveSubtitlesProvider(config, "lineTranslation")
   if (resolution.status === "hostedUnavailable" && getBuiltInAiRefusalKind(resolution.error)) {
     throw resolution.error

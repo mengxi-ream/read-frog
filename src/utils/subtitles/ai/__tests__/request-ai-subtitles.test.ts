@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const create = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const get = vi.fn<(...args: unknown[]) => Promise<unknown>>()
 const getSubtitles = vi.fn<(...args: unknown[]) => Promise<unknown>>()
+const canBuyCreditPack = vi.fn<(pack: string) => Promise<boolean>>()
 
 vi.mock("@/env", () => ({
   env: { WXT_WEBSITE_URL: "https://readfrog.app" },
@@ -17,6 +18,10 @@ vi.mock("@/utils/orpc/client", () => ({
       getSubtitles: (...args: unknown[]) => getSubtitles(...args),
     },
   },
+}))
+
+vi.mock("@/utils/credit-packs", () => ({
+  canBuyCreditPack: (pack: string) => canBuyCreditPack(pack),
 }))
 
 const { requestAiSubtitles } = await import("../request-ai-subtitles")
@@ -37,6 +42,8 @@ describe("requestAiSubtitles", () => {
     create.mockReset()
     get.mockReset()
     getSubtitles.mockReset()
+    canBuyCreditPack.mockReset()
+    canBuyCreditPack.mockResolvedValue(false)
   })
 
   afterEach(() => {
@@ -133,6 +140,23 @@ describe("requestAiSubtitles", () => {
 
     await expect(requestAiSubtitles(ctx, { signal: controller.signal })).rejects.toThrow("Aborted")
     expect(create).not.toHaveBeenCalled()
+  })
+
+  // A video longer than the minutes left is refused here, never by the pre-flight, and the
+  // plan isn't known here: a minute pack the account may buy says it is on Ultra.
+  it("offers the minute pack instead when the account may buy one", async () => {
+    canBuyCreditPack.mockResolvedValue(true)
+    create.mockRejectedValue(new ORPCError("VIDEO_TRANSCRIPTION_QUOTA_EXCEEDED", { defined: true }))
+
+    await expect(rejection(requestAiSubtitles(ctx))).resolves.toMatchObject({
+      name: "ToastSubtitlesError",
+      message: "subtitles.errors.aiQuotaExceeded",
+      action: {
+        label: "action.buySubtitleMinutePack",
+        url: "https://readfrog.app/billing/credit-packs?pack=subtitleMinutes&entry=extension_video_quota&feature=video_subtitles",
+      },
+    })
+    expect(canBuyCreditPack).toHaveBeenCalledWith("subtitleMinutes")
   })
 
   it("converts a quota error into a toast offering the upgrade", async () => {

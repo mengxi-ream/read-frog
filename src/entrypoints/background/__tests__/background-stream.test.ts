@@ -531,12 +531,18 @@ describe("background-stream", () => {
     expect(selectionUrl.searchParams.get("feature")).toBe("selection_translation")
   })
 
-  it("offers no upgrade when the Ultra pool itself runs dry", async () => {
+  it("offers the AI credit pack, not an upgrade, when the Ultra pool itself runs dry", async () => {
     mockHostedCustomActionQuotaExhausted("ultra-weekly-v1")
 
     const errorMessage = await runHostedCustomActionOverPort("req-quota-ultra")
     expect(errorMessage?.error?.message).toBe("hostedAi.availability.quotaExhausted")
-    expect(errorMessage?.error?.action).toBeUndefined()
+    expect(errorMessage?.error?.action).toEqual({
+      label: "action.buyAiCreditPack",
+      url: new URL(
+        "/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted&feature=custom_ai_action",
+        env.WXT_WEBSITE_URL,
+      ).toString(),
+    })
   })
 
   it.each([

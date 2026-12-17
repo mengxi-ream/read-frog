@@ -207,7 +207,8 @@ export type FeatureUsedEventProperties = {
 
 /**
  * The prompt someone gets when Built-in AI refuses a feature they ran: `log_in` for a
- * guest, `upgrade` for a spent pool. Ultra has no plan above it and gets no prompt.
+ * guest, `upgrade` for a spent pool, also on Ultra, whose prompt offers only the credit
+ * pack.
  */
 export const BUILT_IN_AI_PROMPT_KINDS = ["upgrade", "log_in"] as const
 
@@ -226,6 +227,7 @@ export type BuiltInAiPromptTrigger = (typeof BUILT_IN_AI_PROMPT_TRIGGERS)[number
 /** What someone did with the prompt. `dismissed` is the dialog's only: a toast just times out. */
 export const BUILT_IN_AI_PROMPT_ACTIONS = [
   "upgrade",
+  "buy_credit_pack",
   "log_in",
   "machine_translation",
   "dismissed",
@@ -249,6 +251,8 @@ export interface BuiltInAiPromptShownEventProperties {
   trigger: BuiltInAiPromptTrigger
   /** Only on the prompt of an account in the quota-wall experiment. */
   variant?: BuiltInAiPromptVariant
+  /** Only on a prompt that offered an AI credit pack. */
+  credit_pack?: true
 }
 
 /** The prompt's own `presentation` and `trigger` come along, so actions split the same way. */

@@ -1,18 +1,31 @@
 // @vitest-environment jsdom
+import type { CreditPackOffer } from "@read-frog/api-contract"
 import type { ReactNode } from "react"
 import type { HostedAiStatusResult } from "@/components/llm-providers/use-hosted-ai-status"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
 import { DEPRECATED_STATUS_FIELDS } from "@/utils/hosted-ai/__tests__/test-models"
 import { formatHostedAiResetAtLocal } from "@/utils/hosted-ai/status"
 
-const { hostedAiState } = vi.hoisted(() => {
+const { hostedAiState, creditPackOffer, openInNewTab } = vi.hoisted(() => {
   const state: { value: HostedAiStatusResult } = {
     value: { status: undefined, isSignedIn: true, isPending: true, isError: false },
   }
-  return { hostedAiState: state }
+  return {
+    hostedAiState: state,
+    creditPackOffer: { value: undefined as CreditPackOffer | undefined },
+    openInNewTab: vi.fn<(url: string) => Promise<void>>(),
+  }
 })
+
+vi.mock("@/components/usage/credit-pack-offer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/usage/credit-pack-offer")>()),
+  useCreditPackOffer: (_pack: string, { enabled = true }: { enabled?: boolean } = {}) =>
+    enabled ? creditPackOffer.value : undefined,
+}))
+
+vi.mock("@/utils/navigation", () => ({ openInNewTab }))
 
 vi.mock("@/components/llm-providers/use-hosted-ai-status", () => ({
   useHostedAiStatus: () => hostedAiState.value,
@@ -35,6 +48,8 @@ vi.mock("@/utils/i18n", () => ({
 describe("BuiltInAiUsage", () => {
   beforeEach(() => {
     hostedAiState.value = { status: undefined, isSignedIn: true, isPending: true, isError: false }
+    creditPackOffer.value = undefined
+    openInNewTab.mockReset()
   })
 
   it("renders one bar per credit pool whose fill is the remaining share", () => {
@@ -338,5 +353,78 @@ describe("BuiltInAiUsage", () => {
 
     expect(screen.getByText("options.apiProviders.builtInAiUsage.oneTime")).toBeInTheDocument()
     expect(screen.queryByText(/builtInAiUsage\.expiresAt/)).not.toBeInTheDocument()
+  })
+
+  it("names the credit packs' pool apart from credit the account was given", () => {
+    hostedAiState.value = {
+      isSignedIn: true,
+      isPending: false,
+      isError: false,
+      status: {
+        ...DEPRECATED_STATUS_FIELDS,
+        creditPools: [
+          { periodKind: "weekly", usedPercent: 100, resetAt: null, features: ["customAction"] },
+          {
+            periodKind: "once",
+            usedPercent: 27,
+            expiresAt: "2027-01-31T00:00:00.000Z",
+            features: ["customAction"],
+            source: "grant",
+          },
+          {
+            periodKind: "once",
+            usedPercent: 27,
+            expiresAt: "2027-12-16T00:00:00.000Z",
+            features: ["customAction"],
+            source: "creditPack",
+          },
+        ],
+        models: [],
+        featureStatus: {},
+      },
+    }
+
+    render(<BuiltInAiUsage />)
+
+    expect(screen.getAllByRole("progressbar")).toHaveLength(3)
+    expect(screen.getByText("options.apiProviders.builtInAiUsage.oneTime")).toBeInTheDocument()
+    expect(screen.getByText("options.apiProviders.builtInAiUsage.creditPack")).toBeInTheDocument()
+    const expectedLocalExpiresAt = formatHostedAiResetAtLocal("2027-12-16T00:00:00.000Z")
+    expect(
+      screen.getByText(`options.apiProviders.builtInAiUsage.expiresAt:${expectedLocalExpiresAt}`),
+    ).toBeInTheDocument()
+  })
+
+  it("offers the AI credit pack beside the title when the account may buy one", () => {
+    creditPackOffer.value = { id: "aiCredit", buyable: true, blockedReason: null, balance: null }
+
+    render(<BuiltInAiUsage />)
+    fireEvent.click(screen.getByRole("button", { name: "action.buyAiCreditPack" }))
+
+    expect(openInNewTab).toHaveBeenCalledWith(
+      "https://www.readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_upgrade",
+    )
+  })
+
+  it("leaves the pack out where the link is turned off, as in the popup", () => {
+    creditPackOffer.value = { id: "aiCredit", buyable: true, blockedReason: null, balance: null }
+
+    render(<BuiltInAiUsage showBuyLink={false} />)
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      "the account may not buy one now",
+      { id: "aiCredit", buyable: false, blockedReason: "trialing", balance: null },
+    ],
+    ["the offer isn't known", undefined],
+  ] as const)("offers no pack when %s", (_, offer) => {
+    creditPackOffer.value = offer
+
+    render(<BuiltInAiUsage />)
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 })

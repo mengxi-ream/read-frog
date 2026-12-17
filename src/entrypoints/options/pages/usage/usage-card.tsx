@@ -33,9 +33,9 @@ function openInNewTab(url: string) {
 }
 
 /**
- * The account, its plan, and every quota it draws on, in one card. Whatever
- * the reader can do next — log in, upgrade — sits in the footer, so the quota
- * groups only ever say a line about why a bar is missing.
+ * The account, its plan, and every quota it draws on, in one card. Logging
+ * in and upgrading sit in the footer; a quota group only says a line about why
+ * a bar is missing, and links to its credit pack when the account may buy one.
  */
 export function UsageCard() {
   const account = useUserAccountMenu()
