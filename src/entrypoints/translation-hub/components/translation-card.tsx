@@ -1,9 +1,8 @@
 import type { ErrorAction } from "@/utils/error-action"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
-import { findHostedAiModel, isLLMProviderConfig } from "@read-frog/providers"
+import { isLLMProviderConfig } from "@read-frog/providers"
 import {
   IconAlertCircle,
-  IconChevronDown,
   IconCopy,
   IconDots,
   IconLoader2,
@@ -16,10 +15,7 @@ import { useMutation } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { use, useEffect, useEffectEvent, useRef } from "react"
 import { BuiltInAiRequestId } from "@/components/built-in-ai-request-id"
-import { ModelIcon } from "@/components/llm-providers/model-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
-import ProviderIcon from "@/components/provider-icon"
-import { useTheme } from "@/components/providers/theme-provider"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   DropdownMenu,
@@ -33,7 +29,6 @@ import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureAttempt } from "@/utils/analytics"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { PROVIDER_ITEMS } from "@/utils/constants/providers"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { logInAction, upgradeAction } from "@/utils/error-action"
@@ -47,13 +42,13 @@ import { getBuiltInAiRequestId } from "@/utils/hosted-ai/request-id"
 import { i18n } from "@/utils/i18n"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
-import { cn } from "@/utils/styles/utils"
 import {
   selectedProviderIdsAtom,
   translateRequestAtom,
   translationCardExpandedStateAtom,
 } from "../atoms"
 import { TranslationHubSurfaceContext } from "../surface"
+import { HubCard, HubCardHeader } from "./hub-card"
 
 /**
  * The button a card's error leads with when Built-in AI refused it: log in for a guest,
@@ -88,7 +83,6 @@ export function TranslationCard({
   isExpanded,
   onExpandedChange,
 }: TranslationCardProps) {
-  const { theme } = useTheme()
   const request = useAtomValue(translateRequestAtom)
   const language = useAtomValue(configFieldsAtomMap.language)
   const glossary = useAtomValue(configFieldsAtomMap.glossary)
@@ -106,8 +100,6 @@ export function TranslationCard({
     providerId,
     builtInAiModels,
   )
-  const providerLogo =
-    provider?.kind === "local" ? PROVIDER_ITEMS[provider.config.provider].logo(theme) : undefined
 
   // Track request IDs to ignore stale responses from slow providers
   const requestIdRef = useRef(0)
@@ -278,62 +270,14 @@ export function TranslationCard({
   const canCopy = !mutation.isPending && !mutation.isError && Boolean(mutation.data)
 
   return (
-    // `overflow-clip` rounds the corners like `overflow-hidden`, but doesn't make the card a
-    // scroll container, which would keep its header from sticking to the page's view.
-    <div className="overflow-clip rounded-lg border bg-card">
-      {/* The header is the card's label: a tinted strip that names the provider and folds
-          the card, with copy and a menu for retry and remove, so a narrow card has room for
-          a long name. It sticks to the top of the view while its card scrolls under it, so
-          its fill is opaque: the tint mixed with the card. */}
-      <div
-        className={cn(
-          "sticky top-0 z-10 flex h-9 items-center gap-1 bg-[color-mix(in_oklab,var(--color-muted)_60%,var(--color-card))] pr-1 pl-2",
-          hasContent && isExpanded && "border-b",
-        )}
+    <HubCard>
+      <HubCardHeader
+        provider={provider}
+        hasContent={hasContent}
+        isExpanded={isExpanded}
+        onExpandedChange={onExpandedChange}
+        isPending={mutation.isPending}
       >
-        <button
-          type="button"
-          onClick={() => onExpandedChange(!isExpanded)}
-          disabled={!hasContent}
-          aria-expanded={hasContent ? isExpanded : undefined}
-          title={
-            hasContent
-              ? i18n.t(isExpanded ? "translationHub.collapseCard" : "translationHub.expandCard")
-              : undefined
-          }
-          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
-        >
-          <IconChevronDown
-            aria-hidden
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
-              !isExpanded && "-rotate-90",
-              !hasContent && "invisible",
-            )}
-          />
-          {provider?.kind === "system" ? (
-            <ModelIcon
-              vendor={findHostedAiModel(builtInAiModels, provider.model)?.vendor}
-              name={provider.name}
-              theme={theme}
-              textClassName="truncate text-[13px] font-medium"
-            />
-          ) : providerLogo ? (
-            <ProviderIcon
-              logo={providerLogo}
-              name={provider.name}
-              size="sm"
-              textClassName="truncate text-[13px] font-medium"
-            />
-          ) : (
-            <div className="flex h-5 w-5 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
-              ?
-            </div>
-          )}
-        </button>
-        {mutation.isPending && (
-          <IconLoader2 className="mr-1.5 size-3.5 shrink-0 animate-spin text-muted-foreground" />
-        )}
         {canCopy && (
           <Button
             ref={copyButtonRef}
@@ -371,7 +315,7 @@ export function TranslationCard({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
+      </HubCardHeader>
 
       {hasContent && isExpanded && (
         // When a card's end is near the top of the view, its header stays stuck over it. The
@@ -435,6 +379,6 @@ export function TranslationCard({
           )}
         </div>
       )}
-    </div>
+    </HubCard>
   )
 }

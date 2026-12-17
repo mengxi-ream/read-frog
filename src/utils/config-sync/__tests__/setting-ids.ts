@@ -303,6 +303,7 @@ export const SETTING_IDS: readonly string[] = [
   "translationHub.sourceCode",
   "translationHub.targetCode",
   "translationHub.promptId",
+  "translationHub.noteSuggestion",
   "glossary.enabled",
   "difficultWords.enabled",
   "difficultWords.shortcut",

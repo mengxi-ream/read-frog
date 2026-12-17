@@ -11,6 +11,7 @@ import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { customActionRequestAtom } from "../atoms"
 import { CustomActionPanel } from "../custom-action-panel"
 
@@ -151,6 +152,7 @@ const request: CustomActionRequest = {
   contextText: "",
   surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
   noteOrigin: null,
+  page: DOCUMENT_PAGE_SOURCE,
   readAloud: { key: "selection:1", text: "桜", origin: {} },
   sessionKey: 1,
   rerunNonce: 0,

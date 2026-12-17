@@ -193,6 +193,7 @@ const SETTINGS: readonly Setting[] = [
   at("translationHub.sourceCode"),
   at("translationHub.targetCode"),
   at("translationHub.promptId"),
+  at("translationHub.noteSuggestion"),
 
   at("glossary.enabled"),
   at("difficultWords.enabled"),

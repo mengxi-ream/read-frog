@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { createStore, Provider } from "jotai"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
+import { configAtom } from "@/utils/atoms/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { i18n } from "@/utils/i18n"
+import { currentHubActionRunAtom, inputTextAtom, shownHubResultViewAtom } from "../../atoms"
+import { TextInput } from "../text-input"
+
+vi.mock("@/hooks/use-text-to-speech", () => ({
+  useTextToSpeech: () => ({
+    play: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    stop: vi.fn<() => void>(),
+    isFetching: false,
+    isPlaying: false,
+  }),
+}))
+
+const INPUT = "The committee postponed the decision.\n\nIt cited concerns."
+const DICTIONARY = findSelectionToolbarAction(
+  DEFAULT_CONFIG.selectionToolbar,
+  BUILT_IN_DICTIONARY_ACTION_ID,
+)!.name
+
+async function renderInput(configure?: (config: typeof DEFAULT_CONFIG) => void) {
+  const config = structuredClone(DEFAULT_CONFIG)
+  configure?.(config)
+  await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+  const store = createStore()
+  store.set(configAtom, config)
+  store.set(inputTextAtom, INPUT)
+  render(
+    <Provider store={store}>
+      <TextInput />
+    </Provider>,
+  )
+  return { store, textarea: screen.getByRole<HTMLTextAreaElement>("textbox") }
+}
+
+function select(textarea: HTMLTextAreaElement, text: string) {
+  const start = INPUT.indexOf(text)
+  act(() => {
+    textarea.focus()
+    textarea.setSelectionRange(start, start + text.length)
+    fireEvent.select(textarea)
+  })
+}
+
+function queryToolbar() {
+  return screen.queryByRole("toolbar", { name: i18n.t("translationHub.selectionActions") })
+}
+
+describe("HubSelectionToolbar", () => {
+  afterEach(() => {
+    cleanup()
+    fakeBrowser.reset()
+  })
+
+  it("offers read-aloud and the selection toolbar's actions on a selection", async () => {
+    const { textarea } = await renderInput()
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    select(textarea, "committee")
+
+    const toolbar = within(queryToolbar()!)
+    expect(toolbar.getByRole("button", { name: i18n.t("action.speak") })).toBeInTheDocument()
+    expect(toolbar.getByRole("button", { name: DICTIONARY })).toBeInTheDocument()
+    expect(toolbar.getByRole("button", { name: i18n.t("action.moreActions") })).toBeInTheDocument()
+  })
+
+  it("runs an action on the selection as it is when pressed, and shows its results", async () => {
+    const { store, textarea } = await renderInput()
+    select(textarea, "committee")
+    const dictionary = within(queryToolbar()!).getByRole("button", { name: DICTIONARY })
+    // Moved since the toolbar showed, with no event for it yet.
+    const start = INPUT.indexOf("decision")
+    textarea.setSelectionRange(start, start + "decision".length)
+
+    fireEvent.click(dictionary)
+
+    expect(store.get(currentHubActionRunAtom)).toMatchObject({
+      actionId: BUILT_IN_DICTIONARY_ACTION_ID,
+      selectionText: "decision",
+      paragraphsText: "The committee postponed the decision.",
+    })
+    expect(store.get(shownHubResultViewAtom)).toBe("action")
+    expect(queryToolbar()).not.toBeInTheDocument()
+  })
+
+  it("shows nothing for a selection of only whitespace", async () => {
+    const { textarea } = await renderInput()
+
+    select(textarea, "\n\n")
+
+    expect(queryToolbar()).not.toBeInTheDocument()
+  })
+
+  it("waits for a drag to end, and goes on Escape or a press outside", async () => {
+    const { textarea } = await renderInput()
+
+    fireEvent.pointerDown(textarea)
+    select(textarea, "committee")
+    expect(queryToolbar()).not.toBeInTheDocument()
+    fireEvent.pointerUp(document)
+    expect(queryToolbar()).toBeInTheDocument()
+
+    fireEvent.keyUp(textarea, { key: "Escape" })
+    expect(queryToolbar()).not.toBeInTheDocument()
+
+    select(textarea, "committee")
+    fireEvent.pointerDown(document.body)
+    expect(queryToolbar()).not.toBeInTheDocument()
+  })
+
+  it("offers only read-aloud while AI actions are off", async () => {
+    const { textarea } = await renderInput((config) => {
+      config.customActions.enabled = false
+    })
+
+    select(textarea, "committee")
+
+    expect(within(queryToolbar()!).getAllByRole("button")).toHaveLength(1)
+  })
+})

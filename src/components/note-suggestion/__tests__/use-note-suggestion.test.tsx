@@ -11,9 +11,10 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "@/utils/config-sync/constants"
 import { configSyncLockedAtom } from "@/utils/config-sync/locked"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
+import { DOCUMENT_PAGE_SOURCE, pastedTextPageSource } from "@/utils/page-source"
 
 const streamBackgroundNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
 const validateNoteSuggestionMock = vi.fn<(...args: any[]) => any>()
@@ -107,6 +108,7 @@ const fireInput = (
   paragraphsText: "The ephemeral beauty of cherry blossoms.",
   targetLangName: "Simplified Chinese",
   webTitle: "Sakura",
+  page: DOCUMENT_PAGE_SOURCE,
   provider,
 })
 
@@ -139,7 +141,10 @@ describe("useNoteSuggestion", () => {
   it("re-fires and replaces the suggestion when the composite key changes, but not for the same key", async () => {
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     // First fire for key A → one request, suggestion tagged with A.
     act(() => result.current.maybeFire(fireInput("5:langZH:0")))
@@ -164,7 +169,10 @@ describe("useNoteSuggestion", () => {
   it("uses the user's provider for the request and classifies it in the result", async () => {
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(result.current.suggestion).not.toBeNull())
@@ -181,11 +189,42 @@ describe("useNoteSuggestion", () => {
     })
   })
 
+  it("answers only to its own switch, and takes a given page instead of reading the document", async () => {
+    const config = structuredClone(DEFAULT_CONFIG)
+    config.selectionToolbar.noteSuggestion.enabled = false
+    config.translationHub.noteSuggestion = true
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    const store = createStore()
+    store.set(configAtom, config)
+    const popover = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
+    const hub = renderHook(() => useNoteSuggestion("translationHub.noteSuggestion"), {
+      wrapper: wrapper(store),
+    })
+    const pasted = "The ephemeral beauty of cherry blossoms."
+
+    act(() => popover.result.current.maybeFire(fireInput("1:lang:0")))
+    act(() =>
+      hub.result.current.maybeFire({ ...fireInput("1000"), page: pastedTextPageSource(pasted) }),
+    )
+    await waitFor(() => expect(hub.result.current.suggestion?.sessionKey).toBe("1000"))
+
+    expect(popover.result.current.suggestion).toBeNull()
+    expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1)
+    expect(getOrCreateWebPageContextMock).not.toHaveBeenCalled()
+    expect(JSON.stringify(streamBackgroundNoteSuggestionMock.mock.calls[0])).toContain(pasted)
+  })
+
   it("sends the hosted payload for a system provider without local provider knobs", async () => {
     hostedStatusMock.mockResolvedValue(createHostedStatus(true))
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0", SYSTEM_PROVIDER_REF)))
     await waitFor(() => expect(result.current.suggestion).not.toBeNull())
@@ -214,7 +253,10 @@ describe("useNoteSuggestion", () => {
     hostedStatusMock.mockResolvedValue(createHostedStatus(true))
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0", SYSTEM_PROVIDER_REF)))
     await waitFor(() => expect(result.current.suggestion).not.toBeNull())
@@ -230,7 +272,10 @@ describe("useNoteSuggestion", () => {
     hostedStatusMock.mockResolvedValue(createHostedStatus(false))
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0", SYSTEM_PROVIDER_REF)))
     await waitFor(() => expect(hostedStatusMock).toHaveBeenCalledTimes(1))
@@ -256,7 +301,10 @@ describe("useNoteSuggestion", () => {
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
     store.set(configSyncLockedAtom, new Set(locked))
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await flushRun()
@@ -279,7 +327,10 @@ describe("useNoteSuggestion", () => {
     )
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0", SYSTEM_PROVIDER_REF)))
     await waitFor(() => expect(hostedStatusMock).toHaveBeenCalledTimes(1))
@@ -294,7 +345,10 @@ describe("useNoteSuggestion", () => {
     hostedStatusMock.mockRejectedValue(new Error("status endpoint down"))
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0", SYSTEM_PROVIDER_REF)))
     await waitFor(() => expect(result.current.suggestion).not.toBeNull())
@@ -308,7 +362,10 @@ describe("useNoteSuggestion", () => {
     config.selectionToolbar.builtInActions.dictionary.enabled = false
     config.selectionToolbar.customActions = []
     store.set(configAtom, config)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(result.current.suggestion).not.toBeNull())
@@ -344,7 +401,10 @@ describe("useNoteSuggestion", () => {
     config.selectionToolbar.customActions = [customAction]
     config.selectionToolbar.noteSuggestion.actionId = customAction.id
     store.set(configAtom, config)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     // The note keeps the selection as saved, not as the prompt quotes it.
     act(() =>
@@ -374,7 +434,10 @@ describe("useNoteSuggestion", () => {
     streamBackgroundNoteSuggestionMock.mockRejectedValue(new Error("provider exploded"))
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1))
@@ -394,7 +457,10 @@ describe("useNoteSuggestion", () => {
     validateNoteSuggestionMock.mockReturnValue(null)
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(validateNoteSuggestionMock).toHaveBeenCalledTimes(1))
@@ -406,7 +472,10 @@ describe("useNoteSuggestion", () => {
     streamBackgroundNoteSuggestionMock.mockResolvedValue(EMPTY_NOTES_ENVELOPE)
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1))
@@ -426,7 +495,10 @@ describe("useNoteSuggestion", () => {
     )
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1))
@@ -446,7 +518,10 @@ describe("useNoteSuggestion", () => {
     )
     const store = createStore()
     store.set(configAtom, DEFAULT_CONFIG)
-    const { result } = renderHook(() => useNoteSuggestion(), { wrapper: wrapper(store) })
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
 
     act(() => result.current.maybeFire(fireInput("1:lang:0")))
     await waitFor(() => expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(1))

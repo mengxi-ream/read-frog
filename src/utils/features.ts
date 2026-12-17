@@ -58,6 +58,7 @@ export const FEATURES = {
   "selectionToolbar.speak": switchAt("selectionToolbar", "features", "speak", "enabled"),
   contextMenu: switchAt("contextMenu", "enabled"),
   translationHub: switchAt("translationHub", "enabled"),
+  "translationHub.noteSuggestion": switchAt("translationHub", "noteSuggestion"),
   glossary: switchAt("glossary", "enabled"),
 } as const
 

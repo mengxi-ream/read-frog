@@ -2111,6 +2111,9 @@ options:
       translationHub:
         title: "Çeviri Merkezi"
         description: "Birden fazla çeviri modeliyle aynı anda metin çevirin"
+        noteSuggestion:
+          title: "Not önerileri"
+          description: "Merkezdeki her çeviriden sonra Notebase'inize kaydedilecek kelimeler önerilir"
       glossary:
         title: "Terim sözlüğü"
         description: "Sizin için önemli sözcükleri belirlediğiniz şekilde çevirir"
@@ -2559,6 +2562,15 @@ translationHub:
   translationFailed: Çeviri Başarısız
   translationFailedFallback: Çeviri başarısız
   retryTranslation: Çeviriyi yeniden dene
+  results: "Sonuçlar"
+  translationTab: "Çeviri"
+  selectionActions: "Seçili metin için eylemler"
+  aiModels: "Yapay zekâ modelleri"
+  selectAiModels: "Yapay zekâ modellerini seçin"
+  translationOnlyProviders: "Yalnızca çeviri yapar, burada gösterilmez: $1"
+  noAiModels: "Yapay zekâ modeli seçilmedi"
+  noAiModelsDescription: "Yapay zekâ eylemleri yapay zekâ modelleriyle çalışır. Yukarıdaki Yapay zekâ modelleri listesinden birini seçin."
+  noteSuggestionDescription: "Her çeviriden sonra metinden Notebase'inize kaydetmeye değer kelimeleri seçer"
 difficultWords:
   name: Zor kelimeler
   scan: Kelimeleri tara

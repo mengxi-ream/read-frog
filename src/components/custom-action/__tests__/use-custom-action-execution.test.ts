@@ -1,4 +1,5 @@
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
+import type { PageSource } from "@/utils/page-source"
 // @vitest-environment jsdom
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { createElement } from "react"
@@ -8,6 +9,7 @@ import { trackFeatureUsed } from "@/utils/analytics"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { CUSTOM_ACTION_CONTEXT_CHAR_LIMIT } from "@/utils/custom-action-prompt"
 import { findSelectionToolbarAction, getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import {
   buildCustomActionExecutionPlan,
@@ -61,11 +63,13 @@ function createDeferredPromise<T>() {
 function WebPageContextProbe({
   open,
   popoverSessionKey,
+  page = DOCUMENT_PAGE_SOURCE,
 }: {
   open: boolean
   popoverSessionKey: number
+  page?: PageSource
 }) {
-  const webPageContext = useCustomActionWebPageContext(open, popoverSessionKey)
+  const webPageContext = useCustomActionWebPageContext(open, popoverSessionKey, page)
   const status =
     webPageContext === undefined
       ? "pending"
@@ -191,6 +195,19 @@ describe("useCustomActionWebPageContext", () => {
     await waitFor(() => {
       expect(screen.getByTestId("web-page-context")).toHaveTextContent("Second page")
     })
+  })
+
+  it("uses a given page at once and never reads the document", () => {
+    render(
+      createElement(WebPageContextProbe, {
+        open: true,
+        popoverSessionKey: 0,
+        page: { kind: "given", title: "Pasted text", url: "", content: "Some text" },
+      }),
+    )
+
+    expect(screen.getByTestId("web-page-context")).toHaveTextContent("Pasted text")
+    expect(getOrCreateWebPageContextMock).not.toHaveBeenCalled()
   })
 })
 

@@ -1,8 +1,9 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
-import type { NoteSuggestionSessionResult } from "./use-note-suggestion"
+import type { NoteSuggestionFeature, NoteSuggestionSessionResult } from "./use-note-suggestion"
+import type { SurfaceByFeature } from "@/types/analytics"
 import type { NoteSuggestionNoteRecord } from "@/utils/note-suggestion/types"
 import { IconBookmarkPlus } from "@tabler/icons-react"
-import { useAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useId, useRef, useState } from "react"
 import { useSaveToNotebase } from "@/components/custom-action/use-save-to-notebase"
 import { Button } from "@/components/ui/base-ui/button"
@@ -17,11 +18,13 @@ import {
 import { Label } from "@/components/ui/base-ui/label"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
+import { isFeatureSwitchOn, setFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { trackNoteSuggestionEvent } from "@/utils/note-suggestion/analytics"
 import { getOutputSchemaFingerprint } from "@/utils/notebase/pending-save"
+import { cn } from "@/utils/styles/utils"
 
 function formatNoteValue(value: string | number | null): string | null {
   if (value === null) {
@@ -74,18 +77,27 @@ function NoteRow({
   )
 }
 
+/** `feature`: the switch the card's header shows, the one that turned suggestions on there. */
 export function NoteSuggestionCard({
   suggestion,
   markShownOnce,
   noteOrigin,
+  feature,
+  surface,
+  className,
 }: {
   suggestion: NoteSuggestionSessionResult
   markShownOnce: (sessionKey: string) => boolean
   /** Where the translated selection was made. */
   noteOrigin: NoteOriginInput | null
+  feature: NoteSuggestionFeature
+  surface: SurfaceByFeature["note_suggestion"]
+  className?: string
 }) {
   const { sessionKey, validated, actionSnapshot, firedAt, analyticsProvider } = suggestion
-  const [selectionToolbar, setSelectionToolbar] = useAtom(configFieldsAtomMap.selectionToolbar)
+  const config = useAtomValue(configAtom)
+  const writeConfig = useSetAtom(writeConfigAtom)
+  const { selectionToolbar } = config
   const { save, isSaving } = useSaveToNotebase()
   const [saveState, setSaveState] = useState<"idle" | "saved" | "stale">("idle")
   // Save re-enables after a failed save or a dismissed dialog; a retry is not
@@ -103,10 +115,11 @@ export function NoteSuggestionCard({
 
     trackNoteSuggestionEvent({
       action_id: "suggestion_shown",
+      surface,
       startedAt: firedAt,
       provider: analyticsProvider,
     })
-  }, [markShownOnce, sessionKey, firedAt, analyticsProvider])
+  }, [markShownOnce, sessionKey, firedAt, analyticsProvider, surface])
 
   const primaryFieldName = actionSnapshot.outputSchema[0]?.name
   if (!primaryFieldName) {
@@ -147,6 +160,7 @@ export function NoteSuggestionCard({
       acceptanceTrackedRef.current = true
       trackNoteSuggestionEvent({
         action_id: "suggestion_accepted",
+        surface,
         startedAt: firedAt,
         action_name: liveAction.name,
         provider: analyticsProvider,
@@ -156,6 +170,7 @@ export function NoteSuggestionCard({
       action: liveAction,
       results: selectedNotes,
       analyticsSource: "note_suggestion",
+      surface,
       origin: noteOrigin,
     })
     if (outcome === "saved") {
@@ -174,7 +189,7 @@ export function NoteSuggestionCard({
   return (
     <div
       data-slot="note-suggestion-card"
-      className="notranslate mx-4 mb-4 space-y-2 rounded-lg border bg-muted/40 p-3"
+      className={cn("notranslate space-y-2 rounded-lg border bg-muted/40 p-3", className)}
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
@@ -183,17 +198,15 @@ export function NoteSuggestionCard({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Switch
-            id="note-suggestion-toggle"
+            id={`${checkboxBaseId}-toggle`}
             size="sm"
-            checked={selectionToolbar.noteSuggestion.enabled}
+            checked={isFeatureSwitchOn(config, feature)}
             onCheckedChange={(checked) => {
-              void setSelectionToolbar({
-                noteSuggestion: { ...selectionToolbar.noteSuggestion, enabled: checked },
-              })
+              void writeConfig(setFeatureOn(feature, checked))
             }}
           />
           <Label
-            htmlFor="note-suggestion-toggle"
+            htmlFor={`${checkboxBaseId}-toggle`}
             className="text-xs font-normal text-muted-foreground"
           >
             {i18n.t("noteSuggestion.toggleLabel")}

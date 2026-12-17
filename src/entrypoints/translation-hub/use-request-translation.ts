@@ -1,12 +1,17 @@
 import { useAtomValue, useSetAtom } from "jotai"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { DEFAULT_TRANSLATE_PROMPT_ID } from "@/utils/constants/prompt"
-import { sourceLangCodeAtom, targetLangCodeAtom, translateRequestAtom } from "./atoms"
+import {
+  hubResultViewAtom,
+  sourceLangCodeAtom,
+  targetLangCodeAtom,
+  translateRequestAtom,
+} from "./atoms"
 import { getHubPromptConfig } from "./prompt"
 
 /**
- * Sends text to every selected card, with the hub's current languages and prompt. Text that
- * is only whitespace sends nothing.
+ * Sends text to every selected card, with the hub's current languages and prompt, and shows
+ * the translations. Text that is only whitespace sends nothing.
  */
 export function useRequestTranslation() {
   const sourceLangCode = useAtomValue(sourceLangCodeAtom)
@@ -14,6 +19,7 @@ export function useRequestTranslation() {
   const hubConfig = useAtomValue(configFieldsAtomMap.translationHub)
   const pageTranslation = useAtomValue(configFieldsAtomMap.pageTranslation)
   const setTranslateRequest = useSetAtom(translateRequestAtom)
+  const setResultView = useSetAtom(hubResultViewAtom)
 
   return (text: string) => {
     if (!text.trim()) return
@@ -29,5 +35,6 @@ export function useRequestTranslation() {
         pageTranslation.customPromptsConfig,
       ),
     })
+    setResultView("translation")
   }
 }

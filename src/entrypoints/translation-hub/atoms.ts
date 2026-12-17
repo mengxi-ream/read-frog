@@ -79,6 +79,7 @@ export const selectedProviderIdsAtom = atom(
 )
 
 // === Translation Card UI State ===
+// By provider: a model's translation card and its AI action card fold together.
 export const translationCardExpandedStateAtom = atom<Record<string, boolean>>({})
 
 // === Derived: Selected Provider Refs (read-only) ===
@@ -113,3 +114,37 @@ export interface TranslateRequest {
 }
 
 export const translateRequestAtom = atom<TranslateRequest | null>(null)
+
+// === AI Action Run (in memory) ===
+/** An AI action run on text selected in the input, by every selected model that runs actions. */
+export interface HubActionRun {
+  /** Counts runs: each run makes its cards' requests anew. */
+  id: number
+  actionId: string
+  /** The input as it read when the action ran. */
+  inputText: string
+  selectionText: string
+  /** The blank-line blocks of the input that the selection touches. */
+  paragraphsText: string
+  sourceLanguage: LanguageTag | "auto"
+  targetLanguage: LanguageTag
+}
+
+export const hubActionRunAtom = atom<HubActionRun | null>(null)
+
+/**
+ * The run while the input still reads the text it ran on: typing, or a new selection on the
+ * page that the side panel follows, leaves its results behind.
+ */
+export const currentHubActionRunAtom = atom((get) => {
+  const run = get(hubActionRunAtom)
+  return run && run.inputText === get(inputTextAtom) ? run : null
+})
+
+/** Which results show while there is a run: the translations, or the action's. */
+export const hubResultViewAtom = atom<"translation" | "action">("translation")
+
+/** The results showing: the action's only while there is a run to show. */
+export const shownHubResultViewAtom = atom((get) =>
+  get(currentHubActionRunAtom) ? get(hubResultViewAtom) : "translation",
+)

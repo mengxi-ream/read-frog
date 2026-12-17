@@ -46,7 +46,12 @@ const pendingNotebaseSaveBaseSchema = zod.object({
   /** The UI the user saved from; optional so saves pending across an update still parse. */
   saveSource: zod.enum(NOTE_SAVE_SURFACES).optional(),
   analyticsSurface: zod
-    .enum([ANALYTICS_SURFACE.SELECTION_TOOLBAR, ANALYTICS_SURFACE.VIDEO_SUBTITLES])
+    .enum([
+      ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+      ANALYTICS_SURFACE.VIDEO_SUBTITLES,
+      ANALYTICS_SURFACE.TRANSLATION_HUB,
+      ANALYTICS_SURFACE.SIDE_PANEL,
+    ])
     .optional(),
   /**
    * Where the notes came from, read when the save started, for every note it

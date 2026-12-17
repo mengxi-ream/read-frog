@@ -1,0 +1,330 @@
+import type { CSSProperties, RefObject } from "react"
+import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
+import {
+  IconDotsVertical,
+  IconLoader2,
+  IconPlayerStopFilled,
+  IconVolume,
+} from "@tabler/icons-react"
+import { useAtomValue } from "jotai"
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Icon } from "@/components/icon"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/base-ui/dropdown-menu"
+import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
+import { SelectionCustomActionContext } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/context"
+import { SelectionToolbarCustomActionTrigger } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/custom-action-trigger"
+import {
+  getToolbarViewportPosition,
+  SelectionDirection,
+} from "@/entrypoints/content-runtime/selection/selection-toolbar/positioning"
+import { useTextToSpeech } from "@/hooks/use-text-to-speech"
+import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { isShown } from "@/utils/features"
+import { i18n } from "@/utils/i18n"
+import { canWriteText } from "@/utils/read-aloud/language"
+import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
+import { measureTextControlOffset } from "@/utils/text-control-caret"
+import { useRunHubAction } from "../action-run"
+import { sourceLangCodeAtom } from "../atoms"
+import { TranslationHubSurfaceContext } from "../surface"
+
+const TOOLBAR_MARGIN = 4
+// On the toolbar and its menu: a press there keeps the selection's toolbar up.
+const TOOLBAR_PART_ATTRIBUTE = "data-hub-selection-toolbar"
+
+interface TextareaSelection {
+  start: number
+  end: number
+  text: string
+}
+
+/**
+ * The actions the hub's toolbar offers: the selection toolbar's, pinned and in its "more"
+ * menu as there. The web toolbar's own on/off switch doesn't take them away here: it is
+ * about the toolbar on pages, while the actions follow custom actions' switch.
+ */
+function useHubToolbarActions() {
+  const config = useAtomValue(configAtom)
+  return useMemo(() => {
+    const pinned: SelectionToolbarCustomAction[] = []
+    const more: SelectionToolbarCustomAction[] = []
+    if (!isShown(config, "customActions")) return { pinned, more }
+    for (const item of getSelectionToolbarItems(config)) {
+      if (item.kind !== "action" || item.action.enabled === false) continue
+      ;(item.pinned ? pinned : more).push(item.action)
+    }
+    return { pinned, more }
+  }, [config])
+}
+
+/**
+ * The textarea's selection once it is made: not while a drag is still going on, and none
+ * while it is empty or only whitespace. A textarea keeps its selection while something else
+ * has focus, so the toolbar stays while its "more" menu is open.
+ */
+function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>) {
+  const [selection, setSelection] = useState<TextareaSelection | null>(null)
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return undefined
+    let dragging = false
+
+    const read = () => {
+      if (dragging) return
+      const { selectionStart: start, selectionEnd: end } = textarea
+      const text = textarea.value.slice(start, end)
+      if (!text.trim()) {
+        setSelection(null)
+        return
+      }
+      setSelection((previous) =>
+        previous?.start === start && previous.end === end && previous.text === text
+          ? previous
+          : { start, end, text },
+      )
+    }
+    const startDrag = () => {
+      dragging = true
+      setSelection(null)
+    }
+    const endDrag = () => {
+      if (!dragging) return
+      dragging = false
+      read()
+    }
+    const dismissOutside = (event: PointerEvent) => {
+      const target = event.target
+      if (
+        target instanceof Node &&
+        (textarea.contains(target) ||
+          (target instanceof Element && target.closest(`[${TOOLBAR_PART_ATTRIBUTE}]`)))
+      ) {
+        return
+      }
+      setSelection(null)
+    }
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelection(null)
+      else read()
+    }
+    // A new object for the same selection places the toolbar again.
+    const relayout = () => setSelection((previous) => previous && { ...previous })
+
+    textarea.addEventListener("pointerdown", startDrag)
+    textarea.addEventListener("keyup", dismissOnEscape)
+    textarea.addEventListener("select", read)
+    textarea.addEventListener("input", read)
+    textarea.addEventListener("scroll", relayout)
+    document.addEventListener("pointerup", endDrag)
+    document.addEventListener("pointerdown", dismissOutside, true)
+    // The box's width follows the window's, the side panel's included.
+    window.addEventListener("resize", relayout)
+    return () => {
+      textarea.removeEventListener("pointerdown", startDrag)
+      textarea.removeEventListener("keyup", dismissOnEscape)
+      textarea.removeEventListener("select", read)
+      textarea.removeEventListener("input", read)
+      textarea.removeEventListener("scroll", relayout)
+      document.removeEventListener("pointerup", endDrag)
+      document.removeEventListener("pointerdown", dismissOutside, true)
+      window.removeEventListener("resize", relayout)
+    }
+  }, [textareaRef])
+
+  const dismiss = useCallback(() => setSelection(null), [])
+  return { selection, dismiss }
+}
+
+/**
+ * The selection toolbar of the hub's input: read aloud and the AI actions, as on web pages.
+ * It sits by the selection inside the box, and above it where below would cover the box's
+ * bottom bar.
+ */
+export function HubSelectionToolbar({
+  textareaRef,
+  bottomBarRef,
+}: {
+  textareaRef: RefObject<HTMLTextAreaElement | null>
+  /** The box's buttons along its bottom, which the toolbar keeps clear of. */
+  bottomBarRef: RefObject<HTMLElement | null>
+}) {
+  const { selection, dismiss } = useTextareaSelection(textareaRef)
+  const { pinned, more } = useHubToolbarActions()
+  const runAction = useRunHubAction()
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    const toolbar = toolbarRef.current
+    if (!selection || !textarea || !toolbar) {
+      setPosition(null)
+      return
+    }
+    const start = measureTextControlOffset(textarea, selection.start)
+    const end = measureTextControlOffset(textarea, selection.end)
+    const left = textarea.offsetLeft
+    const top = textarea.offsetTop
+    const bottom = bottomBarRef.current?.offsetTop ?? top + textarea.offsetHeight
+    setPosition(
+      getToolbarViewportPosition(
+        SelectionDirection.BOTTOM_RIGHT,
+        // The caret at the selection's end, in the middle of its line.
+        { x: left + end.left, y: top + end.top + end.lineHeight / 2 },
+        { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
+        {
+          left,
+          top,
+          right: left + textarea.offsetWidth,
+          bottom,
+          width: textarea.offsetWidth,
+          height: bottom - top,
+        },
+        TOOLBAR_MARGIN,
+        "below",
+        { top: top + start.top, bottom: top + end.top + end.lineHeight },
+      ),
+    )
+  }, [bottomBarRef, selection, textareaRef])
+
+  const contextValue = useMemo(
+    () => ({
+      // Read from the box when pressed: the selection the toolbar was placed for may be gone.
+      openToolbarCustomAction: (actionId: string) => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        runAction(actionId, {
+          value: textarea.value,
+          start: textarea.selectionStart,
+          end: textarea.selectionEnd,
+        })
+        dismiss()
+        // Back from the "more" menu: the box shows its selection only while focused.
+        textarea.focus({ preventScroll: true })
+      },
+    }),
+    [dismiss, runAction, textareaRef],
+  )
+
+  if (!selection) return null
+  const style: CSSProperties = position
+    ? { left: position.x, top: position.y }
+    : { left: 0, top: 0, visibility: "hidden" }
+
+  return (
+    <SelectionCustomActionContext value={contextValue}>
+      <div
+        ref={toolbarRef}
+        role="toolbar"
+        aria-label={i18n.t("translationHub.selectionActions")}
+        {...{ [TOOLBAR_PART_ATTRIBUTE]: "" }}
+        className="absolute z-20 flex items-center overflow-hidden rounded-lg border border-border/50 bg-popover text-popover-foreground shadow-md"
+        style={style}
+        // The box keeps focus, and with it the selection's highlight.
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        <SpeakSelectionButton text={selection.text} />
+        {pinned.map((action) => (
+          <SelectionToolbarCustomActionTrigger
+            key={action.id}
+            action={action}
+            showShortcut={false}
+          />
+        ))}
+        {more.length > 0 && (
+          <MoreActionsMenu
+            actions={more}
+            onRun={(actionId) => contextValue.openToolbarCustomAction(actionId)}
+          />
+        )}
+      </div>
+    </SelectionCustomActionContext>
+  )
+}
+
+function SpeakSelectionButton({ text }: { text: string }) {
+  const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
+  const sourceLanguage = useAtomValue(sourceLangCodeAtom)
+  const surface = use(TranslationHubSurfaceContext)
+  const { play, stop, isFetching, isPlaying } = useTextToSpeech(surface)
+  const label = i18n.t(
+    isFetching ? "speak.fetchingAudio" : isPlaying ? "action.playing" : "action.speak",
+  )
+
+  const handleClick = () => {
+    if (isFetching || isPlaying) {
+      stop()
+      return
+    }
+    // As the box's own read-aloud button: the source language set here when its script can
+    // write the text, else detected.
+    void play(
+      text,
+      ttsConfig,
+      sourceLanguage !== "auto" && canWriteText(sourceLanguage, text)
+        ? { language: { language: sourceLanguage, source: "context" } }
+        : undefined,
+    ).catch(() => {})
+  }
+
+  return (
+    <SelectionToolbarTooltip
+      content={label}
+      render={
+        <button
+          type="button"
+          aria-label={label}
+          className="flex h-7 shrink-0 cursor-pointer items-center justify-center px-2 hover:bg-muted"
+          onClick={handleClick}
+        />
+      }
+    >
+      {isFetching ? (
+        <IconLoader2 className="size-4.5 animate-spin" />
+      ) : isPlaying ? (
+        <IconPlayerStopFilled className="size-4.5" />
+      ) : (
+        <IconVolume className="size-4.5" />
+      )}
+    </SelectionToolbarTooltip>
+  )
+}
+
+function MoreActionsMenu({
+  actions,
+  onRun,
+}: {
+  actions: SelectionToolbarCustomAction[]
+  onRun: (actionId: string) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={i18n.t("action.moreActions")}
+            title={i18n.t("action.moreActions")}
+            className="flex h-7 shrink-0 cursor-pointer items-center justify-center border-l px-1.5 hover:bg-muted"
+          />
+        }
+      >
+        <IconDotsVertical className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40" {...{ [TOOLBAR_PART_ATTRIBUTE]: "" }}>
+        {actions.map((action) => (
+          <DropdownMenuItem key={action.id} onClick={() => onRun(action.id)}>
+            <Icon icon={action.icon} className="size-4" />
+            {action.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

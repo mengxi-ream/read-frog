@@ -21,6 +21,8 @@ import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { useBuiltInAiModels } from "@/components/llm-providers/use-built-in-ai-models"
 import { useHostedAiProviderOptions } from "@/components/llm-providers/use-hosted-ai-provider-options"
+import { NoteSuggestionCard } from "@/components/note-suggestion/note-suggestion-card"
+import { useNoteSuggestion } from "@/components/note-suggestion/use-note-suggestion"
 import { ReadAloudSourceContext } from "@/components/read-aloud-language/use-read-aloud-selection"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
@@ -52,6 +54,7 @@ import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
 import { onMessage } from "@/utils/message"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
 import { shadowWrapper } from "../../main"
@@ -65,8 +68,6 @@ import {
   selectionSessionAtom,
   selectionToolbarTranslateRequestAtom,
 } from "../atoms"
-import { NoteSuggestionCard } from "../note-suggestion/note-suggestion-card"
-import { useNoteSuggestion } from "../note-suggestion/use-note-suggestion"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
 import { checkSelectionTranslateProvider, translateSelection } from "./dispatch"
@@ -186,7 +187,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     cancel: cancelNoteSuggestion,
     resetSession: resetNoteSuggestionSession,
     markShownOnce: markNoteSuggestionShownOnce,
-  } = useNoteSuggestion()
+  } = useNoteSuggestion("selectionToolbar.translate.noteSuggestion")
 
   // Suggestion identity must change whenever a translation re-run would produce
   // different notes (target language / provider change bumps translateRequestKey;
@@ -213,6 +214,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         paragraphsText: paragraphsText ?? preparedText,
         targetLangName: LANGUAGE_ENGLISH_NAMES[translateRequest.language.targetCode],
         webTitle: titleText ?? "",
+        page: DOCUMENT_PAGE_SOURCE,
         provider,
       })
     },
@@ -655,6 +657,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                   suggestion={noteSuggestion}
                   markShownOnce={markNoteSuggestionShownOnce}
                   noteOrigin={activeSession?.noteOrigin ?? null}
+                  feature="selectionToolbar.translate.noteSuggestion"
+                  surface={ANALYTICS_SURFACE.SELECTION_TOOLBAR}
+                  className="mx-4 mb-4"
                 />
               )}
             <SelectionToolbarErrorAlert error={error} className="-mt-3" />

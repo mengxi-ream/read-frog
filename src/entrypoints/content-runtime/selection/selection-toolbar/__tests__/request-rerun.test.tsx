@@ -435,7 +435,7 @@ vi.mock("@/utils/host/translate/webpage-summary", () => ({
 
 // The note suggestion's own request is not under test here, only what a
 // translation run hands it.
-vi.mock("../note-suggestion/use-note-suggestion", () => {
+vi.mock("@/components/note-suggestion/use-note-suggestion", () => {
   const noop = () => {}
   return {
     useNoteSuggestion: () => ({

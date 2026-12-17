@@ -2111,6 +2111,9 @@ options:
       translationHub:
         title: "Центр переводов"
         description: "Переводите текст несколькими моделями одновременно"
+        noteSuggestion:
+          title: "Подсказки для заметок"
+          description: "После каждого перевода в центре предлагать слова для сохранения в Notebase"
       glossary:
         title: "Глоссарий"
         description: "Переводит важные для вас слова так, как вы задали"
@@ -2559,6 +2562,15 @@ translationHub:
   translationFailed: Ошибка перевода
   translationFailedFallback: Ошибка перевода
   retryTranslation: Повторить перевод
+  results: "Результаты"
+  translationTab: "Перевод"
+  selectionActions: "Действия с выделенным текстом"
+  aiModels: "Модели ИИ"
+  selectAiModels: "Выберите модели ИИ"
+  translationOnlyProviders: "Только перевод, здесь не показаны: $1"
+  noAiModels: "Модели ИИ не выбраны"
+  noAiModelsDescription: "ИИ-действия выполняются моделями ИИ. Выберите модель в списке «Модели ИИ» выше."
+  noteSuggestionDescription: "После каждого перевода выбирать из текста слова, которые стоит сохранить в Notebase"
 difficultWords:
   name: Сложные слова
   scan: Найти слова

@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { storage } from "#imports"
+import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
@@ -109,6 +110,8 @@ function renderCard(
       suggestion={createSuggestion(actionSnapshot, notes)}
       markShownOnce={() => false}
       noteOrigin={PAGE_ORIGIN}
+      feature="selectionToolbar.translate.noteSuggestion"
+      surface={ANALYTICS_SURFACE.SELECTION_TOOLBAR}
     />,
     { wrapper: wrapper(store) },
   )
@@ -137,6 +140,7 @@ describe("NoteSuggestionCard", () => {
       action: liveAction,
       results: [{ Term: "ephemeral", Definition: "lasting a very short time" }],
       analyticsSource: "note_suggestion",
+      surface: ANALYTICS_SURFACE.SELECTION_TOOLBAR,
       origin: PAGE_ORIGIN,
     })
     expect(mocks.toastAdd).not.toHaveBeenCalled()

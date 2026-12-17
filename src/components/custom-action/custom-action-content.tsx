@@ -26,6 +26,10 @@ interface CustomActionContentProps {
   value: Record<string, unknown> | null
   thinking: ThinkingSnapshot | null
   speakSurface: SurfaceByFeature["text_to_speech"]
+  /** False where the host shows the text the action ran on itself, above several cards. */
+  showSource?: boolean
+  /** False where several cards of one word show at once, which would all read it aloud. */
+  autoplay?: boolean
   /** Shown in the card's place while the reader edits what will be saved. */
   noteEditor?: ReactNode
 }
@@ -40,6 +44,8 @@ export function CustomActionContent({
   thinking,
   speakSurface,
   noteEditor,
+  showSource = true,
+  autoplay = true,
 }: CustomActionContentProps) {
   // The selection content script always renders inside ThemeProvider; the
   // light fallback only covers harnesses that mount the popover without it.
@@ -56,7 +62,9 @@ export function CustomActionContent({
 
   return (
     <div className="p-4">
-      <EditableSelectionSource edit={sourceEdit} emptyPlaceholder="—" separatorClassName="mb-4" />
+      {showSource && (
+        <EditableSelectionSource edit={sourceEdit} emptyPlaceholder="—" separatorClassName="mb-4" />
+      )}
 
       <div className="space-y-4">
         <div className="space-y-2">
@@ -75,7 +83,7 @@ export function CustomActionContent({
                 status={status}
                 theme={theme}
                 speakSurface={speakSurface}
-                autoplay
+                autoplay={autoplay}
                 onRenderInfo={(info) => setLayoutFellBack(info.fellBack)}
               />
             </div>

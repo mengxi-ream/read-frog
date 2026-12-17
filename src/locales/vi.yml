@@ -2111,6 +2111,9 @@ options:
       translationHub:
         title: "Trung tâm Dịch thuật"
         description: "Dịch văn bản với nhiều mô hình đồng thời"
+        noteSuggestion:
+          title: "Gợi ý ghi chú"
+          description: "Sau mỗi lần dịch trong Trung tâm Dịch thuật, gợi ý các từ để lưu vào Notebase"
       glossary:
         title: "Bảng thuật ngữ"
         description: "Dịch những từ quan trọng với bạn theo cách bạn đã chọn"
@@ -2559,6 +2562,15 @@ translationHub:
   translationFailed: Dịch Thất Bại
   translationFailedFallback: Dịch thất bại
   retryTranslation: Thử lại dịch
+  results: "Kết quả"
+  translationTab: "Bản dịch"
+  selectionActions: "Hành động cho văn bản đã chọn"
+  aiModels: "Mô hình AI"
+  selectAiModels: "Chọn mô hình AI"
+  translationOnlyProviders: "Chỉ dịch, không hiển thị ở đây: $1"
+  noAiModels: "Chưa chọn mô hình AI"
+  noAiModelsDescription: "Hành động AI chạy trên mô hình AI. Hãy chọn một mô hình trong mục Mô hình AI ở trên."
+  noteSuggestionDescription: "Sau mỗi lần dịch, chọn từ văn bản những từ đáng lưu vào Notebase"
 difficultWords:
   name: Từ khó
   scan: Quét từ
