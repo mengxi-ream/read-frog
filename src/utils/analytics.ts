@@ -99,7 +99,10 @@ export function trackBuiltInAiPromptShown(
   return trackBuiltInAiPromptEvent({ event: ANALYTICS_BUILT_IN_AI_PROMPT_SHOWN_EVENT, properties })
 }
 
-/** What they did about it: upgrade, log in, switch to machine translation, or close it. */
+/**
+ * What they did about it: upgrade, buy a credit pack, log in, switch to machine translation,
+ * or close it.
+ */
 export function trackBuiltInAiPromptAction(
   properties: BuiltInAiPromptActionEventProperties,
 ): Promise<void> {

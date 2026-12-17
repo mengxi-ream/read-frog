@@ -79,11 +79,11 @@ function setRequest(request: BuiltInAiPromptRequest | null) {
 }
 
 /**
- * Asks someone whose translate feature Built-in AI refused to log in or upgrade, or to
- * switch that feature to a machine translator that needs no account. Any part of the
- * content runtime can open it; the selection UI renders it (`BuiltInAiPromptDialog`).
- * A newer request replaces the open one. Features go through `promptForBuiltInAiRefusal`,
- * which decides whether a refusal gets this dialog at all.
+ * Asks someone whose translate feature Built-in AI refused to log in, upgrade or buy an AI
+ * credit pack, or to switch that feature to a machine translator that needs no account.
+ * Any part of the content runtime can open it; the selection UI renders it
+ * (`BuiltInAiPromptDialog`). A newer request replaces the open one. Features go through
+ * `promptForBuiltInAiRefusal`, which decides whether a refusal gets this dialog at all.
  */
 export function openBuiltInAiPrompt(request: BuiltInAiPromptRequest): void {
   setRequest(request)

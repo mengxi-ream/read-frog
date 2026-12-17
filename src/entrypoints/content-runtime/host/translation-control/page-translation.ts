@@ -127,11 +127,11 @@ function isUserStarted(
 }
 
 /**
- * How page translation asks someone Built-in AI refused to log in or upgrade. A start
- * someone made gets the dialog. Automatic translation runs on every page someone opens,
- * so it gets the dialog only for the first spent pool of a browser session, which the
- * background keeps track of, and a toast with the same button after that; a guest's
- * automatic translation keeps to the toast with its log-in button.
+ * How page translation asks someone Built-in AI refused to log in, upgrade or buy a credit
+ * pack. A start someone made gets the dialog. Automatic translation runs on every page
+ * someone opens, so it gets the dialog only for the first spent pool of a browser session,
+ * which the background keeps track of, and a toast with the same button after that; a
+ * guest's automatic translation keeps to the toast with its log-in button.
  */
 function getPagePromptOptions(
   analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
