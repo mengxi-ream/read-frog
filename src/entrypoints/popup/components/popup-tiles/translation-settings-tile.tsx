@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
+import { adjustmentsHorizontal } from "@/components/icons/animated/defs"
 import {
   Drawer,
   DrawerBody,
@@ -50,7 +50,7 @@ export function TranslationSettingsTile() {
       <Tooltip>
         <TooltipTrigger
           render={
-            <DrawerTrigger render={<TileButton icon={IconAdjustmentsHorizontal} label={title} />} />
+            <DrawerTrigger render={<TileButton icon={adjustmentsHorizontal} label={title} />} />
           }
         />
         <TileTooltipContent>{i18n.t("popup.translationSettings.tooltip")}</TileTooltipContent>

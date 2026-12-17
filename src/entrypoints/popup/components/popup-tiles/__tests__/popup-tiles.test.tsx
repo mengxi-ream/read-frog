@@ -117,6 +117,21 @@ describe("popup tiles", () => {
     })
   })
 
+  it("marks the stroke that moves in each tile's icon, the one drawn in the accent", async () => {
+    renderTiles()
+    const row = (await screen.findByRole("button", { name: SETTINGS })).closest(".grid")!
+
+    const accentParts = [...row.querySelectorAll("button")].map((button) =>
+      [...button.querySelectorAll("g[data-accent]")].map((part) => part.getAttribute("data-part")),
+    )
+    expect(accentParts).toEqual([
+      ["ink"],
+      ["shortLine", "middleLine", "bottomLine"],
+      ["divider"],
+      ["knob0", "knob1", "knob2"],
+    ])
+  })
+
   it("takes away what simple mode turns off, and keeps the settings", async () => {
     mocks.off = new Set(["fileTranslation"])
     const { unmount } = renderTiles()

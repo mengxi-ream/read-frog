@@ -505,8 +505,10 @@ export function trackConfigChange(
  * Returns the records to land again, so that the device takes the cloud's
  * values instead of pushing its own: those with a field that differs from the
  * cloud only by what a migration of this build made of a value the user chose
- * after it, that is new to this build (a device of a newer build may have set
- * it), or whose difference is older than the cloud's value. And every record
+ * after it, or, at the first count on this build, by what a device migration
+ * makes of the cloud's value (`deviceMigration`); that is new to this build (a
+ * device of a newer build may have set it); or whose difference is older than
+ * the cloud's value. And every record
  * this build could not take when it came (`unlandable`): one an update may
  * take now, which then unlocks. Nothing of such a record is counted
  * meanwhile (what the user was seen to change in it is noted already,

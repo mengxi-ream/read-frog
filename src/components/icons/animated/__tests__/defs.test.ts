@@ -123,6 +123,10 @@ function place([px, py]: [number, number], pose: PartPose): [number, number] {
 describe.each(ICONS)("%s", (_, icon) => {
   const partNames = Object.keys(icon.parts)
 
+  it("draws in the accent only parts it has", () => {
+    expect((icon.accent ?? []).filter((part) => !partNames.includes(part))).toEqual([])
+  })
+
   it("poses only its own parts, with sane values", () => {
     const problems: string[] = []
     for (let t = 0; t <= icon.duration; t += STEP_MS) {

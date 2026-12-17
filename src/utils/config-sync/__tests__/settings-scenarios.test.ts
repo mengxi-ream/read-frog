@@ -796,6 +796,31 @@ describe("the click on the frog, which v154 leaves doing what it did", () => {
     expect(b.config.floatingButton.clickAction).toBe("translate")
   })
 
+  // A known limit (SYNC.md): at the first count, nothing tells the migration's "translate" from
+  // one the user picked while nothing noted it.
+  it("takes a translate picked with the sync beta off before the first count for the migration's", async () => {
+    const a = before("A", "translate")
+    const b = before("B", "translate")
+    await settle(a, b)
+    await set(a, CLICK, "panel")
+    await settle(a, b)
+    const since = b.server().requests.length
+
+    b.writeUnnoted(
+      (config) => {
+        config.floatingButton.clickAction = "translate"
+      },
+      { touch: true },
+    )
+    update(b, { sidePanelBeta: true })
+    await b.turnBetaOn()
+    await settle(b, a)
+
+    expect(pushedKeys(b, since)).toEqual([])
+    expect(b.config.floatingButton.clickAction).toBe("panel")
+    expect(cloudSetting(a, CLICK)).toBe("panel")
+  })
+
   it("leaves the frog translating on a Firefox device the user's pick of the panel reaches", async () => {
     const a = before("A", "translate")
     const b = before("B", "translate")

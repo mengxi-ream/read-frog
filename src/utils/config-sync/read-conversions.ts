@@ -9,7 +9,9 @@ import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v
  * one here, so that what the cloud holds reads the way the migrated config
  * does. Both the records a pull brings and the base the device compares its
  * config with go through it first, so a value only the migration changed is
- * never taken for one the user changed, and never pushed.
+ * never taken for one the user changed, and never pushed. A device
+ * migration's conversion (`deviceMigration`) is the exception: it applies only
+ * at the first count of the changes after the update.
  *
  * See `src/utils/config/migration-scripts/SYNC.md` for when a migration needs one.
  */

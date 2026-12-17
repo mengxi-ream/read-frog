@@ -1,6 +1,6 @@
-import { IconLayoutSidebarRight } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { browser } from "#imports"
+import { layoutSidebarRight } from "@/components/icons/animated/defs"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
 import { getBrowserShortcutParts, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
@@ -47,7 +47,7 @@ export function SidePanelTile() {
       <TooltipTrigger
         render={
           <TileButton
-            icon={IconLayoutSidebarRight}
+            icon={layoutSidebarRight}
             label={getFeatureTitle("sidePanel")}
             onClick={() => {
               const opening = openSidePanel(windowId)

@@ -194,9 +194,11 @@ setting the schema lets name anything (an action, a provider) lands as it is.
    Only where nothing at run time can decide may a migration do it, and then
    its read conversion names it (`deviceMigration`): every device reads the
    cloud's value as it is, and at the first count of the changes after the
-   update, a device whose migration replaced that value takes it back instead
-   of sending its own. A value that differs after that count is the user's,
-   counted like any other. `v153-to-v154` is one: a stored "panel" for the
+   update, a value that differs from the cloud's only as the migration would
+   have made it is taken for the migration's, and the cloud's value lands
+   instead of going up. A value that differs after that count is the user's,
+   counted like any other (see "Known limits" for one the user made before
+   it). `v153-to-v154` is one: a stored "panel" for the
    frog's click is either an old default or a new install's, which nothing
    tells apart, and it became "translate" where the side panel's beta, which
    stays on the device, was off. Scenario tests cover it ("the click on the
@@ -420,6 +422,13 @@ These are how sync behaves today, accepted as they are.
   `floatingButton.locked`, `videoSubtitles.style.translationPosition`), that
   is every value. Each device keeps what it has until the user changes the
   setting with the Beta on.
+- **A device migration takes an unnoted pick of the user's for its own.** At
+  the first count after the update, a value that differs from the cloud's only
+  as the device migration would have made it lands the cloud's value, whoever
+  made it. So with the Beta off at the update, a "translate" the user picked
+  for the frog's click before that count, on a device whose side panel beta
+  kept "panel", gives way to a "panel" in the cloud (`v153-to-v154`). Picking
+  it again keeps it.
 - **A list is replaced whole.** Two devices that each added a site to a list
   end with the later device's list. At a first sync the other device's list
   is in its backups.

@@ -9,6 +9,7 @@ export const fileText = defineAnimatedIcon({
     middleLine: ["M9 13l6 0"],
     bottomLine: ["M9 17l6 0"],
   },
+  accent: ["shortLine", "middleLine", "bottomLine"],
   duration: 2 * 150 + 340,
   pose: (t) => written(t, ["shortLine", "middleLine", "bottomLine"], 150, 300),
 })

@@ -1,9 +1,9 @@
 import type { DifficultWordsAccess, DifficultWordsTabState } from "@/utils/difficult-words/types"
-import { IconHighlight } from "@tabler/icons-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { browser } from "#imports"
+import { highlight } from "@/components/icons/animated/defs"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { openLogIn } from "@/components/user-account-menu/shared"
@@ -104,9 +104,7 @@ export function DifficultWordsTile({
   if (access === "signedOut" && !state.enabled) {
     return (
       <Tooltip>
-        <TooltipTrigger
-          render={<TileButton icon={IconHighlight} label={name} onClick={openLogIn} />}
-        />
+        <TooltipTrigger render={<TileButton icon={highlight} label={name} onClick={openLogIn} />} />
         <TileTooltipContent>{i18n.t("popup.tiles.difficultWords.signedOut")}</TileTooltipContent>
       </Tooltip>
     )
@@ -130,7 +128,7 @@ export function DifficultWordsTile({
       <TooltipTrigger
         render={
           <TileButton
-            icon={IconHighlight}
+            icon={highlight}
             label={name}
             variant={state.enabled ? "outline-accent" : "outline"}
             aria-label={
@@ -146,9 +144,9 @@ export function DifficultWordsTile({
           />
         }
       >
-        {/* Out of flow, so the name keeps its place. */}
+        {/* Out of flow, on the tile's top edge, so the icon and the name keep their places. */}
         {state.enabled && (
-          <span className="absolute top-1.5 right-1.5 rounded-full bg-accent/15 px-1.5 font-mono text-[11px] leading-4 tabular-nums">
+          <span className="absolute -top-2 right-1 rounded-full bg-accent px-1.5 font-mono text-[11px] leading-4 text-accent-foreground tabular-nums">
             {state.count}
           </span>
         )}

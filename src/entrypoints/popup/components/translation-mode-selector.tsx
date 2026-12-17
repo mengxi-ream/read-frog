@@ -76,7 +76,7 @@ export default function TranslationModeSelector() {
       </TooltipTrigger>
       <TooltipContent className="has-data-[slot=kbd]:pr-3">
         {/* The blocked-reason line is much longer than the mode labels; let it
-            wrap inside the 320px popup instead of forcing one clipped line. */}
+            wrap inside the popup instead of forcing one clipped line. */}
         <div className={cn("whitespace-nowrap", nextModeBlocked && "max-w-64 whitespace-normal")}>
           <p>{i18n.t(tooltipKey.current)}</p>
           {nextModeBlocked ? <p>{blockedReason}</p> : <p>{actionLabel}</p>}

@@ -32,8 +32,9 @@ function PopupAccountDropdownContent({ account }: { account: AccountMenu }) {
 
 /**
  * Just the avatar, and nothing on hover: beside the Translation Hub button, the usage ring and
- * Simple mode, the 320px popup left a name a letter or two, and in Russian and Vietnamese not
- * even the plan badge fit. A click opens the menu, which shows the name, plan and email.
+ * Simple mode, the popup (320px wide then) left a name a letter or two, and in Russian and
+ * Vietnamese not even the plan badge fit. A click opens the menu, which shows the name, plan and
+ * email.
  */
 function PopupAccountMenu({ account }: { account: AccountMenu }) {
   return (

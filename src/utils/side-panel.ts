@@ -10,8 +10,9 @@ export function hasSidePanel(): boolean {
 }
 
 /**
- * Whether there is a side panel for the user: the browser has one, and simple mode has not
- * turned it off.
+ * Whether the side panel is switched on: the browser has one, and simple mode's switch for it is
+ * on. Chrome and Edge close their panel with the switch (`syncSidePanelEnabled`); Firefox's
+ * sidebar stays while it is off (`FEATURES`).
  */
 export function isSidePanelEnabled(config: Pick<Config, "sidePanel">): boolean {
   return hasSidePanel() && config.sidePanel.enabled

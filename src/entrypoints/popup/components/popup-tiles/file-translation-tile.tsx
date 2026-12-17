@@ -1,5 +1,5 @@
-import { IconFileText } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
+import { fileText } from "@/components/icons/animated/defs"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { env } from "@/env"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -17,7 +17,7 @@ export function FileTranslationTile() {
       <TooltipTrigger
         render={
           <TileButton
-            icon={IconFileText}
+            icon={fileText}
             label={getFeatureTitle("fileTranslation")}
             onClick={() => {
               // The blog's locales are the website's: its pages sit under the same prefixes.

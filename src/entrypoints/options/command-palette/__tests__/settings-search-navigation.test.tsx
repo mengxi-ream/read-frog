@@ -86,7 +86,7 @@ vi.mock("../search-items", () => ({
     {
       sectionId: "floating-button-click-action",
       route: "/floating-button",
-      gate: "sidePanel",
+      gate: "frogPanel",
       feature: "sidePanel",
       titleKey: "click-action-title",
       pageKey: "floating-button-page",
@@ -166,8 +166,8 @@ describe("settings search navigation", () => {
     mockedBetaFeatures.none = false
   })
 
-  it.each(["chrome", "edge", "firefox"])(
-    "finds the floating button's click action in %s, a browser with a side panel",
+  it.each(["chrome", "edge"])(
+    "finds the floating button's click action in %s, whose side panel a click in the page opens",
     (target) => {
       vi.stubEnv("BROWSER", target)
       renderSettingsSearch()
@@ -189,8 +189,9 @@ describe("settings search navigation", () => {
     )
   })
 
-  it("leaves the side panel's click action out in Safari", () => {
-    vi.stubEnv("BROWSER", "safari")
+  // Safari has no side panel, and Firefox opens its sidebar from no click in the page.
+  it.each(["safari", "firefox"])("leaves the frog's click action out in %s", (target) => {
+    vi.stubEnv("BROWSER", target)
     renderSettingsSearch()
 
     expect(screen.queryByRole("button", { name: "click-action-title" })).toBeNull()
