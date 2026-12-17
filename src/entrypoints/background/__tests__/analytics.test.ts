@@ -1225,6 +1225,39 @@ describe("background analytics", () => {
     expect(loggerWarnMock).toHaveBeenCalledWith("Dropped an incomplete Built-in AI prompt event")
   })
 
+  it("keeps a prompt's credit pack flag and its purchase, and leaves off a flag that isn't true", async () => {
+    mockEnabledAnalyticsStorage()
+    const { captureBuiltInAiPromptEventInBackground } = createAnalytics()
+
+    const shown = {
+      event: "built_in_ai_prompt_shown",
+      properties: {
+        feature: "page_translation",
+        kind: "upgrade",
+        presentation: "dialog",
+        trigger: "user",
+        credit_pack: true,
+      },
+    } as const
+    const action = {
+      event: "built_in_ai_prompt_action",
+      properties: { ...shown.properties, action: "buy_credit_pack" },
+    } as const
+    await captureBuiltInAiPromptEventInBackground(shown)
+    await captureBuiltInAiPromptEventInBackground(action)
+    await captureBuiltInAiPromptEventInBackground({
+      event: "built_in_ai_prompt_shown",
+      properties: { ...shown.properties, credit_pack: "yes" },
+    } as never)
+
+    const { credit_pack: _, ...withoutFlag } = shown.properties
+    expect(posthogCaptureMock.mock.calls).toEqual([
+      ["built_in_ai_prompt_shown", shown.properties],
+      ["built_in_ai_prompt_action", action.properties],
+      ["built_in_ai_prompt_shown", withoutFlag],
+    ])
+  })
+
   it("does not record Built-in AI prompts when analytics is disabled", async () => {
     storageGetItemMock.mockResolvedValue(false)
 

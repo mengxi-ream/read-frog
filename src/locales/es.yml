@@ -534,6 +534,7 @@ options:
       daily: Cuota diaria
       weekly: Cuota semanal
       oneTime: Crédito de regalo
+      creditPack: "Paquete de crédito"
       expiresAt: "Caduca el $1"
       features:
         pageTranslation: Traducción de página
@@ -1964,6 +1965,7 @@ options:
       pools:
         subscription: Cuota mensual
         launchBonus: Regalo de lanzamiento
+        creditPack: "Paquete de minutos"
       resetsOn: Se restablece el $1
       expiresOn: Caduca el $1
       loadError: No se pudo cargar tu cuota. Inténtalo de nuevo más tarde.
@@ -2348,6 +2350,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Después de iniciar sesión, Read Frog guardará en la Notebase conectada si es posible. Si esta cuenta no puede usarla, creará una nueva Notebase y guardará este resultado.
   upgrade: Mejorar plan
   updatePayment: Actualizar pago
+  buyAiCreditPack: "Comprar paquete de crédito de IA"
+  buySubtitleMinutePack: "Comprar paquete de minutos"
+  upgradeToUltra: "Pásate a Ultra"
   openCustomActions: Abrir Custom AI Actions
   openNotebase: Abrir Notebase
   reviewDueOne: "$1 tarjeta por repasar"
@@ -2510,6 +2515,8 @@ hostedAi:
     upgradeTitle: "Has usado la IA integrada de esta semana"
     upgradeDescription: "Pro traduce unas 3000 páginas web al mes, y Ultra unas 10.000."
     upgradeDescriptionPro: "Ultra traduce unas 10.000 páginas web al mes."
+    creditPackDescription: "¿No puedes esperar al reinicio? Un paquete de crédito de IA añade unos $1 tokens y dura 12 meses."
+    creditPackDescriptionPro: "Ultra traduce unas 10.000 páginas web al mes. Si solo te falta para los próximos días, un paquete de crédito de IA añade unos $1 tokens."
     useMachineTranslation: "Usar traducción automática"
     switched: "$1 ahora usa $2."
     switchFailed: "No se pudo cambiar a la traducción automática. Inténtalo de nuevo."

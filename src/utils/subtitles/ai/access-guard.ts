@@ -6,6 +6,7 @@ import { isORPCForbiddenError, isORPCUnauthorizedError } from "@/utils/notebase/
 import { orpcClient } from "@/utils/orpc/client"
 import { showAiSubtitlesWallToast } from "@/utils/subtitles/toast"
 import { formatQuotaDate, quotaResetAt } from "./entitlement"
+import { getAiSubtitlesQuotaAction } from "./quota-action"
 
 function promptLogIn(): void {
   showAiSubtitlesWallToast(i18n.t("subtitles.errors.aiLoginRequired"), logInAction())
@@ -77,10 +78,7 @@ export async function ensureAiSubtitlesEntitled(): Promise<boolean> {
       resetAt
         ? i18n.t("subtitles.errors.aiQuotaExceededWithReset", [resetAt])
         : i18n.t("subtitles.errors.aiQuotaExceeded"),
-      // Ultra is the top plan; there is nothing left to sell someone already on it.
-      usage.plan === "ultra"
-        ? undefined
-        : upgradeAction("extension_video_quota", ANALYTICS_FEATURE.VIDEO_SUBTITLES),
+      await getAiSubtitlesQuotaAction(usage.plan),
     )
     return false
   }

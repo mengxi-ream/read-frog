@@ -2,11 +2,14 @@ import type { VideoTranscriptUsage, VideoTranscriptUsagePool } from "@read-frog/
 import { ORPCError } from "@orpc/client"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
+import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { authClient } from "@/utils/auth/auth-client"
+import { creditPackUrl, pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { orpc } from "@/utils/orpc/client"
 import { formatQuotaDate } from "@/utils/subtitles/ai/entitlement"
+import { UsageGroupLink, useCreditPackOffer } from "../credit-pack-offer"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
   UsageGroup,
@@ -68,16 +71,21 @@ export function useAiSubtitlesUsage({ enabled = true }: { enabled?: boolean } = 
 /**
  * How much AI transcription the account has spent. One progress bar per quota
  * pool: the monthly subscription pool (labeled with its reset date) and, for
- * launch-window subscribers, the one-time gift (labeled with its expiry).
+ * launch-window subscribers, the one-time gift, and the minute packs the
+ * account bought, folded into one (each labeled with its expiry).
  *
  * The walls are a line each, not a button: logging in and upgrading are the
- * usage card's footer, so a second button here would ask twice.
+ * usage card's footer, so a second button here would ask twice. The footer
+ * has nothing for a paid plan, so a subscriber's one action sits beside the
+ * title: the minute pack on Ultra, the only plan that may buy it, and the
+ * upgrade to Ultra on Pro.
  *
  * `showDescription` is off in the popup's usage panel, where the group has no room for a line
  * about what AI subtitles are.
  */
 export function AiSubtitlesUsage({ showDescription = true }: { showDescription?: boolean }) {
   const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage()
+  const creditPackOffer = useCreditPackOffer("subtitleMinutes")
 
   function renderContent() {
     if (isSessionPending || (isSignedIn && usageQuery.isPending)) {
@@ -110,6 +118,23 @@ export function AiSubtitlesUsage({ showDescription = true }: { showDescription?:
       title={i18n.t("options.videoSubtitles.aiQuota.title")}
       description={
         showDescription ? i18n.t("options.videoSubtitles.aiQuota.description") : undefined
+      }
+      action={
+        creditPackOffer?.buyable ? (
+          <UsageGroupLink
+            label={i18n.t("action.buySubtitleMinutePack")}
+            url={creditPackUrl(
+              "subtitleMinutes",
+              "extension_upgrade",
+              ANALYTICS_FEATURE.VIDEO_SUBTITLES,
+            )}
+          />
+        ) : creditPackOffer?.blockedReason === "ultraRequired" ? (
+          <UsageGroupLink
+            label={i18n.t("action.upgradeToUltra")}
+            url={pricingUrl("extension_upgrade", ANALYTICS_FEATURE.VIDEO_SUBTITLES)}
+          />
+        ) : undefined
       }
     >
       {renderContent()}
@@ -160,11 +185,13 @@ function QuotaPoolUsage({ pool }: { pool: VideoTranscriptUsagePool }) {
   const remainingPercent = getPoolRemainingPercent(pool)
 
   const label =
-    pool.id === "launchBonus"
-      ? i18n.t("options.videoSubtitles.aiQuota.pools.launchBonus")
-      : i18n.t("options.videoSubtitles.aiQuota.pools.subscription")
-  // The monthly pool resets; the one-time gift only expires. Show whichever
-  // date the pool actually has.
+    pool.source === "creditPack"
+      ? i18n.t("options.videoSubtitles.aiQuota.pools.creditPack")
+      : pool.id === "launchBonus"
+        ? i18n.t("options.videoSubtitles.aiQuota.pools.launchBonus")
+        : i18n.t("options.videoSubtitles.aiQuota.pools.subscription")
+  // The monthly pool resets; the one-time gift and the packs only expire. Show
+  // whichever date the pool actually has.
   const resetAt = formatQuotaDate(pool.resetAt)
   const expiresAt = formatQuotaDate(pool.expiresAt)
   const dateNote = resetAt

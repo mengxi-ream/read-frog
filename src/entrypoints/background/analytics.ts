@@ -660,12 +660,13 @@ function isOneOf<const T extends string>(values: readonly T[], value: unknown): 
 /**
  * Picks only the documented fields of a Built-in AI prompt event, and drops one with a
  * value this version doesn't know, such as from a newer content script. `variant` is
- * optional: only an account in the quota-wall experiment sends one.
+ * optional: only an account in the quota-wall experiment sends one. `credit_pack` is kept
+ * only when true: a prompt that offered no credit pack leaves it off.
  */
 export function normalizeBuiltInAiPromptEvent(
   input: BuiltInAiPromptEvent,
 ): BuiltInAiPromptEvent | null {
-  const { feature, kind, presentation, trigger, variant } = input.properties
+  const { feature, kind, presentation, trigger, variant, credit_pack } = input.properties
   if (
     !isOneOf(ANALYTICS_FEATURES, feature) ||
     !isOneOf(BUILT_IN_AI_PROMPT_KINDS, kind) ||
@@ -675,7 +676,14 @@ export function normalizeBuiltInAiPromptEvent(
   ) {
     return null
   }
-  const common = { feature, kind, presentation, trigger, ...(variant ? { variant } : {}) }
+  const common = {
+    feature,
+    kind,
+    presentation,
+    trigger,
+    ...(variant ? { variant } : {}),
+    ...(credit_pack === true ? { credit_pack } : {}),
+  }
 
   return match(input)
     .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({ event, properties: common }))

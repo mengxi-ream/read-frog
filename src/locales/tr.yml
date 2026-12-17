@@ -534,6 +534,7 @@ options:
       daily: Günlük kota
       weekly: Haftalık kota
       oneTime: Hediye kota
+      creditPack: "Kredi paketi"
       expiresAt: "$1 tarihinde sona erer"
       features:
         pageTranslation: Sayfa çevirisi
@@ -1959,6 +1960,7 @@ options:
       pools:
         subscription: Aylık kota
         launchBonus: Lansman hediyesi
+        creditPack: "Dakika paketi"
       resetsOn: $1 tarihinde sıfırlanır
       expiresOn: $1 tarihinde sona erer
       loadError: Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin.
@@ -2343,6 +2345,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Girişten sonra Read Frog mümkünse bağlı Notebase'e kaydeder. Bu hesap onu kullanamazsa yeni bir Notebase oluşturup kaydeder.
   upgrade: Yükselt
   updatePayment: Ödemeyi güncelle
+  buyAiCreditPack: "Yapay zekâ kredi paketi al"
+  buySubtitleMinutePack: "Dakika paketi al"
+  upgradeToUltra: "Ultra'ya geç"
   openCustomActions: Custom AI Actions'ı aç
   openNotebase: Notebase'i aç
   reviewDueOne: "$1 kart tekrar bekliyor"
@@ -2505,6 +2510,8 @@ hostedAi:
     upgradeTitle: "Bu haftaki yerleşik AI hakkınız bitti"
     upgradeDescription: "Pro ayda yaklaşık 3.000, Ultra yaklaşık 10.000 web sayfası çevirir."
     upgradeDescriptionPro: "Ultra ayda yaklaşık 10.000 web sayfası çevirir."
+    creditPackDescription: "Sıfırlanmayı bekleyemiyor musunuz? Bir yapay zekâ kredi paketi yaklaşık $1 token ekler ve 12 ay geçerlidir."
+    creditPackDescriptionPro: "Ultra ayda yaklaşık 10.000 web sayfası çevirir. Yalnızca önümüzdeki birkaç gün için yetmiyorsa, bir yapay zekâ kredi paketi yaklaşık $1 token ekler."
     useMachineTranslation: "Makine çevirisini kullan"
     switched: "$1 artık $2 kullanıyor."
     switchFailed: "Makine çevirisine geçilemedi. Lütfen tekrar deneyin."

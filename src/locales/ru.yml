@@ -534,6 +534,7 @@ options:
       daily: Дневная квота
       weekly: Недельная квота
       oneTime: Бонусная квота
+      creditPack: "Пакет лимита"
       expiresAt: "Истекает: $1"
       features:
         pageTranslation: Перевод страницы
@@ -1959,6 +1960,7 @@ options:
       pools:
         subscription: Месячная квота
         launchBonus: Подарок к запуску
+        creditPack: "Пакет минут"
       resetsOn: Сброс $1
       expiresOn: Истекает $1
       loadError: Не удалось загрузить лимит. Повторите попытку позже.
@@ -2343,6 +2345,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: После входа Read Frog сохранит в подключённую Notebase, если это возможно. Если аккаунт не может её использовать, будет создана новая Notebase.
   upgrade: Повысить тариф
   updatePayment: Обновить оплату
+  buyAiCreditPack: "Купить пакет лимита ИИ"
+  buySubtitleMinutePack: "Купить пакет минут"
+  upgradeToUltra: "Перейти на Ultra"
   openCustomActions: Открыть Custom AI Actions
   openNotebase: Открыть Notebase
   reviewDueOne: "Карточек к повторению: $1"
@@ -2505,6 +2510,8 @@ hostedAi:
     upgradeTitle: "Встроенный ИИ на эту неделю израсходован"
     upgradeDescription: "Pro переводит около 3000 веб-страниц в месяц, Ultra — около 10 000."
     upgradeDescriptionPro: "Ultra переводит около 10 000 веб-страниц в месяц."
+    creditPackDescription: "Не хотите ждать обновления? Пакет лимита ИИ добавляет около $1 токенов и действует 12 месяцев."
+    creditPackDescriptionPro: "Ultra переводит около 10 000 веб-страниц в месяц. Если не хватает лишь на ближайшие дни, пакет лимита ИИ добавит около $1 токенов."
     useMachineTranslation: "Использовать машинный перевод"
     switched: "$1 теперь использует $2."
     switchFailed: "Не удалось переключиться на машинный перевод. Повторите попытку."

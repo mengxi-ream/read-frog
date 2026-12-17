@@ -147,6 +147,24 @@ describe("UsageRing", () => {
     expect(screen.getByText("popup.usage.needsPro")).toBeInTheDocument()
   })
 
+  it("names the pool a share was read from on hover, when it isn't the plan's own", async () => {
+    state.builtInAi = { state: "remaining", percent: 73, pool: "creditPack" }
+    state.aiSubtitles = { state: "remaining", percent: 40, pool: "bonus" }
+    renderRing()
+    fireEvent.mouseEnter(ringButton())
+    fireEvent.mouseMove(ringButton())
+    expect(
+      await screen.findByText(
+        "popup.usage.builtInAi · options.apiProviders.builtInAiUsage.creditPack",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "popup.usage.aiSubtitles · options.videoSubtitles.aiQuota.pools.launchBonus",
+      ),
+    ).toBeInTheDocument()
+  })
+
   it("opens the usage bars, with a way to the usage page", () => {
     renderRing()
     fireEvent.click(ringButton())

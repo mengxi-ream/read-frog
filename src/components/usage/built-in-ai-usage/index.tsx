@@ -6,8 +6,10 @@ import type {
 import { IconList } from "@tabler/icons-react"
 import { useHostedAiStatus } from "@/components/llm-providers/use-hosted-ai-status"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
+import { creditPackUrl } from "@/utils/error-action"
 import { formatHostedAiResetAtLocal, getHostedAiPools } from "@/utils/hosted-ai/status"
 import { i18n } from "@/utils/i18n"
+import { UsageGroupLink, useCreditPackOffer } from "../credit-pack-offer"
 import {
   NEAR_LIMIT_REMAINING_PERCENT,
   UsageGroup,
@@ -104,14 +106,21 @@ function RecurringCreditUsage({ credit }: { credit: HostedAiRecurringCreditStatu
   )
 }
 
-/** A one-time pool never resets, so it shows when it expires instead. */
+/**
+ * A one-time pool never resets, so it shows when it expires instead. The credit packs the
+ * account bought come as one pool, named apart from credit it was given.
+ */
 function OneTimeCreditUsage({ credit }: { credit: HostedAiOneTimeCreditStatus }) {
   const formattedExpiresAt = formatHostedAiResetAtLocal(credit.expiresAt)
   return (
     <PoolUsage
       usedPercent={credit.usedPercent}
       features={credit.features}
-      kindLabel={i18n.t("options.apiProviders.builtInAiUsage.oneTime")}
+      kindLabel={
+        credit.source === "creditPack"
+          ? i18n.t("options.apiProviders.builtInAiUsage.creditPack")
+          : i18n.t("options.apiProviders.builtInAiUsage.oneTime")
+      }
       timeLabel={
         formattedExpiresAt
           ? i18n.t("options.apiProviders.builtInAiUsage.expiresAt", [formattedExpiresAt])
@@ -129,6 +138,7 @@ function OneTimeCreditUsage({ credit }: { credit: HostedAiOneTimeCreditStatus })
 export function BuiltInAiUsage() {
   const { status, isSignedIn, isPending, isError } = useHostedAiStatus()
   const pools = getHostedAiPools(status)
+  const creditPackOffer = useCreditPackOffer("aiCredit")
 
   function renderContent() {
     if (isPending) {
@@ -143,7 +153,7 @@ export function BuiltInAiUsage() {
     return pools.map((pool) =>
       pool.periodKind === "once" ? (
         <OneTimeCreditUsage
-          key={`once-${pool.expiresAt}-${pool.features.join("-")}`}
+          key={`once-${pool.source ?? "grant"}-${pool.expiresAt}-${pool.features.join("-")}`}
           credit={pool}
         />
       ) : (
@@ -153,7 +163,18 @@ export function BuiltInAiUsage() {
   }
 
   return (
-    <UsageGroup id="built-in-ai-usage" title={i18n.t("options.apiProviders.builtInAiUsage.title")}>
+    <UsageGroup
+      id="built-in-ai-usage"
+      title={i18n.t("options.apiProviders.builtInAiUsage.title")}
+      action={
+        creditPackOffer?.buyable && (
+          <UsageGroupLink
+            label={i18n.t("action.buyAiCreditPack")}
+            url={creditPackUrl("aiCredit", "extension_upgrade")}
+          />
+        )
+      }
+    >
       {renderContent()}
     </UsageGroup>
   )
