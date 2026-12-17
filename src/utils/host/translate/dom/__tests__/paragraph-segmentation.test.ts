@@ -401,7 +401,7 @@ describe("canSplitParagraphIntoDescendants", () => {
     )
     const spans = [...root.querySelectorAll("span")]
 
-    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG)).toBe(false)
+    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG, "walk-split")).toBe(false)
   })
 
   it("allows splitting a pre-wrap container into block paragraphs", () => {
@@ -411,7 +411,7 @@ describe("canSplitParagraphIntoDescendants", () => {
     )
     const divs = [...root.querySelectorAll("div")]
 
-    expect(canSplitParagraphIntoDescendants(root, divs, DEFAULT_CONFIG)).toBe(true)
+    expect(canSplitParagraphIntoDescendants(root, divs, DEFAULT_CONFIG, "walk-split")).toBe(true)
   })
 
   it("allows splitting a normal white-space container into inline paragraphs (#1881)", () => {
@@ -421,7 +421,7 @@ describe("canSplitParagraphIntoDescendants", () => {
     )
     const spans = [...root.querySelectorAll("span")]
 
-    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG)).toBe(true)
+    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG, "walk-split")).toBe(true)
   })
 
   it("allows splitting a pre-wrap flow with mixed block and inline paragraphs", () => {
@@ -434,7 +434,9 @@ describe("canSplitParagraphIntoDescendants", () => {
     )
     const children = [...root.children] as HTMLElement[]
 
-    expect(canSplitParagraphIntoDescendants(root, children, DEFAULT_CONFIG)).toBe(true)
+    expect(canSplitParagraphIntoDescendants(root, children, DEFAULT_CONFIG, "walk-split")).toBe(
+      true,
+    )
   })
 
   it("allows splitting a pre-wrap flow whose text has no blank-line delimiters", () => {
@@ -447,7 +449,7 @@ describe("canSplitParagraphIntoDescendants", () => {
     )
     const spans = [...root.querySelectorAll("span")]
 
-    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG)).toBe(true)
+    expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG, "walk-split")).toBe(true)
   })
 
   describe("translation only mode", () => {
@@ -465,7 +467,9 @@ describe("canSplitParagraphIntoDescendants", () => {
       )
       const spans = [...root.querySelectorAll("span")]
 
-      expect(canSplitParagraphIntoDescendants(root, spans, TRANSLATION_ONLY_CONFIG)).toBe(false)
+      expect(
+        canSplitParagraphIntoDescendants(root, spans, TRANSLATION_ONLY_CONFIG, "walk-split"),
+      ).toBe(false)
     })
 
     it("keeps per-span observation when the blank lines sit inside a span", () => {
@@ -478,10 +482,31 @@ describe("canSplitParagraphIntoDescendants", () => {
       )
       const spans = [...root.querySelectorAll("span")]
 
-      expect(canSplitParagraphIntoDescendants(root, spans, TRANSLATION_ONLY_CONFIG)).toBe(true)
+      expect(
+        canSplitParagraphIntoDescendants(root, spans, TRANSLATION_ONLY_CONFIG, "walk-split"),
+      ).toBe(true)
       // Bilingual can interleave a wrapper at any boundary, so it still
       // refuses the split for the very same container.
-      expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG)).toBe(false)
+      expect(canSplitParagraphIntoDescendants(root, spans, DEFAULT_CONFIG, "walk-split")).toBe(
+        false,
+      )
+    })
+
+    it("allows the split when an in-text button ends a run", () => {
+      // translationOnly translates the button on its own, so the walker takes
+      // its per-child branch and the container-level plan would never run.
+      const root = walkedFixture(
+        "<span>First paragraph</span>\n\nThanks <button>@Alex</button> for this.",
+        "pre-wrap",
+      )
+      const paragraphs = [...root.querySelectorAll<HTMLElement>("span, button")]
+
+      expect(
+        canSplitParagraphIntoDescendants(root, paragraphs, TRANSLATION_ONLY_CONFIG, "walk-split"),
+      ).toBe(true)
+      expect(canSplitParagraphIntoDescendants(root, paragraphs, DEFAULT_CONFIG, "walk-split")).toBe(
+        false,
+      )
     })
   })
 })
