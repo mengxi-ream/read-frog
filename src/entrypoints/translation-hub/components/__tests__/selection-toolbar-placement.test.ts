@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest"
+import { placeHubSelectionToolbar } from "../selection-toolbar-placement"
+
+const TOOLBAR = { width: 160, height: 30 }
+
+/** The side panel's box with one line in it: 96 px tall, its bottom bar from 56. */
+const ONE_LINE_BOX = {
+  anchor: { x: 120, y: 21.4 },
+  toolbar: TOOLBAR,
+  inside: { left: 0, top: 0, right: 300, bottom: 56, width: 300, height: 56 },
+  lines: { top: 10, bottom: 32.75 },
+  box: { top: 0, bottom: 96 },
+}
+
+describe("placeHubSelectionToolbar", () => {
+  it("puts the toolbar under the selected line in a box with room for it", () => {
+    const position = placeHubSelectionToolbar({
+      anchor: { x: 120, y: 23 },
+      toolbar: TOOLBAR,
+      inside: { left: 0, top: 0, right: 600, bottom: 344, width: 600, height: 344 },
+      lines: { top: 12, bottom: 40 },
+      box: { top: 0, bottom: 384 },
+      shown: { top: -200, bottom: 900 },
+    })
+
+    expect(position).toEqual({ x: 120, y: 48 })
+  })
+
+  // Inside, neither above the line nor below it leaves room, and the toolbar would cover it.
+  it("puts the toolbar above a box too short for it, with the rows above in sight", () => {
+    const position = placeHubSelectionToolbar({ ...ONE_LINE_BOX, shown: { top: -48, bottom: 600 } })
+
+    expect(position.y + TOOLBAR.height).toBeLessThanOrEqual(ONE_LINE_BOX.box.top)
+  })
+
+  it("puts the toolbar below a box too short for it, with the rows above out of sight", () => {
+    const position = placeHubSelectionToolbar({ ...ONE_LINE_BOX, shown: { top: 0, bottom: 600 } })
+
+    expect(position.y).toBeGreaterThanOrEqual(ONE_LINE_BOX.box.bottom)
+  })
+})

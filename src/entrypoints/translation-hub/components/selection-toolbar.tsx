@@ -18,10 +18,6 @@ import {
 import { SelectionToolbarTooltip } from "@/components/ui/selection-popover/selection-tooltip"
 import { SelectionCustomActionContext } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/context"
 import { SelectionToolbarCustomActionTrigger } from "@/entrypoints/content-runtime/selection/selection-toolbar/custom-action-button/custom-action-trigger"
-import {
-  getToolbarViewportPosition,
-  SelectionDirection,
-} from "@/entrypoints/content-runtime/selection/selection-toolbar/positioning"
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
@@ -32,8 +28,8 @@ import { measureTextControlOffset } from "@/utils/text-control-caret"
 import { useRunHubAction } from "../action-run"
 import { sourceLangCodeAtom } from "../atoms"
 import { TranslationHubSurfaceContext } from "../surface"
+import { getShownRows, placeHubSelectionToolbar } from "./selection-toolbar-placement"
 
-const TOOLBAR_MARGIN = 4
 // On the toolbar and its menu: a press there keeps the selection's toolbar up.
 const TOOLBAR_PART_ATTRIBUTE = "data-hub-selection-toolbar"
 
@@ -103,9 +99,12 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     const textarea = textareaRef.current
     if (!textarea) return undefined
     let dragging = false
+    // From the selected text's `dragstart` to its `dragend`: the toolbar would sit where the text
+    // can be dropped.
+    let draggingText = false
 
     const read = () => {
-      if (dragging) return
+      if (dragging || draggingText) return
       const next = readTextareaSelection(textarea)
       if (!next.text.trim()) {
         dismissedRef.current = null
@@ -123,15 +122,21 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       dismissedRef.current = null
       setSelection(null)
     }
+    // Also where no `pointerup` comes: `pointercancel` stands in for it when the press turns into
+    // a scroll or a drag of the selected text, and on macOS a Ctrl+click's context menu takes the
+    // release.
     const endDrag = () => {
       if (!dragging) return
       dragging = false
       read()
     }
-    // Instead of `pointerup` when the press becomes a drag of the selected text, or a scroll. A
-    // drag of the text is not over yet: its `dragend` reads the selection again.
-    const cancelDrag = () => {
-      dragging = false
+    const startTextDrag = () => {
+      draggingText = true
+      setSelection(null)
+    }
+    const endTextDrag = () => {
+      draggingText = false
+      read()
     }
     const dismissOutside = (event: PointerEvent) => {
       const target = event.target
@@ -156,9 +161,11 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
     textarea.addEventListener("select", read)
     textarea.addEventListener("input", read)
     textarea.addEventListener("scroll", relayout)
-    textarea.addEventListener("dragend", read)
+    textarea.addEventListener("dragstart", startTextDrag)
+    textarea.addEventListener("dragend", endTextDrag)
+    textarea.addEventListener("contextmenu", endDrag)
     document.addEventListener("pointerup", endDrag)
-    document.addEventListener("pointercancel", cancelDrag)
+    document.addEventListener("pointercancel", endDrag)
     document.addEventListener("pointerdown", dismissOutside, true)
     // The box's width follows the window's, the side panel's included.
     window.addEventListener("resize", relayout)
@@ -168,9 +175,11 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
       textarea.removeEventListener("select", read)
       textarea.removeEventListener("input", read)
       textarea.removeEventListener("scroll", relayout)
-      textarea.removeEventListener("dragend", read)
+      textarea.removeEventListener("dragstart", startTextDrag)
+      textarea.removeEventListener("dragend", endTextDrag)
+      textarea.removeEventListener("contextmenu", endDrag)
       document.removeEventListener("pointerup", endDrag)
-      document.removeEventListener("pointercancel", cancelDrag)
+      document.removeEventListener("pointercancel", endDrag)
       document.removeEventListener("pointerdown", dismissOutside, true)
       window.removeEventListener("resize", relayout)
     }
@@ -182,7 +191,7 @@ function useTextareaSelection(textareaRef: RefObject<HTMLTextAreaElement | null>
 /**
  * The selection toolbar of the hub's input: read aloud and the AI actions, as on web pages.
  * It sits by the selection inside the box, and above it where below would cover the box's
- * bottom bar.
+ * bottom bar; a box too short for both has it outside (`placeHubSelectionToolbar`).
  */
 export function HubSelectionToolbar({
   textareaRef,
@@ -213,13 +222,12 @@ export function HubSelectionToolbar({
     const left = textarea.offsetLeft
     const top = textarea.offsetTop
     const bottom = bottomBarRef.current?.offsetTop ?? top + textarea.offsetHeight
+    const shown = getShownRows(textarea)
     setPosition(
-      getToolbarViewportPosition(
-        SelectionDirection.BOTTOM_RIGHT,
-        // The caret at the selection's end, in the middle of its line.
-        { x: left + end.left, y: top + end.top + end.lineHeight / 2 },
-        { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
-        {
+      placeHubSelectionToolbar({
+        anchor: { x: left + end.left, y: top + end.top + end.lineHeight / 2 },
+        toolbar: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
+        inside: {
           left,
           top,
           right: left + textarea.offsetWidth,
@@ -227,10 +235,10 @@ export function HubSelectionToolbar({
           width: textarea.offsetWidth,
           height: bottom - top,
         },
-        TOOLBAR_MARGIN,
-        "below",
-        { top: top + start.top, bottom: top + end.top + end.lineHeight },
-      ),
+        lines: { top: top + start.top, bottom: top + end.top + end.lineHeight },
+        box: { top, bottom: top + textarea.offsetHeight },
+        shown: { top: top + shown.top, bottom: top + shown.bottom },
+      }),
     )
   }, [bottomBarRef, selection, textareaRef])
 

@@ -6,12 +6,7 @@ import { normalizeSelectedText } from "@/entrypoints/content-runtime/selection/u
 import { pastedTextPageSource } from "@/utils/page-source"
 import { canWriteText } from "@/utils/read-aloud/language"
 import { collectTextControlParagraphs } from "@/utils/text-control-paragraphs"
-import {
-  hubActionRunAtom,
-  hubResultViewAtom,
-  sourceLangCodeAtom,
-  targetLangCodeAtom,
-} from "./atoms"
+import { sourceLangCodeAtom, startHubActionRunAtom, targetLangCodeAtom } from "./atoms"
 
 const PARAGRAPH_SEPARATOR = "\n\n"
 
@@ -26,8 +21,7 @@ export interface TextControlSelection {
  * its results. A selection of only whitespace runs nothing.
  */
 export function useRunHubAction() {
-  const setRun = useSetAtom(hubActionRunAtom)
-  const setResultView = useSetAtom(hubResultViewAtom)
+  const startRun = useSetAtom(startHubActionRunAtom)
   const sourceLanguage = useAtomValue(sourceLangCodeAtom)
   const targetLanguage = useAtomValue(targetLangCodeAtom)
 
@@ -39,16 +33,14 @@ export function useRunHubAction() {
       selectionStart: start,
       selectionEnd: end,
     })
-    setRun((previous) => ({
-      id: (previous?.id ?? 0) + 1,
+    startRun({
       actionId,
       inputText: value,
       selectionText,
       paragraphsText: paragraphs.join(PARAGRAPH_SEPARATOR),
       sourceLanguage,
       targetLanguage,
-    }))
-    setResultView("action")
+    })
   }
 }
 

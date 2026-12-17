@@ -149,10 +149,34 @@ describe("HubSelectionToolbar", () => {
     select(textarea, "committee")
 
     fireEvent.pointerDown(textarea)
+    fireEvent.dragStart(textarea)
     fireEvent.pointerCancel(document)
     expect(queryToolbar()).not.toBeInTheDocument()
 
     fireEvent.dragEnd(textarea)
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // The browser takes the touch for the pan and sends `pointercancel`, with no drag after it.
+  it("comes back when a press turns into a pan of the box", async () => {
+    const { textarea } = await renderInput()
+    select(textarea, "committee")
+
+    fireEvent.pointerDown(textarea, { pointerType: "touch" })
+    expect(queryToolbar()).not.toBeInTheDocument()
+    fireEvent.pointerCancel(document, { pointerType: "touch" })
+
+    expect(queryToolbar()).toBeInTheDocument()
+  })
+
+  // On macOS a Ctrl+click presses the main button, and its context menu takes the release.
+  it("ends a press whose release a context menu takes", async () => {
+    const { textarea } = await renderInput()
+
+    fireEvent.pointerDown(textarea, { ctrlKey: true })
+    fireEvent.contextMenu(textarea)
+    select(textarea, "committee")
+
     expect(queryToolbar()).toBeInTheDocument()
   })
 

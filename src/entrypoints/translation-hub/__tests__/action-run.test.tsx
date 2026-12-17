@@ -5,7 +5,7 @@ import type { HubActionRun } from "../atoms"
 import { act, renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it } from "vitest"
-import { createHubActionRequest, useRunHubAction } from "../action-run"
+import { createHubActionRequest, getHubActionReadAloudSource, useRunHubAction } from "../action-run"
 import {
   hubActionRunAtom,
   inputTextAtom,
@@ -71,6 +71,20 @@ describe("useRunHubAction", () => {
 
     expect(store.get(hubActionRunAtom)).toBeNull()
     expect(store.get(shownHubResultViewAtom)).toBe("translation")
+  })
+
+  // Its id keys the read-aloud language picked for its selection.
+  it("gives a run an id no run before it had, ended ones too", () => {
+    const { store, result } = renderInStore(() => useRunHubAction())
+    act(() => result.current("default-dictionary", select("committee")))
+    act(() => store.set(inputTextAtom, `${INPUT} More.`))
+    act(() => store.set(inputTextAtom, INPUT))
+
+    act(() => result.current("default-dictionary", select("committee")))
+
+    const run = store.get(hubActionRunAtom)!
+    expect(run.id).toBe(2)
+    expect(getHubActionReadAloudSource(run).key).toBe("translation-hub-action:2")
   })
 
   it("keeps the run when the input is set to the text it ran on", () => {

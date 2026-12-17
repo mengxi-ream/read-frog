@@ -132,7 +132,10 @@ export const translateRequestAtom = atom<TranslateRequest | null>(null)
 // === AI Action Run (in memory) ===
 /** An AI action run on text selected in the input, by every selected model that runs actions. */
 export interface HubActionRun {
-  /** Counts runs: each run makes its cards' requests anew. */
+  /**
+   * Counts the page's runs, ended ones too: each run makes its cards' requests anew, and its id
+   * keys the read-aloud language picked for its selection.
+   */
   id: number
   actionId: string
   /** The input as it read when the action ran. */
@@ -154,3 +157,14 @@ export const hubResultViewAtom = atom<"translation" | "action">("translation")
 export const shownHubResultViewAtom = atom((get) =>
   get(hubActionRunAtom) ? get(hubResultViewAtom) : "translation",
 )
+
+/** Kept when the run ends, so that no later run takes its id again. */
+const lastHubActionRunIdAtom = atom(0)
+
+/** Starts a run in place of the one before, if any, and shows its results. */
+export const startHubActionRunAtom = atom(null, (get, set, run: Omit<HubActionRun, "id">) => {
+  const id = get(lastHubActionRunIdAtom) + 1
+  set(lastHubActionRunIdAtom, id)
+  set(hubActionRunAtom, { ...run, id })
+  set(hubResultViewAtom, "action")
+})
