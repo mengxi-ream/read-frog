@@ -96,9 +96,7 @@ export async function getSubtitlesTranslatePrompt(
     options?.glossaryTerms ??
     (await resolveGlossaryTerms(input, config.glossary.enabled, config.language.targetCode)).terms
   return {
-    ...placeRequestBlocks(template, system.blocks, user.text, [
-      renderGlossaryPromptBlock(glossaryTerms),
-    ]),
+    ...placeRequestBlocks(system.blocks, user.text, [renderGlossaryPromptBlock(glossaryTerms)]),
     diagnostics: {
       contextChars: system.contextChars + user.contextChars,
       contentChars: system.contentChars + user.contentChars,

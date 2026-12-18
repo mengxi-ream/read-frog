@@ -78,17 +78,13 @@ export interface TranslatePromptResult {
    * with a batch's rules after them, which are the same for every request into
    * one language; then, for a built-in prompt, the page's title and summary.
    * A custom prompt's own system prompt is one block, since where its tokens sit
-   * is the user's to say, and the rules only some requests need follow it as one
-   * more block, with no cache mark (see `placeRequestBlocks`).
+   * is the user's to say. The rules only some requests need follow as one more
+   * block, with no cache mark (see `placeRequestBlocks`).
    */
   systemPromptBlocks: InstructionBlocks
   /** `systemPromptBlocks` joined, as the API joins them: what a cache key covers. */
   systemPrompt: string
-  /**
-   * The user message: the template's own prompt with the text to translate,
-   * after, for a built-in prompt, the rules only some requests need (see
-   * `placeRequestBlocks`).
-   */
+  /** The user message: the template's own prompt with the text to translate. */
   prompt: string
   /** What the prompt carries, for a Built-in AI request's diagnostics. */
   diagnostics: TranslatePromptDiagnostics
@@ -128,20 +124,10 @@ export function getContextTokenReplacement(
 export function getPromptTemplateParts(
   builtInPrompt: BuiltInTranslatePrompt | undefined,
   selectedPrompt: { systemPrompt: string; prompt: string },
-): { rules: string; metadata: string; prompt: string; builtIn: boolean } {
+): { rules: string; metadata: string; prompt: string } {
   return builtInPrompt
-    ? {
-        rules: builtInPrompt.rules,
-        metadata: builtInPrompt.metadata,
-        prompt: builtInPrompt.prompt,
-        builtIn: true,
-      }
-    : {
-        rules: selectedPrompt.systemPrompt,
-        metadata: "",
-        prompt: selectedPrompt.prompt,
-        builtIn: false,
-      }
+    ? { rules: builtInPrompt.rules, metadata: builtInPrompt.metadata, prompt: builtInPrompt.prompt }
+    : { rules: selectedPrompt.systemPrompt, metadata: "", prompt: selectedPrompt.prompt }
 }
 
 /**
@@ -168,21 +154,22 @@ export function renderSystemPromptBlocks(
 /**
  * The finished prompt, with the blocks that only some requests carry (the
  * protected marker and placeholder rules, the glossary, a selection's passage)
- * in their place.
+ * as the last block of the system prompt, for every template. The user message
+ * stays the template's own.
  *
- * For a built-in template they go in the user message, ahead of its
- * "Translate to …:" line, which marks where the text to translate starts. That
- * is after the whole system prompt, which is what a prompt cache reuses: in it,
+ * Not in the user message: there a model made only to translate (Hy-MT3) took
+ * the rules for text, and on a batch with its `%%` lines returned them and the
+ * "Translate to …:" line, translated, ahead of the first paragraph. With the
+ * rules in the system prompt it left that line alone (#2794). A custom user
+ * message is also often the bare text (`{{input}}`), which after the blocks
+ * would read as their last line, and a selection as the end of its passage.
+ *
+ * Last, because the start of the system prompt is what a prompt cache reuses:
  * a block one batch has and the next lacks would end the match for everything
- * after it.
- *
- * A custom template promises no such line: its user message is often the bare
- * text (`{{input}}`), which after the blocks would read as their last line, and
- * a selection as the end of its passage. So for a custom template they go at the
- * end of the system prompt, as its last block. That also keeps a custom prompt
- * with an empty system prompt from sending no instructions, which Built-in AI
- * refuses. The glossary terms and the passage in that block change with nearly
- * every request, so it goes without a cache mark (`UncachedInstructionBlock`).
+ * after it. The glossary terms and the passage change with nearly every
+ * request, so the block goes without a cache mark (`UncachedInstructionBlock`).
+ * It also keeps a custom prompt with an empty system prompt from sending no
+ * instructions, which Built-in AI refuses.
  *
  * A null block is left out, so a request without it is byte-identical to one
  * built before the block existed. That is load-bearing, because the finished
@@ -192,21 +179,16 @@ export function renderSystemPromptBlocks(
  * blocks here and nowhere else.
  */
 export function placeRequestBlocks(
-  template: { builtIn: boolean },
   systemPromptBlocks: InstructionBlocks,
   prompt: string,
   blocks: readonly (string | null)[],
 ): Pick<TranslatePromptResult, "systemPromptBlocks" | "systemPrompt" | "prompt"> {
   const requestBlock = joinPromptSections(...blocks)
   const system =
-    template.builtIn || requestBlock === ""
+    requestBlock === ""
       ? systemPromptBlocks
       : [...systemPromptBlocks, { text: requestBlock, cache: false as const }]
-  return {
-    systemPromptBlocks: system,
-    systemPrompt: joinInstructions(system),
-    prompt: template.builtIn ? joinPromptSections(requestBlock, prompt) : prompt,
-  }
+  return { systemPromptBlocks: system, systemPrompt: joinInstructions(system), prompt }
 }
 
 export function getTranslatePromptFromConfig(
@@ -281,7 +263,7 @@ export function getTranslatePromptFromConfig(
   // placeholder rules ({{n}} stands for a formula cloned back after
   // translation) only when it carries a placeholder.
   return {
-    ...placeRequestBlocks(template, system.blocks, user.text, [
+    ...placeRequestBlocks(system.blocks, user.text, [
       parseHtmlAttributeMarkers(input).length > 0 ? HTML_ATTRIBUTE_MARKER_RULES : null,
       hasInlineAtomTokens(input) ? INLINE_ATOM_TOKEN_RULES : null,
       renderGlossaryPromptBlock(glossaryTerms),

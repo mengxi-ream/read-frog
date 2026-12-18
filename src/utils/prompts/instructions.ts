@@ -15,8 +15,7 @@ import {
  * that differs, nothing after it matches. So a prompt puts what never changes
  * first and what changes most last. A built-in translate prompt's first block
  * is the same for every request into one language, its second for every request
- * from one page, and what changes from request to request goes in the user
- * message.
+ * from one page, and what changes from request to request goes after them.
  *
  * OpenAI and DeepSeek cache on their own, so they get the blocks joined into one
  * text. Claude caches only up to a point the request marks, so on Claude each
@@ -32,8 +31,8 @@ export type InstructionBlocks = readonly InstructionBlock[]
 export type InstructionBlock = string | UncachedInstructionBlock
 
 /**
- * A block that changes with nearly every request, such as a custom prompt's
- * request rules (see `placeRequestBlocks`) or a system prompt the text to
+ * A block that changes with nearly every request, such as a request's own
+ * rules (see `placeRequestBlocks`) or a system prompt the text to
  * translate went into (see `renderSystemPromptBlocks`). It is sent like any
  * other block, but on a BYOK request never ends with a cache mark: Claude writes
  * what a mark ends at a quarter over the input price, and no later request would
@@ -75,9 +74,9 @@ export function joinInstructions(instructions: PromptInstructions): string {
  * so a page's first batch reads the rules that every other request into its
  * language cached; every other feature and model gets the parts joined. There
  * the API marks every part, so the parts stop at the first block with no cache
- * mark: that block and every block after it go as one last part, the only one
- * written to the cache without a later read. Blocks past the most parts the API
- * takes join the last one too.
+ * mark: that block and every block after it go as one last part, which a later
+ * request reads back only if it ends the same way. Blocks past the most parts
+ * the API takes join the last one too.
  */
 export function toHostedAiInstructions(
   instructions: PromptInstructions | undefined,
