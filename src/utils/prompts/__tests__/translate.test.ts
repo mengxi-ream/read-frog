@@ -203,9 +203,10 @@ describe("translate prompt tokens", () => {
     expect(result.prompt).toBe(`Translate to Chinese:\n\n\n${input}`)
   })
 
-  // A model made only to translate takes the whole user message as text to
-  // translate: with the marker rules there, it returned them, translated, ahead
-  // of a batch's first paragraph.
+  // With the marker rules in the user message, a model made only to translate
+  // took them for text: on a batch it returned them and the "Translate to …:"
+  // line, translated, ahead of the first paragraph. With them in the system
+  // prompt it left that line alone.
   it("keeps a batch's user message to the text when its paragraphs carry markers (#2794)", () => {
     const input = [
       `Hide the section, by <a ${HTML_ATTRIBUTE_MARKER}="0">@tom</a> in <a ${HTML_ATTRIBUTE_MARKER}="1">#7759</a>`,

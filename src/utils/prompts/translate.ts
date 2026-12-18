@@ -157,11 +157,12 @@ export function renderSystemPromptBlocks(
  * as the last block of the system prompt, for every template. The user message
  * stays the template's own.
  *
- * Not in the user message: a model made only to translate takes all of it as
- * text to translate, and on a batch with its `%%` lines returned our rules,
- * translated, ahead of the first paragraph (#2794). A custom user message is
- * also often the bare text (`{{input}}`), which after the blocks would read as
- * their last line, and a selection as the end of its passage.
+ * Not in the user message: there a model made only to translate (Hy-MT3) took
+ * the rules for text, and on a batch with its `%%` lines returned them and the
+ * "Translate to …:" line, translated, ahead of the first paragraph. With the
+ * rules in the system prompt it left that line alone (#2794). A custom user
+ * message is also often the bare text (`{{input}}`), which after the blocks
+ * would read as their last line, and a selection as the end of its passage.
  *
  * Last, because the start of the system prompt is what a prompt cache reuses:
  * a block one batch has and the next lacks would end the match for everything
