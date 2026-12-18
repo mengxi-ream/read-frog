@@ -3,7 +3,7 @@ import { defineUnlistedScript } from "#imports"
 import { PAGE_MAX_CHARS } from "@/utils/chat/read-page"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { isReadFrogEbookSection } from "@/utils/ebook-section"
-import { extractPageMarkdown } from "@/utils/host/translate/webpage-context"
+import { extractPageContent } from "@/utils/host/translate/webpage-context"
 import { setupContentScriptLogging } from "@/utils/logging/setup"
 
 /**
@@ -21,12 +21,16 @@ import { setupContentScriptLogging } from "@/utils/logging/setup"
  * is in frames of the page; of those, only the book's sections are read.
  */
 export default defineUnlistedScript(async (): Promise<ExtractedPage | null> => {
-  if (window !== window.top && !isReadFrogEbookSection(document)) return null
+  const inFrame = window.parent !== window
+  if (inFrame && !isReadFrogEbookSection(document)) return null
 
   setupContentScriptLogging()
+  const content = await extractPageContent(PAGE_MAX_CHARS, { withoutPageTranslation: true })
   return {
-    title: getSourceDocumentTitle(),
+    // A book section's text leaves out the heading that repeats the title it was parsed by,
+    // which is often the chapter's name, also where the section's own <title> is empty.
+    title: (inFrame && content.title) || getSourceDocumentTitle(),
     url: window.location.href,
-    markdown: await extractPageMarkdown(PAGE_MAX_CHARS, { withoutPageTranslation: true }),
+    markdown: content.markdown,
   }
 })
