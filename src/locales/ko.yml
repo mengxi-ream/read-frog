@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "오른쪽으로 스크롤"
     plusMenu: "이미지 및 웹 액세스"
     model: "모델"
+    reasoning: "추론 · $1"
     scrollToEnd: "최신 메시지로 스크롤"
     empty:
       title: "무엇을 읽고 있나요?"

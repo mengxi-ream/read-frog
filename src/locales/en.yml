@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "Scroll right"
     plusMenu: "Images and web access"
     model: "Model"
+    reasoning: "Reasoning · $1"
     scrollToEnd: "Scroll to the latest message"
     empty:
       title: "What are you reading?"

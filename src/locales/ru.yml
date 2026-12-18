@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "Прокрутить вправо"
     plusMenu: "Изображения и доступ к интернету"
     model: "Модель"
+    reasoning: "Рассуждения · $1"
     scrollToEnd: "Перейти к последнему сообщению"
     empty:
       title: "Что вы читаете?"

@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "向右捲動"
     plusMenu: "圖片和連網"
     model: "模型"
+    reasoning: "推理 · $1"
     scrollToEnd: "捲動到最新訊息"
     empty:
       title: "你在讀什麼？"

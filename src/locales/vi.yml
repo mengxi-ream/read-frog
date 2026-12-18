@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "Cuộn sang phải"
     plusMenu: "Hình ảnh và truy cập web"
     model: "Mô hình"
+    reasoning: "Suy luận · $1"
     scrollToEnd: "Cuộn đến tin nhắn mới nhất"
     empty:
       title: "Bạn đang đọc gì?"

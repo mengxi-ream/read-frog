@@ -90,6 +90,7 @@ sidePanel:
     scrollRight: "Sağa kaydır"
     plusMenu: "Görseller ve web erişimi"
     model: "Model"
+    reasoning: "Akıl yürütme · $1"
     scrollToEnd: "Son mesaja git"
     empty:
       title: "Ne okuyorsun?"
