@@ -73,6 +73,11 @@ export const ANALYTICS_FAILURE_REASONS = [
   "note_limit",
   "not_found",
   "validation",
+  // Video subtitles: the video's own caption track could not be loaded.
+  "no_subtitles",
+  "video_not_found",
+  "timeout",
+  "track_load_failed",
   // The user closed the save dialog without saving or logging in.
   "dismissed",
   "unknown",

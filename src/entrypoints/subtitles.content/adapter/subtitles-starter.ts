@@ -4,10 +4,11 @@ import type { SubtitlesSession } from "./subtitles-session"
 import type { SubtitlesSwitch } from "./subtitles-switch"
 import type { FeatureUsageContext } from "@/types/analytics"
 import type { Config } from "@/types/config/config"
+import type { FeatureUsedEventInput } from "@/utils/analytics"
 import type { SubtitlesSource } from "@/utils/constants/subtitles"
 import type { I18nKey } from "@/utils/i18n"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
-import { trackFeatureUsed } from "@/utils/analytics"
+import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider, UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import { getLocalConfig } from "@/utils/config/storage"
@@ -33,6 +34,14 @@ const LOADING_MESSAGE_KEY = {
 export function getLoadingMessage(source: SubtitlesSource): string | undefined {
   const key = LOADING_MESSAGE_KEY[source]
   return key && i18n.t(key)
+}
+
+type VideoSubtitlesEvent = Extract<FeatureUsedEventInput, { feature: "video_subtitles" }>
+
+interface RetryAfterAd {
+  operationId: number
+  /** The failure the retry stands in for, sent if the retry never runs. */
+  failure?: VideoSubtitlesEvent
 }
 
 type SubtitlesStarterDeps = Pick<
@@ -70,7 +79,7 @@ export class SubtitlesStarter {
   // While an ad plays the player hands out the ad's audio track and caption tokens, so a native
   // load that overlapped one can fail for the video itself. It gets one more try after the ad.
   private adOverlappedLoad = false
-  private retryAfterAdOperationId: number | null = null
+  private retryAfterAd: RetryAfterAd | null = null
 
   constructor({
     config,
@@ -95,19 +104,30 @@ export class SubtitlesStarter {
   }
 
   runRetryAfterAd() {
-    const operationId = this.retryAfterAdOperationId
-    this.retryAfterAdOperationId = null
+    const retry = this.retryAfterAd
     // Anything newer, or subtitles turned off since, means the failed load no longer stands.
     if (
-      operationId === null ||
-      !this.lifecycle.switchGeneration.isCurrent(operationId) ||
+      retry === null ||
+      !this.lifecycle.switchGeneration.isCurrent(retry.operationId) ||
       this.lifecycle.destroyed ||
       !this.getScheduler()?.isActive()
     ) {
+      this.dropRetryAfterAd()
       return
     }
 
-    void this.subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE)
+    this.retryAfterAd = null
+    void this.subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE, {
+      analyticsContext:
+        retry.failure && createFeatureUsageContext(retry.failure.feature, retry.failure.surface),
+    })
+  }
+
+  // The reader already saw this failure on the player, so it counts even though no retry follows.
+  dropRetryAfterAd() {
+    const failure = this.retryAfterAd?.failure
+    this.retryAfterAd = null
+    if (failure) void trackFeatureUsed(failure)
   }
 
   async startTranslation({ analyticsContext, quiet = false }: SubtitlesStartOptions = {}) {
@@ -217,16 +237,6 @@ export class SubtitlesStarter {
         return false
       }
 
-      if (analyticsContext && targetLanguage) {
-        void trackFeatureUsed({
-          ...analyticsContext,
-          ...providerAnalytics,
-          target_language: targetLanguage,
-          outcome: "failure",
-          failure_reason: classifyFailureReason(error),
-        })
-      }
-
       // A deliberate teardown — a superseded switch or a navigation — not a
       // failure the user should read about. Its message is the literal string
       // "Aborted", which would otherwise be painted onto the player untranslated.
@@ -236,17 +246,38 @@ export class SubtitlesStarter {
       // A newer start, a navigation reset or a leave owns what the reader sees and the retry slot.
       if (this.lifecycle.isSuperseded(operationId)) return false
 
-      if (
+      // Turning subtitles off hides the scheduler without superseding the start.
+      const turnedOff = this.getScheduler()?.isActive() === false
+      // A track change during the same ad reloads without a context of its own.
+      const pendingRetry = this.retryAfterAd?.operationId === operationId ? this.retryAfterAd : null
+      const context = analyticsContext ?? pendingRetry?.failure
+      const failure: VideoSubtitlesEvent | undefined =
+        context && targetLanguage
+          ? {
+              feature: context.feature,
+              surface: context.surface,
+              startedAt: context.startedAt,
+              finishedAt: Date.now(),
+              ...providerAnalytics,
+              target_language: targetLanguage,
+              outcome: "failure",
+              failure_reason: classifyFailureReason(error),
+            }
+          : undefined
+
+      const retriesAfterAd =
         loadingSource &&
         this.subtitlesSwitch.source === SUBTITLES_SOURCE.NATIVE &&
         this.adOverlappedLoad
-      ) {
-        this.retryAfterAdOperationId = operationId
+      if (retriesAfterAd && !turnedOff) {
+        this.retryAfterAd = { operationId, failure }
         // The ad already ended while this load was running, so retry now instead of reporting.
         if (!subtitlesStore.get(adPlayingAtom)) {
           this.runRetryAfterAd()
           return false
         }
+      } else if (failure && !turnedOff) {
+        void trackFeatureUsed(failure)
       }
 
       const errorMessage = error instanceof Error ? error.message : String(error)
