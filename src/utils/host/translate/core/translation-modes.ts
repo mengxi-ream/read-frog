@@ -437,7 +437,7 @@ export async function translateNodesBilingualMode(
         return
       }
       nodes.forEach((node) => translatingNodes.delete(node))
-      return translateNodesBilingualMode(
+      await translateNodesBilingualMode(
         nodes,
         walkId,
         config,
@@ -445,6 +445,7 @@ export async function translateNodesBilingualMode(
         forceBlockTranslation,
         forceRetranslation,
       )
+      return
     }
 
     // After a translationOnly session, an in-place-swapped paragraph has no
@@ -532,7 +533,7 @@ export async function translateNodesBilingualMode(
       unregisterBilingualTranslationState(bilingualState)
       if (shouldRetry) {
         nodes.forEach((node) => translatingNodes.delete(node))
-        return translateNodesBilingualMode(
+        await translateNodesBilingualMode(
           nodes,
           walkId,
           config,

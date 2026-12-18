@@ -388,7 +388,8 @@ export class BatchQueue<T, R> {
         // flush) — a cancel that arrived meanwhile drained nothing, so re-check
         // scope liveness before burning another provider round trip (#1881).
         if (this.rejectIfAllScopesCancelled(tasks, meta)) return
-        return this.executeBatchWithRetry(tasks, batchKey, meta, retryCount + 1)
+        await this.executeBatchWithRetry(tasks, batchKey, meta, retryCount + 1)
+        return
       }
 
       // A batch the model ran out of output room on would be cut short again if
@@ -403,7 +404,8 @@ export class BatchQueue<T, R> {
         // Same gate before the per-item fallback: the failed attempt's provider
         // call may have straddled the cancel.
         if (this.rejectIfAllScopesCancelled(tasks, meta)) return
-        return this.executeFallbackIndividual(tasks, batchKey)
+        await this.executeFallbackIndividual(tasks, batchKey)
+        return
       }
 
       tasks.forEach((task) => task.reject(err))

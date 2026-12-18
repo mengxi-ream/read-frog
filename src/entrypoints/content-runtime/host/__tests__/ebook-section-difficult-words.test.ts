@@ -79,7 +79,7 @@ vi.mock("@/utils/difficult-words/layer", () => ({
       readonly host: DocumentLayerHost,
       readonly options?: DifficultWordsScannerOptions,
     ) {
-      mocks.layers.push(this as any)
+      mocks.layers.push(this)
     }
   },
 }))
