@@ -1807,6 +1807,7 @@ options:
   difficultWords:
     title: Difficult words
     pageDescription: Highlights the words on a page you probably don't know. Click one to look it up, and mark the ones you know so they aren't highlighted again.
+    demoImageAlt: A web page with the words you may not know highlighted, and one of them being marked as known
     usage:
       title: Using it
     lookupAction:

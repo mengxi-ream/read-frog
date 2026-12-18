@@ -27,6 +27,11 @@ export interface PreviewPassage {
    * open from its end and have to stay on the stage.
    */
   word: string
+  /**
+   * What the difficult words preview highlights besides `word`, the one under the pointer: words a
+   * reader of the page might not know. Each is in the text once, so it is marked where it stands.
+   */
+  difficultWords: readonly string[]
 }
 
 export interface PreviewReading {
@@ -46,6 +51,7 @@ const ENGLISH_PASSAGE: PreviewPassage = {
   ],
   selection: "take notice",
   word: "Meticulous",
+  difficultWords: ["notice", "fault"],
 }
 
 const FRENCH_PASSAGE: PreviewPassage = {
@@ -59,6 +65,7 @@ const FRENCH_PASSAGE: PreviewPassage = {
   ],
   selection: "attirer l’attention",
   word: "Méticuleux",
+  difficultWords: ["bat", "attirer", "échec"],
 }
 
 export function passageSentence(passage: PreviewPassage): string {

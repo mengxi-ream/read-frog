@@ -1665,6 +1665,7 @@ options:
   difficultWords:
     title: Palabras difíciles
     pageDescription: Resalta las palabras de una página que probablemente no conoces. Haz clic en una para consultarla y marca las que conoces para que no vuelvan a resaltarse.
+    demoImageAlt: Una página web con las palabras que probablemente no conoces resaltadas, y una de ellas a punto de marcarse como conocida
     usage:
       title: Uso
     lookupAction:

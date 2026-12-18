@@ -1660,6 +1660,7 @@ options:
   difficultWords:
     title: Từ khó
     pageDescription: Tô sáng những từ trên trang mà có lẽ bạn chưa biết. Bấm vào một từ để tra nghĩa, và đánh dấu những từ đã biết để chúng không được tô sáng nữa.
+    demoImageAlt: Một trang web với những từ có lẽ bạn chưa biết được tô sáng, và một từ trong số đó đang được đánh dấu là đã biết
     usage:
       title: Cách dùng
     lookupAction:
