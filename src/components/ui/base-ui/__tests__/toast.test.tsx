@@ -48,6 +48,10 @@ function fireWindowFocusEvent(type: "blur" | "focus") {
   })
 }
 
+// Base UI resumes the timers on a timeout after the window's focus event. Set inside the relay's
+// own timeout, fake timers run it a millisecond later.
+const RESUME_LAG_MS = 1
+
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -88,7 +92,7 @@ describe("ToastProvider", () => {
     })
     fireWindowFocusEvent("blur")
     act(() => {
-      vi.advanceTimersByTime(5000)
+      vi.advanceTimersByTime(5000 + RESUME_LAG_MS)
     })
 
     expect(onClose).toHaveBeenCalledOnce()
@@ -158,7 +162,7 @@ describe("ToastProvider", () => {
       toastManager.add({ onClose, title: "Saved to Notebase" })
     })
     act(() => {
-      vi.advanceTimersByTime(5000)
+      vi.advanceTimersByTime(5000 + RESUME_LAG_MS)
     })
 
     expect(onClose).toHaveBeenCalledOnce()
@@ -289,7 +293,7 @@ describe("AnchoredToastProvider", () => {
     })
     fireWindowFocusEvent("blur")
     act(() => {
-      vi.advanceTimersByTime(3000)
+      vi.advanceTimersByTime(3000 + RESUME_LAG_MS)
     })
 
     expect(onClose).toHaveBeenCalledOnce()
