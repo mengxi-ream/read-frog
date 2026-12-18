@@ -19,11 +19,12 @@ function isPhoneOrTabletBrowser(): boolean {
 }
 
 /**
- * Whether the side panel can show on this device. On the desktop it always can: in the browser's
- * own panel where the background can open one (Chrome's and Edge's from 116, in a normal
- * window), and in the page everywhere else (background/in-page-panel.ts). Not on phones and
- * tablets, which have no room beside the page (Edge's `sidePanel.open()` on Android succeeds and
- * shows nothing).
+ * Whether the side panel can show on this device. On the desktop it can: in the browser's own
+ * panel where the background can open one (Chrome's and Edge's from 116, in a normal window), and
+ * in the page everywhere else (background/in-page-panel.ts). Arc on the desktop shows nothing (its
+ * `sidePanel.open()` succeeds), but it can't be told from Chrome, so it counts too. Not on phones
+ * and tablets, which have no room beside the page (Edge's `sidePanel.open()` on Android succeeds
+ * and shows nothing).
  */
 export function hasSidePanel(): boolean {
   return !isPhoneOrTabletBrowser()

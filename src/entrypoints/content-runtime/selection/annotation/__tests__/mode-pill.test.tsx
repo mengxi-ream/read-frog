@@ -6,6 +6,7 @@ import { getDefaultStore } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey } from "@/utils/os"
 import { AnnotationModePill } from "../mode-pill"
@@ -150,5 +151,14 @@ describe("Ask Chat in annotation mode's pill", () => {
       { type: "error", title: "annotation.chatFailed" },
       { type: "error", title: "annotation.chatFailed" },
     ])
+  })
+})
+
+describe("annotation mode's pill", () => {
+  it("is centred in the part of the window left of the side panel in the page", async () => {
+    mockOpenChat()
+    await renderPill()
+
+    expect(screen.getByRole("status").style.left).toBe(CENTERED_LEFT_OF_IN_PAGE_PANEL)
   })
 })

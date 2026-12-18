@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { PopupTiles } from ".."
 
@@ -286,6 +287,7 @@ describe("popup tiles", () => {
 
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
     await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(toastManager.add).not.toHaveBeenCalled()
   })
 
   it("opens the panel in the tab's page where the browser turns its own down, then closes", async () => {
@@ -301,6 +303,7 @@ describe("popup tiles", () => {
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
     await waitFor(() => expect(window.close).toHaveBeenCalled())
     expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
+    expect(toastManager.add).not.toHaveBeenCalled()
   })
 
   // Chrome's panel shows nothing in an installed web app's window, and Brave's crashes there.
@@ -319,7 +322,7 @@ describe("popup tiles", () => {
     expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
   })
 
-  it("stays open where neither panel opens, as on a page the browser keeps extensions out of", async () => {
+  it("stays open and says so where neither panel opens, as on a page the browser keeps extensions out of", async () => {
     sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
     mocks.sendMessage.mockImplementation(async () => false)
     renderTiles()
@@ -332,7 +335,12 @@ describe("popup tiles", () => {
     await waitFor(() =>
       expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 }),
     )
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledWith({
+        type: "info",
+        title: "options.floatingButton.sidePanelCannotOpen",
+      }),
+    )
     expect(window.close).not.toHaveBeenCalled()
   })
 })

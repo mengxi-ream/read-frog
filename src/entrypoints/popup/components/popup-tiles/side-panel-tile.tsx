@@ -1,10 +1,12 @@
 import { useAtomValue } from "jotai"
 import { browser } from "#imports"
 import { layoutSidebarRight } from "@/components/icons/animated/defs"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { Tooltip, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { getFeatureDescription, getFeatureTitle } from "@/utils/feature-text"
+import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
@@ -57,9 +59,16 @@ export function SidePanelTile({ popupWindow }: { popupWindow: PopupWindow | null
             label={getFeatureTitle("sidePanel")}
             onClick={() => {
               // The popup closes once the panel is open. Where none opened, as on a page the
-              // browser keeps extensions out of, it stays rather than seem to have done something.
+              // browser keeps extensions out of, it stays and says so.
               void openSidePanel(popupWindow).then((opened) => {
-                if (opened) window.close()
+                if (opened) {
+                  window.close()
+                  return
+                }
+                toastManager.add({
+                  type: "info",
+                  title: i18n.t("options.floatingButton.sidePanelCannotOpen"),
+                })
               })
             }}
           />

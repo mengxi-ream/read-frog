@@ -192,4 +192,17 @@ describe("the panel's width on <html>", () => {
       Reflect.deleteProperty(document, "fullscreenElement")
     }
   })
+
+  // jsdom matches no `:fullscreen`, so this reads the rule.
+  it("is nothing in an element other than <html> that is full screen over the panel", async () => {
+    tabToken = "the-token"
+    bind()
+    await settle()
+
+    const rules = [...document.documentElement.querySelectorAll(":scope > style")].flatMap(
+      (style) => [...((style as HTMLStyleElement).sheet?.cssRules ?? [])],
+    ) as CSSStyleRule[]
+    const fullscreen = rules.find((rule) => rule.selectorText === ":fullscreen:not(html)")
+    expect(fullscreen?.style.getPropertyValue(IN_PAGE_PANEL_WIDTH_VAR)).toBe("0px")
+  })
 })

@@ -207,7 +207,7 @@ export function createToggleSidePanelHandler({
 }: {
   getApi: () => ChromiumSidePanelApi | null
   windowState?: SidePanelWindowState
-  inPage: Pick<InPagePanels, "toggle">
+  inPage: Pick<InPagePanels, "toggle" | "giveWay">
 }) {
   return (message: { sender?: { tab?: SenderTab } }): Promise<SidePanelToggleResult> => {
     const tab = message.sender?.tab
@@ -251,6 +251,9 @@ export function createToggleSidePanelHandler({
       // A worker this toggle woke can't tell yet whether the panel was open already, and
       // opening an open panel does nothing: close it if the last worker had it open.
       if (!knownClosed && (await windowState.openAtStart).has(windowId)) return await close()
+      // A tab moved in from a popup or an app's window gives up the panel in its page. Before
+      // Chrome 141, which brought `onOpened`, nothing else takes it off.
+      void inPage.giveWay([tabId])
       return { ok: true, action: "opened" }
     })
   }
@@ -315,7 +318,7 @@ interface PanelRouting {
   toolRequests: ReturnType<typeof createSidePanelToolRequests>
   /** Tells the browser's open panels a tool was asked for. */
   notifyToolRequested: () => void
-  inPage: Pick<InPagePanels, "show" | "showConversation">
+  inPage: Pick<InPagePanels, "show" | "showConversation" | "giveWay">
 }
 
 /**
@@ -339,6 +342,8 @@ function showToolForTab(
   return (async () => {
     const id = await conversation
     if (opened && (await opened) && typeof tab.windowId === "number") {
+      // As the toggle's: before Chrome 141 nothing else takes the panel off the tab's page.
+      void inPage.giveWay([tab.id])
       if (id !== undefined) {
         await storage.setItem(sidePanelChatKey(tab.windowId), id)
         toolRequests.request(request.tool, tab.windowId, request.via)
@@ -516,9 +521,14 @@ export function setupSidePanelMessageHandler({
     if (typeof info.windowId === "number") giveWayIn(info.windowId)
   })
   sidePanel?.onClosed?.addListener((info) => windowState.markClosed(info))
-  if (sidePanel) {
+  // Before Chrome 142 nothing says the user closed the panel (`onClosed`): a window whose panel was
+  // opened once would count as open, and a tab moved into it would give up its panel for none.
+  if (sidePanel?.onClosed) {
     extensionBrowser.tabs?.onAttached.addListener((tabId, { newWindowId }) => {
-      if (windowState.isOpen(newWindowId)) void inPage.giveWay([tabId])
+      // A worker the move woke reads back first where the last one had the panel open.
+      void windowState.openAtStart.then(() => {
+        if (windowState.isOpen(newWindowId)) void inPage.giveWay([tabId])
+      })
     })
   }
   const routing: PanelRouting = { getApi, windowState, toolRequests, notifyToolRequested, inPage }

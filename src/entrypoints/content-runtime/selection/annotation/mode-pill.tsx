@@ -14,6 +14,7 @@ import {
 import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { i18n } from "@/utils/i18n"
 import { ANNOTATION_ICON } from "@/utils/iconify/bundled-icons"
+import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
@@ -79,8 +80,8 @@ export function AnnotationModePill() {
         <motion.div
           key="annotation-mode-pill"
           role="status"
-          className={`${NOTRANSLATE_CLASS} pointer-events-auto fixed bottom-4 left-1/2 flex items-center gap-2.5 rounded-full border border-border/60 bg-popover py-1.5 pr-2 pl-3 text-sm text-popover-foreground shadow-lg ${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}`}
-          style={{ x: "-50%" }}
+          className={`${NOTRANSLATE_CLASS} pointer-events-auto fixed bottom-4 flex items-center gap-2.5 rounded-full border border-border/60 bg-popover py-1.5 pr-2 pl-3 text-sm text-popover-foreground shadow-lg ${SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay}`}
+          style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL, x: "-50%" }}
           // No filter here: a blur, even blur(0), keeps the text in a
           // composited layer with grayscale antialiasing, and every count
           // change would flash it.

@@ -14,12 +14,17 @@ export interface InPagePanelPage {
   url: string
 }
 
-/** The panel's width on `<html>` while it is open, for our UI fixed to the right edge to keep clear of. */
+/**
+ * The panel's width on `<html>` while it is open, for our UI fixed to the right edge to keep clear
+ * of. Zero in an element other than `<html>` that is full screen: the panel is under it then, and
+ * our UI that follows it there (the selection's, the subtitles sidebar) has the whole screen.
+ */
 export const IN_PAGE_PANEL_WIDTH_VAR = "--read-frog-in-page-panel-width"
 
 /**
  * A `margin-right` for our UI fixed to the window's right edge: the panel's width while it is
- * open, which moves the UI left of it, and nothing while it is closed.
+ * open, which moves the UI left of it, and nothing while it is closed or the UI is in an element
+ * that is full screen.
  */
 export const CLEAR_OF_IN_PAGE_PANEL = `var(${IN_PAGE_PANEL_WIDTH_VAR}, 0px)`
 

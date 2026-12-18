@@ -35,8 +35,9 @@ export interface PanelStore<T> {
  * Where the panel runs, and everything it asks the browser for, which differs between the
  * browser's own panel (`browserPanelHost`) and the panel in a page (`createPagePanelHost`): an
  * extension page in a web page's iframe has no `tabs`, `windows` or `scripting` in Firefox, and
- * in Safari calling them takes the user's page down. The panel's components read it through the
- * hooks in host/hooks.ts. Each `watch…` calls back until the function it returns is called.
+ * in Safari calling them takes the user's page down. The panel's components read it with
+ * `usePanelHost` (host/context.ts), or through the hooks in host/hooks.ts. Each `watch…` calls
+ * back until the function it returns is called.
  */
 export interface PanelHost {
   readonly kind: "browser" | "page"

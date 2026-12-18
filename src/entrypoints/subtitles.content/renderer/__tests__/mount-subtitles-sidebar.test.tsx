@@ -2,6 +2,7 @@
 import type { SubtitlesProvidersAdapter } from "../../adapter/subtitles-providers-adapter"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SUBTITLES_SIDEBAR_HOST_ID } from "@/utils/constants/subtitles"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { mountSubtitlesSidebar, unmountSubtitlesSidebar } from "../mount-subtitles-sidebar"
 
 vi.mock("@/utils/react-shadow-host/create-shadow-host", async (importOriginal) => ({
@@ -33,6 +34,12 @@ describe("mountSubtitlesSidebar", () => {
     expect(staleCleanup).toHaveBeenCalledOnce()
     expect(staleHost.isConnected).toBe(false)
     expect(hosts()).toHaveLength(1)
+  })
+
+  it("keeps left of the side panel in the page", () => {
+    mountSubtitlesSidebar(adapter)
+
+    expect((hosts()[0] as HTMLElement).style.marginRight).toBe(CLEAR_OF_IN_PAGE_PANEL)
   })
 
   it("keeps the sidebar it mounted", () => {

@@ -550,13 +550,33 @@ describe("a window that is not a browser window", () => {
 // A tab moves with its page from a popup window ("Show as tab") or an installed app's ("Open in
 // Chrome") into a browser window, whose own panel serves every tab in it.
 describe("a tab that comes into a browser window with the panel open in its page", () => {
-  function setup() {
-    const { registerMessageHandler } = registeredHandlers()
+  /**
+   * Chrome's panel has `onOpened` from 141 and `onClosed` from 142. `openAtStart` is what the
+   * last worker kept of the windows with it open, there once it resolves.
+   */
+  function setup({
+    events = ["onOpened", "onClosed"],
+    openAtStart,
+  }: {
+    events?: Array<"onOpened" | "onClosed">
+    openAtStart?: Promise<number[]>
+  } = {}) {
+    const { handlers, registerMessageHandler } = registeredHandlers()
     const opened: Array<(info: { windowId?: number }) => void> = []
+    const closed: Array<(info: { windowId?: number }) => void> = []
     const attached: Array<(tabId: number, info: { newWindowId: number }) => void> = []
     const sidePanel = {
       open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
-      onOpened: { addListener: (listener: (typeof opened)[number]) => opened.push(listener) },
+      ...(events.includes("onOpened")
+        ? {
+            onOpened: { addListener: (listener: (typeof opened)[number]) => opened.push(listener) },
+          }
+        : {}),
+      ...(events.includes("onClosed")
+        ? {
+            onClosed: { addListener: (listener: (typeof closed)[number]) => closed.push(listener) },
+          }
+        : {}),
     }
     const windows = {
       getAll: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([
@@ -574,19 +594,26 @@ describe("a tab that comes into a browser window with the panel open in its page
         addListener: (listener: (typeof attached)[number]) => attached.push(listener),
       },
     }
+    const session = openAtStart && {
+      get: async (key: string) => ({ [key]: await openAtStart }),
+      set: async () => {},
+    }
     const inPage = inPagePanels()
     setupSidePanelMessageHandler({
-      extensionBrowser: { sidePanel, windows, tabs } as any,
+      extensionBrowser: { sidePanel, windows, tabs, storage: session && { session } } as any,
       registerMessageHandler,
       inPage,
     })
     const openChromePanel = (windowId: number) => {
       for (const listener of opened) listener({ windowId })
     }
+    const closeChromePanel = (windowId: number) => {
+      for (const listener of closed) listener({ windowId })
+    }
     const attach = (tabId: number, newWindowId: number) => {
       for (const listener of attached) listener(tabId, { newWindowId })
     }
-    return { openChromePanel, attach, tabs, inPage }
+    return { handlers, openChromePanel, closeChromePanel, attach, tabs, inPage }
   }
 
   async function settle() {
@@ -615,18 +642,77 @@ describe("a tab that comes into a browser window with the panel open in its page
   })
 
   it("has a tab moved into a window with Chrome's panel open give up the one in its page", async () => {
-    const { openChromePanel, attach, inPage } = setup()
+    const { openChromePanel, closeChromePanel, attach, inPage } = setup()
     await settle()
 
     attach(21, 1)
+    await settle()
     expect(inPage.giveWay).not.toHaveBeenCalled()
 
     openChromePanel(1)
     await settle()
     inPage.giveWay.mockClear()
     attach(21, 1)
-
+    await settle()
     expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([21])
+
+    closeChromePanel(1)
+    inPage.giveWay.mockClear()
+    attach(31, 1)
+    await settle()
+    expect(inPage.giveWay).not.toHaveBeenCalled()
+  })
+
+  it("has a tab moved into a window give way once a worker the move woke knows the window's panel is open", async () => {
+    let load: (windowIds: number[]) => void = () => {}
+    const { attach, inPage } = setup({ openAtStart: new Promise((resolve) => (load = resolve)) })
+
+    attach(21, 1)
+    await settle()
+    expect(inPage.giveWay).not.toHaveBeenCalled()
+
+    load([1])
+    await vi.waitFor(() => expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([21]))
+  })
+
+  // Chrome before 142 doesn't say when the panel's own button closed it.
+  it("leaves the panel in a moved tab's page where Chrome's may have closed unheard", async () => {
+    const { openChromePanel, attach, inPage } = setup({ events: ["onOpened"] })
+    await settle()
+    openChromePanel(1)
+    await settle()
+    inPage.giveWay.mockClear()
+
+    attach(21, 1)
+    await settle()
+
+    expect(inPage.giveWay).not.toHaveBeenCalled()
+  })
+
+  // Chrome before 141 doesn't say when its panel opened.
+  it("has the tab whose key or press opened Chrome's panel give up the one in its page", async () => {
+    const { handlers, inPage } = setup({ events: [] })
+    await settle()
+
+    await expect(
+      handlers.get("toggleSidePanel")?.({ sender: { tab: { id: 21, windowId: 1 } } }),
+    ).resolves.toEqual({ ok: true, action: "opened" })
+    expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([21])
+
+    inPage.giveWay.mockClear()
+    await expect(
+      handlers.get("openSidePanelTool")?.({
+        data: { tool: "translate" },
+        sender: { tab: { id: 22, windowId: 1 } },
+      }),
+    ).resolves.toBe(true)
+    expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([22])
+
+    // In a popup window the panel in the page is the one that opens.
+    inPage.giveWay.mockClear()
+    await handlers.get("toggleSidePanel")?.({ sender: { tab: { id: 23, windowId: 2 } } })
+    expect(inPage.toggle).toHaveBeenCalledWith(23)
+    expect(inPage.giveWay).not.toHaveBeenCalled()
   })
 })
 

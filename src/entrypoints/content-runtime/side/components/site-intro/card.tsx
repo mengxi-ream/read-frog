@@ -8,7 +8,7 @@ import readFrogLogo from "@/assets/icons/read-frog.png?url&no-inline"
 import { Button } from "@/components/ui/base-ui/button"
 import { UNASKED_CARD_Z_INDEX } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
-import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
+import { CLEAR_OF_IN_PAGE_PANEL, readInPagePanelLeft } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { buildSiteIntrosSettingRoute } from "@/utils/navigation"
 import { INTRO_ART_CSS } from "./art-css"
@@ -28,7 +28,7 @@ const POINTER_MARGIN = 24
 /** Whether a pointer at (x, y) is where the card would show, or close to it. */
 export function isOverIntroCard(x: number, y: number): boolean {
   return (
-    x >= window.innerWidth - CARD_RIGHT - CARD_WIDTH - POINTER_MARGIN &&
+    x >= (readInPagePanelLeft() ?? window.innerWidth) - CARD_RIGHT - CARD_WIDTH - POINTER_MARGIN &&
     y >= CARD_TOP - POINTER_MARGIN &&
     y <= CARD_TOP + CARD_MAX_HEIGHT + POINTER_MARGIN
   )

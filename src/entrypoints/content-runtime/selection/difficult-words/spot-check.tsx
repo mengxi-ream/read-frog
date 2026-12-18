@@ -12,7 +12,7 @@ import {
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
-import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
+import { CLEAR_OF_IN_PAGE_PANEL, readInPagePanelLeft } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 
 // The top right corner, where the level picker shows too.
@@ -26,7 +26,7 @@ const POINTER_MARGIN = 24
 /** Whether a pointer at (x, y) is where the card would show, or close to it. */
 function isOverSpotCheck(x: number, y: number): boolean {
   return (
-    x >= window.innerWidth - CARD_EDGE - CARD_WIDTH - POINTER_MARGIN &&
+    x >= (readInPagePanelLeft() ?? window.innerWidth) - CARD_EDGE - CARD_WIDTH - POINTER_MARGIN &&
     y <= CARD_EDGE + CARD_MAX_HEIGHT + POINTER_MARGIN
   )
 }

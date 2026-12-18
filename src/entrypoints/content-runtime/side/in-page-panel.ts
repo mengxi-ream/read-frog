@@ -84,7 +84,7 @@ function spaceSelector(): "html" | "body" {
 }
 
 function spaceCss(selector: "html" | "body", width: number): string {
-  return `${selector}{padding-right:${width}px!important;box-sizing:border-box!important}html{${IN_PAGE_PANEL_WIDTH_VAR}:${width}px}`
+  return `${selector}{padding-right:${width}px!important;box-sizing:border-box!important}html{${IN_PAGE_PANEL_WIDTH_VAR}:${width}px}:fullscreen:not(html){${IN_PAGE_PANEL_WIDTH_VAR}:0px}`
 }
 
 /**
