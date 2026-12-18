@@ -502,8 +502,25 @@ export function setupSidePanelMessageHandler({
       : undefined,
   )
   const toolRequests = createSidePanelToolRequests()
-  sidePanel?.onOpened?.addListener((info) => windowState.markOpened(info))
+  // Chrome's panel serves every tab in its window: one that came into the window from a popup or
+  // an app's window with the panel open in its page gives that panel up for it.
+  const giveWayIn = (windowId: number) => {
+    if (!windowTypes?.isBrowserWindow(windowId)) return
+    void extensionBrowser.tabs?.query({ windowId }).then(
+      (tabs) => inPage.giveWay(tabs.flatMap((tab) => (typeof tab.id === "number" ? [tab.id] : []))),
+      (error: unknown) => log.warn("Failed to read the window's tabs", { error }),
+    )
+  }
+  sidePanel?.onOpened?.addListener((info) => {
+    windowState.markOpened(info)
+    if (typeof info.windowId === "number") giveWayIn(info.windowId)
+  })
   sidePanel?.onClosed?.addListener((info) => windowState.markClosed(info))
+  if (sidePanel) {
+    extensionBrowser.tabs?.onAttached.addListener((tabId, { newWindowId }) => {
+      if (windowState.isOpen(newWindowId)) void inPage.giveWay([tabId])
+    })
+  }
   const routing: PanelRouting = { getApi, windowState, toolRequests, notifyToolRequested, inPage }
 
   registerMessageHandler(

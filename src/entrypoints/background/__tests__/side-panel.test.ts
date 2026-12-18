@@ -36,6 +36,7 @@ function inPagePanels(shows = true) {
     })),
     show: vi.fn<InPagePanels["show"]>(async () => shows),
     reopenToken: vi.fn<InPagePanels["reopenToken"]>(async () => null),
+    giveWay: vi.fn<InPagePanels["giveWay"]>(async () => {}),
     push: vi.fn<InPagePanels["push"]>(async () => {}),
     showConversation: vi.fn<InPagePanels["showConversation"]>(async () => {}),
   }
@@ -543,6 +544,89 @@ describe("a window that is not a browser window", () => {
 
     await handlers.get("toggleSidePanel")?.({ sender: { tab: { id: 5, windowId: 1 } } })
     expect(inPage.toggle).toHaveBeenCalledWith(5)
+  })
+})
+
+// A tab moves with its page from a popup window ("Show as tab") or an installed app's ("Open in
+// Chrome") into a browser window, whose own panel serves every tab in it.
+describe("a tab that comes into a browser window with the panel open in its page", () => {
+  function setup() {
+    const { registerMessageHandler } = registeredHandlers()
+    const opened: Array<(info: { windowId?: number }) => void> = []
+    const attached: Array<(tabId: number, info: { newWindowId: number }) => void> = []
+    const sidePanel = {
+      open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined),
+      onOpened: { addListener: (listener: (typeof opened)[number]) => opened.push(listener) },
+    }
+    const windows = {
+      getAll: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([
+        { id: 1, type: "normal" },
+        { id: 2, type: "popup" },
+      ]),
+      onCreated: { addListener: () => {} },
+      onRemoved: { addListener: () => {} },
+    }
+    const tabs = {
+      query: vi.fn<(query: { windowId: number }) => Promise<Array<{ id?: number }>>>(
+        async ({ windowId }) => (windowId === 1 ? [{ id: 11 }, {}, { id: 12 }] : [{ id: 21 }]),
+      ),
+      onAttached: {
+        addListener: (listener: (typeof attached)[number]) => attached.push(listener),
+      },
+    }
+    const inPage = inPagePanels()
+    setupSidePanelMessageHandler({
+      extensionBrowser: { sidePanel, windows, tabs } as any,
+      registerMessageHandler,
+      inPage,
+    })
+    const openChromePanel = (windowId: number) => {
+      for (const listener of opened) listener({ windowId })
+    }
+    const attach = (tabId: number, newWindowId: number) => {
+      for (const listener of attached) listener(tabId, { newWindowId })
+    }
+    return { openChromePanel, attach, tabs, inPage }
+  }
+
+  async function settle() {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it("has the window's tabs give up the panels in their pages once Chrome's panel opens there", async () => {
+    const { openChromePanel, tabs, inPage } = setup()
+    await settle()
+
+    openChromePanel(1)
+    await settle()
+
+    expect(tabs.query).toHaveBeenCalledWith({ windowId: 1 })
+    expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([11, 12])
+  })
+
+  it("leaves the panels in a popup window's pages, where Chrome's panel shows nothing", async () => {
+    const { openChromePanel, inPage } = setup()
+    await settle()
+
+    openChromePanel(2)
+    await settle()
+
+    expect(inPage.giveWay).not.toHaveBeenCalled()
+  })
+
+  it("has a tab moved into a window with Chrome's panel open give up the one in its page", async () => {
+    const { openChromePanel, attach, inPage } = setup()
+    await settle()
+
+    attach(21, 1)
+    expect(inPage.giveWay).not.toHaveBeenCalled()
+
+    openChromePanel(1)
+    await settle()
+    inPage.giveWay.mockClear()
+    attach(21, 1)
+
+    expect(inPage.giveWay).toHaveBeenCalledExactlyOnceWith([21])
   })
 })
 

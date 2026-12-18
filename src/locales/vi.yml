@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "Bảng bên quá hẹp"
     description: "Kéo cạnh của bảng để mở rộng."
+    widenWindow: "Mở rộng cửa sổ để dùng bảng bên."
 popup:
   theme: Chủ đề
   autoLang: Tự động

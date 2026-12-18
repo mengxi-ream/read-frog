@@ -38,6 +38,7 @@ import {
   isUpgradeFirstPrompt,
 } from "@/utils/hosted-ai/quota-wall-experiment"
 import { i18n } from "@/utils/i18n"
+import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
@@ -300,6 +301,8 @@ export function BuiltInAiPromptDialog() {
       <DialogContent
         container={shadowWrapper ?? document.body}
         className={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
+        // Clear of the side panel in the page while it is open.
+        style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
         forceRenderOverlay
         overlayClassName={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
         // The dialog opens by itself, often mid-scroll or mid-video, so the next Space or

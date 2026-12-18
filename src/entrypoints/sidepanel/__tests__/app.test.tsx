@@ -211,6 +211,41 @@ describe("SidePanelApp", () => {
     expect(translateToolMounts.count).toBe(1)
   })
 
+  // Two thirds of a window 481 px wide or narrower: only a wider window widens that panel.
+  it("keeps a close button in a page while the panel is too narrow, with the rail out of sight", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 320px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    const close = renderInPage()
+
+    expect(screen.getByText("sidePanel.tooNarrow.widenWindow")).toBeInTheDocument()
+    expect(screen.queryByText("sidePanel.tooNarrow.description")).toBeNull()
+    const buttons = screen.getAllByRole("button", { name: "sidePanel.close" })
+    // The rail's is in the hidden part.
+    const shown = buttons.filter((button) => !button.closest(".hidden"))
+    expect(shown).toHaveLength(1)
+    fireEvent.click(shown[0]!)
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it("asks for a wider panel, with no button, in the browser's own", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 320px)",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    render(
+      <Provider>
+        <SidePanelApp />
+      </Provider>,
+    )
+
+    expect(screen.getByText("sidePanel.tooNarrow.description")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "sidePanel.close" })).toBeNull()
+  })
+
   it("keeps Translate mounted while simple mode turns the Translation Hub off and on", async () => {
     const setTranslationHub = (enabled: boolean) =>
       storage.setItem("local:config", {

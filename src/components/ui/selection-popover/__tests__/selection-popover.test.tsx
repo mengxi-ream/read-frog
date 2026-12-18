@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SelectionPopover } from ".."
 
 let latestRndProps: Record<string, any> | null = null
@@ -1754,6 +1755,51 @@ describe("selectionPopover", () => {
     })
 
     expectLatestPosition({ x: 120, y: 500 })
+  })
+
+  // The panel takes the window's right 400 pixels, and the page is left of it.
+  describe("with the side panel open in the page", () => {
+    beforeEach(() => {
+      vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1200)
+      document.documentElement.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+    })
+
+    afterEach(() => {
+      document.documentElement.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+    })
+
+    it("opens left of the panel", () => {
+      renderPopover({ triggerRect: buildTriggerRect({ left: 1000, top: 200 }) })
+
+      expectLatestPosition({ x: 300, y: 200 })
+    })
+
+    it("stops a drag at the panel's edge", () => {
+      renderPopover()
+
+      act(() => {
+        latestRndProps?.onDragStop?.(new MouseEvent("mouseup"), { x: 900, y: 100 })
+      })
+      flushRaf()
+
+      expectLatestPosition({ x: 300, y: 100 })
+    })
+
+    it("has the whole window while a video is full screen over the panel", () => {
+      // jsdom has no Fullscreen API.
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        get: () => document.createElement("video"),
+      })
+
+      try {
+        renderPopover({ triggerRect: buildTriggerRect({ left: 650, top: 200 }) })
+
+        expectLatestPosition({ x: 650, y: 200 })
+      } finally {
+        Reflect.deleteProperty(document, "fullscreenElement")
+      }
+    })
   })
 
   // The window is 1200 x 900 screen pixels: 960 x 720 of the popover's own CSS

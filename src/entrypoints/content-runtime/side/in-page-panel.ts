@@ -321,6 +321,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     return true
   })
   onMessage("pushToInPagePanel", ({ data }) => hand(data))
+  // The browser's own panel serves the tab's window now.
+  onMessage("closeInPagePanel", () => {
+    if (!panel) return
+    remove()
+    announceResize()
+  })
 
   // Simple mode's switch for the side panel, turned off while the panel is open.
   const stopWatchingConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {

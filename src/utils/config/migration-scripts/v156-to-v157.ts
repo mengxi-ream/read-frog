@@ -6,9 +6,8 @@
  *   keyboard shortcuts until now, and a key the user changed there is not
  *   carried over: the browser drops it with the command, and no build can read
  *   it after that.
- * - A key the reader already gave another shortcut is not taken from it: the
- *   new one starts empty instead. That shortcut never ran before, as the
- *   browser took its keys first.
+ * - A key the reader already gave another shortcut stays with it: the new one
+ *   starts empty instead.
  *
  * Idempotent: a key already present keeps its value, and a config with
  * nothing to add is returned by identity. Malformed shapes are left for the

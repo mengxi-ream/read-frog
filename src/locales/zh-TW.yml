@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "側邊欄太窄了"
     description: "拖曳它的邊緣，把它拉寬一些。"
+    widenWindow: "把視窗拉寬一些才能使用。"
 popup:
   theme: 主題
   autoLang: 自動偵測

@@ -12,6 +12,7 @@ import {
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 
 // The top right corner, where the level picker shows too.
@@ -107,7 +108,7 @@ export function SpotCheck({
         "pointer-events-auto fixed top-4 right-4 w-[min(20rem,calc(100vw-2rem))] animate-in shadow-md duration-200 fade-in-0 slide-in-from-top-2 motion-reduce:animate-none print:hidden",
       )}
       // It came up on its own: a word card the reader opens draws over it.
-      style={{ zIndex: UNASKED_CARD_Z_INDEX }}
+      style={{ zIndex: UNASKED_CARD_Z_INDEX, marginRight: CLEAR_OF_IN_PAGE_PANEL }}
       onKeyDown={handleKeyDown}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >

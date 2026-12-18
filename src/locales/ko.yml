@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "패널이 너무 좁습니다"
     description: "가장자리를 끌어서 넓혀 주세요."
+    widenWindow: "사용하려면 창을 넓혀 주세요."
 popup:
   theme: 테마
   autoLang: 자동

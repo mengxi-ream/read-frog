@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { SelectionRangeSnapshot } from "../../utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import {
   collectSelectionScrollTargets,
   collectSelectionShadowRoots,
@@ -112,6 +113,31 @@ describe("selection toolbar positioning", () => {
       width: 900,
       height: 600,
     })
+  })
+
+  it("stops at the side panel in the page while it is open, which covers the rest", () => {
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      value: Object.assign(new EventTarget(), {
+        offsetLeft: 0,
+        offsetTop: 0,
+        width: 1000,
+        height: 600,
+      }),
+    })
+    const html = document.documentElement
+    // jsdom lays nothing out.
+    vi.spyOn(html, "clientWidth", "get").mockReturnValue(1000)
+    html.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+
+    try {
+      expect(getViewportRect()).toMatchObject({ left: 0, right: 600, width: 600 })
+
+      html.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+      expect(getViewportRect()).toMatchObject({ left: 0, right: 1000, width: 1000 })
+    } finally {
+      html.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+    }
   })
 
   it.each([

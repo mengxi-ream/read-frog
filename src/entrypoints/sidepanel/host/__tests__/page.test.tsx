@@ -106,6 +106,31 @@ describe("connectToShell", () => {
     await flush()
     expect(connection()).toEqual({ info, port: shell })
   })
+
+  // The user closed the panel as a key or a question asked to show it: the shell opened this
+  // one with the token the background had just let go of.
+  it.each([
+    ["before", true],
+    ["after", false],
+  ])(
+    "asks the shell to take the panel off when the background has none open for the tab, hello %s its answer",
+    async (_, helloFirst) => {
+      let answer: (value: null) => void = () => {}
+      vi.mocked(sendMessage).mockReturnValue(new Promise((resolve) => (answer = resolve)) as never)
+      const shell = fakePort()
+
+      const connection = settled(connectToShell())
+      if (helloFirst) sayHello("the-token", shell)
+      answer(null)
+      await flush()
+      if (!helloFirst) sayHello("the-token", shell)
+      await flush()
+
+      expect(shell.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "close" })
+      expect(shell.close).toHaveBeenCalledOnce()
+      expect(connection()).toBeUndefined()
+    },
+  )
 })
 
 describe("the panel in a page", () => {

@@ -23,16 +23,28 @@ export interface ShellConnection {
 /**
  * Waits for the shell's hello (utils/in-page-panel.ts) and takes the first that carries the token
  * the background gave this tab's panel. In a frame no shell made, as a page's own frame of the
- * panel's page, none does, and the panel shows nothing.
+ * panel's page, none does, and the panel shows nothing. Where the background has no panel open
+ * for the tab, as when the user closed it just as a key or a question asked to show it, the shell
+ * opened this one with a token gone already: it asks the shell to take it off again.
  */
 export function connectToShell(): Promise<ShellConnection> {
   return new Promise((resolve) => {
     const hellos: Array<{ token: string; port: MessagePort }> = []
-    let info: InPagePanelHostInfo | null = null
+    // Undefined until the background answers.
+    let info: InPagePanelHostInfo | null | undefined
 
     const settle = () => {
-      const hello = info && hellos.find((candidate) => candidate.token === info?.token)
-      if (!info || !hello) return
+      if (info === undefined || hellos.length === 0) return
+      if (info === null) {
+        window.removeEventListener("message", handleHello)
+        for (const { port } of hellos) {
+          port.postMessage({ type: "close" } satisfies InPagePanelMessage)
+          port.close()
+        }
+        return
+      }
+      const hello = hellos.find((candidate) => candidate.token === info?.token)
+      if (!hello) return
       window.removeEventListener("message", handleHello)
       for (const other of hellos) {
         if (other !== hello) other.port.close()

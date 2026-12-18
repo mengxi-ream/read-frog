@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "El panel es demasiado estrecho"
     description: "Arrastra su borde para ensancharlo."
+    widenWindow: "Ensancha la ventana para usar el panel."
 popup:
   theme: Tema
   autoLang: Auto

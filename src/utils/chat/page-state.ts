@@ -46,8 +46,9 @@ async function readHighlights(tabId: number): Promise<PageHighlight[]> {
 /**
  * Whether the tab's page can be read, what is selected in it, in whichever of
  * its frames has a selection, and what is annotated on it. Run by the browser's
- * own panel, and by the background for the panel in the page, which can't run
- * scripts in a tab (and in Safari would take the page down trying).
+ * own panel, and by the background for the panel in a page in every browser:
+ * in Firefox that panel can't run scripts in a tab, and in Safari it would take
+ * the page down trying.
  */
 export async function readPageState(tabId: number): Promise<PageState> {
   const highlights = readHighlights(tabId)

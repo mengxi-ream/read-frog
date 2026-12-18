@@ -120,12 +120,14 @@ export function SidePanelApp() {
   const side = usePanelSide()
   const narrow = useIsNarrowPanel()
   usePanelReady(target)
+  // The panel in a page has its own close button; the browser draws one on its own panel.
+  const close = host.kind === "page" ? host.close : undefined
 
   return (
     <div className="flex h-screen bg-background text-foreground">
       {/* Too narrow, the tools give way to a note, and Translate stops following the page:
           out of sight, every service would still translate each selection. */}
-      {narrow && <NarrowNotice />}
+      {narrow && <NarrowNotice onClose={close} />}
       <div
         className={cn(
           "flex min-w-0 flex-1",
@@ -150,7 +152,7 @@ export function SidePanelApp() {
           onToolChange={(id) => openTool(id, "rail")}
           side={side}
           badges={dueBadge ? { review: dueBadge } : undefined}
-          onClose={host.kind === "page" ? host.close : undefined}
+          onClose={close}
         />
       </div>
     </div>

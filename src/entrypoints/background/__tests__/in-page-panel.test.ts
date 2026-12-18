@@ -148,6 +148,27 @@ describe("the panels in pages", () => {
     await expect(panels.reopenToken(7)).resolves.toBeNull()
     await expect(storage.getItem(openKey(7))).resolves.toBeNull()
   })
+
+  // Tabs moved into a browser window, whose own panel serves them now.
+  it("takes the open panels of the tabs it is given off their pages, and forgets them", async () => {
+    const panels = createInPagePanels()
+    await storage.setItem(openKey(7), "the-token")
+    await storage.setItem(openKey(9), "another-token")
+    vi.mocked(sendMessage)
+      .mockResolvedValue(undefined)
+      .mockRejectedValueOnce(new Error("The page is unloading"))
+
+    await panels.giveWay([7, 8, 9])
+
+    expect(vi.mocked(sendMessage).mock.calls).toEqual([
+      ["closeInPagePanel", undefined, TOP_FRAME],
+      ["closeInPagePanel", undefined, { tabId: 9, frameId: 0 }],
+    ])
+    await expect(storage.getItem(openKey(7))).resolves.toBeNull()
+    await expect(storage.getItem(openKey(9))).resolves.toBeNull()
+    // The next page of the tab doesn't open it again.
+    await expect(panels.reopenToken(7)).resolves.toBeNull()
+  })
 })
 
 describe("what the shells and the panels in pages ask the background", () => {

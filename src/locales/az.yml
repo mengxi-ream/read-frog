@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "Panel çox dardır"
     description: "Genişləndirmək üçün kənarını dartın."
+    widenWindow: "İstifadə etmək üçün pəncərəni genişləndirin."
 popup:
   theme: Mövzu
   autoLang: Avtomatik

@@ -11,6 +11,7 @@ import { env } from "@/env"
 import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { configAtom } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 import { shadowWrapper } from "../../main"
 import { handOffThisPdf, isBrowserPdfViewer, openInReader } from "./hand-off"
@@ -123,7 +124,10 @@ export default function PdfViewerButton() {
         "group fixed right-6 z-2147483647 print:hidden",
         isOpening && "cursor-progress",
       )}
-      style={{ top: getPdfViewerButtonTop(navigator.userAgent) }}
+      style={{
+        top: getPdfViewerButtonTop(navigator.userAgent),
+        marginRight: CLEAR_OF_IN_PAGE_PANEL,
+      }}
     >
       {/* What the reader offers, under the button on hover or focus; not while it opens. */}
       <Tooltip disabled={isOpening}>

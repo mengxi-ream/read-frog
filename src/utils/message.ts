@@ -111,11 +111,14 @@ interface ProtocolMap {
   showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => true
   /** To a tab's top frame: hand its open panel `push`; dropped while the panel is closed. */
   pushToInPagePanel: (data: InPagePanelPush) => void
+  /** To a tab's top frame: take the panel off, which the background has let go of already. */
+  closeInPagePanel: () => void
   /** From a shell whose panel was closed. */
   inPagePanelClosed: () => void
   /**
-   * From a shell as its page loads: the token to open the panel with again, when the panel was
-   * open as the tab left its last page; null when it was not.
+   * From a shell as its page is shown: as it loads, back from the back/forward cache, or once a
+   * prerendered page is shown. The token of the tab's panel while it is open, for the page to
+   * show it with; null while it is closed, and once simple mode has the side panel off.
    */
   getInPagePanelToReopen: () => string | null
   /** From the panel: the tab it is open in; null for a tab with no panel open. */

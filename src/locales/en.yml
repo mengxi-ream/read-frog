@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "The panel is too narrow"
     description: "Drag its edge to make it wider."
+    widenWindow: "Make the window wider to use it."
 popup:
   theme: Theme
   autoLang: Auto

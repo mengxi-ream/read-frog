@@ -128,6 +128,27 @@ export function createInPagePanels({
       return token
     },
 
+    /**
+     * Takes the panels of `tabIds` that are open off their pages, where the browser's own panel
+     * serves their window now: tabs moved into a browser window from a popup or an app's window.
+     */
+    async giveWay(tabIds: number[]): Promise<void> {
+      // One read for the window's tabs, in their order.
+      const stored = await storage.getItems(tabIds.map(openPanelKey))
+      const open = tabIds.filter((_, index) => stored[index]?.value)
+      await Promise.all(
+        open.map((tabId) =>
+          inTurn(tabId, async () => {
+            if (!(await storage.getItem<string>(openPanelKey(tabId)))) return
+            await forget(tabId)
+            await sendMessage("closeInPagePanel", undefined, { tabId, ...TOP_FRAME }).catch(
+              () => {},
+            )
+          }),
+        ),
+      )
+    },
+
     /** Hands `push` to the tab's panel if it is open. */
     async push(tabId: number, push: InPagePanelPush): Promise<void> {
       if (!(await storage.getItem<string>(openPanelKey(tabId)))) return

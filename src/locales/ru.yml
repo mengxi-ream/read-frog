@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "Панель слишком узкая"
     description: "Потяните за её край, чтобы расширить."
+    widenWindow: "Расширьте окно, чтобы пользоваться панелью."
 popup:
   theme: Тема
   autoLang: Авто

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
+import { IN_PAGE_PANEL_WIDTH_VAR, readInPagePanelLeft } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { bindInPagePanel } from "../in-page-panel"
 
@@ -137,5 +138,58 @@ describe("the side panel's shell in a page", () => {
 
     await vi.waitFor(() => expect(panelHost()).toBeNull())
     expect(sendMessage).toHaveBeenCalledWith("inPagePanelClosed")
+  })
+
+  it("takes the panel off when the browser's own panel serves the tab's window, as the background let it go", async () => {
+    tabToken = "the-token"
+    bind()
+    await settle()
+    expect(panelHost()).not.toBeNull()
+
+    handlers.get("closeInPagePanel")?.({ data: undefined })
+
+    expect(panelHost()).toBeNull()
+    expect(getComputedStyle(document.documentElement).paddingRight).not.toBe("400px")
+    expect(sendMessage).not.toHaveBeenCalledWith("inPagePanelClosed")
+  })
+})
+
+// The CSS our UI fixed to the window's right edge reads, and the side panel's own space.
+describe("the panel's width on <html>", () => {
+  it("is there while the panel is open, for our UI to keep clear of it", async () => {
+    tabToken = "the-token"
+    bind()
+    await settle()
+
+    expect(
+      getComputedStyle(document.documentElement).getPropertyValue(IN_PAGE_PANEL_WIDTH_VAR),
+    ).toBe("400px")
+    expect(readInPagePanelLeft()).toBe(document.documentElement.clientWidth - 400)
+
+    handlers.get("toggleInPagePanel")?.({ data: { token: "the-token" } })
+    expect(
+      getComputedStyle(document.documentElement).getPropertyValue(IN_PAGE_PANEL_WIDTH_VAR),
+    ).toBe("")
+    expect(readInPagePanelLeft()).toBeNull()
+  })
+
+  it("doesn't count while a video is full screen over the panel, and does while the whole page is", async () => {
+    tabToken = "the-token"
+    bind()
+    await settle()
+    let fullscreen: Element = document.createElement("video")
+    // jsdom has no Fullscreen API.
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      get: () => fullscreen,
+    })
+
+    try {
+      expect(readInPagePanelLeft()).toBeNull()
+      fullscreen = document.documentElement
+      expect(readInPagePanelLeft()).toBe(document.documentElement.clientWidth - 400)
+    } finally {
+      Reflect.deleteProperty(document, "fullscreenElement")
+    }
   })
 })

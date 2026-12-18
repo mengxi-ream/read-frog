@@ -224,6 +224,69 @@ describe("protectSelectAllShadowRoot", () => {
     expect(window.getSelection()!.toString()).toBe("Article textLogin prompt text")
   })
 
+  // A reader mode's page with the side panel in it: the panel's own style element is between
+  // the other UI and the panel, which makes a second range.
+  function hiddenBodyWithSidePanel() {
+    const readerStyle = document.createElement("style")
+    readerStyle.textContent = ".simpread-hidden { display: none; }"
+    document.head.append(readerStyle)
+    document.body.classList.add("simpread-hidden")
+    const reader = document.createElement("sr-read")
+    reader.textContent = "Reader text"
+    const toolbar = createHost("read-frog-selection")
+    const floatingButton = createHost("read-frog")
+    const space = document.createElement("style")
+    const panel = createHost("read-frog-side-panel")
+    panel.shadowHost.setAttribute(PROTECTED_HOST_ATTRIBUTE, PROTECTED_FRAME_HOST)
+    document.documentElement.append(
+      reader,
+      toolbar.shadowHost,
+      floatingButton.shadowHost,
+      space,
+      panel.shadowHost,
+    )
+    protect(toolbar)
+    protect(floatingButton)
+    return { reader, toolbar, floatingButton, space, panel }
+  }
+
+  // A plain move would load the panel's page anew, and what was typed in it would be gone.
+  it("leaves the side panel where it is without moveBefore, and still selects the page", () => {
+    const { reader, toolbar, floatingButton, space, panel } = hiddenBodyWithSidePanel()
+
+    pressSelectAll()
+
+    const selection = window.getSelection()!
+    expect(selection.rangeCount).toBe(1)
+    expect(selection.getRangeAt(0).intersectsNode(reader)).toBe(true)
+    expect(selection.getRangeAt(0).intersectsNode(panel.shadowHost)).toBe(false)
+    expect([...document.documentElement.children].slice(2)).toEqual([
+      reader,
+      space,
+      panel.shadowHost,
+      toolbar.shadowHost,
+      floatingButton.shadowHost,
+    ])
+  })
+
+  it("moves the side panel too with moveBefore, which keeps its page", () => {
+    const { reader, toolbar, floatingButton, panel } = hiddenBodyWithSidePanel()
+    const moveBefore = vi.fn<(node: Node, child: Node | null) => void>((node, child) => {
+      document.documentElement.insertBefore(node, child)
+    })
+    Object.assign(document.documentElement, { moveBefore })
+
+    pressSelectAll()
+    delete (document.documentElement as { moveBefore?: unknown }).moveBefore
+
+    expect(moveBefore.mock.calls).toEqual([
+      [toolbar.shadowHost, null],
+      [floatingButton.shadowHost, null],
+      [panel.shadowHost, null],
+    ])
+    expect(window.getSelection()!.getRangeAt(0).intersectsNode(reader)).toBe(true)
+  })
+
   it("leaves the Read Frog UI in place when nothing follows it", () => {
     const toolbar = createHost("read-frog-selection")
     const floatingButton = createHost("read-frog")

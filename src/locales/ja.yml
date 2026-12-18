@@ -247,6 +247,7 @@ sidePanel:
   tooNarrow:
     title: "パネルの幅が狭すぎます"
     description: "端をドラッグして幅を広げてください。"
+    widenWindow: "使うには、ウィンドウの幅を広げてください。"
 popup:
   theme: テーマ
   autoLang: 自動検出
