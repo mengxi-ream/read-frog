@@ -557,14 +557,12 @@ options:
         pdfTranslation: Перевод PDF
         chat: Чат
     sponsorCta: Получить быстрый и выгодный ИИ
-    sponsorCtaJalapenoCloud: "Чёрная пятница, DS4.1 Flash −50%"
     sponsorCtaIfapi: "+10% к балансу с кодом READFROG"
     setApiKeyWarning:
       message: Укажите API-ключ на странице $1
     badges:
       featureCount: $1 функций
       sponsor: Спонсор
-      sponsorJalapenoCloud: "1$$ + ещё 60%"
       sponsorIfapi: Модели -90%
     dialog:
       title: Добавить нового провайдера
@@ -657,7 +655,7 @@ options:
         anthropic: Модели Claude, известные своей безопасностью и превосходными рассуждениями
         xai: ИИ-компания Илона Маска, предлагающая модели Grok с доступом к данным в реальном времени
         atlascloud: Единая OpenAI-совместимая платформа для новых моделей DeepSeek, Kimi, Qwen, Doubao, GLM и других
-        jalapenocloud: "Скидка 40% на GLM-5.3"
+        jalapenocloud: OpenAI-совместимая платформа для моделей GLM, DeepSeek, Kimi, Qwen, MiniMax и других
         ifapi: GPT, Claude, Gemini и другие модели от 10% официальной цены
         siliconflow: Высокопроизводительная платформа вывода для китайских и международных моделей
         tensdaq: Революционная MaaS-платформа с рыночным ценообразованием, устраняющая высокие фиксированные цены

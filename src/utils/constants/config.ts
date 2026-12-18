@@ -282,10 +282,9 @@ export const DEFAULT_CONFIG: Config = {
     noteSuggestion: {
       enabled: true,
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
-      // Fresh installs always carry the OpenAI default provider; suggestions
-      // start working the moment the user adds their key, with no hosted plan
-      // requirement attached.
-      providerId: DEFAULT_PROVIDER_CONFIG.openai.id,
+      // The one API provider fresh installs carry; suggestions start working
+      // the moment the user adds their key.
+      providerId: DEFAULT_PROVIDER_CONFIG.ifapi.id,
     },
   },
   sideContent: {

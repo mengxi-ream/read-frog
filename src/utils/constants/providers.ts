@@ -78,7 +78,12 @@ export type ProviderItem = ProviderInfo & { logo: (theme: Theme) => string }
 export const PROVIDER_ITEMS = Object.fromEntries(
   Object.entries(PROVIDER_INFO).map(([type, info]) => [
     type,
-    { ...info, logo: PROVIDER_LOGOS[type as AllProviderTypes] },
+    {
+      ...info,
+      // Jalapeno Cloud's sponsorship has ended; @read-frog/providers still marks it as a sponsor.
+      sponsor: type === "jalapenocloud" ? undefined : info.sponsor,
+      logo: PROVIDER_LOGOS[type as AllProviderTypes],
+    },
   ]),
 ) as Record<AllProviderTypes, ProviderItem>
 
@@ -92,18 +97,31 @@ export function getDefaultProviderDescription(providerType: APIProviderTypes): s
 }
 
 /**
+ * The only API provider a fresh install starts with: IF API sponsors Read Frog. The others in
+ * `DEFAULT_PROVIDER_CONFIG_LIST` stay there for the installs that already have them, which
+ * config sync knows them by.
+ */
+const FRESH_INSTALL_API_PROVIDERS: ReadonlySet<APIProviderTypes> = new Set(["ifapi"])
+
+/**
  * Build providers for a fresh config after i18n has initialized, so descriptions are
  * persisted in the same interface language as providers created from the options page.
  */
 export function buildDefaultProviderConfigList(): ProvidersConfig {
-  return structuredClone(DEFAULT_PROVIDER_CONFIG_LIST).map((providerConfig) => {
-    if (!isAPIProviderConfig(providerConfig)) {
-      return providerConfig
-    }
+  return structuredClone(DEFAULT_PROVIDER_CONFIG_LIST)
+    .filter(
+      (providerConfig) =>
+        !isAPIProviderConfig(providerConfig) ||
+        FRESH_INSTALL_API_PROVIDERS.has(providerConfig.provider),
+    )
+    .map((providerConfig) => {
+      if (!isAPIProviderConfig(providerConfig)) {
+        return providerConfig
+      }
 
-    const description = getDefaultProviderDescription(providerConfig.provider)
-    return description ? { ...providerConfig, description } : providerConfig
-  })
+      const description = getDefaultProviderDescription(providerConfig.provider)
+      return description ? { ...providerConfig, description } : providerConfig
+    })
 }
 
 export const NON_API_TRANSLATE_PROVIDER_ITEMS = pick(PROVIDER_ITEMS, NON_API_TRANSLATE_PROVIDERS)

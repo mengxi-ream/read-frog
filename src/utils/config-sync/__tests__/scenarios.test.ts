@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
+import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
@@ -306,6 +307,32 @@ describe("deletes", () => {
         reasoning: "high",
       })
     }
+  })
+
+  // A fresh install starts with IF API as its only API provider: the other
+  // default providers stay with the installs that have them.
+  it("leaves an older install's default providers alone when a fresh install joins the account", async () => {
+    const a = new Device("A", cloud)
+    a.writeUnnoted((config) => {
+      config.selectionToolbar.noteSuggestion.providerId = "openai-default"
+    })
+    await a.edit((config) => {
+      findProvider(config, "deepseek-default")!.temperature = 0.3
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    for (const id of ["openai-default", "jalapenocloud-default", "deepseek-default"]) {
+      expect(findProvider(a.config, id)).toBeDefined()
+    }
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(a.config.selectionToolbar.noteSuggestion.providerId).toBe("openai-default")
+    // B takes the one the user changed, as any install that lacks it.
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject({ temperature: 0.3 })
+    expect(findProvider(b.config, "openai-default")).toBeUndefined()
+    expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
+    expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe("ifapi-default")
   })
 })
 

@@ -113,7 +113,7 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "selectionToolbar.unpinned": [[], ["default-improve-writing"]],
   "selectionToolbar.noteSuggestion.enabled": [true],
   "selectionToolbar.noteSuggestion.actionId": ["default-dictionary"],
-  "selectionToolbar.noteSuggestion.providerId": ["openai-default"],
+  "selectionToolbar.noteSuggestion.providerId": ["openai-default", "ifapi-default"],
 
   "contextMenu.enabled": [true],
   "customActions.enabled": [true],

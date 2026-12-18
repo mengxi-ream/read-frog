@@ -112,12 +112,12 @@ describe("ResetConfigItem", () => {
   it("clears the API keys and headers the providers had", async () => {
     const config = withBeta(false)
     config.providersConfig = config.providersConfig.map((provider) =>
-      provider.id === "openai-default"
+      provider.id === "ifapi-default"
         ? { ...provider, apiKey: "sk-old", headers: { "X-Team": "1" } }
         : provider,
     )
-    const withKeys = config.providersConfig.find((provider) => provider.id === "openai-default")
-    const without = config.providersConfig.find((provider) => provider.id !== "openai-default")
+    const withKeys = config.providersConfig.find((provider) => provider.id === "ifapi-default")
+    const without = config.providersConfig.find((provider) => provider.id !== "ifapi-default")
     stored.config = config
     const { confirm } = await reset(false)
 
