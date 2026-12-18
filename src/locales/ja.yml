@@ -872,9 +872,12 @@ options:
             moreConflicts: "ほかに $1 件の相違は一覧にありません。いずれもマージの判断に従います。"
             confirm: 同期
             cancel: キャンセル
+      manualSyncPage:
+        title: "手動同期"
+        description: "Google Drive または設定ファイルで、好きなときに設定と用語集を同期します"
       manualSync:
-        title: 手動設定同期
-        description: 設定を手動でインポート・エクスポートします。用語集も一緒に含まれます
+        title: "設定ファイル同期"
+        description: "設定をファイルにエクスポート、またはファイルからインポートします。用語集も一緒に含まれます"
         import: インポート
         export: エクスポート
         importSuccess: 設定のインポートが完了しました
@@ -937,10 +940,9 @@ options:
     betaExperience:
       title: Beta 体験
       description: まだ不安定な可能性がある実験的機能を有効にします
-      features:
-        cloudSync:
-          title: "クラウド自動同期"
-          description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API キーはこのデバイスにだけ残り、アップロードされません。"
+      empty:
+        title: "現在テスト中の機能はありません"
+        description: "新しい機能のテストが始まると、ここに表示されます。今後の予定はロードマップで確認できます。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。

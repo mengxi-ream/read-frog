@@ -459,12 +459,14 @@ export class ConfigSyncEngine {
   }
 
   /**
-   * Counts the changes made while nothing was noting them (Beta just turned
-   * on, say, or Google Drive sync wrote what it brought). A record such a
-   * change took out (`missingRecords`) stays out until a sync the cloud
-   * answers goes through (`sync`), and comes back from the cloud's copy then:
-   * what the state says of the session and the plan may be stale (nothing
-   * looks at them while Beta is off), and a sync the cloud refuses stays off.
+   * Counts the changes made while nothing was noting them: on a build that
+   * kept cloud sync in the beta, with its Beta off (at the first start after
+   * the update, `ConfigSyncService.start`), or what Google Drive sync wrote. A
+   * record such a change took out (`missingRecords`) stays out until a sync
+   * the cloud answers goes through (`sync`), and comes back from the cloud's
+   * copy then: what the state says of the session and the plan may be out of
+   * date (that build looked at neither with its Beta off), and a sync the
+   * cloud refuses stays off.
    */
   reconcile(): Promise<void> {
     return this.step(async (state) => {

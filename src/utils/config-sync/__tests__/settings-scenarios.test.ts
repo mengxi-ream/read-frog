@@ -294,11 +294,8 @@ describe("a reset to the default config", () => {
     await settle(a, b)
     expect(b.config.pageTranslation.customPromptsConfig.promptId).toBe("p1")
 
-    // As the options page does it: the fresh defaults, Beta left on.
-    await a.edit((config) => ({
-      ...configSchema.parse(buildFreshDefaultConfig()),
-      betaExperience: config.betaExperience,
-    }))
+    // As the options page does it: the fresh defaults.
+    await a.edit(() => configSchema.parse(buildFreshDefaultConfig()))
     await settle(a, b)
 
     const fresh = configSchema.parse(buildFreshDefaultConfig())
@@ -522,7 +519,7 @@ describe("an update from the build that synced no settings", () => {
     const backups = b.backups.length
 
     b.restart()
-    // Beta turned on again, or Google Drive brought something: a count with no sync.
+    // Google Drive brought something, say: a count with no sync.
     await b.engine.reconcile()
     expect(b.backups.slice(backups)).toEqual([before])
     await settle(b, a)
@@ -1874,7 +1871,7 @@ describe("what stays on the device", () => {
     config.floatingButton.side = "left"
     config.sideContent.width = WIDTH
     config.videoSubtitles.position = { percent: PERCENT, anchor: "top" }
-    config.betaExperience = { cloudSync: true }
+    config.betaExperience = { sidePanel: true }
     // And things that do go, around them.
     config.tts.rate = 10
     config.pageTranslation.mode = "translationOnly"
@@ -1923,10 +1920,7 @@ describe("what stays on the device", () => {
     await settle(device, other)
 
     // A reset to the defaults, as the options page does it.
-    await device.edit((config) => ({
-      ...configSchema.parse(buildFreshDefaultConfig()),
-      betaExperience: config.betaExperience,
-    }))
+    await device.edit(() => configSchema.parse(buildFreshDefaultConfig()))
     await settle(device, other)
 
     const requests = [...cloud.servers.values()].flatMap((server) => server.requests)

@@ -4,8 +4,6 @@ import type { ConfigSyncPlan } from "../scheduler"
 import { renderHook } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { configAtom } from "@/utils/atoms/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { sendMessage } from "@/utils/message"
 import { useConfigSyncOnOpen } from "../use-config-sync"
 
@@ -19,10 +17,6 @@ afterEach(() => {
 
 function renderOnOpen(initialPlan: ConfigSyncPlan | null | undefined) {
   const store = createStore()
-  store.set(configAtom, {
-    ...DEFAULT_CONFIG,
-    betaExperience: { ...DEFAULT_CONFIG.betaExperience, cloudSync: true },
-  })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>{children}</Provider>
   )

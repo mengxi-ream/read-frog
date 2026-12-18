@@ -1,9 +1,7 @@
 import type { ConfigSyncPlan } from "./scheduler"
 import type { ConfigSyncState } from "./state"
-import { useAtomValue } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { storage } from "#imports"
-import { configAtom } from "@/utils/atoms/config"
 import { sendMessage } from "@/utils/message"
 import { CONFIG_SYNC_STATE_ITEM, readStoredConfigSyncState } from "./browser-storage"
 import { isConfigSyncActiveIn } from "./drive"
@@ -33,13 +31,12 @@ export function useConfigSyncState(): ConfigSyncState | null {
 }
 
 /**
- * Whether cloud sync is on in this browser: Beta on, the switch on, signed in,
- * not stopped, and answered by the cloud at least once (`isConfigSyncActiveIn`).
+ * Whether cloud sync is on in this browser: the switch on, signed in, not
+ * stopped, and answered by the cloud at least once (`isConfigSyncActiveIn`).
  */
 export function useConfigSyncActive(): boolean {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const state = useConfigSyncState()
-  return state !== null && isConfigSyncActiveIn(state, betaEnabled)
+  return state !== null && isConfigSyncActiveIn(state)
 }
 
 /**
@@ -48,16 +45,14 @@ export function useConfigSyncActive(): boolean {
  * paid while the page is open (the user paid in another tab and came back to
  * it). A paid plan ends a stop for the plan; a free one stops nothing, as it
  * may be a cached one from before the user paid (see `ConfigSyncGate.plan`).
- * Nothing is sent while Beta is off.
  */
 export function useConfigSyncOnOpen(plan: ConfigSyncPlan | null | undefined): void {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const sent = useRef<"nothing" | "unpaid" | "paid">("nothing")
   useEffect(() => {
-    if (!betaEnabled || plan === undefined) return
+    if (plan === undefined) return
     const paid = isPaidConfigSyncPlan(plan)
     if (sent.current === "paid" || (sent.current === "unpaid" && !paid)) return
     sent.current = paid ? "paid" : "unpaid"
     void sendMessage("configSyncOpened", { plan }).catch(() => {})
-  }, [betaEnabled, plan])
+  }, [plan])
 }

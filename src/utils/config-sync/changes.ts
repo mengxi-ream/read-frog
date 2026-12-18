@@ -489,7 +489,8 @@ export function trackConfigChange(
  * build is the first to have it (`knownFixedIds`). A date on
  * this browser's clock must also be no later than when the base was last
  * taken from the cloud (`baseTakenAt`): a change made after that counts, even
- * on a clock behind the cloud's, as no answer comes while Beta is off. A date
+ * on a clock behind the cloud's, as no answer came while nothing noted it (the
+ * Beta off, on a build from before cloud sync left the beta). A date
  * Google Drive brought is on another browser's clock
  * (`LocalConfig.changedHere`), which that time says nothing of.
  * A field that has a time but is back to the cloud's value drops it, unless a

@@ -27,7 +27,11 @@ export async function readStoredConfigSyncState(): Promise<ConfigSyncState> {
   return readConfigSyncState(await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM))
 }
 
-/** Whether this browser ever kept a sync state: only a browser that had Beta on did. */
+/**
+ * Whether this browser keeps a sync state yet: one updated from a build that
+ * kept cloud sync in the beta, with the Beta off, has none until its
+ * background starts.
+ */
 export async function hasStoredConfigSyncState(): Promise<boolean> {
   return (await storage.getItem<unknown>(CONFIG_SYNC_STATE_ITEM)) !== null
 }
@@ -51,13 +55,11 @@ export async function writeConfigAsOwnWrite(config: Config): Promise<void> {
 /**
  * Writes the config Google Drive sync brought, from a page, as a write that
  * is not a change the user made. The change tracker notes none of it as a
- * change made now: with Beta on, what it brings of the parts cloud sync keeps
- * in step is counted at once as changes nothing noted (`reconcile`, from the
- * service's `onConfigChanged`), dated as `setLocalConfigFromDrive` says. A
- * record it takes out comes back from the cloud's copy once a sync the cloud
- * answers goes through: until then, Drive carries the config as it is. With
- * Beta off, it is counted when Beta goes on, as every change made then.
- * Announced only when it changes the stored value, as a write that changes
+ * change made now: what it brings of the parts cloud sync keeps in step is
+ * counted at once as changes nothing noted (`reconcile`, from the service's
+ * `onConfigChanged`), dated as `setLocalConfigFromDrive` says. A record it
+ * takes out comes back from the cloud's copy once a sync the cloud answers
+ * goes through: until then, Drive carries the config as it is. Announced only when it changes the stored value, as a write that changes
  * nothing fires no change to take the announcement back.
  */
 export async function writeConfigFromDrive(

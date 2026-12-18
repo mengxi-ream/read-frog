@@ -169,7 +169,7 @@ describe("a change of what cloud sync keeps in step", () => {
         config.selectionToolbar.customActions[0]!.sampleData = undefined
       },
       (config: Config) => {
-        config.betaExperience.cloudSync = !config.betaExperience.cloudSync
+        config.betaExperience.sidePanel = !config.betaExperience.sidePanel
       },
       (config: Config) => {
         config.floatingButton.position = 0.25
@@ -312,11 +312,11 @@ describe("a page's write of the config", () => {
     return await storage.getMeta<ConfigMeta>("local:config")
   }
 
-  // Cloud sync dates a change it did not note to it: turning Beta on must not
-  // make an old change pass for a new one.
+  // Cloud sync dates a change it did not note to it: a change of a setting it
+  // does not keep must not make an old change pass for a new one.
   it("keeps when what cloud sync keeps last changed, through a change of another setting", async () => {
     await createStore().set(writeConfigAtom, {
-      betaExperience: { ...DEFAULT_CONFIG.betaExperience, cloudSync: true },
+      sideContent: { ...DEFAULT_CONFIG.sideContent, width: DEFAULT_CONFIG.sideContent.width + 40 },
     })
 
     expect((await meta()).lastModifiedAt).toBeGreaterThan(1)
@@ -356,8 +356,9 @@ describe("a write the background makes for the user", () => {
     config.selectionToolbar.customActions.push(customAction("x"))
   }
 
-  // A Notebase connection made for a note's save, say, while Beta is off:
-  // counted once Beta is on, it must not pass for an older change.
+  // A Notebase connection made for a note's save, say, on an older build with
+  // the Beta off: counted at the first start after the update, it must not
+  // pass for an older change.
   it("moves when what cloud sync keeps last changed, with a change of it", async () => {
     await setLocalConfig(changed(withAction))
 
@@ -387,23 +388,19 @@ describe("whether Google Drive sync leaves those parts alone", () => {
     session: { digest: "d", userId: "alice", account: null },
   }
 
-  it("does while cloud sync is on: Beta, the switch, signed in, not stopped, answered", () => {
-    expect(isConfigSyncActiveIn(active, true)).toBe(true)
+  it("does while cloud sync is on: the switch, signed in, not stopped, answered", () => {
+    expect(isConfigSyncActiveIn(active)).toBe(true)
   })
 
-  // There Drive brings everything as before: a free plan that turned Beta on
-  // is stopped for good, and must not lose what Drive carries; nor must a
-  // browser whose first sync got no answer, none of whose records the cloud
-  // has yet.
-  it("does not while it is off, stopped or signed out, with Beta off, or not answered yet", () => {
-    expect(isConfigSyncActiveIn(active, false)).toBe(false)
-    expect(isConfigSyncActiveIn({ ...active, enabled: false }, true)).toBe(false)
-    expect(isConfigSyncActiveIn({ ...active, session: null }, true)).toBe(false)
-    expect(isConfigSyncActiveIn({ ...active, accountId: null }, true)).toBe(false)
-    expect(isConfigSyncActiveIn({ ...active, stop: { reason: "subscription", at: 1 } }, true)).toBe(
-      false,
-    )
-    expect(isConfigSyncActiveIn(createConfigSyncState(), true)).toBe(false)
+  // There Drive brings everything as before: a free plan is stopped for good,
+  // and must not lose what Drive carries; nor must a browser whose first sync
+  // got no answer, none of whose records the cloud has yet.
+  it("does not while it is off, stopped or signed out, or not answered yet", () => {
+    expect(isConfigSyncActiveIn({ ...active, enabled: false })).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, session: null })).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, accountId: null })).toBe(false)
+    expect(isConfigSyncActiveIn({ ...active, stop: { reason: "subscription", at: 1 } })).toBe(false)
+    expect(isConfigSyncActiveIn(createConfigSyncState())).toBe(false)
   })
 })
 
@@ -412,11 +409,10 @@ describe("Google Drive sync on a browser whose plan does not sync", () => {
     fakeBrowser.reset()
   })
 
-  // Beta on and signed in, on a plan that does not sync: the server stopped
-  // the browser's sync. Drive goes on carrying everything.
+  // Signed in, on a plan that does not sync: the server stopped the browser's
+  // sync. Drive goes on carrying everything.
   it("carries the actions and providers as before", async () => {
     const config = defaultConfig()
-    config.betaExperience.cloudSync = true
     await storage.setItem("local:config", config)
     await storage.setItem(CONFIG_SYNC_STATE_ITEM, {
       ...createConfigSyncState(),
@@ -442,8 +438,8 @@ describe("what Google Drive sync brings", () => {
     })
   })
 
-  // Beta on, and this browser's cloud sync not running (its plan ended, say):
-  // Drive brings the actions too, as other browsers changed them.
+  // This browser's cloud sync not running (its plan ended, say): Drive brings
+  // the actions too, as other browsers changed them.
   describe("of the parts cloud sync keeps in step", () => {
     const DAY = 24 * 60 * 60 * 1000
     let clock: FakeClock
@@ -482,7 +478,7 @@ describe("what Google Drive sync brings", () => {
       change(config)
       // A copy's meta, as Google Drive storage reads it.
       await writeConfigFromDrive(config, { ...meta, syncedPartsFromDrive: true })
-      // As the service does with what Drive brought, Beta on.
+      // As the service does with what Drive brought.
       await by.reconcile()
     }
 

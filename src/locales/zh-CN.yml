@@ -873,9 +873,12 @@ options:
             moreConflicts: "另有 $1 处差异未列出，均按合并结果处理。"
             confirm: 同步
             cancel: 取消
+      manualSyncPage:
+        title: "手动同步"
+        description: "通过 Google Drive 或配置文件，在你需要的时候同步配置和术语库"
       manualSync:
-        title: 手动配置同步
-        description: 手动导入导出你的配置，术语库也一并带走
+        title: "文件配置同步"
+        description: "把配置导出成文件，或从文件导入，术语库也一并带走"
         import: 导入
         export: 导出
         importSuccess: 配置导入成功
@@ -938,10 +941,9 @@ options:
     betaExperience:
       title: Beta 体验
       description: 开启可能还不稳定的实验性功能
-      features:
-        cloudSync:
-          title: "云端自动同步"
-          description: "在你登录的浏览器之间同步设置、AI 指令和 API 提供商。API key 只留在这台设备上，不会上传。"
+      empty:
+        title: "暂时没有测试中的功能"
+        description: "有新功能开放测试时，会出现在这里。想知道接下来在做什么，可以看看路线图。"
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。

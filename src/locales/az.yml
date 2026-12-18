@@ -873,9 +873,12 @@ options:
             moreConflicts: "Siyahıda olmayan daha $1 fərq var. Hər biri birləşmənin öz seçimini saxlayır."
             confirm: Sinxronlaşdır
             cancel: Ləğv et
+      manualSyncPage:
+        title: "Əl ilə sinxronlaşdırma"
+        description: "Ayarlarınızı və lüğətlərinizi istədiyiniz vaxt Google Drive və ya fayl vasitəsilə sinxronlaşdırın"
       manualSync:
-        title: Konfiqurasiyanın əl ilə sinxronlaşdırılması
-        description: Ayarlarınızı əl ilə idxal və ixrac edin, lüğətləriniz də birlikdə gəlir
+        title: "Konfiqurasiya faylı ilə sinxronlaşdırma"
+        description: "Ayarlarınızı fayla ixrac edin və ya fayldan idxal edin, lüğətləriniz də birlikdə gəlir"
         import: İdxal et
         export: İxrac et
         importSuccess: Konfiqurasiya uğurla idxal edildi
@@ -938,10 +941,9 @@ options:
     betaExperience:
       title: Beta imkanları
       description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
-      features:
-        cloudSync:
-          title: "Avtomatik bulud sinxronizasiyası"
-          description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+      empty:
+        title: "Hazırda beta funksiya yoxdur"
+        description: "Yeni funksiyalar sınaq üçün açılanda burada görünəcək. Növbəti nələrin gəldiyini görmək üçün inkişaf planına baxın."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.

@@ -45,8 +45,6 @@ export interface ConfigSyncServiceDeps {
   engine: ConfigSyncEngine
   now: () => number
   clientVersion: string
-  /** `betaExperience.cloudSync` in the stored config: cloud sync's switch in Beta experience. */
-  readBetaEnabled: () => Promise<boolean>
   probeSession: () => Promise<ConfigSyncSessionProbe>
   /** Asks the server who is signed in. */
   fetchAccount: () => Promise<ConfigSyncAccount | null>
@@ -69,7 +67,7 @@ interface ResolvedAccount {
 export type ConfigSyncRequestOutcome =
   | { status: "synced" }
   | { status: "failed"; kind: ConfigSyncFailureKind }
-  | { status: "skipped"; reason: ConfigSyncSkipReason | "signed_out" }
+  | { status: "skipped"; reason: ConfigSyncSkipReason | "signed_out" | "reset" }
 
 const TRIGGER_RANK: Record<ConfigSyncTrigger, number> = {
   open: 0,
@@ -96,17 +94,6 @@ interface QueuedRun {
 /** The locked records the pages hold back (`locked.ts`). */
 function lockedKeys(state: ConfigSyncState): RecordKey[] {
   return lockedRecordKeys(state, (recordKind) => !recordKind.alwaysEditable)
-}
-
-/** `betaExperience.cloudSync` in a stored config value, read without parsing it. */
-function rawBetaEnabled(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false
-  const beta: unknown = (value as { betaExperience?: unknown }).betaExperience
-  return (
-    typeof beta === "object" &&
-    beta !== null &&
-    (beta as { cloudSync?: unknown }).cloudSync === true
-  )
 }
 
 function readConfigValue(value: unknown): Config | null {
@@ -139,13 +126,17 @@ export class ConfigSyncService {
    * the 15-minute alarm if it is missing. Sends nothing.
    */
   async start(): Promise<void> {
-    if (!(await this.deps.readBetaEnabled())) {
-      await this.clearAlarms()
-      // Not through the engine: a browser that never had Beta on keeps no state.
-      await this.writeLocked([])
-      return
-    }
     await this.engine.recover()
+    if (!(await this.engine.readState()).notesEveryChange) {
+      // The first start after an update from a build that noted changes only
+      // with the Beta on: what changed there with it off is counted now, and
+      // a record taken out then comes back with the next sync the cloud
+      // answers (`ConfigSyncEngine.reconcile`), as when the Beta went on.
+      await this.engine.reconcile()
+      await this.engine.update((state) => {
+        state.notesEveryChange = true
+      })
+    }
     await this.ensureIntervalAlarm()
     // A push that was waiting when the last background stopped goes when its
     // alarm rings, never because this one started.
@@ -155,33 +146,11 @@ export class ConfigSyncService {
   /** A write of the stored config, with the value it replaced. */
   async onConfigChanged(nextValue: unknown, previousValue: unknown): Promise<void> {
     // A migration, the sync's own landing, what Google Drive brought: not a
-    // change the user made, to note. Beta turned on or off by one, though, is
-    // handled like any turning of Beta.
+    // change the user made, to note.
     const ownWrite = takeExpectedConfigWrite(nextValue)
-    // Before any parsing: without Beta, on either side, there is nothing to do.
-    if (!rawBetaEnabled(nextValue) && !rawBetaEnabled(previousValue)) return
     const next = readConfigValue(nextValue)
     const previous = readConfigValue(previousValue)
     if (!next || !previous) return
-    const betaBefore = previous.betaExperience.cloudSync
-    const betaAfter = next.betaExperience.cloudSync
-    if (!betaBefore && !betaAfter) return
-    if (!betaAfter) {
-      this.cancelPushTimer()
-      await this.clearAlarms()
-      await this.publishLocked()
-      return
-    }
-    if (!betaBefore) {
-      // Counts what changed while nothing was noting it, then connects: a
-      // record taken out meanwhile comes back with that sync, if the cloud
-      // answers it (`ConfigSyncEngine.reconcile`).
-      await this.engine.reconcile()
-      await this.ensureIntervalAlarm()
-      await this.publishLocked()
-      await this.request("enabled")
-      return
-    }
     if (ownWrite === "drive") {
       // What it brought of the parts sync keeps in step is counted now, as
       // changes nothing noted, dated as `writeConfigFromDrive` says. Counted
@@ -243,8 +212,6 @@ export class ConfigSyncService {
     // A recovery reset from here on ends this run: nothing of it goes in the
     // new state, what it asks the server included.
     const resets = this.engine.resetCount()
-    const betaEnabled = await this.deps.readBetaEnabled()
-    if (!betaEnabled) return { status: "skipped", reason: "beta_off" }
     if (
       USER_TRIGGERS.has(trigger) &&
       (await this.engine.readState()).stop?.reason === "signed_out"
@@ -278,21 +245,15 @@ export class ConfigSyncService {
     const decision: ConfigSyncDecision | undefined = await this.engine.updateSince(
       resets,
       (state) => {
-        const admitted = admitSync(
-          state,
-          trigger,
-          { betaEnabled, plan },
-          now,
-          this.deps.clientVersion,
-        )
+        const admitted = admitSync(state, trigger, { plan }, now, this.deps.clientVersion)
         // A sync pushes every change there is: a push waiting to go is either
         // in this one, or waits for what stops it.
         if (admitted.run || trigger === "due") state.pushDueAt = null
         return admitted
       },
     )
-    // Reset since: the browser starts over, with Beta off.
-    if (!decision) return { status: "skipped", reason: "beta_off" }
+    // A recovery reset since: the browser starts over, and this run is not of it.
+    if (!decision) return { status: "skipped", reason: "reset" }
     if (!decision.run) {
       if (trigger === "due") await this.cancelPush()
       return { status: "skipped", reason: decision.reason }
@@ -396,7 +357,6 @@ export class ConfigSyncService {
 
   /** The session cookies changed. A sign-in syncs at once; a refresh of the same session does nothing. */
   async onSessionChanged(): Promise<void> {
-    if (!(await this.deps.readBetaEnabled())) return
     const probe = await this.deps.probeSession()
     if (!probe.mayBeSignedIn) {
       await this.engine.update((state) => {
@@ -415,10 +375,6 @@ export class ConfigSyncService {
       name !== CONFIG_SYNC_RETRY_ALARM &&
       name !== CONFIG_SYNC_DUE_ALARM
     ) {
-      return
-    }
-    if (!(await this.deps.readBetaEnabled())) {
-      await this.clearAlarms()
       return
     }
     switch (name) {
@@ -536,27 +492,18 @@ export class ConfigSyncService {
     })
   }
 
-  private async clearAlarms() {
-    await Promise.all([
-      this.deps.alarms.clear(CONFIG_SYNC_INTERVAL_ALARM),
-      this.deps.alarms.clear(CONFIG_SYNC_RETRY_ALARM),
-      this.deps.alarms.clear(CONFIG_SYNC_DUE_ALARM),
-    ])
-  }
-
   /**
    * Keeps the locked records' keys where the pages read them (`locked.ts`):
-   * while sync is on, Beta and the switch, the ones the state has. With it off
-   * the list is empty: nothing of a record goes up then, and what this browser
-   * has of it is this build's own, to run and edit like any other. It locks
-   * again once sync is back on. Worked out in a step, from Beta and the state
-   * as they are then, so that a list from before a change never lands after
-   * the list from after it.
+   * while the switch is on, the ones the state has. With it off the list is
+   * empty: nothing of a record goes up then, and what this browser has of it
+   * is this build's own, to run and edit like any other. It locks again once
+   * the switch is back on. Worked out in a step, from the state as it is then,
+   * so that a list from before a change never lands after the list from after
+   * it.
    */
   private async publishLocked() {
     await this.engine.update(async (state) => {
-      const betaEnabled = await this.deps.readBetaEnabled()
-      await this.writeLocked(betaEnabled && state.enabled ? lockedKeys(state) : [])
+      await this.writeLocked(state.enabled ? lockedKeys(state) : [])
     })
   }
 

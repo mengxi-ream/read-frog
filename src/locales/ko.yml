@@ -872,9 +872,12 @@ options:
             moreConflicts: "다른 $1 개의 차이는 목록에 없습니다. 모두 병합 결과를 따릅니다."
             confirm: 동기화
             cancel: 취소
+      manualSyncPage:
+        title: "수동 동기화"
+        description: "Google Drive 또는 설정 파일로 원할 때 설정과 용어집을 동기화합니다"
       manualSync:
-        title: 수동 설정 동기화
-        description: 설정을 수동으로 가져오고 내보냅니다. 용어집도 함께 포함됩니다
+        title: "설정 파일 동기화"
+        description: "설정을 파일로 내보내거나 파일에서 가져옵니다. 용어집도 함께 포함됩니다"
         import: 가져오기
         export: 내보내기
         importSuccess: 설정 가져오기 완료
@@ -937,10 +940,9 @@ options:
     betaExperience:
       title: Beta 체험
       description: 아직 불안정할 수 있는 실험적 기능을 켭니다
-      features:
-        cloudSync:
-          title: "클라우드 자동 동기화"
-          description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+      empty:
+        title: "지금은 테스트 중인 기능이 없습니다"
+        description: "새 기능의 테스트가 시작되면 여기에 표시됩니다. 앞으로의 계획은 로드맵에서 확인하세요."
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
