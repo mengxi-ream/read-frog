@@ -63,8 +63,14 @@ function DropdownMenuContent({
     </MenuPrimitive.Portal>
   )
 }
-function DropdownMenuList({ ...props }: MenuPrimitive.List.Props) {
-  return <MenuPrimitive.List data-slot="dropdown-menu-list" {...props} />
+function DropdownMenuList({ className, ...props }: MenuPrimitive.List.Props) {
+  return (
+    <MenuPrimitive.List
+      data-slot="dropdown-menu-list"
+      className={cn("outline-none", className)}
+      {...props}
+    />
+  )
 }
 function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
