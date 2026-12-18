@@ -1,5 +1,6 @@
+import type { SearchItem } from "./search-items"
 import { useAtom, useAtomValue } from "jotai"
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router"
 import {
   Command,
@@ -23,6 +24,7 @@ import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
 import { useIsDifficultWordsOpen } from "../pages/difficult-words/access"
 import { commandPaletteOpenAtom } from "./atoms"
 import { SEARCH_ITEMS } from "./search-items"
+import { scoreSearchItem } from "./search-match"
 import {
   buildSectionSearch,
   getSectionIdFromSearch,
@@ -90,12 +92,17 @@ export function SettingsSearch() {
     void scrollToSectionWhenReady(sectionId)
   }, [locationKey, search])
 
-  function handleSelect(item: (typeof SEARCH_ITEMS)[number]) {
+  function handleSelect(item: SearchItem) {
     setOpen(false)
 
     const turnOnLink = buildTurnOnLink(config, item.feature)
     if (turnOnLink !== undefined) {
       void navigate(turnOnLink)
+      return
+    }
+
+    if (item.sectionId === undefined) {
+      if (pathname !== item.route) void navigate(item.route)
       return
     }
 
@@ -118,33 +125,74 @@ export function SettingsSearch() {
       title={i18n.t("options.commandPalette.placeholder")}
       description={i18n.t("options.commandPalette.placeholder")}
     >
-      <Command>
-        <CommandInput placeholder={i18n.t("options.commandPalette.placeholder")} />
-        <CommandList>
-          <CommandEmpty>{i18n.t("options.commandPalette.noResults")}</CommandEmpty>
-          {Array.from(groupedItems.entries(), ([pageKey, items]) => (
-            <CommandGroup key={pageKey} heading={tSearchKey(pageKey)}>
-              {items.map((item) => (
-                <CommandItem
-                  key={item.sectionId}
-                  value={buildSearchValue(item)}
-                  onSelect={() => handleSelect(item)}
-                >
-                  <span>{tSearchKey(item.titleKey)}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          ))}
-        </CommandList>
-      </Command>
+      <SearchResults groups={groupedItems} onSelect={handleSelect} />
     </CommandDialog>
   )
 }
 
-function buildSearchValue(item: (typeof SEARCH_ITEMS)[number]): string {
-  const parts = [tSearchKey(item.titleKey)]
-  if (item.descriptionKey) {
-    parts.push(tSearchKey(item.descriptionKey))
-  }
-  return parts.join(" ")
+/**
+ * Sorts the matches itself: cmdk 1.1.1 looks a group up by its id where it wrote the group's
+ * value, so it never moves a group, and its ties keep the order of the last keystroke's sort.
+ * Mounted only while the dialog is open, so it opens again with nothing typed.
+ */
+function SearchResults({
+  groups,
+  onSelect,
+}: {
+  groups: Map<string, SearchItem[]>
+  onSelect: (item: SearchItem) => void
+}) {
+  const [query, setQuery] = useState("")
+  const rankedGroups = useMemo(() => rankGroups(groups, query), [groups, query])
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // cmdk selects the best match, but first scrolls to the setting selected before, which the new
+  // order may have put far down the list. Back to the top once it is done, where the best match is.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => listRef.current?.scrollTo({ top: 0 }))
+    return () => cancelAnimationFrame(frame)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- query is a re-run trigger, not a value the effect body reads
+  }, [query])
+
+  return (
+    <Command shouldFilter={false}>
+      <CommandInput
+        placeholder={i18n.t("options.commandPalette.placeholder")}
+        onValueChange={setQuery}
+      />
+      <CommandList ref={listRef}>
+        <CommandEmpty>{i18n.t("options.commandPalette.noResults")}</CommandEmpty>
+        {rankedGroups.map(([pageKey, items]) => (
+          <CommandGroup key={pageKey} heading={tSearchKey(pageKey)}>
+            {items.map((item) => (
+              <CommandItem
+                key={item.sectionId ?? item.route}
+                value={item.sectionId ?? item.route}
+                onSelect={() => onSelect(item)}
+              >
+                <span>{tSearchKey(item.titleKey)}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </Command>
+  )
+}
+
+/** With nothing typed, every setting as listed; otherwise the matches, best first, by page. */
+function rankGroups(groups: Map<string, SearchItem[]>, query: string) {
+  const entries = Array.from(groups.entries())
+  if (query.trim() === "") return entries
+  return entries
+    .map(([pageKey, items]) => {
+      const matches = items
+        .map((item) => ({ item, score: scoreSearchItem(item, query) }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+      return { pageKey, matches, best: matches[0]?.score ?? 0 }
+    })
+    .filter(({ best }) => best > 0)
+    .sort((a, b) => b.best - a.best)
+    .map(({ pageKey, matches }) => [pageKey, matches.map(({ item }) => item)] as const)
 }

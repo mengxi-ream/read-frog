@@ -944,9 +944,6 @@ options:
         cloudSync:
           title: "Sincronización automática en la nube"
           description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API de tus proveedores se quedan en este dispositivo y nunca se suben."
-        toolkit:
-          title: "Herramientas"
-          description: "Añade un botón de herramientas encima del botón flotante. Abre cualquier herramienta desde su panel y elige cuáles se quedan en la página y en qué orden."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -1665,6 +1662,7 @@ options:
   difficultWords:
     title: Palabras difíciles
     pageDescription: Resalta las palabras de una página que probablemente no conoces. Haz clic en una para consultarla y marca las que conoces para que no vuelvan a resaltarse.
+    demoImageAlt: Una página web con las palabras que probablemente no conoces resaltadas, y una de ellas a punto de marcarse como conocida
     usage:
       title: Uso
     lookupAction:

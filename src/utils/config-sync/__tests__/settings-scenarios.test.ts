@@ -1874,7 +1874,7 @@ describe("what stays on the device", () => {
     config.floatingButton.side = "left"
     config.sideContent.width = WIDTH
     config.videoSubtitles.position = { percent: PERCENT, anchor: "top" }
-    config.betaExperience = { cloudSync: true, toolkit: true }
+    config.betaExperience = { cloudSync: true }
     // And things that do go, around them.
     config.tts.rate = 10
     config.pageTranslation.mode = "translationOnly"

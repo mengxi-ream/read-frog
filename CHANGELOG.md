@@ -1,5 +1,17 @@
 # @read-frog/extension
 
+## 1.70.0
+
+### Minor Changes
+
+- [#2785](https://github.com/mengxi-ream/read-frog/pull/2785) [`9cd2a49`](https://github.com/mengxi-ream/read-frog/commit/9cd2a491abcde2eb0fc3e13ce567b33660b143ed) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - feat(floating-button): take the Toolkit out of beta, so everyone gets the toolkit button above the frog, and the buttons above it follow the panel's order and pins and leave out what a click on the frog already does
+
+### Patch Changes
+
+- [#2784](https://github.com/mengxi-ream/read-frog/pull/2784) [`ad3c3dd`](https://github.com/mengxi-ream/read-frog/commit/ad3c3ddd5d102e1f04d372b827fa95c3a695d1ca) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(ui): the Difficult words options page gets a picture of the feature at work, like the other pages: a page with the words you may not know highlighted, and the pointer on one word's "I know it" button. In Chat, the Copy button under an answer is no longer cut off on the left when you hover it. In the popup, the Providers logos now line up with the switches below them; their hover background reaches past the edge instead.
+
+- [#2788](https://github.com/mengxi-ream/read-frog/pull/2788) [`88f59f0`](https://github.com/mengxi-ream/read-frog/commit/88f59f0b13209baf96c3633b933d31a91f9fa504) Thanks [@mengxi-ream](https://github.com/mengxi-ream)! - fix(options): the settings search finds a setting by the page and section it is on, so "shortcuts" or "快捷键" lists every shortcut. It matches the words you type instead of letters scattered through a description, and puts settings whose name matches first. Spaces and punctuation don't matter, so "AI指令" finds "AI 指令", and English names work in every interface language. Each page in the sidebar is a result of its own, and settings the search used to miss, such as the Annotate and side panel shortcuts, Word lookup action and Help & Community, are in it now.
+
 ## 1.69.0
 
 ### Minor Changes

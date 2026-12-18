@@ -943,9 +943,6 @@ options:
         cloudSync:
           title: "클라우드 자동 동기화"
           description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 제공자의 API 키는 이 기기에만 남고 업로드되지 않습니다."
-        toolkit:
-          title: "도구 모음"
-          description: "플로팅 버튼 위에 도구 모음 버튼을 추가합니다. 패널에서 어떤 도구든 열고, 페이지에 둘 도구와 순서를 고를 수 있습니다."
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
@@ -1660,6 +1657,7 @@ options:
   difficultWords:
     title: 어려운 단어
     pageDescription: 페이지에서 모를 가능성이 높은 단어를 강조 표시합니다. 단어를 클릭해 뜻을 찾고, 아는 단어를 표시해 두면 다시 강조 표시되지 않습니다.
+    demoImageAlt: 모를 가능성이 높은 단어가 강조 표시된 웹 페이지와 그중 한 단어를 아는 단어로 표시하려는 모습
     usage:
       title: 사용
     lookupAction:

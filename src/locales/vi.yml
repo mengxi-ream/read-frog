@@ -943,9 +943,6 @@ options:
         cloudSync:
           title: "Tự động đồng bộ đám mây"
           description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API của các nhà cung cấp chỉ ở lại thiết bị này và không bao giờ được tải lên."
-        toolkit:
-          title: "Hộp công cụ"
-          description: "Thêm nút hộp công cụ phía trên nút nổi. Mở bất kỳ công cụ nào từ bảng của nó, và chọn công cụ nào ở lại trên trang cùng thứ tự của chúng."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.
@@ -1660,6 +1657,7 @@ options:
   difficultWords:
     title: Từ khó
     pageDescription: Tô sáng những từ trên trang mà có lẽ bạn chưa biết. Bấm vào một từ để tra nghĩa, và đánh dấu những từ đã biết để chúng không được tô sáng nữa.
+    demoImageAlt: Một trang web với những từ có lẽ bạn chưa biết được tô sáng, và một từ trong số đó đang được đánh dấu là đã biết
     usage:
       title: Cách dùng
     lookupAction:

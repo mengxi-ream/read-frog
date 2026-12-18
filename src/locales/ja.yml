@@ -943,9 +943,6 @@ options:
         cloudSync:
           title: "クラウド自動同期"
           description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API プロバイダーの API キーはこのデバイスにだけ残り、アップロードされません。"
-        toolkit:
-          title: "ツールキット"
-          description: "フローティングボタンの上にツールキットボタンを追加します。パネルからどのツールでも開け、ページに表示するツールとその順番を選べます。"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。
@@ -1660,6 +1657,7 @@ options:
   difficultWords:
     title: 難しい単語
     pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
+    demoImageAlt: "知らない可能性が高い単語がハイライトされたウェブページと、そのうち 1 語を「知っている」とマークしようとしているところ"
     usage:
       title: 使い方
     lookupAction:
