@@ -30,10 +30,9 @@ export interface SearchItem {
   /**
    * Found only where its section can show. difficultWords: while the feature is not closed to
    * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
-   * betaFeatures: while at least one beta feature is available in this browser. pdfViewerButton:
-   * in browsers whose own PDF viewer can show the button.
+   * pdfViewerButton: in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  gate?: "difficultWords" | "sidePanel" | "pdfViewerButton"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -153,6 +152,14 @@ const SETTING_ITEMS = [
     sectionKey: "options.preference.extensionActivation.title",
   },
   {
+    sectionId: "cloud-sync",
+    route: "/preference",
+    titleKey: "options.preference.config.cloudSync.title",
+    descriptionKey: "options.preference.config.cloudSync.description",
+    pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.title",
+  },
+  {
     // Its own page, drilled into from the Preference page's Config section.
     sectionId: "manual-sync",
     route: "/preference/manual-sync",
@@ -197,7 +204,6 @@ const SETTING_ITEMS = [
   {
     sectionId: "beta-experience",
     route: "/preference",
-    gate: "betaFeatures",
     titleKey: "options.preference.betaExperience.title",
     descriptionKey: "options.preference.betaExperience.description",
     pageKey: "options.preference.title",

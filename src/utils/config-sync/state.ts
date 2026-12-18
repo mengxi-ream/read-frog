@@ -89,8 +89,9 @@ export interface ConfigSyncState {
   /**
    * When an answer of the cloud last left the base its current data, on this
    * device's clock. A change made here, nothing noting it, that is later is
-   * one made on what the cloud gave (no answer comes while sync is off),
-   * however far the clock is behind the cloud's. Null before any answer.
+   * one made on what the cloud gave (no answer came while nothing noted it:
+   * the Beta off, on a build that kept cloud sync in the beta), however far
+   * the clock is behind the cloud's. Null before any answer.
    */
   baseTakenAt: number | null
   /**

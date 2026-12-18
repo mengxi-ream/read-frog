@@ -356,8 +356,9 @@ describe("a write the background makes for the user", () => {
     config.selectionToolbar.customActions.push(customAction("x"))
   }
 
-  // A Notebase connection made for a note's save, say, while Beta is off:
-  // counted once Beta is on, it must not pass for an older change.
+  // A Notebase connection made for a note's save, say, on an older build with
+  // the Beta off: counted at the first start after the update, it must not
+  // pass for an older change.
   it("moves when what cloud sync keeps last changed, with a change of it", async () => {
     await setLocalConfig(changed(withAction))
 

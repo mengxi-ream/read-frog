@@ -1920,10 +1920,7 @@ describe("what stays on the device", () => {
     await settle(device, other)
 
     // A reset to the defaults, as the options page does it.
-    await device.edit((config) => ({
-      ...configSchema.parse(buildFreshDefaultConfig()),
-      betaExperience: config.betaExperience,
-    }))
+    await device.edit(() => configSchema.parse(buildFreshDefaultConfig()))
     await settle(device, other)
 
     const requests = [...cloud.servers.values()].flatMap((server) => server.requests)

@@ -37,7 +37,6 @@ vi.mock("@/utils/beta-features", async (importOriginal) => {
   } as unknown as import("@/utils/beta-features").BetaFeatureDefinition
   return {
     ...actual,
-    getAvailableBetaFeatures: () => (mockedBetaFeatures.none ? [] : [feature]),
     getBetaFeatureById: (id: string) =>
       !mockedBetaFeatures.none && id === "someFeature" ? feature : undefined,
   }
@@ -94,7 +93,6 @@ vi.mock("../search-items", () => ({
     {
       sectionId: "beta-experience",
       route: "/preference",
-      gate: "betaFeatures",
       titleKey: "beta-experience-title",
       pageKey: "preference-page",
     },
@@ -188,12 +186,13 @@ describe("settings search navigation", () => {
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
   })
 
-  it("leaves the beta section out when no beta feature is available", () => {
+  // The section shows with nothing in testing, saying so; only the feature's own row goes.
+  it("finds the beta section, without a feature's row, when no beta feature is available", () => {
     mockedBetaFeatures.none = true
     renderSettingsSearch()
 
-    expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
-    expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "beta-some-feature-title" })).toBeNull()
   })
 
   it("scrolls directly when current location already matches route and section", () => {
