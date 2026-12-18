@@ -2,7 +2,7 @@
 import type { HostedAiModel, ProviderConfig } from "@read-frog/providers"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { sanitizeHostedAiModels } from "@read-frog/providers"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
@@ -137,6 +137,29 @@ describe("ChatModelMenu", () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: /^Claude Haiku 5\.5/ }))
     })
     expect(state.setProviderId).toHaveBeenCalledWith(HAIKU_PROVIDER_ID)
+  })
+
+  it("opens from the keyboard on the checked model, as the select did", async () => {
+    renderMenu(LUNA_PROVIDER_ID)
+    const trigger = screen.getByRole("button", { expanded: false })
+    act(() => trigger.focus())
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "ArrowDown" })
+    })
+    const luna = await screen.findByRole("menuitemradio", { name: /^GPT-6 Luna/ })
+    await waitFor(() => expect(document.activeElement).toBe(luna))
+    // It stays there, highlighted, and the arrow keys go on from it.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.activeElement).toBe(luna)
+    expect(luna.hasAttribute("data-highlighted")).toBe(true)
+    await act(async () => {
+      fireEvent.keyDown(luna, { key: "ArrowDown" })
+    })
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("menuitemradio", { name: /^DeepSeek V4\.1 Flash/ }),
+      ),
+    )
   })
 
   it("keeps the slider out of the menu's list of models", async () => {

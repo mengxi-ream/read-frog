@@ -1,9 +1,10 @@
 import type { HostedAiModel } from "@read-frog/providers"
+import type { FocusEvent } from "react"
 import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
 import { findHostedAiModel, getBuiltInAiModelId } from "@read-frog/providers"
 import { IconChevronDown } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import {
   getProviderSelectorGroups,
   ProviderOptionContent,
@@ -50,9 +51,10 @@ export function ChatModelMenu() {
   const modelId = getBuiltInAiModelId(providerId)
   const model = modelId ? findHostedAiModel(models, modelId) : undefined
   const level = useChatReasoning(model)
+  const focusCheckedRow = useFocusCheckedRowOnKeyboardOpen()
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={focusCheckedRow.onOpenChange}>
       <DropdownMenuTrigger
         disabled={providers.length === 0}
         // Drawn like the select it replaced. Its logo starts 9px after the "+".
@@ -78,7 +80,7 @@ export function ChatModelMenu() {
       <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-auto min-w-56">
         {/* The rows sit in a list, so a click that opens the menu focuses the
             list, not the slider: the arrow keys then move through the models. */}
-        <DropdownMenuList>
+        <DropdownMenuList onFocus={focusCheckedRow.onListFocus}>
           <DropdownMenuRadioGroup
             value={providerId}
             onValueChange={(id: string) => setProviderId(id)}
@@ -112,6 +114,31 @@ export function ChatModelMenu() {
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+/**
+ * A keyboard or screen-reader open focuses the first row (ArrowUp: the last),
+ * where the select this menu replaced focused the checked one. Base UI's Menu
+ * has no option for that, so the first focus of each open, when it lands on a
+ * row, moves on to the checked row. A pointer open focuses the list itself and
+ * is left alone; later focus follows the arrow keys and the pointer.
+ */
+function useFocusCheckedRowOnKeyboardOpen() {
+  const handled = useRef(false)
+  return {
+    onOpenChange: (open: boolean) => {
+      if (open) handled.current = false
+    },
+    onListFocus: (event: FocusEvent<HTMLDivElement>) => {
+      if (handled.current) return
+      handled.current = true
+      if (event.target === event.currentTarget) return
+      const checked = event.currentTarget.querySelector<HTMLElement>(
+        '[role="menuitemradio"][aria-checked="true"]:not([data-disabled])',
+      )
+      if (checked && checked !== event.target) checked.focus()
+    },
+  }
 }
 
 /**
