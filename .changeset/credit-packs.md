@@ -1,5 +1,0 @@
----
-"@read-frog/extension": minor
----
-
-feat(billing): offer credit packs when a paid plan's quota runs out. When Built-in AI's weekly quota is used up, Pro is offered Ultra first and an AI credit pack second, and Ultra, which had nothing to buy, is offered the pack; both still have machine translation. When AI subtitle minutes run out, or a video is longer than the minutes left, Ultra is offered a minute pack; Pro is still offered the upgrade, since only Ultra can buy minutes. Each button opens the website's pack page with that pack chosen. Options → Usage and the popup's usage panel list the packs you bought as their own row, "Credit pack" or "Minute pack", with the date they start to expire. On Options → Usage, a group's title has a link to buy its pack when your account can buy it. Once the weekly quota is spent, the popup's usage ring shows what is left of the pack you are using, and its tooltip names the pack. Free accounts, and paid ones on a trial, get the same quota prompt as before.
