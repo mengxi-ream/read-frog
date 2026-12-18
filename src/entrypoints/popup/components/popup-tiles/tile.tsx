@@ -19,9 +19,9 @@ const BOX_STATE: Record<TileVariant, string> = {
 
 /**
  * A tile of the popup's row: an outline box with the icon, and the name under it, outside the
- * box. Inside a bordered tile, the 320px popup left the longest names (Russian "Настройки",
+ * box. Inside a bordered tile, the 320px popup left the longest words (Russian "Настройки",
  * Spanish "Traducción") touching the border; outside, a name has the column's whole width.
- * The whole tile is the one button, so the name is clickable and is its accessible name.
+ * The whole tile is the one button, so a click on the name works too.
  *
  * The icon moves when the pointer rests on the tile or it gets keyboard focus (`AnimatedIcon`),
  * and the stroke that moves is drawn in the accent.
@@ -50,6 +50,8 @@ export function TileButton({
       <span
         className={cn(
           buttonVariants({ variant }),
+          // Pressed, the tile moves as one: the box drops buttonVariants' own press shift.
+          "active:not-aria-[haspopup]:translate-y-0",
           "relative h-10 w-full group-focus-visible/tile:border-ring group-focus-visible/tile:ring-3 group-focus-visible/tile:ring-ring/50 [&_svg:not([class*='size-'])]:size-5",
           BOX_STATE[variant],
         )}
