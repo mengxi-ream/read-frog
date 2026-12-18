@@ -35,6 +35,7 @@ function inPagePanels(shows = true) {
       action: "opened" as const,
     })),
     show: vi.fn<InPagePanels["show"]>(async () => shows),
+    reopenToken: vi.fn<InPagePanels["reopenToken"]>(async () => null),
     push: vi.fn<InPagePanels["push"]>(async () => {}),
     showConversation: vi.fn<InPagePanels["showConversation"]>(async () => {}),
   }

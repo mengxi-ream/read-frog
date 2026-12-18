@@ -1,4 +1,5 @@
 import type { ContentScriptContext } from "#imports"
+import type { Config } from "@/types/config/config"
 import type {
   InPagePanelHello,
   InPagePanelMessage,
@@ -6,6 +7,8 @@ import type {
   InPagePanelShellMessage,
 } from "@/utils/in-page-panel"
 import { browser, storage } from "#imports"
+import { parseConfig } from "@/utils/config/repair"
+import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
 import {
   IN_PAGE_PANEL_HELLO,
   IN_PAGE_PANEL_PAGE,
@@ -14,6 +17,7 @@ import {
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { PROTECTED_FRAME_HOST, PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 
 const log = createLogger("content/in-page-panel")
 
@@ -178,7 +182,9 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     frame.allow = "clipboard-write"
     frame.src = browser.runtime.getURL(IN_PAGE_PANEL_PAGE)
     // Again each time the panel's page loads: one that loads anew has no port.
-    frame.addEventListener("load", () => connect(frame, token))
+    frame.addEventListener("load", () => {
+      if (panel?.frame === frame) connect(frame, panel.token)
+    })
     shadow.append(style, edge, frame)
     bindResizing(edge, frame)
 
@@ -199,7 +205,8 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     announceResize()
   }
 
-  function close() {
+  /** Takes the panel off the page, without telling the background. */
+  function remove() {
     if (!panel) return
     const { host, space, port } = panel
     panel = null
@@ -207,10 +214,36 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
     port?.close()
     host.remove()
     space.remove()
+  }
+
+  function close() {
+    if (!panel) return
+    remove()
     announceResize()
     void sendMessage("inPagePanelClosed").catch((error: unknown) => {
       log.warn("Could not say the panel closed", { error })
     })
+  }
+
+  /**
+   * Opens or takes off the panel, as the background has the tab's open or closed. A panel opened
+   * while the background was asked is the user's latest, and stays.
+   */
+  function matchTab() {
+    const asked = panel
+    sendMessage("getInPagePanelToReopen").then(
+      (token) => {
+        if (token && panel) {
+          panel.token = token
+        } else if (token) {
+          open(token, { slide: false })
+        } else if (panel && panel === asked) {
+          remove()
+          announceResize()
+        }
+      },
+      (error: unknown) => log.warn("Could not ask whether the tab's panel is open", { error }),
+    )
   }
 
   // A page that rebuilds `<html>`'s children takes the panel with them.
@@ -289,21 +322,27 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   })
   onMessage("pushToInPagePanel", ({ data }) => hand(data))
 
-  ctx.onInvalidated(() => {
-    if (!panel) return
-    // The extension went away with its panel, and its background with it: nothing to tell.
-    keepAttached.disconnect()
-    panel.port?.close()
-    panel.host.remove()
-    panel.space.remove()
-    panel = null
+  // Simple mode's switch for the side panel, turned off while the panel is open.
+  const stopWatchingConfig = storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, (config) => {
+    if (panel && config && !isSidePanelEnabled(parseConfig(config).config)) close()
   })
 
-  // Open again after the tab moved on from a page with it open.
-  sendMessage("getInPagePanelToReopen").then(
-    (token) => {
-      if (token) open(token, { slide: false })
-    },
-    (error: unknown) => log.warn("Could not ask whether to open the panel again", { error }),
-  )
+  // The extension went away with its panel, and its background with it: nothing to tell.
+  ctx.onInvalidated(() => {
+    stopWatchingConfig()
+    remove()
+  })
+
+  // Open again after the tab moved on from a page with it open. A page back from the
+  // back/forward cache asks again: the tab's panel may have been opened or closed on the pages
+  // in between. So does a page Chrome prerendered, once it is shown: until then the tab doesn't
+  // count it as its page.
+  if ((document as Document & { prerendering?: boolean }).prerendering === true) {
+    document.addEventListener("prerenderingchange", matchTab, { once: true })
+  } else {
+    matchTab()
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) matchTab()
+  })
 }

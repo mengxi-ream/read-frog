@@ -1,4 +1,3 @@
-import type { InPagePanels } from "../in-page-panel"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { storage } from "#imports"
@@ -107,6 +106,48 @@ describe("the panels in pages", () => {
 
     await expect(storage.getItem(chatKey(7))).resolves.toBe("chat-1")
   })
+
+  // A double click on the popup's tile, or a held key: two shows before the first is answered.
+  it("gives a tab's shows and toggles that overlap one token, which the panel connects with", async () => {
+    const panels = createInPagePanels()
+    vi.mocked(sendMessage).mockImplementation(async (type) =>
+      type === "toggleInPagePanel" ? "opened" : true,
+    )
+    const tool = {
+      kind: "tool" as const,
+      request: { tool: "translate" as const, via: "shortcut" as const },
+    }
+
+    await Promise.all([panels.toggle(7), panels.show(7, [tool]), panels.show(7, [tool])])
+
+    const tokens = vi
+      .mocked(sendMessage)
+      .mock.calls.map(([, data]) => (data as { token: string }).token)
+    expect(tokens).toHaveLength(3)
+    expect(new Set(tokens).size).toBe(1)
+    await expect(storage.getItem(openKey(7))).resolves.toBe(tokens[0])
+  })
+
+  it("opens nothing while simple mode has the side panel off, and forgets the tab's panel", async () => {
+    const panels = createInPagePanels({ sidePanelOn: async () => false })
+    await storage.setItem(openKey(7), "the-token")
+
+    await expect(panels.toggle(7)).resolves.toEqual({ ok: false, reason: "toggle-failed" })
+    await expect(panels.show(7)).resolves.toBe(false)
+    expect(sendMessage).not.toHaveBeenCalled()
+    await expect(storage.getItem(openKey(7))).resolves.toBeNull()
+  })
+
+  it("has the tab's next page open its panel again, until simple mode turns the side panel off", async () => {
+    let on = true
+    const panels = createInPagePanels({ sidePanelOn: async () => on })
+    await storage.setItem(openKey(7), "the-token")
+
+    await expect(panels.reopenToken(7)).resolves.toBe("the-token")
+    on = false
+    await expect(panels.reopenToken(7)).resolves.toBeNull()
+    await expect(storage.getItem(openKey(7))).resolves.toBeNull()
+  })
 })
 
 describe("what the shells and the panels in pages ask the background", () => {
@@ -114,12 +155,11 @@ describe("what the shells and the panels in pages ask the background", () => {
     const handlers = new Map<string, (message: any) => any>()
     const updated: Array<(tabId: number, changeInfo: object, tab: object) => void> = []
     const removed: Array<(tabId: number) => void> = []
-    const panels = {
-      show: vi.fn<InPagePanels["show"]>(async () => true),
-      push: vi.fn<InPagePanels["push"]>(async () => {}),
-    }
+    const panels = createInPagePanels()
+    const show = vi.spyOn(panels, "show").mockResolvedValue(true)
+    const push = vi.spyOn(panels, "push").mockResolvedValue()
     setupInPagePanelMessageHandler({
-      panels: panels as unknown as InPagePanels,
+      panels,
       registerMessageHandler: ((type: string, handler: (message: any) => any) => {
         handlers.set(type, handler)
       }) as any,
@@ -132,7 +172,7 @@ describe("what the shells and the panels in pages ask the background", () => {
     })
     const ask = (type: string, sender: object, data?: unknown) =>
       handlers.get(type)?.({ sender, data })
-    return { ask, panels, updated, removed }
+    return { ask, show, push, updated, removed }
   }
 
   const tab = { id: 7, windowId: 3, title: "Le Monde", url: "https://www.lemonde.fr/" }
@@ -188,24 +228,24 @@ describe("what the shells and the panels in pages ask the background", () => {
   })
 
   it("opens the panel in the tab the popup names", async () => {
-    const { ask, panels } = setup()
+    const { ask, show } = setup()
 
     await expect(ask("openInPagePanel", {}, { tabId: 7 })).resolves.toBe(true)
-    expect(panels.show).toHaveBeenCalledWith(7)
+    expect(show).toHaveBeenCalledWith(7)
   })
 
   it("hands a page's selection to the panel of its tab", async () => {
-    const { ask, panels } = setup()
+    const { ask, push } = setup()
 
     await ask("sidePanelSelectionChanged", { tab, frameId: 5 }, { text: "aplomb" })
-    expect(panels.push).toHaveBeenCalledWith(7, { kind: "selection", text: "aplomb" })
+    expect(push).toHaveBeenCalledWith(7, { kind: "selection", text: "aplomb" })
   })
 
   it("tells the panel where its tab went, and forgets the tab once it closes", async () => {
-    const { updated, removed, panels } = setup()
+    const { updated, removed, push } = setup()
 
     updated[0]?.(7, { status: "loading" }, tab)
-    expect(panels.push).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
     updated[0]?.(
       7,
       { url: "https://www.liberation.fr/" },
@@ -216,7 +256,7 @@ describe("what the shells and the panels in pages ask the background", () => {
       { title: "Libération" },
       { title: "Libération", url: "https://www.liberation.fr/" },
     )
-    expect(panels.push.mock.calls).toEqual([
+    expect(push.mock.calls).toEqual([
       [7, { kind: "page", page: { title: "", url: "https://www.liberation.fr/" } }],
       [7, { kind: "page", page: { title: "Libération", url: "https://www.liberation.fr/" } }],
     ])

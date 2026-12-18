@@ -46,7 +46,8 @@ const REVIEW_ENTRY_SOURCE = {
 
 /**
  * The one way into a review from the panel: the website's, every awake notebase together, in a new
- * tab. The panel belongs to the window, so it stays open beside the review.
+ * tab. Chrome's panel belongs to the window, so it stays open beside the review; the panel in a
+ * page stays in the tab it was opened in.
  */
 export function StartReviewButton({
   surface,

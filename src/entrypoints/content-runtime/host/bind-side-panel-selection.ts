@@ -142,9 +142,10 @@ export const SIDE_PANEL_SELECTION_MAX_LENGTH = 5000
 
 /**
  * While the side panel's Translate tool follows the page, sends each new text selection to
- * the panel once it settles after a mouse or key release. An open panel in this tab's window
- * translates it; with no panel open, nothing answers and the send is dropped. While the
- * switch is off, nothing listens.
+ * the panel once it settles after a mouse or key release. Chrome's open panel in this tab's
+ * window translates it, and so does the panel in this tab's page, which the background hands it
+ * to (background/in-page-panel.ts); with neither open, nothing follows it. While the switch is
+ * off, nothing listens.
  *
  * Not sent: a selection in a form field, or one holding an editor's text, which is the user's
  * own writing or a value such as a password's dots; one in Read Frog's own UI, such as a

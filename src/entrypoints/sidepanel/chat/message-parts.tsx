@@ -309,7 +309,7 @@ function rowDetail(row: StepRow): ReactNode {
 
 /**
  * Asks the browser to let Read Frog read a site that the user has not allowed
- * it on, so that `read_url` can. Asked in the click itself: Firefox grants a
+ * it on, so that `read_url` can. Asked in the click itself: the browser grants a
  * site only from what the user just did. The tool's answer told the model to
  * have the user ask again once it is allowed. The panel in a page can't ask in
  * Firefox or Safari: it says where the user can allow the site instead.

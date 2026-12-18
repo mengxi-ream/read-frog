@@ -92,12 +92,13 @@ interface ProtocolMap {
   sidePanelToolRequested: () => void
   /**
    * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
-   * a new conversation that starts with the card, in the side panel of the sender's window.
+   * a new conversation that starts with the card, in the side panel for the sender's tab:
+   * Chrome's in its window, or the one in its page.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
    * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
-   * panel of the sender's window, and sends nothing. `count` is how many highlights the page has.
+   * panel for the sender's tab, and sends nothing. `count` is how many highlights the page has.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
   /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
