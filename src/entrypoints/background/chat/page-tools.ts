@@ -5,6 +5,7 @@ import type { ChatPageContext, ChatToolOutput } from "@/utils/chat/types"
 import { browser } from "#imports"
 import { renderPageRead } from "@/utils/chat/read-page"
 import { renderTranscriptRead } from "@/utils/chat/read-transcript"
+import { getEbookReaderBookId } from "@/utils/ebook-section"
 import { createLogger } from "@/utils/logging/logger"
 import { getSubtitlesPlatformForHostname } from "@/utils/subtitles/platform-host"
 
@@ -28,6 +29,49 @@ class PageGoneError extends Error {}
 /** Whether two addresses are of one page: what follows `#` names a place in it. */
 function isSamePage(url: string | undefined, other: string): boolean {
   return url !== undefined && url.split("#")[0] === other.split("#")[0]
+}
+
+/** Whether `url` is the readfrog.app ebook reader's page, whose book is in frames of it. */
+function isEbookReaderPage(url: string | undefined): boolean {
+  if (!url) return false
+  try {
+    return getEbookReaderBookId(new URL(url)) !== null
+  } catch {
+    return false
+  }
+}
+
+function isExtractedPage(value: unknown): value is ExtractedPage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as ExtractedPage).markdown === "string"
+  )
+}
+
+/**
+ * The page the reader read, from what it returned in each frame: the top
+ * frame's. On the ebook reader's page that has only the reader's controls
+ * round the book, so the text is the book's sections' instead, when the reader
+ * got into them: the chapter the reader has open. A section's title goes
+ * before the page's, as the text leaves out a first heading that repeats its
+ * title, and in a book that is often the chapter's name.
+ */
+function readPageFrom(
+  injections: readonly { frameId: number; result?: unknown }[],
+): ExtractedPage | undefined {
+  const top = injections.find((injection) => injection.frameId === 0)?.result
+  if (!isExtractedPage(top)) return undefined
+  const sections = injections
+    .filter((injection) => injection.frameId !== 0)
+    .map((injection) => injection.result)
+    .filter(isExtractedPage)
+  if (sections.length === 0) return top
+  return {
+    ...top,
+    title: [...sections.map((section) => section.title), top.title].filter(Boolean).join(" | "),
+    markdown: sections.map((section) => section.markdown).join("\n\n"),
+  }
 }
 
 /** Whether a frame at `url` is on a site whose videos have a subtitles fetcher. */
@@ -161,14 +205,12 @@ export function createPageTools({ tabId, expected }: PageToolsContext): ChatTool
     const tab = await openTab(id)
     if (read && read.tabUrl === tab.url) return read.page
 
-    const [injection] = await browser.scripting.executeScript({
-      target: { tabId: id },
+    const injections = await browser.scripting.executeScript({
+      target: isEbookReaderPage(tab.url) ? { tabId: id, allFrames: true } : { tabId: id },
       files: ["/chat-page-reader.js"],
     })
-    const page = injection?.result as ExtractedPage | undefined
-    if (!page || typeof page.markdown !== "string") {
-      throw new Error("The page returned nothing")
-    }
+    const page = readPageFrom(injections)
+    if (!page) throw new Error("The page returned nothing")
     read = { page, tabUrl: tab.url }
     return page
   }

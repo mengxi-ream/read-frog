@@ -110,8 +110,21 @@ function serializeSourceDocument(): string | null {
  */
 export async function extractPageMarkdown(
   charLimit: number,
-  { withoutPageTranslation = false }: { withoutPageTranslation?: boolean } = {},
+  options: { withoutPageTranslation?: boolean } = {},
 ): Promise<string> {
+  return (await extractPageContent(charLimit, options)).markdown
+}
+
+/**
+ * `extractPageMarkdown`'s Markdown, with the title Defuddle parsed the page
+ * by: its first heading is left out of the Markdown when it repeats that
+ * title. With no `<title>`, or one of only punctuation, Defuddle takes the
+ * first `<h1>`'s text. Empty where the page cannot be parsed.
+ */
+export async function extractPageContent(
+  charLimit: number,
+  { withoutPageTranslation = false }: { withoutPageTranslation?: boolean } = {},
+): Promise<{ title: string; markdown: string }> {
   let sourceHtml: string | null = null
   try {
     const { default: Defuddle, createMarkdownContent } = await import("defuddle/full")
@@ -130,16 +143,19 @@ export async function extractPageMarkdown(
     }).parse()
 
     if (result.content) {
-      return createMarkdownContent(
-        prepareMarkdownSource(result.content, charLimit),
-        window.location.href,
-      )
+      return {
+        title: result.title,
+        markdown: createMarkdownContent(
+          prepareMarkdownSource(result.content, charLimit),
+          window.location.href,
+        ),
+      }
     }
   } catch (error) {
     log.warn("Defuddle parsing failed, falling back to body text", { error })
   }
   const body = sourceHtml === null ? document.body : createDefuddleSnapshotDocument(sourceHtml).body
-  return body?.textContent || ""
+  return { title: "", markdown: body?.textContent || "" }
 }
 
 function splitUrlFragment(url: string): [base: string, fragment: string] {

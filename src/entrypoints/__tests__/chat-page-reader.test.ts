@@ -12,7 +12,8 @@
  * reads, the small-paragraph and target-language filters, decoration and messaging.
  */
 import type { ExtractedPage } from "@/utils/chat/read-page"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { EBOOK_SECTION_DOCUMENT_ATTRIBUTE } from "@read-frog/definitions"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PAGE_MAX_CHARS, renderPageRead } from "@/utils/chat/read-page"
 import { estimateTokens } from "@/utils/chat/tokens"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -400,5 +401,56 @@ describe("the chat page reader", () => {
     } finally {
       manager.stop()
     }
+  })
+})
+
+// On the ebook reader's page the background runs the reader in every frame, and the book is
+// in frames of the page: a blob: document for each section the reader renders.
+describe("the chat page reader in a frame", () => {
+  const CHAPTER = "2 • The Lighthouse Method"
+
+  beforeEach(() => {
+    vi.spyOn(window, "parent", "get").mockReturnValue({} as Window)
+    document.title = ""
+    document.body.innerHTML = `
+      <section>
+        <h1>${CHAPTER}</h1>
+        <p>With so many ways to reach readers, choosing where to start is the hardest part.</p>
+        <p>A lighthouse does not try to light the whole sea. It sends one strong beam at a time.</p>
+      </section>`
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.documentElement.removeAttribute(EBOOK_SECTION_DOCUMENT_ATTRIBUTE)
+  })
+
+  // Sigil's template and many hand-made books leave a section's <title> empty. The parser then
+  // takes the chapter's heading for the title and leaves it out of the text.
+  it.each([[""], ["-"], [CHAPTER]])(
+    "reads a book section under its chapter's name when its <title> is %j",
+    async (title) => {
+      document.documentElement.setAttribute(EBOOK_SECTION_DOCUMENT_ATTRIBUTE, "")
+      document.title = title
+
+      const page = await readPage()
+
+      expect(page.title).toBe(CHAPTER)
+      expect(page.markdown).toContain("A lighthouse does not try to light the whole sea.")
+    },
+  )
+
+  it("keeps a book's name as the title of a section whose heading is its chapter's", async () => {
+    document.documentElement.setAttribute(EBOOK_SECTION_DOCUMENT_ATTRIBUTE, "")
+    document.title = "Harbor Lights"
+
+    const page = await readPage()
+
+    expect(page.title).toBe("Harbor Lights")
+    expect(page.markdown).toContain(CHAPTER)
+  })
+
+  it("reads nothing in a frame that is not a book section", async () => {
+    expect(await readPage()).toBeNull()
   })
 })
