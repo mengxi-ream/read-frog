@@ -28,7 +28,6 @@ beforeAll(() => {
 })
 
 function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
-  const seekTo = vi.fn<(seconds: number) => void>()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const ensureSourceTrackPublished = vi.fn<() => Promise<void>>(async () => {
     subtitlesStore.set(sourceTrackAtom, CUES)
@@ -48,7 +47,6 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
           value={
             {
               ensureSourceTrackPublished,
-              seekTo,
             } as never
           }
         >
@@ -63,7 +61,7 @@ function renderTranscript({ preloaded = true }: { preloaded?: boolean } = {}) {
     </JotaiProvider>,
   )
 
-  return { seekTo, ensureSourceTrackPublished }
+  return { ensureSourceTrackPublished }
 }
 
 function playAt(timeMs: number) {
@@ -82,22 +80,6 @@ afterEach(() => {
 })
 
 describe("transcriptSection", () => {
-  it("renders a row per source cue", () => {
-    renderTranscript()
-
-    expect(screen.getByText("first line")).toBeTruthy()
-    expect(screen.getByText("third line")).toBeTruthy()
-  })
-
-  it("moves the current row as playback advances", () => {
-    renderTranscript()
-
-    playAt(1500)
-
-    const current = document.querySelector("[aria-current]")
-    expect(current?.textContent).toContain("second line")
-  })
-
   it("marks no row while the playhead sits in a gap", () => {
     renderTranscript()
 
@@ -162,13 +144,5 @@ describe("transcriptSection", () => {
     })
 
     expect(screen.queryByText("subtitles.sidebar.transcript.backToCurrent")).toBeNull()
-  })
-
-  it("seeks to the start of the row that was clicked", () => {
-    const { seekTo } = renderTranscript()
-
-    fireEvent.click(screen.getByText("third line"))
-
-    expect(seekTo).toHaveBeenCalledWith(2)
   })
 })

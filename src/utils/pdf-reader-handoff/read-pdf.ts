@@ -17,7 +17,7 @@ const PDF_EXTENSION = ".pdf"
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d] // "%PDF-"
 const PDF_SIGNATURE_WINDOW = 1024
 
-/** Why a PDF can't be handed off: each shows the user a way to open it by hand instead. */
+/** Why a PDF can't be handed off: each links the user to a page to pick it by hand instead. */
 export type PdfReadFailure = "too_large" | "not_pdf" | "failed"
 
 export type PdfReadResult =

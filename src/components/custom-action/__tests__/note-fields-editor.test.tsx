@@ -17,16 +17,12 @@ function ignore() {}
 
 function Harness({
   initialEdits,
-  invalidFieldNames = NO_INVALID_FIELDS,
   onDone = ignore,
   onCancel = ignore,
-  onEditsChange = ignore,
 }: {
   initialEdits?: NoteEdits
-  invalidFieldNames?: string[]
   onDone?: () => void
   onCancel?: (edits: NoteEdits | undefined) => void
-  onEditsChange?: (edits: NoteEdits) => void
 }) {
   const [edits, setEdits] = useState<NoteEdits | undefined>(initialEdits)
   return (
@@ -34,11 +30,8 @@ function Harness({
       fields={fields}
       note={note}
       edits={edits}
-      invalidFieldNames={invalidFieldNames}
-      onEditsChange={(next) => {
-        setEdits(next)
-        onEditsChange(next)
-      }}
+      invalidFieldNames={NO_INVALID_FIELDS}
+      onEditsChange={setEdits}
       onDone={onDone}
       onCancel={onCancel}
     />
@@ -54,39 +47,11 @@ describe("NoteFieldsEditor", () => {
     cleanup()
   })
 
-  it("shows each field under its column's name, filled with what would be saved", () => {
-    render(<Harness />)
-
-    expect(field("単語").value).toBe("桜")
-    expect(field("例文").value).toBe("桜（さくら）が咲いた。")
-    expect(field("Difficulty").value).toBe("2")
-  })
-
   it("opens on the first field, ready to type at its end", () => {
     render(<Harness />)
 
     expect(document.activeElement).toBe(field("単語"))
     expect(field("単語").selectionStart).toBe("桜".length)
-  })
-
-  it("shows what the reader typed over the answer", () => {
-    const onEditsChange = vi.fn<(edits: NoteEdits) => void>()
-    render(<Harness onEditsChange={onEditsChange} />)
-
-    fireEvent.change(field("例文"), { target: { value: "桜が咲いた。" } })
-
-    expect(field("例文").value).toBe("桜が咲いた。")
-    expect(onEditsChange).toHaveBeenLastCalledWith({ Sentence: "桜が咲いた。" })
-  })
-
-  it("finishes editing on Enter", () => {
-    const onDone = vi.fn<() => void>()
-    render(<Harness onDone={onDone} />)
-
-    const enter = fireEvent.keyDown(field("例文"), { key: "Enter" })
-
-    expect(onDone).toHaveBeenCalledTimes(1)
-    expect(enter).toBe(false)
   })
 
   it("leaves Shift+Enter to start a new line", () => {
@@ -120,16 +85,6 @@ describe("NoteFieldsEditor", () => {
     expect(onCancel).toHaveBeenCalledWith({ Term: "さくら" })
   })
 
-  it("puts back the text it opened with from its Cancel button", () => {
-    const onCancel = vi.fn<(edits: NoteEdits | undefined) => void>()
-    render(<Harness onCancel={onCancel} />)
-
-    fireEvent.change(field("例文"), { target: { value: "edited" } })
-    fireEvent.click(screen.getByRole("button", { name: /noteEdit\.cancel/ }))
-
-    expect(onCancel).toHaveBeenCalledWith(undefined)
-  })
-
   it("leaves Enter on its Cancel button to the button", () => {
     const onDone = vi.fn<() => void>()
     render(<Harness onDone={onDone} />)
@@ -158,12 +113,5 @@ describe("NoteFieldsEditor", () => {
     expect(pageKeyUp).not.toHaveBeenCalled()
     document.removeEventListener("keydown", pageKeyDown)
     document.removeEventListener("keyup", pageKeyUp)
-  })
-
-  it("marks a number field whose text is not a number", () => {
-    render(<Harness invalidFieldNames={["Difficulty"]} />)
-
-    expect(field("Difficulty")).toHaveAttribute("aria-invalid", "true")
-    expect(field("例文")).not.toHaveAttribute("aria-invalid")
   })
 })

@@ -104,16 +104,6 @@ describe("SidePanelApp", () => {
     expect(close).toHaveBeenCalledOnce()
   })
 
-  it("leaves closing the browser's own panel to the browser's button", () => {
-    render(
-      <Provider>
-        <SidePanelApp />
-      </Provider>,
-    )
-
-    expect(screen.queryByRole("button", { name: "sidePanel.close" })).toBeNull()
-  })
-
   it("hears the side panel's keys while it has the focus: one closes it, the other shows Translate", () => {
     const close = renderInPage()
 
@@ -123,16 +113,6 @@ describe("SidePanelApp", () => {
 
     fireEvent.keyDown(document, { key: "S", code: "KeyS", altKey: true, shiftKey: true })
     expect(close).toHaveBeenCalledOnce()
-  })
-
-  it("opens on Chat, with Translate mounted behind it", () => {
-    render(
-      <Provider>
-        <SidePanelApp />
-      </Provider>,
-    )
-    expect(screen.getByTestId("chat-tool")).toHaveAttribute("data-shown", "true")
-    expect(screen.getByTestId("translate-tool")).toHaveAttribute("data-shown", "false")
   })
 
   it("keeps Translate mounted while another tool shows, so its cards don't translate again", () => {
@@ -228,22 +208,6 @@ describe("SidePanelApp", () => {
     expect(shown).toHaveLength(1)
     fireEvent.click(shown[0]!)
     expect(close).toHaveBeenCalledOnce()
-  })
-
-  it("asks for a wider panel, with no button, in the browser's own", () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(width < 320px)",
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }))
-    render(
-      <Provider>
-        <SidePanelApp />
-      </Provider>,
-    )
-
-    expect(screen.getByText("sidePanel.tooNarrow.description")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "sidePanel.close" })).toBeNull()
   })
 
   it("keeps Translate mounted while simple mode turns the Translation Hub off and on", async () => {

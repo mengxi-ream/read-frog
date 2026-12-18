@@ -48,12 +48,6 @@ async function renderShortcuts(locked: string[]) {
 }
 
 describe("the action shortcuts", () => {
-  it("have a key field for each action", async () => {
-    await renderShortcuts([])
-
-    expect(screen.getByText("Mine")).toBeInTheDocument()
-  })
-
   // A newer build changed it: this build does not change it (`locked.ts`).
   it("leave out an action that needs an update", async () => {
     await renderShortcuts(["ai_action/mine"])

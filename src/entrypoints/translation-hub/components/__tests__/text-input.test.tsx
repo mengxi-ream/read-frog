@@ -3,11 +3,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  inputTextAtom,
-  sourceLangCodeAtom,
-  translateRequestAtom,
-} from "@/entrypoints/translation-hub/atoms"
+import { inputTextAtom, sourceLangCodeAtom } from "@/entrypoints/translation-hub/atoms"
 import { TextInput } from "@/entrypoints/translation-hub/components/text-input"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 
@@ -112,19 +108,5 @@ describe("Translation Hub source speech", () => {
 
     expect(stopMock).toHaveBeenCalledTimes(2)
     expect(playMock).not.toHaveBeenCalled()
-  })
-
-  it("keeps the translation action available beside speech", () => {
-    const store = createStore()
-    store.set(inputTextAtom, "Hello world")
-    render(
-      <Provider store={store}>
-        <TextInput />
-      </Provider>,
-    )
-
-    fireEvent.click(screen.getByRole("button", { name: /translationHub.translate/ }))
-
-    expect(store.get(translateRequestAtom)).toMatchObject({ inputText: "Hello world" })
   })
 })

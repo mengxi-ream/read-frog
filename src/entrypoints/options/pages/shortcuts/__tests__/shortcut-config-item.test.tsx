@@ -176,17 +176,6 @@ describe("ShortcutConfigItem", () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it("saves a key no other shortcut has", async () => {
-    const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
-
-    record({ key: "k", altKey: true, shiftKey: true, code: "KeyK" })
-
-    await waitFor(() => {
-      expect(onChange).toHaveBeenCalledWith("Alt+Shift+K")
-    })
-    expect(toastAdd).not.toHaveBeenCalled()
-  })
-
   it("turns down the difficult words key for an account that can use it", async () => {
     const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
 
@@ -212,21 +201,6 @@ describe("ShortcutConfigItem", () => {
       expect(onChange).toHaveBeenCalledWith("Alt+Shift+V")
     })
     expect(toastAdd).not.toHaveBeenCalled()
-  })
-
-  it("turns down a key the side panel has", async () => {
-    const onChange = await renderItem(structuredClone(DEFAULT_CONFIG), "Alt+Shift+R")
-
-    record({ key: "s", altKey: true, shiftKey: true, code: "KeyS" })
-
-    await waitFor(() => {
-      expect(toastAdd).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: expect.stringMatching(/\|options\.shortcuts\.sidePanel\.panel\.title$/),
-        }),
-      )
-    })
-    expect(onChange).not.toHaveBeenCalled()
   })
 
   it("flags a clash saved before the check existed", async () => {

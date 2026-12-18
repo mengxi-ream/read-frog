@@ -377,8 +377,8 @@ options:
     read:
       title: "Đọc PDF"
       viewerButton:
-        title: 'Hiện nút "Mở trong Read Frog" trong trình xem PDF của trình duyệt'
-        description: "Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. Nút này mở cùng PDF đó trong trình đọc PDF của Read Frog."
+        title: 'Hiện nút "Dịch | Đọc" trong trình xem PDF của trình duyệt'
+        description: 'Tiện ích không hoạt động bên trong trình xem PDF có sẵn của trình duyệt. "Dịch" gửi cùng PDF đó đến trang dịch PDF của Read Frog, còn "Đọc" mở nó trong trình đọc PDF của Read Frog.'
   ebooks:
     title: "Sách điện tử"
     description: "Đọc sách EPUB với bản dịch bên dưới mỗi đoạn. Vị trí đang đọc được lưu lại khi bạn đọc."
@@ -2285,13 +2285,18 @@ speak:
   openaiNotConfigured: Nhà cung cấp OpenAI chưa được cấu hình hoặc chưa được bật
   openaiApiKeyNotConfigured: API key OpenAI chưa được cấu hình
 pdfViewerButton:
-  open: "Mở trong Read Frog"
+  translate: "Dịch"
+  read: "Đọc"
   opening: "Đang mở…"
   hide: "Ẩn trên trang này"
   openReader: "Mở trình đọc PDF"
+  openTranslation: "Mở trang dịch PDF"
   readerHint: "Trong trình đọc PDF của Read Frog, chọn văn bản để dịch, tra Từ điển, Phân tích câu hoặc đọc thành tiếng."
+  translateHint: "Dịch toàn bộ PDF. Công thức, bảng và hình giữ nguyên vị trí, đặt cạnh bản gốc."
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
   tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
+  translateFailed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi tải lên trang dịch PDF."
+  translateTooLarge: "PDF này lớn hơn 50 MB nên không dịch toàn bộ được, nhưng vẫn đọc được trong trình đọc PDF."
 siteIntro:
   close: "Đóng"
   neverShow: "Ẩn gợi ý"
