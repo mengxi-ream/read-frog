@@ -2304,7 +2304,7 @@ pdfViewerButton:
   failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
   tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
   translateFailed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 翻譯頁上傳。"
-  translateTooLarge: "這個 PDF 超過 50 MB，無法整份翻譯。點「閱讀」可以在 PDF 閱讀器裡開啟。"
+  translateTooLarge: "這個 PDF 超過 50 MB，無法整份翻譯，但可以在 PDF 閱讀器裡閱讀。"
 siteIntro:
   close: "關閉"
   neverShow: "不再提示"

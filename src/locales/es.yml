@@ -2299,7 +2299,7 @@ pdfViewerButton:
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
   translateFailed: "No se pudo leer este PDF aquí. Descárgalo y súbelo a la traducción de PDF."
-  translateTooLarge: "Este PDF pesa más de 50 MB y no se puede traducir completo. «Leer» lo abre en el lector de PDF."
+  translateTooLarge: "Este PDF pesa más de 50 MB y no se puede traducir completo, pero puedes leerlo en el lector de PDF."
 siteIntro:
   close: "Cerrar"
   neverShow: "Ocultar"

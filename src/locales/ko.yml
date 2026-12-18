@@ -2294,7 +2294,7 @@ pdfViewerButton:
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   translateFailed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 번역에 업로드하세요."
-  translateTooLarge: "이 PDF는 50MB를 넘어 전체를 번역할 수 없습니다. '읽기'를 누르면 PDF 리더에서 열립니다."
+  translateTooLarge: "이 PDF는 50MB를 넘어 전체를 번역할 수 없지만, PDF 리더에서는 읽을 수 있습니다."
 siteIntro:
   close: "닫기"
   neverShow: "팁 숨기기"

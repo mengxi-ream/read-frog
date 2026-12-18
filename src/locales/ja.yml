@@ -2294,7 +2294,7 @@ pdfViewerButton:
   failed: "この PDF はここでは読み込めません。ダウンロードしてから PDF リーダーで開いてください。"
   tooLarge: "この PDF は 100 MB を超えています。ダウンロードしてから PDF リーダーで開いてください。"
   translateFailed: "この PDF はここでは読み込めません。ダウンロードしてから PDF 翻訳にアップロードしてください。"
-  translateTooLarge: "この PDF は 50 MB を超えているため、まるごと翻訳できません。「読む」で PDF リーダーで開けます。"
+  translateTooLarge: "この PDF は 50 MB を超えているため、まるごと翻訳できません。PDF リーダーでは読めます。"
 siteIntro:
   close: "閉じる"
   neverShow: "非表示"

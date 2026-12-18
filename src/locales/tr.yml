@@ -2294,7 +2294,7 @@ pdfViewerButton:
   failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
   tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
   translateFailed: "Bu PDF burada okunamadı. İndirip PDF çeviriye yükleyin."
-  translateTooLarge: 'Bu PDF 50 MB''tan büyük, tamamı çevrilemez. "Oku" onu PDF okuyucuda açar.'
+  translateTooLarge: "Bu PDF 50 MB'tan büyük, tamamı çevrilemez ama PDF okuyucuda okuyabilirsiniz."
 siteIntro:
   close: "Kapat"
   neverShow: "Gizle"

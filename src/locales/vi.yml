@@ -2294,7 +2294,7 @@ pdfViewerButton:
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
   tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
   translateFailed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi tải lên trang dịch PDF."
-  translateTooLarge: 'PDF này lớn hơn 50 MB nên không dịch toàn bộ được. Nút "Đọc" sẽ mở nó trong trình đọc PDF.'
+  translateTooLarge: "PDF này lớn hơn 50 MB nên không dịch toàn bộ được, nhưng vẫn đọc được trong trình đọc PDF."
 siteIntro:
   close: "Đóng"
   neverShow: "Ẩn gợi ý"

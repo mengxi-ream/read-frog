@@ -51,8 +51,8 @@ interface Upload {
 }
 
 /**
- * PDFs handed from the browser's own PDF viewer to the website's reader. The
- * viewer's tab sends the bytes in chunks; once complete they wait in IndexedDB
+ * PDFs handed from the browser's own PDF viewer to the website's reader or
+ * PDF translation. The viewer's tab sends the bytes in chunks; once complete they wait in IndexedDB
  * under a random id. Only that same tab can collect them, only once, and only
  * within PDF_READER_HANDOFF_TTL_MS; collecting the last chunk deletes them.
  */
@@ -71,7 +71,7 @@ export function createPdfReaderHandoffStore({
   onSaved?: (createdAt: number) => void
 } = {}) {
   // Uploads still coming in. A service worker restart loses them, which fails
-  // that click; the tab says so and offers the reader's own file picker.
+  // that click; the tab says so and links a page to pick the PDF by hand.
   const uploads = new Map<string, Upload>()
   // Claimed in this worker's lifetime, so two requests racing between the read
   // and the write below can't both collect it. The stored flag covers restarts.

@@ -2299,7 +2299,7 @@ pdfViewerButton:
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
   translateFailed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF tərcüməsinə yükləyin."
-  translateTooLarge: 'Bu PDF 50 MB-dan böyükdür, bütöv tərcümə etmək olmur. "Oxu" onu PDF oxuyucuda açır.'
+  translateTooLarge: "Bu PDF 50 MB-dan böyükdür, bütöv tərcümə etmək olmur, amma onu PDF oxuyucuda oxuya bilərsiniz."
 siteIntro:
   close: "Bağla"
   neverShow: "Gizlət"

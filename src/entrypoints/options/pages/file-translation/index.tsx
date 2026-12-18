@@ -75,7 +75,7 @@ function ViewerButtonItem() {
 /**
  * PDFs and ebooks are the website's: translated and read there, with the extension's tools, which
  * can't reach into the browser's own PDF viewer. A card each leads into it. What's left to set is
- * the button that brings a PDF from that viewer to the reader; the ebook reader is a web page to
+ * the button that brings a PDF from that viewer to them; the ebook reader is a web page to
  * the extension, so its translation follows the web page settings.
  */
 export function FileTranslationPage() {

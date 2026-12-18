@@ -2441,7 +2441,7 @@ pdfViewerButton:
   failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
   tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
   translateFailed: "This PDF couldn't be read here. Download it, then upload it to PDF translation."
-  translateTooLarge: "This PDF is over 50 MB, too large to translate whole. Read opens it in the PDF reader."
+  translateTooLarge: "This PDF is over 50 MB, too large to translate whole, but you can still read it in the PDF reader."
 siteIntro:
   close: "Close"
   neverShow: "Hide tips"

@@ -61,32 +61,26 @@ const FAILURE_MESSAGE_KEYS = {
 } as const satisfies Record<PdfHandoffTarget, Record<PdfReadFailure, string>>
 
 // The link sits in the message, not beside it as the toast's action, so the
-// message gets the toast's full width. A PDF too large to translate gets no
-// link: the website would turn it away too, and Read is right beside it.
+// message gets the toast's full width. It leads to a page where the PDF can be
+// picked from the computer once downloaded: PDF translation, or the reader for
+// a PDF too large to translate, which the reader takes at any size that way.
 function FailureMessage({ target, reason }: { target: PdfHandoffTarget; reason: PdfReadFailure }) {
   const link =
-    target === "read"
-      ? { path: PDF_READER_PATH, label: i18n.t("pdfViewerButton.openReader") }
-      : reason === "too_large"
-        ? null
-        : { path: PDF_TRANSLATION_PATH, label: i18n.t("pdfViewerButton.openTranslation") }
+    target === "translate" && reason !== "too_large"
+      ? { path: PDF_TRANSLATION_PATH, label: i18n.t("pdfViewerButton.openTranslation") }
+      : { path: PDF_READER_PATH, label: i18n.t("pdfViewerButton.openReader") }
   return (
     <span>
-      {i18n.t(FAILURE_MESSAGE_KEYS[target][reason])}
-      {link && (
-        <>
-          {" "}
-          <a
-            href={new URL(link.path, env.WXT_WEBSITE_URL).href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary underline underline-offset-2"
-            onClick={() => anchoredToastManager.close(FAILURE_TOAST_ID)}
-          >
-            {link.label}
-          </a>
-        </>
-      )}
+      {i18n.t(FAILURE_MESSAGE_KEYS[target][reason])}{" "}
+      <a
+        href={new URL(link.path, env.WXT_WEBSITE_URL).href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline underline-offset-2"
+        onClick={() => anchoredToastManager.close(FAILURE_TOAST_ID)}
+      >
+        {link.label}
+      </a>
     </span>
   )
 }

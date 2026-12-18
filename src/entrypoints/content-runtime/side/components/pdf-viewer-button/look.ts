@@ -16,10 +16,15 @@ export const PDF_VIEWER_BUTTON_STYLE = {
   boxShadow: "0 4px 14px -2px rgb(0 0 0 / 28%)",
 } as CSSProperties
 
-/** Each half: clear, taking the primary button's hover and pressed fills. */
+/**
+ * Each half: clear, taking the primary button's hover and pressed fills. A keyboard focus adds a
+ * ring inside the half, in the full ring colour: a ring outside would run into the other half, and
+ * at half strength it is too faint on the dark pill.
+ */
 export const PDF_VIEWER_BUTTON_HALF_CLASS_NAME = cn(
   "inline-flex items-center gap-[7px] font-sans text-[13px] leading-none font-semibold whitespace-nowrap outline-none select-none",
   "transition-colors hover:bg-(--rf-primary-hover) focus-visible:bg-(--rf-primary-hover) active:bg-(--rf-primary-active)",
+  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 )
 export const PDF_VIEWER_BUTTON_TRANSLATE_CLASS_NAME = "rounded-l-full pr-3 pl-2"
 export const PDF_VIEWER_BUTTON_READ_CLASS_NAME = "rounded-r-full pr-3.5 pl-3"
