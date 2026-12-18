@@ -24,7 +24,7 @@ import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { hasSidePanel } from "@/utils/side-panel"
 import { NavGroup, NavSubLinkItem } from "./nav-group"
-import { getRouteFeature } from "./nav-items"
+import { getPageTitleKey, getRouteFeature } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
 const OVERLAY_TOOLS_PATHS = ["/floating-button", "/selection-toolbar", "/context-menu"] as const
@@ -46,13 +46,13 @@ export function ToolsNav() {
           <NavLinkItem
             to="/custom-actions"
             icon={sparkles}
-            label={i18n.t("options.selectionToolbar.customActions.title")}
+            label={i18n.t(getPageTitleKey("/custom-actions"))}
             isActive={isAt(pathname, "/custom-actions")}
           />
           <NavLinkItem
             to="/tts"
             icon={speakerphone}
-            label={i18n.t("options.tts.title")}
+            label={i18n.t(getPageTitleKey("/tts"))}
             isActive={isAt(pathname, "/tts")}
           />
           {/* Chat lives in the side panel, so its page shows only while the panel does. */}
@@ -60,7 +60,7 @@ export function ToolsNav() {
             <NavLinkItem
               to="/chat"
               icon={messageCircle}
-              label={i18n.t("options.chat.title")}
+              label={i18n.t(getPageTitleKey("/chat"))}
               isActive={isAt(pathname, "/chat")}
             />
           )}
@@ -73,21 +73,21 @@ export function ToolsNav() {
               {shows("/floating-button") && (
                 <NavSubLinkItem
                   to="/floating-button"
-                  label={i18n.t("options.floatingButton.title")}
+                  label={i18n.t(getPageTitleKey("/floating-button"))}
                   isActive={isAt(pathname, "/floating-button")}
                 />
               )}
               {shows("/selection-toolbar") && (
                 <NavSubLinkItem
                   to="/selection-toolbar"
-                  label={i18n.t("options.selectionToolbar.title")}
+                  label={i18n.t(getPageTitleKey("/selection-toolbar"))}
                   isActive={isAt(pathname, "/selection-toolbar")}
                 />
               )}
               {shows("/context-menu") && (
                 <NavSubLinkItem
                   to="/context-menu"
-                  label={i18n.t("options.contextMenu.title")}
+                  label={i18n.t(getPageTitleKey("/context-menu"))}
                   isActive={isAt(pathname, "/context-menu")}
                 />
               )}

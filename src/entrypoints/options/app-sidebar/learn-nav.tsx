@@ -11,7 +11,7 @@ import { configAtom } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { DIFFICULT_WORDS_ROUTE, useIsDifficultWordsOpen } from "../pages/difficult-words/access"
-import { getRouteFeature } from "./nav-items"
+import { getPageTitleKey, getRouteFeature } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
 /**
@@ -36,20 +36,20 @@ export function LearnNav() {
             <NavLinkItem
               to={DIFFICULT_WORDS_ROUTE}
               icon={highlight}
-              label={i18n.t("options.difficultWords.title")}
+              label={i18n.t(getPageTitleKey("/difficult-words"))}
               isActive={isAt(pathname, DIFFICULT_WORDS_ROUTE)}
             />
           )}
           <NavLinkItem
             to="/notebase"
             icon={notebook}
-            label={i18n.t("options.notebase.title")}
+            label={i18n.t(getPageTitleKey("/notebase"))}
             isActive={isAt(pathname, "/notebase")}
           />
           <NavLinkItem
             to="/mcp"
             icon={plugConnected}
-            label={i18n.t("options.mcp.title")}
+            label={i18n.t(getPageTitleKey("/mcp"))}
             isActive={isAt(pathname, "/mcp")}
           />
         </SidebarMenu>

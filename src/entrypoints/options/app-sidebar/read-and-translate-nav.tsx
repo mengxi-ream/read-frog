@@ -11,7 +11,7 @@ import {
 import { configAtom } from "@/utils/atoms/config"
 import { isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
-import { getRouteFeature } from "./nav-items"
+import { getPageTitleKey, getRouteFeature } from "./nav-items"
 import { isAt, NavLinkItem } from "./nav-link-item"
 
 /**
@@ -33,14 +33,14 @@ export function ReadAndTranslateNav() {
           <NavLinkItem
             to="/page-translation"
             icon={world}
-            label={i18n.t("options.translation.title")}
+            label={i18n.t(getPageTitleKey("/page-translation"))}
             isActive={isAt(pathname, "/page-translation")}
           />
           {shows("/video-subtitles") && (
             <NavLinkItem
               to="/video-subtitles"
               icon={badgeCc}
-              label={i18n.t("options.videoSubtitles.title")}
+              label={i18n.t(getPageTitleKey("/video-subtitles"))}
               isActive={isAt(pathname, "/video-subtitles")}
             />
           )}
@@ -48,7 +48,7 @@ export function ReadAndTranslateNav() {
             <NavLinkItem
               to="/file-translation"
               icon={fileText}
-              label={i18n.t("options.fileTranslation.title")}
+              label={i18n.t(getPageTitleKey("/file-translation"))}
               isActive={isAt(pathname, "/file-translation")}
             />
           )}
@@ -56,7 +56,7 @@ export function ReadAndTranslateNav() {
             <NavLinkItem
               to="/input-translation"
               icon={keyboard}
-              label={i18n.t("options.inputTranslation.title")}
+              label={i18n.t(getPageTitleKey("/input-translation"))}
               isActive={isAt(pathname, "/input-translation")}
             />
           )}

@@ -81,10 +81,10 @@ describe("simple mode page", () => {
   it("opens at its list of switches from its search result, with no row highlighted", () => {
     const item = SEARCH_ITEMS.find((searchItem) => searchItem.sectionId === SIMPLE_MODE_SECTION_ID)!
 
-    renderAt(`${item.route}${buildSectionSearch(item.sectionId)}`)
+    renderAt(`${item.route}${buildSectionSearch(SIMPLE_MODE_SECTION_ID)}`)
 
     // The search scrolls to it.
-    expect(document.getElementById(item.sectionId)).toBeInTheDocument()
+    expect(document.getElementById(SIMPLE_MODE_SECTION_ID)).toBeInTheDocument()
     expect(highlightedRows()).toEqual([])
   })
 
@@ -146,6 +146,8 @@ describe("simple mode page", () => {
   it("finds the cards' switch in the settings search, on this page", () => {
     const item = SEARCH_ITEMS.find((searchItem) => searchItem.sectionId === SITE_INTROS_SECTION_ID)!
 
-    expect(`${item.route}${buildSectionSearch(item.sectionId)}`).toBe(buildSiteIntrosSettingRoute())
+    expect(`${item.route}${buildSectionSearch(SITE_INTROS_SECTION_ID)}`).toBe(
+      buildSiteIntrosSettingRoute(),
+    )
   })
 })
