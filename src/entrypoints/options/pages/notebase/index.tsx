@@ -52,6 +52,7 @@ export function NotebasePage() {
           <WebsiteLink path="/review">{i18n.t("options.notebase.review.start")}</WebsiteLink>
         </ConfigItem>
         <ConfigItem
+          id="notebase-manage"
           title={i18n.t("options.notebase.manage.title")}
           description={i18n.t("options.notebase.manage.description")}
         >

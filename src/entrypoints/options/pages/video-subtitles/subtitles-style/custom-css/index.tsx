@@ -53,6 +53,7 @@ export function SubtitlesCustomCssPage() {
       >
         <SubtitlesPreview previewCSS={previewCSS} />
         <ConfigItem
+          id="subtitles-custom-css-preset"
           title={i18n.t("options.videoSubtitles.style.customCSS.presetTemplate")}
           description={i18n.t("options.videoSubtitles.style.customCSS.presetTemplateDescription")}
         >
