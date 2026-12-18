@@ -162,16 +162,25 @@ describe("ChatModelMenu", () => {
     )
   })
 
-  it("keeps the slider out of the menu's list of models", async () => {
-    // A click that opens the menu focuses the list when there is one, and
-    // otherwise the first control it can, the slider, where the arrow keys
-    // would change the level instead of moving through the models. jsdom has
-    // no layout to focus by, so this checks the structure the browser relies on.
+  it("focuses the list of models, not the slider, when a click opens the menu", async () => {
+    // Without the list, a click would focus the first control it can, the
+    // slider, where the arrow keys change the level instead of moving through
+    // the models. These are a mouse's events: fireEvent.click alone sends
+    // detail 0, which Base UI takes for a screen reader's click and opens on a
+    // row, as a keyboard open does.
     renderMenu(LUNA_PROVIDER_ID)
-    const menu = await openMenu()
-    const slider = screen.getByRole("slider", { name: REASONING_LABEL("GPT-6 Luna") })
-    expect(menu.contains(screen.getByRole("menuitemradio", { name: /^GPT-6 Luna/ }))).toBe(true)
-    expect(menu.contains(slider)).toBe(false)
+    const trigger = screen.getByRole("button", { expanded: false })
+    fireEvent.pointerDown(trigger, { pointerType: "mouse", button: 0 })
+    fireEvent.mouseDown(trigger, { button: 0, detail: 1 })
+    fireEvent.pointerUp(trigger, { pointerType: "mouse", button: 0 })
+    fireEvent.mouseUp(trigger, { button: 0, detail: 1 })
+    fireEvent.click(trigger, { button: 0, detail: 1 })
+    const menu = await screen.findByRole("menu")
+    await waitFor(() => expect(document.activeElement).toBe(menu))
+    // It stays there: a click is not redirected to the checked model.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.activeElement).toBe(menu)
+    expect(menu.contains(screen.getByRole("slider"))).toBe(false)
   })
 
   it("shows a Built-in model's Chat level on a slider, named for the model", async () => {

@@ -1124,8 +1124,9 @@ function SliderComfortable({
         }}
         onPointerEnter={() => clearTimeout(hoverTimeout.current)}
         onPointerLeave={() => {
-          /* Drop the preview once the tooltip has faded, so a hidden tooltip left
-             parked past the wall can't widen a scrolling ancestor. */
+          /* Drop the preview once the tooltip has faded. The tooltip stays inside
+             the box, but one wider than the box still hangs past a wall, and left
+             parked there it could widen a scrolling ancestor. */
           hoverTimeout.current = setTimeout(() => setHoverValue(undefined), 150)
         }}
         onPointerMove={(event) => {
