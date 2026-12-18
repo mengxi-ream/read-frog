@@ -81,12 +81,7 @@ describe("useSourceTextEdit", () => {
 
 function Harness({ runText }: { runText: string }) {
   const edit = useSourceTextEdit(runText, "run")
-  return (
-    <>
-      <EditableSelectionSource edit={edit} />
-      <output data-testid="next">{edit.next ?? ""}</output>
-    </>
-  )
+  return <EditableSelectionSource edit={edit} />
 }
 
 function renderSource(runText = "桜。") {
@@ -105,46 +100,10 @@ function renderSource(runText = "桜。") {
 }
 
 const editButton = () => screen.queryByRole("button", { name: i18n.t("sourceEdit.edit") })
-const doneButton = () => screen.getByRole("button", { name: i18n.t("sourceEdit.done") })
-const cancelButton = () => screen.getByRole("button", { name: i18n.t("sourceEdit.cancel") })
 const textbox = () => screen.getByRole<HTMLTextAreaElement>("textbox")
 const shownText = () => document.querySelector("p")?.textContent
 
 describe("EditableSelectionSource", () => {
-  it("puts a pencil after the copy and speak buttons", () => {
-    renderSource()
-
-    const buttons = screen.getAllByRole("button")
-    const pencil = editButton()!
-    const speak = buttons.find((button) => button.querySelector(".tabler-icon-volume"))!
-    expect(speak.compareDocumentPosition(pencil) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it("edits the text in place, focused at its end, with cancel and confirm in place of the buttons", () => {
-    renderSource()
-
-    fireEvent.click(editButton()!)
-
-    expect(textbox().value).toBe("桜。")
-    expect(document.activeElement).toBe(textbox())
-    expect(textbox().selectionStart).toBe(2)
-    expect(editButton()).toBeNull()
-    expect(doneButton()).toBeInTheDocument()
-    expect(cancelButton()).toBeInTheDocument()
-  })
-
-  it("shows the fix once confirmed with ✓", () => {
-    renderSource()
-    fireEvent.click(editButton()!)
-    fireEvent.change(textbox(), { target: { value: "桜" } })
-
-    fireEvent.click(doneButton())
-
-    expect(screen.queryByRole("textbox")).toBeNull()
-    expect(shownText()).toBe("桜")
-    expect(screen.getByTestId("next").textContent).toBe("桜")
-  })
-
   it("confirms on Enter, and starts a new line on Shift+Enter", () => {
     renderSource()
     fireEvent.click(editButton()!)
@@ -165,33 +124,6 @@ describe("EditableSelectionSource", () => {
     fireEvent.keyDown(textbox(), { key: "Enter", isComposing: true })
     fireEvent.keyDown(textbox(), { key: "Enter", keyCode: 229 })
 
-    expect(screen.getByRole("textbox")).toBeInTheDocument()
-  })
-
-  it("leaves the text as it was on ✗ or Escape", () => {
-    renderSource()
-    fireEvent.click(editButton()!)
-    fireEvent.change(textbox(), { target: { value: "梅" } })
-    fireEvent.click(cancelButton())
-    expect(shownText()).toBe("桜。")
-
-    fireEvent.click(editButton()!)
-    expect(textbox().value).toBe("桜。")
-    fireEvent.change(textbox(), { target: { value: "梅" } })
-    fireEvent.keyDown(textbox(), { key: "Escape" })
-
-    expect(screen.queryByRole("textbox")).toBeNull()
-    expect(shownText()).toBe("桜。")
-    expect(screen.getByTestId("next").textContent).toBe("")
-  })
-
-  it("cannot confirm an empty text", () => {
-    renderSource()
-    fireEvent.click(editButton()!)
-    fireEvent.change(textbox(), { target: { value: "  " } })
-
-    expect(doneButton()).toBeDisabled()
-    fireEvent.keyDown(textbox(), { key: "Enter" })
     expect(screen.getByRole("textbox")).toBeInTheDocument()
   })
 

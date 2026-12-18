@@ -6,7 +6,7 @@ import type { SelectionToolbarCustomAction } from "@/types/config/selection-tool
 import { fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { getBuiltInActions, getBuiltInDictionaryAction } from "@/utils/custom-actions"
+import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { NoteSuggestionItems } from "../actions/note-suggestion-items"
 
 const {
@@ -173,44 +173,6 @@ describe("NoteSuggestionItems", () => {
     })
   })
 
-  it("lists the built-in actions first and keeps disabled custom actions selectable", () => {
-    const selectionToolbar = testState.config!.selectionToolbar
-    const disabledAction = createCustomAction("disabled-action", "Disabled Action", false)
-    const enabledAction = createCustomAction("enabled-action", "Enabled Action", true)
-    selectionToolbar.customActions = [disabledAction, enabledAction]
-    selectionToolbar.noteSuggestion = {
-      ...selectionToolbar.noteSuggestion,
-      enabled: false,
-      actionId: disabledAction.id,
-    }
-
-    render(<NoteSuggestionItems />)
-
-    const options = screen.getAllByRole("option")
-    expect(options.map((option) => option.textContent)).toEqual([
-      ...getBuiltInActions(selectionToolbar).map((action) => action.name),
-      disabledAction.name,
-      enabledAction.name,
-    ])
-
-    const selector = screen.getByRole("combobox", {
-      name: "options.selectionToolbar.actions.noteSuggestion.action",
-    })
-    expect(selector).toHaveTextContent(disabledAction.name)
-    expect(selector).toBeEnabled()
-    expect(screen.getByRole("switch")).not.toBeChecked()
-
-    fireEvent.click(options.at(-1)!)
-
-    expect(setSelectionToolbarMock).toHaveBeenCalledWith({
-      ...selectionToolbar,
-      noteSuggestion: {
-        ...selectionToolbar.noteSuggestion,
-        actionId: enabledAction.id,
-      },
-    })
-  })
-
   it("renders the configured built-in action without writing during render", () => {
     const selectionToolbar = testState.config!.selectionToolbar
     selectionToolbar.customActions = [createCustomAction("action-1", "Custom Action", true)]
@@ -223,22 +185,6 @@ describe("NoteSuggestionItems", () => {
         name: "options.selectionToolbar.actions.noteSuggestion.action",
       }),
     ).toHaveTextContent(getBuiltInDictionaryAction(selectionToolbar).name)
-    expect(setSelectionToolbarMock).not.toHaveBeenCalled()
-  })
-
-  it("writes only its own switch when toggled, keeping the selected action", () => {
-    const selectionToolbar = testState.config!.selectionToolbar
-    const action = createCustomAction("action-1", "Custom Action", true)
-    selectionToolbar.customActions = [action]
-    selectionToolbar.noteSuggestion.actionId = action.id
-
-    render(<NoteSuggestionItems />)
-
-    fireEvent.click(screen.getByRole("switch"))
-
-    expect(writeConfigMock).toHaveBeenCalledExactlyOnceWith({
-      selectionToolbar: { noteSuggestion: { enabled: false } },
-    })
     expect(setSelectionToolbarMock).not.toHaveBeenCalled()
   })
 

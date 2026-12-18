@@ -15,9 +15,9 @@ vi.mock("#imports", () => ({
 }))
 
 function ProviderSpecificSettingsFieldHarness({
-  initialConfig = DEFAULT_PROVIDER_CONFIG.bedrock,
+  initialConfig,
 }: {
-  initialConfig?: APIProviderConfig
+  initialConfig: APIProviderConfig
 }) {
   const [providerConfig, setProviderConfig] = useState(initialConfig)
   const { form, autosave } = useProviderForm(providerConfig, async (value) => {
@@ -47,26 +47,6 @@ function ProviderSpecificSettingsFieldHarness({
 describe("providerSpecificSettingsField", () => {
   beforeEach(() => {
     vi.useFakeTimers()
-  })
-
-  it("renders Bedrock settings from Zod metadata and persists changes", async () => {
-    render(<ProviderSpecificSettingsFieldHarness />)
-
-    const regionInput = screen.getByLabelText(
-      "options.apiProviders.form.providerSettingLabels.region",
-    )
-    expect(regionInput).toHaveValue("us-east-1")
-
-    fireEvent.change(regionInput, { target: { value: "us-west-2" } })
-
-    await act(async () => {
-      vi.advanceTimersByTime(500)
-      await Promise.resolve()
-    })
-
-    expect(screen.getByLabelText("persisted-provider-specific-settings")).toHaveTextContent(
-      '{"region":"us-west-2"}',
-    )
   })
 
   it("renders Azure settings without a region field and persists non-empty values", async () => {

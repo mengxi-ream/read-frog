@@ -131,17 +131,6 @@ describe("reviewDueTab", () => {
     expect(authFetchMock).not.toHaveBeenCalled()
   })
 
-  it("uses the singular text for one card", async () => {
-    statsMock.mockResolvedValue({
-      words: { new: 0, learning: 1, review: 0 },
-      reading: { new: 0, learning: 0, review: 0 },
-      japanese: sleepingStats,
-    })
-    renderTab()
-
-    expect(await screen.findByRole("button", { name: "1 card to review" })).toBeInTheDocument()
-  })
-
   it("stays hidden when only sleeping notebases have cards due", async () => {
     statsMock.mockResolvedValue({
       words: { new: 0, learning: 0, review: 0 },

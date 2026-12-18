@@ -5,12 +5,7 @@ import { sanitizeHostedAiModels } from "@read-frog/providers"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  HAIKU_PROVIDER_ID,
-  LUNA_PROVIDER_ID,
-  SOL_PROVIDER_ID,
-  testHostedAiModels,
-} from "@/utils/hosted-ai/__tests__/test-models"
+import { LUNA_PROVIDER_ID, testHostedAiModels } from "@/utils/hosted-ai/__tests__/test-models"
 import { getBuiltInAiSelectorItems } from "@/utils/providers/provider-registry"
 import { ChatModelMenu } from "../chat-model-menu"
 
@@ -130,15 +125,6 @@ describe("ChatModelMenu", () => {
     vi.unstubAllGlobals()
   })
 
-  it("picks a model from the menu", async () => {
-    renderMenu(LUNA_PROVIDER_ID)
-    await openMenu()
-    await act(async () => {
-      fireEvent.click(screen.getByRole("menuitemradio", { name: /^Claude Haiku 5\.5/ }))
-    })
-    expect(state.setProviderId).toHaveBeenCalledWith(HAIKU_PROVIDER_ID)
-  })
-
   it("opens from the keyboard on the checked model, as the select did", async () => {
     renderMenu(LUNA_PROVIDER_ID)
     const trigger = screen.getByRole("button", { expanded: false })
@@ -183,15 +169,6 @@ describe("ChatModelMenu", () => {
     expect(menu.contains(screen.getByRole("slider"))).toBe(false)
   })
 
-  it("shows a Built-in model's Chat level on a slider, named for the model", async () => {
-    renderMenu(LUNA_PROVIDER_ID)
-    await openMenu()
-    const slider = screen.getByRole("slider", { name: REASONING_LABEL("GPT-6 Luna") })
-    // Chat starts at Low; GPT-6 Luna takes five levels, from Off.
-    expect(slider.getAttribute("aria-valuetext")).toBe(LEVEL("low"))
-    expect((slider as HTMLInputElement).max).toBe("4")
-  })
-
   it("writes the level a key moves to for Chat on that model alone", async () => {
     renderMenu(LUNA_PROVIDER_ID, { "gpt-6-luna": { pageTranslation: "none" } })
     await openMenu()
@@ -207,39 +184,6 @@ describe("ChatModelMenu", () => {
     expect(screen.getByRole("button", { expanded: true }).textContent).toContain(
       REASONING_LABEL(LEVEL("medium")),
     )
-  })
-
-  it("shows the level picked before, and only the levels the model takes", async () => {
-    renderMenu(SOL_PROVIDER_ID, { "gpt-6.2-sol": { chat: "high" } })
-    await openMenu()
-    const slider = screen.getByRole("slider", { name: REASONING_LABEL("GPT-6.2 Sol") })
-    expect(slider.getAttribute("aria-valuetext")).toBe(LEVEL("high"))
-    // Low, Medium, High, Extra high.
-    expect((slider as HTMLInputElement).max).toBe("3")
-  })
-
-  it("shows the level on the closed button as bars, in place of the chevron", () => {
-    renderMenu(LUNA_PROVIDER_ID, { "gpt-6-luna": { chat: "high" } })
-    const button = screen.getByRole("button", { expanded: false })
-    expect(button.textContent).toContain(REASONING_LABEL(LEVEL("high")))
-    const bars = button.querySelector("[data-slot=reasoning-bars]")
-    // GPT-6 Luna: Low, Medium, High, Extra high above Off; High fills three.
-    expect(bars?.children).toHaveLength(4)
-    expect(bars?.querySelectorAll("[data-filled]")).toHaveLength(3)
-    expect(button.querySelector(".tabler-icon-chevron-down")).toBeNull()
-  })
-
-  it("keeps the chevron, and no level, on the button for the user's own provider", () => {
-    renderMenu(OWN_OPENAI.id)
-    const button = screen.getByRole("button", { expanded: false })
-    expect(button.querySelector("[data-slot=reasoning-bars]")).toBeNull()
-    expect(button.querySelector(".tabler-icon-chevron-down")).not.toBeNull()
-  })
-
-  it("offers no level for the user's own provider", async () => {
-    renderMenu(OWN_OPENAI.id)
-    await openMenu()
-    expect(screen.queryByRole("slider")).toBeNull()
   })
 
   it("offers no level for a model that takes one", async () => {

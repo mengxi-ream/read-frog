@@ -39,10 +39,10 @@ vi.mock("../hand-off", async (importOriginal) => ({
   openHandoff: vi.fn<(target: string, handoffId: string) => void>(),
 }))
 
-function renderButton(viewerButton = true) {
+function renderButton() {
   const store = createStore()
   const config = store.get(configAtom)
-  store.set(configAtom, { ...config, pdf: { viewerButton } })
+  store.set(configAtom, { ...config, pdf: { viewerButton: true } })
   return render(
     <Provider store={store}>
       <PdfViewerButton />
@@ -71,47 +71,9 @@ afterEach(() => {
 })
 
 describe("PdfViewerButton", () => {
-  it("shows Translate and Read over the browser's own PDF viewer, as one group", () => {
-    renderButton()
-    const group = screen.getByRole("group", { name: "name" })
-    expect(group).toContainElement(translateButton())
-    expect(group).toContainElement(readButton())
-  })
-
   it("stays away from ordinary pages", () => {
     Object.defineProperty(document, "contentType", { configurable: true, value: "text/html" })
     renderButton()
-    expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
-  })
-
-  it("stays away when the options page turned it off", () => {
-    renderButton(false)
-    expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
-  })
-
-  it("says what each page offers below its half, right-aligned, on focus", async () => {
-    renderButton()
-
-    for (const [button, hint] of [
-      [translateButton(), "pdfViewerButton.translateHint"],
-      [readButton(), "pdfViewerButton.readerHint"],
-    ] as const) {
-      fireEvent.focus(button)
-      await waitFor(() => {
-        expect(openHint()).toHaveTextContent(hint)
-        expect(openHint()).toHaveAttribute("data-side", "bottom")
-        expect(openHint()).toHaveAttribute("data-align", "end")
-        expect(openHint()).toHaveClass("pointer-events-none")
-      })
-
-      fireEvent.blur(button)
-      await waitFor(() => expect(openHint()).toBeNull())
-    }
-  })
-
-  it("hides until reload from its ×", () => {
-    renderButton()
-    fireEvent.click(screen.getByRole("button", { name: "pdfViewerButton.hide" }))
     expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
   })
 

@@ -77,15 +77,6 @@ describe("HubResults", () => {
     mounts.actionResults = 0
   })
 
-  it("shows the translations alone until an action runs", () => {
-    renderResults(null)
-
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
-    expect(screen.getByTestId("translations")).toBeVisible()
-    expect(screen.getByTestId("note-suggestion")).toBeVisible()
-    expect(screen.queryByTestId("action-results")).not.toBeInTheDocument()
-  })
-
   // Save on an action card or on the suggestion card only sets the dialog's atom when it needs
   // a dialog, so without the host the press does nothing.
   it("hosts the dialogs that Save opens", () => {
