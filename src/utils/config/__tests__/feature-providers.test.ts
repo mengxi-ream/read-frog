@@ -1,8 +1,12 @@
-import type { ProviderConfig } from "@read-frog/providers"
+import type { ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { DEFAULT_BUILT_IN_AI_PROVIDER_ID, sanitizeHostedAiModels } from "@read-frog/providers"
+import {
+  DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  isAPIProviderConfig,
+  sanitizeHostedAiModels,
+} from "@read-frog/providers"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { buildFreshDefaultConfig, DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   buildFeatureProviderPatch,
   getAvailableFeatureKeys,
@@ -28,8 +32,14 @@ import {
   resolveLanguageDetectionConfigForModeChange,
 } from "../helpers"
 
+// The default providers, each set up with a key: a preset with none is no
+// provider a feature falls back to (`lacksItsKey`).
+const SET_UP_PROVIDERS: ProvidersConfig = DEFAULT_CONFIG.providersConfig.map((provider) =>
+  isAPIProviderConfig(provider) ? { ...provider, apiKey: "sk-test" } : provider,
+)
+
 function getProviderById(id: string): ProviderConfig {
-  const provider = DEFAULT_CONFIG.providersConfig.find((item) => item.id === id)
+  const provider = SET_UP_PROVIDERS.find((item) => item.id === id)
   if (!provider) throw new Error(`Provider "${id}" not found in DEFAULT_CONFIG.providersConfig`)
   return provider
 }
@@ -234,7 +244,7 @@ describe("feature providers", () => {
       const fallbacks = computeProviderFallbacksAfterDeletion(
         "deleted-provider",
         config,
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(fallbacks.pageTranslation).toBe("google-translate-default")
@@ -696,7 +706,7 @@ describe("feature providers", () => {
       const result = resolveLanguageDetectionConfigForModeChange(
         DEFAULT_CONFIG.languageDetection,
         "llm",
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(result).toEqual({
@@ -712,13 +722,33 @@ describe("feature providers", () => {
           providerId: "jalapenocloud-default",
         },
         "llm",
-        DEFAULT_CONFIG.providersConfig,
+        SET_UP_PROVIDERS,
       )
 
       expect(result).toEqual({
         mode: "llm",
         providerId: "jalapenocloud-default",
       })
+    })
+
+    // IF API sends a request without a key rather than fail: a fresh install,
+    // whose only LLM provider it is until the user adds a key, detects on
+    // Built-in AI instead of handing the text to a service never set up.
+    it("passes over a preset provider with no key", () => {
+      const fresh = buildFreshDefaultConfig()
+      const result = resolveLanguageDetectionConfigForModeChange(
+        fresh.languageDetection,
+        "llm",
+        fresh.providersConfig,
+      )
+
+      expect(result).toEqual({ mode: "llm", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
+      const withKey = fresh.providersConfig.map((provider) =>
+        provider.id === "ifapi-default" ? { ...provider, apiKey: "sk-test" } : provider,
+      )
+      expect(
+        resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", withKey),
+      ).toEqual({ mode: "llm", providerId: "ifapi-default" })
     })
 
     it("falls back to Built-in AI when no enabled local llm provider remains", () => {
@@ -764,7 +794,7 @@ describe("feature providers", () => {
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: SOL_PROVIDER_ID },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           undefined,
         )
 
@@ -775,7 +805,7 @@ describe("feature providers", () => {
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: "read-frog-ai:retired-model" },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           statusWithAllTiers(allowedTier),
         )
 
@@ -789,7 +819,7 @@ describe("feature providers", () => {
         const result = resolveLanguageDetectionConfigForModeChange(
           { mode: "basic", providerId: SOL_PROVIDER_ID },
           "llm",
-          DEFAULT_CONFIG.providersConfig,
+          SET_UP_PROVIDERS,
           status,
         )
 

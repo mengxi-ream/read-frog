@@ -359,6 +359,29 @@ describe("deletes", () => {
     expect(findProvider(a.config, "openai-default")!.apiKey).toBe("sk-a")
   })
 
+  it("brings in the default providers the Translation Hub's list names", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.translationHub.selectedProviderIds = [
+        "google-translate-default",
+        "openai-default",
+        "jalapenocloud-default",
+      ]
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    for (const id of ["openai-default", "jalapenocloud-default"]) {
+      expect(findProvider(b.config, id)).toBeDefined()
+    }
+    expect(findProvider(b.config, "deepseek-default")).toBeUndefined()
+    expect(b.config.translationHub.selectedProviderIds).toEqual(
+      a.config.translationHub.selectedProviderIds,
+    )
+  })
+
   it("leaves out a default provider the account deleted, though a setting still names it", async () => {
     const a = new Device("A", cloud)
     await a.edit((config) => {

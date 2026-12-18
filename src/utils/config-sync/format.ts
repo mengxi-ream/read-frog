@@ -102,12 +102,13 @@ export interface RecordKind {
    */
   minFormatOf?: (field: string, value: SyncJson) => number
   /**
-   * A record every device starts with: a built-in action, a default provider.
-   * Only what the user changed from the defaults is synced, and it lands on
-   * this build's defaults.
+   * A fixed record: one every build knows at its defaults, a built-in action
+   * or a default provider, whether this install started with it or not. Only
+   * what the user changed from the defaults is synced, and it lands on this
+   * build's defaults.
    */
   isFixed: (id: string) => boolean
-  /** The records every device starts with. */
+  /** The fixed records (`isFixed`). */
   fixedIds: () => readonly string[]
   /**
    * For a fixed record, or one that cannot leave the config: whether `value`
@@ -184,8 +185,8 @@ export interface RecordKind {
   label: (fields: SyncFields) => string | undefined
   /**
    * The records of other kinds that a record holding `fields` names: the provider a setting or
-   * an action runs on. A landing that writes the record brings in a fixed one the config lacks
-   * (`landRecords`). Left out: none.
+   * an action runs on, the providers the Translation Hub compares. A landing that writes the
+   * record brings in a fixed one the config lacks (`landRecords`). Left out: none.
    */
   names?: (id: string, fields: SyncFields) => NamedRecord[]
 }

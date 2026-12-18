@@ -63,6 +63,9 @@ function at(id: string, options: Partial<Omit<Setting, "id">> = {}): Setting {
 
 const TOOLBAR_ORDER = "selectionToolbar.order"
 
+/** The services the Translation Hub compares: a list of provider ids. */
+const HUB_PROVIDERS_SETTING = "translationHub.selectedProviderIds"
+
 const SETTINGS: readonly Setting[] = [
   at("language.sourceCode"),
   at("language.targetCode"),
@@ -191,7 +194,7 @@ const SETTINGS: readonly Setting[] = [
 
   at("translationHub.enabled"),
   at("translationHub.shortcut"),
-  at("translationHub.selectedProviderIds"),
+  at(HUB_PROVIDERS_SETTING),
   at("translationHub.sourceCode"),
   at("translationHub.targetCode"),
   at("translationHub.promptId"),
@@ -308,9 +311,15 @@ export const settingKind: RecordKind = {
   canRemove: () => false,
   names: (id, fields): NamedRecord[] => {
     const value = fields[FIELD]
-    return PROVIDER_SETTINGS.has(id) && typeof value === "string"
-      ? [{ kind: "provider", id: value }]
-      : []
+    const providerIds =
+      id === HUB_PROVIDERS_SETTING && Array.isArray(value)
+        ? value
+        : PROVIDER_SETTINGS.has(id)
+          ? [value]
+          : []
+    return providerIds.flatMap((providerId) =>
+      typeof providerId === "string" ? [{ kind: "provider", id: providerId }] : [],
+    )
   },
   alwaysEditable: true,
   heldBackFields: (id) => {

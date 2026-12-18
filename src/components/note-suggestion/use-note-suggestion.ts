@@ -1,4 +1,3 @@
-import type { LLMProviderConfig } from "@read-frog/providers"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { BackgroundStreamNoteSuggestionSerializablePayload } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -9,7 +8,6 @@ import type { ProviderRefForCapability } from "@/utils/providers/provider-regist
 import {
   getProviderOptionsWithOverride,
   getTopLevelReasoning,
-  isCustomModelOnlyProvider,
   resolveModelId,
 } from "@read-frog/providers"
 import { useAtomValue } from "jotai"
@@ -28,24 +26,11 @@ import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { validateNoteSuggestion } from "@/utils/note-suggestion/validate"
 import { readPageSource } from "@/utils/page-source"
+import { lacksItsKey } from "@/utils/providers/provider-availability"
 import { fetchHostedAiStatus } from "@/utils/providers/provider-ref"
 import { buildNoteSuggestionPrompts } from "./prompt"
 
 const log = createLogger("components/note-suggestion/use-note-suggestion")
-
-/**
- * A preset service the user has set no key for. Some of them send a request without one rather
- * than fail (IF API, which fresh installs suggest with, does), which would hand the selection and
- * the page to a service the user never set up. Ollama and custom endpoints are the user's own
- * servers, which may need no key.
- */
-function lacksItsKey(config: LLMProviderConfig): boolean {
-  return (
-    !config.apiKey?.trim() &&
-    config.provider !== "ollama" &&
-    !isCustomModelOnlyProvider(config.provider)
-  )
-}
 
 export type NoteSuggestionProviderRef = ProviderRefForCapability<"noteSuggestion">
 
@@ -100,11 +85,12 @@ export interface NoteSuggestionFireInput {
  * translation finishes, the hub as soon as the result arrives. Every eligible
  * fire attempts a request (no failure backoff — selection translation is
  * human-paced, and a failed LLM call is near-free): failures are silent, at
- * most once per session key. The one pre-request gate is hosted status: a
- * Built-in provider whose tier is explicitly unavailable (not signed in, needs
- * Ultra, quota exhausted, service down) skips without issuing the doomed
- * stream call. A valid response with zero notes is a success (nothing worth
- * saving) that renders no card.
+ * most once per session key. Two gates skip without a request: a preset
+ * provider with no key (`lacksItsKey`), and hosted status: a Built-in provider
+ * whose tier is explicitly unavailable (not signed in, needs Ultra, quota
+ * exhausted, service down) skips without issuing the doomed stream call. A
+ * valid response with zero notes is a success (nothing worth saving) that
+ * renders no card.
  */
 export function useNoteSuggestion(feature: NoteSuggestionFeature) {
   const config = useAtomValue(configAtom)
