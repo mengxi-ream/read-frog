@@ -221,7 +221,7 @@ const STARTING_VOICES: ReadonlySet<string> = new Set([
  * on a fresh install, on a model that changes too), and migrations moved
  * existing users between them.
  */
-const PROVIDER_SETTINGS: ReadonlySet<string> = new Set([
+export const PROVIDER_SETTINGS: ReadonlySet<string> = new Set([
   "pageTranslation.providerId",
   "inputTranslation.providerId",
   "videoSubtitles.providerId",

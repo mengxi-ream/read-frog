@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Config } from "@/types/config/config"
+import { DEFAULT_PROVIDER_CONFIG } from "@read-frog/providers"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -111,13 +112,13 @@ describe("ResetConfigItem", () => {
   // Google Drive sync, which takes only a value as a removal.
   it("clears the API keys and headers the providers had", async () => {
     const config = withBeta(false)
-    config.providersConfig = config.providersConfig.map((provider) =>
-      provider.id === "openai-default"
-        ? { ...provider, apiKey: "sk-old", headers: { "X-Team": "1" } }
-        : provider,
-    )
-    const withKeys = config.providersConfig.find((provider) => provider.id === "openai-default")
-    const without = config.providersConfig.find((provider) => provider.id !== "openai-default")
+    // A default provider an older install started with, which fresh installs
+    // no longer do.
+    config.providersConfig.push({
+      ...DEFAULT_PROVIDER_CONFIG.ifapi,
+      apiKey: "sk-old",
+      headers: { "X-Team": "1" },
+    })
     stored.config = config
     const { confirm } = await reset(false)
 
@@ -125,10 +126,12 @@ describe("ResetConfigItem", () => {
 
     await waitFor(() => expect(calls).toContain("write"))
     const written = writes[0] as Config
-    const cleared = written.providersConfig.find((provider) => provider.id === withKeys!.id)
-    expect(cleared).toMatchObject({ apiKey: "", headers: {} })
-    const untouched = written.providersConfig.find((provider) => provider.id === without!.id)
-    expect(untouched).not.toHaveProperty("apiKey")
-    expect(untouched).not.toHaveProperty("headers")
+    expect(written.providersConfig.map((provider) => provider.id)).toEqual(
+      buildFreshDefaultConfig().providersConfig.map((provider) => provider.id),
+    )
+    for (const provider of written.providersConfig) {
+      expect((provider as Record<string, unknown>).apiKey || undefined).toBeUndefined()
+      expect(provider).not.toHaveProperty("headers.X-Team")
+    }
   })
 })

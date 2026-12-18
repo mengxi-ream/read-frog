@@ -1,7 +1,12 @@
-import type { ProvidersConfig } from "@read-frog/providers"
+import type { ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { ProviderCapability } from "./provider-registry"
 import type { HostedAiFeature, HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
-import { findHostedAiModel, getHostedAiModelsFromStatus } from "@read-frog/providers"
+import {
+  findHostedAiModel,
+  getHostedAiModelsFromStatus,
+  isAPIProviderConfig,
+  isCustomModelOnlyProvider,
+} from "@read-frog/providers"
 import { getHostedAiTierStatus } from "@/utils/hosted-ai/status"
 import {
   getBuiltInAiModelId,
@@ -95,8 +100,26 @@ export function isProviderIdPlanWalled(
 }
 
 /**
+ * A preset service the user has set no key for. Some of them send a request
+ * without one rather than fail (IF API does), which would hand the user's text
+ * to a service they never set up. Ollama,
+ * DeepLX and custom endpoints are the user's own servers or free ones, which
+ * may need no key.
+ */
+export function lacksItsKey(config: ProviderConfig): boolean {
+  return (
+    isAPIProviderConfig(config) &&
+    !config.apiKey?.trim() &&
+    config.provider !== "ollama" &&
+    config.provider !== "deeplx" &&
+    !isCustomModelOnlyProvider(config.provider)
+  )
+}
+
+/**
  * The provider ids this account can run this capability on, signing in if it
- * has to: the user's own first, then the Built-in AI models not behind a plan,
+ * has to: the user's own that have the key they need (`lacksItsKey`) first,
+ * then the Built-in AI models not behind a plan,
  * the capability's default model ahead of the rest. Callers that fall back to
  * the first id (a deleted provider's features, language detection's mode
  * switch) then land on the user's own provider or on the model new installs
@@ -114,10 +137,14 @@ export function getUsableProviderIdsForCapability(
   providersConfig: ProvidersConfig,
   status: HostedAiStatus | undefined,
 ): string[] {
+  const keyless = new Set(providersConfig.filter(lacksItsKey).map((provider) => provider.id))
   const usableIds = getProviderIdsForCapability(capability, providersConfig, {
     requireEnable: true,
     builtInAiModels: getHostedAiModelsFromStatus(status),
-  }).filter((providerId) => !isProviderIdPlanWalled(providerId, capability, status))
+  }).filter(
+    (providerId) =>
+      !keyless.has(providerId) && !isProviderIdPlanWalled(providerId, capability, status),
+  )
 
   const defaultId = getDefaultBuiltInAiProviderId(capability)
   const defaultIndex = usableIds.indexOf(defaultId)

@@ -557,14 +557,12 @@ options:
         pdfTranslation: PDF translation
         chat: Chat
     sponsorCta: Get fast, cost-effective AI
-    sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash 50% off"
     sponsorCtaIfapi: "+10% credit, use code READFROG"
     setApiKeyWarning:
       message: Please set your API key on the $1 page
     badges:
       featureCount: $1 features
       sponsor: Sponsor
-      sponsorJalapenoCloud: "1$$ + 60% gift"
       sponsorIfapi: 90% Off Models
     dialog:
       title: Add new provider
@@ -658,7 +656,7 @@ options:
         anthropic: Claude models known for safety and reasoning excellence
         xai: Elon Musk's AI company offering Grok models with real-time data access
         atlascloud: Unified OpenAI-compatible access to newer DeepSeek, Kimi, Qwen, Doubao, GLM, and other models
-        jalapenocloud: "GLM-5.3 40% off"
+        jalapenocloud: OpenAI-compatible access to GLM, DeepSeek, Kimi, Qwen, MiniMax, and other models
         ifapi: GPT, Claude, Gemini and more, from 10% of list price
         siliconflow: High-performance inference platform for Chinese and international models
         tensdaq: Revolutionary bidding AI MaaS platform with market-driven pricing, eliminating high-cost fixed pricing
