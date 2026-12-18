@@ -20,7 +20,7 @@ export interface SearchItem {
   titleKey: string
   descriptionKey?: string
   pageKey: string
-  /** The heading of the section the setting sits under, where no entry is titled with it. */
+  /** The heading of the section the setting sits under, so a search for that heading finds it. */
   sectionKey?: string
   /**
    * The feature a section belongs to when its page does not, so simple mode takes it away
