@@ -161,8 +161,8 @@ describe("dEFAULT_CONFIG", () => {
       providerId: "read-frog-ai:claude-haiku-5-5",
     })
     expect(config.selectionToolbar.customActions).toEqual([])
-    // Translation and note suggestions run on Built-in AI: a fresh install has
-    // no API provider.
+    // Translation and note suggestions run on Built-in AI's Claude Haiku 5.5: a
+    // fresh install has no API provider.
     expect([
       config.pageTranslation.providerId,
       config.selectionToolbar.features.translate.providerId,

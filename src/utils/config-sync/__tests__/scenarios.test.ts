@@ -330,7 +330,7 @@ describe("deletes", () => {
     expect(findProvider(b.config, "deepseek-default")).toMatchObject({ temperature: 0.3 })
     for (const id of leftOut) expect(findProvider(b.config, id)).toBeUndefined()
     expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe(
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      "read-frog-ai:claude-haiku-5-5",
     )
   })
 

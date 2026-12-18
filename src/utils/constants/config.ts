@@ -10,6 +10,7 @@ import {
   DEFAULT_CHAT_PROVIDER_ID,
   DEFAULT_PROVIDER_CONFIG,
   DEFAULT_PROVIDER_CONFIG_LIST,
+  getBuiltInAiProviderId,
   MICROSOFT_TRANSLATE_PROVIDER_ID,
 } from "@read-frog/providers"
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
@@ -406,10 +407,10 @@ export const DEFAULT_CONFIG: Config = {
 /**
  * A fresh install translates pages, selections, inputs and video subtitles with Built-in AI,
  * on its default model. A guest cannot run it there: the first try asks them to log in, or
- * to switch to a machine translator that needs no account. Note suggestions run on it too,
- * since a fresh install has no API provider; for a guest they skip without a word. Language
- * detection keeps its default. Existing configs never read this: they keep the providers
- * they have.
+ * to switch to a machine translator that needs no account. Note suggestions run on Built-in
+ * AI too, since a fresh install has no API provider; for a guest they skip without a word.
+ * Language detection keeps its default. Existing configs never read this: they keep the
+ * providers they have.
  */
 export function buildFreshDefaultConfig(): Config {
   return {
@@ -453,7 +454,9 @@ export function buildFreshDefaultConfig(): Config {
       customActions: [],
       noteSuggestion: {
         ...DEFAULT_CONFIG.selectionToolbar.noteSuggestion,
-        providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+        // Claude Haiku 5.5 by choice, not as the default model: a change of
+        // `DEFAULT_BUILT_IN_AI_MODEL_ID` leaves note suggestions on it.
+        providerId: getBuiltInAiProviderId("claude-haiku-5-5"),
       },
     },
   }

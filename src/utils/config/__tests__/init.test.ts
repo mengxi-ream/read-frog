@@ -120,7 +120,7 @@ describe("initializeConfig", () => {
       "microsoft-translate-default",
     ])
     expect(freshConfig.selectionToolbar.noteSuggestion.providerId).toBe(
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      "read-frog-ai:claude-haiku-5-5",
     )
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith(
