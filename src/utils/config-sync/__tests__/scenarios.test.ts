@@ -309,13 +309,10 @@ describe("deletes", () => {
     }
   })
 
-  // A fresh install starts with IF API as its only API provider: the other
-  // default providers stay with the installs that have them.
+  // A fresh install starts with no API provider: the default ones stay with
+  // the installs that have them.
   it("leaves an older install's default providers alone when a fresh install joins the account", async () => {
     const a = new Device("A", cloud)
-    a.writeUnnoted((config) => {
-      config.selectionToolbar.noteSuggestion.providerId = "openai-default"
-    })
     await a.edit((config) => {
       findProvider(config, "deepseek-default")!.temperature = 0.3
     })
@@ -323,16 +320,18 @@ describe("deletes", () => {
 
     await settle(a, b)
 
-    for (const id of ["openai-default", "jalapenocloud-default", "deepseek-default"]) {
+    const leftOut = ["openai-default", "jalapenocloud-default", "ifapi-default"]
+    for (const id of [...leftOut, "deepseek-default"]) {
       expect(findProvider(a.config, id)).toBeDefined()
     }
     expect(a.server().record("provider", "openai-default")).toBeUndefined()
     expect(a.config.selectionToolbar.noteSuggestion.providerId).toBe("openai-default")
     // B takes the one the user changed, as any install that lacks it.
     expect(findProvider(b.config, "deepseek-default")).toMatchObject({ temperature: 0.3 })
-    expect(findProvider(b.config, "openai-default")).toBeUndefined()
-    expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
-    expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe("ifapi-default")
+    for (const id of leftOut) expect(findProvider(b.config, id)).toBeUndefined()
+    expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe(
+      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+    )
   })
 
   it("brings in a default provider a fresh install lacks when what it lands runs on it", async () => {

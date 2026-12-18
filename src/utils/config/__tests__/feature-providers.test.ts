@@ -2,6 +2,7 @@ import type { ProviderConfig, ProvidersConfig } from "@read-frog/providers"
 import type { HostedAiStatus, HostedAiTierStatus } from "@/utils/hosted-ai/types"
 import {
   DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+  DEFAULT_PROVIDER_CONFIG,
   isAPIProviderConfig,
   sanitizeHostedAiModels,
 } from "@read-frog/providers"
@@ -731,24 +732,24 @@ describe("feature providers", () => {
       })
     })
 
-    // IF API sends a request without a key rather than fail: a fresh install,
-    // whose only LLM provider it is until the user adds a key, detects on
-    // Built-in AI instead of handing the text to a service never set up.
+    // IF API sends a request without a key rather than fail: a user who added it
+    // and has not set its key yet detects on Built-in AI instead of handing the
+    // text to a service never set up.
     it("passes over a preset provider with no key", () => {
       const fresh = buildFreshDefaultConfig()
-      const result = resolveLanguageDetectionConfigForModeChange(
-        fresh.languageDetection,
-        "llm",
-        fresh.providersConfig,
-      )
+      const ifapi = { ...DEFAULT_PROVIDER_CONFIG.ifapi, id: "ifapi-1" }
+      const result = resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", [
+        ...fresh.providersConfig,
+        ifapi,
+      ])
 
       expect(result).toEqual({ mode: "llm", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID })
-      const withKey = fresh.providersConfig.map((provider) =>
-        provider.id === "ifapi-default" ? { ...provider, apiKey: "sk-test" } : provider,
-      )
       expect(
-        resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", withKey),
-      ).toEqual({ mode: "llm", providerId: "ifapi-default" })
+        resolveLanguageDetectionConfigForModeChange(fresh.languageDetection, "llm", [
+          ...fresh.providersConfig,
+          { ...ifapi, apiKey: "sk-test" },
+        ]),
+      ).toEqual({ mode: "llm", providerId: "ifapi-1" })
     })
 
     it("falls back to Built-in AI when no enabled local llm provider remains", () => {

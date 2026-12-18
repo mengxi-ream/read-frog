@@ -113,17 +113,15 @@ describe("initializeConfig", () => {
     expect(setItemMock).toHaveBeenCalledTimes(1)
     expect(setItemMock).toHaveBeenCalledWith("local:config", expect.any(Object))
     const freshConfig = setItemMock.mock.calls[0]?.[1] as Config
-    // IF API is the only API provider a fresh install starts with; the other default providers
-    // stay with the installs that have them.
+    // A fresh install starts with no API provider; the default ones stay with
+    // the installs that have them.
     expect(freshConfig.providersConfig.map((provider) => provider.id)).toEqual([
       "google-translate-default",
       "microsoft-translate-default",
-      "ifapi-default",
     ])
-    expect(freshConfig.providersConfig.find((provider) => provider.id === "ifapi-default")).toEqual(
-      expect.objectContaining({ description: expect.any(String) }),
+    expect(freshConfig.selectionToolbar.noteSuggestion.providerId).toBe(
+      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
     )
-    expect(freshConfig.selectionToolbar.noteSuggestion.providerId).toBe("ifapi-default")
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith(
       "local:config",

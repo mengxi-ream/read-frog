@@ -282,9 +282,8 @@ export const DEFAULT_CONFIG: Config = {
     noteSuggestion: {
       enabled: true,
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
-      // The one API provider fresh installs carry; suggestions start working
-      // the moment the user adds their key.
-      providerId: DEFAULT_PROVIDER_CONFIG.ifapi.id,
+      // Fresh installs start on Built-in AI instead (`buildFreshDefaultConfig`).
+      providerId: DEFAULT_PROVIDER_CONFIG.openai.id,
     },
   },
   sideContent: {
@@ -407,8 +406,9 @@ export const DEFAULT_CONFIG: Config = {
 /**
  * A fresh install translates pages, selections, inputs and video subtitles with Built-in AI,
  * on its default model. A guest cannot run it there: the first try asks them to log in, or
- * to switch to a machine translator that needs no account. Note suggestions and language
- * detection keep their defaults. Existing configs never read this: they keep the providers
+ * to switch to a machine translator that needs no account. Note suggestions run on it too,
+ * since a fresh install has no API provider; for a guest they skip without a word. Language
+ * detection keeps its default. Existing configs never read this: they keep the providers
  * they have.
  */
 export function buildFreshDefaultConfig(): Config {
@@ -451,6 +451,10 @@ export function buildFreshDefaultConfig(): Config {
         },
       },
       customActions: [],
+      noteSuggestion: {
+        ...DEFAULT_CONFIG.selectionToolbar.noteSuggestion,
+        providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID,
+      },
     },
   }
 }

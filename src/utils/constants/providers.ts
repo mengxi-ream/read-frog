@@ -97,31 +97,14 @@ export function getDefaultProviderDescription(providerType: APIProviderTypes): s
 }
 
 /**
- * The only API provider a fresh install starts with: IF API sponsors Read Frog. The others in
- * `DEFAULT_PROVIDER_CONFIG_LIST` stay there for the installs that already have them, which
- * config sync knows them by.
- */
-const FRESH_INSTALL_API_PROVIDERS: ReadonlySet<APIProviderTypes> = new Set(["ifapi"])
-
-/**
- * Build providers for a fresh config after i18n has initialized, so descriptions are
- * persisted in the same interface language as providers created from the options page.
+ * The providers a fresh config starts with: the machine translators. API providers are the
+ * user's to add. The default ones in `DEFAULT_PROVIDER_CONFIG_LIST` stay there for the installs
+ * that already have them, which config sync knows them by.
  */
 export function buildDefaultProviderConfigList(): ProvidersConfig {
-  return structuredClone(DEFAULT_PROVIDER_CONFIG_LIST)
-    .filter(
-      (providerConfig) =>
-        !isAPIProviderConfig(providerConfig) ||
-        FRESH_INSTALL_API_PROVIDERS.has(providerConfig.provider),
-    )
-    .map((providerConfig) => {
-      if (!isAPIProviderConfig(providerConfig)) {
-        return providerConfig
-      }
-
-      const description = getDefaultProviderDescription(providerConfig.provider)
-      return description ? { ...providerConfig, description } : providerConfig
-    })
+  return structuredClone(DEFAULT_PROVIDER_CONFIG_LIST).filter(
+    (providerConfig) => !isAPIProviderConfig(providerConfig),
+  )
 }
 
 export const NON_API_TRANSLATE_PROVIDER_ITEMS = pick(PROVIDER_ITEMS, NON_API_TRANSLATE_PROVIDERS)

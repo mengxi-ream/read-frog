@@ -2,4 +2,4 @@
 "@read-frog/extension": patch
 ---
 
-feat(providers): start new installs with IF API as their only API provider, and show Jalapeno Cloud like any other provider. New installs no longer come with OpenAI, Jalapeno Cloud and DeepSeek; installs that have them keep them.
+feat(providers): stop adding API providers to new installs, and show Jalapeno Cloud like any other provider. New installs start with Google, Microsoft and Built-in AI, and note suggestions run on Built-in AI; they no longer come with OpenAI, Jalapeno Cloud, IF API and DeepSeek, which installs that have them keep. IF API keeps its sponsor badge.

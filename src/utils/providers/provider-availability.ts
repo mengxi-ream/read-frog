@@ -101,8 +101,8 @@ export function isProviderIdPlanWalled(
 
 /**
  * A preset service the user has set no key for. Some of them send a request
- * without one rather than fail (IF API, which fresh installs start with, does),
- * which would hand the user's text to a service they never set up. Ollama,
+ * without one rather than fail (IF API does), which would hand the user's text
+ * to a service they never set up. Ollama,
  * DeepLX and custom endpoints are the user's own servers or free ones, which
  * may need no key.
  */

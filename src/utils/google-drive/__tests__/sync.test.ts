@@ -587,9 +587,16 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
 
   const IFAPI_ID = DEFAULT_PROVIDER_CONFIG.ifapi.id
 
-  function configWith(edit: (config: Config) => void): Config {
-    // A deep copy: the fresh defaults share their nested objects.
+  // The fresh defaults with IF API, a default provider older installs started
+  // with. A deep copy: the fresh defaults share their nested objects.
+  function defaults(): Config {
     const config = structuredClone(buildFreshDefaultConfig())
+    config.providersConfig.push(structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi))
+    return config
+  }
+
+  function configWith(edit: (config: Config) => void): Config {
+    const config = defaults()
     edit(config)
     return config
   }
@@ -623,7 +630,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       | undefined
   }
 
-  function sameAccount(lastModifiedAt: number, value = buildFreshDefaultConfig()) {
+  function sameAccount(lastModifiedAt: number, value = defaults()) {
     return {
       value,
       meta: { schemaVersion: 1, lastModifiedAt, lastSyncedAt: lastModifiedAt, email: "a@test.com" },
@@ -713,7 +720,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       meta: { schemaVersion: 1, lastModifiedAt: 2000 },
     })
     vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue({
-      value: buildFreshDefaultConfig(),
+      value: defaults(),
       meta: { schemaVersion: 1, lastModifiedAt: 1000, lastSyncedAt: 1000, email: "a@test.com" },
     })
     vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
@@ -1199,7 +1206,8 @@ describe("syncConfig — writing what Drive brought", () => {
   it("writes it here, dated as the background would, when the background does not answer", async () => {
     const here = buildFreshDefaultConfig()
     const remote = buildFreshDefaultConfig()
-    remote.providersConfig.find((provider) => provider.id === "ifapi-default")!.name = "Work"
+    remote.providersConfig.find((provider) => provider.id === "google-translate-default")!.name =
+      "Work"
     vi.mocked(readStoredConfig).mockResolvedValueOnce({
       config: here,
       repairs: [],
