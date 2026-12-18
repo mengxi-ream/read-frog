@@ -280,6 +280,69 @@ describe("the conversion v155 registers for the click on the frog", () => {
   })
 })
 
+describe("the conversion v158 registers for the models dropped from the lists", () => {
+  const fieldTimes = { model: "2026-12-17T00:00:00.000Z" }
+  const listed = (model: string) => ({ model, isCustomModel: false, customModel: null })
+
+  it("reads a default provider's removed model by the type its defaults give", () => {
+    const openrouter = {
+      kind: "provider",
+      id: "openrouter-default",
+      data: { model: listed("x-ai/grok-4-fast:free") },
+      fieldTimes,
+      defaults: { provider: "openrouter", model: listed("google/gemma-4-31b-it:free") },
+    }
+
+    expect(readRecordData(openrouter, READ_CONVERSIONS)).toEqual({
+      model: listed("google/gemma-4-31b-it:free"),
+    })
+  })
+
+  it("reads a typed removed model as its replacement on the list", () => {
+    const record = {
+      kind: "provider",
+      id: "togetherai-1",
+      data: {
+        provider: "togetherai",
+        model: { model: "Qwen/Qwen3.5-9B", isCustomModel: true, customModel: "qwen/qwen3.7-max " },
+      },
+      fieldTimes,
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(listed("Qwen/Qwen3.5-9B"))
+  })
+
+  // v149 moves Together's Qwen3.5 397B onto Qwen3.7 Max, which v158 moves in turn.
+  it("reads a model v149 moved onto Qwen3.7 Max through both conversions", () => {
+    const record = {
+      kind: "provider",
+      id: "togetherai-2",
+      data: { provider: "togetherai", model: listed("Qwen/Qwen3.5-397B-A17B") },
+      fieldTimes: { model: "2026-11-01T00:00:00.000Z" },
+    }
+
+    expect(readRecordData(record, READ_CONVERSIONS).model).toEqual(listed("Qwen/Qwen3.5-9B"))
+  })
+
+  it("leaves the same ids on providers that still serve them, and models still listed", () => {
+    const kept = [
+      { provider: "alibaba", model: listed("qwen3.7-max") },
+      { provider: "openai-compatible", model: listed("Qwen/Qwen3.7-Max") },
+      { provider: "togetherai", model: listed("deepseek-ai/DeepSeek-V4.1-Flash-1214") },
+      { provider: "openrouter", model: listed("deepseek/deepseek-v4.1-flash") },
+      {
+        provider: "openrouter",
+        model: { ...listed("openai/gpt-5.6-luna"), customModel: "x-ai/grok-4-fast:free" },
+      },
+    ]
+
+    for (const [index, data] of kept.entries()) {
+      const record = { kind: "provider", id: `kept-${index}`, data, fieldTimes }
+      expect(readRecordData(record, READ_CONVERSIONS)).toEqual(data)
+    }
+  })
+})
+
 describe("device migrations", () => {
   it("have names of their own", () => {
     const names = deviceMigrationNames(READ_CONVERSIONS)
