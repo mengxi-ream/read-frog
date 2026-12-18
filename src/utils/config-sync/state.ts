@@ -138,7 +138,7 @@ export interface ConfigSyncState {
    */
   knownFields: Record<string, Record<string, string[]>>
   /**
-   * The records every device starts with, by kind, to the build that last
+   * The fixed records, by kind, to the build that last
    * counted the changes. One the build counting now adds (a default provider
    * a migration put in) is no record the user brought back: the cloud's
    * deletion of it lands. Empty in a state from before; kept through resets,

@@ -38,8 +38,7 @@ export interface ReadConversion {
   /**
    * The value as this build reads it; undefined for no value. `record` is the
    * record as the cloud has it, every field as written, with this build's
-   * defaults under it for a record every device starts with
-   * (`ConvertedRecord`): a conversion may go by its id, by a field that never
+   * defaults under it for a fixed record (`ConvertedRecord`): a conversion may go by its id, by a field that never
    * changes once the record is made (a provider's type), and by the old
    * value; not by another field that can.
    */
@@ -47,8 +46,8 @@ export interface ReadConversion {
 }
 
 /**
- * A record as a conversion sees it: as the cloud has it. Of a record every
- * device starts with (a built-in action, a default provider), the cloud keeps
+ * A record as a conversion sees it: as the cloud has it. Of a fixed record
+ * (a built-in action, a default provider), the cloud keeps
  * only what differs from the defaults, which leaves out what tells its fields
  * (a default provider's type): `data` has this build's defaults under the
  * cloud's values.
@@ -156,7 +155,7 @@ function isJsonObject(value: SyncJson): value is { [key: string]: SyncJson } {
 interface ConvertibleRecord extends ConvertedRecord {
   kind: string
   /**
-   * Of a record every device starts with: this build's defaults, which a
+   * Of a fixed record: this build's defaults, which a
    * conversion sees under the cloud's values. Only the values the cloud has
    * are converted.
    */

@@ -268,14 +268,23 @@ same id. Deleted after that sync, it is deleted everywhere.
 
 ## Adding a default provider
 
-A migration that puts a new default provider (a record every device starts
-with) into the config writes nothing of it to the cloud: it is at its
-defaults, which the cloud does not keep. A device of the newer build may have
-deleted it already, before this one updated. That deletion stands: at the
-first sync after the update, a record every device starts with that this
-build is the first to have, and that the cloud has as deleted, is deleted
-here too, rather than taken for one the user brought back. (The sync state
-keeps which such records each kind had to the build that last synced.)
+A migration that puts a new default provider (a record sync knows at its
+defaults, by `DEFAULT_PROVIDER_CONFIG_LIST`) into the config writes nothing
+of it to the cloud: it is at its defaults, which the cloud does not keep. A
+device of the newer build may have deleted it already, before this one
+updated. That deletion stands: at the first sync after the update, a default
+provider that this build is the first to have, and that the cloud has as
+deleted, is deleted here too, rather than taken for one the user brought
+back. (The sync state keeps which such records each kind had to the build
+that last synced.)
+
+Taking one out of what fresh installs start with is no change to the format:
+it stays in `DEFAULT_PROVIDER_CONFIG_LIST`, which sync knows the default
+providers by, and `buildDefaultProviderConfigList` leaves it out. Such an
+install lacks it as an old install that never had it does, and pushes no
+deletion. A landing that writes a setting or an action running on it brings
+it in at its defaults (`landRecords`). Not one the cloud has a record of,
+which lands as that record says, deleted or not.
 
 ## Changing the default of a synced field
 

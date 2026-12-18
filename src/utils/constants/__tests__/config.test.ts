@@ -161,16 +161,15 @@ describe("dEFAULT_CONFIG", () => {
       providerId: "read-frog-ai:claude-haiku-5-5",
     })
     expect(config.selectionToolbar.customActions).toEqual([])
-    // Translation runs on Built-in AI; note suggestions keep their own default.
+    // Translation and note suggestions run on Built-in AI's Claude Haiku 5.5: a
+    // fresh install has no API provider.
     expect([
       config.pageTranslation.providerId,
       config.selectionToolbar.features.translate.providerId,
       config.inputTranslation.providerId,
       config.videoSubtitles.providerId,
-    ]).toEqual(Array.from({ length: 4 }, () => "read-frog-ai:claude-haiku-5-5"))
-    expect(config.selectionToolbar.noteSuggestion.providerId).toBe(
-      DEFAULT_CONFIG.selectionToolbar.noteSuggestion.providerId,
-    )
+      config.selectionToolbar.noteSuggestion.providerId,
+    ]).toEqual(Array.from({ length: 5 }, () => "read-frog-ai:claude-haiku-5-5"))
     expect(createDefaultDictionaryAction()).toEqual(
       expect.objectContaining({
         id: "default-dictionary",
