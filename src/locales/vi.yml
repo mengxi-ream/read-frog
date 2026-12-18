@@ -943,9 +943,6 @@ options:
         cloudSync:
           title: "Tự động đồng bộ đám mây"
           description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
-        toolkit:
-          title: "Hộp công cụ"
-          description: "Thêm nút hộp công cụ phía trên nút nổi. Mở bất kỳ công cụ nào từ bảng của nó, và chọn công cụ nào ở lại trên trang cùng thứ tự của chúng."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.

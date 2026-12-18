@@ -1,7 +1,6 @@
 import type { Config } from "@/types/config/config"
 import type { FloatingButtonConfig, FloatingButtonToolId } from "@/types/config/floating-button"
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
-import { isBetaFeatureOn } from "./beta-features"
 import { isFeatureOn } from "./features"
 import { isSidePanelEnabled } from "./side-panel"
 
@@ -36,25 +35,22 @@ function getToolOrder(floatingButton: FloatingButtonConfig): FloatingButtonToolI
 }
 
 /**
- * The floating button's tools, top to bottom. With the Toolkit beta on, they
- * are the panel's rows, in the order and with the pins it set, and a tool that
- * does what a click on the frog does is left out. With it off, the buttons are
- * the ones from before the Toolkit: difficult words and translate, all shown.
+ * The floating button's tools, top to bottom: the Toolkit panel's rows, in the
+ * order and with the pins it set. A tool that does what a click on the frog
+ * does is left out.
  *
  * Difficult words also depends on the account; the caller asks about that.
  */
 export function getFloatingButtonTools(config: Config): FloatingButtonTool[] {
-  const toolkit = isBetaFeatureOn(config, "toolkit")
   const frogAction = getFrogClickAction(config)
   const available: Record<FloatingButtonToolId, boolean> = {
-    sidePanel: toolkit && isSidePanelEnabled(config) && frogAction !== "panel",
+    sidePanel: isSidePanelEnabled(config) && frogAction !== "panel",
     difficultWords: config.difficultWords.enabled,
-    translate: isFeatureOn(config, "pageTranslation") && (!toolkit || frogAction !== "translate"),
+    translate: isFeatureOn(config, "pageTranslation") && frogAction !== "translate",
   }
-  const order = toolkit ? getToolOrder(config.floatingButton) : FLOATING_BUTTON_TOOL_IDS
-  return order
+  return getToolOrder(config.floatingButton)
     .filter((id) => available[id])
-    .map((id) => ({ id, pinned: !toolkit || !config.floatingButton.unpinned.includes(id) }))
+    .map((id) => ({ id, pinned: !config.floatingButton.unpinned.includes(id) }))
 }
 
 /** The tools of `orderedIds` in that order, each in a place one of them held. */

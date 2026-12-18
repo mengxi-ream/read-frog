@@ -94,9 +94,9 @@ export function ToolkitButton({
   const label = i18n.t("options.floatingButton.toolkit.title")
 
   // The panel closes with its button, whatever takes the button away: the
-  // floating button hidden from the popup or the options page, the Toolkit
-  // beta turned off, a drag. Its open state lives above, and would otherwise
-  // keep the column out, or open the panel again when the button comes back.
+  // floating button hidden from the popup or the options page, a drag. Its
+  // open state lives above, and would otherwise keep the column out, or open
+  // the panel again when the button comes back.
   const closeWithButton = useEffectEvent(() => onOpenChange(false))
   useEffect(() => () => closeWithButton(), [])
 
@@ -341,7 +341,7 @@ function ToolRows({
   }
 
   // The rows can still go in the middle of a drag, without the panel having a
-  // say: the frog dragged, the beta turned off.
+  // say: the frog dragged, the floating button hidden from the popup.
   const cancelKeyboardDragOnUnmount = useEffectEvent(() => keyboardDragRef.current?.cancel())
   useEffect(() => () => cancelKeyboardDragOnUnmount(), [])
 

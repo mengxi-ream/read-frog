@@ -944,9 +944,6 @@ options:
         cloudSync:
           title: "雲端自動同步"
           description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
-        toolkit:
-          title: "工具箱"
-          description: "在浮動按鈕上方加一個工具箱按鈕。在面板中開啟任意工具，並選擇哪些工具留在頁面上、按什麼順序排列。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
