@@ -13,6 +13,7 @@ import {
   getVocabLanguageName,
 } from "@/utils/difficult-words/levels"
 import { i18n } from "@/utils/i18n"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { cn } from "@/utils/styles/utils"
 import { CORNER_SWAP_MS } from "./corner"
 
@@ -51,6 +52,7 @@ export function LevelPicker({
         SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
         "pointer-events-auto fixed top-4 right-4 flex max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
       )}
+      style={{ marginRight: CLEAR_OF_IN_PAGE_PANEL }}
       {...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" }}
     >
       <div className="flex items-start gap-2 px-4 pt-4 pb-2">

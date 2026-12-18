@@ -13,10 +13,12 @@ import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover, useSelectionPopoverClose } from "@/components/ui/selection-popover"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
+import { getSidePanelShortcuts } from "@/utils/constants/side-panel-shortcuts"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { canSidePanelOpenHere, isSidePanelEnabled } from "@/utils/side-panel"
-import { getBrowserShortcutParts, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
+import { formatHotkeyParts } from "@/utils/os"
+import { isShortcutEmpty } from "@/utils/shortcut"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { AutoFitTextarea, focusAtEnd, textEditKeyHandlers } from "./text-edit"
 
 /** What a selection card gives its footer so that a question about it can go to Chat. */
@@ -34,29 +36,25 @@ export interface SelectionFollowUp {
 
 /**
  * Whether a selection card offers Ask follow-up, in place of its provider
- * picker: only with a side panel to answer it in, so not in Safari, nor with
- * the side panel off in simple mode, nor in a popup window.
+ * picker: only with a side panel to answer it in, so not on phones and
+ * tablets, nor with the side panel off in simple mode.
  */
 export function useSelectionFollowUpOn(): boolean {
   const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
-  return isSidePanelEnabled({ sidePanel }) && canSidePanelOpenHere()
+  return isSidePanelEnabled({ sidePanel })
 }
 
 // Stands in for the keys in the localized text, which draws them as key caps.
 const KEYS_MARK = "\uE000"
 
-function getSidePanelCommands() {
-  return sendMessage("getSidePanelCommands", undefined)
-}
-
 /**
- * Firefox opens its sidebar only from the extension's own buttons, menus and
- * shortcuts, never for a page: with the sidebar closed, the answer waits in
- * Chat, and this says how to get to it.
+ * The side panel didn't open for the question, as where the page can't show
+ * it: the answer waits in Chat, and this says how to get to it.
  */
 function WaitingInSidebarNote() {
-  const shortcut = useSidePanelShortcuts(getSidePanelCommands)?.panel
-  const keys = getBrowserShortcutParts(shortcut)
+  const sidePanel = useAtomValue(configFieldsAtomMap.sidePanel)
+  const shortcut = getSidePanelShortcuts(sidePanel).panel
+  const keys = isShortcutEmpty(shortcut) ? [] : formatHotkeyParts(shortcut)
   const [before, after] =
     keys.length > 0
       ? i18n.t("action.followUpWaitingShortcut", [KEYS_MARK]).split(KEYS_MARK)

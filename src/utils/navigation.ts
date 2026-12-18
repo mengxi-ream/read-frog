@@ -2,6 +2,8 @@ import type { APIProviderTypes } from "@read-frog/providers"
 import type { FeatureId } from "./features"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import { browser } from "#imports"
+import { isInPagePanel } from "./in-page-panel"
+import { sendMessage } from "./message"
 
 export interface OpenOptionsPageOptions {
   route?: `/${string}`
@@ -316,6 +318,7 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
  * the popup closes itself; other browsers close it as the tab takes focus.
  */
 export async function openInNewTab(url: string) {
+  if (isInPagePanel()) return await sendMessage("openPage", { url })
   await browser.tabs.create({ url })
   // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
   // popup belongs to, as it does in a tab.
@@ -323,6 +326,7 @@ export async function openInNewTab(url: string) {
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {
+  if (isInPagePanel()) return await sendMessage("openOptionsPage", options)
   const route = options?.route ?? ""
 
   try {

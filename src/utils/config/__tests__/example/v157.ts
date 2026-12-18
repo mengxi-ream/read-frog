@@ -5,9 +5,9 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v156 would
  * silently change what v157 asserts.
  *
- * Delta from v156: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v156: `sidePanel.shortcut: "Alt+Shift+S"` and
+ * `sidePanel.translateShortcut: "Alt+Shift+L"` in every series, none of which
+ * gives either key to another shortcut.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -549,18 +549,14 @@ export const testSeries: TestSeriesObject = {
       sidePanel: {
         enabled: true,
         followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -1046,18 +1042,14 @@ export const testSeries: TestSeriesObject = {
       sidePanel: {
         enabled: true,
         followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -1646,18 +1638,14 @@ export const testSeries: TestSeriesObject = {
       sidePanel: {
         enabled: true,
         followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2142,18 +2130,14 @@ export const testSeries: TestSeriesObject = {
       sidePanel: {
         enabled: true,
         followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2694,18 +2678,14 @@ export const testSeries: TestSeriesObject = {
       sidePanel: {
         enabled: true,
         followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
       chat: {
         providerId: "read-frog-ai:gpt-6-luna",
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },

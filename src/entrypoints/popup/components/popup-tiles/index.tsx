@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import type { PopupWindow } from "./side-panel-tile"
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { browser } from "#imports"
@@ -15,22 +16,19 @@ import { FileTranslationTile } from "./file-translation-tile"
 import { SidePanelTile } from "./side-panel-tile"
 import { TranslationSettingsTile } from "./translation-settings-tile"
 
-interface PopupWindow {
-  id: number | null
-  type: string | undefined
-}
-
 /**
- * The popup's window, read as it opens: the Side panel tile opens the panel for it, and only in a
- * normal browser window. Chrome and Brave show the extensions button in an installed web app's
- * title bar too, and there Chrome's panel shows nothing and Brave's crashes the browser.
+ * The popup's window and tab, read as the popup opens, for the Side panel tile, which opens the
+ * panel before anything is awaited.
  */
 function usePopupWindow(): PopupWindow | null {
   const [popupWindow, setPopupWindow] = useState<PopupWindow | null>(null)
   useEffect(() => {
-    void browser.windows
-      .getCurrent()
-      .then((window) => setPopupWindow({ id: window.id ?? null, type: window.type }))
+    void Promise.all([
+      browser.windows.getCurrent(),
+      browser.tabs.query({ active: true, currentWindow: true }),
+    ]).then(([window, [tab]]) =>
+      setPopupWindow({ id: window.id ?? null, type: window.type, tabId: tab?.id ?? null }),
+    )
   }, [])
   return popupWindow
 }
@@ -49,7 +47,6 @@ export function PopupTiles() {
   const access = useDifficultWordsAccess(difficultWordsOn)
   const scan = useDifficultWordsScan(difficultWordsOn)
   const popupWindow = usePopupWindow()
-  const inBrowserWindow = popupWindow?.type === undefined || popupWindow.type === "normal"
 
   const tiles: Array<{ id: string; node: ReactNode }> = []
   if (difficultWordsOn && isDifficultWordsTileShown(access.data, scan.state)) {
@@ -61,14 +58,14 @@ export function PopupTiles() {
   if (fileTranslationOn) {
     tiles.push({ id: "fileTranslation", node: <FileTranslationTile /> })
   }
-  if (isSidePanelEnabled(config) && inBrowserWindow) {
-    tiles.push({ id: "sidePanel", node: <SidePanelTile windowId={popupWindow?.id ?? null} /> })
+  if (isSidePanelEnabled(config)) {
+    tiles.push({ id: "sidePanel", node: <SidePanelTile popupWindow={popupWindow} /> })
   }
   tiles.push({ id: "translationSettings", node: <TranslationSettingsTile /> })
 
   return (
     <div
-      className="grid gap-1.5"
+      className="grid gap-2"
       style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
     >
       {tiles.map((tile) => (

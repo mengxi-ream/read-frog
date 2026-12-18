@@ -20,7 +20,6 @@ import { ensureIconifyBackgroundFetch } from "@/utils/iconify/setup-background-f
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
-import { askWhetherPageCanShowSidePanel } from "@/utils/side-panel-page"
 import {
   clearEffectiveSiteControlUrl,
   getEffectiveSiteControlUrl,
@@ -118,7 +117,6 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
     clearEffectiveSiteControlUrl()
     return
   }
-  askWhetherPageCanShowSidePanel()
 
   // Warm the glossary before any selection happens, so the translate path
   // reads a compiled matcher instead of waiting on a message round trip.

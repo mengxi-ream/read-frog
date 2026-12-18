@@ -266,6 +266,11 @@ const sidePanelSchema = z
     enabled: z.boolean().default(true),
     // The Translate tool translates each new selection on the page.
     followSelection: z.boolean(),
+    // The keys that open the panel, and open it on Translate (see getSidePanelShortcuts).
+    // Missing means the default key; empty means the user cleared it. Optional rather than
+    // defaulted, for the reason given on the speak feature's key.
+    shortcut: shortcutSchema.optional(),
+    translateShortcut: shortcutSchema.optional(),
   })
   .default({ enabled: true, followSelection: false })
 

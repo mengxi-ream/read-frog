@@ -144,9 +144,9 @@ export function DifficultWordsTile({
           />
         }
       >
-        {/* Out of flow, on the tile's top edge, so the icon and the name keep their places. */}
+        {/* Out of flow, on the icon box's corner, so the icon and the name keep their places. */}
         {state.enabled && (
-          <span className="absolute -top-2 right-1 rounded-full bg-accent px-1.5 font-mono text-[11px] leading-4 text-accent-foreground tabular-nums">
+          <span className="absolute -top-2 -right-1.5 rounded-full bg-accent px-1.5 font-mono text-[11px] leading-4 text-accent-foreground tabular-nums">
             {state.count}
           </span>
         )}

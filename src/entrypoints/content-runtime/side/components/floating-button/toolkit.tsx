@@ -49,11 +49,11 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import {
-  canFrogOpenSidePanel,
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
 } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
+import { isSidePanelEnabled } from "@/utils/side-panel"
 import { cn } from "@/utils/styles/utils"
 import { shadowWrapper } from "../../main"
 import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
@@ -233,12 +233,12 @@ function ToolkitPanel({
 
 /**
  * What a click on the frog does: the options page's click action. Left out
- * where the frog can only translate, as without a side panel or on Firefox.
+ * where the frog can only translate, as without a side panel.
  */
 function FrogClickRow() {
   const config = useAtomValue(configAtom)
   const [floatingButton, setFloatingButton] = useAtom(configFieldsAtomMap.floatingButton)
-  if (!canFrogOpenSidePanel(config)) return null
+  if (!isSidePanelEnabled(config)) return null
 
   const title = i18n.t("options.floatingButton.toolkit.frogClick.title")
   const actions = [

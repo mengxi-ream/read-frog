@@ -13,8 +13,6 @@ import {
 } from "@tabler/icons-react"
 import { useAtom } from "jotai"
 import { useRef, useState } from "react"
-import ProviderSelector from "@/components/llm-providers/provider-selector"
-import { useFeatureProvider } from "@/components/llm-providers/use-feature-providers"
 import { Button } from "@/components/ui/base-ui/button"
 import {
   DropdownMenu,
@@ -32,27 +30,11 @@ import { Switch } from "@/components/ui/base-ui/switch"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { i18n } from "@/utils/i18n"
 import { ImagesUnsupportedNote, openProviderSettings } from "./chat-images"
+import { ChatModelMenu } from "./chat-model-menu"
 import { ComposerChips } from "./composer-chips"
 import { imageFilesOf, imagesSendable, pastedImageFiles } from "./use-composer-images"
 
 const NOTE_CLASS_NAME = "w-full text-sm leading-normal"
-
-function ChatModelSelect() {
-  const { providers, providerId, setProviderId } = useFeatureProvider("chat")
-  return (
-    <ProviderSelector
-      providers={providers}
-      value={providerId}
-      onChange={setProviderId}
-      placeholder={i18n.t("sidePanel.chat.model")}
-      triggerSize="sm"
-      triggerNameClassName="leading-normal"
-      // Its logo starts 9px after the "+".
-      className="-ml-0.5 w-auto max-w-full min-w-0 shrink border-transparent bg-transparent pl-1.5 leading-normal shadow-none hover:bg-muted dark:bg-transparent"
-      selectContentProps={{ align: "start" }}
-    />
-  )
-}
 
 /**
  * The "+" beside the text: choosing images, and whether Chat may reach the
@@ -287,7 +269,7 @@ export function ChatComposer({
             settingsProviderId={imageInput.settingsProviderId}
             onFiles={onImages}
           />
-          <ChatModelSelect />
+          <ChatModelMenu />
           {busy ? (
             <Button
               size="icon-sm"

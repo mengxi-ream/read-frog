@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: Leer en voz alta "%s"
   showOriginal: Mostrar original
 sidePanel:
-  firefoxUserActionHint: En Firefox, abre Read Frog desde la barra lateral del navegador.
-  firefoxUserActionShortcutHint: "En Firefox, abre Read Frog desde la barra lateral del navegador o pulsa $1."
-  commands:
-    panel: "Abrir o cerrar el panel lateral"
-    translate: "Abrir Traducir en el panel lateral"
-  firefoxUserActionHelpText: Aprende a abrir la barra lateral de Firefox
-  firefoxUserActionHelpUrl: https://support.mozilla.org/en-US/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "Herramientas"
     chat: "Chat"
     translate: "Traducir"
     review: "Repasar"
   settings: "Configuración"
+  close: "Cerrar el panel lateral"
   openFullPage: "Abrir en una página completa"
   followSelection: "Traducir lo que selecciono en la página"
   chatDescription: "Pregunta a la IA sobre la página que lees y guarda palabras sobre la marcha."
@@ -96,6 +90,7 @@ sidePanel:
     scrollRight: "Desplazar a la derecha"
     plusMenu: "Imágenes y acceso a la web"
     model: "Modelo"
+    reasoning: "Razonamiento · $1"
     scrollToEnd: "Ir al último mensaje"
     empty:
       title: "¿Qué estás leyendo?"
@@ -162,6 +157,7 @@ sidePanel:
       readingWebPage: "Leyendo una página web"
       allowSite: "Permitir acceso a $1"
       siteAllowed: "Acceso permitido. Vuelve a preguntar para leer la página."
+      allowSiteInBrowser: "Para que Read Frog pueda leer $1, permítele acceder a ese sitio en la configuración de extensiones del navegador y vuelve a preguntar."
       searchedWeb: "Buscó en la web"
       searchingWeb: "Buscando en la web"
       searchedWebFor: "Buscó «$1» en la web"
@@ -252,6 +248,7 @@ sidePanel:
   tooNarrow:
     title: "El panel es demasiado estrecho"
     description: "Arrastra su borde para ensancharlo."
+    widenWindow: "Ensancha la ventana para usar el panel."
 popup:
   theme: Tema
   autoLang: Auto
@@ -995,15 +992,12 @@ options:
       description: "Ejecuta una acción AI sobre el texto seleccionado. Las acciones personalizadas no tienen atajo hasta que les asignes uno aquí."
     sidePanel:
       title: "Panel lateral"
-      description: "Son atajos de tu navegador, así que se cambian en su configuración de atajos."
       panel:
         title: "Abrir panel lateral"
         description: "Abre el panel lateral en Chat. Vuelve a pulsarlo para cerrarlo."
       translate:
         title: "Traducir en el panel lateral"
         description: "Abre el panel lateral en Traducir."
-      change: "Cambiar"
-      notSet: "Sin asignar"
     turnedOff: "Está desactivado, así que este atajo no hace nada hasta que lo vuelvas a activar."
     turnOn: "Activar"
     clash: "Mismo atajo que «$1». Cambia uno de ellos."

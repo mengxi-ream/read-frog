@@ -150,7 +150,7 @@ describe("a config from before v144 brought from elsewhere", () => {
     const { config, repairs } = await migrateConfigWithRepairs(before144, 143)
 
     expect(config.theme).toBe("dark")
-    expect(config.sidePanel).toEqual({ enabled: true, followSelection: true })
+    expect(config.sidePanel).toEqual({ ...DEFAULT_CONFIG.sidePanel, followSelection: true })
     expect(repairs).toEqual([])
   })
 
@@ -160,6 +160,6 @@ describe("a config from before v144 brought from elsewhere", () => {
     const { config } = await migrateConfigWithRepairs(incoming, CONFIG_SCHEMA_VERSION)
 
     expect(config.theme).toBe("light")
-    expect(config.sidePanel).toEqual({ enabled: true, followSelection: false })
+    expect(config.sidePanel).toEqual({ ...DEFAULT_CONFIG.sidePanel, followSelection: false })
   })
 })

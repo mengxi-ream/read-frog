@@ -42,8 +42,8 @@ describe("refreshChatBadge", () => {
     expect(setBadgeText).toHaveBeenLastCalledWith({ text: "2" })
   })
 
-  // Nothing else reaches Chat there, and so nothing would clear the count.
-  it.each(["chrome", "edge"])(
+  // Nothing else reaches Chat, and so nothing would clear the count.
+  it.each(["chrome", "edge", "firefox", "safari"])(
     "shows no count in %s while the side panel is off",
     async (target) => {
       vi.stubEnv("BROWSER", target)
@@ -52,11 +52,4 @@ describe("refreshChatBadge", () => {
       expect(setBadgeText).toHaveBeenLastCalledWith({ text: "" })
     },
   )
-
-  it("counts them in Firefox, whose sidebar stays with the side panel off", async () => {
-    vi.stubEnv("BROWSER", "firefox")
-    state.config = withSidePanel(false)
-    await refreshChatBadge()
-    expect(setBadgeText).toHaveBeenLastCalledWith({ text: "2" })
-  })
 })

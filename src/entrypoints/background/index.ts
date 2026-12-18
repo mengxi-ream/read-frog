@@ -40,6 +40,7 @@ import { setupFeatureUsedEventHandlers } from "./feature-used-event"
 import { setupGlossaryMessageHandlers } from "./glossary"
 import { setupHostedAiStatusHandler } from "./hosted-ai-status"
 import { setupIframeInjection } from "./iframe-injection"
+import { createInPagePanels, setupInPagePanelMessageHandler } from "./in-page-panel"
 import { setupLLMGenerateTextMessageHandlers } from "./llm-generate-text"
 import { initMockData } from "./mock-data"
 import { newUserGuide } from "./new-user-guide"
@@ -116,9 +117,16 @@ export default defineBackground({
       await openOptionsPage(message.data)
     })
 
+    const inPagePanels = createInPagePanels()
+    setupInPagePanelMessageHandler({
+      panels: inPagePanels,
+      registerMessageHandler: onMessage,
+      tabs: browser.tabs,
+    })
     setupSidePanelMessageHandler({
       extensionBrowser: browser,
       registerMessageHandler: onMessage,
+      inPage: inPagePanels,
       // Only an open panel answers; with none open the send fails and is dropped.
       notifyToolRequested: () => {
         void sendMessage("sidePanelToolRequested", undefined).catch(() => {})

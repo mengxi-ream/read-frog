@@ -2,31 +2,64 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v156-to-v157"
 
 describe("v156-to-v157 migration", () => {
-  it("adds Anki, not connected, and keeps everything else", () => {
-    const config = {
-      uiLanguage: "auto",
-      chat: { providerId: "read-frog-ai:gpt-6-luna", imageInput: {} },
-    }
+  it("gives the side panel its keys", () => {
+    const oldConfig = { sidePanel: { enabled: true, followSelection: false } }
+    const snapshot = structuredClone(oldConfig)
 
-    expect(migrate(config)).toEqual({
-      uiLanguage: "auto",
-      chat: { providerId: "read-frog-ai:gpt-6-luna", imageInput: {} },
-      connectedApps: {
-        anki: { connected: false, url: "http://127.0.0.1:8765" },
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({
+      sidePanel: {
+        enabled: true,
+        followSelection: false,
+        shortcut: "Alt+Shift+S",
+        translateShortcut: "Alt+Shift+L",
       },
     })
-    // The stored config is not changed in place.
-    expect(config).not.toHaveProperty("connectedApps")
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
   })
 
-  it("returns a config that has them already, or is not a config, as it is", () => {
-    const connected = {
-      connectedApps: {
-        anki: { connected: true, url: "http://127.0.0.1:9000", secretKey: "k" },
+  it("leaves a key another shortcut has to it, however it is written", () => {
+    const migrated = migrate({
+      sidePanel: { enabled: true, followSelection: false },
+      selectionToolbar: {
+        customActions: [{ id: "a", shortcut: "Shift+Alt+s" }],
+        builtInActions: { dictionary: { shortcut: "Alt+Shift+D" } },
       },
-    }
+      inputTranslation: { hotkey: "custom", shortcut: "Option+Shift+L" },
+    })
 
-    expect(migrate(connected)).toBe(connected)
+    expect(migrated.sidePanel).toEqual({
+      enabled: true,
+      followSelection: false,
+      shortcut: "",
+      translateShortcut: "",
+    })
+  })
+
+  it("doesn't count a key a shortcut keeps but doesn't listen for", () => {
+    const migrated = migrate({
+      sidePanel: { enabled: true, followSelection: false },
+      pageTranslation: { node: { hotkey: "shift", shortcut: "Alt+Shift+S" } },
+      inputTranslation: { hotkey: "triple-space", shortcut: "Alt+Shift+L" },
+    })
+
+    expect(migrated.sidePanel.shortcut).toBe("Alt+Shift+S")
+    expect(migrated.sidePanel.translateShortcut).toBe("Alt+Shift+L")
+  })
+
+  it("keeps a key already there", () => {
+    const config = { sidePanel: { shortcut: "", translateShortcut: "Alt+Shift+K" } }
+
+    expect(migrate(config)).toBe(config)
+  })
+
+  it("leaves malformed config shapes unchanged", () => {
     expect(migrate(null)).toBeNull()
+    expect(migrate([])).toEqual([])
+    expect(migrate({})).toEqual({})
+    expect(migrate({ sidePanel: null })).toEqual({ sidePanel: null })
+    expect(migrate({ sidePanel: [] })).toEqual({ sidePanel: [] })
   })
 })

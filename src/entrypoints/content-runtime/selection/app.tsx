@@ -7,6 +7,7 @@ import {
   SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE,
 } from "@/utils/constants/selection-overlay-layers"
 import { useCornerToastSurface } from "@/utils/content-runtime/corner-toasts"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { AnnotationModePill } from "./annotation/mode-pill"
 import { AnnotationProvider } from "./annotation/provider"
 import { BuiltInAiPromptDialog } from "./built-in-ai-prompt-dialog"
@@ -52,6 +53,11 @@ export default function App({
       portalProps={{ container: portalContainer }}
       viewportProps={{
         className: SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay,
+        // In the window's bottom right corner, left of the side panel in the page while it is open.
+        style: {
+          marginRight: CLEAR_OF_IN_PAGE_PANEL,
+          width: `calc(100% - var(--toast-inset) * 2 - ${CLEAR_OF_IN_PAGE_PANEL})`,
+        },
         ...{ [SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE]: "" },
       }}
     >

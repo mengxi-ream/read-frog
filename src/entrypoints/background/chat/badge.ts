@@ -11,13 +11,12 @@ const log = createLogger("background/chat/badge")
 const BADGE_COLOR = "#16a34a"
 
 /**
- * Whether the user can open Chat to answer what waits there. Chrome and Edge
- * turn their panel off with simple mode's side panel switch
- * (`syncSidePanelEnabled`), and nothing else reaches Chat; Firefox's sidebar
- * stays.
+ * Whether the user can open Chat to answer what waits there: simple mode's side
+ * panel switch turns the panel off (Chrome's and Edge's own with
+ * `syncSidePanelEnabled`), and nothing else reaches Chat.
  */
 function canOpenChat(config: Config | null): boolean {
-  return config === null || import.meta.env.BROWSER === "firefox" || isSidePanelEnabled(config)
+  return config === null || isSidePanelEnabled(config)
 }
 
 /**

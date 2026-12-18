@@ -10,7 +10,7 @@ import type {
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
-import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
+import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
   FeatureUsageContext,
@@ -34,6 +34,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
+import type { PageState } from "@/utils/chat/page-state"
 import type {
   ChatConversationSnapshot,
   ChatConversationSummary,
@@ -60,14 +61,19 @@ import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { ReadablePage } from "@/utils/html-to-markdown"
+import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
-import type { BrowserCommand } from "@/utils/side-panel-shortcuts"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
 import { defineExtensionMessaging } from "@webext-core/messaging"
+
+export type SidePanelToggleResult =
+  | { ok: true; action: "opened" | "closed" }
+  /** No tab sent it, or the panel neither opened nor closed: in the page, it can't show there. */
+  | { ok: false; reason: "missing-tab" | "toggle-failed" }
 
 interface ProtocolMap {
   // navigation
@@ -75,27 +81,17 @@ interface ProtocolMap {
   openOptionsPage: (data?: { route?: `/${string}` }) => void
   /**
    * A page's new text selection, for the side panel's Translate tool while it follows the
-   * page. Only an open panel answers; with none open the send fails and is dropped.
+   * page: the browser's own panel hears it, and the background hands it to the panel in the
+   * sender's page.
    */
   sidePanelSelectionChanged: (data: { text: string }) => void
-  toggleSidePanel: (data?: { source?: "content-script" | "extension-user-action" }) => Promise<
-    | { ok: true; action: "opened" | "closed" }
-    | {
-        ok: false
-        reason:
-          | "missing-window"
-          | "unsupported"
-          | "toggle-failed"
-          | "requires-extension-user-action"
-      }
-  >
   /**
-   * Whether the side panel can open for the sender's tab: the browser has its API, and the tab
-   * is in a normal browser window, not a popup window or an installed app's.
+   * Opens or closes the side panel for the sender's tab: the browser's own where the background
+   * can open it, the one in the page elsewhere (background/side-panel.ts).
    */
-  getTabSidePanelSupport: () => "yes" | "no-side-panel" | "not-browser-window"
-  /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
-  getSidePanelCommands: () => BrowserCommand[]
+  toggleSidePanel: () => SidePanelToggleResult
+  /** The page's Translate shortcut: shows Translate in the side panel for the sender's tab. */
+  openSidePanelTool: (data: { tool: SidePanelToolId }) => boolean
   /**
    * The tool this window's panel was asked to show, by a shortcut, a follow-up or annotation
    * mode's Ask Chat, if it still waits; it is then gone.
@@ -105,16 +101,44 @@ interface ProtocolMap {
   sidePanelToolRequested: () => void
   /**
    * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
-   * a new conversation that starts with the card, in the side panel of the sender's window.
+   * a new conversation that starts with the card, in the side panel for the sender's tab:
+   * Chrome's in its window, or the one in its page.
    */
   chatFollowUp: (data: ChatFollowUpRequest) => ChatFollowUpResult
   /**
    * Annotation mode's Ask Chat, from its pill: Chat opens in a new conversation in the side
-   * panel of the sender's window, and sends nothing. `count` is how many highlights the page has.
+   * panel for the sender's tab, and sends nothing. `count` is how many highlights the page has.
    */
   openChatWithHighlights: (data: { count: number }) => ChatHighlightsOpenResult
   /** To a tab's top frame, from the side panel's Chat: the words annotated on its page. */
   getPageHighlights: () => PageHighlight[]
+  // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
+  // that shows it (content-runtime/side/in-page-panel.ts).
+  /** To a tab's top frame: open the panel, or close it if it is open; says which it did. */
+  toggleInPagePanel: (data: { token: string }) => "opened" | "closed"
+  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. */
+  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => true
+  /** To a tab's top frame: hand its open panel `push`; dropped while the panel is closed. */
+  pushToInPagePanel: (data: InPagePanelPush) => void
+  /** To a tab's top frame: take the panel off, which the background has let go of already. */
+  closeInPagePanel: () => void
+  /** From a shell whose panel was closed. */
+  inPagePanelClosed: () => void
+  /**
+   * From a shell as its page is shown: as it loads, back from the back/forward cache, or once a
+   * prerendered page is shown. The token of the tab's panel while it is open, for the page to
+   * show it with; null while it is closed, and once simple mode has the side panel off.
+   */
+  getInPagePanelToReopen: () => string | null
+  /** From the panel: the tab it is open in; null for a tab with no panel open. */
+  getInPagePanelHost: () => InPagePanelHostInfo | null
+  /** From the panel: the conversation it shows, kept for its tab. */
+  getInPagePanelChat: () => string | null
+  setInPagePanelChat: (data: { chatId: string }) => void
+  /** From the panel: what Chat reads of the page it is in (utils/chat/page-state.ts). */
+  readInPagePanelPageState: () => PageState
+  /** From the popup: open the panel in a tab's page. False where it can't show. */
+  openInPagePanel: (data: { tabId: number }) => boolean
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this

@@ -30,9 +30,7 @@ function switchAt<const Path extends readonly string[]>(
  * A feature that is off behaves as if it were not installed. Nothing of it shows on web
  * pages, its shortcuts do nothing, it leaves the context menu and the popup, and its pages
  * leave the options sidebar, except pages other features use too (see nav-items.ts). Its
- * settings are kept, so turning it back on restores it as it was. The side panel is the
- * exception on Firefox: the sidebar is the browser's, and it stays there with its shortcuts
- * (side-panel-shortcuts.tsx).
+ * settings are kept, so turning it back on restores it as it was.
  *
  * The id is the tree. "selectionToolbar.speak" sits under "selectionToolbar", so turning the
  * toolbar off turns its speak button off too, without touching the speak switch itself. The
@@ -85,8 +83,8 @@ export function childrenOf(id: FeatureId): FeatureId[] {
 export const TOP_LEVEL_FEATURES = FEATURE_IDS.filter((id) => parentOf(id) === undefined)
 
 /**
- * Whether this browser lists the feature's switch. In a browser with no side panel (Safari,
- * Android, `hasSidePanel`) a switch for one would do nothing but turn it off on the user's other
+ * Whether this browser lists the feature's switch. On a phone or tablet, which has no side panel
+ * (`hasSidePanel`), a switch for one would do nothing but turn it off on the user's other
  * browsers, as it syncs.
  */
 export function hasFeatureSwitch(id: FeatureId): boolean {

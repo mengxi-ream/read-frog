@@ -20,15 +20,9 @@ import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
-import {
-  canSidePanelOpenHere,
-  isSidePanelEnabled,
-  noteBrowserHasNoSidePanel,
-  noteSidePanelCannotOpenHere,
-} from "@/utils/side-panel"
-import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
 import {
@@ -46,7 +40,6 @@ const LONG_PRESS_DELAY_MS = 350
 const DRAG_START_DISTANCE_PX = 6
 const MIN_FLOATING_CONTAINER_TOP_PX = 30
 const FLOATING_CONTAINER_BOTTOM_CLEARANCE_PX = 200
-const FIREFOX_SIDEBAR_USER_ACTION_TOAST_ID = "firefox-sidebar-user-action"
 const PAGE_TRANSLATION_OFF_TOAST_ID = "page-translation-off"
 const SIDE_PANEL_CANNOT_OPEN_TOAST_ID = "side-panel-cannot-open"
 
@@ -85,29 +78,6 @@ const floatingButtonControlOffsetClassNames = {
     expanded: "-right-6",
   },
 } satisfies Record<FloatingButtonSide, { collapsed: string; expanded: string }>
-
-function getSidePanelCommands() {
-  return sendMessage("getSidePanelCommands", undefined)
-}
-
-/** `keys` is the side panel's keyboard shortcut, which opens it in Firefox too; empty when unset. */
-function FirefoxSidebarHelpToast({ keys }: { keys: string }) {
-  return (
-    <span>
-      {keys
-        ? i18n.t("sidePanel.firefoxUserActionShortcutHint", [keys])
-        : i18n.t("sidePanel.firefoxUserActionHint")}{" "}
-      <a
-        href={i18n.t("sidePanel.firefoxUserActionHelpUrl")}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline underline-offset-2"
-      >
-        {i18n.t("sidePanel.firefoxUserActionHelpText")}
-      </a>
-    </span>
-  )
-}
 
 function getFloatingButtonSide(side: string | undefined): FloatingButtonSide {
   return side === "left" ? "left" : "right"
@@ -163,10 +133,6 @@ export default function FloatingButton() {
   const pendingDragRef = useRef<PendingDragState | null>(null)
   const lastDragPreviewRef = useRef<DragPoint | null>(null)
   const isFloatingButtonLocked = floatingButton.locked
-  const sidePanelShortcut = useSidePanelShortcuts(
-    getSidePanelCommands,
-    isSidePanelEnabled(config),
-  )?.panel
   const floatingButtonSide = getFloatingButtonSide(floatingButton.side)
   const isFloatingButtonExpanded = isHitAreaExpanded || isDropdownOpen || isToolkitOpen
   const isMainButtonAttached = isFloatingButtonLocked || isFloatingButtonExpanded
@@ -238,7 +204,8 @@ export default function FloatingButton() {
     })
   }
 
-  // The click stays on the panel where it can't open, and says so, instead of doing something else.
+  // The click stays on the panel where it can't open, and says so, instead of doing something else:
+  // where the page can't show it, as in a tab from before the extension was updated.
   const showSidePanelCannotOpenToast = () => {
     if (!mainButtonRef.current) return
 
@@ -254,43 +221,18 @@ export default function FloatingButton() {
     })
   }
 
-  /**
-   * Where the panel would not open, says so, and the page's other ways into it step aside: in a
-   * popup window the background has recorded, before the page has its own answer
-   * (`getTabSidePanelSupport`), or where the browser turns `open()` down (360's browsers). A
-   * browser with no API for it after all (Opera before 135) is then one without a panel, where
-   * the frog translates, as Options offers no other click there.
-   */
+  // Sent before anything is awaited: Chrome and Edge open their panel only while the click is
+  // being handled.
   const toggleSidePanel = () => {
-    void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then((result) => {
-      if (!result || result.ok) return
-      if (result.reason === "unsupported" || result.reason === "toggle-failed") {
-        if (result.reason === "unsupported") noteBrowserHasNoSidePanel()
-        noteSidePanelCannotOpenHere()
-        showSidePanelCannotOpenToast()
-        return
-      }
-      if (result.reason === "requires-extension-user-action") {
-        if (!mainButtonRef.current) return
-
-        anchoredToastManager.add({
-          id: FIREFOX_SIDEBAR_USER_ACTION_TOAST_ID,
-          positionerProps: {
-            anchor: mainButtonRef.current,
-            side: floatingButtonSide === "right" ? "left" : "right",
-            sideOffset: 8,
-          },
-          type: "info",
-          title: <FirefoxSidebarHelpToast keys={formatBrowserShortcut(sidePanelShortcut)} />,
-        })
-      }
-    })
+    void Promise.resolve(sendMessage("toggleSidePanel")).then(
+      (result) => {
+        if (result && !result.ok) showSidePanelCannotOpenToast()
+      },
+      () => showSidePanelCannotOpenToast(),
+    )
   }
 
-  const tools = useFloatingButtonTools({
-    toggleSidePanel,
-    sidePanelShortcut,
-  })
+  const tools = useFloatingButtonTools({ toggleSidePanel })
 
   const togglePageTranslation = () => {
     if (!isFeatureOn(config, "pageTranslation")) {
@@ -312,8 +254,7 @@ export default function FloatingButton() {
 
   const handleFloatingButtonClick = () => {
     if (getFrogClickAction(config) === "panel") {
-      if (canSidePanelOpenHere()) toggleSidePanel()
-      else showSidePanelCannotOpenToast()
+      toggleSidePanel()
       return
     }
     togglePageTranslation()
@@ -468,8 +409,11 @@ export default function FloatingButton() {
         }
       : {
           left: floatingButtonSide === "left" ? "0px" : undefined,
+          // Clear of the side panel in the page (in-page-panel.ts) while it is open.
           right:
-            floatingButtonSide === "right" ? "var(--removed-body-scroll-bar-size, 0px)" : undefined,
+            floatingButtonSide === "right"
+              ? `calc(var(--removed-body-scroll-bar-size, 0px) + var(${IN_PAGE_PANEL_WIDTH_VAR}, 0px))`
+              : undefined,
           top: `${floatingButton.position * 100}vh`,
           // Taller than the room below its top (a short window, or tools added
           // since it was put there), the column moves up until its bottom is on

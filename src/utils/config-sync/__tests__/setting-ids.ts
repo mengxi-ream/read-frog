@@ -314,6 +314,8 @@ export const SETTING_IDS: readonly string[] = [
   "siteIntros.enabled",
   "sidePanel.enabled",
   "sidePanel.followSelection",
+  "sidePanel.shortcut",
+  "sidePanel.translateShortcut",
   "chat.providerId",
   "chat.toolPermissions",
   "chat.webAccess",

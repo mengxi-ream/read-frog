@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
+import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { PopupTiles } from ".."
 
@@ -37,6 +38,7 @@ vi.mock("@/utils/atoms/config", async () => {
     configFieldsAtomMap: {
       difficultWords: field("difficultWords"),
       pageTranslation: field("pageTranslation"),
+      sidePanel: field("sidePanel"),
       siteControl: field("siteControl"),
       uiLanguage: field("uiLanguage"),
     },
@@ -90,7 +92,6 @@ beforeEach(() => {
   vi.stubEnv("BROWSER", "chrome")
   vi.spyOn(browser.tabs, "query").mockResolvedValue([{ id: 7 }] as any)
   vi.spyOn(browser.windows, "getCurrent").mockResolvedValue({ id: 3 } as any)
-  vi.spyOn(browser.commands, "getAll").mockResolvedValue([] as never)
   Object.assign(browser, { sidePanel: { open: sidePanelOpen } })
   vi.spyOn(window, "close").mockImplementation(() => {})
   mocks.sendMessage.mockImplementation(async (type: string) =>
@@ -150,12 +151,15 @@ describe("popup tiles", () => {
     expect(await tileRow()).toEqual({ names: [SETTINGS], columns: 1 })
   })
 
-  it("has no side panel tile in Safari", async () => {
-    vi.stubEnv("BROWSER", "safari")
-    renderTiles()
+  it.each(["firefox", "safari"])(
+    "has the side panel tile in %s, which shows it in the page",
+    async (target) => {
+      vi.stubEnv("BROWSER", target)
+      renderTiles()
 
-    expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS])
-  })
+      expect((await tileRow()).names).toEqual([SCAN, FILES, PANEL, SETTINGS])
+    },
+  )
 
   it("has no side panel tile in a browser that cannot show one, such as Edge for Android", async () => {
     vi.stubGlobal("navigator", {
@@ -168,14 +172,6 @@ describe("popup tiles", () => {
     } finally {
       vi.unstubAllGlobals()
     }
-  })
-
-  it("has no side panel tile in an installed web app's window, where the panel can't show", async () => {
-    vi.mocked(browser.windows.getCurrent).mockResolvedValue({ id: 3, type: "app" } as any)
-    renderTiles()
-
-    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
-    await waitFor(async () => expect((await tileRow()).names).toEqual([SCAN, FILES, SETTINGS]))
   })
 
   describe("difficult words", () => {
@@ -291,19 +287,60 @@ describe("popup tiles", () => {
 
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
     await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(toastManager.add).not.toHaveBeenCalled()
   })
 
-  it("stays open where the browser turns the panel down", async () => {
+  it("opens the panel in the tab's page where the browser turns its own down, then closes", async () => {
     sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
+    mocks.sendMessage.mockImplementation(async (type: string) => type === "openInPagePanel")
     renderTiles()
-    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
+    await waitFor(() => expect(browser.tabs.query).toHaveBeenCalled())
     const tile = await screen.findByRole("button", { name: PANEL })
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
     fireEvent.click(tile)
 
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 })
+    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
+    expect(toastManager.add).not.toHaveBeenCalled()
+  })
+
+  // Chrome's panel shows nothing in an installed web app's window, and Brave's crashes there.
+  it("opens the panel in the page, not the browser's, in an installed web app's window", async () => {
+    vi.mocked(browser.windows.getCurrent).mockResolvedValue({ id: 3, type: "app" } as any)
+    mocks.sendMessage.mockImplementation(async (type: string) => type === "openInPagePanel")
+    renderTiles()
+    await waitFor(() => expect(browser.windows.getCurrent).toHaveBeenCalled())
+    const tile = await screen.findByRole("button", { name: PANEL })
     await new Promise((resolve) => setTimeout(resolve, 0))
+
+    fireEvent.click(tile)
+
+    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(sidePanelOpen).not.toHaveBeenCalled()
+    expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 })
+  })
+
+  it("stays open and says so where neither panel opens, as on a page the browser keeps extensions out of", async () => {
+    sidePanelOpen.mockRejectedValueOnce(new Error("API Unavailable"))
+    mocks.sendMessage.mockImplementation(async () => false)
+    renderTiles()
+    await waitFor(() => expect(browser.tabs.query).toHaveBeenCalled())
+    const tile = await screen.findByRole("button", { name: PANEL })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    fireEvent.click(tile)
+
+    await waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith("openInPagePanel", { tabId: 7 }),
+    )
+    await waitFor(() =>
+      expect(toastManager.add).toHaveBeenCalledWith({
+        type: "info",
+        title: "options.floatingButton.sidePanelCannotOpen",
+      }),
+    )
     expect(window.close).not.toHaveBeenCalled()
   })
 })

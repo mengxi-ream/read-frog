@@ -7,6 +7,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SpotCheck, SpotCheckStart } from "../spot-check"
 
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
@@ -133,5 +134,30 @@ describe("SpotCheckStart", () => {
     fireEvent.pointerMove(window, { clientX: 40, clientY: 400 })
     await act(() => vi.advanceTimersByTimeAsync(1_000))
     expect(onSettled).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the card from coming under the pointer where it shows left of the side panel in the page", async () => {
+    vi.useFakeTimers()
+    const html = document.documentElement
+    // jsdom lays nothing out. The panel starts at 600, and the card ends 16 px before it.
+    const clientWidth = vi.spyOn(html, "clientWidth", "get").mockReturnValue(1000)
+    html.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+    try {
+      const onSettled = vi.fn<() => void>()
+      render(<SpotCheckStart onSettled={onSettled} />)
+      await act(() => vi.advanceTimersByTimeAsync(SETTLE_VISIBLE_MS))
+
+      fireEvent.scroll(window)
+      fireEvent.pointerMove(window, { clientX: 500, clientY: 40 })
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+      expect(onSettled).not.toHaveBeenCalled()
+
+      fireEvent.pointerMove(window, { clientX: 40, clientY: 400 })
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+      expect(onSettled).toHaveBeenCalledTimes(1)
+    } finally {
+      html.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+      clientWidth.mockRestore()
+    }
   })
 })

@@ -2,6 +2,7 @@ import type { Rnd } from "react-rnd"
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { match } from "ts-pattern"
+import { readInPagePanelLeft } from "@/utils/in-page-panel"
 
 interface Position {
   x: number
@@ -107,8 +108,9 @@ function getPageScale() {
   return typeof zoom === "number" && zoom > 0 ? zoom : 1
 }
 
+/** Up to the side panel in the page while it is open, which would cover the rest. */
 function getViewportWidth() {
-  return window.innerWidth / getPageScale()
+  return (readInPagePanelLeft() ?? window.innerWidth) / getPageScale()
 }
 
 function getViewportHeight() {

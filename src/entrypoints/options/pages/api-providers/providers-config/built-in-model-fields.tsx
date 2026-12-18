@@ -1,11 +1,11 @@
 import type { HostedAiModel } from "@read-frog/providers"
 import type { HostedAiReasoningUse } from "@/utils/hosted-ai/reasoning"
 import type { HostedAiReasoning } from "@/utils/hosted-ai/types"
-import type { I18nKey } from "@/utils/i18n"
 import type { BuiltInAiUnavailability } from "@/utils/providers/provider-display"
 import { IconAlertTriangle } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useId } from "react"
+import { getReasoningLevelLabel } from "@/components/llm-providers/reasoning-level-label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Badge } from "@/components/ui/base-ui/badge"
 import {
@@ -25,19 +25,6 @@ import {
 } from "@/utils/hosted-ai/reasoning"
 import { i18n } from "@/utils/i18n"
 import { SELECT_CONTENT_PROPS } from "../../../components/select-content-props"
-
-const REASONING_LEVEL_LABEL_KEYS = {
-  none: "options.apiProviders.builtInModel.reasoningLevels.none",
-  minimal: "options.apiProviders.builtInModel.reasoningLevels.minimal",
-  low: "options.apiProviders.builtInModel.reasoningLevels.low",
-  medium: "options.apiProviders.builtInModel.reasoningLevels.medium",
-  high: "options.apiProviders.builtInModel.reasoningLevels.high",
-  xhigh: "options.apiProviders.builtInModel.reasoningLevels.xhigh",
-} as const satisfies Record<HostedAiReasoning, I18nKey>
-
-function getReasoningLevelLabel(level: HostedAiReasoning): string {
-  return i18n.t(REASONING_LEVEL_LABEL_KEYS[level])
-}
 
 /**
  * How hard the model thinks for one use: a feature, or an AI action by its id.

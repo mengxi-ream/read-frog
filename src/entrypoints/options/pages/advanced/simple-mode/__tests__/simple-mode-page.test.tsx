@@ -75,6 +75,7 @@ describe("simple mode page", () => {
   afterEach(() => {
     difficultWords.access = "allowed"
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it("opens at its list of switches from its search result, with no row highlighted", () => {
@@ -127,13 +128,16 @@ describe("simple mode page", () => {
     expect(document.getElementById(getSimpleModeRowId("sidePanel"))).toBeInTheDocument()
   })
 
-  it("has no side panel switch on Safari, which has no side panel", () => {
+  it("has no side panel switch on a phone, which has no side panel", () => {
     const row = () => document.getElementById(getSimpleModeRowId("sidePanel"))
+    vi.stubEnv("BROWSER", "safari")
     const { unmount } = renderAt("/advanced/simple-mode")
     expect(row()).toBeInTheDocument()
     unmount()
 
-    vi.stubEnv("BROWSER", "safari")
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+    })
     renderAt("/advanced/simple-mode")
     expect(row()).toBeNull()
     expect(document.getElementById(getSimpleModeRowId("fileTranslation"))).toBeInTheDocument()
