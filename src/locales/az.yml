@@ -2697,6 +2697,7 @@ connectedApps:
       notConnected: "Maimemo qoşulmayıb"
       notConnectedDescription: "Yadda saxlanılmadı. Maimemo-nu ayarlarda yenidən qoşun."
       rejected: "Maimemo bu sözü qəbul etmədi"
+      forbidden: "Maimemo Read Frog-un sorğusunu rədd etdi"
       emptyFieldDescription: "“$1” boşdur."
       rejectedMessage: "Yadda saxlanılmadı. Maimemo-nun cavabı: $1"
       unknownWord: "Maimemo lüğətində “$1” yoxdur"

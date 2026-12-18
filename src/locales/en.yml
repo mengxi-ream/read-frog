@@ -2846,6 +2846,7 @@ connectedApps:
       notConnected: "Maimemo isn't connected"
       notConnectedDescription: "Not saved. Connect Maimemo again in the settings."
       rejected: "Maimemo didn't take this word"
+      forbidden: "Maimemo refused Read Frog's request"
       emptyFieldDescription: "“$1” is empty."
       rejectedMessage: "Not saved. Maimemo said: $1"
       unknownWord: "Maimemo's dictionary has no “$1”"

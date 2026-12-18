@@ -152,7 +152,7 @@ export function useSaveNote() {
       } else {
         setSavingApp(app)
         try {
-          result = await sendMessage("saveToConnectedApp", payload)
+          result = await sendMessage("saveToConnectedApp", { payload })
         } catch (error) {
           result = {
             ok: false,

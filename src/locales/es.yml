@@ -2704,6 +2704,7 @@ connectedApps:
       notConnected: "Maimemo no está conectado"
       notConnectedDescription: "No se guardó. Vuelve a conectar Maimemo en los ajustes."
       rejected: "Maimemo no aceptó esta palabra"
+      forbidden: "Maimemo rechazó la solicitud de Read Frog"
       emptyFieldDescription: "«$1» está vacío."
       rejectedMessage: "No se guardó. Maimemo dijo: $1"
       unknownWord: "El diccionario de Maimemo no tiene «$1»"

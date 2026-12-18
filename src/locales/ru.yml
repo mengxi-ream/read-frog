@@ -2699,6 +2699,7 @@ connectedApps:
       notConnected: "Maimemo не подключён"
       notConnectedDescription: "Не сохранено. Подключите Maimemo в настройках заново."
       rejected: "Maimemo не принял это слово"
+      forbidden: "Maimemo отклонил запрос Read Frog"
       emptyFieldDescription: "Поле «$1» пустое."
       rejectedMessage: "Не сохранено. Ответ Maimemo: $1"
       unknownWord: "В словаре Maimemo нет «$1»"

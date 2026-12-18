@@ -140,6 +140,14 @@ function rejectedText(app: ConnectedAppId, error: ConnectedAppError) {
       description: i18n.t("connectedApps.toast.notSaved"),
     }
   }
+  if (app === "maimemo" && error.reason === "permission_denied") {
+    return {
+      title: i18n.t("connectedApps.toast.maimemo.forbidden"),
+      description: error.message
+        ? i18n.t("connectedApps.toast.maimemo.rejectedMessage", [error.message])
+        : i18n.t("connectedApps.toast.notSaved"),
+    }
+  }
   if (error.reason === "empty_field") {
     return {
       title: i18n.t(`connectedApps.toast.${app}.rejected`),
@@ -265,5 +273,5 @@ export function getConnectedAppFailureReason(error: ConnectedAppError): Analytic
     // was caught early: a note Anki refused.
     return error.reason === "first_field_unmapped" ? "validation" : "provider_auth"
   }
-  return "validation"
+  return error.reason === "permission_denied" ? "provider_auth" : "validation"
 }

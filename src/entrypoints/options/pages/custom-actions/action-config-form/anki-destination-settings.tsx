@@ -151,9 +151,7 @@ export function AnkiDestinationSettings({
       return
     }
     const result = await sendMessage("queryConnectedApp", {
-      app: "anki",
-      query: "modelFields",
-      modelName: value,
+      request: { app: "anki", query: "modelFields", modelName: value },
     }).catch(() => null)
     const fields = result?.ok ? result.names : []
     onChange({

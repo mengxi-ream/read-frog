@@ -2699,6 +2699,7 @@ connectedApps:
       notConnected: "Maimemo가 연결되지 않았습니다"
       notConnectedDescription: "저장되지 않았습니다. 설정에서 Maimemo를 다시 연결하세요."
       rejected: "Maimemo가 이 단어를 받지 않았습니다"
+      forbidden: "Maimemo가 Read Frog의 요청을 거부했습니다"
       emptyFieldDescription: "“$1”이(가) 비어 있습니다."
       rejectedMessage: "저장되지 않았습니다. Maimemo 메시지: $1"
       unknownWord: "Maimemo 사전에 “$1”이(가) 없습니다"

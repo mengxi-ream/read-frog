@@ -1365,12 +1365,14 @@ describe("saveNoteButton with connected apps", () => {
 
     await waitFor(() =>
       expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
-        app: "anki",
-        deckName: "Read Frog",
-        modelName: "Read Frog · Summarize",
-        createModelFields: ["summary"],
-        requiredFields: ["summary"],
-        notes: [{ fields: { summary: "A short summary" } }],
+        payload: {
+          app: "anki",
+          deckName: "Read Frog",
+          modelName: "Read Frog · Summarize",
+          createModelFields: ["summary"],
+          requiredFields: ["summary"],
+          notes: [{ fields: { summary: "A short summary" } }],
+        },
       }),
     )
     await waitFor(() =>
@@ -1427,10 +1429,9 @@ describe("saveNoteButton with connected apps", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ }))
 
     await waitFor(() =>
-      expect(sendMessage).toHaveBeenCalledWith(
-        "saveToConnectedApp",
-        expect.objectContaining({ app: "anki" }),
-      ),
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        payload: expect.objectContaining({ app: "anki" }),
+      }),
     )
     expect(
       screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
@@ -1718,11 +1719,48 @@ describe("saveNoteButton with Maimemo, connected for the reader's account", () =
 
     await waitFor(() =>
       expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
-        app: "maimemo",
-        notepadTitle: "Read Frog",
-        notepadBrief: "connectedApps.maimemoNotepadBrief",
-        words: ["A short summary"],
+        payload: {
+          app: "maimemo",
+          notepadTitle: "Read Frog",
+          notepadBrief: "connectedApps.maimemoNotepadBrief",
+          words: ["A short summary"],
+        },
       }),
+    )
+  })
+
+  it("says Maimemo refused the save, in its own words, when it forbids it", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    const message =
+      "common_permission_denied: Permission denied: request origin not match to application homepage_url"
+    vi.mocked(sendMessage).mockResolvedValue({
+      ok: false,
+      error: {
+        kind: "rejected",
+        reason: "permission_denied",
+        status: 403,
+        code: "common_permission_denied",
+        message,
+      },
+    })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.maimemo.forbidden",
+          description: i18n.t("connectedApps.toast.maimemo.rejectedMessage", [message]),
+        }),
+      ),
     )
   })
 

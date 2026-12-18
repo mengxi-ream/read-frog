@@ -169,14 +169,13 @@ describe("NoteSuggestionCard", () => {
     clickSave()
 
     await waitFor(() =>
-      expect(mocks.sendMessage).toHaveBeenCalledWith(
-        "saveToConnectedApp",
-        expect.objectContaining({
+      expect(mocks.sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        payload: expect.objectContaining({
           app: "anki",
           deckName: "Read Frog",
           notes: [{ fields: { Front: "ephemeral", Back: "lasting a very short time" } }],
         }),
-      ),
+      }),
     )
     expect(
       await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
@@ -229,13 +228,12 @@ describe("NoteSuggestionCard", () => {
     expect(
       await screen.findByRole("button", { name: i18n.t("noteSuggestion.savedTo.anki") }),
     ).toBeDisabled()
-    expect(mocks.sendMessage).toHaveBeenCalledWith(
-      "saveToConnectedApp",
-      expect.objectContaining({
+    expect(mocks.sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+      payload: expect.objectContaining({
         app: "anki",
         notes: [{ fields: { Front: "ephemeral", Back: "lasting a very short time" } }],
       }),
-    )
+    })
     expect(mocks.sendMessage).toHaveBeenCalledWith(
       "trackFeatureUsedEvent",
       expect.objectContaining({

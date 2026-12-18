@@ -2699,6 +2699,7 @@ connectedApps:
       notConnected: "Maimemo bağlı değil"
       notConnectedDescription: "Kaydedilmedi. Maimemo'yu ayarlardan yeniden bağlayın."
       rejected: "Maimemo bu kelimeyi kabul etmedi"
+      forbidden: "Maimemo, Read Frog'un isteğini reddetti"
       emptyFieldDescription: "“$1” boş."
       rejectedMessage: "Kaydedilmedi. Maimemo'nun yanıtı: $1"
       unknownWord: "Maimemo sözlüğünde “$1” yok"

@@ -94,8 +94,8 @@ describe("connected app action rows", () => {
     vi.clearAllMocks()
     await fakeBrowser.storage.local.clear()
     // Anki tells the fields of its Basic note type; anything else fails.
-    vi.mocked(sendMessage).mockImplementation((async (type: string, request: any) =>
-      type === "queryConnectedApp" && request?.query === "modelFields"
+    vi.mocked(sendMessage).mockImplementation((async (type: string, data: any) =>
+      type === "queryConnectedApp" && data?.request?.query === "modelFields"
         ? { ok: true, names: ["Front", "Back"] }
         : { ok: false, error: { kind: "unavailable", reason: "not_running" } }) as never)
   })

@@ -37,7 +37,7 @@ export function getDefaultMaimemoNotepadTitle() {
 }
 
 async function queryAnkiNames(request: ConnectedAppQueryRequest): Promise<string[] | null> {
-  const result = await sendMessage("queryConnectedApp", request).catch(() => null)
+  const result = await sendMessage("queryConnectedApp", { request }).catch(() => null)
   return result?.ok ? result.names : null
 }
 
@@ -175,7 +175,7 @@ export function useConnectedAppNames(request: ConnectedAppQueryRequest, enabled:
   return useQuery({
     queryKey: ["connected-app", request],
     queryFn: async () => {
-      const result = await sendMessage("queryConnectedApp", request)
+      const result = await sendMessage("queryConnectedApp", { request })
       if (!result.ok) throw new Error(result.error.reason)
       return result.names
     },

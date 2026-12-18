@@ -261,21 +261,51 @@ describe("maimemo adapter", () => {
     expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens))).toEqual({
       kind: "needs_setup",
       reason: "not_connected",
+      status: 401,
+      code: "common_unauthorized",
       message: "common_unauthorized: Authorization failed",
     })
     expect(tokens.renew).toHaveBeenCalledOnce()
     expect(maimemo.calls).toHaveLength(2)
   })
 
-  it("says to connect again, without renewing, when Maimemo forbids the call", async () => {
-    const maimemo = fakeMaimemo(() => ({ status: 403, body: {} }))
+  // What Maimemo answered every call from the extension until its Origin was taken off
+  // (2026-12-18): connecting again wouldn't have helped.
+  it("says what Maimemo said, without renewing, when it forbids the call", async () => {
+    const maimemo = fakeMaimemo(() => ({
+      status: 403,
+      body: {
+        errors: [
+          {
+            code: "common_permission_denied",
+            msg: "Permission denied",
+            info: "request origin not match to application homepage_url",
+          },
+        ],
+        success: false,
+      },
+    }))
     const tokens = access()
 
-    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens))).toMatchObject({
-      kind: "needs_setup",
-      reason: "not_connected",
+    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, tokens))).toEqual({
+      kind: "rejected",
+      reason: "permission_denied",
+      status: 403,
+      code: "common_permission_denied",
+      message:
+        "common_permission_denied: Permission denied: request origin not match to application homepage_url",
     })
     expect(tokens.renew).not.toHaveBeenCalled()
+  })
+
+  it("is forbidden on a 403 that says nothing", async () => {
+    const maimemo = fakeMaimemo(() => ({ status: 403, body: {} }))
+
+    expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, access()))).toEqual({
+      kind: "rejected",
+      reason: "permission_denied",
+      status: 403,
+    })
   })
 
   it("is unavailable when rate limited, on a server error, or offline", async () => {
@@ -307,6 +337,8 @@ describe("maimemo adapter", () => {
     expect(await caught(listMaimemoNotepadTitles({ fetch: maimemo.fetch }, access()))).toEqual({
       kind: "rejected",
       reason: "unknown",
+      status: 400,
+      code: "invalid_param",
       message: "invalid_param: bad",
     })
   })

@@ -2699,6 +2699,7 @@ connectedApps:
       notConnected: "Chưa kết nối Maimemo"
       notConnectedDescription: "Chưa lưu được. Hãy kết nối lại Maimemo trong cài đặt."
       rejected: "Maimemo không nhận từ này"
+      forbidden: "Maimemo từ chối yêu cầu của Read Frog"
       emptyFieldDescription: "“$1” đang trống."
       rejectedMessage: "Chưa lưu được. Maimemo trả lời: $1"
       unknownWord: "Từ điển Maimemo không có “$1”"

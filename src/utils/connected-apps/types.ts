@@ -46,6 +46,10 @@ export interface ConnectedAppError {
   word?: string
   /** What the app said, when it said something. */
   message?: string
+  /** The HTTP status of an app's answer that was an error. */
+  status?: number
+  /** The app's own code for the error, such as Maimemo's `common_permission_denied`. */
+  code?: string
 }
 
 /** Thrown by the adapters; the background turns it into a result value. */

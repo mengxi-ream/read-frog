@@ -2699,6 +2699,7 @@ connectedApps:
       notConnected: "Maimemo が接続されていません"
       notConnectedDescription: "保存されていません。設定で Maimemo をもう一度接続してください。"
       rejected: "Maimemo がこの単語を受け付けませんでした"
+      forbidden: "Maimemo が Read Frog のリクエストを拒否しました"
       emptyFieldDescription: "「$1」が空です。"
       rejectedMessage: "保存されていません。Maimemo のメッセージ：$1"
       unknownWord: "Maimemo の辞書に「$1」がありません"

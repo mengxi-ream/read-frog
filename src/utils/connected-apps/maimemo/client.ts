@@ -54,21 +54,30 @@ interface BriefNotepad {
 
 const NOT_CONNECTED: ConnectedAppError = { kind: "needs_setup", reason: "not_connected" }
 
-function statusError(status: number, message?: string): ConnectedAppError {
-  // Refused even after a renewal, or not allowed: only connecting again helps.
-  if (status === 401 || status === 403) return { ...NOT_CONNECTED, message }
-  if (status === 429) return { kind: "unavailable", reason: "rate_limited", message }
-  if (status >= 500) return { kind: "unavailable", reason: "http_error", message }
-  return { kind: "rejected", reason: "unknown", message }
+/** An error answer's status, with Maimemo's code for the error and its words when it gave them. */
+function answerDetails(
+  status: number,
+  body: unknown,
+): Pick<ConnectedAppError, "status" | "code" | "message"> {
+  if (!isRecord(body) || !Array.isArray(body.errors)) return { status }
+  const [first] = body.errors as unknown[]
+  if (!isRecord(first)) return { status }
+  const text = (value: unknown) => (typeof value === "string" ? value : "")
+  const code = text(first.code)
+  const message = [code, text(first.msg), text(first.info)].filter(Boolean).join(": ")
+  return { status, ...(code && { code }), ...(message && { message }) }
 }
 
-function firstErrorMessage(body: unknown): string | undefined {
-  if (!isRecord(body) || !Array.isArray(body.errors)) return undefined
-  const [first] = body.errors as unknown[]
-  if (!isRecord(first)) return undefined
-  const code = typeof first.code === "string" ? first.code : ""
-  const msg = typeof first.msg === "string" ? first.msg : ""
-  return [code, msg].filter(Boolean).join(": ") || undefined
+function statusError(status: number, body: unknown): ConnectedAppError {
+  const details = answerDetails(status, body)
+  // Refused even after a renewal: only connecting again helps.
+  if (status === 401) return { ...NOT_CONNECTED, ...details }
+  // Not allowed, whatever the token: connecting again wouldn't help, so the
+  // reader is told what Maimemo said.
+  if (status === 403) return { kind: "rejected", reason: "permission_denied", ...details }
+  if (status === 429) return { kind: "unavailable", reason: "rate_limited", ...details }
+  if (status >= 500) return { kind: "unavailable", reason: "http_error", ...details }
+  return { kind: "rejected", reason: "unknown", ...details }
 }
 
 function isUnauthorized(status: number, body: unknown): boolean {
@@ -76,7 +85,7 @@ function isUnauthorized(status: number, body: unknown): boolean {
   return (
     isRecord(body) &&
     body.success === false &&
-    (firstErrorMessage(body)?.startsWith("common_unauthorized") ?? false)
+    answerDetails(status, body).code === "common_unauthorized"
   )
 }
 
@@ -112,7 +121,12 @@ async function requestMaimemo(
     )
     const json = await readJson(response)
     if (isUnauthorized(response.status, json)) {
-      if (renewed) throw new ConnectedAppRequestError(statusError(401, firstErrorMessage(json)))
+      if (renewed) {
+        throw new ConnectedAppRequestError({
+          ...NOT_CONNECTED,
+          ...answerDetails(response.status, json),
+        })
+      }
       token = await access.renew(token)
       renewed = true
       continue
@@ -121,7 +135,7 @@ async function requestMaimemo(
       return { status: response.status, data: json }
     }
     if (isRecord(json) && json.success === false) {
-      throw new ConnectedAppRequestError(statusError(400, firstErrorMessage(json)))
+      throw new ConnectedAppRequestError(statusError(response.status, json))
     }
     return { status: response.status, data: isRecord(json) && "data" in json ? json.data : json }
   }
@@ -136,7 +150,7 @@ async function callMaimemo(
 ): Promise<Record<string, unknown>> {
   const { status, data } = await requestMaimemo(deps, access, method, path, body)
   if (status < 200 || status >= 300) {
-    throw new ConnectedAppRequestError(statusError(status, firstErrorMessage(data)))
+    throw new ConnectedAppRequestError(statusError(status, data))
   }
   return isRecord(data) ? data : {}
 }
@@ -279,7 +293,7 @@ export async function saveMaimemoWords(
     const { status, data } = await requestMaimemo(deps, access, "GET", `/memo/notepads/${id}`)
     if (status === 404) return null
     if (status < 200 || status >= 300) {
-      throw new ConnectedAppRequestError(statusError(status, firstErrorMessage(data)))
+      throw new ConnectedAppRequestError(statusError(status, data))
     }
     const notepad = isRecord(data) ? toNotepad(data.notepad) : null
     return notepad && notepad.status !== "DELETED" ? notepad : null

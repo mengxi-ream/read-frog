@@ -2709,6 +2709,7 @@ connectedApps:
       notConnected: "墨墨背單字未連接"
       notConnectedDescription: "沒存進去。去設定裡重新連接墨墨背單字。"
       rejected: "墨墨背單字存不了這個詞"
+      forbidden: "墨墨背單字拒絕了 Read Frog 的請求"
       emptyFieldDescription: "「$1」是空的。"
       rejectedMessage: "沒存進去。墨墨的原話：$1"
       unknownWord: "墨墨詞庫裡沒有 $1"

@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { MAIMEMO_API_BASE } from "@/utils/connected-apps/maimemo/client"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { captureLogs, logRecord } from "@/utils/logging/testing"
 
 interface AccessTokenAnswer {
   accessToken: string
@@ -185,6 +186,121 @@ describe("connected apps in the background", () => {
       .split("\n")
       .filter((line) => !line.startsWith("#"))
     expect(words).toEqual(["apple", "banana", "cherry"])
+  })
+
+  it("logs a failed save's status and Maimemo's code, not the word", async () => {
+    mocks.accessToken.mockResolvedValue(token("tok"))
+    const forbidden = {
+      errors: [
+        {
+          code: "common_permission_denied",
+          msg: "Permission denied",
+          info: "request origin not match to application homepage_url",
+        },
+      ],
+      success: false,
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async () => answer(forbidden, 403)),
+    )
+    const logs = captureLogs()
+
+    await expect(saveWord("serendipity")).resolves.toMatchObject({
+      ok: false,
+      error: { kind: "rejected", reason: "permission_denied", status: 403 },
+    })
+    expect(logs).toContainEqual(
+      logRecord("warn", "Save to connected app failed", {
+        app: "maimemo",
+        kind: "rejected",
+        reason: "permission_denied",
+        status: 403,
+        code: "common_permission_denied",
+      }),
+    )
+    expect(JSON.stringify(logs)).not.toContain("serendipity")
+  })
+
+  describe("the rule that takes the Origin off the calls to Maimemo", () => {
+    /** The background as a new service worker loads it, with the browser setting rules as `update` does. */
+    async function freshBackground(update: () => Promise<void>) {
+      vi.resetModules()
+      const { fakeBrowser } = await import("wxt/testing/fake-browser")
+      const setRules = vi
+        .spyOn(fakeBrowser.declarativeNetRequest, "updateSessionRules")
+        .mockImplementation(update)
+      const background = await import("../connected-apps")
+      const logging = await import("@/utils/logging/testing")
+      return {
+        background,
+        setRules,
+        logs: logging.captureLogs(),
+        extensionHost: new URL(fakeBrowser.runtime.getURL("/")).host,
+      }
+    }
+
+    const saveWith = (
+      background: { saveToConnectedApp: typeof saveToConnectedApp },
+      word: string,
+    ) =>
+      background.saveToConnectedApp({
+        app: "maimemo",
+        notepadTitle: "Read Frog",
+        notepadBrief: "",
+        words: [word],
+      })
+
+    it("is set once per worker, before its first call, for this extension's calls to the API only", async () => {
+      const { background, setRules, extensionHost } = await freshBackground(async () => {})
+      mocks.accessToken.mockResolvedValue(token("tok"))
+      const maimemo = fakeMaimemoWithNotepad("Read Frog")
+      vi.stubGlobal("fetch", maimemo.fetch)
+
+      await expect(saveWith(background, "apple")).resolves.toMatchObject({ ok: true })
+      await expect(saveWith(background, "banana")).resolves.toMatchObject({ ok: true })
+
+      expect(setRules).toHaveBeenCalledOnce()
+      expect(setRules).toHaveBeenCalledWith({
+        removeRuleIds: [1],
+        addRules: [
+          {
+            id: 1,
+            action: {
+              type: "modifyHeaders",
+              requestHeaders: [{ header: "origin", operation: "remove" }],
+            },
+            condition: {
+              urlFilter: `|${MAIMEMO_API_BASE}/`,
+              initiatorDomains: [extensionHost],
+              resourceTypes: ["xmlhttprequest"],
+            },
+          },
+        ],
+      })
+      expect(setRules.mock.invocationCallOrder[0]).toBeLessThan(
+        maimemo.fetch.mock.invocationCallOrder[0]!,
+      )
+    })
+
+    it("doesn't hold a call back when it can't be set, and is tried again on the next", async () => {
+      let refuse = true
+      const { background, setRules, logs } = await freshBackground(async () => {
+        if (!refuse) return
+        refuse = false
+        throw new Error("too many rules")
+      })
+      mocks.accessToken.mockResolvedValue(token("tok"))
+      vi.stubGlobal("fetch", fakeMaimemoWithNotepad("Read Frog").fetch)
+
+      await expect(saveWith(background, "apple")).resolves.toMatchObject({ ok: true })
+      await expect(saveWith(background, "banana")).resolves.toMatchObject({ ok: true })
+
+      expect(setRules).toHaveBeenCalledTimes(2)
+      expect(logs).toContainEqual(
+        logRecord("warn", "Maimemo's origin rule was not set", { message: "too many rules" }),
+      )
+    })
   })
 
   describe("Maimemo's access token, from the reader's account", () => {

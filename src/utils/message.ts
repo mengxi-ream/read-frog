@@ -387,10 +387,17 @@ interface ProtocolMap {
   writeConfigFromGoogleDrive: (data: { config: Config; meta: Partial<ConfigMeta> }) => void
   // network proxy
   backgroundFetch: (data: ProxyRequest) => Promise<ProxyResponse>
-  // Anki and Maimemo, which only the background calls (background/connected-apps.ts)
-  saveToConnectedApp: (data: ConnectedAppSavePayload) => Promise<ConnectedAppSaveResult>
+  // Anki and Maimemo, which only the background calls (background/connected-apps.ts). A save's
+  // payload and a query each come in an object of their own: TypeScript reduces the union of
+  // every message's data here, and past a size this map is close to it gives up (TS2590, "too
+  // complex to represent"). Their unions as they are put it over (2026-12-17).
+  saveToConnectedApp: (data: {
+    payload: ConnectedAppSavePayload
+  }) => Promise<ConnectedAppSaveResult>
   probeConnectedApp: (data: ConnectedAppProbeRequest) => Promise<ConnectedAppProbeResult>
-  queryConnectedApp: (data: ConnectedAppQueryRequest) => Promise<ConnectedAppQueryResult>
+  queryConnectedApp: (data: {
+    request: ConnectedAppQueryRequest
+  }) => Promise<ConnectedAppQueryResult>
   disconnectMaimemo: () => Promise<ConnectedAppDisconnectResult>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
