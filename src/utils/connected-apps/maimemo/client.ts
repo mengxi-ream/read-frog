@@ -38,6 +38,13 @@ const NOTEPAD_PAGE_SIZE = 10
 // A notepad Read Frog makes is not public: one marked PUBLISHED may be.
 const NEW_NOTEPAD_STATUS = "UNPUBLISHED"
 
+/** One line of Maimemo's reading of a notepad's content: a chapter or a word. */
+export interface MaimemoNotepadItem {
+  type: string
+  chapter?: string
+  word?: string
+}
+
 export interface MaimemoNotepad {
   id: string
   status: string
@@ -45,7 +52,7 @@ export interface MaimemoNotepad {
   title: string
   brief: string
   tags: string[]
-  list: Array<{ type: string; data: { chapter?: string; word?: string } }>
+  list: MaimemoNotepadItem[]
 }
 
 interface BriefNotepad {
@@ -168,6 +175,23 @@ function toBriefNotepad(value: unknown): BriefNotepad | null {
   }
 }
 
+const stringField = (record: Record<string, unknown>, key: string): string | undefined =>
+  typeof record[key] === "string" ? record[key] : undefined
+
+/**
+ * Maimemo answers a list item as `{ type, chapter, word }` (2026-12-18), though
+ * its spec puts chapter and word in a `data` object. Both are read.
+ */
+function toNotepadItem(value: unknown): MaimemoNotepadItem | null {
+  if (!isRecord(value) || typeof value.type !== "string") return null
+  const nested = isRecord(value.data) ? value.data : {}
+  return {
+    type: value.type,
+    chapter: stringField(value, "chapter") ?? stringField(nested, "chapter"),
+    word: stringField(value, "word") ?? stringField(nested, "word"),
+  }
+}
+
 function toNotepad(value: unknown): MaimemoNotepad | null {
   const brief = toBriefNotepad(value)
   if (!brief || !isRecord(value)) return null
@@ -176,7 +200,7 @@ function toNotepad(value: unknown): MaimemoNotepad | null {
     content: typeof value.content === "string" ? value.content : "",
     brief: typeof value.brief === "string" ? value.brief : "",
     tags: Array.isArray(value.tags) ? value.tags.filter((tag) => typeof tag === "string") : [],
-    list: Array.isArray(value.list) ? (value.list as MaimemoNotepad["list"]) : [],
+    list: Array.isArray(value.list) ? value.list.flatMap((item) => toNotepadItem(item) ?? []) : [],
   }
 }
 
@@ -314,7 +338,7 @@ export async function saveMaimemoWords(
   }
 
   const listed = new Set(
-    notepad.list.filter((item) => item.type === "WORD").map((item) => item.data.word),
+    notepad.list.flatMap((item) => (item.type === "WORD" && item.word ? [item.word] : [])),
   )
   const added = spellings.filter((spelling) => !listed.has(spelling))
   const duplicates = spellings.length - added.length

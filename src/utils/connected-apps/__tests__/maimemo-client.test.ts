@@ -77,9 +77,10 @@ function notepad(overrides: Record<string, unknown> = {}) {
     brief: "Words from Read Frog",
     tags: ["mine"],
     content: "# 2026-12-13\napple",
+    // As Maimemo answers it (2026-12-18), not nested in `data` as its spec says.
     list: [
-      { type: "CHAPTER", data: { chapter: "2026-12-13" } },
-      { type: "WORD", data: { chapter: "2026-12-13", word: "apple" } },
+      { type: "CHAPTER", chapter: " 2026-12-13" },
+      { type: "WORD", chapter: " 2026-12-13", word: "apple" },
     ],
     ...overrides,
   }
@@ -207,6 +208,30 @@ describe("maimemo adapter", () => {
       "GET /memo/notepads?limit=10&offset=10",
       "GET /memo/notepads/np1",
     ])
+  })
+
+  it("reads a notepad's words in the shape Maimemo's spec gives too", async () => {
+    const documented = notepad({
+      list: [
+        { type: "CHAPTER", data: { chapter: "2026-12-13" } },
+        { type: "WORD", data: { chapter: "2026-12-13", word: "apple" } },
+      ],
+    })
+    const maimemo = fakeMaimemo(({ method, path }) => {
+      if (path === "/memo/vocabulary/query") return ok({ voc: [{ id: "v", spelling: "apple" }] })
+      if (path.startsWith("/memo/notepads?")) return ok({ notepads: [documented] })
+      if (method === "GET" && path === "/memo/notepads/np1") return ok({ notepad: documented })
+      throw new Error(`unexpected ${method} ${path}`)
+    })
+
+    const result = await saveMaimemoWords(
+      { fetch: maimemo.fetch },
+      access(),
+      { ...payload, words: ["apple"] },
+      { notepadIds: new Map(), now },
+    )
+
+    expect(result).toEqual({ ok: true, saved: 0, duplicates: 1 })
   })
 
   it("finds the notepad again by title when the one it knew is gone", async () => {

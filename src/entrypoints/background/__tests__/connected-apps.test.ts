@@ -84,7 +84,7 @@ function fakeMaimemoWithNotepad(title: string, accepts = (_bearer?: string) => t
       list: content
         .split("\n")
         .filter((line) => line && !line.startsWith("#"))
-        .map((word) => ({ type: "WORD", data: { word } })),
+        .map((word) => ({ type: "WORD", word })),
     })
     if (path.startsWith("/memo/notepads?")) return maimemoOk({ notepads: [notepad()] })
     if (method === "GET" && path === "/memo/notepads/np") return maimemoOk({ notepad: notepad() })
