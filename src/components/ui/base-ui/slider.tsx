@@ -1037,6 +1037,15 @@ function SliderComfortable({
   const trackRef = useRef<HTMLDivElement>(null)
   const hoverTimeout = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(hoverTimeout.current), [])
+  /* The hover tooltip centres on the value it previews but stops at the box's
+     walls. Centred on a value at or near either end, it would hang out past the
+     box, and a menu or panel that clips its overflow would cut it. */
+  const hoverTooltipRef = useRef<HTMLSpanElement>(null)
+  const [hoverTooltipWidth, setHoverTooltipWidth] = useState(0)
+  useLayoutEffect(() => {
+    const tooltip = hoverTooltipRef.current
+    if (hoverValue !== undefined && tooltip) setHoverTooltipWidth(tooltip.offsetWidth)
+  }, [hoverValue])
   /* Base UI 1.8.0 drops the commit of a touch tap: the native touchstart restarts
      the press after pointerdown has already set the value, so pointerup finds
      nothing to commit. A pointer change still uncommitted when the control lets
@@ -1115,8 +1124,9 @@ function SliderComfortable({
         }}
         onPointerEnter={() => clearTimeout(hoverTimeout.current)}
         onPointerLeave={() => {
-          /* Drop the preview once the tooltip has faded, so a hidden tooltip left
-             parked past the wall can't widen a scrolling ancestor. */
+          /* Drop the preview once the tooltip has faded. The tooltip stays inside
+             the box, but one wider than the box still hangs past a wall, and left
+             parked there it could widen a scrolling ancestor. */
           hoverTimeout.current = setTimeout(() => setHoverValue(undefined), 150)
         }}
         onPointerMove={(event) => {
@@ -1183,8 +1193,12 @@ function SliderComfortable({
           </SliderPrimitive.Value>
         </div>
         <span
+          ref={hoverTooltipRef}
           aria-hidden
-          className="pointer-events-none absolute bottom-full left-(--slider-hover-anchor) mb-2 -translate-x-1/2 translate-y-1 rounded-md bg-foreground px-2 py-1 text-[12px] whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
+          style={{
+            left: `clamp(${hoverTooltipWidth / 2}px, var(--slider-hover-anchor), 100% - ${hoverTooltipWidth / 2}px)`,
+          }}
+          className="pointer-events-none absolute bottom-full mb-2 -translate-x-1/2 translate-y-1 rounded-md bg-foreground px-2 py-1 text-[12px] whitespace-nowrap text-background tabular-nums opacity-0 transition-[opacity,translate] duration-100 group-hover/slider:translate-y-0 group-hover/slider:opacity-100 group-hover/slider:delay-100 group-data-dragging/slider:invisible"
         >
           {hoverValue !== undefined && formatValue(hoverValue)}
         </span>

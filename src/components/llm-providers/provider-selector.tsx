@@ -160,6 +160,50 @@ export function ProviderOptionContent({
   )
 }
 
+/**
+ * What a provider button shows for its choice: the option's icon and name, and
+ * why it cannot run; a request to choose again when the stored choice matches
+ * no option; otherwise the placeholder.
+ */
+export function ProviderSelection({
+  provider,
+  providers,
+  placeholder,
+  needsReselect,
+  theme,
+  nameClassName,
+  tooltipLayer,
+}: {
+  provider: ProviderSelectorOption | null | undefined
+  providers: readonly ProviderSelectorOption[]
+  placeholder?: string
+  needsReselect: boolean
+  theme: Theme
+  nameClassName?: string
+  tooltipLayer?: TooltipLayer
+}) {
+  if (!provider) {
+    return needsReselect ? (
+      <span className="truncate text-destructive">{i18n.t("configReference.reselect")}</span>
+    ) : (
+      placeholder
+    )
+  }
+  const unavailableReason = getUnavailableReason(provider, providers)
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <ProviderOptionIcon provider={provider} theme={theme} textClassName={nameClassName} />
+      {unavailableReason && (
+        <ModelUnavailableIcon
+          reason={unavailableReason}
+          tooltipContainer={tooltipLayer?.container}
+          tooltipPositionerClassName={tooltipLayer?.positionerClassName}
+        />
+      )}
+    </span>
+  )
+}
+
 function ProviderSelectValue({
   providers,
   placeholder,
@@ -180,32 +224,17 @@ function ProviderSelectValue({
     // would clip a model icon's frog where it overhangs the circle. The name
     // still truncates: it does so itself, given the room to shrink.
     <SelectValue placeholder={placeholder} className="min-w-0 overflow-visible!">
-      {(provider: ProviderSelectorOption | null) => {
-        if (!provider) {
-          return needsReselect ? (
-            <span className="truncate text-destructive">{i18n.t("configReference.reselect")}</span>
-          ) : (
-            placeholder
-          )
-        }
-        const unavailableReason = getUnavailableReason(provider, providers)
-        return (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <ProviderOptionIcon
-              provider={provider}
-              theme={theme}
-              textClassName={triggerNameClassName}
-            />
-            {unavailableReason && (
-              <ModelUnavailableIcon
-                reason={unavailableReason}
-                tooltipContainer={tooltipLayer?.container}
-                tooltipPositionerClassName={tooltipLayer?.positionerClassName}
-              />
-            )}
-          </span>
-        )
-      }}
+      {(provider: ProviderSelectorOption | null) => (
+        <ProviderSelection
+          provider={provider}
+          providers={providers}
+          placeholder={placeholder}
+          needsReselect={needsReselect}
+          theme={theme}
+          nameClassName={triggerNameClassName}
+          tooltipLayer={tooltipLayer}
+        />
+      )}
     </SelectValue>
   )
 }

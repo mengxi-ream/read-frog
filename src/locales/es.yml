@@ -96,6 +96,7 @@ sidePanel:
     scrollRight: "Desplazar a la derecha"
     plusMenu: "Imágenes y acceso a la web"
     model: "Modelo"
+    reasoning: "Razonamiento · $1"
     scrollToEnd: "Ir al último mensaje"
     empty:
       title: "¿Qué estás leyendo?"

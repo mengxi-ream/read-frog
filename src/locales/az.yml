@@ -96,6 +96,7 @@ sidePanel:
     scrollRight: "Sağa sürüşdür"
     plusMenu: "Şəkillər və veb girişi"
     model: "Model"
+    reasoning: "Mühakimə · $1"
     scrollToEnd: "Son mesaja keç"
     empty:
       title: "Nə oxuyursunuz?"

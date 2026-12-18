@@ -96,6 +96,7 @@ sidePanel:
     scrollRight: "右へスクロール"
     plusMenu: "画像とウェブアクセス"
     model: "モデル"
+    reasoning: "推論 · $1"
     scrollToEnd: "最新のメッセージへスクロール"
     empty:
       title: "何を読んでいますか？"
