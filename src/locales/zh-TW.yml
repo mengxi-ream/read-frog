@@ -2808,4 +2808,5 @@ connectedApps:
       pickWordField: "這個指令沒有「詞條」欄位，拿哪個欄位當單字？"
       pickWordFieldPlaceholder: "選一個欄位"
       offline: "現在連不上墨墨背單字。"
+      notepadsRefused: "墨墨沒給出雲詞本列表。墨墨的原話：$1"
       wordOnly: "墨墨只收單字本身，其他欄位不會存。"

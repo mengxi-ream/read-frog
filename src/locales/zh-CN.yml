@@ -2808,4 +2808,5 @@ connectedApps:
       pickWordField: "这个指令没有「词条」字段，拿哪个字段当单词？"
       pickWordFieldPlaceholder: "选一个字段"
       offline: "现在连不上墨墨背单词。"
+      notepadsRefused: "墨墨没给出云词本列表。墨墨的原话：$1"
       wordOnly: "墨墨只收单词本身，其他字段不会存。"

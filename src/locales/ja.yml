@@ -2798,4 +2798,5 @@ connectedApps:
       pickWordField: "このアクションには見出し語のフィールドがありません。どのフィールドを単語にしますか？"
       pickWordFieldPlaceholder: "フィールドを選択"
       offline: "今は Maimemo に接続できません。"
+      notepadsRefused: "Maimemo が単語帳の一覧を返しませんでした。Maimemo のメッセージ：$1"
       wordOnly: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"

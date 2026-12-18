@@ -2798,4 +2798,5 @@ connectedApps:
       pickWordField: "У этого действия нет поля с термином. Какое поле содержит слово?"
       pickWordFieldPlaceholder: "Выберите поле"
       offline: "Сейчас не удаётся подключиться к Maimemo."
+      notepadsRefused: "Maimemo не вернул ваши списки. Ответ Maimemo: $1"
       wordOnly: "Maimemo хранит только само слово; другие поля не сохраняются."

@@ -2798,4 +2798,5 @@ connectedApps:
       pickWordField: "Hành động này không có trường mục từ. Trường nào chứa từ?"
       pickWordFieldPlaceholder: "Chọn một trường"
       offline: "Hiện không kết nối được Maimemo."
+      notepadsRefused: "Maimemo không trả về danh sách sổ từ. Maimemo trả lời: $1"
       wordOnly: "Maimemo chỉ lưu chính từ đó; các trường khác không được lưu."

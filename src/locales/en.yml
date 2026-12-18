@@ -2945,4 +2945,5 @@ connectedApps:
       pickWordField: "This action has no term field. Which field holds the word?"
       pickWordFieldPlaceholder: "Pick a field"
       offline: "Can't reach Maimemo right now."
+      notepadsRefused: "Maimemo didn't list your notepads. Maimemo said: $1"
       wordOnly: "Maimemo keeps only the word itself; other fields aren't saved."

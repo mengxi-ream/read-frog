@@ -14,6 +14,7 @@ import {
   withConnectedAppTurnedOff,
   withUndecidedAnkiFieldsSkipped,
 } from "@/utils/connected-apps/action-settings"
+import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import {
   findSelectionToolbarAction,
   getSelectionToolbarActions,
@@ -170,13 +171,16 @@ export function useConnectedAppChanges() {
   return { turnOn, turnOff, setDefault, skipUndecidedAnki, disconnect }
 }
 
-/** Names from a connected app for a picker; none while the app cannot be reached. */
+/**
+ * Names from a connected app for a picker; none while the app cannot be reached.
+ * A failure is a ConnectedAppRequestError, which says why.
+ */
 export function useConnectedAppNames(request: ConnectedAppQueryRequest, enabled: boolean) {
   return useQuery({
     queryKey: ["connected-app", request],
     queryFn: async () => {
       const result = await sendMessage("queryConnectedApp", { request })
-      if (!result.ok) throw new Error(result.error.reason)
+      if (!result.ok) throw new ConnectedAppRequestError(result.error)
       return result.names
     },
     enabled,

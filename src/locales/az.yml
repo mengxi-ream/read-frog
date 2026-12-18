@@ -2796,4 +2796,5 @@ connectedApps:
       pickWordField: "Bu əməliyyatın termin sahəsi yoxdur. Söz hansı sahədədir?"
       pickWordFieldPlaceholder: "Sahə seçin"
       offline: "Hazırda Maimemo-ya qoşulmaq olmur."
+      notepadsRefused: "Maimemo siyahılarınızı vermədi. Maimemo-nun cavabı: $1"
       wordOnly: "Maimemo yalnız sözün özünü saxlayır; digər sahələr saxlanılmır."

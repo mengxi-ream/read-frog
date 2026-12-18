@@ -8,12 +8,29 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { resolveMaimemoWordField } from "@/utils/connected-apps/action-settings"
+import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { cn } from "@/utils/styles/utils"
 import {
   getDefaultMaimemoNotepadTitle,
   useConnectedAppNames,
 } from "../connected-apps/use-connected-apps"
 import { t, useSaveSettings } from "./save-to-settings"
+
+/**
+ * Why the notepads couldn't be listed. Only an unreachable Maimemo is "can't
+ * reach": a refused request gets Maimemo's own words, so the line doesn't
+ * contradict the "Connected" the Connected apps card shows.
+ */
+function notepadsProblem(error: Error): string {
+  const failure = error instanceof ConnectedAppRequestError ? error.error : null
+  if (failure?.kind === "needs_setup") return t("maimemo.connectFirst")
+  if (failure?.kind === "rejected") {
+    return t("maimemo.notepadsRefused", [
+      failure.message ?? failure.code ?? String(failure.status ?? failure.reason),
+    ])
+  }
+  return t("maimemo.offline")
+}
 
 /** The Maimemo card's settings: the notepad, and which field holds the word. */
 export function MaimemoDestinationSettings({
@@ -106,7 +123,9 @@ export function MaimemoDestinationSettings({
         </label>
         {wordFieldSelect}
       </div>
-      {notepads.isError && <p className="text-xs text-warning">{t("maimemo.offline")}</p>}
+      {notepads.isError && (
+        <p className="text-xs text-warning">{notepadsProblem(notepads.error)}</p>
+      )}
       <p className="text-xs text-muted-foreground">{t("maimemo.wordOnly")}</p>
     </div>
   )

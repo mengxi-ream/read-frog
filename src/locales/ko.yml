@@ -2798,4 +2798,5 @@ connectedApps:
       pickWordField: "이 액션에는 표제어 필드가 없습니다. 어떤 필드를 단어로 쓸까요?"
       pickWordFieldPlaceholder: "필드 선택"
       offline: "지금은 Maimemo에 연결할 수 없습니다."
+      notepadsRefused: "Maimemo가 단어장 목록을 주지 않았습니다. Maimemo 메시지: $1"
       wordOnly: "Maimemo에는 단어만 저장됩니다. 다른 필드는 저장되지 않습니다."

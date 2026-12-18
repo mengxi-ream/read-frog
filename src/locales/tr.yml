@@ -2798,4 +2798,5 @@ connectedApps:
       pickWordField: "Bu eylemin terim alanı yok. Kelime hangi alanda?"
       pickWordFieldPlaceholder: "Bir alan seçin"
       offline: "Şu anda Maimemo'ya ulaşılamıyor."
+      notepadsRefused: "Maimemo listelerinizi vermedi. Maimemo'nun yanıtı: $1"
       wordOnly: "Maimemo yalnızca kelimenin kendisini saklar; diğer alanlar kaydedilmez."

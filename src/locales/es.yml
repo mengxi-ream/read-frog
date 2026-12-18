@@ -2803,4 +2803,5 @@ connectedApps:
       pickWordField: "Esta acción no tiene campo de término. ¿Qué campo contiene la palabra?"
       pickWordFieldPlaceholder: "Elige un campo"
       offline: "Ahora no se puede conectar con Maimemo."
+      notepadsRefused: "Maimemo no devolvió tus listas. Maimemo dijo: $1"
       wordOnly: "Maimemo solo guarda la palabra; los demás campos no se guardan."
