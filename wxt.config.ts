@@ -66,10 +66,6 @@ export default defineConfig({
       "scripting",
       "webNavigation",
       ...(browser !== "firefox" && browser !== "safari" ? ["offscreen", "sidePanel"] : []),
-      // To take the Origin off the background's requests to Maimemo
-      // (utils/connected-apps/maimemo/origin-rule.ts). No permission warning:
-      // it only acts where the host permissions already reach.
-      ...(browser !== "safari" ? ["declarativeNetRequestWithHostAccess"] : []),
     ],
     host_permissions: [
       "*://*/*", // Required for scripting.executeScript in any frame

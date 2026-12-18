@@ -12,7 +12,6 @@ import type {
   ConnectedAppSaveResult,
 } from "@/utils/connected-apps/types"
 import { ORPCError } from "@orpc/client"
-import { browser } from "#imports"
 import { getLocalConfig } from "@/utils/config/storage"
 import {
   ANKI_SAVE_REQUEST_TIMEOUT_MS,
@@ -24,10 +23,6 @@ import {
 } from "@/utils/connected-apps/anki/client"
 import { listMaimemoNotepadTitles, saveMaimemoWords } from "@/utils/connected-apps/maimemo/client"
 import { MAIMEMO_CONTENT_SCOPE } from "@/utils/connected-apps/maimemo/connection"
-import {
-  MAIMEMO_ORIGIN_RULE_ID,
-  maimemoOriginRule,
-} from "@/utils/connected-apps/maimemo/origin-rule"
 import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { createLogger } from "@/utils/logging/logger"
@@ -37,7 +32,9 @@ import { backgroundOrpcClient } from "@/utils/orpc/background-client"
 // Every call to Anki or Maimemo is made here. From a content script it would
 // be the page's request, which the page's CORS and Chrome's Local Network
 // Access would stop; the background's host permissions cover any address,
-// 127.0.0.1 on any port included.
+// 127.0.0.1 on any port included. Maimemo's open API also refuses (403) a
+// request whose Origin is neither Read Frog's website nor an extension's: it
+// has let every `*extension://` origin in for our app since 2026-12-18.
 //
 // A save that fails is not kept to try later: it fails now, and the popover
 // keeps the result for the reader to try again or save elsewhere.
@@ -46,39 +43,6 @@ const log = createLogger("connected-apps")
 
 const deps: ConnectedAppRequestDeps = { fetch: (...args) => globalThis.fetch(...args) }
 const ankiSaveDeps: ConnectedAppRequestDeps = { ...deps, timeoutMs: ANKI_SAVE_REQUEST_TIMEOUT_MS }
-
-// Set before the first call to Maimemo in each service worker: a session rule
-// outlives the worker, but not a browser restart or an update. A rule that
-// can't be set doesn't hold the call back; Maimemo then refuses it as
-// forbidden, which the reader is told.
-let maimemoOriginRuleSet: Promise<void> | null = null
-
-function setMaimemoOriginRule(): Promise<void> {
-  // Safari's build has no permission for it (see origin-rule.ts).
-  const dnr = browser.declarativeNetRequest
-  if (!dnr) return Promise.resolve()
-  maimemoOriginRuleSet ??= Promise.resolve()
-    .then(() =>
-      dnr.updateSessionRules({
-        removeRuleIds: [MAIMEMO_ORIGIN_RULE_ID],
-        addRules: [maimemoOriginRule(new URL(browser.runtime.getURL("/")).host)],
-      }),
-    )
-    .catch((error: unknown) => {
-      maimemoOriginRuleSet = null
-      log.warn("Maimemo's origin rule was not set", {
-        message: error instanceof Error ? error.message : String(error),
-      })
-    })
-  return maimemoOriginRuleSet
-}
-
-const maimemoDeps: ConnectedAppRequestDeps = {
-  fetch: async (...args) => {
-    await setMaimemoOriginRule()
-    return globalThis.fetch(...args)
-  },
-}
 
 // Notepad ids by title, for as long as the service worker lives.
 const maimemoNotepadIds = new Map<string, string>()
@@ -227,7 +191,7 @@ export async function saveToConnectedApp(
       return { ok: false, error: { kind: "rejected", reason: "empty_field" } }
     }
     return await inNotepadQueue(payload.notepadTitle, () =>
-      saveMaimemoWords(maimemoDeps, maimemoAccess(), payload, {
+      saveMaimemoWords(deps, maimemoAccess(), payload, {
         notepadIds: maimemoNotepadIds,
         now: new Date(),
       }),
@@ -289,7 +253,7 @@ export async function queryConnectedApp(
         names: await listAnkiModelFields(deps, connection, request.modelName),
       }
     }
-    return { ok: true, names: await listMaimemoNotepadTitles(maimemoDeps, maimemoAccess()) }
+    return { ok: true, names: await listMaimemoNotepadTitles(deps, maimemoAccess()) }
   } catch (error) {
     return {
       ok: false,
