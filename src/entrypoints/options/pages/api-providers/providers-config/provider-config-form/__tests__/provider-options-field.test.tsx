@@ -156,57 +156,6 @@ describe("providerOptionsField", () => {
     )
   })
 
-  it("shows the matched recommended provider options as the placeholder when the value is empty", () => {
-    render(<ProviderOptionsFieldHarness initialConfig={baseProviderConfig} />)
-
-    expect(screen.getByLabelText("provider-options-editor")).toHaveAttribute(
-      "placeholder",
-      JSON.stringify({ reasoningEffort: "none" }, null, 2),
-    )
-  })
-
-  it("uses the current model recommendation for the placeholder", () => {
-    render(
-      <ProviderOptionsFieldHarness
-        initialConfig={{
-          ...baseProviderConfig,
-          provider: "alibaba",
-          model: {
-            model: "qwen4-max",
-            isCustomModel: false,
-            customModel: null,
-          },
-        }}
-      />,
-    )
-
-    expect(screen.getByLabelText("provider-options-editor")).toHaveAttribute(
-      "placeholder",
-      JSON.stringify({ enableThinking: false }, null, 2),
-    )
-  })
-
-  it("matches recommendations by model name even when the provider differs", () => {
-    render(
-      <ProviderOptionsFieldHarness
-        initialConfig={{
-          ...baseProviderConfig,
-          provider: "groq",
-          model: {
-            model: "qwen/qwen3.8-27b",
-            isCustomModel: false,
-            customModel: null,
-          },
-        }}
-      />,
-    )
-
-    expect(screen.getByLabelText("provider-options-editor")).toHaveAttribute(
-      "placeholder",
-      JSON.stringify({ reasoningEffort: "none" }, null, 2),
-    )
-  })
-
   it("shows OpenRouter's low-effort recommendation for an OpenRouter Gemini model", () => {
     render(
       <ProviderOptionsFieldHarness

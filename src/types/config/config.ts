@@ -141,8 +141,8 @@ const difficultWordsSchema = z
 // load ahead of the background migration.
 const pdfSchema = z
   .object({
-    // Whether the browser's own PDF viewer shows the "Open in Read Frog" button,
-    // which hands the PDF to the website's PDF reader.
+    // Whether the browser's own PDF viewer shows the Translate | Read button,
+    // which hands the PDF to the website's PDF translation or PDF reader.
     viewerButton: z.boolean(),
   })
   .default({ viewerButton: true })

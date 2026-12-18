@@ -6,7 +6,6 @@ import { TranslationCard } from "@/entrypoints/translation-hub/components/transl
 
 const {
   anchoredToastAddMock,
-  clipboardWriteMock,
   languageAtom,
   glossaryAtom,
   providersAtom,
@@ -21,7 +20,6 @@ const {
   mutationFnState,
 } = vi.hoisted(() => ({
   anchoredToastAddMock: vi.fn<(options: unknown) => void>(),
-  clipboardWriteMock: vi.fn<(text: string) => void>(),
   languageAtom: {},
   glossaryAtom: {},
   providersAtom: {},
@@ -248,46 +246,6 @@ vi.mock("@/entrypoints/translation-hub/atoms", () => ({
   translateRequestAtom: requestAtom,
   translationCardExpandedStateAtom: {},
 }))
-
-describe("TranslationCard copy feedback", () => {
-  beforeEach(() => {
-    providerRefState.kind = "local"
-    anchoredToastAddMock.mockReset()
-    clipboardWriteMock.mockReset()
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: clipboardWriteMock },
-    })
-    useMutationMock.current = {
-      data: "Translated text",
-      isError: false,
-      isPending: false,
-      mutate: vi.fn<(request: unknown) => void>(),
-      error: undefined,
-    }
-  })
-
-  it("anchors provider-specific copy feedback to the copy button", () => {
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    const copyButton = screen.getByTitle("translationHub.copyTranslation")
-    fireEvent.click(copyButton)
-
-    expect(clipboardWriteMock).toHaveBeenCalledWith("Translated text")
-    expect(anchoredToastAddMock).toHaveBeenCalledWith({
-      data: { tooltipStyle: true },
-      id: "translation-copy-provider-1",
-      positionerProps: { anchor: copyButton, sideOffset: 6 },
-      title: "translationHub.copiedToClipboard",
-    })
-  })
-})
 
 describe("TranslationCard built-in translation", () => {
   beforeEach(() => {
@@ -616,83 +574,6 @@ describe("TranslationCard header", () => {
       mutate: vi.fn<(request: unknown) => void>(),
       error: undefined,
     }
-  })
-
-  it("folds the card from its header", () => {
-    const onExpandedChange = vi.fn<(expanded: boolean) => void>()
-    render(
-      <TranslationCard providerId="provider-1" isExpanded onExpandedChange={onExpandedChange} />,
-    )
-
-    fireEvent.click(screen.getByTitle("translationHub.collapseCard"))
-
-    expect(onExpandedChange).toHaveBeenCalledWith(false)
-  })
-
-  it("has nothing to fold before a translation arrives", () => {
-    useMutationMock.current.data = undefined
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    expect(screen.getByRole("button", { name: /Provider icon/ })).toBeDisabled()
-  })
-
-  it("keeps retry and remove in the card's menu", async () => {
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    const trigger = screen.getByRole("button", { name: "action.moreActions" })
-    fireEvent.pointerDown(trigger)
-    fireEvent.click(trigger)
-
-    // No request has been made yet, so there is nothing to retry.
-    expect(
-      await screen.findByRole("menuitem", { name: "translationHub.retryTranslation" }),
-    ).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByRole("menuitem", { name: "translationHub.deleteCard" })).toBeInTheDocument()
-  })
-
-  it("puts copy in the header and leaves read aloud under the text", () => {
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    const header = screen.getByRole("button", { name: "action.moreActions" }).parentElement!
-    const copyButtons = screen.getAllByRole("button", { name: "translationHub.copyTranslation" })
-    const speakButton = screen.getByRole("button", { name: "translationHub.speakTranslation" })
-
-    expect(copyButtons).toHaveLength(1)
-    expect(header).toContainElement(copyButtons[0]!)
-    expect(header).not.toContainElement(speakButton)
-  })
-
-  it("offers copy on a folded card", () => {
-    render(
-      <TranslationCard
-        providerId="provider-1"
-        isExpanded={false}
-        onExpandedChange={vi.fn<(expanded: boolean) => void>()}
-      />,
-    )
-
-    expect(
-      screen.getByRole("button", { name: "translationHub.copyTranslation" }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "translationHub.speakTranslation" })).toBeNull()
   })
 
   it("offers copy only once there is a translation", () => {

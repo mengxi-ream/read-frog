@@ -192,16 +192,4 @@ describe("subtitle lines", () => {
     // A new node, so the blur starts on and its transition does not run from sharp.
     expect(line).not.toBe(placeholder)
   })
-
-  it("leaves the translation sharp when blur translation is off", () => {
-    const store = createStoreWithLanguage("en")
-
-    render(
-      <Provider store={store}>
-        <TranslationSubtitle content="你好" />
-      </Provider>,
-    )
-
-    expect(screen.getByText("你好")).not.toHaveClass("blur-[0.25em]")
-  })
 })

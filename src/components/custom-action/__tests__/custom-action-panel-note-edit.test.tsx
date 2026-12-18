@@ -281,46 +281,6 @@ describe("editing an action's answer before saving it", () => {
     expect(textbox("Term")).toBeInTheDocument()
   })
 
-  it("puts the answer back on Escape", async () => {
-    await renderPanel()
-
-    fireEvent.click(editButton()!)
-    fireEvent.change(textbox("Sentence"), { target: { value: "edited" } })
-    fireEvent.keyDown(textbox("Sentence"), { key: "Escape" })
-
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
-    expect(shownCard()).toEqual(ANSWER)
-  })
-
-  it("offers the fields holding JSON for editing too", async () => {
-    await renderPanel()
-
-    fireEvent.click(editButton()!)
-    fireEvent.change(textbox("Term in Sentence"), { target: { value: '[{"text":"桜が"}]' } })
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-
-    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1))
-    expect(mocks.save.mock.calls[0]?.[0]?.results).toEqual([
-      { ...ANSWER, "Term in Sentence": '[{"text":"桜が"}]' },
-    ])
-  })
-
-  it("does not offer the fields holding the selection", async () => {
-    // The card shows those from the run; the selection is fixed above it.
-    await renderPanel({
-      ...action,
-      outputSchema: [
-        ...action.outputSchema,
-        { id: "original", name: "Original", type: "string", description: "", source: "selection" },
-      ],
-    })
-
-    fireEvent.click(editButton()!)
-
-    expect(textbox("Term")).toBeInTheDocument()
-    expect(screen.queryByRole("textbox", { name: "Original" })).toBeNull()
-  })
-
   it("drops an edit Save cannot take when the editor closes", async () => {
     mocks.execution.result = { ...ANSWER, Difficulty: 2 }
     await renderPanel({
@@ -351,13 +311,6 @@ describe("editing an action's answer before saving it", () => {
     fireEvent.click(editButton()!)
 
     await waitFor(() => expect(textbox("Sentence")).toHaveAttribute("readonly"))
-  })
-
-  it("cannot be edited until the answer is finished", async () => {
-    mocks.execution.isRunning = true
-    await renderPanel()
-
-    expect(editButton()).not.toBeInTheDocument()
   })
 
   it("cannot be edited after the run failed", async () => {

@@ -10,6 +10,7 @@ import {
   PDF_READER_HANDOFF_CHUNK_BYTES,
   readPdfForHandoff,
 } from "@/utils/pdf-reader-handoff/read-pdf"
+import { getPdfHandoffMaxBytes } from "@/utils/pdf-reader-handoff/viewer-button"
 
 const log = createLogger("background/pdf-reader-handoff")
 
@@ -50,8 +51,8 @@ interface Upload {
 }
 
 /**
- * PDFs handed from the browser's own PDF viewer to the website's reader. The
- * viewer's tab sends the bytes in chunks; once complete they wait in IndexedDB
+ * PDFs handed from the browser's own PDF viewer to the website's reader or
+ * PDF translation. The viewer's tab sends the bytes in chunks; once complete they wait in IndexedDB
  * under a random id. Only that same tab can collect them, only once, and only
  * within PDF_READER_HANDOFF_TTL_MS; collecting the last chunk deletes them.
  */
@@ -70,7 +71,7 @@ export function createPdfReaderHandoffStore({
   onSaved?: (createdAt: number) => void
 } = {}) {
   // Uploads still coming in. A service worker restart loses them, which fails
-  // that click; the tab says so and offers the reader's own file picker.
+  // that click; the tab says so and links a page to pick the PDF by hand.
   const uploads = new Map<string, Upload>()
   // Claimed in this worker's lifetime, so two requests racing between the read
   // and the write below can't both collect it. The stored flag covers restarts.
@@ -216,17 +217,20 @@ export function setupPdfReaderHandoff() {
   // A local file: a content script can't fetch file:// URLs, but the background
   // can when the user allowed access to file URLs, which a content script on a
   // file:// page already needs to run at all. It reads only the file its tab
-  // shows, never a URL it is handed.
+  // shows, never a URL it is handed, and no more than the target takes.
   onMessage(
     "handOffLocalPdf",
     async ({
+      data,
       sender,
     }): Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }> => {
       const tabId = requireTabId(sender)
       const url = sender.frameId === 0 ? sender.url : undefined
       if (!url?.startsWith("file:")) return { ok: false, reason: "failed" }
 
-      const result = await readPdfForHandoff(url)
+      const result = await readPdfForHandoff(url, {
+        maxBytes: getPdfHandoffMaxBytes(data?.target),
+      })
       if (!result.ok) {
         log.info("Local PDF not handed off", { reason: result.reason })
         return result

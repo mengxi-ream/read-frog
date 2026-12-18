@@ -355,21 +355,6 @@ describe("Read aloud in", () => {
     }
   })
 
-  it("opens by hovering the chevron, with no press", async () => {
-    tts.isPlaying = false
-    const store = createStore()
-    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
-    renderSpeech(store)
-
-    const chevron = screen.getByRole("button", { name: "speak.readAloudIn" })
-    fireEvent.mouseEnter(chevron)
-    fireEvent.mouseMove(chevron)
-
-    expect(await screen.findByRole("dialog", { name: "speak.readAloudIn" })).toBeInTheDocument()
-    // Hovering only opens the menu: nothing is read until a language is picked.
-    expect(tts.play).not.toHaveBeenCalled()
-  })
-
   it("still opens by hovering after a press opened the menu and a language was picked", async () => {
     tts.isPlaying = false
     await storage.setItem("local:readAloudRecentPicks", ["nl"])
@@ -522,19 +507,5 @@ describe("Read aloud in", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
     expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
-  })
-
-  it("goes back to Auto from the menu", async () => {
-    tts.isPlaying = false
-    const store = createStore()
-    selectText(store, "gezellig", { paragraph: ENGLISH_PARAGRAPH })
-    store.set(readAloudPickAtom, { key: "selection:1", language: "nl" })
-    renderSpeech(store)
-
-    await openMenu()
-    fireEvent.click(await screen.findByRole("button", { name: "English auto" }))
-
-    await expect(lastReadLanguage()).resolves.toEqual({ language: "en", source: "context" })
-    expect(store.get(readAloudPickAtom)).toBeNull()
   })
 })

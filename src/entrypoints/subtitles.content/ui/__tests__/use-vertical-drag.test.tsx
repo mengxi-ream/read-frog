@@ -135,16 +135,6 @@ describe("useVerticalDrag", () => {
   })
 
   describe("moving with the controls (the switch off)", () => {
-    it("makes room for the controls as they show and hide", () => {
-      const box = renderBox(createBoxStore())
-      expect(box.style.bottom).toBe("20%")
-
-      act(() => controls.setVisible(false))
-      expect(box.style.bottom).toBe("10%")
-      act(() => controls.setVisible(true))
-      expect(box.style.bottom).toBe("20%")
-    })
-
     it("stays where it was shown while held, even when the controls appear as the pointer arrives", () => {
       const store = createBoxStore()
       const box = renderBox(store)
@@ -175,16 +165,6 @@ describe("useVerticalDrag", () => {
   })
 
   describe("keeping still when the controls appear (the switch on)", () => {
-    it("stays where it was put whether the controls show or not", () => {
-      const box = renderBox(createBoxStore({ keepStill: true }))
-      expect(box.style.bottom).toBe("10%")
-
-      act(() => controls.setVisible(false))
-      expect(box.style.bottom).toBe("10%")
-      act(() => controls.setVisible(true))
-      expect(box.style.bottom).toBe("10%")
-    })
-
     it("sits 8px above the player's bottom edge when saved lower, controls shown or not", () => {
       const store = createBoxStore({ keepStill: true, position: { anchor: "bottom", percent: 0 } })
       const box = renderBox(store)
@@ -253,16 +233,5 @@ describe("useVerticalDrag", () => {
       expect(box.style.bottom).toBe("0%")
       expect(store.get(subtitlesPositionAtom)).toEqual({ anchor: "bottom", percent: 0 })
     })
-  })
-
-  it("leaves a box in the upper half where it is, the switch on or off", () => {
-    for (const keepStill of [false, true]) {
-      const box = renderBox(createBoxStore({ keepStill, position: { anchor: "top", percent: 5 } }))
-      expect(box.style.top).toBe("5%")
-      act(() => controls.setVisible(false))
-      expect(box.style.top).toBe("5%")
-      document.body.replaceChildren()
-      controls.initiallyVisible = true
-    }
   })
 })

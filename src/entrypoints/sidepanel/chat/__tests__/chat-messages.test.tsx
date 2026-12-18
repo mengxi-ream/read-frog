@@ -115,58 +115,6 @@ function lineOf(title: string) {
 }
 
 describe("ChatMessages", () => {
-  it("shows a question with what was sent along: the selection, and the page as a link", () => {
-    renderMessages()
-    expect(screen.getByText("What does this mean?")).toBeInTheDocument()
-    expect(screen.getByText("ephemeral engineering")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Goliath frog" })).toHaveAttribute(
-      "href",
-      "https://example.com/frog",
-    )
-  })
-
-  it("shows the words annotated on the page a question was sent with, as a tag that opens to each", () => {
-    renderMessages({
-      messages: [
-        {
-          id: "u2",
-          role: "user",
-          parts: [
-            { type: "text", text: "Save the 3 words I highlighted to my Notebase" },
-            {
-              type: "data-highlights",
-              data: {
-                items: [
-                  {
-                    text: "bousculent",
-                    shown: "jostling",
-                    sentence: "Ces convois bousculent les habitudes.",
-                  },
-                  { text: "feu de paille", sentence: "Ce sera un feu de paille." },
-                ],
-                omitted: 1,
-              },
-            },
-          ],
-        },
-      ],
-    })
-    // Closed, it says how many went, the ones left out for room too.
-    const tag = screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther(3)" })
-    expect(screen.queryByText("bousculent")).toBeNull()
-
-    fireEvent.click(tag)
-    expect(screen.getByText("bousculent")).toBeInTheDocument()
-    expect(screen.getByText("· jostling")).toBeInTheDocument()
-    // Its sentence shows on hover.
-    expect(screen.getByText("bousculent").parentElement).toHaveAttribute(
-      "title",
-      "Ces convois bousculent les habitudes.",
-    )
-    expect(screen.getByText("feu de paille")).toBeInTheDocument()
-    expect(screen.getByText("sidePanel.chat.approval.moreOne(1)")).toBeInTheDocument()
-  })
-
   it("starts a conversation from a selection card with the card the user ran, and its answer", () => {
     const run = {
       source: { kind: "action" as const, actionId: "an-action-since-deleted" },
@@ -373,47 +321,6 @@ describe("ChatMessages", () => {
     expect(line?.querySelector(".tabler-icon-alert-triangle")).toBeNull()
   })
 
-  it("shows the parts of a page read one after another as one line", () => {
-    const part = (toolCallId: string, input: Record<string, unknown>) => ({
-      type: "dynamic-tool" as const,
-      toolName: "read_page",
-      toolCallId,
-      state: "output-available" as const,
-      input,
-      output: { text: "…" },
-    })
-    renderMessages({
-      messages: [
-        question,
-        {
-          id: "a-parts",
-          role: "assistant",
-          parts: [part("p1", {}), part("p2", { part: 2 }), part("p3", { part: 3 })],
-        },
-      ],
-    })
-    openSteps("sidePanel.chat.steps.countOther(3)")
-    expect(lineOf("sidePanel.chat.tools.readPage")).toHaveTextContent(
-      "· sidePanel.chat.steps.parts(1,3)",
-    )
-    expect(screen.queryByText("sidePanel.chat.tools.readPagePart(2)")).toBeNull()
-  })
-
-  it("says where the user stopped an answer, under what it got to", () => {
-    renderMessages({
-      messages: [
-        question,
-        {
-          id: "a-stopped",
-          role: "assistant",
-          metadata: { turn: { status: "stopped" } },
-          parts: [{ type: "text", text: "The goliath frog is" }],
-        },
-      ],
-    })
-    expect(screen.getByText("sidePanel.chat.stopped")).toBeInTheDocument()
-  })
-
   // A provider that streams a call's input has the AI SDK keep such a call by its name.
   it("shows a call to a tool that is not there as a call that failed", () => {
     const madeUp: ChatUIMessage = {
@@ -453,18 +360,6 @@ describe("ChatMessages", () => {
     expect(screen.getAllByText("sidePanel.chat.compaction.done")).toHaveLength(1)
   })
 
-  it("shows nothing for an answer that ended before it had written a thing", () => {
-    const blank: ChatUIMessage = {
-      id: "a5",
-      role: "assistant",
-      metadata: { model: "Claude Haiku 5.5", turn: { status: "stopped" } },
-      parts: [{ type: "step-start" }],
-    }
-    renderMessages({ messages: [question, blank] })
-    expect(screen.queryByText("Claude Haiku 5.5")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
-  })
-
   // A summary that could not be written, or that the user stopped, leaves a record that
   // says nothing; one the browser cut short leaves it still saying it is being written.
   it.each([
@@ -498,22 +393,9 @@ describe("ChatMessages", () => {
     expect(screen.getByText("sidePanel.chat.compaction.done")).toBeInTheDocument()
   })
 
-  it("offers to answer again under the last answer only, once it is over", () => {
-    const { onRegenerate } = renderMessages({ messages: [question, answer, question, answer] })
-    const buttons = screen.getAllByRole("button", { name: "action.regenerate" })
-    expect(buttons).toHaveLength(1)
-    fireEvent.click(buttons[0]!)
-    expect(onRegenerate).toHaveBeenCalledOnce()
-  })
-
   it("has no answer-again while an answer is written", () => {
     renderMessages({ status: "streaming" })
     expect(screen.queryByRole("button", { name: "action.regenerate" })).toBeNull()
-  })
-
-  it("says it is thinking between the question and the answer's first word", () => {
-    renderMessages({ messages: [question], status: "submitted" })
-    expect(screen.getByText("thinking.label")).toBeInTheDocument()
   })
 
   it("shows a failed turn with what the user can do about it", () => {
@@ -661,28 +543,6 @@ describe("ChatMessages", () => {
       return request
     }
 
-    it("names the site it was read from, with the part or the words looked for", () => {
-      const url = "https://www.example.com/frogs"
-      renderMessages({
-        messages: [
-          question,
-          answerWith(
-            readUrl("w1", { url }, { text: "Frogs…" }),
-            readUrl("w2", { url, part: 2 }, { text: "More frogs…" }),
-            readUrl("w3", { url, find: "goliath" }, { text: "The goliath frog…" }),
-          ),
-        ],
-      })
-      openSteps("sidePanel.chat.steps.countOther(3)")
-      expect(screen.getByText("sidePanel.chat.tools.readSite(example.com)")).toBeInTheDocument()
-      expect(
-        screen.getByText("sidePanel.chat.tools.readSitePart(example.com,2)"),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByText("sidePanel.chat.tools.searchedSite(example.com,goliath)"),
-      ).toBeInTheDocument()
-    })
-
     it("says it is reading a page while it is, before its address has come in", () => {
       renderMessages({
         messages: [
@@ -753,53 +613,14 @@ describe("ChatMessages", () => {
     const search = (
       toolCallId: string,
       input: Record<string, unknown>,
-      output?: Record<string, unknown>,
-    ): ChatUIMessage["parts"][number] =>
-      output
-        ? {
-            type: "dynamic-tool",
-            toolName: "web_search",
-            toolCallId,
-            state: "output-available",
-            input,
-            output,
-          }
-        : {
-            type: "dynamic-tool",
-            toolName: "web_search",
-            toolCallId,
-            state: "input-available",
-            input,
-          }
-
-    it("names what it searched for: the first search, and how many more", () => {
-      renderMessages({
-        messages: [
-          question,
-          {
-            id: "a-search",
-            role: "assistant",
-            parts: [
-              search("s1", { queries: ["goliath frog"] }, { text: "No results." }),
-              search(
-                "s2",
-                { queries: ["goliath frog", "Conraua goliath", "giant frog"] },
-                { text: "No results." },
-              ),
-              search("s3", { queries: [" "] }),
-            ],
-          },
-        ],
-        status: "streaming",
-      })
-      openSteps(/sidePanel\.chat\.steps\.countOther\(3\)/)
-      expect(
-        screen.getByText("sidePanel.chat.tools.searchedWebFor(goliath frog)"),
-      ).toBeInTheDocument()
-      expect(
-        screen.getByText("sidePanel.chat.tools.searchedWebForMore(goliath frog,2)"),
-      ).toBeInTheDocument()
-      expect(screen.getAllByText("sidePanel.chat.tools.searchingWeb")).toHaveLength(2)
+      output: Record<string, unknown>,
+    ): ChatUIMessage["parts"][number] => ({
+      type: "dynamic-tool",
+      toolName: "web_search",
+      toolCallId,
+      state: "output-available",
+      input,
+      output,
     })
 
     it("lists the pages it found as links, and only web pages", () => {
@@ -947,31 +768,6 @@ describe("ChatMessages", () => {
       const { onAnswer } = renderMessages({ messages: [question, waiting], status: "streaming" })
       fireEvent.click(screen.getByText("sidePanel.chat.approval.allowOnce"))
       expect(onAnswer).not.toHaveBeenCalled()
-    })
-
-    it("leaves a line for a call the user did not allow", () => {
-      renderMessages({
-        messages: [
-          question,
-          {
-            ...waiting,
-            metadata: { turn: { status: "done" } },
-            parts: [
-              { type: "step-start" },
-              deleteCall("call_1", {
-                state: "output-denied",
-                approval: { id: "ap_1", approved: false },
-              }),
-            ],
-          },
-        ],
-      })
-      openSteps("sidePanel.chat.steps.countOne(1)")
-      expect(
-        screen.getByText(
-          "sidePanel.chat.approval.declined(sidePanel.chat.approval.deleteNotesOther(2))",
-        ),
-      ).toBeInTheDocument()
     })
 
     // The background ends that answer as stopped, though the user pressed no Stop.

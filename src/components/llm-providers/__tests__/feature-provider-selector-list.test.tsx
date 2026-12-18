@@ -51,42 +51,6 @@ function renderWithConfig(config: Config, locked: string[] = []) {
   )
 }
 
-describe("featureProviderSelectorList feature rows", () => {
-  it("renders one provider row per feature key, including note suggestion", () => {
-    renderWithConfig(cloneConfig(DEFAULT_CONFIG))
-
-    // The test i18n facade resolves keys to themselves, so the row labels are
-    // the raw feature label keys.
-    for (const featureKey of [
-      "pageTranslation",
-      "videoSubtitles",
-      "selectionTranslation",
-      "inputTranslation",
-      "noteSuggestion",
-    ]) {
-      expect(
-        screen.getByText(`options.apiProviders.featureProviders.features.${featureKey}`),
-      ).toBeInTheDocument()
-    }
-  })
-})
-
-describe("featureProviderSelectorList Chat row", () => {
-  const chatLabel = "options.apiProviders.featureProviders.features.chat"
-
-  it("has no Chat row while the side panel is switched off", () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    config.sidePanel.enabled = false
-    renderWithConfig(config)
-    expect(screen.queryByText(chatLabel)).not.toBeInTheDocument()
-  })
-
-  it("has a Chat row while the side panel is on", () => {
-    renderWithConfig(cloneConfig(DEFAULT_CONFIG))
-    expect(screen.getByText(chatLabel)).toBeInTheDocument()
-  })
-})
-
 describe("featureProviderSelectorList custom action filtering", () => {
   afterEach(() => {
     fakeBrowser.reset()

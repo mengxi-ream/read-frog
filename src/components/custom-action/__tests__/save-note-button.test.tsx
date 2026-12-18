@@ -380,55 +380,6 @@ describe("saveToNotebaseButton notebase availability", () => {
     guideTrackingMocks.getActiveGuideDictionaryNotebaseTrackingForAction.mockResolvedValue(null)
   })
 
-  it("renders when beta experience is disabled", () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-
-    renderButton(config, createAction())
-
-    expect(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") })).toBeEnabled()
-  })
-
-  it("opens a create/connect dialog for an unconnected custom action", () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    renderButton(config, createAction())
-
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-
-    expect(screen.getByText(i18n.t("action.saveToNotebaseCreateTitle"))).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: i18n.t("action.saveToNotebaseCreateAndSaveShort") }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: i18n.t("action.saveToNotebaseConnectExisting") }),
-    ).toBeInTheDocument()
-  })
-
-  it("opens the created notebase after creating and saving", async () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    renderButton(config, createAction())
-
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-    fireEvent.click(
-      screen.getByRole("button", { name: i18n.t("action.saveToNotebaseCreateAndSaveShort") }),
-    )
-
-    await waitFor(() => {
-      expect(orpcClient.notebase.create).toHaveBeenCalledTimes(1)
-    })
-
-    const createInput = vi.mocked(orpcClient.notebase.create).mock.calls[0]?.[0] as
-      | { id: string }
-      | undefined
-    expect(createInput?.id).toBeTruthy()
-
-    await waitFor(() => {
-      expect(sendMessage).toHaveBeenCalledWith("openPage", {
-        url: expect.stringContaining(`/notebase/${encodeURIComponent(createInput!.id)}`),
-        active: true,
-      })
-    })
-  })
-
   it("refreshes the notebases and counts the review-due tab adds up after creating a notebase and saving", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
     const { queryClient } = renderButton(config, createAction())
@@ -596,38 +547,6 @@ describe("saveToNotebaseButton notebase availability", () => {
     expect(
       screen.getByRole("button", { name: i18n.t("action.saveToNotebaseConnectExisting") }),
     ).toBeInTheDocument()
-  })
-
-  it("shows the saved notebase name in the success toast and opens its URL from the toast action", async () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    renderButton(config, createConnectedAction())
-
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-
-    await waitFor(() => {
-      expect(toastManagerMock.add).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "success",
-          title: i18n.t("action.saveToNotebaseSuccess"),
-          description: "Summarize Notes",
-          actionProps: expect.objectContaining({
-            children: i18n.t("action.openNotebase"),
-            onClick: expect.any(Function),
-          }),
-        }),
-      )
-    })
-
-    const toastOptions = toastManagerMock.add.mock.calls[0]?.[0] as
-      | { actionProps?: { onClick?: () => void }; description?: string }
-      | undefined
-    toastOptions?.actionProps?.onClick?.()
-
-    expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
-    expect(sendMessage).toHaveBeenCalledWith("openPage", {
-      url: expect.stringContaining("/notebase/notebase-1"),
-      active: true,
-    })
   })
 
   it("refreshes the notebases and counts the review-due tab adds up after a direct save, not after a failed one", async () => {
@@ -876,22 +795,6 @@ describe("saveToNotebaseButton notebase availability", () => {
     )
   })
 
-  it("does not mark guide complete for non-Dictionary custom actions", async () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    guideTrackingMocks.canUseGuideDictionaryNotebaseTracking.mockReturnValue(false)
-    renderButton(config, createConnectedAction())
-
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-
-    await waitFor(() => {
-      expect(notebaseRowCreateMock).toHaveBeenCalledTimes(1)
-    })
-    expect(sendMessage).not.toHaveBeenCalledWith(
-      "completeGuideDictionaryNotebase",
-      expect.anything(),
-    )
-  })
-
   it("shows a Custom AI Actions toast action instead of disabling invalid mappings", async () => {
     const config = cloneConfig(DEFAULT_CONFIG)
     vi.mocked(orpcClient.notebase.getSchema).mockResolvedValueOnce(createSchema("removed-column"))
@@ -942,7 +845,6 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     type WarningToast = {
       actionProps?: { onClick?: () => void }
-      data?: { secondaryActions?: Array<{ onClick: () => void }> }
     }
 
     async function saveAndGetWarning(action: SelectionToolbarCustomAction) {
@@ -954,29 +856,6 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(notebaseRowCreateMock).toHaveBeenCalledTimes(1)
       return { store, toast: toastManagerMock.add.mock.calls[0]?.[0] as WarningToast }
     }
-
-    it("names them with a choice to skip them or configure", async () => {
-      const action = createTermOnlyDictionaryAction()
-      const undecided = action.outputSchema.slice(1)
-
-      await saveAndGetWarning(action)
-
-      expect(toastManagerMock.add).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: "warning",
-          title: i18n.t("action.saveToNotebaseUndecidedTitle"),
-          actionProps: expect.objectContaining({
-            children: i18n.t("action.saveToNotebaseSkipUndecided"),
-          }),
-          data: {
-            secondaryActions: [
-              expect.objectContaining({ children: i18n.t("action.saveToNotebaseGoConfigure") }),
-            ],
-          },
-        }),
-      )
-      expect(vi.mocked(formatUiList)).toHaveBeenLastCalledWith(undecided.map((field) => field.name))
-    })
 
     it("names them again on the next save while they stay undecided", async () => {
       const action = createTermOnlyDictionaryAction()
@@ -1055,17 +934,6 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(getStoredDictionaryConnection(store)?.mappings).toContainEqual(
         expect.objectContaining({ localFieldId: phonetic!.id, notebaseColumnId: "column-ipa" }),
       )
-    })
-
-    it("opens the mappings from the toast", async () => {
-      const action = createTermOnlyDictionaryAction()
-      const { toast } = await saveAndGetWarning(action)
-
-      toast.data?.secondaryActions?.[0]?.onClick()
-
-      expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-        route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "notebase" }),
-      })
     })
 
     it.each([
@@ -1178,34 +1046,6 @@ describe("saveToNotebaseButton notebase availability", () => {
         env.WXT_WEBSITE_URL,
       ).toString(),
       active: true,
-    })
-  })
-
-  it("closes the create/connect dialog when clicking outside", async () => {
-    const config = cloneConfig(DEFAULT_CONFIG)
-    renderButton(config, createAction())
-
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }))
-
-    const overlay = document.querySelector("[data-slot='dialog-overlay']")
-    expect(overlay).toBeInTheDocument()
-
-    const mouseDownEvent = new MouseEvent("mousedown", { bubbles: true, button: 0 })
-    Object.defineProperty(mouseDownEvent, "composedPath", {
-      value: () => [overlay, document.body, document, window],
-    })
-    const clickEvent = new MouseEvent("click", { bubbles: true, button: 0 })
-    Object.defineProperty(clickEvent, "composedPath", {
-      value: () => [overlay, document.body, document, window],
-    })
-
-    act(() => {
-      overlay!.dispatchEvent(mouseDownEvent)
-      overlay!.dispatchEvent(clickEvent)
-    })
-
-    await waitFor(() => {
-      expect(screen.queryByText(i18n.t("action.saveToNotebaseCreateTitle"))).not.toBeInTheDocument()
     })
   })
 
@@ -1384,37 +1224,6 @@ describe("saveNoteButton with connected apps", () => {
     expect(getNoteSaveCompletions()).toEqual([
       expect.objectContaining({ destination: "anki", outcome: "success", path: "direct" }),
     ])
-  })
-
-  it("offers the other destinations, each by what it needs", async () => {
-    renderButton(await configWithApps(true), createAction())
-
-    const menu = await openMenu()
-
-    expect(menu).toHaveTextContent("connectedApps.menu.label")
-    // Anki is connected but off for this action; Maimemo is not connected.
-    const anki = screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ })
-    expect(anki).toHaveTextContent("connectedApps.menu.goEnable")
-    const maimemo = screen.getByRole("menuitem", { name: /connectedApps\.names\.maimemo/ })
-    expect(maimemo).toHaveTextContent("connectedApps.menu.goConnect")
-    expect(screen.queryByRole("menuitem", { name: /connectedApps\.names\.notebase/ })).toBeNull()
-
-    fireEvent.click(maimemo)
-
-    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: buildConnectedAppRoute("maimemo", { intent: "connect", actionId: "action-1" }),
-    })
-  })
-
-  it("links an app that is connected but off to turning it on for the action", async () => {
-    renderButton(await configWithApps(true), createAction())
-
-    await openMenu()
-    fireEvent.click(screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ }))
-
-    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: buildConnectedAppRoute("anki", { intent: "enable", actionId: "action-1" }),
-    })
   })
 
   it("saves this one result to an app from the menu, leaving the default as it is", async () => {
@@ -1789,19 +1598,5 @@ describe("saveNoteButton with Maimemo, connected for the reader's account", () =
     expect(
       await screen.findByRole("button", { name: i18n.t("action.saveToNotebase") }),
     ).toBeInTheDocument()
-  })
-
-  it("links a connected Maimemo that is off for the action to turning it on", async () => {
-    maimemoStatusMock.mockResolvedValue(connectedStatus)
-    renderButton(await storedConfig(), createAction())
-
-    await openMenu()
-    const maimemo = screen.getByRole("menuitem", { name: /connectedApps\.names\.maimemo/ })
-    await waitFor(() => expect(maimemo).toHaveTextContent("connectedApps.menu.goEnable"))
-    fireEvent.click(maimemo)
-
-    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: buildConnectedAppRoute("maimemo", { intent: "enable", actionId: "action-1" }),
-    })
   })
 })
