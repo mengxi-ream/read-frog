@@ -43,7 +43,7 @@ function App() {
         <div className="flex flex-col gap-4 bg-background px-6 pt-5 pb-4">
           {/* The account side is just the avatar (or the avatar and Log in), with the
               name and plan in the avatar's menu: a name beside these buttons in the
-              popup, 320px wide then, was cut to a letter or two. */}
+              320px popup was cut to a letter or two. */}
           <div className="flex items-center justify-between gap-2">
             <UserAccountMenuPopup />
             <div className="flex shrink-0 items-center gap-1">

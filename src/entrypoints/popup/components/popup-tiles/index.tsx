@@ -68,7 +68,7 @@ export function PopupTiles() {
 
   return (
     <div
-      className="grid gap-1.5"
+      className="grid gap-2"
       style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}
     >
       {tiles.map((tile) => (

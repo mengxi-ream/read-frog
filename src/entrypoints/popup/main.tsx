@@ -48,7 +48,7 @@ function HydrateAtoms({
 
 async function initApp() {
   const root = document.getElementById("root")!
-  root.className = "text-base antialiased w-[360px] bg-background"
+  root.className = "text-base antialiased w-[320px] bg-background"
 
   const {
     config,
