@@ -60,7 +60,7 @@ describe("renderSelectionContextPromptBlock", () => {
     )
   })
 
-  it("puts the passage in the user message, ahead of the text to translate", () => {
+  it("puts the passage last in the system prompt, out of the user message", () => {
     const { systemPrompt, prompt } = getTranslatePromptFromConfig(
       translateConfig,
       "Chinese",
@@ -70,18 +70,18 @@ describe("renderSelectionContextPromptBlock", () => {
       },
     )
 
-    expect(systemPrompt).not.toContain("Passage")
-    expect(prompt).toBe(
-      `${SELECTION_CONTEXT_PROMPT_RULES}\n\nPassage:\nThe cat sat.\n\nTranslate to Chinese:\n\n\ncat`,
-    )
+    expect(
+      systemPrompt.endsWith(`\n\n${SELECTION_CONTEXT_PROMPT_RULES}\n\nPassage:\nThe cat sat.`),
+    ).toBe(true)
+    expect(prompt).toBe("Translate to Chinese:\n\n\ncat")
   })
 
   it("does not let a passage rewrite the prompt's tokens", () => {
-    const { prompt } = getTranslatePromptFromConfig(translateConfig, "Chinese", "cat", {
+    const { systemPrompt } = getTranslatePromptFromConfig(translateConfig, "Chinese", "cat", {
       selectionContext: { passage: "A {{input}} sat on the {{targetLanguage}} mat." },
     })
 
-    expect(prompt).toContain("Passage:\nA {{input}} sat on the {{targetLanguage}} mat.")
+    expect(systemPrompt).toContain("Passage:\nA {{input}} sat on the {{targetLanguage}} mat.")
   })
 
   it("leaves a prompt built without a passage unchanged", () => {
