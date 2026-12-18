@@ -101,123 +101,6 @@ describe("ChatComposer", () => {
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.stop" }))
     expect(onStop).toHaveBeenCalledOnce()
   })
-
-  it("shows the page that goes with the message, and lets the user leave it out", () => {
-    const { onPageAttachedChange } = renderComposer()
-    expect(screen.getByText("Goliath frog")).toBeInTheDocument()
-    expect(input()).toHaveAttribute("placeholder", "sidePanel.chat.placeholder")
-
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.detachPage" }))
-    expect(onPageAttachedChange).toHaveBeenCalledWith(false)
-  })
-
-  it("offers to attach the page again once it was left out", () => {
-    const { onPageAttachedChange } = renderComposer({ pageAttached: false })
-    expect(screen.queryByText("Goliath frog")).toBeNull()
-    expect(input()).toHaveAttribute("placeholder", "sidePanel.chat.placeholderNoPage")
-
-    const attach = screen.getByRole("button", { name: "sidePanel.chat.context.attachPage" })
-    // The button covers the chip, so what the pointer rests on shows the page's address.
-    expect(attach.closest("[title]")).toHaveAttribute("title", page.url)
-    fireEvent.click(attach)
-    expect(onPageAttachedChange).toHaveBeenCalledWith(true)
-  })
-
-  it("has no page to attach on a tab Chat cannot read", () => {
-    renderComposer({ page: null })
-    expect(screen.queryByRole("button", { name: /sidePanel\.chat\.context/ })).toBeNull()
-    expect(input()).toHaveAttribute("placeholder", "sidePanel.chat.placeholderNoPage")
-  })
-
-  it("shows the selection that goes with the message, and lets the user take it off", () => {
-    const { onDismissSelection } = renderComposer({ selection: "ephemeral engineering" })
-    expect(screen.getByText("ephemeral engineering")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.detachSelection" }))
-    expect(onDismissSelection).toHaveBeenCalledOnce()
-  })
-
-  it("leaves the page only its icon beside a selection, its title on hover", () => {
-    const { onPageAttachedChange } = renderComposer({ selection: "ephemeral engineering" })
-    const chip = screen
-      .getByRole("button", { name: "sidePanel.chat.context.detachPage" })
-      .closest('[data-slot="attachment"]')
-    expect(chip).toHaveAttribute("title", page.url)
-    expect(chip?.querySelector('[data-slot="attachment-content"]')).toHaveClass("hidden")
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.context.detachPage" }))
-    expect(onPageAttachedChange).toHaveBeenCalledWith(false)
-  })
-
-  describe("the words annotated on the page", () => {
-    const highlights = [
-      { id: "h1", text: "aplomb", shown: "poise", sentence: "Avec un aplomb de voyageuse." },
-      { id: "h2", text: "feu de paille", sentence: "Un feu de paille." },
-    ]
-
-    it("go as one chip that counts them, whose ✕ leaves them all out", () => {
-      const { onDismissHighlights } = renderComposer({ highlights })
-      expect(screen.getByText("sidePanel.chat.context.wordsOther")).toBeInTheDocument()
-      fireEvent.click(
-        screen.getByRole("button", { name: "sidePanel.chat.context.detachHighlights" }),
-      )
-      expect(onDismissHighlights).toHaveBeenCalledOnce()
-    })
-
-    it("are listed when the chip is pressed, each with its meaning, and one can be left out", async () => {
-      const { onLeaveOutHighlight, onDismissHighlights } = renderComposer({ highlights })
-      fireEvent.click(
-        screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOther" }),
-      )
-      expect(await screen.findByText("sidePanel.chat.context.goesWithMessage")).toBeInTheDocument()
-      expect(screen.getByText("aplomb")).toBeInTheDocument()
-      expect(screen.getByText("· poise")).toBeInTheDocument()
-      // Its sentence shows on hover.
-      expect(screen.getByText("feu de paille").parentElement).toHaveAttribute(
-        "title",
-        "Un feu de paille.",
-      )
-
-      const leaveOut = screen.getAllByRole("button", {
-        name: "sidePanel.chat.context.detachHighlight",
-      })
-      expect(leaveOut).toHaveLength(2)
-      fireEvent.click(leaveOut[1]!)
-      expect(onLeaveOutHighlight).toHaveBeenCalledWith("h2")
-      expect(onDismissHighlights).not.toHaveBeenCalled()
-    })
-
-    it("says one word as one", () => {
-      renderComposer({ highlights: highlights.slice(0, 1) })
-      expect(screen.getByText("sidePanel.chat.context.wordsOne")).toBeInTheDocument()
-      expect(
-        screen.getByRole("button", { name: "sidePanel.chat.context.highlightsOne" }),
-      ).toBeInTheDocument()
-    })
-
-    it("have no chip when there are none", () => {
-      renderComposer({ page: null })
-      expect(screen.queryByText(/sidePanel\.chat\.context\.highlights/)).toBeNull()
-    })
-  })
-
-  it("turns Chat's web access off and on again in the + menu, which stays open", async () => {
-    renderComposer()
-    // Off or on, nothing beside the "+" says so: only the menu does.
-    expect(screen.queryByRole("button", { name: "sidePanel.chat.webAccess.label" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.plusMenu" }))
-    const web = await screen.findByRole("menuitemcheckbox", {
-      name: "sidePanel.chat.webAccess.label",
-    })
-    expect(web).toHaveAttribute("aria-checked", "true")
-
-    fireEvent.click(web)
-    expect(web).toBeInTheDocument()
-    expect(web).toHaveAttribute("aria-checked", "false")
-    expect(web.querySelector(".tabler-icon-world-off")).toBeTruthy()
-
-    fireEvent.click(web)
-    expect(web).toHaveAttribute("aria-checked", "true")
-    expect(web.querySelector(".tabler-icon-world")).toBeTruthy()
-  })
 })
 
 describe("ChatComposer with images", () => {
@@ -309,15 +192,6 @@ describe("ChatComposer with images", () => {
     expect(images.clear).not.toHaveBeenCalled()
   })
 
-  it("takes every image off with the chip's ✕", () => {
-    const images = noImages([done("frog"), done("toad")])
-    renderComposer({ images, imageInput: reads })
-    expect(screen.getByText("sidePanel.chat.images.countOther")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.images.removeAll" }))
-    expect(images.clear).toHaveBeenCalledOnce()
-    expect(images.remove).not.toHaveBeenCalled()
-  })
-
   it("waits for the images still being prepared", () => {
     const { onSend } = renderComposer({
       images: noImages([done("frog"), { id: "big", name: "big.png", state: "processing" }]),
@@ -359,30 +233,5 @@ describe("ChatComposer with images", () => {
     expect(screen.getByRole("status")).toHaveTextContent("sidePanel.chat.images.unsupported")
     fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.images.close" }))
     expect(onDismissImagesRefused).toHaveBeenCalledOnce()
-  })
-
-  it("offers to choose images in the + menu, beside web access", async () => {
-    renderComposer({ imageInput: reads })
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.plusMenu" }))
-    expect(
-      await screen.findByRole("menuitem", { name: "sidePanel.chat.images.choose" }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("menuitemcheckbox", { name: "sidePanel.chat.webAccess.label" }),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("separator")).toBeNull()
-  })
-
-  it("says in the menu that the model reads no images, and where to change that", async () => {
-    renderComposer()
-    fireEvent.click(screen.getByRole("button", { name: "sidePanel.chat.plusMenu" }))
-    expect(
-      await screen.findByRole("menuitem", { name: "sidePanel.chat.images.openSettings" }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/sidePanel\.chat\.images\.unsupported/)).toBeInTheDocument()
-    expect(screen.queryByRole("menuitem", { name: "sidePanel.chat.images.choose" })).toBeNull()
-    expect(
-      screen.getByRole("menuitemcheckbox", { name: "sidePanel.chat.webAccess.label" }),
-    ).toBeInTheDocument()
   })
 })

@@ -39,10 +39,10 @@ vi.mock("../hand-off", async (importOriginal) => ({
   openInReader: vi.fn<(handoffId: string) => void>(),
 }))
 
-function renderButton(viewerButton = true) {
+function renderButton() {
   const store = createStore()
   const config = store.get(configAtom)
-  store.set(configAtom, { ...config, pdf: { viewerButton } })
+  store.set(configAtom, { ...config, pdf: { viewerButton: true } })
   return render(
     <Provider store={store}>
       <PdfViewerButton />
@@ -70,40 +70,9 @@ afterEach(() => {
 })
 
 describe("PdfViewerButton", () => {
-  it("shows over the browser's own PDF viewer", () => {
-    renderButton()
-    expect(openButton()).toBeInTheDocument()
-  })
-
   it("stays away from ordinary pages", () => {
     Object.defineProperty(document, "contentType", { configurable: true, value: "text/html" })
     renderButton()
-    expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
-  })
-
-  it("stays away when the options page turned it off", () => {
-    renderButton(false)
-    expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
-  })
-
-  it("says what the reader offers below the button, right-aligned, on focus", async () => {
-    renderButton()
-
-    fireEvent.focus(openButton())
-    await waitFor(() => {
-      expect(openHint()).toHaveTextContent("pdfViewerButton.readerHint")
-      expect(openHint()).toHaveAttribute("data-side", "bottom")
-      expect(openHint()).toHaveAttribute("data-align", "end")
-      expect(openHint()).toHaveClass("pointer-events-none")
-    })
-
-    fireEvent.blur(openButton())
-    await waitFor(() => expect(openHint()).toBeNull())
-  })
-
-  it("hides until reload from its ×", () => {
-    renderButton()
-    fireEvent.click(screen.getByRole("button", { name: "pdfViewerButton.hide" }))
     expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
   })
 

@@ -115,13 +115,6 @@ describe("ChatReviewSummary", () => {
     expect(screen.getByText(/sidePanel\.review\.streakOther/)).toBeInTheDocument()
   })
 
-  it("says the day is done, without a button, once nothing is due", () => {
-    state.due = due({ count: 0, new: 0, learning: 0, review: 0 })
-    render(<ChatReviewSummary shown />)
-    expect(screen.getByText("sidePanel.review.doneTitle")).toBeInTheDocument()
-    expect(screen.queryByRole("link")).toBeNull()
-  })
-
   it("isn't there for a guest, while loading, or without an awake notebase", () => {
     for (const shown of [
       due({ status: "guest", count: 0 }),

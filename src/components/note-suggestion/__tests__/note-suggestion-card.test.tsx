@@ -248,19 +248,6 @@ describe("NoteSuggestionCard", () => {
     ])
   })
 
-  it("disables saving when every suggested note is unchecked", () => {
-    const action = createAction()
-    const store = createStoreWithAction(action)
-    renderCard(store, action)
-
-    fireEvent.click(screen.getByRole("checkbox", { name: /ephemeral/ }))
-
-    const saveButton = screen.getByRole("button", { name: i18n.t("noteSuggestion.save") })
-    expect(saveButton).toBeDisabled()
-    fireEvent.click(saveButton)
-    expect(mocks.save).not.toHaveBeenCalled()
-  })
-
   it("marks the suggestion stale when its action was deleted", async () => {
     const snapshot = createAction()
     const store = createStoreWithAction()

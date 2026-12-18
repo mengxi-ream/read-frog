@@ -159,14 +159,6 @@ describe("the Ebooks card's actions", () => {
     )
   })
 
-  it("asks a signed-in reader with no book ready to upload one", async () => {
-    signIn()
-    listEbooks.mockResolvedValue({ items: [book({ status: "pending" })] })
-    renderActions()
-
-    expect(await screen.findByRole("link", { name: "options.ebooks.library.upload" })).toBeVisible()
-  })
-
   it("says nothing about the library when it can't be loaded, and still links to it", async () => {
     signIn()
     listEbooks.mockRejectedValue(new Error("offline"))

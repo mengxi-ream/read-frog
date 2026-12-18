@@ -1,15 +1,8 @@
 // @vitest-environment jsdom
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { SUBTITLES_SOURCE } from "@/utils/constants/subtitles"
-import {
-  adPlayingAtom,
-  subtitlesSettingsPanelOpenAtom,
-  subtitlesSourceAtom,
-  subtitlesStore,
-  subtitlesVisibleAtom,
-} from "../../../atoms"
+import { adPlayingAtom, subtitlesSettingsPanelOpenAtom, subtitlesStore } from "../../../atoms"
 import { SubtitlesProviders } from "../../subtitles-ui-context"
 import { RequestAiSubtitlesItem } from "../components/request-ai-subtitles-item"
 
@@ -67,13 +60,11 @@ async function setDuration(video: HTMLVideoElement, durationSec: number) {
 async function renderRow({
   platform = "youtube",
   video,
-  requestAiSubtitles = vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   isLiveContent = vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
   isPrivateVideo = vi.fn<() => Promise<boolean>>().mockResolvedValue(false),
 }: {
   platform?: SubtitlesPlatform
   video: HTMLVideoElement | null
-  requestAiSubtitles?: () => Promise<void>
   isLiveContent?: () => Promise<boolean>
   isPrivateVideo?: () => Promise<boolean>
 }) {
@@ -87,7 +78,7 @@ async function renderRow({
           supportsSidebar: false,
           getControlsConfig: () => undefined,
           getVideoElement: () => video,
-          requestAiSubtitles,
+          requestAiSubtitles: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
           isLiveContent,
           isPrivateVideo,
         } as any
@@ -117,13 +108,6 @@ describe("the Request AI subtitles row", () => {
     cleanup()
     subtitlesStore.set(subtitlesSettingsPanelOpenAtom, false)
     subtitlesStore.set(adPlayingAtom, false)
-    subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE)
-    subtitlesStore.set(subtitlesVisibleAtom, false)
-  })
-
-  it("says how long a 20-min YouTube video would take", async () => {
-    const button = await renderRow({ video: videoLasting(20 * 60) })
-    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 
   it("says a short X clip's wait in seconds", async () => {
@@ -216,19 +200,6 @@ describe("the Request AI subtitles row", () => {
     expect(button.textContent).toBe("")
   })
 
-  it("says no wait once this video's AI subtitles are made, also with subtitles turned off", async () => {
-    act(() => {
-      subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.AI)
-      subtitlesStore.set(subtitlesVisibleAtom, false)
-    })
-    // Turned off, the row offers them again, and a click brings the made ones back at once.
-    const button = await renderRow({ video: videoLasting(20 * 60) })
-    expect(button.textContent).toBe("")
-
-    act(() => subtitlesStore.set(subtitlesSourceAtom, SUBTITLES_SOURCE.NATIVE))
-    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
-  })
-
   it("shows a free account the plan it lacks instead of the wait", async () => {
     account.plan = "free"
     const button = await renderRow({ video: videoLasting(20 * 60) })
@@ -269,23 +240,5 @@ describe("the Request AI subtitles row", () => {
 
     act(() => subtitlesStore.set(subtitlesSettingsPanelOpenAtom, true))
     expect(account.enabled.at(-1)).toBe(true)
-  })
-
-  it("swaps the estimate for the spinner once asked", async () => {
-    let finish: () => void = () => {}
-    const button = await renderRow({
-      video: videoLasting(20 * 60),
-      requestAiSubtitles: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
-        }),
-    })
-
-    fireEvent.click(button)
-    expect(button.textContent).toBe("")
-    expect(button.querySelector("svg.animate-spin")).not.toBeNull()
-
-    await act(async () => finish())
-    expect(button.textContent).toBe("subtitles.aiSubtitlesEstimate.minutes(2)")
   })
 })

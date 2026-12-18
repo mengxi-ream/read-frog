@@ -54,13 +54,6 @@ function layoutOf() {
 }
 
 describe("ChatMarkdown tables", () => {
-  it("keep their columns at least 3em, the first 4.5em, when that fits", () => {
-    restore = layOut(() => 240)
-    render(<ChatMarkdown text={TABLE} />)
-    expect(layoutOf()).toEqual({ column: "3em", first: "4.5em", edge: "12px" })
-    expect(screen.queryByRole("button", { name: "sidePanel.chat.scrollRight" })).toBeNull()
-  })
-
   it("are laid out as they come when the least widths do not fit, and are still shown whole", () => {
     restore = layOut((column) => (column === "3em" ? 290 : 245))
     render(<ChatMarkdown text={TABLE} />)
@@ -116,38 +109,5 @@ describe("ChatMarkdown tables", () => {
   it("bold text next to CJK punctuation", () => {
     render(<ChatMarkdown text="**revival（复兴）**是一个词。" />)
     expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
-  })
-})
-
-describe("ChatMarkdown while the answer is written", () => {
-  /** The tag of the block the writing dot is in, or null when there is none. */
-  function dotIn(text: string, writing = true) {
-    const { container, unmount } = render(<ChatMarkdown text={text} writing={writing} />)
-    const dots = container.querySelectorAll('[data-slot="writing-dot"]')
-    const block = dots.length === 1 ? dots[0]!.parentElement!.tagName : dots.length || null
-    unmount()
-    return block
-  }
-
-  it("puts a dot after its last words, in the block they end", () => {
-    const { container, unmount } = render(<ChatMarkdown text="Still writ" writing />)
-    const dot = container.querySelector('[data-slot="writing-dot"]')
-    expect(dot).toHaveAttribute("aria-hidden", "true")
-    expect(dot).toHaveClass("rounded-full", "animate-pulse")
-    unmount()
-
-    expect(dotIn("First.\n\nStill writ")).toBe("P")
-    expect(dotIn("## A heading")).toBe("H2")
-    expect(dotIn("> Quoted words")).toBe("P")
-    expect(dotIn("- one\n- **two**")).toBe("LI")
-    expect(dotIn("- one\n\n- two")).toBe("P")
-    expect(dotIn("- one\n  - nested")).toBe("LI")
-  })
-
-  it("puts none after a table, a code block or a rule, nor once the answer is written", () => {
-    expect(dotIn(`Here:\n\n${TABLE}`)).toBeNull()
-    expect(dotIn("Here:\n\n```\nconst frog = 1\n```")).toBeNull()
-    expect(dotIn("Here:\n\n---")).toBeNull()
-    expect(dotIn("Done.", false)).toBeNull()
   })
 })

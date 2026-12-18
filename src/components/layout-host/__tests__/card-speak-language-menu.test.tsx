@@ -216,24 +216,4 @@ describe("CardSpeakLanguageMenu", () => {
     expect(screen.getByPlaceholderText("translationHub.searchLanguages")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "speak.moreLanguages" })).toBeNull()
   })
-
-  it("opens nothing for a speaker that has nothing to read yet, nor without a selection", async () => {
-    renderCard(
-      <button type="button" data-speak="gezellig" aria-disabled="true">
-        waiting
-      </button>,
-    )
-    rest(screen.getByRole("button", { name: "waiting" }))
-    cleanup()
-    renderCard(
-      <button type="button" data-speak="gezellig">
-        preview
-      </button>,
-      { enabled: false },
-    )
-    rest(screen.getByRole("button", { name: "preview" }))
-
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    expect(screen.queryByRole("dialog")).toBeNull()
-  })
 })

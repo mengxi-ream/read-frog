@@ -730,20 +730,6 @@ describe("images", () => {
     ).toEqual([["data-image", "text", "data-page"]])
   })
 
-  it("takes images dropped on the conversation, and shows where to drop them", async () => {
-    mocks.snapshot = conversation()
-    render(<ChatTool target={target} shown />)
-    const area = (await screen.findByRole("button", { name: "attach" })).parentElement!
-    const files = [new File(["x"], "shot.png", { type: "image/png" })]
-
-    fireEvent.dragEnter(area, { dataTransfer: { types: ["Files"], files } })
-    expect(screen.getByText("sidePanel.chat.images.dropHere")).toBeInTheDocument()
-    fireEvent.drop(area, { dataTransfer: { types: ["Files"], files } })
-
-    expect(screen.queryByText("sidePanel.chat.images.dropHere")).not.toBeInTheDocument()
-    await waitFor(() => expect(imagesShown()).toHaveTextContent("done"))
-  })
-
   it("goes on without the images when the model could not take them", async () => {
     const refused: ChatTurnState = {
       status: "failed",

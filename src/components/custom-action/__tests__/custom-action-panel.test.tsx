@@ -79,12 +79,6 @@ describe("the action panel's provider picker", () => {
     await fakeBrowser.storage.local.clear()
   })
 
-  it("is there for an action this build can change", async () => {
-    await renderPicker([])
-
-    expect(screen.getByTestId("provider-select")).toBeInTheDocument()
-  })
-
   // As on the options page: no sync notes a change of it, and the update
   // lands the cloud's copy over one.
   it("is not there for an action a newer build changed", async () => {

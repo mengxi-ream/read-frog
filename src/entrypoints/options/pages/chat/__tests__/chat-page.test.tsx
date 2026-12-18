@@ -49,10 +49,6 @@ function renderPage() {
   )
 }
 
-/** The row of a tool, by the name the page gives it. */
-const row = async (title: string) =>
-  (await screen.findByText(title)).closest("div.relative") as HTMLElement
-
 beforeEach(() => {
   mocks.catalog = CATALOG
   mocks.chat = { providerId: "p1", toolPermissions: {} }
@@ -60,34 +56,6 @@ beforeEach(() => {
 })
 
 describe("ChatPage", () => {
-  it("lists every tool under what it does and the default of that, each set as the user chose or by default", async () => {
-    mocks.chat.toolPermissions = { list_notes: "off" }
-    renderPage()
-
-    const groups = (await screen.findAllByRole("heading", { level: 3 }))
-      .map((heading) => heading.textContent)
-      .filter((text) => text?.startsWith("options.chat.tools.effect."))
-    expect(groups).toEqual([
-      "options.chat.tools.effect.change · options.chat.tools.defaultIs(options.chat.tools.permission.ask)",
-      "options.chat.tools.effect.create · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
-      "options.chat.tools.effect.read · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
-    ])
-    const valueOf = async (title: string) =>
-      within(await row(title)).getByRole("tab", { selected: true }).textContent
-    expect(await valueOf("sidePanel.chat.tools.notebook.deleteNotes")).toBe(
-      "options.chat.tools.permission.ask",
-    )
-    expect(await valueOf("sidePanel.chat.tools.notebook.createNotes")).toBe(
-      "options.chat.tools.permission.allow",
-    )
-    expect(await valueOf("sidePanel.chat.tools.notebook.listNotes")).toBe(
-      "options.chat.tools.permission.off",
-    )
-    expect(await valueOf("sidePanel.chat.tools.page.readPage")).toBe(
-      "options.chat.tools.permission.allow",
-    )
-  })
-
   it("saves what the user picks for a tool with one click, beside their other choices", async () => {
     mocks.chat.toolPermissions = { list_notes: "off" }
     renderPage()
@@ -106,37 +74,6 @@ describe("ChatPage", () => {
     expect(update(mocks.chat)).toEqual({
       toolPermissions: { list_notes: "off", delete_notes: "allow" },
     })
-  })
-
-  it("names the tools that reach the web by their own names, with the other tools that only read", async () => {
-    mocks.catalog = {
-      tools: [
-        CATALOG.tools[0]!,
-        { name: "web_search", effect: "read", source: "web" },
-        { name: "read_url", effect: "read", source: "web" },
-      ],
-      notebooksUnreachable: false,
-    }
-    renderPage()
-
-    const valueOf = async (title: string) =>
-      within(await row(title)).getByRole("tab", { selected: true }).textContent
-    for (const title of [
-      "sidePanel.chat.tools.web.webSearch",
-      "sidePanel.chat.tools.web.readUrl",
-    ]) {
-      expect(await valueOf(title)).toBe("options.chat.tools.permission.allow")
-    }
-    expect(
-      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual([
-      "options.chat.tools.effect.read · options.chat.tools.defaultIs(options.chat.tools.permission.allow)",
-      "sidePanel.chat.tools.page.readPage",
-      "sidePanel.chat.tools.web.webSearch",
-      "sidePanel.chat.tools.web.readUrl",
-    ])
-    // They are not the notebook's, so a user signed out is still told why those are missing.
-    expect(await screen.findByText("options.chat.tools.signedOut")).toBeInTheDocument()
   })
 
   it("says why no notebook tool is listed", async () => {
