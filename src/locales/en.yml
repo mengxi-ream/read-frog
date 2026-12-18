@@ -875,9 +875,12 @@ options:
             moreConflicts: "$1 more differences are not listed. Each keeps the merge's own choice."
             confirm: Sync
             cancel: Cancel
+      manualSyncPage:
+        title: "Manual sync"
+        description: "Sync your settings and glossaries through Google Drive or a file, when you choose"
       manualSync:
-        title: Manual config sync
-        description: Manually import and export your configuration settings, and your glossaries with them
+        title: "Config file sync"
+        description: "Export your settings to a file or import them from one, with your glossaries in it"
         import: Import
         export: Export
         importSuccess: Config imported successfully
@@ -940,10 +943,9 @@ options:
     betaExperience:
       title: Beta experience
       description: Turn on experimental features that may still be unstable
-      features:
-        cloudSync:
-          title: "Automatic cloud sync"
-          description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+      empty:
+        title: "Nothing in beta right now"
+        description: "New features show up here when they open for testing. To see what's coming next, check the roadmap."
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.

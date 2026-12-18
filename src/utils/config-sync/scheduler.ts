@@ -28,17 +28,15 @@ export type ConfigSyncTrigger =
    * trigger of the user's own found the user signed in after all (`runOnce`).
    */
   | "signed_in"
-  /** Beta turned on, or the switch turned on. */
+  /** The switch turned on. */
   | "enabled"
   /** The user pressed "Sync now". */
   | "manual"
 
 export type ConfigSyncPlan = "free" | "pro" | "ultra"
 
-/** What the device knows of the four conditions, besides the switch kept in the state. */
+/** What the device knows of the plan, besides the switch kept in the state. */
 export interface ConfigSyncGate {
-  /** `betaExperience.cloudSync`: during the beta, sync runs only with it on. */
-  betaEnabled: boolean
   /**
    * The plan, when someone just read it: a page (the popup, the options page),
    * or the background itself. Only a paid plan is used, to end a stop for the
@@ -52,7 +50,6 @@ export interface ConfigSyncGate {
 }
 
 export type ConfigSyncSkipReason =
-  | "beta_off"
   | "switched_off"
   | "free_plan"
   | "stopped"
@@ -119,7 +116,6 @@ export function admitSync(
   now: number,
   clientVersion: string,
 ): ConfigSyncDecision {
-  if (!gate.betaEnabled) return { run: false, reason: "beta_off" }
   if (!state.enabled) return { run: false, reason: "switched_off" }
   settleStop(state, trigger, gate, clientVersion)
   if (state.stop) {

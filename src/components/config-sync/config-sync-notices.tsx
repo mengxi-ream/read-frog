@@ -1,9 +1,7 @@
 import { IconUserCheck } from "@tabler/icons-react"
-import { useAtomValue } from "jotai"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/base-ui/alert"
 import { Button } from "@/components/ui/base-ui/button"
 import { useResolvedAccountPlan } from "@/components/user-account-menu/shared"
-import { configAtom } from "@/utils/atoms/config"
 import { useConfigSyncOnOpen, useConfigSyncState } from "@/utils/config-sync/use-config-sync"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
@@ -17,12 +15,11 @@ export function ConfigSyncOnOpen() {
 
 /**
  * What cloud sync has to tell, in the popup and the options page: a switch to
- * another account's settings. Nothing while Beta is off.
+ * another account's settings.
  */
 export function ConfigSyncNotices({ className }: { className?: string }) {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
   const state = useConfigSyncState()
-  if (!betaEnabled || !state || state.notices.accountSwitchedAt === null) return null
+  if (!state || state.notices.accountSwitchedAt === null) return null
 
   const dismiss = () => {
     void sendMessage("configSyncDismissNotice", { notice: "accountSwitched" }).catch(() => {})

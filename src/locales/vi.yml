@@ -874,9 +874,12 @@ options:
             moreConflicts: "Còn $1 khác biệt không được liệt kê. Mỗi mục giữ lựa chọn của quá trình hợp nhất."
             confirm: Đồng bộ
             cancel: Hủy
+      manualSyncPage:
+        title: "Đồng bộ thủ công"
+        description: "Đồng bộ cấu hình và bảng thuật ngữ qua Google Drive hoặc tệp, khi bạn muốn"
       manualSync:
-        title: Đồng bộ cấu hình thủ công
-        description: Nhập và xuất cấu hình thủ công, kèm theo bảng thuật ngữ của bạn
+        title: "Đồng bộ bằng tệp cấu hình"
+        description: "Xuất cấu hình ra tệp hoặc nhập từ tệp, kèm theo bảng thuật ngữ của bạn"
         import: Nhập
         export: Xuất
         importSuccess: Nhập cấu hình thành công
@@ -939,10 +942,9 @@ options:
     betaExperience:
       title: Trải nghiệm Beta
       description: Bật các tính năng thử nghiệm có thể chưa ổn định
-      features:
-        cloudSync:
-          title: "Tự động đồng bộ đám mây"
-          description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+      empty:
+        title: "Hiện chưa có tính năng nào đang thử nghiệm"
+        description: "Tính năng mới sẽ xuất hiện ở đây khi mở thử nghiệm. Xem lộ trình để biết sắp tới có gì."
   shortcuts:
     title: Phím tắt
     pageDescription: Đặt các phím để dịch, đọc to và chạy hành động AI khi bạn đọc.

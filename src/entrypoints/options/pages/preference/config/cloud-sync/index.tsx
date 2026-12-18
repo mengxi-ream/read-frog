@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import type { ConfigSyncPlan } from "@/utils/config-sync/scheduler"
 import type { ConfigSyncRequestOutcome } from "@/utils/config-sync/service"
 import type { ConfigSyncState } from "@/utils/config-sync/state"
-import { useAtomValue } from "jotai"
 import { useState } from "react"
 import { PlanBadge } from "@/components/badges/plan-badge"
 import { ConfigSyncNotices } from "@/components/config-sync/config-sync-notices"
@@ -14,7 +13,6 @@ import {
   useResolvedAccountPlan,
   useUserAccountMenu,
 } from "@/components/user-account-menu/shared"
-import { configAtom } from "@/utils/atoms/config"
 import { lockedRecordKeys } from "@/utils/config-sync/changes"
 import { useConfigSyncState } from "@/utils/config-sync/use-config-sync"
 import { i18n } from "@/utils/i18n"
@@ -78,16 +76,8 @@ function statusLines(state: ConfigSyncState, now: number): string[] {
   return lines
 }
 
-/**
- * "Cloud sync" in Preference › Config, beside Google Drive. Only with Beta on,
- * for now.
- */
+/** "Cloud sync" in Preference › Config. */
 export function CloudSyncConfigItem() {
-  const betaEnabled = useAtomValue(configAtom).betaExperience.cloudSync
-  return betaEnabled ? <CloudSync /> : null
-}
-
-function CloudSync() {
   const account = useUserAccountMenu()
   const plan = useResolvedAccountPlan()
   const state = useConfigSyncState()

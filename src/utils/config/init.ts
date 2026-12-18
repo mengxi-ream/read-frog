@@ -2,7 +2,7 @@ import type { Config } from "@/types/config/config"
 import type { ConfigMeta } from "@/types/config/meta"
 import { isAPIProviderConfig } from "@read-frog/providers"
 import { storage } from "#imports"
-import { BETA_FEATURE_IDS } from "@/utils/beta-features"
+import { BETA_FEATURE_IDS, buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { expectConfigWrite, writeChangesNothing } from "@/utils/config-sync/own-writes"
 import { initI18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
@@ -197,20 +197,14 @@ function applyAPIKeysFromEnv(config: Config): { config: Config; changed: boolean
 }
 
 function applyDevBetaExperience(config: Config): { config: Config; changed: boolean } {
-  const missingIds = BETA_FEATURE_IDS.filter((id) => !config.betaExperience[id])
-  if (missingIds.length === 0) {
+  if (BETA_FEATURE_IDS.every((id) => config.betaExperience[id])) {
     return { config, changed: false }
-  }
-
-  const nextBetaExperience = { ...config.betaExperience }
-  for (const id of missingIds) {
-    nextBetaExperience[id] = true
   }
 
   return {
     config: {
       ...config,
-      betaExperience: nextBetaExperience,
+      betaExperience: { ...config.betaExperience, ...buildAllBetaFeaturesConfig(true) },
     },
     changed: true,
   }

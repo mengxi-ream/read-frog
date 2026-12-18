@@ -875,9 +875,12 @@ options:
             moreConflicts: "另有 $1 處差異未列出，均按合併結果處理。"
             confirm: 同步
             cancel: 取消
+      manualSyncPage:
+        title: "手動同步"
+        description: "透過 Google Drive 或設定檔，在你需要的時候同步設定和術語庫"
       manualSync:
-        title: 手動設定同步
-        description: 手動匯入匯出你的設定，術語庫也一併帶走
+        title: "檔案設定同步"
+        description: "把設定匯出成檔案，或從檔案匯入，術語庫也一併帶走"
         import: 匯入
         export: 匯出
         importSuccess: 設定匯入成功
@@ -940,10 +943,9 @@ options:
     betaExperience:
       title: Beta 體驗
       description: 開啟可能還不穩定的實驗性功能
-      features:
-        cloudSync:
-          title: "雲端自動同步"
-          description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
+      empty:
+        title: "暫時沒有測試中的功能"
+        description: "有新功能開放測試時，會出現在這裡。想知道接下來在做什麼，可以看看產品路線圖。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。

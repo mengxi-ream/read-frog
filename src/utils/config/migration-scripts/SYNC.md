@@ -24,15 +24,16 @@ extension never writes anything to the cloud.** A device on the new version and
 one still on the old version read the same records; only what the user changes
 goes up.
 
-Whether a change the user makes is noted as it is made goes by the cloud sync
-Beta (`betaExperience.cloudSync`, "the Beta" below), not by the switch in the
-options page. With the Beta on and the switch off, a change is noted all the
-same, with its time, and goes up once the switch is on again. With the Beta
-off nothing notes a change, and what the device holds by then is counted when
-the Beta is turned on (see "Known limits"). An edit of a record held back
-for a newer build is the exception: what of it goes up, and when the pages
-allow the edit at all, is under "A value a build cannot store waits for the
-update" there.
+A change the user makes is noted as it is made, whatever the switch in the
+options page says: with the switch off it is noted all the same, with its
+time, and goes up once the switch is on again. The builds that kept cloud
+sync in the beta (`betaExperience.cloudSync`, "the Beta" below) noted a
+change only with the Beta on. What a device changed there with the Beta off
+is counted at the first start after the update, as when the Beta went on
+(`notesEveryChange` in the sync state; see "Known limits"). An edit of a
+record held back for a newer build is the exception: what of it goes up, and
+when the pages allow the edit at all, is under "A value a build cannot store
+waits for the update" there.
 
 ## The settings
 
@@ -421,7 +422,7 @@ These are how sync behaves today, accepted as they are.
   `pageTranslation.enableAIContentAware`, `floatingButton.clickAction`,
   `floatingButton.locked`, `videoSubtitles.style.translationPosition`), that
   is every value. Each device keeps what it has until the user changes the
-  setting with the Beta on.
+  setting where the change is noted.
 - **A device migration takes an unnoted pick of the user's for its own.** At
   the first count after the update, a value that differs from the cloud's only
   as the device migration would have made it lands the cloud's value, whoever
@@ -458,8 +459,8 @@ These are how sync behaves today, accepted as they are.
   what it has (the default prompt, for the prompt in use), and differs from
   the others until it is updated.
   - An AI action, a built-in action or a provider is shown as "Available
-    after update" there while sync is on (the Beta and the switch), and not
-    edited. With either off the pages let the user edit it: that edit is not
+    after update" there while the switch is on, and not edited. With the
+    switch off the pages let the user edit it: that edit is not
     noted, stays on that device, and the cloud's copy replaces it after the
     update.
   - Anything else can still be changed there. The fields the user changes go

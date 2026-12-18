@@ -27,14 +27,21 @@ const mockedSectionScroll = vi.hoisted(() => ({
 
 const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false, sidePanelOff: false }))
 
-// No beta feature left, as once every one has graduated.
+// None is in beta now: one stands in for a feature in testing, unless `none`.
 const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
 vi.mock("@/utils/beta-features", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/beta-features")>()
+  const feature = {
+    id: "someFeature",
+    sectionId: "beta-feature-someFeature",
+    titleKey: "beta-some-feature-title",
+    descriptionKey: "beta-some-feature-description",
+  } as unknown as import("@/utils/beta-features").BetaFeatureDefinition
   return {
     ...actual,
-    getAvailableBetaFeatures: () =>
-      mockedBetaFeatures.none ? [] : actual.getAvailableBetaFeatures(),
+    getAvailableBetaFeatures: () => (mockedBetaFeatures.none ? [] : [feature]),
+    getBetaFeatureById: (id: string) =>
+      !mockedBetaFeatures.none && id === "someFeature" ? feature : undefined,
   }
 })
 
@@ -99,10 +106,10 @@ vi.mock("../search-items", () => ({
       pageKey: "preference-page",
     },
     {
-      sectionId: "beta-feature-cloudSync",
+      sectionId: "beta-feature-someFeature",
       route: "/preference",
-      betaFeatureId: "cloudSync",
-      titleKey: "beta-cloud-sync-title",
+      betaFeatureId: "someFeature",
+      titleKey: "beta-some-feature-title",
       pageKey: "preference-page",
     },
   ],
@@ -175,7 +182,7 @@ describe("settings search navigation", () => {
 
       expect(screen.getByRole("button", { name: "click-action-title" })).toBeInTheDocument()
       expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "beta-cloud-sync-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-some-feature-title" })).toBeInTheDocument()
     },
   )
 

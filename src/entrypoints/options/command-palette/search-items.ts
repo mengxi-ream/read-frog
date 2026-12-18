@@ -153,20 +153,29 @@ const SETTING_ITEMS = [
     sectionKey: "options.preference.extensionActivation.title",
   },
   {
-    sectionId: "google-drive-sync",
-    route: "/preference",
-    titleKey: "options.preference.config.googleDrive.title",
-    descriptionKey: "options.preference.config.googleDrive.description",
+    // Its own page, drilled into from the Preference page's Config section.
+    sectionId: "manual-sync",
+    route: "/preference/manual-sync",
+    titleKey: "options.preference.config.manualSyncPage.title",
+    descriptionKey: "options.preference.config.manualSyncPage.description",
     pageKey: "options.preference.title",
     sectionKey: "options.preference.config.title",
   },
   {
+    sectionId: "google-drive-sync",
+    route: "/preference/manual-sync",
+    titleKey: "options.preference.config.googleDrive.title",
+    descriptionKey: "options.preference.config.googleDrive.description",
+    pageKey: "options.preference.title",
+    sectionKey: "options.preference.config.manualSyncPage.title",
+  },
+  {
     sectionId: "manual-config-sync",
-    route: "/preference",
+    route: "/preference/manual-sync",
     titleKey: "options.preference.config.manualSync.title",
     descriptionKey: "options.preference.config.manualSync.description",
     pageKey: "options.preference.title",
-    sectionKey: "options.preference.config.title",
+    sectionKey: "options.preference.config.manualSyncPage.title",
   },
   {
     // Its own page, drilled into from the Preference page's Config section.

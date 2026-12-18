@@ -326,7 +326,6 @@ const STAYS_ON_THE_DEVICE = [
   "videoSubtitles.position.anchor",
   // Kept only for a config read ahead of the v155 migration (beta-experience.ts).
   "betaExperience.sidePanel",
-  "betaExperience.cloudSync",
 ]
 
 describe("every leaf of the config schema", () => {
