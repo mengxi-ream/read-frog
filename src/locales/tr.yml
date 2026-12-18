@@ -1657,6 +1657,7 @@ options:
   difficultWords:
     title: Zor kelimeler
     pageDescription: Bir sayfada muhtemelen bilmediğiniz kelimeleri vurgular. Anlamına bakmak için birine tıklayın; bildiklerinizi işaretleyin ki bir daha vurgulanmasın.
+    demoImageAlt: Muhtemelen bilmediğiniz kelimelerin vurgulandığı bir web sayfası ve bunlardan birinin bilindi olarak işaretlenmesi
     usage:
       title: Kullanım
     lookupAction:

@@ -1667,6 +1667,7 @@ options:
   difficultWords:
     title: 難詞掃描
     pageDescription: 在網頁上標出你可能不認識的詞。點一下看釋義；認識的詞點「認識」，以後就不再標。
+    demoImageAlt: "網頁上標出了你可能不認識的詞，其中一個正要點「認識」"
     usage:
       title: 使用
     lookupAction:

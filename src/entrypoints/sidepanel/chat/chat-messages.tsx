@@ -258,7 +258,10 @@ export function ChatMessages({
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-[640px] gap-6 px-4 pt-2 pb-6">
+          {/* Each item clips what it paints to its own box (content-visibility:
+              auto), so half of the 16px gutter is inside the items: room for
+              the answer footer, pulled out to the text's edge. */}
+          <MessageScrollerContent className="mx-auto w-full max-w-[640px] gap-6 px-2 pt-2 pb-6 *:px-2">
             {messages.map((message, index) => {
               const isLast = index === messages.length - 1
               const live = busy && isLast

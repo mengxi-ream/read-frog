@@ -1667,6 +1667,7 @@ options:
   difficultWords:
     title: 难词扫描
     pageDescription: 在网页上标出你可能不认识的词。点一下看释义；认识的词点「认识」，以后就不再标。
+    demoImageAlt: "网页上标出了你可能不认识的词，其中一个正要点「认识」"
     usage:
       title: 使用
     lookupAction:

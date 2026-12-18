@@ -1657,6 +1657,7 @@ options:
   difficultWords:
     title: 어려운 단어
     pageDescription: 페이지에서 모를 가능성이 높은 단어를 강조 표시합니다. 단어를 클릭해 뜻을 찾고, 아는 단어를 표시해 두면 다시 강조 표시되지 않습니다.
+    demoImageAlt: 모를 가능성이 높은 단어가 강조 표시된 웹 페이지와 그중 한 단어를 아는 단어로 표시하려는 모습
     usage:
       title: 사용
     lookupAction:

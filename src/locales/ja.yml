@@ -1657,6 +1657,7 @@ options:
   difficultWords:
     title: 難しい単語
     pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
+    demoImageAlt: "知らない可能性が高い単語がハイライトされたウェブページと、そのうち 1 語を「知っている」とマークしようとしているところ"
     usage:
       title: 使い方
     lookupAction:
