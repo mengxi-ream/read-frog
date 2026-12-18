@@ -1,6 +1,5 @@
 import { useAtom, useAtomValue } from "jotai"
 import { Button } from "@/components/ui/base-ui/button"
-import { Switch } from "@/components/ui/base-ui/switch"
 import { openLogIn } from "@/components/user-account-menu/shared"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import {
@@ -23,7 +22,6 @@ export function DifficultWordsPage() {
       innerClassName="flex flex-col gap-10"
     >
       <AccessNotice />
-      <EnableItem />
       <ConfigSection title={i18n.t("options.difficultWords.usage.title")}>
         <LookupActionItem />
       </ConfigSection>
@@ -50,25 +48,6 @@ function AccessNotice() {
         </Button>
       )}
     </div>
-  )
-}
-
-function EnableItem() {
-  const [difficultWords, setDifficultWords] = useAtom(configFieldsAtomMap.difficultWords)
-
-  return (
-    <ConfigItem
-      id="difficult-words-enable"
-      title={i18n.t("options.difficultWords.enable.title")}
-      description={i18n.t("options.difficultWords.enable.description")}
-    >
-      <Switch
-        checked={difficultWords.enabled}
-        onCheckedChange={(enabled) => {
-          void setDifficultWords({ enabled })
-        }}
-      />
-    </ConfigItem>
   )
 }
 

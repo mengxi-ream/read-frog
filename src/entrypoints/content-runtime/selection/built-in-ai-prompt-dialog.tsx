@@ -1,6 +1,9 @@
 import type { RefObject } from "react"
 import type { BuiltInAiPromptAction } from "@/types/analytics"
-import type { BuiltInAiPromptFeature } from "@/utils/content-runtime/built-in-ai-prompt"
+import type {
+  BuiltInAiPromptFeature,
+  BuiltInAiPromptPlan,
+} from "@/utils/content-runtime/built-in-ai-prompt"
 import { IconCheck } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { use, useRef, useState } from "react"
@@ -27,7 +30,8 @@ import {
   toAnalyticsPromptKind,
   useBuiltInAiPrompt,
 } from "@/utils/content-runtime/built-in-ai-prompt"
-import { logInUrl } from "@/utils/error-action"
+import { formatCreditPackTokens } from "@/utils/credit-packs"
+import { creditPackUrl, logInUrl } from "@/utils/error-action"
 import {
   getQuotaWallAnalytics,
   getQuotaWallUpgradeUrl,
@@ -119,10 +123,80 @@ function UpgradeFirstPrompt({
 }
 
 /**
+ * The prompt of a paid account that may buy an AI credit pack: Pro is offered Ultra first,
+ * since it pays for every week to come, and the pack second, for a few days' shortfall;
+ * Ultra, with no plan above it, the pack alone.
+ */
+function CreditPackPrompt({
+  plan,
+  disabled,
+  onUpgrade,
+  onBuyCreditPack,
+  onUseMachineTranslation,
+  machineTranslationRef,
+}: {
+  plan: BuiltInAiPromptPlan
+  disabled: boolean
+  onUpgrade: () => void
+  onBuyCreditPack: () => void
+  onUseMachineTranslation: () => void
+  machineTranslationRef: RefObject<HTMLButtonElement | null>
+}) {
+  const offersUpgrade = plan !== "ultra"
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{i18n.t("hostedAi.builtInAiPrompt.upgradeTitle")}</DialogTitle>
+        <DialogDescription>
+          {offersUpgrade
+            ? i18n.t("hostedAi.builtInAiPrompt.creditPackDescriptionPro", [
+                formatCreditPackTokens(),
+              ])
+            : i18n.t("hostedAi.builtInAiPrompt.creditPackDescription", [formatCreditPackTokens()])}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter className="flex-col sm:flex-col sm:justify-start">
+        {offersUpgrade && (
+          <Button
+            type="button"
+            variant="accent"
+            className="w-full"
+            disabled={disabled}
+            onClick={onUpgrade}
+          >
+            {i18n.t("action.upgradeToUltra")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={offersUpgrade ? "outline" : "accent"}
+          className="w-full"
+          disabled={disabled}
+          onClick={onBuyCreditPack}
+        >
+          {i18n.t("action.buyAiCreditPack")}
+        </Button>
+        <Button
+          ref={machineTranslationRef}
+          type="button"
+          variant="ghost"
+          className="w-full text-muted-foreground"
+          disabled={disabled}
+          onClick={onUseMachineTranslation}
+        >
+          {i18n.t("hostedAi.builtInAiPrompt.useMachineTranslation")}
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}
+
+/**
  * What someone sees when Built-in AI refuses a translate feature they ran. A guest is
- * asked to log in; an account whose pool is spent, to upgrade. Either can instead switch
- * the feature to the machine translator this network reaches (Google, else Microsoft)
- * and run it again. A Free account in the quota-wall experiment gets its arm's prompt.
+ * asked to log in; an account whose pool is spent, to upgrade, or to buy an AI credit pack
+ * when it may. Each can instead switch the feature to the machine translator this network
+ * reaches (Google, else Microsoft) and run it again. A Free account in the quota-wall
+ * experiment gets its arm's prompt.
  */
 export function BuiltInAiPromptDialog() {
   const request = useBuiltInAiPrompt()
@@ -150,6 +224,7 @@ export function BuiltInAiPromptDialog() {
       trigger: request.trigger,
       action,
       ...getQuotaWallAnalytics(request.kind === "upgrade" ? request.quotaWall : undefined),
+      ...(request.kind === "upgrade" && request.creditPack ? { credit_pack: true } : {}),
     })
   }
 
@@ -164,6 +239,18 @@ export function BuiltInAiPromptDialog() {
         request.kind === "upgrade"
           ? getQuotaWallUpgradeUrl(request.analyticsFeature, request.quotaWall)
           : logInUrl(),
+      active: true,
+    })
+  }
+
+  const openCreditPack = () => {
+    if (request?.kind !== "upgrade") {
+      return
+    }
+    trackAction("buy_credit_pack")
+    closeBuiltInAiPrompt()
+    void sendMessage("openPage", {
+      url: creditPackUrl("aiCredit", "extension_quota_exhausted", request.analyticsFeature),
       active: true,
     })
   }
@@ -197,6 +284,7 @@ export function BuiltInAiPromptDialog() {
 
   const isUpgrade = shown?.kind === "upgrade"
   const upgradeFirst = isUpgrade && isUpgradeFirstPrompt(shown.quotaWall)
+  const offersCreditPack = isUpgrade && shown.creditPack === true
 
   return (
     <Dialog
@@ -216,15 +304,24 @@ export function BuiltInAiPromptDialog() {
         overlayClassName={`${SELECTION_CONTENT_OVERLAY_LAYERS.popoverOverlay} pointer-events-auto`}
         // The dialog opens by itself, often mid-scroll or mid-video, so the next Space or
         // Enter lands on the focused button. Base UI focuses the first button: machine
-        // translation in the dialog as it was, but upgrade in the upgrade-first layout,
-        // where a stray key would count as an upgrade in those arms alone.
-        initialFocus={upgradeFirst ? machineTranslationRef : undefined}
+        // translation in the dialog as it was, but a purchase in the stacked layouts, where
+        // a stray key would count as one in those prompts alone.
+        initialFocus={upgradeFirst || offersCreditPack ? machineTranslationRef : undefined}
       >
         {upgradeFirst ? (
           <UpgradeFirstPrompt
             feature={shown.feature}
             disabled={isSwitching}
             onUpgrade={openWebsite}
+            onUseMachineTranslation={() => void switchToMachineTranslation()}
+            machineTranslationRef={machineTranslationRef}
+          />
+        ) : offersCreditPack ? (
+          <CreditPackPrompt
+            plan={shown.plan}
+            disabled={isSwitching}
+            onUpgrade={openWebsite}
+            onBuyCreditPack={openCreditPack}
             onUseMachineTranslation={() => void switchToMachineTranslation()}
             machineTranslationRef={machineTranslationRef}
           />

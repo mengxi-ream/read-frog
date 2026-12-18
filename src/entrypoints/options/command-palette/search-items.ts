@@ -23,12 +23,13 @@ export interface SearchItem {
    */
   feature?: FeatureTag
   /**
-   * Found only while its section is shown. difficultWords: while the feature is open to the
-   * account (in testing, its page is hidden too). sidePanel: while the side panel beta feature
-   * is enabled in a browser with a side panel. betaFeatures: while at least one beta feature is
-   * available in this browser. pdfViewerButton: in browsers whose own PDF viewer can show the button.
+   * Found only where its section can show. difficultWords: while the feature is not closed to
+   * the account (in testing, its page is hidden too). sidePanel: in a browser with a side panel.
+   * frogPanel: in a browser whose side panel a click in the page can open (not Firefox).
+   * betaFeatures: while at least one beta feature is available in this browser. pdfViewerButton:
+   * in browsers whose own PDF viewer can show the button.
    */
-  gate?: "difficultWords" | "sidePanel" | "betaFeatures" | "pdfViewerButton"
+  gate?: "difficultWords" | "sidePanel" | "frogPanel" | "betaFeatures" | "pdfViewerButton"
   /** Present on per-feature beta rows so availability follows the registry. */
   betaFeatureId?: BetaFeatureId
 }
@@ -200,6 +201,7 @@ export const SEARCH_ITEMS: SearchItem[] = [
     descriptionKey: "options.shortcuts.difficultWords.description",
     pageKey: "options.shortcuts.title",
     gate: "difficultWords",
+    feature: "difficultWords",
   },
   {
     sectionId: "selection-translation-shortcut",
@@ -550,7 +552,8 @@ export const SEARCH_ITEMS: SearchItem[] = [
   {
     sectionId: "floating-button-click-action",
     route: "/floating-button",
-    gate: "sidePanel",
+    gate: "frogPanel",
+    feature: "sidePanel",
     titleKey: "options.floatingButton.clickAction.title",
     descriptionKey: "options.floatingButton.clickAction.description",
     pageKey: "options.floatingButton.title",
@@ -718,14 +721,6 @@ export const SEARCH_ITEMS: SearchItem[] = [
   },
 
   // Difficult words page
-  {
-    sectionId: "difficult-words-enable",
-    route: "/difficult-words",
-    titleKey: "options.difficultWords.enable.title",
-    descriptionKey: "options.difficultWords.enable.description",
-    pageKey: "options.difficultWords.title",
-    gate: "difficultWords",
-  },
   {
     sectionId: "difficult-words-lookup-action",
     route: "/difficult-words",

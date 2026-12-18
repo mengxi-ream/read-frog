@@ -120,6 +120,8 @@ export interface SurfaceByFeature {
     | "shortcut"
     | "video_subtitles"
     | "difficult_words"
+    | "translation_hub"
+    | "side_panel"
   input_translation: "input_translation"
   translation_hub: "translation_hub" | "side_panel"
   video_subtitles: "video_subtitles" | "video_subtitles_auto" | "shortcut"
@@ -131,8 +133,8 @@ export interface SurfaceByFeature {
     | "translation_hub"
     | "side_panel"
     | "video_subtitles"
-  note_suggestion: "selection_toolbar"
-  note_save: "selection_toolbar" | "video_subtitles"
+  note_suggestion: "selection_toolbar" | "translation_hub" | "side_panel"
+  note_save: "selection_toolbar" | "video_subtitles" | "translation_hub" | "side_panel"
   glossary: "page_translation" | "video_subtitles" | "selection_toolbar" | "input_translation"
   word_annotation: "selection_toolbar" | "shortcut" | "annotation_mode"
   difficult_words: "popup" | "floating_button" | "shortcut"
@@ -212,7 +214,8 @@ export type FeatureUsedEventProperties = {
 
 /**
  * The prompt someone gets when Built-in AI refuses a feature they ran: `log_in` for a
- * guest, `upgrade` for a spent pool. Ultra has no plan above it and gets no prompt.
+ * guest, `upgrade` for a spent pool, also on Ultra, whose prompt offers only the credit
+ * pack.
  */
 export const BUILT_IN_AI_PROMPT_KINDS = ["upgrade", "log_in"] as const
 
@@ -231,6 +234,7 @@ export type BuiltInAiPromptTrigger = (typeof BUILT_IN_AI_PROMPT_TRIGGERS)[number
 /** What someone did with the prompt. `dismissed` is the dialog's only: a toast just times out. */
 export const BUILT_IN_AI_PROMPT_ACTIONS = [
   "upgrade",
+  "buy_credit_pack",
   "log_in",
   "machine_translation",
   "dismissed",
@@ -254,6 +258,8 @@ export interface BuiltInAiPromptShownEventProperties {
   trigger: BuiltInAiPromptTrigger
   /** Only on the prompt of an account in the quota-wall experiment. */
   variant?: BuiltInAiPromptVariant
+  /** Only on a prompt that offered an AI credit pack. */
+  credit_pack?: true
 }
 
 /** The prompt's own `presentation` and `trigger` come along, so actions split the same way. */
@@ -352,57 +358,3 @@ export type SidePanelAnalyticsEvent =
       event: "chat_highlights_opened"
       properties: { count: number; shown: boolean }
     }
-
-/**
- * An extension experiment's two arms: `control` keeps things as they were, `test` is the
- * change. The extension assigns the arm itself, from the install ID; PostHog only reads it
- * from the events' `$feature/<experiment>`.
- */
-export const EXPERIMENT_VARIANTS = ["control", "test"] as const
-
-export type ExperimentVariant = (typeof EXPERIMENT_VARIANTS)[number]
-
-/** Sent once per install and experiment, the first time the install sees its arm. */
-export interface ExperimentExposedEventProperties {
-  experiment: "subtitle-position"
-  variant: ExperimentVariant
-  /** Where PostHog's experiment reads the arm from; the same value as `variant`. */
-  "$feature/subtitle-position": ExperimentVariant
-}
-
-/**
- * A day's use of YouTube subtitles in the subtitle-position experiment, counted on the
- * device and sent the day after (background/subtitle-position-experiment.ts).
- */
-export const SUBTITLE_DAILY_STATS_COUNTS = [
-  /** Seconds the video played with our subtitles on. */
-  "watch_seconds",
-  /** Words looked up from the subtitles. */
-  "word_lookups",
-  /** Notes saved from a subtitle lookup. */
-  "notes_saved",
-  /** Times the player's controls appeared, in either arm. */
-  "control_shows",
-  /** Times our subtitles moved because the controls appeared or went away. */
-  "moves",
-  /** Times someone dragged the subtitles somewhere else. */
-  "drags",
-  /** Times someone turned the subtitles off. */
-  "turned_off",
-  /** Times the video was paused and played again within 2 seconds: a missed click on a word. */
-  "quick_pause_resume",
-] as const
-
-export type SubtitleDailyStatsCount = (typeof SUBTITLE_DAILY_STATS_COUNTS)[number]
-
-export type SubtitleDailyStatsCounts = Record<SubtitleDailyStatsCount, number>
-
-export interface SubtitleDailyStatsEventProperties extends SubtitleDailyStatsCounts {
-  variant: ExperimentVariant
-  "$feature/subtitle-position": ExperimentVariant
-  /**
-   * The day counted, `YYYY-MM-DD` in Asia/Shanghai like the daily `feature_used` throttle:
-   * the event is sent a day or more later.
-   */
-  day: string
-}

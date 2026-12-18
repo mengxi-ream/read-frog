@@ -4,12 +4,10 @@ import type {
   AnalyticsFailureReason,
   AnalyticsFeature,
   BuiltInAiPromptEvent,
-  ExperimentExposedEventProperties,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
   SiteIntroEvent,
-  SubtitleDailyStatsEventProperties,
   SurfaceByFeature,
 } from "@/types/analytics"
 import { languageTagSchema, NOTE_SAVE_SURFACES } from "@read-frog/definitions"
@@ -39,10 +37,8 @@ import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
   ANALYTICS_CHAT_REVIEW_SUMMARY_SHOWN_EVENT,
   ANALYTICS_ENABLED_STORAGE_KEY,
-  ANALYTICS_EXPERIMENT_EXPOSED_EVENT,
   ANALYTICS_FEATURE_USED_EVENT,
   ANALYTICS_INSTALL_ID_STORAGE_KEY,
-  ANALYTICS_SUBTITLE_DAILY_STATS_EVENT,
   DEFAULT_ANALYTICS_ENABLED,
 } from "@/utils/constants/analytics"
 import { EXTENSION_VERSION } from "@/utils/constants/app"
@@ -100,6 +96,8 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "shortcut",
     "video_subtitles",
     "difficult_words",
+    "translation_hub",
+    "side_panel",
   ],
   input_translation: ["input_translation"],
   translation_hub: ["translation_hub", "side_panel"],
@@ -113,8 +111,8 @@ const FEATURE_SURFACES = listEveryFeatureSurface({
     "side_panel",
     "video_subtitles",
   ],
-  note_suggestion: ["selection_toolbar"],
-  note_save: ["selection_toolbar", "video_subtitles"],
+  note_suggestion: ["selection_toolbar", "translation_hub", "side_panel"],
+  note_save: ["selection_toolbar", "video_subtitles", "translation_hub", "side_panel"],
   glossary: ["page_translation", "video_subtitles", "selection_toolbar", "input_translation"],
   word_annotation: ["selection_toolbar", "shortcut", "annotation_mode"],
   difficult_words: ["popup", "floating_button", "shortcut"],
@@ -671,12 +669,13 @@ function isOneOf<const T extends string>(values: readonly T[], value: unknown): 
 /**
  * Picks only the documented fields of a Built-in AI prompt event, and drops one with a
  * value this version doesn't know, such as from a newer content script. `variant` is
- * optional: only an account in the quota-wall experiment sends one.
+ * optional: only an account in the quota-wall experiment sends one. `credit_pack` is kept
+ * only when true: a prompt that offered no credit pack leaves it off.
  */
 export function normalizeBuiltInAiPromptEvent(
   input: BuiltInAiPromptEvent,
 ): BuiltInAiPromptEvent | null {
-  const { feature, kind, presentation, trigger, variant } = input.properties
+  const { feature, kind, presentation, trigger, variant, credit_pack } = input.properties
   if (
     !isOneOf(ANALYTICS_FEATURES, feature) ||
     !isOneOf(BUILT_IN_AI_PROMPT_KINDS, kind) ||
@@ -686,7 +685,14 @@ export function normalizeBuiltInAiPromptEvent(
   ) {
     return null
   }
-  const common = { feature, kind, presentation, trigger, ...(variant ? { variant } : {}) }
+  const common = {
+    feature,
+    kind,
+    presentation,
+    trigger,
+    ...(variant ? { variant } : {}),
+    ...(credit_pack === true ? { credit_pack } : {}),
+  }
 
   return match(input)
     .with({ event: "built_in_ai_prompt_shown" }, ({ event }) => ({ event, properties: common }))
@@ -762,22 +768,7 @@ export function createBackgroundAnalytics(
     return typeof enabled === "boolean" ? enabled : runtime.defaultAnalyticsEnabled
   }
 
-  let installIdPromise: Promise<string> | null = null
-
-  /**
-   * The install's analytics ID (PostHog's distinct ID), made the first time it's needed.
-   * Callers share one read, so two that come in together on a fresh install can't each
-   * make one and split the install across two IDs.
-   */
-  function getAnalyticsInstallId(): Promise<string> {
-    installIdPromise ??= readOrCreateAnalyticsInstallId().catch((error: unknown) => {
-      installIdPromise = null
-      throw error
-    })
-    return installIdPromise
-  }
-
-  async function readOrCreateAnalyticsInstallId(): Promise<string> {
+  async function getAnalyticsInstallId(): Promise<string> {
     const distinctIdOverride = normalizeDistinctIdOverride(runtime.distinctIdOverride)
     if (distinctIdOverride) {
       return distinctIdOverride
@@ -1052,48 +1043,11 @@ export function createBackgroundAnalytics(
     }
   }
 
-  /**
-   * An experiment's events: `experiment_exposed` and `subtitle_daily_stats`. Their callers
-   * decide when one is due (background/subtitle-position-experiment.ts); this only sends,
-   * and not with analytics off. A `timestamp` backdates an event sent after what it
-   * records.
-   */
-  async function captureExperimentEventInBackground(
-    input: (
-      | {
-          event: typeof ANALYTICS_EXPERIMENT_EXPOSED_EVENT
-          properties: ExperimentExposedEventProperties
-        }
-      | {
-          event: typeof ANALYTICS_SUBTITLE_DAILY_STATS_EVENT
-          properties: SubtitleDailyStatsEventProperties
-        }
-    ) & { timestamp?: Date },
-  ): Promise<void> {
-    if (!(await isAnalyticsEnabled())) {
-      return
-    }
-
-    try {
-      const client = await getPostHogClient()
-      client?.capture(
-        input.event,
-        input.properties,
-        input.timestamp ? { timestamp: input.timestamp } : undefined,
-      )
-    } catch (error) {
-      runtime.warn(`Failed to capture ${input.event} in background`, { error })
-    }
-  }
-
   return {
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
     captureSidePanelEventInBackground,
-    captureExperimentEventInBackground,
-    isAnalyticsEnabled,
-    getAnalyticsInstallId,
   }
 }
 
@@ -1104,7 +1058,4 @@ export const {
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
   captureSidePanelEventInBackground,
-  captureExperimentEventInBackground,
-  isAnalyticsEnabled,
-  getAnalyticsInstallId,
 } = backgroundAnalytics

@@ -22,7 +22,7 @@ vi.mock("../translate-button/provider", () => ({
   useSelectionTranslationPopover: () => ({ openToolbarTranslation: mocks.openToolbarTranslation }),
 }))
 
-vi.mock("../custom-action-button/provider", () => ({
+vi.mock("../custom-action-button/context", () => ({
   useSelectionCustomActionPopover: () => ({
     openToolbarCustomAction: mocks.openToolbarCustomAction,
   }),

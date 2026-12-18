@@ -28,7 +28,7 @@ import {
   recordKey,
   syncedValues,
 } from "./format"
-import { READ_CONVERSIONS, readRecordData } from "./read-conversions"
+import { deviceMigrationNames, READ_CONVERSIONS, readRecordData } from "./read-conversions"
 import { isTombstone } from "./state"
 
 // The steps of a sync, each on a draft of the sync state: noting what the
@@ -174,7 +174,7 @@ function baseValues(
   state: ConfigSyncState,
   key: RecordKey,
   context: SyncFormatContext,
-  options?: { asMigrated?: boolean },
+  options?: { asMigrated?: boolean; deviceMigrations?: ReadonlySet<string> },
 ): Record<string, SyncJson> {
   const base = state.base[key]
   if (!base || isTombstone(base)) return {}
@@ -505,8 +505,10 @@ export function trackConfigChange(
  * Returns the records to land again, so that the device takes the cloud's
  * values instead of pushing its own: those with a field that differs from the
  * cloud only by what a migration of this build made of a value the user chose
- * after it, that is new to this build (a device of a newer build may have set
- * it), or whose difference is older than the cloud's value. And every record
+ * after it, or, at the first count on this build, by what a device migration
+ * makes of the cloud's value (`deviceMigration`); that is new to this build (a
+ * device of a newer build may have set it); or whose difference is older than
+ * the cloud's value. And every record
  * this build could not take when it came (`unlandable`): one an update may
  * take now, which then unlocks. Nothing of such a record is counted
  * meanwhile (what the user was seen to change in it is noted already,
@@ -539,6 +541,12 @@ export function reconcile(
   // the cloud's deletion, the deletion lands, rather than this device
   // bringing it back.
   const fixedBefore = state.knownFixedIds
+  // The device migrations this build counts first: what they made of a value is told now only.
+  const deviceMigrations = new Set(
+    deviceMigrationNames(context.conversions).filter(
+      (name) => !state.knownDeviceMigrations.includes(name),
+    ),
+  )
   const fixedNewHere = (kind: string, id: string) =>
     Object.keys(fixedBefore).length > 0 && !fixedBefore[kind]?.includes(id)
   for (const key of new Set([...local.keys(), ...Object.keys(state.pending)])) {
@@ -599,7 +607,7 @@ export function reconcile(
     }
     const values = syncedValues(recordKind, id, fields)
     const target = baseValues(state, key, context)
-    const migrated = baseValues(state, key, context, { asMigrated: true })
+    const migrated = baseValues(state, key, context, { asMigrated: true, deviceMigrations })
     const hasBase = hasLiveBase(state, key)
     const kindCountedBefore = Object.hasOwn(knownBefore, recordKind.kind)
     const setBefore =
@@ -633,6 +641,7 @@ export function reconcile(
   }
   state.knownFields = knownFieldSets(context)
   state.knownFixedIds = knownFixedIdSets(context)
+  state.knownDeviceMigrations = deviceMigrationNames(context.conversions)
   for (const key of Object.keys(state.unlandable)) {
     if (!toLand.includes(key)) toLand.push(key)
   }

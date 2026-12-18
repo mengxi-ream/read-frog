@@ -291,6 +291,19 @@ popup:
     notification: Có gì mới trong Read Frog
   aiSmartContext: Ngữ cảnh thông minh AI
   aiSmartContextDescription: Sử dụng ngữ cảnh trang web để cải thiện chất lượng dịch. Yêu cầu nhà cung cấp LLM.
+  aiSmartContextNotice:
+    upgrade: "Tính năng này cần gói trả phí hoặc LLM do bạn tự thiết lập"
+    noLlm:
+      title: "Không có tác dụng ở mọi nơi"
+      description: "Chưa chọn LLM cho $1, nên Ngữ cảnh thông minh AI không có tác dụng ở đó."
+      action: "Mở cài đặt"
+  tiles:
+    difficultWords:
+      signedOut: "Đăng nhập để tô sáng những từ có lẽ bạn chưa biết"
+  translationSettings:
+    title: "Cài đặt dịch"
+    tooltip: "Các công tắc cho trang web này và cho Dịch trang"
+    thisSite: "Trang web này"
   storeReview:
     title: Bạn thấy Read Frog thế nào?
     description: Một đánh giá trên cửa hàng sẽ giúp nhiều người đọc khác tìm thấy nó.
@@ -534,6 +547,7 @@ options:
       daily: Hạn mức mỗi ngày
       weekly: Hạn mức mỗi tuần
       oneTime: Hạn mức tặng
+      creditPack: "Gói nạp hạn mức"
       expiresAt: "Hết hạn lúc $1"
       features:
         pageTranslation: Dịch trang
@@ -929,9 +943,6 @@ options:
       title: Trải nghiệm Beta
       description: Bật các tính năng thử nghiệm có thể chưa ổn định
       features:
-        sidePanel:
-          title: Bảng điều khiển bên
-          description: Mở Read Frog trong bảng điều khiển bên của trình duyệt từ nút nổi
         cloudSync:
           title: "Tự động đồng bộ đám mây"
           description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API của các nhà cung cấp chỉ ở lại thiết bị này và không bao giờ được tải lên."
@@ -1050,6 +1061,7 @@ options:
     closeMenu:
       title: Ẩn nút nổi
     pageTranslationOff: "Dịch trang đang tắt trong chế độ đơn giản"
+    sidePanelCannotOpen: "Không thể mở bảng bên ở đây"
     tooltips:
       togglePageTranslation: Bật/tắt dịch trang
       toggleSidePanel: "Bật/tắt bảng điều khiển bên"
@@ -1654,9 +1666,6 @@ options:
   difficultWords:
     title: Từ khó
     pageDescription: Tô sáng những từ trên trang mà có lẽ bạn chưa biết. Bấm vào một từ để tra nghĩa, và đánh dấu những từ đã biết để chúng không được tô sáng nữa.
-    enable:
-      title: Bật Từ khó
-      description: Hiện nút quét trong cửa sổ bật lên và trên nút nổi, đồng thời bật phím tắt của nó
     usage:
       title: Cách dùng
     lookupAction:
@@ -1959,6 +1968,7 @@ options:
       pools:
         subscription: Hạn mức hằng tháng
         launchBonus: Quà ra mắt
+        creditPack: "Gói nạp phút"
       resetsOn: Đặt lại vào $1
       expiresOn: Hết hạn vào $1
       loadError: Không thể tải hạn mức. Vui lòng thử lại sau.
@@ -1978,6 +1988,7 @@ options:
         above: Phía trên
         below: Phía dưới
       blurTranslation: Làm mờ bản dịch
+      keepStillWhenControlsAppear: Giữ nguyên khi thanh điều khiển hiện ra
       generalSettings: Cài đặt chung
       mainSubtitle: Phụ đề chính
       translationSubtitle: Phụ đề dịch
@@ -2111,9 +2122,21 @@ options:
       translationHub:
         title: "Trung tâm Dịch thuật"
         description: "Dịch văn bản với nhiều mô hình đồng thời"
+        noteSuggestion:
+          title: "Gợi ý ghi chú"
+          description: "Sau mỗi lần dịch trong Trung tâm Dịch thuật, gợi ý các từ để lưu vào Notebase"
       glossary:
         title: "Bảng thuật ngữ"
         description: "Dịch những từ quan trọng với bạn theo cách bạn đã chọn"
+      fileTranslation:
+        title: "Dịch tệp"
+        description: "Dịch PDF và đọc sách điện tử trên trang web Read Frog"
+      sidePanel:
+        title: "Bảng điều khiển bên"
+        description: "Trò chuyện và dịch trong bảng bên cạnh trang"
+      difficultWords:
+        title: "Từ khó"
+        description: "Tô sáng những từ trên trang có lẽ bạn chưa biết"
   gift:
     title: "Tặng Pro"
     pageDescription: "Tặng bạn bè một tháng dùng thử Pro. Khi bạn bè thanh toán sau thời gian dùng thử, bạn nhận 10 triệu token."
@@ -2188,7 +2211,6 @@ translateService:
   configureAPI: Cấu hình API
 translatePrompt:
   title: Kiểu dịch AI
-  description: Chọn một Prompt để sử dụng trong quá trình dịch. Thêm hoặc sửa đổi Prompt tùy chỉnh trên trang tùy chọn.
 languageLevel: Trình độ ngôn ngữ nguồn của bạn
 languageLevels:
   beginner: Người mới bắt đầu
@@ -2343,6 +2365,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Sau khi đăng nhập, Read Frog sẽ lưu vào Notebase đã kết nối nếu có thể. Nếu tài khoản này không dùng được, Read Frog sẽ tạo Notebase mới và lưu kết quả này.
   upgrade: Nâng cấp
   updatePayment: Cập nhật thanh toán
+  buyAiCreditPack: "Mua gói nạp hạn mức AI"
+  buySubtitleMinutePack: "Mua gói nạp phút"
+  upgradeToUltra: "Nâng cấp lên Ultra"
   openCustomActions: Mở Custom AI Actions
   openNotebase: Mở Notebase
   reviewDueOne: "$1 thẻ cần ôn tập"
@@ -2515,6 +2540,8 @@ hostedAi:
     upgradeTitle: "Bạn đã dùng hết AI tích hợp của tuần này"
     upgradeDescription: "Pro dịch khoảng 3.000 trang web mỗi tháng, Ultra khoảng 10.000."
     upgradeDescriptionPro: "Ultra dịch khoảng 10.000 trang web mỗi tháng."
+    creditPackDescription: "Không muốn chờ đặt lại? Mỗi gói nạp hạn mức AI thêm khoảng $1 token và có hiệu lực 12 tháng."
+    creditPackDescriptionPro: "Ultra dịch khoảng 10.000 trang web mỗi tháng. Nếu chỉ thiếu trong vài ngày tới, một gói nạp hạn mức AI thêm khoảng $1 token."
     useMachineTranslation: "Dùng dịch máy"
     switched: "$1 giờ dùng $2."
     switchFailed: "Không thể chuyển sang dịch máy. Vui lòng thử lại."
@@ -2569,10 +2596,17 @@ translationHub:
   translationFailed: Dịch Thất Bại
   translationFailedFallback: Dịch thất bại
   retryTranslation: Thử lại dịch
+  results: "Kết quả"
+  translationTab: "Bản dịch"
+  selectionActions: "Hành động cho văn bản đã chọn"
+  aiModels: "Mô hình AI"
+  selectAiModels: "Chọn mô hình AI"
+  translationOnlyProviders: "Chỉ dịch, không hiển thị ở đây: $1"
+  noAiModels: "Chưa chọn mô hình AI"
+  noAiModelsDescription: "Hành động AI chạy trên mô hình AI. Hãy chọn một mô hình trong mục Mô hình AI ở trên."
+  noteSuggestionDescription: "Sau mỗi lần dịch, chọn từ văn bản những từ đáng lưu vào Notebase"
 difficultWords:
   name: Từ khó
-  scan: Quét từ
-  clear: Xóa
   clearCount: Xóa $1 từ khó
   scanTooltip: Tiếp tục tô sáng những từ có lẽ bạn chưa biết
   clearTooltip: Bỏ tô sáng và dừng quét

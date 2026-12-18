@@ -2,31 +2,48 @@ import { describe, expect, it } from "vitest"
 import { migrate } from "../../migration-scripts/v153-to-v154"
 
 describe("v153-to-v154 migration", () => {
-  it("adds Anki, not connected, and keeps everything else", () => {
-    const config = {
-      uiLanguage: "auto",
-      chat: { providerId: "read-frog-ai:gpt-6-luna", imageInput: {} },
+  it("adds keeping still when the controls appear, off", () => {
+    const oldConfig = {
+      videoSubtitles: {
+        enabled: true,
+        position: { percent: 4, anchor: "bottom" },
+        style: { displayMode: "bilingual", blurTranslation: true, customCSS: null },
+      },
     }
+    const snapshot = structuredClone(oldConfig)
 
-    expect(migrate(config)).toEqual({
-      uiLanguage: "auto",
-      chat: { providerId: "read-frog-ai:gpt-6-luna", imageInput: {} },
-      connectedApps: {
-        anki: { connected: false, url: "http://127.0.0.1:8765" },
+    const migrated = migrate(oldConfig)
+
+    expect(migrated).toEqual({
+      videoSubtitles: {
+        enabled: true,
+        position: { percent: 4, anchor: "bottom" },
+        style: {
+          displayMode: "bilingual",
+          blurTranslation: true,
+          customCSS: null,
+          keepStillWhenControlsAppear: false,
+        },
       },
     })
-    // The stored config is not changed in place.
-    expect(config).not.toHaveProperty("connectedApps")
+    expect(oldConfig).toEqual(snapshot)
+    expect(migrate(migrated)).toBe(migrated)
   })
 
-  it("returns a config that has them already, or is not a config, as it is", () => {
-    const connected = {
-      connectedApps: {
-        anki: { connected: true, url: "http://127.0.0.1:9000", secretKey: "k" },
-      },
-    }
+  it("keeps a choice the reader already made", () => {
+    const config = { videoSubtitles: { style: { keepStillWhenControlsAppear: true } } }
 
-    expect(migrate(connected)).toBe(connected)
+    expect(migrate(config)).toBe(config)
+  })
+
+  it("leaves malformed config shapes unchanged", () => {
     expect(migrate(null)).toBeNull()
+    expect(migrate([])).toEqual([])
+    expect(migrate({})).toEqual({})
+    expect(migrate({ videoSubtitles: null })).toEqual({ videoSubtitles: null })
+    expect(migrate({ videoSubtitles: [] })).toEqual({ videoSubtitles: [] })
+    expect(migrate({ videoSubtitles: { style: null } })).toEqual({
+      videoSubtitles: { style: null },
+    })
   })
 })

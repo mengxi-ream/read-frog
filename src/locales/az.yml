@@ -291,6 +291,19 @@ popup:
     notification: Read Frog yenilikləri
   aiSmartContext: Süni intellektlə ağıllı kontekst
   aiSmartContextDescription: Tərcümənin keyfiyyətini artırmaq üçün səhifənin kontekstindən istifadə edir. LLM provayderi tələb olunur.
+  aiSmartContextNotice:
+    upgrade: "Bu funksiya üçün ödənişli plan və ya özünüzün qurduğunuz LLM lazımdır"
+    noLlm:
+      title: "Hər yerdə işləmir"
+      description: "$1 üçün LLM seçilməyib, ona görə Süni intellektlə ağıllı kontekst orada işləmir."
+      action: "Parametrləri aç"
+  tiles:
+    difficultWords:
+      signedOut: "Yəqin ki, bilmədiyiniz sözləri işarələmək üçün daxil olun"
+  translationSettings:
+    title: "Tərcümə ayarları"
+    tooltip: "Bu sayt və səhifə tərcüməsi üçün açarlar"
+    thisSite: "Bu sayt"
   storeReview:
     title: Read Frog xoşunuza gəlir?
     description: Mağazada yazacağınız qısa rəy digər oxucuların onu tapmasına kömək edir.
@@ -534,6 +547,7 @@ options:
       daily: Gündəlik kvota
       weekly: Həftəlik kvota
       oneTime: Bonus kvota
+      creditPack: "Kredit paketi"
       expiresAt: "$1 vaxtında bitir"
       features:
         pageTranslation: Səhifə tərcüməsi
@@ -930,9 +944,6 @@ options:
       title: Beta imkanları
       description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
       features:
-        sidePanel:
-          title: Yan panel
-          description: Üzən düymədən Read Frog-u brauzerin yan panelində açın
         cloudSync:
           title: "Avtomatik bulud sinxronizasiyası"
           description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. Provayderlərinizin API açarları bu cihazda qalır və heç vaxt yüklənmir."
@@ -1051,6 +1062,7 @@ options:
     closeMenu:
       title: Üzən düyməni gizlət
     pageTranslationOff: "Səhifə tərcüməsi sadə rejimdə söndürülüb"
+    sidePanelCannotOpen: "Yan panel burada açıla bilmir"
     tooltips:
       togglePageTranslation: Səhifə tərcüməsini aktiv və ya deaktiv et
       toggleSidePanel: "Yan paneli aç və ya bağla"
@@ -1659,9 +1671,6 @@ options:
   difficultWords:
     title: Çətin sözlər
     pageDescription: Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir. Mənasına baxmaq üçün birinə klikləyin, bildiklərinizi isə qeyd edin ki, bir daha işarələnməsin.
-    enable:
-      title: Çətin sözləri aktiv et
-      description: Axtarış düyməsini açılan pəncərədə və üzən düymədə göstərir, qısayolunu aktiv edir
     usage:
       title: İstifadə
     lookupAction:
@@ -1964,6 +1973,7 @@ options:
       pools:
         subscription: Aylıq kvota
         launchBonus: İlk buraxılış hədiyyəsi
+        creditPack: "Dəqiqə paketi"
       resetsOn: $1 tarixində yenilənir
       expiresOn: $1 tarixində bitir
       loadError: Kvotanızı yükləmək mümkün olmadı. Daha sonra yenidən cəhd edin.
@@ -1983,6 +1993,7 @@ options:
         above: Yuxarıda
         below: Aşağıda
       blurTranslation: Tərcüməni bulanıqlaşdır
+      keepStillWhenControlsAppear: İdarəetmə paneli görünəndə yerində saxla
       generalSettings: Ümumi
       mainSubtitle: Əsas subtitr
       translationSubtitle: Tərcümə subtitri
@@ -2116,9 +2127,21 @@ options:
       translationHub:
         title: "Tərcümə mərkəzi"
         description: "Mətni eyni anda bir neçə modellə tərcümə edin"
+        noteSuggestion:
+          title: "Qeyd təklifləri"
+          description: "Mərkəzdə hər tərcümədən sonra Notebase-də saxlamaq üçün sözlər təklif edin"
       glossary:
         title: "Terminlər lüğəti"
         description: "Sizin üçün vacib olan sözləri seçdiyiniz kimi tərcümə edir"
+      fileTranslation:
+        title: "Fayl tərcüməsi"
+        description: "Read Frog saytında PDF-ləri tərcümə edin və elektron kitablar oxuyun"
+      sidePanel:
+        title: "Yan panel"
+        description: "Səhifənin yanındakı paneldə söhbət edin və tərcümə edin"
+      difficultWords:
+        title: "Çətin sözlər"
+        description: "Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir"
   gift:
     title: "Pro hədiyyə et"
     pageDescription: "Dostlarına bir aylıq Pro sınağı hədiyyə et. Dostun sınaqdan sonra ödəyəndə 10 milyon token alırsan."
@@ -2193,7 +2216,6 @@ translateService:
   configureAPI: API-ni tənzimlə
 translatePrompt:
   title: Süni intellekt tərcüməsinin üslubu
-  description: Tərcümə zamanı istifadə ediləcək təlimatı seçin. Parametrlər səhifəsində fərdi təlimatlar əlavə edin və ya dəyişin.
 languageLevel: Mənbə dili üzrə səviyyəniz
 languageLevels:
   beginner: Başlanğıc
@@ -2348,6 +2370,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Daxil olduqdan sonra Read Frog mümkün olduqda qoşulmuş Notebase daxilində yadda saxlayacaq. Bu hesab ondan istifadə edə bilməsə, Read Frog yeni Notebase yaradacaq və bu nəticəni saxlayacaq.
   upgrade: Abunəliyi yüksəlt
   updatePayment: Ödənişi yenilə
+  buyAiCreditPack: "Süni intellekt kredit paketi al"
+  buySubtitleMinutePack: "Dəqiqə paketi al"
+  upgradeToUltra: "Ultra-ya keç"
   openCustomActions: Fərdi süni intellekt əməliyyatlarını aç
   openNotebase: Notebase səhifəsini aç
   reviewDueOne: "$1 kart təkrar gözləyir"
@@ -2513,6 +2538,8 @@ hostedAi:
     upgradeTitle: "Bu həftənin daxili süni intellekti bitdi"
     upgradeDescription: "Pro ayda təxminən 3 000, Ultra isə 10 000 veb səhifə tərcümə edir."
     upgradeDescriptionPro: "Ultra ayda təxminən 10 000 veb səhifə tərcümə edir."
+    creditPackDescription: "Yenilənməni gözləyə bilmirsiniz? Süni intellekt kredit paketi təxminən $1 token əlavə edir və 12 ay qüvvədə qalır."
+    creditPackDescriptionPro: "Ultra ayda təxminən 10 000 veb səhifə tərcümə edir. Yalnız növbəti bir neçə gün üçün çatmırsa, süni intellekt kredit paketi təxminən $1 token əlavə edir."
     useMachineTranslation: "Maşın tərcüməsindən istifadə et"
     switched: "$1 indi $2 istifadə edir."
     switchFailed: "Maşın tərcüməsinə keçmək alınmadı. Yenidən cəhd edin."
@@ -2567,10 +2594,17 @@ translationHub:
   translationFailed: Tərcümə alınmadı
   translationFailedFallback: Tərcümə alınmadı
   retryTranslation: Yenidən tərcümə et
+  results: "Nəticələr"
+  translationTab: "Tərcümə"
+  selectionActions: "Seçilmiş mətn üçün əməliyyatlar"
+  aiModels: "Süni intellekt modelləri"
+  selectAiModels: "Süni intellekt modellərini seçin"
+  translationOnlyProviders: "Yalnız tərcümə edir, burada göstərilmir: $1"
+  noAiModels: "Süni intellekt modeli seçilməyib"
+  noAiModelsDescription: "Süni intellekt əməliyyatları süni intellekt modelləri ilə işləyir. Yuxarıdakı Süni intellekt modelləri siyahısından birini seçin."
+  noteSuggestionDescription: "Hər tərcümədən sonra mətndən Notebase-də saxlamağa dəyər sözləri seçir"
 difficultWords:
   name: Çətin sözlər
-  scan: Sözləri axtar
-  clear: Təmizlə
   clearCount: $1 çətin sözü təmizlə
   scanTooltip: Yəqin ki, bilmədiyiniz sözləri daim işarələyir
   clearTooltip: İşarələri silir və dayanır

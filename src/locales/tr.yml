@@ -291,6 +291,19 @@ popup:
     notification: Read Frog'da yenilikler
   aiSmartContext: AI Akıllı Bağlam
   aiSmartContextDescription: Çeviri kalitesini artırmak için web sayfası bağlamını kullanır. LLM sağlayıcısı gerektirir.
+  aiSmartContextNotice:
+    upgrade: "Bu özellik için ücretli bir plan veya kendi ayarladığınız bir LLM gerekir"
+    noLlm:
+      title: "Her yerde çalışmıyor"
+      description: "$1 için LLM seçilmedi, bu yüzden AI Akıllı Bağlam orada çalışmaz."
+      action: "Ayarları aç"
+  tiles:
+    difficultWords:
+      signedOut: "Muhtemelen bilmediğiniz kelimeleri vurgulamak için giriş yapın"
+  translationSettings:
+    title: "Çeviri ayarları"
+    tooltip: "Bu site ve Sayfa Çevirisi için anahtarlar"
+    thisSite: "Bu site"
   storeReview:
     title: Read Frog'u beğendiniz mi?
     description: Mağazaya bırakacağınız kısa bir değerlendirme, diğer okurların onu bulmasına yardımcı olur.
@@ -534,6 +547,7 @@ options:
       daily: Günlük kota
       weekly: Haftalık kota
       oneTime: Hediye kota
+      creditPack: "Kredi paketi"
       expiresAt: "$1 tarihinde sona erer"
       features:
         pageTranslation: Sayfa çevirisi
@@ -929,9 +943,6 @@ options:
       title: Beta deneyimi
       description: Henüz kararsız olabilecek deneysel özellikleri açın
       features:
-        sidePanel:
-          title: Yan panel
-          description: Yüzen butondan Read Frog'u tarayıcı yan panelinde açın
         cloudSync:
           title: "Otomatik bulut eşitleme"
           description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. Sağlayıcılarınızın API anahtarları bu cihazda kalır ve asla yüklenmez."
@@ -1050,6 +1061,7 @@ options:
     closeMenu:
       title: Yüzen butonu gizle
     pageTranslationOff: "Sayfa Çevirisi sade modda kapalı"
+    sidePanelCannotOpen: "Yan panel burada açılamıyor"
     tooltips:
       togglePageTranslation: Sayfa çevirisini aç/kapat
       toggleSidePanel: "Yan paneli aç/kapat"
@@ -1654,9 +1666,6 @@ options:
   difficultWords:
     title: Zor kelimeler
     pageDescription: Bir sayfada muhtemelen bilmediğiniz kelimeleri vurgular. Anlamına bakmak için birine tıklayın; bildiklerinizi işaretleyin ki bir daha vurgulanmasın.
-    enable:
-      title: Zor kelimeleri etkinleştir
-      description: Tarama butonunu açılır pencerede ve yüzen butonda gösterir, kısayolunu açar
     usage:
       title: Kullanım
     lookupAction:
@@ -1959,6 +1968,7 @@ options:
       pools:
         subscription: Aylık kota
         launchBonus: Lansman hediyesi
+        creditPack: "Dakika paketi"
       resetsOn: $1 tarihinde sıfırlanır
       expiresOn: $1 tarihinde sona erer
       loadError: Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin.
@@ -1978,6 +1988,7 @@ options:
         above: Üstte
         below: Altta
       blurTranslation: Çeviriyi bulanıklaştır
+      keepStillWhenControlsAppear: Kontrol çubuğu görününce sabit tut
       generalSettings: Genel
       mainSubtitle: Ana altyazı
       translationSubtitle: Çeviri altyazısı
@@ -2111,9 +2122,21 @@ options:
       translationHub:
         title: "Çeviri Merkezi"
         description: "Birden fazla çeviri modeliyle aynı anda metin çevirin"
+        noteSuggestion:
+          title: "Not önerileri"
+          description: "Merkezdeki her çeviriden sonra Notebase'inize kaydedilecek kelimeler önerilir"
       glossary:
         title: "Terim sözlüğü"
         description: "Sizin için önemli sözcükleri belirlediğiniz şekilde çevirir"
+      fileTranslation:
+        title: "Dosya çevirisi"
+        description: "Read Frog web sitesinde PDF çevirin ve e-kitap okuyun"
+      sidePanel:
+        title: "Yan panel"
+        description: "Sayfanın yanındaki panelde sohbet edin ve çeviri yapın"
+      difficultWords:
+        title: "Zor kelimeler"
+        description: "Sayfada muhtemelen bilmediğiniz kelimeleri vurgular"
   gift:
     title: "Pro hediye et"
     pageDescription: "Arkadaşlarına bir aylık Pro denemesi hediye et. Arkadaşın denemeden sonra ödediğinde 10 milyon token kazanırsın."
@@ -2188,7 +2211,6 @@ translateService:
   configureAPI: API Yapılandır
 translatePrompt:
   title: AI Çeviri Stili
-  description: Çeviri sırasında kullanılacak bir Prompt seçin. Seçenekler sayfasında özel Promptlar ekleyin veya değiştirin.
 languageLevel: Kaynak Dil Seviyeniz
 languageLevels:
   beginner: Başlangıç
@@ -2343,6 +2365,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Girişten sonra Read Frog mümkünse bağlı Notebase'e kaydeder. Bu hesap onu kullanamazsa yeni bir Notebase oluşturup kaydeder.
   upgrade: Yükselt
   updatePayment: Ödemeyi güncelle
+  buyAiCreditPack: "Yapay zekâ kredi paketi al"
+  buySubtitleMinutePack: "Dakika paketi al"
+  upgradeToUltra: "Ultra'ya geç"
   openCustomActions: Custom AI Actions'ı aç
   openNotebase: Notebase'i aç
   reviewDueOne: "$1 kart tekrar bekliyor"
@@ -2515,6 +2540,8 @@ hostedAi:
     upgradeTitle: "Bu haftaki yerleşik AI hakkınız bitti"
     upgradeDescription: "Pro ayda yaklaşık 3.000, Ultra yaklaşık 10.000 web sayfası çevirir."
     upgradeDescriptionPro: "Ultra ayda yaklaşık 10.000 web sayfası çevirir."
+    creditPackDescription: "Sıfırlanmayı bekleyemiyor musunuz? Bir yapay zekâ kredi paketi yaklaşık $1 token ekler ve 12 ay geçerlidir."
+    creditPackDescriptionPro: "Ultra ayda yaklaşık 10.000 web sayfası çevirir. Yalnızca önümüzdeki birkaç gün için yetmiyorsa, bir yapay zekâ kredi paketi yaklaşık $1 token ekler."
     useMachineTranslation: "Makine çevirisini kullan"
     switched: "$1 artık $2 kullanıyor."
     switchFailed: "Makine çevirisine geçilemedi. Lütfen tekrar deneyin."
@@ -2569,10 +2596,17 @@ translationHub:
   translationFailed: Çeviri Başarısız
   translationFailedFallback: Çeviri başarısız
   retryTranslation: Çeviriyi yeniden dene
+  results: "Sonuçlar"
+  translationTab: "Çeviri"
+  selectionActions: "Seçili metin için eylemler"
+  aiModels: "Yapay zekâ modelleri"
+  selectAiModels: "Yapay zekâ modellerini seçin"
+  translationOnlyProviders: "Yalnızca çeviri yapar, burada gösterilmez: $1"
+  noAiModels: "Yapay zekâ modeli seçilmedi"
+  noAiModelsDescription: "Yapay zekâ eylemleri yapay zekâ modelleriyle çalışır. Yukarıdaki Yapay zekâ modelleri listesinden birini seçin."
+  noteSuggestionDescription: "Her çeviriden sonra metinden Notebase'inize kaydetmeye değer kelimeleri seçer"
 difficultWords:
   name: Zor kelimeler
-  scan: Kelimeleri tara
-  clear: Temizle
   clearCount: $1 zor kelimeyi temizle
   scanTooltip: Muhtemelen bilmediğiniz kelimeleri sürekli vurgular
   clearTooltip: Vurguları kaldırır ve durur

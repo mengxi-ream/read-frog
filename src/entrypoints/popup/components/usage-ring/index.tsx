@@ -1,4 +1,4 @@
-import type { UsageReading } from "./usage-summary"
+import type { UsageReading, UsageReadingPool } from "./usage-summary"
 import { IconArrowUpRight } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { match } from "ts-pattern"
@@ -16,7 +16,7 @@ import { pricingUrl } from "@/utils/error-action"
 import { i18n } from "@/utils/i18n"
 import { openInNewTab, openOptionsPage } from "@/utils/navigation"
 import { cn } from "@/utils/styles/utils"
-import { setPopupMinHeight } from "../../popup-height"
+import { holdPopupMinHeight, releasePopupMinHeight } from "../../popup-height"
 import { getRingPercent, readAiSubtitlesUsage, readBuiltInAiUsage } from "./usage-summary"
 
 const RING_SIZE = 16
@@ -83,7 +83,7 @@ export function UsageRing() {
       onOpenChange={setPopoverOpen}
       onOpenChangeComplete={(open) => {
         // Only once the panel is gone, so the window does not shrink under it as it fades out.
-        if (!open) setPopupMinHeight("")
+        if (!open) releasePopupMinHeight("usage")
       }}
     >
       {/* The tooltip steps aside while the popover is open: both would sit under the ring. */}
@@ -109,7 +109,7 @@ export function UsageRing() {
           <dl className="grid grid-cols-[auto_auto] gap-x-4 gap-y-1 py-0.5">
             {kinds.map((kind) => (
               <div key={kind.id} className="contents">
-                <dt>{kind.label}</dt>
+                <dt>{formatKindLabel(kind)}</dt>
                 <dd
                   className={cn(
                     "text-right tabular-nums",
@@ -130,11 +130,11 @@ export function UsageRing() {
         className="w-72 gap-0 p-0"
       >
         <div className="flex flex-col gap-3.5 p-4">
-          <BuiltInAiUsage />
+          <BuiltInAiUsage showBuyLink={false} />
           {subtitlesOn && (
             <>
               <Separator />
-              <AiSubtitlesUsage showDescription={false} />
+              <AiSubtitlesUsage showDescription={false} showBuyLink={false} />
             </>
           )}
         </div>
@@ -184,13 +184,32 @@ function useHoldPopupTallEnough(trigger: HTMLElement | null, panel: HTMLElement 
         PANEL_SIDE_OFFSET +
         panel.offsetHeight +
         PANEL_BOTTOM_GAP
-      setPopupMinHeight(`${Math.ceil(bottom)}px`)
+      holdPopupMinHeight("usage", Math.ceil(bottom))
     }
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(panel)
     return () => observer.disconnect()
   }, [trigger, panel])
+}
+
+const POOL_LABEL_I18N_KEYS = {
+  builtInAi: {
+    creditPack: "options.apiProviders.builtInAiUsage.creditPack",
+    bonus: "options.apiProviders.builtInAiUsage.oneTime",
+  },
+  aiSubtitles: {
+    creditPack: "options.videoSubtitles.aiQuota.pools.creditPack",
+    bonus: "options.videoSubtitles.aiQuota.pools.launchBonus",
+  },
+} as const satisfies Record<UsageKind["id"], Record<UsageReadingPool, string>>
+
+/** The kind's name, and the pool its share was read from when that is not the plan's. */
+function formatKindLabel({ id, label, reading }: UsageKind): string {
+  if (reading.state !== "remaining" || !reading.pool) {
+    return label
+  }
+  return `${label} · ${i18n.t(POOL_LABEL_I18N_KEYS[id][reading.pool])}`
 }
 
 function formatReading(reading: UsageReading): string {

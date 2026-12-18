@@ -42,6 +42,7 @@ import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { getEbookReaderNoteOrigin, getPageNoteOrigin } from "@/utils/note-origin"
 import { orpcClient } from "@/utils/orpc/client"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toLiveRange } from "../utils"
 import { CORNER_SWAP_MS } from "./corner"
 import { FrameLayer } from "./frame-layer"
@@ -1065,6 +1066,7 @@ export class DifficultWordsSession {
       selectionText: mark.word,
       cleanSelection: mark.word,
       contextText: paragraph,
+      page: DOCUMENT_PAGE_SOURCE,
       surface: ANALYTICS_SURFACE.DIFFICULT_WORDS,
       sessionKey: this.nextCardKey,
       rerunNonce: 0,

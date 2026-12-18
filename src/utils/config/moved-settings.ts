@@ -48,7 +48,8 @@ export const FOLLOW_SELECTION_SETTING: MovedSetting<boolean> = {
   schema: z.boolean(),
   fallback: false,
   pick: (config) => asObject(config.sidePanel).followSelection,
-  patch: (followSelection) => ({ sidePanel: { followSelection } }),
+  // Merged into the part the config has, here and in `writeConfigAtom`, so `enabled` stays.
+  patch: (followSelection) => ({ sidePanel: { followSelection } }) as Partial<Config>,
 }
 
 const MOVED_SETTINGS: readonly MovedSetting<any>[] = [THEME_SETTING, FOLLOW_SELECTION_SETTING]

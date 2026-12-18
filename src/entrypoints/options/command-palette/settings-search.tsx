@@ -18,7 +18,7 @@ import {
 } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import { canPageOpenSidePanel, hasSidePanel } from "@/utils/side-panel"
 import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
 import { useIsDifficultWordsOpen } from "../pages/difficult-words/access"
 import { commandPaletteOpenAtom } from "./atoms"
@@ -55,11 +55,11 @@ export function SettingsSearch() {
 
   const groupedItems = useMemo(() => {
     const hasAvailableBetaFeatures = getAvailableBetaFeatures().length > 0
-    const sidePanelEnabled = isSidePanelEnabled(config)
     const groups = new Map<(typeof SEARCH_ITEMS)[number]["pageKey"], typeof SEARCH_ITEMS>()
     for (const item of SEARCH_ITEMS) {
       if (item.gate === "difficultWords" && !isDifficultWordsOpen) continue
-      if (item.gate === "sidePanel" && !sidePanelEnabled) continue
+      if (item.gate === "sidePanel" && !hasSidePanel()) continue
+      if (item.gate === "frogPanel" && !canPageOpenSidePanel()) continue
       if (item.gate === "betaFeatures" && !hasAvailableBetaFeatures) continue
       if (item.betaFeatureId) {
         const betaFeature = getBetaFeatureById(item.betaFeatureId)
@@ -74,7 +74,7 @@ export function SettingsSearch() {
       }
     }
     return groups
-  }, [config, isDifficultWordsOpen])
+  }, [isDifficultWordsOpen])
 
   useEffect(() => {
     const sectionId = getSectionIdFromSearch(search)

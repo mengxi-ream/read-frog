@@ -435,7 +435,7 @@ vi.mock("@/utils/host/translate/webpage-summary", () => ({
 
 // The note suggestion's own request is not under test here, only what a
 // translation run hands it.
-vi.mock("../note-suggestion/use-note-suggestion", () => {
+vi.mock("@/components/note-suggestion/use-note-suggestion", () => {
   const noop = () => {}
   return {
     useNoteSuggestion: () => ({
@@ -461,6 +461,18 @@ vi.mock("@/utils/message", () => ({
 
 function cloneConfig(config: Config): Config {
   return JSON.parse(JSON.stringify(config)) as Config
+}
+
+/**
+ * The config with the side panel on or off, in storage too: the config atom reads it again as
+ * it mounts. A card's footer has Ask follow-up with a side panel, and the provider picker
+ * without one.
+ */
+async function withSidePanel(on: boolean) {
+  const config = cloneConfig(DEFAULT_CONFIG)
+  config.sidePanel.enabled = on
+  await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+  return config
 }
 
 function createRangeFor(node: Node) {
@@ -720,27 +732,16 @@ describe("selection toolbar requests", () => {
     getOrGenerateWebPageSummaryMock.mockResolvedValue(undefined)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup()
     document.body.innerHTML = ""
     window.getSelection = originalGetSelection
     followUpCards.length = 0
     vi.resetAllMocks()
+    await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
   })
 
   describe("Ask follow-up", () => {
-    // In storage too: the config atom reads it again as it mounts.
-    async function withSidePanel(on: boolean) {
-      const config = cloneConfig(DEFAULT_CONFIG)
-      config.betaExperience.sidePanel = on
-      await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
-      return config
-    }
-
-    afterEach(async () => {
-      await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
-    })
-
     it("keeps the provider picker when there is no side panel to answer in", async () => {
       translateTextCoreMock.mockResolvedValue("translated")
       const store = createStore()
@@ -1284,7 +1285,7 @@ describe("selection toolbar requests", () => {
     getOrCreateWebPageContextMock.mockResolvedValue(null)
 
     const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    store.set(configAtom, await withSidePanel(false))
     setSelectionState(store, { text: "Selected text" })
     renderWithProviders(<TranslateButton />, store)
 
@@ -2986,7 +2987,7 @@ describe("selection toolbar requests", () => {
     document.body.appendChild(paragraph)
 
     const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    store.set(configAtom, await withSidePanel(false))
     setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
     renderWithProviders(<SelectionToolbarPinnedItems />, store)
 

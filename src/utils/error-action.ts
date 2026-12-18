@@ -1,4 +1,9 @@
-import type { BillingCheckoutPlan, BillingCurrency, BillingInterval } from "@read-frog/api-contract"
+import type {
+  BillingCheckoutPlan,
+  BillingCurrency,
+  BillingInterval,
+  CreditPackId,
+} from "@read-frog/api-contract"
 import type { AnalyticsFeature } from "@/types/analytics"
 import type { SupportedUiLocale } from "@/utils/i18n/locales"
 import { env } from "@/env"
@@ -88,6 +93,25 @@ export function checkoutUrl({
   return url.toString()
 }
 
+const CREDIT_PACK_PATH = "/billing/credit-packs"
+
+/**
+ * The website's page for buying a credit pack, with `pack` chosen. It also tells an
+ * account that may not buy it now, such as one on a trial, why not and what to do.
+ * `entry` and `feature` attribute the purchase as on `pricingUrl`.
+ */
+export function creditPackUrl(
+  pack: CreditPackId,
+  entry: ExtensionPricingEntry,
+  feature?: AnalyticsFeature,
+): string {
+  const url = new URL(websiteUrl(CREDIT_PACK_PATH))
+  url.searchParams.set("pack", pack)
+  url.searchParams.set("entry", entry)
+  setAttribution(url, feature)
+  return url.toString()
+}
+
 function setAttribution(url: URL, feature?: AnalyticsFeature, campaign?: string): void {
   if (feature) {
     url.searchParams.set("feature", feature)
@@ -121,6 +145,40 @@ export function upgradeAction(
   feature?: AnalyticsFeature,
 ): ErrorAction {
   return { label: i18n.t("action.upgrade"), url: pricingUrl(entry, feature) }
+}
+
+const CREDIT_PACK_ACTION_I18N_KEYS = {
+  aiCredit: "action.buyAiCreditPack",
+  subtitleMinutes: "action.buySubtitleMinutePack",
+} as const satisfies Record<CreditPackId, string>
+
+export function creditPackAction(
+  pack: CreditPackId,
+  entry: ExtensionPricingEntry,
+  feature?: AnalyticsFeature,
+): ErrorAction {
+  return {
+    label: i18n.t(CREDIT_PACK_ACTION_I18N_KEYS[pack]),
+    url: creditPackUrl(pack, entry, feature),
+  }
+}
+
+/**
+ * Whether an action someone else built, such as one an error carried across a message
+ * port, leads to the credit pack page rather than to pricing.
+ */
+export function isCreditPackAction(action: unknown): boolean {
+  if (typeof action !== "object" || action === null || !("url" in action)) {
+    return false
+  }
+  if (typeof action.url !== "string") {
+    return false
+  }
+  try {
+    return new URL(action.url).pathname === CREDIT_PACK_PATH
+  } catch {
+    return false
+  }
 }
 
 /**

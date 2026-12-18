@@ -26,6 +26,11 @@ export interface PartPose {
 export interface AnimatedIconDef<Part extends string = string> {
   /** Drawn in this order. A part's paths move together. */
   parts: Record<Part, readonly string[]>
+  /**
+   * The parts a coloured icon draws in the accent: the strokes that move. `IconSvg` marks them
+   * `data-accent`, and only a place that colours them (the popup's tiles) shows a difference.
+   */
+  accent?: readonly Part[]
   /** Milliseconds. */
   duration: number
   pose: (t: number) => Partial<Record<Part, PartPose>>
@@ -38,6 +43,7 @@ export interface AnimatedIconDef<Part extends string = string> {
  */
 export function defineAnimatedIcon<Part extends string>(def: {
   parts: Record<Part, readonly string[]>
+  accent?: readonly NoInfer<Part>[]
   duration: number
   pose: (t: number) => Partial<Record<NoInfer<Part>, PartPose>>
 }): AnimatedIconDef<Part> {

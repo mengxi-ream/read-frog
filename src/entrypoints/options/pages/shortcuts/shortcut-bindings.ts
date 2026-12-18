@@ -32,7 +32,8 @@ export const SIDE_PANEL_SHORTCUT_IDS: Record<SidePanelCommandId, string> = {
  * two of them on one key would both run. Hover translation and input translation are in only
  * while they use a custom shortcut: their other hotkeys are a single key, a long press or three
  * spaces, not a combination. Difficult
- * words is in only for an account that can use it: the page listens for its key only then.
+ * words is in whenever its row shows (`isDifficultWordsShownFor`): a signed-out reader can set
+ * its key, and the page listens for it once they sign in.
  *
  * The side panel's keys are the browser's (`sidePanel`, null until read): the browser takes
  * them before the page sees them, so a page key on the same keys never runs.

@@ -291,6 +291,19 @@ popup:
     notification: Read Frog의 새로운 소식
   aiSmartContext: AI 스마트 컨텍스트
   aiSmartContextDescription: 웹페이지 컨텍스트를 사용하여 번역 품질을 향상시킵니다. LLM 제공업체가 필요합니다.
+  aiSmartContextNotice:
+    upgrade: "이 기능을 쓰려면 유료 플랜으로 업그레이드하거나 직접 LLM을 설정해야 합니다"
+    noLlm:
+      title: "일부 기능에는 적용되지 않습니다"
+      description: "$1에 LLM이 선택되지 않아 AI 스마트 컨텍스트가 적용되지 않습니다."
+      action: "설정 열기"
+  tiles:
+    difficultWords:
+      signedOut: "로그인하면 모를 만한 단어를 강조 표시할 수 있습니다"
+  translationSettings:
+    title: "번역 설정"
+    tooltip: "이 사이트와 페이지 번역 스위치"
+    thisSite: "이 사이트"
   storeReview:
     title: Read Frog 잘 쓰고 계신가요?
     description: 스토어에 리뷰를 남기면 더 많은 사람이 찾을 수 있어요.
@@ -534,6 +547,7 @@ options:
       daily: 일일 할당량
       weekly: 주간 할당량
       oneTime: 보너스 할당량
+      creditPack: "크레딧 팩"
       expiresAt: "$1에 만료"
       features:
         pageTranslation: 페이지 번역
@@ -929,9 +943,6 @@ options:
       title: Beta 체험
       description: 아직 불안정할 수 있는 실험적 기능을 켭니다
       features:
-        sidePanel:
-          title: 사이드 패널
-          description: 플로팅 버튼으로 브라우저 사이드 패널에서 Read Frog를 엽니다
         cloudSync:
           title: "클라우드 자동 동기화"
           description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 제공자의 API 키는 이 기기에만 남고 업로드되지 않습니다."
@@ -1050,6 +1061,7 @@ options:
     closeMenu:
       title: 플로팅 버튼 숨기기
     pageTranslationOff: "페이지 번역이 심플 모드에서 꺼져 있습니다"
+    sidePanelCannotOpen: "여기에서는 사이드 패널을 열 수 없습니다"
     tooltips:
       togglePageTranslation: 페이지 번역 전환
       toggleSidePanel: "사이드 패널 전환"
@@ -1654,9 +1666,6 @@ options:
   difficultWords:
     title: 어려운 단어
     pageDescription: 페이지에서 모를 가능성이 높은 단어를 강조 표시합니다. 단어를 클릭해 뜻을 찾고, 아는 단어를 표시해 두면 다시 강조 표시되지 않습니다.
-    enable:
-      title: 어려운 단어 활성화
-      description: 팝업과 플로팅 버튼에 스캔 버튼을 표시하고 단축키를 켭니다
     usage:
       title: 사용
     lookupAction:
@@ -1959,6 +1968,7 @@ options:
       pools:
         subscription: 월간 할당량
         launchBonus: 출시 기념 보너스
+        creditPack: "자막 팩"
       resetsOn: $1에 초기화
       expiresOn: $1에 만료
       loadError: 사용량을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.
@@ -1978,6 +1988,7 @@ options:
         above: 위
         below: 아래
       blurTranslation: 번역문 흐리게
+      keepStillWhenControlsAppear: 컨트롤 바가 나타나도 움직이지 않기
       generalSettings: 일반 설정
       mainSubtitle: 메인 자막
       translationSubtitle: 번역 자막
@@ -2111,9 +2122,21 @@ options:
       translationHub:
         title: "번역 허브"
         description: "여러 번역 모델로 동시에 텍스트 번역"
+        noteSuggestion:
+          title: "노트 제안"
+          description: "번역 허브에서 번역할 때마다 Notebase에 저장할 단어를 추천합니다"
       glossary:
         title: "용어집"
         description: "중요한 단어를 정해 둔 번역으로 옮깁니다"
+      fileTranslation:
+        title: "파일 번역"
+        description: "Read Frog 웹사이트에서 PDF를 번역하고 전자책을 읽습니다"
+      sidePanel:
+        title: "사이드 패널"
+        description: "페이지 옆 패널에서 채팅하고 번역합니다"
+      difficultWords:
+        title: "어려운 단어"
+        description: "페이지에서 모를 만한 단어를 강조 표시합니다"
   gift:
     title: "친구에게 Pro 선물"
     pageDescription: "친구에게 Pro 1개월 체험을 선물하세요. 친구가 체험 후 결제하면 1,000만 토큰을 받아요."
@@ -2188,7 +2211,6 @@ translateService:
   configureAPI: API 설정
 translatePrompt:
   title: AI 번역 스타일
-  description: 번역 시 사용할 프롬프트를 선택할 수 있습니다. 설정 페이지에서 사용자 정의 프롬프트를 추가하거나 수정할 수 있습니다
 languageLevel: 원본 언어 수준
 languageLevels:
   beginner: 초급
@@ -2343,6 +2365,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: 로그인 후 Read Frog는 가능하면 연결된 Notebase에 저장합니다. 이 계정에서 사용할 수 없으면 새 Notebase를 만들고 저장합니다.
   upgrade: 업그레이드
   updatePayment: 결제 수단 업데이트
+  buyAiCreditPack: "AI 크레딧 팩 구매"
+  buySubtitleMinutePack: "자막 팩 구매"
+  upgradeToUltra: "Ultra로 업그레이드"
   openCustomActions: Custom AI Actions 열기
   openNotebase: Notebase 열기
   reviewDueOne: "복습할 카드 $1장"
@@ -2515,6 +2540,8 @@ hostedAi:
     upgradeTitle: "이번 주 내장 AI를 모두 사용했습니다"
     upgradeDescription: "Pro는 매달 웹페이지 약 3,000개, Ultra는 약 10,000개를 번역할 수 있습니다."
     upgradeDescriptionPro: "Ultra는 매달 웹페이지 약 10,000개를 번역할 수 있습니다."
+    creditPackDescription: "초기화를 기다리기 어렵다면 AI 크레딧 팩으로 계속 사용할 수 있습니다. 팩당 약 $1 토큰이며 구매 후 12개월간 유효합니다."
+    creditPackDescriptionPro: "Ultra는 매달 웹페이지 약 10,000개를 번역할 수 있습니다. 며칠만 부족하다면 AI 크레딧 팩(팩당 약 $1 토큰)을 구매할 수도 있습니다."
     useMachineTranslation: "기계 번역 사용"
     switched: "이제 $1에 $2을(를) 사용합니다."
     switchFailed: "기계 번역으로 바꾸지 못했습니다. 다시 시도해 주세요."
@@ -2569,10 +2596,17 @@ translationHub:
   translationFailed: 번역 실패
   translationFailedFallback: 번역 실패
   retryTranslation: 번역 재시도
+  results: "결과"
+  translationTab: "번역"
+  selectionActions: "선택한 텍스트 작업"
+  aiModels: "AI 모델"
+  selectAiModels: "AI 모델 선택"
+  translationOnlyProviders: "번역만 지원하여 여기에 표시되지 않음: $1"
+  noAiModels: "선택한 AI 모델이 없습니다"
+  noAiModelsDescription: "AI 작업은 AI 모델로 실행됩니다. 위의 'AI 모델'에서 하나를 선택하세요."
+  noteSuggestionDescription: "번역 후 원문에서 Notebase에 저장할 만한 단어를 골라 줍니다"
 difficultWords:
   name: 어려운 단어
-  scan: 단어 스캔
-  clear: 지우기
   clearCount: 어려운 단어 $1개 지우기
   scanTooltip: 모를 만한 단어를 계속 강조 표시합니다
   clearTooltip: 강조 표시를 지우고 멈춥니다

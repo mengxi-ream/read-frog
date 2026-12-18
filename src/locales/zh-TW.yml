@@ -291,6 +291,19 @@ popup:
     notification: 陪讀蛙更新動態
   aiSmartContext: AI 智慧上下文
   aiSmartContextDescription: 結合網頁前後文提升翻譯品質。需要使用 LLM 提供者。
+  aiSmartContextNotice:
+    upgrade: "此功能需要升級會員或自行設定大型語言模型才能生效"
+    noLlm:
+      title: "部分功能不生效"
+      description: "$1沒有選大型語言模型，AI 智慧上下文對它們不生效。"
+      action: "前往設定"
+  tiles:
+    difficultWords:
+      signedOut: "登入後就能標出你可能不認識的詞"
+  translationSettings:
+    title: "翻譯設定"
+    tooltip: "這個網站和網頁翻譯的開關"
+    thisSite: "這個網站"
   storeReview:
     title: 用得還順手嗎？
     description: 到商店留個評價，能幫助更多人發現陪讀蛙。
@@ -534,6 +547,7 @@ options:
       daily: 每日額度
       weekly: 每週額度
       oneTime: 贈送額度
+      creditPack: "額度包"
       expiresAt: "$1 到期"
       features:
         pageTranslation: 網頁翻譯
@@ -930,9 +944,6 @@ options:
       title: Beta 體驗
       description: 開啟可能還不穩定的實驗性功能
       features:
-        sidePanel:
-          title: 側邊欄
-          description: 透過浮動按鈕在瀏覽器側邊欄中開啟陪讀蛙
         cloudSync:
           title: "雲端自動同步"
           description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 提供者的 API 金鑰只留在這台裝置上，不會上傳。"
@@ -1051,6 +1062,7 @@ options:
     closeMenu:
       title: 隱藏浮動按鈕
     pageTranslationOff: "網頁翻譯已在簡潔模式中關閉"
+    sidePanelCannotOpen: "側邊欄無法在這裡開啟"
     tooltips:
       togglePageTranslation: 切換頁面翻譯
       toggleSidePanel: "切換側邊欄"
@@ -1664,9 +1676,6 @@ options:
   difficultWords:
     title: 難詞掃描
     pageDescription: 在網頁上標出你可能不認識的詞。點一下看釋義；認識的詞點「認識」，以後就不再標。
-    enable:
-      title: 啟用難詞掃描
-      description: 在彈出視窗和浮動按鈕上顯示「掃描難詞」，並啟用它的快速鍵
     usage:
       title: 使用
     lookupAction:
@@ -1969,6 +1978,7 @@ options:
       pools:
         subscription: 每月額度
         launchBonus: 上線贈送
+        creditPack: "分鐘包"
       resetsOn: $1 重設
       expiresOn: $1 過期
       loadError: 無法載入額度，請稍後重試。
@@ -1988,6 +1998,7 @@ options:
         above: 原文上方
         below: 原文下方
       blurTranslation: 模糊譯文
+      keepStillWhenControlsAppear: 控制列出現時保持不動
       generalSettings: 通用設定
       mainSubtitle: 主字幕
       translationSubtitle: 翻譯字幕
@@ -2121,9 +2132,21 @@ options:
       translationHub:
         title: "翻譯中心"
         description: "一次使用多個翻譯模型翻譯文字"
+        noteSuggestion:
+          title: "猜你想存"
+          description: "在翻譯中心每次翻譯後，推薦可存入筆記庫的詞條"
       glossary:
         title: "術語庫"
         description: "讓你在意的詞語按你定的譯法翻譯"
+      fileTranslation:
+        title: "檔案翻譯"
+        description: "在陪讀蛙網站上翻譯 PDF、閱讀電子書"
+      sidePanel:
+        title: "側邊欄"
+        description: "在網頁旁邊的側邊欄裡對話和翻譯"
+      difficultWords:
+        title: "難詞掃描"
+        description: "標出網頁上你可能不認識的詞"
   gift:
     title: "送朋友 Pro"
     pageDescription: "送朋友一個月 Pro 試用。朋友試用期過後付款，你得到 1000 萬 token。"
@@ -2198,7 +2221,6 @@ translateService:
   configureAPI: 設定 API
 translatePrompt:
   title: AI 翻譯風格
-  description: 選擇在翻譯時使用的提示詞。可在選項頁面新增或修改自訂提示詞
 languageLevel: 來源語言程度
 languageLevels:
   beginner: 初級
@@ -2353,6 +2375,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: 登入完成後，陪讀蛙會優先儲存到已連線的筆記庫；如果目前帳號無法使用它，會建立新的筆記庫並儲存目前結果。
   upgrade: 升級
   updatePayment: 更新付款方式
+  buyAiCreditPack: "加購 AI 額度包"
+  buySubtitleMinutePack: "加購分鐘包"
+  upgradeToUltra: "升級 Ultra"
   openCustomActions: 開啟自訂 AI 指令
   openNotebase: 開啟筆記庫
   reviewDueOne: "$1 張卡片需複習"
@@ -2525,6 +2550,8 @@ hostedAi:
     upgradeTitle: "本週的內建 AI 額度用完了"
     upgradeDescription: "Pro 每月約可翻譯 3,000 個網頁，Ultra 約 10,000 個。"
     upgradeDescriptionPro: "Ultra 每月約可翻譯 10,000 個網頁。"
+    creditPackDescription: "等不及重置的話，可以加購 AI 額度包接著用，每份約 $1 token，購買後 12 個月內有效。"
+    creditPackDescriptionPro: "Ultra 每月約可翻譯 10,000 個網頁。只是這幾天不夠用的話，也可以加購 AI 額度包，每份約 $1 token。"
     useMachineTranslation: "改用機器翻譯"
     switched: "$1已改用 $2"
     switchFailed: "無法切換到機器翻譯，請再試一次"
@@ -2579,10 +2606,17 @@ translationHub:
   translationFailed: 翻譯失敗
   translationFailedFallback: 翻譯失敗
   retryTranslation: 重試翻譯
+  results: "結果"
+  translationTab: "翻譯"
+  selectionActions: "選取文字的操作"
+  aiModels: "AI 模型"
+  selectAiModels: "選擇 AI 模型"
+  translationOnlyProviders: "$1 只能翻譯，無法執行 AI 指令，這裡不顯示。"
+  noAiModels: "沒有選擇 AI 模型"
+  noAiModelsDescription: "AI 指令需要用 AI 模型執行，請在上方的「AI 模型」中選一個。"
+  noteSuggestionDescription: "翻譯完成後，從原文挑出值得存入筆記庫的詞"
 difficultWords:
   name: 難詞掃描
-  scan: 掃描難詞
-  clear: 清除難詞
   clearCount: 清除難詞 $1
   scanTooltip: 持續標出你可能不認識的詞
   clearTooltip: 清除標記並停止掃描

@@ -572,13 +572,37 @@ describe("TranslationCard when Built-in AI refuses", () => {
     expect(screen.getByRole("button", { name: "account.login" })).toBeInTheDocument()
   })
 
-  it("offers Ultra no upgrade: its refusal carries no action", () => {
+  it("offers Ultra the AI credit pack the background picked, with the feature on the link", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
+    renderWithError(
+      Object.assign(new Error("Built-in AI quota used up"), {
+        code: "HOSTED_AI_QUOTA_EXHAUSTED",
+        action: {
+          label: "Buy AI credit pack",
+          url: "https://readfrog.app/billing/credit-packs?pack=aiCredit&entry=extension_quota_exhausted",
+        },
+      }),
+    )
+
+    expect(screen.queryByRole("button", { name: "action.upgrade" })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "action.buyAiCreditPack" }))
+
+    const url = new URL(open.mock.calls[0]![0] as string)
+    expect(url.pathname).toBe("/billing/credit-packs")
+    expect(url.searchParams.get("pack")).toBe("aiCredit")
+    expect(url.searchParams.get("entry")).toBe("extension_quota_exhausted")
+    expect(url.searchParams.get("feature")).toBe("translation_hub")
+    open.mockRestore()
+  })
+
+  it("offers nothing when the refusal carries no action", () => {
     renderWithError(
       Object.assign(new Error("Built-in AI quota used up"), { code: "HOSTED_AI_QUOTA_EXHAUSTED" }),
     )
 
     expect(screen.getByText("Built-in AI quota used up")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "action.upgrade" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "action.buyAiCreditPack" })).not.toBeInTheDocument()
   })
 })
 

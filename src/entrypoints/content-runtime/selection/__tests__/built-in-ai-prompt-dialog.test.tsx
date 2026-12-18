@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
 import type { AnalyticsFeature } from "@/types/analytics"
-import type { BuiltInAiPromptFeature } from "@/utils/content-runtime/built-in-ai-prompt"
+import type {
+  BuiltInAiPromptFeature,
+  BuiltInAiPromptPlan,
+} from "@/utils/content-runtime/built-in-ai-prompt"
 import type { QuotaWallArm } from "@/utils/hosted-ai/quota-wall-experiment"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -35,8 +38,14 @@ const FEATURES = Object.keys(ANALYTICS_FEATURE_OF) as BuiltInAiPromptFeature[]
 function openUpgradePrompt({
   plan = "free",
   feature = "pageTranslation",
+  creditPack = false,
   quotaWall,
-}: { plan?: "free" | "pro"; feature?: BuiltInAiPromptFeature; quotaWall?: QuotaWallArm } = {}) {
+}: {
+  plan?: BuiltInAiPromptPlan
+  feature?: BuiltInAiPromptFeature
+  creditPack?: boolean
+  quotaWall?: QuotaWallArm
+} = {}) {
   act(() => {
     openBuiltInAiPrompt({
       kind: "upgrade",
@@ -44,6 +53,7 @@ function openUpgradePrompt({
       feature,
       analyticsFeature: ANALYTICS_FEATURE_OF[feature],
       trigger: "auto",
+      ...(creditPack ? { creditPack: true } : {}),
       ...(quotaWall ? { quotaWall } : {}),
     })
   })
@@ -297,5 +307,103 @@ describe("BuiltInAiPromptDialog in the quota-wall experiment", () => {
       action: "dismissed",
       variant: "upgrade_first",
     })
+  })
+})
+
+describe("BuiltInAiPromptDialog with a credit pack", () => {
+  const PACK_URL = {
+    pathname: "/billing/credit-packs",
+    search: "?pack=aiCredit&entry=extension_quota_exhausted&feature=page_translation",
+  }
+  const EVENT = {
+    feature: "page_translation",
+    kind: "upgrade",
+    presentation: "dialog",
+    trigger: "auto",
+    credit_pack: true,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockSendMessage.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    act(() => closeBuiltInAiPrompt())
+  })
+
+  it("offers Pro Ultra first, the pack second, and machine translation under them", async () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ plan: "pro", creditPack: true })
+
+    expect(screen.getByRole("heading")).toHaveTextContent("hostedAi.builtInAiPrompt.upgradeTitle")
+    expect(
+      screen.getByText("hostedAi.builtInAiPrompt.creditPackDescriptionPro"),
+    ).toBeInTheDocument()
+    expect(buttonNames()).toEqual([
+      "action.upgradeToUltra",
+      "action.buyAiCreditPack",
+      "hostedAi.builtInAiPrompt.useMachineTranslation",
+      "Close",
+    ])
+    // A stray key must not buy anything: the dialog opens by itself.
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.useMachineTranslation" }),
+      ),
+    )
+  })
+
+  it("sends Pro's upgrade to pricing, and records that the prompt offered the pack", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ plan: "pro", creditPack: true })
+
+    fireEvent.click(screen.getByRole("button", { name: "action.upgradeToUltra" }))
+
+    expect(openedUrl()).toEqual({
+      pathname: "/pricing",
+      search: "?entry=extension_quota_exhausted&feature=page_translation",
+    })
+    expect(mockTrackAction).toHaveBeenCalledWith({ ...EVENT, action: "upgrade" })
+  })
+
+  it.each(["pro", "ultra"] as const)(
+    "sends %s's pack button to the pack page, with the pack chosen",
+    (plan) => {
+      render(<BuiltInAiPromptDialog />)
+      openUpgradePrompt({ plan, creditPack: true })
+
+      fireEvent.click(screen.getByRole("button", { name: "action.buyAiCreditPack" }))
+
+      expect(openedUrl()).toEqual(PACK_URL)
+      expect(mockTrackAction).toHaveBeenCalledWith({ ...EVENT, action: "buy_credit_pack" })
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    },
+  )
+
+  it("offers Ultra the pack alone, with machine translation under it", async () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ plan: "ultra", creditPack: true })
+
+    expect(screen.getByText("hostedAi.builtInAiPrompt.creditPackDescription")).toBeInTheDocument()
+    expect(buttonNames()).toEqual([
+      "action.buyAiCreditPack",
+      "hostedAi.builtInAiPrompt.useMachineTranslation",
+      "Close",
+    ])
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "hostedAi.builtInAiPrompt.useMachineTranslation" }),
+      ),
+    )
+  })
+
+  it("records that the prompt offered the pack on a close", () => {
+    render(<BuiltInAiPromptDialog />)
+    openUpgradePrompt({ plan: "ultra", creditPack: true })
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+
+    expect(mockTrackAction).toHaveBeenCalledWith({ ...EVENT, action: "dismissed" })
   })
 })

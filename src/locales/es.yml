@@ -291,6 +291,19 @@ popup:
     notification: Novedades de Read Frog
   aiSmartContext: Contexto inteligente de IA
   aiSmartContextDescription: Usa el contexto de la página web para mejorar la calidad de la traducción. Requiere un proveedor LLM.
+  aiSmartContextNotice:
+    upgrade: "Esta función necesita un plan de pago o un LLM que configures tú"
+    noLlm:
+      title: "No funciona en todas partes"
+      description: "No hay ningún LLM elegido para $1, así que el contexto inteligente de IA no funciona ahí."
+      action: "Abrir ajustes"
+  tiles:
+    difficultWords:
+      signedOut: "Inicia sesión para resaltar las palabras que quizá no conoces"
+  translationSettings:
+    title: "Ajustes de traducción"
+    tooltip: "Interruptores de este sitio y de la traducción de páginas"
+    thisSite: "Este sitio"
   storeReview:
     title: ¿Te gusta Read Frog?
     description: Una reseña en la tienda ayuda a que otros lectores lo descubran.
@@ -534,6 +547,7 @@ options:
       daily: Cuota diaria
       weekly: Cuota semanal
       oneTime: Crédito de regalo
+      creditPack: "Paquete de crédito"
       expiresAt: "Caduca el $1"
       features:
         pageTranslation: Traducción de página
@@ -930,9 +944,6 @@ options:
       title: Experiencia beta
       description: Activa funciones experimentales que todavía pueden ser inestables
       features:
-        sidePanel:
-          title: Panel lateral
-          description: Abre Read Frog en el panel lateral del navegador desde el botón flotante
         cloudSync:
           title: "Sincronización automática en la nube"
           description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API de tus proveedores se quedan en este dispositivo y nunca se suben."
@@ -1051,6 +1062,7 @@ options:
     closeMenu:
       title: Ocultar botón flotante
     pageTranslationOff: "La traducción de páginas está desactivada en el modo simple"
+    sidePanelCannotOpen: "El panel lateral no se puede abrir aquí"
     tooltips:
       togglePageTranslation: Alternar traducción de página
       toggleSidePanel: "Alternar panel lateral"
@@ -1659,9 +1671,6 @@ options:
   difficultWords:
     title: Palabras difíciles
     pageDescription: Resalta las palabras de una página que probablemente no conoces. Haz clic en una para consultarla y marca las que conoces para que no vuelvan a resaltarse.
-    enable:
-      title: Activar palabras difíciles
-      description: Muestra el botón de búsqueda en la ventana emergente y en el botón flotante, y activa su atajo
     usage:
       title: Uso
     lookupAction:
@@ -1964,6 +1973,7 @@ options:
       pools:
         subscription: Cuota mensual
         launchBonus: Regalo de lanzamiento
+        creditPack: "Paquete de minutos"
       resetsOn: Se restablece el $1
       expiresOn: Caduca el $1
       loadError: No se pudo cargar tu cuota. Inténtalo de nuevo más tarde.
@@ -1983,6 +1993,7 @@ options:
         above: Arriba
         below: Abajo
       blurTranslation: Difuminar traducción
+      keepStillWhenControlsAppear: Mantener fijos al aparecer los controles
       generalSettings: General
       mainSubtitle: Subtítulo principal
       translationSubtitle: Subtítulo de traducción
@@ -2116,9 +2127,21 @@ options:
       translationHub:
         title: "Centro de traducción"
         description: "Traduce texto con varios modelos al mismo tiempo"
+        noteSuggestion:
+          title: "Sugerencias de notas"
+          description: "Después de cada traducción en el centro, sugerir palabras para guardar en tu Notebase"
       glossary:
         title: "Glosario"
         description: "Traduce las palabras que te importan como tú decidiste"
+      fileTranslation:
+        title: "Traducción de archivos"
+        description: "Traduce PDF y lee libros electrónicos en el sitio web de Read Frog"
+      sidePanel:
+        title: "Panel lateral"
+        description: "Chatea y traduce en un panel junto a la página"
+      difficultWords:
+        title: "Palabras difíciles"
+        description: "Resalta las palabras de la página que quizá no conoces"
   gift:
     title: "Regala Pro"
     pageDescription: "Regala a tus amigos un mes de Pro de prueba. Cuando un amigo paga tras la prueba, recibes 10 millones de tokens."
@@ -2193,7 +2216,6 @@ translateService:
   configureAPI: Configurar API
 translatePrompt:
   title: Estilo de traducción AI
-  description: Selecciona un Prompt para usar durante la traducción. Añade o modifica Prompts personalizados en la página de opciones.
 languageLevel: Tu nivel del idioma de origen
 languageLevels:
   beginner: Principiante
@@ -2348,6 +2370,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: Después de iniciar sesión, Read Frog guardará en la Notebase conectada si es posible. Si esta cuenta no puede usarla, creará una nueva Notebase y guardará este resultado.
   upgrade: Mejorar plan
   updatePayment: Actualizar pago
+  buyAiCreditPack: "Comprar paquete de crédito de IA"
+  buySubtitleMinutePack: "Comprar paquete de minutos"
+  upgradeToUltra: "Pásate a Ultra"
   openCustomActions: Abrir Custom AI Actions
   openNotebase: Abrir Notebase
   reviewDueOne: "$1 tarjeta por repasar"
@@ -2520,6 +2545,8 @@ hostedAi:
     upgradeTitle: "Has usado la IA integrada de esta semana"
     upgradeDescription: "Pro traduce unas 3000 páginas web al mes, y Ultra unas 10.000."
     upgradeDescriptionPro: "Ultra traduce unas 10.000 páginas web al mes."
+    creditPackDescription: "¿No puedes esperar al reinicio? Un paquete de crédito de IA añade unos $1 tokens y dura 12 meses."
+    creditPackDescriptionPro: "Ultra traduce unas 10.000 páginas web al mes. Si solo te falta para los próximos días, un paquete de crédito de IA añade unos $1 tokens."
     useMachineTranslation: "Usar traducción automática"
     switched: "$1 ahora usa $2."
     switchFailed: "No se pudo cambiar a la traducción automática. Inténtalo de nuevo."
@@ -2574,10 +2601,17 @@ translationHub:
   translationFailed: Falló la traducción
   translationFailedFallback: Falló la traducción
   retryTranslation: Reintentar traducción
+  results: "Resultados"
+  translationTab: "Traducción"
+  selectionActions: "Acciones para el texto seleccionado"
+  aiModels: "Modelos de IA"
+  selectAiModels: "Selecciona modelos de IA"
+  translationOnlyProviders: "Solo traducen, no se muestran aquí: $1"
+  noAiModels: "No hay modelos de IA seleccionados"
+  noAiModelsDescription: "Las acciones de IA se ejecutan con modelos de IA. Elige uno en Modelos de IA, arriba."
+  noteSuggestionDescription: "Después de cada traducción, elige del texto las palabras que vale la pena guardar en tu Notebase"
 difficultWords:
   name: Palabras difíciles
-  scan: Buscar palabras
-  clear: Borrar
   clearCount: Borrar $1 palabras difíciles
   scanTooltip: Sigue resaltando palabras que quizá no conoces
   clearTooltip: Quita los resaltados y se detiene

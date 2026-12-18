@@ -149,9 +149,16 @@ describe("bringing the old items into the config", () => {
 
   it("leaves the rest of the side panel's settings as the config has them", async () => {
     await storage.setItem(FOLLOW_ITEM, true)
-    const stored = { ...config(), sidePanel: { followSelection: false, later: "kept" } }
+    const stored = {
+      ...config(),
+      sidePanel: { enabled: false, followSelection: false, later: "kept" },
+    }
     const adopted = await adoptMovedSettings(stored)
-    expect(adopted.config.sidePanel).toEqual({ followSelection: true, later: "kept" })
+    expect(adopted.config.sidePanel).toEqual({
+      enabled: false,
+      followSelection: true,
+      later: "kept",
+    })
   })
 })
 
@@ -175,7 +182,7 @@ describe("a config from before v144 that comes from elsewhere", () => {
     expect(configSchema.parse(kept)).toEqual({
       ...migrated,
       theme: "dark",
-      sidePanel: { followSelection: true },
+      sidePanel: { enabled: true, followSelection: true },
     })
   })
 

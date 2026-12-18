@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   getFloatingButtonTools,
+  getFrogClickAction,
   reorderFloatingButtonTools,
   setFloatingButtonToolPinned,
 } from "@/utils/floating-button-tools"
@@ -24,7 +25,8 @@ function configWith({
 } = {}): Config {
   return {
     ...DEFAULT_CONFIG,
-    betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit, sidePanel },
+    betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit },
+    sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: sidePanel },
     floatingButton: { ...DEFAULT_CONFIG.floatingButton, clickAction, order, unpinned },
     difficultWords: { ...DEFAULT_CONFIG.difficultWords, enabled: true },
   }
@@ -33,9 +35,62 @@ function configWith({
 const ids = (config: Config) => getFloatingButtonTools(config).map((tool) => tool.id)
 
 describe("getFloatingButtonTools", () => {
-  it("starts new installs locked, with the side panel first", () => {
+  it("starts new installs locked, with the side panel first, and a click opening it", () => {
     expect(DEFAULT_CONFIG.floatingButton.locked).toBe(true)
     expect(DEFAULT_CONFIG.floatingButton.order[0]).toBe("sidePanel")
+    expect(DEFAULT_CONFIG.floatingButton.clickAction).toBe("panel")
+    expect(getFrogClickAction(DEFAULT_CONFIG)).toBe("panel")
+  })
+
+  it("starts new Firefox installs translating, as a click in the page cannot open its sidebar", async () => {
+    vi.resetModules()
+    vi.stubEnv("BROWSER", "firefox")
+    try {
+      const { DEFAULT_CONFIG: firefoxDefaults } = await import("@/utils/constants/config")
+      expect(firefoxDefaults.floatingButton.clickAction).toBe("translate")
+    } finally {
+      vi.stubEnv("BROWSER", "chrome")
+    }
+  })
+
+  it("translates on a click in Firefox, which opens its sidebar from no click in the page", () => {
+    vi.stubEnv("BROWSER", "firefox")
+    try {
+      const config = configWith({ clickAction: "panel" })
+      expect(getFrogClickAction(config)).toBe("translate")
+      // Its side panel button stays, and the translate button goes.
+      expect(ids(config)).toEqual(["sidePanel", "difficultWords"])
+    } finally {
+      vi.stubEnv("BROWSER", "chrome")
+    }
+  })
+
+  it("translates on a click in a browser that cannot show the panel, such as Chromium 109", () => {
+    // As a content script sees it: no `chrome.sidePanel`, only the user agent.
+    vi.stubGlobal("chrome", {})
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+    })
+    try {
+      const config = configWith({ clickAction: "panel" })
+      expect(getFrogClickAction(config)).toBe("translate")
+      expect(ids(config)).toEqual(["difficultWords"])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("keeps the frog on the panel but leaves out the side panel button in a popup window", async () => {
+    vi.resetModules()
+    const tools = await import("@/utils/floating-button-tools")
+    const sidePanel = await import("@/utils/side-panel")
+    sidePanel.noteSidePanelCannotOpenHere()
+
+    const config = configWith({ clickAction: "translate" })
+    expect(tools.getFloatingButtonTools(config).map((tool) => tool.id)).toEqual(["difficultWords"])
+    // The frog's click stays on the panel, and says it can't open there.
+    expect(tools.getFrogClickAction(configWith({ clickAction: "panel" }))).toBe("panel")
   })
 
   it("leaves out translate where the frog translates", () => {
@@ -46,7 +101,7 @@ describe("getFloatingButtonTools", () => {
     expect(ids(configWith({ clickAction: "panel" }))).toEqual(["difficultWords", "translate"])
   })
 
-  it("leaves out the side panel while its beta is off, where the frog translates", () => {
+  it("leaves out the side panel while simple mode has it off, where the frog translates", () => {
     expect(ids(configWith({ sidePanel: false, clickAction: "panel" }))).toEqual(["difficultWords"])
   })
 

@@ -462,6 +462,56 @@ describe("site rule node selectors", () => {
   })
 })
 
+describe("buttons", () => {
+  // The shape of a Jira Cloud comment: the @mention is a profile-card <button>
+  // placed in the paragraph's text, styled `all: unset; display: inline`.
+  it.each([
+    {
+      name: "mention mid-sentence",
+      markup: `<p id="paragraph">Hi <button type="button" id="button" style="display:inline"><span data-mention-id="1"><span>@Alex Kim</span></span></button> is today the first time you have seen this?</p>`,
+    },
+    {
+      name: "mention starting the sentence",
+      markup: `<p id="paragraph"><button type="button" id="button"><span>@Alex Kim</span></button> can you check this?</p>`,
+    },
+    {
+      name: "icon button in a sentence",
+      markup: `<p id="paragraph">Copy the token <button type="button" id="button" aria-label="Copy"><svg></svg></button> and paste it here.</p>`,
+    },
+  ])("keeps a button in a line of text inside the paragraph: $name", ({ markup }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-inline-button", DEFAULT_CONFIG)
+
+    const paragraph = host.querySelector("#paragraph")!
+    const button = host.querySelector<HTMLElement>("#button")!
+    expect(paragraph).toHaveAttribute(PARAGRAPH_ATTRIBUTE)
+    expect(button).not.toHaveAttribute(BLOCK_ATTRIBUTE)
+    expect(paragraph.querySelector(`[${BLOCK_ATTRIBUTE}]`)).toBeNull()
+    host.remove()
+  })
+
+  it.each([
+    {
+      name: "toolbar",
+      markup: `<div><button id="button">Save</button> <button>Cancel</button></div>`,
+    },
+    {
+      name: "separator without letters",
+      markup: `<div><button id="button">Previous</button> | <button>Next</button></div>`,
+    },
+    {
+      name: "full-width button after text",
+      markup: `<div>Ready to go on? <button id="button" style="display:block">Continue</button></div>`,
+    },
+  ])("keeps a control button a block: $name", ({ markup }) => {
+    const host = fixture(markup)
+    walkAndLabelElement(host, "walk-block-button", DEFAULT_CONFIG)
+
+    expect(host.querySelector("#button")).toHaveAttribute(BLOCK_ATTRIBUTE)
+    host.remove()
+  })
+})
+
 describe("hidden attribute", () => {
   // science.nasa.gov's secondary nav (#1474): the wrapper carries the `hidden`
   // attribute and the site's stylesheet displays it anyway; its dropdowns stay

@@ -291,6 +291,19 @@ popup:
     notification: Read Frog の最新情報
   aiSmartContext: AI スマートコンテキスト
   aiSmartContextDescription: ウェブページのコンテキストを使用して翻訳品質を向上させます。LLM プロバイダーが必要です。
+  aiSmartContextNotice:
+    upgrade: "この機能を使うには、有料プランへのアップグレードか、自分で設定した LLM が必要です"
+    noLlm:
+      title: "一部の機能では効きません"
+      description: "$1では LLM が選ばれていないため、AI スマートコンテキストは効きません。"
+      action: "設定を開く"
+  tiles:
+    difficultWords:
+      signedOut: "ログインすると、知らなそうな単語をハイライトできます"
+  translationSettings:
+    title: "翻訳設定"
+    tooltip: "このサイトとページ翻訳のスイッチ"
+    thisSite: "このサイト"
   storeReview:
     title: Read Frog はいかがですか？
     description: ストアでのレビューが、他の読者に見つけてもらう助けになります。
@@ -534,6 +547,7 @@ options:
       daily: 日次クォータ
       weekly: 週間クォータ
       oneTime: ボーナスクォータ
+      creditPack: "クレジットパック"
       expiresAt: "$1 に期限切れ"
       features:
         pageTranslation: ページ翻訳
@@ -929,9 +943,6 @@ options:
       title: Beta 体験
       description: まだ不安定な可能性がある実験的機能を有効にします
       features:
-        sidePanel:
-          title: サイドパネル
-          description: フローティングボタンからブラウザのサイドパネルで Read Frog を開きます
         cloudSync:
           title: "クラウド自動同期"
           description: "ログインしているブラウザー間で設定、AI アクション、API プロバイダーを同期します。API プロバイダーの API キーはこのデバイスにだけ残り、アップロードされません。"
@@ -1050,6 +1061,7 @@ options:
     closeMenu:
       title: フローティングボタンを非表示
     pageTranslationOff: "ページ翻訳はシンプルモードでオフになっています"
+    sidePanelCannotOpen: "ここではサイドパネルを開けません"
     tooltips:
       togglePageTranslation: ページ翻訳を切り替え
       toggleSidePanel: "サイドパネルを切り替え"
@@ -1654,9 +1666,6 @@ options:
   difficultWords:
     title: 難しい単語
     pageDescription: ページ上で知らない可能性が高い単語をハイライトします。クリックすると意味を調べられ、知っている単語をマークすると次からハイライトされなくなります。
-    enable:
-      title: 難しい単語を有効化
-      description: ポップアップとフローティングボタンにスキャンボタンを表示し、ショートカットを有効にします
     usage:
       title: 使い方
     lookupAction:
@@ -1959,6 +1968,7 @@ options:
       pools:
         subscription: 月間クォータ
         launchBonus: リリース記念ギフト
+        creditPack: "字幕パック"
       resetsOn: $1 にリセット
       expiresOn: $1 に失効
       loadError: 利用枠を読み込めませんでした。しばらくしてから再試行してください。
@@ -1978,6 +1988,7 @@ options:
         above: 上
         below: 下
       blurTranslation: 訳文をぼかす
+      keepStillWhenControlsAppear: コントロールバー表示時も動かさない
       generalSettings: 一般設定
       mainSubtitle: メイン字幕
       translationSubtitle: 翻訳字幕
@@ -2111,9 +2122,21 @@ options:
       translationHub:
         title: "翻訳ハブ"
         description: "複数の翻訳モデルで同時にテキストを翻訳"
+        noteSuggestion:
+          title: "ノートの提案"
+          description: "翻訳ハブで翻訳するたびに、Notebase に保存する単語を提案します"
       glossary:
         title: "用語集"
         description: "大切な言葉を、決めた訳語で翻訳します"
+      fileTranslation:
+        title: "ファイル翻訳"
+        description: "Read Frog のウェブサイトで PDF を翻訳し、電子書籍を読みます"
+      sidePanel:
+        title: "サイドパネル"
+        description: "ページの横のパネルでチャットや翻訳をします"
+      difficultWords:
+        title: "難しい単語"
+        description: "ページ上の知らなそうな単語をハイライトします"
   gift:
     title: "友だちに Pro を贈る"
     pageDescription: "友だちに Pro を 1 か月お試しで贈れます。友だちがお試し後に支払うと、あなたに 1,000 万トークン。"
@@ -2188,7 +2211,6 @@ translateService:
   configureAPI: API設定
 translatePrompt:
   title: AI翻訳スタイル
-  description: 翻訳時に使用するプロンプトを選択できます。オプションページでカスタムプロンプトを追加または変更できます
 languageLevel: ソース言語のレベル
 languageLevels:
   beginner: 初級
@@ -2343,6 +2365,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: ログイン後、Read Frog は可能であれば接続済み Notebase に保存します。このアカウントで利用できない場合は、新しい Notebase を作成して保存します。
   upgrade: アップグレード
   updatePayment: 支払いを更新
+  buyAiCreditPack: "AI クレジットパックを購入"
+  buySubtitleMinutePack: "字幕パックを購入"
+  upgradeToUltra: "Ultra にアップグレード"
   openCustomActions: Custom AI Actions を開く
   openNotebase: Notebase を開く
   reviewDueOne: "$1 枚のカードが復習待ち"
@@ -2515,6 +2540,8 @@ hostedAi:
     upgradeTitle: "今週の組み込み AI を使い切りました"
     upgradeDescription: "Pro なら毎月約 3,000 件、Ultra なら約 10,000 件のウェブページを翻訳できます。"
     upgradeDescriptionPro: "Ultra なら毎月約 10,000 件のウェブページを翻訳できます。"
+    creditPackDescription: "リセットを待てない場合は、AI クレジットパックで使い続けられます。1 パックで約 $1 トークン、購入から 12 か月有効です。"
+    creditPackDescriptionPro: "Ultra なら毎月約 10,000 件のウェブページを翻訳できます。数日分だけ足りない場合は、AI クレジットパック（1 パック約 $1 トークン）も購入できます。"
     useMachineTranslation: "機械翻訳を使う"
     switched: "$1は $2 を使うようになりました。"
     switchFailed: "機械翻訳に切り替えられませんでした。もう一度お試しください。"
@@ -2569,10 +2596,17 @@ translationHub:
   translationFailed: 翻訳に失敗しました
   translationFailedFallback: 翻訳に失敗しました
   retryTranslation: 翻訳を再試行
+  results: "結果"
+  translationTab: "翻訳"
+  selectionActions: "選択したテキストの操作"
+  aiModels: "AI モデル"
+  selectAiModels: "AI モデルを選択"
+  translationOnlyProviders: "翻訳のみのため、ここには表示されません：$1"
+  noAiModels: "AI モデルが選択されていません"
+  noAiModelsDescription: "AI アクションは AI モデルで実行されます。上の「AI モデル」から選んでください。"
+  noteSuggestionDescription: "翻訳のあと、原文から Notebase に保存する価値のある単語を選びます"
 difficultWords:
   name: 難しい単語
-  scan: 単語をスキャン
-  clear: クリア
   clearCount: 難しい単語 $1 件をクリア
   scanTooltip: 知らなそうな単語をハイライトし続けます
   clearTooltip: ハイライトを消して停止します

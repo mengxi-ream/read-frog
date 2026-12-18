@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v153 would
  * silently change what v154 asserts.
  *
- * Delta from v153: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v153: `videoSubtitles.style.keepStillWhenControlsAppear` is added,
+ * off.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -466,6 +465,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -551,12 +551,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -959,6 +953,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1044,12 +1039,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -1546,6 +1535,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -1640,12 +1630,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2047,6 +2031,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2132,12 +2117,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2595,6 +2574,7 @@ export const testSeries: TestSeriesObject = {
           displayMode: "bilingual",
           translationPosition: "above",
           blurTranslation: false,
+          keepStillWhenControlsAppear: false,
           main: {
             fontFamily: "system",
             fontScale: 100,
@@ -2680,12 +2660,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },

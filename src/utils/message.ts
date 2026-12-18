@@ -13,12 +13,10 @@ import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-
 import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
-  ExperimentVariant,
   FeatureUsageContext,
   FeatureUsedEventProperties,
   SidePanelAnalyticsEvent,
   SiteIntroAction,
-  SubtitleDailyStatsCounts,
 } from "@/types/analytics"
 import type {
   BackgroundGenerateTextPayload,
@@ -91,6 +89,11 @@ interface ProtocolMap {
           | "requires-extension-user-action"
       }
   >
+  /**
+   * Whether the side panel can open for the sender's tab: the browser has its API, and the tab
+   * is in a normal browser window, not a popup window or an installed app's.
+   */
+  getTabSidePanelSupport: () => "yes" | "no-side-panel" | "not-browser-window"
   /** The browser's keyboard shortcuts, for pages that can't read them: a content script can't. */
   getSidePanelCommands: () => BrowserCommand[]
   /**
@@ -193,11 +196,6 @@ interface ProtocolMap {
   trackFeatureUsedEvent: (data: FeatureUsedEventProperties) => void
   trackBuiltInAiPromptEvent: (data: BuiltInAiPromptEvent) => void
   trackSidePanelEvent: (data: SidePanelAnalyticsEvent) => void
-  // The subtitle-position experiment (background/subtitle-position-experiment.ts). Asked
-  // only for subtitles it covers: on a YouTube watch page, in the lower half.
-  getSubtitlePositionVariant: () => ExperimentVariant | null
-  reportSubtitlePositionExposure: () => void
-  recordSubtitleDailyStats: (data: Partial<SubtitleDailyStatsCounts>) => void
   // user guide
   pinStateChanged: (data: { isPinned: boolean }) => void
   getPinState: () => boolean

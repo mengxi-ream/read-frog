@@ -107,14 +107,15 @@ describe("feature providers", () => {
       vi.unstubAllEnvs()
     })
 
-    const sidePanelOn = {
+    const sidePanelOn = DEFAULT_CONFIG
+    const sidePanelOff = {
       ...DEFAULT_CONFIG,
-      betaExperience: { ...DEFAULT_CONFIG.betaExperience, sidePanel: true },
+      sidePanel: { ...DEFAULT_CONFIG.sidePanel, enabled: false },
     }
 
-    it("has Chat only while the side panel is switched on", () => {
-      expect(getAvailableFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
-      expect(getShownFeatureKeys(DEFAULT_CONFIG)).not.toContain("chat")
+    it("has Chat only while the side panel is on", () => {
+      expect(getAvailableFeatureKeys(sidePanelOff)).not.toContain("chat")
+      expect(getShownFeatureKeys(sidePanelOff)).not.toContain("chat")
       expect(getAvailableFeatureKeys(sidePanelOn)).toContain("chat")
       expect(getShownFeatureKeys(sidePanelOn)).toContain("chat")
     })

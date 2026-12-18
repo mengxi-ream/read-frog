@@ -22,7 +22,12 @@ import { getFrogClickAction } from "@/utils/floating-button-tools"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildSimpleModeRowRoute } from "@/utils/navigation"
-import { isSidePanelEnabled } from "@/utils/side-panel"
+import {
+  canSidePanelOpenHere,
+  isSidePanelEnabled,
+  noteBrowserHasNoSidePanel,
+  noteSidePanelCannotOpenHere,
+} from "@/utils/side-panel"
 import { formatBrowserShortcut, useSidePanelShortcuts } from "@/utils/side-panel-shortcuts"
 import { cn } from "@/utils/styles/utils"
 import { urlMatchesPattern } from "@/utils/url-pattern"
@@ -43,6 +48,7 @@ const MIN_FLOATING_CONTAINER_TOP_PX = 30
 const FLOATING_CONTAINER_BOTTOM_CLEARANCE_PX = 200
 const FIREFOX_SIDEBAR_USER_ACTION_TOAST_ID = "firefox-sidebar-user-action"
 const PAGE_TRANSLATION_OFF_TOAST_ID = "page-translation-off"
+const SIDE_PANEL_CANNOT_OPEN_TOAST_ID = "side-panel-cannot-open"
 
 interface DragPoint {
   x: number
@@ -232,9 +238,39 @@ export default function FloatingButton() {
     })
   }
 
+  // The click stays on the panel where it can't open, and says so, instead of doing something else.
+  const showSidePanelCannotOpenToast = () => {
+    if (!mainButtonRef.current) return
+
+    anchoredToastManager.add({
+      id: SIDE_PANEL_CANNOT_OPEN_TOAST_ID,
+      positionerProps: {
+        anchor: mainButtonRef.current,
+        side: floatingButtonSide === "right" ? "left" : "right",
+        sideOffset: 8,
+      },
+      type: "info",
+      title: i18n.t("options.floatingButton.sidePanelCannotOpen"),
+    })
+  }
+
+  /**
+   * Where the panel would not open, says so, and the page's other ways into it step aside: in a
+   * popup window the background has recorded, before the page has its own answer
+   * (`getTabSidePanelSupport`), or where the browser turns `open()` down (360's browsers). A
+   * browser with no API for it after all (Opera before 135) is then one without a panel, where
+   * the frog translates, as Options offers no other click there.
+   */
   const toggleSidePanel = () => {
     void Promise.resolve(sendMessage("toggleSidePanel", undefined)).then((result) => {
-      if (result && !result.ok && result.reason === "requires-extension-user-action") {
+      if (!result || result.ok) return
+      if (result.reason === "unsupported" || result.reason === "toggle-failed") {
+        if (result.reason === "unsupported") noteBrowserHasNoSidePanel()
+        noteSidePanelCannotOpenHere()
+        showSidePanelCannotOpenToast()
+        return
+      }
+      if (result.reason === "requires-extension-user-action") {
         if (!mainButtonRef.current) return
 
         anchoredToastManager.add({
@@ -256,12 +292,7 @@ export default function FloatingButton() {
     sidePanelShortcut,
   })
 
-  const handleFloatingButtonClick = () => {
-    if (getFrogClickAction(config) === "panel") {
-      toggleSidePanel()
-      return
-    }
-
+  const togglePageTranslation = () => {
     if (!isFeatureOn(config, "pageTranslation")) {
       showPageTranslationOffToast()
       return
@@ -277,6 +308,15 @@ export default function FloatingButton() {
           )
         : undefined,
     })
+  }
+
+  const handleFloatingButtonClick = () => {
+    if (getFrogClickAction(config) === "panel") {
+      if (canSidePanelOpenHere()) toggleSidePanel()
+      else showSidePanelCannotOpenToast()
+      return
+    }
+    togglePageTranslation()
   }
 
   const startActiveDrag = () => {

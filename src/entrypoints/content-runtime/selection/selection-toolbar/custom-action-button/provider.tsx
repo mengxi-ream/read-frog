@@ -1,9 +1,10 @@
 import type { ReactNode } from "react"
 import type { SelectionSession } from "../atoms"
 import type { ContextMenuSelection } from "../use-selection-open-request"
+import type { SelectionCustomActionContextValue } from "./context"
 import type { SelectionPopoverActions } from "@/components/ui/selection-popover"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
 import { CustomActionPanel } from "@/components/custom-action/custom-action-panel"
 import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-to-notebase-dialog-atom"
@@ -20,6 +21,7 @@ import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { onMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
@@ -35,6 +37,7 @@ import {
 } from "../atoms"
 import { useSelectionOpenRequestResolver } from "../use-selection-open-request"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
+import { SelectionCustomActionContext } from "./context"
 
 type SelectionCustomActionSurface =
   | typeof ANALYTICS_SURFACE.SELECTION_TOOLBAR
@@ -46,27 +49,6 @@ interface SelectionCustomActionPendingOpenRequest {
   anchor?: { x: number; y: number }
   session: SelectionSession | null
   surface: SelectionCustomActionSurface
-}
-
-interface SelectionCustomActionContextValue {
-  openToolbarCustomAction: (actionId: string, triggerElement: HTMLElement | null) => void
-}
-
-const SelectionCustomActionContext = createContext<SelectionCustomActionContextValue | null>(null)
-
-function useSelectionCustomActionContext() {
-  const context = use(SelectionCustomActionContext)
-  if (!context) {
-    throw new Error(
-      "Selection custom action triggers must be used within SelectionCustomActionProvider.",
-    )
-  }
-
-  return context
-}
-
-export function useSelectionCustomActionPopover() {
-  return useSelectionCustomActionContext()
 }
 
 export function SelectionCustomActionProvider({ children }: { children: ReactNode }) {
@@ -113,6 +95,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
               selectionText,
               cleanSelection,
               contextText: cleanSelection ? session?.contextSnapshot.text || cleanSelection : "",
+              page: DOCUMENT_PAGE_SOURCE,
               surface: pendingRequest.surface,
               noteOrigin: session?.noteOrigin ?? null,
               // As the toolbar's selection while it is the same text, as in the

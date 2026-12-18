@@ -89,7 +89,7 @@ describe("the side panel's follow switch", () => {
     await store.set(followSelectionAtom, true)
 
     expect(store.get(followSelectionAtom)).toBe(true)
-    expect((await storedConfig()).sidePanel).toEqual({ followSelection: true })
+    expect((await storedConfig()).sidePanel).toEqual({ enabled: true, followSelection: true })
     expect(await storage.getItem(FOLLOW_ITEM)).toBeNull()
   })
 })

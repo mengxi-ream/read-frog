@@ -12,6 +12,7 @@ import type { Config } from "@/types/config/config"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
 import type { CachedWebPageContext } from "@/utils/host/translate/webpage-context"
 import type { BuiltInAiPromptDiagnostics } from "@/utils/hosted-ai/diagnostics"
+import type { PageSource } from "@/utils/page-source"
 import type { CustomActionProviderRef } from "@/utils/providers/provider-registry"
 
 export interface SelectionToolbarCustomActionRequestSlice {
@@ -27,7 +28,7 @@ import {
   getTopLevelReasoning,
   resolveModelId,
 } from "@read-frog/providers"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   createSelectionToolbarPrecheckError,
   createSelectionToolbarRuntimeError,
@@ -54,6 +55,7 @@ import {
   replaceSelectionToolbarCustomActionPromptTokens,
 } from "@/utils/custom-action-prompt"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
+import { givenPageContext } from "@/utils/page-source"
 
 export interface CustomActionExecutionContext {
   action: SelectionToolbarCustomAction
@@ -229,12 +231,22 @@ export function buildCustomActionExecutionPlan(
   }
 }
 
-export function useCustomActionWebPageContext(open: boolean, popoverSessionKey: number) {
+/** The page of an open card's text: given with the request, or read from the document. */
+export function useCustomActionWebPageContext(
+  open: boolean,
+  popoverSessionKey: number,
+  page: PageSource | undefined,
+) {
   const [resolvedWebPageContext, setResolvedWebPageContext] =
     useState<ResolvedWebPageContext | null>(null)
+  const readsDocument = page?.kind !== "given"
+  const givenContext = useMemo(
+    () => (page?.kind === "given" ? givenPageContext(page) : null),
+    [page],
+  )
 
   useEffect(() => {
-    if (!open) {
+    if (!open || !readsDocument) {
       return undefined
     }
 
@@ -261,8 +273,11 @@ export function useCustomActionWebPageContext(open: boolean, popoverSessionKey: 
     return () => {
       isCancelled = true
     }
-  }, [open, popoverSessionKey])
+  }, [open, popoverSessionKey, readsDocument])
 
+  if (open && givenContext) {
+    return givenContext
+  }
   if (!open || resolvedWebPageContext?.popoverSessionKey !== popoverSessionKey) {
     return undefined
   }
@@ -380,7 +395,6 @@ export function useCustomActionExecution({
   const [result, setResult] = useState<Record<string, unknown> | null>(null)
   const [error, setError] = useState<SelectionToolbarInlineError | null>(null)
   const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null)
-  const lastRunKeyRef = useRef<string | null>(null)
   const bodyRefRef = useRef(bodyRef)
   // oxlint-disable-next-line react/refs -- latest-value ref: writing it during render is what keeps callbacks in sync
   bodyRefRef.current = bodyRef
@@ -417,11 +431,7 @@ export function useCustomActionExecution({
       return undefined
     }
 
-    if (lastRunKeyRef.current === executionRequestKey) {
-      return undefined
-    }
-    lastRunKeyRef.current = executionRequestKey
-
+    // A key that ran before runs again: its cleanup cancelled that run, as StrictMode does at mount.
     let isCancelled = false
     const abortController = new AbortController()
 
@@ -508,12 +518,6 @@ export function useCustomActionExecution({
       abortController.abort()
     }
   }, [executionRequestKey, open])
-
-  useEffect(() => {
-    if (!open) {
-      lastRunKeyRef.current = null
-    }
-  }, [open])
 
   return {
     error,

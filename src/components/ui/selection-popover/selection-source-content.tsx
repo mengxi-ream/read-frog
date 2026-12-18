@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import type { SurfaceByFeature } from "@/types/analytics"
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react"
 import { Activity, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
@@ -17,6 +18,8 @@ interface SelectionSourceContentProps {
   actions?: ReactNode
   /** Shown in place of the text and its buttons, such as an editor of the text. */
   editor?: ReactNode
+  /** Where reading the text aloud is counted, when the text is not in a popover. */
+  speakSurface?: SurfaceByFeature["text_to_speech"]
 }
 
 export function SelectionSourceContent({
@@ -26,6 +29,7 @@ export function SelectionSourceContent({
   separatorClassName,
   actions,
   editor,
+  speakSurface,
 }: SelectionSourceContentProps) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const displayText = text || emptyPlaceholder || ""
@@ -63,7 +67,7 @@ export function SelectionSourceContent({
           <Activity mode={text ? "visible" : "hidden"}>
             <div className="flex items-center gap-1">
               <CopyButton text={text ?? undefined} />
-              <SpeakButton text={text ?? undefined} />
+              <SpeakButton text={text ?? undefined} surface={speakSurface} />
               {actions}
             </div>
           </Activity>

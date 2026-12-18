@@ -291,6 +291,19 @@ popup:
     notification: Что нового в Read Frog
   aiSmartContext: Умный контекст ИИ
   aiSmartContextDescription: Использует контекст веб-страницы для улучшения качества перевода. Требуется LLM-провайдер.
+  aiSmartContextNotice:
+    upgrade: "Для этой функции нужен платный план или своя LLM"
+    noLlm:
+      title: "Работает не везде"
+      description: "$1: LLM не выбрана, поэтому умный контекст ИИ там не работает."
+      action: "Открыть настройки"
+  tiles:
+    difficultWords:
+      signedOut: "Войдите, чтобы выделять слова, которые вы можете не знать"
+  translationSettings:
+    title: "Настройки перевода"
+    tooltip: "Переключатели для этого сайта и перевода страниц"
+    thisSite: "Этот сайт"
   storeReview:
     title: Нравится Read Frog?
     description: Отзыв в магазине поможет другим читателям найти расширение.
@@ -534,6 +547,7 @@ options:
       daily: Дневная квота
       weekly: Недельная квота
       oneTime: Бонусная квота
+      creditPack: "Пакет лимита"
       expiresAt: "Истекает: $1"
       features:
         pageTranslation: Перевод страницы
@@ -929,9 +943,6 @@ options:
       title: Бета-функции
       description: Включить экспериментальные функции, которые могут быть нестабильны
       features:
-        sidePanel:
-          title: Боковая панель
-          description: Открывайте Read Frog в боковой панели браузера с помощью плавающей кнопки
         cloudSync:
           title: "Автоматическая облачная синхронизация"
           description: "Синхронизирует настройки, ИИ-действия и API-провайдеры между браузерами, где вы вошли в аккаунт. API-ключи провайдеров остаются на этом устройстве и никуда не загружаются."
@@ -1050,6 +1061,7 @@ options:
     closeMenu:
       title: Скрыть плавающую кнопку
     pageTranslationOff: "Перевод страниц отключён в простом режиме"
+    sidePanelCannotOpen: "Здесь боковую панель открыть нельзя"
     tooltips:
       togglePageTranslation: Переключить перевод страницы
       toggleSidePanel: "Переключить боковую панель"
@@ -1654,9 +1666,6 @@ options:
   difficultWords:
     title: Сложные слова
     pageDescription: Выделяет на странице слова, которые вы, вероятно, не знаете. Нажмите на слово, чтобы посмотреть его значение, и отмечайте знакомые, чтобы они больше не выделялись.
-    enable:
-      title: Включить сложные слова
-      description: Показывает кнопку поиска во всплывающем окне и на плавающей кнопке и включает горячую клавишу
     usage:
       title: Использование
     lookupAction:
@@ -1959,6 +1968,7 @@ options:
       pools:
         subscription: Месячная квота
         launchBonus: Подарок к запуску
+        creditPack: "Пакет минут"
       resetsOn: Сброс $1
       expiresOn: Истекает $1
       loadError: Не удалось загрузить лимит. Повторите попытку позже.
@@ -1978,6 +1988,7 @@ options:
         above: Сверху
         below: Снизу
       blurTranslation: Размыть перевод
+      keepStillWhenControlsAppear: Не сдвигать при появлении панели управления
       generalSettings: Общие настройки
       mainSubtitle: Основные субтитры
       translationSubtitle: Перевод субтитров
@@ -2111,9 +2122,21 @@ options:
       translationHub:
         title: "Центр переводов"
         description: "Переводите текст несколькими моделями одновременно"
+        noteSuggestion:
+          title: "Подсказки для заметок"
+          description: "После каждого перевода в центре предлагать слова для сохранения в Notebase"
       glossary:
         title: "Глоссарий"
         description: "Переводит важные для вас слова так, как вы задали"
+      fileTranslation:
+        title: "Перевод файлов"
+        description: "Переводите PDF и читайте электронные книги на сайте Read Frog"
+      sidePanel:
+        title: "Боковая панель"
+        description: "Чат и перевод в панели рядом со страницей"
+      difficultWords:
+        title: "Сложные слова"
+        description: "Выделяет на странице слова, которые вы можете не знать"
   gift:
     title: "Подарить Pro"
     pageDescription: "Подарите друзьям месяц Pro на пробу. Когда друг оплатит после пробного периода, вы получите 10 млн токенов."
@@ -2188,7 +2211,6 @@ translateService:
   configureAPI: Настроить API
 translatePrompt:
   title: Стиль ИИ-перевода
-  description: Выберите промпт для использования во время перевода. Добавляйте или изменяйте пользовательские промпты на странице настроек.
 languageLevel: Ваш уровень исходного языка
 languageLevels:
   beginner: Начинающий
@@ -2343,6 +2365,9 @@ action:
   saveToNotebasePendingConnectedLoginDescription: После входа Read Frog сохранит в подключённую Notebase, если это возможно. Если аккаунт не может её использовать, будет создана новая Notebase.
   upgrade: Повысить тариф
   updatePayment: Обновить оплату
+  buyAiCreditPack: "Купить пакет лимита ИИ"
+  buySubtitleMinutePack: "Купить пакет минут"
+  upgradeToUltra: "Перейти на Ultra"
   openCustomActions: Открыть Custom AI Actions
   openNotebase: Открыть Notebase
   reviewDueOne: "Карточек к повторению: $1"
@@ -2515,6 +2540,8 @@ hostedAi:
     upgradeTitle: "Встроенный ИИ на эту неделю израсходован"
     upgradeDescription: "Pro переводит около 3000 веб-страниц в месяц, Ultra — около 10 000."
     upgradeDescriptionPro: "Ultra переводит около 10 000 веб-страниц в месяц."
+    creditPackDescription: "Не хотите ждать обновления? Пакет лимита ИИ добавляет около $1 токенов и действует 12 месяцев."
+    creditPackDescriptionPro: "Ultra переводит около 10 000 веб-страниц в месяц. Если не хватает лишь на ближайшие дни, пакет лимита ИИ добавит около $1 токенов."
     useMachineTranslation: "Использовать машинный перевод"
     switched: "$1 теперь использует $2."
     switchFailed: "Не удалось переключиться на машинный перевод. Повторите попытку."
@@ -2569,10 +2596,17 @@ translationHub:
   translationFailed: Ошибка перевода
   translationFailedFallback: Ошибка перевода
   retryTranslation: Повторить перевод
+  results: "Результаты"
+  translationTab: "Перевод"
+  selectionActions: "Действия с выделенным текстом"
+  aiModels: "Модели ИИ"
+  selectAiModels: "Выберите модели ИИ"
+  translationOnlyProviders: "Только перевод, здесь не показаны: $1"
+  noAiModels: "Модели ИИ не выбраны"
+  noAiModelsDescription: "ИИ-действия выполняются моделями ИИ. Выберите модель в списке «Модели ИИ» выше."
+  noteSuggestionDescription: "После каждого перевода выбирать из текста слова, которые стоит сохранить в Notebase"
 difficultWords:
   name: Сложные слова
-  scan: Найти слова
-  clear: Убрать
   clearCount: Убрать сложные слова ($1)
   scanTooltip: Продолжает выделять слова, которые вы можете не знать
   clearTooltip: Убирает выделение и останавливается

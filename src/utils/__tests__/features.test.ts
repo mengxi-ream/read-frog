@@ -1,10 +1,11 @@
 import type { Config } from "@/types/config/config"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { mergeWithArrayOverwrite } from "@/utils/atoms/config"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   childrenOf,
   FEATURE_IDS,
+  hasFeatureSwitch,
   isFeatureOn,
   isFeatureSwitchOn,
   isShown,
@@ -22,6 +23,10 @@ function withFeatures(...patches: Partial<Config>[]): Config {
 }
 
 describe("feature tree", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it("reads parents and children off the dotted ids", () => {
     expect(parentOf("selectionToolbar.translate.noteSuggestion")).toBe("selectionToolbar.translate")
     expect(parentOf("selectionToolbar.translate")).toBe("selectionToolbar")
@@ -32,6 +37,7 @@ describe("feature tree", () => {
       "selectionToolbar.speak",
     ])
     expect(childrenOf("pageTranslation")).toEqual(["pageTranslation.hover"])
+    expect(childrenOf("translationHub")).toEqual(["translationHub.noteSuggestion"])
     expect(childrenOf("glossary")).toEqual([])
   })
 
@@ -39,14 +45,24 @@ describe("feature tree", () => {
     expect(TOP_LEVEL_FEATURES).toEqual([
       "pageTranslation",
       "videoSubtitles",
+      "fileTranslation",
       "inputTranslation",
       "customActions",
+      "sidePanel",
       "floatingButton",
       "selectionToolbar",
       "contextMenu",
       "translationHub",
+      "difficultWords",
       "glossary",
     ])
+  })
+
+  it("lists every switch but the side panel's on Safari, which has no side panel", () => {
+    vi.stubEnv("BROWSER", "chrome")
+    expect(TOP_LEVEL_FEATURES.filter(hasFeatureSwitch)).toEqual(TOP_LEVEL_FEATURES)
+    vi.stubEnv("BROWSER", "safari")
+    expect(TOP_LEVEL_FEATURES.filter((id) => !hasFeatureSwitch(id))).toEqual(["sidePanel"])
   })
 
   it("has a parent for every dotted id", () => {
@@ -68,6 +84,11 @@ describe("isFeatureOn", () => {
     expect(isFeatureOn(translateOff, "selectionToolbar")).toBe(true)
     expect(isFeatureOn(translateOff, "selectionToolbar.translate.noteSuggestion")).toBe(false)
     expect(isFeatureOn(translateOff, "selectionToolbar.speak")).toBe(true)
+  })
+
+  it("starts the hub's Note suggestion off, apart from the selection popover's", () => {
+    expect(isFeatureOn(DEFAULT_CONFIG, "translationHub.noteSuggestion")).toBe(false)
+    expect(isFeatureOn(DEFAULT_CONFIG, "selectionToolbar.translate.noteSuggestion")).toBe(true)
   })
 
   it("counts a switch the config has not got yet as on", () => {

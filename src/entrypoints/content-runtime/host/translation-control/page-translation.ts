@@ -127,11 +127,11 @@ function isUserStarted(
 }
 
 /**
- * How page translation asks someone Built-in AI refused to log in or upgrade. A start
- * someone made gets the dialog. Automatic translation runs on every page someone opens,
- * so it gets the dialog only for the first spent pool of a browser session, which the
- * background keeps track of, and a toast with the same button after that; a guest's
- * automatic translation keeps to the toast with its log-in button.
+ * How page translation asks someone Built-in AI refused to log in, upgrade or buy a credit
+ * pack. A start someone made gets the dialog. Automatic translation runs on every page
+ * someone opens, so it gets the dialog only for the first spent pool of a browser session,
+ * which the background keeps track of, and a toast with the same button after that; a
+ * guest's automatic translation keeps to the toast with its log-in button.
  */
 function getPagePromptOptions(
   analyticsContext: FeatureUsageContext<"page_translation"> | undefined,
@@ -765,9 +765,10 @@ export class PageTranslationManager implements IPageTranslationManager {
       }
 
       // Someone Built-in AI refused is asked to log in (a guest) or to upgrade (a spent
-      // pool), or to switch to machine translation and go on; see getPagePromptOptions.
-      // Frames leave that to the top frame: one page, one prompt. Anything else, and
-      // Ultra, which has no plan above it, keeps to a toast.
+      // pool; Ultra, which has no plan above it, to buy a credit pack), or to switch to
+      // machine translation and go on; see getPagePromptOptions. Frames leave that to the
+      // top frame: one page, one prompt. Anything else, and Ultra when it may not buy a
+      // pack, keeps to a toast.
       if (window !== window.top) {
         if (!isUserStarted(analyticsContext) || !getBuiltInAiRefusalKind(availability.error)) {
           toastManager.add({ type: "error", title: availability.message })
@@ -929,8 +930,8 @@ export class PageTranslationManager implements IPageTranslationManager {
    * shows its own inline error, but a page of them doesn't say what to do. The session
    * answers for every spent-pool failure in its frame, hover translation's included, so
    * nothing else asks again. Switching to machine translation from that prompt starts the
-   * page over, so the paragraphs that showed an error are translated too. Ultra keeps to
-   * the inline errors.
+   * page over, so the paragraphs that showed an error are translated too. Ultra is asked
+   * to buy a credit pack instead, and keeps to the inline errors when it may not.
    */
   private listenForRefusals(
     sessionVersion: number,
@@ -1453,12 +1454,12 @@ export class PageTranslationManager implements IPageTranslationManager {
       // guard exists to prevent (gating dies, and the translated-region
       // querySelector becomes a document-wide silent skip).
       element !== element.ownerDocument.body &&
-      !canSplitGiantWithoutStrandingOwnText(element)
+      !canSplitGiantWithoutStrandingOwnText(element, config, walkId)
     ) {
       this.observeUnit(observer, element, walkId)
       return
     }
-    if (!canSplitParagraphIntoDescendants(element, innerTopLevelParagraphs, config)) {
+    if (!canSplitParagraphIntoDescendants(element, innerTopLevelParagraphs, config, walkId)) {
       // A newline-preserving flow (X note tweet: pre-wrap div of inline
       // rich-text <span> paragraphs,
       // https://x.com/davidjpark96/status/1789773192435060737) must not be

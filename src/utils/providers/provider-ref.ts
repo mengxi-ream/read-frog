@@ -16,7 +16,8 @@ import type {
   HostedAiUnavailableReason,
 } from "@/utils/hosted-ai/types"
 import { findHostedAiModel, isLLMProviderConfig } from "@read-frog/providers"
-import { logInAction, upgradeAction } from "@/utils/error-action"
+import { canBuyCreditPack } from "@/utils/credit-packs"
+import { creditPackAction, logInAction, upgradeAction } from "@/utils/error-action"
 import { getAnalyticsFeatureForHostedFeature } from "@/utils/hosted-ai/analytics-feature"
 import {
   chooseHostedAiModelAction,
@@ -262,8 +263,8 @@ function createModelUnavailableError(
 
 /**
  * What someone refused by the server's status can do about it: a guest can log in, and an
- * account whose pool is spent can upgrade, unless it is on Ultra, which has nothing above
- * it. The upgrade link names the feature that ran dry.
+ * account whose pool is spent can upgrade. Ultra, which has nothing above it, can buy an
+ * AI credit pack instead, if it may now. The link names the feature that ran dry.
  */
 async function getHostedAiRefusalAction(
   reason: HostedAiUnavailableReason | undefined,
@@ -272,10 +273,15 @@ async function getHostedAiRefusalAction(
   switch (reason) {
     case "authentication_required":
       return logInAction()
-    case "quota_exhausted":
-      return (await getBuiltInAiUpgradePlan()) === null
-        ? undefined
-        : upgradeAction("extension_quota_exhausted", getAnalyticsFeatureForHostedFeature(feature))
+    case "quota_exhausted": {
+      const analyticsFeature = getAnalyticsFeatureForHostedFeature(feature)
+      if ((await getBuiltInAiUpgradePlan()) !== null) {
+        return upgradeAction("extension_quota_exhausted", analyticsFeature)
+      }
+      return (await canBuyCreditPack("aiCredit"))
+        ? creditPackAction("aiCredit", "extension_quota_exhausted", analyticsFeature)
+        : undefined
+    }
     default:
       return undefined
   }

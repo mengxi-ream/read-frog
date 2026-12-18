@@ -22,7 +22,7 @@ export function IconSvg({ icon, ...props }: IconSvgProps) {
       {...props}
     >
       {Object.entries<readonly string[]>(icon.parts).map(([part, paths]) => (
-        <g key={part} data-part={part}>
+        <g key={part} data-part={part} data-accent={icon.accent?.includes(part) || undefined}>
           {paths.map((d) => (
             <path key={d} d={d} />
           ))}

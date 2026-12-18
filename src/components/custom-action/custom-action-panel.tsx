@@ -3,6 +3,7 @@ import type { PrimitiveAtom } from "jotai"
 import type { ReactNode } from "react"
 import type { CustomActionRequest } from "./atoms"
 import type { SaveToNotebaseOutcome } from "./use-save-to-notebase"
+import type { SurfaceByFeature } from "@/types/analytics"
 import type { NoteEdits } from "@/utils/notebase/note-edit"
 import type { ProviderSelectorOption } from "@/utils/providers/provider-display"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -63,12 +64,35 @@ import { useNoteEdits } from "./use-note-edits"
 //
 // Root runs the action of `customActionRequestAtom` (or the atom it is given)
 // and renders nothing without a request. The footer's left side is the host's: the selection toolbar and
-// subtitle words put the provider picker there.
+// subtitle words put the provider picker there. Outside a popover, Content takes Header and
+// Body's place.
 
-function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionRequest | null>) {
+// Where a card counts its speech and Notebase saves: on video subtitles, in the translation
+// hub or the side panel, or by text on a page, however the card was opened.
+const CARD_SURFACES: Partial<
+  Record<
+    CustomActionRequest["surface"],
+    SurfaceByFeature["note_save"] & SurfaceByFeature["text_to_speech"]
+  >
+> = {
+  [ANALYTICS_SURFACE.VIDEO_SUBTITLES]: ANALYTICS_SURFACE.VIDEO_SUBTITLES,
+  [ANALYTICS_SURFACE.TRANSLATION_HUB]: ANALYTICS_SURFACE.TRANSLATION_HUB,
+  [ANALYTICS_SURFACE.SIDE_PANEL]: ANALYTICS_SURFACE.SIDE_PANEL,
+}
+
+function useCustomActionPanelState(
+  requestAtom: PrimitiveAtom<CustomActionRequest | null>,
+  providerIdOverride: string | undefined,
+) {
   const bodyRef = useRef<HTMLDivElement>(null)
   const [request, setRequest] = useAtom(requestAtom)
-  const language = useAtomValue(configFieldsAtomMap.language)
+  const configLanguage = useAtomValue(configFieldsAtomMap.language)
+  const requestTargetCode = request?.targetCode
+  const language = useMemo(
+    () =>
+      requestTargetCode ? { ...configLanguage, targetCode: requestTargetCode } : configLanguage,
+    [configLanguage, requestTargetCode],
+  )
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
   const providersConfig = useAtomValue(configFieldsAtomMap.providersConfig)
   const setConfig = useSetAtom(writeConfigAtom)
@@ -89,10 +113,10 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       resolveProviderRefForCapability(
         "customAction",
         providersConfig,
-        action.providerId,
+        providerIdOverride ?? action.providerId,
         builtInAiModels,
       ),
-    [action, providersConfig, builtInAiModels],
+    [action, providersConfig, builtInAiModels, providerIdOverride],
   )
   const providers = useMemo(
     () =>
@@ -105,7 +129,11 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
     [providersConfig, builtInAiModels, action],
   )
 
-  const webPageContext = useCustomActionWebPageContext(open, request?.sessionKey ?? 0)
+  const webPageContext = useCustomActionWebPageContext(
+    open,
+    request?.sessionKey ?? 0,
+    request?.page,
+  )
   const needsUpdate = !!action && isLockedAction(lockedRecords, action.id)
   const { executionContext, error: precheckError } = useMemo(
     () =>
@@ -243,12 +271,7 @@ function useCustomActionPanelState(requestAtom: PrimitiveAtom<CustomActionReques
       invalidFieldNames,
     },
     titleText: (webPageContext?.webTitle ?? getSourceDocumentTitle()) || null,
-    // Speech and Notebase saves count the card by where it sits: on video
-    // subtitles, or by text on a page, however the card was opened.
-    cardSurface:
-      request.surface === ANALYTICS_SURFACE.VIDEO_SUBTITLES
-        ? ANALYTICS_SURFACE.VIDEO_SUBTITLES
-        : ANALYTICS_SURFACE.SELECTION_TOOLBAR,
+    cardSurface: CARD_SURFACES[request.surface] ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR,
     changeProvider: (providerId: string) => {
       void setConfig({
         selectionToolbar: patchSelectionToolbarAction(selectionToolbarConfig, request.actionId, {
@@ -281,15 +304,21 @@ export function useCustomActionPanel(): CustomActionPanelState {
   return state
 }
 
-/** `requestAtom`: where the request comes from, for a card beside the one every host shares. */
+/**
+ * `requestAtom`: where the request comes from, for a card beside the one every host shares.
+ * `providerId`: the model the card runs on, in place of the action's own, for a card that
+ * stands for one model next to others.
+ */
 function Root({
   children,
   requestAtom = customActionRequestAtom,
+  providerId,
 }: {
   children: ReactNode
   requestAtom?: PrimitiveAtom<CustomActionRequest | null>
+  providerId?: string
 }) {
-  const state = useCustomActionPanelState(requestAtom)
+  const state = useCustomActionPanelState(requestAtom, providerId)
   return state && <PanelContext value={state}>{children}</PanelContext>
 }
 
@@ -309,10 +338,9 @@ function Header() {
   )
 }
 
-function Body() {
+function Answer({ inPopover }: { inPopover: boolean }) {
   const {
     action,
-    bodyRef,
     cardSurface,
     error,
     noteEditor,
@@ -324,7 +352,7 @@ function Body() {
     thinking,
   } = useCustomActionPanel()
   return (
-    <SelectionPopover.Body key={`${request.sessionKey}:${request.selectionText}`} ref={bodyRef}>
+    <>
       <ReadAloudSourceContext value={request.readAloud}>
         <CustomActionContent
           action={action}
@@ -336,6 +364,8 @@ function Body() {
           value={noteEditor.note}
           thinking={thinking}
           speakSurface={cardSurface}
+          showSource={inPopover}
+          autoplay={inPopover}
           noteEditor={
             noteEditor.open && result ? (
               <NoteFieldsEditor
@@ -353,7 +383,30 @@ function Body() {
         />
       </ReadAloudSourceContext>
       <SelectionToolbarErrorAlert error={error} />
+    </>
+  )
+}
+
+function Body() {
+  const { bodyRef, request } = useCustomActionPanel()
+  return (
+    <SelectionPopover.Body key={`${request.sessionKey}:${request.selectionText}`} ref={bodyRef}>
+      <Answer inPopover />
     </SelectionPopover.Body>
+  )
+}
+
+/**
+ * The answer without the popover: for a card the host frames, one of several cards of one
+ * text, which the host shows above them. Not read aloud by itself, as the cards would all
+ * read at once.
+ */
+function Content() {
+  const { request } = useCustomActionPanel()
+  return (
+    <div key={`${request.sessionKey}:${request.selectionText}`}>
+      <Answer inPopover={false} />
+    </div>
   )
 }
 
@@ -469,4 +522,4 @@ function ProviderSelect() {
   )
 }
 
-export const CustomActionPanel = { Root, Header, Body, Footer, ProviderSelect }
+export const CustomActionPanel = { Root, Header, Body, Content, Footer, ProviderSelect }

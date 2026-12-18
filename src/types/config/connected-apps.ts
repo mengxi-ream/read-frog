@@ -78,7 +78,7 @@ export const actionMaimemoSettingsSchema = z.object({
 
 // Maimemo has nothing here: its connection is kept with the reader's Read Frog
 // account, on the server (utils/connected-apps/maimemo/connection.ts).
-// `.default()` lets a config stored before v154 parse in UI contexts that load
+// `.default()` lets a config stored before v157 parse in UI contexts that load
 // ahead of the background migration.
 export const connectedAppsSchema = z
   .object({
