@@ -13,6 +13,22 @@ interface Call {
 type Route = (call: Call) => { status?: number; body: unknown }
 
 // Not `new Response(…)`: the test setup's TextEncoder does not write UTF-8.
+// As Maimemo answers a bigger notepad page (2026-12-18).
+const MAIMEMO_MAX_NOTEPAD_PAGE = 10
+const notepadPageTooBig = {
+  status: 400,
+  body: {
+    errors: [
+      {
+        code: "common_invalid_param",
+        msg: "Invalid parameters",
+        info: "property 'limit' must be <= 10",
+      },
+    ],
+    success: false,
+  },
+}
+
 function fakeMaimemo(route: Route) {
   const calls: Call[] = []
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
@@ -24,7 +40,9 @@ function fakeMaimemo(route: Route) {
       init: init!,
     }
     calls.push(call)
-    const { status = 200, body } = route(call)
+    const limit = Number(new URL(path, MAIMEMO_API_BASE).searchParams.get("limit") ?? 0)
+    const { status = 200, body } =
+      limit > MAIMEMO_MAX_NOTEPAD_PAGE ? notepadPageTooBig : route(call)
     return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
   })
   return { fetch, calls, summary: () => calls.map((call) => `${call.method} ${call.path}`) }
@@ -106,7 +124,7 @@ describe("maimemo adapter", () => {
     expect(result).toEqual({ ok: true, saved: 1, duplicates: 0 })
     expect(maimemo.summary()).toEqual([
       "POST /memo/vocabulary/query",
-      "GET /memo/notepads?limit=100&offset=0",
+      "GET /memo/notepads?limit=10&offset=0",
       "GET /memo/notepads/np1",
       "POST /memo/notepads/np1",
     ])
@@ -161,15 +179,15 @@ describe("maimemo adapter", () => {
 
   it("pages through the notepads until it finds the title", async () => {
     const page = (offset: number) =>
-      Array.from({ length: 100 }, (_, index) => ({
+      Array.from({ length: 10 }, (_, index) => ({
         id: `other-${offset + index}`,
         title: `other ${offset + index}`,
         status: "UNPUBLISHED",
       }))
     const maimemo = fakeMaimemo(({ method, path }) => {
       if (path === "/memo/vocabulary/query") return ok({ voc: [{ id: "v", spelling: "apple" }] })
-      if (path === "/memo/notepads?limit=100&offset=0") return ok({ notepads: page(0) })
-      if (path === "/memo/notepads?limit=100&offset=100") return ok({ notepads: [notepad()] })
+      if (path === "/memo/notepads?limit=10&offset=0") return ok({ notepads: page(0) })
+      if (path === "/memo/notepads?limit=10&offset=10") return ok({ notepads: [notepad()] })
       if (method === "GET" && path === "/memo/notepads/np1") return ok({ notepad: notepad() })
       throw new Error(`unexpected ${method} ${path}`)
     })
@@ -185,8 +203,8 @@ describe("maimemo adapter", () => {
     expect(result).toEqual({ ok: true, saved: 0, duplicates: 1 })
     expect(maimemo.summary()).toEqual([
       "POST /memo/vocabulary/query",
-      "GET /memo/notepads?limit=100&offset=0",
-      "GET /memo/notepads?limit=100&offset=100",
+      "GET /memo/notepads?limit=10&offset=0",
+      "GET /memo/notepads?limit=10&offset=10",
       "GET /memo/notepads/np1",
     ])
   })

@@ -32,7 +32,9 @@ export interface MaimemoAccess {
   renew: (rejected: string) => Promise<string>
 }
 
-const NOTEPAD_PAGE_SIZE = 100
+// Maimemo refuses a bigger page (400 `common_invalid_param`, "property 'limit'
+// must be <= 10", 2026-12-18), though its spec gives no maximum.
+const NOTEPAD_PAGE_SIZE = 10
 // A notepad Read Frog makes is not public: one marked PUBLISHED may be.
 const NEW_NOTEPAD_STATUS = "UNPUBLISHED"
 
