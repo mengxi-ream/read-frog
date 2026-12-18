@@ -1874,6 +1874,235 @@ describe("selection toolbar requests", () => {
     expect(content).toHaveAttribute("data-anchor-y", String(window.innerHeight / 2))
   })
 
+  it("reuses a pinned translation popover in place when translating a new selection from the toolbar", async () => {
+    const firstRun = createDeferredPromise<string>()
+    const secondRun = createDeferredPromise<string>()
+    translateTextCoreMock
+      .mockReturnValueOnce(firstRun.promise)
+      .mockReturnValueOnce(secondRun.promise)
+    getOrCreateWebPageContextMock.mockResolvedValue(null)
+
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "First selection" })
+    renderWithProviders(<TranslateButton />, store)
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+
+    await act(async () => {
+      firstRun.resolve("first translation")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-result").textContent).toBe("first translation")
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+
+    const content = screen.getByTestId("selection-popover-content")
+
+    act(() => {
+      setSelectionState(store, { text: "Second selection" })
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
+
+    expect(screen.getByTestId("selection-popover-content")).toBe(content)
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    expect(screen.getByTestId("translation-selection").textContent).toBe("Second selection")
+    expect(screen.getByTestId("translation-result").textContent).toBe("")
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+    expect(translateTextCoreMock.mock.calls[1]?.[0]).toMatchObject({
+      text: "Second selection",
+    })
+
+    await act(async () => {
+      secondRun.resolve("second translation")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-result").textContent).toBe("second translation")
+    })
+  })
+
+  it("reuses a pinned translation popover in place from the context menu without moving it", async () => {
+    const firstRun = createDeferredPromise<string>()
+    const secondRun = createDeferredPromise<string>()
+    translateTextCoreMock
+      .mockReturnValueOnce(firstRun.promise)
+      .mockReturnValueOnce(secondRun.promise)
+    getOrCreateWebPageContextMock.mockResolvedValue(null)
+
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "Selected text inside a paragraph."
+    document.body.appendChild(paragraph)
+
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+    renderWithProviders(<TranslateButton />, store)
+
+    act(() => {
+      paragraph.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          clientX: 140,
+          clientY: 180,
+        }),
+      )
+    })
+
+    await act(async () => {
+      getRegisteredMessageHandler("openSelectionTranslationFromContextMenu")({
+        data: { selectionText: "Selected text" },
+      })
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+
+    await act(async () => {
+      firstRun.resolve("first translation")
+      await Promise.resolve()
+    })
+
+    const content = screen.getByTestId("selection-popover-content")
+    const anchorX = content.getAttribute("data-anchor-x")
+    const anchorY = content.getAttribute("data-anchor-y")
+
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+
+    act(() => {
+      setSelectionState(store, {
+        text: "inside a paragraph",
+        range: createRangeFor(paragraph),
+      })
+    })
+
+    act(() => {
+      paragraph.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          button: 2,
+          clientX: 400,
+          clientY: 320,
+        }),
+      )
+    })
+
+    await act(async () => {
+      getRegisteredMessageHandler("openSelectionTranslationFromContextMenu")({
+        data: { selectionText: "inside a paragraph" },
+      })
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+
+    expect(screen.getByTestId("selection-popover-content")).toBe(content)
+    expect(content.getAttribute("data-anchor-x")).toBe(anchorX)
+    expect(content.getAttribute("data-anchor-y")).toBe(anchorY)
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    expect(screen.getByTestId("translation-selection").textContent).toBe("inside a paragraph")
+
+    await act(async () => {
+      secondRun.resolve("second translation")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-result").textContent).toBe("second translation")
+    })
+  })
+
+  it("reuses a pinned translation popover in place from the shortcut", async () => {
+    const firstRun = createDeferredPromise<string>()
+    const secondRun = createDeferredPromise<string>()
+    translateTextCoreMock
+      .mockReturnValueOnce(firstRun.promise)
+      .mockReturnValueOnce(secondRun.promise)
+    getOrCreateWebPageContextMock.mockResolvedValue(null)
+
+    const paragraph = document.createElement("p")
+    paragraph.textContent = "Selected text inside a paragraph."
+    document.body.appendChild(paragraph)
+
+    const store = createStore()
+    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
+    setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
+    renderWithProviders(<TranslateButton />, store)
+
+    await act(async () => {
+      pressShortcut()
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(1)
+    })
+
+    await act(async () => {
+      firstRun.resolve("first translation")
+      await Promise.resolve()
+    })
+
+    const content = screen.getByTestId("selection-popover-content")
+
+    fireEvent.click(screen.getByRole("button", { name: "Pin popover" }))
+
+    act(() => {
+      setSelectionState(store, {
+        text: "inside a paragraph",
+        range: createRangeFor(paragraph),
+      })
+    })
+
+    await act(async () => {
+      pressShortcut()
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(translateTextCoreMock).toHaveBeenCalledTimes(2)
+    })
+
+    expect(screen.getByTestId("selection-popover-content")).toBe(content)
+    expect(screen.getByRole("button", { name: "Unpin popover" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    )
+    expect(screen.getByTestId("translation-selection").textContent).toBe("inside a paragraph")
+
+    await act(async () => {
+      secondRun.resolve("second translation")
+      await Promise.resolve()
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId("translation-result").textContent).toBe("second translation")
+    })
+  })
+
   it("reruns the translation when a pinned popover is retriggered with the same selection", async () => {
     translateTextCoreMock.mockResolvedValue("same selection translation")
     getOrCreateWebPageContextMock.mockResolvedValue(null)
