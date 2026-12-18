@@ -944,9 +944,6 @@ options:
         cloudSync:
           title: "Avtomatik bulud sinxronizasiyası"
           description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
-        toolkit:
-          title: "Alətlər"
-          description: "Üzən düymənin üstünə alətlər düyməsi əlavə edir. İstənilən aləti onun panelindən açın və hansı alətlərin səhifədə qalacağını və sırasını seçin."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -1665,6 +1662,7 @@ options:
   difficultWords:
     title: Çətin sözlər
     pageDescription: Səhifədə yəqin ki, bilmədiyiniz sözləri işarələyir. Mənasına baxmaq üçün birinə klikləyin, bildiklərinizi isə qeyd edin ki, bir daha işarələnməsin.
+    demoImageAlt: Yəqin ki, bilmədiyiniz sözlərin işarələndiyi veb səhifə və onlardan birinin bilinən kimi qeyd edilməsi
     usage:
       title: İstifadə
     lookupAction:

@@ -28,6 +28,16 @@ describe("preview reading", () => {
       expect(passage.lines[2].startsWith(passage.word)).toBe(true)
     }
   })
+
+  it("has each difficult word in the text once, apart from the word under the pointer", () => {
+    for (const { passage } of SUPPORTED_UI_LOCALES.map((locale) => getPreviewReading(locale))) {
+      const text = passage.lines.join("\n")
+      for (const word of passage.difficultWords) {
+        expect(text.split(word)).toHaveLength(2)
+        expect(passage.word).not.toContain(word)
+      }
+    }
+  })
 })
 
 describe("notebase scenes", () => {

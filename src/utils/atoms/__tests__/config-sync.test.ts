@@ -73,7 +73,7 @@ describe("config persistence and invalidation", () => {
     await tick()
     vi.mocked(storageAdapter.set).mockRejectedValueOnce(new Error("failed write"))
     const first = store.set(writeConfigAtom, {
-      betaExperience: { ...DEFAULT_CONFIG.betaExperience, toolkit: true },
+      sideContent: { ...DEFAULT_CONFIG.sideContent, width: 640 },
     })
     const failure = first.catch((error: unknown) => error)
     const second = store.set(writeConfigAtom, { uiLanguage: "zh-CN" })

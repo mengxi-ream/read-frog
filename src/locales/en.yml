@@ -944,9 +944,6 @@ options:
         cloudSync:
           title: "Automatic cloud sync"
           description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
-        toolkit:
-          title: "Toolkit"
-          description: "Adds a toolkit button above the floating button. Open any tool from its panel, and choose which tools stay on the page and in what order."
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.
@@ -1807,6 +1804,7 @@ options:
   difficultWords:
     title: Difficult words
     pageDescription: Highlights the words on a page you probably don't know. Click one to look it up, and mark the ones you know so they aren't highlighted again.
+    demoImageAlt: A web page with the words you may not know highlighted, and one of them being marked as known
     usage:
       title: Using it
     lookupAction:
