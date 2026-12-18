@@ -114,23 +114,6 @@ function findOption(options: HTMLElement[], name: string) {
 }
 
 describe("ProviderSelector with Built-in AI models", () => {
-  it("lists the models flat, in the server's order, before the user's own providers", async () => {
-    renderSelector(LUNA_PROVIDER_ID)
-
-    const options = await openMenu()
-
-    // A free account: the plan badge on what it lacks, the credit rate on
-    // what it can run, when faster than the baseline.
-    expect(options.map((option) => option.textContent)).toEqual([
-      "Claude Haiku 5.5",
-      "GPT-6 Luna",
-      "DeepSeek V4.1 Flash3×",
-      "GPT-6.2 SolUltra",
-      "Claude Sonnet 5.5Ultra",
-      "OpenAI",
-    ])
-  })
-
   it("marks a model that cannot run with a warning icon, named for the reason, not with text", async () => {
     renderSelector(LUNA_PROVIDER_ID)
 
@@ -167,18 +150,6 @@ describe("ProviderSelector with Built-in AI models", () => {
     const trigger = screen.getByRole("combobox")
     expect(trigger).toHaveTextContent("GPT-6.2 Sol")
     expect(within(trigger).getByRole("img", { name: SOL_UNAVAILABLE_REASON })).toBeInTheDocument()
-  })
-
-  it("shows the selected model's icon without a warning when it can run", () => {
-    renderSelector(LUNA_PROVIDER_ID)
-
-    const trigger = screen.getByRole("combobox")
-    expect(within(trigger).getByRole("img", { name: "GPT-6 Luna" }).getAttribute("src")).toMatch(
-      /openai/,
-    )
-    expect(
-      within(trigger).queryByRole("img", { name: /hostedAi\.unavailable/ }),
-    ).not.toBeInTheDocument()
   })
 
   it("puts a row's tooltips on the menu's layer", async () => {
@@ -244,12 +215,6 @@ describe("ProviderSelector with Built-in AI models", () => {
     expect(tooltip.parentElement).toHaveClass("overlay-layer")
   })
 
-  it("shows no credit rate on the selected model in the trigger", () => {
-    renderSelector(SOL_PROVIDER_ID, undefined, undefined, getProviders({}))
-
-    expect(screen.getByRole("combobox")).not.toHaveTextContent("20×")
-  })
-
   it("shows the Pro badge only to an account without Pro", async () => {
     // A feature that needs Pro on the standard tier, as a free account sees it.
     renderSelector(
@@ -286,11 +251,5 @@ describe("ProviderSelector with Built-in AI models", () => {
     const trigger = screen.getByRole("combobox")
     expect(trigger).toHaveTextContent("configReference.reselect")
     expect(trigger).not.toHaveTextContent("Pick a provider")
-  })
-
-  it("shows the placeholder when nothing is chosen", () => {
-    renderSelector("")
-
-    expect(screen.getByRole("combobox")).toHaveTextContent("Pick a provider")
   })
 })

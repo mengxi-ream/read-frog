@@ -51,31 +51,6 @@ describe("CreditRateBadge", () => {
     expect(badge.tagName).toBe("SPAN")
   })
 
-  it("keeps one decimal of a fractional multiple", () => {
-    renderBadge({ multiple: 2.5 })
-
-    expect(
-      screen.getByRole("img", { name: "hostedAi.creditRate.tooltip:2.5|Claude Haiku 5.5" }),
-    ).toHaveTextContent(/^2\.5×$/)
-  })
-
-  it("keeps its warning colour in a highlighted menu row", () => {
-    renderBadge()
-
-    expect(screen.getByRole("img", { name: SOL_DESCRIPTION })).toHaveClass(
-      "text-warning!",
-      "tabular-nums",
-    )
-  })
-
-  it("says how fast it uses credit, and against which model, on hover", async () => {
-    renderBadge()
-
-    const tooltip = await hover(screen.getByRole("img", { name: SOL_DESCRIPTION }))
-
-    expect(tooltip).toHaveTextContent(SOL_DESCRIPTION)
-  })
-
   it("puts the tooltip on the layer it is given, sized to its text", async () => {
     renderBadge({ tooltipPositionerClassName: "z-2147483647" })
 

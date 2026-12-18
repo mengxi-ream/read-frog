@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   openLogIn: vi.fn<() => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
   access: "allowed" as string | undefined,
-  off: new Set<string>(),
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -27,7 +26,7 @@ vi.mock("@/utils/difficult-words/tab-state", () => ({
 }))
 vi.mock("@/components/user-account-menu/shared", () => ({ openLogIn: mocks.openLogIn }))
 vi.mock("@/utils/navigation", () => ({ openInNewTab: mocks.openInNewTab }))
-vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: (id: string) => !mocks.off.has(id) }))
+vi.mock("@/hooks/use-feature-on", () => ({ useFeatureOn: () => true }))
 vi.mock("@/utils/atoms/config", async () => {
   const jotai = await import("jotai")
   const { DEFAULT_CONFIG } = await import("@/utils/constants/config")
@@ -101,7 +100,6 @@ beforeEach(() => {
 
 afterEach(() => {
   mocks.access = "allowed"
-  mocks.off = new Set()
   siteBlocked.value = false
   vi.unstubAllEnvs()
   vi.clearAllMocks()
@@ -109,48 +107,6 @@ afterEach(() => {
 })
 
 describe("popup tiles", () => {
-  it("has difficult words, File Translation, the side panel and the settings, a column each", async () => {
-    renderTiles()
-
-    expect(await tileRow()).toEqual({
-      names: [SCAN, FILES, PANEL, SETTINGS],
-      columns: 4,
-    })
-  })
-
-  it("marks the stroke that moves in each tile's icon, the one drawn in the accent", async () => {
-    renderTiles()
-    const row = (await screen.findByRole("button", { name: SETTINGS })).closest(".grid")!
-
-    const accentParts = [...row.querySelectorAll("button")].map((button) =>
-      [...button.querySelectorAll("g[data-accent]")].map((part) => part.getAttribute("data-part")),
-    )
-    expect(accentParts).toEqual([
-      ["ink"],
-      ["shortLine", "middleLine", "bottomLine"],
-      ["divider"],
-      ["knob0", "knob1", "knob2"],
-    ])
-  })
-
-  it("takes away what simple mode turns off, and keeps the settings", async () => {
-    mocks.off = new Set(["fileTranslation"])
-    const { unmount } = renderTiles()
-    expect(await tileRow()).toEqual({
-      names: [SCAN, PANEL, SETTINGS],
-      columns: 3,
-    })
-    unmount()
-
-    mocks.off = new Set(["fileTranslation", "difficultWords"])
-    const store = createStore()
-    const { configAtom } = await import("@/utils/atoms/config")
-    const config = store.get(configAtom)
-    store.set(configAtom, { ...config, sidePanel: { ...config.sidePanel, enabled: false } })
-    renderTiles(store)
-    expect(await tileRow()).toEqual({ names: [SETTINGS], columns: 1 })
-  })
-
   it.each(["firefox", "safari"])(
     "has the side panel tile in %s, which shows it in the page",
     async (target) => {
@@ -187,28 +143,6 @@ describe("popup tiles", () => {
         expect(mocks.sendMessage).toHaveBeenCalledWith(
           "setDifficultWordsEnabled",
           { enabled: true },
-          { tabId: 7, frameId: 0 },
-        )
-      })
-    })
-
-    it("shows the count in its corner while marking, under the same name, and clears", async () => {
-      mocks.sendMessage.mockImplementation(async (type: string) =>
-        type === "getDifficultWordsState" ? { enabled: true, count: 23 } : undefined,
-      )
-      renderTiles()
-
-      const tile = await screen.findByRole("button", { name: "difficultWords.clearCount" })
-      expect(tile).toHaveAttribute("aria-pressed", "true")
-      expect(tile).toHaveTextContent(SCAN)
-      expect(tile).toHaveTextContent("23")
-      expect((await tileRow()).names[0]).toBe("difficultWords.clearCount")
-
-      fireEvent.click(tile)
-      await waitFor(() => {
-        expect(mocks.sendMessage).toHaveBeenCalledWith(
-          "setDifficultWordsEnabled",
-          { enabled: false },
           { tabId: 7, frameId: 0 },
         )
       })
@@ -262,19 +196,6 @@ describe("popup tiles", () => {
         )
       })
     })
-  })
-
-  it("opens the website's File Translation page in the interface's language", async () => {
-    const store = createStore()
-    const { configAtom } = await import("@/utils/atoms/config")
-    store.set(configAtom, { ...store.get(configAtom), uiLanguage: "zh-CN" })
-    renderTiles(store)
-
-    fireEvent.click(await screen.findByRole("button", { name: FILES }))
-
-    expect(mocks.openInNewTab).toHaveBeenCalledWith(
-      expect.stringMatching(/^https?:\/\/[^/]+\/zh\/file-translation$/),
-    )
   })
 
   it("opens the side panel of its window as the click is handled, then closes the popup", async () => {

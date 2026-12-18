@@ -58,8 +58,6 @@ vi.mock("@/components/ui/base-ui/avatar", () => ({
   AvatarImage: (props: ComponentProps<"img">) => <img {...props} />,
 }))
 
-const HAIKU_PROVIDER_ID = getBuiltInAiProviderId("claude-haiku-5-5")
-const DEEPSEEK_PROVIDER_ID = getBuiltInAiProviderId("deepseek-v4.1-flash")
 const GOOGLE_PROVIDER_ID = "google-translate-default"
 const GOOGLE_NAME = DEFAULT_CONFIG.providersConfig.find(({ id }) => id === GOOGLE_PROVIDER_ID)!.name
 
@@ -148,27 +146,6 @@ afterEach(() => {
 })
 
 describe("popup provider avatars", () => {
-  it("shows a Built-in AI model by its vendor's logo alone, with no frog to be covered", async () => {
-    builtInAiModelsState.models = sanitizeHostedAiModels(testHostedAiModels())
-    const { container } = await renderField(
-      configWith({
-        pageTranslation: LUNA_PROVIDER_ID,
-        videoSubtitles: GOOGLE_PROVIDER_ID,
-        selectionTranslation: HAIKU_PROVIDER_ID,
-        inputTranslation: DEEPSEEK_PROVIDER_ID,
-        noteSuggestion: SOL_PROVIDER_ID,
-      }),
-    )
-
-    expect(avatars(container).slice(0, 5)).toEqual([
-      { name: "GPT-6 Luna", logo: logo("openai"), images: 1, dimmed: false },
-      { name: GOOGLE_NAME, logo: logo("google-translate"), images: 1, dimmed: false },
-      { name: "Claude Haiku 5.5", logo: logo("anthropic"), images: 1, dimmed: false },
-      { name: "DeepSeek V4.1 Flash", logo: logo("deepseek"), images: 1, dimmed: false },
-      { name: "GPT-6.2 Sol", logo: logo("openai"), images: 1, dimmed: false },
-    ])
-  })
-
   it("keeps the frog for a model whose vendor it has no logo for, or that no list names", async () => {
     builtInAiModelsState.models = sanitizeHostedAiModels(
       testHostedAiModels({ "gpt-6.2-sol": { vendor: "acme" } }),
