@@ -99,10 +99,10 @@ vi.mock("../search-items", () => ({
       pageKey: "preference-page",
     },
     {
-      sectionId: "beta-feature-toolkit",
+      sectionId: "beta-feature-cloudSync",
       route: "/preference",
-      betaFeatureId: "toolkit",
-      titleKey: "beta-toolkit-title",
+      betaFeatureId: "cloudSync",
+      titleKey: "beta-cloud-sync-title",
       pageKey: "preference-page",
     },
   ],
@@ -175,7 +175,7 @@ describe("settings search navigation", () => {
 
       expect(screen.getByRole("button", { name: "click-action-title" })).toBeInTheDocument()
       expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "beta-toolkit-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-cloud-sync-title" })).toBeInTheDocument()
     },
   )
 

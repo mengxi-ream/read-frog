@@ -71,26 +71,23 @@ describe("BetaExperienceSection", () => {
       screen.getByRole("heading", { name: "options.preference.betaExperience.title" }),
     ).toBeInTheDocument()
     const toggle = screen.getByRole("switch", {
-      name: "options.preference.betaExperience.features.toolkit.title",
+      name: "options.preference.betaExperience.features.cloudSync.title",
     })
     expect(toggle).toHaveAttribute("aria-checked", "false")
 
     fireEvent.click(toggle)
 
-    expect(store.get(configAtom).betaExperience.toolkit).toBe(true)
+    expect(store.get(configAtom).betaExperience.cloudSync).toBe(true)
     expect(toggle).toHaveAttribute("aria-checked", "true")
   })
 
-  it("has no side panel switch: the side panel left the beta for simple mode", () => {
+  it("has no side panel or toolkit switch: both left the beta", () => {
     vi.stubEnv("BROWSER", "chrome")
     renderBetaExperienceSection()
 
     expect(
       screen.getAllByRole("switch").map((toggle) => toggle.getAttribute("aria-label")),
-    ).toEqual([
-      "options.preference.betaExperience.features.cloudSync.title",
-      "options.preference.betaExperience.features.toolkit.title",
-    ])
+    ).toEqual(["options.preference.betaExperience.features.cloudSync.title"])
   })
 
   it("hides the beta section when no beta features are available", () => {

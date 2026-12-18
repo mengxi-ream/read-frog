@@ -12,6 +12,7 @@ import { ActionSelect } from "../../components/action-select"
 import { ConfigItem } from "../../components/config-item"
 import { ConfigSection } from "../../components/config-section"
 import { PageLayout } from "../../components/page-layout"
+import { DifficultWordsPreview } from "./difficult-words-preview"
 import { LevelsSection } from "./levels-section"
 
 export function DifficultWordsPage() {
@@ -21,6 +22,7 @@ export function DifficultWordsPage() {
       description={i18n.t("options.difficultWords.pageDescription")}
       innerClassName="flex flex-col gap-10"
     >
+      <DifficultWordsPreview />
       <AccessNotice />
       <ConfigSection title={i18n.t("options.difficultWords.usage.title")}>
         <LookupActionItem />
