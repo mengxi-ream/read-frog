@@ -4,8 +4,10 @@ import type { BetaFeatureId } from "@/types/config/beta-experience"
 import type { FeatureTag } from "@/utils/features"
 import { BETA_FEATURES } from "@/utils/beta-features"
 import {
+  CONNECTED_APPS_SECTION_ID,
   CUSTOM_ACTION_LAYOUT_SECTION_ID,
   CUSTOM_ACTION_NOTEBASE_SECTION_ID,
+  getConnectedAppCardId,
   SIMPLE_MODE_SECTION_ID,
   SITE_INTROS_SECTION_ID,
 } from "@/utils/navigation"
@@ -363,6 +365,27 @@ const SETTING_ITEMS = [
     titleKey: "options.selectionToolbar.customActions.form.notebase.title",
     descriptionKey: "options.selectionToolbar.customActions.form.notebase.description",
     pageKey: "options.selectionToolbar.customActions.title",
+  },
+  {
+    sectionId: CONNECTED_APPS_SECTION_ID,
+    route: "/custom-actions",
+    titleKey: "connectedApps.settings.title",
+    descriptionKey: "connectedApps.settings.description",
+    pageKey: "options.selectionToolbar.customActions.title",
+  },
+  {
+    sectionId: getConnectedAppCardId("anki"),
+    route: "/custom-actions",
+    titleKey: "connectedApps.names.anki",
+    pageKey: "options.selectionToolbar.customActions.title",
+    sectionKey: "connectedApps.settings.title",
+  },
+  {
+    sectionId: getConnectedAppCardId("maimemo"),
+    route: "/custom-actions",
+    titleKey: "connectedApps.names.maimemo",
+    pageKey: "options.selectionToolbar.customActions.title",
+    sectionKey: "connectedApps.settings.title",
   },
 
   // Translation page
