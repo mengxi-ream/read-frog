@@ -1373,6 +1373,26 @@ export function landRecords(
     }
   }
 
+  // A record that names a fixed one this config lacks (a setting on a default provider that
+  // fresh installs no longer start with) brings it in at its defaults, as the devices that
+  // have it hold it. Not one the cloud has a record of, which lands as that record says, nor
+  // one deleted here.
+  const named = new Set<RecordKey>()
+  for (const [recordKind, records] of writes) {
+    for (const [id, fields] of records) {
+      for (const record of (fields && recordKind.names?.(id, fields)) || []) {
+        named.add(recordKey(record.kind, record.id))
+      }
+    }
+  }
+  for (const key of named) {
+    const known = kindOf(context, key)
+    if (!known?.recordKind.isFixed(known.id) || local.has(key) || state.base[key]) continue
+    if (state.pending[key]?.deletedAt !== undefined) continue
+    if (writes.get(known.recordKind)?.has(known.id)) continue
+    write(known.recordKind, known.id, fixedRecordFields(known.recordKind, known.id, {}, undefined))
+  }
+
   return writeRecords(state, config, writes, landingContext, context)
 }
 

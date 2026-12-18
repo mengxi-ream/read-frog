@@ -182,6 +182,22 @@ export interface RecordKind {
   ) => RecordWriteResult
   /** A name to show for the record, when it has one. */
   label: (fields: SyncFields) => string | undefined
+  /**
+   * The records of other kinds that a record holding `fields` names: the provider a setting or
+   * an action runs on. A landing that writes the record brings in a fixed one the config lacks
+   * (`landRecords`). Left out: none.
+   */
+  names?: (id: string, fields: SyncFields) => NamedRecord[]
+}
+
+export interface NamedRecord {
+  kind: string
+  id: string
+}
+
+/** The provider record an action's `providerId` names. */
+function providerNamed(providerId: SyncJson | undefined): NamedRecord[] {
+  return typeof providerId === "string" ? [{ kind: "provider", id: providerId }] : []
 }
 
 /**
@@ -264,6 +280,7 @@ function aiActionToSync(action: SelectionToolbarCustomAction): SyncFields {
 
 const aiActionKind: RecordKind = {
   kind: "ai_action",
+  names: (_id, fields) => providerNamed(fields.providerId),
   read: (config) =>
     new Map(
       config.selectionToolbar.customActions.map((action) => [action.id, aiActionToSync(action)]),
@@ -361,6 +378,7 @@ function builtInActionToSync(state: SelectionToolbarBuiltInActionState): SyncFie
 
 const builtInActionKind: RecordKind = {
   kind: "builtin_action",
+  names: (_id, fields) => providerNamed(fields.providerId),
   read: (config) =>
     new Map(
       BUILT_IN_ACTION_IDS.map((id) => [
@@ -451,11 +469,12 @@ const PROVIDER_FIELDS_BY_TYPE: ReadonlyMap<string, readonly string[]> = new Map(
 )
 
 /**
- * The default providers every device starts with, by id, taken from the
- * defaults. The cloud keeps each as only the fields the user changed from
- * these defaults, so the format only grows: an id has to stay here, with its
- * defaults, even once it leaves the defaults of a newer build. A test holds
- * the list.
+ * The default providers, by id, taken from the defaults: the ones a fresh
+ * install starts with and the ones older installs did
+ * (`buildDefaultProviderConfigList`). The cloud keeps each as only the fields
+ * the user changed from these defaults, so the format only grows: an id has to
+ * stay here, with its defaults, even once fresh installs no longer start with
+ * it. A test holds the list.
  */
 const FIXED_PROVIDERS: ReadonlyMap<string, ProviderConfig> = new Map(
   DEFAULT_PROVIDER_CONFIG_LIST.map((provider) => [provider.id, provider]),

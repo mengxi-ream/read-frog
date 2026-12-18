@@ -276,6 +276,14 @@ build is the first to have, and that the cloud has as deleted, is deleted
 here too, rather than taken for one the user brought back. (The sync state
 keeps which such records each kind had to the build that last synced.)
 
+Taking one out of what fresh installs start with is no change to the format:
+it stays in `DEFAULT_PROVIDER_CONFIG_LIST`, which sync knows the default
+providers by, and `buildDefaultProviderConfigList` leaves it out. Such an
+install lacks it as an old install that never had it does, and pushes no
+deletion. A landing that writes a setting or an action running on it brings
+it in at its defaults (`landRecords`). Not one the cloud has a record of,
+which lands as that record says, deleted or not.
+
 ## Changing the default of a synced field
 
 For a setting, see "Changing a setting's default" above. For a field of a

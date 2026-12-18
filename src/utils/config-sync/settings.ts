@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import type { RecordKind, RecordWriteResult, SyncFields, SyncJson } from "./format"
+import type { NamedRecord, RecordKind, RecordWriteResult, SyncFields, SyncJson } from "./format"
 import type { Config } from "@/types/config/config"
 import { LANGUAGE_TAGS } from "@read-frog/definitions"
 import { dequal } from "dequal"
@@ -14,7 +14,7 @@ import {
   DEFAULT_SELECTION_SPEAK_SHORTCUT_KEY,
 } from "@/utils/constants/selection"
 import { DEFAULT_SIDE_PANEL_SHORTCUT_KEYS } from "@/utils/constants/side-panel-shortcuts"
-import { isUnchosenSetting } from "./setting-defaults"
+import { isUnchosenSetting, PROVIDER_SETTINGS } from "./setting-defaults"
 
 // The settings sync keeps in step, one record each: kind `setting`, the
 // setting's id, and its value in the field `value`. A setting has no record in
@@ -306,6 +306,12 @@ export const settingKind: RecordKind = {
   isFixed: () => false,
   fixedIds: () => [],
   canRemove: () => false,
+  names: (id, fields): NamedRecord[] => {
+    const value = fields[FIELD]
+    return PROVIDER_SETTINGS.has(id) && typeof value === "string"
+      ? [{ kind: "provider", id: value }]
+      : []
+  },
   alwaysEditable: true,
   heldBackFields: (id) => {
     const orElse = SETTING_BY_ID.get(id)?.orElse

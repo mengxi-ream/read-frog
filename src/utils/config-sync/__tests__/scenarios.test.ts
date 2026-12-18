@@ -334,6 +334,48 @@ describe("deletes", () => {
     expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
     expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe("ifapi-default")
   })
+
+  it("brings in a default provider a fresh install lacks when what it lands runs on it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.pageTranslation.providerId = "openai-default"
+      config.selectionToolbar.builtInActions.dictionary.providerId = "deepseek-default"
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(b.config.selectionToolbar.builtInActions.dictionary.providerId).toBe("deepseek-default")
+    expect(findProvider(b.config, "openai-default")).toMatchObject(DEFAULT_PROVIDER_CONFIG.openai)
+    expect(findProvider(b.config, "openai-default")!.apiKey).toBeUndefined()
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject(
+      DEFAULT_PROVIDER_CONFIG.deepseek,
+    )
+    expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
+    // At its defaults, as on A: nothing of it goes up, and A keeps its key.
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(findProvider(a.config, "openai-default")!.apiKey).toBe("sk-a")
+  })
+
+  it("leaves out a default provider the account deleted, though a setting still names it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      config.pageTranslation.providerId = "openai-default"
+    })
+    await a.sync()
+    await a.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "openai-default")
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(a.server().record("provider", "openai-default")?.deletedAt).toBeDefined()
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(findProvider(b.config, "openai-default")).toBeUndefined()
+  })
 })
 
 describe("devices that never synced", () => {

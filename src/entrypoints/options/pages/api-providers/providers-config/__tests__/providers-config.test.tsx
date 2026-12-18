@@ -177,9 +177,9 @@ vi.mock("@/utils/constants/feature-providers", () => {
     FEATURE_PROVIDER_DEFS: {
       pageTranslation: { getProviderId: () => providerConfig.id },
       selectionTranslation: { getProviderId: () => "unassigned-provider" },
-      // Mirrors the shipped default: note suggestion runs on the OpenAI default
+      // Mirrors the shipped default: note suggestion runs on the IF API default
       // provider, so no built-in card starts with a feature assignment.
-      noteSuggestion: { getProviderId: () => "openai-default" },
+      noteSuggestion: { getProviderId: () => "ifapi-default" },
       // Both default to Microsoft, so neither starts assigned to a built-in.
       videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
       inputTranslation: { getProviderId: () => "microsoft-translate-default" },
@@ -613,7 +613,7 @@ describe("ProvidersConfig", () => {
   })
 
   it("counts default assignments on the free Built-in AI card badge", () => {
-    // Note suggestion defaults to the OpenAI provider, so only the built-in
+    // Note suggestion defaults to the IF API provider, so only the built-in
     // Dictionary, Sentence Analysis and Improve Writing actions count on the
     // free card (Improve Writing is turned off, but still assigned to it); the
     // Ultra card has nothing assigned and shows no badge.

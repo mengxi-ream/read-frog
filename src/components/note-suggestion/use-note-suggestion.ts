@@ -1,3 +1,4 @@
+import type { LLMProviderConfig } from "@read-frog/providers"
 import type { FeatureProviderAnalytics } from "@/types/analytics"
 import type { BackgroundStreamNoteSuggestionSerializablePayload } from "@/types/background-stream"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
@@ -8,6 +9,7 @@ import type { ProviderRefForCapability } from "@/utils/providers/provider-regist
 import {
   getProviderOptionsWithOverride,
   getTopLevelReasoning,
+  isCustomModelOnlyProvider,
   resolveModelId,
 } from "@read-frog/providers"
 import { useAtomValue } from "jotai"
@@ -30,6 +32,20 @@ import { fetchHostedAiStatus } from "@/utils/providers/provider-ref"
 import { buildNoteSuggestionPrompts } from "./prompt"
 
 const log = createLogger("components/note-suggestion/use-note-suggestion")
+
+/**
+ * A preset service the user has set no key for. Some of them send a request without one rather
+ * than fail (IF API, which fresh installs suggest with, does), which would hand the selection and
+ * the page to a service the user never set up. Ollama and custom endpoints are the user's own
+ * servers, which may need no key.
+ */
+function lacksItsKey(config: LLMProviderConfig): boolean {
+  return (
+    !config.apiKey?.trim() &&
+    config.provider !== "ollama" &&
+    !isCustomModelOnlyProvider(config.provider)
+  )
+}
 
 export type NoteSuggestionProviderRef = ProviderRefForCapability<"noteSuggestion">
 
@@ -145,6 +161,9 @@ export function useNoteSuggestion(feature: NoteSuggestionFeature) {
         return
       }
       if (!input.selectionText.trim()) {
+        return
+      }
+      if (input.provider.kind === "local" && lacksItsKey(input.provider.config)) {
         return
       }
 
