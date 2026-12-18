@@ -9,6 +9,7 @@ import { MainSubtitle, TranslationSubtitle } from "../subtitle-lines"
 
 const mockedAtoms = vi.hoisted(() => ({
   languageAtom: null as any,
+  videoSubtitlesAtom: null as any,
 }))
 
 vi.mock("@/utils/i18n", () => ({
@@ -23,6 +24,7 @@ vi.mock("@/utils/atoms/config", async () => {
   const videoSubtitlesAtom = atom(DEFAULT_CONFIG.videoSubtitles)
 
   mockedAtoms.languageAtom = languageAtom
+  mockedAtoms.videoSubtitlesAtom = videoSubtitlesAtom
 
   return {
     configFieldsAtomMap: {
@@ -38,6 +40,7 @@ function createStoreWithLanguage(targetCode: LanguageTag) {
     ...DEFAULT_CONFIG.language,
     targetCode,
   })
+  store.set(mockedAtoms.videoSubtitlesAtom, DEFAULT_CONFIG.videoSubtitles)
   return store
 }
 
@@ -159,5 +162,34 @@ describe("subtitle lines", () => {
 
     const line = screen.getByText("你好")
     expect(line).not.toHaveClass("animate-subtitle-fade-in")
+  })
+
+  it("blurs the translation until pointed at when blur translation is on, but not the pending label", () => {
+    const store = createStoreWithLanguage("en")
+    store.set(mockedAtoms.videoSubtitlesAtom, {
+      ...DEFAULT_CONFIG.videoSubtitles,
+      style: { ...DEFAULT_CONFIG.videoSubtitles.style, blurTranslation: true },
+    })
+    store.set(currentTimeMsAtom, 500)
+    store.set(currentSubtitleAtom, null)
+    store.set(sourceTrackAtom, [{ text: "Hello", start: 0, end: 1000 }])
+
+    const { container } = render(
+      <Provider store={store}>
+        <TranslationSubtitle />
+      </Provider>,
+    )
+
+    const placeholder = container.querySelector("[data-pending='true']")
+    expect(placeholder).not.toHaveClass("blur-[0.25em]")
+
+    act(() => {
+      store.set(currentSubtitleAtom, { text: "Hello", start: 0, end: 1000, translation: "你好" })
+    })
+
+    const line = screen.getByText("你好")
+    expect(line).toHaveClass("blur-[0.25em]", "[&:hover]:blur-none")
+    // A new node, so the blur starts on and its transition does not run from sharp.
+    expect(line).not.toBe(placeholder)
   })
 })

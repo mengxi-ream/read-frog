@@ -126,6 +126,16 @@ describe("UsageRing", () => {
     expect(arc(container)).toBeNull()
   })
 
+  it("holds the popup window tall enough for the panel while it is open", () => {
+    // jsdom lays nothing out, so the panel measures 0 tall under a ring at 0: what is left is
+    // the gap to the ring and the room kept below the panel.
+    renderRing()
+    const root = document.getElementById("root")!
+    expect(root.style.minHeight).toBe("")
+    fireEvent.click(ringButton())
+    expect(root.style.minHeight).toBe("14px")
+  })
+
   it("offers a free account the upgrade", () => {
     state.plan = "free"
     renderRing()
