@@ -327,7 +327,6 @@ const STAYS_ON_THE_DEVICE = [
   // Kept only for a config read ahead of the v155 migration (beta-experience.ts).
   "betaExperience.sidePanel",
   "betaExperience.cloudSync",
-  "betaExperience.toolkit",
 ]
 
 describe("every leaf of the config schema", () => {

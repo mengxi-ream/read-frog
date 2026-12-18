@@ -944,9 +944,6 @@ options:
         cloudSync:
           title: "Sincronización automática en la nube"
           description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
-        toolkit:
-          title: "Herramientas"
-          description: "Añade un botón de herramientas encima del botón flotante. Abre cualquier herramienta desde su panel y elige cuáles se quedan en la página y en qué orden."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.

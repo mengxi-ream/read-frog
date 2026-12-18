@@ -28,12 +28,6 @@ export const BETA_FEATURES: readonly BetaFeatureDefinition[] = [
     titleKey: "options.preference.betaExperience.features.cloudSync.title",
     descriptionKey: "options.preference.betaExperience.features.cloudSync.description",
   },
-  {
-    id: "toolkit",
-    sectionId: "beta-feature-toolkit",
-    titleKey: "options.preference.betaExperience.features.toolkit.title",
-    descriptionKey: "options.preference.betaExperience.features.toolkit.description",
-  },
 ] as const
 
 export const BETA_FEATURE_IDS = BETA_FEATURES.map((feature) => feature.id)
@@ -64,6 +58,5 @@ export function isBetaFeatureOn(
 export function buildAllBetaFeaturesConfig(enabled: boolean): BetaExperienceConfig {
   return {
     cloudSync: enabled,
-    toolkit: enabled,
   }
 }

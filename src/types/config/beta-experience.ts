@@ -28,12 +28,10 @@ export const betaExperienceSchema = z
       // migration decides the frog's click by it.
       sidePanel: z.boolean().optional(),
       cloudSync: z.boolean().default(false),
-      toolkit: z.boolean().default(false),
     }),
   )
   .default({
     cloudSync: false,
-    toolkit: false,
   })
 
 export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>

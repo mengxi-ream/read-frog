@@ -15,7 +15,6 @@ import { useIsFullscreen } from "@/hooks/use-is-fullscreen"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { isBetaFeatureOn } from "@/utils/beta-features"
 import { APP_NAME } from "@/utils/constants/app"
 import { isFeatureOn } from "@/utils/features"
 import { getFrogClickAction } from "@/utils/floating-button-tools"
@@ -502,7 +501,7 @@ export default function FloatingButton() {
                 )}
               </HiddenButton>
             ))}
-        {!isDraggingButton && isBetaFeatureOn(config, "toolkit") && (
+        {!isDraggingButton && (
           <ToolkitButton
             side={floatingButtonSide}
             expanded={areToolsOut}
