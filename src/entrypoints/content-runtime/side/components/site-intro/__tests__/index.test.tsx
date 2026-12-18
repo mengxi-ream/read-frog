@@ -12,6 +12,7 @@ import {
   SELECTION_CONTENT_OVERLAY_LAYERS,
   UNASKED_CARD_Z_INDEX,
 } from "@/utils/constants/selection-overlay-layers"
+import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { matchSiteIntro } from "@/utils/site-intro/registry"
 import SiteIntro from ".."
@@ -158,6 +159,27 @@ describe("SiteIntro", () => {
     fireEvent.pointerMove(window, { clientX: 400, clientY: 500 })
     await wait(500)
     expect(claims()).toHaveLength(1)
+  })
+
+  it("holds off while the pointer is where the card shows left of the side panel in the page", async () => {
+    const html = document.documentElement
+    // jsdom lays nothing out. The panel starts at 880, and the card ends 16 px before it.
+    const clientWidth = vi.spyOn(html, "clientWidth", "get").mockReturnValue(1280)
+    html.style.setProperty(IN_PAGE_PANEL_WIDTH_VAR, "400px")
+    try {
+      renderIntro()
+      fireEvent.scroll(window)
+      fireEvent.pointerMove(window, { clientX: 700, clientY: 120 })
+      await wait(SETTLE_VISIBLE_MS * 2)
+      expect(claims()).toHaveLength(0)
+
+      fireEvent.pointerMove(window, { clientX: 200, clientY: 500 })
+      await wait(500)
+      expect(claims()).toHaveLength(1)
+    } finally {
+      html.style.removeProperty(IN_PAGE_PANEL_WIDTH_VAR)
+      clientWidth.mockRestore()
+    }
   })
 
   // A pointer that hasn't moved since the page loaded sends no pointermove.

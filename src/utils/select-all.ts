@@ -5,6 +5,10 @@ import { isBodyRendered } from "@/utils/shadow-root"
 // 这样不管哪个监听器先跑，结果都一样。
 export const PROTECTED_HOST_ATTRIBUTE = "data-read-frog-select-all-protected"
 
+// 页内侧边栏的 host 用这个值：里面是 iframe，焦点在面板里时它自己的文档自己全选。
+// Firefox 把鼠标在 iframe 上算作 hover 它的 host，按 D 处理会吞掉网页的全选。
+export const PROTECTED_FRAME_HOST = "frame"
+
 export function protectSelectAllShadowRoot(shadowHost: HTMLElement, wrapper: HTMLElement) {
   shadowHost.setAttribute(PROTECTED_HOST_ATTRIBUTE, "")
 
@@ -39,7 +43,11 @@ export function protectSelectAllShadowRoot(shadowHost: HTMLElement, wrapper: HTM
           }
         }
 
-        const hoveredHost = hosts.find((host) => host.matches(":hover"))
+        const hoveredHost = hosts.find(
+          (host) =>
+            host.matches(":hover") &&
+            host.getAttribute(PROTECTED_HOST_ATTRIBUTE) !== PROTECTED_FRAME_HOST,
+        )
         if (hoveredHost) {
           // D. 鼠标悬停在某个组件里 → 自定义"组件专选"，由那个组件自己的监听器执行
           e.preventDefault()
@@ -125,13 +133,20 @@ function rebuildSelectionWithoutHosts() {
   const sel = window.getSelection()
   if (!sel) return
 
-  const page = isBodyRendered() ? document.body : document.documentElement
+  const page: MovableParent = isBodyRendered() ? document.body : document.documentElement
   if (selectPageWithoutHosts(sel, page)) return
 
   for (const host of getProtectedHosts()) {
-    if (host.parentNode === page) moveToEnd(page, host)
+    if (host.parentNode === page && canMoveHost(page, host)) moveToEnd(page, host)
   }
   selectPageWithoutHosts(sel, page)
+}
+
+// 页内侧边栏的 host 里是 iframe。没有 moveBefore 的浏览器（Safari、旧版 Chromium）挪它，面板会重新加载，
+// 里面没发出去的输入、翻译的结果都会丢，所以它留在原处。其它组件挪到它后面，它前面的页面仍是一个 range；
+// 只有页面后来接在它后面的内容选不上。
+function canMoveHost(parent: MovableParent, host: HTMLElement) {
+  return !!parent.moveBefore || host.getAttribute(PROTECTED_HOST_ATTRIBUTE) !== PROTECTED_FRAME_HOST
 }
 
 /* 返回浏览器是否保留了所有 range */
@@ -157,12 +172,11 @@ function selectPageWithoutHosts(sel: Selection, page: HTMLElement) {
   return sel.rangeCount === nonEmpty.length
 }
 
-/* moveBefore 移动时保留组件的状态（焦点、滚动位置、动画）；不支持的浏览器退回普通移动。
-   TypeScript 的 DOM 类型还没有在元素上声明 moveBefore */
-function moveToEnd(
-  parent: HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void },
-  node: HTMLElement,
-) {
+/* TypeScript 的 DOM 类型还没有在元素上声明 moveBefore */
+type MovableParent = HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
+
+/* moveBefore 移动时保留组件的状态（焦点、滚动位置、动画）；不支持的浏览器退回普通移动 */
+function moveToEnd(parent: MovableParent, node: HTMLElement) {
   if (parent.moveBefore) parent.moveBefore(node, null)
   else parent.append(node)
 }

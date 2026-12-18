@@ -25,6 +25,7 @@ function withFeatures(...patches: Partial<Config>[]): Config {
 describe("feature tree", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it("reads parents and children off the dotted ids", () => {
@@ -58,10 +59,13 @@ describe("feature tree", () => {
     ])
   })
 
-  it("lists every switch but the side panel's on Safari, which has no side panel", () => {
-    vi.stubEnv("BROWSER", "chrome")
-    expect(TOP_LEVEL_FEATURES.filter(hasFeatureSwitch)).toEqual(TOP_LEVEL_FEATURES)
+  it("lists every switch but the side panel's on a phone, which has no side panel", () => {
     vi.stubEnv("BROWSER", "safari")
+    expect(TOP_LEVEL_FEATURES.filter(hasFeatureSwitch)).toEqual(TOP_LEVEL_FEATURES)
+    vi.stubGlobal("navigator", {
+      userAgent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Mobile Safari/605.1.15",
+    })
     expect(TOP_LEVEL_FEATURES.filter((id) => !hasFeatureSwitch(id))).toEqual(["sidePanel"])
   })
 

@@ -37,7 +37,7 @@ export const ANALYTICS_SURFACE = {
   SELECTION_TOOLBAR: "selection_toolbar",
   INPUT_TRANSLATION: "input_translation",
   TRANSLATION_HUB: "translation_hub",
-  /** The tools in the browser's side panel (Chrome, Edge) or sidebar (Firefox): Translate and Chat. */
+  /** The tools in the side panel, the browser's own or the one in the page: Translate and Chat. */
   SIDE_PANEL: "side_panel",
   VIDEO_SUBTITLES: "video_subtitles",
   VIDEO_SUBTITLES_AUTO: "video_subtitles_auto",
@@ -340,7 +340,7 @@ export type SidePanelAnalyticsEvent =
   | {
       /**
        * A question asked under a selection toolbar card went to Chat. `shown`: the side panel
-       * showed it at once; in Firefox with the sidebar closed, the answer waits for it.
+       * showed it at once; where no panel could open, the answer waits in Chat for it.
        */
       event: "chat_follow_up_sent"
       properties: { card: ChatFollowUpCard; action_id?: string; shown: boolean }

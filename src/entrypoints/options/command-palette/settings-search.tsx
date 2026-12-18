@@ -18,7 +18,7 @@ import {
 } from "@/utils/beta-features"
 import { i18n } from "@/utils/i18n"
 import { hasPdfViewerButton } from "@/utils/pdf-reader-handoff/viewer-button"
-import { canPageOpenSidePanel, hasSidePanel } from "@/utils/side-panel"
+import { hasSidePanel } from "@/utils/side-panel"
 import { buildTurnOnLink } from "../pages/advanced/simple-mode/links"
 import { useIsDifficultWordsOpen } from "../pages/difficult-words/access"
 import { commandPaletteOpenAtom } from "./atoms"
@@ -59,7 +59,6 @@ export function SettingsSearch() {
     for (const item of SEARCH_ITEMS) {
       if (item.gate === "difficultWords" && !isDifficultWordsOpen) continue
       if (item.gate === "sidePanel" && !hasSidePanel()) continue
-      if (item.gate === "frogPanel" && !canPageOpenSidePanel()) continue
       if (item.gate === "betaFeatures" && !hasAvailableBetaFeatures) continue
       if (item.betaFeatureId) {
         const betaFeature = getBetaFeatureById(item.betaFeatureId)

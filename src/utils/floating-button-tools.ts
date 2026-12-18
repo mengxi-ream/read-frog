@@ -3,7 +3,7 @@ import type { FloatingButtonConfig, FloatingButtonToolId } from "@/types/config/
 import { FLOATING_BUTTON_TOOL_IDS } from "@/types/config/floating-button"
 import { isBetaFeatureOn } from "./beta-features"
 import { isFeatureOn } from "./features"
-import { canPageOpenSidePanel, canSidePanelOpenHere, isSidePanelEnabled } from "./side-panel"
+import { isSidePanelEnabled } from "./side-panel"
 
 export interface FloatingButtonTool {
   id: FloatingButtonToolId
@@ -12,16 +12,12 @@ export interface FloatingButtonTool {
 }
 
 /**
- * Whether a click on the frog can open the side panel: it is enabled, and a click in the page can
- * open it. Where it cannot, the frog translates, whatever its click action says.
+ * What a click on the frog does: the side panel only where it can show, so not on phones and
+ * tablets, nor with simple mode's switch for it off. Elsewhere the frog translates, whatever its
+ * click action says.
  */
-export function canFrogOpenSidePanel(config: Pick<Config, "sidePanel">): boolean {
-  return isSidePanelEnabled(config) && canPageOpenSidePanel()
-}
-
-/** What a click on the frog does: the side panel only where the frog can open it. */
 export function getFrogClickAction(config: Pick<Config, "sidePanel" | "floatingButton">) {
-  return config.floatingButton.clickAction === "panel" && canFrogOpenSidePanel(config)
+  return config.floatingButton.clickAction === "panel" && isSidePanelEnabled(config)
     ? "panel"
     : "translate"
 }
@@ -51,8 +47,7 @@ export function getFloatingButtonTools(config: Config): FloatingButtonTool[] {
   const toolkit = isBetaFeatureOn(config, "toolkit")
   const frogAction = getFrogClickAction(config)
   const available: Record<FloatingButtonToolId, boolean> = {
-    sidePanel:
-      toolkit && isSidePanelEnabled(config) && canSidePanelOpenHere() && frogAction !== "panel",
+    sidePanel: toolkit && isSidePanelEnabled(config) && frogAction !== "panel",
     difficultWords: config.difficultWords.enabled,
     translate: isFeatureOn(config, "pageTranslation") && (!toolkit || frogAction !== "translate"),
   }

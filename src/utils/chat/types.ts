@@ -80,8 +80,8 @@ export interface ChatFollowUpRequest {
 
 /**
  * Whether the follow-up was sent, and whether the side panel shows it now. Not
- * shown, the answer waits in the conversation the panel opens on next: Firefox
- * opens its sidebar only from the extension's own buttons and shortcuts.
+ * shown, as where the page can't show the panel, the answer waits in the
+ * conversation the panel opens on next.
  */
 export type ChatFollowUpResult = { ok: true; shown: boolean } | { ok: false }
 

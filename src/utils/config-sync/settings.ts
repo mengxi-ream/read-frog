@@ -13,6 +13,7 @@ import {
   DEFAULT_SELECTION_ANNOTATION_SHORTCUT_KEY,
   DEFAULT_SELECTION_SPEAK_SHORTCUT_KEY,
 } from "@/utils/constants/selection"
+import { DEFAULT_SIDE_PANEL_SHORTCUT_KEYS } from "@/utils/constants/side-panel-shortcuts"
 import { isUnchosenSetting } from "./setting-defaults"
 
 // The settings sync keeps in step, one record each: kind `setting`, the
@@ -205,6 +206,8 @@ const SETTINGS: readonly Setting[] = [
   at("siteIntros.enabled"),
   at("sidePanel.enabled"),
   at("sidePanel.followSelection"),
+  at("sidePanel.shortcut", { absent: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.panel }),
+  at("sidePanel.translateShortcut", { absent: DEFAULT_SIDE_PANEL_SHORTCUT_KEYS.translate }),
   at("chat.providerId"),
   at("chat.toolPermissions"),
   at("chat.webAccess"),

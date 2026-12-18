@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
-import { SIDE_PANEL_COMMANDS } from "@/utils/constants/side-panel-commands"
 import { sendMessage } from "@/utils/message"
 import { SelectionToolbarFooterContent } from "../selection-toolbar-footer-content"
 
@@ -39,10 +38,7 @@ const card: ChatFollowUpRequest["card"] = {
 /** Answers the follow-up with `result`, once `answer` is called. */
 function mockFollowUp() {
   let answer!: (result: ChatFollowUpResult) => void
-  vi.mocked(sendMessage).mockImplementation(async (type: string) => {
-    if (type === "getSidePanelCommands") {
-      return [{ name: SIDE_PANEL_COMMANDS.panel, shortcut: "Alt+Shift+S" }]
-    }
+  vi.mocked(sendMessage).mockImplementation(async () => {
     return await new Promise<ChatFollowUpResult>((resolve) => {
       answer = resolve
     })

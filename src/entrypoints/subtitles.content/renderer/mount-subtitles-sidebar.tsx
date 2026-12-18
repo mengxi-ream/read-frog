@@ -6,6 +6,7 @@ import {
   SUBTITLES_SIDEBAR_WIDTH,
   SUBTITLES_THEME,
 } from "@/utils/constants/subtitles"
+import { CLEAR_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import {
   createReactShadowHost,
   removeReactShadowHost,
@@ -19,6 +20,7 @@ const HOST_STYLE = `
   right: ${SUBTITLES_SIDEBAR_VIEWPORT_MARGIN}px;
   bottom: ${SUBTITLES_SIDEBAR_VIEWPORT_MARGIN}px;
   width: ${SUBTITLES_SIDEBAR_WIDTH}px;
+  margin-right: ${CLEAR_OF_IN_PAGE_PANEL};
   pointer-events: none;
   z-index: 2147483000;
 `

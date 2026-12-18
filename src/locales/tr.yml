@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: '"%s" Sesli oku'
   showOriginal: Orijinali Göster
 sidePanel:
-  firefoxUserActionHint: Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın.
-  firefoxUserActionShortcutHint: "Firefox'ta Read Frog'u tarayıcının kenar çubuğundan açın veya $1 tuşlarına basın."
-  commands:
-    panel: "Yan paneli aç veya kapat"
-    translate: "Yan panelde Çevir'i aç"
-  firefoxUserActionHelpText: Firefox kenar çubuğunu açmayı öğrenin
-  firefoxUserActionHelpUrl: https://support.mozilla.org/tr/kb/use-sidebar-access-tools-and-vertical-tabs
   tools:
     label: "Araçlar"
     chat: "Sohbet"
     translate: "Çevir"
     review: "Tekrar"
   settings: "Ayarlar"
+  close: "Yan paneli kapat"
   openFullPage: "Tam sayfada aç"
   followSelection: "Sayfada seçtiğim metni çevir"
   chatDescription: "Okuduğun sayfa hakkında yapay zekâya soru sor, kelimeleri okurken kaydet."
@@ -163,6 +157,7 @@ sidePanel:
       readingWebPage: "Bir web sayfası okunuyor"
       allowSite: "$1 sitesine erişime izin ver"
       siteAllowed: "Erişime izin verildi. Sayfayı okumak için yeniden sorun."
+      allowSiteInBrowser: "Read Frog'un $1 sitesini okuyabilmesi için tarayıcınızın uzantı ayarlarından bu siteye erişime izin verin, ardından yeniden sorun."
       searchedWeb: "Web'de arandı"
       searchingWeb: "Web'de aranıyor"
       searchedWebFor: "Web'de “$1” arandı"
@@ -253,6 +248,7 @@ sidePanel:
   tooNarrow:
     title: "Panel çok dar"
     description: "Genişletmek için kenarını sürükle."
+    widenWindow: "Kullanmak için pencereyi genişlet."
 popup:
   theme: Tema
   autoLang: Otomatik
@@ -995,15 +991,12 @@ options:
       description: "Seçili metin üzerinde bir AI eylemi çalıştırır. Özel eylemlerin, burada atayana kadar kısayolu yoktur."
     sidePanel:
       title: "Yan panel"
-      description: "Bunlar tarayıcınızın kısayolları, bu yüzden tarayıcının kısayol ayarlarından değiştirilir."
       panel:
         title: "Yan paneli aç"
         description: "Yan paneli Sohbet'te açar. Kapatmak için tekrar basın."
       translate:
         title: "Yan panelde çeviri"
         description: "Yan paneli Çevir'de açar."
-      change: "Değiştir"
-      notSet: "Ayarlanmadı"
     turnedOff: "Kapalı olduğu için bu kısayol, tekrar açılana kadar hiçbir şey yapmaz."
     turnOn: "Aç"
     clash: "“$1” ile aynı kısayol. Birini değiştirin."

@@ -19,19 +19,13 @@ contextMenu:
   readAloudSelection: Прочитать вслух "%s"
   showOriginal: Показать оригинал
 sidePanel:
-  firefoxUserActionHint: В Firefox откройте Read Frog из боковой панели браузера.
-  firefoxUserActionShortcutHint: "В Firefox откройте Read Frog из боковой панели браузера или нажмите $1."
-  commands:
-    panel: "Открыть или закрыть боковую панель"
-    translate: "Открыть «Перевод» в боковой панели"
-  firefoxUserActionHelpText: Как открыть боковую панель Firefox
-  firefoxUserActionHelpUrl: https://support.mozilla.org/ru/kb/ispolzovanije-bokovoi-paneli-dostup-instrumenty-i-vertikalnyje-vkladki
   tools:
     label: "Инструменты"
     chat: "Чат"
     translate: "Перевод"
     review: "Повтор"
   settings: "Настройки"
+  close: "Закрыть боковую панель"
   openFullPage: "Открыть на отдельной странице"
   followSelection: "Переводить выделенный на странице текст"
   chatDescription: "Спрашивайте ИИ о странице, которую читаете, и сохраняйте слова по ходу чтения."
@@ -163,6 +157,7 @@ sidePanel:
       readingWebPage: "Читаю веб-страницу"
       allowSite: "Разрешить доступ к $1"
       siteAllowed: "Доступ разрешён. Спросите ещё раз, чтобы прочитать страницу."
+      allowSiteInBrowser: "Чтобы Read Frog мог прочитать $1, разрешите ему доступ к этому сайту в настройках расширений браузера и спросите ещё раз."
       searchedWeb: "Поиск в интернете выполнен"
       searchingWeb: "Ищу в интернете"
       searchedWebFor: "Поиск в интернете: «$1»"
@@ -253,6 +248,7 @@ sidePanel:
   tooNarrow:
     title: "Панель слишком узкая"
     description: "Потяните за её край, чтобы расширить."
+    widenWindow: "Расширьте окно, чтобы пользоваться панелью."
 popup:
   theme: Тема
   autoLang: Авто
@@ -995,15 +991,12 @@ options:
       description: "Запустить AI-действие для выделенного текста. У пользовательских действий нет сочетания клавиш, пока вы не зададите его здесь."
     sidePanel:
       title: "Боковая панель"
-      description: "Это сочетания клавиш браузера, поэтому они меняются в его настройках сочетаний клавиш."
       panel:
         title: "Открыть боковую панель"
         description: "Открывает боковую панель на вкладке «Чат». Нажмите ещё раз, чтобы закрыть."
       translate:
         title: "Перевод в боковой панели"
         description: "Открывает боковую панель на вкладке «Перевод»."
-      change: "Изменить"
-      notSet: "Не задано"
     turnedOff: "Функция выключена, поэтому сочетание ничего не делает, пока вы её снова не включите."
     turnOn: "Включить"
     clash: "То же сочетание, что у «$1». Измените одно из них."
