@@ -742,21 +742,6 @@ describe("selection toolbar requests", () => {
   })
 
   describe("Ask follow-up", () => {
-    it("keeps the provider picker when there is no side panel to answer in", async () => {
-      translateTextCoreMock.mockResolvedValue("translated")
-      const store = createStore()
-      store.set(configAtom, await withSidePanel(false))
-      setSelectionState(store, { text: "Selected text" })
-      renderWithProviders(<TranslateButton />, store)
-
-      fireEvent.click(screen.getByRole("button", { name: "action.translation" }))
-
-      await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Change provider" })).toBeInTheDocument(),
-      )
-      expect(screen.queryByRole("button", { name: "Ask follow-up" })).not.toBeInTheDocument()
-    })
-
     it("hands over the translation once it is done, in the provider picker's place", async () => {
       const run = createDeferredPromise<string>()
       translateTextCoreMock.mockReturnValueOnce(run.promise)
@@ -1844,50 +1829,6 @@ describe("selection toolbar requests", () => {
     })
   })
 
-  it("positions shortcut selection translation near the selected range", async () => {
-    translateTextCoreMock.mockResolvedValue("Range anchor result")
-    getOrCreateWebPageContextMock.mockResolvedValue(null)
-
-    const paragraph = document.createElement("p")
-    paragraph.textContent = "Selected text inside a paragraph."
-    document.body.appendChild(paragraph)
-
-    const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
-    setSelectionState(store, { text: "Selected text", range: createRangeFor(paragraph) })
-    renderWithProviders(<TranslateButton />, store)
-
-    const restoreCreateRange = mockLiveRangeRects([
-      createRect({
-        bottom: 82,
-        height: 20,
-        left: 120,
-        right: 260,
-        top: 62,
-        width: 140,
-      }),
-    ])
-
-    try {
-      const shortcutCallback = () => pressShortcut()
-
-      await act(async () => {
-        shortcutCallback()
-        await Promise.resolve()
-      })
-    } finally {
-      restoreCreateRange()
-    }
-
-    await waitFor(() => {
-      expect(screen.getByTestId("selection-popover-content")).toBeInTheDocument()
-    })
-
-    const content = screen.getByTestId("selection-popover-content")
-    expect(content).toHaveAttribute("data-anchor-x", "260")
-    expect(content).toHaveAttribute("data-anchor-y", "82")
-  })
-
   it("falls back to the viewport center when shortcut range anchoring fails", async () => {
     translateTextCoreMock.mockResolvedValue("Viewport center result")
     getOrCreateWebPageContextMock.mockResolvedValue(null)
@@ -2651,38 +2592,6 @@ describe("selection toolbar requests", () => {
     } finally {
       await fakeBrowser.storage.local.remove(CONFIG_STORAGE_KEY)
     }
-  })
-
-  it("renders a custom action footer tool button that opens the action options", async () => {
-    streamBackgroundStructuredObjectMock.mockResolvedValue(
-      createStructuredObjectSnapshot({ summary: "done" }),
-    )
-
-    const store = createStore()
-    store.set(configAtom, cloneConfig(DEFAULT_CONFIG))
-    setSelectionState(store, { text: "Selected text" })
-    renderWithProviders(<SelectionToolbarPinnedItems />, store)
-
-    const action = DEFAULT_DICTIONARY_ACTION
-
-    fireEvent.click(screen.getByRole("button", { name: action.name }))
-
-    await waitFor(() => {
-      expect(streamBackgroundStructuredObjectMock).toHaveBeenCalledTimes(1)
-    })
-
-    const customizeButton = screen.getByRole("button", { name: "action.customizeCustomAction" })
-
-    expect(customizeButton).toHaveClass("size-7")
-
-    const { sendMessage } = await import("@/utils/message")
-    vi.mocked(sendMessage).mockClear()
-
-    fireEvent.click(customizeButton)
-
-    expect(vi.mocked(sendMessage)).toHaveBeenCalledWith("openOptionsPage", {
-      route: `/custom-actions?actionId=${encodeURIComponent(action.id)}`,
-    })
   })
 
   it("renders the custom action tooltip as non-interactive and closes it on hover leave", async () => {

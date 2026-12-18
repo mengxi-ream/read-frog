@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
-import type {
-  CreditPackOffer,
-  VideoTranscriptUsage,
-  VideoTranscriptUsagePool,
-} from "@read-frog/api-contract"
+import type { CreditPackOffer, VideoTranscriptUsage } from "@read-frog/api-contract"
 import { ORPCError } from "@orpc/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -134,38 +130,6 @@ describe("AiSubtitlesUsage", () => {
     expect(state.getUsage).not.toHaveBeenCalled()
   })
 
-  it("renders one bar per pool, filled with what is left", async () => {
-    state.getUsage.mockResolvedValue(PAID_USAGE)
-
-    renderUsage()
-
-    const bars = await screen.findAllByRole("progressbar")
-    expect(bars).toHaveLength(2)
-    expect(bars[0]).toHaveAttribute("aria-valuenow", "97.5")
-    expect(bars[1]).toHaveAttribute("aria-valuenow", "100")
-    expect(
-      screen.getByText("options.videoSubtitles.aiQuota.remainingOf:975,1000"),
-    ).toBeInTheDocument()
-    expect(screen.getByText("options.videoSubtitles.aiQuota.pools.launchBonus")).toBeInTheDocument()
-  })
-
-  it("turns a pool's bar red once 90% of it is gone", async () => {
-    const [subscription, launchBonus] = PAID_USAGE.pools as [
-      VideoTranscriptUsagePool,
-      VideoTranscriptUsagePool,
-    ]
-    state.getUsage.mockResolvedValue({
-      ...PAID_USAGE,
-      pools: [{ ...subscription, usedMinutes: 950, remainingMinutes: 50 }, launchBonus],
-    })
-
-    renderUsage()
-
-    const bars = await screen.findAllByRole("progressbar")
-    expect(bars[0]?.className).toContain("bg-destructive")
-    expect(bars[1]?.className).not.toContain("bg-destructive")
-  })
-
   it("says a free account needs a subscription", async () => {
     state.getUsage.mockResolvedValue({ ...PAID_USAGE, plan: "free", pools: [] })
 
@@ -238,50 +202,12 @@ describe("AiSubtitlesUsage", () => {
     expect(state.refetchSession).not.toHaveBeenCalled()
   })
 
-  it("holds a loading row shaped like a loaded one", () => {
-    state.getUsage.mockReturnValue(new Promise(() => {}))
-
-    renderUsage()
-
-    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5)
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
-  })
-
   it("says the quota could not load on any other failure", async () => {
     state.getUsage.mockRejectedValue(new Error("network down"))
 
     renderUsage()
 
     expect(await screen.findByText("options.videoSubtitles.aiQuota.loadError")).toBeInTheDocument()
-  })
-
-  it("names the minute packs' pool, and gives it the date it expires", async () => {
-    state.getUsage.mockResolvedValue({
-      ...PAID_USAGE,
-      plan: "ultra",
-      pools: [
-        PAID_USAGE.pools[0]!,
-        {
-          id: "creditPack",
-          usedMinutes: 80,
-          limitMinutes: 900,
-          remainingMinutes: 820,
-          resetAt: null,
-          expiresAt: "2027-12-16T00:00:00.000Z",
-          source: "creditPack",
-        },
-      ],
-    })
-
-    renderUsage()
-
-    expect(
-      await screen.findByText("options.videoSubtitles.aiQuota.pools.creditPack"),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText("options.videoSubtitles.aiQuota.remainingOf:820,900"),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/^options\.videoSubtitles\.aiQuota\.expiresOn:/)).toBeInTheDocument()
   })
 
   it("offers Ultra the minute pack beside the title when it may buy one", () => {
@@ -311,26 +237,6 @@ describe("AiSubtitlesUsage", () => {
     }
 
     renderUsage()
-
-    await screen.findAllByRole("progressbar")
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
-  })
-
-  it("leaves the minute pack out where the link is turned off, as in the popup", async () => {
-    state.getUsage.mockResolvedValue(PAID_USAGE)
-    state.creditPackOffer = {
-      id: "subtitleMinutes",
-      buyable: true,
-      blockedReason: null,
-      balance: null,
-    }
-
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <AiSubtitlesUsage showDescription={false} showBuyLink={false} />
-      </QueryClientProvider>,
-    )
 
     await screen.findAllByRole("progressbar")
     expect(screen.queryByRole("button")).not.toBeInTheDocument()

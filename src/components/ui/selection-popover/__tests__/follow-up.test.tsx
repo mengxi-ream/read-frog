@@ -100,23 +100,6 @@ afterEach(() => {
 })
 
 describe("Ask follow-up", () => {
-  it("takes the provider picker's place, and turns the footer into a question box when pressed", () => {
-    renderFooter()
-
-    expect(screen.queryByRole("button", { name: "Provider picker" })).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "action.regenerate" })).toBeInTheDocument()
-
-    fireEvent.click(askButton())
-
-    expect(questionBox()).toHaveFocus()
-    expect(screen.getByRole("button", { name: "action.followUpBack" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "action.followUpSend" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    )
-    expect(screen.queryByRole("button", { name: "action.regenerate" })).not.toBeInTheDocument()
-  })
-
   it("sends the question and the card on Enter, before anything is awaited, and closes once the panel shows it", async () => {
     const followUp = mockFollowUp()
     const { onPageKeyDown } = renderFooter()

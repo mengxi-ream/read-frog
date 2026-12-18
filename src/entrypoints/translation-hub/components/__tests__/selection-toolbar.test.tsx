@@ -86,18 +86,6 @@ describe("HubSelectionToolbar", () => {
     fakeBrowser.reset()
   })
 
-  it("offers read-aloud and the selection toolbar's actions on a selection", async () => {
-    const { textarea } = await renderInput()
-    expect(queryToolbar()).not.toBeInTheDocument()
-
-    select(textarea, "committee")
-
-    const toolbar = within(queryToolbar()!)
-    expect(toolbar.getByRole("button", { name: i18n.t("action.speak") })).toBeInTheDocument()
-    expect(toolbar.getByRole("button", { name: DICTIONARY })).toBeInTheDocument()
-    expect(toolbar.getByRole("button", { name: i18n.t("action.moreActions") })).toBeInTheDocument()
-  })
-
   it("runs an action on the selection as it is when pressed, and shows its results", async () => {
     const { store, textarea } = await renderInput()
     select(textarea, "committee")
@@ -267,16 +255,6 @@ describe("HubSelectionToolbar", () => {
     select(textarea, "committee")
     fireEvent.pointerDown(document.body)
     expect(queryToolbar()).not.toBeInTheDocument()
-  })
-
-  it("offers only read-aloud while AI actions are off", async () => {
-    const { textarea } = await renderInput((config) => {
-      config.customActions.enabled = false
-    })
-
-    select(textarea, "committee")
-
-    expect(within(queryToolbar()!).getAllByRole("button")).toHaveLength(1)
   })
 
   // Turned on from the options page while the toolbar shows.

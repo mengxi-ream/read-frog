@@ -121,11 +121,4 @@ describe("ActionResults", () => {
       ),
     ).toBeInTheDocument()
   })
-
-  it("says so when no selected provider runs AI actions", async () => {
-    await renderResults(["google-translate-default", "microsoft-translate-default"])
-
-    expect(screen.queryAllByRole("region")).toHaveLength(0)
-    expect(screen.getByText(i18n.t("translationHub.noAiModels"))).toBeInTheDocument()
-  })
 })

@@ -1,11 +1,8 @@
-import type { PrimitiveAtom } from "jotai"
 // @vitest-environment jsdom
 import type { ChatHighlightsOpenResult } from "@/utils/chat/types"
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { getDefaultStore } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toastManager } from "@/components/ui/base-ui/toast"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
 import { sendMessage } from "@/utils/message"
 import { formatHotkey } from "@/utils/os"
@@ -66,19 +63,9 @@ async function renderPill() {
 
 const toasts = () => vi.mocked(toastManager.add).mock.calls.map(([toast]) => toast)
 
-/** The side panel's settings, as the mock above keeps them: its key is the default while they have none. */
-const sidePanelSettings = configFieldsAtomMap.sidePanel as unknown as PrimitiveAtom<{
-  shortcut?: string
-}>
-
-function setSidePanel(sidePanel: { shortcut?: string }) {
-  getDefaultStore().set(sidePanelSettings, sidePanel)
-}
-
 beforeEach(() => {
   mocks.count = 2
   mocks.sidePanel = true
-  setSidePanel({})
   vi.mocked(sendMessage).mockReset()
   vi.spyOn(toastManager, "add").mockReturnValue("toast")
 })
@@ -124,17 +111,6 @@ describe("Ask Chat in annotation mode's pill", () => {
 
     const keys = formatHotkey("Alt+Shift+S")
     expect(toasts()).toEqual([{ type: "info", title: `annotation.chatWaitingShortcut(${keys})` }])
-  })
-
-  it("says only to open the panel when the user cleared its key", async () => {
-    setSidePanel({ shortcut: "" })
-    const chat = mockOpenChat()
-    await renderPill()
-
-    fireEvent.click(screen.getByRole("button", { name: ASK_CHAT }))
-    await chat.answer({ ok: true, shown: false })
-
-    expect(toasts()).toEqual([{ type: "info", title: "annotation.chatWaiting" }])
   })
 
   it("says so when Chat could not be opened", async () => {

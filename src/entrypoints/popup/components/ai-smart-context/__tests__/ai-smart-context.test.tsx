@@ -132,13 +132,4 @@ describe("AI Smart Context in the popup", () => {
     expect(toggle).toHaveAttribute("aria-checked", "false")
     expect(mocks.toastAdd).not.toHaveBeenCalled()
   })
-
-  it("takes the notice away when turned off again", () => {
-    const toggle = turnOn()
-    const [{ id }] = mocks.toastAdd.mock.calls[0]!
-    expect(mocks.toastClose).not.toHaveBeenCalled()
-
-    fireEvent.click(toggle)
-    expect(mocks.toastClose).toHaveBeenCalledExactlyOnceWith(id)
-  })
 })

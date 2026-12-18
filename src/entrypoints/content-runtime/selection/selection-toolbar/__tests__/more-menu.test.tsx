@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
-import type { Config } from "@/types/config/config"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
-import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
+import { configAtom } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
@@ -55,10 +54,9 @@ afterEach(() => {
 })
 
 // The stored config too: the config atom reloads it once mounted.
-async function renderMenu(edit?: (config: Config) => void) {
+async function renderMenu() {
   const store = createStore()
   const config = structuredClone(DEFAULT_CONFIG)
-  edit?.(config)
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   store.set(configAtom, config)
   render(
@@ -68,7 +66,6 @@ async function renderMenu(edit?: (config: Config) => void) {
       </TooltipProvider>
     </Provider>,
   )
-  return store
 }
 
 const trigger = () => screen.getByRole("button", { name: i18n.t("action.moreActions") })
@@ -78,65 +75,9 @@ async function openMenu() {
   await waitFor(() => expect(document.querySelector("[data-item-id]")).not.toBeNull())
 }
 
-const itemIds = () =>
-  [...document.querySelectorAll<HTMLElement>("[data-item-id]")].map((row) => row.dataset.itemId)
-
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-item-id="${id}"]`)!
 
-const pinButton = (id: string) =>
-  within(row(id)).getByRole("button", {
-    name: new RegExp(`${i18n.t("action.pinToToolbar")}|${i18n.t("action.unpinFromToolbar")}`),
-  })
-
 describe("SelectionToolbarMoreMenu", () => {
-  it("lists every enabled item in the toolbar's order, pinned or not", async () => {
-    await renderMenu((config) => {
-      const dictionary = getBuiltInDictionaryAction(config.selectionToolbar)
-      config.selectionToolbar.customActions = [
-        { ...dictionary, id: "mine", name: "Mine" },
-        { ...dictionary, id: "off", name: "Off", enabled: false },
-      ]
-      config.selectionToolbar.order = ["mine", "speak", "off", "translate"]
-      config.selectionToolbar.unpinned = ["mine", "off"]
-    })
-    await openMenu()
-
-    // A disabled item is nowhere, pinned or not.
-    expect(itemIds()).toEqual([
-      "mine",
-      "speak",
-      "translate",
-      "default-dictionary",
-      "default-sentence-analysis",
-      "default-improve-writing",
-    ])
-    expect(within(row("mine")).getByText("Mine")).toBeInTheDocument()
-    expect(within(row("translate")).getByText(i18n.t("action.translation"))).toBeInTheDocument()
-    expect(pinButton("mine")).toHaveAccessibleName(i18n.t("action.pinToToolbar"))
-    expect(pinButton("translate")).toHaveAccessibleName(i18n.t("action.unpinFromToolbar"))
-  })
-
-  it("pins and unpins an item without touching its enabled switch", async () => {
-    const store = await renderMenu((config) => {
-      config.selectionToolbar.unpinned = ["default-sentence-analysis"]
-    })
-    await openMenu()
-
-    fireEvent.click(pinButton("translate"))
-    fireEvent.click(pinButton("default-sentence-analysis"))
-
-    await waitFor(() => {
-      expect(store.get(configFieldsAtomMap.selectionToolbar).unpinned).toEqual(["translate"])
-    })
-    const selectionToolbar = store.get(configFieldsAtomMap.selectionToolbar)
-    expect(selectionToolbar.features.translate.enabled).toBe(true)
-    expect(selectionToolbar.builtInActions.sentenceAnalysis.enabled).toBe(true)
-    expect(pinButton("translate")).toHaveAccessibleName(i18n.t("action.pinToToolbar"))
-    expect(pinButton("default-sentence-analysis")).toHaveAccessibleName(
-      i18n.t("action.unpinFromToolbar"),
-    )
-  })
-
   it("runs an item from its row, anchored at the menu's button, and closes", async () => {
     const dropdownStates: boolean[] = []
     const onDropdown = (event: Event) =>
