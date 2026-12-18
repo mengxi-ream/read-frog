@@ -177,7 +177,7 @@ vi.mock("@/utils/constants/feature-providers", () => {
     FEATURE_PROVIDER_DEFS: {
       pageTranslation: { getProviderId: () => providerConfig.id },
       selectionTranslation: { getProviderId: () => "unassigned-provider" },
-      // Mirrors the shipped default: note suggestion runs on the OpenAI default
+      // Mirrors DEFAULT_CONFIG: note suggestion runs on the OpenAI default
       // provider, so no built-in card starts with a feature assignment.
       noteSuggestion: { getProviderId: () => "openai-default" },
       // Both default to Microsoft, so neither starts assigned to a built-in.

@@ -5,10 +5,21 @@ import { PROVIDER_ITEMS } from "../providers"
 describe("provider items", () => {
   it("adds a logo to every provider's shared info", () => {
     for (const provider of ALL_PROVIDER_TYPES) {
+      const info = PROVIDER_INFO[provider]
       expect(PROVIDER_ITEMS[provider]).toEqual(
-        expect.objectContaining({ ...PROVIDER_INFO[provider], logo: expect.any(Function) }),
+        expect.objectContaining({
+          ...info,
+          sponsor: provider === "jalapenocloud" ? undefined : info.sponsor,
+          logo: expect.any(Function),
+        }),
       )
     }
+  })
+
+  it("shows Jalapeno Cloud like any provider, and IF API as the sponsor", () => {
+    expect(PROVIDER_ITEMS.jalapenocloud.sponsor).toBeUndefined()
+    expect(PROVIDER_ITEMS.ifapi.sponsor).toEqual(PROVIDER_INFO.ifapi.sponsor)
+    expect(PROVIDER_ITEMS.ifapi.sponsor?.sponsoring).toBe(true)
   })
 
   it("uses the original custom provider SVG shape for both custom protocols", () => {
