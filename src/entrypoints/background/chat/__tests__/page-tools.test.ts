@@ -4,6 +4,7 @@ import { isStepCount, streamText } from "ai"
 import { MockLanguageModelV4 } from "ai/test"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { browser } from "#imports"
+import { env } from "@/env"
 import { createPageTools } from "../page-tools"
 import { toToolSet } from "../tools"
 
@@ -43,7 +44,7 @@ beforeEach(() => {
   })
   executeScript = vi
     .spyOn(browser.scripting, "executeScript")
-    .mockImplementation(async () => [{ result: { ...PAGE, url: tabUrl } }] as never)
+    .mockImplementation(async () => [{ frameId: 0, result: { ...PAGE, url: tabUrl } }] as never)
 })
 
 afterEach(() => {
@@ -72,7 +73,7 @@ describe("read_page", () => {
   // and out of the page's own, so the two differ for as long as the tab is open.
   it("does not read a page again when it was opened by a link to a passage", async () => {
     tabUrl = `${PAGE.url}#:~:text=largest%20living%20frog`
-    executeScript.mockImplementation(async () => [{ result: PAGE }] as never)
+    executeScript.mockImplementation(async () => [{ frameId: 0, result: PAGE }] as never)
     const tools = turnTools(7)
     await read(tools)
     await read(tools, { find: "largest" })
@@ -110,8 +111,56 @@ describe("read_page", () => {
   })
 
   it("takes a page that returned nothing as unreadable", async () => {
-    executeScript.mockResolvedValue([{ result: undefined }] as never)
+    executeScript.mockResolvedValue([{ frameId: 0, result: undefined }] as never)
     expect(await read(turnTools(7))).toMatchObject({ isError: true })
+  })
+
+  // The readfrog.app ebook reader shows the book in frames of its page: the page
+  // itself has only the reader's controls.
+  describe("on the ebook reader's page", () => {
+    const READER = `${env.WXT_OFFICIAL_SITE_ORIGINS[0]}/en/ebooks/c6dabd00-9d78-4757-a4b1-1f22a3025bf4`
+    const READER_PAGE = {
+      title: "Harbor Lights | Ebooks | Read Frog",
+      url: READER,
+      markdown: "Tip: turn pages with the ← and → arrow keys",
+    }
+    const SECTION = {
+      title: "2 • The Lighthouse Method",
+      url: "blob:https://www.readfrog.app/1b2c",
+      markdown: "A lighthouse does not try to light the whole sea.\n\n## Step 1: Gather",
+    }
+
+    beforeEach(() => {
+      tabUrl = READER
+      // The reader frame round the book returns nothing, as any frame that is not a section does.
+      executeScript.mockResolvedValue([
+        { frameId: 0, result: READER_PAGE },
+        { frameId: 4, result: null },
+        { frameId: 9, result: SECTION },
+      ] as never)
+    })
+
+    it("reads the chapter the reader has open, under its title and the book's", async () => {
+      const output = await read(turnTools(7))
+      expect(executeScript).toHaveBeenCalledWith({
+        target: { tabId: 7, allFrames: true },
+        files: ["/chat-page-reader.js"],
+      })
+      expect(output.isError).toBeUndefined()
+      expect(output.text).toContain(
+        "Title: 2 • The Lighthouse Method | Harbor Lights | Ebooks | Read Frog",
+      )
+      expect(output.text).toContain(`URL: ${READER}`)
+      expect(output.text).toContain("A lighthouse does not try to light the whole sea.")
+      expect(output.text).not.toContain("arrow keys")
+    })
+
+    it("reads the reader's page when the browser keeps the reader out of the book's frames", async () => {
+      executeScript.mockResolvedValue([{ frameId: 0, result: READER_PAGE }] as never)
+      const output = await read(turnTools(7))
+      expect(output.text).toContain("Title: Harbor Lights | Ebooks | Read Frog")
+      expect(output.text).toContain("arrow keys")
+    })
   })
 
   // A call's input is the JSON its model wrote, which nothing holds to the
