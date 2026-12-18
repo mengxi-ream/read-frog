@@ -377,8 +377,8 @@ options:
     read:
       title: "Read PDF"
       viewerButton:
-        title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
-        description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
+        title: 'Show "Translate | Read" in the browser''s PDF viewer'
+        description: "The extension can't work inside the PDF viewer built into your browser. Translate sends the same PDF to Read Frog's PDF translation, and Read opens it in Read Frog's PDF reader."
   ebooks:
     title: "Ebooks"
     description: "Read EPUB books with every paragraph beside its translation. Your place is saved as you read."
@@ -2430,13 +2430,18 @@ speak:
   openaiNotConfigured: OpenAI provider is not configured or enabled
   openaiApiKeyNotConfigured: OpenAI API key is not configured
 pdfViewerButton:
-  open: "Open in Read Frog"
+  translate: "Translate"
+  read: "Read"
   opening: "Opening…"
   hide: "Hide on this page"
   openReader: "Open the PDF reader"
+  openTranslation: "Open PDF translation"
   readerHint: "In Read Frog's PDF reader, select text to translate it, look it up in the Dictionary, run Sentence Analysis or read it aloud."
+  translateHint: "Translate the whole PDF. Formulas, tables and figures stay in place, side by side with the original."
   failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
   tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
+  translateFailed: "This PDF couldn't be read here. Download it, then upload it to PDF translation."
+  translateTooLarge: "This PDF is over 50 MB, too large to translate whole. Read opens it in the PDF reader."
 siteIntro:
   close: "Close"
   neverShow: "Hide tips"

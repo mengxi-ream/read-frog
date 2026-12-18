@@ -377,8 +377,8 @@ options:
     read:
       title: "PDF oxu"
       viewerButton:
-        title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
-        description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
+        title: 'Brauzerin PDF baxıcısında "Tərcümə et | Oxu" düyməsini göstər'
+        description: 'Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. "Tərcümə et" eyni PDF-i Read Frog PDF tərcüməsinə göndərir, "Oxu" isə onu Read Frog PDF oxuyucusunda açır.'
   ebooks:
     title: "Elektron kitablar"
     description: "EPUB kitablarını hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
@@ -2288,13 +2288,18 @@ speak:
   openaiNotConfigured: OpenAI provayderi tənzimlənməyib və ya aktiv deyil
   openaiApiKeyNotConfigured: OpenAI API açarı təyin edilməyib
 pdfViewerButton:
-  open: "Read Frog-da aç"
+  translate: "Tərcümə et"
+  read: "Oxu"
   opening: "Açılır…"
   hide: "Bu səhifədə gizlət"
   openReader: "PDF oxuyucunu aç"
+  openTranslation: "PDF tərcüməsini aç"
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
+  translateHint: "Bütün PDF-i tərcümə edin. Düsturlar, cədvəllər və şəkillər yerində qalır, orijinalla yan-yana."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+  translateFailed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF tərcüməsinə yükləyin."
+  translateTooLarge: 'Bu PDF 50 MB-dan böyükdür, bütöv tərcümə etmək olmur. "Oxu" onu PDF oxuyucuda açır.'
 siteIntro:
   close: "Bağla"
   neverShow: "Gizlət"

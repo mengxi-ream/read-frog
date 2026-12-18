@@ -377,8 +377,8 @@ options:
     read:
       title: "Leer PDF"
       viewerButton:
-        title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
-        description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
+        title: "Mostrar «Traducir | Leer» en el visor de PDF del navegador"
+        description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. «Traducir» envía el mismo PDF a la traducción de PDF de Read Frog y «Leer» lo abre en el lector de PDF de Read Frog."
   ebooks:
     title: "Libros electrónicos"
     description: "Lee libros EPUB con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
@@ -2288,13 +2288,18 @@ speak:
   openaiNotConfigured: El proveedor OpenAI no está configurado o activado
   openaiApiKeyNotConfigured: La clave API de OpenAI no está configurada
 pdfViewerButton:
-  open: "Abrir en Read Frog"
+  translate: "Traducir"
+  read: "Leer"
   opening: "Abriendo…"
   hide: "Ocultar en esta página"
   openReader: "Abrir el lector de PDF"
+  openTranslation: "Abrir la traducción de PDF"
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
+  translateHint: "Traduce el PDF completo. Las fórmulas, tablas y figuras se quedan en su sitio, junto al original."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
+  translateFailed: "No se pudo leer este PDF aquí. Descárgalo y súbelo a la traducción de PDF."
+  translateTooLarge: "Este PDF pesa más de 50 MB y no se puede traducir completo. «Leer» lo abre en el lector de PDF."
 siteIntro:
   close: "Cerrar"
   neverShow: "Ocultar"

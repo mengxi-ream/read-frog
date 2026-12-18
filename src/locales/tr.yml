@@ -377,8 +377,8 @@ options:
     read:
       title: "PDF oku"
       viewerButton:
-        title: 'Tarayıcının PDF görüntüleyicisinde "Read Frog''da aç" düğmesini göster'
-        description: "Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. Bu düğme aynı PDF'yi Read Frog PDF okuyucuda açar."
+        title: 'Tarayıcının PDF görüntüleyicisinde "Çevir | Oku" düğmesini göster'
+        description: 'Uzantı, tarayıcının yerleşik PDF görüntüleyicisinde çalışamaz. "Çevir" aynı PDF''yi Read Frog PDF çeviriye gönderir, "Oku" ise Read Frog PDF okuyucuda açar.'
   ebooks:
     title: "E-kitaplar"
     description: "EPUB kitapları her paragrafın altında çevirisiyle okuyun. Kaldığınız yer okurken kaydedilir."
@@ -2283,13 +2283,18 @@ speak:
   openaiNotConfigured: OpenAI sağlayıcısı yapılandırılmadı veya etkinleştirilmedi
   openaiApiKeyNotConfigured: OpenAI API anahtarı yapılandırılmadı
 pdfViewerButton:
-  open: "Read Frog'da aç"
+  translate: "Çevir"
+  read: "Oku"
   opening: "Açılıyor…"
   hide: "Bu sayfada gizle"
   openReader: "PDF okuyucuyu aç"
+  openTranslation: "PDF çeviriyi aç"
   readerHint: "Read Frog PDF okuyucuda metin seçerek çevirebilir, Sözlük'te arayabilir, Cümle Analizi yapabilir ya da sesli okutabilirsiniz."
+  translateHint: "PDF'nin tamamını çevirin. Formüller, tablolar ve şekiller yerinde kalır, orijinalin yanında."
   failed: "Bu PDF burada okunamadı. İndirip PDF okuyucuda açın."
   tooLarge: "Bu PDF 100 MB'tan büyük. İndirip PDF okuyucuda açın."
+  translateFailed: "Bu PDF burada okunamadı. İndirip PDF çeviriye yükleyin."
+  translateTooLarge: 'Bu PDF 50 MB''tan büyük, tamamı çevrilemez. "Oku" onu PDF okuyucuda açar.'
 siteIntro:
   close: "Kapat"
   neverShow: "Gizle"

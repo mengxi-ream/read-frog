@@ -5,7 +5,7 @@ import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
 import PdfViewerButton, { OPENING_FALLBACK_MS } from ".."
-import { handOffThisPdf, openInReader } from "../hand-off"
+import { handOffThisPdf, openHandoff } from "../hand-off"
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
 const toastCloseMock = vi.fn<(...args: any[]) => any>()
@@ -36,7 +36,7 @@ vi.mock("../../../main", () => ({
 vi.mock("../hand-off", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hand-off")>()),
   handOffThisPdf: vi.fn<(...args: any[]) => any>(),
-  openInReader: vi.fn<(handoffId: string) => void>(),
+  openHandoff: vi.fn<(target: string, handoffId: string) => void>(),
 }))
 
 function renderButton(viewerButton = true) {
@@ -50,7 +50,8 @@ function renderButton(viewerButton = true) {
   )
 }
 
-const openButton = () => screen.getByRole("button", { name: "pdfViewerButton.open" })
+const translateButton = () => screen.getByRole("button", { name: "pdfViewerButton.translate" })
+const readButton = () => screen.getByRole("button", { name: "pdfViewerButton.read" })
 const openHint = () =>
   document.querySelector<HTMLElement>('[data-slot="tooltip-content"][data-open]')
 
@@ -66,13 +67,15 @@ afterEach(() => {
   vi.mocked(handOffThisPdf).mockReset()
   toastAddMock.mockReset()
   toastCloseMock.mockReset()
-  vi.mocked(openInReader).mockReset()
+  vi.mocked(openHandoff).mockReset()
 })
 
 describe("PdfViewerButton", () => {
-  it("shows over the browser's own PDF viewer", () => {
+  it("shows Translate and Read over the browser's own PDF viewer, as one group", () => {
     renderButton()
-    expect(openButton()).toBeInTheDocument()
+    const group = screen.getByRole("group", { name: "name" })
+    expect(group).toContainElement(translateButton())
+    expect(group).toContainElement(readButton())
   })
 
   it("stays away from ordinary pages", () => {
@@ -86,19 +89,24 @@ describe("PdfViewerButton", () => {
     expect(screen.queryByTestId("pdf-viewer-button")).toBeNull()
   })
 
-  it("says what the reader offers below the button, right-aligned, on focus", async () => {
+  it("says what each page offers below its half, right-aligned, on focus", async () => {
     renderButton()
 
-    fireEvent.focus(openButton())
-    await waitFor(() => {
-      expect(openHint()).toHaveTextContent("pdfViewerButton.readerHint")
-      expect(openHint()).toHaveAttribute("data-side", "bottom")
-      expect(openHint()).toHaveAttribute("data-align", "end")
-      expect(openHint()).toHaveClass("pointer-events-none")
-    })
+    for (const [button, hint] of [
+      [translateButton(), "pdfViewerButton.translateHint"],
+      [readButton(), "pdfViewerButton.readerHint"],
+    ] as const) {
+      fireEvent.focus(button)
+      await waitFor(() => {
+        expect(openHint()).toHaveTextContent(hint)
+        expect(openHint()).toHaveAttribute("data-side", "bottom")
+        expect(openHint()).toHaveAttribute("data-align", "end")
+        expect(openHint()).toHaveClass("pointer-events-none")
+      })
 
-    fireEvent.blur(openButton())
-    await waitFor(() => expect(openHint()).toBeNull())
+      fireEvent.blur(button)
+      await waitFor(() => expect(openHint()).toBeNull())
+    }
   })
 
   it("hides until reload from its ×", () => {
@@ -112,55 +120,73 @@ describe("PdfViewerButton", () => {
     vi.mocked(handOffThisPdf).mockReturnValue(new Promise((resolve) => (finish = resolve)))
     renderButton()
 
-    fireEvent.click(openButton())
+    fireEvent.click(readButton())
     const busy = await screen.findByRole("button", { name: "pdfViewerButton.opening" })
     expect(busy).toHaveAttribute("aria-busy", "true")
+    expect(translateButton()).toHaveAttribute("aria-busy", "false")
     expect(screen.queryByRole("button", { name: "pdfViewerButton.hide" })).toBeNull()
 
-    // A second click while it is opening does nothing, and it shows no hint.
+    // A second click on either half while it is opening does nothing, and it shows no hint.
     fireEvent.click(busy)
+    fireEvent.click(translateButton())
     expect(handOffThisPdf).toHaveBeenCalledTimes(1)
+    expect(handOffThisPdf).toHaveBeenCalledWith("read")
     fireEvent.focus(busy)
     await act(async () => {})
     expect(openHint()).toBeNull()
 
     await act(async () => finish({ ok: true, handoffId: "handoff-1" }))
-    expect(openInReader).toHaveBeenCalledWith("handoff-1")
+    expect(openHandoff).toHaveBeenCalledWith("read", "handoff-1")
   })
 
-  it("works again when the tab never got to the reader", async () => {
+  it("sends the tab to PDF translation from Translate", async () => {
+    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: true, handoffId: "handoff-1" })
+    renderButton()
+
+    await act(async () => fireEvent.click(translateButton()))
+
+    expect(handOffThisPdf).toHaveBeenCalledWith("translate")
+    expect(openHandoff).toHaveBeenCalledWith("translate", "handoff-1")
+    expect(screen.getByRole("button", { name: "pdfViewerButton.opening" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    )
+    expect(readButton()).toHaveAttribute("aria-busy", "false")
+  })
+
+  it("works again when the tab never got to the website", async () => {
     vi.mocked(handOffThisPdf).mockResolvedValue({ ok: true, handoffId: "handoff-1" })
     renderButton()
     vi.useFakeTimers({ toFake: ["setTimeout"] })
 
-    await act(async () => fireEvent.click(openButton()))
-    expect(openInReader).toHaveBeenCalledWith("handoff-1")
+    await act(async () => fireEvent.click(readButton()))
+    expect(openHandoff).toHaveBeenCalledWith("read", "handoff-1")
 
     // The user stopped the move to the reader, so this page is still here.
     await act(async () => vi.advanceTimersByTime(OPENING_FALLBACK_MS - 1))
     expect(screen.getByRole("button", { name: "pdfViewerButton.opening" })).toBeInTheDocument()
     await act(async () => vi.advanceTimersByTime(1))
-    expect(openButton()).not.toHaveAttribute("aria-busy", "true")
+    expect(readButton()).not.toHaveAttribute("aria-busy", "true")
     expect(screen.getByRole("button", { name: "pdfViewerButton.hide" })).toBeInTheDocument()
 
     vi.mocked(handOffThisPdf).mockResolvedValue({ ok: true, handoffId: "handoff-2" })
-    await act(async () => fireEvent.click(openButton()))
+    await act(async () => fireEvent.click(translateButton()))
     expect(handOffThisPdf).toHaveBeenCalledTimes(2)
-    expect(openInReader).toHaveBeenLastCalledWith("handoff-2")
+    expect(openHandoff).toHaveBeenLastCalledWith("translate", "handoff-2")
   })
 
-  it("keeps the user on the PDF with a way to open it by hand when it can't be handed off", async () => {
+  it("keeps the user on the PDF with a way to open it in the reader by hand", async () => {
     vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "not_pdf" })
     renderButton()
 
-    fireEvent.click(openButton())
+    fireEvent.click(readButton())
 
     await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
-    expect(openInReader).not.toHaveBeenCalled()
-    expect(openButton()).toBeInTheDocument()
+    expect(openHandoff).not.toHaveBeenCalled()
+    expect(readButton()).toBeInTheDocument()
     const toast = toastAddMock.mock.calls[0]![0]
     expect(toast).toMatchObject({ type: "error" })
-    expect(toast.positionerProps.anchor).toBe(openButton())
+    expect(toast.positionerProps.anchor).toBe(readButton())
 
     render(toast.title)
     expect(screen.getByText(/pdfViewerButton\.failed/)).toBeInTheDocument()
@@ -169,14 +195,44 @@ describe("PdfViewerButton", () => {
     expect(link).toHaveAttribute("target", "_blank")
   })
 
-  it("says when the PDF is too large to hand off", async () => {
+  it("keeps the user on the PDF with a way to upload it to PDF translation by hand", async () => {
+    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "failed" })
+    renderButton()
+
+    fireEvent.click(translateButton())
+
+    await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
+    expect(openHandoff).not.toHaveBeenCalled()
+    const toast = toastAddMock.mock.calls[0]![0]
+    expect(toast.positionerProps.anchor).toBe(translateButton())
+
+    render(toast.title)
+    expect(screen.getByText(/pdfViewerButton\.translateFailed/)).toBeInTheDocument()
+    const link = screen.getByRole("link", { name: "pdfViewerButton.openTranslation" })
+    expect(link).toHaveAttribute("href", "https://www.readfrog.app/pdf-translation")
+    expect(link).toHaveAttribute("target", "_blank")
+  })
+
+  it("says when the PDF is too large for the reader", async () => {
     vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "too_large" })
     renderButton()
 
-    fireEvent.click(openButton())
+    fireEvent.click(readButton())
 
     await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
     render(toastAddMock.mock.calls[0]![0].title)
     expect(screen.getByText(/pdfViewerButton\.tooLarge/)).toBeInTheDocument()
+  })
+
+  it("says when the PDF is too large to translate, pointing to Read rather than a page", async () => {
+    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "too_large" })
+    renderButton()
+
+    fireEvent.click(translateButton())
+
+    await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
+    render(toastAddMock.mock.calls[0]![0].title)
+    expect(screen.getByText("pdfViewerButton.translateTooLarge")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).toBeNull()
   })
 })

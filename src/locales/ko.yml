@@ -377,8 +377,8 @@ options:
     read:
       title: "PDF 읽기"
       viewerButton:
-        title: "브라우저 내장 PDF 뷰어에 'Read Frog에서 열기' 버튼 표시"
-        description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
+        title: "브라우저 내장 PDF 뷰어에 '번역 | 읽기' 버튼 표시"
+        description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. '번역'은 같은 PDF를 Read Frog PDF 번역으로 보내고, '읽기'는 Read Frog PDF 리더에서 엽니다."
   ebooks:
     title: "전자책"
     description: "EPUB 책을 모든 단락 아래의 번역과 함께 읽을 수 있습니다. 읽던 위치는 자동으로 저장됩니다."
@@ -2283,13 +2283,18 @@ speak:
   openaiNotConfigured: OpenAI 공급자가 구성되지 않았거나 활성화되지 않았습니다
   openaiApiKeyNotConfigured: OpenAI API 키가 구성되지 않았습니다
 pdfViewerButton:
-  open: "Read Frog에서 열기"
+  translate: "번역"
+  read: "읽기"
   opening: "여는 중…"
   hide: "이 페이지에서 숨기기"
   openReader: "PDF 리더 열기"
+  openTranslation: "PDF 번역 열기"
   readerHint: "Read Frog PDF 리더에서는 텍스트를 선택해 번역, 사전, 문장 구조 분석, 읽기를 사용할 수 있습니다."
+  translateHint: "PDF 전체를 번역합니다. 수식, 표, 그림은 제자리에 두고 원문과 나란히 보여 줍니다."
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
+  translateFailed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 번역에 업로드하세요."
+  translateTooLarge: "이 PDF는 50MB를 넘어 전체를 번역할 수 없습니다. '읽기'를 누르면 PDF 리더에서 열립니다."
 siteIntro:
   close: "닫기"
   neverShow: "팁 숨기기"

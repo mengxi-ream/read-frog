@@ -10,6 +10,7 @@ import {
   PDF_READER_HANDOFF_CHUNK_BYTES,
   readPdfForHandoff,
 } from "@/utils/pdf-reader-handoff/read-pdf"
+import { getPdfHandoffMaxBytes } from "@/utils/pdf-reader-handoff/viewer-button"
 
 const log = createLogger("background/pdf-reader-handoff")
 
@@ -216,17 +217,20 @@ export function setupPdfReaderHandoff() {
   // A local file: a content script can't fetch file:// URLs, but the background
   // can when the user allowed access to file URLs, which a content script on a
   // file:// page already needs to run at all. It reads only the file its tab
-  // shows, never a URL it is handed.
+  // shows, never a URL it is handed, and no more than the target takes.
   onMessage(
     "handOffLocalPdf",
     async ({
+      data,
       sender,
     }): Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }> => {
       const tabId = requireTabId(sender)
       const url = sender.frameId === 0 ? sender.url : undefined
       if (!url?.startsWith("file:")) return { ok: false, reason: "failed" }
 
-      const result = await readPdfForHandoff(url)
+      const result = await readPdfForHandoff(url, {
+        maxBytes: getPdfHandoffMaxBytes(data?.target),
+      })
       if (!result.ok) {
         log.info("Local PDF not handed off", { reason: result.reason })
         return result
