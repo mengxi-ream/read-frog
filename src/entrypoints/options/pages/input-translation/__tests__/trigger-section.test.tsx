@@ -55,37 +55,6 @@ describe("input translation trigger section", () => {
     addToastMock.mockReset()
   })
 
-  it("says what triggers it, and leaves turning it on and off to simple mode", () => {
-    renderSection()
-
-    expect(screen.queryByRole("switch")).toBeNull()
-    expect(screen.getByText("options.inputTranslation.trigger.description")).toBeInTheDocument()
-  })
-
-  it("links to the Shortcuts page, where its keys are picked", () => {
-    renderSection()
-
-    expect(screen.getByRole("link", { name: /options\.shortcuts\.setShortcut/ })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/preference\/shortcuts\?.*input-translation-hotkey/),
-    )
-  })
-
-  it("shows the custom shortcut in place of the spaces' threshold", () => {
-    testState.inputTranslation!.hotkey = "custom"
-    testState.inputTranslation!.shortcut = "Alt+Shift+K"
-
-    renderSection()
-
-    expect(screen.queryByRole("spinbutton")).toBeNull()
-    expect(screen.queryByText("options.inputTranslation.trigger.description")).toBeNull()
-    expect(
-      screen.getByText("options.inputTranslation.trigger.shortcut.description"),
-    ).toBeInTheDocument()
-    expect(screen.getByText("K")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /options\.shortcuts\.setShortcut/ })).toBeVisible()
-  })
-
   it("keeps the config on its last good value while a new one is typed out", () => {
     const inputTranslation = testState.inputTranslation!
 

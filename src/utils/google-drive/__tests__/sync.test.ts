@@ -585,24 +585,31 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     vi.mocked(isConfigSyncActive).mockResolvedValue(false)
   })
 
-  const OPENAI_ID = DEFAULT_PROVIDER_CONFIG.openai.id
+  const IFAPI_ID = DEFAULT_PROVIDER_CONFIG.ifapi.id
+
+  // The fresh defaults with IF API, a default provider older installs started
+  // with. A deep copy: the fresh defaults share their nested objects.
+  function defaults(): Config {
+    const config = structuredClone(buildFreshDefaultConfig())
+    config.providersConfig.push(structuredClone(DEFAULT_PROVIDER_CONFIG.ifapi))
+    return config
+  }
 
   function configWith(edit: (config: Config) => void): Config {
-    // A deep copy: the fresh defaults share their nested objects.
-    const config = structuredClone(buildFreshDefaultConfig())
+    const config = defaults()
     edit(config)
     return config
   }
 
-  function openai(config: Config) {
-    return config.providersConfig.find((provider) => provider.id === OPENAI_ID) as Record<
+  function ifapi(config: Config) {
+    return config.providersConfig.find((provider) => provider.id === IFAPI_ID) as Record<
       string,
       unknown
     >
   }
 
-  function setOpenai(config: Config, fields: Record<string, unknown>) {
-    Object.assign(openai(config), fields)
+  function setIfapi(config: Config, fields: Record<string, unknown>) {
+    Object.assign(ifapi(config), fields)
   }
 
   // A provider the user added, which cloud sync brings to each browser
@@ -623,7 +630,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       | undefined
   }
 
-  function sameAccount(lastModifiedAt: number, value = buildFreshDefaultConfig()) {
+  function sameAccount(lastModifiedAt: number, value = defaults()) {
     return {
       value,
       meta: { schemaVersion: 1, lastModifiedAt, lastSyncedAt: lastModifiedAt, email: "a@test.com" },
@@ -634,12 +641,12 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
   const local = configWith((config) => {
     config.sideContent.width = 400
     config.selectionToolbar.builtInActions.dictionary.enabled = false
-    setOpenai(config, { name: "My OpenAI", apiKey: "local-key" })
+    setIfapi(config, { name: "My IF API", apiKey: "local-key" })
   })
   // In Drive: an older copy of them, another width, and a new key.
   const remote = configWith((config) => {
     config.sideContent.width = 600
-    setOpenai(config, { name: "OpenAI", apiKey: "drive-key", headers: { "X-Org": "drive" } })
+    setIfapi(config, { name: "IF API", apiKey: "drive-key", headers: { "X-Org": "drive" } })
   })
 
   it("a download keeps what cloud sync keeps in step, and takes the rest and the keys", async () => {
@@ -659,8 +666,8 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
     expect(written.sideContent.width).toBe(600)
     expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
-    expect(openai(written)).toMatchObject({
-      name: "My OpenAI",
+    expect(ifapi(written)).toMatchObject({
+      name: "My IF API",
       apiKey: "drive-key",
       headers: { "X-Org": "drive" },
     })
@@ -680,14 +687,14 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     await syncConfig()
 
     const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
-    expect(openai(written)).toMatchObject({ name: "My OpenAI", apiKey: "drive-key" })
+    expect(ifapi(written)).toMatchObject({ name: "My IF API", apiKey: "drive-key" })
     expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
   })
 
   it("changes on both sides that differ only in those parts are no conflict", async () => {
     const remoteSameElsewhere = configWith((config) => {
       config.sideContent.width = 400
-      setOpenai(config, { name: "OpenAI", apiKey: "local-key" })
+      setIfapi(config, { name: "IF API", apiKey: "local-key" })
     })
     vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
       value: local,
@@ -713,7 +720,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       meta: { schemaVersion: 1, lastModifiedAt: 2000 },
     })
     vi.mocked(getLastSyncedConfigAndMeta).mockResolvedValue({
-      value: buildFreshDefaultConfig(),
+      value: defaults(),
       meta: { schemaVersion: 1, lastModifiedAt: 1000, lastSyncedAt: 1000, email: "a@test.com" },
     })
     vi.mocked(getRemoteConfigAndMetaWithUserEmail).mockResolvedValue({
@@ -728,10 +735,10 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       .data
     for (const config of [base, shown]) {
       expect(config.selectionToolbar.builtInActions).toEqual(local.selectionToolbar.builtInActions)
-      expect(openai(config).name).toBe("My OpenAI")
+      expect(ifapi(config).name).toBe("My IF API")
     }
     expect(shown.sideContent.width).toBe(600)
-    expect(openai(shown).apiKey).toBe("drive-key")
+    expect(ifapi(shown).apiKey).toBe("drive-key")
   })
 
   describe("after a change here only to an action or a provider, landed or the user's", () => {
@@ -743,7 +750,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     const landed = configWith((config) => {
       config.sideContent.width = 400
       config.selectionToolbar.builtInActions.dictionary.enabled = false
-      setOpenai(config, { name: "Renamed elsewhere" })
+      setIfapi(config, { name: "Renamed elsewhere" })
     })
 
     it("takes a setting another browser changed in Drive with no conflict, and sends the change up", async () => {
@@ -768,7 +775,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
       expect(written.sideContent.width).toBe(600)
       expect(written.selectionToolbar.builtInActions.dictionary.enabled).toBe(false)
-      expect(openai(written).name).toBe("Renamed elsewhere")
+      expect(ifapi(written).name).toBe("Renamed elsewhere")
       // A browser that reads Drive's copy of them gets the change too.
       const [uploaded] = vi.mocked(setRemoteConfigAndMeta).mock.calls[0]!
       expect(uploaded.value).toEqual(written)
@@ -1021,7 +1028,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
         expect(await syncOn(a)).toEqual({ status: "success", action: "uploaded" })
         // B has landed a change from elsewhere: its Drive sync sends its own
         // providers up, and Drive's copy loses the new one.
-        edit(b, t + 2000, (config) => setOpenai(config, { name: "Renamed elsewhere" }))
+        edit(b, t + 2000, (config) => setIfapi(config, { name: "Renamed elsewhere" }))
         expect(await syncOn(b)).toEqual({ status: "success", action: "same-changes" })
         expect(gatewayIn(drive.value)).toBeUndefined()
         // Cloud sync brings the provider to B without them, and it goes up so.
@@ -1071,21 +1078,21 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       verified_email: true,
     })
     // Cloud sync changed the provider while the dialog was open.
-    const now = configWith((config) => setOpenai(config, { name: "Renamed elsewhere" }))
+    const now = configWith((config) => setIfapi(config, { name: "Renamed elsewhere" }))
     vi.mocked(getLocalConfigAndMeta).mockResolvedValue({
       value: now,
       meta: { schemaVersion: 1, lastModifiedAt: 3000 },
     })
     const merged = configWith((config) => {
       config.sideContent.width = 600
-      setOpenai(config, { name: "My OpenAI", apiKey: "chosen-key" })
+      setIfapi(config, { name: "My IF API", apiKey: "chosen-key" })
     })
 
     await syncMergedConfig(merged, "a@test.com")
 
     const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
     expect(written.sideContent.width).toBe(600)
-    expect(openai(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "chosen-key" })
+    expect(ifapi(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "chosen-key" })
   })
 
   describe("with a change cloud sync landed while Drive's copy was on its way", () => {
@@ -1093,7 +1100,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
     const landed = configWith((config) => {
       config.sideContent.width = 400
       config.selectionToolbar.builtInActions.dictionary.enabled = false
-      setOpenai(config, { name: "Renamed elsewhere", apiKey: "local-key" })
+      setIfapi(config, { name: "Renamed elsewhere", apiKey: "local-key" })
     })
 
     function landDuringDownload(remoteValue: Config, landedAt: number) {
@@ -1124,7 +1131,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
 
       const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
       expect(written.sideContent.width).toBe(600)
-      expect(openai(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "drive-key" })
+      expect(ifapi(written)).toMatchObject({ name: "Renamed elsewhere", apiKey: "drive-key" })
     })
 
     it("the same changes on both sides keep it", async () => {
@@ -1132,7 +1139,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       landDuringDownload(
         configWith((config) => {
           config.sideContent.width = 400
-          setOpenai(config, { name: "OpenAI", apiKey: "local-key" })
+          setIfapi(config, { name: "IF API", apiKey: "local-key" })
         }),
         2500,
       )
@@ -1140,7 +1147,7 @@ describe("syncConfig — where cloud sync is on in this browser", () => {
       expect(await syncConfig()).toEqual({ status: "success", action: "same-changes" })
 
       const written = vi.mocked(setLocalConfigAndMeta).mock.calls[0]![0]
-      expect(openai(written).name).toBe("Renamed elsewhere")
+      expect(ifapi(written).name).toBe("Renamed elsewhere")
       expect(vi.mocked(setRemoteConfigAndMeta).mock.calls[0]![0].value).toEqual(written)
     })
   })
@@ -1199,7 +1206,8 @@ describe("syncConfig — writing what Drive brought", () => {
   it("writes it here, dated as the background would, when the background does not answer", async () => {
     const here = buildFreshDefaultConfig()
     const remote = buildFreshDefaultConfig()
-    remote.providersConfig.find((provider) => provider.id === "openai-default")!.name = "Work"
+    remote.providersConfig.find((provider) => provider.id === "google-translate-default")!.name =
+      "Work"
     vi.mocked(readStoredConfig).mockResolvedValueOnce({
       config: here,
       repairs: [],

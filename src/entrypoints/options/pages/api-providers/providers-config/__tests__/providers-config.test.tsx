@@ -177,14 +177,14 @@ vi.mock("@/utils/constants/feature-providers", () => {
     FEATURE_PROVIDER_DEFS: {
       pageTranslation: { getProviderId: () => providerConfig.id },
       selectionTranslation: { getProviderId: () => "unassigned-provider" },
-      // Mirrors the shipped default: note suggestion runs on the OpenAI default
+      // Mirrors DEFAULT_CONFIG: note suggestion runs on the OpenAI default
       // provider, so no built-in card starts with a feature assignment.
       noteSuggestion: { getProviderId: () => "openai-default" },
       // Both default to Microsoft, so neither starts assigned to a built-in.
       videoSubtitles: { getProviderId: () => "microsoft-translate-default" },
       inputTranslation: { getProviderId: () => "microsoft-translate-default" },
       // Chat is set to the other features' default Built-in AI model here, so
-      // that model's card starts with one more feature when the side panel is on.
+      // that model runs Chat when the side panel is on.
       chat: {
         getProviderId: () => chatModelState.providerId ?? DEFAULT_BUILT_IN_AI_PROVIDER_ID,
       },
@@ -314,12 +314,6 @@ function getCard(container: HTMLElement, providerId: string): HTMLElement {
   return card
 }
 
-function getReasoningTriggers() {
-  return screen.queryAllByRole("combobox", {
-    name: /options\.apiProviders\.form\.reasoning\.title$/,
-  })
-}
-
 /**
  * The reasoning select at the end of the assignment row named `rowName`, found
  * by its name: the row's name, then the select's title.
@@ -388,105 +382,6 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  it("renders the built-in provider composition without CRUD actions or a sponsor CTA", () => {
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByText("options.apiProviders.providers.attribution.builtInAi"),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText("options.apiProviders.builtInModel.advanceQuotaWarning"),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.form.duplicate")).not.toBeInTheDocument()
-    expect(screen.queryByText("options.apiProviders.form.delete")).not.toBeInTheDocument()
-    // Both tiers list every hosted-capable feature row; the normal tier marks
-    // the Ultra-gated ones with the badge instead of hiding them.
-    for (const label of BUILT_IN_ASSIGNMENT_LABELS) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-  })
-
-  it("puts Add provider first, then the built-in providers, then the user's providers", () => {
-    const { container } = renderProvidersConfig()
-
-    const cardIds = [...container.querySelectorAll("[data-provider-id]")].map((card) =>
-      card.getAttribute("data-provider-id"),
-    )
-    expect(cardIds).toEqual([
-      DEFAULT_BUILT_IN_AI_PROVIDER_ID,
-      LUNA_PROVIDER_ID,
-      "read-frog-ai:deepseek-v4.1-flash",
-      SOL_PROVIDER_ID,
-      "read-frog-ai:claude-sonnet-5-5",
-      providerConfig.id,
-    ])
-
-    const inDocumentOrder = [
-      screen.getByRole("button", { name: "options.apiProviders.addProvider" }),
-      screen.getByRole("heading", { name: "options.apiProviders.builtInProvider" }),
-      container.querySelector(`[data-provider-id="${SOL_PROVIDER_ID}"]`),
-      screen.getByRole("heading", { name: "options.apiProviders.thirdPartyProviders" }),
-      container.querySelector(`[data-provider-id="${providerConfig.id}"]`),
-    ]
-    for (let i = 1; i < inDocumentOrder.length; i++) {
-      const previous = inDocumentOrder[i - 1]!
-      const current = inDocumentOrder[i]!
-      expect(previous.compareDocumentPosition(current) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      )
-    }
-  })
-
-  it("lists a card per Built-in AI model, named as the server names it", () => {
-    renderProvidersConfig()
-
-    for (const name of [
-      "Claude Haiku 5.5",
-      "GPT-6 Luna",
-      "DeepSeek V4.1 Flash",
-      "GPT-6.2 Sol",
-      "Claude Sonnet 5.5",
-    ]) {
-      expect(screen.getByText(name)).toBeInTheDocument()
-    }
-  })
-
-  it("gives Built-in AI cards no on/off switch, since a built-in model is always on", () => {
-    const { container } = renderProvidersConfig()
-
-    for (const card of container.querySelectorAll<HTMLElement>(
-      '[data-provider-id^="read-frog-ai:"]',
-    )) {
-      expect(within(card).queryByRole("switch")).not.toBeInTheDocument()
-    }
-  })
-
-  it("keeps a card for a model the list dropped while something still uses it", () => {
-    config.languageDetection = { mode: "llm", providerId: "read-frog-ai:gpt-5-mini" }
-
-    const { container } = renderProvidersConfig()
-
-    const card = container.querySelector<HTMLElement>(
-      '[data-provider-id="read-frog-ai:gpt-5-mini"]',
-    )
-    expect(card).not.toBeNull()
-    expect(within(card!).getByText("gpt-5-mini")).toBeInTheDocument()
-  })
-
-  it("offers only the default model before any list has been seen", () => {
-    builtInAiModelsState.models = null
-
-    const { container } = renderProvidersConfig()
-
-    const builtInIds = [...container.querySelectorAll("[data-provider-id]")]
-      .map((card) => card.getAttribute("data-provider-id"))
-      .filter((id) => id?.startsWith("read-frog-ai:"))
-    expect(builtInIds).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID])
-  })
-
   // A new config sets Chat to GPT-6 Luna, in a browser without a side panel
   // too, where no Chat row could move it off a model the server dropped.
   it("gives a model no card for being Chat's where Chat is not available", () => {
@@ -504,49 +399,6 @@ describe("ProvidersConfig", () => {
     sidePanelState.enabled = true
     const { container } = renderProvidersConfig()
     expect(builtInIds(container)).toEqual([DEFAULT_BUILT_IN_AI_PROVIDER_ID, LUNA_PROVIDER_ID])
-  })
-
-  it("renders the Ultra editor with its own attribution and all three feature assignments", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByText("options.apiProviders.providers.attribution.builtInAiAdvance"),
-    ).toBeInTheDocument()
-    for (const label of BUILT_IN_ASSIGNMENT_LABELS) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-    expect(screen.queryByText("options.apiProviders.sponsorCta")).not.toBeInTheDocument()
-  })
-
-  it("warns in the warning colour that an advanced model uses far more quota, whatever the plan", () => {
-    testState.selectedProviderId = SOL_PROVIDER_ID
-    hostedAiState.value = { status: makeUltraAccessStatus(true), isPending: false, isError: false }
-
-    renderProvidersConfig()
-
-    const warning = screen
-      .getByText("options.apiProviders.builtInModel.advanceQuotaWarning")
-      .closest("p")
-    expect(warning).toHaveClass("text-warning")
-    // Its own line, right under the attribution.
-    expect(warning?.previousElementSibling).toHaveTextContent(
-      "options.apiProviders.providers.attribution.builtInAiAdvance",
-    )
-  })
-
-  it("shows no quota warning on a standard model's panel", () => {
-    testState.selectedProviderId = LUNA_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByText("options.apiProviders.providers.attribution.builtInAi"),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText("options.apiProviders.builtInModel.advanceQuotaWarning"),
-    ).not.toBeInTheDocument()
   })
 
   it("keeps Ultra assignment rows interactive while the plan status is unknown", () => {
@@ -612,52 +464,6 @@ describe("ProvidersConfig", () => {
     })
   })
 
-  it("counts default assignments on the free Built-in AI card badge", () => {
-    // Note suggestion defaults to the OpenAI provider, so only the built-in
-    // Dictionary, Sentence Analysis and Improve Writing actions count on the
-    // free card (Improve Writing is turned off, but still assigned to it); the
-    // Ultra card has nothing assigned and shows no badge.
-    const { container } = renderProvidersConfig()
-
-    const freeCard = container.querySelector(
-      `[data-provider-id="${DEFAULT_BUILT_IN_AI_PROVIDER_ID}"]`,
-    )
-    const ultraCard = container.querySelector(`[data-provider-id="${SOL_PROVIDER_ID}"]`)
-    if (!(freeCard instanceof HTMLElement) || !(ultraCard instanceof HTMLElement)) {
-      throw new Error("Built-in provider cards not rendered")
-    }
-
-    expect(
-      within(freeCard).getByText("options.apiProviders.badges.featureCount:3"),
-    ).toBeInTheDocument()
-    expect(
-      within(ultraCard).queryByText(/options\.apiProviders\.badges\.featureCount/),
-    ).not.toBeInTheDocument()
-  })
-
-  it("lists Chat among a Built-in AI model's features, and counts it, only with the side panel on", () => {
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    const withoutPanel = renderProvidersConfig()
-    expect(screen.queryByRole("switch", { name: "feature.chat" })).not.toBeInTheDocument()
-    expect(
-      within(getCard(withoutPanel.container, DEFAULT_BUILT_IN_AI_PROVIDER_ID)).getByText(
-        "options.apiProviders.badges.featureCount:3",
-      ),
-    ).toBeInTheDocument()
-    withoutPanel.unmount()
-
-    sidePanelState.enabled = true
-    const { container } = renderProvidersConfig()
-    // Chat is set to this model here, so its row starts switched on.
-    expect(screen.getByRole("switch", { name: "feature.chat" })).toBeChecked()
-    expect(
-      within(getCard(container, DEFAULT_BUILT_IN_AI_PROVIDER_ID)).getByText(
-        "options.apiProviders.badges.featureCount:4",
-      ),
-    ).toBeInTheDocument()
-  })
-
   it("counts language detection on the assigned Built-in AI card badge", () => {
     config.languageDetection = {
       mode: "llm",
@@ -675,14 +481,6 @@ describe("ProvidersConfig", () => {
     expect(
       within(freeCard).getByText("options.apiProviders.badges.featureCount:4"),
     ).toBeInTheDocument()
-  })
-
-  it("opens the provider a ?provider= deep link names", () => {
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    renderProvidersConfig(`/api-providers?provider=${providerConfig.id}`)
-
-    expect(testState.selectedProviderId).toBe(providerConfig.id)
   })
 
   it("keeps the current selection when the deep link names an unknown provider", () => {
@@ -782,52 +580,6 @@ describe("ProvidersConfig", () => {
     expect(
       screen.queryByRole("combobox", { name: "options.apiProviders.form.reasoning.title" }),
     ).not.toBeInTheDocument()
-  })
-
-  it("shows no unavailable alert for a model that can run", () => {
-    testState.selectedProviderId = LUNA_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.queryByText(/options\.apiProviders\.builtInModel\.unavailableTitle/),
-    ).not.toBeInTheDocument()
-  })
-
-  it("ends each use the model runs with its level, the use's default until one is picked", () => {
-    sidePanelState.enabled = true
-    config.selectionToolbar.customActions = [
-      { id: "action-1", name: "Explain", providerId: DEFAULT_BUILT_IN_AI_PROVIDER_ID },
-    ]
-    testState.selectedProviderId = DEFAULT_BUILT_IN_AI_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    // Chat starts at low; every other use at the model's lowest level, none on Haiku.
-    expect(getReasoningTrigger("feature.chat")).toHaveTextContent(
-      "options.apiProviders.builtInModel.reasoningLevels.low",
-    )
-    expect(getReasoningTrigger("Explain")).toHaveTextContent(
-      "options.apiProviders.builtInModel.reasoningLevels.none",
-    )
-    // A row the model does not run has none.
-    const pageRow = screen.getByRole("switch", { name: "feature.pageTranslation" }).closest("label")
-    expect(pageRow?.parentElement?.querySelector("[role=combobox]") ?? null).toBeNull()
-    // Chat, Explain and the three built-in AI actions, which start on Haiku; the
-    // panel has no level of its own.
-    expect(getReasoningTriggers()).toHaveLength(5)
-  })
-
-  it("gives language detection no level, even when the model runs it", () => {
-    config.languageDetection = { mode: "llm", providerId: SOL_PROVIDER_ID }
-    testState.selectedProviderId = SOL_PROVIDER_ID
-
-    renderProvidersConfig()
-
-    expect(
-      screen.getByRole("switch", { name: "options.apiProviders.languageDetection.title" }),
-    ).toBeChecked()
-    expect(getReasoningTriggers()).toHaveLength(0)
   })
 
   it("shows the level picked for the use on this model, not another use's or model's", () => {

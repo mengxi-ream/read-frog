@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { TooltipProvider } from "@/components/ui/base-ui/tooltip"
 import { configAtom } from "@/utils/atoms/config"
-import { buildAllBetaFeaturesConfig } from "@/utils/beta-features"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
 import { CustomActionConfigForm } from ".."
@@ -55,9 +54,7 @@ vi.mock("../layout-field", () => ({
 }))
 
 vi.mock("../notebase-connection-field", () => ({
-  NotebaseConnectionField: () => (
-    <div>{i18n.t("options.selectionToolbar.customActions.form.notebase.title")}</div>
-  ),
+  NotebaseConnectionField: () => null,
 }))
 
 const AI_CONFIG_HELPER_TRIGGER = i18n.t(
@@ -129,73 +126,6 @@ describe("customActionConfigForm notebase availability", () => {
       notebaseConnection: config.selectionToolbar.builtInActions.dictionary.notebaseConnection,
     })
     expect(duplicated.id).not.toBe("default-dictionary")
-  })
-
-  it("explains that customizing creates an editable built-in action copy", async () => {
-    const store = createStore()
-    seedConfig(store, cloneConfig(DEFAULT_CONFIG))
-
-    render(
-      <Provider store={store}>
-        <TooltipProvider>
-          <CustomActionConfigForm />
-        </TooltipProvider>
-      </Provider>,
-    )
-
-    const customizeButton = screen.getByRole("button", {
-      name: i18n.t("options.selectionToolbar.customActions.form.customize"),
-    })
-    fireEvent.mouseEnter(customizeButton)
-    fireEvent.focus(customizeButton)
-
-    await waitFor(() =>
-      expect(document.querySelector("[data-slot='tooltip-content']")).toHaveTextContent(
-        i18n.t("options.selectionToolbar.customActions.form.customizeTooltip"),
-      ),
-    )
-  })
-
-  it("shows the notebase connection field when beta features are disabled", () => {
-    const store = createStore()
-    const config = cloneConfig(DEFAULT_CONFIG)
-
-    config.betaExperience = buildAllBetaFeaturesConfig(false)
-    config.selectionToolbar.customActions = [
-      {
-        id: "action-1",
-        name: "Summarize",
-        icon: "tabler:sparkles",
-        providerId: config.providersConfig[0]!.id,
-        systemPrompt: "You are helpful.",
-        prompt: "Summarize the selected text.",
-        outputSchema: [],
-        notebaseConnection: {
-          notebaseId: "table-1",
-          notebaseNameSnapshot: "Articles",
-          connectedAccount: {
-            id: "user-1",
-            name: "Reader",
-            email: "reader@example.com",
-            image: null,
-          },
-          mappings: [],
-        },
-      },
-    ]
-
-    seedConfig(store, config)
-    void store.set(selectedCustomActionIdAtom, "action-1")
-
-    render(
-      <Provider store={store}>
-        <CustomActionConfigForm />
-      </Provider>,
-    )
-
-    expect(
-      screen.getByText(i18n.t("options.selectionToolbar.customActions.form.notebase.title")),
-    ).toBeInTheDocument()
   })
 
   it("duplicates a custom action with its mutable state and connection", async () => {

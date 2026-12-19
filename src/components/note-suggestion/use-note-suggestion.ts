@@ -26,6 +26,7 @@ import { createLogger } from "@/utils/logging/logger"
 import { noteSuggestionEnvelopeSchema } from "@/utils/note-suggestion/types"
 import { validateNoteSuggestion } from "@/utils/note-suggestion/validate"
 import { readPageSource } from "@/utils/page-source"
+import { lacksItsKey } from "@/utils/providers/provider-availability"
 import { fetchHostedAiStatus } from "@/utils/providers/provider-ref"
 import { buildNoteSuggestionPrompts } from "./prompt"
 
@@ -84,11 +85,12 @@ export interface NoteSuggestionFireInput {
  * translation finishes, the hub as soon as the result arrives. Every eligible
  * fire attempts a request (no failure backoff — selection translation is
  * human-paced, and a failed LLM call is near-free): failures are silent, at
- * most once per session key. The one pre-request gate is hosted status: a
- * Built-in provider whose tier is explicitly unavailable (not signed in, needs
- * Ultra, quota exhausted, service down) skips without issuing the doomed
- * stream call. A valid response with zero notes is a success (nothing worth
- * saving) that renders no card.
+ * most once per session key. Two gates skip without a request: a preset
+ * provider with no key (`lacksItsKey`), and hosted status: a Built-in provider
+ * whose tier is explicitly unavailable (not signed in, needs Ultra, quota
+ * exhausted, service down) skips without issuing the doomed stream call. A
+ * valid response with zero notes is a success (nothing worth saving) that
+ * renders no card.
  */
 export function useNoteSuggestion(feature: NoteSuggestionFeature) {
   const config = useAtomValue(configAtom)
@@ -145,6 +147,9 @@ export function useNoteSuggestion(feature: NoteSuggestionFeature) {
         return
       }
       if (!input.selectionText.trim()) {
+        return
+      }
+      if (input.provider.kind === "local" && lacksItsKey(input.provider.config)) {
         return
       }
 

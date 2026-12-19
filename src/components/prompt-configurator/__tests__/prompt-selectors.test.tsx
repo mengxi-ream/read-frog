@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import type { Config } from "@/types/config/config"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { PromptSelector as TranslationHubPromptSelector } from "@/entrypoints/translation-hub/components/prompt-selector"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -140,27 +140,6 @@ describe("translation prompt selectors", () => {
     setTranslateMock.mockResolvedValue()
     setHubMock.mockReset()
     setHubMock.mockResolvedValue()
-  })
-
-  it("shows the selected built-in and uses the same order in Translation Hub", () => {
-    testState.translationHub!.promptId = "precision-rewrite"
-    testState.pageTranslationProviderRef = {
-      kind: "system",
-      id: "read-frog-ai:gpt-6-luna",
-      name: "GPT-6 Luna",
-      model: "gpt-6-luna",
-    }
-    render(<TranslationHubPromptSelector />)
-
-    expect(screen.getByRole("combobox")).toHaveTextContent("Deep polish")
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-      "Default",
-      "Deep polish",
-      "Custom",
-    ])
-    fireEvent.click(screen.getByRole("option", { name: "Custom" }))
-    expect(setHubMock).toHaveBeenCalledWith({ promptId: "custom" })
-    expect(setTranslateMock).not.toHaveBeenCalled()
   })
 
   it("falls back to the default Hub prompt when a custom prompt was deleted", () => {

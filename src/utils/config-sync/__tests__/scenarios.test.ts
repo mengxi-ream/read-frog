@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v147-to-v148"
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
+import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
+import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
@@ -306,6 +308,96 @@ describe("deletes", () => {
         reasoning: "high",
       })
     }
+  })
+
+  // A fresh install starts with no API provider: the default ones stay with
+  // the installs that have them.
+  it("leaves an older install's default providers alone when a fresh install joins the account", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "deepseek-default")!.temperature = 0.3
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    const leftOut = ["openai-default", "jalapenocloud-default", "ifapi-default"]
+    for (const id of [...leftOut, "deepseek-default"]) {
+      expect(findProvider(a.config, id)).toBeDefined()
+    }
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(a.config.selectionToolbar.noteSuggestion.providerId).toBe("openai-default")
+    // B takes the one the user changed, as any install that lacks it.
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject({ temperature: 0.3 })
+    for (const id of leftOut) expect(findProvider(b.config, id)).toBeUndefined()
+    expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe(
+      "read-frog-ai:claude-haiku-5-5",
+    )
+  })
+
+  it("brings in a default provider a fresh install lacks when what it lands runs on it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.pageTranslation.providerId = "openai-default"
+      config.selectionToolbar.builtInActions.dictionary.providerId = "deepseek-default"
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(b.config.selectionToolbar.builtInActions.dictionary.providerId).toBe("deepseek-default")
+    expect(findProvider(b.config, "openai-default")).toMatchObject(DEFAULT_PROVIDER_CONFIG.openai)
+    expect(findProvider(b.config, "openai-default")!.apiKey).toBeUndefined()
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject(
+      DEFAULT_PROVIDER_CONFIG.deepseek,
+    )
+    expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
+    // At its defaults, as on A: nothing of it goes up, and A keeps its key.
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(findProvider(a.config, "openai-default")!.apiKey).toBe("sk-a")
+  })
+
+  it("brings in the default providers the Translation Hub's list names", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.translationHub.selectedProviderIds = [
+        "google-translate-default",
+        "openai-default",
+        "jalapenocloud-default",
+      ]
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    for (const id of ["openai-default", "jalapenocloud-default"]) {
+      expect(findProvider(b.config, id)).toBeDefined()
+    }
+    expect(findProvider(b.config, "deepseek-default")).toBeUndefined()
+    expect(b.config.translationHub.selectedProviderIds).toEqual(
+      a.config.translationHub.selectedProviderIds,
+    )
+  })
+
+  it("leaves out a default provider the account deleted, though a setting still names it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      config.pageTranslation.providerId = "openai-default"
+    })
+    await a.sync()
+    await a.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "openai-default")
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(a.server().record("provider", "openai-default")?.deletedAt).toBeDefined()
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(findProvider(b.config, "openai-default")).toBeUndefined()
   })
 })
 
@@ -2106,6 +2198,116 @@ describe("one reasoning level per use of a Built-in AI model (v152-to-v153)", ()
 
     expect(updated.state.unlandable).toEqual({})
     expect(updated.config.builtInAi.models["gpt-6.2-sol"]?.reasoning).toEqual(spread("medium"))
+  })
+})
+
+describe("models dropped from the lists (v157-to-v158)", () => {
+  // The build before: none of these models read another way. The filter also drops the
+  // conversions v148 and v149 register, which no record here reaches.
+  const before: SyncFormatContext = {
+    ...DEFAULT_FORMAT_CONTEXT,
+    conversions: READ_CONVERSIONS.filter(
+      (conversion) => !(conversion.kind === "provider" && conversion.field === "model"),
+    ),
+  }
+
+  // Once @read-frog/providers drops the removed models, this build's schema no longer takes
+  // them, so the build before is played with models both builds list, each standing for one.
+  // Once the devices are in step, each stand-in becomes its removed model wherever the build
+  // before kept it: in the cloud's records, in each device's base and in the config its update
+  // migrates.
+  const MOVES = [
+    {
+      id: "together-mine",
+      standIn: "zai-org/GLM-5.2",
+      removed: "Qwen/Qwen3.7-Max",
+      now: "Qwen/Qwen3.5-9B",
+    },
+    {
+      id: "openrouter-mine",
+      standIn: "openai/gpt-4.1-mini",
+      removed: "x-ai/grok-4-fast:free",
+      now: "google/gemma-4-31b-it:free",
+    },
+  ]
+
+  function asWrittenBefore<T>(value: T): T {
+    let json = JSON.stringify(value)
+    for (const { standIn, removed } of MOVES) {
+      json = json.replaceAll(`"${standIn}"`, `"${removed}"`)
+    }
+    return JSON.parse(json) as T
+  }
+
+  function keptAsRemoved(...devices: Device[]) {
+    const server = devices[0]!.server()
+    for (const { id } of MOVES) {
+      const record = server.record("provider", id)!
+      record.data = asWrittenBefore(record.data)
+    }
+    for (const device of devices) device.storedState = asWrittenBefore(device.storedState)
+  }
+
+  function providerModel(config: Config, id: string): { model: string } {
+    return (findProvider(config, id) as unknown as { model: { model: string } }).model
+  }
+
+  function update(device: Device) {
+    device.writeUnnoted((config) => migrateV157ToV158(asWrittenBefore(config)))
+    device.restart()
+  }
+
+  it("moves every device off them onto each provider's default, pushing nothing", async () => {
+    const a = new Device("A", cloud, { context: before })
+    const b = new Device("B", cloud, { context: before })
+    await a.edit((config) => {
+      config.providersConfig.push(
+        {
+          ...structuredClone(DEFAULT_PROVIDER_CONFIG.togetherai),
+          id: "together-mine",
+          name: "My Together AI",
+          model: { model: "zai-org/GLM-5.2", isCustomModel: false, customModel: null },
+        },
+        {
+          ...structuredClone(DEFAULT_PROVIDER_CONFIG.openrouter),
+          id: "openrouter-mine",
+          name: "My OpenRouter",
+          model: { model: "openai/gpt-4.1-mini", isCustomModel: false, customModel: null },
+        },
+      )
+    })
+    await settle(a, b)
+    keptAsRemoved(a, b)
+    for (const { id, removed } of MOVES) {
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
+    }
+
+    update(b)
+    const sinceB = b.server().requests.length
+    await b.sync()
+
+    expect(pushedKeys(b, sinceB)).toEqual([])
+    expect(b.state.unlandable).toEqual({})
+    for (const { id, removed, now } of MOVES) {
+      expect(providerModel(b.config, id).model).toBe(now)
+      expect(b.server().record("provider", id)!.data.model).toMatchObject({ model: removed })
+    }
+
+    update(a)
+    const sinceA = a.server().requests.length
+    await settle(a, b)
+    expect(pushedKeys(a, sinceA)).toEqual([])
+    expect(a.state.unlandable).toEqual({})
+    for (const { id, now } of MOVES) {
+      expect(providerModel(a.config, id).model).toBe(now)
+    }
+
+    const c = new Device("C", cloud)
+    await c.sync()
+    expect(c.state.unlandable).toEqual({})
+    for (const { id, now } of MOVES) {
+      expect(providerModel(c.config, id).model).toBe(now)
+    }
   })
 })
 

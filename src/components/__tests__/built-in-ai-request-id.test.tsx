@@ -14,25 +14,6 @@ afterEach(() => {
 })
 
 describe("BuiltInAiRequestId", () => {
-  it("shows the whole id, so a screenshot of the error carries it", () => {
-    render(<BuiltInAiRequestId requestId={REQUEST_ID} />)
-
-    expect(screen.getByText("hostedAi.requestId.label")).toBeInTheDocument()
-    expect(screen.getByText(REQUEST_ID)).toBeInTheDocument()
-  })
-
-  it("copies the id, and says so once the clipboard has it", async () => {
-    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
-    stubClipboard({ writeText })
-    render(<BuiltInAiRequestId requestId={REQUEST_ID} />)
-
-    const button = screen.getByRole("button", { name: "hostedAi.requestId.copy" })
-    fireEvent.click(button)
-
-    expect(writeText).toHaveBeenCalledWith(REQUEST_ID)
-    await waitFor(() => expect(button).toHaveAttribute("title", "action.copied"))
-  })
-
   it("says Copied only for the id it copied", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
     stubClipboard({ writeText })

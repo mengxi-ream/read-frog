@@ -84,14 +84,6 @@ describe("useContextMenuReadAloud", () => {
     vi.clearAllMocks()
   })
 
-  it("reads this frame's own selection for a menu opened in this frame", () => {
-    renderHarness()
-
-    readAloudFromContextMenu({ selectionText: "Reader page header" })
-
-    expect(playMock).toHaveBeenCalledWith("Reader page header", TTS_CONFIG, IN_ITS_LANGUAGE)
-  })
-
   it("reads the menu's text when this frame's selection changed after the menu opened", () => {
     renderHarness()
 

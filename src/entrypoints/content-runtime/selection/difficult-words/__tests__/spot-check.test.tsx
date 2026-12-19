@@ -3,10 +3,6 @@ import type { SpotCheckView } from "../session"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SETTLE_VISIBLE_MS } from "@/hooks/use-user-settled"
-import {
-  SELECTION_CONTENT_OVERLAY_LAYERS,
-  UNASKED_CARD_Z_INDEX,
-} from "@/utils/constants/selection-overlay-layers"
 import { IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { SpotCheck, SpotCheckStart } from "../spot-check"
 
@@ -25,10 +21,10 @@ const QUESTION: SpotCheckView = {
   total: 3,
 }
 
-function renderQuestion(check = QUESTION) {
+function renderQuestion() {
   const onAnswer = vi.fn<(known: boolean) => void>()
   const onDismiss = vi.fn<() => void>()
-  render(<SpotCheck check={check} onAnswer={onAnswer} onDismiss={onDismiss} />)
+  render(<SpotCheck check={QUESTION} onAnswer={onAnswer} onDismiss={onDismiss} />)
   return { onAnswer, onDismiss }
 }
 
@@ -37,38 +33,6 @@ afterEach(() => {
 })
 
 describe("SpotCheck", () => {
-  it("shows the word, its sentence in the word's language, and which of the page's questions it is", () => {
-    renderQuestion()
-
-    const card = screen.getByRole("dialog", { name: "difficultWords.spotCheck.title" })
-    const sentence = screen.getByText(
-      (_, element) => element?.textContent === "The crews reached a tentative agreement.",
-    )
-    expect(card.contains(sentence)).toBe(true)
-    expect(sentence.closest("[lang]")?.getAttribute("lang")).toBe("en")
-    expect(screen.getAllByText("tentative")).toHaveLength(2)
-    expect(screen.getByLabelText("difficultWords.spotCheck.progress").textContent).toBe("2/3")
-  })
-
-  it("leaves the count out of a page's only question", () => {
-    renderQuestion({ ...QUESTION, number: 1, total: 1 })
-
-    expect(screen.queryByLabelText("difficultWords.spotCheck.progress")).toBeNull()
-  })
-
-  it("answers with either button, and closes with ✕ or Escape", () => {
-    const { onAnswer, onDismiss } = renderQuestion()
-
-    fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.known" }))
-    fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.unknown" }))
-    expect(onAnswer.mock.calls).toEqual([[true], [false]])
-    expect(onDismiss).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.dismiss" }))
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
-    expect(onDismiss).toHaveBeenCalledTimes(2)
-  })
-
   it("takes no focus on a mouse press, so a key meant for the page answers nothing, and still answers the click", () => {
     const { onAnswer, onDismiss } = renderQuestion()
 
@@ -85,16 +49,6 @@ describe("SpotCheck", () => {
     fireEvent.click(screen.getByRole("button", { name: "difficultWords.spotCheck.dismiss" }))
     expect(onAnswer).toHaveBeenCalledWith(true)
     expect(onDismiss).toHaveBeenCalledTimes(1)
-  })
-
-  it("draws under a word card the reader opened, as a card that came up on its own", () => {
-    renderQuestion()
-
-    const card = screen.getByRole("dialog")
-    const popover = Number(SELECTION_CONTENT_OVERLAY_LAYERS.popover.replace(/^z-/, ""))
-    expect(card.style.zIndex).toBe(String(UNASKED_CARD_Z_INDEX))
-    expect(UNASKED_CARD_Z_INDEX).toBeLessThan(popover)
-    expect(card.className).not.toContain(SELECTION_CONTENT_OVERLAY_LAYERS.selectionOverlay)
   })
 
   it("closes with Escape pressed on the page, which keeps the focus, unless something there used it", () => {

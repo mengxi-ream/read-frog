@@ -44,10 +44,13 @@ function wrapper(store: ReturnType<typeof createStore>) {
   }
 }
 
-const LLM_PROVIDER_CONFIG = DEFAULT_CONFIG.providersConfig.find(
-  (providerConfig): providerConfig is LLMProviderConfig =>
-    isLLMProviderConfig(providerConfig) && providerConfig.provider === "openai",
-)!
+const LLM_PROVIDER_CONFIG = {
+  ...DEFAULT_CONFIG.providersConfig.find(
+    (providerConfig): providerConfig is LLMProviderConfig =>
+      isLLMProviderConfig(providerConfig) && providerConfig.provider === "openai",
+  )!,
+  apiKey: "sk-test",
+}
 
 const LOCAL_PROVIDER_REF = {
   kind: "local",
@@ -187,6 +190,40 @@ describe("useNoteSuggestion", () => {
       provider: "openai",
       backend_kind: "llm",
     })
+  })
+
+  it("sends nothing to a preset service the user has set no key for", async () => {
+    const store = createStore()
+    store.set(configAtom, DEFAULT_CONFIG)
+    const { result } = renderHook(
+      () => useNoteSuggestion("selectionToolbar.translate.noteSuggestion"),
+      { wrapper: wrapper(store) },
+    )
+    const ifapi = DEFAULT_CONFIG.providersConfig.find(
+      (providerConfig): providerConfig is LLMProviderConfig =>
+        isLLMProviderConfig(providerConfig) && providerConfig.provider === "ifapi",
+    )!
+    const localRef = (config: LLMProviderConfig) =>
+      ({ kind: "local", id: config.id, name: config.name, config }) as const
+
+    act(() => result.current.maybeFire(fireInput("1:lang:0", localRef(ifapi))))
+    await flushRun()
+    expect(ifapi.apiKey).toBeUndefined()
+    expect(streamBackgroundNoteSuggestionMock).not.toHaveBeenCalled()
+
+    // Ollama and custom endpoints are the user's own servers, which may need no key.
+    const ollama = { ...structuredClone(ifapi), id: "ollama-1", provider: "ollama" }
+    const custom = { ...structuredClone(ifapi), id: "custom-1", provider: "openai-compatible" }
+    for (const [index, config] of [ollama, custom].entries()) {
+      act(() =>
+        result.current.maybeFire(
+          fireInput(`${index + 2}:lang:0`, localRef(config as LLMProviderConfig)),
+        ),
+      )
+      await waitFor(() =>
+        expect(streamBackgroundNoteSuggestionMock).toHaveBeenCalledTimes(index + 1),
+      )
+    }
   })
 
   it("answers only to its own switch, and takes a given page instead of reading the document", async () => {

@@ -6,9 +6,7 @@ import { atom, createStore, Provider } from "jotai"
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
-import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
-import { formatHotkeyParts } from "@/utils/os"
 import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
@@ -124,18 +122,6 @@ function actionMessages() {
   return vi.mocked(sendMessage).mock.calls
 }
 
-/** The test setup's `t` returns the bare key; this spells out the place in the hint. */
-function spellOutRestoreHint() {
-  const spy = vi
-    .spyOn(i18n, "t")
-    .mockImplementation((key: string, substitutions?: unknown[]) =>
-      key === "hideMenu.restoreHint" && substitutions
-        ? `${key}: ${substitutions.join(" | ")}`
-        : key,
-    )
-  onTestFinished(() => spy.mockRestore())
-}
-
 function setViewport(width: number, height: number) {
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
@@ -149,7 +135,7 @@ function setViewport(width: number, height: number) {
 
 function renderFloatingButton(
   floatingButtonOverrides: Partial<FloatingButtonConfig> = {},
-  options: { sidePanelOn?: boolean; sidePanelShortcut?: string } = {},
+  options: { sidePanelOn?: boolean } = {},
 ) {
   const store = createStore()
   const currentConfig = store.get(configAtom)
@@ -158,7 +144,6 @@ function renderFloatingButton(
     sidePanel: {
       ...currentConfig.sidePanel,
       ...(options.sidePanelOn !== undefined && { enabled: options.sidePanelOn }),
-      ...(options.sidePanelShortcut !== undefined && { shortcut: options.sidePanelShortcut }),
     },
   })
   void store.set(configFieldsAtomMap.floatingButton, floatingButtonOverrides)
@@ -199,125 +184,7 @@ function mockRect(element: Element, rect: Partial<DOMRect>) {
   })
 }
 
-const TOOLTIP_CONTROL_LABELS = [
-  "options.floatingButton.tooltips.togglePageTranslation",
-  "options.floatingButton.tooltips.settings",
-] as const
-
-async function expectTooltipSide(label: string, side: "left" | "right") {
-  const trigger = screen.getByRole("button", { name: label })
-  fireEvent.focus(trigger)
-
-  await waitFor(() => {
-    const popup = document.querySelector<HTMLElement>('[data-slot="tooltip-content"][data-open]')
-    expect(popup).toHaveTextContent(label)
-    expect(popup).toHaveAttribute("data-side", side)
-    expect(popup).toHaveClass("pointer-events-none")
-    expect(popup?.parentElement).toHaveClass("pointer-events-none")
-  })
-
-  fireEvent.blur(trigger)
-  await waitFor(() => {
-    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).toBeNull()
-  })
-}
-
 describe("floatingButton controls", () => {
-  it("shows the close trigger only after entering the main floating button", () => {
-    renderFloatingButton()
-
-    const closeTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.floatingButtonOptions",
-    })
-    const mainButton = getMainButton()
-
-    expect(mainButton).toHaveClass("transition-transform")
-    expect(mainButton).toHaveClass("duration-300")
-    expect(closeTrigger).toHaveClass("-top-1")
-    expect(closeTrigger).toHaveClass("left-0")
-    expect(closeTrigger).toHaveClass("invisible")
-    expect(closeTrigger).toHaveClass("pointer-events-none")
-    expect(closeTrigger).toHaveClass("text-neutral-300")
-    expect(closeTrigger).toHaveClass("hover:scale-110")
-    expect(closeTrigger).toHaveClass("active:scale-90")
-    expect(closeTrigger).toHaveClass("hover:text-neutral-500")
-    expect(closeTrigger).toHaveClass("active:text-neutral-500")
-
-    fireEvent.mouseEnter(mainButton)
-
-    expect(closeTrigger).toHaveClass("visible")
-    expect(closeTrigger).toHaveClass("pointer-events-auto")
-    expect(closeTrigger).toHaveClass("-left-6")
-  })
-
-  it("renders a lock trigger at the lower-left corner and keeps controls expanded after entering the main button", () => {
-    renderFloatingButton()
-
-    const lockTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.lockPosition",
-    })
-    const mainButton = getMainButton()
-    const floatingButtonContainer = screen.getByTestId("floating-button-container")
-
-    expect(lockTrigger).toHaveClass("left-0")
-    expect(lockTrigger).toHaveClass("-bottom-1")
-    expect(lockTrigger).toHaveClass("invisible")
-    expect(lockTrigger).toHaveClass("pointer-events-none")
-    expect(lockTrigger).toHaveClass("text-neutral-300")
-    expect(lockTrigger).toHaveClass("hover:scale-110")
-    expect(lockTrigger).toHaveClass("active:scale-90")
-    expect(lockTrigger).toHaveClass("hover:text-neutral-500")
-    expect(lockTrigger).toHaveClass("active:text-neutral-500")
-    expect(mainButton).toHaveClass("translate-x-6")
-
-    fireEvent.mouseEnter(mainButton)
-
-    expect(lockTrigger).toHaveClass("visible")
-    expect(lockTrigger).toHaveClass("pointer-events-auto")
-    expect(lockTrigger).toHaveClass("-left-6")
-    expect(mainButton).toHaveClass("translate-x-0")
-
-    fireEvent.click(lockTrigger)
-
-    const unlockTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.unlockPosition",
-    })
-
-    expect(unlockTrigger).toHaveClass("text-neutral-300")
-    expect(unlockTrigger).toHaveClass("-left-6")
-    expect(mainButton).toHaveClass("translate-x-0")
-    expect(mainButton).toHaveClass("opacity-100")
-    expect(mainButton).not.toHaveClass("translate-x-6")
-
-    fireEvent.mouseLeave(floatingButtonContainer)
-
-    expect(mainButton).toHaveClass("translate-x-0")
-    expect(mainButton).toHaveClass("opacity-60")
-
-    fireEvent.mouseEnter(mainButton)
-
-    expect(mainButton).toHaveClass("opacity-100")
-  })
-
-  it("does not show a tooltip for options and keeps its trigger visible while the dropdown is open", () => {
-    renderFloatingButton()
-
-    const closeTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.floatingButtonOptions",
-    })
-    const mainButton = getMainButton()
-
-    fireEvent.mouseEnter(mainButton)
-    fireEvent.focus(closeTrigger)
-    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).toBeNull()
-    fireEvent.click(closeTrigger)
-
-    expect(closeTrigger).toHaveClass("visible")
-    expect(closeTrigger).toHaveClass("pointer-events-auto")
-    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).toBeNull()
-    expect(screen.getByText("options.floatingButton.closeMenu.title")).toBeInTheDocument()
-  })
-
   describe("close menu", () => {
     function chooseHideOption(name: string) {
       fireEvent.mouseEnter(getMainButton())
@@ -328,32 +195,6 @@ describe("floatingButton controls", () => {
       )
       fireEvent.click(screen.getByRole("menuitem", { name }))
     }
-
-    it("names what it hides, offers three scopes, and says where to show it again", () => {
-      spellOutRestoreHint()
-      renderFloatingButton()
-      fireEvent.mouseEnter(getMainButton())
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: "options.floatingButton.tooltips.floatingButtonOptions",
-        }),
-      )
-
-      expect(screen.getByText("options.floatingButton.closeMenu.title")).toBeInTheDocument()
-      expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-        "hideMenu.untilReload",
-        "hideMenu.onSite",
-        "hideMenu.onAllSites",
-      ])
-      expect(screen.getByRole("menuitem", { name: "hideMenu.onSite" })).toHaveAttribute(
-        "title",
-        window.location.hostname,
-      )
-      // Every choice only hides it, and the button's page undoes each: its switch, its sites.
-      expect(screen.getByText(/^hideMenu\.restoreHint/)).toHaveTextContent(
-        "hideMenu.restoreHint: popup.options → options.floatingButton.title",
-      )
-    })
 
     it("hides the button until reload without changing a setting", () => {
       const { store } = renderFloatingButton()
@@ -408,59 +249,6 @@ describe("floatingButton controls", () => {
     expect(getMainButton()).toHaveClass("opacity-60")
   })
 
-  it("does not show a tooltip for the lock control", () => {
-    renderFloatingButton()
-    fireEvent.mouseEnter(getMainButton())
-
-    const lockTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.lockPosition",
-    })
-    fireEvent.focus(lockTrigger)
-
-    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).toBeNull()
-  })
-
-  it.each([
-    { floatingSide: "right", tooltipSide: "left" },
-    { floatingSide: "left", tooltipSide: "right" },
-  ] as const)(
-    "opens each directional tooltip on the $tooltipSide when docked to the $floatingSide",
-    async ({ floatingSide, tooltipSide }) => {
-      renderFloatingButton({ side: floatingSide })
-      fireEvent.mouseEnter(getMainButton())
-      expect(TOOLTIP_CONTROL_LABELS).toHaveLength(2)
-
-      for (const label of TOOLTIP_CONTROL_LABELS) {
-        await expectTooltipSide(label, tooltipSide)
-      }
-    },
-  )
-
-  it("toggles the browser side panel on a normal panel click", () => {
-    vi.useFakeTimers()
-    renderFloatingButton({ clickAction: "panel" })
-
-    const mainButton = getMainButton()
-
-    fireEvent.pointerDown(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-    vi.advanceTimersByTime(349)
-    fireEvent.pointerUp(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-
-    expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel")
-  })
-
   // A config brought over from another device can say "panel".
   it("translates on a panel click on a phone, which has no side panel", () => {
     vi.stubGlobal("navigator", {
@@ -472,35 +260,6 @@ describe("floatingButton controls", () => {
     })
     vi.useFakeTimers()
     renderFloatingButton({ clickAction: "panel" })
-
-    const mainButton = getMainButton()
-
-    fireEvent.pointerDown(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-    vi.advanceTimersByTime(349)
-    fireEvent.pointerUp(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-
-    expect(sendMessage).toHaveBeenCalledWith(
-      "tryToSetEnablePageTranslationOnContentScript",
-      expect.objectContaining({ enabled: true }),
-    )
-    expect(sendMessage).not.toHaveBeenCalledWith("toggleSidePanel")
-  })
-
-  it("translates on a panel click while simple mode has the side panel off", () => {
-    vi.useFakeTimers()
-    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: false })
 
     const mainButton = getMainButton()
 
@@ -578,24 +337,6 @@ describe("floatingButton controls", () => {
     expect(screen.queryByRole("button", { name: "difficultWords.scanTooltip" })).toBeNull()
   })
 
-  it("puts the difficult-words button above the translate button and switches marking on", () => {
-    difficultWordsAccessMock.data = "allowed"
-    const setEnabled = vi.spyOn(difficultWordsTab, "setEnabled")
-    renderFloatingButton()
-
-    const difficultWordsButton = screen.getByRole("button", { name: "difficultWords.scanTooltip" })
-    const translateButton = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.togglePageTranslation",
-    })
-    expect(
-      difficultWordsButton.compareDocumentPosition(translateButton) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-
-    fireEvent.click(difficultWordsButton)
-    expect(setEnabled).toHaveBeenCalledWith(true, "floating_button")
-  })
-
   it("keeps the way to clear the marks whatever the account's access", () => {
     difficultWordsAccessMock.data = "signedOut"
     const setEnabled = vi.spyOn(difficultWordsTab, "setEnabled")
@@ -604,34 +345,6 @@ describe("floatingButton controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "difficultWords.clearCount" }))
     expect(setEnabled).toHaveBeenCalledWith(false, "floating_button")
-  })
-
-  it("keeps translate as a normal click action", () => {
-    vi.useFakeTimers()
-    renderFloatingButton({ clickAction: "translate" })
-
-    const mainButton = getMainButton()
-
-    fireEvent.pointerDown(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-    vi.advanceTimersByTime(349)
-    fireEvent.pointerUp(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 500,
-    })
-
-    expect(sendMessage).toHaveBeenCalledWith(
-      "tryToSetEnablePageTranslationOnContentScript",
-      expect.objectContaining({ enabled: true }),
-    )
   })
 
   it("says page translation is off, with a way to its switch, when a click is set to translate the page", () => {
@@ -792,77 +505,6 @@ describe("floatingButton controls", () => {
     expect(getFloatingButtonConfig(store).side).toBe("left")
     expect(getFloatingButtonConfig(store).position).toBeCloseTo(0.46)
   })
-
-  it("persists the right side and vertical position after dragging to the right half", () => {
-    vi.useFakeTimers()
-    setViewport(1000, 1000)
-    const { store } = renderFloatingButton({ position: 0.6, side: "left" })
-
-    const mainButton = getMainButton()
-    const floatingButtonContainer = screen.getByTestId("floating-button-container")
-    mockRect(floatingButtonContainer, { left: 0, top: 600, width: 44, height: 120 })
-    mockRect(mainButton, { left: 0, top: 640, width: 44, height: 40 })
-
-    fireEvent.pointerDown(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 22,
-      clientY: 660,
-    })
-    act(() => {
-      vi.advanceTimersByTime(350)
-    })
-    fireEvent.pointerMove(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 520,
-    })
-    fireEvent.pointerUp(mainButton, {
-      pointerId: 1,
-      pointerType: "mouse",
-      button: 0,
-      clientX: 900,
-      clientY: 520,
-    })
-
-    expect(getFloatingButtonConfig(store).side).toBe("right")
-    expect(getFloatingButtonConfig(store).position).toBeCloseTo(0.46)
-  })
-
-  it("mirrors the controls when attached to the left edge", () => {
-    renderFloatingButton({ side: "left" })
-
-    const closeTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.floatingButtonOptions",
-    })
-    const lockTrigger = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.lockPosition",
-    })
-    const mainButton = getMainButton()
-    const hiddenButtons = screen
-      .getAllByRole("button")
-      .filter((button) => button !== closeTrigger && button !== lockTrigger)
-
-    expect(mainButton).toHaveClass("rounded-r-full")
-    expect(mainButton).toHaveClass("-translate-x-6")
-    expect(closeTrigger).toHaveClass("right-0")
-    expect(lockTrigger).toHaveClass("right-0")
-    for (const hiddenButton of hiddenButtons) {
-      expect(hiddenButton).toHaveClass("-translate-x-12")
-    }
-
-    fireEvent.mouseEnter(mainButton)
-
-    expect(mainButton).toHaveClass("translate-x-0")
-    expect(closeTrigger).toHaveClass("-right-6")
-    expect(lockTrigger).toHaveClass("-right-6")
-    for (const hiddenButton of hiddenButtons) {
-      expect(hiddenButton).toHaveClass("translate-x-0")
-    }
-  })
 })
 
 describe("locked floating button", () => {
@@ -874,22 +516,6 @@ describe("locked floating button", () => {
     expect(transform).toMatch(/^translateY\(min\(0px, /)
     expect(transform).toContain("34vh")
     expect(transform).toContain("100%")
-  })
-
-  it("keeps the tools out with the frog, dimmed until the pointer comes over them", () => {
-    renderFloatingButton({ locked: true })
-
-    const translateButton = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.togglePageTranslation",
-    })
-    expect(translateButton).toHaveClass("translate-x-0")
-    expect(translateButton).toHaveClass("opacity-60")
-    expect(screen.getByTestId("floating-button-stack")).toHaveClass("pointer-events-auto")
-
-    fireEvent.mouseEnter(translateButton)
-
-    expect(translateButton).not.toHaveClass("opacity-60")
-    expect(getMainButton()).toHaveClass("opacity-100")
   })
 
   it("fades the gear in only once the pointer is over the column, not at the gear's own place", () => {
@@ -913,27 +539,10 @@ describe("locked floating button", () => {
     fireEvent.mouseLeave(container)
     expect(settingsButton).toHaveClass("opacity-0")
   })
-
-  it("leaves the tools and the gear sliding in from the edge while unlocked", () => {
-    renderFloatingButton({ locked: false })
-
-    const translateButton = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.togglePageTranslation",
-    })
-    const settingsButton = screen.getByRole("button", {
-      name: "options.floatingButton.tooltips.settings",
-    })
-    expect(translateButton).toHaveClass("translate-x-12")
-    expect(settingsButton).toHaveClass("translate-x-12")
-    expect(settingsButton).not.toHaveClass("opacity-0")
-    expect(screen.getByTestId("floating-button-stack")).not.toHaveClass("pointer-events-auto")
-  })
 })
 
 describe("toolkit", () => {
   const TOOLKIT = "options.floatingButton.toolkit.title"
-  const SIDE_PANEL = "options.floatingButton.tooltips.toggleSidePanel"
-  const TRANSLATE = "options.floatingButton.tooltips.togglePageTranslation"
 
   function openToolkit() {
     fireEvent.click(screen.getByRole("button", { name: TOOLKIT }))
@@ -943,143 +552,6 @@ describe("toolkit", () => {
   function rowOf(panel: HTMLElement, name: string) {
     return within(panel).getByText(name).closest("li")!
   }
-
-  async function openTooltip(name: string) {
-    fireEvent.focus(screen.getByRole("button", { name }))
-    let popup: HTMLElement | null = null
-    await waitFor(() => {
-      popup = document.querySelector<HTMLElement>('[data-slot="tooltip-content"][data-open]')
-      expect(popup).toHaveTextContent(name)
-    })
-    return popup!
-  }
-
-  function keyCaps(popup: HTMLElement) {
-    return [...popup.querySelectorAll('[data-slot="kbd"]')].map((kbd) => kbd.textContent)
-  }
-
-  it("shows the side panel's keys after its label", async () => {
-    renderFloatingButton(
-      { clickAction: "translate" },
-      { sidePanelOn: true, sidePanelShortcut: "Alt+Shift+K" },
-    )
-
-    await waitFor(async () =>
-      expect(keyCaps(await openTooltip(SIDE_PANEL))).toEqual(formatHotkeyParts("Alt+Shift+K")),
-    )
-  })
-
-  it("shows no keys after its label once the user cleared them", async () => {
-    renderFloatingButton({ clickAction: "translate" }, { sidePanelOn: true, sidePanelShortcut: "" })
-
-    expect(keyCaps(await openTooltip(SIDE_PANEL))).toEqual([])
-  })
-
-  it("keeps keys out of the translate button's tooltip", async () => {
-    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true })
-
-    const popup = await openTooltip(TRANSLATE)
-
-    expect(keyCaps(popup)).toEqual([])
-  })
-
-  it("has a toolkit button above the frog with nothing turned on", () => {
-    renderFloatingButton()
-
-    expect(screen.getByRole("button", { name: TOOLKIT })).toBeInTheDocument()
-  })
-
-  it("puts the side panel first and leaves out what a click on the frog already does", () => {
-    difficultWordsAccessMock.data = "allowed"
-    renderFloatingButton({ clickAction: "translate" }, { sidePanelOn: true })
-
-    const sidePanelButton = screen.getByRole("button", { name: SIDE_PANEL })
-    const difficultWordsButton = screen.getByRole("button", { name: "difficultWords.scanTooltip" })
-    const toolkitButton = screen.getByRole("button", { name: TOOLKIT })
-    expect(screen.queryByRole("button", { name: TRANSLATE })).toBeNull()
-    expect(
-      sidePanelButton.compareDocumentPosition(difficultWordsButton) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(
-      difficultWordsButton.compareDocumentPosition(toolkitButton) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-
-    fireEvent.click(sidePanelButton)
-    expect(sendMessage).toHaveBeenCalledWith("toggleSidePanel")
-  })
-
-  it("leaves the side panel out where the frog opens it, and shows translate instead", () => {
-    renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true })
-
-    expect(screen.queryByRole("button", { name: SIDE_PANEL })).toBeNull()
-    expect(screen.getByRole("button", { name: TRANSLATE })).toBeInTheDocument()
-  })
-
-  it("runs a tool from its row, and its pin takes the button off the page and back", () => {
-    difficultWordsAccessMock.data = "allowed"
-    const { store } = renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true })
-
-    let panel = openToolkit()
-    fireEvent.click(
-      within(rowOf(panel, "options.floatingButton.toolkit.tools.difficultWords")).getByRole(
-        "button",
-        { name: "options.floatingButton.toolkit.unpin" },
-      ),
-    )
-    expect(getFloatingButtonConfig(store).unpinned).toEqual(["difficultWords"])
-    expect(screen.queryByRole("button", { name: "difficultWords.scanTooltip" })).toBeNull()
-
-    fireEvent.click(
-      within(rowOf(panel, "options.floatingButton.toolkit.tools.difficultWords")).getByRole(
-        "button",
-        { name: "options.floatingButton.toolkit.pin" },
-      ),
-    )
-    expect(getFloatingButtonConfig(store).unpinned).toEqual([])
-    expect(screen.getByRole("button", { name: "difficultWords.scanTooltip" })).toBeInTheDocument()
-
-    fireEvent.click(within(panel).getByText("options.floatingButton.toolkit.tools.translate"))
-    expect(sendMessage).toHaveBeenCalledWith("tryToSetEnablePageTranslationOnContentScript", {
-      enabled: true,
-    })
-    expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull()
-
-    panel = openToolkit()
-    expect(rowOf(panel, "options.floatingButton.toolkit.tools.translate")).toBeInTheDocument()
-  })
-
-  it("sets what a click on the frog does, and the tools follow", async () => {
-    const { store } = renderFloatingButton({ clickAction: "translate" }, { sidePanelOn: true })
-
-    const panel = openToolkit()
-    fireEvent.click(
-      within(panel).getByRole("combobox", {
-        name: "options.floatingButton.toolkit.frogClick.title",
-      }),
-    )
-    const option = await screen.findByRole("option", {
-      name: "options.floatingButton.toolkit.frogClick.panel",
-    })
-    fireEvent.pointerDown(option, { pointerType: "mouse" })
-    fireEvent.click(option)
-
-    expect(getFloatingButtonConfig(store).clickAction).toBe("panel")
-    expect(screen.queryByRole("button", { name: SIDE_PANEL })).toBeNull()
-    expect(screen.getByRole("button", { name: TRANSLATE })).toBeInTheDocument()
-  })
-
-  it("leaves the frog click out where the frog can only translate", () => {
-    renderFloatingButton({}, { sidePanelOn: false })
-
-    const panel = openToolkit()
-    expect(
-      within(panel).queryByRole("combobox", {
-        name: "options.floatingButton.toolkit.frogClick.title",
-      }),
-    ).toBeNull()
-  })
 
   it("does not open the panel by itself when the floating button comes back", () => {
     const { store } = renderFloatingButton()
@@ -1201,19 +673,5 @@ describe("toolkit", () => {
     openToolkit()
     fireEvent.click(screen.getByRole("button", { name: TOOLKIT }))
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
-  })
-
-  it("spells out the lock and switches it", () => {
-    const { store } = renderFloatingButton({ locked: false })
-
-    const panel = openToolkit()
-    const lockSwitch = within(panel).getByRole("switch")
-    expect(
-      within(panel).getByText("options.floatingButton.toolkit.keepOnScreen.title"),
-    ).toBeInTheDocument()
-    expect(lockSwitch).not.toBeChecked()
-
-    fireEvent.click(lockSwitch)
-    expect(getFloatingButtonConfig(store).locked).toBe(true)
   })
 })

@@ -57,7 +57,6 @@ afterEach(() => {
 })
 
 interface RigOptions {
-  beta?: boolean
   signedIn?: boolean
   plan?: ConfigSyncPlan | null
   device?: Device
@@ -65,7 +64,6 @@ interface RigOptions {
 
 function rig(options: RigOptions = {}) {
   const device = options.device ?? new Device("D", cloud)
-  device.config.betaExperience.cloudSync = options.beta ?? true
   const alarms = new FakeAlarms()
   const session = { signedIn: options.signedIn ?? true, digest: "session-1" }
   const fetchAccount = vi.fn<() => Promise<ConfigSyncAccount | null>>(async () =>
@@ -79,7 +77,6 @@ function rig(options: RigOptions = {}) {
       engine: device.engine,
       now: clock.now,
       clientVersion: device.clientVersion,
-      readBetaEnabled: async () => device.config.betaExperience.cloudSync,
       probeSession: async () => ({
         mayBeSignedIn: session.signedIn,
         digest: session.signedIn ? session.digest : null,
@@ -159,21 +156,12 @@ describe("pushing changes", () => {
 })
 
 describe("the locked records", () => {
-  it("are locked only while sync is on, Beta and the switch", async () => {
+  it("are locked only while the switch is on", async () => {
     const setup = rig()
     await setup.device.engine.update((state) => {
       state.unlandable["ai_action/x"] = true
     })
     await setup.service.start()
-    expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
-
-    await userEdit(setup, (config) => {
-      config.betaExperience.cloudSync = false
-    })
-    expect(setup.locked.at(-1)).toEqual([])
-    await userEdit(setup, (config) => {
-      config.betaExperience.cloudSync = true
-    })
     expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
 
     await setup.service.setEnabled(false)
@@ -182,24 +170,26 @@ describe("the locked records", () => {
     expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
   })
 
-  it("stay unlocked when Beta goes off while a sync waits for the cloud", async () => {
+  it("stay unlocked when the switch goes off while a sync waits for the cloud", async () => {
     const setup = rig()
     await setup.device.engine.update((state) => {
       state.unlandable["ai_action/x"] = true
     })
     await setup.service.start()
 
-    setup.device.duringNextPull = () =>
-      userEdit(setup, (config) => {
-        config.betaExperience.cloudSync = false
-      })
+    setup.device.duringNextPull = async () => {
+      await setup.service.setEnabled(false)
+    }
     await setup.service.request("manual")
 
     expect(setup.locked.at(-1)).toEqual([])
   })
 
-  it("are cleared by a background that starts with Beta off", async () => {
-    const setup = rig({ beta: false })
+  it("are cleared by a background that starts with the switch off", async () => {
+    const setup = rig()
+    await setup.device.engine.update((state) => {
+      state.enabled = false
+    })
 
     await setup.service.start()
 
@@ -606,13 +596,6 @@ describe("the four conditions", () => {
     await setup.service.idle()
   }
 
-  it("sends nothing with Beta off", async () => {
-    const setup = rig({ beta: false })
-    await everyTrigger(setup, "pro")
-    expect(setup.server.requests).toHaveLength(0)
-    expect(setup.fetchAccount).not.toHaveBeenCalled()
-  })
-
   it("sends nothing signed out", async () => {
     const setup = rig({ signedIn: false })
     await everyTrigger(setup, "pro")
@@ -896,51 +879,7 @@ describe("a device synced with one account, signed in to another", () => {
 })
 
 describe("noting changes", () => {
-  it("does nothing for a write with Beta off on both sides, before reading the config", async () => {
-    const setup = rig({ beta: false })
-    const track = vi.spyOn(setup.device.engine, "track")
-
-    // Not even a config: only Beta is looked at.
-    await setup.service.onConfigChanged(
-      { betaExperience: { cloudSync: false }, broken: true },
-      { betaExperience: { cloudSync: false } },
-    )
-
-    expect(track).not.toHaveBeenCalled()
-    expect(setup.server.requests).toHaveLength(0)
-  })
-
   describe("of what Google Drive brought", () => {
-    it("unlocks the records and clears the alarms when it turns Beta off", async () => {
-      const setup = rig()
-      await setup.device.engine.update((state) => {
-        state.unlandable["ai_action/x"] = true
-      })
-      await setup.service.start()
-      expect(setup.locked.at(-1)).toEqual(["ai_action/x"])
-
-      await driveWrite(setup, (config) => {
-        config.betaExperience.cloudSync = false
-      })
-
-      expect(setup.locked.at(-1)).toEqual([])
-      expect(setup.alarms.alarms.has(CONFIG_SYNC_INTERVAL_ALARM)).toBe(false)
-    })
-
-    it("syncs at once and makes the 15-minute alarm when it turns Beta on", async () => {
-      const setup = rig({ beta: false })
-      await setup.service.start()
-
-      await driveWrite(setup, (config) => {
-        config.betaExperience.cloudSync = true
-      })
-      await setup.service.idle()
-
-      expect(setup.server.requests.length).toBeGreaterThan(0)
-      expect(setup.device.state.accountId).toBe("alice")
-      expect(setup.alarms.alarms.has(CONFIG_SYNC_INTERVAL_ALARM)).toBe(true)
-    })
-
     // With the switch off, Drive carries the config as it is: a record it
     // took out stays out, and comes back from the cloud's copy once sync is
     // on again, as a delete nothing noted.
@@ -999,70 +938,65 @@ describe("noting changes", () => {
     })
   })
 
-  // Nothing looks at the session or the plan while Beta is off, so what the
-  // sync state says of them when Beta goes on may be stale. A record the user
-  // took out meanwhile comes back only with a sync the cloud answers.
-  describe("made while Beta was off", () => {
-    async function takeOutWithBetaOff(
-      setup: ReturnType<typeof rig>,
-      meanwhile: () => Promise<void> | void = () => {},
-    ) {
+  it("notes a change on a browser that never synced, and sends it at the first sync", async () => {
+    const setup = rig({ signedIn: false })
+    await setup.service.start()
+    await userEdit(setup, (config) => {
+      config.selectionToolbar.customActions.push(customAction("a", "Made signed out"))
+    })
+    await wait(CONFIG_SYNC_PUSH_DELAY_MS)
+    await setup.service.idle()
+    expect(setup.server.requests).toHaveLength(0)
+    expect(Object.keys(setup.device.state.pending)).toContain("ai_action/a")
+
+    setup.session.signedIn = true
+    await setup.service.onSessionChanged()
+    await setup.service.idle()
+
+    expect(setup.server.records.has("ai_action/a")).toBe(true)
+  })
+
+  // A build that kept cloud sync in the beta noted a change only with the
+  // Beta on, and its state has no `notesEveryChange`.
+  describe("made on an older build with the Beta off", () => {
+    async function updateAfterTakingOut(setup: ReturnType<typeof rig>) {
       const pro = new Device("Pro", cloud)
       await pro.edit((config) => {
         config.selectionToolbar.customActions.push(customAction("x", "Explain"))
       })
       await settle(pro, setup.device)
-      // A sync of the background's, which keeps who is signed in.
-      expect(await setup.service.request("manual")).toEqual({ status: "synced" })
-      expect(setup.device.state.session).not.toBeNull()
-      await userEdit(setup, (config) => {
-        config.betaExperience.cloudSync = false
+      await setup.device.engine.update((state) => {
+        state.notesEveryChange = false
       })
-      await meanwhile()
-      clock.advance(60_000)
-      await userEdit(setup, (config) => {
-        config.selectionToolbar.customActions = []
-      })
-      await userEdit(setup, (config) => {
-        config.betaExperience.cloudSync = true
-      })
-      await setup.service.idle()
+      setup.device.writeUnnoted(
+        (config) => {
+          config.selectionToolbar.customActions = []
+        },
+        { touch: true },
+      )
+      const updated = setup.make()
+      await updated.start()
+      return updated
     }
 
-    it("brings back a record taken out then with the sync Beta going on sends", async () => {
+    it("counts it at the first start after the update: a record taken out comes back", async () => {
       const setup = rig()
-      await takeOutWithBetaOff(setup)
+      const updated = await updateAfterTakingOut(setup)
+
+      expect(await updated.request("startup")).toEqual({ status: "synced" })
 
       expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+      expect(setup.device.state.notesEveryChange).toBe(true)
     })
 
-    it("keeps it out when the user signed out meanwhile, until a sync goes through", async () => {
+    it("counts it only at that first start", async () => {
       const setup = rig()
-      await takeOutWithBetaOff(setup, async () => {
-        setup.session.signedIn = false
-        // As the background tells it, which looks at nothing with Beta off.
-        await setup.service.onSessionChanged()
-      })
-      expect(findAction(setup.device.config, "x")).toBeUndefined()
+      await updateAfterTakingOut(setup)
+      const reconcile = vi.spyOn(setup.device.engine, "reconcile")
 
-      setup.session.signedIn = true
-      await setup.service.onSessionChanged()
-      await setup.service.idle()
-      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
-    })
+      await setup.make().start()
 
-    it("keeps it out when the plan lapsed meanwhile, until a sync goes through", async () => {
-      const setup = rig({ plan: "free" })
-      await takeOutWithBetaOff(setup, () => {
-        setup.server.failures.push("subscription")
-      })
-      expect(setup.device.state.stop?.reason).toBe("subscription")
-      expect(findAction(setup.device.config, "x")).toBeUndefined()
-
-      // The user pays again, and a page reads the plan.
-      await wait(CONFIG_SYNC_OPEN_MIN_INTERVAL_MS * 2)
-      expect(await setup.service.request("open", "pro")).toEqual({ status: "synced" })
-      expect(findAction(setup.device.config, "x")!.name).toBe("Explain")
+      expect(reconcile).not.toHaveBeenCalled()
     })
   })
 

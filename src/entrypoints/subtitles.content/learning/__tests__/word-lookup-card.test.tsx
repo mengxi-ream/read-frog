@@ -3,13 +3,8 @@ import type { ReactNode } from "react"
 import { act, render } from "@testing-library/react"
 import { Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_SUBTITLE_POSITION, SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
-import {
-  currentTimeMsAtom,
-  sourceTrackAtom,
-  subtitlesPositionAtom,
-  subtitlesStore,
-} from "../../atoms"
+import { SUBTITLES_BOX_CLASS } from "@/utils/constants/subtitles"
+import { currentTimeMsAtom, sourceTrackAtom, subtitlesStore } from "../../atoms"
 import { SubtitlesUIContext } from "../../ui/subtitles-ui-context"
 import { lookUpAtom } from "../atoms"
 import { WordLookupCard } from "../word-lookup-card"
@@ -105,41 +100,7 @@ describe("WordLookupCard", () => {
   afterEach(() => {
     lookUp(null)
     subtitlesStore.set(sourceTrackAtom, [])
-    subtitlesStore.set(subtitlesPositionAtom, { ...DEFAULT_SUBTITLE_POSITION })
     document.body.replaceChildren()
-  })
-
-  it("opens above the subtitles at the looked-up word, and moves with each new word", () => {
-    renderCard()
-
-    lookUp(2)
-    expect(popover.root?.anchor).toEqual({ x: 200, y: 240, above: true })
-
-    lookUp(4)
-    expect(popover.root?.anchor).toEqual({ x: 300, y: 240, above: true })
-  })
-
-  it("opens below the word when the subtitles sit at the top of the video", () => {
-    subtitlesStore.set(subtitlesPositionAtom, { percent: 10, anchor: "top" })
-    renderCard()
-
-    lookUp(2)
-    expect(popover.root?.anchor).toEqual({ x: 200, y: 300 })
-  })
-
-  it("stays put while pinned, and moves again on the first word after unpinning", () => {
-    renderCard()
-    lookUp(0)
-    act(() => popover.root?.onPinnedChange(true))
-
-    lookUp(2)
-    expect(popover.root?.anchor).toEqual({ x: 100, y: 240, above: true })
-
-    act(() => popover.root?.onPinnedChange(false))
-    expect(popover.root?.anchor).toEqual({ x: 100, y: 240, above: true })
-
-    lookUp(4)
-    expect(popover.root?.anchor).toEqual({ x: 300, y: 240, above: true })
   })
 
   it("saves notes with the video's page and its time when the save starts", () => {

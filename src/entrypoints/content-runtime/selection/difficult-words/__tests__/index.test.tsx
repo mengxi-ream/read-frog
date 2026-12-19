@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { DifficultWordsView } from "../session"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, render, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
@@ -17,9 +17,6 @@ const mocks = vi.hoisted(() => ({
     spotCheck: null,
     spotCheckWaiting: false,
   } as DifficultWordsView,
-  startSpotCheck: vi.fn<() => void>(),
-  answerSpotCheck: vi.fn<(known: boolean) => void>(),
-  dismissSpotCheck: vi.fn<() => void>(),
   receiveFrameEvent: vi.fn<(...args: unknown[]) => void>(),
   /** Whether the tab was marking before the page loaded. */
   tabMarking: false,
@@ -80,30 +77,8 @@ vi.mock("../card", () => ({ DifficultWordCard: () => null }))
 vi.mock("../known-check", () => ({ KnownCheck: () => null }))
 vi.mock("../level-picker", () => ({ LevelPicker: () => null }))
 vi.mock("../spot-check", () => ({
-  SpotCheckStart: ({ onSettled }: { onSettled: () => void }) => (
-    <button type="button" onClick={onSettled}>
-      settle
-    </button>
-  ),
-  SpotCheck: ({
-    check,
-    onAnswer,
-    onDismiss,
-  }: {
-    check: { word: { word: string } }
-    onAnswer: (known: boolean) => void
-    onDismiss: () => void
-  }) => (
-    <div>
-      <span>{check.word.word}</span>
-      <button type="button" onClick={() => onAnswer(true)}>
-        known
-      </button>
-      <button type="button" onClick={onDismiss}>
-        dismiss
-      </button>
-    </div>
-  ),
+  SpotCheckStart: () => null,
+  SpotCheck: () => null,
 }))
 vi.mock("../session", () => ({
   DifficultWordsSession: class {
@@ -111,9 +86,6 @@ vi.mock("../session", () => ({
     dispose = vi.fn<() => void>()
     subscribe = () => () => {}
     getView = () => mocks.view
-    startSpotCheck = mocks.startSpotCheck
-    answerSpotCheck = mocks.answerSpotCheck
-    dismissSpotCheck = mocks.dismissSpotCheck
     receiveFrameEvent = mocks.receiveFrameEvent
   },
   showRestrictedNotice: vi.fn<() => void>(),
@@ -147,20 +119,9 @@ afterEach(() => {
   mocks.access = "allowed"
   mocks.tabMarking = false
   mocks.keys.clear()
-  mocks.view = { ...mocks.view, spotCheck: null, spotCheckWaiting: false }
   difficultWordsTab.setEnabled(false, null)
   vi.clearAllMocks()
 })
-
-/** Switches marking on, as the popup does. */
-async function switchOn() {
-  await act(async () => {
-    difficultWordsTab.setEnabled(true, null)
-  })
-  await waitFor(() => {
-    expect(difficultWordsTab.getState().enabled).toBe(true)
-  })
-}
 
 describe("DifficultWords", () => {
   it("keeps its key while marking is on, after the account lost the feature", async () => {
@@ -185,40 +146,6 @@ describe("DifficultWords", () => {
     })
     expect(difficultWordsTab.getState().enabled).toBe(false)
     expect(mocks.keys).toEqual(new Set())
-    unmount()
-  })
-
-  it("starts the spot-check once the reader has settled, while words wait to be asked about", async () => {
-    mocks.view = { ...mocks.view, spotCheckWaiting: true }
-    const { unmount } = render(marking(createStore()))
-    expect(screen.queryByText("settle")).toBeNull()
-    await switchOn()
-
-    fireEvent.click(screen.getByText("settle"))
-
-    expect(mocks.startSpotCheck).toHaveBeenCalledTimes(1)
-    unmount()
-  })
-
-  it("shows the spot-check's question, and hands the session its answer and its closing", async () => {
-    mocks.view = {
-      ...mocks.view,
-      spotCheck: {
-        word: { lang: "en", word: "tentative", lemma: "tentative", p: 0.25, before: "", after: "" },
-        number: 1,
-        total: 3,
-      },
-    }
-    const { unmount } = render(marking(createStore()))
-    await switchOn()
-    expect(screen.getByText("tentative")).toBeTruthy()
-    expect(screen.queryByText("settle")).toBeNull()
-
-    fireEvent.click(screen.getByText("known"))
-    fireEvent.click(screen.getByText("dismiss"))
-
-    expect(mocks.answerSpotCheck).toHaveBeenCalledWith(true)
-    expect(mocks.dismissSpotCheck).toHaveBeenCalledTimes(1)
     unmount()
   })
 

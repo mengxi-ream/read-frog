@@ -240,7 +240,7 @@ export class Device {
     await this.engine.track(previous, structuredClone(this.config))
   }
 
-  /** A write nothing notes: a migration, or one made while Beta was off. */
+  /** A write nothing notes: a migration, or one made with the Beta off on an older build. */
   writeUnnoted(change: (config: Config) => Config | void, options: { touch?: boolean } = {}) {
     const draft = structuredClone(this.config)
     this.config = configSchema.parse(change(draft) ?? draft)
@@ -253,10 +253,12 @@ export class Device {
   }
 
   /**
-   * The user turns Beta on: a write of a setting sync does not keep, which
-   * moves the config's last change and not `changedAt`. Then what nothing
-   * noted is counted, as the service does: a record it took out comes back
-   * with the next sync the cloud answers.
+   * The user turns the cloud sync Beta on, on a build that kept sync in the
+   * beta: a write of a setting sync does not keep, which moves the config's
+   * last change and not `changedAt`. Then what nothing noted is counted, as
+   * that build did, and as this one does at its first start after an update
+   * from such a build: a record it took out comes back with the next sync
+   * the cloud answers.
    */
   async turnBetaOn(): Promise<void> {
     this.cloud.clock.advance(1_000)

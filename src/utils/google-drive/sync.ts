@@ -158,7 +158,7 @@ export async function syncConfig(token?: string): Promise<SyncResult> {
     // brings the other settings, and the API keys and headers only. Either
     // way, an API key or headers Drive's copy leaves out of a provider stay
     // as they are here (`fillProviderKeys`).
-    const keepSynced = await isConfigSyncActive(localConfigValueAndMeta.value)
+    const keepSynced = await isConfigSyncActive()
     const fromDrive = (config: Config): Config =>
       keepSynced
         ? keepCloudSyncedParts(config, localConfigValueAndMeta.value)

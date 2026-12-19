@@ -1,6 +1,7 @@
 import type { SyncJson } from "./format"
 import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scripts/v148-to-v149"
 import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v153"
+import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -38,8 +39,7 @@ export interface ReadConversion {
   /**
    * The value as this build reads it; undefined for no value. `record` is the
    * record as the cloud has it, every field as written, with this build's
-   * defaults under it for a record every device starts with
-   * (`ConvertedRecord`): a conversion may go by its id, by a field that never
+   * defaults under it for a fixed record (`ConvertedRecord`): a conversion may go by its id, by a field that never
    * changes once the record is made (a provider's type), and by the old
    * value; not by another field that can.
    */
@@ -47,8 +47,8 @@ export interface ReadConversion {
 }
 
 /**
- * A record as a conversion sees it: as the cloud has it. Of a record every
- * device starts with (a built-in action, a default provider), the cloud keeps
+ * A record as a conversion sees it: as the cloud has it. Of a fixed record
+ * (a built-in action, a default provider), the cloud keeps
  * only what differs from the defaults, which leaves out what tells its fields
  * (a default provider's type): `data` has this build's defaults under the
  * cloud's values.
@@ -121,6 +121,14 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     convert: (value, record) =>
       record.id === "floatingButton.clickAction" && value === "panel" ? "translate" : value,
   },
+  // v157-to-v158: Together AI's Qwen3.7 Max and OpenRouter's free Grok 4 Fast, which those
+  // providers no longer serve, by the migration's own frozen table. No releasedAt, as for v149.
+  // It comes after v149's, which moves Together's Qwen3.5 397B to Qwen3.7 Max.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => moveOffRemovedModel(value, record, V158_REPLACEMENTS),
+  },
 ]
 
 // A provider's model read the way a migration that moves it off removed models rewrites it:
@@ -156,7 +164,7 @@ function isJsonObject(value: SyncJson): value is { [key: string]: SyncJson } {
 interface ConvertibleRecord extends ConvertedRecord {
   kind: string
   /**
-   * Of a record every device starts with: this build's defaults, which a
+   * Of a fixed record: this build's defaults, which a
    * conversion sees under the cloud's values. Only the values the cloud has
    * are converted.
    */

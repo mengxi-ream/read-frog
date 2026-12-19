@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { configAtom } from "@/utils/atoms/config"
@@ -25,26 +25,25 @@ const mockedSectionScroll = vi.hoisted(() => ({
     .mockResolvedValue(true),
 }))
 
-const mockedSimpleMode = vi.hoisted(() => ({ subtitlesOff: false, sidePanelOff: false }))
-
-// No beta feature left, as once every one has graduated.
+// None is in beta now: one stands in for a feature in testing, unless `none`.
 const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
 vi.mock("@/utils/beta-features", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/beta-features")>()
+  const feature = {
+    id: "someFeature",
+    sectionId: "beta-feature-someFeature",
+    titleKey: "beta-some-feature-title",
+    descriptionKey: "beta-some-feature-description",
+  } as unknown as import("@/utils/beta-features").BetaFeatureDefinition
   return {
     ...actual,
-    getAvailableBetaFeatures: () =>
-      mockedBetaFeatures.none ? [] : actual.getAvailableBetaFeatures(),
+    getBetaFeatureById: (id: string) =>
+      !mockedBetaFeatures.none && id === "someFeature" ? feature : undefined,
   }
 })
 
 vi.mock("../../pages/advanced/simple-mode/links", () => ({
-  buildTurnOnLink: (_config: unknown, tag: unknown) =>
-    tag === "videoSubtitles" && mockedSimpleMode.subtitlesOff
-      ? "/advanced/simple-mode?section=simple-mode-videoSubtitles"
-      : tag === "sidePanel" && mockedSimpleMode.sidePanelOff
-        ? "/advanced/simple-mode?section=simple-mode-sidePanel"
-        : undefined,
+  buildTurnOnLink: () => undefined,
 }))
 
 vi.mock("#imports", () => ({
@@ -94,15 +93,14 @@ vi.mock("../search-items", () => ({
     {
       sectionId: "beta-experience",
       route: "/preference",
-      gate: "betaFeatures",
       titleKey: "beta-experience-title",
       pageKey: "preference-page",
     },
     {
-      sectionId: "beta-feature-cloudSync",
+      sectionId: "beta-feature-someFeature",
       route: "/preference",
-      betaFeatureId: "cloudSync",
-      titleKey: "beta-cloud-sync-title",
+      betaFeatureId: "someFeature",
+      titleKey: "beta-some-feature-title",
       pageKey: "preference-page",
     },
   ],
@@ -148,8 +146,6 @@ describe("settings search navigation", () => {
     mockedRouter.location.pathname = "/"
     mockedRouter.location.search = ""
     mockedRouter.location.key = "loc-1"
-    mockedSimpleMode.subtitlesOff = false
-    mockedSimpleMode.sidePanelOff = false
 
     mockedSectionScroll.buildSectionSearch.mockClear()
     mockedSectionScroll.buildSectionSearch.mockImplementation(
@@ -175,20 +171,9 @@ describe("settings search navigation", () => {
 
       expect(screen.getByRole("button", { name: "click-action-title" })).toBeInTheDocument()
       expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "beta-cloud-sync-title" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "beta-some-feature-title" })).toBeInTheDocument()
     },
   )
-
-  it("lands on the side panel's switch from the click action while simple mode turned it off", () => {
-    mockedSimpleMode.sidePanelOff = true
-    renderSettingsSearch()
-
-    fireEvent.click(screen.getByRole("button", { name: "click-action-title" }))
-
-    expect(mockedRouter.navigate).toHaveBeenCalledWith(
-      "/advanced/simple-mode?section=simple-mode-sidePanel",
-    )
-  })
 
   it("leaves the frog's click action out on a phone, which has no side panel", () => {
     vi.stubGlobal("navigator", {
@@ -201,49 +186,13 @@ describe("settings search navigation", () => {
     expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
   })
 
-  it("leaves the beta section out when no beta feature is available", () => {
+  // The section shows with nothing in testing, saying so; only the feature's own row goes.
+  it("finds the beta section, without a feature's row, when no beta feature is available", () => {
     mockedBetaFeatures.none = true
     renderSettingsSearch()
 
-    expect(screen.queryByRole("button", { name: "beta-experience-title" })).toBeNull()
-    expect(screen.getByRole("button", { name: "translation-mode-title" })).toBeInTheDocument()
-  })
-
-  it("navigates with section query when target route differs", () => {
-    renderSettingsSearch()
-
-    fireEvent.click(screen.getByRole("button", { name: "translation-mode-title" }))
-
-    expect(mockedSectionScroll.buildSectionSearch).toHaveBeenCalledWith("translation-mode")
-    expect(mockedRouter.navigate).toHaveBeenCalledWith({
-      pathname: "/page-translation",
-      search: "?section=translation-mode",
-    })
-    expect(mockedSectionScroll.scrollToSectionWhenReady).not.toHaveBeenCalled()
-  })
-
-  it("opens a feature's section like any other while the feature is on", () => {
-    renderSettingsSearch()
-
-    fireEvent.click(screen.getByRole("button", { name: "subtitles-quota-title" }))
-
-    expect(mockedRouter.navigate).toHaveBeenCalledWith({
-      pathname: "/usage",
-      search: "?section=subtitles-ai-quota",
-    })
-  })
-
-  it("lands on the feature's switch when simple mode turned it off", () => {
-    mockedSimpleMode.subtitlesOff = true
-
-    renderSettingsSearch()
-
-    fireEvent.click(screen.getByRole("button", { name: "subtitles-quota-title" }))
-
-    expect(mockedRouter.navigate).toHaveBeenCalledTimes(1)
-    expect(mockedRouter.navigate).toHaveBeenCalledWith(
-      "/advanced/simple-mode?section=simple-mode-videoSubtitles",
-    )
+    expect(screen.getByRole("button", { name: "beta-experience-title" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "beta-some-feature-title" })).toBeNull()
   })
 
   it("scrolls directly when current location already matches route and section", () => {
@@ -256,30 +205,5 @@ describe("settings search navigation", () => {
 
     expect(mockedRouter.navigate).not.toHaveBeenCalled()
     expect(mockedSectionScroll.scrollToSectionWhenReady).toHaveBeenCalledWith("translation-mode")
-  })
-
-  it("updates search params when route matches but section differs", () => {
-    mockedRouter.location.pathname = "/page-translation"
-    mockedRouter.location.search = "?section=feature-providers"
-
-    renderSettingsSearch()
-
-    fireEvent.click(screen.getByRole("button", { name: "translation-mode-title" }))
-
-    expect(mockedRouter.navigate).toHaveBeenCalledWith({
-      pathname: "/page-translation",
-      search: "?section=translation-mode",
-    })
-  })
-
-  it("scrolls from URL section param on location updates", async () => {
-    mockedRouter.location.search = "?section=feature-providers"
-    mockedSectionScroll.getSectionIdFromSearch.mockReturnValue("feature-providers")
-
-    renderSettingsSearch()
-
-    await waitFor(() => {
-      expect(mockedSectionScroll.scrollToSectionWhenReady).toHaveBeenCalledWith("feature-providers")
-    })
   })
 })

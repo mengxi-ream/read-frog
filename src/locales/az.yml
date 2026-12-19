@@ -377,8 +377,8 @@ options:
     read:
       title: "PDF oxu"
       viewerButton:
-        title: 'Brauzerin PDF baxıcısında "Read Frog-da aç" düyməsini göstər'
-        description: "Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. Bu düymə eyni PDF-i Read Frog PDF oxuyucusunda açır."
+        title: 'Brauzerin PDF baxıcısında "Tərcümə et | Oxu" düyməsini göstər'
+        description: 'Genişlənmə brauzerin daxili PDF baxıcısında işləyə bilmir. "Tərcümə et" eyni PDF-i Read Frog PDF tərcüməsinə göndərir, "Oxu" isə onu Read Frog PDF oxuyucusunda açır.'
   ebooks:
     title: "Elektron kitablar"
     description: "EPUB kitablarını hər abzasın altında tərcüməsi ilə oxuyun. Qaldığınız yer oxuduqca yadda saxlanılır."
@@ -557,14 +557,12 @@ options:
         pdfTranslation: PDF tərcüməsi
         chat: Söhbət
     sponsorCta: Sürətli və sərfəli süni intellekt əldə et
-    sponsorCtaJalapenoCloud: "Qara cümə, DS4.1 Flash 50% endirim"
     sponsorCtaIfapi: READFROG kodu ilə +10% balans
     setApiKeyWarning:
       message: API açarını $1 səhifəsində təyin edin
     badges:
       featureCount: $1 funksiya
       sponsor: Dəstəkçi
-      sponsorJalapenoCloud: "1$$ + 60%"
       sponsorIfapi: Modellər -90%
     dialog:
       title: Yeni provayder əlavə et
@@ -658,7 +656,7 @@ options:
         anthropic: Təhlükəsizliyi və güclü mühakimə qabiliyyəti ilə tanınan Claude modelləri
         xai: Real vaxt məlumatlarına çıxışı olan Grok modellərini təqdim edən, Elon Musk tərəfindən qurulmuş süni intellekt şirkəti
         atlascloud: Yeni DeepSeek, Kimi, Qwen, Doubao, GLM və digər modellərə OpenAI ilə uyğun vahid çıxış
-        jalapenocloud: "GLM-5.3 40% endirim"
+        jalapenocloud: GLM, DeepSeek, Kimi, Qwen, MiniMax və digər modellərə OpenAI ilə uyğun çıxış
         ifapi: GPT, Claude, Gemini və digərləri, rəsmi qiymətin 10%-indən başlayaraq
         siliconflow: Çin və beynəlxalq modellər üçün yüksək məhsuldarlıqlı model icrası platforması
         tensdaq: Bazar əsasında qiymət qoyan, baha sabit tarifləri aradan qaldıran yenilikçi hərrac əsaslı süni intellekt MaaS platforması
@@ -875,9 +873,12 @@ options:
             moreConflicts: "Siyahıda olmayan daha $1 fərq var. Hər biri birləşmənin öz seçimini saxlayır."
             confirm: Sinxronlaşdır
             cancel: Ləğv et
+      manualSyncPage:
+        title: "Əl ilə sinxronlaşdırma"
+        description: "Ayarlarınızı və lüğətlərinizi istədiyiniz vaxt Google Drive və ya fayl vasitəsilə sinxronlaşdırın"
       manualSync:
-        title: Konfiqurasiyanın əl ilə sinxronlaşdırılması
-        description: Ayarlarınızı əl ilə idxal və ixrac edin, lüğətləriniz də birlikdə gəlir
+        title: "Konfiqurasiya faylı ilə sinxronlaşdırma"
+        description: "Ayarlarınızı fayla ixrac edin və ya fayldan idxal edin, lüğətləriniz də birlikdə gəlir"
         import: İdxal et
         export: İxrac et
         importSuccess: Konfiqurasiya uğurla idxal edildi
@@ -940,10 +941,9 @@ options:
     betaExperience:
       title: Beta imkanları
       description: Hələ qeyri-sabit ola biləcək sınaq funksiyalarını aktiv edin
-      features:
-        cloudSync:
-          title: "Avtomatik bulud sinxronizasiyası"
-          description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+      empty:
+        title: "Hazırda beta funksiya yoxdur"
+        description: "Yeni funksiyalar sınaq üçün açılanda burada görünəcək. Növbəti nələrin gəldiyini görmək üçün inkişaf planına baxın."
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -2288,13 +2288,18 @@ speak:
   openaiNotConfigured: OpenAI provayderi tənzimlənməyib və ya aktiv deyil
   openaiApiKeyNotConfigured: OpenAI API açarı təyin edilməyib
 pdfViewerButton:
-  open: "Read Frog-da aç"
+  translate: "Tərcümə et"
+  read: "Oxu"
   opening: "Açılır…"
   hide: "Bu səhifədə gizlət"
   openReader: "PDF oxuyucunu aç"
+  openTranslation: "PDF tərcüməsini aç"
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
+  translateHint: "Bütün PDF-i tərcümə edin. Düsturlar, cədvəllər və şəkillər yerində qalır, orijinalla yan-yana."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
   tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
+  translateFailed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF tərcüməsinə yükləyin."
+  translateTooLarge: "Bu PDF 50 MB-dan böyükdür, bütöv tərcümə etmək olmur, amma onu PDF oxuyucuda oxuya bilərsiniz."
 siteIntro:
   close: "Bağla"
   neverShow: "Gizlət"
