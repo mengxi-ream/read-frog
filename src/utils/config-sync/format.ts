@@ -36,9 +36,9 @@ import { settingKind } from "./settings"
 // action, an API provider, a custom prompt, a site rule, what is set for a
 // Built-in AI model), or one setting (`settings.ts`). It is known by its id and
 // holds top-level fields, which the cloud merges one by one. What stays on this
-// device is never in a record: API keys and request headers, an action's sample
-// data, the account a Notebase connection was made with, and the settings
-// `settings.ts` names.
+// device is never in a record: the providers' API keys and request headers, an
+// action's sample data, the account a Notebase connection was made with, and
+// the settings `settings.ts` names. AnkiConnect's key is a setting, and syncs.
 
 export type SyncJson = null | boolean | number | string | SyncJson[] | { [key: string]: SyncJson }
 

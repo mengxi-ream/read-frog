@@ -110,7 +110,8 @@ const getBuiltInImproveWritingLayout = memoizeBuiltInLayout(buildImproveWritingA
 
 /**
  * Build the code-owned Dictionary action definition in the current UI locale.
- * Only enabled/provider/Notebase state is persisted; callers merge those mutable
+ * Only the reader's settings for it are persisted
+ * (`selectionToolbarBuiltInActionStateSchema`); callers merge those mutable
  * fields onto this definition at read time. The layout is generated here too
  * (never persisted), so it always follows the current locale's field names.
  */
@@ -135,8 +136,8 @@ export function createDefaultDictionaryAction(): SelectionToolbarCustomAction {
 
 /**
  * The code-owned Sentence Analysis action, built like the Dictionary: from its
- * preset, with `default-` field ids, in the current UI locale, and only its
- * enabled/provider/Notebase state persisted.
+ * preset, with `default-` field ids, in the current UI locale, and only the
+ * reader's settings for it persisted.
  */
 export function createDefaultSentenceAnalysisAction(): SelectionToolbarCustomAction {
   const action = createSentenceAnalysisDefinition(DEFAULT_BUILT_IN_AI_PROVIDER_ID)

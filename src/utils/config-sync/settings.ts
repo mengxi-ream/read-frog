@@ -216,9 +216,10 @@ const SETTINGS: readonly Setting[] = [
   at("chat.webAccess"),
   at("chat.imageInput"),
 
-  // The AnkiConnect address and key sync with the other settings: only the AI
-  // providers' API keys stay on the device. Maimemo has no setting here: its
-  // connection is kept with the reader's Read Frog account.
+  // Unlike the providers' API keys and request headers, which stay on the
+  // device, the AnkiConnect address and key sync with the other settings.
+  // Maimemo has no setting here: its connection is kept with the reader's
+  // Read Frog account.
   at("connectedApps.anki.connected"),
   at("connectedApps.anki.url"),
   at("connectedApps.anki.secretKey", { absent: null }),
