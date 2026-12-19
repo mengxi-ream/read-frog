@@ -5,9 +5,8 @@ import type { TestSeriesObject } from "./types"
  * spreads the previous version is not a snapshot, because editing v157 would
  * silently change what v158 asserts.
  *
- * Delta from v157: every series gains `connectedApps`, with Anki not
- * connected, at AnkiConnect's default address. Maimemo has no entry: its
- * connection is kept with the reader's account.
+ * Delta from v157: none. v157-to-v158 only moves providers off removed models,
+ * and no series here uses one; its own test covers the moves.
  */
 
 export const testSeries: TestSeriesObject = {
@@ -558,12 +557,6 @@ export const testSeries: TestSeriesObject = {
         webAccess: true,
         imageInput: {},
       },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
-      },
     },
   },
   "config-with-llm-detection-enabled": {
@@ -1056,12 +1049,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -1659,12 +1646,6 @@ export const testSeries: TestSeriesObject = {
         webAccess: true,
         imageInput: {},
       },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
-      },
     },
   },
   "default-dictionary-wording": {
@@ -2156,12 +2137,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
@@ -2710,12 +2685,6 @@ export const testSeries: TestSeriesObject = {
         toolPermissions: {},
         webAccess: true,
         imageInput: {},
-      },
-      connectedApps: {
-        anki: {
-          connected: false,
-          url: "http://127.0.0.1:8765",
-        },
       },
     },
   },
