@@ -873,9 +873,12 @@ options:
             moreConflicts: "Hay $1 diferencias más que no se muestran. Cada una conserva la elección de la fusión."
             confirm: Sincronizar
             cancel: Cancelar
+      manualSyncPage:
+        title: "Sincronización manual"
+        description: "Sincroniza tu configuración y tus glosarios con Google Drive o con un archivo, cuando tú quieras"
       manualSync:
-        title: Sincronización manual de configuración
-        description: Importa y exporta tu configuración manualmente, con tus glosarios incluidos
+        title: "Sincronización con archivo de configuración"
+        description: "Exporta tu configuración a un archivo o impórtala desde uno, con tus glosarios incluidos"
         import: Importar
         export: Exportar
         importSuccess: Configuración importada correctamente
@@ -938,10 +941,9 @@ options:
     betaExperience:
       title: Experiencia beta
       description: Activa funciones experimentales que todavía pueden ser inestables
-      features:
-        cloudSync:
-          title: "Sincronización automática en la nube"
-          description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API de tus proveedores se quedan en este dispositivo y nunca se suben."
+      empty:
+        title: "No hay funciones en beta ahora mismo"
+        description: "Las nuevas funciones aparecerán aquí cuando se abran para pruebas. Para ver lo que viene, consulta la hoja de ruta."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.

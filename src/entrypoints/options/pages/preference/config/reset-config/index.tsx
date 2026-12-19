@@ -1,5 +1,5 @@
 import { IconRefresh } from "@tabler/icons-react"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useSetAtom } from "jotai"
 import { useState } from "react"
 import {
   AlertDialog,
@@ -13,7 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/base-ui/alert-dialog"
 import { Button } from "@/components/ui/base-ui/button"
-import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { writeConfigAtom } from "@/utils/atoms/config"
 import { backUpConfig } from "@/utils/config-sync/browser-storage"
 import { clearProviderKeys } from "@/utils/config-sync/synced-parts"
 import { useConfigSyncActive } from "@/utils/config-sync/use-config-sync"
@@ -25,7 +25,6 @@ import { ConfigItem } from "../../../../components/config-item"
 export function ResetConfigItem() {
   const [open, setOpen] = useState(false)
   const setConfig = useSetAtom(writeConfigAtom)
-  const betaExperience = useAtomValue(configAtom).betaExperience
   const syncActive = useConfigSyncActive()
   async function resetToDefaultConfig() {
     // What was there goes into the backups first.
@@ -37,9 +36,7 @@ export function ResetConfigItem() {
       ? clearProviderKeys(buildFreshDefaultConfig(), stored.config)
       : buildFreshDefaultConfig()
     // A change like any other, which cloud sync sends to the other devices.
-    // Beta stays as it is: turning it off here would stop sync before the
-    // reset went out.
-    await setConfig(syncActive ? { ...defaults, betaExperience } : defaults)
+    await setConfig(defaults)
     setOpen(false)
   }
 

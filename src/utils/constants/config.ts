@@ -291,9 +291,7 @@ export const DEFAULT_CONFIG: Config = {
   sideContent: {
     width: DEFAULT_SIDE_CONTENT_WIDTH,
   },
-  betaExperience: {
-    cloudSync: false,
-  },
+  betaExperience: {},
   contextMenu: {
     enabled: true,
   },

@@ -18,6 +18,9 @@ vi.mock("../pages/advanced/other-settings", () => ({
 vi.mock("../pages/shortcuts", () => ({
   ShortcutsPage: () => <LocationProbe page="shortcuts" />,
 }))
+vi.mock("../pages/preference/config/manual-sync", () => ({
+  ManualSyncPage: () => <LocationProbe page="manual-sync" />,
+}))
 vi.mock("../pages/file-translation", () => ({
   FileTranslationPage: () => <LocationProbe page="file-translation" />,
 }))
@@ -37,6 +40,16 @@ describe("options sections that moved off Preferences", () => {
 
       expect((await screen.findByTestId("page")).textContent).toBe(
         "other-settings /advanced/other-settings?section=analytics",
+      )
+    })
+  }
+
+  for (const sectionId of ["google-drive-sync", "manual-config-sync"]) {
+    it(`sends an old ${sectionId} link to the Manual sync page`, async () => {
+      renderAt(`/preference?section=${sectionId}`)
+
+      expect((await screen.findByTestId("page")).textContent).toBe(
+        `manual-sync /preference/manual-sync?section=${sectionId}`,
       )
     })
   }

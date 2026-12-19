@@ -872,9 +872,12 @@ options:
             moreConflicts: "Listelenmeyen $1 fark daha var. Her biri birleştirmenin kendi seçimini korur."
             confirm: Eşitle
             cancel: İptal
+      manualSyncPage:
+        title: "Manuel senkronizasyon"
+        description: "Ayarlarınızı ve sözlüklerinizi istediğiniz zaman Google Drive veya bir dosya üzerinden senkronize edin"
       manualSync:
-        title: Manuel yapılandırma senkronizasyonu
-        description: Ayarlarınızı elle içe ve dışa aktarın, sözlükleriniz de birlikte gelir
+        title: "Yapılandırma dosyası senkronizasyonu"
+        description: "Ayarlarınızı bir dosyaya dışa aktarın veya bir dosyadan içe aktarın, sözlükleriniz de birlikte gelir"
         import: İçe Aktar
         export: Dışa Aktar
         importSuccess: Yapılandırma başarıyla içe aktarıldı
@@ -937,10 +940,9 @@ options:
     betaExperience:
       title: Beta deneyimi
       description: Henüz kararsız olabilecek deneysel özellikleri açın
-      features:
-        cloudSync:
-          title: "Otomatik bulut eşitleme"
-          description: "Ayarlarınızı, yapay zekâ eylemlerinizi ve API sağlayıcılarınızı oturum açtığınız tarayıcılar arasında eşitler. Sağlayıcılarınızın API anahtarları bu cihazda kalır ve asla yüklenmez."
+      empty:
+        title: "Şu anda betada özellik yok"
+        description: "Yeni özellikler teste açıldığında burada görünür. Sırada ne olduğunu görmek için yol haritasına göz atın."
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.

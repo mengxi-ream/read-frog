@@ -4,9 +4,8 @@ import { CONFIG_SYNC_LOCKED_STORAGE_KEY } from "./constants"
 
 // The AI actions, built-in actions and providers that need a newer build
 // ("Available after update"): made or changed by a newer version on another
-// device. While sync is on (Beta and the switch), the pages leave them alone,
-// as no sync would carry a change of them and the update lands the cloud's
-// copy over one:
+// device. While the switch is on, the pages leave them alone, as no sync
+// would carry a change of them and the update lands the cloud's copy over one:
 // - the options page shows them as needing an update, and does not edit them;
 // - the lists that pick an action's provider (the options page's and the
 //   popup's) or its shortcut, and a provider's assignments, leave them out;
