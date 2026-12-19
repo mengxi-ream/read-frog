@@ -377,8 +377,8 @@ options:
     read:
       title: "PDF 읽기"
       viewerButton:
-        title: "브라우저 내장 PDF 뷰어에 'Read Frog에서 열기' 버튼 표시"
-        description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. 이 버튼을 누르면 같은 PDF를 Read Frog PDF 리더에서 엽니다."
+        title: "브라우저 내장 PDF 뷰어에 '번역 | 읽기' 버튼 표시"
+        description: "확장 프로그램은 브라우저 내장 PDF 뷰어 안에서 작동하지 않습니다. '번역'은 같은 PDF를 Read Frog PDF 번역으로 보내고, '읽기'는 Read Frog PDF 리더에서 엽니다."
   ebooks:
     title: "전자책"
     description: "EPUB 책을 모든 단락 아래의 번역과 함께 읽을 수 있습니다. 읽던 위치는 자동으로 저장됩니다."
@@ -557,14 +557,12 @@ options:
         pdfTranslation: PDF 번역
         chat: 채팅
     sponsorCta: 빠르고 가성비 좋은 AI 받기
-    sponsorCtaJalapenoCloud: "블랙 프라이데이, DS4.1 Flash 50% 할인"
     sponsorCtaIfapi: 첫 충전 +10% · 코드 READFROG
     setApiKeyWarning:
       message: API 키는 $1 페이지에서 설정하세요
     badges:
       featureCount: $1 개 기능
       sponsor: 스폰서
-      sponsorJalapenoCloud: "1$$ + 보너스 60%"
       sponsorIfapi: 모델 90% 할인
     dialog:
       title: 새 제공업체 추가
@@ -657,7 +655,7 @@ options:
         anthropic: 안전성과 추론 능력이 뛰어난 Claude 모델
         xai: 실시간 데이터 접근이 가능한 Grok 모델을 제공하는 일론 머스크의 AI 회사
         atlascloud: DeepSeek, Kimi, Qwen, Doubao, GLM 등 최신 모델에 OpenAI 호환 방식으로 접근하는 통합 플랫폼
-        jalapenocloud: "GLM-5.3 40% 할인"
+        jalapenocloud: GLM, DeepSeek, Kimi, Qwen, MiniMax 등의 모델에 OpenAI 호환 방식으로 접근하는 플랫폼
         ifapi: GPT, Claude, Gemini 등 주요 모델을 공식가 대비 최대 90% 할인
         siliconflow: 중국 및 국제 모델을 위한 고성능 추론 플랫폼
         tensdaq: 혁신적인 경매 AI MaaS 플랫폼으로 시장 수요와 공급에 따라 가격이 결정되어 고비용 고정 요금제를 없앰
@@ -874,9 +872,12 @@ options:
             moreConflicts: "다른 $1 개의 차이는 목록에 없습니다. 모두 병합 결과를 따릅니다."
             confirm: 동기화
             cancel: 취소
+      manualSyncPage:
+        title: "수동 동기화"
+        description: "Google Drive 또는 설정 파일로 원할 때 설정과 용어집을 동기화합니다"
       manualSync:
-        title: 수동 설정 동기화
-        description: 설정을 수동으로 가져오고 내보냅니다. 용어집도 함께 포함됩니다
+        title: "설정 파일 동기화"
+        description: "설정을 파일로 내보내거나 파일에서 가져옵니다. 용어집도 함께 포함됩니다"
         import: 가져오기
         export: 내보내기
         importSuccess: 설정 가져오기 완료
@@ -939,10 +940,9 @@ options:
     betaExperience:
       title: Beta 체험
       description: 아직 불안정할 수 있는 실험적 기능을 켭니다
-      features:
-        cloudSync:
-          title: "클라우드 자동 동기화"
-          description: "로그인한 브라우저 사이에서 설정, AI 작업, API 제공자를 동기화합니다. API 키는 이 기기에만 남고 업로드되지 않습니다."
+      empty:
+        title: "지금은 테스트 중인 기능이 없습니다"
+        description: "새 기능의 테스트가 시작되면 여기에 표시됩니다. 앞으로의 계획은 로드맵에서 확인하세요."
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
@@ -2283,13 +2283,18 @@ speak:
   openaiNotConfigured: OpenAI 공급자가 구성되지 않았거나 활성화되지 않았습니다
   openaiApiKeyNotConfigured: OpenAI API 키가 구성되지 않았습니다
 pdfViewerButton:
-  open: "Read Frog에서 열기"
+  translate: "번역"
+  read: "읽기"
   opening: "여는 중…"
   hide: "이 페이지에서 숨기기"
   openReader: "PDF 리더 열기"
+  openTranslation: "PDF 번역 열기"
   readerHint: "Read Frog PDF 리더에서는 텍스트를 선택해 번역, 사전, 문장 구조 분석, 읽기를 사용할 수 있습니다."
+  translateHint: "PDF 전체를 번역합니다. 수식, 표, 그림은 제자리에 두고 원문과 나란히 보여 줍니다."
   failed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 리더에서 여세요."
   tooLarge: "이 PDF는 100MB를 넘습니다. 다운로드한 뒤 PDF 리더에서 여세요."
+  translateFailed: "여기서는 이 PDF를 읽을 수 없습니다. 다운로드한 뒤 PDF 번역에 업로드하세요."
+  translateTooLarge: "이 PDF는 50MB를 넘어 전체를 번역할 수 없지만, PDF 리더에서는 읽을 수 있습니다."
 siteIntro:
   close: "닫기"
   neverShow: "팁 숨기기"

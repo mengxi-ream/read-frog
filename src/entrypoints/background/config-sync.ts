@@ -29,11 +29,6 @@ const log = createLogger("background/config-sync")
 let service: ConfigSyncService | null = null
 let ready: Promise<unknown> = Promise.resolve()
 
-async function readBetaEnabled(): Promise<boolean> {
-  const stored = await readStoredConfig()
-  return stored?.config.betaExperience.cloudSync === true
-}
-
 async function fetchAccount(): Promise<ConfigSyncAccount | null> {
   // Throws when the server can't be reached: the sync is tried again later.
   const { data: session, error } = await backgroundAuthClient.getSession()
@@ -62,7 +57,6 @@ function createService(): ConfigSyncService {
     engine,
     now,
     clientVersion: EXTENSION_VERSION,
-    readBetaEnabled,
     probeSession: async () => {
       const cookies = await readApiSessionCookies()
       if (cookies === null) return { mayBeSignedIn: true, digest: null }
@@ -76,8 +70,8 @@ function createService(): ConfigSyncService {
       create: (name, info) => browser.alarms.create(name, info),
       clear: (name) => browser.alarms.clear(name),
     },
-    // Written only when it changes: a background starting with Beta off
-    // clears the list, and starts often.
+    // Written only when it changes: every start of the background works the
+    // list out again, and it starts often.
     writeLocked: async (keys) => {
       const stored = (await storage.getItem<string[]>(CONFIG_SYNC_LOCKED_ITEM)) ?? []
       if (dequal(stored, keys)) return
@@ -164,7 +158,7 @@ export function setupConfigSync(backgroundReady: () => Promise<unknown>): void {
   )
   onMessage("resetConfigForReinstall", (message) =>
     whenReady("the recovery reset", async (current) => {
-      // A browser that never had Beta on has nothing of sync to start over.
+      // A browser that keeps no sync state yet has nothing of sync to start over.
       if (!(await hasStoredConfigSyncState())) {
         const stored = await readStoredConfig()
         if (stored) await backUpConfig(stored.config)

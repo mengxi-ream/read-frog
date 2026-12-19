@@ -377,8 +377,8 @@ options:
     read:
       title: "Read PDF"
       viewerButton:
-        title: 'Show "Open in Read Frog" in the browser''s PDF viewer'
-        description: "The extension can't work inside the PDF viewer built into your browser. This button opens the same PDF in Read Frog's PDF reader instead."
+        title: 'Show "Translate | Read" in the browser''s PDF viewer'
+        description: "The extension can't work inside the PDF viewer built into your browser. Translate sends the same PDF to Read Frog's PDF translation, and Read opens it in Read Frog's PDF reader."
   ebooks:
     title: "Ebooks"
     description: "Read EPUB books with every paragraph beside its translation. Your place is saved as you read."
@@ -557,14 +557,12 @@ options:
         pdfTranslation: PDF translation
         chat: Chat
     sponsorCta: Get fast, cost-effective AI
-    sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash 50% off"
     sponsorCtaIfapi: "+10% credit, use code READFROG"
     setApiKeyWarning:
       message: Please set your API key on the $1 page
     badges:
       featureCount: $1 features
       sponsor: Sponsor
-      sponsorJalapenoCloud: "1$$ + 60% gift"
       sponsorIfapi: 90% Off Models
     dialog:
       title: Add new provider
@@ -658,7 +656,7 @@ options:
         anthropic: Claude models known for safety and reasoning excellence
         xai: Elon Musk's AI company offering Grok models with real-time data access
         atlascloud: Unified OpenAI-compatible access to newer DeepSeek, Kimi, Qwen, Doubao, GLM, and other models
-        jalapenocloud: "GLM-5.3 40% off"
+        jalapenocloud: OpenAI-compatible access to GLM, DeepSeek, Kimi, Qwen, MiniMax, and other models
         ifapi: GPT, Claude, Gemini and more, from 10% of list price
         siliconflow: High-performance inference platform for Chinese and international models
         tensdaq: Revolutionary bidding AI MaaS platform with market-driven pricing, eliminating high-cost fixed pricing
@@ -875,9 +873,12 @@ options:
             moreConflicts: "$1 more differences are not listed. Each keeps the merge's own choice."
             confirm: Sync
             cancel: Cancel
+      manualSyncPage:
+        title: "Manual sync"
+        description: "Sync your settings and glossaries through Google Drive or a file, when you choose"
       manualSync:
-        title: Manual config sync
-        description: Manually import and export your configuration settings, and your glossaries with them
+        title: "Config file sync"
+        description: "Export your settings to a file or import them from one, with your glossaries in it"
         import: Import
         export: Export
         importSuccess: Config imported successfully
@@ -940,10 +941,9 @@ options:
     betaExperience:
       title: Beta experience
       description: Turn on experimental features that may still be unstable
-      features:
-        cloudSync:
-          title: "Automatic cloud sync"
-          description: "Keeps your settings, AI actions and API providers in step across the browsers you're signed in on. API keys stay on this device and are never uploaded."
+      empty:
+        title: "Nothing in beta right now"
+        description: "New features show up here when they open for testing. To see what's coming next, check the roadmap."
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.
@@ -2430,13 +2430,18 @@ speak:
   openaiNotConfigured: OpenAI provider is not configured or enabled
   openaiApiKeyNotConfigured: OpenAI API key is not configured
 pdfViewerButton:
-  open: "Open in Read Frog"
+  translate: "Translate"
+  read: "Read"
   opening: "Opening…"
   hide: "Hide on this page"
   openReader: "Open the PDF reader"
+  openTranslation: "Open PDF translation"
   readerHint: "In Read Frog's PDF reader, select text to translate it, look it up in the Dictionary, run Sentence Analysis or read it aloud."
+  translateHint: "Translate the whole PDF. Formulas, tables and figures stay in place, side by side with the original."
   failed: "This PDF couldn't be read here. Download it, then open it in the PDF reader."
   tooLarge: "This PDF is over 100 MB. Download it, then open it in the PDF reader."
+  translateFailed: "This PDF couldn't be read here. Download it, then upload it to PDF translation."
+  translateTooLarge: "This PDF is over 50 MB, too large to translate whole, but you can still read it in the PDF reader."
 siteIntro:
   close: "Close"
   neverShow: "Hide tips"

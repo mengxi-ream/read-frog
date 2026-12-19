@@ -4,7 +4,7 @@ import { dequal } from "dequal"
 // sync's own landing, the recovery reset, what Google Drive sync brought. The
 // change tracker sees each as a storage change like any other, so whoever
 // writes one announces the value first, and the tracker notes nothing of that
-// value, once. Beta turned on or off by one is still handled as Beta's.
+// value, once.
 
 /**
  * Who wrote a config that is not a change the user made: this extension (a

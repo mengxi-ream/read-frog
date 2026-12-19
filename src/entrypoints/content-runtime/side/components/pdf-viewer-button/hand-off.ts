@@ -1,5 +1,5 @@
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
-import { buildPdfReaderHandoffUrl } from "@read-frog/definitions"
+import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import { env } from "@/env"
 import { bytesToBase64 } from "@/utils/base64"
 import { sendMessage } from "@/utils/message"
@@ -7,6 +7,7 @@ import {
   PDF_READER_HANDOFF_CHUNK_BYTES,
   readPdfForHandoff,
 } from "@/utils/pdf-reader-handoff/read-pdf"
+import { buildPdfHandoffUrl, getPdfHandoffMaxBytes } from "@/utils/pdf-reader-handoff/viewer-button"
 
 const HAND_OFF_PROTOCOLS = new Set(["http:", "https:", "file:"])
 
@@ -25,16 +26,18 @@ export function isBrowserPdfViewer(doc: Document = document, win: Window = windo
 
 /**
  * Hands the PDF this tab shows to the background, which keeps it for the
- * website's reader, and returns the id the reader asks for it by.
+ * website page `target` names, and returns the id that page asks for it by.
+ * A PDF over what the target takes is not handed off.
  */
 export async function handOffThisPdf(
+  target: PdfHandoffTarget,
   url: string = window.location.href,
 ): Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }> {
   try {
     // A content script can't fetch file:// URLs; the background can.
-    if (url.startsWith("file:")) return await sendMessage("handOffLocalPdf", undefined)
+    if (url.startsWith("file:")) return await sendMessage("handOffLocalPdf", { target })
 
-    const read = await readPdfForHandoff(url)
+    const read = await readPdfForHandoff(url, { maxBytes: getPdfHandoffMaxBytes(target) })
     if (!read.ok) return read
 
     const { bytes, fileName } = read
@@ -53,7 +56,10 @@ export async function handOffThisPdf(
   }
 }
 
-/** Sends this tab to the website's reader, which asks for its PDF by `handoffId`. Back returns to the PDF. */
-export function openInReader(handoffId: string) {
-  window.location.assign(buildPdfReaderHandoffUrl(env.WXT_WEBSITE_URL, handoffId))
+/**
+ * Sends this tab to the website's reader or PDF translation, which asks for
+ * its PDF by `handoffId`. Back returns to the PDF.
+ */
+export function openHandoff(target: PdfHandoffTarget, handoffId: string) {
+  window.location.assign(buildPdfHandoffUrl(env.WXT_WEBSITE_URL, target, handoffId))
 }

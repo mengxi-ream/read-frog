@@ -113,11 +113,15 @@ describe("initializeConfig", () => {
     expect(setItemMock).toHaveBeenCalledTimes(1)
     expect(setItemMock).toHaveBeenCalledWith("local:config", expect.any(Object))
     const freshConfig = setItemMock.mock.calls[0]?.[1] as Config
-    for (const providerId of ["openai-default", "jalapenocloud-default", "deepseek-default"]) {
-      expect(freshConfig.providersConfig.find((provider) => provider.id === providerId)).toEqual(
-        expect.objectContaining({ description: expect.any(String) }),
-      )
-    }
+    // A fresh install starts with no API provider; the default ones stay with
+    // the installs that have them.
+    expect(freshConfig.providersConfig.map((provider) => provider.id)).toEqual([
+      "google-translate-default",
+      "microsoft-translate-default",
+    ])
+    expect(freshConfig.selectionToolbar.noteSuggestion.providerId).toBe(
+      "read-frog-ai:claude-haiku-5-5",
+    )
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith(
       "local:config",

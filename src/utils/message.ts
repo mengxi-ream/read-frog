@@ -56,6 +56,7 @@ import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
+import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
 import type { EdgeTTSVoice } from "@/utils/server/edge-tts/types"
 import type { SiteIntroId } from "@/utils/site-intro/registry"
@@ -390,17 +391,17 @@ interface ProtocolMap {
   // "signed out" entry cached while the permission was missing would outlive
   // the grant. Awaiting it before refetching keeps the two ordered.
   invalidateAuthCache: () => Promise<void>
-  // PDF handoff from the browser's own PDF viewer to the website's reader
-  // (background/pdf-reader-handoff.ts). Bytes travel as base64 chunks: Chrome
+  // PDF handoff from the browser's own PDF viewer to the website's reader or PDF
+  // translation (background/pdf-reader-handoff.ts). Bytes travel as base64 chunks: Chrome
   // messages are JSON only. The PDF's tab uploads it...
   beginPdfReaderHandoff: (data: { fileName: string; size: number }) => { handoffId: string }
   appendPdfReaderHandoff: (data: { handoffId: string; base64: string }) => void
   finishPdfReaderHandoff: (data: { handoffId: string }) => void
-  // ...or, for a local file, has the background read it.
-  handOffLocalPdf: () => Promise<
-    { ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }
-  >
-  // The reader's page, in that same tab, collects it once.
+  // ...or, for a local file, has the background read it, up to what the target takes.
+  handOffLocalPdf: (data: {
+    target: PdfHandoffTarget
+  }) => Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }>
+  // The website's page, in that same tab, collects it once.
   claimPdfReaderHandoff: (data: {
     handoffId: string
   }) => { ok: true; fileName: string; size: number } | { ok: false }

@@ -316,7 +316,7 @@ const HELD_BY_ANOTHER_KIND = [
 
 /**
  * What stays on the device: where things were dragged to on this screen, and
- * the Beta switches, all of them per device (cloud sync's own has to be).
+ * the Beta switches, all of them per device.
  */
 const STAYS_ON_THE_DEVICE = [
   "floatingButton.position",
@@ -326,6 +326,7 @@ const STAYS_ON_THE_DEVICE = [
   "videoSubtitles.position.anchor",
   // Kept only for a config read ahead of the v155 migration (beta-experience.ts).
   "betaExperience.sidePanel",
+  // Kept only for a browser still on a build that kept cloud sync in the beta (beta-experience.ts).
   "betaExperience.cloudSync",
 ]
 

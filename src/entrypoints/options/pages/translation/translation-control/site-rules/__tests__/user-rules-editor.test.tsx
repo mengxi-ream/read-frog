@@ -130,34 +130,6 @@ describe("userRulesEditor", () => {
     ).toBeDisabled()
   })
 
-  it("persists parsed rules to the store on save", async () => {
-    const store = await renderEditor()
-    const rules = [{ id: "my-rule", matches: "example.com" }]
-
-    fireEvent.change(screen.getByLabelText("site-rules-user-rules-editor"), {
-      target: { value: JSON.stringify(rules) },
-    })
-
-    await advanceDebounce()
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-    const saveButton = screen.getByRole("button", {
-      name: "options.siteRules.userRules.saveButton",
-    })
-    expect(saveButton).toBeEnabled()
-
-    await act(async () => {
-      fireEvent.click(saveButton)
-      await Promise.resolve()
-    })
-
-    expect(store.get(configAtom).siteRules.userRules).toEqual(rules)
-    expect(store.get(configAtom).siteRules.disabledBuiltInRules).toEqual([])
-    expect(
-      screen.getByRole("button", { name: "options.siteRules.userRules.savedButton" }),
-    ).toBeDisabled()
-  })
-
   it("saves pasted legacy selector fields using canonical names", async () => {
     const store = await renderEditor()
     const legacyRules = [

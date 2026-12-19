@@ -1,4 +1,8 @@
 import type { HandoffRecords } from "../pdf-reader-handoff"
+import {
+  PDF_READER_HANDOFF_MAX_BYTES,
+  PDF_TRANSLATION_MAX_SOURCE_BYTES,
+} from "@read-frog/definitions"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { PDF_READER_HANDOFF_CHUNK_BYTES } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -215,19 +219,46 @@ describe("setupPdfReaderHandoff", () => {
     const handler = await handlers()
     const handOff = handler("handOffLocalPdf")
 
+    const read = { target: "read" }
     expect(
-      await handOff({ sender: { tab: { id: PDF_TAB }, frameId: 3, url: "file:///a.pdf" } }),
+      await handOff({
+        data: read,
+        sender: { tab: { id: PDF_TAB }, frameId: 3, url: "file:///a.pdf" },
+      }),
     ).toEqual({ ok: false, reason: "failed" })
     expect(
-      await handOff({ sender: { tab: { id: PDF_TAB }, frameId: 0, url: "https://a.com/a.pdf" } }),
+      await handOff({
+        data: read,
+        sender: { tab: { id: PDF_TAB }, frameId: 0, url: "https://a.com/a.pdf" },
+      }),
     ).toEqual({ ok: false, reason: "failed" })
     expect(readPdfForHandoffMock).not.toHaveBeenCalled()
 
     readPdfForHandoffMock.mockResolvedValue({ ok: false, reason: "not_pdf" })
     expect(
-      await handOff({ sender: { tab: { id: PDF_TAB }, frameId: 0, url: "file:///a.pdf" } }),
+      await handOff({
+        data: read,
+        sender: { tab: { id: PDF_TAB }, frameId: 0, url: "file:///a.pdf" },
+      }),
     ).toEqual({ ok: false, reason: "not_pdf" })
-    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///a.pdf")
+    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///a.pdf", {
+      maxBytes: PDF_READER_HANDOFF_MAX_BYTES,
+    })
+  })
+
+  it("reads a local PDF for PDF translation no further than translation takes", async () => {
+    const handler = await handlers()
+    readPdfForHandoffMock.mockResolvedValue({ ok: false, reason: "too_large" })
+
+    expect(
+      await handler("handOffLocalPdf")({
+        data: { target: "translate" },
+        sender: { tab: { id: PDF_TAB }, frameId: 0, url: "file:///big.pdf" },
+      }),
+    ).toEqual({ ok: false, reason: "too_large" })
+    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///big.pdf", {
+      maxBytes: PDF_TRANSLATION_MAX_SOURCE_BYTES,
+    })
   })
 
   it("turns down messages that come from no tab", async () => {

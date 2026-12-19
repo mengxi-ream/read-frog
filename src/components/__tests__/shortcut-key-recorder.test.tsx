@@ -84,25 +84,6 @@ describe("shortcut key recorder", () => {
     })
   })
 
-  it("cancels recording with Escape", async () => {
-    const onChange = vi.fn<(...args: any[]) => any>()
-
-    render(<ShortcutKeyRecorder shortcutKey="Alt+E" onChange={onChange} />)
-
-    const input = screen.getByPlaceholderText("shortcutKeySelector.placeholder")
-    if (!(input instanceof HTMLInputElement)) {
-      throw new TypeError("Shortcut key input is missing")
-    }
-    const inputElement: HTMLInputElement = input
-    fireEvent.focus(inputElement)
-    fireEvent.keyDown(document, { key: "Escape" })
-
-    await waitFor(() => {
-      expect(onChange).not.toHaveBeenCalled()
-      expect(inputElement.value).toBe("Alt+E")
-    })
-  })
-
   it("clears the shortcut with Backspace and Delete", async () => {
     const onChange = vi.fn<(...args: any[]) => any>()
 

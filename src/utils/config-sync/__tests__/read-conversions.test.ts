@@ -45,7 +45,7 @@ describe("read conversions", () => {
     expect(record.data.model).toBe("old-model")
   })
 
-  it("shows a conversion of a record every device starts with the defaults under the cloud's values", () => {
+  it("shows a conversion of a default provider with the defaults under the cloud's values", () => {
     // The cloud keeps of a default provider only what differs from the
     // defaults: no type.
     const record = {

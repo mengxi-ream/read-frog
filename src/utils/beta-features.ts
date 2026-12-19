@@ -21,14 +21,7 @@ export interface BetaFeatureDefinition {
  * locales, and one entry here; graduating one removes it from here so it
  * surfaces as a regular feature.
  */
-export const BETA_FEATURES: readonly BetaFeatureDefinition[] = [
-  {
-    id: "cloudSync",
-    sectionId: "beta-feature-cloudSync",
-    titleKey: "options.preference.betaExperience.features.cloudSync.title",
-    descriptionKey: "options.preference.betaExperience.features.cloudSync.description",
-  },
-] as const
+export const BETA_FEATURES: readonly BetaFeatureDefinition[] = []
 
 export const BETA_FEATURE_IDS = BETA_FEATURES.map((feature) => feature.id)
 
@@ -56,7 +49,5 @@ export function isBetaFeatureOn(
 }
 
 export function buildAllBetaFeaturesConfig(enabled: boolean): BetaExperienceConfig {
-  return {
-    cloudSync: enabled,
-  }
+  return Object.fromEntries(BETA_FEATURE_IDS.map((id) => [id, enabled]))
 }

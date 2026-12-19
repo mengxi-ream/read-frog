@@ -377,8 +377,8 @@ options:
     read:
       title: "閱讀 PDF"
       viewerButton:
-        title: "在瀏覽器內建的 PDF 閱讀器裡顯示「在陪讀蛙開啟」按鈕"
-        description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點這個按鈕，會在陪讀蛙 PDF 閱讀器裡開啟同一份 PDF。"
+        title: "在瀏覽器內建的 PDF 閱讀器裡顯示「翻譯｜閱讀」按鈕"
+        description: "擴充功能無法在瀏覽器內建的 PDF 閱讀器裡運作。點「翻譯」會把同一份 PDF 交給陪讀蛙 PDF 翻譯，點「閱讀」會在陪讀蛙 PDF 閱讀器裡開啟它。"
   ebooks:
     title: "電子書"
     description: "讀 EPUB 電子書，每段下面都有譯文。讀到哪裡會自動儲存。"
@@ -557,14 +557,12 @@ options:
         pdfTranslation: PDF 翻譯
         chat: 對話
     sponsorCta: 取得高速高性價比 AI
-    sponsorCtaJalapenoCloud: "黑色星期五，DS4.1 Flash 五折"
     sponsorCtaIfapi: 首儲加贈 10%，優惠碼 READFROG
     setApiKeyWarning:
       message: 請在 $1 頁面設定 API 金鑰
     badges:
       featureCount: $1 個功能
       sponsor: 贊助
-      sponsorJalapenoCloud: "1$$ + 贈金 30%起"
       sponsorIfapi: 1 折模型
     dialog:
       title: 新增提供者
@@ -658,7 +656,7 @@ options:
         anthropic: 以安全性和推理能力著稱的 Claude 模型
         xai: 馬斯克的 AI 公司，提供具有即時資料存取能力的 Grok 模型
         atlascloud: 統一的 OpenAI 相容模型平台，提供 DeepSeek、Kimi、Qwen、豆包、GLM 等較新模型
-        jalapenocloud: "GLM-5.3 六折"
+        jalapenocloud: OpenAI 相容的模型平台，提供 GLM、DeepSeek、Kimi、Qwen、MiniMax 等模型
         ifapi: GPT、Claude、Gemini 等主流模型，最低官方價 1 折
         siliconflow: 針對中國和國際模型的高效能推理平台
         tensdaq: 革命性競價 AI MaaS 平台，價格由市場供需決定，告別高成本固定定價
@@ -875,9 +873,12 @@ options:
             moreConflicts: "另有 $1 處差異未列出，均按合併結果處理。"
             confirm: 同步
             cancel: 取消
+      manualSyncPage:
+        title: "手動同步"
+        description: "透過 Google Drive 或設定檔，在你需要的時候同步設定和術語庫"
       manualSync:
-        title: 手動設定同步
-        description: 手動匯入匯出你的設定，術語庫也一併帶走
+        title: "檔案設定同步"
+        description: "把設定匯出成檔案，或從檔案匯入，術語庫也一併帶走"
         import: 匯入
         export: 匯出
         importSuccess: 設定匯入成功
@@ -940,10 +941,9 @@ options:
     betaExperience:
       title: Beta 體驗
       description: 開啟可能還不穩定的實驗性功能
-      features:
-        cloudSync:
-          title: "雲端自動同步"
-          description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
+      empty:
+        title: "暫時沒有測試中的功能"
+        description: "有新功能開放測試時，會出現在這裡。想知道接下來在做什麼，可以看看產品路線圖。"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -2293,13 +2293,18 @@ speak:
   openaiNotConfigured: 尚未設定或啟用 OpenAI 提供者
   openaiApiKeyNotConfigured: 尚未設定 OpenAI API 金鑰
 pdfViewerButton:
-  open: "在陪讀蛙開啟"
+  translate: "翻譯"
+  read: "閱讀"
   opening: "正在開啟…"
   hide: "在此頁隱藏"
   openReader: "開啟 PDF 閱讀器"
+  openTranslation: "開啟 PDF 翻譯"
   readerHint: "在陪讀蛙 PDF 閱讀器裡，選取文字就能翻譯、查字典、做句構分析、朗讀。"
+  translateHint: "整份翻譯，公式、表格和圖片留在原位，和原文左右對照。"
   failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
   tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
+  translateFailed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 翻譯頁上傳。"
+  translateTooLarge: "這個 PDF 超過 50 MB，無法整份翻譯，但可以在 PDF 閱讀器裡閱讀。"
 siteIntro:
   close: "關閉"
   neverShow: "不再提示"

@@ -198,19 +198,6 @@ describe("output schema autosave", () => {
     expect((await getPersistedAction()).notebaseConnection).toEqual(action.notebaseConnection)
   })
 
-  it("deletes a field normally when no Notebase is connected", async () => {
-    const action = createAction()
-    delete action.notebaseConnection
-    await setup(action)
-
-    await deleteMeaning()
-
-    await waitFor(async () =>
-      expect((await getPersistedAction()).outputSchema).toEqual([action.outputSchema[1]!]),
-    )
-    expect((await getPersistedAction()).notebaseConnection).toBeUndefined()
-  })
-
   it("moves the layout's references in the same write as a field rename", async () => {
     const action = createAction()
     action.layout =

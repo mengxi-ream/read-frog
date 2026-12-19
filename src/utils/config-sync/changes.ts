@@ -229,7 +229,7 @@ function sameAsBase(
   return dequal(here ? values[field] : missing, there ? target[field] : missing)
 }
 
-/** The records every device starts with, by kind, to this build (`ConfigSyncState.knownFixedIds`). */
+/** The fixed records, by kind, to this build (`ConfigSyncState.knownFixedIds`). */
 function knownFixedIdSets(context: SyncFormatContext): Record<string, string[]> {
   return Object.fromEntries(context.kinds.map((kind) => [kind.kind, [...kind.fixedIds()]]))
 }
@@ -360,8 +360,8 @@ function changedWhileHeldBack(
  *
  * A field put back to what the cloud has (or, in a fixed record the cloud does
  * not have, to the default) is no longer a change. A record that leaves the
- * config is a delete when the cloud has it, or when every device starts with
- * it; one the user made and never pushed is just forgotten.
+ * config is a delete when the cloud has it, or when it is a fixed record; one
+ * the user made and never pushed is just forgotten.
  *
  * Not so for a record a push on its way carries (`inFlight`): its answer,
  * applied after, would undo what the user does now. Anything done to it is a
@@ -435,9 +435,9 @@ export function trackConfigChange(
           noteChange(state, key, field, now)
         }
       }
-      // A record every device starts with came back (a reset to the defaults,
-      // an import): the cloud brings it back too, as it is here. Not on a
-      // device that has not synced yet: it has nothing to bring back.
+      // A fixed record came back (a reset to the defaults, an import): the
+      // cloud brings it back too, as it is here. Not on a device that has not
+      // synced yet: it has nothing to bring back.
       if (recordKind.isFixed(id) && state.accountId !== null) pending.restoredAt = now
       delete state.parked[key]
       tidyPending(state, key)
@@ -489,7 +489,8 @@ export function trackConfigChange(
  * build is the first to have it (`knownFixedIds`). A date on
  * this browser's clock must also be no later than when the base was last
  * taken from the cloud (`baseTakenAt`): a change made after that counts, even
- * on a clock behind the cloud's, as no answer comes while Beta is off. A date
+ * on a clock behind the cloud's, as no answer came while nothing noted it (the
+ * Beta off, on a build from before cloud sync left the beta). A date
  * Google Drive brought is on another browser's clock
  * (`LocalConfig.changedHere`), which that time says nothing of.
  * A field that has a time but is back to the cloud's value drops it, unless a
@@ -537,9 +538,8 @@ export function reconcile(
   // from before there was one), nothing is.
   const knownBefore = state.knownFields
   const countedBefore = Object.keys(knownBefore).length > 0
-  // So too a record every device starts with that is new to this one: over
-  // the cloud's deletion, the deletion lands, rather than this device
-  // bringing it back.
+  // So too a fixed record that is new to this one: over the cloud's
+  // deletion, the deletion lands, rather than this device bringing it back.
   const fixedBefore = state.knownFixedIds
   // The device migrations this build counts first: what they made of a value is told now only.
   const deviceMigrations = new Set(
@@ -586,8 +586,8 @@ export function reconcile(
 
     // A base that is a deletion has no values: a record here was made again,
     // or brought back, after the deletion landed. Later than the deletion, it
-    // goes whole, with the marker as its base: one every device starts with
-    // as restored, since its fields may all be the defaults. Otherwise, or
+    // goes whole, with the marker as its base: a fixed one as restored,
+    // since its fields may all be the defaults. Otherwise, or
     // when this build is the first to have it (a migration put it in), it is
     // deleted again. (A deletion that came while the record had changes
     // dropped its base as it came.)
@@ -1373,6 +1373,26 @@ export function landRecords(
     }
   }
 
+  // A record that names a fixed one this config lacks (a setting on a default provider that
+  // fresh installs no longer start with) brings it in at its defaults, as the devices that
+  // have it hold it. Not one the cloud has a record of, which lands as that record says, nor
+  // one deleted here.
+  const named = new Set<RecordKey>()
+  for (const [recordKind, records] of writes) {
+    for (const [id, fields] of records) {
+      for (const record of (fields && recordKind.names?.(id, fields)) || []) {
+        named.add(recordKey(record.kind, record.id))
+      }
+    }
+  }
+  for (const key of named) {
+    const known = kindOf(context, key)
+    if (!known?.recordKind.isFixed(known.id) || local.has(key) || state.base[key]) continue
+    if (state.pending[key]?.deletedAt !== undefined) continue
+    if (writes.get(known.recordKind)?.has(known.id)) continue
+    write(known.recordKind, known.id, fixedRecordFields(known.recordKind, known.id, {}, undefined))
+  }
+
   return writeRecords(state, config, writes, landingContext, context)
 }
 
@@ -1458,8 +1478,8 @@ export function removesRecords(
 /**
  * This device last synced with another account: its synced settings make way
  * for this account's. Records the user made go (their API keys are kept for
- * if they come back), the ones every device starts with or that cannot leave
- * the config go back to their defaults (keeping their keys, and a value that
+ * if they come back), the fixed ones and those that cannot leave the config
+ * go back to their defaults (keeping their keys, and a value that
  * is a default already, of an older build too), and everything known of the
  * other account's cloud is forgotten. The caller keeps the config in the
  * backups first.

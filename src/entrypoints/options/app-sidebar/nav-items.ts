@@ -64,6 +64,7 @@ export const ROUTE_DEFS = [
   { path: "/advanced/simple-mode", titleKey: "options.simpleMode.title" },
   { path: "/advanced/other-settings", titleKey: "options.advanced.otherSettings.title" },
   { path: "/preference/config-backup" },
+  { path: "/preference/manual-sync" },
   { path: "/preference/extension-activation" },
   { path: "/preference/shortcuts" },
   { path: "/page-translation/custom-css" },

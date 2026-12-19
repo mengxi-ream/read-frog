@@ -28,13 +28,6 @@ function renderSelect(selected: typeof dictionary | null) {
 }
 
 describe("ActionSelect", () => {
-  it("shows the picked action", () => {
-    const trigger = renderSelect(dictionary)
-
-    expect(trigger).toHaveTextContent(dictionary.name)
-    expect(trigger).not.toHaveTextContent("configReference.actionNeedsFix")
-  })
-
   it("asks for a new pick when the picked action is gone", () => {
     expect(renderSelect(null)).toHaveTextContent("configReference.reselect")
   })

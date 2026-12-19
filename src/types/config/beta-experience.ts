@@ -27,12 +27,14 @@ export const betaExperienceSchema = z
       // with no default, for a config read ahead of the v155 migration and written back: the
       // migration decides the frog's click by it.
       sidePanel: z.boolean().optional(),
-      cloudSync: z.boolean().default(false),
+      // Cloud sync left the beta, and is no beta feature. Kept, with no default, so a config this
+      // browser writes still holds it: a browser on a build that kept sync in the beta reads one
+      // without it (through Google Drive sync, or an imported file) as its Beta off, and stops
+      // syncing.
+      cloudSync: z.boolean().optional(),
     }),
   )
-  .default({
-    cloudSync: false,
-  })
+  .default({})
 
 export type BetaExperienceConfig = z.infer<typeof betaExperienceSchema>
-export type BetaFeatureId = Exclude<keyof BetaExperienceConfig, "sidePanel">
+export type BetaFeatureId = Exclude<keyof BetaExperienceConfig, "sidePanel" | "cloudSync">

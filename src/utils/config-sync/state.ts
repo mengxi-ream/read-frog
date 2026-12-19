@@ -89,8 +89,9 @@ export interface ConfigSyncState {
   /**
    * When an answer of the cloud last left the base its current data, on this
    * device's clock. A change made here, nothing noting it, that is later is
-   * one made on what the cloud gave (no answer comes while Beta is off),
-   * however far the clock is behind the cloud's. Null before any answer.
+   * one made on what the cloud gave (no answer came while nothing noted it:
+   * the Beta off, on a build that kept cloud sync in the beta), however far
+   * the clock is behind the cloud's. Null before any answer.
    */
   baseTakenAt: number | null
   /**
@@ -137,7 +138,7 @@ export interface ConfigSyncState {
    */
   knownFields: Record<string, Record<string, string[]>>
   /**
-   * The records every device starts with, by kind, to the build that last
+   * The fixed records, by kind, to the build that last
    * counted the changes. One the build counting now adds (a default provider
    * a migration put in) is no record the user brought back: the cloud's
    * deletion of it lands. Empty in a state from before; kept through resets,
@@ -152,6 +153,15 @@ export interface ConfigSyncState {
    * through resets, like `knownFields`.
    */
   knownDeviceMigrations: string[]
+  /**
+   * Whether the build that last started the background notes every change the
+   * user makes. The builds that kept cloud sync in the beta noted one only
+   * with the Beta on, and dropped this when they wrote the state: on the
+   * first start after an update from one, what nothing noted there is
+   * counted, as when the Beta went on (`ConfigSyncService.start`). Kept
+   * through resets, like `knownFields`.
+   */
+  notesEveryChange: boolean
 }
 
 export function createConfigSyncState(): ConfigSyncState {
@@ -182,6 +192,7 @@ export function createConfigSyncState(): ConfigSyncState {
     knownFields: {},
     knownFixedIds: {},
     knownDeviceMigrations: [],
+    notesEveryChange: false,
   }
 }
 
@@ -269,6 +280,7 @@ export const configSyncStateSchema: z.ZodType<ConfigSyncState> = z.object({
   knownFields: z.record(z.string(), z.record(z.string(), z.array(z.string()))).catch({}),
   knownFixedIds: z.record(z.string(), z.array(z.string())).catch({}),
   knownDeviceMigrations: z.array(z.string()).catch([]),
+  notesEveryChange: z.boolean().catch(false),
 })
 
 export function readConfigSyncState(raw: unknown): ConfigSyncState {
@@ -278,19 +290,13 @@ export function readConfigSyncState(raw: unknown): ConfigSyncState {
 }
 
 /**
- * Whether cloud sync is on in this browser: Beta on, the switch on, signed in,
- * not stopped, and answered by the cloud at least once (`bindOnAnswer`): a
+ * Whether cloud sync is on in this browser: the switch on, signed in, not
+ * stopped, and answered by the cloud at least once (`bindOnAnswer`): a
  * browser whose first sync got no answer (the network, a rate limit, another
  * account signing in) has nothing of its records in the cloud yet.
  */
-export function isConfigSyncActiveIn(state: ConfigSyncState, betaEnabled: boolean): boolean {
-  return (
-    betaEnabled &&
-    state.enabled &&
-    state.accountId !== null &&
-    state.session !== null &&
-    state.stop === null
-  )
+export function isConfigSyncActiveIn(state: ConfigSyncState): boolean {
+  return state.enabled && state.accountId !== null && state.session !== null && state.stop === null
 }
 
 export function isTombstone(entry: BaseEntry | undefined): entry is BaseTombstone {

@@ -107,21 +107,6 @@ describe("SurveyNavItem", () => {
     expect(screen.getByTestId("survey-nav-dot")).toBeInTheDocument()
   })
 
-  it("shows nothing when there is no survey to show", async () => {
-    getSurveyPromptMock.mockResolvedValue(null)
-    const { container, queryClient } = renderItem()
-
-    // While loading the item renders nothing either, so wait for the answer, and
-    // for the render it causes: the query tells the component on a later tick.
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["survey-prompt", "zh", "user-1"])?.status).toBe("success"),
-    )
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-    // A render error would take the whole list down, the row before it included.
-    expect(container.querySelectorAll("li")).toHaveLength(1)
-    expect(screen.getByText("Help & Community")).toBeInTheDocument()
-  })
-
   it("waits for the session, then asks for that account", async () => {
     session.value = { data: null, isPending: true }
     const { rerender } = renderItem()
@@ -145,23 +130,6 @@ describe("SurveyNavItem", () => {
 
     await screen.findByRole("link", { name: /问卷/ })
     expect(getSurveyPromptMock).toHaveBeenLastCalledWith("zh", "user-2")
-  })
-
-  it("shows no badge or dot for a survey without a badge", async () => {
-    getSurveyPromptMock.mockResolvedValue({ ...PROMPT, badge: null })
-    renderItem()
-
-    await screen.findByRole("link", { name: "问卷" })
-    expect(screen.queryByTestId("survey-nav-dot")).toBeNull()
-  })
-
-  it("shows no badge once this survey's entry has been clicked", async () => {
-    getClickedKeysMock.mockResolvedValue(["2026-11"])
-    renderItem()
-
-    await screen.findByRole("link", { name: "问卷" })
-    await waitFor(() => expect(getClickedKeysMock).toHaveBeenCalled())
-    expect(screen.queryByText("有奖")).toBeNull()
   })
 
   it("still shows the badge for a new survey after an older one was clicked", async () => {

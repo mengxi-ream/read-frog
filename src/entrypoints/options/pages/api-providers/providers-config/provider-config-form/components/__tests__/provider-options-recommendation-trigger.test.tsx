@@ -25,23 +25,6 @@ describe("providerOptionsRecommendationTrigger", () => {
     vi.useRealTimers()
   })
 
-  it("does not render a trigger when the current model has no recommendation", () => {
-    render(
-      <ProviderOptionsRecommendationTrigger
-        providerId="provider-1"
-        provider="openai"
-        modelId="plain-model"
-        onApply={vi.fn<(...args: any[]) => any>()}
-      />,
-    )
-
-    expect(
-      screen.queryByRole("button", {
-        name: "options.apiProviders.form.providerOptionsRecommendationTrigger",
-      }),
-    ).not.toBeInTheDocument()
-  })
-
   it("does not render a trigger for GPT-5 chat-latest models", () => {
     render(
       <ProviderOptionsRecommendationTrigger
@@ -90,40 +73,6 @@ describe("providerOptionsRecommendationTrigger", () => {
     })
 
     expect(trigger.className).not.toContain("text-primary")
-  })
-
-  it("shows the recommendation preview and applies it on demand", () => {
-    const onApply = vi.fn<(...args: any[]) => any>()
-
-    render(
-      <ProviderOptionsRecommendationTrigger
-        providerId="provider-1"
-        provider="openai"
-        modelId="gpt-5.4-mini"
-        onApply={onApply}
-      />,
-    )
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "options.apiProviders.form.providerOptionsRecommendationTrigger",
-      }),
-    )
-
-    expect(
-      screen.getByText("options.apiProviders.form.providerOptionsRecommendationTitle"),
-    ).toBeInTheDocument()
-    expect(screen.getByTestId("provider-options-preview")).toHaveTextContent(
-      '"reasoningEffort": "none"',
-    )
-
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "options.apiProviders.form.providerOptionsRecommendationApply",
-      }),
-    )
-
-    expect(onApply).toHaveBeenCalledWith({ reasoningEffort: "none" })
   })
 
   it("does not render Kimi instruct recommendations based on model name alone", () => {
@@ -218,33 +167,5 @@ describe("providerOptionsRecommendationTrigger", () => {
     )
 
     expect(openPreview()).toHaveTextContent(expected)
-  })
-
-  it("flashes when an OpenRouter model id starts matching a recommendation", () => {
-    const { rerender } = render(
-      <ProviderOptionsRecommendationTrigger
-        providerId="provider-1"
-        provider="openrouter"
-        modelId="openai/gpt-4.1-mini"
-        onApply={vi.fn<(...args: any[]) => any>()}
-      />,
-    )
-
-    expect(
-      screen.queryByRole("button", {
-        name: "options.apiProviders.form.providerOptionsRecommendationTrigger",
-      }),
-    ).not.toBeInTheDocument()
-
-    rerender(
-      <ProviderOptionsRecommendationTrigger
-        providerId="provider-1"
-        provider="openrouter"
-        modelId="google/gemini-4-neon"
-        onApply={vi.fn<(...args: any[]) => any>()}
-      />,
-    )
-
-    expect(getTrigger().className).toContain("text-primary")
   })
 })

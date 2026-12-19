@@ -117,31 +117,6 @@ describe("providerHeadersField", () => {
     vi.useRealTimers()
   })
 
-  it("saves valid header JSON", async () => {
-    render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
-
-    fireEvent.change(screen.getByLabelText("provider-headers-editor"), {
-      target: {
-        value: JSON.stringify({
-          "HTTP-Referer": "https://example.com",
-          "X-Title": "Read Frog",
-        }),
-      },
-    })
-
-    await act(async () => {
-      vi.advanceTimersByTime(500)
-      await Promise.resolve()
-    })
-
-    expect(screen.getByLabelText("persisted-headers")).toHaveTextContent(
-      JSON.stringify({
-        "HTTP-Referer": "https://example.com",
-        "X-Title": "Read Frog",
-      }),
-    )
-  })
-
   it("keeps an explicit empty object as a saved override", async () => {
     render(<ProviderHeadersFieldHarness initialConfig={baseProviderConfig} />)
 

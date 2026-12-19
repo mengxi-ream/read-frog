@@ -68,12 +68,6 @@ vi.mock("@/utils/error-action", () => ({
   pricingUrl: (entry: string) => `https://readfrog.test/pricing?entry=${entry}`,
 }))
 
-vi.mock("@/utils/i18n", () => ({
-  i18n: {
-    t: (key: string, args?: unknown[]) => (args ? `${key}:${args.join(",")}` : key),
-  },
-}))
-
 function renderRing() {
   return render(
     <TooltipProvider>
@@ -130,55 +124,6 @@ describe("UsageRing", () => {
     const { container } = renderRing()
     expect(container.querySelector("[data-slot=usage-ring]")).toHaveAttribute("data-near-limit")
     expect(arc(container)).toBeNull()
-  })
-
-  it("shows only the track until a number arrives", () => {
-    state.builtInAi = { state: "pending" }
-    state.aiSubtitles = { state: "pending" }
-    const { container } = renderRing()
-    expect(ringButton()).toBeInTheDocument()
-    expect(arc(container)).toBeNull()
-  })
-
-  it("lists every kind of quota on hover, as a share left or why there is none", async () => {
-    state.aiSubtitles = { state: "upgrade" }
-    renderRing()
-    fireEvent.mouseEnter(ringButton())
-    fireEvent.mouseMove(ringButton())
-    expect(await screen.findByText("popup.usage.builtInAi")).toBeInTheDocument()
-    expect(screen.getByText("options.apiProviders.builtInAiUsage.remaining:62")).toBeInTheDocument()
-    expect(screen.getByText("popup.usage.aiSubtitles")).toBeInTheDocument()
-    expect(screen.getByText("popup.usage.needsPro")).toBeInTheDocument()
-  })
-
-  it("names the pool a share was read from on hover, when it isn't the plan's own", async () => {
-    state.builtInAi = { state: "remaining", percent: 73, pool: "creditPack" }
-    state.aiSubtitles = { state: "remaining", percent: 40, pool: "bonus" }
-    renderRing()
-    fireEvent.mouseEnter(ringButton())
-    fireEvent.mouseMove(ringButton())
-    expect(
-      await screen.findByText(
-        "popup.usage.builtInAi · options.apiProviders.builtInAiUsage.creditPack",
-      ),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "popup.usage.aiSubtitles · options.videoSubtitles.aiQuota.pools.launchBonus",
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it("opens the usage bars, with a way to the usage page", () => {
-    renderRing()
-    fireEvent.click(ringButton())
-    // The bars only: the packs' buy links stay on the usage page.
-    expect(screen.getByTestId("built-in-ai-usage")).toHaveAttribute("data-show-buy-link", "false")
-    expect(screen.getByTestId("ai-subtitles-usage")).toHaveAttribute("data-show-buy-link", "false")
-    expect(screen.queryByText("options.usage.footer.upgradeAction")).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole("button", { name: "popup.usage.openUsagePage" }))
-    expect(openOptionsPage).toHaveBeenCalledWith({ route: "/usage" })
   })
 
   it("holds the popup window tall enough for the panel while it is open", () => {

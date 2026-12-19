@@ -8,6 +8,7 @@ import { migrate as migrateV147ToV148 } from "@/utils/config/migration-scripts/v
 import { migrate as migrateV148ToV149 } from "@/utils/config/migration-scripts/v148-to-v149"
 import { migrate as migrateV152ToV153 } from "@/utils/config/migration-scripts/v152-to-v153"
 import { migrate as migrateV157ToV158 } from "@/utils/config/migration-scripts/v157-to-v158"
+import { buildFreshDefaultConfig } from "@/utils/constants/config"
 import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
 import { DEFAULT_FORMAT_CONTEXT, isLockedRecord } from "../changes"
 import { CONFIG_SYNC_FORMAT } from "../constants"
@@ -307,6 +308,96 @@ describe("deletes", () => {
         reasoning: "high",
       })
     }
+  })
+
+  // A fresh install starts with no API provider: the default ones stay with
+  // the installs that have them.
+  it("leaves an older install's default providers alone when a fresh install joins the account", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "deepseek-default")!.temperature = 0.3
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    const leftOut = ["openai-default", "jalapenocloud-default", "ifapi-default"]
+    for (const id of [...leftOut, "deepseek-default"]) {
+      expect(findProvider(a.config, id)).toBeDefined()
+    }
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(a.config.selectionToolbar.noteSuggestion.providerId).toBe("openai-default")
+    // B takes the one the user changed, as any install that lacks it.
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject({ temperature: 0.3 })
+    for (const id of leftOut) expect(findProvider(b.config, id)).toBeUndefined()
+    expect(b.config.selectionToolbar.noteSuggestion.providerId).toBe(
+      "read-frog-ai:claude-haiku-5-5",
+    )
+  })
+
+  it("brings in a default provider a fresh install lacks when what it lands runs on it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.pageTranslation.providerId = "openai-default"
+      config.selectionToolbar.builtInActions.dictionary.providerId = "deepseek-default"
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(b.config.selectionToolbar.builtInActions.dictionary.providerId).toBe("deepseek-default")
+    expect(findProvider(b.config, "openai-default")).toMatchObject(DEFAULT_PROVIDER_CONFIG.openai)
+    expect(findProvider(b.config, "openai-default")!.apiKey).toBeUndefined()
+    expect(findProvider(b.config, "deepseek-default")).toMatchObject(
+      DEFAULT_PROVIDER_CONFIG.deepseek,
+    )
+    expect(findProvider(b.config, "jalapenocloud-default")).toBeUndefined()
+    // At its defaults, as on A: nothing of it goes up, and A keeps its key.
+    expect(a.server().record("provider", "openai-default")).toBeUndefined()
+    expect(findProvider(a.config, "openai-default")!.apiKey).toBe("sk-a")
+  })
+
+  it("brings in the default providers the Translation Hub's list names", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      findProvider(config, "openai-default")!.apiKey = "sk-a"
+      config.translationHub.selectedProviderIds = [
+        "google-translate-default",
+        "openai-default",
+        "jalapenocloud-default",
+      ]
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    for (const id of ["openai-default", "jalapenocloud-default"]) {
+      expect(findProvider(b.config, id)).toBeDefined()
+    }
+    expect(findProvider(b.config, "deepseek-default")).toBeUndefined()
+    expect(b.config.translationHub.selectedProviderIds).toEqual(
+      a.config.translationHub.selectedProviderIds,
+    )
+  })
+
+  it("leaves out a default provider the account deleted, though a setting still names it", async () => {
+    const a = new Device("A", cloud)
+    await a.edit((config) => {
+      config.pageTranslation.providerId = "openai-default"
+    })
+    await a.sync()
+    await a.edit((config) => {
+      config.providersConfig = config.providersConfig.filter((p) => p.id !== "openai-default")
+    })
+    const b = new Device("B", cloud, { config: buildFreshDefaultConfig() })
+
+    await settle(a, b)
+
+    expect(a.server().record("provider", "openai-default")?.deletedAt).toBeDefined()
+    expect(b.config.pageTranslation.providerId).toBe("openai-default")
+    expect(findProvider(b.config, "openai-default")).toBeUndefined()
   })
 })
 

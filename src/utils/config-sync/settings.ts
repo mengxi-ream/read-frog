@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import type { RecordKind, RecordWriteResult, SyncFields, SyncJson } from "./format"
+import type { NamedRecord, RecordKind, RecordWriteResult, SyncFields, SyncJson } from "./format"
 import type { Config } from "@/types/config/config"
 import { LANGUAGE_TAGS } from "@read-frog/definitions"
 import { dequal } from "dequal"
@@ -14,7 +14,7 @@ import {
   DEFAULT_SELECTION_SPEAK_SHORTCUT_KEY,
 } from "@/utils/constants/selection"
 import { DEFAULT_SIDE_PANEL_SHORTCUT_KEYS } from "@/utils/constants/side-panel-shortcuts"
-import { isUnchosenSetting } from "./setting-defaults"
+import { isUnchosenSetting, PROVIDER_SETTINGS } from "./setting-defaults"
 
 // The settings sync keeps in step, one record each: kind `setting`, the
 // setting's id, and its value in the field `value`. A setting has no record in
@@ -62,6 +62,9 @@ function at(id: string, options: Partial<Omit<Setting, "id">> = {}): Setting {
 }
 
 const TOOLBAR_ORDER = "selectionToolbar.order"
+
+/** The services the Translation Hub compares: a list of provider ids. */
+const HUB_PROVIDERS_SETTING = "translationHub.selectedProviderIds"
 
 const SETTINGS: readonly Setting[] = [
   at("language.sourceCode"),
@@ -191,7 +194,7 @@ const SETTINGS: readonly Setting[] = [
 
   at("translationHub.enabled"),
   at("translationHub.shortcut"),
-  at("translationHub.selectedProviderIds"),
+  at(HUB_PROVIDERS_SETTING),
   at("translationHub.sourceCode"),
   at("translationHub.targetCode"),
   at("translationHub.promptId"),
@@ -306,6 +309,18 @@ export const settingKind: RecordKind = {
   isFixed: () => false,
   fixedIds: () => [],
   canRemove: () => false,
+  names: (id, fields): NamedRecord[] => {
+    const value = fields[FIELD]
+    const providerIds =
+      id === HUB_PROVIDERS_SETTING && Array.isArray(value)
+        ? value
+        : PROVIDER_SETTINGS.has(id)
+          ? [value]
+          : []
+    return providerIds.flatMap((providerId) =>
+      typeof providerId === "string" ? [{ kind: "provider", id: providerId }] : [],
+    )
+  },
   alwaysEditable: true,
   heldBackFields: (id) => {
     const orElse = SETTING_BY_ID.get(id)?.orElse

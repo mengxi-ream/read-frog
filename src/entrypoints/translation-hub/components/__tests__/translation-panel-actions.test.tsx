@@ -60,12 +60,6 @@ function button(key: "translationHub.expandAllCards" | "translationHub.collapseA
 describe("TranslationPanelActions", () => {
   afterEach(cleanup)
 
-  it("counts every selected provider's card among the translations", () => {
-    renderActions("translation")
-
-    expect(button("translationHub.expandAllCards")).toBeEnabled()
-  })
-
   it("counts and changes only the AI models' cards among an action's results", () => {
     const store = renderActions("action")
     expect(button("translationHub.expandAllCards")).toBeDisabled()

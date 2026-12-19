@@ -377,8 +377,8 @@ options:
     read:
       title: "Leer PDF"
       viewerButton:
-        title: "Mostrar «Abrir en Read Frog» en el visor de PDF del navegador"
-        description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. Este botón abre el mismo PDF en el lector de PDF de Read Frog."
+        title: "Mostrar «Traducir | Leer» en el visor de PDF del navegador"
+        description: "La extensión no funciona dentro del visor de PDF integrado en el navegador. «Traducir» envía el mismo PDF a la traducción de PDF de Read Frog y «Leer» lo abre en el lector de PDF de Read Frog."
   ebooks:
     title: "Libros electrónicos"
     description: "Lee libros EPUB con cada párrafo junto a su traducción. Tu posición se guarda mientras lees."
@@ -557,14 +557,12 @@ options:
         pdfTranslation: Traducción de PDF
         chat: Chat
     sponsorCta: Obtén IA rápida y rentable
-    sponsorCtaJalapenoCloud: "Black Friday, DS4.1 Flash al 50 %"
     sponsorCtaIfapi: "+10 % de saldo con el código READFROG"
     setApiKeyWarning:
       message: Configura tu clave de API en la página $1
     badges:
       featureCount: $1 funciones
       sponsor: Patrocinador
-      sponsorJalapenoCloud: "1$$ + 60% más"
       sponsorIfapi: Modelos -90 %
     dialog:
       title: Añadir nuevo proveedor
@@ -658,7 +656,7 @@ options:
         anthropic: Modelos Claude conocidos por su seguridad y excelente razonamiento
         xai: Empresa de AI de Elon Musk que ofrece modelos Grok con acceso a datos en tiempo real
         atlascloud: Plataforma unificada compatible con OpenAI para modelos recientes como DeepSeek, Kimi, Qwen, Doubao y GLM
-        jalapenocloud: "GLM-5.3 con 40 % de descuento"
+        jalapenocloud: Plataforma compatible con OpenAI para modelos como GLM, DeepSeek, Kimi, Qwen y MiniMax
         ifapi: GPT, Claude, Gemini y más, desde el 10 % del precio oficial
         siliconflow: Plataforma de inferencia de alto rendimiento para modelos chinos e internacionales
         tensdaq: Plataforma revolucionaria de pujas AI MaaS con precios impulsados por el mercado, que elimina los altos precios fijos
@@ -875,9 +873,12 @@ options:
             moreConflicts: "Hay $1 diferencias más que no se muestran. Cada una conserva la elección de la fusión."
             confirm: Sincronizar
             cancel: Cancelar
+      manualSyncPage:
+        title: "Sincronización manual"
+        description: "Sincroniza tu configuración y tus glosarios con Google Drive o con un archivo, cuando tú quieras"
       manualSync:
-        title: Sincronización manual de configuración
-        description: Importa y exporta tu configuración manualmente, con tus glosarios incluidos
+        title: "Sincronización con archivo de configuración"
+        description: "Exporta tu configuración a un archivo o impórtala desde uno, con tus glosarios incluidos"
         import: Importar
         export: Exportar
         importSuccess: Configuración importada correctamente
@@ -940,10 +941,9 @@ options:
     betaExperience:
       title: Experiencia beta
       description: Activa funciones experimentales que todavía pueden ser inestables
-      features:
-        cloudSync:
-          title: "Sincronización automática en la nube"
-          description: "Mantiene iguales tu configuración, tus acciones de IA y tus proveedores de API en los navegadores donde iniciaste sesión. Las claves de API se quedan en este dispositivo y nunca se suben."
+      empty:
+        title: "No hay funciones en beta ahora mismo"
+        description: "Las nuevas funciones aparecerán aquí cuando se abran para pruebas. Para ver lo que viene, consulta la hoja de ruta."
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -2288,13 +2288,18 @@ speak:
   openaiNotConfigured: El proveedor OpenAI no está configurado o activado
   openaiApiKeyNotConfigured: La clave API de OpenAI no está configurada
 pdfViewerButton:
-  open: "Abrir en Read Frog"
+  translate: "Traducir"
+  read: "Leer"
   opening: "Abriendo…"
   hide: "Ocultar en esta página"
   openReader: "Abrir el lector de PDF"
+  openTranslation: "Abrir la traducción de PDF"
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
+  translateHint: "Traduce el PDF completo. Las fórmulas, tablas y figuras se quedan en su sitio, junto al original."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
   tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
+  translateFailed: "No se pudo leer este PDF aquí. Descárgalo y súbelo a la traducción de PDF."
+  translateTooLarge: "Este PDF pesa más de 50 MB y no se puede traducir completo, pero puedes leerlo en el lector de PDF."
 siteIntro:
   close: "Cerrar"
   neverShow: "Ocultar"
