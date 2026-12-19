@@ -190,8 +190,8 @@ describe("a panel that can't show in the page", () => {
     })
   }
 
-  // The panel's frame is sandboxed with the page and never shows: the tile or the key that asked
-  // says the side panel can't open here.
+  // The panel's frame is sandboxed with the page and never shows. The frog and the popup's tile then
+  // say the side panel can't open here; the side panel's key does nothing.
   it("doesn't open on a page its server sandboxes, nor open again there, and says so", async () => {
     sandboxPage()
     tabToken = "the-token"
