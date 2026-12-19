@@ -13,6 +13,7 @@ import {
   IconBadgeCc,
   IconBan,
   IconBook2,
+  IconBrain,
   IconChevronDown,
   IconFileText,
   IconListCheck,
@@ -20,7 +21,6 @@ import {
   IconPlayerStop,
   IconQuote,
   IconSearch,
-  IconSparkles,
   IconWorldSearch,
   IconWorldWww,
 } from "@tabler/icons-react"
@@ -249,7 +249,7 @@ function rowNote(row: StepRow): string | null {
 
 /** The icon says how a step went. Only a failure is red, and only its icon. */
 function RowIcon({ row }: { row: StepRow }) {
-  if (row.kind === "reasoning") return <IconSparkles />
+  if (row.kind === "reasoning") return <IconBrain />
   switch (row.state) {
     case "failed":
       return <IconAlertTriangle className="text-destructive" />
@@ -466,7 +466,7 @@ export function ThinkingLine() {
     <Trace>
       <TraceLine status="running" className={LINE_CLASS_NAME}>
         <TraceIcon className={ICON_CLASS_NAME}>
-          <IconSparkles />
+          <IconBrain />
         </TraceIcon>
         <TraceTitle>{i18n.t("thinking.label")}</TraceTitle>
       </TraceLine>
