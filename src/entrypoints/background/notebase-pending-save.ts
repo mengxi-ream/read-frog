@@ -749,7 +749,7 @@ export function setupNotebasePendingSaveProcessor(waitUntilReady: () => Promise<
       await browser.tabs.create({
         active: true,
         url: browser.runtime.getURL(
-          buildCustomActionOptionsRoute(actionId, { tab: "notebase", full: true }),
+          buildCustomActionOptionsRoute(actionId, { tab: "save", card: "notebase", full: true }),
         ),
       })
     },

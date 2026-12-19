@@ -17,6 +17,11 @@ import { customActionEditorTabAtom, selectedCustomActionIdAtom } from "../../ato
 
 // The connection field, the form and its autosave are real; the session and the
 // Notebase API are stubbed, and fields unrelated to the connection render nothing.
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("../provider-field", () => ({ ProviderField: () => null }))
 vi.mock("../layout-field", () => ({ LayoutField: () => null, ReadOnlyLayoutField: () => null }))
 
@@ -120,7 +125,7 @@ async function setup(action: SelectionToolbarCustomAction) {
   const store = createStore()
   store.set(configAtom, config)
   await store.set(selectedCustomActionIdAtom, action.id)
-  store.set(customActionEditorTabAtom, "notebase")
+  store.set(customActionEditorTabAtom, "save")
   const router = createMemoryRouter([{ path: "/", element: <CustomActionConfigForm /> }])
   render(
     <QueryClientProvider

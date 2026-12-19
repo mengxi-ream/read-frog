@@ -31,6 +31,7 @@ import {
   SIDE_PANEL_ANALYTICS_TOOLS,
   SIDE_PANEL_TOOL_OPEN_VIA,
 } from "@/types/analytics"
+import { SAVE_DESTINATIONS, type SaveDestination } from "@/types/config/connected-apps"
 import { translationModeSchema } from "@/types/config/translate"
 import { normalizeFeatureProviderAnalytics } from "@/utils/analytics-provider"
 import {
@@ -421,6 +422,11 @@ function isCharCount(value: unknown): value is number {
 const FAILURE_REASONS: ReadonlySet<string> = new Set(ANALYTICS_FAILURE_REASONS)
 const NOTE_SAVE_SURFACE_VALUES: ReadonlySet<string> = new Set(NOTE_SAVE_SURFACES)
 const NOTE_SAVE_PATH_VALUES: ReadonlySet<string> = new Set(NOTE_SAVE_PATHS)
+const SAVE_DESTINATION_VALUES: ReadonlySet<string> = new Set(SAVE_DESTINATIONS)
+
+function isSaveDestination(value: unknown): value is SaveDestination {
+  return typeof value === "string" && SAVE_DESTINATION_VALUES.has(value)
+}
 
 function isFailureReason(value: unknown): value is AnalyticsFailureReason {
   return typeof value === "string" && FAILURE_REASONS.has(value)
@@ -580,7 +586,8 @@ function normalizeFeatureUsedEvent(
         !isNoteSaveSurface(event.save_source) ||
         !isCharCount(event.note_count) ||
         !isCharCount(event.edited_note_count) ||
-        event.edited_note_count > event.note_count
+        event.edited_note_count > event.note_count ||
+        !isSaveDestination(event.destination)
       ) {
         return null
       }
@@ -593,6 +600,7 @@ function normalizeFeatureUsedEvent(
         save_source: event.save_source,
         note_count: event.note_count,
         edited_note_count: event.edited_note_count,
+        destination: event.destination,
       }
     })
     .with({ feature: "note_save", action_id: "save_completed" }, (event) => {
@@ -600,7 +608,8 @@ function normalizeFeatureUsedEvent(
         !isNoteSaveSurface(event.save_source) ||
         !isCharCount(event.note_count) ||
         !NOTE_SAVE_PATH_VALUES.has(event.path) ||
-        typeof event.is_guide !== "boolean"
+        typeof event.is_guide !== "boolean" ||
+        !isSaveDestination(event.destination)
       ) {
         return null
       }
@@ -614,6 +623,8 @@ function normalizeFeatureUsedEvent(
         note_count: event.note_count,
         path: event.path,
         is_guide: event.is_guide,
+        destination: event.destination,
+        ...(event.duplicate === true && { duplicate: true as const }),
       }
     })
     .with({ feature: "word_annotation" }, (event) => {

@@ -14,14 +14,16 @@ import { createStore, Provider } from "jotai"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
+import { ANKI_ORIGIN_FIELD_ID } from "@/types/config/connected-apps"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
-import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { getBuiltInDictionaryAction } from "@/utils/custom-actions"
 import { formatUiList, i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
 import { mapNotebaseField } from "@/utils/notebase/mapping"
 import { orpcClient } from "@/utils/orpc/client"
-import { SaveToNotebaseButton } from "../save-to-notebase-button"
+import { SaveNoteButton } from "../save-note-button"
 import { saveToNotebaseDialogAtom } from "../save-to-notebase-dialog-atom"
 import { SaveToNotebaseDialogHost } from "../save-to-notebase-dialog-host"
 import { useSaveToNotebase } from "../use-save-to-notebase"
@@ -42,6 +44,21 @@ const toastManagerMock = vi.hoisted(() => ({
   add: vi.fn<(...args: any[]) => any>(),
   close: vi.fn<(...args: any[]) => any>(),
 }))
+
+interface MaimemoStatus {
+  connected: boolean
+  connectedAt: Date | null
+  scopes: string[]
+}
+
+const NOT_CONNECTED: MaimemoStatus = { connected: false, connectedAt: null, scopes: [] }
+const maimemoStatusMock = vi.hoisted(() =>
+  vi.fn<() => Promise<MaimemoStatus>>(async () => ({
+    connected: false,
+    connectedAt: null,
+    scopes: [],
+  })),
+)
 
 const notebaseRowCreateMock = vi.hoisted(() => vi.fn<(...args: any[]) => any>())
 const notebaseRowCreateManyMock = vi.hoisted(() => vi.fn<(...args: any[]) => any>())
@@ -80,6 +97,13 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 
 vi.mock("@/utils/orpc/client", () => ({
   orpc: {
+    maimemoConnection: {
+      status: {
+        queryOptions: (options: object) => ({ ...options, queryFn: () => maimemoStatusMock() }),
+        queryKey: () => ["maimemoConnection", "status"],
+        key: () => ["maimemoConnection"],
+      },
+    },
     notebase: {
       getSchema: {
         queryOptions: (options: unknown) => ({
@@ -249,10 +273,12 @@ function renderButton(
     failed = false,
     surface = "selection_toolbar",
     getNoteOrigin,
+    onSave,
   }: {
     failed?: boolean
     surface?: SurfaceByFeature["note_save"]
     getNoteOrigin?: () => NoteOriginInput | null
+    onSave?: (outcome: string) => void
   } = {},
 ) {
   const store = createStore()
@@ -268,13 +294,14 @@ function renderButton(
   const rendered = render(
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
-        <SaveToNotebaseButton
+        <SaveNoteButton
           action={action}
           failed={failed}
           isRunning={false}
           result={{ summary: "A short summary" }}
           surface={surface}
           getNoteOrigin={getNoteOrigin}
+          onSave={onSave}
         />
         <SaveToNotebaseDialogHost />
       </Provider>
@@ -797,7 +824,7 @@ describe("saveToNotebaseButton notebase availability", () => {
 
     expect(toastManagerMock.close).toHaveBeenCalledWith("toast-id")
     expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
-      route: "/custom-actions?actionId=action-1&tab=notebase",
+      route: "/custom-actions?actionId=action-1&tab=save&card=notebase",
     })
   })
 
@@ -1130,5 +1157,530 @@ describe("saveToNotebaseButton notebase availability", () => {
       expect(dialog.open && dialog.pendingNotebaseSave.kind).toBe("save_to_connected_notebase")
       expect(dialog.open && dialog.pendingNotebaseSave.origin).toEqual(origin)
     })
+  })
+})
+
+describe("saveNoteButton with connected apps", () => {
+  const ankiSettings = {
+    enabled: true,
+    deckName: "Read Frog",
+    modelName: "Read Frog · Summarize",
+    createdModelFields: ["summary"],
+    mappings: [{ fieldId: "field-summary", ankiField: "summary" }],
+    skippedFieldIds: [ANKI_ORIGIN_FIELD_ID],
+  }
+
+  // Stored too: the config atom reads storage again once mounted.
+  async function configWithApps(ankiConnected: boolean) {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    config.connectedApps.anki.connected = ankiConnected
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    return config
+  }
+
+  async function openMenu() {
+    const trigger = screen.getByRole("button", { name: i18n.t("connectedApps.menu.label") })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    return await screen.findByRole("menu")
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+    mockAuthState.session = null as unknown as typeof mockAuthState.session
+    mockAuthState.isPending = false
+  })
+
+  it("saves to the action's default app without a Read Frog account", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    const config = await configWithApps(true)
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0 }
+        : undefined) as unknown as typeof sendMessage)
+
+    renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        payload: {
+          app: "anki",
+          deckName: "Read Frog",
+          modelName: "Read Frog · Summarize",
+          createModelFields: ["summary"],
+          requiredFields: ["summary"],
+          notes: [{ fields: { summary: "A short summary" } }],
+        },
+      }),
+    )
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "success", title: "connectedApps.toast.anki.saved" }),
+      ),
+    )
+    expect(orpcClient.notebase.create).not.toHaveBeenCalled()
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "success", path: "direct" }),
+    ])
+  })
+
+  it("saves this one result to an app from the menu, leaving the default as it is", async () => {
+    const action = { ...createAction(), anki: ankiSettings }
+    renderButton(await configWithApps(true), action)
+    vi.mocked(sendMessage).mockResolvedValue({ ok: true, saved: 1, duplicates: 0 })
+
+    expect(
+      screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+    await openMenu()
+    fireEvent.click(screen.getByRole("menuitem", { name: /connectedApps\.names\.anki/ }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        payload: expect.objectContaining({ app: "anki" }),
+      }),
+    )
+    expect(
+      screen.getByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+  })
+
+  it("tells the panel when a retry from the toast saves after all", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    const answers = [
+      { ok: false, error: { kind: "unavailable", reason: "not_running" } },
+      { ok: true, saved: 1, duplicates: 0 },
+    ]
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp" ? answers.shift() : undefined) as unknown as typeof sendMessage)
+    const onSave = vi.fn<(outcome: string) => void>()
+
+    renderButton(await configWithApps(true), action, { onSave })
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("failed"))
+    const failure = toastManagerMock.add.mock.calls.find(
+      ([toast]) => toast.title === "connectedApps.toast.anki.unavailable",
+    )?.[0] as { actionProps: { onClick: () => void } }
+    failure.actionProps.onClick()
+
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith("saved"))
+    expect(toastManagerMock.close).toHaveBeenCalled()
+    expect(answers).toHaveLength(0)
+  })
+
+  // The toast's button runs the save the click made, seconds later: the
+  // Notebase save's refreshed connection goes onto the settings as they are then.
+  it("keeps a setting changed while a failed save's toast was up, when it saves to the Notebase instead", async () => {
+    mockAuthState.session = {
+      user: { id: "user-1", name: "Reader", email: "reader@example.com", image: null },
+    }
+    vi.mocked(orpcClient.notebase.list).mockResolvedValue([
+      { id: "notebase-1", name: "Summarize Notes", srsSleepingAt: null },
+    ])
+    vi.mocked(orpcClient.notebase.getSchema).mockResolvedValue(createSchema())
+    notebaseRowCreateMock.mockResolvedValue({ txid: 1 })
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: false, error: { kind: "unavailable", reason: "not_running" } }
+        : undefined) as unknown as typeof sendMessage)
+    const action = {
+      ...createConnectedAction(),
+      saveDestination: "anki" as const,
+      anki: ankiSettings,
+    }
+    const config = await configWithApps(true)
+    config.selectionToolbar.customActions = [action]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+
+    const { store } = renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+    const failure = await waitFor(() => {
+      const toast = toastManagerMock.add.mock.calls.find(
+        ([added]) => added.title === "connectedApps.toast.anki.unavailable",
+      )?.[0] as { data: { secondaryActions: Array<{ children: string; onClick: () => void }> } }
+      expect(toast).toBeDefined()
+      return toast
+    })
+    await act(async () => {
+      await store.set(configFieldsAtomMap.selectionToolbar, {
+        ...store.get(configFieldsAtomMap.selectionToolbar),
+        opacity: 42,
+      })
+    })
+
+    failure.data.secondaryActions
+      .find((button) => button.children === "connectedApps.toast.saveToNotebaseInstead")!
+      .onClick()
+
+    await waitFor(() => expect(notebaseRowCreateMock).toHaveBeenCalled())
+    expect(store.get(configFieldsAtomMap.selectionToolbar).opacity).toBe(42)
+  })
+
+  it("names the fields a save to Anki left out, and leaves them out for good when asked", async () => {
+    const action = {
+      ...createAction(),
+      outputSchema: [
+        ...createAction().outputSchema,
+        { id: "field-tips", name: "tips", type: "string" as const, description: "" },
+      ],
+      saveDestination: "anki" as const,
+      anki: ankiSettings,
+    }
+    const config = await configWithApps(true)
+    config.selectionToolbar.customActions = [action]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0 }
+        : undefined) as unknown as typeof sendMessage)
+
+    const { store } = renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "warning",
+          title: "connectedApps.toast.anki.savedUndecided",
+          description: formatUiList(["tips"]),
+        }),
+      ),
+    )
+    const warning = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      actionProps: { children: string; onClick: () => void }
+      data: { secondaryActions: Array<{ children: string; onClick: () => void }> }
+    }
+    expect(warning.actionProps.children).toBe("connectedApps.toast.skipUndecided")
+    expect(warning.data.secondaryActions.map((button) => button.children)).toEqual([
+      "connectedApps.toast.goConfigure",
+    ])
+
+    warning.data.secondaryActions[0]!.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "anki" }),
+    })
+
+    warning.actionProps.onClick()
+    await waitFor(() =>
+      expect(
+        store.get(configFieldsAtomMap.selectionToolbar).customActions[0]?.anki?.skippedFieldIds,
+      ).toEqual([ANKI_ORIGIN_FIELD_ID, "field-tips"]),
+    )
+  })
+
+  it("says what to map when nothing goes into Anki's first field, and links to the mapping", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? {
+            ok: false,
+            error: {
+              kind: "needs_setup",
+              reason: "first_field_unmapped",
+              modelName: "Basic",
+              fieldName: "Front",
+            },
+          }
+        : undefined) as unknown as typeof sendMessage)
+
+    // The test i18n drops substitutions: the field name is read off the call.
+    const translate = vi.spyOn(i18n, "t")
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.anki.firstFieldUnmapped",
+          actionProps: expect.objectContaining({ children: "connectedApps.toast.goSettings" }),
+        }),
+      ),
+    )
+    const failure = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      description: string
+      actionProps: { onClick: () => void }
+    }
+    expect(failure.description).toBe("connectedApps.toast.anki.firstFieldUnmappedDescription")
+    expect(translate).toHaveBeenCalledWith(
+      "connectedApps.toast.anki.firstFieldUnmappedDescription",
+      ["Front"],
+    )
+    failure.actionProps.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildCustomActionOptionsRoute(action.id, { tab: "save", card: "anki" }),
+    })
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "failure" }),
+    ])
+  })
+
+  it("says a stopped Anki is not running, and offers to retry, check its address, or save to the Notebase", async () => {
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockResolvedValue({
+      ok: false,
+      error: { kind: "unavailable", reason: "not_running" },
+    })
+
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.anki.unavailable",
+          actionProps: expect.objectContaining({ children: "connectedApps.toast.retry" }),
+          data: {
+            secondaryActions: [
+              expect.objectContaining({ children: "connectedApps.toast.goSettings" }),
+              expect.objectContaining({ children: "connectedApps.toast.saveToNotebaseInstead" }),
+            ],
+          },
+        }),
+      ),
+    )
+    expect(getNoteSaveCompletions()).toEqual([
+      expect.objectContaining({ destination: "anki", outcome: "failure" }),
+    ])
+
+    // Anki may be at another address: the settings of the connection, not the action's.
+    const failure = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      data: { secondaryActions: Array<{ onClick: () => void }> }
+    }
+    failure.data.secondaryActions[0]!.onClick()
+    expect(sendMessage).toHaveBeenCalledWith("openOptionsPage", {
+      route: buildConnectedAppRoute("anki"),
+    })
+  })
+
+  // What AnkiConnect answers, said in the reader's language, with the buttons that can help.
+  it.each([
+    {
+      error: { kind: "unavailable", reason: "busy", message: "A collection operation is active." },
+      title: "connectedApps.toast.anki.busy",
+      description: "connectedApps.toast.anki.busyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.busyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "unavailable", reason: "timeout" },
+      title: "connectedApps.toast.anki.busy",
+      description: "connectedApps.toast.anki.busyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.busyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "unavailable", reason: "collection_unavailable" },
+      title: "connectedApps.toast.anki.notReady",
+      description: "connectedApps.toast.anki.notReadyDescription",
+      descriptionArgs: ["connectedApps.toast.anki.notReadyDescription"],
+      buttons: ["connectedApps.toast.retry", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "needs_setup", reason: "addon_outdated" },
+      title: "connectedApps.toast.anki.needsSetup",
+      description: "connectedApps.toast.anki.addonOutdatedDescription",
+      descriptionArgs: ["connectedApps.toast.anki.addonOutdatedDescription"],
+      buttons: ["connectedApps.toast.goSettings", "connectedApps.toast.saveToNotebaseInstead"],
+    },
+    {
+      error: { kind: "rejected", reason: "unknown", message: "Model name already exists" },
+      title: "connectedApps.toast.anki.rejected",
+      description: "connectedApps.toast.anki.rejectedMessage",
+      // AnkiConnect's own words come after a sentence in the reader's language.
+      descriptionArgs: ["connectedApps.toast.anki.rejectedMessage", ["Model name already exists"]],
+      buttons: ["connectedApps.toast.saveToNotebaseInstead"],
+    },
+  ])("says what $error.reason means for the save", async (expected) => {
+    const { error, title, description, descriptionArgs, buttons } = expected
+    const action = { ...createAction(), saveDestination: "anki" as const, anki: ankiSettings }
+    vi.mocked(sendMessage).mockResolvedValue({ ok: false, error } as never)
+    const translate = vi.spyOn(i18n, "t")
+
+    renderButton(await configWithApps(true), action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error", title, description }),
+      ),
+    )
+    const toast = toastManagerMock.add.mock.calls.at(-1)![0] as {
+      actionProps: { children: string }
+      data?: { secondaryActions: Array<{ children: string }> }
+    }
+    expect([
+      toast.actionProps.children,
+      ...(toast.data?.secondaryActions ?? []).map((button) => button.children),
+    ]).toEqual(buttons)
+    expect(translate).toHaveBeenCalledWith(...descriptionArgs)
+  })
+})
+
+describe("saveNoteButton with Maimemo, connected for the reader's account", () => {
+  const maimemoSettings = {
+    enabled: true,
+    notepadId: "np1",
+    notepadTitle: "Read Frog",
+    wordFieldId: "field-summary",
+  }
+  const connectedStatus: MaimemoStatus = {
+    connected: true,
+    connectedAt: new Date("2026-12-15T08:00:00Z"),
+    scopes: ["openid", "offline_access", "open.memo.content"],
+  }
+
+  async function storedConfig() {
+    const config = cloneConfig(DEFAULT_CONFIG)
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    return config
+  }
+
+  async function openMenu() {
+    const trigger = screen.getByRole("button", { name: i18n.t("connectedApps.menu.label") })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    return await screen.findByRole("menu")
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+    mockAuthState.session = {
+      user: { id: "user-1", name: "Reader", email: "reader@example.com", image: null },
+    }
+    mockAuthState.isPending = false
+    maimemoStatusMock.mockResolvedValue(NOT_CONNECTED)
+  })
+
+  it("asks the account only once the action uses Maimemo or the menu shows it", async () => {
+    renderButton(await storedConfig(), createAction())
+    await act(async () => {})
+    expect(maimemoStatusMock).not.toHaveBeenCalled()
+
+    await openMenu()
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalledOnce())
+  })
+
+  it("saves to Maimemo when the account says it is connected", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    vi.mocked(sendMessage).mockResolvedValue({ ok: true, saved: 1, duplicates: 0 })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
+        payload: { app: "maimemo", notepadId: "np1", words: ["A short summary"] },
+      }),
+    )
+  })
+
+  it("keeps the title a renamed notepad has now for every action that saves to it", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0, notepadTitle: "英语生词" }
+        : undefined) as unknown as typeof sendMessage)
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    const config = await storedConfig()
+    config.selectionToolbar.customActions = [
+      action,
+      { ...createAction(), id: "action-2", maimemo: maimemoSettings },
+      {
+        ...createAction(),
+        id: "action-3",
+        maimemo: { ...maimemoSettings, notepadId: "np2", notepadTitle: "考研词汇" },
+      },
+    ]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    const { store } = renderButton(config, action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(
+        store
+          .get(configFieldsAtomMap.selectionToolbar)
+          .customActions.map((each) => each.maimemo?.notepadTitle),
+      ).toEqual(["英语生词", "英语生词", "考研词汇"]),
+    )
+  })
+
+  it("says Maimemo refused the save, in its own words, when it forbids it", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    const message =
+      "common_permission_denied: Permission denied: request origin not match to application homepage_url"
+    vi.mocked(sendMessage).mockResolvedValue({
+      ok: false,
+      error: {
+        kind: "rejected",
+        reason: "permission_denied",
+        status: 403,
+        code: "common_permission_denied",
+        message,
+      },
+    })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(toastManagerMock.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "connectedApps.toast.maimemo.forbidden",
+          description: i18n.t("connectedApps.toast.maimemo.rejectedMessage", [message]),
+        }),
+      ),
+    )
+  })
+
+  it("saves to the Notebase by default once the account says Maimemo is not connected", async () => {
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    expect(
+      await screen.findByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
+  })
+
+  it("counts a connection without the scope saving needs as not connected", async () => {
+    maimemoStatusMock.mockResolvedValue({ ...connectedStatus, scopes: ["openid"] })
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    renderButton(await storedConfig(), action)
+
+    expect(
+      await screen.findByRole("button", { name: i18n.t("action.saveToNotebase") }),
+    ).toBeInTheDocument()
   })
 })

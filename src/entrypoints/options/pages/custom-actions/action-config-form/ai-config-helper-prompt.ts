@@ -138,7 +138,7 @@ const UI_LABEL_KEYS = [
   `${TEMPLATES}.sentenceAnalysis.name`,
   `${TEMPLATES}.improveWriting.name`,
   "options.selectionToolbar.customActions.tabs.config",
-  "options.selectionToolbar.customActions.tabs.notebase",
+  "options.selectionToolbar.customActions.tabs.saveTo",
   `${FORM}.name`,
   `${FORM}.icon`,
   `${FORM}.provider`,
@@ -205,7 +205,7 @@ function buildCurrentAction(
   })
   const notebase =
     mappedFields.length > 0
-      ? `\nThis action saves results to a Notebase, from these fields: ${mappedFields.join(", ")}. Deleting one of them, or changing its type, breaks that mapping and I'd have to map it again in the Notebase tab. Renaming is fine.`
+      ? `\nThis action saves results to a Notebase, from these fields: ${mappedFields.join(", ")}. Deleting one of them, or changing its type, breaks that mapping and I'd have to map it again in the Save to tab. Renaming is fine.`
       : ""
 
   const others =
@@ -302,7 +302,7 @@ ${buildTokenList(targetLanguage)}
 
 ## The settings
 
-The editor has two tabs: Config (every setting below, in this order) and Notebase.
+The editor has two tabs: Config (every setting below, in this order) and Save to.
 
 ### Name
 The tooltip of the action's button in the selection toolbar. Required, and unique among my custom actions.
@@ -336,8 +336,8 @@ In the editor, ${addField} adds a field, clicking a field edits it, and each fie
 ### Layout
 How the result looks in the popup: HTML with Liquid, described in "Layout reference". ${edit} opens a code editor with a live preview on sample data (and lint messages); ${reset} replaces the layout with the default field list (or, when the fields fit, a Dictionary or Sentence analysis card). An empty layout shows the default field list: each field's name above its value. The default is often enough; write a layout when it clearly helps, e.g. a headword card, highlights on the selected text, a list or table, badges.
 
-### Notebase tab
-Optionally saves every result as a row in one of my Notebases (Read Frog's online notes and flashcards; needs a readfrog.app account). I choose the Notebase and map output fields to its columns myself; you can't set that up. If I want to save results, plan one field per column, with \`number\` fields for number columns.
+### Save to tab
+Optionally saves a result to one place: a row in one of my Notebases (Read Frog's online notes and flashcards; needs a readfrog.app account), a note in Anki, or a word in a Maimemo notepad. I choose where and map output fields there myself; you can't set that up. If I want to save results, plan one field per Notebase column, with \`number\` fields for number columns; for Maimemo, one field that holds just the word.
 
 ## Layout reference
 

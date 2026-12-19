@@ -37,6 +37,11 @@ const mocks = vi.hoisted(() => {
   }
 })
 
+vi.mock(
+  "@/hooks/use-maimemo-connected",
+  () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
+)
+
 vi.mock("@/components/ui/selection-popover", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/selection-popover")>()
   return {

@@ -2,6 +2,11 @@ import { HostedAiOutputFieldTypeSchema } from "@read-frog/api-contract"
 import { LEGACY_BUILT_IN_AI_PROVIDER_ID, storedProviderIdSchema } from "@read-frog/providers"
 import { z } from "zod"
 import { isBuiltInActionId } from "@/utils/constants/custom-action"
+import {
+  actionAnkiSettingsSchema,
+  actionMaimemoSettingsSchema,
+  saveDestinationSchema,
+} from "./connected-apps"
 import { storedLanguageTagSchema } from "./language-tag"
 import { shortcutSchema } from "./shortcut"
 
@@ -78,10 +83,22 @@ export const selectionToolbarCustomActionNotebaseConnectionSchema = z.object({
   skippedFieldIds: z.array(z.string().nonempty()).optional(),
 })
 
+// Where an action's result can be saved besides the Notebase, on every
+// action, built-in or not (src/types/config/connected-apps.ts).
+const actionSaveDestinationShape = {
+  // Where the save button saves. Left out: the Notebase. A destination the
+  // action cannot use (not connected, or turned off for it) also reads as the
+  // Notebase where it is used.
+  saveDestination: saveDestinationSchema.optional(),
+  anki: actionAnkiSettingsSchema.optional(),
+  maimemo: actionMaimemoSettingsSchema.optional(),
+}
+
 export const selectionToolbarBuiltInActionStateSchema = z.object({
   enabled: z.boolean(),
   providerId: storedProviderIdSchema,
   notebaseConnection: selectionToolbarCustomActionNotebaseConnectionSchema.optional(),
+  ...actionSaveDestinationShape,
   // Missing means the action's default key (BUILT_IN_ACTION_DEFAULT_SHORTCUTS);
   // empty means the user cleared it.
   shortcut: shortcutSchema.optional(),
@@ -122,6 +139,7 @@ export const selectionToolbarCustomActionSchema = z.object({
   prompt: z.string(),
   outputSchema: z.array(selectionToolbarCustomActionOutputFieldSchema).min(1),
   notebaseConnection: selectionToolbarCustomActionNotebaseConnectionSchema.optional(),
+  ...actionSaveDestinationShape,
   // Runs the action on the selection. Missing or empty: no key. A custom
   // action starts with none; a built-in one reads its key from its state.
   shortcut: shortcutSchema.optional(),

@@ -9,7 +9,7 @@ import type {
 } from "@/types/config/selection-toolbar"
 import type { GuideDictionaryNotebaseTracking } from "@/utils/guide/dictionary-notebase"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useAtom, useSetAtom, useStore } from "jotai"
+import { useSetAtom, useStore } from "jotai"
 import { useRef, useState } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
@@ -96,9 +96,7 @@ function toNoteSaveContext(attempt: DirectNoteSaveAttempt) {
  * multi-result requests batch rows through `notebaseRow.createMany`.
  */
 export function useSaveToNotebase() {
-  const [selectionToolbarConfig, setSelectionToolbarConfig] = useAtom(
-    configFieldsAtomMap.selectionToolbar,
-  )
+  const setSelectionToolbarConfig = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const setSaveToNotebaseDialog = useSetAtom(saveToNotebaseDialogAtom)
   const queryClient = useQueryClient()
   const { data: session } = authClient.useSession()
@@ -196,15 +194,20 @@ export function useSaveToNotebase() {
           },
         },
         data: {
-          secondaryAction: {
-            children: i18n.t("action.saveToNotebaseGoConfigure"),
-            onClick: () => {
-              toastManager.close(warningToastId)
-              void sendMessage("openOptionsPage", {
-                route: buildCustomActionOptionsRoute(undecided.actionId, { tab: "notebase" }),
-              })
+          secondaryActions: [
+            {
+              children: i18n.t("action.saveToNotebaseGoConfigure"),
+              onClick: () => {
+                toastManager.close(warningToastId)
+                void sendMessage("openOptionsPage", {
+                  route: buildCustomActionOptionsRoute(undecided.actionId, {
+                    tab: "save",
+                    card: "notebase",
+                  }),
+                })
+              },
             },
-          },
+          ],
         },
       })
       return
@@ -238,7 +241,7 @@ export function useSaveToNotebase() {
         onClick: () => {
           toastManager.close(toastId)
           void sendMessage("openOptionsPage", {
-            route: buildCustomActionOptionsRoute(actionId, { tab: "notebase" }),
+            route: buildCustomActionOptionsRoute(actionId, { tab: "save", card: "notebase" }),
           })
         },
       },
@@ -477,8 +480,10 @@ export function useSaveToNotebase() {
         currentAccount,
         schema.name,
       )
+      // From the store, not this render: a toast's "Save to Notebase instead"
+      // runs this save after the reader may have changed other settings.
       await setSelectionToolbarConfig({
-        ...patchSelectionToolbarAction(selectionToolbarConfig, action.id, {
+        ...patchSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), action.id, {
           notebaseConnection: refreshedConnection,
         }),
       })

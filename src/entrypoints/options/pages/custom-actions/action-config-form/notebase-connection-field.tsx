@@ -136,7 +136,10 @@ function getNotebaseSelectItems(notebases: NotebaseListOutput | undefined) {
 }
 
 const notebaseConnectionFieldProps: {
-  /** "tab" drops the dashed card and the title, for when a tab already frames and names it. */
+  /**
+   * "tab" drops the dashed card and the title, for when its place already
+   * frames and names it: the "Save to" tab's Notebase card.
+   */
   variant: "card" | "tab" | undefined
 } = { variant: "card" }
 
@@ -146,7 +149,8 @@ export const NotebaseConnectionField = withForm({
   render: function Render({ form, variant = "card" }) {
     const autosave = useAutosaveContext()
     // Only outputSchema and notebaseConnection are read from `action`. The field stays mounted in a
-    // hidden tab, so re-render when those change, not on every keystroke elsewhere in the form.
+    // hidden tab while its card is open, so re-render when those change, not on every keystroke
+    // elsewhere in the form.
     const action = useSelector(form.store, (state) => state.values, {
       compare: (a, b) =>
         a.outputSchema === b.outputSchema && a.notebaseConnection === b.notebaseConnection,

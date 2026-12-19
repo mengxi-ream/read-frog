@@ -773,7 +773,7 @@ options:
       title: 設定
       cloudSync:
         title: "雲端自動同步"
-        description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 金鑰只留在這台裝置上，不會上傳。"
+        description: "在你登入的瀏覽器之間同步設定、AI 指令和 API 提供者。API 提供者的 API 金鑰只留在這台裝置上，不會上傳。"
         signInHint: "登入後可用。"
         signIn: "登入"
         upgradeTooltip: "雲端自動同步需要 Pro 或更高的方案"
@@ -894,7 +894,7 @@ options:
         glossaryCapExceeded: "那個檔案的術語庫資料比上限 $2 筆多出 $1 筆，本次未做任何變更。"
         exportOptions:
           title: 選擇匯出選項
-          description: 請選擇是否在匯出的設定中包含 API 金鑰。包含 API 金鑰可能會洩露敏感資訊，建議僅在安全環境下使用。
+          description: 請選擇是否在匯出的設定中包含提供者 API 金鑰。包含提供者 API 金鑰可能會洩露敏感資訊，建議僅在安全環境下使用。
           includeAPIKeys: 包含 API 金鑰
           excludeAPIKeys: 不包含 API 金鑰
           cancel: 取消
@@ -1150,7 +1150,7 @@ options:
       noEnabledLlmProvider: 請先啟用至少一個 LLM 提供者後再建立自訂 AI 指令
       tabs:
         config: 設定
-        notebase: 筆記庫
+        saveTo: "儲存到"
         hasErrors: 有錯誤
         connected: 已連線
         needsAttention: 需要處理
@@ -2407,9 +2407,19 @@ sourceEdit:
   cancel: 取消
 noteSuggestion:
   title: 猜你想存
-  description: 選擇要存入筆記庫的詞，將來隨時複習
+  description:
+    notebase: 選擇要存入筆記庫的詞，將來隨時複習
+    anki: "選擇要存入 Anki 的詞，將來隨時複習"
+    maimemo: "選擇要存入墨墨背單字的詞，將來隨時複習"
   save: 儲存
-  saved: 已儲存
+  savingTo:
+    notebase: "正在存到筆記庫…"
+    anki: "正在存到 Anki…"
+    maimemo: "正在存到墨墨背單字…"
+  savedTo:
+    notebase: "已存到筆記庫"
+    anki: "已存到 Anki"
+    maimemo: "已存到墨墨背單字"
   staleSuggestion: 該建議已過期
   toggleLabel: 顯示猜你想存
 thinking:
@@ -2643,3 +2653,176 @@ difficultWords:
       C1: 較長、較複雜的事實性和文學性文字，能體會風格的差別；非自己領域的專業文章和較長的技術說明
       C2: 幾乎所有形式的書面語，包括抽象的、結構和語言都很複雜的文字，例如說明書、專業文章、文學作品
       unsure: 按 A2 算。寧可偏低：標多了，點「認識」很快就能調上去；標少了，沒有東西可點，很難發現
+connectedApps:
+  names:
+    notebase: "筆記庫"
+    anki: "Anki"
+    maimemo: "墨墨背單字"
+  saveTo:
+    anki: "儲存到 Anki"
+    maimemo: "儲存到墨墨背單字"
+  menu:
+    label: "這次改存到"
+    goConnect: "去連接"
+    goEnable: "去開啟"
+    changeDefault: "變更預設去處"
+  maimemoNotepadBrief: "陪讀蛙存的單字"
+  maimemoNotepadCreated: "已在墨墨裡新建雲詞本「$1」"
+  maimemoNotepadLimit: "墨墨裡的雲詞本數量到上限了，無法新建。選一本已有的雲詞本。"
+  anki:
+    modelName: "陪讀蛙·$1"
+    originField: "來源"
+  toast:
+    notSaved: "沒存進去。"
+    retry: "重試"
+    goSettings: "去設定"
+    saveToNotebaseInstead: "改存到筆記庫"
+    skipUndecided: "都不儲存"
+    goConfigure: "前往設定"
+    anki:
+      saved: "已存到 Anki"
+      savedDeck: "牌組「$1」"
+      savedDeckCreatedModel: "牌組「$1」。第一次存，建好了筆記類型「$2」。"
+      savedUndecided: "已存到 Anki。這些欄位還沒決定存不存"
+      partlySaved: "$1 則沒存進 Anki，其餘的存好了"
+      duplicate: "Anki 裡已經有這個詞了"
+      unavailable: "Anki 沒開啟"
+      unavailableDescription: "沒存進去。開啟 Anki 後點重試。"
+      busy: "Anki 正忙"
+      busyDescription: "沒存進去。Anki 可能在同步，稍後點重試。"
+      notReady: "Anki 還沒準備好"
+      notReadyDescription: "沒存進去。Anki 可能停在選擇使用者的視窗，或正在同步。準備好後點重試。"
+      needsSetup: "Anki 的設定要改一下"
+      notConnected: "還沒連接 Anki"
+      notConnectedDescription: "沒存進去。先在設定裡連接 Anki。"
+      badKeyDescription: "沒存進去。AnkiConnect 的 API 金鑰不對。"
+      permissionDeniedDescription: "沒存進去。Anki 沒讓陪讀蛙連接。"
+      addonOutdatedDescription: "沒存進去。AnkiConnect 版本太舊，更新後再試。"
+      modelMissingDescription: "沒存進去。Anki 裡找不到筆記類型「$1」。"
+      modelFieldMissingDescription: "沒存進去。筆記類型「$1」裡沒有欄位「$2」。"
+      firstFieldUnmapped: "沒存進 Anki：欄位還沒對應"
+      firstFieldUnmappedDescription: "第一個欄位「$1」還沒有對應的欄位。"
+      rejected: "Anki 存不了這則筆記"
+      emptyFieldDescription: "第一個欄位「$1」是空的。"
+      rejectedMessage: "沒存進去。Anki 的原話：$1"
+    maimemo:
+      saved: "已存到墨墨背單字"
+      savedNotepad: "雲詞本「$1」"
+      duplicate: "墨墨雲詞本裡已經有這個詞了"
+      unavailable: "墨墨背單字暫時存不進去"
+      unavailableDescription: "沒存進去，稍後點重試。"
+      notConnected: "墨墨背單字未連接"
+      notConnectedDescription: "沒存進去。去設定裡重新連接墨墨背單字。"
+      rejected: "墨墨背單字存不了這個詞"
+      forbidden: "墨墨背單字拒絕了 Read Frog 的請求"
+      emptyFieldDescription: "「$1」是空的。"
+      rejectedMessage: "沒存進去。墨墨的原話：$1"
+      unknownWord: "墨墨詞庫裡沒有 $1"
+      notepadMissing: "雲詞本「$1」用不了了"
+      notepadMissingDescription: "沒存進去。它可能被刪了，或者不在現在連接的墨墨帳號裡。到設定裡換一本。"
+  settings:
+    title: "連接的應用程式"
+    description: "把指令的結果存到別的背單字應用程式，而不是筆記庫。"
+    connected: "已連接"
+    connect: "連接"
+    disconnect: "中斷連接"
+    disconnectTitle: "中斷連接 $1？"
+    disconnectDefaults: "「$1」現在預設存到 $2，中斷連接後改回存到筆記庫。"
+    disconnectKept: "各指令的設定會留著，重新連接後還能用。"
+    cancel: "取消"
+    connectFor: "連好後，「$1」就能存到 $2。"
+    defaultBadge: "預設"
+    setDefault: "設為預設去處"
+    adjustInSaveTo: "在「儲存到」裡調整"
+    anki:
+      notFound: "沒找到正在執行的 Anki"
+      notRunningAt: "在 $1 沒找到正在執行的 Anki"
+      probing: "正在找電腦上的 Anki…"
+      busy: "Anki 正忙，沒有及時回應。稍後再看"
+      retry: "再找一次"
+      needs: "需要電腦上的 Anki 開著，並裝了 AnkiConnect 附加元件。"
+      stepOpen: "開啟電腦上的 Anki"
+      stepInstall: "工具 → 附加元件 → 取得附加元件，填代碼 $1，安裝 AnkiConnect"
+      stepRestart: "重新啟動 Anki，讓它開著"
+      permissionDenied: "Anki 沒讓陪讀蛙連接。在 AnkiConnect 的設定裡允許後再試。"
+      outdated: "AnkiConnect 版本太舊：在 Anki 的「工具 → 附加元件」裡檢查更新後再試"
+      refused: "AnkiConnect 回答：$1。更新 AnkiConnect 後再試"
+      badKey: "AnkiConnect 要求填 API 金鑰"
+      wrongKey: "AnkiConnect 的 API 金鑰不對"
+      keyFromSettings: "AnkiConnect 設定裡的 API 金鑰"
+      notDefaultAddress: "AnkiConnect 不在預設位址？"
+      settingsTitle: "AnkiConnect 位址和 API 金鑰"
+      settingsDescription: "只有在 AnkiConnect 裡改過設定才需要改這裡。用新設定連上後才會儲存。"
+      url: "AnkiConnect 位址"
+      badUrl: "位址要像 http://127.0.0.1:8765 這樣"
+      key: "API 金鑰（選填）"
+      keyPlaceholder: "沒設就留空"
+      saveAndReconnect: "儲存並重新連接"
+      actionsTitle: "哪些指令可以存到 Anki"
+      actionsHint: "開啟指令的開關，劃詞彈窗的下拉選單裡就會出現 Anki。"
+      rowSummary: "牌組「$1」· 筆記類型「$2」"
+      rowSummaryCreated: "牌組「$1」· 筆記類型「$2」（第一次存時新建）"
+      fixMapping: "去對應欄位"
+      problemFirstFieldEmpty: "「$1」還沒有對應的欄位，現在存不進 Anki"
+      problemNothingMapped: "欄位還沒對應，現在存不進 Anki"
+      problemFieldMissing: "筆記類型裡沒有欄位「$1」，現在存不進 Anki"
+      problemUndecided: "$1不會存進 Anki"
+      problemUndecidedCount: "$1 個欄位不會存進 Anki"
+      skipUndecidedOne: "不存這個欄位"
+      skipUndecidedMany: "這些都不存"
+    maimemo:
+      connectHelp: "在新分頁開啟墨墨的授權頁：同意後回到這裡就好。連接跟著你的陪讀蛙帳號，登入了這個帳號的瀏覽器都能用。"
+      needsAccount: "連接墨墨背單字要先登入陪讀蛙。點「連接」，會先讓你登入。"
+      disconnectEverywhere: "陪讀蛙在墨墨的授權會撤回，登入了這個帳號的瀏覽器都會斷開。"
+      disconnectFailed: "沒能斷開墨墨背單字，稍後再試。"
+      actionsTitle: "哪些指令可以存到墨墨背單字"
+      actionsHint: "墨墨只收單字本身，其他欄位不會存。"
+      rowSummary: "雲詞本「$1」· 單字取自「$2」"
+      pickWordField: "這個指令沒有「詞條」欄位，拿哪個欄位當單字？"
+      pickWordFieldPlaceholder: "選一個欄位"
+      problemNoWordField: "選一個欄位當單字，才能存進墨墨"
+      problemNoNotepad: "還沒選雲詞本，現在存不進墨墨"
+      pickNotepad: "去選雲詞本"
+      turnOnFailed: "沒能開啟：現在連不上墨墨背單字，稍後再試。"
+      turnOnRefused: "沒能開啟。墨墨的原話：$1"
+  editor:
+    defaultLabel: "預設存到"
+    notebaseNotConnected: "未連接"
+    notebaseSummary: "$1 · 存 $2 · 不存 $3"
+    notConnected: "未連接"
+    notEnabled: "沒為這個指令開啟"
+    goConnect: "去連接"
+    anki:
+      connectFirst: "先在下面的「連接的應用程式」裡連接 Anki，這個指令才能存到那裡。"
+      turnOnHint: "開啟開關，這個指令的結果就能存到 Anki。"
+      deck: "牌組"
+      noteType: "筆記類型"
+      createNoteType: "新建「$1」"
+      offline: "連不上 Anki：開啟 Anki 後才能選別的牌組和筆記類型。"
+      fieldsHint: "每個欄位單獨一欄：卡片正面顯示第一個欄位，背面顯示其餘欄位。換成自己已有的筆記類型時，這裡變成逐個欄位的對應。"
+      undecidedHint: "這些欄位還沒對應到 Anki。陪讀蛙不會改 Anki 裡的筆記類型：改欄位會讓 Anki 下次同步時整個收藏上傳。"
+      mappingAction: "指令欄位"
+      mappingAnki: "存到 Anki 的"
+      skip: "不存"
+      undecided: "待定"
+      joinHint: "幾個欄位存到同一欄時，依上面的順序分行拼在一起。"
+      duplicateHint: "Anki 只看第一個欄位判斷重複。"
+      firstFieldEmpty: "還沒有欄位存到第一個欄位「$1」：Anki 不收第一個欄位是空的筆記。"
+    maimemo:
+      connectFirst: "先在下面的「連接的應用程式」裡連接墨墨背單字，這個指令才能存到那裡。"
+      turnOnHint: "開啟開關，這個指令的單字就能存到墨墨背單字。"
+      notepad: "雲詞本"
+      createNotepad: "新建「$1」"
+      wordField: "單字取自"
+      pickWordField: "這個指令沒有「詞條」欄位，拿哪個欄位當單字？"
+      pickWordFieldPlaceholder: "選一個欄位"
+      offline: "現在連不上墨墨背單字。"
+      notepadsRefused: "墨墨沒給出雲詞本列表。墨墨的原話：$1"
+      pickNotepadPlaceholder: "選一本雲詞本"
+      notepadPlaceholder: "搜尋，或輸入名稱新建"
+      notepadCreatedOn: "$1 建立"
+      noNotepad: "還沒選雲詞本，現在存不進墨墨。選一本，或輸入名稱新建一本。"
+      noNotepadSummary: "還沒選雲詞本"
+      notepadMissing: "在現在連接的墨墨帳號裡找不到「$1」。選一本別的，或新建一本。"
+      createFailed: "沒能新建雲詞本。墨墨的原話：$1"
+      wordOnly: "墨墨只收單字本身，其他欄位不會存。"

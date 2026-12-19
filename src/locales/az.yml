@@ -773,7 +773,7 @@ options:
       title: Konfiqurasiya
       cloudSync:
         title: "Avtomatik bulud sinxronizasiyası"
-        description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. API açarları bu cihazda qalır və heç vaxt yüklənmir."
+        description: "Parametrlərinizi, süni intellekt əmrlərinizi və API provayderlərinizi daxil olduğunuz brauzerlər arasında sinxronlaşdırır. Provayderlərinizin API açarları bu cihazda qalır və heç vaxt yüklənmir."
         signInHint: "Daxil olduqdan sonra əlçatandır."
         signIn: "Daxil ol"
         upgradeTooltip: "Avtomatik bulud sinxronizasiyası Pro və daha yüksək planlarda var"
@@ -894,7 +894,7 @@ options:
         glossaryCapExceeded: "Həmin faylda $2 limitindən $1 çox lüğət sətri var. Heç nə dəyişmədi."
         exportOptions:
           title: İxrac seçimlərini təyin edin
-          description: İxrac edilən konfiqurasiyaya API açarlarının daxil edilib-edilməyəcəyini seçin. API açarlarının daxil edilməsi məxfi məlumatların sızmasına səbəb ola bilər, buna görə bunu yalnız təhlükəsiz mühitlərdə etmək tövsiyə olunur.
+          description: İxrac edilən konfiqurasiyaya provayder API açarlarının daxil edilib-edilməyəcəyini seçin. Provayder API açarlarının daxil edilməsi məxfi məlumatların sızmasına səbəb ola bilər, buna görə bunu yalnız təhlükəsiz mühitlərdə etmək tövsiyə olunur.
           includeAPIKeys: API açarlarını daxil et
           excludeAPIKeys: API açarlarını çıxar
           cancel: Ləğv et
@@ -1145,7 +1145,7 @@ options:
       noEnabledLlmProvider: Fərdi süni intellekt əməliyyatları yaratmazdan əvvəl ən azı bir LLM provayderini aktiv edin
       tabs:
         config: Konfiqurasiya
-        notebase: Notebase
+        saveTo: "Saxlama yeri"
         hasErrors: Xətalar var
         connected: Qoşulub
         needsAttention: Diqqət tələb edir
@@ -2402,9 +2402,19 @@ sourceEdit:
   cancel: Ləğv et
 noteSuggestion:
   title: Saxlamağa dəyər
-  description: Notebase daxilində saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın.
+  description:
+    notebase: Notebase daxilində saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın.
+    anki: "Anki-də saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın."
+    maimemo: "Maimemo-da saxlamaq istədiyiniz sözləri seçin və istənilən vaxt təkrarlayın."
   save: Yadda saxla
-  saved: Yadda saxlanıldı
+  savingTo:
+    notebase: "Notebase-də saxlanılır…"
+    anki: "Anki-də saxlanılır…"
+    maimemo: "Maimemo-da saxlanılır…"
+  savedTo:
+    notebase: "Notebase-də saxlanıldı"
+    anki: "Anki-də saxlanıldı"
+    maimemo: "Maimemo-da saxlanıldı"
   staleSuggestion: Bu təklif köhnəlib
   toggleLabel: Qeyd təkliflərini göstər
 thinking:
@@ -2631,3 +2641,176 @@ difficultWords:
       C1: Üslub fərqlərini seçərək oxunan uzun, mürəkkəb faktiki və bədii mətnlər; öz sahənizdən kənar ixtisas məqalələri və uzun texniki təlimatlar
       C2: Təlimatlar, ixtisas məqalələri və bədii əsərlər kimi quruluşu və dili mürəkkəb abstrakt mətnlər də daxil olmaqla, demək olar ki, hər cür yazılı dil
       unsure: A2 kimi sayılır. Aşağıdan başlamaq daha yaxşıdır; artıq işarələr bildiyiniz sözləri qeyd etməklə tez düzəlir, çox az olanda isə klikləməyə heç nə qalmır.
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Anki-də yadda saxla"
+    maimemo: "Maimemo-da yadda saxla"
+  menu:
+    label: "Bu dəfə burada yadda saxla"
+    goConnect: "Qoş"
+    goEnable: "Aç"
+    changeDefault: "Defolt yeri dəyiş"
+  maimemoNotepadBrief: "Read Frog-dan saxlanılan sözlər"
+  maimemoNotepadCreated: "Maimemo-da “$1” siyahısı yaradıldı"
+  maimemoNotepadLimit: "Maimemo hesabınızda daha çox siyahı yaratmağa icazə vermir. Mövcud siyahılardan birini seçin."
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "Mənbə"
+  toast:
+    notSaved: "Yadda saxlanılmadı."
+    retry: "Yenidən cəhd et"
+    goSettings: "Ayarlar"
+    saveToNotebaseInstead: "Notebase-də yadda saxla"
+    skipUndecided: "Heç birini saxlama"
+    goConfigure: "Tənzimlə"
+    anki:
+      saved: "Anki-də yadda saxlanıldı"
+      savedDeck: "Dəst “$1”"
+      savedDeckCreatedModel: "Dəst “$1”. İlk saxlama olduğu üçün “$2” qeyd növü yaradıldı."
+      savedUndecided: "Anki-də yadda saxlanıldı. Bu sahələri saxlayıb-saxlamamağa hələ qərar verməmisiniz"
+      partlySaved: "Anki-də yadda saxlanılmayan: $1. Qalanları saxlanıldı"
+      duplicate: "Bu söz Anki-də artıq var"
+      unavailable: "Anki açıq deyil"
+      unavailableDescription: "Yadda saxlanılmadı. Anki-ni açıb yenidən cəhd edin."
+      busy: "Anki məşğuldur"
+      busyDescription: "Yadda saxlanılmadı. Anki sinxronlaşdırma edir ola bilər. Bir azdan yenidən cəhd edin."
+      notReady: "Anki hələ hazır deyil"
+      notReadyDescription: "Yadda saxlanılmadı. Anki profil seçmə pəncərəsində qala bilər və ya sinxronlaşdırma edir. Hazır olanda yenidən cəhd edin."
+      needsSetup: "Anki ayarlarını dəyişmək lazımdır"
+      notConnected: "Anki qoşulmayıb"
+      notConnectedDescription: "Yadda saxlanılmadı. Əvvəlcə ayarlarda Anki-ni qoşun."
+      badKeyDescription: "Yadda saxlanılmadı. AnkiConnect API açarı səhvdir."
+      permissionDeniedDescription: "Yadda saxlanılmadı. Anki, Read Frog-un qoşulmasına icazə vermədi."
+      addonOutdatedDescription: "Yadda saxlanılmadı. AnkiConnect köhnədir. Onu yeniləyib yenidən cəhd edin."
+      modelMissingDescription: "Yadda saxlanılmadı. Anki-də “$1” qeyd növü yoxdur."
+      modelFieldMissingDescription: "Yadda saxlanılmadı. “$1” qeyd növündə “$2” sahəsi yoxdur."
+      firstFieldUnmapped: "Anki-də yadda saxlanılmadı: sahələr uyğunlaşdırılmayıb"
+      firstFieldUnmappedDescription: "Birinci sahəyə, “$1”, hələ heç bir sahə uyğunlaşdırılmayıb."
+      rejected: "Anki bu qeydi qəbul etmədi"
+      emptyFieldDescription: "Onun ilk sahəsi, “$1”, boşdur."
+      rejectedMessage: "Yadda saxlanılmadı. Anki-nin cavabı: $1"
+    maimemo:
+      saved: "Maimemo-da yadda saxlanıldı"
+      savedNotepad: "Siyahı “$1”"
+      duplicate: "Bu söz Maimemo siyahınızda artıq var"
+      unavailable: "Hazırda Maimemo-da yadda saxlamaq olmur"
+      unavailableDescription: "Yadda saxlanılmadı. Bir azdan yenidən cəhd edin."
+      notConnected: "Maimemo qoşulmayıb"
+      notConnectedDescription: "Yadda saxlanılmadı. Maimemo-nu ayarlarda yenidən qoşun."
+      rejected: "Maimemo bu sözü qəbul etmədi"
+      forbidden: "Maimemo Read Frog-un sorğusunu rədd etdi"
+      emptyFieldDescription: "“$1” boşdur."
+      rejectedMessage: "Yadda saxlanılmadı. Maimemo-nun cavabı: $1"
+      unknownWord: "Maimemo lüğətində “$1” yoxdur"
+      notepadMissing: "“$1” siyahısında saxlamaq olmur"
+      notepadMissingDescription: "Saxlanılmadı. Siyahı silinmiş və ya hazırda qoşulmuş Maimemo hesabında olmaya bilər. Ayarlarda başqa siyahı seçin."
+  settings:
+    title: "Qoşulmuş tətbiqlər"
+    description: "Əməliyyat nəticələrini Notebase əvəzinə başqa kart tətbiqində yadda saxlayın."
+    connected: "Qoşulub"
+    connect: "Qoş"
+    disconnect: "Ayır"
+    disconnectTitle: "$1 ayrılsın?"
+    disconnectDefaults: "“$1” hazırda defolt olaraq $2-də yadda saxlayır. Ayırdıqdan sonra Notebase-də saxlayacaq."
+    disconnectKept: "Hər əməliyyatın ayarları qalır, yenidən qoşduqda yenə işləyir."
+    cancel: "Ləğv et"
+    connectFor: "Qoşulduqdan sonra “$1” $2-də yadda saxlaya bilər."
+    defaultBadge: "Defolt"
+    setDefault: "Defolt et"
+    adjustInSaveTo: "“Saxlama yeri” bölməsində tənzimlə"
+    anki:
+      notFound: "İşləyən Anki tapılmadı"
+      notRunningAt: "$1 ünvanında işləyən Anki tapılmadı"
+      probing: "Bu kompüterdə Anki axtarılır…"
+      busy: "Anki məşğuldur və vaxtında cavab vermədi. Bir azdan yenidən baxın"
+      retry: "Yenidən axtar"
+      needs: "Bu kompüterdə Anki açıq olmalı və AnkiConnect əlavəsi quraşdırılmalıdır."
+      stepOpen: "Bu kompüterdə Anki-ni açın"
+      stepInstall: "Alətlər → Əlavələr → Əlavə əldə et, AnkiConnect-i quraşdırmaq üçün $1 kodunu daxil edin"
+      stepRestart: "Anki-ni yenidən başladın və açıq saxlayın"
+      permissionDenied: "Anki, Read Frog-un qoşulmasına icazə vermədi. AnkiConnect ayarlarında icazə verib yenidən cəhd edin."
+      outdated: "AnkiConnect köhnədir. Anki-də Alətlər → Əlavələr bölməsində yeniləmələri yoxlayıb yenidən cəhd edin"
+      refused: "AnkiConnect-in cavabı: $1. AnkiConnect-i yeniləyib yenidən cəhd edin"
+      badKey: "AnkiConnect API açarı istəyir"
+      wrongKey: "AnkiConnect API açarı səhvdir"
+      keyFromSettings: "AnkiConnect ayarlarındakı API açarı"
+      notDefaultAddress: "AnkiConnect adi ünvanda deyil?"
+      settingsTitle: "AnkiConnect ünvanı və API açarı"
+      settingsDescription: "Yalnız AnkiConnect ayarlarını dəyişmisinizsə lazımdır. Anki bu ayarlarla cavab verəndə yadda saxlanılır."
+      url: "AnkiConnect ünvanı"
+      badUrl: "http://127.0.0.1:8765 kimi bir ünvan daxil edin"
+      key: "API açarı (istəyə bağlı)"
+      keyPlaceholder: "Qurmamısınızsa boş saxlayın"
+      saveAndReconnect: "Yadda saxla və yenidən qoş"
+      actionsTitle: "Anki-də yadda saxlaya bilən əməliyyatlar"
+      actionsHint: "Əməliyyatı açın, Anki onun saxla düyməsinin menyusunda görünəcək."
+      rowSummary: "Dəst “$1” · Qeyd növü “$2”"
+      rowSummaryCreated: "Dəst “$1” · Qeyd növü “$2” (ilk saxlamada yaradılır)"
+      fixMapping: "Sahələri uyğunlaşdır"
+      problemFirstFieldEmpty: "“$1” sahəsinə hələ heç bir sahə uyğunlaşdırılmayıb, ona görə Anki-də yadda saxlanmır"
+      problemNothingMapped: "Sahələr hələ uyğunlaşdırılmayıb, ona görə Anki-də yadda saxlanmır"
+      problemFieldMissing: "Qeyd növündə “$1” sahəsi yoxdur, ona görə Anki-də yadda saxlanmır"
+      problemUndecided: "Anki-də yadda saxlanılmayacaq: $1"
+      problemUndecidedCount: "$1 sahə Anki-də yadda saxlanılmayacaq"
+      skipUndecidedOne: "Bu sahəni saxlama"
+      skipUndecidedMany: "Bunların heç birini saxlama"
+    maimemo:
+      connectHelp: "Maimemo-nun icazə səhifəsini yeni tabda açır: orada Read Frog-a icazə verin, sonra bura qayıdın. Bağlantı Read Frog hesabınıza aiddir və daxil olduğunuz hər brauzerdə işləyir."
+      needsAccount: "Maimemo-nu qoşmaq üçün Read Frog-a daxil olmaq lazımdır. “Qoş” düyməsini basın, əvvəlcə daxil olacaqsınız."
+      disconnectEverywhere: "Read Frog-un Maimemo-ya girişi bu hesabla daxil olunmuş bütün brauzerlərdə geri alınır."
+      disconnectFailed: "Maimemo-nu ayırmaq olmadı. Bir azdan yenidən cəhd edin."
+      actionsTitle: "Maimemo-da yadda saxlaya bilən əməliyyatlar"
+      actionsHint: "Maimemo yalnız sözün özünü saxlayır; digər sahələr saxlanılmır."
+      rowSummary: "Siyahı “$1” · Söz “$2” sahəsindən"
+      pickWordField: "Bu əməliyyatın termin sahəsi yoxdur. Söz hansı sahədədir?"
+      pickWordFieldPlaceholder: "Sahə seçin"
+      problemNoWordField: "Maimemo-da saxlamaq üçün sözü olan sahəni seçin"
+      problemNoNotepad: "Siyahı seçilməyib, ona görə Maimemo-da heç nə saxlanılmır"
+      pickNotepad: "Siyahı seç"
+      turnOnFailed: "Aktiv etmək olmadı: Maimemo ilə hazırda əlaqə yoxdur. Sonra yenidən cəhd edin."
+      turnOnRefused: "Aktiv etmək olmadı. Maimemo-nun cavabı: $1"
+  editor:
+    defaultLabel: "Defolt olaraq saxla"
+    notebaseNotConnected: "Qoşulmayıb"
+    notebaseSummary: "$1 · $2 saxlanılır · $3 saxlanılmır"
+    notConnected: "Qoşulmayıb"
+    notEnabled: "Bu əməliyyat üçün bağlıdır"
+    goConnect: "Qoş"
+    anki:
+      connectFirst: "Aşağıdakı Qoşulmuş tətbiqlər bölməsində Anki-ni qoşun, bu əməliyyat orada saxlaya bilsin."
+      turnOnHint: "Bu əməliyyatın nəticələrini Anki-də saxlamaq üçün açın."
+      deck: "Dəst"
+      noteType: "Qeyd növü"
+      createNoteType: "Yeni: “$1”"
+      offline: "Anki-yə qoşulmaq olmur. Başqa dəst və ya qeyd növü seçmək üçün Anki-ni açın."
+      fieldsHint: "Hər sahə Anki-də öz sahəsini alır: ön üzdə birincisi, arxa üzdə qalanları görünür. Sahələri bir-bir uyğunlaşdırmaq üçün öz qeyd növünüzü seçin."
+      undecidedHint: "Bu sahələr hələ qeyd növündə yoxdur. Read Frog Anki-dəki qeyd növünü heç vaxt dəyişmir: sahələri dəyişmək Anki-nin növbəti sinxronlaşmada bütün kolleksiyanı yükləməsinə səbəb olur."
+      mappingAction: "Əməliyyat sahəsi"
+      mappingAnki: "Anki-də saxlanıldığı sahə"
+      skip: "Saxlama"
+      undecided: "Qərarsız"
+      joinHint: "Eyni Anki sahəsinə gedən sahələr yuxarıdakı sırayla sətir-sətir birləşdirilir."
+      duplicateHint: "Anki təkrarları yalnız ilk sahəyə görə yoxlayır."
+      firstFieldEmpty: "Birinci sahəyə, “$1”, hələ heç bir sahə uyğunlaşdırılmayıb: Anki birinci sahəsi boş olan qeyd yaratmır."
+    maimemo:
+      connectFirst: "Aşağıdakı Qoşulmuş tətbiqlər bölməsində Maimemo-nu qoşun, bu əməliyyat orada saxlaya bilsin."
+      turnOnHint: "Bu əməliyyatın sözlərini Maimemo-da saxlamaq üçün açın."
+      notepad: "Siyahı"
+      createNotepad: "Yeni: “$1”"
+      wordField: "Sözün sahəsi"
+      pickWordField: "Bu əməliyyatın termin sahəsi yoxdur. Söz hansı sahədədir?"
+      pickWordFieldPlaceholder: "Sahə seçin"
+      offline: "Hazırda Maimemo-ya qoşulmaq olmur."
+      notepadsRefused: "Maimemo siyahılarınızı vermədi. Maimemo-nun cavabı: $1"
+      pickNotepadPlaceholder: "Siyahı seçin"
+      notepadPlaceholder: "Axtarın və ya yaratmaq üçün ad yazın"
+      notepadCreatedOn: "$1 tarixində yaradılıb"
+      noNotepad: "Siyahı seçilməyib, ona görə Maimemo-da heç nə saxlanılmır. Bir siyahı seçin və ya yaratmaq üçün ad yazın."
+      noNotepadSummary: "Siyahı seçilməyib"
+      notepadMissing: "“$1” hazırda qoşulmuş Maimemo hesabında yoxdur. Başqa siyahı seçin və ya yenisini yaradın."
+      createFailed: "Siyahı yaratmaq olmadı. Maimemo-nun cavabı: $1"
+      wordOnly: "Maimemo yalnız sözün özünü saxlayır; digər sahələr saxlanılmır."

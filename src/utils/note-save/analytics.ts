@@ -1,5 +1,6 @@
 import type { NoteSaveSurface } from "@read-frog/definitions"
 import type { AnalyticsFailureReason, NoteSavePath, SurfaceByFeature } from "@/types/analytics"
+import type { SaveDestination } from "@/types/config/connected-apps"
 import type { FeatureUsedEventInput } from "@/utils/analytics"
 import { ANALYTICS_FEATURE } from "@/types/analytics"
 import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
@@ -9,6 +10,8 @@ interface NoteSaveDetails {
   surface: SurfaceByFeature["note_save"]
   saveSource: NoteSaveSurface
   noteCount: number
+  /** Left out: the Notebase. */
+  destination?: SaveDestination
 }
 
 export interface NoteSaveCompletion extends NoteSaveDetails {
@@ -18,6 +21,8 @@ export interface NoteSaveCompletion extends NoteSaveDetails {
   startedAt: number
   /** Set when the save failed. */
   failureReason?: AnalyticsFailureReason
+  /** Set for a save to an app that added no note but already had some; it refused any others. */
+  duplicate?: boolean
 }
 
 /** The user asked to save; whether the notes reached the server is reported separately. */
@@ -26,6 +31,7 @@ export function trackNoteSaveRequested({
   saveSource,
   noteCount,
   editedNoteCount,
+  destination = "notebase",
 }: NoteSaveDetails & {
   /** How many of the notes the user edited before saving. */
   editedNoteCount: number
@@ -37,6 +43,7 @@ export function trackNoteSaveRequested({
     save_source: saveSource,
     note_count: noteCount,
     edited_note_count: editedNoteCount,
+    destination,
     outcome: "success",
   })
 }
@@ -56,6 +63,8 @@ export function createNoteSaveCompletedEvent(
     note_count: completion.noteCount,
     path: completion.path,
     is_guide: completion.isGuide,
+    destination: completion.destination ?? "notebase",
+    ...(completion.duplicate && { duplicate: true as const }),
   }
 
   return completion.failureReason

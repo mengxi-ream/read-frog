@@ -772,7 +772,7 @@ options:
       title: Cấu hình
       cloudSync:
         title: "Tự động đồng bộ đám mây"
-        description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API chỉ ở lại thiết bị này và không bao giờ được tải lên."
+        description: "Đồng bộ cài đặt, các tác vụ AI và nhà cung cấp API giữa các trình duyệt bạn đã đăng nhập. Khóa API của các nhà cung cấp chỉ ở lại thiết bị này và không bao giờ được tải lên."
         signInHint: "Dùng được sau khi đăng nhập."
         signIn: "Đăng nhập"
         upgradeTooltip: "Tự động đồng bộ đám mây có trong gói Pro trở lên"
@@ -893,7 +893,7 @@ options:
         glossaryCapExceeded: "Tệp đó có nhiều hơn giới hạn $2 dòng bảng thuật ngữ $1 dòng. Không có gì thay đổi."
         exportOptions:
           title: Chọn tùy chọn xuất
-          description: Vui lòng chọn có bao gồm API Keys trong cấu hình xuất hay không. Bao gồm API Keys có thể làm rò rỉ thông tin nhạy cảm, vì vậy khuyến nghị chỉ sử dụng trong môi trường an toàn.
+          description: Vui lòng chọn có bao gồm API Keys của nhà cung cấp trong cấu hình xuất hay không. Bao gồm API Keys của nhà cung cấp có thể làm rò rỉ thông tin nhạy cảm, vì vậy khuyến nghị chỉ sử dụng trong môi trường an toàn.
           includeAPIKeys: Bao gồm API Keys
           excludeAPIKeys: Loại trừ API Keys
           cancel: Hủy
@@ -1144,7 +1144,7 @@ options:
       noEnabledLlmProvider: Hãy bật ít nhất một nhà cung cấp LLM trước khi tạo hành động AI tùy chỉnh
       tabs:
         config: Cấu hình
-        notebase: Notebase
+        saveTo: "Lưu vào"
         hasErrors: Có lỗi
         connected: Đã kết nối
         needsAttention: Cần chú ý
@@ -2397,9 +2397,19 @@ sourceEdit:
   cancel: Hủy
 noteSuggestion:
   title: Có thể bạn muốn lưu
-  description: Chọn những từ bạn muốn lưu vào Notebase để ôn tập bất cứ lúc nào.
+  description:
+    notebase: Chọn những từ bạn muốn lưu vào Notebase để ôn tập bất cứ lúc nào.
+    anki: "Chọn những từ bạn muốn lưu vào Anki để ôn tập bất cứ lúc nào."
+    maimemo: "Chọn những từ bạn muốn lưu vào Maimemo để ôn tập bất cứ lúc nào."
   save: Lưu
-  saved: Đã lưu
+  savingTo:
+    notebase: "Đang lưu vào Notebase…"
+    anki: "Đang lưu vào Anki…"
+    maimemo: "Đang lưu vào Maimemo…"
+  savedTo:
+    notebase: "Đã lưu vào Notebase"
+    anki: "Đã lưu vào Anki"
+    maimemo: "Đã lưu vào Maimemo"
   staleSuggestion: Gợi ý này đã cũ
   toggleLabel: Hiện gợi ý ghi chú
 thinking:
@@ -2633,3 +2643,176 @@ difficultWords:
       C1: Văn bản dài, phức tạp, mang tính thông tin hay văn học, phân biệt được văn phong; bài viết chuyên ngành và hướng dẫn kỹ thuật dài ngoài lĩnh vực của bạn
       C2: Hầu như mọi dạng văn viết, kể cả văn bản trừu tượng có cấu trúc và ngôn ngữ phức tạp, như sách hướng dẫn, bài viết chuyên ngành và tác phẩm văn học
       unsure: Tính là A2. Nên bắt đầu ở mức thấp; tô sáng quá nhiều thì đánh dấu từ đã biết là sửa được ngay, còn quá ít thì chẳng có gì để bấm.
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Lưu vào Anki"
+    maimemo: "Lưu vào Maimemo"
+  menu:
+    label: "Lần này lưu vào"
+    goConnect: "Kết nối"
+    goEnable: "Bật"
+    changeDefault: "Đổi nơi lưu mặc định"
+  maimemoNotepadBrief: "Từ đã lưu từ Read Frog"
+  maimemoNotepadCreated: "Đã tạo sổ từ “$1” trong Maimemo"
+  maimemoNotepadLimit: "Maimemo không cho tạo thêm sổ từ trong tài khoản của bạn. Hãy chọn một sổ từ có sẵn."
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "Nguồn"
+  toast:
+    notSaved: "Chưa lưu được."
+    retry: "Thử lại"
+    goSettings: "Cài đặt"
+    saveToNotebaseInstead: "Lưu vào Notebase"
+    skipUndecided: "Không lưu các trường này"
+    goConfigure: "Cấu hình"
+    anki:
+      saved: "Đã lưu vào Anki"
+      savedDeck: "Bộ thẻ “$1”"
+      savedDeckCreatedModel: "Bộ thẻ “$1”. Đây là lần lưu đầu nên đã tạo kiểu ghi chú “$2”."
+      savedUndecided: "Đã lưu vào Anki. Bạn chưa quyết định có lưu các trường này không"
+      partlySaved: "$1 mục chưa lưu vào Anki, các mục còn lại đã lưu"
+      duplicate: "Anki đã có từ này"
+      unavailable: "Anki chưa mở"
+      unavailableDescription: "Chưa lưu được. Mở Anki rồi thử lại."
+      busy: "Anki đang bận"
+      busyDescription: "Chưa lưu được. Có thể Anki đang đồng bộ. Lát nữa thử lại."
+      notReady: "Anki chưa sẵn sàng"
+      notReadyDescription: "Chưa lưu được. Có thể Anki đang ở cửa sổ chọn hồ sơ, hoặc đang đồng bộ. Khi sẵn sàng thì thử lại."
+      needsSetup: "Cần đổi cài đặt Anki"
+      notConnected: "Chưa kết nối Anki"
+      notConnectedDescription: "Chưa lưu được. Hãy kết nối Anki trong cài đặt trước."
+      badKeyDescription: "Chưa lưu được. API key của AnkiConnect không đúng."
+      permissionDeniedDescription: "Chưa lưu được. Anki không cho Read Frog kết nối."
+      addonOutdatedDescription: "Chưa lưu được. AnkiConnect đã cũ. Cập nhật rồi thử lại."
+      modelMissingDescription: "Chưa lưu được. Anki không có kiểu ghi chú “$1”."
+      modelFieldMissingDescription: "Chưa lưu được. Kiểu ghi chú “$1” không có trường “$2”."
+      firstFieldUnmapped: "Chưa lưu vào Anki: các trường chưa được ghép"
+      firstFieldUnmappedDescription: "Chưa có trường nào ghép vào trường đầu tiên “$1”."
+      rejected: "Anki không nhận ghi chú này"
+      emptyFieldDescription: "Trường đầu tiên, “$1”, đang trống."
+      rejectedMessage: "Chưa lưu được. Anki trả lời: $1"
+    maimemo:
+      saved: "Đã lưu vào Maimemo"
+      savedNotepad: "Sổ từ “$1”"
+      duplicate: "Sổ từ Maimemo của bạn đã có từ này"
+      unavailable: "Hiện không lưu vào Maimemo được"
+      unavailableDescription: "Chưa lưu được. Lát nữa hãy thử lại."
+      notConnected: "Chưa kết nối Maimemo"
+      notConnectedDescription: "Chưa lưu được. Hãy kết nối lại Maimemo trong cài đặt."
+      rejected: "Maimemo không nhận từ này"
+      forbidden: "Maimemo từ chối yêu cầu của Read Frog"
+      emptyFieldDescription: "“$1” đang trống."
+      rejectedMessage: "Chưa lưu được. Maimemo trả lời: $1"
+      unknownWord: "Từ điển Maimemo không có “$1”"
+      notepadMissing: "Không lưu được vào sổ từ “$1”"
+      notepadMissingDescription: "Chưa lưu. Sổ từ có thể đã bị xóa, hoặc không có trong tài khoản Maimemo đang kết nối. Hãy chọn sổ khác trong cài đặt."
+  settings:
+    title: "Ứng dụng đã kết nối"
+    description: "Lưu kết quả hành động vào một ứng dụng thẻ ghi nhớ khác thay vì Notebase."
+    connected: "Đã kết nối"
+    connect: "Kết nối"
+    disconnect: "Ngắt kết nối"
+    disconnectTitle: "Ngắt kết nối $1?"
+    disconnectDefaults: "“$1” hiện mặc định lưu vào $2. Sau khi ngắt kết nối sẽ lưu vào Notebase."
+    disconnectKept: "Cài đặt của từng hành động được giữ lại, kết nối lại là dùng tiếp được."
+    cancel: "Hủy"
+    connectFor: "Kết nối xong, “$1” có thể lưu vào $2."
+    defaultBadge: "Mặc định"
+    setDefault: "Đặt làm mặc định"
+    adjustInSaveTo: "Điều chỉnh trong “Lưu vào”"
+    anki:
+      notFound: "Không tìm thấy Anki đang chạy"
+      notRunningAt: "Không tìm thấy Anki đang chạy ở $1"
+      probing: "Đang tìm Anki trên máy tính này…"
+      busy: "Anki đang bận và không trả lời kịp. Lát nữa xem lại"
+      retry: "Tìm lại"
+      needs: "Cần mở Anki trên máy tính này và cài tiện ích AnkiConnect."
+      stepOpen: "Mở Anki trên máy tính này"
+      stepInstall: "Công cụ → Tiện ích → Tải tiện ích, nhập mã $1 để cài AnkiConnect"
+      stepRestart: "Khởi động lại Anki và để nó mở"
+      permissionDenied: "Anki không cho Read Frog kết nối. Cho phép trong cài đặt AnkiConnect rồi thử lại."
+      outdated: "AnkiConnect đã cũ. Trong Anki, kiểm tra cập nhật ở Công cụ → Tiện ích rồi thử lại"
+      refused: "AnkiConnect trả lời: $1. Cập nhật AnkiConnect rồi thử lại"
+      badKey: "AnkiConnect yêu cầu API key"
+      wrongKey: "API key của AnkiConnect không đúng"
+      keyFromSettings: "API key trong cài đặt AnkiConnect"
+      notDefaultAddress: "AnkiConnect không ở địa chỉ mặc định?"
+      settingsTitle: "Địa chỉ và API key của AnkiConnect"
+      settingsDescription: "Chỉ cần khi bạn đã đổi cài đặt AnkiConnect. Cài đặt được lưu khi Anki phản hồi với chúng."
+      url: "Địa chỉ AnkiConnect"
+      badUrl: "Nhập địa chỉ dạng http://127.0.0.1:8765"
+      key: "API key (không bắt buộc)"
+      keyPlaceholder: "Để trống nếu bạn chưa đặt"
+      saveAndReconnect: "Lưu và kết nối lại"
+      actionsTitle: "Hành động có thể lưu vào Anki"
+      actionsHint: "Bật một hành động, Anki sẽ xuất hiện trong menu của nút lưu."
+      rowSummary: "Bộ thẻ “$1” · Kiểu ghi chú “$2”"
+      rowSummaryCreated: "Bộ thẻ “$1” · Kiểu ghi chú “$2” (tạo khi lưu lần đầu)"
+      fixMapping: "Ghép trường"
+      problemFirstFieldEmpty: "Chưa có trường nào ghép vào “$1”, nên chưa lưu được vào Anki"
+      problemNothingMapped: "Các trường chưa được ghép, nên chưa lưu được vào Anki"
+      problemFieldMissing: "Kiểu ghi chú không có trường “$1”, nên chưa lưu được vào Anki"
+      problemUndecided: "$1 sẽ không được lưu vào Anki"
+      problemUndecidedCount: "$1 trường sẽ không được lưu vào Anki"
+      skipUndecidedOne: "Không lưu trường này"
+      skipUndecidedMany: "Không lưu các trường này"
+    maimemo:
+      connectHelp: "Mở trang cấp quyền của Maimemo trong thẻ mới: cho phép Read Frog ở đó rồi quay lại đây. Kết nối gắn với tài khoản Read Frog của bạn, dùng được trên mọi trình duyệt bạn đăng nhập."
+      needsAccount: "Cần đăng nhập Read Frog để kết nối Maimemo. Bấm Kết nối, bạn sẽ đăng nhập trước."
+      disconnectEverywhere: "Quyền truy cập Maimemo của Read Frog sẽ bị thu hồi trên mọi trình duyệt đăng nhập tài khoản này."
+      disconnectFailed: "Không ngắt kết nối Maimemo được. Lát nữa hãy thử lại."
+      actionsTitle: "Hành động có thể lưu vào Maimemo"
+      actionsHint: "Maimemo chỉ lưu chính từ đó; các trường khác không được lưu."
+      rowSummary: "Sổ từ “$1” · Lấy từ “$2”"
+      pickWordField: "Hành động này không có trường mục từ. Trường nào chứa từ?"
+      pickWordFieldPlaceholder: "Chọn một trường"
+      problemNoWordField: "Chọn trường chứa từ để lưu vào Maimemo"
+      problemNoNotepad: "Chưa chọn sổ từ nên không lưu được vào Maimemo"
+      pickNotepad: "Chọn sổ từ"
+      turnOnFailed: "Không bật được: hiện không kết nối được Maimemo. Hãy thử lại sau."
+      turnOnRefused: "Không bật được. Maimemo trả lời: $1"
+  editor:
+    defaultLabel: "Mặc định lưu vào"
+    notebaseNotConnected: "Chưa kết nối"
+    notebaseSummary: "$1 · lưu $2 · không lưu $3"
+    notConnected: "Chưa kết nối"
+    notEnabled: "Đang tắt cho hành động này"
+    goConnect: "Kết nối"
+    anki:
+      connectFirst: "Kết nối Anki ở mục Ứng dụng đã kết nối bên dưới, rồi hành động này mới lưu vào đó được."
+      turnOnHint: "Bật để lưu kết quả của hành động này vào Anki."
+      deck: "Bộ thẻ"
+      noteType: "Kiểu ghi chú"
+      createNoteType: "Mới: “$1”"
+      offline: "Không kết nối được Anki. Mở Anki để chọn bộ thẻ hoặc kiểu ghi chú khác."
+      fieldsHint: "Mỗi trường có một trường riêng trong Anki: mặt trước hiện trường đầu, mặt sau hiện các trường còn lại. Chọn kiểu ghi chú của riêng bạn để ghép từng trường."
+      undecidedHint: "Các trường này chưa có trong kiểu ghi chú. Read Frog không bao giờ đổi kiểu ghi chú trong Anki: đổi trường sẽ khiến Anki tải lên toàn bộ bộ sưu tập ở lần đồng bộ tới."
+      mappingAction: "Trường của hành động"
+      mappingAnki: "Lưu vào Anki thành"
+      skip: "Không lưu"
+      undecided: "Chưa quyết định"
+      joinHint: "Các trường lưu vào cùng một trường Anki được nối theo từng dòng, theo thứ tự ở trên."
+      duplicateHint: "Anki chỉ kiểm tra trùng lặp theo trường đầu tiên."
+      firstFieldEmpty: "Chưa có trường nào ghép vào trường đầu tiên “$1”: Anki không tạo ghi chú có trường đầu tiên trống."
+    maimemo:
+      connectFirst: "Kết nối Maimemo ở mục Ứng dụng đã kết nối bên dưới, rồi hành động này mới lưu vào đó được."
+      turnOnHint: "Bật để lưu từ của hành động này vào Maimemo."
+      notepad: "Sổ từ"
+      createNotepad: "Mới: “$1”"
+      wordField: "Lấy từ trường"
+      pickWordField: "Hành động này không có trường mục từ. Trường nào chứa từ?"
+      pickWordFieldPlaceholder: "Chọn một trường"
+      offline: "Hiện không kết nối được Maimemo."
+      notepadsRefused: "Maimemo không trả về danh sách sổ từ. Maimemo trả lời: $1"
+      pickNotepadPlaceholder: "Chọn một sổ từ"
+      notepadPlaceholder: "Tìm, hoặc nhập tên để tạo mới"
+      notepadCreatedOn: "Tạo ngày $1"
+      noNotepad: "Chưa chọn sổ từ nên không lưu được vào Maimemo. Hãy chọn một sổ, hoặc nhập tên để tạo mới."
+      noNotepadSummary: "Chưa chọn sổ từ"
+      notepadMissing: "Không có “$1” trong tài khoản Maimemo đang kết nối. Hãy chọn sổ khác, hoặc tạo sổ mới."
+      createFailed: "Không tạo được sổ từ. Maimemo trả lời: $1"
+      wordOnly: "Maimemo chỉ lưu chính từ đó; các trường khác không được lưu."

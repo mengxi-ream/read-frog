@@ -772,7 +772,7 @@ options:
       title: Конфигурация
       cloudSync:
         title: "Автоматическая облачная синхронизация"
-        description: "Синхронизирует настройки, ИИ-действия и API-провайдеры между браузерами, где вы вошли в аккаунт. API-ключи остаются на этом устройстве и никуда не загружаются."
+        description: "Синхронизирует настройки, ИИ-действия и API-провайдеры между браузерами, где вы вошли в аккаунт. API-ключи провайдеров остаются на этом устройстве и никуда не загружаются."
         signInHint: "Доступно после входа."
         signIn: "Войти"
         upgradeTooltip: "Автоматическая облачная синхронизация доступна в тарифе Pro и выше"
@@ -893,7 +893,7 @@ options:
         glossaryCapExceeded: "В этом файле на $1 строк глоссария больше лимита в $2. Ничего не изменено."
         exportOptions:
           title: Выберите параметры экспорта
-          description: Пожалуйста, выберите, включать ли API-ключи в экспортируемую конфигурацию. Включение API-ключей может привести к утечке конфиденциальной информации, поэтому рекомендуется использовать только в безопасных средах.
+          description: Пожалуйста, выберите, включать ли API-ключи провайдеров в экспортируемую конфигурацию. Включение API-ключей провайдеров может привести к утечке конфиденциальной информации, поэтому рекомендуется использовать только в безопасных средах.
           includeAPIKeys: Включить API-ключи
           excludeAPIKeys: Исключить API-ключи
           cancel: Отмена
@@ -1144,7 +1144,7 @@ options:
       noEnabledLlmProvider: Включите хотя бы одного LLM-провайдера перед созданием пользовательских AI-действий
       tabs:
         config: Настройка
-        notebase: Notebase
+        saveTo: "Сохранять в"
         hasErrors: Есть ошибки
         connected: Подключено
         needsAttention: Требует внимания
@@ -2397,9 +2397,19 @@ sourceEdit:
   cancel: Отмена
 noteSuggestion:
   title: Стоит сохранить
-  description: Выберите слова для сохранения в Notebase и повторяйте их в любое время.
+  description:
+    notebase: Выберите слова для сохранения в Notebase и повторяйте их в любое время.
+    anki: "Выберите слова для сохранения в Anki и повторяйте их в любое время."
+    maimemo: "Выберите слова для сохранения в Maimemo и повторяйте их в любое время."
   save: Сохранить
-  saved: Сохранено
+  savingTo:
+    notebase: "Сохранение в Notebase…"
+    anki: "Сохранение в Anki…"
+    maimemo: "Сохранение в Maimemo…"
+  savedTo:
+    notebase: "Сохранено в Notebase"
+    anki: "Сохранено в Anki"
+    maimemo: "Сохранено в Maimemo"
   staleSuggestion: Это предложение устарело
   toggleLabel: Показывать подсказки для заметок
 thinking:
@@ -2633,3 +2643,176 @@ difficultWords:
       C1: Длинные сложные фактические и художественные тексты с различением стилей; специальные статьи и длинные технические инструкции не из вашей области
       C2: Практически любые письменные тексты, включая абстрактные, сложные по структуре и языку, например инструкции, специальные статьи и художественные произведения
       unsure: Считается как A2. Лучше начать с низкого уровня. Лишние выделения быстро убираются отметкой знакомых слов, а если их слишком мало, нажимать будет не на что.
+connectedApps:
+  names:
+    notebase: "Notebase"
+    anki: "Anki"
+    maimemo: "Maimemo"
+  saveTo:
+    anki: "Сохранить в Anki"
+    maimemo: "Сохранить в Maimemo"
+  menu:
+    label: "Сохранить на этот раз в"
+    goConnect: "Подключить"
+    goEnable: "Включить"
+    changeDefault: "Изменить место по умолчанию"
+  maimemoNotepadBrief: "Слова, сохранённые из Read Frog"
+  maimemoNotepadCreated: "В Maimemo создан список «$1»"
+  maimemoNotepadLimit: "Maimemo не даёт создать больше списков в вашем аккаунте. Выберите один из существующих."
+  anki:
+    modelName: "Read Frog · $1"
+    originField: "Источник"
+  toast:
+    notSaved: "Не сохранено."
+    retry: "Повторить"
+    goSettings: "Настройки"
+    saveToNotebaseInstead: "Сохранить в Notebase"
+    skipUndecided: "Не сохранять их"
+    goConfigure: "Настроить"
+    anki:
+      saved: "Сохранено в Anki"
+      savedDeck: "Колода «$1»"
+      savedDeckCreatedModel: "Колода «$1». Это первое сохранение, поэтому создан тип записи «$2»."
+      savedUndecided: "Сохранено в Anki. Вы ещё не решили, сохранять ли эти поля"
+      partlySaved: "Не сохранено в Anki: $1. Остальное сохранено"
+      duplicate: "В Anki это слово уже есть"
+      unavailable: "Anki не открыта"
+      unavailableDescription: "Не сохранено. Откройте Anki и повторите."
+      busy: "Anki занята"
+      busyDescription: "Не сохранено. Возможно, Anki синхронизируется. Повторите чуть позже."
+      notReady: "Anki ещё не готова"
+      notReadyDescription: "Не сохранено. Возможно, Anki открыта на выборе профиля или синхронизируется. Повторите, когда она будет готова."
+      needsSetup: "Нужно изменить настройки Anki"
+      notConnected: "Anki не подключена"
+      notConnectedDescription: "Не сохранено. Сначала подключите Anki в настройках."
+      badKeyDescription: "Не сохранено. Неверный API-ключ AnkiConnect."
+      permissionDeniedDescription: "Не сохранено. Anki не разрешила Read Frog подключиться."
+      addonOutdatedDescription: "Не сохранено. AnkiConnect устарел. Обновите его и повторите."
+      modelMissingDescription: "Не сохранено. В Anki нет типа записи «$1»."
+      modelFieldMissingDescription: "Не сохранено. В типе записи «$1» нет поля «$2»."
+      firstFieldUnmapped: "Не сохранено в Anki: поля не сопоставлены"
+      firstFieldUnmappedDescription: "С первым полем, «$1», пока не сопоставлено ни одно поле."
+      rejected: "Anki не приняла эту запись"
+      emptyFieldDescription: "Её первое поле, «$1», пустое."
+      rejectedMessage: "Не сохранено. Ответ Anki: $1"
+    maimemo:
+      saved: "Сохранено в Maimemo"
+      savedNotepad: "Список «$1»"
+      duplicate: "В вашем списке Maimemo это слово уже есть"
+      unavailable: "Сейчас не удаётся сохранить в Maimemo"
+      unavailableDescription: "Не сохранено. Повторите чуть позже."
+      notConnected: "Maimemo не подключён"
+      notConnectedDescription: "Не сохранено. Подключите Maimemo в настройках заново."
+      rejected: "Maimemo не принял это слово"
+      forbidden: "Maimemo отклонил запрос Read Frog"
+      emptyFieldDescription: "Поле «$1» пустое."
+      rejectedMessage: "Не сохранено. Ответ Maimemo: $1"
+      unknownWord: "В словаре Maimemo нет «$1»"
+      notepadMissing: "Не удаётся сохранить в список «$1»"
+      notepadMissingDescription: "Не сохранено. Возможно, список удалён или его нет в подключённом сейчас аккаунте Maimemo. Выберите другой в настройках."
+  settings:
+    title: "Подключённые приложения"
+    description: "Сохраняйте результаты действий в другое приложение для карточек вместо Notebase."
+    connected: "Подключено"
+    connect: "Подключить"
+    disconnect: "Отключить"
+    disconnectTitle: "Отключить $1?"
+    disconnectDefaults: "«$1» сейчас по умолчанию сохраняет в $2. После отключения будет сохранять в Notebase."
+    disconnectKept: "Настройки каждого действия останутся и снова заработают после повторного подключения."
+    cancel: "Отмена"
+    connectFor: "После подключения «$1» сможет сохранять в $2."
+    defaultBadge: "По умолчанию"
+    setDefault: "Сделать местом по умолчанию"
+    adjustInSaveTo: "Настроить в «Сохранять в»"
+    anki:
+      notFound: "Запущенная Anki не найдена"
+      notRunningAt: "По адресу $1 запущенная Anki не найдена"
+      probing: "Ищем Anki на этом компьютере…"
+      busy: "Anki занята и не ответила вовремя. Проверьте чуть позже"
+      retry: "Искать снова"
+      needs: "Anki должна быть открыта на этом компьютере, с установленным дополнением AnkiConnect."
+      stepOpen: "Откройте Anki на этом компьютере"
+      stepInstall: "Инструменты → Дополнения → Получить дополнения, введите код $1, чтобы установить AnkiConnect"
+      stepRestart: "Перезапустите Anki и оставьте её открытой"
+      permissionDenied: "Anki не разрешила Read Frog подключиться. Разрешите это в настройках AnkiConnect и повторите."
+      outdated: "AnkiConnect устарел. В Anki проверьте обновления в «Инструменты → Дополнения» и повторите"
+      refused: "Ответ AnkiConnect: $1. Обновите AnkiConnect и повторите"
+      badKey: "AnkiConnect требует API-ключ"
+      wrongKey: "Неверный API-ключ AnkiConnect"
+      keyFromSettings: "API-ключ из настроек AnkiConnect"
+      notDefaultAddress: "AnkiConnect не по обычному адресу?"
+      settingsTitle: "Адрес и API-ключ AnkiConnect"
+      settingsDescription: "Нужно, только если вы меняли настройки AnkiConnect. Они сохранятся, когда Anki с ними ответит."
+      url: "Адрес AnkiConnect"
+      badUrl: "Введите адрес вида http://127.0.0.1:8765"
+      key: "API-ключ (необязательно)"
+      keyPlaceholder: "Оставьте пустым, если не задавали"
+      saveAndReconnect: "Сохранить и переподключить"
+      actionsTitle: "Действия, которые могут сохранять в Anki"
+      actionsHint: "Включите действие, и Anki появится в меню его кнопки сохранения."
+      rowSummary: "Колода «$1» · Тип записи «$2»"
+      rowSummaryCreated: "Колода «$1» · Тип записи «$2» (создаётся при первом сохранении)"
+      fixMapping: "Сопоставить поля"
+      problemFirstFieldEmpty: "С «$1» пока не сопоставлено ни одно поле, поэтому в Anki не сохранится"
+      problemNothingMapped: "Поля ещё не сопоставлены, поэтому в Anki не сохранится"
+      problemFieldMissing: "В типе записи нет поля «$1», поэтому в Anki не сохранится"
+      problemUndecided: "Не сохраняется в Anki: $1"
+      problemUndecidedCount: "Полей, которые не сохранятся в Anki: $1"
+      skipUndecidedOne: "Не сохранять это поле"
+      skipUndecidedMany: "Не сохранять эти поля"
+    maimemo:
+      connectHelp: "Откроет страницу Maimemo в новой вкладке: разрешите там доступ Read Frog и вернитесь сюда. Подключение хранится в вашем аккаунте Read Frog и работает в любом браузере, где вы вошли."
+      needsAccount: "Для подключения Maimemo нужен вход в Read Frog. Нажмите «Подключить» — сначала откроется вход."
+      disconnectEverywhere: "Доступ Read Frog к Maimemo будет отозван во всех браузерах, где выполнен вход в этот аккаунт."
+      disconnectFailed: "Не удалось отключить Maimemo. Повторите чуть позже."
+      actionsTitle: "Действия, которые могут сохранять в Maimemo"
+      actionsHint: "Maimemo хранит только само слово; другие поля не сохраняются."
+      rowSummary: "Список «$1» · Слово из «$2»"
+      pickWordField: "У этого действия нет поля с термином. Какое поле содержит слово?"
+      pickWordFieldPlaceholder: "Выберите поле"
+      problemNoWordField: "Выберите поле со словом, чтобы сохранять в Maimemo"
+      problemNoNotepad: "Список не выбран, поэтому в Maimemo ничего не сохраняется"
+      pickNotepad: "Выбрать список"
+      turnOnFailed: "Не удалось включить: сейчас нет связи с Maimemo. Попробуйте позже."
+      turnOnRefused: "Не удалось включить. Ответ Maimemo: $1"
+  editor:
+    defaultLabel: "По умолчанию сохранять в"
+    notebaseNotConnected: "Не подключено"
+    notebaseSummary: "$1 · сохраняется $2 · не сохраняется $3"
+    notConnected: "Не подключено"
+    notEnabled: "Выключено для этого действия"
+    goConnect: "Подключить"
+    anki:
+      connectFirst: "Подключите Anki в разделе «Подключённые приложения» ниже, и это действие сможет сохранять туда."
+      turnOnHint: "Включите, чтобы сохранять результаты этого действия в Anki."
+      deck: "Колода"
+      noteType: "Тип записи"
+      createNoteType: "Новый: «$1»"
+      offline: "Не удаётся подключиться к Anki. Откройте её, чтобы выбрать другую колоду или тип записи."
+      fieldsHint: "Каждое поле получает своё поле в Anki: на лицевой стороне первое, на обороте остальные. Выберите свой тип записи, чтобы сопоставить поля по одному."
+      undecidedHint: "Этих полей ещё нет в типе записи. Read Frog никогда не меняет типы записей в Anki: изменение полей заставит Anki загрузить всю коллекцию при следующей синхронизации."
+      mappingAction: "Поле действия"
+      mappingAnki: "Сохраняется в Anki как"
+      skip: "Не сохранять"
+      undecided: "Не решено"
+      joinHint: "Поля, сохраняемые в одно поле Anki, соединяются построчно в порядке выше."
+      duplicateHint: "Anki ищет дубликаты только по первому полю."
+      firstFieldEmpty: "С первым полем, «$1», пока не сопоставлено ни одно поле: Anki не создаёт запись с пустым первым полем."
+    maimemo:
+      connectFirst: "Подключите Maimemo в разделе «Подключённые приложения» ниже, и это действие сможет сохранять туда."
+      turnOnHint: "Включите, чтобы сохранять слова этого действия в Maimemo."
+      notepad: "Список"
+      createNotepad: "Новый: «$1»"
+      wordField: "Слово из"
+      pickWordField: "У этого действия нет поля с термином. Какое поле содержит слово?"
+      pickWordFieldPlaceholder: "Выберите поле"
+      offline: "Сейчас не удаётся подключиться к Maimemo."
+      notepadsRefused: "Maimemo не вернул ваши списки. Ответ Maimemo: $1"
+      pickNotepadPlaceholder: "Выберите список"
+      notepadPlaceholder: "Найдите или введите название, чтобы создать"
+      notepadCreatedOn: "Создан $1"
+      noNotepad: "Список не выбран, поэтому в Maimemo ничего не сохраняется. Выберите список или введите название, чтобы создать новый."
+      noNotepadSummary: "Список не выбран"
+      notepadMissing: "«$1» нет в подключённом сейчас аккаунте Maimemo. Выберите другой список или создайте новый."
+      createFailed: "Не удалось создать список. Ответ Maimemo: $1"
+      wordOnly: "Maimemo хранит только само слово; другие поля не сохраняются."

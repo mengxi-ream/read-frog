@@ -156,6 +156,14 @@ describe("buildAiConfigHelperPrompt", () => {
     expect(prompt).not.toContain("user-1")
   })
 
+  it("names the editor's tabs as the editor has them", () => {
+    const prompt = buildAiConfigHelperPrompt({ ...input, action: createAction() })
+
+    expect(prompt).toContain("two tabs: Config (every setting below, in this order) and Save to.")
+    expect(prompt).toContain("### Save to tab")
+    expect(prompt).not.toMatch(/Notebase tab|and Notebase\./)
+  })
+
   it("maps the English labels it uses to the interface's, except in English", () => {
     const action = createAction()
     const localized = buildAiConfigHelperPrompt({ ...input, action })
