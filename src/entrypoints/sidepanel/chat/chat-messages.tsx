@@ -36,6 +36,15 @@ import {
 } from "./message-parts"
 import { ToolApprovalCard } from "./tool-approval"
 
+/**
+ * Each item clips what it paints to its own box (content-visibility: auto), so
+ * a focus ring at its edge is cut off unless the item has room for it: 10px of
+ * the 16px gutter is inside the items, for the answer footer pulled out to the
+ * text's edge, and 6px of the 24px between them, for a step line's ring above
+ * the answer's first word. The list's own padding is less by as much.
+ */
+const ITEM_CLASS_NAME = "px-2.5 py-1.5"
+
 /** Your message: what went with it, above it on the right, then your words in a bubble. */
 function UserMessage({ message }: { message: ChatUIMessage }) {
   const text = getMessageText(message)
@@ -258,10 +267,7 @@ export function ChatMessages({
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport>
-          {/* Each item clips what it paints to its own box (content-visibility:
-              auto), so half of the 16px gutter is inside the items: room for
-              the answer footer, pulled out to the text's edge. */}
-          <MessageScrollerContent className="mx-auto w-full max-w-[640px] gap-6 px-2 pt-2 pb-6 *:px-2">
+          <MessageScrollerContent className="mx-auto w-full max-w-[640px] gap-3 px-1.5 pt-0.5 pb-4.5">
             {messages.map((message, index) => {
               const isLast = index === messages.length - 1
               const live = busy && isLast
@@ -271,6 +277,7 @@ export function ChatMessages({
                   key={message.id}
                   messageId={message.id}
                   scrollAnchor={message.role === "user"}
+                  className={ITEM_CLASS_NAME}
                 >
                   {message.role === "user" ? (
                     <UserMessage message={message} />
@@ -286,12 +293,12 @@ export function ChatMessages({
               )
             })}
             {waiting && (
-              <MessageScrollerItem>
+              <MessageScrollerItem className={ITEM_CLASS_NAME}>
                 <ThinkingLine />
               </MessageScrollerItem>
             )}
             {failure && !busy && (
-              <MessageScrollerItem>
+              <MessageScrollerItem className={ITEM_CLASS_NAME}>
                 <TurnFailure
                   failure={failure}
                   onRetry={onRetry}

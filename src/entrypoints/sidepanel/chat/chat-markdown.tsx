@@ -1,10 +1,9 @@
 import type { ReactNode } from "react"
-import type { Components, ExtraProps } from "react-markdown"
+import type { Components, ExtraProps, StreamdownProps } from "streamdown/core"
+import { createCjkPlugin } from "@streamdown/cjk"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLayoutEffect, useRef, useState } from "react"
-import ReactMarkdown from "react-markdown"
-import remarkCjkFriendly from "remark-cjk-friendly"
-import remarkGfm from "remark-gfm"
+import { defaultRehypePlugins, Streamdown } from "streamdown/core"
 import { i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
 
@@ -128,7 +127,33 @@ function ScrollTable({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * Streamdown draws each element with its own Tailwind classes and buttons. The
+ * answer's look is the classes on `ChatMarkdown` instead, so every element it
+ * would draw is drawn as the plain element, and the few that do more are ours.
+ */
 const COMPONENTS: Components = {
+  p: "p",
+  h1: "h1",
+  h2: "h2",
+  h3: "h3",
+  h4: "h4",
+  h5: "h5",
+  h6: "h6",
+  ul: "ul",
+  ol: "ol",
+  li: "li",
+  blockquote: "blockquote",
+  hr: "hr",
+  strong: "strong",
+  sup: "sup",
+  sub: "sub",
+  section: "section",
+  pre: "pre",
+  code: "code",
+  thead: "thead",
+  tbody: "tbody",
+  tr: "tr",
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer noopener">
       {children}
@@ -137,12 +162,16 @@ const COMPONENTS: Components = {
   // An answer is written by a model that read a web page, and an image loads
   // from whatever address the answer gives it, with whatever the address
   // carries. So an image is shown as a link, which goes nowhere unless clicked.
-  img: ({ src, alt }) =>
-    typeof src === "string" && src ? (
+  img: ({ src, alt }) => {
+    if (typeof src !== "string" || !src) return null
+    // Its address is still being written: Streamdown stands in one of its own.
+    if (src.startsWith("streamdown:")) return alt ? <span>{alt}</span> : null
+    return (
       <a href={src} target="_blank" rel="noreferrer noopener">
         {alt || src}
       </a>
-    ) : null,
+    )
+  },
   // A cell's least width is on a block inside it: a table ignores one on the
   // cell. The values are `ScrollTable`'s layout; the fallbacks, its first.
   th: ({ node: _node, children, ...props }) => (
@@ -158,11 +187,118 @@ const COMPONENTS: Components = {
   table: ({ children }) => <ScrollTable>{children}</ScrollTable>,
 }
 
-// remark-cjk-friendly: `**revival（复兴）**是` is bold, as a reader of Chinese
-// or Japanese expects; CommonMark alone leaves the asterisks.
-const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly]
+// remark-cjk-friendly, by way of @streamdown/cjk: `**revival（复兴）**是` is
+// bold, as a reader of Chinese or Japanese expects; CommonMark alone leaves the
+// asterisks. A single tilde strikes nothing through: `3~5 元，时间 2~3 天` is
+// two ranges, not "5 元，时间 2" struck through. Two tildes still do.
+const PLUGINS: StreamdownProps["plugins"] = { cjk: createCjkPlugin({ singleTilde: false }) }
 
-// hast's types by way of react-markdown: the extension does not depend on `hast`.
+/**
+ * What Streamdown does to an answer's unfinished end while it is written, so
+ * it doesn't show as Markdown syntax: `**bold` is bold already, and a link
+ * whose address is still coming is its words alone, not a link to an address
+ * cut off. Two of its repairs are off. It would cut the answer at what could
+ * start an HTML tag (`a<b`) until a `>` came, though HTML shows as text here
+ * anyway; and it would close a `$$` with another, though math is not drawn.
+ */
+const REMEND: StreamdownProps["remend"] = { linkMode: "text-only", htmlTags: false, katex: false }
+
+/**
+ * Emphasis or strikethrough marks at the very end of what is written so far.
+ * One that opens has no words after it yet, so Streamdown cannot complete it,
+ * and it would show as asterisks until they came; in Chinese or Japanese it
+ * comes right after a word. One that closes, Streamdown closes again. So they
+ * wait for what comes next, but not an escaped one: that is a character.
+ */
+const MARKS_AT_END = /(^|[^\\])(?:[*_]{1,3}|~{1,2})$/
+
+/** A line that is a table's row: it starts with a pipe, after at most three spaces. */
+const TABLE_ROW = /^ {0,3}\|/
+
+/** The line under a table's head: dashes for each column, with a colon at either end. */
+const DELIMITER_ROW = /^ {0,3}\|?(?:\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?\s*$/
+
+/** What the line under a table's head is made of, while it is written too. */
+const DELIMITER_CHARACTERS = /^[\s|:-]*$/
+
+/** How many cells a row has: what is between its pipes, not counting an escaped one. */
+function cellCount(row: string): number {
+  return row.replaceAll("\\|", "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").length
+}
+
+/**
+ * The line a table starts on, when the answer ends with one that Markdown
+ * cannot yet tell is a table: its head, and the line under it while that is
+ * still becoming a cell of dashes for every column. Until then, it would show
+ * as a line of pipes. Lines that can no longer become a table are not held back.
+ */
+function unfinishedTableAt(lines: readonly string[]): number | undefined {
+  const end = lines.at(-1) === "" ? lines.length - 1 : lines.length
+  let start = end
+  while (start > 0 && TABLE_ROW.test(lines[start - 1] ?? "")) start -= 1
+  if (end - start === 1) return start
+  if (end - start !== 2) return undefined
+  const columns = cellCount(lines[start] ?? "")
+  const under = lines[start + 1] ?? ""
+  const cells = cellCount(under)
+  if (!DELIMITER_CHARACTERS.test(under) || cells > columns) return undefined
+  return DELIMITER_ROW.test(under) && cells === columns ? undefined : start
+}
+
+/** A line that opens or closes a fenced code block, in a list or a quote too. */
+const FENCE = /^[\s>]*(`{3,}|~{3,})(.*)$/
+
+/** A run of backticks, and the backslashes before it. */
+const BACKTICKS = /(\\*)(`+)/g
+
+/**
+ * Whether what is written so far ends in code: in a fenced code block, or in
+ * a code span whose closing backticks have not come yet. Code shows each
+ * character as it is, so nothing in it is held back.
+ */
+function endsInCode(lines: readonly string[]): boolean {
+  let fence = ""
+  let paragraph = 0
+  for (const [index, line] of lines.entries()) {
+    if (!fence && line.trim() === "") paragraph = index + 1
+    const [, marks = "", rest = ""] = FENCE.exec(line) ?? []
+    if (!marks) continue
+    if (!fence) {
+      // Backticks with more of them after them on the line are a code span: ```a```.
+      if (!(marks.startsWith("`") && rest.includes("`"))) fence = marks
+    } else if (marks[0] === fence[0] && marks.length >= fence.length && rest.trim() === "") {
+      fence = ""
+      paragraph = index + 1
+    }
+  }
+  if (fence) return true
+  // A code span ends at as many backticks as it began with, in the same paragraph.
+  const last = lines.slice(paragraph).join("\n")
+  let span = 0
+  for (const [, escapes = "", ticks = ""] of last.matchAll(BACKTICKS)) {
+    if (span) {
+      if (ticks.length === span) span = 0
+    } else {
+      // A backslash keeps the backtick after it from beginning one.
+      span = escapes.length % 2 === 1 ? ticks.length - 1 : ticks.length
+    }
+  }
+  return span > 0
+}
+
+/**
+ * What of the answer to draw while it is written: all of it but a table it has
+ * only started (`unfinishedTableAt`) and `MARKS_AT_END`; all of it when it ends
+ * in code (`endsInCode`).
+ */
+function writtenSoFar(text: string): string {
+  const lines = text.split("\n")
+  if (endsInCode(lines)) return text
+  const table = unfinishedTableAt(lines)
+  const shown = table === undefined ? text : lines.slice(0, table).join("\n")
+  return shown.replace(MARKS_AT_END, "$1")
+}
+
 type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">
 
 /** Blocks an answer's last words end, when it ends with one. */
@@ -198,12 +334,17 @@ function lastWordsBlock(tree: HastParent): HastParent | null {
   }
 }
 
+/** Shown only in the answer's last block: see `ANSWER_CLASS_NAME`. */
 const WRITING_DOT_CLASS_NAME =
-  "ml-1 inline-block size-2 animate-pulse rounded-full bg-foreground/40 align-middle motion-reduce:animate-none"
+  "ml-1 hidden size-2 animate-pulse rounded-full bg-foreground/40 align-middle motion-reduce:animate-none"
 
 /**
  * While the answer is written, a dot after its last words. Inside a table or a
  * code block it would read as part of it, so an answer that ends with one has none.
+ * Streamdown draws each block of the answer on its own, through these plugins,
+ * and draws a block again only when it changes: every block that ends in words
+ * gets a dot, and only the one in the last block shows, so a block the answer
+ * has moved past need not be drawn again to lose its dot.
  */
 function rehypeWritingDot() {
   return (tree: HastParent) => {
@@ -220,7 +361,18 @@ function rehypeWritingDot() {
   }
 }
 
-const WRITING_REHYPE_PLUGINS = [rehypeWritingDot]
+/**
+ * Streamdown's own rehype plugins but `harden`, so links are as they were.
+ * Sanitizing already drops an address the browser should not open
+ * (`javascript:`, `data:` and the like), and `harden` would then turn the
+ * link's words gray and add " [blocked]", in English, after them. It would
+ * also block a link to a passage of a page (`#:~:text=`). A list given to
+ * Streamdown replaces its own, so this one is always given, and the dot is
+ * added after sanitizing.
+ */
+const { harden: _harden, ...SAFE_REHYPE_PLUGINS } = defaultRehypePlugins
+const REHYPE_PLUGINS = Object.values(SAFE_REHYPE_PLUGINS)
+const WRITING_REHYPE_PLUGINS = [...REHYPE_PLUGINS, rehypeWritingDot]
 
 /**
  * An answer's Markdown, set for a narrow column. Body 14px on a 22.75px line;
@@ -230,38 +382,51 @@ const WRITING_REHYPE_PLUGINS = [rehypeWritingDot]
  * numbers share one 24px indent, so "10." fits. Links are the text's colour,
  * their underline light until hovered.
  */
+const ANSWER_CLASS_NAME = cn(
+  // The margins below space the blocks, not Streamdown's 16px between them.
+  "min-w-0 space-y-0 text-base leading-relaxed wrap-break-word",
+  "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+  "[&>:last-child_[data-slot=writing-dot]]:inline-block",
+  "[&_hr]:my-6 [&_p]:my-3",
+  "[&_h1]:mt-6 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:leading-snug [&_h1]:font-semibold",
+  "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:leading-snug [&_h2]:font-semibold",
+  "[&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold",
+  "[&_h4]:mt-5 [&_h4]:mb-1.5 [&_h4]:text-base [&_h4]:font-semibold",
+  "[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6",
+  "[&_li]:my-1 [&_li_ol]:my-1 [&_li_ul]:my-1 [&_li::marker]:text-muted-foreground",
+  "[&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-2 [&_a:hover]:decoration-foreground [&_strong]:font-semibold",
+  "[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
+  "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
+  "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
+  "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
+  // Code in a cell at 0.9em, as before: at 12px it widened tables that showed whole.
+  "[&_td_code]:text-[0.9em] [&_th_code]:text-[0.9em]",
+  // Cells padded 8px a side, but the outer ones and the first column as the layout has them.
+  "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
+  "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
+)
+
+/**
+ * Drawn by Streamdown, a block at a time: a block the answer is done with is
+ * not drawn again while the rest streams in, and the end still being written
+ * is completed first (`REMEND`). Once the answer is written, and when it is
+ * read back later, nothing is completed: what looks unfinished in it, such as
+ * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
+ * all the same, so nothing is drawn anew as it ends.
+ */
 export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
-    <div
-      className={cn(
-        "min-w-0 text-base leading-relaxed wrap-break-word",
-        "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
-        "[&_hr]:my-6 [&_p]:my-3",
-        "[&_h1]:mt-6 [&_h1]:mb-2 [&_h1]:text-xl [&_h1]:leading-snug [&_h1]:font-semibold",
-        "[&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:leading-snug [&_h2]:font-semibold",
-        "[&_h3]:mt-5 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold",
-        "[&_h4]:mt-5 [&_h4]:mb-1.5 [&_h4]:text-base [&_h4]:font-semibold",
-        "[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6",
-        "[&_li]:my-1 [&_li_ol]:my-1 [&_li_ul]:my-1 [&_li::marker]:text-muted-foreground",
-        "[&_a]:underline [&_a]:decoration-foreground/30 [&_a]:underline-offset-2 [&_a:hover]:decoration-foreground [&_strong]:font-semibold",
-        "[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
-        "[&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-sm [&_code]:leading-normal",
-        "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:px-3 [&_pre]:py-2.5 [&_pre]:text-sm [&_pre]:leading-normal [&_pre_code]:bg-transparent [&_pre_code]:p-0",
-        "[&_table]:w-full [&_table]:border-collapse [&_table]:text-sm [&_table]:leading-normal",
-        // Code in a cell at 0.9em, as before: at 12px it widened tables that showed whole.
-        "[&_td_code]:text-[0.9em] [&_th_code]:text-[0.9em]",
-        // Cells padded 8px a side, but the outer ones and the first column as the layout has them.
-        "[&_td]:border-t [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top [&_td+td]:border-l [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:align-bottom [&_th]:font-medium [&_th+th]:border-l",
-        "[&_td:first-child]:pl-[var(--table-edge,12px)] [&_td:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_td:last-child]:pr-[var(--table-edge,12px)] [&_th:first-child]:pl-[var(--table-edge,12px)] [&_th:first-child>div]:min-w-[var(--table-first-min,4.5em)] [&_th:last-child]:pr-[var(--table-edge,12px)]",
-      )}
+    <Streamdown
+      className={ANSWER_CLASS_NAME}
+      components={COMPONENTS}
+      plugins={PLUGINS}
+      remend={REMEND}
+      parseIncompleteMarkdown={writing}
+      rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
+      controls={false}
+      isAnimating={writing}
     >
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : undefined}
-        components={COMPONENTS}
-      >
-        {text}
-      </ReactMarkdown>
-    </div>
+      {writing ? writtenSoFar(text) : text}
+    </Streamdown>
   )
 }

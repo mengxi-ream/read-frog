@@ -111,3 +111,123 @@ describe("ChatMarkdown tables", () => {
     expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
   })
 })
+
+describe("ChatMarkdown while the answer is written", () => {
+  it("shows the unfinished end as it will read, not as Markdown", () => {
+    const { container, rerender } = render(<ChatMarkdown text="Read **the" writing />)
+    expect(screen.getByText("the").tagName).toBe("STRONG")
+
+    rerender(<ChatMarkdown text="Read **the docs** at [the site](https://exa" writing />)
+    expect(container.textContent).toBe("Read the docs at the site")
+    expect(screen.queryByRole("link")).toBeNull()
+  })
+
+  it("holds back a mark that opens emphasis until its first word comes", () => {
+    const { container, rerender } = render(<ChatMarkdown text={"Two:\n\n- **"} writing />)
+    expect(container.textContent).not.toContain("*")
+
+    rerender(<ChatMarkdown text={"Two:\n\n- **One**"} writing />)
+    expect(screen.getByText("One").tagName).toBe("STRONG")
+  })
+
+  // Chinese and Japanese put no space before a mark that opens.
+  it("holds back a mark right after a word too, but not an escaped one", () => {
+    const { container, rerender } = render(<ChatMarkdown text="今天的几条*" writing />)
+    expect(container.textContent).toBe("今天的几条")
+
+    // A mark that closes waits too: Streamdown closes it again.
+    rerender(<ChatMarkdown text="今天的几条**主要新闻**" writing />)
+    expect(screen.getByText("主要新闻").tagName).toBe("STRONG")
+
+    rerender(<ChatMarkdown text={"Rated 5\\*"} writing />)
+    expect(container.textContent).toBe("Rated 5*")
+  })
+
+  it("holds back a table until the line under its head has every column", () => {
+    const head = "Prices:\n\n| City | Price |"
+    const { container, rerender } = render(<ChatMarkdown text={head} writing />)
+    expect(container.textContent).toBe("Prices:")
+
+    rerender(<ChatMarkdown text={`${head}\n| --- |`} writing />)
+    expect(container.textContent).toBe("Prices:")
+
+    rerender(<ChatMarkdown text={`${head}\n| --- | --- |\n| Paris | 3`} writing />)
+    expect(screen.getByRole("table")).toHaveTextContent("CityPriceParis3")
+  })
+
+  it("does not hold back lines of pipes that can no longer be a table", () => {
+    render(<ChatMarkdown text={"| City | Price |\n| Paris"} writing />)
+    expect(screen.getByText(/Paris/)).toHaveTextContent("| City | Price | | Paris", {
+      normalizeWhitespace: true,
+    })
+  })
+
+  it("holds nothing back in code", () => {
+    const union = 'Type:\n\n```ts\ntype A =\n  | "a"\n  | "b"'
+    const { container, rerender } = render(<ChatMarkdown text={union} writing />)
+    expect(container.querySelector("code")).toHaveTextContent('| "a" | "b"')
+
+    rerender(<ChatMarkdown text={"```py\nx = a **"} writing />)
+    expect(container.querySelector("code")).toHaveTextContent("x = a **")
+
+    // A fence of tildes is not a strikethrough's marks.
+    rerender(<ChatMarkdown text={"Run:\n\n~~~"} writing />)
+    expect(container.textContent).toBe("Run:")
+    expect(container.querySelector("code")).toBeInTheDocument()
+  })
+
+  // Streamdown would cut the answer there until a `>` came.
+  it("keeps what follows a < that starts no tag", () => {
+    const text = "When a<b, return -1.\n\nOtherwise 1."
+    const { container, rerender } = render(<ChatMarkdown text={text} writing />)
+    expect(container.textContent).toBe("When a<b, return -1.Otherwise 1.")
+
+    rerender(<ChatMarkdown text={text} />)
+    expect(container.textContent).toBe("When a<b, return -1.Otherwise 1.")
+  })
+})
+
+describe("ChatMarkdown once the answer is written", () => {
+  // What is completed while it is written would be made up in a finished answer.
+  it("draws its end as the model wrote it, completing nothing", () => {
+    const { container, rerender } = render(
+      <ChatMarkdown text="English *hound* comes from Proto-Germanic *hundaz." />,
+    )
+    expect(container.textContent).toBe("English hound comes from Proto-Germanic *hundaz.")
+
+    rerender(<ChatMarkdown text="The range is [0, 1) here." />)
+    expect(container.textContent).toBe("The range is [0, 1) here.")
+  })
+})
+
+describe("ChatMarkdown addresses", () => {
+  it("loads no image the answer names, while it is written or after", () => {
+    const { container, rerender } = render(<ChatMarkdown text="See ![chart](https://exa" writing />)
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.queryByRole("link")).toBeNull()
+
+    rerender(
+      <ChatMarkdown
+        text={'See ![chart](https://example.com/c.png) and <img src="https://example.com/x.png">'}
+      />,
+    )
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.getByRole("link", { name: "chart" })).toHaveAttribute(
+      "href",
+      "https://example.com/c.png",
+    )
+  })
+
+  it("keeps a script address out of a link, and its words in", () => {
+    const { container } = render(<ChatMarkdown text="[click](javascript:alert(1))" />)
+    expect(container.querySelector("a")?.hasAttribute("href")).toBe(false)
+    expect(container.textContent).toBe("click")
+  })
+
+  // Single tildes struck the text between two ranges through: 3<del>5 元，时间 2</del>3.
+  it("leaves a range like 3~5 as it is written", () => {
+    const { container } = render(<ChatMarkdown text="价格 3~5 元，时间 2~3 天" />)
+    expect(container.querySelector("del")).toBeNull()
+    expect(container.textContent).toBe("价格 3~5 元，时间 2~3 天")
+  })
+})
