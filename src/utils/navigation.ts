@@ -222,7 +222,10 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
  * the popup closes itself; other browsers close it as the tab takes focus.
  */
 export async function openInNewTab(url: string) {
-  if (isInPageFrame()) return await sendMessage("openPage", { url })
+  if (isInPageFrame()) {
+    await sendMessage("openPage", { url })
+    return
+  }
   await browser.tabs.create({ url })
   // Not `tabs.getCurrent()`: in the popup, Safari answers with the tab the
   // popup belongs to, as it does in a tab.
@@ -230,7 +233,10 @@ export async function openInNewTab(url: string) {
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {
-  if (isInPageFrame()) return await sendMessage("openOptionsPage", options)
+  if (isInPageFrame()) {
+    await sendMessage("openOptionsPage", options)
+    return
+  }
   const route = options?.route ?? ""
 
   try {

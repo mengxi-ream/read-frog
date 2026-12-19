@@ -1,6 +1,7 @@
 import type { SyncJson } from "./format"
 import { REPLACEMENTS as V149_REPLACEMENTS } from "@/utils/config/migration-scripts/v148-to-v149"
 import { spreadReasoningLevel } from "@/utils/config/migration-scripts/v152-to-v153"
+import { REPLACEMENTS as V158_REPLACEMENTS } from "@/utils/config/migration-scripts/v157-to-v158"
 
 /**
  * How a value another device wrote in an older way is read now, as upgrading
@@ -119,6 +120,14 @@ export const READ_CONVERSIONS: readonly ReadConversion[] = [
     deviceMigration: "v155-frog-click",
     convert: (value, record) =>
       record.id === "floatingButton.clickAction" && value === "panel" ? "translate" : value,
+  },
+  // v157-to-v158: Together AI's Qwen3.7 Max and OpenRouter's free Grok 4 Fast, which those
+  // providers no longer serve, by the migration's own frozen table. No releasedAt, as for v149.
+  // It comes after v149's, which moves Together's Qwen3.5 397B to Qwen3.7 Max.
+  {
+    kind: "provider",
+    field: "model",
+    convert: (value, record) => moveOffRemovedModel(value, record, V158_REPLACEMENTS),
   },
 ]
 

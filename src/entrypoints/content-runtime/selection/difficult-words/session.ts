@@ -765,13 +765,17 @@ export class DifficultWordsSession {
             target: event.id,
             at: new Date().toISOString(),
           }
+          if (!this.disposed) {
+            this.takeBack(lang, lemma, undo, false, layer)
+            return
+          }
           // Marking switched off and on since: the session now never had the word.
-          const live = this.disposed ? DifficultWordsSession.live : this
+          const live = DifficultWordsSession.live
           if (!live) {
             if (undo) void sendMessage("recordDifficultWordEvents", { events: [undo] })
             return
           }
-          live.takeBack(lang, lemma, undo, live !== this, layer)
+          live.takeBack(lang, lemma, undo, true, layer)
         },
       },
     })

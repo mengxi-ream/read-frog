@@ -184,7 +184,7 @@ export function getHostedAiModelVerdict(
   if (model && tierStatus && isHostedAiTierBlocked(tierStatus)) {
     return { kind: "blocked", model, tierStatus }
   }
-  if (!model || !model.available) {
+  if (!model?.available) {
     return {
       kind: "unavailable",
       model,
