@@ -9,7 +9,10 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_ANKI_CONNECT_URL } from "@/types/config/connected-apps"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import {
+  BUILT_IN_DICTIONARY_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+} from "@/utils/constants/custom-action"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { getConnectedAppCardId } from "@/utils/navigation"
@@ -226,6 +229,43 @@ describe("the Anki card", () => {
       url: "http://127.0.0.1:9999",
       secretKey: undefined,
     })
+  })
+
+  it("asks Anki again for what the rows show once it answers at a new address", async () => {
+    const newAddress = "http://127.0.0.1:9999"
+    let movedTo: string | null = null
+    vi.mocked(sendMessage).mockImplementation((async (type: string, data: any) => {
+      if (type === "probeConnectedApp") {
+        if (data.url !== newAddress) return NOT_RUNNING
+        movedTo = data.url
+        return { ok: true }
+      }
+      if (type === "queryConnectedApp" && movedTo) return { ok: true, names: ["Front", "Back"] }
+      return { ok: false, error: { kind: "unavailable", reason: "not_running" } }
+    }) as never)
+    const { card } = await renderSection((config) => {
+      config.connectedApps.anki.connected = true
+      config.selectionToolbar.builtInActions.sentenceAnalysis.anki = {
+        enabled: true,
+        deckName: "Default",
+        modelName: "Basic",
+        mappings: [],
+      }
+    })
+    const row = card.querySelector(`[data-action-id="${BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID}"]`)!
+    await waitFor(() => expect(row).toHaveTextContent(t("anki.problemNothingMapped")))
+
+    const trigger = within(card).getByRole("button", { name: menuLabel })
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole("menuitem", { name: t("anki.settingsTitle") }))
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText(t("anki.url")), {
+      target: { value: newAddress },
+    })
+    fireEvent.click(within(dialog).getByRole("button", { name: t("anki.saveAndReconnect") }))
+
+    await waitFor(() => expect(row).toHaveTextContent(t("anki.problemFirstFieldEmpty")))
   })
 
   it("asks for the key in the card when AnkiConnect wants one", async () => {

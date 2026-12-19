@@ -2765,6 +2765,7 @@ connectedApps:
       fixMapping: "去对应字段"
       problemFirstFieldEmpty: "「$1」还没有对应的字段，现在存不进 Anki"
       problemNothingMapped: "字段还没对应，现在存不进 Anki"
+      problemFieldMissing: "笔记模板里没有字段「$1」，现在存不进 Anki"
       problemUndecided: "$1不会存进 Anki"
       problemUndecidedCount: "$1 个字段不会存进 Anki"
       skipUndecidedOne: "不存这个字段"

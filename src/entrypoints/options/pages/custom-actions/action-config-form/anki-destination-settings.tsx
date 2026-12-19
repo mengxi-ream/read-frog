@@ -32,9 +32,9 @@ function unique(names: readonly string[]) {
 }
 
 /**
- * Mappings for a note type of the reader's own: each field into the Anki
- * field of the same name, ignoring case. Annotations, and fields with no
- * namesake, are left: annotations not saved, the others undecided.
+ * Mappings for a note type of the reader's own: each field, annotations
+ * included, into the Anki field of the same name, ignoring case. A field with
+ * no namesake is left: an annotation not saved, any other undecided.
  */
 function matchByName(
   sources: Array<{ id: string; name: string; annotation: boolean }>,
@@ -130,9 +130,14 @@ export function AnkiDestinationSettings({
       annotation: field ? isAnnotationField(field) : false,
     }
   })
-  const valueOf = (fieldId: string) =>
-    anki.mappings.find((mapping) => mapping.fieldId === fieldId)?.ankiField ??
-    ((anki.skippedFieldIds ?? []).includes(fieldId) ? SKIP : null)
+  // The note type's fields, once known. A mapping into one it doesn't have
+  // shows as undecided, to be mapped again.
+  const noteTypeFields = anki.createdModelFields ?? modelFields.data ?? null
+  const valueOf = (fieldId: string) => {
+    const mapped = anki.mappings.find((mapping) => mapping.fieldId === fieldId)?.ankiField
+    if (mapped === undefined) return (anki.skippedFieldIds ?? []).includes(fieldId) ? SKIP : null
+    return noteTypeFields === null || noteTypeFields.includes(mapped) ? mapped : null
+  }
 
   const setMapping = (fieldId: string, value: string) => {
     const mappings = anki.mappings.filter((mapping) => mapping.fieldId !== fieldId)
@@ -169,9 +174,7 @@ export function AnkiDestinationSettings({
       .filter((name) => !anki.createdModelFields || name !== anki.modelName)
       .map((name) => ({ value: name, label: name })),
   ]
-  const targets =
-    anki.createdModelFields ??
-    unique([...(modelFields.data ?? []), ...anki.mappings.map((m) => m.ankiField)])
+  const targets = noteTypeFields ?? unique(anki.mappings.map((mapping) => mapping.ankiField))
   const undecided = new Set(getUndecidedAnkiFieldIds(values, anki))
   const problem = getAnkiSetupProblem(values, anki, modelFields.data ?? null)
   const emptyFirstField = problem?.kind === "first_field_empty" ? problem.firstField : null

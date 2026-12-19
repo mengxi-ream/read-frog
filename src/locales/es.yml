@@ -2760,6 +2760,7 @@ connectedApps:
       fixMapping: "Asignar campos"
       problemFirstFieldEmpty: "Aún no hay ningún campo asignado a «$1», así que no se puede guardar en Anki"
       problemNothingMapped: "Los campos aún no están asignados, así que no se puede guardar en Anki"
+      problemFieldMissing: "El tipo de nota no tiene el campo «$1», así que no se puede guardar en Anki"
       problemUndecided: "No se guarda en Anki: $1"
       problemUndecidedCount: "$1 campos no se guardarán en Anki"
       skipUndecidedOne: "No guardar este campo"

@@ -9,7 +9,11 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { env } from "@/env"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
-import { BUILT_IN_DICTIONARY_ACTION_ID } from "@/utils/constants/custom-action"
+import {
+  BUILT_IN_DICTIONARY_ACTION_ID,
+  BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+} from "@/utils/constants/custom-action"
+import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { getConnectedAppCardId, openInNewTab } from "@/utils/navigation"
@@ -164,6 +168,49 @@ describe("the Maimemo card", () => {
       app: "maimemo",
       actionId: BUILT_IN_DICTIONARY_ACTION_ID,
     })
+    expect(store.get(connectedAppLinkAtom)).toBeNull()
+  })
+
+  // A link from an action's "Save to" tab opens no new page: the card is the
+  // one that took the first link.
+  it("turns Maimemo on for a second link on the same page too", async () => {
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "listMaimemoNotepads"
+        ? { ok: true, notepads: [{ id: "np-1", title: "Read Frog", createdAt: null }] }
+        : undefined) as never)
+    mocks.status.mockResolvedValue(CONNECTED)
+    const config = structuredClone(DEFAULT_CONFIG)
+    const wordField = findSelectionToolbarAction(
+      config.selectionToolbar,
+      BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+    )!.outputSchema[0]!
+    config.selectionToolbar.builtInActions.sentenceAnalysis.maimemo = {
+      enabled: false,
+      notepadId: "np-1",
+      notepadTitle: "Read Frog",
+      wordFieldId: wordField.id,
+    }
+    const { store } = await renderSection(config, {
+      app: "maimemo",
+      intent: "connect",
+      actionId: BUILT_IN_DICTIONARY_ACTION_ID,
+    })
+    await waitFor(() => expect(dictionaryOf(store).maimemo?.enabled).toBe(true))
+
+    act(() => {
+      store.set(connectedAppLinkAtom, {
+        app: "maimemo",
+        intent: "connect",
+        actionId: BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
+      })
+    })
+
+    await waitFor(() =>
+      expect(
+        store.get(configFieldsAtomMap.selectionToolbar).builtInActions.sentenceAnalysis.maimemo
+          ?.enabled,
+      ).toBe(true),
+    )
     expect(store.get(connectedAppLinkAtom)).toBeNull()
   })
 

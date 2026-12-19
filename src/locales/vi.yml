@@ -2755,6 +2755,7 @@ connectedApps:
       fixMapping: "Ghép trường"
       problemFirstFieldEmpty: "Chưa có trường nào ghép vào “$1”, nên chưa lưu được vào Anki"
       problemNothingMapped: "Các trường chưa được ghép, nên chưa lưu được vào Anki"
+      problemFieldMissing: "Kiểu ghi chú không có trường “$1”, nên chưa lưu được vào Anki"
       problemUndecided: "$1 sẽ không được lưu vào Anki"
       problemUndecidedCount: "$1 trường sẽ không được lưu vào Anki"
       skipUndecidedOne: "Không lưu trường này"

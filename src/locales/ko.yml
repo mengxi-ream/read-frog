@@ -2755,6 +2755,7 @@ connectedApps:
       fixMapping: "필드 연결하기"
       problemFirstFieldEmpty: "“$1”에 연결된 필드가 아직 없어 Anki에 저장할 수 없습니다"
       problemNothingMapped: "필드를 아직 연결하지 않아 Anki에 저장할 수 없습니다"
+      problemFieldMissing: "노트 유형에 필드 “$1”이(가) 없어 Anki에 저장할 수 없습니다"
       problemUndecided: "$1은(는) Anki에 저장되지 않습니다"
       problemUndecidedCount: "필드 $1개가 Anki에 저장되지 않습니다"
       skipUndecidedOne: "이 필드는 저장 안 함"

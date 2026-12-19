@@ -182,10 +182,14 @@ export function withUndecidedAnkiFieldsSkipped(
  *   makes no note without it, so every save fails. `firstField` is null while
  *   the fields of a note type of the reader's own are unknown; until Anki
  *   answers, only an action that places nothing is known to fail.
+ * - `field_missing`: a field is mapped into `ankiField`, which the reader's
+ *   own note type no longer has (renamed or removed in Anki). Every save
+ *   stops on it before adding a note.
  * - `undecided`: notes are saved without these fields.
  */
 export type AnkiSetupProblem =
   | { kind: "first_field_empty"; firstField: string | null }
+  | { kind: "field_missing"; ankiField: string }
   | { kind: "undecided"; fieldIds: string[] }
 
 export function getAnkiSetupProblem(
@@ -202,6 +206,16 @@ export function getAnkiSetupProblem(
       ? mappings.length === 0
       : !mappings.some((mapping) => mapping.ankiField === firstField)
   if (firstFieldEmpty) return { kind: "first_field_empty", firstField }
+  // A note type Read Frog made has the fields it was made with, and a save
+  // leaves out a mapping into any other (getValidAnkiMappings). One of the
+  // reader's own is checked only when a save reads its fields from Anki.
+  if (!settings.createdModelFields && fields) {
+    const sourceIds = new Set(getAnkiSourceFieldIds(action))
+    const missing = settings.mappings.find(
+      (mapping) => sourceIds.has(mapping.fieldId) && !fields.includes(mapping.ankiField),
+    )
+    if (missing) return { kind: "field_missing", ankiField: missing.ankiField }
+  }
   const undecided = getUndecidedAnkiFieldIds(action, settings)
   return undecided.length > 0 ? { kind: "undecided", fieldIds: undecided } : null
 }

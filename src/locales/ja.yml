@@ -2755,6 +2755,7 @@ connectedApps:
       fixMapping: "フィールドを対応付ける"
       problemFirstFieldEmpty: "「$1」に対応するフィールドがまだないため、Anki に保存できません"
       problemNothingMapped: "フィールドがまだ対応付けられていないため、Anki に保存できません"
+      problemFieldMissing: "ノートタイプにフィールド「$1」がないため、Anki に保存できません"
       problemUndecided: "$1 は Anki に保存されません"
       problemUndecidedCount: "$1 個のフィールドは Anki に保存されません"
       skipUndecidedOne: "このフィールドは保存しない"

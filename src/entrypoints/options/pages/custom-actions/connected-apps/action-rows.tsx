@@ -106,6 +106,9 @@ function ankiProblemLine(action: SelectionToolbarCustomAction, problem: AnkiSetu
         : t("anki.problemNothingMapped"),
     }
   }
+  if (problem.kind === "field_missing") {
+    return { text: t("anki.problemFieldMissing", [problem.ankiField]) }
+  }
   const { originFieldName } = getAnkiDefaultNames(action.name)
   const names = formatUiList(
     problem.fieldIds.map((fieldId) => getAnkiSourceFieldName(action, fieldId, originFieldName)),
@@ -202,7 +205,8 @@ function RowMenu({
  * One action, with its switch for the app: the same one its "Save to" tab
  * has. When the app can't save the action's results as the reader expects,
  * the line under the name says so in place of the summary, and the row offers
- * the fix: a button to the field mapping, or Maimemo's word field right here.
+ * the fix: a button to Anki's field mapping or to Maimemo's notepad picker in
+ * the "Save to" tab, or Maimemo's word field right here.
  */
 function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app: ConnectedAppId }) {
   const changes = useConnectedAppChanges()
@@ -213,11 +217,14 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
   const settings = app === "anki" ? action.anki : action.maimemo
   const enabled = settings?.enabled === true
   const isJustEnabled = justEnabled?.app === app && justEnabled.actionId === action.id
-  const waitingForWordField = pickingWordField || (isJustEnabled && !enabled)
+  const noWordField = app === "maimemo" && resolveMaimemoWordField(action, action.maimemo) === null
+  // Asked to turn on, here or by a link, and still off for want of a word
+  // field. Read from the settings, not from what the turn-on said: Maimemo
+  // may have been turned on or off elsewhere since.
+  const waitingForWordField = (pickingWordField || isJustEnabled) && !enabled && noWordField
   // On, but the field it took the word from is gone: nothing saves until another is picked.
-  const wordFieldGone =
-    app === "maimemo" && enabled && resolveMaimemoWordField(action, action.maimemo) === null
-  const needsWordField = app === "maimemo" && (waitingForWordField || wordFieldGone)
+  const wordFieldGone = enabled && noWordField
+  const needsWordField = waitingForWordField || wordFieldGone
   // On with no notepad: Maimemo made no more, and the reader picks one of theirs.
   const needsNotepad =
     app === "maimemo" && enabled && !needsWordField && action.maimemo?.notepadId === undefined

@@ -1270,6 +1270,54 @@ describe("saveNoteButton with connected apps", () => {
     expect(answers).toHaveLength(0)
   })
 
+  // The toast's button runs the save the click made, seconds later: the
+  // Notebase save's refreshed connection goes onto the settings as they are then.
+  it("keeps a setting changed while a failed save's toast was up, when it saves to the Notebase instead", async () => {
+    mockAuthState.session = {
+      user: { id: "user-1", name: "Reader", email: "reader@example.com", image: null },
+    }
+    vi.mocked(orpcClient.notebase.list).mockResolvedValue([
+      { id: "notebase-1", name: "Summarize Notes", srsSleepingAt: null },
+    ])
+    vi.mocked(orpcClient.notebase.getSchema).mockResolvedValue(createSchema())
+    notebaseRowCreateMock.mockResolvedValue({ txid: 1 })
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: false, error: { kind: "unavailable", reason: "not_running" } }
+        : undefined) as unknown as typeof sendMessage)
+    const action = {
+      ...createConnectedAction(),
+      saveDestination: "anki" as const,
+      anki: ankiSettings,
+    }
+    const config = await configWithApps(true)
+    config.selectionToolbar.customActions = [action]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+
+    const { store } = renderButton(config, action)
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.anki") }))
+    const failure = await waitFor(() => {
+      const toast = toastManagerMock.add.mock.calls.find(
+        ([added]) => added.title === "connectedApps.toast.anki.unavailable",
+      )?.[0] as { data: { secondaryActions: Array<{ children: string; onClick: () => void }> } }
+      expect(toast).toBeDefined()
+      return toast
+    })
+    await act(async () => {
+      await store.set(configFieldsAtomMap.selectionToolbar, {
+        ...store.get(configFieldsAtomMap.selectionToolbar),
+        opacity: 42,
+      })
+    })
+
+    failure.data.secondaryActions
+      .find((button) => button.children === "connectedApps.toast.saveToNotebaseInstead")!
+      .onClick()
+
+    await waitFor(() => expect(notebaseRowCreateMock).toHaveBeenCalled())
+    expect(store.get(configFieldsAtomMap.selectionToolbar).opacity).toBe(42)
+  })
+
   it("names the fields a save to Anki left out, and leaves them out for good when asked", async () => {
     const action = {
       ...createAction(),

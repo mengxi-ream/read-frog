@@ -2765,6 +2765,7 @@ connectedApps:
       fixMapping: "去對應欄位"
       problemFirstFieldEmpty: "「$1」還沒有對應的欄位，現在存不進 Anki"
       problemNothingMapped: "欄位還沒對應，現在存不進 Anki"
+      problemFieldMissing: "筆記類型裡沒有欄位「$1」，現在存不進 Anki"
       problemUndecided: "$1不會存進 Anki"
       problemUndecidedCount: "$1 個欄位不會存進 Anki"
       skipUndecidedOne: "不存這個欄位"

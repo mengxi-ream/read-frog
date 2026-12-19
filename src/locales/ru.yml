@@ -2755,6 +2755,7 @@ connectedApps:
       fixMapping: "Сопоставить поля"
       problemFirstFieldEmpty: "С «$1» пока не сопоставлено ни одно поле, поэтому в Anki не сохранится"
       problemNothingMapped: "Поля ещё не сопоставлены, поэтому в Anki не сохранится"
+      problemFieldMissing: "В типе записи нет поля «$1», поэтому в Anki не сохранится"
       problemUndecided: "Не сохраняется в Anki: $1"
       problemUndecidedCount: "Полей, которые не сохранятся в Anki: $1"
       skipUndecidedOne: "Не сохранять это поле"

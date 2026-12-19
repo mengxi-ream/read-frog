@@ -2902,6 +2902,7 @@ connectedApps:
       fixMapping: "Map fields"
       problemFirstFieldEmpty: "No field is mapped to “$1” yet, so this can't save to Anki"
       problemNothingMapped: "Fields aren't mapped yet, so this can't save to Anki"
+      problemFieldMissing: "The note type has no field “$1”, so this can't save to Anki"
       problemUndecided: "$1 won't be saved to Anki"
       problemUndecidedCount: "$1 fields won't be saved to Anki"
       skipUndecidedOne: "Don't save this field"

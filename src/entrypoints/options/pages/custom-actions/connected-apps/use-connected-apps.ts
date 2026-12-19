@@ -3,6 +3,7 @@ import type { SelectionToolbarCustomAction } from "@/types/config/selection-tool
 import type { ConnectedAppQueryRequest, MaimemoNotepadOption } from "@/utils/connected-apps/types"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useSetAtom, useStore } from "jotai"
+import { useEffect } from "react"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
@@ -394,13 +395,34 @@ export function useConnectedAppChanges() {
   return { turnOn, turnOff, setDefault, skipUndecidedAnki, disconnect }
 }
 
+/** What every list `useConnectedAppNames` reads is kept under. */
+export const CONNECTED_APP_NAMES_QUERY_KEY = ["connected-app"] as const
+
 /**
  * Names from a connected app for a picker; none while the app cannot be reached.
- * A failure is a ConnectedAppRequestError, which says why.
+ * A failure is a ConnectedAppRequestError, which says why. Read again, when
+ * old or failed, as the reader comes back to the window: told that Anki can't
+ * be reached, they go and open it.
  */
 export function useConnectedAppNames(request: ConnectedAppQueryRequest, enabled: boolean) {
+  const queryClient = useQueryClient()
+
+  // React Query reads again when the page comes into view. Focus alone, as
+  // when Anki's window was in front of this one, needs its own listener.
+  useEffect(() => {
+    if (!enabled) return undefined
+    const refetch = () => {
+      void queryClient.refetchQueries(
+        { queryKey: CONNECTED_APP_NAMES_QUERY_KEY, type: "active", stale: true },
+        { cancelRefetch: false },
+      )
+    }
+    window.addEventListener("focus", refetch)
+    return () => window.removeEventListener("focus", refetch)
+  }, [queryClient, enabled])
+
   return useQuery({
-    queryKey: ["connected-app", request],
+    queryKey: [...CONNECTED_APP_NAMES_QUERY_KEY, request],
     queryFn: async () => {
       const result = await sendMessage("queryConnectedApp", { request })
       if (!result.ok) throw new ConnectedAppRequestError(result.error)

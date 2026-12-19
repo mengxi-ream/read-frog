@@ -1,3 +1,4 @@
+import type { ConnectedAppLink } from "../atoms"
 import type { ConnectedAppId } from "@/types/config/connected-apps"
 import type { ConnectedAppError, ConnectedAppProbeResult } from "@/utils/connected-apps/types"
 import { IconDots, IconSettings, IconUnlink } from "@tabler/icons-react"
@@ -50,7 +51,11 @@ import { connectedAppLinkAtom, justEnabledAppAtom } from "../atoms"
 import { ConnectedAppActionRows } from "./action-rows"
 import { StatusDot } from "./status-dot"
 import { ANKI_STATUS_QUERY_KEY, useAnkiStatus } from "./use-anki-status"
-import { useConnectedAppChanges, useSetUpMaimemoNotepads } from "./use-connected-apps"
+import {
+  CONNECTED_APP_NAMES_QUERY_KEY,
+  useConnectedAppChanges,
+  useSetUpMaimemoNotepads,
+} from "./use-connected-apps"
 
 function t(key: string, substitutions?: string[]) {
   const translate = i18n.t as (key: string, substitutions?: string[]) => string
@@ -67,14 +72,21 @@ function useCardLink(app: ConnectedAppId) {
   const link = useAtomValue(connectedAppLinkAtom)
   const setJustEnabled = useSetAtom(justEnabledAppAtom)
   const changes = useConnectedAppChanges()
+  // The page stays open across links: one from the "Save to" tab is a new
+  // link on the same page, and gets its turn too.
+  const handledLink = useRef<ConnectedAppLink | null>(null)
   const ownLink = link?.app === app ? link : null
   const sourceAction = ownLink?.actionId
     ? findSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), ownLink.actionId)
     : undefined
 
-  /** Turns the app on for the action the link came from, and marks its row so it stands out. */
+  /**
+   * Turns the app on for the action the link came from, and marks its row so
+   * it stands out. Once per link, however often it is called for it.
+   */
   const turnOnForSource = async () => {
-    if (!sourceAction) return
+    if (!sourceAction || handledLink.current === ownLink) return
+    handledLink.current = ownLink
     const settings = app === "anki" ? sourceAction.anki : sourceAction.maimemo
     store.set(connectedAppLinkAtom, null)
     if (settings?.enabled) return
@@ -448,11 +460,8 @@ function AnkiAppCard() {
   }
 
   // A link that asked to turn Anki on for an action, while Anki is connected.
-  const enabledByLink = useRef(false)
   useEffect(() => {
-    if (!connected || link.intent !== "enable" || !link.sourceAction || enabledByLink.current)
-      return
-    enabledByLink.current = true
+    if (!connected || link.intent !== "enable") return
     void link.turnOnForSource()
   }, [connected, link])
 
@@ -475,8 +484,10 @@ function AnkiAppCard() {
       ...current,
       anki: { connected: true, url: nextUrl, secretKey: nextKey || undefined },
     }))
-    // Anki just answered: the status the card shows, if it said otherwise, is old.
+    // Anki just answered, maybe at another address or with another key: the
+    // status the card shows and the lists the pickers show are old.
     void queryClient.invalidateQueries({ queryKey: ANKI_STATUS_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: CONNECTED_APP_NAMES_QUERY_KEY })
     await link.turnOnForSource()
     return null
   }
@@ -613,10 +624,8 @@ function MaimemoAppCard() {
 
   // A link that asked to turn Maimemo on for an action: done once Maimemo is
   // connected, at once or when the reader comes back from Maimemo's page.
-  const enabledByLink = useRef(false)
   useEffect(() => {
-    if (connected !== true || !link.sourceAction || enabledByLink.current) return
-    enabledByLink.current = true
+    if (connected !== true) return
     void link.turnOnForSource()
   }, [connected, link])
 

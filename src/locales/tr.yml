@@ -2755,6 +2755,7 @@ connectedApps:
       fixMapping: "Alanları eşle"
       problemFirstFieldEmpty: "“$1” alanına henüz hiçbir alan eşlenmedi; bu yüzden Anki'ye kaydedilemiyor"
       problemNothingMapped: "Alanlar henüz eşlenmedi; bu yüzden Anki'ye kaydedilemiyor"
+      problemFieldMissing: "Not türünde “$1” alanı yok; bu yüzden Anki'ye kaydedilemiyor"
       problemUndecided: "Anki'ye kaydedilmeyecek: $1"
       problemUndecidedCount: "$1 alan Anki'ye kaydedilmeyecek"
       skipUndecidedOne: "Bu alanı kaydetme"

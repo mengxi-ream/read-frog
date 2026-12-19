@@ -2753,6 +2753,7 @@ connectedApps:
       fixMapping: "Sahələri uyğunlaşdır"
       problemFirstFieldEmpty: "“$1” sahəsinə hələ heç bir sahə uyğunlaşdırılmayıb, ona görə Anki-də yadda saxlanmır"
       problemNothingMapped: "Sahələr hələ uyğunlaşdırılmayıb, ona görə Anki-də yadda saxlanmır"
+      problemFieldMissing: "Qeyd növündə “$1” sahəsi yoxdur, ona görə Anki-də yadda saxlanmır"
       problemUndecided: "Anki-də yadda saxlanılmayacaq: $1"
       problemUndecidedCount: "$1 sahə Anki-də yadda saxlanılmayacaq"
       skipUndecidedOne: "Bu sahəni saxlama"
