@@ -1,5 +1,4 @@
 import { useAtom, useAtomValue } from "jotai"
-import { browser } from "#imports"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui/tooltip"
@@ -14,6 +13,7 @@ import { cn } from "@/utils/styles/utils"
 import { isPageTranslatedAtom } from "../atoms/auto-translate"
 import { isIgnoreTabAtom } from "../atoms/ignore"
 import { isCurrentSiteInBlacklistAtom, isCurrentSiteInWhitelistAtom } from "../atoms/site-control"
+import { popupHost } from "../host"
 
 export default function TranslateButton({ className }: { className?: string }) {
   const [isPageTranslated, setIsPageTranslated] = useAtom(isPageTranslatedAtom)
@@ -24,15 +24,12 @@ export default function TranslateButton({ className }: { className?: string }) {
   const isCurrentSiteInBlacklist = useAtomValue(isCurrentSiteInBlacklistAtom)
 
   const toggleTranslation = async () => {
-    const [currentTab] = await browser.tabs.query({
-      active: true,
-      currentWindow: true,
-    })
+    const tab = await popupHost().readTab()
 
-    if (currentTab!.id) {
+    if (tab) {
       const nextEnabled = !isPageTranslated
       void sendMessage("tryToSetEnablePageTranslationByTabId", {
-        tabId: currentTab!.id,
+        tabId: tab.id,
         enabled: nextEnabled,
         analyticsContext: nextEnabled
           ? createFeatureUsageContext(ANALYTICS_FEATURE.PAGE_TRANSLATION, ANALYTICS_SURFACE.POPUP)

@@ -1,15 +1,14 @@
 import type { Config } from "@/types/config/config"
 import type { ThemeMode } from "@/types/config/theme"
-import { browser } from "#imports"
 import { DEFAULT_THEME_MODE } from "@/types/config/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { createLogger } from "@/utils/logging/logger"
-import { getPageTranslationEnabled } from "@/utils/page-translation-state"
 import { getLocalThemeMode } from "@/utils/theme"
 import { getIsInPatterns } from "./atoms/auto-translate"
 import { isIgnoreUrl } from "./atoms/ignore"
 import { isInSiteControlList } from "./atoms/site-control"
+import { popupHost } from "./host"
 
 const log = createLogger("popup/startup")
 
@@ -40,17 +39,15 @@ async function readOr<T>(name: string, read: () => Promise<T>, fallback: T): Pro
 /**
  * What the popup needs before its first render, from storage and the tabs API
  * only: a message to the background would hold the render while the service
- * worker wakes up, or for as long as it is busy (tested).
+ * worker wakes up, or for as long as it is busy (tested). The popup in a page
+ * has it from the background already, as it connected.
  */
 export async function readPopupStartupState(): Promise<PopupStartupState> {
+  const host = popupHost()
   const [storedConfig, themeMode, activeTab] = await Promise.all([
     readOr("config", getLocalConfig, null),
     readOr("theme", getLocalThemeMode, DEFAULT_THEME_MODE),
-    readOr(
-      "active tab",
-      async () => (await browser.tabs.query({ active: true, currentWindow: true }))[0],
-      undefined,
-    ),
+    readOr("active tab", host.readTab, undefined),
   ])
   const config = storedConfig ?? DEFAULT_CONFIG
 
@@ -59,7 +56,7 @@ export async function readPopupStartupState(): Promise<PopupStartupState> {
     tabId === undefined
       ? [false, false]
       : await Promise.all([
-          readOr("page translation state", () => getPageTranslationEnabled(tabId), false),
+          readOr("page translation state", () => host.readPageTranslationEnabled(tabId), false),
           readOr("auto-translate patterns", () => getIsInPatterns(config.pageTranslation), false),
         ])
 

@@ -2,7 +2,7 @@ import type { APIProviderTypes } from "@read-frog/providers"
 import type { FeatureId } from "./features"
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import { browser } from "#imports"
-import { isInPagePanel } from "./in-page-panel"
+import { isInPageFrame } from "./in-page-frame"
 import { sendMessage } from "./message"
 
 export interface OpenOptionsPageOptions {
@@ -318,7 +318,7 @@ export function consumeCustomActionDeepLink(search: string): CustomActionDeepLin
  * the popup closes itself; other browsers close it as the tab takes focus.
  */
 export async function openInNewTab(url: string) {
-  if (isInPagePanel()) {
+  if (isInPageFrame()) {
     await sendMessage("openPage", { url })
     return
   }
@@ -329,7 +329,7 @@ export async function openInNewTab(url: string) {
 }
 
 export async function openOptionsPage(options?: OpenOptionsPageOptions) {
-  if (isInPagePanel()) {
+  if (isInPageFrame()) {
     await sendMessage("openOptionsPage", options)
     return
   }

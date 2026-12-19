@@ -93,6 +93,11 @@ export default defineConfig({
         resources: ["in-page-panel.html"],
         matches: ["*://*/*", "file:///*"],
       },
+      // The popup's page as the floating button's gear shows it beside itself (utils/in-page-popup.ts).
+      {
+        resources: ["in-page-popup.html"],
+        matches: ["*://*/*", "file:///*"],
+      },
     ],
     // Firefox-specific settings for MV3
     ...(browser === "firefox" && {

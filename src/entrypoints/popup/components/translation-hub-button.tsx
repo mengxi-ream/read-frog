@@ -7,16 +7,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/base-ui
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { TRANSLATION_HUB_PAGE_PATH } from "@/utils/constants/translation-hub"
 import { i18n } from "@/utils/i18n"
+import { openInNewTab } from "@/utils/navigation"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
 
 export function TranslationHubButton() {
   const translationHub = useAtomValue(configFieldsAtomMap.translationHub)
 
-  const handleClick = async () => {
-    await browser.tabs.create({
-      url: browser.runtime.getURL(TRANSLATION_HUB_PAGE_PATH),
-    })
+  const handleClick = () => {
+    void openInNewTab(browser.runtime.getURL(TRANSLATION_HUB_PAGE_PATH))
   }
 
   // The hub is buried enough that people ask where it lives; the tooltip is the

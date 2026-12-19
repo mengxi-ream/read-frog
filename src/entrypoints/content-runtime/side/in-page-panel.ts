@@ -1,23 +1,24 @@
 import type { ContentScriptContext } from "#imports"
 import type { Config } from "@/types/config/config"
 import type {
-  InPagePanelHello,
   InPagePanelMessage,
   InPagePanelPush,
   InPagePanelShellMessage,
 } from "@/utils/in-page-panel"
-import { browser, storage } from "#imports"
+import { storage } from "#imports"
 import { parseConfig } from "@/utils/config/repair"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
-import {
-  IN_PAGE_PANEL_HELLO,
-  IN_PAGE_PANEL_PAGE,
-  IN_PAGE_PANEL_WIDTH_VAR,
-} from "@/utils/in-page-panel"
+import { IN_PAGE_PANEL_PAGE, IN_PAGE_PANEL_WIDTH_VAR } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { PROTECTED_FRAME_HOST, PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { isSidePanelEnabled } from "@/utils/side-panel"
+import {
+  createExtensionFrame,
+  EXTENSION_FRAME_CONNECT_TIMEOUT_MS,
+  greetExtensionFrame,
+  isSandboxedPage,
+} from "./extension-frame"
 
 const log = createLogger("content/in-page-panel")
 
@@ -62,6 +63,8 @@ interface OpenPanel {
   ready: boolean
   /** Handed over once the panel says it is ready. */
   queue: InPagePanelPush[]
+  /** Takes the panel off if it never says it is ready. */
+  connectTimer: ReturnType<typeof setTimeout>
 }
 
 function clampWidth(width: number): number {
@@ -93,7 +96,6 @@ function spaceCss(selector: "html" | "body", width: number): string {
  * closes each tab's panel (background/in-page-panel.ts), and the user can drag its edge.
  */
 export function bindInPagePanel(ctx: ContentScriptContext): void {
-  const extensionOrigin = new URL(browser.runtime.getURL("/")).origin
   let panel: OpenPanel | null = null
   let width = DEFAULT_WIDTH
   let spaceFor: "html" | "body" = "html"
@@ -131,66 +133,58 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   }
 
   function connect(frame: HTMLIFrameElement, token: string) {
-    if (!panel || !frame.contentWindow) return
+    if (!panel) return
+    const port = greetExtensionFrame(frame, token)
+    if (!port) return
     panel.port?.close()
     panel.ready = false
-    const channel = new MessageChannel()
-    panel.port = channel.port1
-    channel.port1.onmessage = (event: MessageEvent<InPagePanelMessage>) => {
-      if (!panel || panel.port !== channel.port1) return
+    panel.port = port
+    port.onmessage = (event: MessageEvent<InPagePanelMessage>) => {
+      if (!panel || panel.port !== port) return
       if (event.data?.type === "ready") {
         if (panel.ready) return
         panel.ready = true
+        clearTimeout(panel.connectTimer)
         const queued = panel.queue.splice(0)
         for (const push of queued) hand(push)
       } else if (event.data?.type === "close") {
         close()
       }
     }
-    const hello: InPagePanelHello = { type: IN_PAGE_PANEL_HELLO, token }
-    frame.contentWindow.postMessage(hello, extensionOrigin, [channel.port2])
   }
 
   function open(token: string, { slide }: { slide: boolean }) {
     if (panel) return
-    const host = document.createElement(HOST_TAG)
+    const { host, shadow, frame } = createExtensionFrame({
+      tag: HOST_TAG,
+      page: IN_PAGE_PANEL_PAGE,
+      hostStyle: [
+        "display: block",
+        "position: fixed",
+        "top: 0",
+        "right: 0",
+        "bottom: 0",
+        `width: ${clampWidth(width)}px`,
+        "z-index: 2147483647",
+      ],
+      css: FRAME_CSS,
+    })
     host.setAttribute(PROTECTED_HOST_ATTRIBUTE, PROTECTED_FRAME_HOST)
-    // Inline and important, against the page's own rules for its elements. Not selectable: in
-    // Chrome, the page's select-all would tint the whole frame otherwise.
-    host.style.cssText = [
-      "all: initial",
-      "display: block",
-      "position: fixed",
-      "top: 0",
-      "right: 0",
-      "bottom: 0",
-      `width: ${clampWidth(width)}px`,
-      "z-index: 2147483647",
-      "user-select: none",
-      "-webkit-user-select: none",
-    ]
-      .map((declaration) => `${declaration} !important`)
-      .join(";")
-
-    const shadow = host.attachShadow({ mode: "closed" })
-    const style = document.createElement("style")
-    style.textContent = FRAME_CSS
     const edge = document.createElement("div")
     edge.className = "edge"
-    const frame = document.createElement("iframe")
-    frame.title = "Read Frog"
-    frame.allow = "clipboard-write"
-    frame.src = browser.runtime.getURL(IN_PAGE_PANEL_PAGE)
-    // Again each time the panel's page loads: one that loads anew has no port.
     frame.addEventListener("load", () => {
       if (panel?.frame === frame) connect(frame, panel.token)
     })
-    shadow.append(style, edge, frame)
+    shadow.insertBefore(edge, frame)
     bindResizing(edge, frame)
 
     const space = document.createElement("style")
     spaceFor = spaceSelector()
-    panel = { token, host, frame, space, port: null, ready: false, queue: [] }
+    const connectTimer = setTimeout(() => {
+      log.warn("The side panel did not show in the page")
+      close()
+    }, EXTENSION_FRAME_CONNECT_TIMEOUT_MS)
+    panel = { token, host, frame, space, port: null, ready: false, queue: [], connectTimer }
     applyWidth()
 
     document.documentElement.append(space, host)
@@ -208,8 +202,9 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   /** Takes the panel off the page, without telling the background. */
   function remove() {
     if (!panel) return
-    const { host, space, port } = panel
+    const { host, space, port, connectTimer } = panel
     panel = null
+    clearTimeout(connectTimer)
     keepAttached.disconnect()
     port?.close()
     host.remove()
@@ -235,7 +230,8 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       (token) => {
         if (token && panel) {
           panel.token = token
-        } else if (token) {
+        } else if (token && !isSandboxedPage()) {
+          // On a page it can't show in, the tab keeps its panel for the next page.
           open(token, { slide: false })
         } else if (panel && panel === asked) {
           remove()
@@ -312,10 +308,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       close()
       return "closed"
     }
+    if (isSandboxedPage()) return "unavailable"
     open(data.token, { slide: true })
     return "opened"
   })
   onMessage("showInPagePanel", ({ data }) => {
+    if (!panel && isSandboxedPage()) return false
     open(data.token, { slide: true })
     for (const push of data.pushes) hand(push)
     return true
