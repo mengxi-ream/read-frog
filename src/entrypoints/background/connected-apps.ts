@@ -10,6 +10,8 @@ import type {
   ConnectedAppRequestDeps,
   ConnectedAppSavePayload,
   ConnectedAppSaveResult,
+  MaimemoNotepadCreateResult,
+  MaimemoNotepadsResult,
 } from "@/utils/connected-apps/types"
 import { ORPCError } from "@orpc/client"
 import { getLocalConfig } from "@/utils/config/storage"
@@ -21,7 +23,11 @@ import {
   probeAnki,
   saveAnkiNotes,
 } from "@/utils/connected-apps/anki/client"
-import { listMaimemoNotepadTitles, saveMaimemoWords } from "@/utils/connected-apps/maimemo/client"
+import {
+  createMaimemoNotepad,
+  listMaimemoNotepads,
+  saveMaimemoWords,
+} from "@/utils/connected-apps/maimemo/client"
 import { MAIMEMO_CONTENT_SCOPE } from "@/utils/connected-apps/maimemo/connection"
 import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -44,19 +50,17 @@ const log = createLogger("connected-apps")
 const deps: ConnectedAppRequestDeps = { fetch: (...args) => globalThis.fetch(...args) }
 const ankiSaveDeps: ConnectedAppRequestDeps = { ...deps, timeoutMs: ANKI_SAVE_REQUEST_TIMEOUT_MS }
 
-// Notepad ids by title, for as long as the service worker lives.
-const maimemoNotepadIds = new Map<string, string>()
 // A notepad's update writes its whole content, so two saves to one notepad
-// at once would lose a word: they go one after the other.
+// at once would lose a word: they go one after the other, by notepad id.
 const maimemoNotepadQueues = new Map<string, Promise<unknown>>()
 
-function inNotepadQueue<T>(title: string, run: () => Promise<T>): Promise<T> {
-  const previous = maimemoNotepadQueues.get(title) ?? Promise.resolve()
+function inNotepadQueue<T>(notepadId: string, run: () => Promise<T>): Promise<T> {
+  const previous = maimemoNotepadQueues.get(notepadId) ?? Promise.resolve()
   const next = previous.then(run, run)
   const settled = next.catch(() => {})
-  maimemoNotepadQueues.set(title, settled)
+  maimemoNotepadQueues.set(notepadId, settled)
   void settled.then(() => {
-    if (maimemoNotepadQueues.get(title) === settled) maimemoNotepadQueues.delete(title)
+    if (maimemoNotepadQueues.get(notepadId) === settled) maimemoNotepadQueues.delete(notepadId)
   })
   return next
 }
@@ -128,11 +132,12 @@ function heldMaimemoToken(): string | null {
 
 /**
  * The token for one save or lookup, which all its calls send: the held one or
- * a new one, and one renewal if Maimemo refuses it.
+ * a new one, and one renewal if Maimemo refuses it. Calls that go out together
+ * and are refused together share that renewal.
  */
 function maimemoAccess(): MaimemoAccess {
   let current: Promise<string> | null = null
-  let renewed = false
+  let renewal: { rejected: string; token: Promise<string> } | null = null
   return {
     token: () => {
       current ??= (() => {
@@ -149,11 +154,17 @@ function maimemoAccess(): MaimemoAccess {
       return current
     },
     renew: (rejected) => {
-      if (renewed) return Promise.reject(new ConnectedAppRequestError(NOT_CONNECTED))
-      renewed = true
+      if (renewal) {
+        // Refused with the renewed token too: Maimemo no longer takes the connection.
+        if (renewal.rejected !== rejected) {
+          return Promise.reject(new ConnectedAppRequestError(NOT_CONNECTED))
+        }
+        return renewal.token
+      }
       // Another save may have renewed it already.
       const held = heldMaimemoToken()
       current = held && held !== rejected ? Promise.resolve(held) : requestMaimemoToken(rejected)
+      renewal = { rejected, token: current }
       return current
     },
   }
@@ -164,7 +175,6 @@ export function forgetMaimemoToken() {
   maimemoTokenGeneration += 1
   maimemoToken = null
   maimemoTokenRequest = null
-  maimemoNotepadIds.clear()
 }
 
 /** A Maimemo call's error: one that says to connect again also drops the token Maimemo refused. */
@@ -190,11 +200,8 @@ export async function saveToConnectedApp(
     if (payload.words.length === 0) {
       return { ok: false, error: { kind: "rejected", reason: "empty_field" } }
     }
-    return await inNotepadQueue(payload.notepadTitle, () =>
-      saveMaimemoWords(deps, maimemoAccess(), payload, {
-        notepadIds: maimemoNotepadIds,
-        now: new Date(),
-      }),
+    return await inNotepadQueue(payload.notepadId, () =>
+      saveMaimemoWords(deps, maimemoAccess(), payload, { now: new Date() }),
     )
   } catch (error) {
     const failure = payload.app === "maimemo" ? maimemoCallError(error) : toError(error)
@@ -240,25 +247,39 @@ export async function queryConnectedApp(
   request: ConnectedAppQueryRequest,
 ): Promise<ConnectedAppQueryResult> {
   const apps = await readConnectedApps()
+  const connection = { url: apps.anki.url, key: apps.anki.secretKey }
   try {
-    if (request.app === "anki") {
-      const connection = { url: apps.anki.url, key: apps.anki.secretKey }
-      if (request.query === "decks")
-        return { ok: true, names: await listAnkiDecks(deps, connection) }
-      if (request.query === "models") {
-        return { ok: true, names: await listAnkiModels(deps, connection) }
-      }
-      return {
-        ok: true,
-        names: await listAnkiModelFields(deps, connection, request.modelName),
-      }
+    if (request.query === "decks") return { ok: true, names: await listAnkiDecks(deps, connection) }
+    if (request.query === "models") {
+      return { ok: true, names: await listAnkiModels(deps, connection) }
     }
-    return { ok: true, names: await listMaimemoNotepadTitles(deps, maimemoAccess()) }
+    return { ok: true, names: await listAnkiModelFields(deps, connection, request.modelName) }
   } catch (error) {
+    return { ok: false, error: toError(error) }
+  }
+}
+
+/** The notepads in the connected Maimemo account, for the options page. */
+export async function listNotepadsInMaimemo(): Promise<MaimemoNotepadsResult> {
+  try {
+    return { ok: true, notepads: await listMaimemoNotepads(deps, maimemoAccess()) }
+  } catch (error) {
+    return { ok: false, error: maimemoCallError(error) }
+  }
+}
+
+/** Makes a notepad in the connected Maimemo account, for the options page. */
+export async function createNotepadInMaimemo(notepad: {
+  title: string
+  brief: string
+}): Promise<MaimemoNotepadCreateResult> {
+  try {
     return {
-      ok: false,
-      error: request.app === "maimemo" ? maimemoCallError(error) : toError(error),
+      ok: true,
+      notepad: await createMaimemoNotepad(deps, maimemoAccess(), { ...notepad, now: new Date() }),
     }
+  } catch (error) {
+    return { ok: false, error: maimemoCallError(error) }
   }
 }
 
@@ -266,5 +287,7 @@ export function setupConnectedAppsHandlers() {
   onMessage("saveToConnectedApp", ({ data }) => saveToConnectedApp(data.payload))
   onMessage("probeConnectedApp", ({ data }) => probeConnectedApp(data))
   onMessage("queryConnectedApp", ({ data }) => queryConnectedApp(data.request))
+  onMessage("listMaimemoNotepads", () => listNotepadsInMaimemo())
+  onMessage("createMaimemoNotepad", ({ data }) => createNotepadInMaimemo(data.notepad))
   onMessage("disconnectMaimemo", () => disconnectMaimemo())
 }

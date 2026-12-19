@@ -218,6 +218,9 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
   const wordFieldGone =
     app === "maimemo" && enabled && resolveMaimemoWordField(action, action.maimemo) === null
   const needsWordField = app === "maimemo" && (waitingForWordField || wordFieldGone)
+  // On with no notepad: Maimemo made no more, and the reader picks one of theirs.
+  const needsNotepad =
+    app === "maimemo" && enabled && !needsWordField && action.maimemo?.notepadId === undefined
   const ankiProblem = useAnkiProblem(action, app === "anki" && enabled)
   const isDefault = enabled && action.saveDestination === app
 
@@ -228,14 +231,14 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
       void changes.turnOff(action.id, app)
       return
     }
-    void changes.turnOn(action.id, app).then((on) => {
-      if (!on) setPickingWordField(true)
+    void changes.turnOn(action.id, app).then((state) => {
+      if (state === "needs_word_field") setPickingWordField(true)
     })
   }
 
   const pickWordField = (fieldId: string) => {
-    void changes.turnOn(action.id, "maimemo", fieldId).then((on) => {
-      if (on) setPickingWordField(false)
+    void changes.turnOn(action.id, "maimemo", fieldId).then((state) => {
+      if (state === "on") setPickingWordField(false)
     })
   }
 
@@ -243,7 +246,9 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
     ? ankiProblemLine(action, ankiProblem)
     : needsWordField
       ? { text: t("maimemo.problemNoWordField") }
-      : null
+      : needsNotepad
+        ? { text: t("maimemo.problemNoNotepad") }
+        : null
 
   return (
     <div
@@ -290,6 +295,16 @@ function ActionRow({ action, app }: { action: SelectionToolbarCustomAction; app:
         </Button>
       )}
       {needsWordField && <WordFieldSelect action={action} onPick={pickWordField} />}
+      {needsNotepad && (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => openSaveTab(action.id, "maimemo")}
+        >
+          {t("maimemo.pickNotepad")}
+        </Button>
+      )}
       {enabled && (
         <RowMenu
           action={action}

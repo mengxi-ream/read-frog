@@ -2,6 +2,7 @@
 import type { ReactNode } from "react"
 import type { Config as SeedConfig } from "@/types/config/config"
 import type { Config } from "@/types/config/config"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { describe, expect, it, vi } from "vitest"
@@ -17,6 +18,9 @@ vi.mock(
   "@/hooks/use-maimemo-connected",
   () => import("@/hooks/__tests__/use-maimemo-connected-stub"),
 )
+vi.mock("@/utils/auth/auth-client", () => ({
+  authClient: { useSession: () => ({ data: null, isPending: false }) },
+}))
 
 vi.mock("@/components/form/quick-insertable-textarea-field-auto-save", () => ({
   QuickInsertableTextareaFieldAutoSave: ({
@@ -93,11 +97,13 @@ describe("customActionConfigForm notebase availability", () => {
     seedConfig(store, config)
 
     render(
-      <Provider store={store}>
-        <TooltipProvider>
-          <CustomActionConfigForm />
-        </TooltipProvider>
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <TooltipProvider>
+            <CustomActionConfigForm />
+          </TooltipProvider>
+        </Provider>
+      </QueryClientProvider>,
     )
 
     expect(screen.getByText("NameField:readOnly")).toBeInTheDocument()
@@ -174,9 +180,11 @@ describe("customActionConfigForm notebase availability", () => {
     void store.set(selectedCustomActionIdAtom, action.id)
 
     render(
-      <Provider store={store}>
-        <CustomActionConfigForm />
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <CustomActionConfigForm />
+        </Provider>
+      </QueryClientProvider>,
     )
 
     expect(screen.getByText("NameField:editable")).toBeInTheDocument()
@@ -234,9 +242,11 @@ describe("customActionConfigForm notebase availability", () => {
     void store.set(selectedCustomActionIdAtom, action.id)
 
     render(
-      <Provider store={store}>
-        <CustomActionConfigForm />
-      </Provider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <Provider store={store}>
+          <CustomActionConfigForm />
+        </Provider>
+      </QueryClientProvider>,
     )
 
     fireEvent.click(screen.getByRole("button", { name: AI_CONFIG_HELPER_TRIGGER }))

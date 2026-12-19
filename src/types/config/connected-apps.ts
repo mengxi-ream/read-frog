@@ -69,7 +69,12 @@ export const actionAnkiSettingsSchema = z.object({
 
 export const actionMaimemoSettingsSchema = z.object({
   enabled: z.boolean(),
-  // Found by title at each save, and made when missing.
+  // Maimemo's id for the notepad the words go to: a save finds it by this
+  // alone, so a rename in Maimemo changes nothing. Only the options page sets
+  // it, when the reader turns Maimemo on, picks or makes a notepad. Left out:
+  // none picked yet, and the action can't save to Maimemo.
+  notepadId: z.string().nonempty().optional(),
+  // The notepad's title when last seen, for showing it.
   notepadTitle: z.string().trim().min(1),
   // The output field that holds the word. Left out: the field whose id ends
   // in `dictionary-term`.

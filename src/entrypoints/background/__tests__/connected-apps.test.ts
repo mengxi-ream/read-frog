@@ -31,6 +31,7 @@ vi.mock("@/utils/orpc/background-client", () => ({
 const {
   disconnectMaimemo,
   forgetMaimemoToken,
+  listNotepadsInMaimemo,
   probeConnectedApp,
   queryConnectedApp,
   saveToConnectedApp,
@@ -97,8 +98,8 @@ function fakeMaimemoWithNotepad(title: string, accepts = (_bearer?: string) => t
   return { fetch, content: () => content }
 }
 
-const saveWord = (word: string, notepadTitle = "Read Frog") =>
-  saveToConnectedApp({ app: "maimemo", notepadTitle, notepadBrief: "", words: [word] })
+const saveWord = (word: string) =>
+  saveToConnectedApp({ app: "maimemo", notepadId: "np", words: [word] })
 
 describe("connected apps in the background", () => {
   beforeEach(() => {
@@ -176,10 +177,10 @@ describe("connected apps in the background", () => {
     const maimemo = fakeMaimemoWithNotepad("Queue test")
     vi.stubGlobal("fetch", maimemo.fetch)
 
-    const saves = ["apple", "banana", "cherry"].map((word) => saveWord(word, "Queue test"))
+    const saves = ["apple", "banana", "cherry"].map((word) => saveWord(word))
 
     for (const result of await Promise.all(saves)) {
-      expect(result).toEqual({ ok: true, saved: 1, duplicates: 0 })
+      expect(result).toEqual({ ok: true, saved: 1, duplicates: 0, notepadTitle: "Queue test" })
     }
     const words = maimemo
       .content()
@@ -251,8 +252,14 @@ describe("connected apps in the background", () => {
       const maimemo = fakeMaimemoWithNotepad("Read Frog", (auth) => auth === "Bearer new")
       vi.stubGlobal("fetch", maimemo.fetch)
 
-      await expect(saveWord("apple")).resolves.toEqual({ ok: true, saved: 1, duplicates: 0 })
+      await expect(saveWord("apple")).resolves.toEqual({
+        ok: true,
+        saved: 1,
+        duplicates: 0,
+        notepadTitle: "Read Frog",
+      })
 
+      // The lookup and the read, refused together, share the one renewal.
       expect(mocks.accessToken.mock.calls.map(([input]) => input)).toEqual([
         {},
         { rejectedAccessToken: "old" },
@@ -273,7 +280,8 @@ describe("connected apps in the background", () => {
         error: { kind: "needs_setup", reason: "not_connected" },
       })
       expect(mocks.accessToken).toHaveBeenCalledTimes(2)
-      expect(maimemo.fetch).toHaveBeenCalledTimes(2)
+      // The lookup and the read, each sent with the token and the renewed one.
+      expect(maimemo.fetch).toHaveBeenCalledTimes(4)
 
       // The next save asks the account again instead of sending a refused token.
       await saveWord("apple")
@@ -294,7 +302,7 @@ describe("connected apps in the background", () => {
         ok: false,
         error: { kind: "needs_setup", reason: "not_connected" },
       })
-      await expect(queryConnectedApp({ app: "maimemo", query: "notepads" })).resolves.toEqual({
+      await expect(listNotepadsInMaimemo()).resolves.toEqual({
         ok: false,
         error: { kind: "needs_setup", reason: "not_connected" },
       })

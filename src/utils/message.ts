@@ -55,6 +55,8 @@ import type {
   ConnectedAppQueryResult,
   ConnectedAppSavePayload,
   ConnectedAppSaveResult,
+  MaimemoNotepadCreateResult,
+  MaimemoNotepadsResult,
 } from "@/utils/connected-apps/types"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
@@ -400,6 +402,10 @@ interface ProtocolMap {
     request: ConnectedAppQueryRequest
   }) => Promise<ConnectedAppQueryResult>
   disconnectMaimemo: () => Promise<ConnectedAppDisconnectResult>
+  listMaimemoNotepads: () => Promise<MaimemoNotepadsResult>
+  createMaimemoNotepad: (data: {
+    notepad: { title: string; brief: string }
+  }) => Promise<MaimemoNotepadCreateResult>
   // local log — the background owns it; every other context hands it its
   // records (utils/logging/sinks/forward.ts)
   storeLogRecords: (data: { context: ForwardingLogContext; records: LogRecord[] }) => void

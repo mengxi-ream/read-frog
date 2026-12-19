@@ -135,6 +135,13 @@ describe("the Maimemo card", () => {
   })
 
   it("reads the account again on focus, and then turns Maimemo on for the action the link came from", async () => {
+    // The reader's Maimemo has no notepad yet: one is made for the action.
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "listMaimemoNotepads"
+        ? { ok: true, notepads: [] }
+        : type === "createMaimemoNotepad"
+          ? { ok: true, notepad: { id: "np-new", title: "Read Frog", createdAt: null } }
+          : undefined) as never)
     const { store, card } = await renderSection(structuredClone(DEFAULT_CONFIG), {
       app: "maimemo",
       intent: "connect",
@@ -149,7 +156,9 @@ describe("the Maimemo card", () => {
       window.dispatchEvent(new Event("focus"))
     })
 
-    await waitFor(() => expect(dictionaryOf(store).maimemo?.enabled).toBe(true))
+    await waitFor(() =>
+      expect(dictionaryOf(store).maimemo).toMatchObject({ enabled: true, notepadId: "np-new" }),
+    )
     expect(card).toHaveTextContent(t("connected"))
     expect(store.get(justEnabledAppAtom)).toEqual({
       app: "maimemo",

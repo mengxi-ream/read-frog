@@ -44,7 +44,7 @@ export function resolveMaimemoWordField(
 
 /**
  * Whether the action can save to the app: the app is connected and turned on
- * for the action, and for Maimemo the action has a word field.
+ * for the action, and for Maimemo the action has a notepad and a word field.
  */
 export function canSaveToConnectedApp(
   connected: ConnectedAppStates,
@@ -53,8 +53,11 @@ export function canSaveToConnectedApp(
 ): boolean {
   if (!connected[app]) return false
   if (app === "anki") return action.anki?.enabled === true
+  const maimemo = action.maimemo
   return (
-    action.maimemo?.enabled === true && resolveMaimemoWordField(action, action.maimemo) !== null
+    maimemo?.enabled === true &&
+    maimemo.notepadId !== undefined &&
+    resolveMaimemoWordField(action, maimemo) !== null
   )
 }
 
@@ -213,12 +216,39 @@ export function getAnkiSourceFieldName(
   return action.outputSchema.find((field) => field.id === fieldId)?.name ?? fieldId
 }
 
-/** What Maimemo starts with when it is turned on for an action. */
+/**
+ * What Maimemo starts with when it is turned on for an action: the notepad
+ * picked for it, or, with no id, none yet (Maimemo made no more).
+ */
 export function createDefaultMaimemoSettings(
-  notepadTitle: string,
+  notepad: { id?: string; title: string },
   wordFieldId?: string,
 ): ActionMaimemoSettings {
-  return { enabled: true, notepadTitle, ...(wordFieldId && { wordFieldId }) }
+  return {
+    enabled: true,
+    ...(notepad.id && { notepadId: notepad.id }),
+    notepadTitle: notepad.title,
+    ...(wordFieldId && { wordFieldId }),
+  }
+}
+
+/**
+ * The notepad an action newly turned on for Maimemo saves to: the one another
+ * action saves to (`usedIds`, in the order of the actions), else the first
+ * one titled `defaultTitle`. Null when none of the reader's notepads is
+ * either: one is made. Another action's comes first so that a renamed notepad
+ * isn't split in two by a new one under the old title.
+ */
+export function pickDefaultMaimemoNotepad<T extends { id: string; title: string }>(
+  notepads: readonly T[],
+  usedIds: readonly string[],
+  defaultTitle: string,
+): T | null {
+  for (const id of usedIds) {
+    const used = notepads.find((notepad) => notepad.id === id)
+    if (used) return used
+  }
+  return notepads.find((notepad) => notepad.title === defaultTitle) ?? null
 }
 
 /**

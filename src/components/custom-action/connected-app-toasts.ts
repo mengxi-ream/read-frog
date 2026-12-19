@@ -77,8 +77,13 @@ export function showConnectedAppSavedToast(
 }
 
 function needsSetupTitle(app: ConnectedAppId, error: ConnectedAppError): string {
-  // Maimemo has no setting to fix: only connecting (again) helps.
-  if (app === "maimemo") return i18n.t("connectedApps.toast.maimemo.notConnected")
+  // Maimemo's one setting a save can find wrong is the notepad; otherwise only
+  // connecting (again) helps.
+  if (app === "maimemo") {
+    return error.reason === "notepad_missing"
+      ? i18n.t("connectedApps.toast.maimemo.notepadMissing", [error.notepadTitle ?? ""])
+      : i18n.t("connectedApps.toast.maimemo.notConnected")
+  }
   if (error.reason === "not_connected") return i18n.t("connectedApps.toast.anki.notConnected")
   if (error.reason === "first_field_unmapped") {
     return i18n.t("connectedApps.toast.anki.firstFieldUnmapped")
@@ -87,7 +92,11 @@ function needsSetupTitle(app: ConnectedAppId, error: ConnectedAppError): string 
 }
 
 function needsSetupDescription(app: ConnectedAppId, error: ConnectedAppError): string {
-  if (app === "maimemo") return i18n.t("connectedApps.toast.maimemo.notConnectedDescription")
+  if (app === "maimemo") {
+    return error.reason === "notepad_missing"
+      ? i18n.t("connectedApps.toast.maimemo.notepadMissingDescription")
+      : i18n.t("connectedApps.toast.maimemo.notConnectedDescription")
+  }
   switch (error.reason) {
     case "bad_key":
       return i18n.t("connectedApps.toast.anki.badKeyDescription")
@@ -266,7 +275,11 @@ export function getConnectedAppFailureReason(error: ConnectedAppError): Analytic
     return error.reason === "rate_limited" ? "rate_limited" : "network"
   }
   if (error.kind === "needs_setup") {
-    if (error.reason === "model_missing" || error.reason === "model_field_missing") {
+    if (
+      error.reason === "model_missing" ||
+      error.reason === "model_field_missing" ||
+      error.reason === "notepad_missing"
+    ) {
       return "not_found"
     }
     // What a save with nothing in the first field was counted as before it

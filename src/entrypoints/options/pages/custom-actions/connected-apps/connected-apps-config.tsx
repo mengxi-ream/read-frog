@@ -78,7 +78,8 @@ function useCardLink(app: ConnectedAppId) {
     const settings = app === "anki" ? sourceAction.anki : sourceAction.maimemo
     store.set(connectedAppLinkAtom, null)
     if (settings?.enabled) return
-    await changes.turnOn(sourceAction.id, app)
+    const state = await changes.turnOn(sourceAction.id, app)
+    if (state === "failed") return
     // Marked even when Maimemo is still waiting for a word field: its row asks for one.
     setJustEnabled({ app, actionId: sourceAction.id })
   }

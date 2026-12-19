@@ -2,6 +2,7 @@ import type {
   ConnectedAppError,
   ConnectedAppRequestDeps,
   ConnectedAppSaveSuccess,
+  MaimemoNotepadOption,
   MaimemoSavePayload,
 } from "../types"
 import { isRecord, readJson, requestConnectedApp } from "../request"
@@ -59,6 +60,8 @@ interface BriefNotepad {
   id: string
   title: string
   status: string
+  type: string
+  createdAt: string | null
 }
 
 const NOT_CONNECTED: ConnectedAppError = { kind: "needs_setup", reason: "not_connected" }
@@ -172,6 +175,8 @@ function toBriefNotepad(value: unknown): BriefNotepad | null {
     id: value.id,
     title: value.title,
     status: typeof value.status === "string" ? value.status : "",
+    type: typeof value.type === "string" ? value.type : "",
+    createdAt: typeof value.created_time === "string" ? value.created_time : null,
   }
 }
 
@@ -204,12 +209,23 @@ function toNotepad(value: unknown): MaimemoNotepad | null {
   }
 }
 
-/** Every notepad that is not deleted, page by page, until `stop` says enough. */
-async function forEachNotepad(
+const toOption = ({ id, title, createdAt }: BriefNotepad): MaimemoNotepadOption => ({
+  id,
+  title,
+  createdAt,
+})
+
+/**
+ * The reader's notepads a save can write to: not deleted, and not Maimemo's
+ * favorites (type FAVORITE), which saving was never tried on. All pages or an
+ * error, never some of them, so a picker never offers to make a notepad the
+ * reader has.
+ */
+export async function listMaimemoNotepads(
   deps: ConnectedAppRequestDeps,
   access: MaimemoAccess,
-  stop: (notepad: BriefNotepad) => boolean,
-): Promise<void> {
+): Promise<MaimemoNotepadOption[]> {
+  const notepads: MaimemoNotepadOption[] = []
   for (let offset = 0; ; offset += NOTEPAD_PAGE_SIZE) {
     const data = await callMaimemo(
       deps,
@@ -219,32 +235,49 @@ async function forEachNotepad(
     )
     const page = Array.isArray(data.notepads) ? data.notepads : []
     for (const notepad of page.map(toBriefNotepad)) {
-      if (notepad && notepad.status !== "DELETED" && stop(notepad)) return
+      if (notepad && notepad.status !== "DELETED" && notepad.type !== "FAVORITE") {
+        notepads.push(toOption(notepad))
+      }
     }
-    if (page.length < NOTEPAD_PAGE_SIZE) return
+    if (page.length < NOTEPAD_PAGE_SIZE) return notepads
   }
 }
 
-export async function listMaimemoNotepadTitles(
+/**
+ * Makes a notepad with no words yet, not public. Maimemo refuses empty
+ * content (400 `notepad_invalid_content`, 2026-12-19); content of only a
+ * chapter line got past that check, so the notepad starts with the day's.
+ */
+export async function createMaimemoNotepad(
   deps: ConnectedAppRequestDeps,
   access: MaimemoAccess,
-): Promise<string[]> {
-  const titles: string[] = []
-  await forEachNotepad(deps, access, (notepad) => {
-    titles.push(notepad.title)
-    return false
+  notepad: { title: string; brief: string; now: Date },
+): Promise<MaimemoNotepadOption> {
+  const { status, data } = await requestMaimemo(deps, access, "POST", "/memo/notepads", {
+    notepad: {
+      status: NEW_NOTEPAD_STATUS,
+      content: createNotepadContent([], formatNotepadChapterDate(notepad.now)),
+      title: notepad.title,
+      brief: notepad.brief,
+      tags: [],
+    },
   })
-  return [...new Set(titles)]
-}
-
-async function findNotepadId(deps: ConnectedAppRequestDeps, access: MaimemoAccess, title: string) {
-  let id: string | null = null
-  await forEachNotepad(deps, access, (notepad) => {
-    if (notepad.title !== title) return false
-    id = notepad.id
-    return true
-  })
-  return id
+  if (status < 200 || status >= 300) {
+    const details = answerDetails(status, data)
+    if (details.code === "notepad_invalid_notepad_count") {
+      throw new ConnectedAppRequestError({ kind: "rejected", reason: "notepad_limit", ...details })
+    }
+    throw new ConnectedAppRequestError(statusError(status, data))
+  }
+  const created = isRecord(data) ? toBriefNotepad(data.notepad) : null
+  if (!created) {
+    throw new ConnectedAppRequestError({
+      kind: "rejected",
+      reason: "unknown",
+      message: "Maimemo answered without the notepad it made",
+    })
+  }
+  return toOption(created)
 }
 
 /**
@@ -279,80 +312,101 @@ async function resolveSpellings(
 }
 
 export interface MaimemoSaveContext {
-  /** Notepad ids by title, found earlier. Updated as notepads are found, made, or found gone. */
-  notepadIds: Map<string, string>
   /** When the save happens: the day's chapter is the reader's local date. */
   now: Date
 }
 
 /**
- * Adds the words to the notepad with the title, made when there is none. A
- * notepad's update takes all its fields, so it is read, changed and written
- * back: the caller runs one save per notepad at a time.
+ * An answer about the notepad itself that means it can't be used: gone, or
+ * an id Maimemo can't read (400 `common_invalid_res_id`, as any id not of
+ * its making gets, 2026-12-19). A 403 here, when the word lookup went
+ * through, is taken as a notepad of another Maimemo account (untested).
+ */
+function isNotepadGone(status: number, body: unknown): boolean {
+  if (status === 404 || status === 403) return true
+  return status === 400 && answerDetails(status, body).code === "common_invalid_res_id"
+}
+
+function notepadMissing(answer?: { status: number; data: unknown }): ConnectedAppRequestError {
+  return new ConnectedAppRequestError({
+    kind: "needs_setup",
+    reason: "notepad_missing",
+    ...(answer && answerDetails(answer.status, answer.data)),
+  })
+}
+
+async function readNotepad(
+  deps: ConnectedAppRequestDeps,
+  access: MaimemoAccess,
+  id: string,
+): Promise<MaimemoNotepad> {
+  const answer = await requestMaimemo(
+    deps,
+    access,
+    "GET",
+    `/memo/notepads/${encodeURIComponent(id)}`,
+  )
+  if (isNotepadGone(answer.status, answer.data)) throw notepadMissing(answer)
+  if (answer.status < 200 || answer.status >= 300) {
+    throw new ConnectedAppRequestError(statusError(answer.status, answer.data))
+  }
+  const notepad = isRecord(answer.data) ? toNotepad(answer.data.notepad) : null
+  if (!notepad || notepad.status === "DELETED") throw notepadMissing()
+  return notepad
+}
+
+/**
+ * Adds the words to the notepad. A notepad's update takes all its fields, so
+ * it is read, changed and written back: the caller runs one save per notepad
+ * at a time. The word lookup and the read go out together; when both fail,
+ * the lookup's failure is the one told, as it says whether Maimemo takes
+ * Read Frog's calls at all.
  */
 export async function saveMaimemoWords(
   deps: ConnectedAppRequestDeps,
   access: MaimemoAccess,
-  payload: Pick<MaimemoSavePayload, "notepadTitle" | "notepadBrief" | "words">,
+  payload: Pick<MaimemoSavePayload, "notepadId" | "words">,
   context: MaimemoSaveContext,
 ): Promise<ConnectedAppSaveSuccess> {
-  const spellings = [...new Set(await resolveSpellings(deps, access, payload.words))]
-  const chapter = formatNotepadChapterDate(context.now)
-  const title = payload.notepadTitle
-
-  const create = async (): Promise<ConnectedAppSaveSuccess> => {
-    const data = await callMaimemo(deps, access, "POST", "/memo/notepads", {
-      notepad: {
-        status: NEW_NOTEPAD_STATUS,
-        content: createNotepadContent(spellings, chapter),
-        title,
-        brief: payload.notepadBrief,
-        tags: [],
-      },
-    })
-    const created = toNotepad(data.notepad)
-    if (created) context.notepadIds.set(title, created.id)
-    return { ok: true, saved: spellings.length, duplicates: 0 }
-  }
-
-  const read = async (id: string): Promise<MaimemoNotepad | null> => {
-    const { status, data } = await requestMaimemo(deps, access, "GET", `/memo/notepads/${id}`)
-    if (status === 404) return null
-    if (status < 200 || status >= 300) {
-      throw new ConnectedAppRequestError(statusError(status, data))
-    }
-    const notepad = isRecord(data) ? toNotepad(data.notepad) : null
-    return notepad && notepad.status !== "DELETED" ? notepad : null
-  }
-
-  let notepad: MaimemoNotepad | null = null
-  const cachedId = context.notepadIds.get(title)
-  if (cachedId) notepad = await read(cachedId)
-  if (!notepad) {
-    context.notepadIds.delete(title)
-    const id = await findNotepadId(deps, access, title)
-    if (!id) return create()
-    context.notepadIds.set(title, id)
-    notepad = await read(id)
-    if (!notepad) return create()
-  }
+  const [lookup, read] = await Promise.allSettled([
+    resolveSpellings(deps, access, payload.words),
+    readNotepad(deps, access, payload.notepadId),
+  ])
+  if (lookup.status === "rejected") throw lookup.reason
+  if (read.status === "rejected") throw read.reason
+  const spellings = [...new Set(lookup.value)]
+  const notepad = read.value
 
   const listed = new Set(
     notepad.list.flatMap((item) => (item.type === "WORD" && item.word ? [item.word] : [])),
   )
   const added = spellings.filter((spelling) => !listed.has(spelling))
-  const duplicates = spellings.length - added.length
-  if (added.length === 0) return { ok: true, saved: 0, duplicates }
+  const found = { duplicates: spellings.length - added.length, notepadTitle: notepad.title }
+  if (added.length === 0) return { ok: true, saved: 0, ...found }
 
-  await callMaimemo(deps, access, "POST", `/memo/notepads/${notepad.id}`, {
-    id: notepad.id,
-    notepad: {
-      status: notepad.status,
-      content: appendWordsToNotepadContent(notepad.content, added, chapter),
-      title: notepad.title,
-      brief: notepad.brief,
-      tags: notepad.tags,
+  const answer = await requestMaimemo(
+    deps,
+    access,
+    "POST",
+    `/memo/notepads/${encodeURIComponent(notepad.id)}`,
+    {
+      id: notepad.id,
+      notepad: {
+        status: notepad.status,
+        content: appendWordsToNotepadContent(
+          notepad.content,
+          added,
+          formatNotepadChapterDate(context.now),
+        ),
+        title: notepad.title,
+        brief: notepad.brief,
+        tags: notepad.tags,
+      },
     },
-  })
-  return { ok: true, saved: added.length, duplicates }
+  )
+  if (isNotepadGone(answer.status, answer.data)) throw notepadMissing(answer)
+  if (answer.status < 200 || answer.status >= 300) {
+    throw new ConnectedAppRequestError(statusError(answer.status, answer.data))
+  }
+  return { ok: true, saved: added.length, ...found }
 }

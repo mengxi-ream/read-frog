@@ -1,14 +1,16 @@
 import type { ConnectedAppId, SaveDestination } from "@/types/config/connected-apps"
 import type { SelectionToolbarCustomAction } from "@/types/config/selection-toolbar"
-import type { ConnectedAppQueryRequest } from "@/utils/connected-apps/types"
+import type { ConnectedAppQueryRequest, MaimemoNotepadOption } from "@/utils/connected-apps/types"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useSetAtom, useStore } from "jotai"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { patchActionConfigAtom } from "@/utils/atoms/entity-config"
+import { authClient } from "@/utils/auth/auth-client"
 import {
   createDefaultAnkiSettings,
   createDefaultMaimemoSettings,
+  pickDefaultMaimemoNotepad,
   pickNewAnkiModelName,
   resolveMaimemoWordField,
   withConnectedAppTurnedOff,
@@ -33,7 +35,7 @@ export function getAnkiDefaultNames(actionName: string) {
   }
 }
 
-export function getDefaultMaimemoNotepadTitle() {
+function getDefaultMaimemoNotepadTitle() {
   return i18n.t("name")
 }
 
@@ -66,25 +68,154 @@ export async function createNewAnkiSettings(
   return { ...anki, modelName }
 }
 
+/** The query holding the notepads in the connected Maimemo account, per Read Frog account. */
+export function maimemoNotepadsQueryKey(userId: string | undefined) {
+  return ["maimemo-notepads", userId ?? "guest"] as const
+}
+
+const MAIMEMO_NOTEPADS_STALE_MS = 30_000
+
+async function fetchMaimemoNotepads(): Promise<MaimemoNotepadOption[]> {
+  const result = await sendMessage("listMaimemoNotepads")
+  if (!result.ok) throw new ConnectedAppRequestError(result.error)
+  return result.notepads
+}
+
 /**
- * The app's settings for the action, turned on: the ones it had, or a new
- * setup. Null for Maimemo when the action has no word field and none is
- * picked: it cannot be turned on until one is.
+ * The notepads in the connected Maimemo account, for the picker: the same
+ * list turning Maimemo on picks from. A failure is a ConnectedAppRequestError.
  */
-export async function turnedOnSettings(
-  action: SelectionToolbarCustomAction,
-  app: ConnectedAppId,
-  wordFieldId?: string,
-): Promise<Partial<SelectionToolbarCustomAction> | null> {
-  if (app === "anki") {
+export function useMaimemoNotepads(enabled: boolean) {
+  const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
+  return useQuery({
+    queryKey: maimemoNotepadsQueryKey(userId),
+    queryFn: fetchMaimemoNotepads,
+    enabled: enabled && userId !== undefined,
+    retry: false,
+    staleTime: MAIMEMO_NOTEPADS_STALE_MS,
+    meta: { suppressToast: true },
+  })
+}
+
+/**
+ * Makes a notepad in the connected Maimemo account, says so, and adds it to
+ * the picker's list. A failure is a ConnectedAppRequestError.
+ */
+export function useCreateMaimemoNotepad() {
+  const queryClient = useQueryClient()
+  const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
+  return async (title: string): Promise<MaimemoNotepadOption> => {
+    const result = await sendMessage("createMaimemoNotepad", {
+      notepad: { title, brief: i18n.t("connectedApps.maimemoNotepadBrief") },
+    })
+    if (!result.ok) throw new ConnectedAppRequestError(result.error)
+    queryClient.setQueryData<MaimemoNotepadOption[]>(
+      maimemoNotepadsQueryKey(userId),
+      (notepads) => notepads && [...notepads, result.notepad],
+    )
+    toastManager.add({
+      type: "success",
+      title: i18n.t("connectedApps.maimemoNotepadCreated", [result.notepad.title]),
+    })
+    return result.notepad
+  }
+}
+
+// Picking the notepad for an action being turned on runs one at a time: two
+// at once would each find none to use and each make one.
+let maimemoPickQueue: Promise<unknown> = Promise.resolve()
+
+function inMaimemoPickQueue<T>(run: () => Promise<T>): Promise<T> {
+  const next = maimemoPickQueue.then(run, run)
+  maimemoPickQueue = next.catch(() => {})
+  return next
+}
+
+/** Says why an app couldn't be turned on for an action. */
+export function showTurnOnFailedToast(error: unknown) {
+  const failure = error instanceof ConnectedAppRequestError ? error.error : null
+  toastManager.add({
+    type: "error",
+    title:
+      failure?.kind === "rejected" && failure.message
+        ? i18n.t("connectedApps.settings.maimemo.turnOnRefused", [failure.message])
+        : i18n.t("connectedApps.settings.maimemo.turnOnFailed"),
+  })
+}
+
+/**
+ * The app's settings for an action being turned on: the ones it had, or a
+ * new setup. Null for Maimemo when the action has no word field and none is
+ * picked: it cannot be turned on until one is. Maimemo with no notepad yet
+ * gets one now, picked from the reader's (`pickDefaultMaimemoNotepad`) or
+ * made; Maimemo failing to answer throws, and nothing should be turned on.
+ * When Maimemo makes no more notepads, it is on with none picked, so the
+ * picker shows.
+ */
+export function useTurnedOnSettings() {
+  const store = useStore()
+  const queryClient = useQueryClient()
+  const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
+  const createNotepad = useCreateMaimemoNotepad()
+
+  const pickNotepad = (actionId: string) =>
+    inMaimemoPickQueue(async (): Promise<MaimemoNotepadOption | null> => {
+      const notepads = await queryClient.fetchQuery({
+        queryKey: maimemoNotepadsQueryKey(userId),
+        queryFn: fetchMaimemoNotepads,
+        staleTime: MAIMEMO_NOTEPADS_STALE_MS,
+      })
+      const usedIds = getSelectionToolbarActions(
+        store.get(configFieldsAtomMap.selectionToolbar),
+      ).flatMap((action) =>
+        action.id !== actionId && action.maimemo?.notepadId ? [action.maimemo.notepadId] : [],
+      )
+      const title = getDefaultMaimemoNotepadTitle()
+      const picked = pickDefaultMaimemoNotepad(notepads, usedIds, title)
+      if (picked) return picked
+      try {
+        return await createNotepad(title)
+      } catch (error) {
+        if (
+          !(error instanceof ConnectedAppRequestError) ||
+          error.error.reason !== "notepad_limit"
+        ) {
+          throw error
+        }
+        toastManager.add({ type: "warning", title: i18n.t("connectedApps.maimemoNotepadLimit") })
+        return null
+      }
+    })
+
+  return async (
+    action: SelectionToolbarCustomAction,
+    app: ConnectedAppId,
+    wordFieldId?: string,
+  ): Promise<Partial<SelectionToolbarCustomAction> | null> => {
+    if (app === "anki") {
+      return {
+        anki: action.anki ? { ...action.anki, enabled: true } : await createNewAnkiSettings(action),
+      }
+    }
+    const kept = action.maimemo && {
+      ...action.maimemo,
+      enabled: true,
+      ...(wordFieldId && { wordFieldId }),
+    }
+    if (!resolveMaimemoWordField(action, kept ?? { wordFieldId })) return null
+    if (kept?.notepadId) return { maimemo: kept }
+    const notepad = await pickNotepad(action.id)
+    if (!kept) {
+      const title = notepad?.title ?? getDefaultMaimemoNotepadTitle()
+      return { maimemo: createDefaultMaimemoSettings({ id: notepad?.id, title }, wordFieldId) }
+    }
     return {
-      anki: action.anki ? { ...action.anki, enabled: true } : await createNewAnkiSettings(action),
+      maimemo: notepad ? { ...kept, notepadId: notepad.id, notepadTitle: notepad.title } : kept,
     }
   }
-  const maimemo = action.maimemo
-    ? { ...action.maimemo, enabled: true, ...(wordFieldId && { wordFieldId }) }
-    : createDefaultMaimemoSettings(getDefaultMaimemoNotepadTitle(), wordFieldId)
-  return resolveMaimemoWordField(action, maimemo) ? { maimemo } : null
 }
 
 /** Changes to actions and connections made from the Connected apps section. */
@@ -93,17 +224,32 @@ export function useConnectedAppChanges() {
   const queryClient = useQueryClient()
   const patchAction = useSetAtom(patchActionConfigAtom)
   const writeConfig = useSetAtom(writeConfigAtom)
+  const turnedOnSettings = useTurnedOnSettings()
 
   const findAction = (actionId: string) =>
     findSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), actionId)
 
-  /** Whether it is on now: false for Maimemo on an action with no word field. */
-  const turnOn = async (actionId: string, app: ConnectedAppId, wordFieldId?: string) => {
+  /**
+   * Whether it is on now: "needs_word_field" for Maimemo on an action with no
+   * word field, "failed" when Maimemo couldn't be asked (said in a toast).
+   */
+  const turnOn = async (
+    actionId: string,
+    app: ConnectedAppId,
+    wordFieldId?: string,
+  ): Promise<"on" | "needs_word_field" | "failed"> => {
     const action = findAction(actionId)
-    const changes = action && (await turnedOnSettings(action, app, wordFieldId))
-    if (!changes) return false
+    if (!action) return "failed"
+    let changes: Partial<SelectionToolbarCustomAction> | null
+    try {
+      changes = await turnedOnSettings(action, app, wordFieldId)
+    } catch (error) {
+      showTurnOnFailedToast(error)
+      return "failed"
+    }
+    if (!changes) return "needs_word_field"
     await patchAction({ id: actionId, changes })
-    return true
+    return "on"
   }
 
   const turnOff = async (actionId: string, app: ConnectedAppId) => {

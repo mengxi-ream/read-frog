@@ -1473,7 +1473,12 @@ describe("saveNoteButton with connected apps", () => {
 })
 
 describe("saveNoteButton with Maimemo, connected for the reader's account", () => {
-  const maimemoSettings = { enabled: true, notepadTitle: "Read Frog", wordFieldId: "field-summary" }
+  const maimemoSettings = {
+    enabled: true,
+    notepadId: "np1",
+    notepadTitle: "Read Frog",
+    wordFieldId: "field-summary",
+  }
   const connectedStatus: MaimemoStatus = {
     connected: true,
     connectedAt: new Date("2026-12-15T08:00:00Z"),
@@ -1528,13 +1533,44 @@ describe("saveNoteButton with Maimemo, connected for the reader's account", () =
 
     await waitFor(() =>
       expect(sendMessage).toHaveBeenCalledWith("saveToConnectedApp", {
-        payload: {
-          app: "maimemo",
-          notepadTitle: "Read Frog",
-          notepadBrief: "connectedApps.maimemoNotepadBrief",
-          words: ["A short summary"],
-        },
+        payload: { app: "maimemo", notepadId: "np1", words: ["A short summary"] },
       }),
+    )
+  })
+
+  it("keeps the title a renamed notepad has now for every action that saves to it", async () => {
+    maimemoStatusMock.mockResolvedValue(connectedStatus)
+    vi.mocked(sendMessage).mockImplementation((async (type: string) =>
+      type === "saveToConnectedApp"
+        ? { ok: true, saved: 1, duplicates: 0, notepadTitle: "英语生词" }
+        : undefined) as unknown as typeof sendMessage)
+    const action = {
+      ...createAction(),
+      saveDestination: "maimemo" as const,
+      maimemo: maimemoSettings,
+    }
+    const config = await storedConfig()
+    config.selectionToolbar.customActions = [
+      action,
+      { ...createAction(), id: "action-2", maimemo: maimemoSettings },
+      {
+        ...createAction(),
+        id: "action-3",
+        maimemo: { ...maimemoSettings, notepadId: "np2", notepadTitle: "考研词汇" },
+      },
+    ]
+    await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
+    const { store } = renderButton(config, action)
+
+    await waitFor(() => expect(maimemoStatusMock).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("connectedApps.saveTo.maimemo") }))
+
+    await waitFor(() =>
+      expect(
+        store
+          .get(configFieldsAtomMap.selectionToolbar)
+          .customActions.map((each) => each.maimemo?.notepadTitle),
+      ).toEqual(["英语生词", "英语生词", "考研词汇"]),
     )
   })
 

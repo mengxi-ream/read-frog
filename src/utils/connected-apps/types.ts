@@ -33,6 +33,11 @@ export type ConnectedAppErrorReason =
   | "first_field_unmapped"
   | "empty_field"
   | "unknown_word"
+  // The action's Maimemo notepad can't be used: deleted, or not in the
+  // Maimemo account connected now. Saving there waits for another pick.
+  | "notepad_missing"
+  // Maimemo makes no more notepads for the account (`notepad_invalid_notepad_count`).
+  | "notepad_limit"
   | "unknown"
 
 export interface ConnectedAppError {
@@ -44,6 +49,8 @@ export interface ConnectedAppError {
   fieldName?: string
   /** The word an `unknown_word` error is about. */
   word?: string
+  /** The notepad a `notepad_missing` error is about, by the title it had when last seen. */
+  notepadTitle?: string
   /** What the app said, when it said something. */
   message?: string
   /** The HTTP status of an app's answer that was an error. */
@@ -91,11 +98,25 @@ export interface AnkiSavePayload {
 
 export interface MaimemoSavePayload {
   app: "maimemo"
-  notepadTitle: string
-  /** The description a notepad Read Frog makes starts with, in the reader's language. */
-  notepadBrief: string
+  notepadId: string
   words: string[]
 }
+
+/** A notepad in the connected Maimemo account, for the options page's picker. */
+export interface MaimemoNotepadOption {
+  id: string
+  title: string
+  /** When it was made, as Maimemo gives it (ISO 8601): tells notepads of one title apart. */
+  createdAt: string | null
+}
+
+export type MaimemoNotepadsResult =
+  | { ok: true; notepads: MaimemoNotepadOption[] }
+  | { ok: false; error: ConnectedAppError }
+
+export type MaimemoNotepadCreateResult =
+  | { ok: true; notepad: MaimemoNotepadOption }
+  | { ok: false; error: ConnectedAppError }
 
 export type ConnectedAppSavePayload = AnkiSavePayload | MaimemoSavePayload
 
@@ -107,6 +128,8 @@ export interface ConnectedAppSaveSuccess {
   duplicates: number
   /** The note type this save made in Anki, on the first save that needed it. */
   createdModelName?: string
+  /** The Maimemo notepad's title as the save found it, which a rename in Maimemo changes. */
+  notepadTitle?: string
   /**
    * Notes the app didn't take, though it took or already had others: their
    * indexes in the payload, and why. That is the app's own failure when there
@@ -135,9 +158,8 @@ export type ConnectedAppQueryRequest =
   | { app: "anki"; query: "decks" }
   | { app: "anki"; query: "models" }
   | { app: "anki"; query: "modelFields"; modelName: string }
-  | { app: "maimemo"; query: "notepads" }
 
-/** Names, for the options page's pickers: decks, note types, a note type's fields, or notepad titles. */
+/** Names, for the options page's pickers: decks, note types, or a note type's fields. */
 export type ConnectedAppQueryResult =
   | { ok: true; names: string[] }
   | { ok: false; error: ConnectedAppError }

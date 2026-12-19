@@ -80,6 +80,27 @@ async function renderRows(
   return { store, config, rowOf }
 }
 
+/**
+ * Maimemo with `notepads`, making the ones asked for (or refusing with
+ * `refusal`). Counts what it made.
+ */
+function answerMaimemo(
+  notepads: Array<{ id: string; title: string; createdAt: string | null }>,
+  refusal?: { kind: string; reason: string },
+) {
+  let made = 0
+  vi.mocked(sendMessage).mockImplementation((async (type: string, data: any) => {
+    if (type === "listMaimemoNotepads") return { ok: true, notepads }
+    if (type === "createMaimemoNotepad") {
+      if (refusal) return { ok: false, error: refusal }
+      made += 1
+      return { ok: true, notepad: { id: `np-${made}`, title: data.notepad.title, createdAt: null } }
+    }
+    return { ok: false, error: { kind: "unavailable", reason: "not_running" } }
+  }) as never)
+  return () => made
+}
+
 async function openRowMenu(row: HTMLElement) {
   const trigger = within(row).getByRole("button", {
     name: new RegExp(`^${i18n.t("action.moreActions")}`),
@@ -227,6 +248,7 @@ describe("connected app action rows", () => {
   })
 
   it("asks in the row for the field that holds the word, then turns Maimemo on with it", async () => {
+    answerMaimemo([])
     const { store, config, rowOf } = await renderRows("maimemo", () => {})
     const row = rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)
     const firstField = actionOf(config, BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID).outputSchema[0]!
@@ -248,7 +270,7 @@ describe("connected app action rows", () => {
           store.get(configFieldsAtomMap.selectionToolbar),
           BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID,
         )?.maimemo,
-      ).toMatchObject({ enabled: true, wordFieldId: firstField.id }),
+      ).toMatchObject({ enabled: true, wordFieldId: firstField.id, notepadId: "np-1" }),
     )
     await waitFor(() => expect(within(row).queryByRole("combobox")).toBeNull())
   })
@@ -265,5 +287,85 @@ describe("connected app action rows", () => {
 
     expect(row).toHaveTextContent(t("maimemo.problemNoWordField"))
     expect(within(row).getByRole("combobox", { name: t("maimemo.pickWordField") })).toBeVisible()
+  })
+
+  describe("turning Maimemo on for an action", () => {
+    const maimemoOf = (store: ReturnType<typeof createStore>, actionId: string) =>
+      findSelectionToolbarAction(store.get(configFieldsAtomMap.selectionToolbar), actionId)?.maimemo
+
+    /** Sentence analysis, turned on before with a word field picked, and off now. */
+    const sentenceAnalysisTurnedOff = (config: Config, notepadId?: string) => {
+      const wordField = actionOf(config, BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID).outputSchema[0]!
+      config.selectionToolbar.builtInActions.sentenceAnalysis.maimemo = {
+        enabled: false,
+        ...(notepadId && { notepadId }),
+        notepadTitle: "Old title",
+        wordFieldId: wordField.id,
+      }
+    }
+
+    it("makes one notepad for two actions turned on one right after the other", async () => {
+      const made = answerMaimemo([])
+      const { store, rowOf } = await renderRows("maimemo", (config) =>
+        sentenceAnalysisTurnedOff(config),
+      )
+
+      fireEvent.click(within(rowOf(BUILT_IN_DICTIONARY_ACTION_ID)).getByRole("switch"))
+      fireEvent.click(within(rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)).getByRole("switch"))
+
+      await waitFor(() =>
+        expect(maimemoOf(store, BUILT_IN_DICTIONARY_ACTION_ID)?.notepadId).toBe("np-1"),
+      )
+      await waitFor(() =>
+        expect(maimemoOf(store, BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)).toMatchObject({
+          enabled: true,
+          notepadId: "np-1",
+        }),
+      )
+      expect(made()).toBe(1)
+    })
+
+    it("turns an action on again with its notepad, without asking Maimemo", async () => {
+      answerMaimemo([])
+      const { store, rowOf } = await renderRows("maimemo", (config) =>
+        sentenceAnalysisTurnedOff(config, "np-old"),
+      )
+
+      fireEvent.click(within(rowOf(BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)).getByRole("switch"))
+
+      await waitFor(() =>
+        expect(maimemoOf(store, BUILT_IN_SENTENCE_ANALYSIS_ACTION_ID)).toMatchObject({
+          enabled: true,
+          notepadId: "np-old",
+        }),
+      )
+      expect(sendMessage).not.toHaveBeenCalledWith("listMaimemoNotepads")
+    })
+
+    it("leaves the action off, its settings untouched, when Maimemo can't be reached", async () => {
+      const { store, rowOf } = await renderRows("maimemo", () => {})
+      const row = rowOf(BUILT_IN_DICTIONARY_ACTION_ID)
+
+      fireEvent.click(within(row).getByRole("switch"))
+
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("listMaimemoNotepads"))
+      await waitFor(() => expect(within(row).getByRole("switch")).not.toBeChecked())
+      expect(maimemoOf(store, BUILT_IN_DICTIONARY_ACTION_ID)).toBeUndefined()
+    })
+
+    // As Maimemo answered an account with one notepad (2026-12-19).
+    it("turns it on with no notepad when Maimemo makes no more, for the reader to pick one", async () => {
+      answerMaimemo([], { kind: "rejected", reason: "notepad_limit" })
+      const { store, rowOf } = await renderRows("maimemo", () => {})
+      const row = rowOf(BUILT_IN_DICTIONARY_ACTION_ID)
+
+      fireEvent.click(within(row).getByRole("switch"))
+
+      await waitFor(() =>
+        expect(maimemoOf(store, BUILT_IN_DICTIONARY_ACTION_ID)?.enabled).toBe(true),
+      )
+      expect(maimemoOf(store, BUILT_IN_DICTIONARY_ACTION_ID)?.notepadId).toBeUndefined()
+      expect(row).toHaveTextContent(t("maimemo.problemNoNotepad"))
+    })
   })
 })

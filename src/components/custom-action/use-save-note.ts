@@ -20,7 +20,11 @@ import {
   withUndecidedAnkiFieldsSkipped,
 } from "@/utils/connected-apps/action-settings"
 import { buildAnkiSavePayload, buildMaimemoSavePayload } from "@/utils/connected-apps/payload"
-import { findSelectionToolbarAction, patchSelectionToolbarAction } from "@/utils/custom-actions"
+import {
+  findSelectionToolbarAction,
+  getSelectionToolbarActions,
+  patchSelectionToolbarAction,
+} from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildConnectedAppRoute, buildCustomActionOptionsRoute } from "@/utils/navigation"
@@ -89,6 +93,28 @@ export function useSaveNote() {
       .catch(() => {})
   }
 
+  /**
+   * After a save that found the notepad renamed in Maimemo: every action that
+   * saves to it shows the new title. One switched to another notepad since
+   * keeps its own.
+   */
+  const refreshMaimemoNotepadTitle = (notepadId: string, notepadTitle: string) => {
+    void store
+      .set(writeConfigAtom, (current) => {
+        let selectionToolbar = current.selectionToolbar
+        for (const each of getSelectionToolbarActions(selectionToolbar)) {
+          if (each.maimemo?.notepadId !== notepadId || each.maimemo.notepadTitle === notepadTitle) {
+            continue
+          }
+          selectionToolbar = patchSelectionToolbarAction(selectionToolbar, each.id, {
+            maimemo: { ...each.maimemo, notepadTitle },
+          })
+        }
+        return selectionToolbar === current.selectionToolbar ? {} : { selectionToolbar }
+      })
+      .catch(() => {})
+  }
+
   const save = async (request: SaveNoteRequest): Promise<SaveToNotebaseOutcome> => {
     const { destination: requested, onRetried: _onRetried, ...notebaseRequest } = request
     const destination = requested ?? getEffectiveSaveDestination(readConnected(), request.action)
@@ -128,13 +154,8 @@ export function useSaveNote() {
       if (app === "anki" && action.anki) {
         payload = buildAnkiSavePayload(action, action.anki, results, request.origin)
         place = action.anki.deckName
-      } else if (action.maimemo) {
-        payload = buildMaimemoSavePayload(
-          action,
-          action.maimemo,
-          results,
-          i18n.t("connectedApps.maimemoNotepadBrief"),
-        )
+      } else if (action.maimemo?.notepadId) {
+        payload = buildMaimemoSavePayload(action, action.maimemo, action.maimemo.notepadId, results)
         place = action.maimemo.notepadTitle
       } else {
         return "failed"
@@ -169,13 +190,14 @@ export function useSaveNote() {
     }
 
     const openSettings = (error: ConnectedAppError) => {
-      // A note type and its fields are the action's own setting; a key, the
-      // address or the connection is the app's.
+      // A note type, its fields and a notepad are the action's own setting; a
+      // key, the address or the connection is the app's.
       const aboutAction =
         connected[app] &&
         (error.reason === "model_missing" ||
           error.reason === "model_field_missing" ||
-          error.reason === "first_field_unmapped")
+          error.reason === "first_field_unmapped" ||
+          error.reason === "notepad_missing")
       if (aboutAction) openActionSettings(action.id, app)
       else void sendMessage("openOptionsPage", { route: buildConnectedAppRoute(app) })
     }
@@ -222,7 +244,11 @@ export function useSaveNote() {
           },
         )
       } else {
-        showConnectedAppSavedToast(app, result, place)
+        showConnectedAppSavedToast(app, result, result.notepadTitle || place)
+      }
+      const notepadId = app === "maimemo" ? action.maimemo?.notepadId : undefined
+      if (notepadId && result.notepadTitle?.trim() && result.notepadTitle !== place) {
+        refreshMaimemoNotepadTitle(notepadId, result.notepadTitle)
       }
       return "saved"
     }
@@ -240,7 +266,8 @@ export function useSaveNote() {
         request.onRetried?.(outcome, destination),
       )
     }
-    showConnectedAppFailedToast(app, error, {
+    const shown = error.reason === "notepad_missing" ? { ...error, notepadTitle: place } : error
+    showConnectedAppFailedToast(app, shown, {
       retry: () => saveAgain(app),
       saveToNotebase: () => saveAgain("notebase"),
       openSettings: () => openSettings(error),

@@ -65,21 +65,16 @@ export function buildAnkiSavePayload(
   }
 }
 
-/** The word of each result that has one, from the action's word field. */
+/** The word of each result that has one, from the action's word field, for its notepad. */
 export function buildMaimemoSavePayload(
   action: Action,
   settings: ActionMaimemoSettings,
+  notepadId: string,
   results: readonly Result[],
-  notepadBrief: string,
 ): MaimemoSavePayload {
   const field = resolveMaimemoWordField(action, settings)
   const words = field
     ? results.map((result) => valueText(result[field.name])).filter((word) => word !== "")
     : []
-  return {
-    app: "maimemo",
-    notepadTitle: settings.notepadTitle,
-    notepadBrief,
-    words: [...new Set(words)],
-  }
+  return { app: "maimemo", notepadId, words: [...new Set(words)] }
 }

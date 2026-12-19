@@ -148,7 +148,11 @@ function toBuiltInState(
       skippedFieldIds: undefined,
       ...action.anki,
     },
-    maimemo: action.maimemo && { wordFieldId: undefined, ...action.maimemo },
+    maimemo: action.maimemo && {
+      notepadId: undefined,
+      wordFieldId: undefined,
+      ...action.maimemo,
+    },
     ...(keepsDefaultKey ? {} : { shortcut: action.shortcut }),
   }
 }

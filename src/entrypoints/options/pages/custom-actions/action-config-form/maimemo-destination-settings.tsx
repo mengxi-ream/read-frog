@@ -8,29 +8,9 @@ import {
   SelectValue,
 } from "@/components/ui/base-ui/select"
 import { resolveMaimemoWordField } from "@/utils/connected-apps/action-settings"
-import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { cn } from "@/utils/styles/utils"
-import {
-  getDefaultMaimemoNotepadTitle,
-  useConnectedAppNames,
-} from "../connected-apps/use-connected-apps"
+import { MaimemoNotepadPicker } from "./maimemo-notepad-picker"
 import { t, useSaveSettings } from "./save-to-settings"
-
-/**
- * Why the notepads couldn't be listed. Only an unreachable Maimemo is "can't
- * reach": a refused request gets Maimemo's own words, so the line doesn't
- * contradict the "Connected" the Connected apps card shows.
- */
-function notepadsProblem(error: Error): string {
-  const failure = error instanceof ConnectedAppRequestError ? error.error : null
-  if (failure?.kind === "needs_setup") return t("maimemo.connectFirst")
-  if (failure?.kind === "rejected") {
-    return t("maimemo.notepadsRefused", [
-      failure.message ?? failure.code ?? String(failure.status ?? failure.reason),
-    ])
-  }
-  return t("maimemo.offline")
-}
 
 /** The Maimemo card's settings: the notepad, and which field holds the word. */
 export function MaimemoDestinationSettings({
@@ -46,7 +26,6 @@ export function MaimemoDestinationSettings({
   onPickWordFieldToTurnOn: (wordFieldId: string) => void
 }) {
   const { values } = useSaveSettings()
-  const notepads = useConnectedAppNames({ app: "maimemo", query: "notepads" }, enabled)
   const maimemo = values.maimemo
 
   if (!enabled && !waitingForWordField) {
@@ -90,42 +69,15 @@ export function MaimemoDestinationSettings({
     return <div className="flex flex-col gap-3">{wordFieldSelect}</div>
   }
 
-  const fetched = notepads.data ?? []
-  const defaultTitle = getDefaultMaimemoNotepadTitle()
-  const titles = [...new Set([maimemo.notepadTitle, defaultTitle, ...fetched])]
-  const label = (title: string) =>
-    notepads.isSuccess && !fetched.includes(title) ? t("maimemo.createNotepad", [title]) : title
-  const notepadItems = titles.map((title) => ({ value: title, label: label(title) }))
-
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
           {t("maimemo.notepad")}
-          <Select<string>
-            value={maimemo.notepadTitle}
-            items={notepadItems}
-            onValueChange={(notepadTitle) => notepadTitle && onChange({ ...maimemo, notepadTitle })}
-          >
-            <SelectTrigger size="sm" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {notepadItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </label>
+          <MaimemoNotepadPicker maimemo={maimemo} onChange={onChange} />
+        </div>
         {wordFieldSelect}
       </div>
-      {notepads.isError && (
-        <p className="text-xs text-warning">{notepadsProblem(notepads.error)}</p>
-      )}
       <p className="text-xs text-muted-foreground">{t("maimemo.wordOnly")}</p>
     </div>
   )

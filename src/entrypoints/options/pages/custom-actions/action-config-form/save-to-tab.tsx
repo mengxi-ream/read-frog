@@ -25,7 +25,7 @@ import { buildConnectedAppRoute, getSaveToCardId } from "@/utils/navigation"
 import { sanitizeCustomActionNotebaseConnection } from "@/utils/notebase/connection"
 import { cn } from "@/utils/styles/utils"
 import { saveToCardsOpenAtom } from "../atoms"
-import { turnedOnSettings } from "../connected-apps/use-connected-apps"
+import { showTurnOnFailedToast, useTurnedOnSettings } from "../connected-apps/use-connected-apps"
 import { useActionEditor } from "./action-editor"
 import { AnkiDestinationSettings } from "./anki-destination-settings"
 import { MaimemoDestinationSettings } from "./maimemo-destination-settings"
@@ -151,6 +151,7 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
   const { action } = useActionEditor().state
   const { values, update } = useSaveSettings()
   const setOpenCards = useSetAtom(saveToCardsOpenAtom)
+  const turnedOnSettings = useTurnedOnSettings()
   // Maimemo on an action with no word field: shown on, and on once a field is picked.
   const [waitingForWordField, setWaitingForWordField] = useState(false)
   const connected = connectedApps[app]
@@ -175,16 +176,26 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
       return
     }
     setOpenCards((cards) => ({ ...cards, [app]: true }))
-    const on = await turnedOnSettings({ ...action, ...values }, app)
+    const on = await turnedOnWithToast(app)
     if (on) update(on)
-    else setWaitingForWordField(true)
+    else if (on === null) setWaitingForWordField(true)
   }
 
   const turnOnWithWordField = async (wordFieldId: string) => {
-    const on = await turnedOnSettings({ ...action, ...values }, "maimemo", wordFieldId)
+    const on = await turnedOnWithToast("maimemo", wordFieldId)
     if (!on) return
     setWaitingForWordField(false)
     update(on)
+  }
+
+  /** The settings to turn on with; null to wait for a word field, false when Maimemo failed (said in a toast). */
+  const turnedOnWithToast = async (on: ConnectedAppId, wordFieldId?: string) => {
+    try {
+      return await turnedOnSettings({ ...action, ...values }, on, wordFieldId)
+    } catch (error) {
+      showTurnOnFailedToast(error)
+      return false
+    }
   }
 
   const summary = !connected
@@ -193,7 +204,9 @@ function ConnectedAppCard({ app }: { app: ConnectedAppId }) {
       ? t("notEnabled")
       : app === "anki"
         ? values.anki?.deckName
-        : values.maimemo?.notepadTitle
+        : values.maimemo?.notepadId
+          ? values.maimemo.notepadTitle
+          : t("maimemo.noNotepadSummary")
 
   return (
     <DestinationCard
