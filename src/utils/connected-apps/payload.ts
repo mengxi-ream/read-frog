@@ -10,7 +10,8 @@ import {
 } from "./action-settings"
 import { originToAnkiHtml, textToAnkiHtml } from "./anki/note-type"
 
-// What a save sends to the background, built in the content script from the
+// What a save sends to the background, built where the save is pressed (a
+// content script, or an extension page such as the translation hub) from the
 // action's result (keyed by output field name, the reader's edits in it), the
 // action's settings for the app, and where the note came from.
 

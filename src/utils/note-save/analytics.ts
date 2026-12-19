@@ -21,7 +21,7 @@ export interface NoteSaveCompletion extends NoteSaveDetails {
   startedAt: number
   /** Set when the save failed. */
   failureReason?: AnalyticsFailureReason
-  /** Set when an app already had every note, so the save added none. */
+  /** Set for a save to an app that added no note but already had some; it refused any others. */
   duplicate?: boolean
 }
 

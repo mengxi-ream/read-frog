@@ -6,7 +6,9 @@ import type { ConnectedAppId } from "@/types/config/connected-apps"
  *   network or the app's rate limit got in the way).
  * - `needs_setup`: change a setting first (a key, a note type, the add-on's
  *   version), or connect the app (again).
- * - `rejected`: the app refused this note (an unknown word, an empty field).
+ * - `rejected`: the app refused what was asked, and asking the same way again
+ *   won't help: a note it won't take (an unknown word, an empty field) or a
+ *   request it doesn't allow (Maimemo's 403, no more notepads).
  */
 export type ConnectedAppErrorKind = "unavailable" | "needs_setup" | "rejected"
 
@@ -134,7 +136,8 @@ export interface ConnectedAppSaveSuccess {
    * Notes the app didn't take, though it took or already had others: their
    * indexes in the payload, and why. That is the app's own failure when there
    * was one, which stopped the rest, else the first note it refused. Only
-   * Anki saves note by note. A save that took none fails instead.
+   * Anki saves note by note. A save that neither took nor already had any
+   * fails instead.
    */
   notSaved?: { noteIndexes: number[]; error: ConnectedAppError }
 }

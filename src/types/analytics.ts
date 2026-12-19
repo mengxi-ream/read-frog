@@ -183,7 +183,10 @@ export interface ObservedByFeature {
         path: NoteSavePath
         is_guide: boolean
         destination: SaveDestination
-        /** Set for a save to an app that already had every note: nothing was added. */
+        /**
+         * Set for a save to an app that added no note but already had some; it
+         * refused any others.
+         */
         duplicate?: true
       }
   glossary: { target_language: LanguageTag }

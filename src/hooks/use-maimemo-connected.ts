@@ -22,8 +22,8 @@ export interface MaimemoConnectedOptions {
 /**
  * Whether the reader's Read Frog account has Maimemo connected, with the
  * scope saving needs: true or false once known, undefined while it is being
- * read. A reader who is signed out has no connection. A failed read counts as
- * not connected.
+ * read. A reader who is signed out has no connection. A read that fails
+ * counts as not connected, unless an earlier one answered: that answer stands.
  */
 export function useMaimemoConnected({
   enabled = true,
