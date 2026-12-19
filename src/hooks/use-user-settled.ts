@@ -36,11 +36,17 @@ export type SubscribeActivityElsewhere = (
  * never hear, as in the book of the ebook reader: a press, scroll or key there counts as
  * scrolling or clicking on the page, a pointer moved there as one moved on the page, and a
  * selection there as one on the page.
+ *
+ * `isWantedPage` says whether the page as it is now is one to settle on, asked at every check.
+ * A single-page app changes its page without loading another, as from its sign-in page to a
+ * chat: while it says no, nothing counts, and the 10 seconds and the scroll or click start
+ * over on the next page it says yes to.
  */
 export function useUserSettled(
   active: boolean,
   isAvoided: (x: number, y: number) => boolean,
   elsewhere?: SubscribeActivityElsewhere,
+  isWantedPage?: () => boolean,
 ): boolean {
   const [settled, setSettled] = useState(false)
 
@@ -86,6 +92,11 @@ export function useUserSettled(
     })
 
     const timer = setInterval(() => {
+      if (isWantedPage && !isWantedPage()) {
+        visibleMs = 0
+        interacted = false
+        return
+      }
       if (document.visibilityState !== "visible") {
         return
       }
@@ -112,7 +123,7 @@ export function useUserSettled(
       window.removeEventListener("wheel", onPointerAt, options)
       unsubscribeElsewhere?.()
     }
-  }, [active, settled, isAvoided, elsewhere])
+  }, [active, settled, isAvoided, elsewhere, isWantedPage])
 
   return settled
 }
