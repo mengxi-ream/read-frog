@@ -13,6 +13,7 @@ import {
   IconBadgeCc,
   IconBan,
   IconBook2,
+  IconBrain,
   IconChevronDown,
   IconFileText,
   IconListCheck,
@@ -20,7 +21,6 @@ import {
   IconPlayerStop,
   IconQuote,
   IconSearch,
-  IconSparkles,
   IconWorldSearch,
   IconWorldWww,
 } from "@tabler/icons-react"
@@ -67,7 +67,7 @@ const TRIGGER_CLASS_NAME = "-my-[3px] py-[3px]"
 
 /** What a line opens to: 12px, scrolled past about twelve lines. */
 const DETAIL_CLASS_NAME =
-  "mt-1.5 mb-0.5 max-h-60 overflow-y-auto text-sm leading-normal break-words whitespace-pre-wrap"
+  "mt-1.5 mb-0.5 max-h-60 scroll-py-1 overflow-y-auto text-sm leading-normal break-words whitespace-pre-wrap"
 
 function readPageTitle(input: unknown, running: boolean): string {
   const { part, find } = (input ?? {}) as { part?: unknown; find?: unknown }
@@ -249,7 +249,7 @@ function rowNote(row: StepRow): string | null {
 
 /** The icon says how a step went. Only a failure is red, and only its icon. */
 function RowIcon({ row }: { row: StepRow }) {
-  if (row.kind === "reasoning") return <IconSparkles />
+  if (row.kind === "reasoning") return <IconBrain />
   switch (row.state) {
     case "failed":
       return <IconAlertTriangle className="text-destructive" />
@@ -276,10 +276,14 @@ function StepLine({ row }: { row: StepRow }) {
   )
 }
 
-/** The pages a search found, as links. */
+/**
+ * The pages a search found, as links. The box they are in scrolls, and so cuts
+ * off what is drawn past its edge: 4px above and below the list, and a focused
+ * link scrolled 4px clear of the box's edge, leave room for its focus outline.
+ */
 function SourceList({ sources }: { sources: ChatWebSource[] }) {
   return (
-    <ol className="flex flex-col gap-2 whitespace-normal">
+    <ol className="flex flex-col gap-2 py-1 whitespace-normal">
       {sources.map((source) => (
         <li key={source.url} className="min-w-0">
           <a
@@ -462,7 +466,7 @@ export function ThinkingLine() {
     <Trace>
       <TraceLine status="running" className={LINE_CLASS_NAME}>
         <TraceIcon className={ICON_CLASS_NAME}>
-          <IconSparkles />
+          <IconBrain />
         </TraceIcon>
         <TraceTitle>{i18n.t("thinking.label")}</TraceTitle>
       </TraceLine>
@@ -526,7 +530,7 @@ export function CompactionMarker({ data }: { data: ChatCompactionData }) {
 
 /** What went with a message, as a tag: it can't be taken off, so it has no border. */
 const TAG_CLASS_NAME =
-  "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md bg-muted/70 px-1.5 text-sm leading-normal text-muted-foreground transition-colors hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+  "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md bg-muted/70 px-1.5 text-sm leading-normal text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-3.5 [&_svg]:shrink-0"
 
 function PageTag({ page }: { page: ChatPageContext }) {
   return (
@@ -548,12 +552,7 @@ function HighlightsTag({ highlights }: { highlights: ChatHighlightsContext }) {
   const { items, omitted = 0 } = highlights
   return (
     <Collapsible className="flex max-w-full min-w-0 flex-col items-end gap-1">
-      <CollapsibleTrigger
-        className={cn(
-          TAG_CLASS_NAME,
-          "group/highlights cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        )}
-      >
+      <CollapsibleTrigger className={cn(TAG_CLASS_NAME, "group/highlights cursor-pointer")}>
         <Icon icon={ANNOTATION_ICON} />
         <span className="truncate">{highlightsLabel(items.length + omitted)}</span>
         <IconChevronDown className="transition-transform group-data-panel-open/highlights:rotate-180" />
