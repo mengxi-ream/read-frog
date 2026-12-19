@@ -5,9 +5,14 @@ shellEmulator: true
 trustPolicy: no-downgrade
 
 trustPolicyExclude:
+  # @ai-sdk/gateway pins @vercel/oidc, which brings the two cli packages. Vercel now publishes them
+  # from a private repo: still trusted publishing from GitHub Actions, but without the provenance
+  # their older releases had, which pnpm counts as a downgrade.
+  - "@vercel/cli-config@0.6.1"
+  - "@vercel/cli-exec@2.0.2"
+  - "@vercel/oidc@6.0.3"
   - react-redux@9.2.0
   - reselect@5.1.1
-  - semver@6.3.1
   - solid-js@1.9.20
   - why-is-node-running@3.2.2
 

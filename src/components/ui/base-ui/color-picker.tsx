@@ -849,7 +849,7 @@ function FormatDropdown({
                     provides the radio value context. */}
                 <Menu.RadioGroup
                   value={value}
-                  onValueChange={(next) => onChange(next as ColorFormat)}
+                  onValueChange={(next) => onChange(next)}
                   className="contents"
                 >
                   {FORMATS.map((fmt, i) => (
