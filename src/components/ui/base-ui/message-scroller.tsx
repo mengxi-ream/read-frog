@@ -31,6 +31,12 @@ function MessageScroller({
   )
 }
 
+/**
+ * The viewport takes focus, to be scrolled from the keyboard, and the root cuts
+ * off what is drawn past it: its ring is drawn inside. What takes focus in it
+ * is scrolled to 8px from the top and clear of the 40px fade at the bottom,
+ * with its ring.
+ */
 function MessageScrollerViewport({
   className,
   ...props
@@ -39,7 +45,7 @@ function MessageScrollerViewport({
     <MessageScrollerPrimitive.Viewport
       data-slot="message-scroller-viewport"
       className={cn(
-        "size-full min-h-0 min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible scroll-driven:scroll-fade-b",
+        "size-full min-h-0 min-w-0 scroll-pt-2 scroll-pb-10 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible scroll-driven:scroll-fade-b",
         className,
       )}
       {...props}
