@@ -30,7 +30,8 @@ vi.mock("@/utils/atoms/config", async () => {
 
 vi.mock("@/utils/message", () => ({ sendMessage: vi.fn<(...args: any[]) => any>() }))
 
-vi.mock("@/utils/site-intro/registry", () => ({
+vi.mock("@/utils/site-intro/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/site-intro/registry")>()),
   matchSiteIntro: vi.fn<(hostname: string) => SiteIntroEntry | undefined>(),
 }))
 
@@ -80,6 +81,7 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges()
   document.body.innerHTML = ""
   Reflect.deleteProperty(document, "contentType")
+  window.history.replaceState(null, "", "/")
 })
 
 describe("SiteIntro", () => {
@@ -240,6 +242,43 @@ describe("SiteIntro", () => {
 
     expect(claims()).toHaveLength(0)
     expect(card()).toBeNull()
+  })
+
+  it("waits out a sign-in page, and counts the time on the page it goes to without loading", async () => {
+    window.history.replaceState(null, "", "/login")
+    renderIntro()
+    fireEvent.scroll(window)
+    await wait(SETTLE_VISIBLE_MS * 2)
+    expect(claims()).toHaveLength(0)
+
+    // Signed in, a single-page app shows the paper without loading a page. The 20 seconds on
+    // the sign-in page don't count there.
+    window.history.pushState(null, "", "/abs/2401.01234")
+    fireEvent.scroll(window)
+    await wait(SETTLE_VISIBLE_MS - 500)
+    expect(claims()).toHaveLength(0)
+
+    await wait(500)
+    expect(claims()).toEqual([["claimSiteIntro", { introId: "paper" }]])
+  })
+
+  it("shows only on its site's own pages, and waits for a scroll or click there", async () => {
+    vi.mocked(matchSiteIntro).mockReturnValue({
+      ...PAPER,
+      pages: (pathname) => pathname.startsWith("/c/"),
+    })
+    window.history.replaceState(null, "", "/gpts")
+    renderIntro()
+    fireEvent.pointerDown(document.body)
+    await wait(500)
+
+    window.history.pushState(null, "", "/c/6a1f0c2e")
+    await wait(SETTLE_VISIBLE_MS * 2)
+    expect(claims()).toHaveLength(0)
+
+    fireEvent.scroll(window)
+    await wait(500)
+    expect(claims()).toHaveLength(1)
   })
 
   async function showCard() {
