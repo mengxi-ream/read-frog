@@ -111,3 +111,54 @@ describe("ChatMarkdown tables", () => {
     expect(screen.getByText("revival（复兴）").tagName).toBe("STRONG")
   })
 })
+
+describe("ChatMarkdown while the answer is written", () => {
+  it("shows the unfinished end as it will read, not as Markdown", () => {
+    const { container, rerender } = render(<ChatMarkdown text="Read **the" writing />)
+    expect(screen.getByText("the").tagName).toBe("STRONG")
+
+    rerender(<ChatMarkdown text="Read **the docs** at [the site](https://exa" writing />)
+    expect(container.textContent).toBe("Read the docs at the site")
+    expect(screen.queryByRole("link")).toBeNull()
+  })
+
+  it("holds back a mark that opens emphasis until its first word comes", () => {
+    const { container, rerender } = render(<ChatMarkdown text={"Two:\n\n- **"} writing />)
+    expect(container.textContent).not.toContain("*")
+
+    rerender(<ChatMarkdown text={"Two:\n\n- **One**"} writing />)
+    expect(screen.getByText("One").tagName).toBe("STRONG")
+  })
+})
+
+describe("ChatMarkdown addresses", () => {
+  it("loads no image the answer names, while it is written or after", () => {
+    const { container, rerender } = render(<ChatMarkdown text="See ![chart](https://exa" writing />)
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.queryByRole("link")).toBeNull()
+
+    rerender(
+      <ChatMarkdown
+        text={'See ![chart](https://example.com/c.png) and <img src="https://example.com/x.png">'}
+      />,
+    )
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.getByRole("link", { name: "chart" })).toHaveAttribute(
+      "href",
+      "https://example.com/c.png",
+    )
+  })
+
+  it("keeps a script address out of a link, and its words in", () => {
+    const { container } = render(<ChatMarkdown text="[click](javascript:alert(1))" />)
+    expect(container.querySelector("a")?.hasAttribute("href")).toBe(false)
+    expect(container.textContent).toBe("click")
+  })
+
+  // Single tildes struck the text between two ranges through: 3<del>5 元，时间 2</del>3.
+  it("leaves a range like 3~5 as it is written", () => {
+    const { container } = render(<ChatMarkdown text="价格 3~5 元，时间 2~3 天" />)
+    expect(container.querySelector("del")).toBeNull()
+    expect(container.textContent).toBe("价格 3~5 元，时间 2~3 天")
+  })
+})
