@@ -400,8 +400,9 @@ describe("maimemo calls", () => {
     expect(maimemo.calls).toHaveLength(2)
   })
 
-  // What Maimemo answered every call from the extension until its Origin was taken off
-  // (2026-12-18): connecting again wouldn't have helped.
+  // What Maimemo answered every call with the extension's Origin until it let
+  // `*extension://` origins in for our app (2026-12-18): connecting again
+  // wouldn't have helped.
   it("says what Maimemo said, without renewing, when it forbids the call", async () => {
     const maimemo = fakeMaimemo(() => ({
       status: 403,

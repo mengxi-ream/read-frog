@@ -399,10 +399,11 @@ export function useConnectedAppChanges() {
 export const CONNECTED_APP_NAMES_QUERY_KEY = ["connected-app"] as const
 
 /**
- * Names from a connected app for a picker; none while the app cannot be reached.
- * A failure is a ConnectedAppRequestError, which says why. Read again, when
- * old or failed, as the reader comes back to the window: told that Anki can't
- * be reached, they go and open it.
+ * Names from a connected app for a picker: none until the app first answers.
+ * A read that fails puts the query in error, with a ConnectedAppRequestError
+ * that says why, and leaves in `data` the names an earlier read gave. Read
+ * again, when old or failed, as the reader comes back to the window: told
+ * that Anki can't be reached, they go and open it.
  */
 export function useConnectedAppNames(request: ConnectedAppQueryRequest, enabled: boolean) {
   const queryClient = useQueryClient()

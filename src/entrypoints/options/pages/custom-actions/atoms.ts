@@ -34,7 +34,11 @@ export const customActionEditorTabAtom = atom<CustomActionEditorTab>("config")
  */
 export const saveToCardsOpenAtom = atom<Partial<Record<SaveDestination, boolean>>>({})
 
-/** What a link from a popover asked of an app's card, for the card to do once. */
+/**
+ * What a link to an app's card asked of it, for the card to do once. It comes
+ * from a save button's menu, a failed save's toast, or the "Save to" tab's
+ * Connect link, which leads to the card on the same page.
+ */
 export interface ConnectedAppLink {
   app: ConnectedAppId
   intent: ConnectedAppIntent | null

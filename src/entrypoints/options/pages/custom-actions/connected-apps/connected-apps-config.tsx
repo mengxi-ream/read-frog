@@ -128,8 +128,8 @@ function AppCard({
 
 /**
  * One app's connection: its logo, name and status, and one control on the
- * right: Connect (filled when a popover's link asked for it), Try again after
- * a failed try, or a menu once connected. What connecting needs from the
+ * right: Connect (filled when a link led to this card), Try again after a
+ * failed try, or a menu once connected. What connecting needs from the
  * reader, when it needs something, sits underneath.
  */
 function ConnectionRow({
@@ -142,7 +142,7 @@ function ConnectionRow({
   app: ConnectedAppId
   status: React.ReactNode
   control: React.ReactNode
-  /** What connecting does for the action a popover's link came from. */
+  /** What connecting does for the action the link came from. */
   linkNote?: string
   detail?: React.ReactNode
 }) {
