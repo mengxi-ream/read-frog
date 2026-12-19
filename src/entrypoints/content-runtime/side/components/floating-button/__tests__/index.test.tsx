@@ -738,11 +738,13 @@ describe("the gear's popup", () => {
     expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "second" }])
   })
 
-  it("lets go of a token that comes after the popup closed, and makes no frame for it", async () => {
-    let answer!: (token: string) => void
+  // A double click on the gear while the background wakes: the frame would load, and the popup
+  // ask the server, for a popover on its way out.
+  it("lets go of a token that comes after the popup closed or while it fades out, and makes no frame for it", async () => {
+    const answers: Array<(token: string) => void> = []
     vi.mocked(sendMessage).mockImplementation((type: string) =>
       type === "openInPagePopup"
-        ? new Promise<string>((resolve) => (answer = resolve))
+        ? new Promise<string>((resolve) => answers.push(resolve))
         : Promise.resolve(undefined),
     )
     renderFloatingButton()
@@ -750,9 +752,25 @@ describe("the gear's popup", () => {
     fireEvent.click(gear())
     await waitFor(() => expect(screen.queryByRole("dialog", { name: SETTINGS })).toBeNull())
 
-    await act(async () => answer("late"))
+    await act(async () => answers[0]!("late"))
     expect(popupFrames()).toHaveLength(0)
     expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "late" }])
+
+    // The closing animation still running as the answer comes.
+    const closing = { finished: new Promise(() => {}) } as unknown as Animation
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [closing],
+    })
+    onTestFinished(() => {
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations
+    })
+    fireEvent.click(gear())
+    fireEvent.click(gear())
+    await act(async () => answers[1]!("while-fading"))
+    expect(screen.getByRole("dialog", { hidden: true, name: SETTINGS })).not.toBeNull()
+    expect(popupFrames()).toHaveLength(0)
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "while-fading" }])
   })
 
   // The popover's closing animation waits for the tab to come back, and the frame would ask the

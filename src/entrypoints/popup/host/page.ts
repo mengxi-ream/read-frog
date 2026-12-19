@@ -34,7 +34,9 @@ export function createPagePopupHost({
 /**
  * Tells the gear how tall the popup is as it changes (a drawer holds it taller while it is
  * open), and to take it off on Escape. A menu, a select or a drawer open in the popup takes the
- * Escape for itself: Base UI stops it there, before it reaches the window.
+ * Escape for itself: Base UI stops it there, before it reaches the window. An Escape that ends
+ * typing with an input method (in the language search) is the input method's: Base UI lets it
+ * through, and Safari sends it after the typing ended, with key code 229.
  */
 export function followPopupInPage(port: MessagePort, root: HTMLElement): void {
   const post = (message: InPagePopupMessage) => port.postMessage(message)
@@ -46,6 +48,8 @@ export function followPopupInPage(port: MessagePort, root: HTMLElement): void {
     post({ type: "size", height })
   }).observe(root)
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !event.defaultPrevented) post({ type: "close" })
+    if (event.key !== "Escape" || event.defaultPrevented) return
+    if (event.isComposing || event.keyCode === 229) return
+    post({ type: "close" })
   })
 }

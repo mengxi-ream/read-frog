@@ -15,6 +15,7 @@ import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { renderPersistentReactRoot } from "@/utils/react-root"
+import { cn } from "@/utils/styles/utils"
 import { queryClient } from "@/utils/tanstack-query"
 import App from "./app"
 import { isCurrentSiteInPatternsAtom, isPageTranslatedAtom } from "./atoms/auto-translate"
@@ -49,7 +50,12 @@ function HydrateAtoms({
 export async function renderPopup(host: PopupHost): Promise<HTMLElement> {
   setPopupHost(host)
   const root = document.getElementById("root")!
-  root.className = "text-base antialiased w-[320px] bg-background"
+  // In a page, the popup fills the gear's frame, which is 320 wide: less where a page too short
+  // for the popup leaves the frame a scrollbar.
+  root.className = cn(
+    "bg-background text-base antialiased",
+    host.kind === "page" ? "w-full" : "w-[320px]",
+  )
 
   const {
     config,

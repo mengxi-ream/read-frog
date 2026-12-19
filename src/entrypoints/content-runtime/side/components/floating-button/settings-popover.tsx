@@ -7,26 +7,20 @@ import { i18n } from "@/utils/i18n"
 import { IN_PAGE_POPUP_PAGE } from "@/utils/in-page-popup"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
+import { PROTECTED_FRAME_HOST, PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { cn } from "@/utils/styles/utils"
-import { createExtensionFrame, greetExtensionFrame } from "../../extension-frame"
+import {
+  createExtensionFrame,
+  EXTENSION_FRAME_CONNECT_TIMEOUT_MS,
+  greetExtensionFrame,
+  isSandboxedPage,
+} from "../../extension-frame"
 import { shadowWrapper } from "../../main"
 import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
 import { getHiddenButtonClassName } from "./components/hidden-button"
 import { OVERLAY_Z_INDEX_CLASS_NAME } from "./toolkit"
 
 const log = createLogger("content/settings-popover")
-
-/** How long the popup has to say how tall it is before the gear gives up and opens the options page. */
-const POPUP_CONNECT_TIMEOUT_MS = 5000
-
-/**
- * A page its server sandboxes (`Content-Security-Policy: sandbox`, as raw.githubusercontent.com
- * does): the popup's frame would be sandboxed too and never say hello. Pages opened from files
- * have no origin either, but can't be sandboxed.
- */
-function isSandboxedPage() {
-  return window.origin === "null" && window.location.protocol !== "file:"
-}
 
 function openOptionsPage() {
   void sendMessage("openOptionsPage", undefined).catch(() => {})
@@ -139,6 +133,7 @@ export function SettingsButton({
       >
         <PopupFrame
           key={frameKey}
+          open={open}
           height={frameHeight}
           onHeight={setFrameHeight}
           onClose={() => onOpenChange(false)}
@@ -149,10 +144,13 @@ export function SettingsButton({
 }
 
 function PopupFrame({
+  open,
   height,
   onHeight,
   onClose,
 }: {
+  /** False while the popover fades out, which it does with the frame still in it. */
+  open: boolean
   height: number | null
   onHeight: (height: number) => void
   onClose: () => void
@@ -164,6 +162,7 @@ function PopupFrame({
     else if (message?.type === "reload") window.location.reload()
   })
   const close = useEffectEvent(() => onClose())
+  const isOpen = useEffectEvent(() => open)
 
   useEffect(() => {
     const slot = slotRef.current
@@ -172,6 +171,11 @@ function PopupFrame({
     let token: string | null = null
     let port: MessagePort | null = null
     let connectTimer: ReturnType<typeof setTimeout> | undefined
+    // The side UI's host, which holds the frame: select-all moves the host to the end of the page
+    // (utils/select-all.ts), and moving a frame reloads it in Safari and Chromium before 133.
+    const root = slot.getRootNode()
+    const sideHost = root instanceof ShadowRoot ? root.host : null
+    const sideHostMark = sideHost?.getAttribute(PROTECTED_HOST_ATTRIBUTE) ?? null
     const { host, frame } = createExtensionFrame({
       tag: "read-frog-popup",
       page: IN_PAGE_POPUP_PAGE,
@@ -195,6 +199,7 @@ function PopupFrame({
       clearTimeout(connectTimer)
       port?.close()
       host.remove()
+      if (sideHostMark !== null) sideHost?.setAttribute(PROTECTED_HOST_ATTRIBUTE, sideHostMark)
       if (token) void sendMessage("inPagePopupClosed", { token }).catch(() => {})
     }
 
@@ -210,7 +215,9 @@ function PopupFrame({
 
     sendMessage("openInPagePopup").then(
       (answer) => {
-        if (gone) {
+        // Closed, or closing: the frame would load, and ask the server, for a popover on its way out.
+        if (gone || !isOpen()) {
+          gone = true
           if (answer) void sendMessage("inPagePopupClosed", { token: answer }).catch(() => {})
           return
         }
@@ -219,6 +226,8 @@ function PopupFrame({
           return
         }
         token = answer
+        if (sideHostMark !== null)
+          sideHost?.setAttribute(PROTECTED_HOST_ATTRIBUTE, PROTECTED_FRAME_HOST)
         // The frame loads once it is in the page, and says hello to the popup then.
         slot.append(host)
         connectTimer = setTimeout(() => {
@@ -226,7 +235,7 @@ function PopupFrame({
           takeOff()
           close()
           openOptionsPage()
-        }, POPUP_CONNECT_TIMEOUT_MS)
+        }, EXTENSION_FRAME_CONNECT_TIMEOUT_MS)
       },
       (error: unknown) => {
         log.warn("Could not open the popup", { error })

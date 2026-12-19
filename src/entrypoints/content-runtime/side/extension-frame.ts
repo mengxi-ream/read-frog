@@ -4,6 +4,21 @@ import { browser } from "#imports"
 import { IN_PAGE_FRAME_HELLO } from "@/utils/in-page-frame"
 
 /**
+ * How long an extension page the page shows has to say it is there before the page gives up on
+ * it and takes it off.
+ */
+export const EXTENSION_FRAME_CONNECT_TIMEOUT_MS = 5000
+
+/**
+ * A page its server sandboxes (`Content-Security-Policy: sandbox`, as raw.githubusercontent.com
+ * does): an extension page in a frame there is sandboxed too and never shows. Pages opened from
+ * files have no origin either, but can't be sandboxed.
+ */
+export function isSandboxedPage(): boolean {
+  return window.origin === "null" && window.location.protocol !== "file:"
+}
+
+/**
  * An extension page the page shows (utils/in-page-frame.ts): an iframe of `page` in a closed
  * shadow root of `host`, which the page's scripts can't reach into. `hostStyle` is set inline and
  * important, against the page's own rules for its elements. Not selectable: in Chrome, the page's

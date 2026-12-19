@@ -107,10 +107,13 @@ interface ProtocolMap {
   getPageHighlights: () => PageHighlight[]
   // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
   // that shows it (content-runtime/side/in-page-panel.ts).
-  /** To a tab's top frame: open the panel, or close it if it is open; says which it did. */
-  toggleInPagePanel: (data: { token: string }) => "opened" | "closed"
-  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. */
-  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => true
+  /**
+   * To a tab's top frame: open the panel, or close it if it is open; says which it did, or that
+   * the page can't show it.
+   */
+  toggleInPagePanel: (data: { token: string }) => "opened" | "closed" | "unavailable"
+  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. False where it can't show. */
+  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => boolean
   /** To a tab's top frame: hand its open panel `push`; dropped while the panel is closed. */
   pushToInPagePanel: (data: InPagePanelPush) => void
   /** To a tab's top frame: take the panel off, which the background has let go of already. */

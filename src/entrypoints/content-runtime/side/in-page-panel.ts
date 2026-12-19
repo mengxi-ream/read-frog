@@ -13,7 +13,12 @@ import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
 import { PROTECTED_FRAME_HOST, PROTECTED_HOST_ATTRIBUTE } from "@/utils/select-all"
 import { isSidePanelEnabled } from "@/utils/side-panel"
-import { createExtensionFrame, greetExtensionFrame } from "./extension-frame"
+import {
+  createExtensionFrame,
+  EXTENSION_FRAME_CONNECT_TIMEOUT_MS,
+  greetExtensionFrame,
+  isSandboxedPage,
+} from "./extension-frame"
 
 const log = createLogger("content/in-page-panel")
 
@@ -58,6 +63,8 @@ interface OpenPanel {
   ready: boolean
   /** Handed over once the panel says it is ready. */
   queue: InPagePanelPush[]
+  /** Takes the panel off if it never says it is ready. */
+  connectTimer: ReturnType<typeof setTimeout>
 }
 
 function clampWidth(width: number): number {
@@ -137,6 +144,7 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       if (event.data?.type === "ready") {
         if (panel.ready) return
         panel.ready = true
+        clearTimeout(panel.connectTimer)
         const queued = panel.queue.splice(0)
         for (const push of queued) hand(push)
       } else if (event.data?.type === "close") {
@@ -172,7 +180,11 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
 
     const space = document.createElement("style")
     spaceFor = spaceSelector()
-    panel = { token, host, frame, space, port: null, ready: false, queue: [] }
+    const connectTimer = setTimeout(() => {
+      log.warn("The side panel did not show in the page")
+      close()
+    }, EXTENSION_FRAME_CONNECT_TIMEOUT_MS)
+    panel = { token, host, frame, space, port: null, ready: false, queue: [], connectTimer }
     applyWidth()
 
     document.documentElement.append(space, host)
@@ -190,8 +202,9 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
   /** Takes the panel off the page, without telling the background. */
   function remove() {
     if (!panel) return
-    const { host, space, port } = panel
+    const { host, space, port, connectTimer } = panel
     panel = null
+    clearTimeout(connectTimer)
     keepAttached.disconnect()
     port?.close()
     host.remove()
@@ -217,7 +230,8 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       (token) => {
         if (token && panel) {
           panel.token = token
-        } else if (token) {
+        } else if (token && !isSandboxedPage()) {
+          // On a page it can't show in, the tab keeps its panel for the next page.
           open(token, { slide: false })
         } else if (panel && panel === asked) {
           remove()
@@ -294,10 +308,12 @@ export function bindInPagePanel(ctx: ContentScriptContext): void {
       close()
       return "closed"
     }
+    if (isSandboxedPage()) return "unavailable"
     open(data.token, { slide: true })
     return "opened"
   })
   onMessage("showInPagePanel", ({ data }) => {
+    if (!panel && isSandboxedPage()) return false
     open(data.token, { slide: true })
     for (const push of data.pushes) hand(push)
     return true

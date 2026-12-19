@@ -47,4 +47,19 @@ describe("the popup in a page", () => {
     fireEvent.keyDown(document.body, { key: "Escape" })
     expect(postMessage).toHaveBeenCalledWith({ type: "close" })
   })
+
+  // Typing 日本 in the language search with an input method: Escape drops what is being typed.
+  it("leaves an Escape that ends typing with an input method to it, as Chrome and Safari send it", () => {
+    const postMessage = vi.fn<(message: unknown) => void>()
+    const { container } = render(<input aria-label="Search languages" />)
+    followPopupInPage({ postMessage } as unknown as MessagePort, container)
+    const search = screen.getByRole("textbox", { name: "Search languages" })
+
+    fireEvent.keyDown(search, { key: "Escape", isComposing: true })
+    fireEvent.keyDown(search, { key: "Escape", keyCode: 229 })
+    expect(postMessage).not.toHaveBeenCalledWith({ type: "close" })
+
+    fireEvent.keyDown(search, { key: "Escape" })
+    expect(postMessage).toHaveBeenCalledWith({ type: "close" })
+  })
 })
