@@ -20,7 +20,9 @@ type Stage = "waiting" | "shown" | "done"
  * Only on the pages of a site the card is for: never one for signing in or an account, and
  * on ChatGPT and Claude only a chat. A single-page app goes from one to another without
  * loading a page, so the 10 seconds on screen count only while the page is one of them, and
- * start over on arriving at one. The click that opens it can be the click (useUserSettled).
+ * start over after a page that isn't. Going from one chat to another, as when a new chat gets
+ * its address, keeps the count, and the click that opens a chat can be the click
+ * (useUserSettled).
  */
 export default function SiteIntro() {
   const config = useAtomValue(configAtom)
