@@ -1,11 +1,10 @@
-import type { Browser } from "#imports"
-import { browser } from "#imports"
+import type { PopupTab } from "./host/types"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { getLocalConfig } from "@/utils/config/storage"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
-import { sendMessage } from "@/utils/message"
 import { isSiteEnabled } from "@/utils/site-control"
+import { popupHost } from "./host"
 
 const log = createLogger("popup/diagnose-page")
 
@@ -17,8 +16,7 @@ const log = createLogger("popup/diagnose-page")
 async function canRunAfterRefresh(tabId: number, url: string): Promise<boolean> {
   try {
     if (!isSiteEnabled(url, await getLocalConfig())) return false
-    await browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: () => {} })
-    return true
+    return await popupHost().canScriptTab(tabId)
   } catch {
     return false
   }
@@ -26,8 +24,10 @@ async function canRunAfterRefresh(tabId: number, url: string): Promise<boolean> 
 
 /** The popup closes with the refresh: the page needs a moment to load before it can answer. */
 async function refreshTab(tabId: number): Promise<void> {
-  await browser.tabs.reload(tabId).catch(() => {})
-  window.close()
+  await popupHost()
+    .reloadTab(tabId)
+    .catch(() => {})
+  popupHost().close()
 }
 
 /**
@@ -39,12 +39,13 @@ async function refreshTab(tabId: number): Promise<void> {
  * There a refresh is the way out, so the popup offers one.
  */
 export async function diagnoseCurrentPage(): Promise<void> {
-  let tab: Browser.tabs.Tab | undefined
+  const host = popupHost()
+  let tab: PopupTab | undefined
   try {
-    ;[tab] = await browser.tabs.query({ active: true, currentWindow: true })
-    if (tab?.id === undefined) throw new Error("No active tab")
-    await sendMessage("togglePageTranslationDiagnostics", undefined, { tabId: tab.id, frameId: 0 })
-    window.close()
+    tab = await host.readTab()
+    if (tab === undefined) throw new Error("No active tab")
+    await host.togglePageTranslationDiagnostics(tab.id)
+    host.close()
     return
   } catch (error) {
     log.warn("Could not open the page diagnosis", { error })

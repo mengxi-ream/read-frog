@@ -1,0 +1,202 @@
+import type { FloatingButtonSide } from "@/types/config/floating-button"
+import type { InPagePopupMessage } from "@/utils/in-page-popup"
+import { IconSettings } from "@tabler/icons-react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
+import { i18n } from "@/utils/i18n"
+import { IN_PAGE_POPUP_PAGE } from "@/utils/in-page-popup"
+import { createLogger } from "@/utils/logging/logger"
+import { sendMessage } from "@/utils/message"
+import { cn } from "@/utils/styles/utils"
+import { createExtensionFrame, greetExtensionFrame } from "../../extension-frame"
+import { shadowWrapper } from "../../main"
+import { FloatingButtonTooltip } from "./components/floating-button-tooltip"
+import { getHiddenButtonClassName } from "./components/hidden-button"
+import { OVERLAY_Z_INDEX_CLASS_NAME } from "./toolkit"
+
+const log = createLogger("content/settings-popover")
+
+const FRAME_CSS = `
+iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  color-scheme: light dark;
+}
+`
+
+/**
+ * The gear under the frog, which shows the toolbar's popup beside itself: the popup's own page,
+ * in a frame (utils/in-page-popup.ts). The frame is made as the popover opens and taken off as it
+ * closes, so the popup asks the server for what it shows (the account, the usage) only while it
+ * is open, as the toolbar's does: never as a page loads or the pointer passes over the column.
+ */
+export function SettingsButton({
+  side,
+  expanded,
+  className,
+  open,
+  onOpenChange,
+}: {
+  side: FloatingButtonSide
+  expanded: boolean
+  className?: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [tooltipOpen, setTooltipOpen] = useState(false)
+  // Null until the popup says how tall it is: an empty popover would flash first.
+  const [frameHeight, setFrameHeight] = useState<number | null>(null)
+  const label = i18n.t("options.floatingButton.tooltips.settings")
+
+  // The popover closes with its button, whatever takes the button away: the floating button
+  // hidden, a drag, full screen.
+  const closeWithButton = useEffectEvent(() => onOpenChange(false))
+  useEffect(() => () => closeWithButton(), [])
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) setFrameHeight(null)
+        onOpenChange(nextOpen)
+      }}
+    >
+      <FloatingButtonTooltip
+        content={label}
+        side={side}
+        // Focus comes back to the gear when the popover closes, so its label would otherwise
+        // stay on screen after the gear fades out.
+        open={tooltipOpen && !open && expanded}
+        onOpenChange={setTooltipOpen}
+        render={
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label={label}
+                className={getHiddenButtonClassName({
+                  side,
+                  expanded,
+                  className: cn(
+                    "data-popup-open:bg-neutral-100 dark:data-popup-open:bg-neutral-800",
+                    className,
+                  ),
+                })}
+              />
+            }
+          />
+        }
+      >
+        <IconSettings className="h-5 w-5" />
+      </FloatingButtonTooltip>
+      <PopoverContent
+        container={shadowWrapper ?? document.body}
+        side={side === "right" ? "left" : "right"}
+        // Its bottom by the gear's, growing up as a drawer in it holds it taller.
+        align="end"
+        collisionAvoidance={{ align: "shift" }}
+        sideOffset={8}
+        positionerClassName={OVERLAY_Z_INDEX_CLASS_NAME}
+        className={cn(
+          "w-80 gap-0 overflow-hidden p-0 transition-opacity",
+          frameHeight === null && "opacity-0",
+        )}
+        aria-label={label}
+      >
+        <PopupFrame
+          height={frameHeight}
+          onHeight={setFrameHeight}
+          onClose={() => onOpenChange(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function PopupFrame({
+  height,
+  onHeight,
+  onClose,
+}: {
+  height: number | null
+  onHeight: (height: number) => void
+  onClose: () => void
+}) {
+  const slotRef = useRef<HTMLDivElement | null>(null)
+  const handleMessage = useEffectEvent((message: InPagePopupMessage | undefined) => {
+    if (message?.type === "size") onHeight(message.height)
+    else if (message?.type === "close") onClose()
+    else if (message?.type === "reload") window.location.reload()
+  })
+  const close = useEffectEvent(() => onClose())
+
+  useEffect(() => {
+    const slot = slotRef.current
+    if (!slot) return undefined
+    let gone = false
+    let token: string | null = null
+    let port: MessagePort | null = null
+    const { host, frame } = createExtensionFrame({
+      tag: "read-frog-popup",
+      page: IN_PAGE_POPUP_PAGE,
+      hostStyle: ["display: block", "width: 100%", "height: 100%"],
+      css: FRAME_CSS,
+    })
+    frame.addEventListener("load", () => {
+      if (gone || !token) return
+      port?.close()
+      port = greetExtensionFrame(frame, token)
+      if (port)
+        port.onmessage = (event: MessageEvent<InPagePopupMessage>) => handleMessage(event.data)
+    })
+
+    const takeOff = () => {
+      if (gone) return
+      gone = true
+      port?.close()
+      host.remove()
+      if (token) void sendMessage("inPagePopupClosed", { token }).catch(() => {})
+    }
+
+    // As the toolbar's popup closes when its window loses focus, this one closes when its tab
+    // goes to the background. The frame goes at once: the popover's closing animation would wait
+    // for the tab to come back, where the popup would ask the server again for what it shows.
+    const takeOffIfHidden = () => {
+      if (document.visibilityState !== "hidden") return
+      takeOff()
+      close()
+    }
+    document.addEventListener("visibilitychange", takeOffIfHidden)
+
+    sendMessage("openInPagePopup").then(
+      (answer) => {
+        if (gone) {
+          if (answer) void sendMessage("inPagePopupClosed", { token: answer }).catch(() => {})
+          return
+        }
+        if (!answer) {
+          close()
+          return
+        }
+        token = answer
+        // The frame loads once it is in the page, and says hello to the popup then.
+        slot.append(host)
+      },
+      (error: unknown) => {
+        log.warn("Could not open the popup", { error })
+        if (!gone) close()
+      },
+    )
+
+    return () => {
+      document.removeEventListener("visibilitychange", takeOffIfHidden)
+      takeOff()
+    }
+  }, [])
+
+  return (
+    <div ref={slotRef} className="max-h-(--available-height)" style={{ height: height ?? 0 }} />
+  )
+}

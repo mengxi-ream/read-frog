@@ -1,9 +1,8 @@
 import type { Getter, Setter } from "jotai"
 import { atom } from "jotai"
-import { browser } from "#imports"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { sitePatternForHost, urlMatchesPattern } from "@/utils/url-pattern"
-import { getActiveTabUrl } from "@/utils/utils"
+import { popupHost, readPopupTabUrl } from "../host"
 
 export function isInSiteControlList(patterns: string[], url: string): boolean {
   return patterns.some((p) => urlMatchesPattern(url, p))
@@ -20,7 +19,7 @@ async function toggleSiteInPatterns(
   patternsKey: "blacklistPatterns" | "whitelistPatterns",
 ) {
   const siteControlConfig = get(configFieldsAtomMap.siteControl)
-  const activeTabUrl = await getActiveTabUrl()
+  const activeTabUrl = await readPopupTabUrl()
 
   if (!activeTabUrl) return
 
@@ -45,10 +44,8 @@ async function toggleSiteInPatterns(
     })
   }
 
-  const [currentTab] = await browser.tabs.query({ active: true, currentWindow: true })
-  if (currentTab!.id) {
-    void browser.tabs.reload(currentTab!.id)
-  }
+  const tab = await popupHost().readTab()
+  if (tab) void popupHost().reloadTab(tab.id)
 }
 
 // Atom to toggle current site in whitelist patterns

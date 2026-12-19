@@ -675,3 +675,81 @@ describe("toolkit", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: TOOLKIT })).toBeNull())
   })
 })
+
+describe("the gear's popup", () => {
+  const SETTINGS = "options.floatingButton.tooltips.settings"
+
+  const gear = () => screen.getByRole("button", { name: SETTINGS })
+  const popupFrames = () => document.querySelectorAll("read-frog-popup")
+
+  function answerTokens(...tokens: string[]) {
+    vi.mocked(sendMessage).mockImplementation(async (type: string) =>
+      type === "openInPagePopup" ? tokens.shift() : undefined,
+    )
+  }
+
+  // The popup asks the server for the account and the usage as it loads: it may load only while
+  // it is open, never as the page loads or the pointer comes over the column.
+  it("makes the popup's frame only once the gear is clicked, and takes it off as the popup closes", async () => {
+    answerTokens("first", "second")
+    renderFloatingButton({ locked: true })
+    fireEvent.mouseEnter(screen.getByTestId("floating-button-stack"))
+    expect(popupFrames()).toHaveLength(0)
+    expect(actionMessages()).toEqual([])
+
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(1))
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(0))
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "first" }])
+
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(1))
+    expect(actionMessages().filter(([type]) => type === "openInPagePopup")).toHaveLength(2)
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(0))
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "second" }])
+  })
+
+  it("lets go of a token that comes after the popup closed, and makes no frame for it", async () => {
+    let answer!: (token: string) => void
+    vi.mocked(sendMessage).mockImplementation((type: string) =>
+      type === "openInPagePopup"
+        ? new Promise<string>((resolve) => (answer = resolve))
+        : Promise.resolve(undefined),
+    )
+    renderFloatingButton()
+    fireEvent.click(gear())
+    fireEvent.click(gear())
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: SETTINGS })).toBeNull())
+
+    await act(async () => answer("late"))
+    expect(popupFrames()).toHaveLength(0)
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "late" }])
+  })
+
+  // The popover's closing animation waits for the tab to come back, and the frame would ask the
+  // server again then.
+  it("takes the frame off at once when the tab goes to the background", async () => {
+    answerTokens("only")
+    renderFloatingButton()
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(1))
+
+    // A background tab runs no animations: the popover's closing one never ends there.
+    const closing = { finished: new Promise(() => {}) } as unknown as Animation
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [closing],
+    })
+    onTestFinished(() => {
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations
+    })
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    expect(popupFrames()).toHaveLength(0)
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "only" }])
+  })
+})

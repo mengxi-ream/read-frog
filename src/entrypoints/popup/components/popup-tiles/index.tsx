@@ -2,11 +2,11 @@ import type { ReactNode } from "react"
 import type { PopupWindow } from "./side-panel-tile"
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
-import { browser } from "#imports"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
 import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
 import { isSidePanelEnabled } from "@/utils/side-panel"
+import { popupHost } from "../../host"
 import {
   DifficultWordsTile,
   isDifficultWordsTileShown,
@@ -23,11 +23,9 @@ import { TranslationSettingsTile } from "./translation-settings-tile"
 function usePopupWindow(): PopupWindow | null {
   const [popupWindow, setPopupWindow] = useState<PopupWindow | null>(null)
   useEffect(() => {
-    void Promise.all([
-      browser.windows.getCurrent(),
-      browser.tabs.query({ active: true, currentWindow: true }),
-    ]).then(([window, [tab]]) =>
-      setPopupWindow({ id: window.id ?? null, type: window.type, tabId: tab?.id ?? null }),
+    const host = popupHost()
+    void Promise.all([host.readWindow(), host.readTab()]).then(([window, tab]) =>
+      setPopupWindow({ id: window.id, type: window.type, tabId: tab?.id ?? null }),
     )
   }, [])
   return popupWindow

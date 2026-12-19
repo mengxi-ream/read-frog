@@ -2,7 +2,7 @@ import type { Config } from "@/types/config/config"
 import { atom } from "jotai"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { sitePatternForHost, urlMatchesPattern } from "@/utils/url-pattern"
-import { getActiveTabUrl } from "@/utils/utils"
+import { readPopupTabUrl } from "../host"
 
 type TranslateConfig = Config["pageTranslation"]
 
@@ -10,7 +10,7 @@ type TranslateConfig = Config["pageTranslation"]
 export const isCurrentSiteInPatternsAtom = atom<boolean>(false)
 
 export async function getIsInPatterns(translateConfig: TranslateConfig) {
-  const activeTabUrl = await getActiveTabUrl()
+  const activeTabUrl = await readPopupTabUrl()
   if (!activeTabUrl) return false
   return translateConfig.page.autoTranslatePatterns.some((pattern) =>
     urlMatchesPattern(activeTabUrl, pattern),
@@ -26,7 +26,7 @@ export const initIsCurrentSiteInPatternsAtom = atom(null, async (get, set) => {
 // Atom to toggle current site in auto-translate patterns
 export const toggleCurrentSiteAtom = atom(null, async (get, set, checked: boolean) => {
   const translateConfig = get(configFieldsAtomMap.pageTranslation)
-  const activeTabUrl = await getActiveTabUrl()
+  const activeTabUrl = await readPopupTabUrl()
 
   if (!activeTabUrl) return
 

@@ -65,40 +65,8 @@ export interface InPagePanelHostInfo {
   page: InPagePanelPage
 }
 
-/**
- * Posted into the panel's window as it loads, with the port everything else goes through. The
- * panel takes the first one whose token the background gave it for its tab. The page's own
- * scripts can't reach the panel's window (an iframe in a closed shadow root is not among the
- * page's `frames`), so only the shell gets a port to it, as long as the panel never posts to its
- * parent: that would hand the page the panel's window in `event.source`.
- */
-export const IN_PAGE_PANEL_HELLO = "read-frog:in-page-panel" as const
-
-export interface InPagePanelHello {
-  type: typeof IN_PAGE_PANEL_HELLO
-  token: string
-}
-
 /** From the shell to the panel, over the port. */
 export type InPagePanelShellMessage = { type: "push"; push: InPagePanelPush }
 
 /** From the panel to the shell, over the port. */
 export type InPagePanelMessage = { type: "ready" } | { type: "close" }
-
-export function isInPagePanelHello(data: unknown): data is InPagePanelHello {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    (data as { type?: unknown }).type === IN_PAGE_PANEL_HELLO &&
-    typeof (data as { token?: unknown }).token === "string"
-  )
-}
-
-/**
- * Whether this is the panel in a page. Firefox gives an extension page in a web page's iframe no
- * `tabs`, `windows` or `scripting`, and in Safari calling them takes the page down: the background
- * does such things for it.
- */
-export function isInPagePanel(): boolean {
-  return globalThis.location?.pathname === IN_PAGE_PANEL_PAGE
-}
