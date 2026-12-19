@@ -10,6 +10,7 @@ import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { formatHotkeyParts } from "@/utils/os"
 import { isShortcutEmpty } from "@/utils/shortcut"
+import { popupHost } from "../../host"
 import { TileButton, TileTooltipContent } from "./tile"
 
 export interface PopupWindow {
@@ -62,7 +63,7 @@ export function SidePanelTile({ popupWindow }: { popupWindow: PopupWindow | null
               // browser keeps extensions out of, it stays and says so.
               void openSidePanel(popupWindow).then((opened) => {
                 if (opened) {
-                  window.close()
+                  popupHost().close()
                   return
                 }
                 toastManager.add({

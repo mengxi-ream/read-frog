@@ -7,6 +7,7 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { isSidePanelEnabled } from "@/utils/side-panel"
+import { createTabTurns } from "./tab-turns"
 
 const log = createLogger("background/in-page-panel")
 
@@ -36,8 +37,8 @@ async function isSidePanelOn(): Promise<boolean> {
  * The side panel in a tab's page (utils/in-page-panel.ts), which the background opens and closes
  * through the shell in the page's top frame. It belongs to the tab it opened in, so each tab
  * keeps its own conversation. Where the page has no shell to show it (pages the browser keeps
- * extensions out of, sites Read Frog is turned off on), and while simple mode has the side panel
- * off, nothing opens.
+ * extensions out of, sites Read Frog is turned off on), where its shell can't show it (pages their
+ * server sandboxes), and while simple mode has the side panel off, nothing opens.
  */
 export function createInPagePanels({
   sidePanelOn = isSidePanelOn,
@@ -46,19 +47,7 @@ export function createInPagePanels({
    * The tab's toggle or show in progress. Each waits for the one before: two at once would make
    * two tokens, and the panel the shell opens with one would ask for the other and never connect.
    */
-  const turns = new Map<number, Promise<unknown>>()
-  function inTurn<T>(tabId: number, task: () => Promise<T>): Promise<T> {
-    const result = (turns.get(tabId) ?? Promise.resolve()).then(task)
-    const done = result.then(
-      () => {},
-      () => {},
-    )
-    turns.set(tabId, done)
-    void done.then(() => {
-      if (turns.get(tabId) === done) turns.delete(tabId)
-    })
-    return result
-  }
+  const inTurn = createTabTurns()
 
   /** The tab's token, made and kept before the shell is told, which loads the panel that asks. */
   async function tokenFor(tabId: number): Promise<{ token: string; isNew: boolean }> {
@@ -83,7 +72,10 @@ export function createInPagePanels({
         const { token, isNew } = await tokenFor(tabId)
         try {
           const action = await sendMessage("toggleInPagePanel", { token }, { tabId, ...TOP_FRAME })
-          if (action !== "opened" && action !== "closed") throw new Error("The page didn't answer")
+          // "unavailable" on a page its server sandboxes.
+          if (action !== "opened" && action !== "closed") {
+            throw new Error("The page neither opened nor closed it")
+          }
           if (action === "closed") await forget(tabId)
           return { ok: true, action }
         } catch (error) {
@@ -105,7 +97,7 @@ export function createInPagePanels({
             { token, pushes },
             { tabId, ...TOP_FRAME },
           )
-          if (!shown) throw new Error("The page didn't answer")
+          if (!shown) throw new Error("The page didn't show it")
           return true
         } catch (error) {
           if (isNew) await forget(tabId)

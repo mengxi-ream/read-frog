@@ -64,6 +64,7 @@ import type { MatchedTerm } from "@/utils/glossary/types"
 import type { HostedAiStatus } from "@/utils/hosted-ai/types"
 import type { ReadablePage } from "@/utils/html-to-markdown"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
+import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -117,10 +118,13 @@ interface ProtocolMap {
   getPageHighlights: () => PageHighlight[]
   // The side panel in a page (utils/in-page-panel.ts), and the shell in the page's top frame
   // that shows it (content-runtime/side/in-page-panel.ts).
-  /** To a tab's top frame: open the panel, or close it if it is open; says which it did. */
-  toggleInPagePanel: (data: { token: string }) => "opened" | "closed"
-  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. */
-  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => true
+  /**
+   * To a tab's top frame: open the panel, or close it if it is open; says which it did, or that
+   * the page can't show it.
+   */
+  toggleInPagePanel: (data: { token: string }) => "opened" | "closed" | "unavailable"
+  /** To a tab's top frame: open the panel if it is closed, and hand it `pushes`. False where it can't show. */
+  showInPagePanel: (data: { token: string; pushes: InPagePanelPush[] }) => boolean
   /** To a tab's top frame: hand its open panel `push`; dropped while the panel is closed. */
   pushToInPagePanel: (data: InPagePanelPush) => void
   /** To a tab's top frame: take the panel off, which the background has let go of already. */
@@ -142,6 +146,20 @@ interface ProtocolMap {
   readInPagePanelPageState: () => PageState
   /** From the popup: open the panel in a tab's page. False where it can't show. */
   openInPagePanel: (data: { tabId: number }) => boolean
+  // The popup in a page (utils/in-page-popup.ts), which the floating button's gear shows.
+  /** From the gear in a tab's top frame: the token its popup's hello carries. */
+  openInPagePopup: () => string | null
+  /** From the gear whose popup closed, with the token it opened with. */
+  inPagePopupClosed: (data: { token: string }) => void
+  /** From the popup in a page: the tab it is open in; null for a tab with no popup open. */
+  getInPagePopupHost: () => InPagePopupHostInfo | null
+  /**
+   * From the popup in a page, which can't message its own tab in Firefox and Safari: the
+   * background asks the top frame of the sender's tab for it.
+   */
+  getOwnTabDifficultWordsState: () => DifficultWordsTabState
+  setOwnTabDifficultWordsEnabled: (data: { enabled: boolean }) => DifficultWordsTabState
+  toggleOwnTabPageTranslationDiagnostics: () => void
   // config
   getInitialConfig: () => Config | null
   // The machine translator a guest can use instead of Built-in AI: Google where this

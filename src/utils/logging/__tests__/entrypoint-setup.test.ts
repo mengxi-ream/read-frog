@@ -10,6 +10,7 @@ const ENTRYPOINTS_DIR = path.resolve("src/entrypoints")
 
 const EXTENSION_PAGES = [
   "in-page-panel",
+  "in-page-popup",
   "offscreen",
   "options",
   "popup",

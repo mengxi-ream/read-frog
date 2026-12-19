@@ -61,7 +61,7 @@ import { getHiddenButtonClassName } from "./components/hidden-button"
 
 const readFrogLogoUrl = new URL(readFrogLogo, browser.runtime.getURL("/")).href
 
-const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
+export const OVERLAY_Z_INDEX_CLASS_NAME = "z-2147483647"
 
 /**
  * The button above the frog that opens the Toolkit panel: every tool but the one
