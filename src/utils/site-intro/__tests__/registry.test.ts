@@ -1,7 +1,7 @@
 import type { Config } from "@/types/config/config"
 import { describe, expect, it } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
-import { matchSiteIntro } from "../registry"
+import { isSiteIntroPage, matchSiteIntro } from "../registry"
 
 const copyFor = (hostname: string) => matchSiteIntro(hostname)?.copy
 
@@ -10,6 +10,7 @@ describe("matchSiteIntro", () => {
     ["chatgpt.com", "mcpChatgpt"],
     ["claude.ai", "mcpClaude"],
     ["arxiv.org", "paper"],
+    ["ar5iv.labs.arxiv.org", "paper"],
     ["www.sciencedirect.com", "paper"],
     ["www.nature.com", "paper"],
     ["link.springer.com", "paper"],
@@ -31,14 +32,17 @@ describe("matchSiteIntro", () => {
     ["academic.oup.com", "paper"],
     ["www.jstor.org", "paper"],
     ["www.science.org", "paper"],
+    ["spj.science.org", "paper"],
     ["www.pnas.org", "paper"],
     ["aclanthology.org", "paper"],
     ["scholar.google.com", "paper"],
     ["scholar.google.co.jp", "paper"],
     ["z-library.sk", "ebook"],
     ["www.z-library.sk", "ebook"],
+    // The same library in another language, and its reader.
+    ["zh.z-library.sk", "ebook"],
+    ["reader.z-library.sk", "ebook"],
     ["z-lib.gs", "ebook"],
-    ["singlelogin.re", "ebook"],
     ["1lib.sk", "ebook"],
     ["annas-archive.org", "ebook"],
     ["libgen.is", "ebook"],
@@ -60,6 +64,7 @@ describe("matchSiteIntro", () => {
     ["www.youdao.com", "dictionary"],
     ["dict.youdao.com", "dictionary"],
     ["en.dict.naver.com", "dictionary"],
+    ["korean.dict.naver.com", "dictionary"],
   ])("introduces something on %s", (hostname, copy) => {
     expect(copyFor(hostname)).toBe(copy)
   })
@@ -73,7 +78,9 @@ describe("matchSiteIntro", () => {
     "jazz-lib.com",
     "x1lib.com",
     // A subdomain of some other site that happens to have the name.
-    "singlelogin.example.com",
+    "z-lib.example.com",
+    // Z-Library's sign-in domain.
+    "singlelogin.re",
     // The Internet Archive's archive of web pages, not its books.
     "web.archive.org",
     // Book reviews, no books.
@@ -87,6 +94,23 @@ describe("matchSiteIntro", () => {
     "www.readfrog.app",
     // Not a subdomain, only a name that ends the same way.
     "notarxiv.org",
+    // Where papers are submitted and reviewed, not read.
+    "susy.mdpi.com",
+    "rp.tandfonline.com",
+    "mts-ncomms.nature.com",
+    "myfrontiers.frontiersin.org",
+    "review.frontiersin.org",
+    // Accounts and payments.
+    "auth.mdpi.com",
+    "payment.mdpi.com",
+    "idp.nature.com",
+    "hq.ssrn.com",
+    // A dictionary's account, app and translation pages, its blog and forum.
+    "my.eudic.net",
+    "www.eudic.net",
+    "fanyi.eudic.net",
+    "blog.collinsdictionary.com",
+    "forum.wordreference.com",
   ])("leaves %s alone", (hostname) => {
     expect(matchSiteIntro(hostname)).toBeUndefined()
   })
@@ -140,5 +164,69 @@ describe("matchSiteIntro", () => {
 
     expect(intro.isKnown?.(DEFAULT_CONFIG)).toBe(false)
     expect(intro.isKnown?.(withBuiltIn)).toBe(true)
+  })
+})
+
+describe("isSiteIntroPage", () => {
+  const chatgpt = matchSiteIntro("chatgpt.com")!
+  const claude = matchSiteIntro("claude.ai")!
+  const paper = matchSiteIntro("www.researchgate.net")!
+
+  it.each([
+    "/",
+    "/c/6a1f0c2e-1b2d-4c5e-9f00-123456789abc",
+    "/g/g-abc123-auth-helper",
+    "/g/g-abc123-auth-helper/c/6a1f0c2e",
+    "/g/g-p-6a1f0c2e/project",
+  ])("shows on ChatGPT's chat %s", (pathname) => {
+    expect(isSiteIntroPage(chatgpt, pathname)).toBe(true)
+  })
+
+  it.each(["/auth/login", "/uc/6a1f0c2e", "/share/6a1f0c2e", "/gpts", "/codex", "/plugins"])(
+    "leaves ChatGPT's %s alone",
+    (pathname) => {
+      expect(isSiteIntroPage(chatgpt, pathname)).toBe(false)
+    },
+  )
+
+  it.each(["/new", "/chat/6a1f0c2e-1b2d", "/project/6a1f0c2e-1b2d"])(
+    "shows on Claude's chat %s",
+    (pathname) => {
+      expect(isSiteIntroPage(claude, pathname)).toBe(true)
+    },
+  )
+
+  it.each(["/login", "/", "/directory/read-frog", "/settings/profile", "/code", "/share/6a1f0c2e"])(
+    "leaves Claude's %s alone",
+    (pathname) => {
+      expect(isSiteIntroPage(claude, pathname)).toBe(false)
+    },
+  )
+
+  it.each([
+    "/login",
+    "/account/login",
+    "/auth/signin",
+    "/sign-in",
+    "/signup",
+    "/people/login",
+    "/action/showLogin",
+    "/action/ssostart",
+    "/action/registration",
+    "/user/",
+    "/Login.aspx",
+    "/signup.SignUp.html",
+  ])("leaves a sign-in or account page alone: %s", (pathname) => {
+    expect(isSiteIntroPage(paper, pathname)).toBe(false)
+  })
+
+  it.each([
+    "/",
+    "/publication/123456_Authentication_for_All",
+    "/paper/Login-Free-Accounts/abc123",
+    "/abs/2401.01234",
+    "/signal-processing",
+  ])("shows on another page, also with the words inside a segment: %s", (pathname) => {
+    expect(isSiteIntroPage(paper, pathname)).toBe(true)
   })
 })

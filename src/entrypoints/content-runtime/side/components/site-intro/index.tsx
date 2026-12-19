@@ -1,9 +1,9 @@
 import { useAtomValue } from "jotai"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useUserSettled } from "@/hooks/use-user-settled"
 import { configAtom } from "@/utils/atoms/config"
 import { sendMessage } from "@/utils/message"
-import { matchSiteIntro } from "@/utils/site-intro/registry"
+import { isSiteIntroPage, matchSiteIntro } from "@/utils/site-intro/registry"
 import { isBrowserPdfViewer } from "../pdf-viewer-button/hand-off"
 import { isOverIntroCard, SiteIntroCard } from "./card"
 
@@ -16,12 +16,20 @@ type Stage = "waiting" | "shown" | "done"
  * settle on the page, then asks the background, which keeps the rules across tabs: at most
  * two showings of a feature, none once its button was clicked, a week between any two cards.
  * One try per page: a card turned down isn't asked for again until the next page load.
+ *
+ * Only on the pages of a site the card is for: never one for signing in or an account, and
+ * on ChatGPT and Claude only a chat. A single-page app goes from one to another without
+ * loading a page, so the 10 seconds on screen count only while the page is one of them, and
+ * start over after a page that isn't. Going from one chat to another, as when a new chat gets
+ * its address, keeps the count, and the click that opens a chat can be the click
+ * (useUserSettled).
  */
 export default function SiteIntro() {
   const config = useAtomValue(configAtom)
-  // The side UI mounts once per page load. A single-page app's navigation keeps the site,
-  // which is all the intro goes by. A PDF in the browser's own viewer gets no card: the PDF
-  // button (../pdf-viewer-button) sits in the card's corner and opens this PDF in Read Frog.
+  // The side UI mounts once per page load. A single-page app's navigation keeps the site, which
+  // is what the intro goes by; its page is checked as someone settles. A PDF in the browser's
+  // own viewer gets no card: the PDF button (../pdf-viewer-button) sits in the card's corner
+  // and opens this PDF in Read Frog.
   const [intro] = useState(() =>
     isBrowserPdfViewer() ? undefined : matchSiteIntro(window.location.hostname),
   )
@@ -31,7 +39,16 @@ export default function SiteIntro() {
   // shows with Custom AI Actions off too. Tips have a switch of their own, in Simple mode › Tips,
   // which is what turns them off. MengXi's decision.
   const wanted = !!intro && enabled && !intro.isKnown?.(config)
-  const settled = useUserSettled(wanted && stage === "waiting", isOverIntroCard)
+  const isIntroPage = useCallback(
+    () => !!intro && isSiteIntroPage(intro, window.location.pathname),
+    [intro],
+  )
+  const settled = useUserSettled(
+    wanted && stage === "waiting",
+    isOverIntroCard,
+    undefined,
+    isIntroPage,
+  )
 
   useEffect(() => {
     if (!settled || !intro) {
