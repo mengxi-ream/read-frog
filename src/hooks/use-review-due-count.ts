@@ -202,7 +202,10 @@ export function useReviewDue({
     notebaseCount: notebases.data?.length ?? 0,
     awakeNotebaseCount,
     refetch: () => {
-      if (session.status !== "ready") return session.refetch()
+      if (session.status !== "ready") {
+        session.refetch()
+        return
+      }
       void notebases.refetch()
       void stats.refetch()
     },

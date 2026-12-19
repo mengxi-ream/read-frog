@@ -1175,12 +1175,18 @@ export class PageTranslationManager implements IPageTranslationManager {
 
     const onMove = (e: TouchEvent) => {
       if (!startTouches) return
-      if (e.touches.length !== 4) return reset()
+      if (e.touches.length !== 4) {
+        reset()
+        return
+      }
 
       for (let i = 0; i < 4; i++) {
         const dx = e.touches[i]!.clientX - startTouches[i]!.clientX
         const dy = e.touches[i]!.clientY - startTouches[i]!.clientY
-        if (dx * dx + dy * dy > PageTranslationManager.MOVE_THRESHOLD) return reset()
+        if (dx * dx + dy * dy > PageTranslationManager.MOVE_THRESHOLD) {
+          reset()
+          return
+        }
       }
     }
 

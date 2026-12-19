@@ -8,7 +8,7 @@ import { withForm } from "./form"
 export const NameField = withForm({
   ...{ defaultValues: {} as SelectionToolbarCustomAction },
   props: {
-    readOnly: false as boolean,
+    readOnly: false,
     labelExtra: undefined as React.ReactNode,
   },
   render: function Render({ form, readOnly, labelExtra }) {

@@ -130,7 +130,10 @@ export function useReviewProgress({
       Math.max(0, ...Object.values(backlog.data ?? {}).map((item) => item.backlogDays)),
     ),
     refetch: () => {
-      if (!isReady) return session.refetch()
+      if (!isReady) {
+        session.refetch()
+        return
+      }
       void activity.refetch()
       void growth.refetch()
     },

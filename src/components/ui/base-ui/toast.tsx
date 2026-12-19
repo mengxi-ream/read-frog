@@ -181,8 +181,8 @@ function FrameFocusRelay({ hasToasts }: { hasToasts: boolean }): ReactElement {
       })
     }
 
-    // Base UI's main branch also counts a blur from before the first toast, so a toast raised
-    // while focus is already in a frame would start paused. The frame may sit in a shadow root,
+    // Base UI also counts a blur from before the first toast, so a toast raised while focus is
+    // already in a frame would start paused. The frame may sit in a shadow root,
     // where `document.activeElement` stops at the host.
     if (getDeepActiveElement(doc) instanceof HTMLIFrameElement) resumeIfStillOnThePage()
     win.addEventListener("blur", resumeIfStillOnThePage)
