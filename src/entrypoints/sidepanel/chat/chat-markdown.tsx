@@ -200,19 +200,50 @@ const PLUGINS: StreamdownProps["plugins"] = { cjk }
 const REMEND: StreamdownProps["remend"] = { linkMode: "text-only" }
 
 /**
- * Marks that open emphasis or a strikethrough at the very end, before any of
- * their words: at the start of a line or after a space. Marks right after a
- * word close one, and stay.
+ * Emphasis or strikethrough marks at the very end of what is written so far.
+ * One that opens has no words after it yet, so Streamdown cannot complete it,
+ * and it would show as asterisks until they came; in Chinese or Japanese it
+ * comes right after a word. One that closes, Streamdown closes again. So they
+ * wait for what comes next, but not an escaped one: that is a character.
  */
-const OPENING_MARKS_AT_END = /(^|\s)(?:[*_]{1,3}|~{1,2})$/
+const MARKS_AT_END = /(^|[^\\])(?:[*_]{1,3}|~{1,2})$/
+
+/** A line that is a table's row: it starts with a pipe, after at most three spaces. */
+const TABLE_ROW = /^ {0,3}\|/
+
+/** The line under a table's head: dashes for each column, with a colon at either end. */
+const DELIMITER_ROW = /^ {0,3}\|?(?:\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?\s*$/
+
+/** How many cells a row has: what is between its pipes, not counting an escaped one. */
+function cellCount(row: string): number {
+  return row.replaceAll("\\|", "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").length
+}
 
 /**
- * What of the answer to draw while it is written. `**` with nothing after it
- * yet is not something Streamdown can complete, so it would show as two
- * asterisks until the first word came: it waits for that word instead.
+ * The line a table starts on, when the answer ends with one that Markdown
+ * cannot yet tell is a table: its head, and the line under it until that has a
+ * cell for every column. Until then, it would show as a line of pipes.
+ */
+function unfinishedTableAt(lines: readonly string[]): number | undefined {
+  const end = lines.at(-1) === "" ? lines.length - 1 : lines.length
+  let start = end
+  while (start > 0 && TABLE_ROW.test(lines[start - 1] ?? "")) start -= 1
+  if (end - start === 1) return start
+  if (end - start !== 2) return undefined
+  const head = lines[start] ?? ""
+  const under = lines[start + 1] ?? ""
+  return DELIMITER_ROW.test(under) && cellCount(under) === cellCount(head) ? undefined : start
+}
+
+/**
+ * What of the answer to draw while it is written: all of it but a table it has
+ * only started (`unfinishedTableAt`) and `MARKS_AT_END`.
  */
 function writtenSoFar(text: string): string {
-  return text.replace(OPENING_MARKS_AT_END, "$1")
+  const lines = text.split("\n")
+  const table = unfinishedTableAt(lines)
+  const shown = table === undefined ? text : lines.slice(0, table).join("\n")
+  return shown.replace(MARKS_AT_END, "$1")
 }
 
 type HastParent = Pick<NonNullable<ExtraProps["node"]>, "children">

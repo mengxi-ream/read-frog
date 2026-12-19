@@ -129,6 +129,31 @@ describe("ChatMarkdown while the answer is written", () => {
     rerender(<ChatMarkdown text={"Two:\n\n- **One**"} writing />)
     expect(screen.getByText("One").tagName).toBe("STRONG")
   })
+
+  // Chinese and Japanese put no space before a mark that opens.
+  it("holds back a mark right after a word too, but not an escaped one", () => {
+    const { container, rerender } = render(<ChatMarkdown text="今天的几条*" writing />)
+    expect(container.textContent).toBe("今天的几条")
+
+    // A mark that closes waits too: Streamdown closes it again.
+    rerender(<ChatMarkdown text="今天的几条**主要新闻**" writing />)
+    expect(screen.getByText("主要新闻").tagName).toBe("STRONG")
+
+    rerender(<ChatMarkdown text={"Rated 5\\*"} writing />)
+    expect(container.textContent).toBe("Rated 5*")
+  })
+
+  it("holds back a table until the line under its head has every column", () => {
+    const head = "Prices:\n\n| City | Price |"
+    const { container, rerender } = render(<ChatMarkdown text={head} writing />)
+    expect(container.textContent).toBe("Prices:")
+
+    rerender(<ChatMarkdown text={`${head}\n| --- |`} writing />)
+    expect(container.textContent).toBe("Prices:")
+
+    rerender(<ChatMarkdown text={`${head}\n| --- | --- |\n| Paris | 3`} writing />)
+    expect(screen.getByRole("table")).toHaveTextContent("CityPriceParis3")
+  })
 })
 
 describe("ChatMarkdown addresses", () => {
