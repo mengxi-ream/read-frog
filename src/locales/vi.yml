@@ -2811,7 +2811,6 @@ connectedApps:
       notepadPlaceholder: "Tìm, hoặc nhập tên để tạo mới"
       notepadCreatedOn: "Tạo ngày $1"
       noNotepad: "Chưa chọn sổ từ nên không lưu được vào Maimemo. Hãy chọn một sổ, hoặc nhập tên để tạo mới."
-      noNotepads: "Không có sổ từ nào. Nhập tên để tạo mới."
       noNotepadSummary: "Chưa chọn sổ từ"
       notepadMissing: "Không có “$1” trong tài khoản Maimemo đang kết nối. Hãy chọn sổ khác, hoặc tạo sổ mới."
       createFailed: "Không tạo được sổ từ. Maimemo trả lời: $1"

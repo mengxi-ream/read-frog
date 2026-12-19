@@ -2821,7 +2821,6 @@ connectedApps:
       notepadPlaceholder: "搜尋，或輸入名稱新建"
       notepadCreatedOn: "$1 建立"
       noNotepad: "還沒選雲詞本，現在存不進墨墨。選一本，或輸入名稱新建一本。"
-      noNotepads: "沒有找到雲詞本。輸入名稱可以新建一本。"
       noNotepadSummary: "還沒選雲詞本"
       notepadMissing: "在現在連接的墨墨帳號裡找不到「$1」。選一本別的，或新建一本。"
       createFailed: "沒能新建雲詞本。墨墨的原話：$1"

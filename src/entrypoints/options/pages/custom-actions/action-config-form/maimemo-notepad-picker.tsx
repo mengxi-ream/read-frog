@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/base-ui/button"
 import {
   Combobox,
   ComboboxContent,
-  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
@@ -15,7 +14,11 @@ import {
 import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import { getUiLocale, i18n } from "@/utils/i18n"
 import { cn } from "@/utils/styles/utils"
-import { useCreateMaimemoNotepad, useMaimemoNotepads } from "../connected-apps/use-connected-apps"
+import {
+  getDefaultMaimemoNotepadTitle,
+  useCreateMaimemoNotepad,
+  useMaimemoNotepads,
+} from "../connected-apps/use-connected-apps"
 import { t } from "./save-to-settings"
 
 type NotepadItem = ({ kind: "notepad" } & MaimemoNotepadOption) | { kind: "create"; title: string }
@@ -83,10 +86,12 @@ export function MaimemoNotepadPicker({
   if (pickedId && !pickedListed) {
     listed.unshift({ kind: "notepad", id: pickedId, title: maimemo.notepadTitle, createdAt: null })
   }
-  const typed = query.trim()
+  // What "make" offers: the title typed, or with none typed Read Frog's,
+  // so an account without that notepad gets it in one click.
+  const offered = query.trim() || (notepads.isSuccess ? getDefaultMaimemoNotepadTitle() : "")
   const items: NotepadItem[] =
-    typed && !fetched.some((notepad) => notepad.title === typed)
-      ? [{ kind: "create", title: typed }, ...listed]
+    offered && !fetched.some((notepad) => notepad.title === offered)
+      ? [{ kind: "create", title: offered }, ...listed]
       : listed
   const picked = listed.find((item) => item.kind === "notepad" && item.id === pickedId) ?? null
   const missing = notepads.isSuccess && pickedId !== undefined && !pickedListed
@@ -177,7 +182,6 @@ export function MaimemoNotepadPicker({
               )
             }
           </ComboboxList>
-          {notepads.isSuccess && <ComboboxEmpty>{t("maimemo.noNotepads")}</ComboboxEmpty>}
         </ComboboxContent>
       </Combobox>
       {problem && <p className="text-xs text-warning">{problem}</p>}

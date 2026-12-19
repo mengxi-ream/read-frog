@@ -20,6 +20,7 @@ import { ConnectedAppRequestError } from "@/utils/connected-apps/types"
 import {
   findSelectionToolbarAction,
   getSelectionToolbarActions,
+  patchSelectionToolbarAction,
   replaceSelectionToolbarAction,
 } from "@/utils/custom-actions"
 import { i18n } from "@/utils/i18n"
@@ -35,7 +36,8 @@ export function getAnkiDefaultNames(actionName: string) {
   }
 }
 
-function getDefaultMaimemoNotepadTitle() {
+/** The title of the notepad Read Frog makes, in the reader's language. */
+export function getDefaultMaimemoNotepadTitle() {
   return i18n.t("name")
 }
 
@@ -123,14 +125,48 @@ export function useCreateMaimemoNotepad() {
   }
 }
 
-// Picking the notepad for an action being turned on runs one at a time: two
-// at once would each find none to use and each make one.
+// Picking notepads, for an action being turned on or for a Maimemo just
+// connected, runs one at a time: two at once would each find none to use and
+// each make one.
 let maimemoPickQueue: Promise<unknown> = Promise.resolve()
 
 function inMaimemoPickQueue<T>(run: () => Promise<T>): Promise<T> {
   const next = maimemoPickQueue.then(run, run)
   maimemoPickQueue = next.catch(() => {})
   return next
+}
+
+/**
+ * The connected Maimemo account's notepads, read through the picker's query
+ * (so one just made is in it), and the making of Read Frog's notepad.
+ */
+function useMaimemoNotepadSource() {
+  const queryClient = useQueryClient()
+  const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
+  const createNotepad = useCreateMaimemoNotepad()
+
+  const list = () =>
+    queryClient.query({
+      queryKey: maimemoNotepadsQueryKey(userId),
+      queryFn: fetchMaimemoNotepads,
+      staleTime: MAIMEMO_NOTEPADS_STALE_MS,
+    })
+
+  /** The notepad made; null when Maimemo makes no more for the account, which a toast says. */
+  const makeDefault = async (): Promise<MaimemoNotepadOption | null> => {
+    try {
+      return await createNotepad(getDefaultMaimemoNotepadTitle())
+    } catch (error) {
+      if (!(error instanceof ConnectedAppRequestError) || error.error.reason !== "notepad_limit") {
+        throw error
+      }
+      toastManager.add({ type: "warning", title: i18n.t("connectedApps.maimemoNotepadLimit") })
+      return null
+    }
+  }
+
+  return { list, makeDefault }
 }
 
 /** Says why an app couldn't be turned on for an action. */
@@ -156,38 +192,20 @@ export function showTurnOnFailedToast(error: unknown) {
  */
 export function useTurnedOnSettings() {
   const store = useStore()
-  const queryClient = useQueryClient()
-  const { data: session } = authClient.useSession()
-  const userId = session?.user?.id
-  const createNotepad = useCreateMaimemoNotepad()
+  const notepadSource = useMaimemoNotepadSource()
 
   const pickNotepad = (actionId: string) =>
     inMaimemoPickQueue(async (): Promise<MaimemoNotepadOption | null> => {
-      const notepads = await queryClient.fetchQuery({
-        queryKey: maimemoNotepadsQueryKey(userId),
-        queryFn: fetchMaimemoNotepads,
-        staleTime: MAIMEMO_NOTEPADS_STALE_MS,
-      })
+      const notepads = await notepadSource.list()
       const usedIds = getSelectionToolbarActions(
         store.get(configFieldsAtomMap.selectionToolbar),
       ).flatMap((action) =>
         action.id !== actionId && action.maimemo?.notepadId ? [action.maimemo.notepadId] : [],
       )
-      const title = getDefaultMaimemoNotepadTitle()
-      const picked = pickDefaultMaimemoNotepad(notepads, usedIds, title)
-      if (picked) return picked
-      try {
-        return await createNotepad(title)
-      } catch (error) {
-        if (
-          !(error instanceof ConnectedAppRequestError) ||
-          error.error.reason !== "notepad_limit"
-        ) {
-          throw error
-        }
-        toastManager.add({ type: "warning", title: i18n.t("connectedApps.maimemoNotepadLimit") })
-        return null
-      }
+      return (
+        pickDefaultMaimemoNotepad(notepads, usedIds, getDefaultMaimemoNotepadTitle()) ??
+        (await notepadSource.makeDefault())
+      )
     })
 
   return async (
@@ -216,6 +234,65 @@ export function useTurnedOnSettings() {
       maimemo: notepad ? { ...kept, notepadId: notepad.id, notepadTitle: notepad.title } : kept,
     }
   }
+}
+
+/**
+ * Readies a Maimemo account the reader has just connected: makes Read Frog's
+ * notepad in an account that has none, and gives every action with Maimemo
+ * on but no notepad in this account one, picked as turning it on would.
+ * Maimemo not answering, or making no more notepads, changes nothing: the
+ * actions' rows and pickers say what is missing.
+ */
+export function useSetUpMaimemoNotepads() {
+  const store = useStore()
+  const writeConfig = useSetAtom(writeConfigAtom)
+  const notepadSource = useMaimemoNotepadSource()
+
+  return () =>
+    inMaimemoPickQueue(async () => {
+      const notepads = await notepadSource.list()
+      const listed = new Set(notepads.map((notepad) => notepad.id))
+      const usableId = (action: SelectionToolbarCustomAction) => {
+        const id = action.maimemo?.notepadId
+        return id !== undefined && listed.has(id) ? id : undefined
+      }
+      const actions = getSelectionToolbarActions(store.get(configFieldsAtomMap.selectionToolbar))
+      const unset = new Map(
+        actions.flatMap((action) =>
+          action.maimemo?.enabled && usableId(action) === undefined
+            ? [[action.id, action.maimemo.notepadId] as const]
+            : [],
+        ),
+      )
+      if (unset.size === 0) {
+        if (notepads.length === 0) await notepadSource.makeDefault()
+        return
+      }
+      const notepad =
+        pickDefaultMaimemoNotepad(
+          notepads,
+          actions.flatMap((action) => usableId(action) ?? []),
+          getDefaultMaimemoNotepadTitle(),
+        ) ?? (await notepadSource.makeDefault())
+      if (!notepad) return
+      await writeConfig((current) => {
+        let selectionToolbar = current.selectionToolbar
+        for (const action of getSelectionToolbarActions(selectionToolbar)) {
+          // Left alone once the reader has picked another meanwhile.
+          if (
+            !action.maimemo?.enabled ||
+            !unset.has(action.id) ||
+            action.maimemo.notepadId !== unset.get(action.id)
+          ) {
+            continue
+          }
+          selectionToolbar = patchSelectionToolbarAction(selectionToolbar, action.id, {
+            maimemo: { ...action.maimemo, notepadId: notepad.id, notepadTitle: notepad.title },
+          })
+        }
+        return selectionToolbar === current.selectionToolbar ? {} : { selectionToolbar }
+      })
+    }).catch(() => {})
 }
 
 /** Changes to actions and connections made from the Connected apps section. */

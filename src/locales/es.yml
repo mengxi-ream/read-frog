@@ -2816,7 +2816,6 @@ connectedApps:
       notepadPlaceholder: "Busca o escribe un nombre para crear una"
       notepadCreatedOn: "Creada el $1"
       noNotepad: "No hay ninguna lista elegida, así que no se guarda nada en Maimemo. Elige una o escribe un nombre para crearla."
-      noNotepads: "No hay listas. Escribe un nombre para crear una."
       noNotepadSummary: "Ninguna lista elegida"
       notepadMissing: "«$1» no está en la cuenta de Maimemo conectada ahora. Elige otra o crea una."
       createFailed: "No se pudo crear la lista. Maimemo dijo: $1"

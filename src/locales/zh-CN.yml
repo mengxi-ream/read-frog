@@ -2821,7 +2821,6 @@ connectedApps:
       notepadPlaceholder: "搜索，或输入名字新建"
       notepadCreatedOn: "$1 创建"
       noNotepad: "还没选云词本，现在存不进墨墨。选一本，或输入名字新建一本。"
-      noNotepads: "没有找到云词本。输入名字可以新建一本。"
       noNotepadSummary: "还没选云词本"
       notepadMissing: "在现在连接的墨墨账号里找不到「$1」。选一本别的，或新建一本。"
       createFailed: "没能新建云词本。墨墨的原话：$1"

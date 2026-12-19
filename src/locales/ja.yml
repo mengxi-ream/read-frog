@@ -2811,7 +2811,6 @@ connectedApps:
       notepadPlaceholder: "検索、または名前を入力して作成"
       notepadCreatedOn: "$1 に作成"
       noNotepad: "単語帳が未選択のため、Maimemo に保存できません。単語帳を選ぶか、名前を入力して作成してください。"
-      noNotepads: "単語帳が見つかりません。名前を入力すると作成できます。"
       noNotepadSummary: "単語帳が未選択"
       notepadMissing: "いま接続している Maimemo のアカウントに「$1」が見つかりません。別の単語帳を選ぶか、新しく作成してください。"
       createFailed: "単語帳を作成できませんでした。Maimemo のメッセージ：$1"

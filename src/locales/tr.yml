@@ -2811,7 +2811,6 @@ connectedApps:
       notepadPlaceholder: "Arayın ya da oluşturmak için bir ad yazın"
       notepadCreatedOn: "$1 tarihinde oluşturuldu"
       noNotepad: "Liste seçilmedi, bu yüzden Maimemo'ya bir şey kaydedilmiyor. Bir liste seçin ya da oluşturmak için bir ad yazın."
-      noNotepads: "Liste yok. Oluşturmak için bir ad yazın."
       noNotepadSummary: "Liste seçilmedi"
       notepadMissing: "“$1” şu an bağlı Maimemo hesabında yok. Başka bir liste seçin ya da yeni bir tane oluşturun."
       createFailed: "Liste oluşturulamadı. Maimemo'nun yanıtı: $1"

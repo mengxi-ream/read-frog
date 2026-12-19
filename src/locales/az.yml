@@ -2809,7 +2809,6 @@ connectedApps:
       notepadPlaceholder: "Axtarın və ya yaratmaq üçün ad yazın"
       notepadCreatedOn: "$1 tarixində yaradılıb"
       noNotepad: "Siyahı seçilməyib, ona görə Maimemo-da heç nə saxlanılmır. Bir siyahı seçin və ya yaratmaq üçün ad yazın."
-      noNotepads: "Siyahı tapılmadı. Yaratmaq üçün ad yazın."
       noNotepadSummary: "Siyahı seçilməyib"
       notepadMissing: "“$1” hazırda qoşulmuş Maimemo hesabında yoxdur. Başqa siyahı seçin və ya yenisini yaradın."
       createFailed: "Siyahı yaratmaq olmadı. Maimemo-nun cavabı: $1"

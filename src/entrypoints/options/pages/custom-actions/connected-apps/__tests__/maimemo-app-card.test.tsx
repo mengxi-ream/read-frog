@@ -228,3 +228,153 @@ describe("the Maimemo card", () => {
     expect(within(card).getByRole("button", { name: menuLabel })).toBeVisible()
   })
 })
+
+describe("connecting Maimemo", () => {
+  const readFrogs = i18n.t("name")
+  /** A Maimemo with `notepads`, whose making of one answers `made` (counted), or fails with `refusal`. */
+  function answerMaimemo({
+    notepads = [] as { id: string; title: string }[],
+    refusal,
+    listFails = false,
+  }: {
+    notepads?: { id: string; title: string }[]
+    refusal?: string
+    listFails?: boolean
+  } = {}) {
+    const made: string[] = []
+    vi.mocked(sendMessage).mockImplementation((async (type: string, data: any) => {
+      if (type === "listMaimemoNotepads") {
+        return listFails
+          ? { ok: false, error: { kind: "unavailable", reason: "http_error" } }
+          : { ok: true, notepads: notepads.map((notepad) => ({ ...notepad, createdAt: null })) }
+      }
+      if (type === "createMaimemoNotepad") {
+        made.push(data.notepad.title)
+        return refusal
+          ? { ok: false, error: { kind: "rejected", reason: refusal } }
+          : {
+              ok: true,
+              notepad: { id: `np-new-${made.length}`, title: data.notepad.title, createdAt: null },
+            }
+      }
+      return undefined
+    }) as never)
+    return made
+  }
+
+  function withMaimemo(maimemo: Record<string, { notepadId?: string } | undefined>) {
+    const config = structuredClone(DEFAULT_CONFIG)
+    for (const [key, settings] of Object.entries(maimemo)) {
+      const action = config.selectionToolbar.builtInActions[key as "dictionary"]
+      if (settings) action.maimemo = { enabled: true, notepadTitle: "Read Frog", ...settings }
+    }
+    return config
+  }
+
+  const builtIn = (store: ReturnType<typeof createStore>, key: "dictionary" | "sentenceAnalysis") =>
+    store.get(configFieldsAtomMap.selectionToolbar).builtInActions[key].maimemo
+
+  /** Renders the section not connected, then comes back to it connected. */
+  async function connect(config: Config, link?: ConnectedAppLink) {
+    const rendered = await renderSection(config, link)
+    await within(rendered.card).findByRole("button", { name: t("connect") })
+    mocks.status.mockResolvedValue(CONNECTED)
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    await waitFor(() => expect(rendered.card).toHaveTextContent(t("connected")))
+    return rendered
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await fakeBrowser.storage.local.clear()
+    mocks.session = { user: { id: "user-1" } }
+    mocks.status.mockResolvedValue(NOT_CONNECTED)
+  })
+
+  it("makes Read Frog's notepad in an account with none, for an action that had Maimemo on without one", async () => {
+    const made = answerMaimemo()
+    const { store } = await connect(withMaimemo({ dictionary: {} }))
+
+    await waitFor(() =>
+      expect(builtIn(store, "dictionary")).toMatchObject({
+        enabled: true,
+        notepadId: "np-new-1",
+        notepadTitle: readFrogs,
+      }),
+    )
+    expect(made).toEqual([readFrogs])
+  })
+
+  it("makes Read Frog's notepad in an account with none, though no action has Maimemo on", async () => {
+    const made = answerMaimemo()
+    await connect(withMaimemo({}))
+
+    await waitFor(() => expect(made).toEqual([readFrogs]))
+  })
+
+  it("keeps a notepad the account has, and gives an action whose notepad it lacks that one", async () => {
+    const made = answerMaimemo({ notepads: [{ id: "np-kept", title: "考研词汇" }] })
+    const { store } = await connect(
+      withMaimemo({
+        dictionary: { notepadId: "np-gone" },
+        sentenceAnalysis: { notepadId: "np-kept" },
+      }),
+    )
+
+    await waitFor(() => expect(builtIn(store, "dictionary")?.notepadId).toBe("np-kept"))
+    expect(builtIn(store, "dictionary")?.notepadTitle).toBe("考研词汇")
+    expect(builtIn(store, "sentenceAnalysis")).toMatchObject({ notepadId: "np-kept" })
+    expect(made).toEqual([])
+  })
+
+  it("changes no action when Maimemo makes no more notepads, and says so", async () => {
+    const made = answerMaimemo({ refusal: "notepad_limit" })
+    const { store } = await connect(withMaimemo({ dictionary: {} }))
+
+    await waitFor(() =>
+      expect(mocks.toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ title: i18n.t("connectedApps.maimemoNotepadLimit") }),
+      ),
+    )
+    expect(made).toEqual([readFrogs])
+    expect(builtIn(store, "dictionary")).toEqual({ enabled: true, notepadTitle: "Read Frog" })
+  })
+
+  it("changes nothing when the notepads can't be read", async () => {
+    const made = answerMaimemo({ listFails: true })
+    const { store } = await connect(withMaimemo({ dictionary: { notepadId: "np-old" } }))
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith("listMaimemoNotepads"))
+    await act(async () => {})
+    expect(made).toEqual([])
+    expect(builtIn(store, "dictionary")?.notepadId).toBe("np-old")
+  })
+
+  it("makes one notepad when a link turns Maimemo on for one action as another is set up", async () => {
+    const made = answerMaimemo()
+    const { store } = await connect(withMaimemo({ sentenceAnalysis: {} }), {
+      app: "maimemo",
+      intent: "connect",
+      actionId: BUILT_IN_DICTIONARY_ACTION_ID,
+    })
+
+    await waitFor(() => expect(builtIn(store, "sentenceAnalysis")?.notepadId).toBe("np-new-1"))
+    await waitFor(() => expect(builtIn(store, "dictionary")?.notepadId).toBe("np-new-1"))
+    expect(made).toEqual([readFrogs])
+  })
+
+  it("makes nothing on a page opened with Maimemo already connected", async () => {
+    mocks.status.mockResolvedValue(CONNECTED)
+    const made = answerMaimemo()
+    const { card } = await renderSection(withMaimemo({ dictionary: {} }))
+
+    await waitFor(() => expect(card).toHaveTextContent(t("connected")))
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    expect(sendMessage).not.toHaveBeenCalledWith("listMaimemoNotepads")
+    expect(made).toEqual([])
+  })
+})

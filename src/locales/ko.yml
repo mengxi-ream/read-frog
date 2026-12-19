@@ -2811,7 +2811,6 @@ connectedApps:
       notepadPlaceholder: "검색하거나 이름을 입력해 새로 만들기"
       notepadCreatedOn: "$1 생성"
       noNotepad: "단어장을 고르지 않아 Maimemo에 저장되지 않습니다. 단어장을 고르거나 이름을 입력해 새로 만드세요."
-      noNotepads: "단어장이 없습니다. 이름을 입력하면 새로 만들 수 있습니다."
       noNotepadSummary: "단어장을 고르지 않음"
       notepadMissing: "지금 연결된 Maimemo 계정에 “$1”이(가) 없습니다. 다른 단어장을 고르거나 새로 만드세요."
       createFailed: "단어장을 만들지 못했습니다. Maimemo 메시지: $1"

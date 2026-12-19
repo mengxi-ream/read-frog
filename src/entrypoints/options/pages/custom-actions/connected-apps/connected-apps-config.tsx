@@ -50,7 +50,7 @@ import { connectedAppLinkAtom, justEnabledAppAtom } from "../atoms"
 import { ConnectedAppActionRows } from "./action-rows"
 import { StatusDot } from "./status-dot"
 import { ANKI_STATUS_QUERY_KEY, useAnkiStatus } from "./use-anki-status"
-import { useConnectedAppChanges } from "./use-connected-apps"
+import { useConnectedAppChanges, useSetUpMaimemoNotepads } from "./use-connected-apps"
 
 function t(key: string, substitutions?: string[]) {
   const translate = i18n.t as (key: string, substitutions?: string[]) => string
@@ -595,7 +595,21 @@ function AnkiAppCard() {
 function MaimemoAppCard() {
   const link = useCardLink("maimemo")
   const { data: session } = authClient.useSession()
+  const userId = session?.user?.id
   const connected = useMaimemoConnected({ refetchOnReturn: true })
+  const setUpNotepads = useSetUpMaimemoNotepads()
+
+  // The reader connected Maimemo while on this page: from not connected to
+  // connected, for the same account (a sign-in only reads a connection made
+  // before).
+  const seen = useRef<{ userId: string | undefined; connected: boolean | undefined } | null>(null)
+  useEffect(() => {
+    const before = seen.current
+    seen.current = { userId, connected }
+    if (connected === true && before?.connected === false && before.userId === userId) {
+      void setUpNotepads()
+    }
+  }, [connected, userId, setUpNotepads])
 
   // A link that asked to turn Maimemo on for an action: done once Maimemo is
   // connected, at once or when the reader comes back from Maimemo's page.
