@@ -16,6 +16,22 @@ import { OVERLAY_Z_INDEX_CLASS_NAME } from "./toolkit"
 
 const log = createLogger("content/settings-popover")
 
+/** How long the popup has to say how tall it is before the gear gives up and opens the options page. */
+const POPUP_CONNECT_TIMEOUT_MS = 5000
+
+/**
+ * A page its server sandboxes (`Content-Security-Policy: sandbox`, as raw.githubusercontent.com
+ * does): the popup's frame would be sandboxed too and never say hello. Pages opened from files
+ * have no origin either, but can't be sandboxed.
+ */
+function isSandboxedPage() {
+  return window.origin === "null" && window.location.protocol !== "file:"
+}
+
+function openOptionsPage() {
+  void sendMessage("openOptionsPage", undefined).catch(() => {})
+}
+
 const FRAME_CSS = `
 iframe {
   display: block;
@@ -31,16 +47,21 @@ iframe {
  * in a frame (utils/in-page-popup.ts). The frame is made as the popover opens and taken off as it
  * closes, so the popup asks the server for what it shows (the account, the usage) only while it
  * is open, as the toolbar's does: never as a page loads or the pointer passes over the column.
+ * Where the popup can't show, the gear opens the options page, as it did before it had one.
  */
 export function SettingsButton({
   side,
   expanded,
+  shown,
   className,
   open,
   onOpenChange,
 }: {
   side: FloatingButtonSide
+  /** Out beside the frog, rather than tucked behind it. */
   expanded: boolean
+  /** On screen: out, and not faded out as it is while the frog is locked and the pointer away. */
+  shown: boolean
   className?: string
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -48,6 +69,9 @@ export function SettingsButton({
   const [tooltipOpen, setTooltipOpen] = useState(false)
   // Null until the popup says how tall it is: an empty popover would flash first.
   const [frameHeight, setFrameHeight] = useState<number | null>(null)
+  // A new frame for each opening, as one opened again while it fades out would keep the old
+  // frame, which has said how tall it is already.
+  const [frameKey, setFrameKey] = useState(0)
   const label = i18n.t("options.floatingButton.tooltips.settings")
 
   // The popover closes with its button, whatever takes the button away: the floating button
@@ -58,8 +82,16 @@ export function SettingsButton({
   return (
     <Popover
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (nextOpen) setFrameHeight(null)
+      onOpenChange={(nextOpen, details) => {
+        if (nextOpen && isSandboxedPage()) {
+          details.cancel()
+          openOptionsPage()
+          return
+        }
+        if (nextOpen) {
+          setFrameHeight(null)
+          setFrameKey((key) => key + 1)
+        }
         onOpenChange(nextOpen)
       }}
     >
@@ -67,8 +99,8 @@ export function SettingsButton({
         content={label}
         side={side}
         // Focus comes back to the gear when the popover closes, so its label would otherwise
-        // stay on screen after the gear fades out.
-        open={tooltipOpen && !open && expanded}
+        // stay on screen after the gear tucks away or fades out.
+        open={tooltipOpen && !open && shown}
         onOpenChange={setTooltipOpen}
         render={
           <PopoverTrigger
@@ -106,6 +138,7 @@ export function SettingsButton({
         aria-label={label}
       >
         <PopupFrame
+          key={frameKey}
           height={frameHeight}
           onHeight={setFrameHeight}
           onClose={() => onOpenChange(false)}
@@ -138,6 +171,7 @@ function PopupFrame({
     let gone = false
     let token: string | null = null
     let port: MessagePort | null = null
+    let connectTimer: ReturnType<typeof setTimeout> | undefined
     const { host, frame } = createExtensionFrame({
       tag: "read-frog-popup",
       page: IN_PAGE_POPUP_PAGE,
@@ -149,12 +183,16 @@ function PopupFrame({
       port?.close()
       port = greetExtensionFrame(frame, token)
       if (port)
-        port.onmessage = (event: MessageEvent<InPagePopupMessage>) => handleMessage(event.data)
+        port.onmessage = (event: MessageEvent<InPagePopupMessage>) => {
+          if (event.data?.type === "size") clearTimeout(connectTimer)
+          handleMessage(event.data)
+        }
     })
 
     const takeOff = () => {
       if (gone) return
       gone = true
+      clearTimeout(connectTimer)
       port?.close()
       host.remove()
       if (token) void sendMessage("inPagePopupClosed", { token }).catch(() => {})
@@ -183,6 +221,12 @@ function PopupFrame({
         token = answer
         // The frame loads once it is in the page, and says hello to the popup then.
         slot.append(host)
+        connectTimer = setTimeout(() => {
+          log.warn("The popup did not show in the page")
+          takeOff()
+          close()
+          openOptionsPage()
+        }, POPUP_CONNECT_TIMEOUT_MS)
       },
       (error: unknown) => {
         log.warn("Could not open the popup", { error })

@@ -7,6 +7,7 @@ import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { isSidePanelEnabled } from "@/utils/side-panel"
+import { createTabTurns } from "./tab-turns"
 
 const log = createLogger("background/in-page-panel")
 
@@ -46,19 +47,7 @@ export function createInPagePanels({
    * The tab's toggle or show in progress. Each waits for the one before: two at once would make
    * two tokens, and the panel the shell opens with one would ask for the other and never connect.
    */
-  const turns = new Map<number, Promise<unknown>>()
-  function inTurn<T>(tabId: number, task: () => Promise<T>): Promise<T> {
-    const result = (turns.get(tabId) ?? Promise.resolve()).then(task)
-    const done = result.then(
-      () => {},
-      () => {},
-    )
-    turns.set(tabId, done)
-    void done.then(() => {
-      if (turns.get(tabId) === done) turns.delete(tabId)
-    })
-    return result
-  }
+  const inTurn = createTabTurns()
 
   /** The tab's token, made and kept before the shell is told, which loads the panel that asks. */
   async function tokenFor(tabId: number): Promise<{ token: string; isNew: boolean }> {

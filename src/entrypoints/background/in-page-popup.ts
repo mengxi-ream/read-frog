@@ -4,6 +4,7 @@ import { storage } from "#imports"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { sendMessage } from "@/utils/message"
 import { getPageTranslationEnabled } from "@/utils/page-translation-state"
+import { createTabTurns } from "./tab-turns"
 
 /** In `storage.session` while the tab's popup is open: the token the gear says hello to it with. */
 function openPopupKey(tabId: number) {
@@ -41,19 +42,30 @@ export function setupInPagePopupMessageHandler({
   windows: WindowsApi | undefined
   tabs: TabsApi | undefined
 }) {
+  /**
+   * The tab's open or close in progress. A close reads the token before it removes it, so an open
+   * between the two would have its new token removed, and its popup would never connect.
+   */
+  const inTurn = createTabTurns()
+
   registerMessageHandler("openInPagePopup", async ({ sender }) => {
-    if (typeof sender.tab?.id !== "number" || sender.frameId !== 0) return null
-    const token = getRandomUUID()
-    await storage.setItem(openPopupKey(sender.tab.id), token)
-    return token
+    const tabId = sender.tab?.id
+    if (typeof tabId !== "number" || sender.frameId !== 0) return null
+    return inTurn(tabId, async () => {
+      const token = getRandomUUID()
+      await storage.setItem(openPopupKey(tabId), token)
+      return token
+    })
   })
   registerMessageHandler("inPagePopupClosed", async ({ sender, data }) => {
     const tabId = sender.tab?.id
     if (typeof tabId !== "number") return
-    // The gear may have opened it again since, with a new token.
-    if ((await storage.getItem<string>(openPopupKey(tabId))) === data.token) {
-      await storage.removeItem(openPopupKey(tabId))
-    }
+    return inTurn(tabId, async () => {
+      // The gear may have opened it again since, with a new token.
+      if ((await storage.getItem<string>(openPopupKey(tabId))) === data.token) {
+        await storage.removeItem(openPopupKey(tabId))
+      }
+    })
   })
   registerMessageHandler(
     "getInPagePopupHost",

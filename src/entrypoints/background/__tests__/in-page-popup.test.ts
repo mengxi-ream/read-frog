@@ -45,6 +45,17 @@ describe("the popup in a page", () => {
     await expect(storage.getItem(openKey(7))).resolves.toBeNull()
   })
 
+  it("keeps the token of a popup opened again while the one before it is still closing", async () => {
+    const { ask } = setup()
+    const first = await ask("openInPagePopup", { tab, frameId: 0 })
+
+    const [, second] = await Promise.all([
+      ask("inPagePopupClosed", { tab, frameId: 0 }, { token: first }),
+      ask("openInPagePopup", { tab, frameId: 0 }),
+    ])
+    await expect(storage.getItem(openKey(7))).resolves.toBe(second)
+  })
+
   it("opens one only for a tab's top frame", async () => {
     const { ask } = setup()
     await expect(ask("openInPagePopup", { tab, frameId: 2 })).resolves.toBeNull()

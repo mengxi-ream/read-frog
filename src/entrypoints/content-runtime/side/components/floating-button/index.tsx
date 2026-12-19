@@ -576,6 +576,7 @@ export default function FloatingButton() {
         <SettingsButton
           side={floatingButtonSide}
           expanded={areToolsOut}
+          shown={isFloatingButtonExpanded}
           className={settingsClassName}
           open={isSettingsOpen}
           onOpenChange={handleSettingsOpenChange}

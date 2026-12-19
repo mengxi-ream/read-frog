@@ -79,6 +79,30 @@ vi.mock("../../../main", () => ({
   shadowWrapper: document.body,
 }))
 
+/** The popup page's frames as they're made, and the ports the gear talks to each through. */
+const popupFrameParts = vi.hoisted(() => ({
+  frames: [] as HTMLIFrameElement[],
+  ports: [] as MessagePort[],
+}))
+
+vi.mock("../../../extension-frame", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../extension-frame")>()
+  return {
+    ...actual,
+    createExtensionFrame: (options: Parameters<typeof actual.createExtensionFrame>[0]) => {
+      const made = actual.createExtensionFrame(options)
+      popupFrameParts.frames.push(made.frame)
+      return made
+    },
+    // jsdom loads no extension page in the frame: the test is the page.
+    greetExtensionFrame: () => {
+      const channel = new MessageChannel()
+      popupFrameParts.ports.push(channel.port2)
+      return channel.port1
+    },
+  }
+})
+
 vi.mock("@/utils/message", () => ({
   sendMessage: vi.fn<(...args: any[]) => any>(),
 }))
@@ -111,6 +135,9 @@ afterEach(() => {
   difficultWordsAccessMock.data = "denied"
   difficultWordsTab.update({ enabled: false, count: 0 })
   vi.mocked(sendMessage).mockReset()
+  for (const port of popupFrameParts.ports) port.close()
+  popupFrameParts.frames.length = 0
+  popupFrameParts.ports.length = 0
   toastAddMock.mockReset()
   toastCloseMock.mockReset()
   window.history.replaceState({}, "", "/")
@@ -751,5 +778,90 @@ describe("the gear's popup", () => {
     })
     expect(popupFrames()).toHaveLength(0)
     expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "only" }])
+  })
+
+  it("makes a new frame when the popup opens again before it has faded out", async () => {
+    answerTokens("first", "second")
+    // The closing animation still running as the gear is clicked again.
+    const closing = { finished: new Promise(() => {}) } as unknown as Animation
+    Object.defineProperty(Element.prototype, "getAnimations", {
+      configurable: true,
+      value: () => [closing],
+    })
+    onTestFinished(() => {
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations
+    })
+    const { unmount } = renderFloatingButton()
+    fireEvent.click(gear())
+    await waitFor(() => expect(popupFrames()).toHaveLength(1))
+    fireEvent.click(gear())
+    fireEvent.click(gear())
+
+    await waitFor(() =>
+      expect(actionMessages().filter(([type]) => type === "openInPagePopup")).toHaveLength(2),
+    )
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "first" }])
+    await waitFor(() => expect(popupFrameParts.frames).toHaveLength(2))
+    expect(popupFrames()).toHaveLength(1)
+    unmount()
+    expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "second" }])
+  })
+
+  it("opens the options page instead on a page its server sandboxes, where the popup can't show", () => {
+    answerTokens("unused")
+    Object.defineProperty(window, "origin", { configurable: true, value: "null" })
+    onTestFinished(() => {
+      delete (window as { origin?: unknown }).origin
+    })
+    renderFloatingButton()
+    fireEvent.click(gear())
+
+    expect(screen.queryByRole("dialog", { name: SETTINGS })).toBeNull()
+    expect(actionMessages()).toEqual([["openOptionsPage", undefined]])
+  })
+
+  describe("while the popup has 5 seconds to show", () => {
+    async function openWithTimers() {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+      answerTokens("only")
+      const { unmount } = renderFloatingButton()
+      fireEvent.click(gear())
+      await act(async () => {})
+      expect(popupFrames()).toHaveLength(1)
+      act(() => {
+        popupFrameParts.frames[0]!.dispatchEvent(new Event("load"))
+      })
+      return unmount
+    }
+
+    it("opens the options page instead when the popup doesn't show", async () => {
+      await openWithTimers()
+      act(() => {
+        vi.advanceTimersByTime(4999)
+      })
+      expect(popupFrames()).toHaveLength(1)
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+
+      expect(popupFrames()).toHaveLength(0)
+      expect(actionMessages()).toContainEqual(["inPagePopupClosed", { token: "only" }])
+      expect(actionMessages()).toContainEqual(["openOptionsPage", undefined])
+    })
+
+    it("keeps a popup that said how tall it is", async () => {
+      const unmount = await openWithTimers()
+      popupFrameParts.ports[0]!.postMessage({ type: "size", height: 397 })
+      await vi.waitFor(() =>
+        expect(screen.getByRole("dialog", { name: SETTINGS }).className).not.toContain("opacity-0"),
+      )
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+
+      expect(popupFrames()).toHaveLength(1)
+      expect(actionMessages()).not.toContainEqual(["openOptionsPage", undefined])
+      unmount()
+    })
   })
 })
