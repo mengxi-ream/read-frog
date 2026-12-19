@@ -11,6 +11,7 @@ import { EntityEditor } from "../../../components/entity-editor"
 import { selectedCustomActionIdAtom } from "../atoms"
 import { ActionEditor, BuiltInActionEditor, CustomActionEditor } from "./action-editor"
 import { ActionEditorTabs } from "./editor-tabs"
+import { SaveToTab } from "./save-to-tab"
 
 export function CustomActionConfigForm() {
   const selectionToolbarConfig = useAtomValue(configFieldsAtomMap.selectionToolbar)
@@ -47,8 +48,9 @@ export function CustomActionConfigForm() {
   return <EditableActionEditor key={selectedAction.id} action={selectedAction} />
 }
 
-// A built-in action is read-only but for its provider and its Notebase
-// connection; "Customize" makes an editable copy.
+// A built-in action is read-only but for its provider and where it saves: its
+// Notebase connection, its Anki and Maimemo settings and which of them is the
+// default. "Customize" makes an editable copy.
 function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
   return (
     <BuiltInActionEditor.Provider action={action}>
@@ -68,7 +70,7 @@ function BuiltInEditor({ action }: { action: SelectionToolbarCustomAction }) {
                 <ActionEditor.Layout.ReadOnly />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
         </EntityEditor.Root>
       </ActionEditor.Form>
@@ -95,7 +97,7 @@ function EditableActionEditor({ action }: { action: SelectionToolbarCustomAction
                 <ActionEditor.Layout.Editable />
               </EntityEditor.Body>
             }
-            notebase={<ActionEditor.NotebaseConnectionField variant="tab" />}
+            save={<SaveToTab notebase={<ActionEditor.NotebaseConnectionField variant="tab" />} />}
           />
           <EntityEditor.Footer>
             <ActionEditor.DuplicateButton />

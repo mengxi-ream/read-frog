@@ -746,6 +746,7 @@ describe("background analytics", () => {
       save_source: "note_suggestion" as const,
       note_count: 2,
       edited_note_count: 1,
+      destination: "notebase" as const,
     }
     const { edited_note_count: _editedNoteCount, ...requestedWithoutEdits } = requested
     const completed = {
@@ -757,9 +758,21 @@ describe("background analytics", () => {
       is_guide: true,
       failure_reason: "note_limit" as const,
     }
+    const { failure_reason: _failureReason, ...completedWithoutFailure } = completed
+    const duplicateInAnki = {
+      ...completedWithoutFailure,
+      outcome: "success" as const,
+      path: "direct" as const,
+      is_guide: false,
+      destination: "anki" as const,
+      duplicate: true as const,
+    }
 
     await captureFeatureUsedEventInBackground(requested)
     await captureFeatureUsedEventInBackground(completed)
+    await captureFeatureUsedEventInBackground(duplicateInAnki)
+    await captureFeatureUsedEventInBackground({ ...requested, destination: "dropbox" as never })
+    await captureFeatureUsedEventInBackground({ ...completed, destination: undefined as never })
     await captureFeatureUsedEventInBackground({ ...completed, path: "teleport" as never })
     await captureFeatureUsedEventInBackground({ ...requested, save_source: "popup" as never })
     await captureFeatureUsedEventInBackground({ ...requested, action_id: "save_maybe" as never })
@@ -772,10 +785,11 @@ describe("background analytics", () => {
       ...requestedWithoutEdits,
     } as unknown as typeof requested)
 
-    expect(posthogCaptureMock).toHaveBeenCalledTimes(3)
+    expect(posthogCaptureMock).toHaveBeenCalledTimes(4)
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(1, "feature_used", requested)
     expect(posthogCaptureMock).toHaveBeenNthCalledWith(2, "feature_used", completed)
-    expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", {
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(3, "feature_used", duplicateInAnki)
+    expect(posthogCaptureMock).toHaveBeenNthCalledWith(4, "feature_used", {
       ...requested,
       surface: "video_subtitles",
     })

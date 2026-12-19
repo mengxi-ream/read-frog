@@ -185,6 +185,9 @@ export const SETTING_DEFAULTS: Readonly<Record<string, readonly SyncJson[]>> = {
   "chat.toolPermissions": [{}],
   "chat.webAccess": [true],
   "chat.imageInput": [{}],
+  "connectedApps.anki.connected": [false],
+  "connectedApps.anki.url": ["http://127.0.0.1:8765"],
+  "connectedApps.anki.secretKey": [null],
 }
 
 /** One mode per platform: "off" where subtitles were off before v126, as they started. */

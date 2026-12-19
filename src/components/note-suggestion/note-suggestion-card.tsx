@@ -1,11 +1,13 @@
 import type { NoteOriginInput } from "@read-frog/definitions"
 import type { NoteSuggestionFeature, NoteSuggestionSessionResult } from "./use-note-suggestion"
+import type { SaveToNotebaseOutcome } from "@/components/custom-action/use-save-to-notebase"
 import type { SurfaceByFeature } from "@/types/analytics"
+import type { SaveDestination } from "@/types/config/connected-apps"
 import type { NoteSuggestionNoteRecord } from "@/utils/note-suggestion/types"
 import { IconBookmarkPlus } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useId, useRef, useState } from "react"
-import { useSaveToNotebase } from "@/components/custom-action/use-save-to-notebase"
+import { useSaveNote } from "@/components/custom-action/use-save-note"
 import { Button } from "@/components/ui/base-ui/button"
 import { Checkbox } from "@/components/ui/base-ui/checkbox"
 import {
@@ -18,7 +20,9 @@ import {
 import { Label } from "@/components/ui/base-ui/label"
 import { Switch } from "@/components/ui/base-ui/switch"
 import { toastManager } from "@/components/ui/base-ui/toast"
+import { useConnectedAppStates } from "@/hooks/use-maimemo-connected"
 import { configAtom, writeConfigAtom } from "@/utils/atoms/config"
+import { getEffectiveSaveDestination } from "@/utils/connected-apps/action-settings"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
 import { isFeatureSwitchOn, setFeatureOn } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
@@ -98,8 +102,23 @@ export function NoteSuggestionCard({
   const config = useAtomValue(configAtom)
   const writeConfig = useSetAtom(writeConfigAtom)
   const { selectionToolbar } = config
-  const { save, isSaving } = useSaveToNotebase()
+  const { save, isSaving, savingTo } = useSaveNote()
   const [saveState, setSaveState] = useState<"idle" | "saved" | "stale">("idle")
+  // Where Save sends the notes: the action's default destination, as its own
+  // save button. Kept from the save once it is done.
+  const liveDestinationAction = findSelectionToolbarAction(selectionToolbar, actionSnapshot.id)
+  // Maimemo's connection is the account's, asked only when it is the default;
+  // until the answer, the default is taken at its word.
+  const defaultsToMaimemo = liveDestinationAction?.saveDestination === "maimemo"
+  const connected = useConnectedAppStates({
+    enabled: defaultsToMaimemo,
+    maimemoWhileUnknown: defaultsToMaimemo,
+  })
+  const defaultDestination: SaveDestination = liveDestinationAction
+    ? getEffectiveSaveDestination(connected, liveDestinationAction)
+    : "notebase"
+  const [savedDestination, setSavedDestination] = useState<SaveDestination | null>(null)
+  const destination = savedDestination ?? defaultDestination
   // Save re-enables after a failed save or a dismissed dialog; a retry is not
   // another acceptance.
   const acceptanceTrackedRef = useRef(false)
@@ -166,24 +185,30 @@ export function NoteSuggestionCard({
         provider: analyticsProvider,
       })
     }
+    const markSaved = (outcome: SaveToNotebaseOutcome, savedTo: SaveDestination) => {
+      if (outcome !== "saved") return
+      setSavedDestination(savedTo)
+      setSaveState("saved")
+    }
     const outcome = await save({
       action: liveAction,
       results: selectedNotes,
       analyticsSource: "note_suggestion",
       surface,
       origin: noteOrigin,
+      destination: defaultDestination,
+      // Saved after all, from the failed save's toast: here or in the Notebase.
+      onRetried: markSaved,
     })
-    if (outcome === "saved") {
-      setSaveState("saved")
-    }
+    markSaved(outcome, defaultDestination)
   }
 
   const isInteractionDisabled = isSaving || saveState !== "idle"
   const isButtonDisabled = isInteractionDisabled || selectedNotes.length === 0
   const buttonLabel = isSaving
-    ? i18n.t("action.saveToNotebaseSaving")
+    ? i18n.t(`noteSuggestion.savingTo.${savingTo ?? destination}`)
     : saveState === "saved"
-      ? i18n.t("noteSuggestion.saved")
+      ? i18n.t(`noteSuggestion.savedTo.${destination}`)
       : i18n.t("noteSuggestion.save")
 
   return (
@@ -213,7 +238,9 @@ export function NoteSuggestionCard({
           </Label>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{i18n.t("noteSuggestion.description")}</p>
+      <p className="text-xs text-muted-foreground">
+        {i18n.t(`noteSuggestion.description.${destination}`)}
+      </p>
       <div className="space-y-1">
         {validated.notes.map((note, index) => (
           <NoteRow

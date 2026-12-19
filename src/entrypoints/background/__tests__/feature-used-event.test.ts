@@ -82,6 +82,7 @@ describe("setupFeatureUsedEventHandlers", () => {
         save_source: "custom_action",
         note_count: 1,
         edited_note_count: 0,
+        destination: "notebase",
         outcome: "success",
       },
     })

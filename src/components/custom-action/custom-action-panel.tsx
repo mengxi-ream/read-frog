@@ -43,7 +43,7 @@ import { customActionRequestAtom } from "./atoms"
 import { CustomActionContent } from "./custom-action-content"
 import { CustomActionToolButton } from "./custom-action-tool-button"
 import { EditNoteButton, NoteFieldsEditor } from "./note-fields-editor"
-import { SaveToNotebaseButton } from "./save-to-notebase-button"
+import { SaveNoteButton } from "./save-note-button"
 import {
   buildCustomActionExecutionPlan,
   useCustomActionExecution,
@@ -476,7 +476,7 @@ function Footer({
           {noteEditor.fields.length > 0 && (
             <EditNoteButton pressed={noteEditor.open} onPressedChange={noteEditor.setOpen} />
           )}
-          <SaveToNotebaseButton
+          <SaveNoteButton
             action={action}
             failed={!!error}
             isRunning={isRunning}

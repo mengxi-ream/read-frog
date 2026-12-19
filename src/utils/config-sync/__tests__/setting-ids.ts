@@ -320,6 +320,9 @@ export const SETTING_IDS: readonly string[] = [
   "chat.toolPermissions",
   "chat.webAccess",
   "chat.imageInput",
+  "connectedApps.anki.connected",
+  "connectedApps.anki.url",
+  "connectedApps.anki.secretKey",
 ]
 
 // The ids of settings no build has any more. They stay taken: one given to
