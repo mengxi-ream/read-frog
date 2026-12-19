@@ -154,6 +154,50 @@ describe("ChatMarkdown while the answer is written", () => {
     rerender(<ChatMarkdown text={`${head}\n| --- | --- |\n| Paris | 3`} writing />)
     expect(screen.getByRole("table")).toHaveTextContent("CityPriceParis3")
   })
+
+  it("does not hold back lines of pipes that can no longer be a table", () => {
+    render(<ChatMarkdown text={"| City | Price |\n| Paris"} writing />)
+    expect(screen.getByText(/Paris/)).toHaveTextContent("| City | Price | | Paris", {
+      normalizeWhitespace: true,
+    })
+  })
+
+  it("holds nothing back in code", () => {
+    const union = 'Type:\n\n```ts\ntype A =\n  | "a"\n  | "b"'
+    const { container, rerender } = render(<ChatMarkdown text={union} writing />)
+    expect(container.querySelector("code")).toHaveTextContent('| "a" | "b"')
+
+    rerender(<ChatMarkdown text={"```py\nx = a **"} writing />)
+    expect(container.querySelector("code")).toHaveTextContent("x = a **")
+
+    // A fence of tildes is not a strikethrough's marks.
+    rerender(<ChatMarkdown text={"Run:\n\n~~~"} writing />)
+    expect(container.textContent).toBe("Run:")
+    expect(container.querySelector("code")).toBeInTheDocument()
+  })
+
+  // Streamdown would cut the answer there until a `>` came.
+  it("keeps what follows a < that starts no tag", () => {
+    const text = "When a<b, return -1.\n\nOtherwise 1."
+    const { container, rerender } = render(<ChatMarkdown text={text} writing />)
+    expect(container.textContent).toBe("When a<b, return -1.Otherwise 1.")
+
+    rerender(<ChatMarkdown text={text} />)
+    expect(container.textContent).toBe("When a<b, return -1.Otherwise 1.")
+  })
+})
+
+describe("ChatMarkdown once the answer is written", () => {
+  // What is completed while it is written would be made up in a finished answer.
+  it("draws its end as the model wrote it, completing nothing", () => {
+    const { container, rerender } = render(
+      <ChatMarkdown text="English *hound* comes from Proto-Germanic *hundaz." />,
+    )
+    expect(container.textContent).toBe("English hound comes from Proto-Germanic *hundaz.")
+
+    rerender(<ChatMarkdown text="The range is [0, 1) here." />)
+    expect(container.textContent).toBe("The range is [0, 1) here.")
+  })
 })
 
 describe("ChatMarkdown addresses", () => {

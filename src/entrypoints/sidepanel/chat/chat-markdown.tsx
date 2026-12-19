@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { Components, ExtraProps, StreamdownProps } from "streamdown/core"
-import { cjk } from "@streamdown/cjk"
+import { createCjkPlugin } from "@streamdown/cjk"
 import { IconChevronRight } from "@tabler/icons-react"
 import { useLayoutEffect, useRef, useState } from "react"
 import { defaultRehypePlugins, Streamdown } from "streamdown/core"
@@ -189,15 +189,19 @@ const COMPONENTS: Components = {
 
 // remark-cjk-friendly, by way of @streamdown/cjk: `**revival（复兴）**是` is
 // bold, as a reader of Chinese or Japanese expects; CommonMark alone leaves the
-// asterisks.
-const PLUGINS: StreamdownProps["plugins"] = { cjk }
+// asterisks. A single tilde strikes nothing through: `3~5 元，时间 2~3 天` is
+// two ranges, not "5 元，时间 2" struck through. Two tildes still do.
+const PLUGINS: StreamdownProps["plugins"] = { cjk: createCjkPlugin({ singleTilde: false }) }
 
 /**
- * What Streamdown does to an answer's unfinished end, so it doesn't show as
- * Markdown syntax: `**bold` is bold already, and a link whose address is still
- * coming is its words alone, not a link to an address cut off.
+ * What Streamdown does to an answer's unfinished end while it is written, so
+ * it doesn't show as Markdown syntax: `**bold` is bold already, and a link
+ * whose address is still coming is its words alone, not a link to an address
+ * cut off. Two of its repairs are off. It would cut the answer at what could
+ * start an HTML tag (`a<b`) until a `>` came, though HTML shows as text here
+ * anyway; and it would close a `$$` with another, though math is not drawn.
  */
-const REMEND: StreamdownProps["remend"] = { linkMode: "text-only" }
+const REMEND: StreamdownProps["remend"] = { linkMode: "text-only", htmlTags: false, katex: false }
 
 /**
  * Emphasis or strikethrough marks at the very end of what is written so far.
@@ -214,6 +218,9 @@ const TABLE_ROW = /^ {0,3}\|/
 /** The line under a table's head: dashes for each column, with a colon at either end. */
 const DELIMITER_ROW = /^ {0,3}\|?(?:\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?\s*$/
 
+/** What the line under a table's head is made of, while it is written too. */
+const DELIMITER_CHARACTERS = /^[\s|:-]*$/
+
 /** How many cells a row has: what is between its pipes, not counting an escaped one. */
 function cellCount(row: string): number {
   return row.replaceAll("\\|", "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").length
@@ -221,8 +228,9 @@ function cellCount(row: string): number {
 
 /**
  * The line a table starts on, when the answer ends with one that Markdown
- * cannot yet tell is a table: its head, and the line under it until that has a
- * cell for every column. Until then, it would show as a line of pipes.
+ * cannot yet tell is a table: its head, and the line under it while that is
+ * still becoming a cell of dashes for every column. Until then, it would show
+ * as a line of pipes. Lines that can no longer become a table are not held back.
  */
 function unfinishedTableAt(lines: readonly string[]): number | undefined {
   const end = lines.at(-1) === "" ? lines.length - 1 : lines.length
@@ -230,17 +238,62 @@ function unfinishedTableAt(lines: readonly string[]): number | undefined {
   while (start > 0 && TABLE_ROW.test(lines[start - 1] ?? "")) start -= 1
   if (end - start === 1) return start
   if (end - start !== 2) return undefined
-  const head = lines[start] ?? ""
+  const columns = cellCount(lines[start] ?? "")
   const under = lines[start + 1] ?? ""
-  return DELIMITER_ROW.test(under) && cellCount(under) === cellCount(head) ? undefined : start
+  const cells = cellCount(under)
+  if (!DELIMITER_CHARACTERS.test(under) || cells > columns) return undefined
+  return DELIMITER_ROW.test(under) && cells === columns ? undefined : start
+}
+
+/** A line that opens or closes a fenced code block, in a list or a quote too. */
+const FENCE = /^[\s>]*(`{3,}|~{3,})(.*)$/
+
+/** A run of backticks, and the backslashes before it. */
+const BACKTICKS = /(\\*)(`+)/g
+
+/**
+ * Whether what is written so far ends in code: in a fenced code block, or in
+ * a code span whose closing backticks have not come yet. Code shows each
+ * character as it is, so nothing in it is held back.
+ */
+function endsInCode(lines: readonly string[]): boolean {
+  let fence = ""
+  let paragraph = 0
+  for (const [index, line] of lines.entries()) {
+    if (!fence && line.trim() === "") paragraph = index + 1
+    const [, marks = "", rest = ""] = FENCE.exec(line) ?? []
+    if (!marks) continue
+    if (!fence) {
+      // Backticks with more of them after them on the line are a code span: ```a```.
+      if (!(marks.startsWith("`") && rest.includes("`"))) fence = marks
+    } else if (marks[0] === fence[0] && marks.length >= fence.length && rest.trim() === "") {
+      fence = ""
+      paragraph = index + 1
+    }
+  }
+  if (fence) return true
+  // A code span ends at as many backticks as it began with, in the same paragraph.
+  const last = lines.slice(paragraph).join("\n")
+  let span = 0
+  for (const [, escapes = "", ticks = ""] of last.matchAll(BACKTICKS)) {
+    if (span) {
+      if (ticks.length === span) span = 0
+    } else {
+      // A backslash keeps the backtick after it from beginning one.
+      span = escapes.length % 2 === 1 ? ticks.length - 1 : ticks.length
+    }
+  }
+  return span > 0
 }
 
 /**
  * What of the answer to draw while it is written: all of it but a table it has
- * only started (`unfinishedTableAt`) and `MARKS_AT_END`.
+ * only started (`unfinishedTableAt`) and `MARKS_AT_END`; all of it when it ends
+ * in code (`endsInCode`).
  */
 function writtenSoFar(text: string): string {
   const lines = text.split("\n")
+  if (endsInCode(lines)) return text
   const table = unfinishedTableAt(lines)
   const shown = table === undefined ? text : lines.slice(0, table).join("\n")
   return shown.replace(MARKS_AT_END, "$1")
@@ -309,12 +362,13 @@ function rehypeWritingDot() {
 }
 
 /**
- * Streamdown's own rehype plugins but `harden`: sanitizing already drops an
- * address the browser should not open (`javascript:`), and `harden`, which
- * Streamdown lets through every address, would then put a gray "[blocked]",
- * in English, where the link's words were. Without it the words stay, as
- * before. A list given to Streamdown replaces its own, so this one is always
- * given, and the dot is added after sanitizing.
+ * Streamdown's own rehype plugins but `harden`, so links are as they were.
+ * Sanitizing already drops an address the browser should not open
+ * (`javascript:`, `data:` and the like), and `harden` would then turn the
+ * link's words gray and add " [blocked]", in English, after them. It would
+ * also block a link to a passage of a page (`#:~:text=`). A list given to
+ * Streamdown replaces its own, so this one is always given, and the dot is
+ * added after sanitizing.
  */
 const { harden: _harden, ...SAFE_REHYPE_PLUGINS } = defaultRehypePlugins
 const REHYPE_PLUGINS = Object.values(SAFE_REHYPE_PLUGINS)
@@ -355,8 +409,10 @@ const ANSWER_CLASS_NAME = cn(
 /**
  * Drawn by Streamdown, a block at a time: a block the answer is done with is
  * not drawn again while the rest streams in, and the end still being written
- * is completed first (`REMEND`). An answer is drawn the same way once it is
- * written, and when it is read back later, so nothing is drawn anew as it ends.
+ * is completed first (`REMEND`). Once the answer is written, and when it is
+ * read back later, nothing is completed: what looks unfinished in it, such as
+ * `*hundaz` in an etymology, is as the model wrote it. It is drawn by blocks
+ * all the same, so nothing is drawn anew as it ends.
  */
 export function ChatMarkdown({ text, writing = false }: { text: string; writing?: boolean }) {
   return (
@@ -365,6 +421,7 @@ export function ChatMarkdown({ text, writing = false }: { text: string; writing?
       components={COMPONENTS}
       plugins={PLUGINS}
       remend={REMEND}
+      parseIncompleteMarkdown={writing}
       rehypePlugins={writing ? WRITING_REHYPE_PLUGINS : REHYPE_PLUGINS}
       controls={false}
       isAnimating={writing}
