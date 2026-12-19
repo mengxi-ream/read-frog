@@ -200,7 +200,7 @@ export function SaveNoteButton({
               className="w-6 shrink-0 border-l border-l-black/10 px-0"
               aria-label={i18n.t("connectedApps.menu.label")}
               title={i18n.t("connectedApps.menu.label")}
-              disabled={isSaving}
+              disabled={noResult || isSaving}
             />
           }
         >
