@@ -39,8 +39,9 @@ export type SubscribeActivityElsewhere = (
  *
  * `isWantedPage` says whether the page as it is now is one to settle on, asked at every check.
  * A single-page app changes its page without loading another, as from its sign-in page to a
- * chat: while it says no, nothing counts, and the 10 seconds and the scroll or click start
- * over on the next page it says yes to.
+ * chat. A check that finds it saying no starts the count over: the 10 seconds and the scroll
+ * or click then count only from the next page it says yes to. A press that opens that page
+ * before the next check, as a click on a chat in a list, is still the click there.
  */
 export function useUserSettled(
   active: boolean,

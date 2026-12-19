@@ -128,8 +128,10 @@ const isDictionarySite = (hostname: string) =>
 
 /**
  * A page for signing in, signing up or an account: a whole segment of its path names one, as
- * in /login, /account/login, /auth/signin, /sign-in or Atypon's /action/showLogin (Wiley,
- * Taylor & Francis, ACM), with or without a file extension (/login.php). Only a whole segment:
+ * in /login, /account/login, /auth/signin, /sign-in, arXiv's /user/ (where its sign-in lands),
+ * or Atypon's /action/showLogin, /action/ssostart (signing in through an institution) and
+ * /action/registration (Wiley, Taylor & Francis, ACM, Science, PNAS). What comes after a dot
+ * doesn't count, as in /login.php or ResearchGate's /signup.SignUp.html. Only a whole segment:
  * a paper's title is in its path on ResearchGate and Semantic Scholar, as in
  * /publication/123_Authentication_for_All. A dictionary's entry for one of these words, as in
  * /dictionary/account, gets no card either; the next word looked up can.
@@ -142,16 +144,19 @@ const ACCOUNT_PAGE_SEGMENTS = new Set([
   "signup",
   "sign-up",
   "register",
+  "registration",
   "account",
+  "user",
   "auth",
   "showlogin",
+  "ssostart",
 ])
 
 function isAccountPage(pathname: string) {
   return pathname
     .toLowerCase()
     .split("/")
-    .some((segment) => ACCOUNT_PAGE_SEGMENTS.has(segment.replace(/\.\w+$/, "")))
+    .some((segment) => ACCOUNT_PAGE_SEGMENTS.has(segment.replace(/\..*$/, "")))
 }
 
 const SITE_INTRO_ENTRIES: readonly SiteIntroEntry[] = [

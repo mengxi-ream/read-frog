@@ -211,7 +211,11 @@ describe("isSiteIntroPage", () => {
     "/signup",
     "/people/login",
     "/action/showLogin",
+    "/action/ssostart",
+    "/action/registration",
+    "/user/",
     "/Login.aspx",
+    "/signup.SignUp.html",
   ])("leaves a sign-in or account page alone: %s", (pathname) => {
     expect(isSiteIntroPage(paper, pathname)).toBe(false)
   })
@@ -220,8 +224,9 @@ describe("isSiteIntroPage", () => {
     "/",
     "/publication/123456_Authentication_for_All",
     "/paper/Login-Free-Accounts/abc123",
+    "/abs/2401.01234",
     "/signal-processing",
-  ])("shows on a page whose path only has the words in it: %s", (pathname) => {
+  ])("shows on another page, also with the words inside a segment: %s", (pathname) => {
     expect(isSiteIntroPage(paper, pathname)).toBe(true)
   })
 })
