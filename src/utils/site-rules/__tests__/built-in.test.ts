@@ -336,6 +336,48 @@ describe("built-in site rules", () => {
     )
   })
 
+  // A quoted post that links an X Article keeps its own text in a column that
+  // the full-width card squeezes to zero width. Unclamped, that text stacks one
+  // word per line, and the row stretches the card to thousands of pixels with
+  // a blank gap under it (issue #2805).
+  it("keeps X's clamp on quoted post text hidden beside a quoted Article card", () => {
+    const x = resolveSiteRule("https://x.com/home", BUILT_IN_SITE_RULES, [], [])
+    const style = document.createElement("style")
+    style.textContent = x.injectedCss ?? ""
+    document.head.append(style)
+    document.body.innerHTML = `
+      <div>
+        <div>
+          <div>
+            <div data-testid="article-cover-image"></div>
+            <div><div dir="auto" id="article-preview" style="-webkit-line-clamp: 4"><span>Most bot teams get more expensive with every bot.</span></div></div>
+          </div>
+        </div>
+        <div data-testid="testCondensedMedia"><div></div></div>
+        <div><div><div data-testid="tweetText" id="hidden-quote-text" style="-webkit-line-clamp: 5"><span>20 Grok Bots that cost less to run than 3</span></div></div></div>
+      </div>
+      <div>
+        <div data-testid="testCondensedMedia"><div><img alt=""></div></div>
+        <div><div><div data-testid="tweetText" id="condensed-quote-text" style="-webkit-line-clamp: 5"><span>A quoted post with a photo beside its text</span></div></div></div>
+      </div>
+    `
+
+    const unclampSelectors = [...style.sheet!.cssRules]
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule &&
+          rule.style.getPropertyValue("-webkit-line-clamp") === "unset",
+      )
+      .map((rule) => rule.selectorText)
+    const unclamped = ["article-preview", "hidden-quote-text", "condensed-quote-text"].filter(
+      (id) => unclampSelectors.some((selector) => document.getElementById(id)!.matches(selector)),
+    )
+    style.remove()
+    document.body.innerHTML = ""
+
+    expect(unclamped).toEqual(["article-preview", "condensed-quote-text"])
+  })
+
   it("lets JavDB titles and their inline translations wrap instead of clipping", () => {
     const resolved = resolveSiteRule("https://javdb.com/", BUILT_IN_SITE_RULES, [], [])
     expect(resolved.injectedCss).toContain("white-space: normal !important")
