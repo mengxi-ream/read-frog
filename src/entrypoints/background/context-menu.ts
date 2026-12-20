@@ -1,4 +1,5 @@
 import type { Browser } from "#imports"
+import type { InPagePanels } from "./in-page-panel"
 import type { Config } from "@/types/config/config"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
@@ -20,6 +21,7 @@ import {
 } from "@/utils/context-menu"
 import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
+import { IN_PAGE_PANEL_PAGE } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import {
@@ -31,12 +33,18 @@ import { queryTabsWithoutAccessPrompt } from "./tabs-without-access-prompt"
 
 const log = createLogger("background/context-menu")
 
+/** The browser's own side panel (Chrome's and Edge's); Firefox and Safari show the one in a page. */
+const SIDE_PANEL_PAGE = "/sidepanel.html"
+
 /**
  * Register all context menu event listeners synchronously
  * This must be called during main() execution to ensure listeners are registered
  * before Chrome completes initialization
  */
-export function registerContextMenuListeners(waitUntilReady: () => Promise<void>) {
+export function registerContextMenuListeners(
+  waitUntilReady: () => Promise<void>,
+  inPagePanels: Pick<InPagePanels, "push">,
+) {
   // Listen for config changes to update context menu
   storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, async (newConfig) => {
     if (newConfig) {
@@ -85,7 +93,9 @@ export function registerContextMenuListeners(waitUntilReady: () => Promise<void>
   })
 
   // Handle menu item clicks
-  browser.contextMenus.onClicked.addListener(handleContextMenuClick)
+  browser.contextMenus.onClicked.addListener((info, tab) =>
+    handleContextMenuClick(info, tab, inPagePanels),
+  )
 }
 
 /**
@@ -163,9 +173,20 @@ async function updateTranslateMenuTitle(tabId: number, enabled?: boolean) {
  */
 async function handleContextMenuClick(
   info: Browser.contextMenus.OnClickData,
-  tab?: Browser.tabs.Tab,
+  tab: Browser.tabs.Tab | undefined,
+  inPagePanels: Pick<InPagePanels, "push">,
 ) {
-  if (!tab?.id) {
+  if (info.menuItemId === MENU_ID_SELECTION_READ_ALOUD) {
+    const panel = await findMenuSidePanel(info, tab)
+    if (panel) {
+      await handleSidePanelReadAloudClick(info, panel, inPagePanels)
+      return
+    }
+  }
+
+  // A menu opened outside any tab, as in the browser's own side panel: Chrome gives it a tab
+  // whose id is TAB_ID_NONE, Firefox none at all.
+  if (typeof tab?.id !== "number" || tab.id < 0) {
     return
   }
 
@@ -243,6 +264,62 @@ function getSelectionActionDelivery(
   }
 
   return { target: { tabId, frameId: info.frameId }, data: { selectionText } }
+}
+
+function isExtensionPage(
+  url: string | undefined,
+  path: Parameters<typeof browser.runtime.getURL>[0],
+) {
+  return url !== undefined && url.split(/[?#]/, 1)[0] === browser.runtime.getURL(path)
+}
+
+type MenuSidePanel = { kind: "window"; windowId: number } | { kind: "tab"; tabId: number }
+
+/**
+ * The side panel the menu was opened in, if it was: the browser's own, which is in no tab and
+ * belongs to the window the user is in, or the one in a page, which is a frame of its tab. It is
+ * an extension page, where the content runtime that acts on the menu elsewhere doesn't run.
+ */
+async function findMenuSidePanel(
+  info: Browser.contextMenus.OnClickData,
+  tab: Browser.tabs.Tab | undefined,
+): Promise<MenuSidePanel | null> {
+  // A frame's own URL, or the page's for its top frame.
+  const menuUrl = info.frameUrl ?? info.pageUrl
+  if (isExtensionPage(menuUrl, IN_PAGE_PANEL_PAGE)) {
+    return typeof tab?.id === "number" && tab.id >= 0 ? { kind: "tab", tabId: tab.id } : null
+  }
+  if (isExtensionPage(menuUrl, SIDE_PANEL_PAGE)) {
+    const window = await browser.windows.getLastFocused().catch((error: unknown) => {
+      log.warn("Failed to read the window of the side panel's menu", { error })
+      return null
+    })
+    return typeof window?.id === "number" ? { kind: "window", windowId: window.id } : null
+  }
+  return null
+}
+
+/**
+ * Read aloud in the side panel: the panel reads its selection itself. The browser's own panels
+ * all hear it, and the one in the window reads it; the panel in a page is handed it by its shell.
+ */
+async function handleSidePanelReadAloudClick(
+  info: Browser.contextMenus.OnClickData,
+  panel: MenuSidePanel,
+  inPagePanels: Pick<InPagePanels, "push">,
+) {
+  const selectionText = info.selectionText?.trim()
+  if (!selectionText) {
+    return
+  }
+
+  if (panel.kind === "tab") {
+    await inPagePanels.push(panel.tabId, { kind: "readAloud", text: selectionText })
+    return
+  }
+  void sendMessage("readAloudInSidePanel", { selectionText, windowId: panel.windowId }).catch(
+    (error: unknown) => log.warn("Failed to deliver Read aloud to the side panel", { error }),
+  )
 }
 
 /**

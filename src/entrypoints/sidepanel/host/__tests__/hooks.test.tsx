@@ -25,6 +25,7 @@ function recordingHost(calls: string[]): PanelHost {
       calls.push("watchPageSelection")
       return () => {}
     },
+    watchMenuReadAloud: stop,
     ready: () => calls.push("ready"),
     requestSiteAccess: null,
     close: () => {},

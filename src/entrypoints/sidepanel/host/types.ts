@@ -56,6 +56,12 @@ export interface PanelHost {
   /** Each selection made on the panel's pages while the page sends them. */
   watchPageSelection: (target: PanelTarget, follow: (text: string) => void) => () => void
   /**
+   * The text of each selection in the panel that Read aloud was picked on in the right-click
+   * menu. The menu's actions go to the page it was opened on, which the panel isn't: the
+   * background hands this one to the panel instead.
+   */
+  watchMenuReadAloud: (target: PanelTarget, read: (text: string) => void) => () => void
+  /**
    * Called once the panel watches what it is handed (`usePanelReady`): what was handed to it
    * before reaches it then.
    */

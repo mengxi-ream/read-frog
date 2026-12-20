@@ -70,6 +70,7 @@ export function createPagePanelHost({
     conversationStore: () => conversationStore,
     watchRequestedTools: (_target, show) => watch("tool", (push) => show(push.request)),
     watchPageSelection: (_target, follow) => watch("selection", (push) => follow(push.text)),
+    watchMenuReadAloud: (_target, read) => watch("readAloud", (push) => read(push.text)),
     // The shell keeps what it is to hand over until then.
     ready: () => post({ type: "ready" }),
     // Chromium's frame has the whole API, and a click in it is the user's own.

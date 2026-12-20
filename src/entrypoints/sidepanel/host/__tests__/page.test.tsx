@@ -159,9 +159,10 @@ describe("the panel in a page", () => {
   })
 
   it("hands each hook what the shell pushes for it", () => {
-    const { push, wrapper } = host()
+    const { panelHost, push, wrapper } = host()
     const follow = vi.fn<(text: string) => void>()
     const show = vi.fn<(request: SidePanelToolRequest) => void>()
+    const read = vi.fn<(text: string) => void>()
     renderHook(
       () => {
         usePageSelection(tab, follow)
@@ -169,12 +170,15 @@ describe("the panel in a page", () => {
       },
       { wrapper },
     )
+    panelHost.watchMenuReadAloud(tab, read)
 
     push({ kind: "selection", text: "aplomb" })
     push({ kind: "tool", request: { tool: "chat", via: "follow_up" } })
+    push({ kind: "readAloud", text: "panache" })
 
     expect(follow).toHaveBeenCalledExactlyOnceWith("aplomb")
     expect(show).toHaveBeenCalledExactlyOnceWith({ tool: "chat", via: "follow_up" })
+    expect(read).toHaveBeenCalledExactlyOnceWith("panache")
   })
 
   it("starts from the tab's page and follows it as the tab navigates, for Chat mounted later too", () => {

@@ -104,6 +104,11 @@ interface ProtocolMap {
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
   /**
+   * To the browser's own panels: Read aloud was picked in the right-click menu of a selection in
+   * the panel of `windowId`, whose text is `selectionText`.
+   */
+  readAloudInSidePanel: (data: { selectionText: string; windowId: number }) => void
+  /**
    * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
    * a new conversation that starts with the card, in the side panel for the sender's tab:
    * Chrome's in its window, or the one in its page.

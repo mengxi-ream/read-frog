@@ -51,7 +51,26 @@ function readMenuSelection(menuText: string): SelectionSnapshot | null {
 
 let nextMenuReadKey = 0
 
-export function useContextMenuReadAloud() {
+/**
+ * Hands `read` each Read aloud picked in the right-click menu: the menu's text, and whether the
+ * menu was opened in a book section of the ebook reader. Returns how to stop.
+ */
+export type MenuReadAloudListener = (
+  read: (selectionText: string, fromEbookSection?: boolean) => void,
+) => () => void
+
+/** The background sends Read aloud to the frame the menu was opened in. */
+const listenInThisFrame: MenuReadAloudListener = (read) =>
+  onMessage("readAloudSelectionFromContextMenu", (message) => {
+    read(message.data.selectionText, message.data.fromEbookSection)
+  })
+
+/**
+ * Reads aloud the selection Read aloud was picked on in the right-click menu, as `listen` hands
+ * it on: in this frame by default. The side panel, which has no content runtime, is handed it its
+ * own way (sidepanel/use-menu-read-aloud.ts).
+ */
+export function useContextMenuReadAloud(listen: MenuReadAloudListener | null = listenInThisFrame) {
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const selectionSession = useAtomValue(selectionSessionAtom)
   const pick = useAtomValue(readAloudPickAtom)
@@ -86,8 +105,8 @@ export function useContextMenuReadAloud() {
   })
 
   useEffect(() => {
-    return onMessage("readAloudSelectionFromContextMenu", (message) => {
-      handleReadAloud(message.data.selectionText, message.data.fromEbookSection)
-    })
-  }, [])
+    return listen?.((selectionText, fromEbookSection) =>
+      handleReadAloud(selectionText, fromEbookSection),
+    )
+  }, [listen])
 }

@@ -55,6 +55,8 @@ export type InPagePanelPush =
   | { kind: "tool"; request: SidePanelToolRequest }
   | { kind: "conversation"; chatId: string }
   | { kind: "page"; page: InPagePanelPage }
+  /** Read aloud was picked in the right-click menu of a selection in the panel, whose text is `text`. */
+  | { kind: "readAloud"; text: string }
 
 /** What the background tells a panel about the tab it is open in. */
 export interface InPagePanelHostInfo {

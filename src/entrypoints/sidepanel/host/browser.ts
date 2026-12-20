@@ -145,6 +145,13 @@ function watchWindowPageSelection(target: PanelTarget, follow: (text: string) =>
   })
 }
 
+/** Every open panel hears every menu's Read aloud: each reads those opened in its own window. */
+function watchWindowMenuReadAloud(target: PanelTarget, read: (text: string) => void) {
+  return onMessage("readAloudInSidePanel", (message) => {
+    if (message.data.windowId === target.windowId) read(message.data.selectionText)
+  })
+}
+
 interface ClosableSidePanelApi {
   close?: (options: { windowId: number }) => Promise<void>
 }
@@ -171,6 +178,7 @@ export function createBrowserPanelHost(): PanelHost {
     conversationStore: windowConversationStore,
     watchRequestedTools: watchWindowRequestedTools,
     watchPageSelection: watchWindowPageSelection,
+    watchMenuReadAloud: watchWindowMenuReadAloud,
     // Nothing is handed to it: it asks the background for what it missed.
     ready: () => {},
     requestSiteAccess: (origins) => browser.permissions.request({ origins }),
