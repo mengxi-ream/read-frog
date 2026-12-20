@@ -6,9 +6,10 @@ import { usePanelHost } from "./host/context"
 
 /**
  * Reads aloud a selection in the panel when Read aloud is picked in its right-click menu, as a
- * page reads one: the menu's text, with the panel's selection around it to tell its language. A
- * page's content runtime hears the menu from the background; the panel has none, and its host
- * hands it on (`watchMenuReadAloud`).
+ * page reads one: while the panel's selection is still the one the menu was opened on, that
+ * selection as the toolbar reads it (without furigana, never cut short), in the language of the
+ * paragraph around it; once it has changed, the menu's text. A page's content runtime hears the
+ * menu from the background; the panel has none, and its host hands it on (`watchMenuReadAloud`).
  */
 export function useMenuReadAloud(target: PanelTarget | null) {
   const host = usePanelHost()

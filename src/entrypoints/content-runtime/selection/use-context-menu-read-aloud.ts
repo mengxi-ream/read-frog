@@ -59,7 +59,11 @@ export type MenuReadAloudListener = (
   read: (selectionText: string, fromEbookSection?: boolean) => void,
 ) => () => void
 
-/** The background sends Read aloud to the frame the menu was opened in. */
+/**
+ * The background sends Read aloud to the frame the menu was opened in, or to the whole tab where
+ * the browser names no frame. A menu opened in a book section of the ebook reader goes to the top
+ * frame instead, marked `fromEbookSection`: its selection is the book's, not this frame's.
+ */
 const listenInThisFrame: MenuReadAloudListener = (read) =>
   onMessage("readAloudSelectionFromContextMenu", (message) => {
     read(message.data.selectionText, message.data.fromEbookSection)
