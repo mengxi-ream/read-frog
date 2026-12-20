@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://www.youtube.com/" }
 import type { PlatformConfig } from ".."
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { subtitlesPlatformSchema } from "@/types/config/subtitles"
 import { CourseraSubtitlesFetcher } from "@/utils/subtitles/fetchers/coursera"
 import { NetflixSubtitlesFetcher } from "@/utils/subtitles/fetchers/netflix"
@@ -16,6 +17,7 @@ import { getNetflixConfig } from "../netflix/config"
 import { getPrimeVideoConfig } from "../primevideo/config"
 import { getUdemyConfig } from "../udemy/config"
 import { getXcomConfig } from "../xcom/config"
+import { getCurrentXcomSubtitlesVideo } from "../xcom/dom"
 import { getYoutubeConfig } from "../youtube/config"
 
 const CONFIGS: Record<SubtitlesPlatform, () => PlatformConfig> = {
@@ -53,6 +55,39 @@ describe("NATIVE_SUBTITLES_SOURCES", () => {
       expect(source.createFetcher()).toBeInstanceOf(FETCHERS[platform])
     },
   )
+
+  it.each(subtitlesPlatformSchema.options.filter((platform) => platform !== "xcom"))(
+    "finds %s's player video by the selector the subtitles feature times its subtitles by",
+    (platform) => {
+      window.history.replaceState(null, "", "/watch?v=frog")
+      const video = document.createElement("video")
+      const selector = CONFIGS[platform]().selectors.video
+      const querySelector = vi
+        .spyOn(document, "querySelector")
+        .mockImplementation((asked: string) => (asked === selector ? video : null))
+      expect(NATIVE_SUBTITLES_SOURCES[platform].getVideo()).toBe(video)
+      querySelector.mockRestore()
+    },
+  )
+
+  it("finds X's player video as its fetcher does, with no player the subtitles feature marked", () => {
+    expect(NATIVE_SUBTITLES_SOURCES.xcom.getVideo).toBe(getCurrentXcomSubtitlesVideo)
+  })
+
+  it("finds the video of the YouTube layout on screen, not of the one YouTube keeps from before", () => {
+    document.body.innerHTML = `
+      <div id="movie_player" class="html5-video-player"><video class="html5-main-video" id="watch"></video></div>
+      <div id="reel-overlay-container"><div class="html5-video-player"><video class="html5-main-video" id="short"></video></div></div>`
+    const { getVideo } = NATIVE_SUBTITLES_SOURCES.youtube
+    window.history.replaceState(null, "", "/shorts/frog")
+    expect(getVideo()?.id).toBe("short")
+    window.history.replaceState(null, "", "/watch?v=frog")
+    expect(getVideo()?.id).toBe("watch")
+    window.history.replaceState(null, "", "/embed/frog")
+    expect(getVideo()?.id).toBe("watch")
+    window.history.replaceState(null, "", "/feed/subscriptions")
+    expect(getVideo()).toBeNull()
+  })
 
   it("takes a YouTube player showing an ad as the config does", () => {
     document.body.innerHTML = '<div id="movie_player" class="html5-video-player"></div>'
