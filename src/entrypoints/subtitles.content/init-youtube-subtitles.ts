@@ -1,47 +1,18 @@
 import type { ContentScriptContext } from "#imports"
 import type { YoutubeMode } from "./platforms/youtube/config"
-import {
-  YOUTUBE_EMBED_PATH_PATTERN,
-  YOUTUBE_LIVE_PATH_PATTERN,
-  YOUTUBE_NAVIGATE_FINISH_EVENT,
-  YOUTUBE_SHORTS_PATH_PATTERN,
-  YOUTUBE_WATCH_URL_PATTERN,
-} from "@/utils/constants/subtitles"
+import { YOUTUBE_NAVIGATE_FINISH_EVENT } from "@/utils/constants/subtitles"
 import { createLogger } from "@/utils/logging/logger"
 import { bindSubtitlesToggleShortcut } from "./bind-subtitles-toggle-shortcut"
 import { createYoutubeSubtitlesAdapter } from "./platforms/youtube"
 import { createYoutubeCaptionTrackListener } from "./platforms/youtube/caption-track-listener"
 import { getYoutubeConfig } from "./platforms/youtube/config"
+import { isYoutubeEmbed, resolveYoutubeMode } from "./platforms/youtube/mode"
 import { watchShortsActiveReel } from "./platforms/youtube/shorts-active-reel-watcher"
 import { createShortsTranslateButtonMount } from "./renderer/mount-shorts-translate-button"
 import { mountSubtitlesSidebar, unmountSubtitlesSidebar } from "./renderer/mount-subtitles-sidebar"
 import { mountSubtitlesUI, unmountSubtitlesUI } from "./renderer/mount-subtitles-ui"
 
 const log = createLogger("subtitles.content/init-youtube-subtitles")
-
-function isYoutubeWatch(): boolean {
-  return window.location.href.includes(YOUTUBE_WATCH_URL_PATTERN)
-}
-
-function isYoutubeLive(): boolean {
-  return YOUTUBE_LIVE_PATH_PATTERN.test(window.location.pathname)
-}
-
-function isYoutubeEmbed(): boolean {
-  return YOUTUBE_EMBED_PATH_PATTERN.test(window.location.pathname)
-}
-
-function isYoutubeShorts(): boolean {
-  return YOUTUBE_SHORTS_PATH_PATTERN.test(window.location.pathname)
-}
-
-/** The player layout the current URL shows, or null where YouTube has no player to translate. */
-function resolveYoutubeMode(): YoutubeMode | null {
-  if (isYoutubeEmbed()) return "embed"
-  if (isYoutubeShorts()) return "shorts"
-  if (isYoutubeWatch() || isYoutubeLive()) return "watch"
-  return null
-}
 
 interface YoutubeSession {
   mode: YoutubeMode

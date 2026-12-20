@@ -281,6 +281,7 @@ describe("read_transcript", () => {
         { start: 0, end: 4000, text: "Welcome to the river." },
         { start: 60_000, end: 64_000, text: "The goliath frog is the largest frog alive." },
       ],
+      position: { at: 62_000, playing: false },
     },
   }
 
@@ -326,10 +327,13 @@ describe("read_transcript", () => {
     })
   })
 
-  it("reads the video in the tab the message is about, as lines with their times", async () => {
+  it("reads the video in the tab the message is about, as lines with their times and where the user is", async () => {
     const output = await transcript(turnTools(7))
     expect(output.isError).toBeUndefined()
     expect(output.text).toContain("[1:00] The goliath frog is the largest frog alive.")
+    expect(output.text).toContain(
+      "As of this call, the user is at 1:02 in the video, which is paused.",
+    )
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, frameIds: [0] },
       files: ["/chat-video-reader.js"],

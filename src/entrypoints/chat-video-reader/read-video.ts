@@ -1,4 +1,9 @@
-import type { TranscriptLine, VideoInfo, VideoRead } from "@/utils/chat/read-transcript"
+import type {
+  TranscriptLine,
+  VideoInfo,
+  VideoPosition,
+  VideoRead,
+} from "@/utils/chat/read-transcript"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import { NATIVE_SUBTITLES_SOURCES } from "@/entrypoints/subtitles.content/platforms/native-fetchers"
 import { getSourceDocumentTitle } from "@/utils/content/document-title"
@@ -37,10 +42,16 @@ async function loadSourceLines(fetcher: SubtitlesFetcher): Promise<TranscriptLin
   return lines.map(({ start, end, text }) => ({ start, end, text }))
 }
 
+function positionOf(video: HTMLVideoElement | null): VideoPosition | null {
+  if (!video) return null
+  return { at: Math.round(video.currentTime * 1000), playing: !video.paused && !video.ended }
+}
+
 /**
  * Reads the captions of the video this frame plays, with the platform's own
  * fetcher: the one the subtitles feature builds. Never an AI transcription,
- * which costs the user money, and never a translation.
+ * which costs the user money, and never a translation. With them, where the
+ * player is in the video, for a question about what was just said.
  *
  * Gives the player back its captions: what loading turned on to be given them
  * goes back off, and the subtitles feature, if it runs here, is not told
@@ -86,6 +97,9 @@ export async function readVideo(): Promise<VideoRead> {
     }
   }
 
+  // Taken before the captions load, which can take seconds: the question was about where the
+  // user was when they asked it.
+  const position = positionOf(source.getVideo())
   const fetcher = source.createFetcher()
   try {
     const lines = await loadSourceLines(fetcher)
@@ -99,7 +113,7 @@ export async function readVideo(): Promise<VideoRead> {
     if (lines.length === 0) return { status: "no-captions", video }
     return {
       status: "read",
-      transcript: { ...video, language: fetcher.getSourceLanguage(), lines },
+      transcript: { ...video, language: fetcher.getSourceLanguage(), lines, position },
     }
   } catch (error) {
     if (error instanceof NoSubtitlesError) return { status: "no-captions", video }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   source: {} as {
     selectPlayer?: () => void
     getVideoId: () => string | null
+    getVideo: () => HTMLVideoElement | null
     getVideoPageUrl?: () => string | null
     isAdPlaying?: () => boolean
     isUnstarted?: () => boolean
@@ -54,7 +55,7 @@ beforeEach(() => {
   document.title = "Goliath frogs - YouTube"
   mocks.platform = "youtube"
   current = fetcher()
-  mocks.source = { getVideoId: () => "frog", createFetcher: () => current }
+  mocks.source = { getVideoId: () => "frog", getVideo: () => null, createFetcher: () => current }
 })
 
 afterEach(() => {
@@ -74,8 +75,34 @@ describe("readVideo", () => {
           { start: 0, end: 1500, text: "the goliath frog" },
           { start: 1500, end: 3000, text: "is the largest frog." },
         ],
+        position: null,
       },
     })
+  })
+
+  it("says where the player was when it was asked, before the captions loaded", async () => {
+    const video = { currentTime: 754.4321, paused: true, ended: false }
+    mocks.source.getVideo = () => video as HTMLVideoElement
+    current = fetcher({
+      fetch: async () => {
+        video.currentTime = 760
+        return FRAGMENTS
+      },
+    })
+    const read = await readVideo()
+    expect(read.status === "read" && read.transcript.position).toEqual({
+      at: 754_432,
+      playing: false,
+    })
+  })
+
+  it.each([
+    ["playing", { paused: false, ended: false }, true],
+    ["at its end", { paused: false, ended: true }, false],
+  ])("takes a video %s as playing or not", async (_, state, playing) => {
+    mocks.source.getVideo = () => ({ currentTime: 3, ...state }) as HTMLVideoElement
+    const read = await readVideo()
+    expect(read.status === "read" && read.transcript.position).toEqual({ at: 3000, playing })
   })
 
   it("merges captions into sentences as the subtitles feature does, unless the site's are lines already", async () => {
@@ -178,7 +205,12 @@ describe("readVideo", () => {
 
   it("asks for a player that loads its video only once started to be started, with nothing loaded", async () => {
     const createFetcher = vi.fn<() => SubtitlesFetcher>(() => current)
-    mocks.source = { getVideoId: () => "frog", isUnstarted: () => true, createFetcher }
+    mocks.source = {
+      getVideoId: () => "frog",
+      getVideo: () => null,
+      isUnstarted: () => true,
+      createFetcher,
+    }
     expect(await readVideo()).toEqual({
       status: "not-ready",
       video: { title: "Goliath frogs - YouTube", url: window.location.href },

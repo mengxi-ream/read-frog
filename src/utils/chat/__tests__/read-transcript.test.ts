@@ -1,4 +1,4 @@
-import type { TranscriptLine, VideoTranscript } from "../read-transcript"
+import type { TranscriptLine, VideoPosition, VideoTranscript } from "../read-transcript"
 import { describe, expect, it } from "vitest"
 import { PAGE_PART_MAX_TOKENS } from "../read-page"
 import { parseVideoTime, renderTranscriptRead, splitTranscriptIntoParts } from "../read-transcript"
@@ -6,12 +6,17 @@ import { estimateTokens } from "../tokens"
 
 const SECOND = 1000
 
-function transcript(said: TranscriptLine[], language = "en"): VideoTranscript {
+function transcript(
+  said: TranscriptLine[],
+  language = "en",
+  position: VideoPosition | null = null,
+): VideoTranscript {
   return {
     title: "Goliath frogs - YouTube",
     url: "https://www.youtube.com/watch?v=frog",
     language,
     lines: said,
+    position,
   }
 }
 
@@ -98,6 +103,28 @@ describe("renderTranscriptRead", () => {
       `[0:05] ${sentence(1)}`,
       `[0:10] ${sentence(2)}`,
     ])
+  })
+
+  it.each([
+    ["the whole of it", {}],
+    ["a part", { part: 2 }],
+    ["a stretch", { from: "12:00", to: "12:40" }],
+    ["a search", { find: "goliath" }],
+  ])("says where the user is in the video with %s", (_, request) => {
+    const paused = transcript(lines(720, sentence), "en", { at: 754_432, playing: false })
+    expect(renderTranscriptRead(paused, request).text).toContain(
+      "As of this call, the user is at 12:34 in the video, which is paused.",
+    )
+    const playing = transcript(lines(720, sentence), "en", { at: 754_432, playing: true })
+    expect(renderTranscriptRead(playing, request).text).toContain(
+      "As of this call, the user is at 12:34 in the video, which is playing.",
+    )
+  })
+
+  it("says nothing of where the user is when the reader found no player", () => {
+    expect(renderTranscriptRead(transcript(lines(3, sentence)), {}).text).not.toContain(
+      "As of this call",
+    )
   })
 
   it("returns a long transcript's first part with an outline of the parts and how to read the others", () => {

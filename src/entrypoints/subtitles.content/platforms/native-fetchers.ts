@@ -1,3 +1,4 @@
+import type { PlatformConfig } from "."
 import type { SubtitlesPlatform } from "@/types/config/subtitles"
 import type { SubtitlesFetcher } from "@/utils/subtitles/fetchers/types"
 import {
@@ -23,13 +24,20 @@ import {
   getYoutubeVideoId,
   markActiveCourseraPlayer,
 } from "@/utils/subtitles/video-id"
+import { getBilibiliConfig } from "./bilibili/config"
+import { getCourseraConfig } from "./coursera/config"
+import { getEdxConfig } from "./edx/config"
 import { markActiveEdxVideo } from "./edx/dom"
+import { getNetflixConfig } from "./netflix/config"
+import { getPrimeVideoConfig } from "./primevideo/config"
+import { getUdemyConfig } from "./udemy/config"
 import {
   getCurrentXcomSubtitlesVideo,
   getCurrentXcomVideoId,
   getCurrentXcomVideoUrl,
 } from "./xcom/dom"
-import { isYoutubeAdPlaying } from "./youtube/config"
+import { getYoutubeConfig, isYoutubeAdPlaying } from "./youtube/config"
+import { resolveYoutubeMode } from "./youtube/mode"
 
 /**
  * Where a platform's own subtitles come from: the player's video and the
@@ -45,6 +53,13 @@ export interface NativeSubtitlesSource {
   selectPlayer?: () => void
   /** The video the player is on, or null where the page has none. */
   getVideoId: () => string | null
+  /**
+   * The player's `<video>`, which the subtitles feature times its subtitles
+   * by: its `currentTime` is on the clock the captions' times are, except
+   * while an ad plays through it (see `isAdPlaying`). Null while the page has
+   * none.
+   */
+  getVideo: () => HTMLVideoElement | null
   /** A link to that video, where the page's address does not name it. */
   getVideoPageUrl?: () => string | null
   /** Whether the player shows an ad in place of the video, whose captions are then not to be had. */
@@ -60,9 +75,19 @@ export function isXcomSourceTrack(track: Pick<TextTrack, "kind" | "label">): boo
   return track.kind !== "captions" && track.label !== XCOM_RENDER_TRACK_LABEL
 }
 
+/** The `<video>` a platform's config names, which the subtitles feature attaches to. */
+function videoOf(config: PlatformConfig): HTMLVideoElement | null {
+  return document.querySelector<HTMLVideoElement>(config.selectors.video)
+}
+
 export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitlesSource> = {
   youtube: {
     getVideoId: getYoutubeVideoId,
+    // Each layout has a player of its own, and YouTube keeps the one it left in the page.
+    getVideo: () => {
+      const mode = resolveYoutubeMode()
+      return mode ? videoOf(getYoutubeConfig({ mode })) : null
+    },
     isAdPlaying: () =>
       [...document.querySelectorAll<HTMLElement>(".html5-video-player")].some(isYoutubeAdPlaying),
     // An embedded player loads the video, captions and all, at its first play. A watch page has
@@ -75,6 +100,8 @@ export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitles
   xcom: {
     getVideoId: getCurrentXcomVideoId,
     getVideoPageUrl: getCurrentXcomVideoUrl,
+    // The config's selector names a player the subtitles feature marked, and it may not run here.
+    getVideo: getCurrentXcomSubtitlesVideo,
     createFetcher: () =>
       new TextTrackFetcher({
         resolveVideo: getCurrentXcomSubtitlesVideo,
@@ -85,28 +112,34 @@ export const NATIVE_SUBTITLES_SOURCES: Record<SubtitlesPlatform, NativeSubtitles
   },
   netflix: {
     getVideoId: getNetflixMovieId,
+    getVideo: () => videoOf(getNetflixConfig()),
     createFetcher: () => new NetflixSubtitlesFetcher(),
   },
   bilibili: {
     getVideoId: getBilibiliPartId,
+    getVideo: () => videoOf(getBilibiliConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(bilibiliTrackSource),
   },
   udemy: {
     getVideoId: getUdemyLectureId,
+    getVideo: () => videoOf(getUdemyConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(udemyTrackSource),
   },
   edx: {
     selectPlayer: markActiveEdxVideo,
     getVideoId: getEdxVideoId,
+    getVideo: () => videoOf(getEdxConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(edxTrackSource),
   },
   primevideo: {
     getVideoId: getPrimeVideoTitleId,
+    getVideo: () => videoOf(getPrimeVideoConfig()),
     createFetcher: () => new TrackSubtitlesFetcher(primeVideoTrackSource),
   },
   coursera: {
     selectPlayer: markActiveCourseraPlayer,
     getVideoId: getCourseraVideoItemId,
+    getVideo: () => videoOf(getCourseraConfig()),
     createFetcher: () => new CourseraSubtitlesFetcher(),
   },
 }

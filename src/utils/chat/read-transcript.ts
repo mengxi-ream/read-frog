@@ -19,6 +19,13 @@ export interface TranscriptLine {
   text: string
 }
 
+/** Where the player was in the video when its captions were read. */
+export interface VideoPosition {
+  /** Milliseconds from the video's start, on the clock its captions' times are. */
+  at: number
+  playing: boolean
+}
+
 /** The captions of a video, as the reader in its frame found them. */
 export interface VideoTranscript {
   title: string
@@ -26,6 +33,8 @@ export interface VideoTranscript {
   /** The captions' language as the site names it, often a BCP 47 code; "" when it does not say. */
   language: string
   lines: TranscriptLine[]
+  /** Null where the reader found no player to ask. */
+  position: VideoPosition | null
 }
 
 /** The video a frame plays, as its reader names it. */
@@ -165,11 +174,20 @@ function partLabel(part: TranscriptPart): string {
   return `${span(part.lines)}, from "${start}${start.length < first.length ? "…" : ""}"`
 }
 
+/**
+ * A reading, not the time now: the result stays in the conversation, and the
+ * user watches on, so a later question about where they are reads again.
+ */
+function describePosition({ at, playing }: VideoPosition): string {
+  return `As of this call, the user is at ${formatTimestamp(at)} in the video, which is ${playing ? "playing" : "paused"}.`
+}
+
 function header({ transcript, cutAt }: ReadableTranscript): string {
   return [
     `Video: ${transcript.title}`,
     `URL: ${transcript.url}`,
     `Captions: the video's own, in ${transcript.language ? JSON.stringify(transcript.language) : "a language they do not name"}`,
+    ...(transcript.position ? [describePosition(transcript.position)] : []),
     ...(cutAt === null
       ? []
       : [
