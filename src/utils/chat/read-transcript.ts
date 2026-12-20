@@ -174,8 +174,12 @@ function partLabel(part: TranscriptPart): string {
   return `${span(part.lines)}, from "${start}${start.length < first.length ? "…" : ""}"`
 }
 
+/**
+ * A reading, not the time now: the result stays in the conversation, and the
+ * user watches on, so a later question about where they are reads again.
+ */
 function describePosition({ at, playing }: VideoPosition): string {
-  return `The user is at ${formatTimestamp(at)} in the video, ${playing ? "which is playing" : "paused"}.`
+  return `As of this call, the user is at ${formatTimestamp(at)} in the video, which is ${playing ? "playing" : "paused"}.`
 }
 
 function header({ transcript, cutAt }: ReadableTranscript): string {

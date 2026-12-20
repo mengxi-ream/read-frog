@@ -331,7 +331,9 @@ describe("read_transcript", () => {
     const output = await transcript(turnTools(7))
     expect(output.isError).toBeUndefined()
     expect(output.text).toContain("[1:00] The goliath frog is the largest frog alive.")
-    expect(output.text).toContain("The user is at 1:02 in the video, paused.")
+    expect(output.text).toContain(
+      "As of this call, the user is at 1:02 in the video, which is paused.",
+    )
     expect(executeScript).toHaveBeenCalledWith({
       target: { tabId: 7, frameIds: [0] },
       files: ["/chat-video-reader.js"],

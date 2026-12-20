@@ -55,8 +55,9 @@ export interface NativeSubtitlesSource {
   getVideoId: () => string | null
   /**
    * The player's `<video>`, which the subtitles feature times its subtitles
-   * by: its `currentTime` is on the clock the captions' times are. Null while
-   * the page has none.
+   * by: its `currentTime` is on the clock the captions' times are, except
+   * while an ad plays through it (see `isAdPlaying`). Null while the page has
+   * none.
    */
   getVideo: () => HTMLVideoElement | null
   /** A link to that video, where the page's address does not name it. */

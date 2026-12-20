@@ -113,16 +113,18 @@ describe("renderTranscriptRead", () => {
   ])("says where the user is in the video with %s", (_, request) => {
     const paused = transcript(lines(720, sentence), "en", { at: 754_432, playing: false })
     expect(renderTranscriptRead(paused, request).text).toContain(
-      "The user is at 12:34 in the video, paused.",
+      "As of this call, the user is at 12:34 in the video, which is paused.",
     )
     const playing = transcript(lines(720, sentence), "en", { at: 754_432, playing: true })
     expect(renderTranscriptRead(playing, request).text).toContain(
-      "The user is at 12:34 in the video, which is playing.",
+      "As of this call, the user is at 12:34 in the video, which is playing.",
     )
   })
 
   it("says nothing of where the user is when the reader found no player", () => {
-    expect(renderTranscriptRead(transcript(lines(3, sentence)), {}).text).not.toContain("The user")
+    expect(renderTranscriptRead(transcript(lines(3, sentence)), {}).text).not.toContain(
+      "As of this call",
+    )
   })
 
   it("returns a long transcript's first part with an outline of the parts and how to read the others", () => {
