@@ -22,6 +22,7 @@ import {
 import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { PANEL_TEXT_ATTRIBUTE } from "../selection/panel-text"
 import { answerSegments, stoppedByUser } from "./answer-steps"
 import { CardAnswer, CardRunBubble } from "./card-message"
 import { MessageImages } from "./chat-images"
@@ -55,7 +56,7 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
     )
   const cardRun = find("data-cardRun")
   return (
-    <Message align="end">
+    <Message align="end" {...{ [PANEL_TEXT_ATTRIBUTE]: "" }}>
       <MessageContent className="gap-1.5">
         <MessageContext
           page={find("data-page")?.data}
@@ -122,7 +123,7 @@ function AssistantMessage({
   }
 
   return (
-    <Message>
+    <Message {...{ [PANEL_TEXT_ATTRIBUTE]: "" }}>
       <MessageContent className="gap-3">
         {segments.map((segment) => (
           <Fragment key={segment.key}>{view(segment)}</Fragment>

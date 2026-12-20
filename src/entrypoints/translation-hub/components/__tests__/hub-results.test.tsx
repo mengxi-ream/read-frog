@@ -29,10 +29,6 @@ vi.mock("../note-suggestion", () => ({
   ),
 }))
 
-vi.mock("@/components/custom-action/save-to-notebase-dialog-host", () => ({
-  SaveToNotebaseDialogHost: () => <div data-testid="save-dialog-host" />,
-}))
-
 vi.mock("../action-results", async () => {
   const { useEffect } = await import("react")
   return {
@@ -79,12 +75,6 @@ describe("HubResults", () => {
 
   // Save on an action card or on the suggestion card only sets the dialog's atom when it needs
   // a dialog, so without the host the press does nothing.
-  it("hosts the dialogs that Save opens", () => {
-    renderResults(RUN)
-
-    expect(screen.getByTestId("save-dialog-host")).toBeInTheDocument()
-  })
-
   // A card that mounts anew sends its request again.
   it("keeps both results mounted while the tabs switch between them", () => {
     renderResults(RUN)

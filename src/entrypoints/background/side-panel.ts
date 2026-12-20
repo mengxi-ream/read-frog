@@ -1,7 +1,9 @@
 import type { browser } from "#imports"
 import type { ChatFollowUpTab } from "./chat/follow-up"
 import type { InPagePanels } from "./in-page-panel"
+import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
+import type { ActivePage } from "@/utils/chat/page-state"
 import type {
   ChatFollowUpRequest,
   ChatFollowUpResult,
@@ -464,6 +466,66 @@ export function createChatHighlightsHandler({
   }
 }
 
+interface SidePanelFollowUpMessage {
+  data: { request: ChatFollowUpRequest; page: ActivePage | null; target: PanelTarget }
+}
+
+/**
+ * Points a side panel that is open at a conversation and shows Chat in it, as `showToolForTab`
+ * does a panel it opened: the browser's own panel of a window, or the one in a tab's page.
+ * Resolves with whether the panel shows it.
+ */
+async function showConversationInPanel(
+  { toolRequests, notifyToolRequested, inPage }: PanelRouting,
+  target: PanelTarget,
+  chatId: string,
+): Promise<boolean> {
+  const request: SidePanelToolRequest = { tool: "chat", via: "follow_up" }
+  if (target.kind === "window") {
+    await storage.setItem(sidePanelChatKey(target.windowId), chatId)
+    toolRequests.request(request.tool, target.windowId, request.via)
+    notifyToolRequested()
+    return true
+  }
+  await inPage.showConversation(target.tabId, chatId)
+  return await inPage.show(target.tabId, [
+    { kind: "conversation", chatId },
+    { kind: "tool", request },
+  ])
+}
+
+/**
+ * Takes a question asked under a selection toolbar card in the side panel to Chat in that
+ * panel: starts its conversation as a page's card's (`createChatFollowUpHandler`), about the page
+ * beside the panel, which the panel names, then shows it there.
+ */
+export function createSidePanelFollowUpHandler({
+  startFollowUp,
+  onSent = () => {},
+  ...routing
+}: PanelRouting & {
+  startFollowUp: (request: ChatFollowUpRequest, tab: ChatFollowUpTab | undefined) => Promise<string>
+  onSent?: (request: ChatFollowUpRequest, shown: boolean) => void
+}) {
+  return async ({
+    data: { request, page, target },
+  }: SidePanelFollowUpMessage): Promise<ChatFollowUpResult> => {
+    let shown: boolean
+    try {
+      const chatId = await startFollowUp(
+        request,
+        page ? { id: page.tabId, title: page.title, url: page.url } : undefined,
+      )
+      shown = await showConversationInPanel(routing, target, chatId)
+    } catch (error) {
+      log.error("Could not start the conversation of a follow-up in the side panel", { error })
+      return { ok: false }
+    }
+    onSent(request, shown)
+    return { ok: true, shown }
+  }
+}
+
 export function setupSidePanelMessageHandler({
   extensionBrowser,
   registerMessageHandler,
@@ -543,6 +605,10 @@ export function setupSidePanelMessageHandler({
     registerMessageHandler(
       "chatFollowUp",
       createChatFollowUpHandler({ ...routing, startFollowUp, onSent: onFollowUpSent }),
+    )
+    registerMessageHandler(
+      "sidePanelChatFollowUp",
+      createSidePanelFollowUpHandler({ ...routing, startFollowUp, onSent: onFollowUpSent }),
     )
   }
   registerMessageHandler(

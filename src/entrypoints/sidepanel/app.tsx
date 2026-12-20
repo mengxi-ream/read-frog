@@ -19,9 +19,9 @@ import { SidePanelRail } from "./components/rail"
 import { usePanelHost } from "./host/context"
 import { usePanelReady, usePanelSide, usePanelTarget, useRequestedTool } from "./host/hooks"
 import { REVIEW_REFETCH_INTERVAL_MS, ReviewTool } from "./review/review-tool"
+import { PanelSelection } from "./selection/panel-selection"
 import { DEFAULT_SIDE_PANEL_TOOL_ID, getSidePanelTools, SIDE_PANEL_TOOLS } from "./tools"
 import { TranslateTool } from "./translate/translate-tool"
-import { useMenuReadAloud } from "./use-menu-read-aloud"
 
 // Below 320 px the tools give way to a note. The browser decides how narrow its own panel gets,
 // so this is the minimum the panel can set.
@@ -118,7 +118,6 @@ export function SidePanelApp() {
     panel: host.close,
     translate: () => openTool("translate", "shortcut"),
   })
-  useMenuReadAloud(target)
   const side = usePanelSide()
   const narrow = useIsNarrowPanel()
   usePanelReady(target)
@@ -157,6 +156,7 @@ export function SidePanelApp() {
           onClose={close}
         />
       </div>
+      <PanelSelection target={target} />
     </div>
   )
 }

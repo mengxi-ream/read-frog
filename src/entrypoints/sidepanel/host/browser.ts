@@ -2,6 +2,7 @@ import type { Browser } from "#imports"
 import type { SidePanelToolRequest } from "../tools"
 import type { ConversationStore, PanelHost, PanelSide, PanelStore, PanelTarget } from "./types"
 import type { ActivePage } from "@/utils/chat/page-state"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 import { browser, storage } from "#imports"
 import { sidePanelChatKey } from "@/utils/chat/current-conversation"
 import { readPageState } from "@/utils/chat/page-state"
@@ -145,10 +146,10 @@ function watchWindowPageSelection(target: PanelTarget, follow: (text: string) =>
   })
 }
 
-/** Every open panel hears every menu's Read aloud: each reads those opened in its own window. */
-function watchWindowMenuReadAloud(target: PanelTarget, read: (text: string) => void) {
-  return onMessage("readAloudInSidePanel", (message) => {
-    if (message.data.windowId === target.windowId) read(message.data.selectionText)
+/** Every open panel hears every panel's menu: each takes those opened in its own window. */
+function watchWindowMenuAction(target: PanelTarget, handle: (action: SelectionMenuAction) => void) {
+  return onMessage("sidePanelMenuAction", (message) => {
+    if (message.data.windowId === target.windowId) handle(message.data.action)
   })
 }
 
@@ -178,7 +179,7 @@ export function createBrowserPanelHost(): PanelHost {
     conversationStore: windowConversationStore,
     watchRequestedTools: watchWindowRequestedTools,
     watchPageSelection: watchWindowPageSelection,
-    watchMenuReadAloud: watchWindowMenuReadAloud,
+    watchMenuAction: watchWindowMenuAction,
     // Nothing is handed to it: it asks the background for what it missed.
     ready: () => {},
     requestSiteAccess: (origins) => browser.permissions.request({ origins }),

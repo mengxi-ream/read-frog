@@ -10,6 +10,7 @@ import {
   createChatFollowUpHandler,
   createChatHighlightsHandler,
   createOpenSidePanelToolHandler,
+  createSidePanelFollowUpHandler,
   createSidePanelToolRequests,
   createSidePanelWindowState,
   createToggleSidePanelHandler,
@@ -831,6 +832,104 @@ describe("a question asked under a selection card", () => {
     expect(broken.onSent).not.toHaveBeenCalled()
     expect(logs).toContainEqual(
       logRecord("error", "Could not start the conversation of a follow-up"),
+    )
+  })
+})
+
+describe("a question asked under a selection card in the side panel", () => {
+  const request = {
+    question: "Why this word?",
+    card: {
+      source: { kind: "translation" },
+      name: "Translation",
+      targetCode: "en",
+      selection: "首都",
+      answer: "capital",
+      provider: "Microsoft Translator",
+    },
+  } satisfies ChatFollowUpRequest
+  // The page beside the panel, which Chat reads.
+  const page = { tabId: 77, title: "東京 - Wikipedia", url: "https://ja.wikipedia.org/wiki/東京" }
+
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  function setup({
+    startFollowUp = vi.fn<(...args: any[]) => Promise<string>>().mockResolvedValue("chat-1"),
+  } = {}) {
+    const sidePanel = { open: vi.fn<(...args: any[]) => any>().mockResolvedValue(undefined) }
+    const { routing, toolRequests, notifyToolRequested, inPage } = panelRouting(sidePanel)
+    const onSent = vi.fn<(request: ChatFollowUpRequest, shown: boolean) => void>()
+    const handle = createSidePanelFollowUpHandler({ ...routing, startFollowUp, onSent })
+    return { handle, sidePanel, startFollowUp, toolRequests, notifyToolRequested, inPage, onSent }
+  }
+
+  it("is answered about the page beside the browser's own panel, in Chat in that window's panel", async () => {
+    const { handle, sidePanel, startFollowUp, toolRequests, notifyToolRequested, inPage, onSent } =
+      setup()
+    // What the open panel finds when it is told.
+    const told: Array<{ chatId: Promise<string | null>; request: unknown }> = []
+    notifyToolRequested.mockImplementation(() => {
+      told.push({
+        chatId: storage.getItem<string>(sidePanelChatKey(456)),
+        request: toolRequests.take(456),
+      })
+    })
+
+    await expect(
+      handle({ data: { request, page, target: { kind: "window", windowId: 456 } } }),
+    ).resolves.toEqual({ ok: true, shown: true })
+
+    expect(startFollowUp).toHaveBeenCalledWith(request, {
+      id: 77,
+      title: "東京 - Wikipedia",
+      url: "https://ja.wikipedia.org/wiki/東京",
+    })
+    expect(told).toHaveLength(1)
+    await expect(told[0]?.chatId).resolves.toBe("chat-1")
+    expect(told[0]?.request).toEqual({ tool: "chat", via: "follow_up" })
+    // The panel the question came from is open: nothing is opened, and no page's panel is shown.
+    expect(sidePanel.open).not.toHaveBeenCalled()
+    expect(inPage.show).not.toHaveBeenCalled()
+    expect(onSent).toHaveBeenCalledWith(request, true)
+  })
+
+  it("is answered in Chat in the panel in the page it was asked in", async () => {
+    const { handle, notifyToolRequested, inPage, onSent } = setup()
+
+    await expect(
+      handle({ data: { request, page, target: { kind: "tab", tabId: 77, windowId: 456 } } }),
+    ).resolves.toEqual({ ok: true, shown: true })
+
+    expect(inPage.showConversation).toHaveBeenCalledWith(77, "chat-1")
+    expect(inPage.show).toHaveBeenCalledWith(77, [
+      { kind: "conversation", chatId: "chat-1" },
+      { kind: "tool", request: { tool: "chat", via: "follow_up" } },
+    ])
+    expect(notifyToolRequested).not.toHaveBeenCalled()
+    await expect(storage.getItem(sidePanelChatKey(456))).resolves.toBeNull()
+    expect(onSent).toHaveBeenCalledWith(request, true)
+  })
+
+  it("asks about no page beside a panel that has none, and fails when the conversation can't be started", async () => {
+    const asked = setup()
+    await asked.handle({ data: { request, page: null, target: { kind: "window", windowId: 456 } } })
+    expect(asked.startFollowUp).toHaveBeenCalledWith(request, undefined)
+
+    const logs = captureLogs()
+    const broken = setup({
+      startFollowUp: vi
+        .fn<(...args: any[]) => Promise<string>>()
+        .mockRejectedValue(new Error("quota")),
+    })
+    await expect(
+      broken.handle({ data: { request, page, target: { kind: "window", windowId: 456 } } }),
+    ).resolves.toEqual({ ok: false })
+    expect(broken.notifyToolRequested).not.toHaveBeenCalled()
+    expect(broken.onSent).not.toHaveBeenCalled()
+    expect(logs).toContainEqual(
+      logRecord("error", "Could not start the conversation of a follow-up in the side panel"),
     )
   })
 })

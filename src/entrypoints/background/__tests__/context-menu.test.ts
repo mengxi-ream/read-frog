@@ -394,53 +394,63 @@ describe("background context menu", () => {
   const browserPanelTab = { id: -1, windowId: -1 }
   const browserPanelMenu = { frameId: 0, pageUrl: "chrome-extension://read-frog/sidepanel.html" }
 
-  it("hands read aloud in the browser's own side panel to the panel of the focused window", async () => {
+  // What each selection item picked in a side panel asks the panel for.
+  const panelMenuItems = [
+    [MENU_ID_SELECTION_READ_ALOUD, { kind: "readAloud", selectionText: "日本語の文" }],
+    [MENU_ID_SELECTION_TRANSLATE, { kind: "translate", selectionText: "日本語の文" }],
+    [
+      `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
+      { kind: "customAction", actionId: "dictionary", selectionText: "日本語の文" },
+    ],
+  ] as const
+
+  it.each(panelMenuItems)(
+    "hands %s in the browser's own side panel to the panel of the focused window",
+    async (menuItemId, action) => {
+      registerContextMenuListeners(async () => {}, inPagePanels)
+
+      await contextMenuClickListeners[0]!(
+        { menuItemId, selectionText: " 日本語の文 ", ...browserPanelMenu },
+        browserPanelTab,
+      )
+
+      expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelMenuAction", {
+        windowId: 3,
+        action,
+      })
+      expect(pushToInPagePanelMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(panelMenuItems)(
+    "hands %s in the side panel in a page to that tab's panel",
+    async (menuItemId, action) => {
+      registerContextMenuListeners(async () => {}, inPagePanels)
+
+      await contextMenuClickListeners[0]!(
+        {
+          menuItemId,
+          selectionText: "日本語の文",
+          frameId: 9,
+          frameUrl: "chrome-extension://read-frog/in-page-panel.html",
+          pageUrl: "https://example.com/article",
+        },
+        { id: 5, windowId: 2 },
+      )
+
+      expect(pushToInPagePanelMock).toHaveBeenCalledExactlyOnceWith(5, {
+        kind: "menuAction",
+        action,
+      })
+      expect(sendMessageMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it("sends the page's Translate picked in the browser's own side panel nowhere", async () => {
     registerContextMenuListeners(async () => {}, inPagePanels)
 
     await contextMenuClickListeners[0]!(
-      {
-        menuItemId: MENU_ID_SELECTION_READ_ALOUD,
-        selectionText: " 日本語の文 ",
-        ...browserPanelMenu,
-      },
-      browserPanelTab,
-    )
-
-    expect(sendMessageMock).toHaveBeenCalledOnce()
-    expect(sendMessageMock).toHaveBeenCalledWith("readAloudInSidePanel", {
-      selectionText: "日本語の文",
-      windowId: 3,
-    })
-    expect(pushToInPagePanelMock).not.toHaveBeenCalled()
-  })
-
-  it("hands read aloud in the side panel in a page to that tab's panel", async () => {
-    registerContextMenuListeners(async () => {}, inPagePanels)
-
-    await contextMenuClickListeners[0]!(
-      {
-        menuItemId: MENU_ID_SELECTION_READ_ALOUD,
-        selectionText: "日本語の文",
-        frameId: 9,
-        frameUrl: "chrome-extension://read-frog/in-page-panel.html",
-        pageUrl: "https://example.com/article",
-      },
-      { id: 5, windowId: 2 },
-    )
-
-    expect(pushToInPagePanelMock).toHaveBeenCalledWith(5, { kind: "readAloud", text: "日本語の文" })
-    expect(sendMessageMock).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    MENU_ID_TRANSLATE,
-    MENU_ID_SELECTION_TRANSLATE,
-    `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
-  ])("sends %s clicks in the browser's own side panel nowhere", async (menuItemId) => {
-    registerContextMenuListeners(async () => {}, inPagePanels)
-
-    await contextMenuClickListeners[0]!(
-      { menuItemId, selectionText: "Selected text", ...browserPanelMenu },
+      { menuItemId: MENU_ID_TRANSLATE, ...browserPanelMenu },
       browserPanelTab,
     )
 

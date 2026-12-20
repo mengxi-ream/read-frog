@@ -1,5 +1,6 @@
 import type { SidePanelToolRequest } from "../tools"
 import type { ActivePage, PageState } from "@/utils/chat/page-state"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 
 export type PanelSide = "left" | "right"
 
@@ -56,11 +57,13 @@ export interface PanelHost {
   /** Each selection made on the panel's pages while the page sends them. */
   watchPageSelection: (target: PanelTarget, follow: (text: string) => void) => () => void
   /**
-   * The text of each selection in the panel that Read aloud was picked on in the right-click
-   * menu. The menu's actions go to the page it was opened on, which the panel isn't: the
-   * background hands this one to the panel instead.
+   * Each item of the right-click menu picked on a selection in the panel. The background sends a
+   * menu's item to the page it was opened on, which the panel isn't: it hands these to the panel.
    */
-  watchMenuReadAloud: (target: PanelTarget, read: (text: string) => void) => () => void
+  watchMenuAction: (
+    target: PanelTarget,
+    handle: (action: SelectionMenuAction) => void,
+  ) => () => void
   /**
    * Called once the panel watches what it is handed (`usePanelReady`): what was handed to it
    * before reaches it then.

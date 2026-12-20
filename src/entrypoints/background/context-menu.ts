@@ -1,6 +1,7 @@
 import type { Browser } from "#imports"
 import type { InPagePanels } from "./in-page-panel"
 import type { Config } from "@/types/config/config"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
@@ -13,9 +14,7 @@ import {
 } from "@/utils/constants/storage-keys"
 import {
   getSelectionContextMenuItems,
-  MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
-  MENU_ID_SELECTION_READ_ALOUD,
-  MENU_ID_SELECTION_TRANSLATE,
+  getSelectionMenuAction,
   MENU_ID_TRANSLATE,
   PAGE_CONTEXT_MENU_ITEM_FEATURES,
 } from "@/utils/context-menu"
@@ -176,10 +175,11 @@ async function handleContextMenuClick(
   tab: Browser.tabs.Tab | undefined,
   inPagePanels: Pick<InPagePanels, "push">,
 ) {
-  if (info.menuItemId === MENU_ID_SELECTION_READ_ALOUD) {
+  const action = getSelectionMenuAction(info.menuItemId, info.selectionText)
+  if (action) {
     const panel = await findMenuSidePanel(info, tab)
     if (panel) {
-      await handleSidePanelReadAloudClick(info, panel, inPagePanels)
+      handSidePanelMenuAction(panel, action, inPagePanels)
       return
     }
   }
@@ -195,26 +195,8 @@ async function handleContextMenuClick(
     return
   }
 
-  if (info.menuItemId === MENU_ID_SELECTION_TRANSLATE) {
-    await handleSelectionTranslateClick(info, tab.id)
-    return
-  }
-
-  if (info.menuItemId === MENU_ID_SELECTION_READ_ALOUD) {
-    await handleSelectionReadAloudClick(info, tab.id)
-    return
-  }
-
-  if (
-    typeof info.menuItemId === "string" &&
-    info.menuItemId.startsWith(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX)
-  ) {
-    const actionId = info.menuItemId.slice(MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX.length)
-    if (!actionId) {
-      return
-    }
-
-    await handleSelectionCustomActionClick(info, tab.id, actionId)
+  if (action) {
+    sendSelectionMenuAction(info, tab.id, action)
   }
 }
 
@@ -266,6 +248,26 @@ function getSelectionActionDelivery(
   return { target: { tabId, frameId: info.frameId }, data: { selectionText } }
 }
 
+/** Sends a selection's menu item to the toolbar in the tab that acts on it. */
+function sendSelectionMenuAction(
+  info: Browser.contextMenus.OnClickData,
+  tabId: number,
+  action: SelectionMenuAction,
+) {
+  const { target, data } = getSelectionActionDelivery(info, tabId, action.selectionText)
+  const sent =
+    action.kind === "translate"
+      ? sendMessage("openSelectionTranslationFromContextMenu", data, target)
+      : action.kind === "readAloud"
+        ? sendMessage("readAloudSelectionFromContextMenu", data, target)
+        : sendMessage(
+            "openSelectionCustomActionFromContextMenu",
+            { actionId: action.actionId, ...data },
+            target,
+          )
+  void sent.catch(warnMenuActionNotDelivered)
+}
+
 function isExtensionPage(
   url: string | undefined,
   path: Parameters<typeof browser.runtime.getURL>[0],
@@ -300,25 +302,21 @@ async function findMenuSidePanel(
 }
 
 /**
- * Read aloud in the side panel: the panel reads its selection itself. The browser's own panels
- * all hear it, and the one in the window reads it; the panel in a page is handed it by its shell.
+ * A selection's menu item picked in the side panel, which acts on it itself as a page's toolbar
+ * does: the browser's own panels all hear it, and the one in the window takes it; the panel in a
+ * page is handed it by its shell.
  */
-async function handleSidePanelReadAloudClick(
-  info: Browser.contextMenus.OnClickData,
+function handSidePanelMenuAction(
   panel: MenuSidePanel,
+  action: SelectionMenuAction,
   inPagePanels: Pick<InPagePanels, "push">,
 ) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  if (panel.kind === "tab") {
-    await inPagePanels.push(panel.tabId, { kind: "readAloud", text: selectionText })
-    return
-  }
-  void sendMessage("readAloudInSidePanel", { selectionText, windowId: panel.windowId }).catch(
-    (error: unknown) => log.warn("Failed to deliver Read aloud to the side panel", { error }),
+  const handed =
+    panel.kind === "tab"
+      ? inPagePanels.push(panel.tabId, { kind: "menuAction", action })
+      : sendMessage("sidePanelMenuAction", { windowId: panel.windowId, action })
+  void handed.catch((error: unknown) =>
+    log.warn("Failed to hand the menu's action to the side panel", { error }),
   )
 }
 
@@ -353,53 +351,4 @@ async function handleTranslateClick(tabId: number, tabUrl?: string) {
 
   // Update menu title immediately
   await updateTranslateMenuTitle(tabId, newState)
-}
-
-async function handleSelectionTranslateClick(
-  info: Browser.contextMenus.OnClickData,
-  tabId: number,
-) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
-
-  void sendMessage("openSelectionTranslationFromContextMenu", data, target).catch(
-    warnMenuActionNotDelivered,
-  )
-}
-
-async function handleSelectionReadAloudClick(
-  info: Browser.contextMenus.OnClickData,
-  tabId: number,
-) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
-
-  void sendMessage("readAloudSelectionFromContextMenu", data, target).catch(
-    warnMenuActionNotDelivered,
-  )
-}
-
-async function handleSelectionCustomActionClick(
-  info: Browser.contextMenus.OnClickData,
-  tabId: number,
-  actionId: string,
-) {
-  const selectionText = info.selectionText?.trim()
-  if (!selectionText) {
-    return
-  }
-
-  const { target, data } = getSelectionActionDelivery(info, tabId, selectionText)
-
-  void sendMessage("openSelectionCustomActionFromContextMenu", { actionId, ...data }, target).catch(
-    warnMenuActionNotDelivered,
-  )
 }

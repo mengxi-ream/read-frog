@@ -5,7 +5,7 @@ import type {
 import type { ModalDialogHostController } from "./modal-dialog-host"
 import type { SelectionVerticalBounds } from "./positioning"
 import type { DeferredSelectionOpenDetail } from "@/utils/constants/selection"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configAtom } from "@/utils/atoms/config"
@@ -35,6 +35,7 @@ import {
   AnnotateReveal,
   useAnnotateReveal,
 } from "../annotation/toolbar-slot"
+import { useSelectionSurface } from "../selection-surface"
 import { buildContextSnapshot, normalizeSelectedText, readSelectionSnapshot } from "../utils"
 import {
   clearSelectionStateAtom,
@@ -78,6 +79,9 @@ const SELECTION_GUARD_INTERACTIVE_SELECTOR = [
 ].join(", ")
 
 const SELECTION_OVERLAY_ROOT_SELECTOR = `[${SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE}]`
+
+// The side panel has no page to reload: its toolbar is never hidden until then.
+const NOT_HIDDEN_UNTIL_RELOAD_ATOM = atom(false)
 
 function getInteractiveGuardTarget(event: MouseEvent) {
   const eventPath = event.composedPath()
@@ -252,16 +256,20 @@ export function SelectionToolbar() {
   const config = useAtomValue(configAtom)
   const { selectionToolbar } = config
   const placement = selectionToolbar.placement
-  const isHiddenUntilReload = useAtomValue(isSelectionToolbarHiddenUntilReloadAtom)
+  const onPage = useSelectionSurface().kind === "page"
+  const isHiddenUntilReload = useAtomValue(
+    onPage ? isSelectionToolbarHiddenUntilReloadAtom : NOT_HIDDEN_UNTIL_RELOAD_ATOM,
+  )
   // Hidden from its × menu or its options page: the toolbar stops opening, and
   // its keys and the context menu still work. Simple mode's switch is what turns
-  // all of them off.
+  // all of them off. The side panel is no site: only hiding it on all sites does.
   const isHidden =
     !selectionToolbar.visible ||
     isHiddenUntilReload ||
-    selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
-      urlMatchesPattern(window.location.href, pattern),
-    )
+    (onPage &&
+      selectionToolbar.disabledSelectionToolbarPatterns?.some((pattern) =>
+        urlMatchesPattern(window.location.href, pattern),
+      ))
   const annotation = useAnnotation()
   // With nothing pinned the toolbar still shows its "more" menu; with nothing
   // shown — and the annotation slot off — there is nothing to show.
@@ -486,6 +494,13 @@ export function SelectionToolbar() {
             selection: selectionSnapshot,
             context: buildContextSnapshot(selectionSnapshot),
           })
+          // In the side panel a text box holds the user's own words, and
+          // Translate's has a toolbar of its own: the toolbar stays shut, and
+          // the selection is kept for the right-click menu and the keys.
+          if (!onPage && selectionSnapshot.textControl) {
+            setIsSelectionToolbarOpen(false)
+            return
+          }
           if (selectionStartRef.current) {
             // Get selection start and end positions
             const startX = selectionStartRef.current.x
@@ -625,7 +640,13 @@ export function SelectionToolbar() {
       document.removeEventListener("mousedown", handleMouseDownCapture, { capture: true })
       document.removeEventListener("selectionchange", handleSelectionChange)
     }
-  }, [clearSelectionState, placeHostForSelection, setIsSelectionToolbarOpen, setSelectionState])
+  }, [
+    clearSelectionState,
+    onPage,
+    placeHostForSelection,
+    setIsSelectionToolbarOpen,
+    setSelectionState,
+  ])
 
   useEffect(() => {
     const handler = (e: Event) => {

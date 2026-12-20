@@ -10,6 +10,7 @@ import type {
   DifficultWordsThresholdChange,
 } from "./difficult-words/types"
 import type { GuideDictionaryNotebaseCompletionInput } from "./guide/dictionary-notebase"
+import type { PanelTarget } from "@/entrypoints/sidepanel/host/types"
 import type { SidePanelToolId, SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
 import type {
   BuiltInAiPromptEvent,
@@ -34,7 +35,7 @@ import type {
   TTSPlaybackStopRequest,
 } from "@/types/tts-playback"
 import type { TTSSynthesizeRequest, TTSSynthesizeWireResponse } from "@/types/tts-synthesize"
-import type { PageState } from "@/utils/chat/page-state"
+import type { ActivePage, PageState } from "@/utils/chat/page-state"
 import type {
   ChatConversationSnapshot,
   ChatConversationSummary,
@@ -58,6 +59,7 @@ import type {
   MaimemoNotepadCreateResult,
   MaimemoNotepadsResult,
 } from "@/utils/connected-apps/types"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 import type { DiagnosticsReport } from "@/utils/diagnostics/report"
 import type { GlossarySnapshot } from "@/utils/glossary/active-matcher"
 import type { MatchedTerm } from "@/utils/glossary/types"
@@ -104,10 +106,20 @@ interface ProtocolMap {
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
   /**
-   * To the browser's own panels: Read aloud was picked in the right-click menu of a selection in
-   * the panel of `windowId`, whose text is `selectionText`.
+   * To the browser's own panels: an item of the right-click menu of a selection in the panel of
+   * `windowId` was picked.
    */
-  readAloudInSidePanel: (data: { selectionText: string; windowId: number }) => void
+  sidePanelMenuAction: (data: { windowId: number; action: SelectionMenuAction }) => void
+  /**
+   * A question asked under a selection toolbar card in the side panel, from the card's footer:
+   * Chat answers it as it does `chatFollowUp`'s, about `page`, the page beside the panel, in the
+   * panel `target` it was asked in.
+   */
+  sidePanelChatFollowUp: (data: {
+    request: ChatFollowUpRequest
+    page: ActivePage | null
+    target: PanelTarget
+  }) => ChatFollowUpResult
   /**
    * A question asked under a selection toolbar card, from the card's footer: Chat answers it in
    * a new conversation that starts with the card, in the side panel for the sender's tab:

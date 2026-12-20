@@ -8,7 +8,6 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { customActionRequestAtom } from "@/components/custom-action/atoms"
 import { CustomActionPanel } from "@/components/custom-action/custom-action-panel"
 import { isSaveToNotebaseDialogOpenAtom } from "@/components/custom-action/save-to-notebase-dialog-atom"
-import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { toastManager } from "@/components/ui/base-ui/toast"
 import { SelectionPopover } from "@/components/ui/selection-popover"
 import { useSelectionFollowUpOn } from "@/components/ui/selection-popover/follow-up"
@@ -19,13 +18,12 @@ import { createFeatureUsageContext, trackFeatureUsed } from "@/utils/analytics"
 import { classifyResolvedProvider, UNKNOWN_FEATURE_PROVIDER } from "@/utils/analytics-provider"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { findSelectionToolbarAction } from "@/utils/custom-actions"
-import { onMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
-import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { resolveProviderRefForCapability } from "@/utils/providers/provider-registry"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { getSelectionToolbarItems } from "@/utils/selection-toolbar-items"
 import { notifySelectionLookup } from "../../selection-lookups"
+import { useSelectionSurface } from "../../selection-surface"
 import { normalizeSelectedText } from "../../utils"
 import {
   contextAtom,
@@ -64,6 +62,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
   const setIsSelectionToolbarOpen = useSetAtom(isSelectionToolbarOpenAtom)
   const isSaveToNotebaseDialogOpen = useAtomValue(isSaveToNotebaseDialogOpenAtom)
   const shadowWrapper = use(ShadowWrapperContext)
+  const selectionSurface = useSelectionSurface()
   const pendingOpenRequestRef = useRef<SelectionCustomActionPendingOpenRequest | null>(null)
   const popoverActionsRef = useRef<SelectionPopoverActions | null>(null)
   const nextEphemeralSessionIdRef = useRef(0)
@@ -95,9 +94,9 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
               selectionText,
               cleanSelection,
               contextText: cleanSelection ? session?.contextSnapshot.text || cleanSelection : "",
-              page: DOCUMENT_PAGE_SOURCE,
+              page: selectionSurface.pageSource(session),
               surface: pendingRequest.surface,
-              noteOrigin: session?.noteOrigin ?? null,
+              noteOrigin: selectionSurface.noteOrigin(session),
               // As the toolbar's selection while it is the same text, as in the
               // translation popover.
               readAloud: getSelectionReadAloudSource(
@@ -113,7 +112,7 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
       setIsSelectionToolbarOpen(false)
       pendingOpenRequestRef.current = null
     },
-    [selectionSession, setCustomActionRequest, setIsSelectionToolbarOpen],
+    [selectionSession, selectionSurface, setCustomActionRequest, setIsSelectionToolbarOpen],
   )
 
   const handleOpenChange = useCallback(
@@ -249,11 +248,13 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
     return true
   })
 
-  useEffect(() => {
-    return onMessage("openSelectionCustomActionFromContextMenu", (message) => {
-      openContextMenuCustomAction(message.data.actionId, message.data)
-    })
-  }, [openContextMenuCustomAction])
+  useEffect(
+    () =>
+      selectionSurface.menu.customAction((menu) =>
+        openContextMenuCustomAction(menu.actionId, menu),
+      ),
+    [openContextMenuCustomAction, selectionSurface],
+  )
 
   const contextValue = useMemo<SelectionCustomActionContextValue>(
     () => ({
@@ -288,7 +289,6 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
           </CustomActionPanel.Root>
         </SelectionPopover.Content>
       </SelectionPopover.Root>
-      <SaveToNotebaseDialogHost />
     </SelectionCustomActionContext>
   )
 }

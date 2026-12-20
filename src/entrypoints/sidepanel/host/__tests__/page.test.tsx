@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 // @vitest-environment jsdom
 import type { SidePanelToolRequest } from "../../tools"
 import type { PanelTarget } from "../types"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 import type { ShellConnection } from "@/utils/in-page-frame"
 import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel"
 import { act, renderHook } from "@testing-library/react"
@@ -162,7 +163,7 @@ describe("the panel in a page", () => {
     const { panelHost, push, wrapper } = host()
     const follow = vi.fn<(text: string) => void>()
     const show = vi.fn<(request: SidePanelToolRequest) => void>()
-    const read = vi.fn<(text: string) => void>()
+    const handle = vi.fn<(action: SelectionMenuAction) => void>()
     renderHook(
       () => {
         usePageSelection(tab, follow)
@@ -170,15 +171,15 @@ describe("the panel in a page", () => {
       },
       { wrapper },
     )
-    panelHost.watchMenuReadAloud(tab, read)
+    panelHost.watchMenuAction(tab, handle)
 
     push({ kind: "selection", text: "aplomb" })
     push({ kind: "tool", request: { tool: "chat", via: "follow_up" } })
-    push({ kind: "readAloud", text: "panache" })
+    push({ kind: "menuAction", action: { kind: "readAloud", selectionText: "panache" } })
 
     expect(follow).toHaveBeenCalledExactlyOnceWith("aplomb")
     expect(show).toHaveBeenCalledExactlyOnceWith({ tool: "chat", via: "follow_up" })
-    expect(read).toHaveBeenCalledExactlyOnceWith("panache")
+    expect(handle).toHaveBeenCalledExactlyOnceWith({ kind: "readAloud", selectionText: "panache" })
   })
 
   it("starts from the tab's page and follows it as the tab navigates, for Chat mounted later too", () => {

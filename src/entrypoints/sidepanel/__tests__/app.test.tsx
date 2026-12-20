@@ -42,7 +42,7 @@ vi.mock("../translate/translate-tool", () => ({
   },
 }))
 
-vi.mock("../use-menu-read-aloud", () => ({ useMenuReadAloud: () => {} }))
+vi.mock("../selection/panel-selection", () => ({ PanelSelection: () => null }))
 
 vi.mock("../chat/chat-tool", () => ({
   ChatTool: ({ shown }: { shown: boolean }) => {
