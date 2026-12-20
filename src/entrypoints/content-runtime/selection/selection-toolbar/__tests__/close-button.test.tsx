@@ -7,13 +7,9 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "@/utils/constants/config"
 import { i18n } from "@/utils/i18n"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { isSelectionToolbarHiddenUntilReloadAtom } from "../atoms"
 import { CloseButton } from "../close-button"
-
-// The menu portals into the content UI's shadow wrapper, which exists only once mounted.
-vi.mock("../../main", () => ({
-  shadowWrapper: document.body,
-}))
 
 const { sendMessageMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(async () => undefined),
@@ -36,10 +32,13 @@ async function renderCloseButton(edit?: (config: Config) => void) {
   edit?.(config)
   await fakeBrowser.storage.local.set({ [CONFIG_STORAGE_KEY]: config })
   store.set(configAtom, config)
+  // The menu portals into the content UI's shadow wrapper.
   render(
-    <Provider store={store}>
-      <CloseButton />
-    </Provider>,
+    <ShadowWrapperContext value={document.body}>
+      <Provider store={store}>
+        <CloseButton />
+      </Provider>
+    </ShadowWrapperContext>,
   )
   return store
 }

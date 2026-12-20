@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import { streamBackgroundText } from "@/utils/content-script/background-stream-client"
+import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { translateWithHostedTextStream } from "../dispatch"
 
 vi.mock("@/utils/content-script/background-stream-client", () => ({
@@ -59,6 +60,7 @@ describe("translateWithHostedTextStream diagnostics", () => {
         provider: PROVIDER,
       },
       selectionContext: { passage },
+      page: DOCUMENT_PAGE_SOURCE,
       onChunk: () => {},
       registerAbortController: () => {},
     })

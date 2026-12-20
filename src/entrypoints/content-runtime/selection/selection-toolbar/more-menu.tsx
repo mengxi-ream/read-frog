@@ -28,7 +28,7 @@ import {
   IconVolume,
 } from "@tabler/icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
-import { useRef, useState } from "react"
+import { use, useRef, useState } from "react"
 import { Icon } from "@/components/icon"
 import { TranslateIcon } from "@/components/icons/translate-icon"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/base-ui/popover"
@@ -39,6 +39,7 @@ import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-ov
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
 import { buildAddCustomActionOptionsRoute } from "@/utils/navigation"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import {
   getSelectionToolbarItems,
   hasAddCustomActionRow,
@@ -46,7 +47,6 @@ import {
   setSelectionToolbarItemPinned,
 } from "@/utils/selection-toolbar-items"
 import { cn } from "@/utils/styles/utils"
-import { shadowWrapper } from "../main"
 import { DropEvent } from "./close-button"
 import { useSelectionCustomActionPopover } from "./custom-action-button/context"
 import { useSelectionSpeech } from "./speak-button"
@@ -61,6 +61,7 @@ type SelectionSpeech = ReturnType<typeof useSelectionSpeech>
 // page's "add action" dialog. The toolbar leaves the menu out when it would
 // have no rows (see hasSelectionToolbarMoreMenu).
 export function SelectionToolbarMoreMenu() {
+  const shadowWrapper = use(ShadowWrapperContext)
   const config = useAtomValue(configAtom)
   const setSelectionToolbar = useSetAtom(configFieldsAtomMap.selectionToolbar)
   const [open, setOpen] = useState(false)
@@ -187,6 +188,7 @@ function MoreMenuItems({
   onPinChange: (item: SelectionToolbarItem, pinned: boolean) => void
   onReorder: (orderedIds: string[]) => void
 }) {
+  const shadowWrapper = use(ShadowWrapperContext)
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -206,7 +208,8 @@ function MoreMenuItems({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
-      // Its screen reader text stays in the extension's shadow root, off the page.
+      // Its screen reader text stays in the toolbar's own layer (a page's shadow root, the side
+      // panel's layer), out of the text the toolbar acts on.
       accessibility={{ container: shadowWrapper ?? undefined }}
       onDragEnd={handleDragEnd}
     >

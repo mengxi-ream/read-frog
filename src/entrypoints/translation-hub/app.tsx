@@ -1,4 +1,5 @@
 import { useAtomValue } from "jotai"
+import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { PageLayout } from "@/components/page-layout"
 import { ReviewDueLink } from "@/components/ui/selection-popover/review-due-tab"
 import { i18n } from "@/utils/i18n"
@@ -52,6 +53,8 @@ export default function App() {
           </div>
         </div>
       </PageLayout>
+      {/* Save on the cards opens its dialogs here. */}
+      <SaveToNotebaseDialogHost />
     </div>
   )
 }

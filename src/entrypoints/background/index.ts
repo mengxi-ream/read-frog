@@ -216,7 +216,7 @@ export default defineBackground({
 
     // Register context menu listeners synchronously
     // This ensures listeners are registered before Chrome completes initialization
-    registerContextMenuListeners(() => backgroundReady)
+    registerContextMenuListeners(() => backgroundReady, inPagePanels)
     // Synchronously too; it syncs nothing before the config is initialized.
     setupConfigSync(() => backgroundReady)
 

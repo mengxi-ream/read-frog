@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai"
 import { useEffect } from "react"
+import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { ToastProvider } from "@/components/ui/base-ui/toast"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import {
@@ -69,6 +70,7 @@ export default function App({
               <AnnotationModePill />
               <DifficultWords />
               <BuiltInAiPromptDialog />
+              <SaveToNotebaseDialogHost />
             </AnnotationProvider>
           </SelectionSpeechProvider>
         </SelectionCustomActionProvider>

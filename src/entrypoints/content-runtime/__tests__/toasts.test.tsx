@@ -27,6 +27,10 @@ vi.mock("../selection/selection-toolbar", () => ({
   SelectionToolbar: () => null,
 }))
 
+vi.mock("@/components/custom-action/save-to-notebase-dialog-host", () => ({
+  SaveToNotebaseDialogHost: () => null,
+}))
+
 vi.mock("../selection/selection-toolbar/custom-action-button/provider", () => ({
   SelectionCustomActionProvider: ({ children }: { children: ReactNode }) => children,
 }))

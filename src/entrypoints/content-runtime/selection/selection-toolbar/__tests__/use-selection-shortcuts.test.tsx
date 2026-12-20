@@ -3,23 +3,26 @@ import { act, render } from "@testing-library/react"
 import { createStore, Provider } from "jotai"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SELECTION_SHORTCUT_CLAIMED_EVENT } from "@/utils/constants/selection"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { useSelectionShortcuts } from "../use-selection-shortcuts"
-
-const ownUi = vi.hoisted(() => ({ wrapper: null as HTMLElement | null }))
-
-// The extension's own UI: the wrapper the selection content script renders
-// into, inside its shadow root.
-vi.mock("../../main", () => ({
-  get shadowWrapper() {
-    return ownUi.wrapper
-  },
-}))
 
 const run = vi.fn<(id: string) => boolean>(() => true)
 
-function Bindings() {
+function Keys() {
   useSelectionShortcuts({ dictionary: "Alt+Shift+D" }, (id) => run(id))
   return null
+}
+
+/**
+ * The keys, in the toolbar's own UI under `wrapper`: inside the shadow root of the content
+ * script that renders into it, or in the side panel's document.
+ */
+function Bindings({ wrapper = null }: { wrapper?: HTMLElement | null }) {
+  return (
+    <ShadowWrapperContext value={wrapper}>
+      <Keys />
+    </ShadowWrapperContext>
+  )
 }
 
 function pressFrom(target: Element, { repeat = false, type = "keydown" } = {}) {
@@ -41,7 +44,6 @@ function pressFrom(target: Element, { repeat = false, type = "keydown" } = {}) {
 
 afterEach(() => {
   run.mockClear()
-  ownUi.wrapper = null
   document.body.replaceChildren()
 })
 
@@ -92,7 +94,6 @@ describe("useSelectionShortcuts", () => {
     document.body.appendChild(uiHost)
     const wrapper = document.createElement("div")
     uiHost.attachShadow({ mode: "open" }).appendChild(wrapper)
-    ownUi.wrapper = wrapper
     // A custom action's card renders in a shadow root of its own.
     const cardHost = document.createElement("div")
     wrapper.appendChild(cardHost)
@@ -100,7 +101,7 @@ describe("useSelectionShortcuts", () => {
     cardHost.attachShadow({ mode: "open" }).appendChild(input)
     render(
       <Provider store={createStore()}>
-        <Bindings />
+        <Bindings wrapper={wrapper} />
       </Provider>,
     )
 
@@ -113,5 +114,30 @@ describe("useSelectionShortcuts", () => {
     const pressed = pressFrom(document.body)
     expect(run).toHaveBeenCalledWith("dictionary")
     expect(pressed.defaultPrevented).toBe(true)
+  })
+
+  // The panel is the extension's own page: only the toolbar's layer is its own UI there, and
+  // the panel's other fields, as Chat's box, are like a page's.
+  it("in the side panel, leaves the keys to a field of a card, and runs them in the panel's other fields", () => {
+    const layer = document.createElement("div")
+    const questionBox = document.createElement("textarea")
+    layer.appendChild(questionBox)
+    const chatBox = document.createElement("textarea")
+    chatBox.value = "Je voudrais savoir"
+    document.body.append(chatBox, layer)
+    render(
+      <Provider store={createStore()}>
+        <Bindings wrapper={layer} />
+      </Provider>,
+    )
+
+    questionBox.focus()
+    expect(pressFrom(questionBox).defaultPrevented).toBe(false)
+    expect(run).not.toHaveBeenCalled()
+
+    chatBox.focus()
+    chatBox.setSelectionRange(0, 2)
+    expect(pressFrom(chatBox).defaultPrevented).toBe(true)
+    expect(run).toHaveBeenCalledExactlyOnceWith("dictionary")
   })
 })

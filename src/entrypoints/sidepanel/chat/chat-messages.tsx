@@ -19,9 +19,11 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/base-ui/message-scroller"
+import { cardAnswerText } from "@/utils/chat/card"
 import { getMessageText } from "@/utils/chat/page-context"
 import { i18n } from "@/utils/i18n"
 import { sendMessage } from "@/utils/message"
+import { PANEL_TEXT_ATTRIBUTE } from "../selection/panel-text"
 import { answerSegments, stoppedByUser } from "./answer-steps"
 import { CardAnswer, CardRunBubble } from "./card-message"
 import { MessageImages } from "./chat-images"
@@ -45,6 +47,24 @@ import { ToolApprovalCard } from "./tool-approval"
  */
 const ITEM_CLASS_NAME = "px-2.5 py-1.5"
 
+/**
+ * What a message says, as a card opened on a selection in it takes it (`PANEL_TEXT_ATTRIBUTE`): its
+ * words and a card's answer, without what is drawn around them (the page it went with, the steps,
+ * the buttons, the model's name).
+ */
+function panelText(message: ChatUIMessage): string {
+  return message.parts
+    .flatMap((part) =>
+      part.type === "text"
+        ? [part.text]
+        : part.type === "data-card"
+          ? [cardAnswerText(part.data)]
+          : [],
+    )
+    .join("\n")
+    .trim()
+}
+
 /** Your message: what went with it, above it on the right, then your words in a bubble. */
 function UserMessage({ message }: { message: ChatUIMessage }) {
   const text = getMessageText(message)
@@ -55,7 +75,7 @@ function UserMessage({ message }: { message: ChatUIMessage }) {
     )
   const cardRun = find("data-cardRun")
   return (
-    <Message align="end">
+    <Message align="end" {...{ [PANEL_TEXT_ATTRIBUTE]: panelText(message) }}>
       <MessageContent className="gap-1.5">
         <MessageContext
           page={find("data-page")?.data}
@@ -122,7 +142,7 @@ function AssistantMessage({
   }
 
   return (
-    <Message>
+    <Message {...{ [PANEL_TEXT_ATTRIBUTE]: panelText(message) }}>
       <MessageContent className="gap-3">
         {segments.map((segment) => (
           <Fragment key={segment.key}>{view(segment)}</Fragment>

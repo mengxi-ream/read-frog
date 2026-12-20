@@ -105,4 +105,19 @@ describe("the browser's own panel", () => {
     expect(sendMessage).not.toHaveBeenCalled()
     expect(listeners.size).toBe(0)
   })
+
+  it("says its window as it is right-clicked, so that the menu's item comes back to it", () => {
+    vi.mocked(sendMessage).mockResolvedValue(undefined)
+    const stop = createBrowserPanelHost().watchMenuAction(window3, vi.fn<() => void>())
+    const text = document.body.appendChild(document.createElement("p"))
+    // A part of the panel that keeps the event to itself doesn't keep the browser's menu shut.
+    text.addEventListener("contextmenu", (event) => event.stopPropagation())
+
+    text.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    stop()
+    text.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    text.remove()
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("sidePanelMenuOpened", { windowId: 3 })
+  })
 })

@@ -347,6 +347,22 @@ export function AnnotationProvider({ children }: { children: ReactNode }) {
   return <AnnotationContext value={value}>{children}</AnnotationContext>
 }
 
+const NO_ANNOTATION: AnnotationContextValue = {
+  enabled: false,
+  mode: false,
+  setMode: () => {},
+  count: 0,
+  annotate: () => false,
+}
+
+/**
+ * Where there is no page to annotate, as in the side panel, whose text is the extension's own:
+ * the toolbar has no annotation slot, and annotation mode and its key are off.
+ */
+export function NoAnnotationProvider({ children }: { children: ReactNode }) {
+  return <AnnotationContext value={NO_ANNOTATION}>{children}</AnnotationContext>
+}
+
 export function useAnnotation(): AnnotationContextValue {
   const context = use(AnnotationContext)
   if (!context) {

@@ -9,6 +9,7 @@ import {
 } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
 import { createShadowSelection } from "../../__tests__/composed-selection"
+import { PAGE_SELECTION_SURFACE, SelectionSurfaceContext } from "../../selection-surface"
 import { selectionSessionAtom } from "../atoms"
 import { SelectionToolbar } from "../index"
 import { MODAL_DIALOG_HOST_SLOT_ATTRIBUTE } from "../modal-dialog-host"
@@ -351,6 +352,31 @@ describe("selectionToolbar - isInputOrTextarea logic", () => {
     await waitFor(() => expectToolbarVisible())
 
     spy.mockRestore()
+  })
+
+  // Translate's text box has a toolbar of its own, and Chat's holds what the user is writing.
+  it("in the side panel, keeps the toolbar shut for a selection in a text box, and keeps the selection for the menu", async () => {
+    render(
+      <SelectionSurfaceContext value={{ ...PAGE_SELECTION_SURFACE, kind: "panel" }}>
+        <SelectionToolbar />
+        <SelectionSessionProbe />
+        <textarea data-testid="text-box" defaultValue={MOCK_SELECTED_TEXT} />
+        <p data-testid="answer">{MOCK_SELECTED_TEXT}</p>
+      </SelectionSurfaceContext>,
+    )
+    const textBox = screen.getByTestId<HTMLTextAreaElement>("text-box")
+    textBox.setSelectionRange(0, MOCK_SELECTED_TEXT.length)
+    const spy = vi.spyOn(document, "activeElement", "get").mockReturnValue(textBox)
+
+    await triggerMouseUpWithSelection(textBox)
+
+    expectToolbarHidden()
+    expect(screen.getByTestId("selection-session")).toHaveTextContent(MOCK_SELECTED_TEXT)
+
+    // The panel's other text gets the toolbar, as a page's does.
+    spy.mockRestore()
+    await triggerMouseUpWithSelection(screen.getByTestId("answer"))
+    await waitFor(() => expectToolbarVisible())
   })
 
   it("should not show toolbar when input is activeElement but click target is outside", async () => {

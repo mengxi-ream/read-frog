@@ -27,7 +27,7 @@ import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { getSpeakShortcut } from "@/utils/constants/selection"
 import { SELECTION_CONTENT_OVERLAY_LAYERS } from "@/utils/constants/selection-overlay-layers"
 import { i18n } from "@/utils/i18n"
-import { shadowWrapper } from "../main"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { findRecordedSelection, getSelectionReadAloudSource, selectionSessionAtom } from "./atoms"
 import { DropEvent } from "./close-button"
 import { ShortcutTooltipLabel } from "./shortcut-hint"
@@ -180,6 +180,7 @@ export function SpeakButton() {
 
 function ReadAloudLanguageButton() {
   const { selection, readIn } = useSelectionSpeech()
+  const shadowWrapper = use(ShadowWrapperContext)
   const [open, setOpen] = useState<"menu" | "more" | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverActionsRef = useRef<PopoverRoot.Actions | null>(null)

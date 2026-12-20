@@ -1,4 +1,5 @@
 import type { SidePanelToolRequest } from "@/entrypoints/sidepanel/tools"
+import type { SelectionMenuAction } from "@/utils/context-menu"
 
 /**
  * The side panel where the browser can't open its own panel beside the page: Firefox, Safari,
@@ -55,6 +56,8 @@ export type InPagePanelPush =
   | { kind: "tool"; request: SidePanelToolRequest }
   | { kind: "conversation"; chatId: string }
   | { kind: "page"; page: InPagePanelPage }
+  /** An item of the right-click menu of a selection in the panel was picked. */
+  | { kind: "menuAction"; action: SelectionMenuAction }
 
 /** What the background tells a panel about the tab it is open in. */
 export interface InPagePanelHostInfo {

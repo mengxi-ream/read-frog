@@ -1,6 +1,7 @@
 import type { LLMProviderConfig, TranslateProviderConfig } from "@read-frog/providers"
 import type { SelectionToolbarTranslateRequestSlice } from "../atoms"
 import type { BackgroundTextStreamSnapshot, ThinkingSnapshot } from "@/types/background-stream"
+import type { PageSource } from "@/utils/page-source"
 import type { SelectionPromptContext } from "@/utils/prompts/selection-context"
 import type { PromptableProviderRef } from "@/utils/providers/provider-ref"
 import type {
@@ -25,6 +26,7 @@ import { translateTextCore } from "@/utils/host/translate/translate-text"
 import { getOrCreateWebPageContext } from "@/utils/host/translate/webpage-context"
 import { getOrGenerateWebPageSummary } from "@/utils/host/translate/webpage-summary"
 import { getTranslationDiagnostics } from "@/utils/hosted-ai/diagnostics"
+import { DOCUMENT_PAGE_SOURCE, givenPageContext } from "@/utils/page-source"
 import { getTranslatePromptFromConfig } from "@/utils/prompts/translate"
 import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 
@@ -35,16 +37,19 @@ import { checkProviderAvailability } from "@/utils/providers/provider-ref"
 // with the sense it has there.
 
 /**
- * Page context for the selection prompt. `summaryProviderRef` is the provider
- * the (cached, smart-context-gated) page summary runs on — hosted and local
- * LLM refs both work; pass null to skip the summary while keeping the raw
- * context (pure translate providers, hosted tier unavailable).
+ * Page context for the selection prompt, of `page`: the document the selection is in, or the page
+ * an extension page gives for it (the page beside the side panel). `summaryProviderRef` is the
+ * provider the (cached, smart-context-gated) page summary runs on — hosted and local LLM refs both
+ * work; pass null to skip the summary while keeping the raw context (pure translate providers,
+ * hosted tier unavailable).
  */
 export async function getSelectionWebPagePromptContext(
   summaryProviderRef: PromptableProviderRef | null,
   enableAIContentAware: boolean,
+  page: PageSource,
 ) {
-  const webPageContext = await getOrCreateWebPageContext()
+  const webPageContext =
+    page.kind === "given" ? givenPageContext(page) : await getOrCreateWebPageContext()
   if (!webPageContext) {
     return undefined
   }
@@ -71,6 +76,7 @@ export async function translateWithTextStream({
   providerConfig,
   translateRequest,
   selectionContext,
+  page,
   onChunk,
   registerAbortController,
 }: {
@@ -80,6 +86,7 @@ export async function translateWithTextStream({
   translateRequest: SelectionToolbarTranslateRequestSlice
   /** The paragraph(s) the selection sits in; see utils/prompts/selection-context.ts. */
   selectionContext?: SelectionPromptContext
+  page: PageSource
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
@@ -105,6 +112,7 @@ export async function translateWithTextStream({
   const webPageContext = await getSelectionWebPagePromptContext(
     { kind: "local", config: providerConfig },
     translateRequest.enableAIContentAware,
+    page,
   )
   throwIfAborted()
 
@@ -166,6 +174,7 @@ export async function translateWithHostedTextStream({
   provider,
   translateRequest,
   selectionContext,
+  page,
   onChunk,
   registerAbortController,
 }: {
@@ -174,6 +183,7 @@ export async function translateWithHostedTextStream({
   translateRequest: SelectionToolbarTranslateRequestSlice
   /** The paragraph(s) the selection sits in; see utils/prompts/selection-context.ts. */
   selectionContext?: SelectionPromptContext
+  page: PageSource
   onChunk: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }) {
@@ -194,6 +204,7 @@ export async function translateWithHostedTextStream({
   const webPageContext = await getSelectionWebPagePromptContext(
     summaryProviderRef,
     translateRequest.enableAIContentAware,
+    page,
   )
   const glossaryTerms = resolveGlossaryTermsFromCache(
     preparedText,
@@ -251,10 +262,12 @@ export async function translateWithStandardProvider({
   text,
   provider,
   translateRequest,
+  page,
 }: {
   text: string
   provider: ResolvedProviderRef<TranslateProviderConfig>
   translateRequest: SelectionToolbarTranslateRequestSlice
+  page: PageSource
 }) {
   // This path is reached only for pure translate providers (the dispatch sends
   // system refs to the hosted stream and local LLMs to the text stream), and
@@ -263,6 +276,7 @@ export async function translateWithStandardProvider({
   const webPageContext = await getSelectionWebPagePromptContext(
     null,
     translateRequest.enableAIContentAware,
+    page,
   )
   const translatedText = await translateTextCore({
     text,
@@ -303,13 +317,15 @@ export function checkSelectionTranslateProvider(
  * Translates a selection on whichever provider is configured and resolves
  * with the finished text. A hosted or LLM provider streams; `onChunk` sees
  * the stream, and the result is its final output and thinking. A pure
- * translate provider has no thinking: `null`.
+ * translate provider has no thinking: `null`. `page` is the page the prompt
+ * names, the document's unless given.
  */
 export async function translateSelection({
   preparedText,
   provider,
   translateRequest,
   selectionContext,
+  page = DOCUMENT_PAGE_SOURCE,
   onChunk,
   registerAbortController,
 }: {
@@ -317,6 +333,7 @@ export async function translateSelection({
   provider: SelectionTranslationProviderRef
   translateRequest: SelectionToolbarTranslateRequestSlice
   selectionContext?: SelectionPromptContext
+  page?: PageSource
   onChunk?: (data: BackgroundTextStreamSnapshot) => void
   registerAbortController: (abortController: AbortController) => void
 }): Promise<{ output: string; thinking: ThinkingSnapshot | null }> {
@@ -327,6 +344,7 @@ export async function translateSelection({
       provider,
       translateRequest,
       selectionContext,
+      page,
       onChunk: handleChunk,
       registerAbortController,
     })
@@ -342,6 +360,7 @@ export async function translateSelection({
       providerConfig,
       translateRequest,
       selectionContext,
+      page,
       onChunk: handleChunk,
       registerAbortController,
     })
@@ -350,6 +369,7 @@ export async function translateSelection({
     text: preparedText,
     provider,
     translateRequest,
+    page,
   })
   return { output, thinking: null }
 }

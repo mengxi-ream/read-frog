@@ -1,9 +1,11 @@
+import type { NoteOriginInput } from "@read-frog/definitions"
 import type { ComponentProps, ReactNode } from "react"
 import type { NoteSuggestionProviderRef, SelectionSession } from "../atoms"
 import type { ContextMenuSelection } from "../use-selection-open-request"
 import type { SelectionPopoverActions } from "@/components/ui/selection-popover"
 import type { SelectionToolbarInlineError } from "@/components/ui/selection-popover/inline-error"
 import type { ThinkingSnapshot } from "@/types/background-stream"
+import type { PageSource } from "@/utils/page-source"
 import { LANGUAGE_ENGLISH_NAMES } from "@read-frog/definitions"
 import { isLLMProviderConfig } from "@read-frog/providers"
 import { useAtomValue, useSetAtom } from "jotai"
@@ -50,15 +52,14 @@ import { classifyFailureReason } from "@/utils/analytics-failure-reason"
 import { classifyResolvedProvider } from "@/utils/analytics-provider"
 import { configFieldsAtomMap, writeConfigAtom } from "@/utils/atoms/config"
 import { buildFeatureProviderPatch } from "@/utils/constants/feature-providers"
-import { getSourceDocumentTitle } from "@/utils/content/document-title"
 import { prepareTranslationText } from "@/utils/host/translate/text-preparation"
 import { i18n } from "@/utils/i18n"
-import { onMessage } from "@/utils/message"
 import { DOCUMENT_PAGE_SOURCE } from "@/utils/page-source"
 import { toSelectionPromptContext } from "@/utils/prompts/selection-context"
 import { getSelectableProvidersForCapability } from "@/utils/providers/provider-registry"
-import { shadowWrapper } from "../../main"
+import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { notifySelectionLookup } from "../../selection-lookups"
+import { getPageSourceTitle, useSelectionSurface } from "../../selection-surface"
 import { normalizeSelectedText } from "../../utils"
 import {
   findRecordedSelection,
@@ -82,6 +83,13 @@ interface SelectionTranslatePendingOpenRequest {
     | typeof ANALYTICS_SURFACE.CONTEXT_MENU
     | typeof ANALYTICS_SURFACE.SHORTCUT
 }
+
+interface CardPage {
+  page: PageSource
+  noteOrigin: NoteOriginInput | null
+}
+
+const NO_CARD_PAGE: CardPage = { page: DOCUMENT_PAGE_SOURCE, noteOrigin: null }
 
 /**
  * Keeps the hosted-status hook inside SelectionPopover.Content, which stays
@@ -140,6 +148,11 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   // selection's; null while it runs on the selection as selected.
   const [sourceText, setSourceText] = useState<string | null>(null)
   const [readAloudSource, setReadAloudSource] = useState(() => getSelectionReadAloudSource(null))
+  // The page the card's text is from, and where a note saved from it links back to, read as
+  // the card opens on a selection.
+  const [cardPage, setCardPage] = useState<CardPage>(NO_CARD_PAGE)
+  const selectionSurface = useSelectionSurface()
+  const shadowWrapper = use(ShadowWrapperContext)
   const selectionSession = useAtomValue(selectionSessionAtom)
   const translateRequest = useAtomValue(selectionToolbarTranslateRequestAtom)
   const noteSuggestionProvider = useAtomValue(noteSuggestionProviderAtom)
@@ -162,7 +175,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     () => toSelectionPromptContext(activeSession?.contextSnapshot.paragraphs, selectionText ?? ""),
     [activeSession, selectionText],
   )
-  const titleText = getSourceDocumentTitle() || null
+  const titleText = getPageSourceTitle(cardPage.page) || null
   // This provider mounts on every page and in every frame, so status is asked
   // for only once the popover opens. Closed, the stored list is enough: it only
   // names the models, and a model resolves without it.
@@ -214,7 +227,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         paragraphsText: paragraphsText ?? preparedText,
         targetLangName: LANGUAGE_ENGLISH_NAMES[translateRequest.language.targetCode],
         webTitle: titleText ?? "",
-        page: DOCUMENT_PAGE_SOURCE,
+        page: cardPage.page,
         provider,
       })
     },
@@ -224,6 +237,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     setActiveSession(null)
     setSourceText(null)
     setReadAloudSource(getSelectionReadAloudSource(null))
+    setCardPage(NO_CARD_PAGE)
     if (options?.clearAnchor) {
       setAnchor(null)
     }
@@ -262,6 +276,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     const session = pendingRequest?.session ?? selectionSession
     setActiveSession(session)
     setSourceText(null)
+    setCardPage({
+      page: selectionSurface.pageSource(session),
+      noteOrigin: selectionSurface.noteOrigin(session),
+    })
     // A shortcut reports the selection anew. While it is the toolbar's, it is
     // read aloud as that one, in the language picked for it, as the speak key
     // reads it.
@@ -275,7 +293,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     setSourceSurface(pendingRequest?.surface ?? ANALYTICS_SURFACE.SELECTION_TOOLBAR)
     setIsSelectionToolbarOpen(false)
     pendingOpenRequestRef.current = null
-  }, [selectionSession, setIsSelectionToolbarOpen])
+  }, [selectionSession, selectionSurface, setIsSelectionToolbarOpen])
 
   const handleProviderChange = useCallback(
     (providerId: string) => {
@@ -346,6 +364,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           provider,
           translateRequest,
           selectionContext,
+          page: cardPage.page,
           onChunk: (data) => {
             if (runIdRef.current === runId) {
               setTranslatedText(data.output)
@@ -392,7 +411,14 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         }
       }
     },
-    [resetTranslationState, selectionContext, selectionText, sourceSurface, translateRequest],
+    [
+      cardPage.page,
+      resetTranslationState,
+      selectionContext,
+      selectionText,
+      sourceSurface,
+      translateRequest,
+    ],
   )
 
   const startTranslation = useEffectEvent((runId: number) => {
@@ -598,11 +624,10 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     },
   )
 
-  useEffect(() => {
-    return onMessage("openSelectionTranslationFromContextMenu", (message) => {
-      openFromContextMenu(message.data)
-    })
-  }, [openFromContextMenu])
+  useEffect(
+    () => selectionSurface.menu.translate(openFromContextMenu),
+    [openFromContextMenu, selectionSurface],
+  )
 
   const contextValue = useMemo<SelectionTranslationContextValue>(
     () => ({
@@ -656,7 +681,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
                   key={noteSuggestion.sessionKey}
                   suggestion={noteSuggestion}
                   markShownOnce={markNoteSuggestionShownOnce}
-                  noteOrigin={activeSession?.noteOrigin ?? null}
+                  noteOrigin={cardPage.noteOrigin}
                   feature="selectionToolbar.translate.noteSuggestion"
                   surface={ANALYTICS_SURFACE.SELECTION_TOOLBAR}
                   className="mx-4 mb-4"

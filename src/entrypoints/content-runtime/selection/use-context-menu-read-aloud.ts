@@ -9,7 +9,7 @@ import {
 import { useTextToSpeech } from "@/hooks/use-text-to-speech"
 import { ANALYTICS_SURFACE } from "@/types/analytics"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
-import { onMessage } from "@/utils/message"
+import { useSelectionSurface } from "./selection-surface"
 import {
   createSelectionSession,
   findRecordedSelection,
@@ -51,7 +51,13 @@ function readMenuSelection(menuText: string): SelectionSnapshot | null {
 
 let nextMenuReadKey = 0
 
+/**
+ * Reads aloud the selection Read aloud was picked on in the right-click menu, as the surface
+ * hears the menu (`SelectionSurface.menu`): a page's frame from the background, the side panel
+ * from its host.
+ */
 export function useContextMenuReadAloud() {
+  const { menu } = useSelectionSurface()
   const ttsConfig = useAtomValue(configFieldsAtomMap.tts)
   const selectionSession = useAtomValue(selectionSessionAtom)
   const pick = useAtomValue(readAloudPickAtom)
@@ -86,8 +92,8 @@ export function useContextMenuReadAloud() {
   })
 
   useEffect(() => {
-    return onMessage("readAloudSelectionFromContextMenu", (message) => {
-      handleReadAloud(message.data.selectionText, message.data.fromEbookSection)
-    })
-  }, [])
+    return menu.readAloud(({ selectionText, fromEbookSection }) =>
+      handleReadAloud(selectionText, fromEbookSection),
+    )
+  }, [menu])
 }

@@ -1,6 +1,5 @@
 import type { HubActionRun } from "../atoms"
 import { useAtomValue, useSetAtom } from "jotai"
-import { SaveToNotebaseDialogHost } from "@/components/custom-action/save-to-notebase-dialog-host"
 import { Icon } from "@/components/icon"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/base-ui/tabs"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
@@ -29,22 +28,18 @@ export function HubResults({
   const gapClassName = compact ? "space-y-3" : "space-y-4"
 
   return (
-    <>
-      <div className={gapClassName}>
-        {run && <ResultTabs run={run} />}
-        <div hidden={view !== "translation"} className={gapClassName}>
-          <TranslationPanel className={gapClassName} />
-          <HubNoteSuggestion shown={shown && view === "translation"} />
-        </div>
-        {run && (
-          <div hidden={view !== "action"}>
-            <ActionResults key={run.id} run={run} compact={compact} />
-          </div>
-        )}
+    <div className={gapClassName}>
+      {run && <ResultTabs run={run} />}
+      <div hidden={view !== "translation"} className={gapClassName}>
+        <TranslationPanel className={gapClassName} />
+        <HubNoteSuggestion shown={shown && view === "translation"} />
       </div>
-      {/* Save on the cards opens its dialogs here: the hub page and the side panel have no host of their own. */}
-      <SaveToNotebaseDialogHost />
-    </>
+      {run && (
+        <div hidden={view !== "action"}>
+          <ActionResults key={run.id} run={run} compact={compact} />
+        </div>
+      )}
+    </div>
   )
 }
 

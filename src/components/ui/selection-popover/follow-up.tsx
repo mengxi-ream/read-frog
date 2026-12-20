@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { ChatFollowUpRequest } from "@/utils/chat/types"
+import type { ChatFollowUpRequest, ChatFollowUpResult } from "@/utils/chat/types"
 import {
   IconArrowUp,
   IconChevronLeft,
@@ -7,7 +7,7 @@ import {
   IconMessageCircle,
 } from "@tabler/icons-react"
 import { useAtomValue } from "jotai"
-import { useEffect, useRef, useState } from "react"
+import { createContext, use, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/base-ui/button"
 import { Kbd, KbdGroup } from "@/components/ui/base-ui/kbd"
 import { toastManager } from "@/components/ui/base-ui/toast"
@@ -33,6 +33,18 @@ export interface SelectionFollowUp {
    */
   sessionKey: string
 }
+
+/**
+ * Sends a question asked under a card to Chat, through the background, which starts the
+ * conversation. A page's card has it open the side panel beside the page; a card in the side panel
+ * names its panel and the page beside it (`sidePanelChatFollowUp`), and the conversation opens in
+ * that panel.
+ */
+export type SendSelectionFollowUp = (request: ChatFollowUpRequest) => Promise<ChatFollowUpResult>
+
+export const SelectionFollowUpSendContext = createContext<SendSelectionFollowUp>((request) =>
+  sendMessage("chatFollowUp", request),
+)
 
 /**
  * Whether a selection card offers Ask follow-up, in place of its provider
@@ -99,6 +111,7 @@ export function SelectionFollowUpFooter({
   followUp: SelectionFollowUp
 }) {
   const close = useSelectionPopoverClose()
+  const sendFollowUp = use(SelectionFollowUpSendContext)
   // "back" is "idle" come back to from the question box, whose button takes the focus again.
   const [stage, setStage] = useState<"idle" | "back" | "asking" | "waiting">("idle")
   const [question, setQuestion] = useState("")
@@ -124,19 +137,16 @@ export function SelectionFollowUpFooter({
     }
     // Sent before anything is awaited: Chrome and Edge open the side panel only
     // while the key or click that sent the question is being handled.
-    sendMessage("chatFollowUp", { question: question.trim(), card: followUp.getCard() }).then(
-      (result) => {
-        if (!result.ok) {
-          failed()
-          return
-        }
-        setSending(false)
-        // The conversation goes on in the side panel.
-        if (result.shown) close()
-        else setStage("waiting")
-      },
-      failed,
-    )
+    sendFollowUp({ question: question.trim(), card: followUp.getCard() }).then((result) => {
+      if (!result.ok) {
+        failed()
+        return
+      }
+      setSending(false)
+      // The conversation goes on in the side panel.
+      if (result.shown) close()
+      else setStage("waiting")
+    }, failed)
   }
 
   if (stage === "waiting") return <WaitingInSidebarNote />

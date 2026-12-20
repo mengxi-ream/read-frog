@@ -13,11 +13,14 @@ import { initializeContextMenu, registerContextMenuListeners } from "../context-
 
 // vi.mock factories run during the static imports above, before this module's
 // own top-level code, so the mocks they return must be hoisted with them.
-const { sendMessageMock, ensureInitializedConfigMock } = vi.hoisted(() => ({
+const { sendMessageMock, ensureInitializedConfigMock, messageListeners } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
   ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
+  messageListeners: new Map<string, (message: { data: any }) => void>(),
 }))
 const storageSetItemMock = vi.fn<(...args: any[]) => any>()
+const pushToInPagePanelMock = vi.fn<(...args: any[]) => any>()
+const inPagePanels = { push: pushToInPagePanelMock }
 const contextMenuClickListeners: Array<(info: any, tab?: any) => Promise<void> | void> = []
 const sessionStorageListeners: Array<
   (changes: Record<string, { newValue?: unknown }>) => Promise<void>
@@ -25,6 +28,12 @@ const sessionStorageListeners: Array<
 
 vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
+  onMessage: vi.fn<(...args: any[]) => any>(
+    (type: string, listener: (message: { data: any }) => void) => {
+      messageListeners.set(type, listener)
+      return () => messageListeners.delete(type)
+    },
+  ),
 }))
 
 vi.mock("../config", () => ({
@@ -74,6 +83,11 @@ describe("background context menu", () => {
     })
 
     browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([{ id: 1 }])
+    browser.windows.getLastFocused = vi.fn<(...args: any[]) => any>().mockResolvedValue({ id: 3 })
+    browser.runtime.getURL = vi.fn<(...args: any[]) => any>(
+      (path: string) => `chrome-extension://read-frog${path}`,
+    ) as typeof browser.runtime.getURL
+    pushToInPagePanelMock.mockResolvedValue(undefined)
     browser.tabs.onActivated.addListener = vi.fn<(...args: any[]) => any>()
     browser.tabs.onUpdated.addListener = vi.fn<(...args: any[]) => any>()
     browser.storage.session.onChanged.addListener = vi.fn<(...args: any[]) => any>((listener) => {
@@ -228,7 +242,7 @@ describe("background context menu", () => {
       configWatcher = callback
     })
     const { promise: ready, resolve: markReady } = Promise.withResolvers<void>()
-    registerContextMenuListeners(() => ready)
+    registerContextMenuListeners(() => ready, inPagePanels)
     if (!configWatcher) {
       throw new Error("Config watcher was not registered")
     }
@@ -247,7 +261,7 @@ describe("background context menu", () => {
   })
 
   it("records a scoped user refusal when the translate menu disables translation", async () => {
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -268,7 +282,7 @@ describe("background context menu", () => {
   })
 
   it("routes selection menu clicks to the matching tab and frame", async () => {
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -294,7 +308,7 @@ describe("background context menu", () => {
   })
 
   it("routes read aloud menu clicks to the matching tab and frame", async () => {
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -320,7 +334,7 @@ describe("background context menu", () => {
   })
 
   it("routes custom action menu clicks to the matching tab and frame", async () => {
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -355,7 +369,7 @@ describe("background context menu", () => {
   ])(
     "routes %s clicks in an ebook reader book section to the top frame",
     async (menuItemId, messageType) => {
-      registerContextMenuListeners(async () => {})
+      registerContextMenuListeners(async () => {}, inPagePanels)
 
       const clickHandler = contextMenuClickListeners[0]
       if (!clickHandler) {
@@ -383,8 +397,94 @@ describe("background context menu", () => {
     },
   )
 
+  // Chrome describes its own side panel as a tab whose id is TAB_ID_NONE: it is in no tab.
+  const browserPanelTab = { id: -1, windowId: -1 }
+  const browserPanelMenu = { frameId: 0, pageUrl: "chrome-extension://read-frog/sidepanel.html" }
+
+  // What each selection item picked in a side panel asks the panel for.
+  const panelMenuItems = [
+    [MENU_ID_SELECTION_READ_ALOUD, { kind: "readAloud", selectionText: "日本語の文" }],
+    [MENU_ID_SELECTION_TRANSLATE, { kind: "translate", selectionText: "日本語の文" }],
+    [
+      `${MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX}dictionary`,
+      { kind: "customAction", actionId: "dictionary", selectionText: "日本語の文" },
+    ],
+  ] as const
+
+  it.each(panelMenuItems)(
+    "hands %s in the browser's own side panel to the panel right-clicked, in whichever window",
+    async (menuItemId, action) => {
+      registerContextMenuListeners(async () => {}, inPagePanels)
+      // On macOS a right-click in a window behind the focused one leaves the focus there (3).
+      messageListeners.get("sidePanelMenuOpened")!({ data: { windowId: 7 } })
+
+      await contextMenuClickListeners[0]!(
+        { menuItemId, selectionText: " 日本語の文 ", ...browserPanelMenu },
+        browserPanelTab,
+      )
+
+      expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelMenuAction", {
+        windowId: 7,
+        action,
+      })
+      expect(pushToInPagePanelMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it("takes a panel's right-click for its own menu only, and the focused window's panel without one", async () => {
+    registerContextMenuListeners(async () => {}, inPagePanels)
+    const pickRead = () =>
+      contextMenuClickListeners[0]!(
+        { menuItemId: MENU_ID_SELECTION_READ_ALOUD, selectionText: "文", ...browserPanelMenu },
+        browserPanelTab,
+      )
+
+    messageListeners.get("sidePanelMenuOpened")!({ data: { windowId: 7 } })
+    await pickRead()
+    // A menu whose panel's word never came: the background started anew while it was open.
+    await pickRead()
+
+    expect(sendMessageMock.mock.calls.map(([, data]) => data.windowId)).toEqual([7, 3])
+  })
+
+  it.each(panelMenuItems)(
+    "hands %s in the side panel in a page to that tab's panel",
+    async (menuItemId, action) => {
+      registerContextMenuListeners(async () => {}, inPagePanels)
+
+      await contextMenuClickListeners[0]!(
+        {
+          menuItemId,
+          selectionText: "日本語の文",
+          frameId: 9,
+          frameUrl: "chrome-extension://read-frog/in-page-panel.html",
+          pageUrl: "https://example.com/article",
+        },
+        { id: 5, windowId: 2 },
+      )
+
+      expect(pushToInPagePanelMock).toHaveBeenCalledExactlyOnceWith(5, {
+        kind: "menuAction",
+        action,
+      })
+      expect(sendMessageMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it("sends the page's Translate picked in the browser's own side panel nowhere", async () => {
+    registerContextMenuListeners(async () => {}, inPagePanels)
+
+    await contextMenuClickListeners[0]!(
+      { menuItemId: MENU_ID_TRANSLATE, ...browserPanelMenu },
+      browserPanelTab,
+    )
+
+    expect(sendMessageMock).not.toHaveBeenCalled()
+    expect(storageSetItemMock).not.toHaveBeenCalled()
+  })
+
   it("keeps selection menu clicks in another site's blob: frame in that frame", async () => {
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -412,7 +512,7 @@ describe("background context menu", () => {
     const noReceiver = new Error("Could not establish connection. Receiving end does not exist.")
     sendMessageMock.mockRejectedValue(noReceiver)
     const logs = captureLogs()
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     const clickHandler = contextMenuClickListeners[0]
     if (!clickHandler) {
@@ -452,7 +552,7 @@ describe("background context menu", () => {
   it("reads the active tab to title the page item", async () => {
     vi.stubEnv("BROWSER", "chrome")
     ensureInitializedConfigMock.mockResolvedValue(createConfig(true))
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     await initializeContextMenu()
     await getSessionStorageListener()({ "translationState.1": { newValue: { enabled: false } } })
@@ -472,7 +572,7 @@ describe("background context menu", () => {
     ensureInitializedConfigMock.mockResolvedValue(createConfig(true))
     // The active tab is on a site Safari hasn't allowed, so the query leaves it out.
     browser.tabs.query = vi.fn<(...args: any[]) => any>().mockResolvedValue([])
-    registerContextMenuListeners(async () => {})
+    registerContextMenuListeners(async () => {}, inPagePanels)
 
     await initializeContextMenu()
     await getSessionStorageListener()({ "translationState.1": { newValue: { enabled: true } } })

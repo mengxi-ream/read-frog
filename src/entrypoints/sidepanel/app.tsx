@@ -19,6 +19,7 @@ import { SidePanelRail } from "./components/rail"
 import { usePanelHost } from "./host/context"
 import { usePanelReady, usePanelSide, usePanelTarget, useRequestedTool } from "./host/hooks"
 import { REVIEW_REFETCH_INTERVAL_MS, ReviewTool } from "./review/review-tool"
+import { PanelSelection } from "./selection/panel-selection"
 import { DEFAULT_SIDE_PANEL_TOOL_ID, getSidePanelTools, SIDE_PANEL_TOOLS } from "./tools"
 import { TranslateTool } from "./translate/translate-tool"
 
@@ -155,6 +156,7 @@ export function SidePanelApp() {
           onClose={close}
         />
       </div>
+      <PanelSelection target={target} />
     </div>
   )
 }
