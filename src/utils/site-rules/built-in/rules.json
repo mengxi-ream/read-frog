@@ -231,8 +231,7 @@
     "injectedCss.add": [
       "[data-testid='card.layoutLarge.detail'] > div:nth-child(2) {-webkit-line-clamp: unset!important;}",
       "[data-testid='card.layoutSmall.detail'] > div:nth-child(2) {-webkit-line-clamp: unset!important;}",
-      "[data-testid='tweetText'],[style*='-webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
-      "[role=dialog] [style*='webkit-line-clamp'] {-webkit-line-clamp: unset!important;}",
+      "[data-testid='tweetText']:not(div:has([data-testid='article-cover-image']) + [data-testid='testCondensedMedia'] + div *),[style*='-webkit-line-clamp']:not(div:has([data-testid='article-cover-image']) + [data-testid='testCondensedMedia'] + div *) {-webkit-line-clamp: unset!important;}",
       ".r-h9hxbl{width:unset;}",
       "[aria-label=Grok] [data-testid=ScrollSnap-SwipeableList] [role=presentation] > div > div { max-height: unset !important; }",
       "main [dir=auto].whitespace-pre-wrap[class*='line-clamp-']:has(.read-frog-translated-content-wrapper) {-webkit-line-clamp: unset!important;}",
