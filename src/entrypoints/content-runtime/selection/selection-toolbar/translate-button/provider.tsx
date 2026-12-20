@@ -364,6 +364,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
           provider,
           translateRequest,
           selectionContext,
+          page: cardPage.page,
           onChunk: (data) => {
             if (runIdRef.current === runId) {
               setTranslatedText(data.output)
@@ -410,7 +411,14 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
         }
       }
     },
-    [resetTranslationState, selectionContext, selectionText, sourceSurface, translateRequest],
+    [
+      cardPage.page,
+      resetTranslationState,
+      selectionContext,
+      selectionText,
+      sourceSurface,
+      translateRequest,
+    ],
   )
 
   const startTranslation = useEffectEvent((runId: number) => {

@@ -77,7 +77,8 @@ function readLiveSelectionSession(wrapper: HTMLElement | null): SelectionSession
  * switched off) the page gets the key as if Read Frog had no shortcut on it, which keeps a
  * clash with a site's own shortcut to the moments the user meant ours. The keys also work in
  * the page's text fields — a selection made there is one to act on too (Improve Writing is
- * mostly used on it) — but not in the extension's own.
+ * mostly used on it) — and in the side panel's (Chat's and Translate's boxes), but not in the
+ * toolbar's own (its cards and dialogs).
  *
  * The selection is the one on the page when the key is pressed, however it was made; when
  * there is none (the toolbar's own popup took the focus, say), the one the toolbar last

@@ -208,7 +208,8 @@ function MoreMenuItems({
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
-      // Its screen reader text stays in the extension's shadow root, off the page.
+      // Its screen reader text stays in the toolbar's own layer (a page's shadow root, the side
+      // panel's layer), out of the text the toolbar acts on.
       accessibility={{ container: shadowWrapper ?? undefined }}
       onDragEnd={handleDragEnd}
     >

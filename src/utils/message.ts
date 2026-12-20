@@ -106,6 +106,12 @@ interface ProtocolMap {
   /** To an open panel: a tool was asked for, to take with `takeSidePanelTool`. */
   sidePanelToolRequested: () => void
   /**
+   * From the browser's own panel of `windowId`, as it is right-clicked: the menu about to open is
+   * its own. Its click doesn't say which window's panel it was opened in, and on macOS a right-click
+   * doesn't make its window the focused one.
+   */
+  sidePanelMenuOpened: (data: { windowId: number }) => void
+  /**
    * To the browser's own panels: an item of the right-click menu of a selection in the panel of
    * `windowId` was picked.
    */

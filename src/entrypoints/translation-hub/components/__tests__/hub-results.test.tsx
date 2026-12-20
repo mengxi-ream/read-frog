@@ -73,8 +73,6 @@ describe("HubResults", () => {
     mounts.actionResults = 0
   })
 
-  // Save on an action card or on the suggestion card only sets the dialog's atom when it needs
-  // a dialog, so without the host the press does nothing.
   // A card that mounts anew sends its request again.
   it("keeps both results mounted while the tabs switch between them", () => {
     renderResults(RUN)

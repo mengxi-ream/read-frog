@@ -146,11 +146,26 @@ function watchWindowPageSelection(target: PanelTarget, follow: (text: string) =>
   })
 }
 
-/** Every open panel hears every panel's menu: each takes those opened in its own window. */
+/**
+ * Every open panel hears every panel's menu: each takes those opened in its own window. A menu's
+ * click names no window, so the panel says it is right-clicked, before its menu opens: on macOS a
+ * right-click doesn't focus its window, and the focused window can be another with a panel.
+ */
 function watchWindowMenuAction(target: PanelTarget, handle: (action: SelectionMenuAction) => void) {
-  return onMessage("sidePanelMenuAction", (message) => {
+  const sayMenuOpened = () => {
+    sendMessage("sidePanelMenuOpened", { windowId: target.windowId }).catch((error: unknown) =>
+      log.warn("Failed to say the panel's menu opened", { error }),
+    )
+  }
+  // In the capture phase, ahead of any part of the panel that stops the event.
+  window.addEventListener("contextmenu", sayMenuOpened, true)
+  const stopListening = onMessage("sidePanelMenuAction", (message) => {
     if (message.data.windowId === target.windowId) handle(message.data.action)
   })
+  return () => {
+    window.removeEventListener("contextmenu", sayMenuOpened, true)
+    stopListening()
+  }
 }
 
 interface ClosableSidePanelApi {

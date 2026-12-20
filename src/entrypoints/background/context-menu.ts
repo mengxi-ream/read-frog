@@ -22,7 +22,7 @@ import { isFeatureOn, isShown } from "@/utils/features"
 import { i18n } from "@/utils/i18n"
 import { IN_PAGE_PANEL_PAGE } from "@/utils/in-page-panel"
 import { createLogger } from "@/utils/logging/logger"
-import { sendMessage } from "@/utils/message"
+import { onMessage, sendMessage } from "@/utils/message"
 import {
   getPageTranslationEnabled,
   setPageTranslationEnabled,
@@ -91,11 +91,22 @@ export function registerContextMenuListeners(
     }
   })
 
+  onMessage("sidePanelMenuOpened", (message) => {
+    panelMenuWindowId = message.data.windowId
+  })
+
   // Handle menu item clicks
   browser.contextMenus.onClicked.addListener((info, tab) =>
     handleContextMenuClick(info, tab, inPagePanels),
   )
 }
+
+/**
+ * The window of the browser's own panel last right-clicked, until a menu item picked there takes
+ * it. A menu is open in one place at a time, so the last panel to open one is where its item was
+ * picked.
+ */
+let panelMenuWindowId: number | null = null
 
 /**
  * Initialize context menu items based on config
@@ -278,9 +289,11 @@ function isExtensionPage(
 type MenuSidePanel = { kind: "window"; windowId: number } | { kind: "tab"; tabId: number }
 
 /**
- * The side panel the menu was opened in, if it was: the browser's own, which is in no tab and
- * belongs to the window the user is in, or the one in a page, which is a frame of its tab. It is
- * an extension page, where the content runtime that acts on the menu elsewhere doesn't run.
+ * The side panel the menu was opened in, if it was: the browser's own, which is in no tab, or the
+ * one in a page, which is a frame of its tab. It is an extension page, where the content runtime
+ * that acts on the menu elsewhere doesn't run. The browser's own says which window it is in as it
+ * is right-clicked; without word from it (the background restarted while the menu was open), it is
+ * the focused window's.
  */
 async function findMenuSidePanel(
   info: Browser.contextMenus.OnClickData,
@@ -292,6 +305,9 @@ async function findMenuSidePanel(
     return typeof tab?.id === "number" && tab.id >= 0 ? { kind: "tab", tabId: tab.id } : null
   }
   if (isExtensionPage(menuUrl, SIDE_PANEL_PAGE)) {
+    const windowId = panelMenuWindowId
+    panelMenuWindowId = null
+    if (windowId !== null) return { kind: "window", windowId }
     const window = await browser.windows.getLastFocused().catch((error: unknown) => {
       log.warn("Failed to read the window of the side panel's menu", { error })
       return null

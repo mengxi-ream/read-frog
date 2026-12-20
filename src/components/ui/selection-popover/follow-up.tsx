@@ -35,8 +35,10 @@ export interface SelectionFollowUp {
 }
 
 /**
- * Sends a question asked under a card to Chat. A page's card asks the background, which opens
- * the side panel beside the page; the side panel's own cards take it to its Chat themselves.
+ * Sends a question asked under a card to Chat, through the background, which starts the
+ * conversation. A page's card has it open the side panel beside the page; a card in the side panel
+ * names its panel and the page beside it (`sidePanelChatFollowUp`), and the conversation opens in
+ * that panel.
  */
 export type SendSelectionFollowUp = (request: ChatFollowUpRequest) => Promise<ChatFollowUpResult>
 

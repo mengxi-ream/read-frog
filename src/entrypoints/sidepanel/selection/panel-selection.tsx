@@ -20,6 +20,7 @@ import { SelectionTranslationProvider } from "@/entrypoints/content-runtime/sele
 import { useContextMenuReadAloud } from "@/entrypoints/content-runtime/selection/use-context-menu-read-aloud"
 import { configFieldsAtomMap } from "@/utils/atoms/config"
 import { SELECTION_CONTENT_OVERLAY_ROOT_ATTRIBUTE } from "@/utils/constants/selection-overlay-layers"
+import { primeGlossaryMatcher } from "@/utils/glossary/active-matcher"
 import { sendMessage } from "@/utils/message"
 import { getPageNoteOrigin } from "@/utils/note-origin"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
@@ -91,7 +92,15 @@ export function PanelSelection({ target }: { target: PanelTarget | null }) {
   const page = useActivePage(target)
   const menu = usePanelMenu(target)
   const opacity = useAtomValue(configFieldsAtomMap.selectionToolbar).opacity / 100
+  const glossaryOn = useAtomValue(configFieldsAtomMap.glossary).enabled
+  const targetCode = useAtomValue(configFieldsAtomMap.language).targetCode
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
+
+  // A card's translation takes the glossary's terms only from a matcher already built, so as not
+  // to wait on it: built here as the panel opens, as the content runtime builds a page's.
+  useEffect(() => {
+    if (glossaryOn) primeGlossaryMatcher(targetCode)
+  }, [glossaryOn, targetCode])
 
   const surface = useMemo<SelectionSurface>(
     () => ({

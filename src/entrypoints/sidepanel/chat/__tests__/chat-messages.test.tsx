@@ -4,6 +4,7 @@ import type { ChatUIMessage } from "@/utils/chat/types"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 import { browser } from "#imports"
+import { PANEL_TEXT_ATTRIBUTE } from "../../selection/panel-text"
 import { ChatMessages } from "../chat-messages"
 
 const mocks = vi.hoisted(() => ({
@@ -186,6 +187,40 @@ describe("ChatMessages", () => {
     expect(screen.getByText("action.translation")).toBeInTheDocument()
     expect(screen.getByText("カエル")).toBeInTheDocument()
     expect(screen.getByText("action.translation · Google")).toBeInTheDocument()
+  })
+
+  it("gives a card opened on a selection in a message what the message says, not what is drawn around it", () => {
+    const run = {
+      source: { kind: "translation" as const },
+      name: "Translation",
+      targetCode: "ja" as const,
+    }
+    renderMessages({
+      messages: [
+        { id: "u0", role: "user", parts: [{ type: "data-cardRun", data: run }] },
+        {
+          id: "a0",
+          role: "assistant",
+          parts: [
+            {
+              type: "data-card",
+              data: { ...run, selection: "frog", answer: "カエル", provider: "Google" },
+            },
+          ],
+        },
+        question,
+        answer,
+      ],
+    })
+    // The answer's steps open, as the user can open them: their text is still not the answer's.
+    openSteps(/sidePanel\.chat\.steps\.countOther\(4\)/)
+    expect(screen.getByText("sidePanel.chat.tools.searchedPage(ephemeral)")).toBeInTheDocument()
+
+    const marked = [...document.querySelectorAll(`[${PANEL_TEXT_ATTRIBUTE}]`)].map((message) =>
+      message.getAttribute(PANEL_TEXT_ATTRIBUTE),
+    )
+    // A run of a card says nothing of its own: a card opened in it reads the selection's text.
+    expect(marked).toEqual(["", "カエル", "What does this mean?", "It means **short-lived**."])
   })
 
   it("shows an answer as what the model did, folded into one line once done, and what it said", () => {

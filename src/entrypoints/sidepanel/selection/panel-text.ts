@@ -3,8 +3,9 @@ import type { ActivePage } from "@/utils/chat/page-state"
 import type { PageSource } from "@/utils/page-source"
 
 /**
- * Marks a piece of the panel's text that stands as a whole, as a Chat message does: a card
- * opened on a selection in it takes all of it as its page's text.
+ * Marks a piece of the panel's text that stands as a whole, as a Chat message does, and holds what
+ * it says: a card opened on a selection in it takes that as its page's text. The piece's own text
+ * would bring along what the panel draws around it, as a message's steps, buttons and model name.
  */
 export const PANEL_TEXT_ATTRIBUTE = "data-rf-panel-text"
 
@@ -16,14 +17,13 @@ function closestPanelText(node: Node | undefined): HTMLElement | null {
 }
 
 /**
- * The text a selection in the panel was made in: the whole of the marked piece it is in, as a
- * Chat message, or else its paragraphs.
+ * The text a selection in the panel was made in: what the marked piece it is in says, as a Chat
+ * message, or else its paragraphs.
  */
 function readPanelText(session: SelectionSession | null): string {
   if (!session) return ""
   const piece = closestPanelText(session.selectionSnapshot.ranges[0]?.startContainer)
-  const text = piece ? piece.innerText || piece.textContent || "" : ""
-  return text.trim() || session.contextSnapshot.text
+  return piece?.getAttribute(PANEL_TEXT_ATTRIBUTE)?.trim() || session.contextSnapshot.text
 }
 
 /**

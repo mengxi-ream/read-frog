@@ -13,9 +13,10 @@ import { initializeContextMenu, registerContextMenuListeners } from "../context-
 
 // vi.mock factories run during the static imports above, before this module's
 // own top-level code, so the mocks they return must be hoisted with them.
-const { sendMessageMock, ensureInitializedConfigMock } = vi.hoisted(() => ({
+const { sendMessageMock, ensureInitializedConfigMock, messageListeners } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(...args: any[]) => any>(),
   ensureInitializedConfigMock: vi.fn<(...args: any[]) => any>(),
+  messageListeners: new Map<string, (message: { data: any }) => void>(),
 }))
 const storageSetItemMock = vi.fn<(...args: any[]) => any>()
 const pushToInPagePanelMock = vi.fn<(...args: any[]) => any>()
@@ -27,6 +28,12 @@ const sessionStorageListeners: Array<
 
 vi.mock("@/utils/message", () => ({
   sendMessage: sendMessageMock,
+  onMessage: vi.fn<(...args: any[]) => any>(
+    (type: string, listener: (message: { data: any }) => void) => {
+      messageListeners.set(type, listener)
+      return () => messageListeners.delete(type)
+    },
+  ),
 }))
 
 vi.mock("../config", () => ({
@@ -405,9 +412,11 @@ describe("background context menu", () => {
   ] as const
 
   it.each(panelMenuItems)(
-    "hands %s in the browser's own side panel to the panel of the focused window",
+    "hands %s in the browser's own side panel to the panel right-clicked, in whichever window",
     async (menuItemId, action) => {
       registerContextMenuListeners(async () => {}, inPagePanels)
+      // On macOS a right-click in a window behind the focused one leaves the focus there (3).
+      messageListeners.get("sidePanelMenuOpened")!({ data: { windowId: 7 } })
 
       await contextMenuClickListeners[0]!(
         { menuItemId, selectionText: " 日本語の文 ", ...browserPanelMenu },
@@ -415,12 +424,28 @@ describe("background context menu", () => {
       )
 
       expect(sendMessageMock).toHaveBeenCalledExactlyOnceWith("sidePanelMenuAction", {
-        windowId: 3,
+        windowId: 7,
         action,
       })
       expect(pushToInPagePanelMock).not.toHaveBeenCalled()
     },
   )
+
+  it("takes a panel's right-click for its own menu only, and the focused window's panel without one", async () => {
+    registerContextMenuListeners(async () => {}, inPagePanels)
+    const pickRead = () =>
+      contextMenuClickListeners[0]!(
+        { menuItemId: MENU_ID_SELECTION_READ_ALOUD, selectionText: "文", ...browserPanelMenu },
+        browserPanelTab,
+      )
+
+    messageListeners.get("sidePanelMenuOpened")!({ data: { windowId: 7 } })
+    await pickRead()
+    // A menu whose panel's word never came: the background started anew while it was open.
+    await pickRead()
+
+    expect(sendMessageMock.mock.calls.map(([, data]) => data.windowId)).toEqual([7, 3])
+  })
 
   it.each(panelMenuItems)(
     "hands %s in the side panel in a page to that tab's panel",
