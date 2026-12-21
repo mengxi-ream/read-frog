@@ -398,8 +398,9 @@ describe("translate prompt tokens", () => {
 })
 
 describe("page text that holds prompt tokens (Featurebase #4434)", () => {
-  // The paragraph the report translated, from a PR description that explains
-  // the prompt tokens.
+  // Shortened from the paragraph the report translated (#2803's description),
+  // with a last sentence added so every page token is in it. The tests rely on
+  // those added tokens, so keep them if this is ever matched to the original.
   const paragraph =
     "A card's page. In the panel, a card names the page as its page {{webTitle}} and {{webUrl}}, in the Translation card's prompt as in an AI action's. {{webContent}} is what the Chat message the selection is in says. Also {{webSummary}}, {{webDescription}}, {{targetLanguage}} and {{input}}."
   const pageContext = {
