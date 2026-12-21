@@ -397,6 +397,89 @@ describe("translate prompt tokens", () => {
   })
 })
 
+describe("page text that holds prompt tokens (Featurebase #4434)", () => {
+  // The paragraph the report translated, from a PR description that explains
+  // the prompt tokens.
+  const paragraph =
+    "A card's page. In the panel, a card names the page as its page {{webTitle}} and {{webUrl}}, in the Translation card's prompt as in an AI action's. {{webContent}} is what the Chat message the selection is in says. Also {{webSummary}}, {{webDescription}}, {{targetLanguage}} and {{input}}."
+  const pageContext = {
+    webTitle: "feat(side-panel): show the selection toolbar · Pull Request #2803",
+    webDescription: "A pull request",
+    webContent: "The whole page: the PR template's checklist and the entire description.",
+    webSummary: "A PR that shows the selection toolbar in the side panel.",
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    mockGetLocalConfig = vi.mocked((await import("@/utils/config/storage")).getLocalConfig)
+  })
+
+  it("sends a paragraph's tokens to the model as text, and the page's text nowhere", () => {
+    const result = getTranslatePromptFromConfig(
+      defaultTranslatePromptConfig,
+      "Simplified Chinese",
+      paragraph,
+      { isBatch: true, context: pageContext },
+    )
+
+    expect(result.prompt).toBe(`Translate to Simplified Chinese:\n\n\n${paragraph}`)
+    expect(result.systemPrompt).toContain(`Webpage title: ${pageContext.webTitle}`)
+    expect(`${result.systemPrompt}\n${result.prompt}`).not.toContain(pageContext.webContent)
+    expect(result.diagnostics).toMatchObject({
+      contentChars: paragraph.length,
+      contextChars: pageContext.webTitle.length + pageContext.webSummary.length,
+    })
+  })
+
+  it("fills a custom prompt's tokens and leaves the ones in the text and the page's values alone", () => {
+    const context = {
+      webTitle: "Docs for {{webContent}} and {{input}}",
+      webDescription: "Mentions {{webSummary}}",
+      webContent: "Explains {{webTitle}} and {{targetLanguage}}",
+      webSummary: "Sums up {{webDescription}}",
+    }
+    const result = getTranslatePromptFromConfig(
+      {
+        customPromptsConfig: {
+          promptId: "mine",
+          patterns: [
+            {
+              id: "mine",
+              name: "Mine",
+              systemPrompt:
+                "{{targetLanguage}} | {{webTitle}} | {{webDescription}} | {{webContent}} | {{webSummary}}",
+              prompt: "{{input}} => {{targetLanguage}}",
+            },
+          ],
+        },
+      },
+      "French",
+      paragraph,
+      { context },
+    )
+
+    expect(result.systemPrompt).toBe(
+      `French | ${context.webTitle} | ${context.webDescription} | ${context.webContent} | ${context.webSummary}`,
+    )
+    expect(result.prompt).toBe(`${paragraph} => French`)
+  })
+
+  it("sends a subtitle cue's tokens to the model as text", async () => {
+    mockGetLocalConfig.mockResolvedValue(DEFAULT_CONFIG)
+    const cue = "Type {{webTitle}}, {{videoSummary}} or {{webDescription}} into the prompt."
+
+    const result = await getSubtitlesTranslatePrompt("Japanese", cue, {
+      context: {
+        webTitle: "Prompt variables explained",
+        webDescription: "A tutorial",
+        videoSummary: "How prompt variables work.",
+      },
+    })
+
+    expect(result.prompt).toBe(`Translate to Japanese:\n\n\n${cue}`)
+  })
+})
+
 describe("no-translation sentinel", () => {
   const defaultPromptsConfig: Pick<Config["pageTranslation"], "customPromptsConfig"> = {
     customPromptsConfig: { promptId: DEFAULT_TRANSLATE_PROMPT_ID, patterns: [] },
