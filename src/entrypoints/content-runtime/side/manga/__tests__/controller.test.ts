@@ -576,6 +576,26 @@ describe("following the reader", () => {
     expect(translations()).toHaveLength(2)
   })
 
+  // Chrome and Safari add the two margins up, and kept eight windows' height of drawings.
+  it.each([
+    { margin: "scrollMargin", browser: "a browser that has it" },
+    { margin: "rootMargin", browser: "one without the other" },
+  ])("asks for near pages by $margin alone in $browser", async ({ margin }) => {
+    const asked: (IntersectionObserverInit | undefined)[] = []
+    class Observer extends FakeIntersectionObserver {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super(callback, options)
+        asked.push(options)
+      }
+    }
+    if (margin === "scrollMargin") Object.assign(Observer.prototype, { scrollMargin: "" })
+    vi.stubGlobal("IntersectionObserver", Observer)
+    chapter(1)
+    const controller = await load()
+    await controller.turnOn("button")
+    expect(asked.filter((options) => !options?.threshold)).toEqual([{ [margin]: "150%" }])
+  })
+
   // Every page is in the window, one over the other, and all but one are hidden.
   it("takes a stack of pages for the one that shows, and draws no more than it needs", async () => {
     chapter(10)
