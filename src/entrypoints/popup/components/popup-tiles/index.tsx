@@ -4,14 +4,10 @@ import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
 import { useFeatureOn } from "@/hooks/use-feature-on"
 import { configAtom } from "@/utils/atoms/config"
-import { useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
+import { useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { isSidePanelEnabled } from "@/utils/side-panel"
 import { popupHost } from "../../host"
-import {
-  DifficultWordsTile,
-  isDifficultWordsTileShown,
-  useDifficultWordsScan,
-} from "./difficult-words-tile"
+import { DifficultWordsTile, useDifficultWordsScan } from "./difficult-words-tile"
 import { FileTranslationTile } from "./file-translation-tile"
 import { SidePanelTile } from "./side-panel-tile"
 import { TranslationSettingsTile } from "./translation-settings-tile"
@@ -40,17 +36,15 @@ export function PopupTiles() {
   const config = useAtomValue(configAtom)
   const difficultWordsOn = useFeatureOn("difficultWords")
   const fileTranslationOn = useFeatureOn("fileTranslation")
-  // The cached verdict, as the pages get: the popup opens often, and a change of account
-  // clears the cache.
-  const access = useDifficultWordsAccess(difficultWordsOn)
+  const { data: signedIn } = useDifficultWordsSignedIn(difficultWordsOn)
   const scan = useDifficultWordsScan(difficultWordsOn)
   const popupWindow = usePopupWindow()
 
   const tiles: Array<{ id: string; node: ReactNode }> = []
-  if (difficultWordsOn && isDifficultWordsTileShown(access.data, scan.state)) {
+  if (difficultWordsOn) {
     tiles.push({
       id: "difficultWords",
-      node: <DifficultWordsTile access={access.data} scan={scan} />,
+      node: <DifficultWordsTile signedIn={signedIn} scan={scan} />,
     })
   }
   if (fileTranslationOn) {

@@ -4,7 +4,7 @@ import { VOCAB_LANGS } from "@read-frog/api-contract"
 /** Why a `vocab.judge` request did not go through, as the page acts on it. */
 export type DifficultWordsFailure =
   | { kind: "signedOut" }
-  /** The account is not in the beta. */
+  /** The server refused this account the scan. */
   | { kind: "restricted" }
   | { kind: "dailyLimit"; resetAt: string | null }
   | { kind: "rateLimited"; resetAt: string | null }
@@ -16,9 +16,6 @@ export type DifficultWordsFailure =
 export type DifficultWordsJudgeResponse =
   | { ok: true; output: VocabJudgeOutput }
   | { ok: false; failure: DifficultWordsFailure }
-
-/** Whether this account may use difficult words; "unknown" when it could not be asked. */
-export type DifficultWordsAccess = "allowed" | "denied" | "signedOut" | "unknown"
 
 /** What the popup shows for a tab. */
 export interface DifficultWordsTabState {

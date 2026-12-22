@@ -8,7 +8,7 @@ import { env } from "@/env"
 const API = env.WXT_API_URL
 const GET_SESSION = `${API}${AUTH_BASE_PATH}/get-session`
 const SIGN_OUT = `${API}${AUTH_BASE_PATH}/sign-out`
-const RPC = `${API}/api/rpc/featureAccess/status`
+const RPC = `${API}/api/rpc/vocab/profiles`
 
 const DAY = 24 * 60 * 60
 /** When a cookie expires unless a test says otherwise, in seconds. */

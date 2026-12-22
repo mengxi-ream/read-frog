@@ -49,14 +49,13 @@ export function useDifficultWordsTabState(): DifficultWordsTabState {
 }
 
 /**
- * Whether this account may use difficult words, asked of the background,
- * which caches the answer for every tab; `fresh` asks the server instead.
+ * Whether the reader is signed in, as scanning needs, asked of the background.
  * `enabled: false` while the feature is switched off, so nothing is asked.
  */
-export function useDifficultWordsAccess(enabled: boolean, { fresh = false } = {}) {
+export function useDifficultWordsSignedIn(enabled: boolean) {
   return useQuery({
-    queryKey: ["difficultWordsAccess", fresh],
-    queryFn: () => sendMessage("getDifficultWordsAccess", fresh ? { fresh } : undefined),
+    queryKey: ["difficultWordsSignedIn"],
+    queryFn: () => sendMessage("getDifficultWordsSignedIn", undefined),
     enabled,
     staleTime: 60_000,
     retry: false,

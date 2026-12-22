@@ -11,9 +11,7 @@ import FloatingButton from ".."
 
 const toastAddMock = vi.fn<(...args: any[]) => any>()
 const toastCloseMock = vi.fn<(...args: any[]) => any>()
-const difficultWordsAccessMock = vi.hoisted(() => ({
-  data: "denied" as "allowed" | "denied" | "signedOut" | "unknown" | undefined,
-}))
+const signedInMock = vi.hoisted(() => ({ data: false }))
 
 vi.mock("#imports", () => ({
   browser: {
@@ -65,7 +63,7 @@ vi.mock("@/utils/atoms/config", async () => {
 
 vi.mock("@/utils/difficult-words/tab-state", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/difficult-words/tab-state")>()),
-  useDifficultWordsAccess: () => ({ data: difficultWordsAccessMock.data }),
+  useDifficultWordsSignedIn: () => ({ data: signedInMock.data }),
 }))
 
 vi.mock("../../../atoms", () => ({
@@ -132,7 +130,7 @@ beforeAll(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  difficultWordsAccessMock.data = "denied"
+  signedInMock.data = false
   difficultWordsTab.update({ enabled: false, count: 0 })
   vi.mocked(sendMessage).mockReset()
   for (const port of popupFrameParts.ports) port.close()
@@ -357,15 +355,15 @@ describe("floatingButton controls", () => {
     },
   )
 
-  it("leaves the difficult-words button out for an account it is not open to", () => {
-    difficultWordsAccessMock.data = "denied"
+  it("leaves the difficult-words button out for a signed-out reader", () => {
+    signedInMock.data = false
     renderFloatingButton()
 
     expect(screen.queryByRole("button", { name: "difficultWords.scanTooltip" })).toBeNull()
   })
 
-  it("keeps the way to clear the marks whatever the account's access", () => {
-    difficultWordsAccessMock.data = "signedOut"
+  it("keeps the way to clear the marks once the reader is signed out", () => {
+    signedInMock.data = false
     const setEnabled = vi.spyOn(difficultWordsTab, "setEnabled")
     renderFloatingButton()
     act(() => difficultWordsTab.update({ enabled: true, count: 7 }))
@@ -615,7 +613,7 @@ describe("toolkit", () => {
   const DEFAULT_ORDER = ["sidePanel", "difficultWords", "translate"]
 
   it("cancels a keyboard reorder on Escape and keeps the panel open", async () => {
-    difficultWordsAccessMock.data = "allowed"
+    signedInMock.data = true
     const { store } = renderFloatingButton({ clickAction: "translate" }, { sidePanelOn: true })
     const panel = openToolkit()
     const grip = await startKeyboardDrag(
@@ -633,7 +631,7 @@ describe("toolkit", () => {
   })
 
   it("does not run a tool clicked during a keyboard reorder, and closes once it ends", async () => {
-    difficultWordsAccessMock.data = "allowed"
+    signedInMock.data = true
     renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true })
     const panel = openToolkit()
     const grip = await startKeyboardDrag(
@@ -651,7 +649,7 @@ describe("toolkit", () => {
   })
 
   it("still closes and runs tools after a flick of a row's grip", async () => {
-    difficultWordsAccessMock.data = "allowed"
+    signedInMock.data = true
     const { store } = renderFloatingButton({ clickAction: "panel" }, { sidePanelOn: true })
     const panel = openToolkit()
     const grip = within(
@@ -678,7 +676,7 @@ describe("toolkit", () => {
   })
 
   it("ends a keyboard reorder when a drag of the frog takes the panel away", async () => {
-    difficultWordsAccessMock.data = "allowed"
+    signedInMock.data = true
     const { store } = renderFloatingButton(
       { clickAction: "translate", side: "right", position: 0.5 },
       { sidePanelOn: true },

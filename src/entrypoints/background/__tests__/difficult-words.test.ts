@@ -12,7 +12,6 @@ import { fakeBrowser } from "wxt/testing/fake-browser"
 import { browser, storage } from "#imports"
 import { env } from "@/env"
 
-const statusMock = vi.fn<(...args: any[]) => any>()
 const judgeMock = vi.fn<(...args: any[]) => any>()
 const sendMessageMock = vi.fn<(...args: any[]) => Promise<unknown>>(() => Promise.resolve())
 type Handler = (message: { data?: unknown; sender?: unknown }) => Promise<unknown>
@@ -20,7 +19,6 @@ const handlers = new Map<string, Handler>()
 
 vi.mock("@/utils/orpc/background-client", () => ({
   backgroundOrpcClient: {
-    featureAccess: { status: (...args: any[]) => statusMock(...args) },
     vocab: { judge: (...args: any[]) => judgeMock(...args) },
   },
 }))
@@ -35,7 +33,7 @@ vi.mock("@/utils/message", () => ({
 const {
   DifficultWordsOutbox,
   ThresholdVersions,
-  clearDifficultWordsAccessCache,
+  clearDifficultWordsSignedOut,
   noteDifficultWordsAccount,
   resetDifficultWordsAccount,
   setupDifficultWordsHandlers,
@@ -45,7 +43,7 @@ const {
 const OUTBOX_KEY = "local:difficultWordsOutbox"
 const ACCOUNT_KEY = "local:difficultWordsAccount"
 const SEEN_TODAY_KEY = "session:difficultWordsSeenToday"
-const ACCESS_TTL_MS = 60 * 60_000
+const SIGNED_OUT_TTL_MS = 60 * 60_000
 
 /** Stands in for extension storage, cloning as it does. */
 const store = new Map<string, unknown>()
@@ -498,85 +496,57 @@ describe("difficult words handlers", () => {
     vi.unstubAllEnvs()
   })
 
-  describe("getDifficultWordsAccess", () => {
-    it("asks the server once, then answers from the cache until it ages out", async () => {
-      const start = Date.now()
-      const now = vi.spyOn(Date, "now").mockReturnValue(start)
-      statusMock.mockResolvedValue({ allowed: true })
+  describe("getDifficultWordsSignedIn", () => {
+    const blocks = [{ id: "b1", text: "The ubiquitous cat." }]
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      statusMock.mockResolvedValue({ allowed: false })
-      now.mockReturnValue(start + ACCESS_TTL_MS)
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
-
-      now.mockReturnValue(start + ACCESS_TTL_MS + 1)
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("denied")
-      expect(statusMock).toHaveBeenCalledTimes(2)
-      expect(statusMock).toHaveBeenCalledWith({ featureKey: "difficult_words" })
-    })
-
-    it("asks afresh when told to, and after the account may have changed", async () => {
-      statusMock.mockResolvedValue({ allowed: true })
-      await ask("getDifficultWordsAccess")
-
-      await ask("getDifficultWordsAccess", { fresh: true })
-      expect(statusMock).toHaveBeenCalledTimes(2)
-
-      await clearDifficultWordsAccessCache()
-      await ask("getDifficultWordsAccess")
-      expect(statusMock).toHaveBeenCalledTimes(3)
-    })
-
-    it("tells a signed-out reader from a failed check, and keeps only the verdicts", async () => {
-      statusMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      expect(statusMock).toHaveBeenCalledTimes(1)
-
-      await clearDifficultWordsAccessCache()
-      statusMock.mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("unknown")
-      statusMock.mockResolvedValueOnce({ allowed: true })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(3)
-    })
-
-    it("answers signed out without asking the server while the browser has no session cookie", async () => {
+    it("answers from the session cookie", async () => {
       getCookiesMock.mockResolvedValue([
         { name: "better-auth.session_data" } as Browser.cookies.Cookie,
       ])
-
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      await expect(ask("getDifficultWordsAccess", { fresh: true })).resolves.toBe("signedOut")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
       expect(getCookiesMock).toHaveBeenCalledWith({ url: env.WXT_API_URL })
-      expect(statusMock).not.toHaveBeenCalled()
 
-      // Signing in sets the cookie, and the cookie listener clears the cache.
       getCookiesMock.mockResolvedValue([sessionCookie])
-      await clearDifficultWordsAccessCache()
-      statusMock.mockResolvedValue({ allowed: true })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
     // Staging and preview APIs name the cookie with their own prefix.
-    it("asks the server for a session cookie of any prefix", async () => {
+    it("takes a session cookie of any prefix", async () => {
       getCookiesMock.mockResolvedValue([
         { name: "__Secure-readfrog-staging.session_token" } as Browser.cookies.Cookie,
       ])
-      statusMock.mockResolvedValue({ allowed: true })
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
-    it("asks the server when the cookies can't be read", async () => {
+    it("leaves it to the scan when the cookies can't be read", async () => {
       getCookiesMock.mockRejectedValue(new Error("First-Party Isolation is enabled"))
-      statusMock.mockResolvedValue({ allowed: true })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-      expect(statusMock).toHaveBeenCalledTimes(1)
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+    })
+
+    it("remembers a scan refused as signed out until the auth cookie changes", async () => {
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+
+      await clearDifficultWordsSignedOut()
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
+    })
+
+    it("lets the reader try again an hour after a scan was refused as signed out", async () => {
+      const start = Date.now()
+      const now = vi.spyOn(Date, "now").mockReturnValue(start)
+      judgeMock.mockRejectedValueOnce(new ORPCError("UNAUTHORIZED"))
+      await ask("judgeDifficultWords", { blocks })
+
+      now.mockReturnValue(start + SIGNED_OUT_TTL_MS)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
+      now.mockReturnValue(start + SIGNED_OUT_TTL_MS + 1)
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
 
     // Reading the cookies of a site Safari hasn't been allowed on asks the user,
@@ -585,12 +555,11 @@ describe("difficult words handlers", () => {
       vi.stubEnv("BROWSER", "safari")
       browser.permissions.contains = vi.fn<() => Promise<boolean>>(async () => false)
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(false)
       expect(getCookiesMock).not.toHaveBeenCalled()
-      expect(statusMock).not.toHaveBeenCalled()
     })
 
-    it("in Safari, asks the server while the API's site is allowed and has a session cookie", async () => {
+    it("in Safari, finds the session cookie in the store of the tabs", async () => {
       vi.stubEnv("BROWSER", "safari")
       browser.permissions.contains = vi.fn<() => Promise<boolean>>(async () => true)
       // As Safari has them: the extension's own store first, which no tab uses,
@@ -604,37 +573,9 @@ describe("difficult words handlers", () => {
       getCookiesMock.mockImplementation(async (details) =>
         details.storeId === "persistent-2" ? [sessionCookie] : [],
       )
-      statusMock.mockResolvedValue({ allowed: true })
 
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
       expect(getCookiesMock).toHaveBeenCalledWith({ url: env.WXT_API_URL, storeId: "persistent-2" })
-      expect(statusMock).toHaveBeenCalledTimes(1)
-    })
-
-    it("counts the feature as open once the server no longer gates it", async () => {
-      statusMock.mockRejectedValueOnce(new ORPCError("BAD_REQUEST"))
-
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("allowed")
-    })
-
-    it("asks the server once for pages asking together", async () => {
-      let answer!: (status: { allowed: boolean }) => void
-      statusMock.mockReturnValue(
-        new Promise((resolve) => {
-          answer = resolve
-        }),
-      )
-
-      const asks = Promise.all([
-        ask("getDifficultWordsAccess"),
-        ask("getDifficultWordsAccess", { fresh: true }),
-      ])
-      // Both are waiting on the one request.
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      answer({ allowed: true })
-
-      await expect(asks).resolves.toEqual(["allowed", "allowed"])
-      expect(statusMock).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -787,20 +728,14 @@ describe("difficult words handlers", () => {
       })
     })
 
-    it("answers a failure the page can act on, and keeps the verdict it gives", async () => {
+    it("answers a refusal the page can act on, which is not taken for signed out", async () => {
       judgeMock.mockRejectedValue(new ORPCError("VOCAB_BETA_RESTRICTED", { status: 403 }))
 
       await expect(ask("judgeDifficultWords", { blocks })).resolves.toEqual({
         ok: false,
         failure: { kind: "restricted" },
       })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("denied")
-      expect(statusMock).not.toHaveBeenCalled()
-
-      judgeMock.mockRejectedValue(new ORPCError("UNAUTHORIZED"))
-      await ask("judgeDifficultWords", { blocks })
-      await expect(ask("getDifficultWordsAccess")).resolves.toBe("signedOut")
-      expect(statusMock).not.toHaveBeenCalled()
+      await expect(ask("getDifficultWordsSignedIn")).resolves.toBe(true)
     })
   })
 

@@ -19,7 +19,7 @@ import { supportsHighlightApi } from "@/utils/annotate/marks"
 import { configAtom, configFieldsAtomMap } from "@/utils/atoms/config"
 import { getLocalConfig } from "@/utils/config/storage"
 import { getDifficultWordsShortcut } from "@/utils/constants/difficult-words"
-import { difficultWordsTab, useDifficultWordsAccess } from "@/utils/difficult-words/tab-state"
+import { difficultWordsTab, useDifficultWordsSignedIn } from "@/utils/difficult-words/tab-state"
 import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { onMessage, sendMessage } from "@/utils/message"
@@ -30,7 +30,7 @@ import { difficultWordRequestAtom } from "./atoms"
 import { DifficultWordCard } from "./card"
 import { KnownCheck } from "./known-check"
 import { LevelPicker } from "./level-picker"
-import { DifficultWordsSession, showRestrictedNotice, showSignInRequiredNotice } from "./session"
+import { DifficultWordsSession, showSignInRequiredNotice } from "./session"
 import { SpotCheck, SpotCheckStart } from "./spot-check"
 
 const log = createLogger("selection/difficult-words")
@@ -125,17 +125,12 @@ function DifficultWordsRuntime() {
 
     startingRef.current = true
     try {
-      const [verdict, translated] = await Promise.all([
-        sendMessage("getDifficultWordsAccess", undefined).catch(() => "unknown" as const),
+      const [signedIn, translated] = await Promise.all([
+        sendMessage("getDifficultWordsSignedIn", undefined).catch(() => true),
         sendMessage("getEnablePageTranslationFromContentScript", undefined).catch(() => false),
       ])
-      if (verdict === "signedOut") {
+      if (!signedIn) {
         showSignInRequiredNotice()
-        cannotStart()
-        return
-      }
-      if (verdict === "denied") {
-        showRestrictedNotice()
         cannotStart()
         return
       }
@@ -280,11 +275,9 @@ function DifficultWordsRuntime() {
     if (!difficultWordsConfig.enabled) disable()
   }, [difficultWordsConfig.enabled])
 
-  // The key is taken from the page only for an account that can use it: the
-  // verdict is cached for every tab, and the floating button asks it too.
-  // On, it can always be switched off, whatever became of the account.
-  const access = useDifficultWordsAccess(difficultWordsConfig.enabled)
-  const canStart = access.data === "allowed" || access.data === "unknown"
+  // The key is taken from the page only for a signed-in reader. On, it can
+  // always be switched off, whatever became of the account.
+  const canStart = useDifficultWordsSignedIn(difficultWordsConfig.enabled).data === true
   const shortcut =
     difficultWordsConfig.enabled && (session !== null || canStart)
       ? getDifficultWordsShortcut(difficultWordsConfig)
