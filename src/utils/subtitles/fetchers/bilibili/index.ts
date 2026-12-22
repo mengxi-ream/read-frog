@@ -27,6 +27,8 @@ const bilibiliSubtitlesResponseSchema = z.object({
   requestId: z.string(),
   cid: z.number().nullable(),
   subtitles: z.array(z.unknown()).nullable(),
+  // Missing from a page script an extension update left behind.
+  needsLogin: z.boolean().optional(),
 })
 
 export type BilibiliSubtitlesResponse = z.infer<typeof bilibiliSubtitlesResponseSchema>
@@ -72,6 +74,11 @@ async function requestBilibiliSubtitles(partId: string): Promise<BilibiliSubtitl
   )
   const parsed = bilibiliSubtitlesResponseSchema.safeParse(response)
   return parsed.success ? parsed.data : null
+}
+
+/** Whether Bilibili keeps the part's subtitles from a signed-out viewer; it sends an empty list then. */
+export async function bilibiliSubtitlesNeedLogin(partId: string): Promise<boolean> {
+  return (await requestBilibiliSubtitles(partId))?.needsLogin ?? false
 }
 
 function rememberPlayerPick(event: Event) {

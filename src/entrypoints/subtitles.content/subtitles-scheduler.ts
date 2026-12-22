@@ -3,6 +3,7 @@ import {
   adPlayingAtom,
   currentSubtitleAtom,
   currentTimeMsAtom,
+  noSubtitlesPromptAtom,
   subtitlesStateAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -11,6 +12,18 @@ import {
 } from "./atoms"
 
 const ERROR_STATE_AUTO_HIDE_MS = 5_000
+/** Longer than a plain error: it has a button to reach. */
+const NO_SUBTITLES_PROMPT_AUTO_HIDE_MS = 10_000
+const NO_SUBTITLES_PROMPT_RECHECK_MS = 2_000
+
+// A tap leaves `:hover` set until the next one, so a touched prompt is not hovered. A disabled
+// button is a request still being checked.
+const NO_SUBTITLES_PROMPT_IN_USE_SELECTOR =
+  ":hover:not([data-touched]), :has(:focus-visible), :has(:disabled)"
+
+function isNoSubtitlesPromptInUse(): boolean {
+  return !!subtitlesStore.get(noSubtitlesPromptAtom)?.matches(NO_SUBTITLES_PROMPT_IN_USE_SELECTOR)
+}
 
 function cueIdentityKey(fragment: Pick<SubtitlesFragment, "start" | "end" | "text">): string {
   return `${fragment.start}\0${fragment.end}\0${fragment.text}`
@@ -212,12 +225,21 @@ export class SubtitlesScheduler {
     this.updateState()
 
     if (state === "error" && !data?.persistent) {
-      this.errorAutoHideTimeoutId = setTimeout(() => {
-        if (this.currentState.state === "error") {
-          this.setState("idle")
-        }
-      }, ERROR_STATE_AUTO_HIDE_MS)
+      this.scheduleErrorAutoHide(
+        data?.offersAiSubtitles ? NO_SUBTITLES_PROMPT_AUTO_HIDE_MS : ERROR_STATE_AUTO_HIDE_MS,
+      )
     }
+  }
+
+  private scheduleErrorAutoHide(delayMs: number) {
+    this.errorAutoHideTimeoutId = setTimeout(() => {
+      if (this.currentState.state !== "error") return
+      if (this.currentState.offersAiSubtitles && isNoSubtitlesPromptInUse()) {
+        this.scheduleErrorAutoHide(NO_SUBTITLES_PROMPT_RECHECK_MS)
+        return
+      }
+      this.setState("idle")
+    }, delayMs)
   }
 
   reset() {

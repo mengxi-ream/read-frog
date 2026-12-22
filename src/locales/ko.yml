@@ -2448,6 +2448,11 @@ subtitles:
     seconds: "약 $1초"
     minutes: "약 $1분"
   aiSubtitlesHint: "첨단 AI 음성 인식으로 정확한 자막을 생성하며, 공식 자막이 없어도 사용할 수 있습니다. 생성되는 동안 계속 시청하세요. 준비되면 자막이 자동으로 표시됩니다."
+  noSubtitlesPrompt:
+    none: "자막 없음"
+    tryAi: "자막 없음 · AI로 생성 가능"
+    transcribe: "AI로 만들기"
+    quotaUsedUp: "AI 자막 사용량 소진"
   requestAiSubtitles: AI 자막 요청
   usingAiSubtitles: AI 자막 사용 중
   settings: 자막 설정

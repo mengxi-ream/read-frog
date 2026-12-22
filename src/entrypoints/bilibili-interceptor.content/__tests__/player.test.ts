@@ -70,7 +70,7 @@ describe("recordPlayerInfo", () => {
   it("keeps the subtitle list of a player response by its cid", () => {
     recordPlayerInfo(playerInfo())
 
-    expect(findCapturedSubtitles(cid)).toEqual(SUBTITLES)
+    expect(findCapturedSubtitles(cid)?.subtitles).toEqual(SUBTITLES)
   })
 
   it("ignores responses that are not player info", () => {
@@ -86,6 +86,12 @@ describe("Bilibili subtitle requests", () => {
     recordPlayerInfo(playerInfo([]))
 
     await expect(request()).resolves.toMatchObject({ cid, subtitles: [] })
+  })
+
+  it("says when the list is empty only because the viewer is signed out", async () => {
+    recordPlayerInfo({ data: { cid, need_login_subtitle: true, subtitle: { subtitles: [] } } })
+
+    await expect(request()).resolves.toMatchObject({ cid, subtitles: [], needsLogin: true })
   })
 
   it("names an av-numbered part the way the url does", async () => {

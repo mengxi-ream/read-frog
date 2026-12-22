@@ -1,13 +1,21 @@
 import { BILIBILI_PLAYER_INFO_URL_PATTERN } from "@/utils/constants/subtitles"
 
+export interface CapturedSubtitles {
+  subtitles: unknown[]
+  needsLogin: boolean
+}
+
 // One entry per part the player asked for, keyed by cid; the content script validates it.
-const subtitlesByCid = new Map<number, unknown[]>()
+const subtitlesByCid = new Map<number, CapturedSubtitles>()
 
 export function recordPlayerInfo(value: any): void {
   const data = value?.data
   if (typeof data?.cid !== "number" || !Array.isArray(data.subtitle?.subtitles)) return
 
-  subtitlesByCid.set(data.cid, data.subtitle.subtitles)
+  subtitlesByCid.set(data.cid, {
+    subtitles: data.subtitle.subtitles,
+    needsLogin: data.need_login_subtitle === true,
+  })
 }
 
 export function setupPlayerInfoCapture(): void {
@@ -27,6 +35,6 @@ export function setupPlayerInfoCapture(): void {
   } as typeof XMLHttpRequest.prototype.open
 }
 
-export function findCapturedSubtitles(cid: number): unknown[] | null {
+export function findCapturedSubtitles(cid: number): CapturedSubtitles | null {
   return subtitlesByCid.get(cid) ?? null
 }

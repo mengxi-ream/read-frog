@@ -63,6 +63,12 @@ export interface PlatformConfig {
   isPrivateVideo?: () => Promise<boolean>
 
   /**
+   * Whether a video without subtitles may be offered AI ones, for a site that knows better on some:
+   * the AI can't take the video, or its subtitles only need a login.
+   */
+  canOfferAiSubtitles?: () => Promise<boolean>
+
+  /**
    * When true, the host player is showing an ad. Overlay captions for the main
    * video should be suppressed until the ad ends.
    */
