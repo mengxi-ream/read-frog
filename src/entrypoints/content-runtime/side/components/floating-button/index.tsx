@@ -30,6 +30,7 @@ import {
   isFloatingButtonHiddenUntilReloadAtom,
 } from "../../atoms"
 import { shadowWrapper } from "../../main"
+import { MangaButton } from "../../manga/ui/manga-button"
 import HiddenButton from "./components/hidden-button"
 import { SettingsButton } from "./settings-popover"
 import { ToolkitButton } from "./toolkit"
@@ -522,6 +523,7 @@ export default function FloatingButton() {
             tools={tools}
           />
         )}
+        {!isDraggingButton && <MangaButton side={floatingButtonSide} />}
         <div className="relative">
           <div
             ref={mainButtonRef}

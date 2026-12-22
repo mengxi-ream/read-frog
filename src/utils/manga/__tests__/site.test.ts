@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import type { SiteRule } from "@/types/config/site-rules"
+import { describe, expect, it } from "vitest"
+import { BUILT_IN_SITE_RULES } from "@/utils/site-rules/built-in"
+import rawBuiltInRules from "@/utils/site-rules/built-in/rules.json"
+import { parseRemoteSiteRule } from "@/utils/site-rules/remote/document"
+import { urlMatchesRule } from "@/utils/site-rules/resolve"
+import { MANGA_CANVAS_MATCHES, mangaCanvasMatchPatterns } from "../canvas-sites"
+import { resolveMangaSite } from "../site"
+
+const RAW_RULES = rawBuiltInRules as unknown as Array<Record<string, unknown>>
+const MANGA_RULES = RAW_RULES.filter((rule) => "manga" in rule)
+const MANGA_SITE_RULES = BUILT_IN_SITE_RULES.filter((rule) => rule.manga)
+
+function patternsOf(rule: Pick<SiteRule, "matches">): string[] {
+  return Array.isArray(rule.matches) ? rule.matches : [rule.matches]
+}
+
+/** A page a site rule's pattern matches: "*." as a subdomain, the TLD wildcards as Japan's. */
+function samplePage(pattern: string): string {
+  const withScheme = /^[a-z*]+:\/\//i.test(pattern) ? pattern : `https://${pattern}`
+  const [, scheme, rest] = withScheme.match(/^([a-z*]+):\/\/(.*)$/i)!
+  const slash = rest!.indexOf("/")
+  const host = (slash === -1 ? rest! : rest!.slice(0, slash))
+    .replace(/^\*\./, "www.")
+    .replace(/^sp\.\*\./, "sp.seiga.")
+    .replace(/\*/g, "jp")
+  const path = slash === -1 ? "/viewer/1" : rest!.slice(slash).replace(/\*/g, "1")
+  return `${scheme === "*" ? "https" : scheme}://${host}${path}`
+}
+
+/** Whether a manifest match pattern (`scheme://host/*`) matches a page. */
+function manifestMatches(pattern: string, page: string): boolean {
+  const [, scheme, host] = pattern.match(/^(\*|https?):\/\/([^/]+)\/\*$/)!
+  const url = new URL(page)
+  if (
+    scheme === "*" ? !["http:", "https:"].includes(url.protocol) : url.protocol !== `${scheme}:`
+  ) {
+    return false
+  }
+  return host!.startsWith("*.")
+    ? url.hostname === host!.slice(2) || url.hostname.endsWith(host!.slice(1))
+    : url.hostname === host
+}
+
+describe("the manga site list", () => {
+  // A build before manga reads the published list too: it must skip these rules, not apply
+  // them as translation rules.
+  it("keeps every manga rule from builds before manga translation", () => {
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.70.0") !== null)).toEqual([])
+    expect(MANGA_RULES.filter((raw) => parseRemoteSiteRule(raw, "1.70.1") === null)).toEqual([])
+  })
+
+  // They match sites people also translate: a manga rule must change nothing there.
+  it("says nothing about page translation", () => {
+    const extraKeys = MANGA_RULES.flatMap((raw) =>
+      Object.keys(raw)
+        .filter((key) => !["id", "matches", "manga", "minExtensionVersion"].includes(key))
+        .map((key) => `${String(raw.id)}: ${key}`),
+    )
+    expect(extraKeys).toEqual([])
+  })
+
+  it("has a selector that parses for every site", () => {
+    const probe = document.createDocumentFragment()
+    const invalid: string[] = []
+    for (const siteRule of MANGA_SITE_RULES) {
+      for (const selector of siteRule.manga!.images) {
+        try {
+          probe.querySelector(selector)
+        } catch {
+          invalid.push(`${siteRule.id}: ${selector}`)
+        }
+      }
+    }
+    expect(MANGA_SITE_RULES.length).toBeGreaterThan(100)
+    expect(invalid).toEqual([])
+  })
+
+  // The recorder must be in the page before the site's reader draws its first page.
+  it("records the canvas of every site whose reader draws on one", () => {
+    const unmatched: string[] = []
+    const uncovered: string[] = []
+    for (const siteRule of MANGA_SITE_RULES.filter((candidate) => candidate.manga!.canvas)) {
+      for (const pattern of patternsOf(siteRule)) {
+        const page = samplePage(pattern)
+        if (!urlMatchesRule(page, siteRule)) unmatched.push(`${siteRule.id}: ${page}`)
+        if (!MANGA_CANVAS_MATCHES.some((match) => manifestMatches(match, page))) {
+          uncovered.push(`${siteRule.id}: ${page}`)
+        }
+      }
+    }
+    expect(unmatched).toEqual([])
+    expect(uncovered).toEqual([])
+  })
+
+  it("puts the recorder on no site that doesn't draw on a canvas", () => {
+    const canvasHosts = new Set(
+      MANGA_SITE_RULES.filter((candidate) => candidate.manga!.canvas).flatMap((siteRule) =>
+        patternsOf(siteRule).map((pattern) => new URL(samplePage(pattern)).hostname),
+      ),
+    )
+    const strays = MANGA_CANVAS_MATCHES.filter((match) => {
+      const host = match.match(/^[^:]+:\/\/(?:\*\.)?([^/]+)\//)![1]!
+      return ![...canvasHosts].some((page) => page === host || page.endsWith(`.${host}`))
+    })
+    expect(strays).toEqual([])
+  })
+
+  it("fails the build for a canvas site the manifest can't name", () => {
+    expect(() =>
+      mangaCanvasMatchPatterns([
+        { id: "manga-new", matches: ["reader.*.example/*"], manga: { canvas: true } },
+      ]),
+    ).toThrow(/manga-new/)
+  })
+})
+
+describe("resolveMangaSite", () => {
+  const reader: SiteRule = {
+    id: "manga-reader",
+    matches: ["reader.example/chapter/*"],
+    manga: { images: [".page img"], ignoreSources: ["loading.gif"] },
+  }
+  const readerCanvas: SiteRule = {
+    id: "manga-reader-canvas",
+    matches: ["reader.example/*"],
+    manga: { images: ["canvas.page"], canvas: true },
+  }
+  const translation: SiteRule = { id: "reader-translation", matches: ["reader.example"] }
+
+  it("joins every matching rule's pages", () => {
+    expect(
+      resolveMangaSite(
+        "https://reader.example/chapter/12",
+        [reader, readerCanvas, translation],
+        [],
+        [],
+      ),
+    ).toEqual({
+      ruleIds: ["manga-reader", "manga-reader-canvas"],
+      imageSelector: ".page img,canvas.page",
+      canvas: true,
+      ignoreSources: ["loading.gif"],
+    })
+  })
+
+  it("is no manga site where no manga rule matches", () => {
+    expect(resolveMangaSite("https://reader.example/", [reader, translation], [], [])).toBeNull()
+    expect(resolveMangaSite("https://news.example/", [reader], [], [])).toBeNull()
+  })
+
+  it("leaves out a built-in rule switched off on the options page", () => {
+    expect(
+      resolveMangaSite("https://reader.example/chapter/12", [reader], [], ["manga-reader"]),
+    ).toBeNull()
+  })
+
+  it("takes a user's own rule, unless they switched it off", () => {
+    const own: SiteRule = {
+      id: "my-reader",
+      matches: ["my-reader.example"],
+      manga: { images: ["#viewer img"] },
+    }
+    expect(resolveMangaSite("https://my-reader.example/1", [], [own], [])?.imageSelector).toBe(
+      "#viewer img",
+    )
+    expect(
+      resolveMangaSite("https://my-reader.example/1", [], [{ ...own, enabled: false }], []),
+    ).toBeNull()
+  })
+
+  it("drops a selector that doesn't parse, and is no manga site with none left", () => {
+    const broken: SiteRule = {
+      id: "manga-broken",
+      matches: ["broken.example"],
+      manga: { images: ["img[", ".page img"] },
+    }
+    expect(resolveMangaSite("https://broken.example/1", [broken], [], [])?.imageSelector).toBe(
+      ".page img",
+    )
+    expect(
+      resolveMangaSite(
+        "https://broken.example/1",
+        [{ ...broken, manga: { images: ["img[", " "] } }],
+        [],
+        [],
+      ),
+    ).toBeNull()
+  })
+})

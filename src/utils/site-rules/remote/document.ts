@@ -1,6 +1,6 @@
 import type { SiteRule } from "@/types/config/site-rules"
 import { z } from "zod"
-import { siteRuleSchema } from "@/types/config/site-rules"
+import { mangaSiteRuleSchema, siteRuleSchema } from "@/types/config/site-rules"
 
 /**
  * The built-in rules also reach installed extensions between releases. Every
@@ -42,6 +42,9 @@ const extensionVersionSchema = z.string().regex(/^\d+(?:\.\d+){0,3}$/)
  */
 export const remoteSiteRuleSchema = z.strictObject({
   ...siteRuleSchema.shape,
+  // Strict inside as well: a manga field this build does not know may be what
+  // finds a site's pages.
+  manga: z.strictObject(mangaSiteRuleSchema.shape).optional(),
   minExtensionVersion: extensionVersionSchema.optional(),
 })
 

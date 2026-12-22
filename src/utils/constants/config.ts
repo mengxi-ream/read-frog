@@ -292,7 +292,9 @@ export const DEFAULT_CONFIG: Config = {
   sideContent: {
     width: DEFAULT_SIDE_CONTENT_WIDTH,
   },
-  betaExperience: {},
+  betaExperience: {
+    manga: false,
+  },
   contextMenu: {
     enabled: true,
   },

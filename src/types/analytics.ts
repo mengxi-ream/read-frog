@@ -299,6 +299,17 @@ export type SiteIntroEvent =
       properties: SiteIntroEventProperties & { method: Exclude<SiteIntroAction, "open"> }
     }
 
+/**
+ * Manga translation's events, built in the background, which adds the sender tab's
+ * `site_domain`. `manga_image_blocked`: a supported site kept the extension from reading its
+ * pages, so its rule needs fixing. `status` is the HTTP status the picture answered, or null
+ * when there was none to read.
+ */
+export type MangaAnalyticsEvent = {
+  event: "manga_image_blocked"
+  properties: { rule_id: string; status: number | null }
+}
+
 /** The side panel's tools, as its rail lists them. */
 export const SIDE_PANEL_ANALYTICS_TOOLS = ["chat", "translate", "review"] as const
 

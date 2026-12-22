@@ -943,6 +943,10 @@ options:
       empty:
         title: "現在テスト中の機能はありません"
         description: "新しい機能のテストが始まると、ここに表示されます。今後の予定はロードマップで確認できます。"
+      features:
+        manga:
+          title: "漫画翻訳"
+          description: "対応する漫画サイトで、フローティングボタンの上のボタンから漫画ページをあなたの言語に翻訳します"
   shortcuts:
     title: ショートカット
     pageDescription: 読みながら翻訳・読み上げ・AI アクションを実行するキーを設定します。
@@ -2816,3 +2820,58 @@ connectedApps:
       notepadMissing: "いま接続している Maimemo のアカウントに「$1」が見つかりません。別の単語帳を選ぶか、新しく作成してください。"
       createFailed: "単語帳を作成できませんでした。Maimemo のメッセージ：$1"
       wordOnly: "Maimemo に保存されるのは単語だけです。ほかのフィールドは保存されません。"
+manga:
+  button:
+    translate: "漫画を翻訳"
+    "on": "オン · クリックで元の漫画に戻す"
+  hint:
+    title: "ここをクリックして漫画を翻訳"
+    description: "オンにすると、読み進めたところから翻訳します"
+    close: "閉じる"
+  bar:
+    working: "翻訳中…"
+    queued: "順番待ち · 約 $1 秒"
+    failed: "翻訳できませんでした"
+    retry: "再試行"
+    holdToPeek: "長押しで元の画像を表示"
+    cancel: "このページは翻訳しない"
+    close: "閉じる"
+    restore: "このページを元に戻す"
+  dialog:
+    login:
+      title: "ログインして漫画を翻訳"
+      description: "ログインすると、無料の漫画翻訳枠を使えます。"
+    free:
+      title: "無料の漫画翻訳ページを使い切りました"
+      description: "Pro にアップグレードすると、漫画の翻訳をすぐに続けられます。"
+      benefit1: "漫画翻訳は毎月 500 ページ、無料プランでは合計 $1 ページ"
+      benefit2: "ウェブページは毎月約 3,000 件、動画字幕は約 200 時間"
+      benefit3: "ノートは無制限、フラッシュカードの復習も無制限"
+      note: "漫画はページ単位で数え、内蔵 AI の週ごとの枠とは別です。まだ翻訳していないページは元のままです。"
+    paid:
+      title: "今月の漫画翻訳ページを使い切りました"
+    pro:
+      description: "Pro は毎月 $1 ページで、$2に戻ります。Ultra は毎月 1,400 ページ。アップグレードすると漫画の翻訳をすぐに続けられます。"
+    ultra:
+      description: "Ultra は毎月 $1 ページで、$2に戻ります。まだ翻訳していないページは元のままです。"
+      ok: "OK"
+  toast:
+    notFound:
+      title: "このページで漫画の画像がまだ見つかりません"
+      description: "画像が表示されると、自動で翻訳を始めます。"
+    blocked:
+      title: "このサイトは拡張機能に漫画の画像を読ませていません"
+      description: "ここでは今のところ翻訳できないため、漫画翻訳をオフにしました。"
+    unavailable:
+      title: "漫画翻訳は今は使えません"
+      description: "いったんオフにしました。しばらくしてからもう一度オンにしてください。"
+  usage:
+    title: "漫画翻訳の枠"
+    description: "漫画サイトの漫画ページをあなたの言語に翻訳します。ページ単位で数えます"
+    pools:
+      free: "無料ページ"
+      monthly: "毎月のページ"
+    remainingOf: "残り $1 / $2 ページ"
+    used: "$1 ページ使用"
+    resetsOn: "$1 にリセット"
+    loadError: "利用枠を読み込めませんでした。しばらくしてから再試行してください。"

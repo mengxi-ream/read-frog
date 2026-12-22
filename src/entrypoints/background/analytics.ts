@@ -6,6 +6,7 @@ import type {
   BuiltInAiPromptEvent,
   FeatureProviderAnalytics,
   FeatureUsedEventProperties,
+  MangaAnalyticsEvent,
   SidePanelAnalyticsEvent,
   SiteIntroEvent,
   SurfaceByFeature,
@@ -1043,11 +1044,33 @@ export function createBackgroundAnalytics(
     }
   }
 
+  /** Manga translation's events: few, so none is throttled. Off with the rest of analytics. */
+  async function captureMangaEventInBackground(
+    input: MangaAnalyticsEvent,
+    tab?: FeatureUsedEventTab,
+  ): Promise<void> {
+    if (!(await isAnalyticsEnabled())) {
+      return
+    }
+
+    const siteDomain = getAnalyticsSiteDomain(tab?.url)
+    try {
+      const client = await getPostHogClient()
+      client?.capture(input.event, {
+        ...input.properties,
+        ...(siteDomain ? { site_domain: siteDomain } : {}),
+      })
+    } catch (error) {
+      runtime.warn(`Failed to capture ${input.event} in background`, { error })
+    }
+  }
+
   return {
     captureFeatureUsedEventInBackground,
     captureBuiltInAiPromptEventInBackground,
     captureSiteIntroEventInBackground,
     captureSidePanelEventInBackground,
+    captureMangaEventInBackground,
   }
 }
 
@@ -1058,4 +1081,5 @@ export const {
   captureBuiltInAiPromptEventInBackground,
   captureSiteIntroEventInBackground,
   captureSidePanelEventInBackground,
+  captureMangaEventInBackground,
 } = backgroundAnalytics

@@ -944,6 +944,10 @@ options:
       empty:
         title: "暫時沒有測試中的功能"
         description: "有新功能開放測試時，會出現在這裡。想知道接下來在做什麼，可以看看產品路線圖。"
+      features:
+        manga:
+          title: "漫畫翻譯"
+          description: "在支援的漫畫網站上，點懸浮球上方的按鈕，把漫畫頁翻成你的語言"
   shortcuts:
     title: 快速鍵
     pageDescription: 設定閱讀時觸發翻譯、朗讀和 AI 指令的按鍵。
@@ -2826,3 +2830,58 @@ connectedApps:
       notepadMissing: "在現在連接的墨墨帳號裡找不到「$1」。選一本別的，或新建一本。"
       createFailed: "沒能新建雲詞本。墨墨的原話：$1"
       wordOnly: "墨墨只收單字本身，其他欄位不會存。"
+manga:
+  button:
+    translate: "翻譯漫畫"
+    "on": "已開啟 · 點擊看原漫畫"
+  hint:
+    title: "點這裡翻譯漫畫"
+    description: "開啟後讀到哪，翻到哪"
+    close: "關閉"
+  bar:
+    working: "翻譯中…"
+    queued: "排隊中 · 約 $1 秒"
+    failed: "沒翻成"
+    retry: "重試"
+    holdToPeek: "按住看原圖"
+    cancel: "不翻這一頁"
+    close: "關閉"
+    restore: "這一頁看原圖"
+  dialog:
+    login:
+      title: "登入後翻譯漫畫"
+      description: "登入後有免費的漫畫翻譯額度。"
+    free:
+      title: "免費的漫畫翻譯頁數用完了"
+      description: "升級 Pro，漫畫馬上接著翻。"
+      benefit1: "每月 500 頁漫畫翻譯，免費版一共 $1 頁"
+      benefit2: "每月約 3,000 個網頁、約 200 小時影片字幕"
+      benefit3: "筆記不限量，閃卡複習不限次"
+      note: "漫畫按頁計算，和內建 AI 的每週額度分開。還沒翻的頁保持原圖。"
+    paid:
+      title: "本月的漫畫翻譯頁數用完了"
+    pro:
+      description: "Pro 每月 $1 頁，$2恢復。Ultra 每月 1,400 頁，升級後馬上接著翻。"
+    ultra:
+      description: "Ultra 每月 $1 頁，$2恢復。還沒翻的頁保持原圖。"
+      ok: "知道了"
+  toast:
+    notFound:
+      title: "這一頁還沒找到漫畫圖片"
+      description: "圖片出現後會自動開始翻譯。"
+    blocked:
+      title: "這個網站不讓擴充功能讀取漫畫圖片"
+      description: "這裡暫時翻不了，漫畫翻譯已關閉。"
+    unavailable:
+      title: "漫畫翻譯暫時無法使用"
+      description: "已經先關掉了，過一會兒再開試試。"
+  usage:
+    title: "漫畫翻譯額度"
+    description: "在漫畫網站上把漫畫頁翻成你的語言，按頁計算"
+    pools:
+      free: "免費頁數"
+      monthly: "每月頁數"
+    remainingOf: "剩餘 $1 / $2 頁"
+    used: "已用 $1 頁"
+    resetsOn: "$1 重置"
+    loadError: "無法載入額度，請稍後重試。"

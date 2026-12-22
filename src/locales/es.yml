@@ -944,6 +944,10 @@ options:
       empty:
         title: "No hay funciones en beta ahora mismo"
         description: "Las nuevas funciones aparecerán aquí cuando se abran para pruebas. Para ver lo que viene, consulta la hoja de ruta."
+      features:
+        manga:
+          title: "Traducción de manga"
+          description: "En los sitios de manga compatibles, un botón encima del botón flotante traduce las páginas de manga a tu idioma"
   shortcuts:
     title: Atajos
     pageDescription: Define las teclas que traducen, leen en voz alta y ejecutan acciones AI mientras lees.
@@ -2821,3 +2825,58 @@ connectedApps:
       notepadMissing: "«$1» no está en la cuenta de Maimemo conectada ahora. Elige otra o crea una."
       createFailed: "No se pudo crear la lista. Maimemo dijo: $1"
       wordOnly: "Maimemo solo guarda la palabra; los demás campos no se guardan."
+manga:
+  button:
+    translate: "Traducir manga"
+    "on": "Activado · haz clic para ver el manga original"
+  hint:
+    title: "Haz clic aquí para traducir manga"
+    description: "Una vez activado, se traduce a medida que lees"
+    close: "Cerrar"
+  bar:
+    working: "Traduciendo…"
+    queued: "En cola · unos $1 s"
+    failed: "No se tradujo"
+    retry: "Reintentar"
+    holdToPeek: "Mantén pulsado para ver el original"
+    cancel: "No traducir esta página"
+    close: "Cerrar"
+    restore: "Ver el original de esta página"
+  dialog:
+    login:
+      title: "Inicia sesión para traducir manga"
+      description: "Con una cuenta tienes páginas gratis de traducción de manga."
+    free:
+      title: "Se acabaron tus páginas gratis de traducción de manga"
+      description: "Pásate a Pro y el manga seguirá traduciéndose al instante."
+      benefit1: "500 páginas de manga al mes, $1 en total en el plan gratuito"
+      benefit2: "Unas 3000 páginas web y unas 200 horas de subtítulos de video al mes"
+      benefit3: "Notas y repasos de flashcards ilimitados"
+      note: "El manga se cuenta por página, aparte de la cuota semanal de la IA integrada. Las páginas aún sin traducir se quedan como están."
+    paid:
+      title: "Se acabaron las páginas de traducción de manga de este mes"
+    pro:
+      description: "Pro tiene $1 páginas al mes, que vuelven el $2. Ultra tiene 1400 al mes: pásate y el manga seguirá traduciéndose al instante."
+    ultra:
+      description: "Ultra tiene $1 páginas al mes, que vuelven el $2. Las páginas aún sin traducir se quedan como están."
+      ok: "Entendido"
+  toast:
+    notFound:
+      title: "Todavía no hay páginas de manga en esta página"
+      description: "La traducción empieza sola cuando aparezcan."
+    blocked:
+      title: "Este sitio no deja que las extensiones lean sus páginas de manga"
+      description: "Aquí no se puede traducir por ahora, así que la traducción de manga se desactivó."
+    unavailable:
+      title: "La traducción de manga no está disponible ahora"
+      description: "Se desactivó por ahora. Vuelve a activarla dentro de un rato."
+  usage:
+    title: "Páginas de traducción de manga"
+    description: "Traduce páginas de manga en sitios de manga; se cuenta por página"
+    pools:
+      free: "Páginas gratis"
+      monthly: "Páginas del mes"
+    remainingOf: "Quedan $1 / $2 páginas"
+    used: "$1 páginas usadas"
+    resetsOn: "Se renueva el $1"
+    loadError: "No se pudo cargar tu cuota. Inténtalo de nuevo más tarde."

@@ -944,6 +944,10 @@ options:
       empty:
         title: "暂时没有测试中的功能"
         description: "有新功能开放测试时，会出现在这里。想知道接下来在做什么，可以看看路线图。"
+      features:
+        manga:
+          title: "漫画翻译"
+          description: "在支持的漫画网站上，点悬浮球上方的按钮，把漫画页翻成你的语言"
   shortcuts:
     title: 快捷键
     pageDescription: 设置阅读时触发翻译、朗读和 AI 指令的按键。
@@ -2826,3 +2830,58 @@ connectedApps:
       notepadMissing: "在现在连接的墨墨账号里找不到「$1」。选一本别的，或新建一本。"
       createFailed: "没能新建云词本。墨墨的原话：$1"
       wordOnly: "墨墨只收单词本身，其他字段不会存。"
+manga:
+  button:
+    translate: "翻译漫画"
+    "on": "已开启 · 点击看原漫画"
+  hint:
+    title: "点这里翻译漫画"
+    description: "开启后读到哪，翻到哪"
+    close: "关闭"
+  bar:
+    working: "翻译中…"
+    queued: "排队中 · 约 $1 秒"
+    failed: "没翻成"
+    retry: "重试"
+    holdToPeek: "按住看原图"
+    cancel: "不翻这一页"
+    close: "关闭"
+    restore: "这一页看原图"
+  dialog:
+    login:
+      title: "登录后翻译漫画"
+      description: "登录后有免费的漫画翻译额度。"
+    free:
+      title: "免费的漫画翻译页数用完了"
+      description: "升级 Pro，漫画马上接着翻。"
+      benefit1: "每月 500 页漫画翻译，免费版一共 $1 页"
+      benefit2: "每月约 3,000 个网页、约 200 小时视频字幕"
+      benefit3: "笔记不限量，闪卡复习不限次"
+      note: "漫画按页计算，和内置 AI 的每周额度分开。还没翻的页保持原图。"
+    paid:
+      title: "本月的漫画翻译页数用完了"
+    pro:
+      description: "Pro 每月 $1 页，$2恢复。Ultra 每月 1,400 页，升级后马上接着翻。"
+    ultra:
+      description: "Ultra 每月 $1 页，$2恢复。还没翻的页保持原图。"
+      ok: "知道了"
+  toast:
+    notFound:
+      title: "这一页还没找到漫画图片"
+      description: "图片出现后会自动开始翻译。"
+    blocked:
+      title: "这个网站不让扩展读取漫画图片"
+      description: "这里暂时翻不了，漫画翻译已关闭。"
+    unavailable:
+      title: "漫画翻译暂时不可用"
+      description: "已经先关掉了，过一会儿再开试试。"
+  usage:
+    title: "漫画翻译额度"
+    description: "在漫画网站上把漫画页翻成你的语言，按页计算"
+    pools:
+      free: "免费页数"
+      monthly: "每月页数"
+    remainingOf: "剩余 $1 / $2 页"
+    used: "已用 $1 页"
+    resetsOn: "$1 重置"
+    loadError: "无法加载额度，请稍后重试。"

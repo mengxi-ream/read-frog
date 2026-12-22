@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/base-ui/separator"
 import { Skeleton } from "@/components/ui/base-ui/skeleton"
 import { AiSubtitlesUsage } from "@/components/usage/ai-subtitles-usage"
 import { BuiltInAiUsage } from "@/components/usage/built-in-ai-usage"
+import { MangaUsageSection } from "@/components/usage/manga-usage"
 import {
   ACCOUNT_STATE,
   AccountAvatar,
@@ -53,6 +54,7 @@ export function UsageCard() {
             <AiSubtitlesUsage />
           </>
         )}
+        <MangaUsageSection />
       </CardContent>
       <UsageFooter
         state={account.state}

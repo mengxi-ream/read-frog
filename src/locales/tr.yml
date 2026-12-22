@@ -943,6 +943,10 @@ options:
       empty:
         title: "Şu anda betada özellik yok"
         description: "Yeni özellikler teste açıldığında burada görünür. Sırada ne olduğunu görmek için yol haritasına göz atın."
+      features:
+        manga:
+          title: "Manga çevirisi"
+          description: "Desteklenen manga sitelerinde, kayan düğmenin üstündeki düğme manga sayfalarını dilinize çevirir"
   shortcuts:
     title: Kısayollar
     pageDescription: Okurken çeviri, sesli okuma ve AI eylemlerini başlatan tuşları belirleyin.
@@ -2816,3 +2820,58 @@ connectedApps:
       notepadMissing: "“$1” şu an bağlı Maimemo hesabında yok. Başka bir liste seçin ya da yeni bir tane oluşturun."
       createFailed: "Liste oluşturulamadı. Maimemo'nun yanıtı: $1"
       wordOnly: "Maimemo yalnızca kelimenin kendisini saklar; diğer alanlar kaydedilmez."
+manga:
+  button:
+    translate: "Mangayı çevir"
+    "on": "Açık · orijinal mangayı görmek için tıklayın"
+  hint:
+    title: "Mangayı çevirmek için buraya tıklayın"
+    description: "Açıkken sayfalar siz okudukça çevrilir"
+    close: "Kapat"
+  bar:
+    working: "Çevriliyor…"
+    queued: "Sırada · yaklaşık $1 sn"
+    failed: "Çevrilemedi"
+    retry: "Tekrar dene"
+    holdToPeek: "Orijinali görmek için basılı tutun"
+    cancel: "Bu sayfayı çevirme"
+    close: "Kapat"
+    restore: "Bu sayfanın orijinalini göster"
+  dialog:
+    login:
+      title: "Manga çevirmek için giriş yapın"
+      description: "Giriş yaptığınızda ücretsiz manga çeviri sayfalarınız olur."
+    free:
+      title: "Ücretsiz manga çeviri sayfalarınız bitti"
+      description: "Pro'ya geçin, manga hemen çevrilmeye devam etsin."
+      benefit1: "Ayda 500 manga sayfası, ücretsiz planda toplam $1"
+      benefit2: "Ayda yaklaşık 3.000 web sayfası ve yaklaşık 200 saat video altyazısı"
+      benefit3: "Sınırsız not ve kart tekrarı"
+      note: "Manga sayfa başına sayılır, Yerleşik Yapay Zekâ'nın haftalık kotasından ayrıdır. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
+    paid:
+      title: "Bu ayın manga çeviri sayfaları bitti"
+    pro:
+      description: "Pro'da ayda $1 sayfa var, $2 tarihinde yenilenir. Ultra'da ayda 1.400: geçin, manga hemen çevrilmeye devam etsin."
+    ultra:
+      description: "Ultra'da ayda $1 sayfa var, $2 tarihinde yenilenir. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
+      ok: "Anladım"
+  toast:
+    notFound:
+      title: "Bu sayfada henüz manga sayfası bulunamadı"
+      description: "Sayfalar görününce çeviri kendiliğinden başlar."
+    blocked:
+      title: "Bu site, uzantıların manga sayfalarını okumasına izin vermiyor"
+      description: "Burada şimdilik çeviri yapılamıyor, bu yüzden manga çevirisi kapatıldı."
+    unavailable:
+      title: "Manga çevirisi şu anda kullanılamıyor"
+      description: "Şimdilik kapatıldı. Biraz sonra yeniden açmayı deneyin."
+  usage:
+    title: "Manga çeviri sayfaları"
+    description: "Manga sitelerindeki manga sayfalarını çevirir, sayfa başına sayılır"
+    pools:
+      free: "Ücretsiz sayfalar"
+      monthly: "Aylık sayfalar"
+    remainingOf: "$1 / $2 sayfa kaldı"
+    used: "$1 sayfa kullanıldı"
+    resetsOn: "$1 tarihinde sıfırlanır"
+    loadError: "Kotanız yüklenemedi. Lütfen daha sonra tekrar deneyin."

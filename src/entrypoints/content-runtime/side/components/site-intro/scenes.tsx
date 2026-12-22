@@ -1,5 +1,5 @@
 import type { ComponentType, CSSProperties, ReactNode } from "react"
-import type { SiteIntroId } from "@/utils/site-intro/registry"
+import type { SiteIntroCardId } from "@/utils/site-intro/registry"
 import { IconCheck } from "@tabler/icons-react"
 import { cn } from "@/utils/styles/utils"
 
@@ -252,4 +252,4 @@ export const INTRO_SCENES = {
   paper: PdfTranslation,
   ebook: EbookReader,
   dictionary: Notebase,
-} satisfies Record<SiteIntroId, ComponentType>
+} satisfies Record<SiteIntroCardId, ComponentType>

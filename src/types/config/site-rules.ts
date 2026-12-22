@@ -2,6 +2,24 @@ import { z } from "zod"
 import { MAX_CUSTOM_CSS_LENGTH } from "./translate"
 
 /**
+ * A manga site: where its pages are, for manga translation (utils/manga). Only these sites
+ * get the manga button, and only on a page where `images` find a page.
+ */
+export const mangaSiteRuleSchema = z.object({
+  // The page pictures: <img> elements, or the <canvas> a site's reader draws a page on. An
+  // element of another kind stands for the pictures inside it.
+  images: z.array(z.string()).min(1),
+  // The reader draws its pages on a canvas: a script in the page records how (see
+  // entrypoints/manga-canvas.content), for these hosts only, which `MANGA_CANVAS_MATCHES` lists.
+  canvas: z.boolean().optional(),
+  // A picture whose address has one of these in it is a placeholder, such as a spinner, not
+  // a page.
+  ignoreSources: z.array(z.string()).optional(),
+})
+
+export type MangaSiteRule = z.infer<typeof mangaSiteRuleSchema>
+
+/**
  * A per-site translation rule. Built-in rules ship with the extension (and
  * update between releases, see utils/site-rules/remote) and user rules live in
  * config; every rule whose `matches` hits the current URL applies.
@@ -98,6 +116,7 @@ export const siteRuleSchema = z.object({
   injectedCss: z.string().max(MAX_CUSTOM_CSS_LENGTH).optional(),
   "injectedCss.add": z.array(z.string().max(MAX_CUSTOM_CSS_LENGTH)).optional(),
   enabled: z.boolean().optional(),
+  manga: mangaSiteRuleSchema.optional(),
 })
 
 export type SiteRule = z.infer<typeof siteRuleSchema>

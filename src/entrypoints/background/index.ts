@@ -43,6 +43,7 @@ import { setupIframeInjection } from "./iframe-injection"
 import { createInPagePanels, setupInPagePanelMessageHandler } from "./in-page-panel"
 import { setupInPagePopupMessageHandler } from "./in-page-popup"
 import { setupLLMGenerateTextMessageHandlers } from "./llm-generate-text"
+import { dispatchMangaPort, setupMangaHandlers } from "./manga"
 import { initMockData } from "./mock-data"
 import { newUserGuide } from "./new-user-guide"
 import { setupNotebasePendingSaveProcessor } from "./notebase-pending-save"
@@ -166,7 +167,7 @@ export default defineBackground({
     })
 
     browser.runtime.onConnect.addListener((port) => {
-      if (!dispatchBackgroundStreamPort(port)) dispatchChatPort(port)
+      if (!dispatchBackgroundStreamPort(port) && !dispatchMangaPort(port)) dispatchChatPort(port)
     })
     setupChatMessageHandlers(() => backgroundReady)
 
@@ -236,6 +237,7 @@ export default defineBackground({
     setupSelectionToolbarHiddenUntilReload()
     setupPdfReaderHandoff()
     setupSiteIntroHandlers()
+    setupMangaHandlers()
 
     // i18n bootstrap for the non-React background context. Runs after the synchronous
     // listener registration above (MV3 requires listeners before the first await). The

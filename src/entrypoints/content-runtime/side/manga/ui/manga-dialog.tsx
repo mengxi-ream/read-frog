@@ -1,0 +1,162 @@
+import type { MangaDialog as MangaDialogState } from "../controller"
+import { IconCheck } from "@tabler/icons-react"
+import { useState } from "react"
+import { Button } from "@/components/ui/base-ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/base-ui/dialog"
+import { logInUrl, pricingUrl } from "@/utils/error-action"
+import { getUiLocale, i18n } from "@/utils/i18n"
+import { CENTERED_LEFT_OF_IN_PAGE_PANEL } from "@/utils/in-page-panel"
+import { sendMessage } from "@/utils/message"
+import { shadowWrapper } from "../../main"
+import { getMangaController } from "../controller"
+import { useMangaSnapshot } from "./use-manga"
+
+const FREE_BENEFITS = ["benefit1", "benefit2", "benefit3"] as const
+
+/** "January 1", in the interface's language: the day the allowance comes back. */
+function formatResetDate(resetAt: string | null): string {
+  if (!resetAt) return ""
+  const date = new Date(resetAt)
+  if (Number.isNaN(date.getTime())) return ""
+  return new Intl.DateTimeFormat(getUiLocale(), { month: "long", day: "numeric" }).format(date)
+}
+
+function formatPages(pages: number): string {
+  return new Intl.NumberFormat(getUiLocale()).format(pages)
+}
+
+function openWebsite(url: string) {
+  getMangaController().closeDialog()
+  void sendMessage("openPage", { url, active: true })
+}
+
+/**
+ * The dialogs manga translation opens: log in, and the allowance spent. Laid out as video
+ * subtitles' upgrade prompt: Free is offered Pro, Pro Ultra, and Ultra told when its pages come
+ * back. The page counts of the reader's own plan come from the server; the plan offered is
+ * described in the copy, as the prompts of the other features describe theirs.
+ */
+export function MangaDialog() {
+  const { dialog } = useMangaSnapshot()
+  // Keep drawing the last dialog while it fades out.
+  const [last, setLast] = useState<MangaDialogState | null>(dialog)
+  if (dialog !== null && dialog !== last) setLast(dialog)
+  const shown = dialog ?? last
+  const controller = getMangaController()
+
+  return (
+    <Dialog
+      open={dialog !== null}
+      onOpenChange={(open) => {
+        if (!open) controller.closeDialog()
+      }}
+    >
+      <DialogContent
+        container={shadowWrapper ?? document.body}
+        className="pointer-events-auto"
+        overlayClassName="pointer-events-auto"
+        // Clear of the side panel in the page while it is open.
+        style={{ left: CENTERED_LEFT_OF_IN_PAGE_PANEL }}
+        forceRenderOverlay
+      >
+        {shown?.kind === "login" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{i18n.t("manga.dialog.login.title")}</DialogTitle>
+              <DialogDescription>{i18n.t("manga.dialog.login.description")}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="accent" onClick={() => openWebsite(logInUrl())}>
+                {i18n.t("account.login")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        {shown?.kind === "quota" && shown.plan === "free" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{i18n.t("manga.dialog.free.title")}</DialogTitle>
+              <DialogDescription>{i18n.t("manga.dialog.free.description")}</DialogDescription>
+            </DialogHeader>
+            <ul className="flex flex-col gap-2">
+              {FREE_BENEFITS.map((benefit) => (
+                <li key={benefit} className="flex items-start gap-2 text-sm text-foreground">
+                  <IconCheck
+                    aria-hidden
+                    className="mt-0.5 size-4 shrink-0 text-accent dark:text-[var(--rf-cornflower-300)]"
+                  />
+                  <span>
+                    {benefit === "benefit1"
+                      ? i18n.t("manga.dialog.free.benefit1", [formatPages(shown.limitPages)])
+                      : i18n.t(`manga.dialog.free.${benefit}`)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="-mt-1 text-xs text-muted-foreground">
+              {i18n.t("manga.dialog.free.note")}
+            </p>
+            <DialogFooter className="flex-col sm:flex-col sm:justify-start">
+              <Button
+                type="button"
+                variant="accent"
+                className="w-full"
+                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+              >
+                {i18n.t("hostedAi.builtInAiPrompt.upgradeToPro")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        {shown?.kind === "quota" && shown.plan === "pro" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{i18n.t("manga.dialog.paid.title")}</DialogTitle>
+              <DialogDescription>
+                {i18n.t("manga.dialog.pro.description", [
+                  formatPages(shown.limitPages),
+                  formatResetDate(shown.resetAt),
+                ])}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="flex-col sm:flex-col sm:justify-start">
+              <Button
+                type="button"
+                variant="accent"
+                className="w-full"
+                onClick={() => openWebsite(pricingUrl("extension_quota_exhausted", "manga"))}
+              >
+                {i18n.t("action.upgradeToUltra")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        {shown?.kind === "quota" && shown.plan === "ultra" && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{i18n.t("manga.dialog.paid.title")}</DialogTitle>
+              <DialogDescription>
+                {i18n.t("manga.dialog.ultra.description", [
+                  formatPages(shown.limitPages),
+                  formatResetDate(shown.resetAt),
+                ])}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => controller.closeDialog()}>
+                {i18n.t("manga.dialog.ultra.ok")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
