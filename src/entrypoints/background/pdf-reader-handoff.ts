@@ -1,6 +1,5 @@
 import type PdfReaderHandoff from "@/utils/db/dexie/tables/pdf-reader-handoff"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
-import { PDF_READER_HANDOFF_MAX_BYTES } from "@read-frog/definitions"
 import { browser } from "#imports"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { db } from "@/utils/db/dexie/db"
@@ -10,7 +9,6 @@ import {
   PDF_READER_HANDOFF_CHUNK_BYTES,
   readPdfForHandoff,
 } from "@/utils/pdf-reader-handoff/read-pdf"
-import { getPdfHandoffMaxBytes } from "@/utils/pdf-reader-handoff/viewer-button"
 
 const log = createLogger("background/pdf-reader-handoff")
 
@@ -60,13 +58,11 @@ export function createPdfReaderHandoffStore({
   records = dexieHandoffRecords,
   now = Date.now,
   randomId = () => crypto.randomUUID(),
-  maxBytes = PDF_READER_HANDOFF_MAX_BYTES,
   onSaved = (_createdAt: number) => {},
 }: {
   records?: HandoffRecords
   now?: () => number
   randomId?: () => string
-  maxBytes?: number
   /** Called after a PDF is stored, to make sure it is forgotten once it expires. */
   onSaved?: (createdAt: number) => void
 } = {}) {
@@ -104,7 +100,7 @@ export function createPdfReaderHandoffStore({
 
     /** Starts an upload of `size` bytes and returns the id the reader will ask for. */
     begin(tabId: number, fileName: string, size: number): string {
-      if (!Number.isSafeInteger(size) || size <= 0 || size > maxBytes) {
+      if (!Number.isSafeInteger(size) || size <= 0) {
         throw new Error(`PDF size out of range: ${size}`)
       }
       const id = randomId()
@@ -217,20 +213,17 @@ export function setupPdfReaderHandoff() {
   // A local file: a content script can't fetch file:// URLs, but the background
   // can when the user allowed access to file URLs, which a content script on a
   // file:// page already needs to run at all. It reads only the file its tab
-  // shows, never a URL it is handed, and no more than the target takes.
+  // shows, never a URL it is handed.
   onMessage(
     "handOffLocalPdf",
     async ({
-      data,
       sender,
     }): Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }> => {
       const tabId = requireTabId(sender)
       const url = sender.frameId === 0 ? sender.url : undefined
       if (!url?.startsWith("file:")) return { ok: false, reason: "failed" }
 
-      const result = await readPdfForHandoff(url, {
-        maxBytes: getPdfHandoffMaxBytes(data?.target),
-      })
+      const result = await readPdfForHandoff(url)
       if (!result.ok) {
         log.info("Local PDF not handed off", { reason: result.reason })
         return result

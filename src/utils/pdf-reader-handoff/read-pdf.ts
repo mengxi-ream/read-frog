@@ -1,10 +1,8 @@
-import { PDF_READER_HANDOFF_MAX_BYTES } from "@read-frog/definitions"
 import { truncateText } from "@/utils/truncate-text"
 
 /**
  * How much of a handed-off PDF one extension message carries, as base64. Chrome
- * caps a message at 64 MiB; this keeps each one far below that and a 100 MiB
- * file to 25 messages each way.
+ * caps a message at 64 MiB; this keeps each one far below that.
  */
 export const PDF_READER_HANDOFF_CHUNK_BYTES = 4 * 1024 * 1024
 
@@ -18,7 +16,7 @@ const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d] // "%PDF-"
 const PDF_SIGNATURE_WINDOW = 1024
 
 /** Why a PDF can't be handed off: each links the user to a page to pick it by hand instead. */
-export type PdfReadFailure = "too_large" | "not_pdf" | "failed"
+export type PdfReadFailure = "not_pdf" | "failed"
 
 export type PdfReadResult =
   | { ok: true; bytes: Uint8Array<ArrayBuffer>; fileName: string }
@@ -34,16 +32,13 @@ export function looksLikePdf(bytes: Uint8Array): boolean {
 
 /**
  * Reads the PDF at `url` again, the way the tab's own document would: from the
- * tab's top frame, same origin, with the site's cookies. Stops reading once it
- * is over `maxBytes`, and checks that what came back is a PDF and not, say, the
- * login page a site answers a second request with.
+ * tab's top frame, same origin, with the site's cookies. Checks
+ * that what came back is a PDF and not, say, the login page a site answers a
+ * second request with.
  */
 export async function readPdfForHandoff(
   url: string,
-  {
-    fetchImpl = globalThis.fetch,
-    maxBytes = PDF_READER_HANDOFF_MAX_BYTES,
-  }: { fetchImpl?: typeof fetch; maxBytes?: number } = {},
+  { fetchImpl = globalThis.fetch }: { fetchImpl?: typeof fetch } = {},
 ): Promise<PdfReadResult> {
   try {
     const response = await fetchImpl(url, { credentials: "include" })
@@ -52,15 +47,7 @@ export async function readPdfForHandoff(
       return { ok: false, reason: "failed" }
     }
 
-    // Compressed or not, a body declared over the limit is over it.
-    const declaredLength = Number(response.headers.get("content-length") ?? Number.NaN)
-    if (declaredLength > maxBytes) {
-      void response.body?.cancel().catch(() => {})
-      return { ok: false, reason: "too_large" }
-    }
-
-    const bytes = await readBodyUpTo(response, maxBytes)
-    if (!bytes) return { ok: false, reason: "too_large" }
+    const bytes = new Uint8Array(await response.arrayBuffer())
     if (!looksLikePdf(bytes)) return { ok: false, reason: "not_pdf" }
 
     return {
@@ -71,39 +58,6 @@ export async function readPdfForHandoff(
   } catch {
     return { ok: false, reason: "failed" }
   }
-}
-
-/** The body, or `null` as soon as it runs past `maxBytes`. */
-async function readBodyUpTo(
-  response: Response,
-  maxBytes: number,
-): Promise<Uint8Array<ArrayBuffer> | null> {
-  if (!response.body) {
-    const buffer = await response.arrayBuffer()
-    return buffer.byteLength > maxBytes ? null : new Uint8Array(buffer)
-  }
-
-  const reader = response.body.getReader()
-  const parts: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > maxBytes) {
-      void reader.cancel().catch(() => {})
-      return null
-    }
-    parts.push(value)
-  }
-
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const part of parts) {
-    bytes.set(part, offset)
-    offset += part.byteLength
-  }
-  return bytes
 }
 
 /**

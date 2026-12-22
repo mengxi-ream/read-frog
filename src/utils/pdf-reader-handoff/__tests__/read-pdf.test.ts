@@ -11,24 +11,6 @@ function pdfBytes(size: number) {
 }
 
 /** A body that hands out `chunks` one read at a time, and records whether it was cancelled. */
-function streamOf(chunks: Uint8Array[]) {
-  const state = { pulled: 0, cancelled: false }
-  const stream = new ReadableStream<Uint8Array>(
-    {
-      pull(controller) {
-        const chunk = chunks[state.pulled++]
-        if (chunk) controller.enqueue(chunk)
-        else controller.close()
-      },
-      cancel() {
-        state.cancelled = true
-      },
-      // Pulled only when read, so `pulled` counts reads.
-    },
-    { highWaterMark: 0 },
-  )
-  return { stream, state }
-}
 
 function fetchReturning(response: Response) {
   return vi.fn<typeof fetch>().mockResolvedValue(response)
@@ -123,38 +105,6 @@ describe("readPdfForHandoff", () => {
 
     expect(fetchImpl).toHaveBeenCalledWith("https://example.com/a.pdf", { credentials: "include" })
     expect(result).toEqual({ ok: true, bytes: pdfBytes(64), fileName: "paper.pdf" })
-  })
-
-  it("reads a body of exactly the limit", async () => {
-    const { stream } = streamOf([pdfBytes(60), new Uint8Array(40)])
-    const result = await readPdfForHandoff("https://example.com/a.pdf", {
-      fetchImpl: fetchReturning(new Response(stream)),
-      maxBytes: 100,
-    })
-    expect(result.ok && result.bytes.byteLength).toBe(100)
-  })
-
-  it("turns down a declared length over the limit without reading the body", async () => {
-    const { stream, state } = streamOf([pdfBytes(10)])
-    const result = await readPdfForHandoff("https://example.com/a.pdf", {
-      fetchImpl: fetchReturning(new Response(stream, { headers: { "content-length": "101" } })),
-      maxBytes: 100,
-    })
-    expect(result).toEqual({ ok: false, reason: "too_large" })
-    expect(state.pulled).toBe(0)
-    expect(state.cancelled).toBe(true)
-  })
-
-  it("stops reading as soon as an undeclared body passes the limit", async () => {
-    const chunks = [pdfBytes(60), new Uint8Array(60), new Uint8Array(60), new Uint8Array(60)]
-    const { stream, state } = streamOf(chunks)
-    const result = await readPdfForHandoff("https://example.com/a.pdf", {
-      fetchImpl: fetchReturning(new Response(stream)),
-      maxBytes: 100,
-    })
-    expect(result).toEqual({ ok: false, reason: "too_large" })
-    expect(state.pulled).toBe(2)
-    expect(state.cancelled).toBe(true)
   })
 
   it("turns down a page that isn't a PDF, such as a sign-in page", async () => {

@@ -174,31 +174,4 @@ describe("PdfViewerButton", () => {
     expect(link).toHaveAttribute("href", "https://www.readfrog.app/pdf-translation")
     expect(link).toHaveAttribute("target", "_blank")
   })
-
-  it("says when the PDF is too large for the reader", async () => {
-    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "too_large" })
-    renderButton()
-
-    fireEvent.click(readButton())
-
-    await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
-    render(toastAddMock.mock.calls[0]![0].title)
-    expect(screen.getByText(/pdfViewerButton\.tooLarge/)).toBeInTheDocument()
-  })
-
-  it("says when the PDF is too large to translate, with a way to read it in the reader", async () => {
-    vi.mocked(handOffThisPdf).mockResolvedValue({ ok: false, reason: "too_large" })
-    renderButton()
-
-    fireEvent.click(translateButton())
-
-    await waitFor(() => expect(toastAddMock).toHaveBeenCalledTimes(1))
-    render(toastAddMock.mock.calls[0]![0].title)
-    expect(screen.getByText(/pdfViewerButton\.translateTooLarge/)).toBeInTheDocument()
-    // PDF translation would turn it away too; the reader takes it at any size from the computer.
-    expect(screen.getByRole("link", { name: "pdfViewerButton.openReader" })).toHaveAttribute(
-      "href",
-      "https://www.readfrog.app/pdf-reader",
-    )
-  })
 })

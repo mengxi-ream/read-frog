@@ -1,8 +1,4 @@
 import type { HandoffRecords } from "../pdf-reader-handoff"
-import {
-  PDF_READER_HANDOFF_MAX_BYTES,
-  PDF_TRANSLATION_MAX_SOURCE_BYTES,
-} from "@read-frog/definitions"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { PDF_READER_HANDOFF_CHUNK_BYTES } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -74,7 +70,7 @@ function memoryRecords() {
 const PDF_TAB = 7
 const OTHER_TAB = 8
 
-function setup({ maxBytes = 1000 } = {}) {
+function setup() {
   const { rows, records } = memoryRecords()
   const clock = { now: 1_000_000 }
   let nextId = 0
@@ -83,7 +79,6 @@ function setup({ maxBytes = 1000 } = {}) {
     records,
     now: () => clock.now,
     randomId: () => `handoff-${++nextId}`,
-    maxBytes,
     onSaved: (createdAt) => saved.push(createdAt),
   })
   return { store, rows, clock, saved }
@@ -160,7 +155,7 @@ describe("PDF reader handoff store", () => {
 
   it("serves a large PDF in chunks", async () => {
     const size = PDF_READER_HANDOFF_CHUNK_BYTES * 2 + 5
-    const { store, rows } = setup({ maxBytes: size })
+    const { store, rows } = setup()
     const bytes = Uint8Array.from({ length: size }, (_, index) => index % 251)
     const id = store.begin(PDF_TAB, "big.pdf", size)
     store.append(id, PDF_TAB, bytes)
@@ -180,9 +175,8 @@ describe("PDF reader handoff store", () => {
     expect(rows.has(id)).toBe(false)
   })
 
-  it("turns down sizes over the limit and uploads that run past what they announced", async () => {
-    const { store } = setup({ maxBytes: 4 })
-    expect(() => store.begin(PDF_TAB, "a.pdf", 5)).toThrow(/size out of range/)
+  it("turns down empty uploads and ones that run past what they announced", async () => {
+    const { store } = setup()
     expect(() => store.begin(PDF_TAB, "a.pdf", 0)).toThrow(/size out of range/)
 
     const id = store.begin(PDF_TAB, "a.pdf", 3)
@@ -219,16 +213,13 @@ describe("setupPdfReaderHandoff", () => {
     const handler = await handlers()
     const handOff = handler("handOffLocalPdf")
 
-    const read = { target: "read" }
     expect(
       await handOff({
-        data: read,
         sender: { tab: { id: PDF_TAB }, frameId: 3, url: "file:///a.pdf" },
       }),
     ).toEqual({ ok: false, reason: "failed" })
     expect(
       await handOff({
-        data: read,
         sender: { tab: { id: PDF_TAB }, frameId: 0, url: "https://a.com/a.pdf" },
       }),
     ).toEqual({ ok: false, reason: "failed" })
@@ -237,28 +228,10 @@ describe("setupPdfReaderHandoff", () => {
     readPdfForHandoffMock.mockResolvedValue({ ok: false, reason: "not_pdf" })
     expect(
       await handOff({
-        data: read,
         sender: { tab: { id: PDF_TAB }, frameId: 0, url: "file:///a.pdf" },
       }),
     ).toEqual({ ok: false, reason: "not_pdf" })
-    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///a.pdf", {
-      maxBytes: PDF_READER_HANDOFF_MAX_BYTES,
-    })
-  })
-
-  it("reads a local PDF for PDF translation no further than translation takes", async () => {
-    const handler = await handlers()
-    readPdfForHandoffMock.mockResolvedValue({ ok: false, reason: "too_large" })
-
-    expect(
-      await handler("handOffLocalPdf")({
-        data: { target: "translate" },
-        sender: { tab: { id: PDF_TAB }, frameId: 0, url: "file:///big.pdf" },
-      }),
-    ).toEqual({ ok: false, reason: "too_large" })
-    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///big.pdf", {
-      maxBytes: PDF_TRANSLATION_MAX_SOURCE_BYTES,
-    })
+    expect(readPdfForHandoffMock).toHaveBeenCalledWith("file:///a.pdf")
   })
 
   it("turns down messages that come from no tab", async () => {

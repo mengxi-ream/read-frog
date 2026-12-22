@@ -2292,9 +2292,7 @@ pdfViewerButton:
   readerHint: "Trong trình đọc PDF của Read Frog, chọn văn bản để dịch, tra Từ điển, Phân tích câu hoặc đọc thành tiếng."
   translateHint: "Dịch toàn bộ PDF. Công thức, bảng và hình giữ nguyên vị trí, đặt cạnh bản gốc."
   failed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi mở trong trình đọc PDF."
-  tooLarge: "PDF này lớn hơn 100 MB. Hãy tải xuống rồi mở trong trình đọc PDF."
   translateFailed: "Không đọc được PDF này ở đây. Hãy tải xuống rồi tải lên trang dịch PDF."
-  translateTooLarge: "PDF này lớn hơn 50 MB nên không dịch toàn bộ được, nhưng vẫn đọc được trong trình đọc PDF."
 siteIntro:
   close: "Đóng"
   neverShow: "Ẩn gợi ý"

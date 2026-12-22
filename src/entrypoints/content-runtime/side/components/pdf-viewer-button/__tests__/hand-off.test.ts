@@ -1,7 +1,3 @@
-import {
-  PDF_READER_HANDOFF_MAX_BYTES,
-  PDF_TRANSLATION_MAX_SOURCE_BYTES,
-} from "@read-frog/definitions"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { base64ToBytes } from "@/utils/base64"
 import { PDF_READER_HANDOFF_CHUNK_BYTES } from "@/utils/pdf-reader-handoff/read-pdf"
@@ -72,7 +68,7 @@ describe("handOffThisPdf", () => {
       handoffId: "handoff-1",
     })
 
-    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL, { maxBytes: PDF_READER_HANDOFF_MAX_BYTES })
+    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL)
     expect(messagesOfType("beginPdfReaderHandoff")).toEqual([
       { fileName: "1706.03762v7.pdf", size },
     ])
@@ -89,21 +85,8 @@ describe("handOffThisPdf", () => {
     expect(sendMessageMock.mock.calls.at(-1)?.[0]).toBe("finishPdfReaderHandoff")
   })
 
-  it("reads no more than PDF translation takes when the PDF is for it", async () => {
-    readPdfMock.mockResolvedValue({ ok: false, reason: "too_large" })
-
-    await expect(handOffThisPdf("translate", PDF_URL)).resolves.toEqual({
-      ok: false,
-      reason: "too_large",
-    })
-    expect(readPdfMock).toHaveBeenCalledWith(PDF_URL, {
-      maxBytes: PDF_TRANSLATION_MAX_SOURCE_BYTES,
-    })
-    expect(sendMessageMock).not.toHaveBeenCalled()
-  })
-
   it("passes on why the PDF couldn't be read, without telling the background", async () => {
-    for (const reason of ["too_large", "not_pdf", "failed"]) {
+    for (const reason of ["not_pdf", "failed"]) {
       readPdfMock.mockResolvedValueOnce({ ok: false, reason })
       await expect(handOffThisPdf("read", PDF_URL)).resolves.toEqual({ ok: false, reason })
     }
@@ -131,7 +114,7 @@ describe("handOffThisPdf", () => {
       ok: true,
       handoffId: "local-1",
     })
-    expect(sendMessageMock.mock.calls).toEqual([["handOffLocalPdf", { target: "translate" }]])
+    expect(sendMessageMock.mock.calls).toEqual([["handOffLocalPdf"]])
     expect(readPdfMock).not.toHaveBeenCalled()
   })
 

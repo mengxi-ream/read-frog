@@ -49,12 +49,10 @@ export function getPdfViewerButtonTop(userAgent: string): number {
 
 const FAILURE_MESSAGE_KEYS = {
   read: {
-    too_large: "pdfViewerButton.tooLarge",
     not_pdf: "pdfViewerButton.failed",
     failed: "pdfViewerButton.failed",
   },
   translate: {
-    too_large: "pdfViewerButton.translateTooLarge",
     not_pdf: "pdfViewerButton.translateFailed",
     failed: "pdfViewerButton.translateFailed",
   },
@@ -62,11 +60,10 @@ const FAILURE_MESSAGE_KEYS = {
 
 // The link sits in the message, not beside it as the toast's action, so the
 // message gets the toast's full width. It leads to a page where the PDF can be
-// picked from the computer once downloaded: PDF translation, or the reader for
-// a PDF too large to translate, which the reader takes at any size that way.
+// picked from the computer once downloaded: PDF translation or the reader.
 function FailureMessage({ target, reason }: { target: PdfHandoffTarget; reason: PdfReadFailure }) {
   const link =
-    target === "translate" && reason !== "too_large"
+    target === "translate"
       ? { path: PDF_TRANSLATION_PATH, label: i18n.t("pdfViewerButton.openTranslation") }
       : { path: PDF_READER_PATH, label: i18n.t("pdfViewerButton.openReader") }
   return (

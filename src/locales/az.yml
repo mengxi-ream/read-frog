@@ -2297,9 +2297,7 @@ pdfViewerButton:
   readerHint: "Read Frog PDF oxuyucusunda mətni seçib tərcümə edə, Lüğətdə axtara, Cümlə təhlili apara və ya səsləndirə bilərsiniz."
   translateHint: "Bütün PDF-i tərcümə edin. Düsturlar, cədvəllər və şəkillər yerində qalır, orijinalla yan-yana."
   failed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF oxuyucuda açın."
-  tooLarge: "Bu PDF 100 MB-dan böyükdür. Onu endirin, sonra PDF oxuyucuda açın."
   translateFailed: "Bu PDF burada oxunmadı. Onu endirin, sonra PDF tərcüməsinə yükləyin."
-  translateTooLarge: "Bu PDF 50 MB-dan böyükdür, bütöv tərcümə etmək olmur, amma onu PDF oxuyucuda oxuya bilərsiniz."
 siteIntro:
   close: "Bağla"
   neverShow: "Gizlət"

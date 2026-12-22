@@ -2302,9 +2302,7 @@ pdfViewerButton:
   readerHint: "在陪讀蛙 PDF 閱讀器裡，選取文字就能翻譯、查字典、做句構分析、朗讀。"
   translateHint: "整份翻譯，公式、表格和圖片留在原位，和原文左右對照。"
   failed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 閱讀器裡開啟。"
-  tooLarge: "這個 PDF 超過 100 MB。請先下載，再到 PDF 閱讀器裡開啟。"
   translateFailed: "無法在這裡讀取這個 PDF。請先下載，再到 PDF 翻譯頁上傳。"
-  translateTooLarge: "這個 PDF 超過 50 MB，無法整份翻譯，但可以在 PDF 閱讀器裡閱讀。"
 siteIntro:
   close: "關閉"
   neverShow: "不再提示"

@@ -7,7 +7,7 @@ import {
   PDF_READER_HANDOFF_CHUNK_BYTES,
   readPdfForHandoff,
 } from "@/utils/pdf-reader-handoff/read-pdf"
-import { buildPdfHandoffUrl, getPdfHandoffMaxBytes } from "@/utils/pdf-reader-handoff/viewer-button"
+import { buildPdfHandoffUrl } from "@/utils/pdf-reader-handoff/viewer-button"
 
 const HAND_OFF_PROTOCOLS = new Set(["http:", "https:", "file:"])
 
@@ -27,7 +27,6 @@ export function isBrowserPdfViewer(doc: Document = document, win: Window = windo
 /**
  * Hands the PDF this tab shows to the background, which keeps it for the
  * website page `target` names, and returns the id that page asks for it by.
- * A PDF over what the target takes is not handed off.
  */
 export async function handOffThisPdf(
   target: PdfHandoffTarget,
@@ -35,9 +34,9 @@ export async function handOffThisPdf(
 ): Promise<{ ok: true; handoffId: string } | { ok: false; reason: PdfReadFailure }> {
   try {
     // A content script can't fetch file:// URLs; the background can.
-    if (url.startsWith("file:")) return await sendMessage("handOffLocalPdf", { target })
+    if (url.startsWith("file:")) return await sendMessage("handOffLocalPdf")
 
-    const read = await readPdfForHandoff(url, { maxBytes: getPdfHandoffMaxBytes(target) })
+    const read = await readPdfForHandoff(url)
     if (!read.ok) return read
 
     const { bytes, fileName } = read

@@ -2297,9 +2297,7 @@ pdfViewerButton:
   readerHint: "En el lector de PDF de Read Frog, selecciona texto para traducirlo, buscarlo en el Diccionario, hacer un Análisis de oraciones o leerlo en voz alta."
   translateHint: "Traduce el PDF completo. Las fórmulas, tablas y figuras se quedan en su sitio, junto al original."
   failed: "No se pudo leer este PDF aquí. Descárgalo y ábrelo en el lector de PDF."
-  tooLarge: "Este PDF pesa más de 100 MB. Descárgalo y ábrelo en el lector de PDF."
   translateFailed: "No se pudo leer este PDF aquí. Descárgalo y súbelo a la traducción de PDF."
-  translateTooLarge: "Este PDF pesa más de 50 MB y no se puede traducir completo, pero puedes leerlo en el lector de PDF."
 siteIntro:
   close: "Cerrar"
   neverShow: "Ocultar"

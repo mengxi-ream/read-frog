@@ -1,9 +1,4 @@
-import {
-  buildPdfReaderHandoffUrl,
-  PDF_READER_HANDOFF_HASH_KEY,
-  PDF_READER_HANDOFF_MAX_BYTES,
-  PDF_TRANSLATION_MAX_SOURCE_BYTES,
-} from "@read-frog/definitions"
+import { buildPdfReaderHandoffUrl, PDF_READER_HANDOFF_HASH_KEY } from "@read-frog/definitions"
 
 /**
  * Whether the browser's own PDF viewer can show the Translate | Read button.
@@ -23,14 +18,6 @@ export type PdfHandoffTarget = "read" | "translate"
 
 /** The website's PDF translation tool. */
 export const PDF_TRANSLATION_PATH = "/pdf-translation"
-
-/**
- * The largest PDF a target takes. Translation turns away anything over its own
- * limit, so the button doesn't hand such a PDF over to it at all.
- */
-export function getPdfHandoffMaxBytes(target: PdfHandoffTarget | undefined): number {
-  return target === "translate" ? PDF_TRANSLATION_MAX_SOURCE_BYTES : PDF_READER_HANDOFF_MAX_BYTES
-}
 
 /**
  * The page a tab goes to with its handed-off PDF. Both pages ask the extension
