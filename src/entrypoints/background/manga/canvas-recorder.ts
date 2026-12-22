@@ -13,6 +13,21 @@ const SCRIPT_FILE = "/content-scripts/manga-canvas.js"
 let pending: Promise<void> = Promise.resolve()
 
 /**
+ * The recorder in the tabs already open on those sites, where a script registered now doesn't
+ * run: what their readers draw from here on can be translated without a reload.
+ */
+async function recordOpenTabs() {
+  const tabs = await browser.tabs.query({ url: MANGA_CANVAS_MATCHES })
+  for (const { id: tabId } of tabs) {
+    if (tabId === undefined) continue
+    void browser.scripting
+      .executeScript({ target: { tabId }, files: [SCRIPT_FILE], world: "MAIN" })
+      // A page the browser doesn't let scripts into, or a tab it put to sleep.
+      .catch(() => {})
+  }
+}
+
+/**
  * The page-world recorder of canvas readers (entrypoints/manga-canvas.content.ts) goes on the
  * canvas manga sites while manga translation's Beta is on, and off them otherwise: it wraps the
  * page's canvas drawing, which no one without the Beta should carry.
@@ -42,6 +57,7 @@ async function apply(on: boolean) {
       persistAcrossSessions: true,
     },
   ])
+  await recordOpenTabs()
 }
 
 function sync(config: Config | null) {

@@ -14,6 +14,12 @@ export class MangaImageFetchError extends Error {
     super(status === null ? "The picture could not be fetched" : `The picture answered ${status}`)
     this.name = "MangaImageFetchError"
   }
+
+  /** The picture's server doesn't give it to us: a 4xx, but for those that pass by themselves. */
+  get refused(): boolean {
+    const { status } = this
+    return status !== null && status >= 400 && status < 500 && ![408, 425, 429].includes(status)
+  }
 }
 
 function canSetReferer(): boolean {
@@ -77,18 +83,17 @@ export async function fetchMangaImage(
   signal: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
   return await withReferer(url, referrer, async () => {
-    let response: Response
     try {
-      response = await fetch(url, {
+      const response = await fetch(url, {
         credentials: "include",
         headers: { Accept: MANGA_IMAGE_ACCEPT },
         signal,
       })
+      if (!response.ok) throw new MangaImageFetchError(response.status)
+      return new Uint8Array(await response.arrayBuffer())
     } catch (error) {
-      if (signal.aborted) throw error
+      if (signal.aborted || error instanceof MangaImageFetchError) throw error
       throw new MangaImageFetchError(null)
     }
-    if (!response.ok) throw new MangaImageFetchError(response.status)
-    return new Uint8Array(await response.arrayBuffer())
   })
 }

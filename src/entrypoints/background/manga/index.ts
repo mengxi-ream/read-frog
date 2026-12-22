@@ -8,6 +8,7 @@ import type {
   MangaPortRequest,
   MangaPortResponse,
   MangaPrepareResult,
+  MangaReadFailure,
   MangaSourceRequest,
 } from "@/utils/manga/protocol"
 import { ORPCError } from "@orpc/client"
@@ -31,7 +32,7 @@ import { setupMangaCanvasRecorder } from "./canvas-recorder"
 import { fetchMangaImage, MangaImageFetchError } from "./fetch-image"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "./page-source"
 import { classifyMangaError, requestMangaPage } from "./translate"
-import { MANGA_MAX_QUEUE_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from "./upload-queue"
+import { MANGA_MAX_BUSY_WAIT_MS, MangaQueueBusyError, MangaUploadQueue } from "./upload-queue"
 
 const log = createLogger("background/manga")
 
@@ -102,6 +103,16 @@ function toPageFailure(failure: MangaCallFailure): MangaFailure {
   }
 }
 
+function toReadFailure(error: unknown): MangaReadFailure {
+  if (error instanceof MangaImageFetchError) {
+    return { reason: error.refused ? "refused" : "unreachable", status: error.status }
+  }
+  if (!(error instanceof MangaUnreadablePageError)) {
+    log.warn("Could not read a manga page", { error })
+  }
+  return { reason: "unusable", status: null }
+}
+
 /** Refusals the server makes before it takes tokens: the request's tokens are still there. */
 function refusedBeforeBucket(failure: MangaCallFailure): boolean {
   return ["signedOut", "restricted", "quota", "rejected", "badRequest", "imageRequired"].includes(
@@ -124,11 +135,8 @@ async function translatePage(
       post(job.port, { type: "failure", id: job.id, failure: { kind: "skipped" } })
       return
     }
-    const status = error instanceof MangaImageFetchError ? error.status : null
-    if (!(error instanceof MangaImageFetchError) && !(error instanceof MangaUnreadablePageError)) {
-      log.warn("Could not read a manga page", { error })
-    }
-    post(job.port, { type: "failure", id: job.id, failure: { kind: "unreadable", status } })
+    const failure: MangaFailure = { kind: "unreadable", ...toReadFailure(error) }
+    post(job.port, { type: "failure", id: job.id, failure })
     return
   }
 
@@ -138,7 +146,7 @@ async function translatePage(
   // translated the page (its text cached, not this language), not when it answered from its
   // cache or refused first. A page it doesn't know passes them on to the upload, which the
   // server takes them from as it gets it.
-  const deadline = Date.now() + MANGA_MAX_QUEUE_WAIT_MS
+  let deadline = Number.POSITIVE_INFINITY
   let withPage = false
   let held: number | null = null
   for (;;) {
@@ -169,7 +177,6 @@ async function translatePage(
       if (answer.done.cached) returnTokens(withPage, held)
       else if (!withPage) queue.take(held)
       rememberUsage(answer.done.usage)
-      post(job.port, { type: "usage", usage: answer.done.usage })
       post(job.port, { type: "result", id: job.id, result: answer.result })
       return
     } catch (error) {
@@ -188,6 +195,7 @@ async function translatePage(
         returnTokens(withPage, held)
         queue.rateLimited(held, failure.retryAfterMs)
         held = null
+        deadline = Math.min(deadline, Date.now() + MANGA_MAX_BUSY_WAIT_MS)
         continue
       }
       if (refusedBeforeBucket(failure)) returnTokens(withPage, held)
@@ -371,9 +379,11 @@ export function setupMangaHandlers(): void {
   onMessage("fetchMangaImageBytes", async ({ data }) => {
     try {
       const bytes = await fetchMangaImage(data.url, data.referrer, AbortSignal.timeout(30_000))
-      return bytes.length <= MANGA_MAX_IMAGE_BYTES ? bytesToBase64(bytes) : null
-    } catch {
-      return null
+      if (bytes.length > MANGA_MAX_IMAGE_BYTES) return { reason: "unusable", status: null }
+      return { base64: bytesToBase64(bytes) }
+    } catch (error) {
+      if (error instanceof MangaImageFetchError) return toReadFailure(error)
+      return { reason: "unreachable", status: null }
     }
   })
   onMessage("reportMangaBlocked", async ({ data, sender }) => {

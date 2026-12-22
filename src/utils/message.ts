@@ -69,7 +69,12 @@ import type { InPagePanelHostInfo, InPagePanelPush } from "@/utils/in-page-panel
 import type { InPagePopupHostInfo } from "@/utils/in-page-popup"
 import type { LogRecord } from "@/utils/logging/logger"
 import type { ForwardingLogContext } from "@/utils/logging/stored-record"
-import type { MangaAccess, MangaPrepareResult, MangaTabState } from "@/utils/manga/protocol"
+import type {
+  MangaAccess,
+  MangaPrepareResult,
+  MangaReadFailure,
+  MangaTabState,
+} from "@/utils/manga/protocol"
 import type { PdfReadFailure } from "@/utils/pdf-reader-handoff/read-pdf"
 import type { PdfHandoffTarget } from "@/utils/pdf-reader-handoff/viewer-button"
 import type { PromptableProviderRef, SerializableProviderRef } from "@/utils/providers/provider-ref"
@@ -207,8 +212,11 @@ interface ProtocolMap {
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void
-  /** A canvas page's source file the page may not fetch, as base64; null when it can't be had. */
-  fetchMangaImageBytes: (data: { url: string; referrer: string }) => string | null
+  /** A canvas page's source file the page may not fetch, as base64. */
+  fetchMangaImageBytes: (data: {
+    url: string
+    referrer: string
+  }) => { base64: string } | MangaReadFailure
   // to a tab's top frame, from the popup: its tile where the floating button is off
   getMangaTabState: () => MangaTabState
   setMangaEnabled: (data: { enabled: boolean }) => MangaTabState

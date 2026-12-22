@@ -3,8 +3,12 @@ export interface MangaRate {
   refillMs: number
 }
 
-/** A page waited this long in all for its turn: the server is too busy, and the page fails. */
-export const MANGA_MAX_QUEUE_WAIT_MS = 30_000
+/**
+ * This long after the server first had no room for a page, it is too busy, and the page fails.
+ * The wait before that is for tokens this queue knows the account doesn't have yet: a few long
+ * strips take a minute of it, and nothing is wrong.
+ */
+export const MANGA_MAX_BUSY_WAIT_MS = 30_000
 
 export class MangaQueueBusyError extends Error {
   constructor() {

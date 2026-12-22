@@ -1,11 +1,18 @@
-import type { MangaCanvasRecipe, MangaCanvasReply, MangaCanvasSourceFile } from "./canvas-protocol"
+import type {
+  MangaCanvasRecipe,
+  MangaCanvasReply,
+  MangaCanvasSourceFile,
+  MangaCanvasState,
+} from "./canvas-protocol"
 import type { MangaCanvasDraw } from "./contract"
 import {
   MANGA_CANVAS_DRAWN_EVENT,
+  MANGA_CANVAS_LOOK_EVENT,
+  MANGA_CANVAS_READ_EVENT,
   MANGA_CANVAS_REPLY_EVENT,
-  MANGA_CANVAS_REQUEST_EVENT,
 } from "./canvas-protocol"
 import { MANGA_MAX_CANVAS_DRAWS, MANGA_MAX_CANVAS_SOURCES } from "./contract"
+import { fetchPageImage } from "./fetch-page-image"
 
 // Runs in the page's own world, on the sites whose reader draws manga on a canvas
 // (entrypoints/manga-canvas.content.ts). Such a canvas can't be read back: the reader draws
@@ -15,6 +22,7 @@ import { MANGA_MAX_CANVAS_DRAWS, MANGA_MAX_CANVAS_SOURCES } from "./contract"
 
 /** A file pictures are drawn from: one per address, or per Blob made into a bitmap. */
 interface Source {
+  id: number
   url: string | null
   blob: Blob | null
 }
@@ -35,21 +43,43 @@ interface Draw extends Omit<MangaCanvasDraw, "source"> {
 interface Recording {
   width: number
   height: number
-  version: number
   draws: Draw[]
-  /** Something was drawn that can't be told again: a video frame, a turned picture. */
+  /**
+   * It shows something that can't be told again (a video frame, a turned picture), or that was
+   * there before the recorder.
+   */
   broken: boolean
+  drawnAt: number
+  /** Runs from a draw until the drawing settled. */
   timer: ReturnType<typeof setTimeout> | undefined
+  /** The picture it settled on, until that one is gone. */
+  settled: number | null
 }
 
-/** Drawing settles when a canvas gets nothing new for this long. */
+/** A canvas is drawn once it gets nothing new for this long. */
 const SETTLE_MS = 300
 /** Pictures drawn from `blob:` addresses that a reader revoked, kept a while to be read. */
 const KEPT_REVOKED_URLS = 16
 /** The files behind the page's last `blob:` addresses, until a draw holds them. */
 const KEPT_BLOBS = 16
+/** Pictures whose number is remembered: turned back to after more than this, one gets a new one. */
+const KEPT_PICTURES = 512
 
 const INSTALLED = Symbol.for("read-frog.manga-canvas-recorder")
+
+/**
+ * One axis of a draw, from where it is on the file and on the canvas both: what lies before
+ * either's start isn't drawn, and the contract has no negative numbers for it.
+ */
+function clipStart(s: number, sLength: number, d: number, dLength: number) {
+  const scale = sLength / dLength
+  const cut = Math.max(0, -d, -s / scale)
+  return [s + cut * scale, sLength - cut * scale, d + cut, dLength - cut] as const
+}
+
+function isSameDraw(a: Draw, b: Draw): boolean {
+  return (Object.keys(a) as (keyof Draw)[]).every((key) => a[key] === b[key])
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = ""
@@ -64,7 +94,11 @@ export function installMangaCanvasRecorder(): void {
   if (page[INSTALLED]) return
   page[INSTALLED] = true
 
+  const late = document.readyState !== "loading"
   const recordings = new WeakMap<HTMLCanvasElement, Recording>()
+  const pictures = new Map<string, number>()
+  let nextPicture = 0
+  let nextSource = 0
   const sourcesByUrl = new Map<string, Source>()
   const sourcesByBlob = new WeakMap<Blob, Source>()
   const bitmaps = new WeakMap<ImageBitmap, Drawable>()
@@ -92,7 +126,7 @@ export function installMangaCanvasRecorder(): void {
   function sourceForUrl(url: string): Source {
     let source = sourcesByUrl.get(url)
     if (!source) {
-      source = { url, blob: null }
+      source = { id: nextSource++, url, blob: null }
       sourcesByUrl.set(url, source)
       // Bounded: a long session on a reader passes through thousands of addresses.
       if (sourcesByUrl.size > 512) sourcesByUrl.delete(sourcesByUrl.keys().next().value!)
@@ -103,7 +137,7 @@ export function installMangaCanvasRecorder(): void {
   function sourceForBlob(blob: Blob): Source {
     let source = sourcesByBlob.get(blob)
     if (!source) {
-      source = { url: null, blob }
+      source = { id: nextSource++, url: null, blob }
       sourcesByBlob.set(blob, source)
     }
     return source
@@ -138,7 +172,6 @@ export function installMangaCanvasRecorder(): void {
     recording.height = canvas.height
     recording.draws = []
     recording.broken = false
-    recording.version++
   }
 
   function recordingOf(canvas: HTMLCanvasElement): Recording {
@@ -147,10 +180,11 @@ export function installMangaCanvasRecorder(): void {
       recording = {
         width: canvas.width,
         height: canvas.height,
-        version: 1,
         draws: [],
-        broken: false,
+        broken: late,
+        drawnAt: 0,
         timer: undefined,
+        settled: null,
       }
       recordings.set(canvas, recording)
     } else if (recording.width !== canvas.width || recording.height !== canvas.height) {
@@ -160,16 +194,59 @@ export function installMangaCanvasRecorder(): void {
   }
 
   function settleLater(canvas: HTMLCanvasElement, recording: Recording) {
-    clearTimeout(recording.timer)
-    recording.timer = setTimeout(() => {
-      canvas.dispatchEvent(
-        new CustomEvent(MANGA_CANVAS_DRAWN_EVENT, {
-          detail: String(recording.version),
-          bubbles: true,
-          composed: true,
-        }),
-      )
-    }, SETTLE_MS)
+    recording.drawnAt = performance.now()
+    recording.timer ??= setTimeout(() => settle(canvas, recording, null))
+  }
+
+  /**
+   * Looks whether the drawing is done, right after it began and again until it is; `before` is
+   * what the last look saw. It tells the content script when it is, and before that when the
+   * page that was there is gone, whose translation is still over it.
+   */
+  function settle(canvas: HTMLCanvasElement, recording: Recording, before: number | null) {
+    const quietFor = performance.now() - recording.drawnAt
+    const picture = pictureOn(canvas)
+    // A reader that draws every frame never goes quiet: its page is done when it stays the same.
+    const done = quietFor >= SETTLE_MS || (picture !== null && picture === before)
+    recording.timer = done
+      ? undefined
+      : setTimeout(() => settle(canvas, recording, picture), Math.ceil(SETTLE_MS - quietFor))
+    if (!done && (recording.settled === null || recording.settled === picture)) return
+    recording.settled = done ? picture : null
+    canvas.dispatchEvent(
+      new CustomEvent(MANGA_CANVAS_DRAWN_EVENT, { bubbles: true, composed: true }),
+    )
+  }
+
+  /** The whole of `canvas` was cleared. */
+  function wiped(canvas: HTMLCanvasElement) {
+    const recording = recordingOf(canvas)
+    reset(recording, canvas)
+    settleLater(canvas, recording)
+  }
+
+  /** The recording of what `canvas` shows, when it says it all. */
+  function toldBy(canvas: HTMLCanvasElement): Recording | null {
+    const recording = recordings.get(canvas)
+    if (!recording || recording.broken || recording.draws.length === 0) return null
+    if (recording.width !== canvas.width || recording.height !== canvas.height) return null
+    const sources = new Set(recording.draws.map((draw) => draw.source))
+    return sources.size <= MANGA_MAX_CANVAS_SOURCES ? recording : null
+  }
+
+  /** The number of the picture `canvas` shows (`MangaCanvasState`). */
+  function pictureOn(canvas: HTMLCanvasElement): number | null {
+    const recording = toldBy(canvas)
+    if (!recording) return null
+    const draws = recording.draws.map(({ source, ...draw }) => [source.id, ...Object.values(draw)])
+    const drawn = `${recording.width}x${recording.height} ${draws.join(" ")}`
+    let picture = pictures.get(drawn)
+    if (picture === undefined) {
+      picture = nextPicture++
+      pictures.set(drawn, picture)
+      if (pictures.size > KEPT_PICTURES) pictures.delete(pictures.keys().next().value!)
+    }
+    return picture
   }
 
   function record(context: CanvasRenderingContext2D, image: unknown, args: number[]) {
@@ -207,32 +284,28 @@ export function installMangaCanvasRecorder(): void {
     if (dx <= 0 && dy <= 0 && dx + dw >= canvas.width && dy + dh >= canvas.height) {
       reset(recording, canvas)
     }
+    ;[sx, sw, dx, dw] = clipStart(sx!, sw!, dx, dw)
+    ;[sy, sh, dy, dh] = clipStart(sy!, sh!, dy, dh)
     const draw: Draw = {
       source: drawable.source,
-      sx: Math.round(sx! + drawable.offsetX),
-      sy: Math.round(sy! + drawable.offsetY),
-      sw: Math.round(sw!),
-      sh: Math.round(sh!),
+      sx: Math.round(sx + drawable.offsetX),
+      sy: Math.round(sy + drawable.offsetY),
+      sw: Math.round(sw),
+      sh: Math.round(sh),
       dx: Math.round(dx),
       dy: Math.round(dy),
       dw: Math.round(dw),
       dh: Math.round(dh),
     }
-    // A reader that fades a page in draws it again and again in one place.
-    const last = recording.draws.at(-1)
-    if (
-      last &&
-      last.source === draw.source &&
-      (["sx", "sy", "sw", "sh", "dx", "dy", "dw", "dh"] as const).every(
-        (key) => last[key] === draw[key],
-      )
-    ) {
-      settleLater(canvas, recording)
-      return
-    }
+    // Less than half a pixel of the file or the canvas.
+    if (draw.sw <= 0 || draw.sh <= 0 || draw.dw <= 0 || draw.dh <= 0) return
+    settleLater(canvas, recording)
+    if (recording.broken) return
+    // A reader may draw a page again and again in one place, to fade it in: that leaves what one
+    // round of draws does, and is the same picture.
+    recording.draws = recording.draws.filter((earlier) => !isSameDraw(earlier, draw))
     recording.draws.push(draw)
     if (recording.draws.length > MANGA_MAX_CANVAS_DRAWS) recording.broken = true
-    settleLater(canvas, recording)
   }
 
   // Reflect.get/apply behave like `.drawImage` and `.call`; they only satisfy unbound-method.
@@ -270,8 +343,7 @@ export function installMangaCanvasRecorder(): void {
         transform.a * (x + w) + transform.e >= canvas.width &&
         transform.d * (y + h) + transform.f >= canvas.height
       ) {
-        const recording = recordings.get(canvas)
-        if (recording) reset(recording, canvas)
+        wiped(canvas)
       }
     } catch {}
     Reflect.apply(clearRect, this, [x, y, w, h])
@@ -288,8 +360,7 @@ export function installMangaCanvasRecorder(): void {
       set(this: HTMLCanvasElement, value: number) {
         Reflect.apply(set, this, [value])
         try {
-          const recording = recordings.get(this)
-          if (recording) reset(recording, this)
+          wiped(this)
         } catch {}
       },
       get(this: HTMLCanvasElement): number {
@@ -358,7 +429,7 @@ export function installMangaCanvasRecorder(): void {
     try {
       let blob = source.blob
       if (!blob) {
-        const response = await originalFetch(source.url!, { credentials: "include" })
+        const response = await fetchPageImage(source.url!, originalFetch)
         if (!response.ok) throw new Error(String(response.status))
         blob = await response.blob()
       }
@@ -369,37 +440,52 @@ export function installMangaCanvasRecorder(): void {
     }
   }
 
-  async function recipeOf(canvas: HTMLCanvasElement): Promise<MangaCanvasRecipe | null> {
+  function stateOf(canvas: HTMLCanvasElement): MangaCanvasState {
     const recording = recordings.get(canvas)
-    if (!recording || recording.broken || recording.draws.length === 0) return null
-    if (recording.width !== canvas.width || recording.height !== canvas.height) return null
+    const picture = pictureOn(canvas)
+    return {
+      drawing:
+        recording?.timer !== undefined && (picture === null || picture !== recording.settled),
+      picture,
+      late,
+    }
+  }
+
+  async function recipeOf(canvas: HTMLCanvasElement): Promise<MangaCanvasRecipe | null> {
+    const recording = toldBy(canvas)
+    if (!recording) return null
+    const { width, height } = recording
     const sources: Source[] = []
     const draws: MangaCanvasDraw[] = recording.draws.map(({ source, ...draw }) => {
       let index = sources.indexOf(source)
       if (index === -1) index = sources.push(source) - 1
       return { source: index, ...draw }
     })
-    if (sources.length > MANGA_MAX_CANVAS_SOURCES) return null
-    const version = recording.version
-    const files = await Promise.all(sources.map(readSource))
-    return { width: recording.width, height: recording.height, version, sources: files, draws }
+    return { width, height, sources: await Promise.all(sources.map(readSource)), draws }
   }
 
-  document.addEventListener(
-    MANGA_CANVAS_REQUEST_EVENT,
-    (event) => {
-      const canvas = event.composedPath()[0]
-      const id = (event as CustomEvent<unknown>).detail
-      if (!(canvas instanceof HTMLCanvasElement) || typeof id !== "string") return
-      void recipeOf(canvas)
-        .catch(() => null)
-        .then((recipe) => {
-          const reply: MangaCanvasReply = { id, recipe }
-          document.dispatchEvent(
-            new CustomEvent(MANGA_CANVAS_REPLY_EVENT, { detail: JSON.stringify(reply) }),
-          )
-        })
-    },
-    true,
-  )
+  function answer(event: string, reply: (canvas: HTMLCanvasElement, id: string) => void) {
+    document.addEventListener(
+      event,
+      (request) => {
+        const canvas = request.composedPath()[0]
+        const id = (request as CustomEvent<unknown>).detail
+        if (canvas instanceof HTMLCanvasElement && typeof id === "string") reply(canvas, id)
+      },
+      true,
+    )
+  }
+
+  function send(reply: MangaCanvasReply) {
+    document.dispatchEvent(
+      new CustomEvent(MANGA_CANVAS_REPLY_EVENT, { detail: JSON.stringify(reply) }),
+    )
+  }
+
+  answer(MANGA_CANVAS_LOOK_EVENT, (canvas, id) => send({ id, state: stateOf(canvas) }))
+  answer(MANGA_CANVAS_READ_EVENT, (canvas, id) => {
+    void recipeOf(canvas)
+      .catch(() => null)
+      .then((recipe) => send({ id, recipe }))
+  })
 }

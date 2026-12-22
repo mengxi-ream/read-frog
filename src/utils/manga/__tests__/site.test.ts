@@ -16,17 +16,21 @@ function patternsOf(rule: Pick<SiteRule, "matches">): string[] {
   return Array.isArray(rule.matches) ? rule.matches : [rule.matches]
 }
 
-/** A page a site rule's pattern matches: "*." as a subdomain, the TLD wildcards as Japan's. */
-function samplePage(pattern: string): string {
+/** Where a wildcard inside a host leads: every site the rule means. */
+const WILDCARD_HOSTS: Record<string, string[]> = {
+  "seiga.nicovideo.*": ["seiga.nicovideo.jp"],
+  "sp.*.nicovideo.*": ["sp.manga.nicovideo.jp", "sp.seiga.nicovideo.jp"],
+}
+
+/** Pages a site rule's pattern matches, one for each site; "*." is a subdomain. */
+function samplePages(pattern: string): string[] {
   const withScheme = /^[a-z*]+:\/\//i.test(pattern) ? pattern : `https://${pattern}`
   const [, scheme, rest] = withScheme.match(/^([a-z*]+):\/\/(.*)$/i)!
   const slash = rest!.indexOf("/")
-  const host = (slash === -1 ? rest! : rest!.slice(0, slash))
-    .replace(/^\*\./, "www.")
-    .replace(/^sp\.\*\./, "sp.seiga.")
-    .replace(/\*/g, "jp")
+  const host = slash === -1 ? rest! : rest!.slice(0, slash)
   const path = slash === -1 ? "/viewer/1" : rest!.slice(slash).replace(/\*/g, "1")
-  return `${scheme === "*" ? "https" : scheme}://${host}${path}`
+  const hosts = WILDCARD_HOSTS[host] ?? [host.replace(/^\*\./, "www.")]
+  return hosts.map((name) => `${scheme === "*" ? "https" : scheme}://${name}${path}`)
 }
 
 /** Whether a manifest match pattern (`scheme://host/*`) matches a page. */
@@ -82,8 +86,7 @@ describe("the manga site list", () => {
     const unmatched: string[] = []
     const uncovered: string[] = []
     for (const siteRule of MANGA_SITE_RULES.filter((candidate) => candidate.manga!.canvas)) {
-      for (const pattern of patternsOf(siteRule)) {
-        const page = samplePage(pattern)
+      for (const page of patternsOf(siteRule).flatMap(samplePages)) {
         if (!urlMatchesRule(page, siteRule)) unmatched.push(`${siteRule.id}: ${page}`)
         if (!MANGA_CANVAS_MATCHES.some((match) => manifestMatches(match, page))) {
           uncovered.push(`${siteRule.id}: ${page}`)
@@ -97,7 +100,9 @@ describe("the manga site list", () => {
   it("puts the recorder on no site that doesn't draw on a canvas", () => {
     const canvasHosts = new Set(
       MANGA_SITE_RULES.filter((candidate) => candidate.manga!.canvas).flatMap((siteRule) =>
-        patternsOf(siteRule).map((pattern) => new URL(samplePage(pattern)).hostname),
+        patternsOf(siteRule)
+          .flatMap(samplePages)
+          .map((page) => new URL(page).hostname),
       ),
     )
     const strays = MANGA_CANVAS_MATCHES.filter((match) => {
@@ -115,6 +120,14 @@ describe("the manga site list", () => {
     ).toThrow(/manga-new/)
   })
 })
+
+// The desktop and the mobile reader moved off seiga.nicovideo.jp, which sends its readers on.
+it.each(["https://manga.nicovideo.jp/watch/mg353245", "https://sp.manga.nicovideo.jp/watch/mg1"])(
+  "is a canvas site where Nico Nico Manga is now: %s",
+  (page) => {
+    expect(resolveMangaSite(page, BUILT_IN_SITE_RULES, [], [])?.canvas).toBe(true)
+  },
+)
 
 describe("resolveMangaSite", () => {
   const reader: SiteRule = {

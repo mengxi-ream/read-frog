@@ -1,5 +1,8 @@
+import type { LanguageTag } from "@read-frog/definitions"
 import type { TypesetLayout } from "./typeset"
+import type { MangaPatch } from "@/utils/manga/contract"
 import type { MangaPageResult } from "@/utils/manga/protocol"
+import { getLanguageDirection } from "@read-frog/definitions"
 import { base64ToBytes } from "@/utils/base64"
 import { drawTypesetBlock, typesetBlock, writesInColumns } from "./typeset"
 
@@ -59,8 +62,8 @@ export interface PreparedMangaPage {
   patches: PreparedPatch[]
   texts: PreparedText[]
   font: (size: number) => string
-  /** Nothing to draw: no block had a translation. */
-  empty: boolean
+  /** The target language's: a canvas otherwise sets text in the direction of the site. */
+  direction: "ltr" | "rtl"
 }
 
 let measureContext: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null
@@ -76,27 +79,37 @@ function getMeasureContext() {
 }
 
 /**
- * Decodes the patches and lays the text out. A patch is drawn only when every block it erases
- * has a translation, and a block's translation only over lettering a drawn patch erased: an
- * untranslated block keeps its original lettering, and so does the rest of its patch.
+ * The patches to draw: those whose every block has a translation. An untranslated block keeps
+ * its original lettering, and so does the rest of its patch.
+ */
+function drawnPatches(result: MangaPageResult): MangaPatch[] {
+  const translated = new Set(
+    result.blocks.filter((block) => block.text?.trim()).map((block) => block.id),
+  )
+  return result.patches.filter((patch) => patch.blockIds.every((id) => translated.has(id)))
+}
+
+/** Whether a page's translation changes anything on it: one without text has none. */
+export function drawsAnything(result: MangaPageResult): boolean {
+  return drawnPatches(result).length > 0
+}
+
+/**
+ * Decodes the patches and lays the text out: a block's translation goes only over lettering a
+ * drawn patch erased.
  */
 export async function prepareMangaPage(
   result: MangaPageResult,
-  targetLanguage: string,
+  targetLanguage: LanguageTag,
 ): Promise<PreparedMangaPage> {
   const family = mangaFontFamily(targetLanguage)
   const weight = fontWeight(targetLanguage)
   const font = (size: number) => `${weight} ${size}px ${family}`
-  const translated = new Set(
-    result.blocks.filter((block) => block.text?.trim()).map((block) => block.id),
-  )
-  const drawnPatches = result.patches.filter((patch) =>
-    patch.blockIds.every((id) => translated.has(id)),
-  )
-  const erased = new Set(drawnPatches.flatMap((patch) => patch.blockIds))
+  const drawn = drawnPatches(result)
+  const erased = new Set(drawn.flatMap((patch) => patch.blockIds))
 
   const patches = await Promise.all(
-    drawnPatches.map(async (patch) => ({
+    drawn.map(async (patch) => ({
       x: patch.x,
       y: patch.y,
       width: patch.width,
@@ -138,7 +151,7 @@ export async function prepareMangaPage(
     patches,
     texts,
     font,
-    empty: patches.length === 0 && texts.length === 0,
+    direction: getLanguageDirection(targetLanguage),
   }
 }
 
@@ -159,6 +172,7 @@ export function drawMangaPageBand(
   height: number,
 ) {
   context.save()
+  context.direction = page.direction
   context.clearRect(0, 0, context.canvas.width, context.canvas.height)
   context.scale(scaleX, scaleY)
   context.translate(0, -top)

@@ -6,6 +6,7 @@ import { drawMangaPageBand } from "./render"
 export type MangaPageElement = HTMLImageElement | HTMLCanvasElement
 
 const HOST_TAG = "read-frog-manga-page"
+const Z_INDEX_PROPERTY = "--rf-manga-z"
 /** A canvas taller than this many device pixels is drawn in several, which every browser takes. */
 const BAND_HEIGHT = 4096
 /** The most device pixels one page's drawing takes; a bigger page is drawn a little softer. */
@@ -13,6 +14,8 @@ const PIXEL_BUDGET = 24_000_000
 
 // Page CSS can't reach into the shadow tree, and an !important :host rule wins over the page's
 // own !important ones, so these hold whatever the site's stylesheets say about unknown elements.
+// They win over the host's inline style too, so its z-index comes by a custom property, which
+// `all` leaves alone.
 const HOST_CSS = `
 :host {
   all: initial !important;
@@ -30,6 +33,7 @@ const HOST_CSS = `
   transform: none !important;
   visibility: visible !important;
   opacity: 1 !important;
+  z-index: var(${Z_INDEX_PROPERTY}, auto) !important;
 }
 :host([data-fixed]) {
   position: fixed !important;
@@ -93,12 +97,19 @@ interface DrawnRect {
   height: number
 }
 
-function parsePosition(value: string, axis: 0 | 1): number {
-  const part = value.split(/\s+/)[axis] ?? "50%"
-  if (part.endsWith("%")) return Number.parseFloat(part) / 100
-  if (part === "left" || part === "top") return 0
-  if (part === "right" || part === "bottom") return 1
-  return 0.5
+/**
+ * How far from the left (or the top) `object-position` puts the picture, of `space` left over,
+ * in viewport pixels. A computed position is a percentage of the space, a length, or a
+ * `calc()` of both; `scale` is of the element's own pixels.
+ */
+function positionOffset(position: string, axis: 0 | 1, space: number, scale: number): number {
+  const value = position.match(/calc\(.*?\)|\S+/g)?.[axis] ?? "50%"
+  let offset: number | null = null
+  for (const [, sign, amount, unit] of value.matchAll(/([+-]?)\s*([\d.]+)(%|px)/g)) {
+    const size = Number(amount) * (unit === "%" ? space / 100 : scale)
+    offset = (offset ?? 0) + (sign === "-" ? -size : size)
+  }
+  return offset ?? space / 2
 }
 
 /** Where the picture is drawn inside the element, in viewport pixels. */
@@ -145,8 +156,8 @@ export function drawnRect(element: MangaPageElement, rect: DOMRect, style: CSSSt
   const position = style.objectPosition || "50% 50%"
   return {
     drawn: {
-      left: left + (width - drawnWidth) * parsePosition(position, 0),
-      top: top + (height - drawnHeight) * parsePosition(position, 1),
+      left: left + positionOffset(position, 0, width - drawnWidth, scaleX),
+      top: top + positionOffset(position, 1, height - drawnHeight, scaleY),
       width: drawnWidth,
       height: drawnHeight,
     },
@@ -165,17 +176,13 @@ function isShown(element: Element) {
 }
 
 /**
- * The z-index the overlay needs to show above the page's own stacking contexts around it: the
- * outermost one's, the picture's own included. A z-index counts on a positioned box, and on a
- * flex or grid item without one.
+ * The z-index the overlay needs in `container` to show above the page's own stacking contexts
+ * around the picture: the outermost one's, the picture's own included. A z-index counts on a
+ * positioned box, and on a flex or grid item without one.
  */
-function stackingIndex(element: Element): string {
+function stackingIndex(element: Element, container: Element): string {
   let index = "auto"
-  for (
-    let node: Element | null = element;
-    node && node !== document.body;
-    node = node.parentElement
-  ) {
+  for (let node: Element | null = element; node && node !== container; node = node.parentElement) {
     const style = getComputedStyle(node)
     const parent = node.parentElement ? getComputedStyle(node.parentElement).display : ""
     const stacks = style.position !== "static" || /flex|grid/.test(parent)
@@ -257,6 +264,8 @@ export class MangaPageOverlay {
   private near = true
   private peeking = false
   private visible = false
+  /** Where the picture was when the overlay was put over it: see `whereabouts`. */
+  private placedFor = ""
   /** What doesn't change as the page scrolls, read again by `align(true)`. */
   private context: { fixed: boolean; zIndex: string; panes: Element[] } | null = null
 
@@ -264,7 +273,10 @@ export class MangaPageOverlay {
     this.host = document.createElement(HOST_TAG)
     this.host.classList.add(NOTRANSLATE_CLASS)
     this.host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
-    const root = this.host.attachShadow({ mode: "open" })
+    // Closed: the picture under a translation may be one the page itself can't read, when the
+    // background got it with the reader's cookies, and an open root would give the page the
+    // canvases its lettering is drawn on.
+    const root = this.host.attachShadow({ mode: "closed" })
     styleShadowRoot(root)
     this.frame = document.createElement("div")
     this.frame.className = "rf-frame"
@@ -323,6 +335,39 @@ export class MangaPageOverlay {
    * with the page's layout (a fixed reader, the stacking, the panes that clip it).
    */
   align(full = false) {
+    this.place(full)
+    if (!this.visible) return
+    const size = this.deviceSize()
+    const drawn = this.drawnSize
+    if (
+      !drawn ||
+      Math.abs(drawn.width - size.width) > drawn.width * 0.02 ||
+      Math.abs(drawn.height - size.height) > drawn.height * 0.02
+    ) {
+      this.paint()
+    }
+  }
+
+  /**
+   * Goes with the picture where it moved since, and says whether it did. A drawing of another
+   * size is only stretched on the way, as making it again takes more than a frame has: `align`
+   * does once the picture is still.
+   */
+  trail(): boolean {
+    if (!this.element.isConnected || this.whereabouts() === this.placedFor) return false
+    this.place()
+    if (!this.drawnSize) this.paint()
+    return true
+  }
+
+  /** Where the picture is from the overlay's host: the same while the two scroll as one. */
+  private whereabouts() {
+    const { left, top, width, height } = this.element.getBoundingClientRect()
+    const origin = this.host.getBoundingClientRect()
+    return [left - origin.left, top - origin.top, width, height].join(" ")
+  }
+
+  private place(full = false) {
     const element = this.element
     if (!element.isConnected) {
       this.hide()
@@ -352,16 +397,15 @@ export class MangaPageOverlay {
     }
     const style = getComputedStyle(element)
     if (full || !this.context) {
+      const zIndex = stackingIndex(element, container)
+      // Set only when it changed: the controller hears of every inline style that is.
+      if (this.context?.zIndex !== zIndex) this.host.style.setProperty(Z_INDEX_PROPERTY, zIndex)
       this.context = {
         fixed: hasFixedAncestor(element),
-        zIndex: stackingIndex(element),
+        zIndex,
         panes: clippingAncestors(element),
       }
       this.host.toggleAttribute("data-fixed", this.context.fixed)
-      // On the frame, not the host: the host's `all: initial !important` wins over any style
-      // set on it from outside its tree. The host makes no stacking context, so the frame's
-      // z-index counts among the page's own, and coming last in <body> it shows above theirs.
-      this.frame.style.zIndex = this.context.zIndex
     }
     // The host sits in <body>, outside whatever scales the picture, so viewport pixels are its
     // own pixels.
@@ -407,32 +451,23 @@ export class MangaPageOverlay {
       this.frame.style.clipPath = ""
     }
     this.visible = true
+    this.placedFor = this.whereabouts()
+  }
 
+  /** The device pixels the drawing takes at the frame's size. */
+  private deviceSize() {
     const dpr = window.devicePixelRatio || 1
-    let deviceWidth = drawn.width * dpr
-    let deviceHeight = drawn.height * dpr
-    const pixels = deviceWidth * deviceHeight
-    if (pixels > PIXEL_BUDGET) {
-      const factor = Math.sqrt(PIXEL_BUDGET / pixels)
-      deviceWidth *= factor
-      deviceHeight *= factor
-    }
-    const size = {
-      width: Math.max(1, Math.round(deviceWidth)),
-      height: Math.max(1, Math.round(deviceHeight)),
-    }
-    const drawnSize = this.drawnSize
-    if (
-      !drawnSize ||
-      Math.abs(drawnSize.width - size.width) > drawnSize.width * 0.02 ||
-      Math.abs(drawnSize.height - size.height) > drawnSize.height * 0.02
-    ) {
-      this.paint(size)
+    const pixels = this.frameSize.width * this.frameSize.height * dpr * dpr
+    const scale = dpr * Math.min(1, Math.sqrt(PIXEL_BUDGET / pixels))
+    return {
+      width: Math.max(1, Math.round(this.frameSize.width * scale)),
+      height: Math.max(1, Math.round(this.frameSize.height * scale)),
     }
   }
 
   private hide() {
     this.visible = false
+    this.placedFor = this.whereabouts()
     this.frame.style.display = "none"
   }
 
@@ -446,21 +481,14 @@ export class MangaPageOverlay {
     this.drawnSize = null
   }
 
-  private paint(size?: { width: number; height: number }) {
+  private paint() {
     const prepared = this.prepared
-    if (!prepared || prepared.empty || !this.near) {
+    if (!prepared || !this.near) {
       this.releaseCanvases()
       return
     }
-    const target =
-      size ??
-      (this.frameSize.width > 0
-        ? {
-            width: Math.round(this.frameSize.width * (window.devicePixelRatio || 1)),
-            height: Math.round(this.frameSize.height * (window.devicePixelRatio || 1)),
-          }
-        : null)
-    if (!target) return
+    if (this.frameSize.width <= 0) return
+    const target = this.deviceSize()
     const count = Math.ceil(target.height / BAND_HEIGHT)
     while (this.canvases.length > count) this.canvases.pop()!.remove()
     while (this.canvases.length < count) {

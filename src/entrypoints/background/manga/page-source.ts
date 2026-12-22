@@ -67,6 +67,9 @@ async function shrink(
       const canvas = new OffscreenCanvas(width, height)
       const context = canvas.getContext("2d")
       if (!context) throw new MangaUnreadablePageError("No 2D context to shrink the picture")
+      // A JPEG has no transparency: what is see-through would come out black, as the lettering is.
+      context.fillStyle = "#ffffff"
+      context.fillRect(0, 0, width, height)
       context.drawImage(bitmap, 0, 0, width, height)
       const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 })
       if (blob.size <= MANGA_MAX_IMAGE_BYTES) return new Uint8Array(await blob.arrayBuffer())

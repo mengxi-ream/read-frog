@@ -25,8 +25,8 @@ export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xm
 /**
  * Where a page's picture comes from. The background fetches a `url` itself, as the page
  * referred to it; `bytes` are a file the page got hold of, as the site served it (a `blob:`
- * picture, or one only the page may read); a `canvas` page is the files a site's reader drew
- * from, and how it drew them.
+ * picture, or one only the page may read), or else a PNG of the pixels it shows; a `canvas`
+ * page is the files a site's reader drew from, and how it drew them.
  */
 export type MangaSourceRequest =
   | { kind: "url"; url: string; referrer: string }
@@ -66,14 +66,26 @@ export interface MangaPageResult {
   blocks: MangaBlock[]
 }
 
+/** Why a page's picture can't be sent. */
+export interface MangaReadFailure {
+  /**
+   * `refused`: its server doesn't give it to us, with `status`. `unreachable`: it didn't come
+   * this time, for the network or a server in trouble. `unusable`: nothing in it can be sent:
+   * a format the server doesn't read, a canvas past the contract's limits or one that can't be
+   * read back.
+   */
+  reason: "refused" | "unreachable" | "unusable"
+  status: number | null
+}
+
 export type MangaFailure =
   | { kind: "signedOut" }
   | { kind: "restricted" }
   | { kind: "quota"; data: MangaQuotaExceededData }
   /** The server can't read the picture: trying again won't help. */
   | { kind: "rejected" }
-  /** The background couldn't fetch the picture: the page may still read it itself. */
-  | { kind: "unreadable"; status: number | null }
+  /** The background couldn't get the picture that way: the page may have another. */
+  | ({ kind: "unreadable" } & MangaReadFailure)
   /** An animated picture, or one too small: left as it is. */
   | { kind: "skipped" }
   /** Waited too long for its turn. */
@@ -86,8 +98,6 @@ export type MangaPortResponse =
   | { type: "working"; id: string }
   | { type: "result"; id: string; result: MangaPageResult }
   | { type: "failure"; id: string; failure: MangaFailure }
-  /** The allowance after a page was charged. */
-  | { type: "usage"; usage: MangaUsage }
 
 /** What turning manga translation on found: whether the account may, and how much is left. */
 export type MangaPrepareResult =

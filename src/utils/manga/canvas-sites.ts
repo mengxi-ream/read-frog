@@ -14,7 +14,7 @@ interface RuleLike {
  */
 const SPELLED_OUT_HOSTS: Record<string, string[]> = {
   "seiga.nicovideo.*": ["seiga.nicovideo.jp"],
-  "sp.*.nicovideo.*": ["sp.seiga.nicovideo.jp"],
+  "sp.*.nicovideo.*": ["sp.manga.nicovideo.jp", "sp.seiga.nicovideo.jp"],
 }
 
 /**

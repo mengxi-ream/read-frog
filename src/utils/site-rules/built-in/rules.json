@@ -5697,7 +5697,7 @@
   },
   {
     "id": "manga-nicovideo",
-    "matches": "seiga.nicovideo.*/watch/mg*",
+    "matches": ["manga.nicovideo.jp/watch/mg*", "seiga.nicovideo.*/watch/mg*"],
     "manga": {
       "images": [".page .note canvas:first-child", ".page .note > img:first-child"],
       "canvas": true,

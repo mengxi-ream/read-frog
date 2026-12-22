@@ -4,18 +4,39 @@ import type { MangaCanvasDraw } from "./contract"
 // events with string details, the one kind of detail that passes between the page's world and
 // the content script's in every browser.
 
-/** Dispatched by the content script on a canvas; the detail is the request's id. */
-export const MANGA_CANVAS_REQUEST_EVENT = "read-frog-manga-canvas-request"
+/**
+ * Dispatched by the content script on a canvas; the detail is the request's id. The recorder
+ * replies with a `MangaCanvasState` before the dispatch returns: no reply, no recorder.
+ */
+export const MANGA_CANVAS_LOOK_EVENT = "read-frog-manga-canvas-look"
+
+/**
+ * Dispatched by the content script on a canvas; the detail is the request's id. The recorder
+ * replies with a `MangaCanvasRecipe`, once it has read the files.
+ */
+export const MANGA_CANVAS_READ_EVENT = "read-frog-manga-canvas-read"
 
 /** Dispatched by the recorder on the document; the detail is a `MangaCanvasReply` as JSON. */
 export const MANGA_CANVAS_REPLY_EVENT = "read-frog-manga-canvas-reply"
 
 /**
- * Dispatched by the recorder on a canvas once its reader stopped drawing on it for a moment;
- * the detail is the drawing's version, which goes up whenever the canvas was cleared or drawn
- * over whole: a reader that turns pages on one canvas has drawn another page.
+ * Dispatched by the recorder on a canvas once its reader stopped drawing on it for a moment, and
+ * before that as soon as the page it was done with is no longer there.
  */
 export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
+
+/** What the recorder knows of a canvas. */
+export interface MangaCanvasState {
+  /** Its reader drew on it a moment ago and may not be done: the drawn event follows. */
+  drawing: boolean
+  /**
+   * Names what it shows: the same files drawn in the same places have the same number, on
+   * whichever canvas. Null when there is no recipe for it.
+   */
+  picture: number | null
+  /** The recorder came to a page that was already there: it may have missed what was drawn. */
+  late: boolean
+}
 
 /** A file a canvas page was drawn from: its bytes, or where the extension may fetch them. */
 export interface MangaCanvasSourceFile {
@@ -26,13 +47,12 @@ export interface MangaCanvasSourceFile {
 export interface MangaCanvasRecipe {
   width: number
   height: number
-  version: number
   sources: MangaCanvasSourceFile[]
   draws: MangaCanvasDraw[]
 }
 
-export interface MangaCanvasReply {
-  id: string
+export type MangaCanvasReply = { id: string } & (
+  | { state: MangaCanvasState }
   /** Null when the recorder can't say how the canvas was drawn. */
-  recipe: MangaCanvasRecipe | null
-}
+  | { recipe: MangaCanvasRecipe | null }
+)

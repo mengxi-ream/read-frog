@@ -14,7 +14,7 @@ function asBytes(file: Uint8Array) {
 
 /** What the browser draws a picture too big to send into: a JPEG of the size drawn. */
 function stubCanvas(fileSize: (width: number, height: number) => number = () => 500_000) {
-  const drawn: { width: number; height: number }[] = []
+  const drawn: { width: number; height: number; on: string[] }[] = []
   vi.stubGlobal(
     "createImageBitmap",
     vi.fn<(blob: Blob) => Promise<unknown>>(async (blob) => {
@@ -26,15 +26,23 @@ function stubCanvas(fileSize: (width: number, height: number) => number = () => 
   vi.stubGlobal(
     "OffscreenCanvas",
     class {
+      private readonly on: string[] = []
       constructor(
         readonly width: number,
         readonly height: number,
       ) {}
       getContext() {
-        return { drawImage: () => {} }
+        const { on } = this
+        return {
+          fillStyle: "",
+          fillRect(...area: number[]) {
+            on.push(`${this.fillStyle} ${area.join(",")}`)
+          },
+          drawImage: () => on.push("picture"),
+        }
       }
       async convertToBlob() {
-        drawn.push({ width: this.width, height: this.height })
+        drawn.push({ width: this.width, height: this.height, on: this.on })
         const header = jpegFile(this.width, this.height)
         const file = new Uint8Array(Math.max(header.length, fileSize(this.width, this.height)))
         file.set(header)
@@ -110,6 +118,14 @@ describe("a picture's page", () => {
       expect(prepared.pages).toBe(Math.max(1, Math.ceil(size!.height / (size!.width * 3))))
     },
   )
+
+  // A JPEG has no transparency: see-through paper would come out as black as the lettering.
+  it("puts a picture it makes smaller on white", async () => {
+    const drawn = stubCanvas()
+    await prepareMangaPage(asBytes(pngFile(8_000, 6_000)), signal)
+    const [{ width, height, on }] = drawn as [(typeof drawn)[number]]
+    expect(on).toEqual([`#ffffff 0,0,${width},${height}`, "picture"])
+  })
 
   it("draws a picture again, smaller, until its file fits", async () => {
     const drawn = stubCanvas((width, height) => (width * height) / 2)

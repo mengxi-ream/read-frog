@@ -90,12 +90,16 @@ describe("columns", () => {
     expect(columnCells("2026年")).toEqual(["2", "0", "2", "6", "年"])
   })
 
-  it("never starts a column with punctuation that ends one", () => {
-    const text = "我们快走吧，他们来了！不要回头。快点，再快点！"
+  it.each([
+    "我们快走吧，他们来了！不要回头。快点，再快点！",
+    "你在说什么呢～快点过来啊～",
+    "他说：快走；别回头~好",
+  ])("never starts a column with punctuation that ends one: %s", (text) => {
     for (const height of [30, 40, 50, 60, 70]) {
       const { columns } = fitVertical(text, 200, height, 10)
+      expect(columns.flat()).toEqual(columnCells(text))
       for (const column of columns) {
-        expect("︐︑︒︕︖︙︶﹂﹄︾").not.toContain(column[0])
+        expect("︐︑︒︓︔︕︖︙︶﹂﹄︾︴").not.toContain(column[0])
       }
     }
   })

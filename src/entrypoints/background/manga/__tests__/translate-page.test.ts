@@ -166,7 +166,40 @@ describe("a page's request", () => {
       },
     ])
     expect(page.typesOf("p1")).toEqual(["working", "working", "result"])
-    expect(page.posted).toContainEqual({ type: "usage", usage: USAGE })
+  })
+
+  it.each([
+    [403, { reason: "refused", status: 403 }],
+    [404, { reason: "refused", status: 404 }],
+    [429, { reason: "unreachable", status: 429 }],
+    [503, { reason: "unreachable", status: 503 }],
+    [null, { reason: "unreachable", status: null }],
+  ])("tells the page why its picture can't be had: %s", async (status, failure) => {
+    const { dispatchMangaPort } = await load()
+    const { MangaImageFetchError } = await import("../fetch-image")
+    prepareMock.mockRejectedValueOnce(new MangaImageFetchError(status))
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.posted).toEqual([
+      { type: "failure", id: "p1", failure: { kind: "unreadable", ...failure } },
+    ])
+  })
+
+  it("tells the page when nothing in its picture can be sent", async () => {
+    const { dispatchMangaPort } = await load()
+    const { MangaUnreadablePageError } = await import("../page-source")
+    prepareMock.mockRejectedValueOnce(new MangaUnreadablePageError("Too many files"))
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.posted).toEqual([
+      {
+        type: "failure",
+        id: "p1",
+        failure: { kind: "unreadable", reason: "unusable", status: null },
+      },
+    ])
   })
 
   it("never sends the picture of a page the server answered from the cache", async () => {
@@ -278,6 +311,47 @@ describe("the account's token bucket", () => {
     expect(sentInputs()).toHaveLength(2)
     expect(sentInputs()[1]).not.toHaveProperty("page")
     expect(page.typesOf("p1")).toEqual(["working", "queued", "working", "result"])
+  })
+
+  // A strip more than nine times as tall as wide takes the whole bucket, 20 s to fill again.
+  it("lets a long strip wait for its own tokens as long as they take", async () => {
+    const { dispatchMangaPort } = await load()
+    prepareMock.mockImplementation(async (source) => ({
+      fingerprint: `sha-of-${source.url}`,
+      page: { kind: "image", data: "AAAA" },
+      pages: 6,
+    }))
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4"]) page.translate(id)
+
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(page.typesOf("p3").at(-1)).toBe("result")
+    expect(page.typesOf("p4").at(-1)).toBe("queued")
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.typesOf("p4").at(-1)).toBe("result")
+    expect(page.posted.some((message) => message.type === "failure")).toBe(false)
+  })
+
+  it("gives up on a page 30 s after the server first had no room for it", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => {
+      throw new ORPCError(MANGA_ERROR_CODES.rateLimited, {
+        status: 429,
+        data: { retryAfterMs: 8_000 },
+      })
+    })
+    const page = connect(dispatchMangaPort)
+    page.translate("p1", 0)
+    await vi.advanceTimersByTimeAsync(29_999)
+    // Each time it is back in the line, the page is told anew.
+    expect(page.typesOf("p1")).toEqual(
+      Array.from({ length: 4 }, () => ["working", "queued"]).flat(),
+    )
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.posted.at(-1)).toEqual({ type: "failure", id: "p1", failure: { kind: "busy" } })
+    expect(sentInputs()).toHaveLength(4)
   })
 
   // Both are 429s: the code decides.

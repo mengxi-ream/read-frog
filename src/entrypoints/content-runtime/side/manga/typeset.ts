@@ -41,7 +41,7 @@ const VERTICAL_FORMS: Record<string, string> = {
 /** Punctuation that never starts a line: it stays at the end of the one before. */
 const NO_LINE_START = new Set("，。！？、：；…）」』》”’,.!?:;)]~～")
 /** The same, turned for a column. */
-const NO_COLUMN_START = new Set("︐︑︒︕︖︙︶﹂﹄︾")
+const NO_COLUMN_START = new Set([...NO_LINE_START].map((char) => VERTICAL_FORMS[char] ?? char))
 
 const MIN_FONT_PX = 10
 const MAX_FONT_PX = 72

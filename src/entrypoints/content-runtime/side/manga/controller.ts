@@ -1,8 +1,9 @@
 import type { Browser } from "#imports"
+import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
 import type { MangaPageElement } from "./overlay"
 import type { PreparedMangaPage } from "./render"
 import type { Config } from "@/types/config/config"
-import type { MangaUsage } from "@/utils/manga/contract"
+import type { MangaQuotaExceededData, MangaUsage } from "@/utils/manga/contract"
 import type {
   MangaAccess,
   MangaFailure,
@@ -10,7 +11,7 @@ import type {
   MangaPortRequest,
   MangaPortResponse,
   MangaPrepareResult,
-  MangaSourceRequest,
+  MangaReadFailure,
   MangaTabState,
 } from "@/utils/manga/protocol"
 import type { MangaSite } from "@/utils/manga/site"
@@ -24,9 +25,9 @@ import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
-import { captureMangaPage, imageAddress, readOnPage } from "./capture"
+import { captureMangaPage, imageAddress, imageKey, lookAtPage } from "./capture"
 import { MangaPageOverlay } from "./overlay"
-import { prepareMangaPage, releaseMangaPage } from "./render"
+import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
 
@@ -46,7 +47,9 @@ const MAX_FAILURES_IN_A_ROW = 3
 const MAX_ATTEMPTS = 2
 const PING_MS = 20_000
 const TICK_MS = 1000
-/** Results kept for pages the site may show again (`<img>` addresses). */
+/** Pages are followed frame by frame until they have been still this long. */
+const STILL_MS = 300
+/** Results kept for pages the site may show again. */
 const MAX_CACHED_RESULTS = 150
 const HINT_DELAY_MS = 2000
 const HINT_SHOWN_MS = 8000
@@ -89,15 +92,17 @@ interface Page {
   id: string
   element: MangaPageElement
   overlay: MangaPageOverlay
-  /** What the page shows now: an image's address, a canvas drawing's version. */
+  /** Names the picture it shows (`MangaPageLook`). */
   key: string | null
   status: MangaPageStatus
+  /** Its turn came before its picture did: it goes when the picture is there. */
+  waiting: boolean
   startsAt: number | null
   /** The background's request for this page, while one runs. */
   job: string | null
   /** The background sent it to the server: it finishes even if the reader moves on. */
   sent: boolean
-  sentAs: MangaSourceRequest["kind"] | null
+  method: MangaCaptureMethod | null
   attempts: number
   /** The background left it alone: animated, or too small. */
   skipped: boolean
@@ -142,24 +147,28 @@ export class MangaController {
   private access: MangaAccess | null = null
   private accessAsked = false
   private enabled = false
+  /**
+   * Translations show: while manga translation is on, and once the allowance ran out, which
+   * turns it off but leaves the pages translated till then.
+   */
+  private showing = false
   private starting = false
-  private quotaReached = false
-  private quotaDialogShown = false
   private dialog: MangaDialog | null = null
   private hint: "waiting" | "pending" | "shown" | "done" = "waiting"
   private hintTimer: ReturnType<typeof setTimeout> | undefined
   private openedReported = false
   private buttonMounted = false
   private failuresInARow = 0
+  /** Those of the failures in a row that came from a picture that couldn't be read. */
+  private unreadableInARow = 0
+  /** A page's picture could be read here: the site doesn't keep its pictures from extensions. */
+  private readable = false
   private restoreChecked = false
 
   private readonly pages = new Map<MangaPageElement, Page>()
   private ordered: Page[] | null = null
-  /**
-   * The background's requests, by id. A request the reader moved away from stays while it may
-   * still answer: one already sent finishes, and its translation is kept.
-   */
-  private readonly jobs = new Map<string, { page: Page; cancelledAt: number | null }>()
+  /** The background's requests, by id, until each answers or is cancelled. */
+  private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
   private nextPageId = 0
   private nextJobId = 0
@@ -176,6 +185,8 @@ export class MangaController {
   private tickTimer: ReturnType<typeof setInterval> | undefined
   private pingTimer: ReturnType<typeof setInterval> | undefined
   private alignFrame: number | null = null
+  private trailFrame: number | null = null
+  private stirredAt = 0
   private pointerFrame: number | null = null
   private pointer: { x: number; y: number } | null = null
   private listening = false
@@ -320,7 +331,10 @@ export class MangaController {
   private startWatching() {
     if (this.listening) return
     this.listening = true
-    this.mutationObserver = new MutationObserver(() => this.scheduleScan())
+    this.mutationObserver = new MutationObserver(() => {
+      this.scheduleScan()
+      this.stir()
+    })
     this.mutationObserver.observe(document.documentElement, {
       childList: true,
       subtree: true,
@@ -357,6 +371,8 @@ export class MangaController {
     document.addEventListener(MANGA_CANVAS_DRAWN_EVENT, this.onCanvasDrawn, true)
     document.addEventListener("fullscreenchange", this.onFullscreenChange)
     document.addEventListener("pointermove", this.onPointerMove, { passive: true })
+    document.addEventListener("transitionrun", this.stir, true)
+    document.addEventListener("animationstart", this.stir, true)
     window.addEventListener("resize", this.onResize)
     this.tickTimer = setInterval(() => this.tick(), TICK_MS)
   }
@@ -377,16 +393,24 @@ export class MangaController {
     document.removeEventListener(MANGA_CANVAS_DRAWN_EVENT, this.onCanvasDrawn, true)
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("pointermove", this.onPointerMove)
+    document.removeEventListener("transitionrun", this.stir, true)
+    document.removeEventListener("animationstart", this.stir, true)
     window.removeEventListener("resize", this.onResize)
     clearInterval(this.tickTimer)
     clearTimeout(this.scanTimer)
     // A scan waiting here would otherwise keep `scheduleScan` from ever scheduling another.
     this.scanTimer = undefined
     clearTimeout(this.followTimer)
+    this.followTimer = undefined
+    if (this.trailFrame !== null) cancelAnimationFrame(this.trailFrame)
+    this.trailFrame = null
   }
 
   private onLoad = (event: Event) => {
-    if (event.target instanceof HTMLImageElement) this.scheduleScan()
+    if (!(event.target instanceof HTMLImageElement)) return
+    this.scheduleScan()
+    const page = this.pages.get(event.target)
+    if (page) this.onPicture(page)
   }
 
   private onScroll = () => this.scheduleAlign(true)
@@ -399,21 +423,24 @@ export class MangaController {
     const canvas = event.composedPath()[0]
     if (!(canvas instanceof HTMLCanvasElement)) return
     const page = this.pages.get(canvas)
-    if (!page) {
-      this.scheduleScan()
-      return
-    }
-    const version = (event as CustomEvent<unknown>).detail
-    const key = typeof version === "string" ? `canvas:${version}` : null
-    if (key && page.key !== null && key !== page.key) {
-      // The reader drew another page on this canvas.
+    if (page) this.onPicture(page)
+    else this.scheduleScan()
+  }
+
+  /** A page's picture came or went, or its reader put another page there, or the rest of this one. */
+  private onPicture(page: Page) {
+    const look = lookAtPage(page.element)
+    const key = look ? look.key : this.keyOf(page.element)
+    if (key !== page.key) {
+      const turned = page.key !== null
       this.resetPage(page)
       page.key = key
       this.emit()
-      this.scheduleFollow()
-    } else if (page.key === null) {
-      page.key = key
+      // The reader has to stay on a page they turned to as on one they scrolled to.
+      if (turned) this.scheduleFollow()
     }
+    if (!look || !this.showing || !this.isUntried(page)) return
+    if (!this.showKept(page)) this.lookAgain()
   }
 
   private onPointerMove = (event: PointerEvent) => {
@@ -467,8 +494,7 @@ export class MangaController {
       this.alignFrame = null
       const all = this.alignAll
       this.alignAll = false
-      for (const page of this.pages.values()) {
-        if (!page.near || (!page.overlay.hasResult && page.status === "idle")) continue
+      for (const page of this.laidOver()) {
         if (all || page.overlay.followsScroll) page.overlay.align()
       }
     })
@@ -476,16 +502,48 @@ export class MangaController {
 
   private alignAll = false
 
+  /** The pages near the screen that have something over them. */
+  private laidOver(): Page[] {
+    return [...this.pages.values()].filter(
+      (page) => page.near && (page.overlay.hasResult || page.status !== "idle"),
+    )
+  }
+
+  /**
+   * Something changed that may move pages: a style, a class, a transition. A reader that turns
+   * or zooms its pages with CSS transforms does it without a scroll or a resize, and says
+   * nothing as they go, so the overlays go with them frame by frame until they are still.
+   */
+  private stir = () => {
+    this.stirredAt = Date.now()
+    if (this.trailFrame !== null) return
+    this.scheduleAlign()
+    this.trailFrame = requestAnimationFrame(this.trail)
+  }
+
+  private trail = () => {
+    this.trailFrame = null
+    for (const page of this.laidOver()) {
+      if (page.overlay.trail()) this.stirredAt = Date.now()
+    }
+    if (Date.now() - this.stirredAt < STILL_MS) {
+      this.trailFrame = requestAnimationFrame(this.trail)
+    } else {
+      this.scheduleAlign()
+    }
+  }
+
   /** Every second: the URL a single-page app moved to, and overlays the page moved. */
   private tick() {
     if (window.location.href !== this.url) {
       this.resolveSite()
       this.emit()
     }
-    for (const page of this.pages.values()) {
-      if (!page.element.isConnected) continue
-      if (page.near && (page.overlay.hasResult || page.status !== "idle")) page.overlay.align(true)
+    for (const page of this.laidOver()) {
+      if (page.element.isConnected) page.overlay.align(true)
     }
+    // Not every canvas says that it was drawn.
+    if ([...this.pages.values()].some((page) => page.waiting)) this.lookAgain()
     if (this.snapshot.pages.some((view) => view.status === "done" && view.barOut)) {
       // A finished bar's time is up.
       this.emit()
@@ -518,14 +576,9 @@ export class MangaController {
       if (!page) {
         this.addPage(element)
         changed = true
-        continue
-      }
-      const key = this.keyOf(element)
-      if (element instanceof HTMLImageElement && key !== page.key) {
-        // The site put another page into this picture.
-        this.resetPage(page)
-        page.key = key
-        changed = true
+      } else if (element instanceof HTMLImageElement && this.keyOf(element) !== page.key) {
+        // Another page's picture, still loading: a loaded one has told.
+        this.onPicture(page)
       }
     }
     if (changed) {
@@ -553,11 +606,7 @@ export class MangaController {
   }
 
   private keyOf(element: MangaPageElement): string | null {
-    if (element instanceof HTMLImageElement) {
-      const address = imageAddress(element)
-      return address ? `img:${address}` : null
-    }
-    return null
+    return element instanceof HTMLImageElement ? imageKey(element) : null
   }
 
   private addPage(element: MangaPageElement) {
@@ -567,10 +616,11 @@ export class MangaController {
       overlay: new MangaPageOverlay(element),
       key: this.keyOf(element),
       status: "idle",
+      waiting: false,
       startsAt: null,
       job: null,
       sent: false,
-      sentAs: null,
+      method: null,
       attempts: 0,
       skipped: false,
       dismissed: false,
@@ -605,6 +655,7 @@ export class MangaController {
     this.cancelJob(page, true)
     page.generation++
     page.status = "idle"
+    page.waiting = false
     page.startsAt = null
     page.attempts = 0
     page.skipped = false
@@ -659,10 +710,6 @@ export class MangaController {
       clearTimeout(this.hintTimer)
       void sendMessage("markSiteIntroOpened", { introId: "manga" }).catch(() => {})
     }
-    if (this.enabled && this.quotaReached) {
-      this.showQuotaDialogFromUsage()
-      return
-    }
     if (this.enabled) {
       this.turnOff(true)
       return
@@ -704,9 +751,14 @@ export class MangaController {
         break
     }
     this.enabled = true
-    this.quotaReached = false
+    this.showing = true
     this.failuresInARow = 0
-    for (const page of this.pages.values()) page.dismissed = false
+    this.unreadableInARow = 0
+    for (const page of this.pages.values()) {
+      page.dismissed = false
+      // Sent before it went off, and still under way.
+      if (page.job) page.status = "working"
+    }
     void sendMessage("setMangaTabSite", { site: window.location.hostname }).catch(() => {})
     this.applyCachedResults()
     this.emit()
@@ -716,16 +768,15 @@ export class MangaController {
 
   /** Back to the site's own pages: what wasn't sent won't be; results are kept for later. */
   turnOff(remember: boolean) {
-    if (!this.enabled) return
-    this.enabled = false
-    clearTimeout(this.followTimer)
-    clearTimeout(this.notFoundTimer)
-    toastManager.close(MANGA_TOAST_IDS.notFound)
+    if (!this.showing) return
+    this.goOff()
+    this.showing = false
     if (remember) void sendMessage("setMangaTabSite", { site: null }).catch(() => {})
     for (const page of this.pages.values()) {
       if (!page.sent) this.cancelJob(page, false)
       page.generation++
       page.status = "idle"
+      page.waiting = false
       page.startsAt = null
       page.attempts = 0
       page.overlay.setResult(null)
@@ -734,6 +785,27 @@ export class MangaController {
       page.prepared = null
     }
     this.emit()
+  }
+
+  /**
+   * The allowance ran out: the button goes back to off, to ask again on a click, for a reader
+   * who upgraded or whose month began anew. The pages translated so far stay, and so do those
+   * the server is working on, which it charged for; the others go back to the site's own.
+   */
+  private runOut(data: MangaQuotaExceededData) {
+    this.goOff()
+    for (const page of this.pages.values()) {
+      if (page.status !== "done" && !page.sent) this.drop(page)
+    }
+    this.openQuotaDialog(data)
+  }
+
+  private goOff() {
+    this.enabled = false
+    clearTimeout(this.followTimer)
+    this.followTimer = undefined
+    clearTimeout(this.notFoundTimer)
+    toastManager.close(MANGA_TOAST_IDS.notFound)
   }
 
   private armNotFound() {
@@ -781,19 +853,12 @@ export class MangaController {
   }
 
   private openQuotaDialog(data: Pick<MangaUsage, "plan" | "limitPages" | "resetAt">) {
-    this.quotaDialogShown = true
     this.openDialog({
       kind: "quota",
       plan: data.plan,
       limitPages: data.limitPages,
       resetAt: data.resetAt,
     })
-  }
-
-  private lastQuota: Pick<MangaUsage, "plan" | "limitPages" | "resetAt"> | null = null
-
-  private showQuotaDialogFromUsage() {
-    if (this.lastQuota) this.openQuotaDialog(this.lastQuota)
   }
 
   closeDialog() {
@@ -854,9 +919,22 @@ export class MangaController {
 
   private scheduleFollow(now = false) {
     clearTimeout(this.followTimer)
-    if (!this.enabled) return
-    if (now) this.follow()
-    else this.followTimer = setTimeout(() => this.follow(), DWELL_MS)
+    this.followTimer = undefined
+    if (!this.showing) return
+    if (now) {
+      this.follow()
+      return
+    }
+    this.followTimer = setTimeout(() => {
+      this.followTimer = undefined
+      this.follow()
+    }, DWELL_MS)
+  }
+
+  /** The picture a page was waiting for may be there. */
+  private lookAgain() {
+    // On the move, the reader is followed once they stay.
+    if (this.followTimer === undefined) this.follow()
   }
 
   /** The pages to translate now, by priority: the page on screen 0, others on screen 1, then ahead. */
@@ -887,37 +965,54 @@ export class MangaController {
   }
 
   private follow() {
-    if (!this.enabled) return
+    if (!this.showing) return
     const window = this.computeWindow()
     for (const page of this.pages.values()) {
       const priority = window.get(page) ?? null
+      const moved = priority !== page.priority
       page.priority = priority
       if (priority === null) {
-        if ((page.status === "queued" || page.status === "working") && !page.sent) {
-          this.cancelJob(page, false)
-          page.generation++
-          page.status = "idle"
-          page.startsAt = null
-        }
+        page.waiting = false
+        if ((page.status === "queued" || page.status === "working") && !page.sent) this.drop(page)
         continue
       }
       if (page.job) {
-        this.post({ type: "priority", id: page.job, priority })
+        if (moved) this.post({ type: "priority", id: page.job, priority })
         continue
       }
-      if (page.status === "idle" && !page.dismissed && !this.quotaReached && !page.result) {
-        void this.start(page)
-      }
+      if (this.isUntried(page)) void this.start(page)
     }
     this.emit()
   }
 
+  private isUntried(page: Page) {
+    return page.status === "idle" && !page.dismissed && !page.result
+  }
+
+  /** Lets go of a page that isn't sent yet. */
+  private drop(page: Page) {
+    this.cancelJob(page, false)
+    page.generation++
+    page.status = "idle"
+    page.waiting = false
+    page.startsAt = null
+    page.attempts = 0
+  }
+
   private applyCachedResults() {
     for (const page of this.pages.values()) {
-      const cached = page.key ? this.results.get(this.resultKey(page.key)) : undefined
-      if (cached && !page.result) page.result = cached
-      if (page.result && !page.dismissed) this.showResult(page, false)
+      if (page.result) this.showResult(page, false)
+      else this.showKept(page)
     }
+  }
+
+  /** Shows the translation this tab has of the page's picture, if it has one. */
+  private showKept(page: Page): boolean {
+    const kept = page.key === null ? undefined : this.results.get(this.resultKey(page.key))
+    if (!kept) return false
+    page.result = kept
+    this.showResult(page, false)
+    return true
   }
 
   private resultKey(key: string) {
@@ -925,33 +1020,48 @@ export class MangaController {
   }
 
   private async start(page: Page) {
-    const generation = page.generation
-    const cached = page.key?.startsWith("img:")
-      ? this.results.get(this.resultKey(page.key))
-      : undefined
-    if (cached) {
-      page.result = cached
-      this.showResult(page, false)
-      return
-    }
-    page.status = "working"
-    this.emit()
-    let capture: Awaited<ReturnType<typeof captureMangaPage>>
-    try {
-      capture = await captureMangaPage(page.element)
-    } catch (error) {
-      log.warn("Could not read a manga page", { error })
-      capture = { kind: "blocked" }
-    }
-    if (generation !== page.generation || !this.enabled || this.disposed) return
-    if (capture.kind === "notReady") {
-      // An image still loading: its load event rescans.
+    const look = lookAtPage(page.element)
+    page.waiting = look === null
+    if (!look) {
       page.status = "idle"
       this.emit()
       return
     }
-    if (capture.kind === "blocked") {
-      this.blocked(null)
+    page.key = look.key
+    if (this.showKept(page)) return
+    // After the allowance ran out, the pages kept from before still show.
+    if (!this.enabled) return
+    page.status = "working"
+    this.emit()
+    await this.submit(page, null)
+  }
+
+  /**
+   * Sends the page's picture the first way that works after `after`: the one the background
+   * couldn't use, for `failure`.
+   */
+  private async submit(
+    page: Page,
+    after: MangaCaptureMethod | null,
+    failure: MangaReadFailure | null = null,
+  ) {
+    const generation = page.generation
+    let capture: MangaCaptureResult
+    try {
+      capture = await captureMangaPage(page.element, after)
+    } catch (error) {
+      log.warn("Could not read a manga page", { error })
+      capture = { kind: "unreadable", reason: "unusable", status: null }
+    }
+    if (generation !== page.generation || !this.enabled || this.disposed) return
+    if (capture.kind === "missed") {
+      // Not the site's doing: it doesn't count towards the failures that stop manga translation.
+      page.status = "failed"
+      this.emit()
+      return
+    }
+    if (capture.kind === "unreadable") {
+      this.onUnreadable(page, failure ?? capture)
       return
     }
     if (page.priority === null) {
@@ -959,23 +1069,18 @@ export class MangaController {
       this.emit()
       return
     }
-    if (capture.recipeVersion !== null) page.key = `canvas:${capture.recipeVersion}`
-    this.send(page, capture.source)
-  }
-
-  private send(page: Page, source: MangaSourceRequest) {
     const id = `${this.session}-job-${this.nextJobId++}`
     page.job = id
     page.sent = false
-    page.sentAs = source.kind
+    page.method = capture.method
     page.status = "working"
-    this.jobs.set(id, { page, cancelledAt: null })
+    this.jobs.set(id, page)
     this.post({
       type: "translate",
       id,
-      source,
+      source: capture.source,
       targetLanguage: this.targetLanguage,
-      priority: page.priority ?? AHEAD + 2,
+      priority: page.priority,
     })
     this.emit()
   }
@@ -983,9 +1088,7 @@ export class MangaController {
   private cancelJob(page: Page, force: boolean) {
     if (!page.job) return
     this.post({ type: "cancel", id: page.job, force })
-    const job = this.jobs.get(page.job)
-    if (force || !page.sent) this.jobs.delete(page.job)
-    else if (job) job.cancelledAt = Date.now()
+    this.jobs.delete(page.job)
     page.job = null
     page.sent = false
   }
@@ -1013,11 +1116,6 @@ export class MangaController {
     })
     this.port = port
     this.pingTimer = setInterval(() => {
-      const now = Date.now()
-      for (const [id, job] of this.jobs) {
-        // A request ends within its 90 s timeout; one whose answer never came is let go.
-        if (job.cancelledAt !== null && now - job.cancelledAt > 120_000) this.jobs.delete(id)
-      }
       if (this.jobs.size > 0) this.post({ type: "ping" })
     }, PING_MS)
     return port
@@ -1026,10 +1124,9 @@ export class MangaController {
   /** The background restarted: the pages it had are sent again. */
   private onPortLost() {
     if (this.disposed || !browser.runtime?.id) return
-    const lost = [...this.jobs.values()].map((job) => job.page)
+    const lost = [...this.jobs.values()]
     this.jobs.clear()
     for (const page of lost) {
-      if (!page.job) continue
       page.job = null
       page.sent = false
       page.generation++
@@ -1043,40 +1140,40 @@ export class MangaController {
   }
 
   private onPortMessage(message: MangaPortResponse) {
-    if (message.type === "usage") {
-      this.lastQuota = message.usage
-      return
-    }
-    const page = this.jobs.get(message.id)?.page
+    const page = this.jobs.get(message.id)
     if (!page) return
+    if (message.type !== "failure") this.readable = true
     switch (message.type) {
       case "queued":
-        if (page.job !== message.id) return
-        page.status = "queued"
-        page.startsAt = message.startsAt
+        // Also a page that was sent: the server had no room for it, and it goes only if the
+        // reader is still there.
+        page.sent = false
+        if (!this.enabled || page.priority === null) {
+          this.drop(page)
+        } else {
+          page.status = "queued"
+          page.startsAt = message.startsAt
+        }
         this.emit()
         return
       case "working":
-        if (page.job !== message.id) return
         page.sent = true
+        if (!this.showing) return
         page.status = "working"
         page.startsAt = null
         this.emit()
         return
       case "result":
         this.jobs.delete(message.id)
-        if (page.job === message.id) {
-          page.job = null
-          page.sent = false
-        }
+        page.job = null
+        page.sent = false
         this.onResult(page, message.result)
         return
       case "failure":
         this.jobs.delete(message.id)
-        if (page.job !== message.id) return
         page.job = null
         page.sent = false
-        void this.onFailure(page, message.failure)
+        this.onFailure(page, message.failure)
         return
       default:
         // A message of a newer background.
@@ -1086,6 +1183,7 @@ export class MangaController {
 
   private onResult(page: Page, result: MangaPageResult) {
     this.failuresInARow = 0
+    this.unreadableInARow = 0
     if (page.key) {
       const key = this.resultKey(page.key)
       this.results.delete(key)
@@ -1095,7 +1193,7 @@ export class MangaController {
       }
     }
     page.result = result
-    if (!this.enabled || page.dismissed) {
+    if (!this.showing || page.dismissed) {
       page.status = "idle"
       this.emit()
       return
@@ -1104,8 +1202,14 @@ export class MangaController {
   }
 
   private showResult(page: Page, fresh: boolean) {
-    page.status = "done"
     page.startsAt = null
+    if (!page.result || !drawsAnything(page.result)) {
+      // A page without text looks as the site made it, and has no bar.
+      page.status = "idle"
+      this.emit()
+      return
+    }
+    page.status = "done"
     page.doneAt = fresh ? Date.now() : null
     this.applyNear(page)
     page.overlay.align()
@@ -1131,12 +1235,7 @@ export class MangaController {
     const result = page.result
     void prepareMangaPage(result, this.targetLanguage)
       .then((prepared) => {
-        if (
-          generation !== page.generation ||
-          page.result !== result ||
-          !page.near ||
-          !this.enabled
-        ) {
+        if (generation !== page.generation || page.result !== result || !page.near) {
           releaseMangaPage(prepared)
           return
         }
@@ -1149,7 +1248,14 @@ export class MangaController {
       })
   }
 
-  private async onFailure(page: Page, failure: MangaFailure) {
+  private onFailure(page: Page, failure: MangaFailure) {
+    if (!this.enabled) {
+      // It went off while the page was under way.
+      page.status = "idle"
+      page.startsAt = null
+      this.emit()
+      return
+    }
     switch (failure.kind) {
       case "signedOut":
         this.access = "signedOut"
@@ -1161,18 +1267,7 @@ export class MangaController {
         this.turnOff(true)
         return
       case "quota":
-        this.lastQuota = failure.data
-        this.quotaReached = true
-        page.status = "idle"
-        for (const other of this.pages.values()) {
-          if ((other.status === "queued" || other.status === "working") && !other.sent) {
-            this.cancelJob(other, false)
-            other.generation++
-            other.status = "idle"
-          }
-        }
-        if (!this.quotaDialogShown) this.openQuotaDialog(failure.data)
-        this.emit()
+        this.runOut(failure.data)
         return
       case "skipped":
         page.skipped = true
@@ -1180,37 +1275,52 @@ export class MangaController {
         this.emit()
         this.scheduleFollow(true)
         return
-      case "unreadable": {
-        if (page.sentAs !== "url") {
-          this.blocked(failure.status)
-          return
-        }
-        // The background couldn't fetch it: the page may read it itself.
-        const generation = page.generation
-        const capture = await readOnPage(page.element)
-        if (generation !== page.generation || !this.enabled) return
-        if (capture.kind !== "source") {
-          this.blocked(failure.status)
-          return
-        }
-        this.send(page, capture.source)
+      case "unreadable":
+        void this.submit(page, page.method, failure)
         return
-      }
       case "rejected":
         page.status = "failed"
         this.emit()
         return
       default:
-        page.attempts++
-        if (page.attempts < MAX_ATTEMPTS) {
-          page.status = "idle"
-          void this.start(page)
-          return
-        }
-        page.status = "failed"
-        this.failuresInARow++
-        this.emit()
-        if (this.failuresInARow >= MAX_FAILURES_IN_A_ROW) this.stopForFailures()
+        this.onTryFailed(page)
+    }
+  }
+
+  /** The page gets one more try, then shows it failed. */
+  private onTryFailed(page: Page) {
+    page.attempts++
+    if (page.attempts < MAX_ATTEMPTS) void this.start(page)
+    else this.fail(page, null)
+  }
+
+  /** No way to read the page's picture worked. */
+  private onUnreadable(page: Page, failure: MangaReadFailure) {
+    if (failure.reason === "unreachable") {
+      this.onTryFailed(page)
+      return
+    }
+    const othersUnderWay = [...this.pages.values()].some(
+      (other) => other !== page && (other.status === "working" || other.status === "queued"),
+    )
+    if (failure.reason === "refused" && !this.readable && !othersUnderWay) {
+      this.blocked(failure.status)
+      return
+    }
+    this.fail(page, failure)
+  }
+
+  private fail(page: Page, unreadable: MangaReadFailure | null) {
+    page.status = "failed"
+    page.startsAt = null
+    this.failuresInARow++
+    this.unreadableInARow = unreadable ? this.unreadableInARow + 1 : 0
+    this.emit()
+    if (this.failuresInARow < MAX_FAILURES_IN_A_ROW) return
+    if (unreadable && this.unreadableInARow >= MAX_FAILURES_IN_A_ROW && !this.readable) {
+      this.blocked(unreadable.status)
+    } else {
+      this.stopForFailures()
     }
   }
 
@@ -1220,9 +1330,9 @@ export class MangaController {
     const page = this.findPage(id)
     if (!page || !this.enabled) return
     page.attempts = 0
-    page.status = "idle"
     page.dismissed = false
     this.failuresInARow = 0
+    this.unreadableInARow = 0
     if (page.priority === null) page.priority = AHEAD + 2
     void this.start(page)
   }
@@ -1234,6 +1344,7 @@ export class MangaController {
     this.cancelJob(page, true)
     page.generation++
     page.dismissed = true
+    page.waiting = false
     page.status = "idle"
     page.startsAt = null
     page.overlay.setPeeking(false)
