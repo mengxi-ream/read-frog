@@ -111,7 +111,7 @@ let stop: (() => void) | null = null
 
 beforeEach(() => {
   mocks.sendMessage.mockImplementation(async (type) =>
-    type === "getDifficultWordsAccess" ? "allowed" : undefined,
+    type === "getDifficultWordsSignedIn" ? true : undefined,
   )
 })
 
@@ -422,7 +422,7 @@ describe("a book section's marking", () => {
     expect(recorded()).toEqual([{ events: [undo("b")] }, { events: [undo("c")] }])
   })
 
-  it("passes the difficult-words key on to the page, for an account that may use them", async () => {
+  it("passes the difficult-words key on to the page, for a signed-in reader", async () => {
     stop = await markEbookSection()
     await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(true))
     mocks.keys.get("Alt+Shift+V")!()
@@ -432,20 +432,20 @@ describe("a book section's marking", () => {
     stop = null
     mocks.sendMessage.mockClear()
     mocks.sendMessage.mockImplementation(async (type) =>
-      type === "getDifficultWordsAccess" ? "denied" : undefined,
+      type === "getDifficultWordsSignedIn" ? false : undefined,
     )
     stop = await markEbookSection()
     await vi.waitFor(() =>
-      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsAccess", undefined),
+      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsSignedIn", undefined),
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mocks.keys.has("Alt+Shift+V")).toBe(false)
   })
 
   it("holds the key while it marks, whatever became of the account, as the page holds its own", async () => {
-    const answers: Array<(access: string) => void> = []
+    const answers: Array<(signedIn: boolean) => void> = []
     mocks.sendMessage.mockImplementation((type) =>
-      type === "getDifficultWordsAccess"
+      type === "getDifficultWordsSignedIn"
         ? new Promise((resolve) => answers.push(resolve))
         : Promise.resolve(undefined),
     )
@@ -455,32 +455,32 @@ describe("a book section's marking", () => {
     // Started before the account's answer: taken at once, and kept whatever it is.
     command(START)
     expect(mocks.keys.has("Alt+Shift+V")).toBe(true)
-    answers[0]!("signedOut")
+    answers[0]!(false)
     await new Promise((resolve) => setTimeout(resolve, 0))
     mocks.keys.get("Alt+Shift+V")!()
     expect(told("toggle")).toHaveLength(1)
 
-    // Stopped: kept only for an account that may use difficult words.
+    // Stopped: kept only for a signed-in reader.
     command({ kind: "stop" })
     expect(answers).toHaveLength(2)
-    answers[1]!("signedOut")
+    answers[1]!(false)
     await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(false))
   })
 
   it("looks again whether to take the key as the reader comes back to the book", async () => {
-    let access = "signedOut"
+    let signedIn = false
     mocks.sendMessage.mockImplementation(async (type) =>
-      type === "getDifficultWordsAccess" ? access : undefined,
+      type === "getDifficultWordsSignedIn" ? signedIn : undefined,
     )
     stop = await markEbookSection()
     await vi.waitFor(() =>
-      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsAccess", undefined),
+      expect(mocks.sendMessage).toHaveBeenCalledWith("getDifficultWordsSignedIn", undefined),
     )
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mocks.keys.has("Alt+Shift+V")).toBe(false)
 
     // Signed in meanwhile, in another tab.
-    access = "allowed"
+    signedIn = true
     window.dispatchEvent(new FocusEvent("focus"))
 
     await vi.waitFor(() => expect(mocks.keys.has("Alt+Shift+V")).toBe(true))

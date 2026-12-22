@@ -11,7 +11,6 @@ import { LearnNav } from "../learn-nav"
 
 const state = vi.hoisted(() => ({
   config: undefined as unknown as Config,
-  difficultWordsOpen: true,
 }))
 
 vi.mock("jotai", async (importOriginal) => ({
@@ -21,11 +20,6 @@ vi.mock("jotai", async (importOriginal) => ({
 
 vi.mock("@/utils/i18n", () => ({
   i18n: { t: (key: string) => key },
-}))
-
-vi.mock("../../pages/difficult-words/access", () => ({
-  DIFFICULT_WORDS_ROUTE: "/difficult-words",
-  useIsDifficultWordsOpen: () => state.difficultWordsOpen,
 }))
 
 vi.mock("@/components/ui/base-ui/sidebar", () => {
@@ -81,17 +75,14 @@ function withFeaturesOff(...ids: Parameters<typeof setFeatureOn>[0][]): Config {
 
 beforeEach(() => {
   state.config = DEFAULT_CONFIG
-  state.difficultWordsOpen = true
 })
 
 describe("Learn", () => {
-  it("drops difficult words for an account it is closed to, or while simple mode has it off", () => {
-    state.difficultWordsOpen = false
+  it("drops difficult words while simple mode has it off", () => {
     const { unmount } = renderAt("/preference", <LearnNav />)
-    expect(linkTargets()).toEqual(["/notebase", "/mcp"])
+    expect(linkTargets()).toEqual(["/difficult-words", "/notebase", "/mcp"])
     unmount()
 
-    state.difficultWordsOpen = true
     state.config = withFeaturesOff("difficultWords")
     renderAt("/preference", <LearnNav />)
     expect(linkTargets()).toEqual(["/notebase", "/mcp"])

@@ -4,7 +4,6 @@ import type { DifficultWordsFrameCommand, DifficultWordsFrameEvent } from "./dif
 import type {
   DifficultWordLemmaChange,
   DifficultWordSeen,
-  DifficultWordsAccess,
   DifficultWordsJudgeResponse,
   DifficultWordsTabState,
   DifficultWordsThresholdChange,
@@ -364,11 +363,10 @@ interface ProtocolMap {
   // because content scripts cannot read the session storage that cache lives in.
   // Null means "no verdict" (fetch failed); callers fail open on it.
   getHostedAiStatus: () => Promise<HostedAiStatus | null>
-  // difficult words. The background owns the server traffic: the access
-  // verdict, cached for every tab, and the queue of what the reader did with
-  // marked words, which must outlive the page it happened on.
-  // `fresh` skips the cached verdict: the popup asks it so a new grant shows at once.
-  getDifficultWordsAccess: (data?: { fresh?: boolean }) => DifficultWordsAccess
+  // difficult words. The background owns the server traffic: whether
+  // the reader is signed in, answered without a request, and the queue of what
+  // they did with marked words, which must outlive the page it happened on.
+  getDifficultWordsSignedIn: () => boolean
   // `events` are queued first, so the blocks are judged with them counted. An
   // undo among them waits for the request carrying the record it takes back.
   // `ask`: the page may still ask the reader about words, so the server picks some.

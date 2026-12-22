@@ -21,10 +21,6 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: { add: vi.fn<(toast: unknown) => void>() },
 }))
 
-vi.mock("../../difficult-words/access", () => ({
-  useIsDifficultWordsOpen: () => true,
-}))
-
 afterEach(() => {
   cleanup()
   fakeBrowser.reset()

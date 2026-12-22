@@ -143,7 +143,7 @@ export function showSignInRequiredNotice() {
 }
 
 /** The account is not in the test the feature is open to. */
-export function showRestrictedNotice() {
+function showRestrictedNotice() {
   toastManager.add({
     id: RESTRICTED_TOAST_ID,
     type: "error",
@@ -1001,16 +1001,11 @@ export class DifficultWordsSession {
     // A section that went while the page was hidden is found gone now.
     for (const frame of this.frames.values()) frame.ping()
     if (!this.signedOut) return
-    void sendMessage("getDifficultWordsAccess", undefined)
-      .then((access) => {
-        if (this.disposed || !this.signedOut || access === "signedOut") return
+    void sendMessage("getDifficultWordsSignedIn", undefined)
+      .then((signedIn) => {
+        if (this.disposed || !this.signedOut || !signedIn) return
         this.signedOut = false
         toastManager.close(SIGNED_OUT_TOAST_ID)
-        if (access === "denied") {
-          showRestrictedNotice()
-          this.options.onRestricted()
-          return
-        }
         for (const layer of this.layers()) layer.resume()
       })
       .catch(() => {})

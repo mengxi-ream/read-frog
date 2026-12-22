@@ -7,7 +7,7 @@ import { difficultWordsTab } from "@/utils/difficult-words/tab-state"
 import { DifficultWords } from "../index"
 
 const mocks = vi.hoisted(() => ({
-  access: "allowed" as string,
+  signedIn: true,
   /** The keys registered and not unregistered since. */
   keys: new Set<string>(),
   view: {
@@ -51,7 +51,7 @@ vi.mock("@/utils/atoms/config", async () => {
 })
 vi.mock("@/utils/difficult-words/tab-state", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/difficult-words/tab-state")>()),
-  useDifficultWordsAccess: () => ({ data: mocks.access }),
+  useDifficultWordsSignedIn: () => ({ data: mocks.signedIn }),
 }))
 vi.mock("@/utils/message", () => ({
   onMessage: (type: string, handler: (message: { data: any }) => unknown) => {
@@ -88,13 +88,12 @@ vi.mock("../session", () => ({
     getView = () => mocks.view
     receiveFrameEvent = mocks.receiveFrameEvent
   },
-  showRestrictedNotice: vi.fn<() => void>(),
   showSignInRequiredNotice: mocks.showSignInRequiredNotice,
 }))
 
 beforeEach(() => {
   mocks.sendMessage.mockImplementation(async (type) => {
-    if (type === "getDifficultWordsAccess") return mocks.access
+    if (type === "getDifficultWordsSignedIn") return mocks.signedIn
     if (type === "getDifficultWordsTabMarking") return mocks.tabMarking
     return false
   })
@@ -116,7 +115,7 @@ function marking(store: ReturnType<typeof createStore>) {
 }
 
 afterEach(() => {
-  mocks.access = "allowed"
+  mocks.signedIn = true
   mocks.tabMarking = false
   mocks.keys.clear()
   difficultWordsTab.setEnabled(false, null)
@@ -124,7 +123,7 @@ afterEach(() => {
 })
 
 describe("DifficultWords", () => {
-  it("keeps its key while marking is on, after the account lost the feature", async () => {
+  it("keeps its key while marking is on, after the reader signed out", async () => {
     const store = createStore()
     const { rerender, unmount } = render(marking(store))
     expect(mocks.keys).toEqual(new Set(["Alt+Shift+V"]))
@@ -136,7 +135,7 @@ describe("DifficultWords", () => {
       expect(difficultWordsTab.getState().enabled).toBe(true)
     })
 
-    mocks.access = "signedOut"
+    mocks.signedIn = false
     rerender(marking(store))
     // On, it can always be switched off.
     expect(mocks.keys).toEqual(new Set(["Alt+Shift+V"]))
@@ -222,7 +221,7 @@ describe("DifficultWords", () => {
 
     it("stops marking the tab when a page it loads can't mark, saying why once", async () => {
       mocks.tabMarking = true
-      mocks.access = "signedOut"
+      mocks.signedIn = false
       const { unmount } = render(marking(createStore()))
 
       await waitFor(() => expect(remembered()).toEqual([false]))
