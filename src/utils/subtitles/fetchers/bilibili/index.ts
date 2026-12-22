@@ -76,7 +76,7 @@ async function requestBilibiliSubtitles(partId: string): Promise<BilibiliSubtitl
   return parsed.success ? parsed.data : null
 }
 
-/** Whether Bilibili keeps the part's subtitles from a signed-out viewer; it sends no list then. */
+/** Whether Bilibili keeps the part's subtitles from a signed-out viewer; it sends an empty list then. */
 export async function bilibiliSubtitlesNeedLogin(partId: string): Promise<boolean> {
   return (await requestBilibiliSubtitles(partId))?.needsLogin ?? false
 }

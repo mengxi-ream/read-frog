@@ -20,7 +20,7 @@ function useCanOfferAi(): boolean {
 
   useEffect(() => {
     let current = true
-    // The click asks again and says why; until then, a failed check hides no offer.
+    // A failed check hides no offer. For a live or private video, the click asks again and says why.
     void Promise.all([
       isLiveContent().catch(() => false),
       isPrivateVideo().catch(() => false),
