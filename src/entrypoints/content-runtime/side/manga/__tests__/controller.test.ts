@@ -5,6 +5,7 @@ import type { MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { setupUrlChangeListener } from "../../../host/listen"
 
 const { sendMessageMock, toastAddMock, captureMock, readOnPageMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn<(type: string, data?: unknown) => Promise<unknown>>(),
@@ -19,13 +20,12 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
   toastManager: { add: toastAddMock, close: () => {} },
 }))
 
+// Every address is a reading page but a title page.
 vi.mock("@/utils/manga/site", () => ({
-  getMangaSite: () => ({
-    ruleIds: ["manga-test"],
-    imageSelector: "img.page",
-    canvas: false,
-    ignoreSources: [],
-  }),
+  getMangaSite: (_config: unknown, url: string) =>
+    new URL(url).pathname === "/title"
+      ? null
+      : { ruleIds: ["manga-test"], imageSelector: "img.page", canvas: false, ignoreSources: [] },
 }))
 
 vi.mock("../capture", () => ({
@@ -179,9 +179,12 @@ function answer(message: MangaPortResponse) {
   toPage!(message)
 }
 
+const controllers: { dispose: () => void }[] = []
+
 async function load() {
   const { MangaController } = await import("../controller")
   const controller = new MangaController()
+  controllers.push(controller)
   controller.setConfig(CONFIG)
   await vi.advanceTimersByTimeAsync(0)
   return controller
@@ -241,6 +244,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // A controller left running would scan the next test's pages and post to its port.
+  for (const controller of controllers.splice(0)) controller.dispose()
+  window.history.replaceState(null, "", "/")
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -340,6 +346,37 @@ describe("following the reader", () => {
 
     expect(translations()).toHaveLength(8)
     expect(statuses(controller)).toEqual(["working", "working", "working", "working"])
+  })
+
+  // A single-page app moves between its pages without loading one. The button shows once
+  // a reading page's pictures are found.
+  it("finds the pages of each chapter the reader goes to, also by way of a title page", async () => {
+    window.history.replaceState(null, "", "/title")
+    const stopListening = setupUrlChangeListener()
+    try {
+      const controller = await load()
+      expect(controller.getSnapshot().available).toBe(false)
+
+      // The site moves first, then draws the chapter.
+      document.body.replaceChildren()
+      window.history.pushState(null, "", "/c1")
+      chapter(3)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(controller.getSnapshot().available).toBe(true)
+
+      // Back to the title page, which the site starts drawing before it moves.
+      document.body.replaceChildren()
+      await vi.advanceTimersByTimeAsync(0)
+      window.history.pushState(null, "", "/title")
+      expect(controller.getSnapshot().available).toBe(false)
+
+      window.history.pushState(null, "", "/c2")
+      chapter(2)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(controller.getSnapshot().available).toBe(true)
+    } finally {
+      stopListening()
+    }
   })
 })
 

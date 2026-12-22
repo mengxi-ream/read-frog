@@ -23,6 +23,7 @@ import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
+import { URL_CHANGE_EVENT } from "../../host/listen"
 import { captureMangaPage, imageAddress, readOnPage } from "./capture"
 import { MangaPageOverlay } from "./overlay"
 import { prepareMangaPage, releaseMangaPage } from "./render"
@@ -258,6 +259,7 @@ export class MangaController {
       this.emit()
       return
     }
+    this.hearMoves(true)
     if (previous && previous.language.targetCode !== config.language.targetCode) {
       // Every translation is into the old language.
       this.results.clear()
@@ -293,6 +295,26 @@ export class MangaController {
       this.startWatching()
       this.scan()
     }
+  }
+
+  private hearingMoves = false
+
+  /**
+   * A single-page app's moves, which the host part reports (host/listen.ts), heard on every
+   * page while the Beta is on: the tick notices them too, but runs on reading pages only, and
+   * a reader comes to one from a page that isn't.
+   */
+  private hearMoves(hear: boolean) {
+    if (hear === this.hearingMoves) return
+    this.hearingMoves = hear
+    if (hear) window.addEventListener(URL_CHANGE_EVENT, this.onMove)
+    else window.removeEventListener(URL_CHANGE_EVENT, this.onMove)
+  }
+
+  private onMove = () => {
+    if (window.location.href === this.url) return
+    this.resolveSite()
+    this.emit()
   }
 
   private startWatching() {
@@ -358,6 +380,8 @@ export class MangaController {
     window.removeEventListener("resize", this.onResize)
     clearInterval(this.tickTimer)
     clearTimeout(this.scanTimer)
+    // A scan waiting here would otherwise keep `scheduleScan` from ever scheduling another.
+    this.scanTimer = undefined
     clearTimeout(this.followTimer)
   }
 
@@ -1251,6 +1275,7 @@ export class MangaController {
 
   private stop() {
     this.turnOff(false)
+    this.hearMoves(false)
     this.stopWatching()
     for (const page of [...this.pages.values()]) this.removePage(page)
     this.site = null
