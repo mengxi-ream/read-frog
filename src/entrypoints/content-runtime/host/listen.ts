@@ -1,18 +1,19 @@
 import { isSamePageUrl } from "@/utils/url"
 
+/** Fired on `window` when the page moves to another path without loading one. */
+export const URL_CHANGE_EVENT = "extension:URLChange"
+
 /**
  * Sets up URL change detection via multiple strategies.
  * Returns a cleanup function to remove all listeners and stop polling.
  */
 export function setupUrlChangeListener(signal?: AbortSignal): () => void {
-  const EVENT_NAME = "extension:URLChange"
-
   const fire = (from: string, to: string, reason: string) => {
     if (from === to) return
 
     if (isSamePageUrl(from, to)) return
 
-    const ev = new CustomEvent(EVENT_NAME, { detail: { from, to, reason } })
+    const ev = new CustomEvent(URL_CHANGE_EVENT, { detail: { from, to, reason } })
     window.dispatchEvent(ev)
   }
 

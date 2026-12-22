@@ -1,0 +1,562 @@
+import type { Browser } from "#imports"
+import type { MangaTranslatePageInput, MangaUsage } from "@/utils/manga/contract"
+import type { MangaPortRequest, MangaPortResponse } from "@/utils/manga/protocol"
+import { ORPCError } from "@orpc/client"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { MANGA_ERROR_CODES } from "@/utils/manga/contract"
+import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
+
+const { prepareMock, translateMock } = vi.hoisted(() => ({
+  prepareMock: vi.fn<(source: { url: string }) => Promise<unknown>>(),
+  translateMock:
+    vi.fn<(input: MangaTranslatePageInput, options: { signal: AbortSignal }) => Promise<unknown>>(),
+}))
+
+vi.mock("../page-source", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../page-source")>()),
+  prepareMangaPage: prepareMock,
+}))
+
+vi.mock("@/utils/manga/orpc", () => ({
+  MANGA_GATED_FEATURE_KEY: "manga",
+  mangaOrpcClient: { manga: { translatePage: translateMock, usage: vi.fn<() => void>() } },
+}))
+
+vi.mock("@/utils/orpc/background-client", () => ({
+  backgroundOrpcClient: { featureAccess: { status: vi.fn<() => void>() } },
+}))
+
+vi.mock("../../analytics", () => ({ captureMangaEventInBackground: vi.fn<() => void>() }))
+
+vi.mock("@/utils/message", () => ({ onMessage: vi.fn<() => void>() }))
+
+type Call = [input: MangaTranslatePageInput, options: { signal: AbortSignal }]
+
+const USAGE: MangaUsage = {
+  plan: "pro",
+  limitPages: 500,
+  usedPages: 12,
+  remainingPages: 488,
+  resetAt: "2027-01-01T00:00:00.000Z",
+  rate: { burst: 4, refillMs: 5_000 },
+}
+
+const ERASED = { type: "erased", width: 800, height: 1200, patches: [] }
+const TRANSLATED = {
+  type: "translated",
+  blocks: [
+    {
+      id: 0,
+      box: [10, 10, 100, 60],
+      angle: 0,
+      vertical: false,
+      lineCount: 2,
+      bubble: null,
+      textColor: "black",
+      outline: false,
+      text: "Hello",
+    },
+  ],
+}
+
+function done(cached: boolean, usage: MangaUsage = USAGE) {
+  return { type: "done", pages: 1, charged: cached ? 0 : 1, cached, usage }
+}
+
+async function* streamOf(parts: unknown[]) {
+  for (const part of parts) yield part
+}
+
+/** A stream the server is still working on, until the request is aborted. */
+function pending(options: { signal: AbortSignal }): AsyncIterable<unknown> {
+  return {
+    [Symbol.asyncIterator]: () => ({
+      next: () =>
+        new Promise<IteratorResult<unknown>>((_, reject) => {
+          options.signal.addEventListener("abort", () => reject(options.signal.reason))
+        }),
+    }),
+  }
+}
+
+const imageRequired = () => new ORPCError(MANGA_ERROR_CODES.imageRequired, { status: 404 })
+
+async function load() {
+  return import("../index")
+}
+
+/** A page's port, as the content script opens it. */
+function connect(dispatch: (port: Browser.runtime.Port) => boolean) {
+  const onMessage: ((message: MangaPortRequest) => void)[] = []
+  const onDisconnect: (() => void)[] = []
+  const posted: MangaPortResponse[] = []
+  const port = {
+    name: MANGA_PORT_NAME,
+    onMessage: {
+      addListener: (listener: (message: MangaPortRequest) => void) => onMessage.push(listener),
+    },
+    onDisconnect: { addListener: (listener: () => void) => onDisconnect.push(listener) },
+    postMessage: (message: MangaPortResponse) => posted.push(message),
+  }
+  expect(dispatch(port as unknown as Browser.runtime.Port)).toBe(true)
+  return {
+    posted,
+    send: (message: MangaPortRequest) => {
+      for (const listener of onMessage) listener(message)
+    },
+    translate: (id: string, priority = 2) => {
+      for (const listener of onMessage) {
+        listener({
+          type: "translate",
+          id,
+          source: { kind: "url", url: `https://manga.example/${id}.jpg`, referrer: "" },
+          targetLanguage: "zh-Hans",
+          priority,
+        })
+      }
+    },
+    disconnect: () => {
+      for (const listener of onDisconnect) listener()
+    },
+    typesOf: (id: string) =>
+      posted
+        .filter((message) => "id" in message && message.id === id)
+        .map((message) => message.type),
+  }
+}
+
+function sentInputs() {
+  return (translateMock.mock.calls as Call[]).map(([input]) => input)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(Date.UTC(2026, 11, 21))
+  vi.resetModules()
+  prepareMock.mockReset()
+  translateMock.mockReset()
+  prepareMock.mockImplementation(async (source: { url: string }) => ({
+    fingerprint: `sha-of-${source.url}`,
+    page: { kind: "image", data: "AAAA" },
+    pages: 1,
+  }))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe("a page's request", () => {
+  it("asks without the picture first, and sends it only when the server doesn't know the page", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock
+      .mockRejectedValueOnce(imageRequired())
+      .mockResolvedValueOnce(streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sentInputs()).toEqual([
+      { fingerprint: "sha-of-https://manga.example/p1.jpg", targetLanguage: "zh-Hans" },
+      {
+        fingerprint: "sha-of-https://manga.example/p1.jpg",
+        targetLanguage: "zh-Hans",
+        page: { kind: "image", data: "AAAA" },
+      },
+    ])
+    expect(page.typesOf("p1")).toEqual(["working", "working", "result"])
+  })
+
+  it.each([
+    [403, { reason: "refused", status: 403 }],
+    [404, { reason: "refused", status: 404 }],
+    [429, { reason: "unreachable", status: 429 }],
+    [503, { reason: "unreachable", status: 503 }],
+    [null, { reason: "unreachable", status: null }],
+  ])("tells the page why its picture can't be had: %s", async (status, failure) => {
+    const { dispatchMangaPort } = await load()
+    const { MangaImageFetchError } = await import("../fetch-image")
+    prepareMock.mockRejectedValueOnce(new MangaImageFetchError(status))
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.posted).toEqual([
+      { type: "failure", id: "p1", failure: { kind: "unreadable", ...failure } },
+    ])
+  })
+
+  it("tells the page when nothing in its picture can be sent", async () => {
+    const { dispatchMangaPort } = await load()
+    const { MangaUnreadablePageError } = await import("../page-source")
+    prepareMock.mockRejectedValueOnce(new MangaUnreadablePageError("Too many files"))
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.posted).toEqual([
+      {
+        type: "failure",
+        id: "p1",
+        failure: { kind: "unreadable", reason: "unusable", status: null },
+      },
+    ])
+  })
+
+  it("never sends the picture of a page the server answered from the cache", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockResolvedValueOnce(streamOf([TRANSLATED, ERASED, done(true)]))
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sentInputs()).toHaveLength(1)
+    expect(sentInputs()[0]).not.toHaveProperty("page")
+    expect(page.posted).toContainEqual({
+      type: "result",
+      id: "p1",
+      result: { width: 800, height: 1200, patches: [], blocks: TRANSLATED.blocks },
+    })
+  })
+})
+
+describe("the account's token bucket", () => {
+  it("takes one turn for a probe and the upload that follows it", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (input: MangaTranslatePageInput) =>
+      input.page ? streamOf([ERASED, TRANSLATED, done(false)]) : Promise.reject(imageRequired()),
+    )
+    const page = connect(dispatchMangaPort)
+
+    for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Four turns: four pages, each with its probe and its upload.
+    expect(sentInputs()).toHaveLength(8)
+    expect(page.typesOf("p4")).toContain("result")
+    expect(page.typesOf("p5")).toEqual(["queued"])
+    expect(page.posted).toContainEqual({ type: "queued", id: "p5", startsAt: Date.now() + 5_000 })
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(page.typesOf("p5")).toEqual(["queued", "working", "working", "result"])
+  })
+
+  // With the bucket full, a count that started at the probes would let the fifth page go at
+  // 5 s, before the server has its token: it took the four when the uploads came.
+  it("counts the uploads' tokens from when they go, not from the probes before them", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (input: MangaTranslatePageInput) => {
+      if (input.page) return streamOf([ERASED, TRANSLATED, done(false)])
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      throw imageRequired()
+    })
+    const page = connect(dispatchMangaPort)
+
+    for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(800)
+    expect(page.typesOf("p4")).toContain("result")
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(page.typesOf("p5")).not.toContain("working")
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.typesOf("p5")).toContain("working")
+  })
+
+  it("gives a turn back when the answer came whole from the cache", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(true)]))
+    const page = connect(dispatchMangaPort)
+
+    for (const id of ["p1", "p2", "p3", "p4", "p5", "p6"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Without waiting: each cached answer let the next page go.
+    expect(sentInputs()).toHaveLength(6)
+    expect(page.typesOf("p6").slice(-2)).toEqual(["working", "result"])
+  })
+
+  // The page's text was cached, its translation into this language wasn't: the probe is charged.
+  it("keeps the turn of a probe the server answered but didn't have whole", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+
+    for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(sentInputs()).toHaveLength(4)
+    expect(page.typesOf("p5")).toEqual(["queued"])
+  })
+
+  it("waits as long as the server says when it refuses for the rate, then asks again", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock
+      .mockRejectedValueOnce(
+        new ORPCError(MANGA_ERROR_CODES.rateLimited, {
+          status: 429,
+          data: { retryAfterMs: 12_000 },
+        }),
+      )
+      .mockResolvedValueOnce(streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1", 0)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("p1")).toEqual(["working", "queued"])
+    expect(page.posted).toContainEqual({ type: "queued", id: "p1", startsAt: Date.now() + 12_000 })
+
+    await vi.advanceTimersByTimeAsync(11_999)
+    expect(sentInputs()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(sentInputs()).toHaveLength(2)
+    expect(sentInputs()[1]).not.toHaveProperty("page")
+    expect(page.typesOf("p1")).toEqual(["working", "queued", "working", "result"])
+  })
+
+  // A strip more than nine times as tall as wide takes the whole bucket, 20 s to fill again.
+  it("lets a long strip wait for its own tokens as long as they take", async () => {
+    const { dispatchMangaPort } = await load()
+    prepareMock.mockImplementation(async (source) => ({
+      fingerprint: `sha-of-${source.url}`,
+      page: { kind: "image", data: "AAAA" },
+      pages: 6,
+    }))
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4"]) page.translate(id)
+
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(page.typesOf("p3").at(-1)).toBe("result")
+    expect(page.typesOf("p4").at(-1)).toBe("queued")
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.typesOf("p4").at(-1)).toBe("result")
+    expect(page.posted.some((message) => message.type === "failure")).toBe(false)
+  })
+
+  it("gives up on a page 30 s after the server first had no room for it", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => {
+      throw new ORPCError(MANGA_ERROR_CODES.rateLimited, {
+        status: 429,
+        data: { retryAfterMs: 8_000 },
+      })
+    })
+    const page = connect(dispatchMangaPort)
+    page.translate("p1", 0)
+    await vi.advanceTimersByTimeAsync(29_999)
+    // Each time it is back in the line, the page is told anew.
+    expect(page.typesOf("p1")).toEqual(
+      Array.from({ length: 4 }, () => ["working", "queued"]).flat(),
+    )
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(page.posted.at(-1)).toEqual({ type: "failure", id: "p1", failure: { kind: "busy" } })
+    expect(sentInputs()).toHaveLength(4)
+  })
+
+  // Both are 429s: the code decides.
+  it("stops a page at the allowance, and gives its turn back", async () => {
+    const { dispatchMangaPort } = await load()
+    const data = {
+      plan: "free",
+      limitPages: 20,
+      remainingPages: 0,
+      pages: 1,
+      resetAt: null,
+    }
+    translateMock
+      .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      .mockImplementationOnce(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+      .mockRejectedValueOnce(new ORPCError(MANGA_ERROR_CODES.quotaExceeded, { status: 429, data }))
+      .mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+
+    for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(page.posted).toContainEqual({
+      type: "failure",
+      id: "p4",
+      failure: { kind: "quota", data },
+    })
+    // Not sent again; the turn it gave back lets the next page go now.
+    expect(sentInputs().filter((input) => input.fingerprint.includes("p4"))).toHaveLength(1)
+    expect(page.typesOf("p5").slice(-2)).toEqual(["working", "result"])
+  })
+})
+
+describe("the answer's stream", () => {
+  it("passes over parts it doesn't know", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockResolvedValueOnce(
+      streamOf([{ type: "progress", step: 1 }, TRANSLATED, { type: "erased" }, ERASED, done(true)]),
+    )
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(page.typesOf("p1")).toEqual(["working", "result"])
+  })
+
+  it.each([
+    ["ends without done", [ERASED, TRANSLATED]],
+    ["is done before the translation came", [ERASED, done(false)]],
+  ])("fails a page whose stream %s", async (_, parts) => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockResolvedValueOnce(streamOf(parts))
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(page.posted).toContainEqual({ type: "failure", id: "p1", failure: { kind: "failed" } })
+    expect(page.posted.some((message) => message.type === "result")).toBe(false)
+  })
+
+  it("fails a page whose stream breaks off", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockResolvedValueOnce({
+      async *[Symbol.asyncIterator]() {
+        yield ERASED
+        throw new ORPCError(MANGA_ERROR_CODES.unavailable, { status: 503 })
+      },
+    })
+    const page = connect(dispatchMangaPort)
+
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(page.posted).toContainEqual({ type: "failure", id: "p1", failure: { kind: "failed" } })
+  })
+})
+
+describe("leaving a page", () => {
+  it("lets a page the server is working on finish when the reader scrolls past it", async () => {
+    const { dispatchMangaPort } = await load()
+    let finish: (() => void) | undefined
+    translateMock.mockImplementationOnce(async () => ({
+      async *[Symbol.asyncIterator]() {
+        await new Promise<void>((resolve) => {
+          finish = resolve
+        })
+        yield* streamOf([ERASED, TRANSLATED, done(false)])
+      },
+    }))
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    page.send({ type: "cancel", id: "p1", force: false })
+    const [, options] = translateMock.mock.calls[0] as Call
+    expect(options.signal.aborted).toBe(false)
+    finish!()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.typesOf("p1")).toEqual(["working", "result"])
+  })
+
+  it("stops a page the reader restored, even while the server works on it", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementationOnce(async (_: unknown, options: { signal: AbortSignal }) =>
+      pending(options),
+    )
+    const page = connect(dispatchMangaPort)
+    page.translate("p1")
+    await vi.advanceTimersByTimeAsync(0)
+
+    page.send({ type: "cancel", id: "p1", force: true })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const [, options] = translateMock.mock.calls[0] as Call
+    expect(options.signal.aborted).toBe(true)
+    expect(page.typesOf("p1")).toEqual(["working"])
+  })
+
+  it("never asks for a waiting page the reader scrolled away from", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4", "p5", "p6"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    page.send({ type: "cancel", id: "p5", force: false })
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(sentInputs().map((input) => input.fingerprint.slice(-6))).toEqual([
+      "p1.jpg",
+      "p2.jpg",
+      "p3.jpg",
+      "p4.jpg",
+      "p6.jpg",
+    ])
+  })
+
+  // A long strip is made to fit a request, which takes a moment, and needs the whole bucket.
+  it("keeps a page left as it was being prepared out of the others' way", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    let prepared: ((page: unknown) => void) | undefined
+    prepareMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          prepared = resolve
+        }),
+    )
+    page.translate("strip", 0)
+    page.send({ type: "cancel", id: "strip", force: false })
+    prepared!({ fingerprint: "strip", page: { kind: "image", data: "AAAA" }, pages: 4 })
+    page.translate("p5")
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(page.typesOf("p5")).toContain("result")
+    expect(page.typesOf("strip")).toEqual([])
+  })
+
+  it("stops every page of a tab that closed, whatever it was doing", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async (_: unknown, options: { signal: AbortSignal }) =>
+      pending(options),
+    )
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4", "p5"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentInputs()).toHaveLength(4)
+
+    page.disconnect()
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    for (const [, options] of translateMock.mock.calls as Call[]) {
+      expect(options.signal.aborted).toBe(true)
+    }
+    expect(sentInputs()).toHaveLength(4)
+  })
+})
+
+describe("classifyMangaError", () => {
+  it.each([
+    [new ORPCError("UNAUTHORIZED", { status: 401 }), { code: "signedOut" }],
+    [new ORPCError(MANGA_ERROR_CODES.betaRestricted, { status: 403 }), { code: "restricted" }],
+    [new ORPCError(MANGA_ERROR_CODES.imageRequired, { status: 404 }), { code: "imageRequired" }],
+    [new ORPCError(MANGA_ERROR_CODES.imageRejected, { status: 422 }), { code: "rejected" }],
+    [new ORPCError(MANGA_ERROR_CODES.unavailable, { status: 503 }), { code: "failed" }],
+    [new ORPCError("BAD_REQUEST", { status: 400 }), { code: "badRequest" }],
+    // A code this build doesn't know, with a status it does.
+    [new ORPCError("MANGA_SOMETHING_NEW", { status: 429 }), { code: "failed" }],
+    // Without the retry time, the bucket's own refill.
+    [
+      new ORPCError(MANGA_ERROR_CODES.rateLimited, { status: 429 }),
+      { code: "rateLimited", retryAfterMs: 5_000 },
+    ],
+    // The allowance's refusal without its data can't open the right dialog.
+    [new ORPCError(MANGA_ERROR_CODES.quotaExceeded, { status: 429 }), { code: "failed" }],
+    [new TypeError("Failed to fetch"), { code: "failed" }],
+  ])("reads %s by its code", async (error, failure) => {
+    const { classifyMangaError } = await import("../translate")
+    expect(classifyMangaError(error)).toEqual(failure)
+  })
+})

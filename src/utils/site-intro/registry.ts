@@ -4,19 +4,23 @@ import { CHATGPT_DIRECTORY_URL, CLAUDE_DIRECTORY_URL } from "@/utils/constants/m
 import { hasNotebaseConnection } from "@/utils/notebase/connection"
 
 /**
- * The features a card on a website can introduce. The rules count them per feature, not
- * per site: the EPUB reader introduced on one ebook site counts on every ebook site, and
- * the MCP server introduced on ChatGPT counts on Claude too.
+ * The features introduced on a website. The rules count them per feature, not per site: the
+ * EPUB reader introduced on one ebook site counts on every ebook site, and the MCP server
+ * introduced on ChatGPT counts on Claude too. Manga translation's is no card but an arrow
+ * at its button (content-runtime/side/manga), under the same rules.
  */
-export const SITE_INTRO_IDS = ["mcp", "paper", "ebook", "dictionary"] as const
+export const SITE_INTRO_IDS = ["mcp", "paper", "ebook", "dictionary", "manga"] as const
 
 export type SiteIntroId = (typeof SITE_INTRO_IDS)[number]
+
+/** The features introduced by a card. */
+export type SiteIntroCardId = Exclude<SiteIntroId, "manga">
 
 /** What a card says: `siteIntro.<copy>` in the locales. ChatGPT and Claude name themselves. */
 export type SiteIntroCopy = "mcpChatgpt" | "mcpClaude" | "paper" | "ebook" | "dictionary"
 
 export interface SiteIntro {
-  id: SiteIntroId
+  id: SiteIntroCardId
   copy: SiteIntroCopy
   /** Where the card's button goes, in a new tab. */
   href: string
@@ -53,7 +57,7 @@ function hosts(...names: string[]) {
 }
 
 /** The website's page, saying the visit came from this card, as the extension's other links do. */
-function websiteLink(path: string, id: SiteIntroId) {
+function websiteLink(path: string, id: SiteIntroCardId) {
   const url = new URL(path, env.WXT_WEBSITE_URL)
   url.searchParams.set("from", `site_intro_${id}`)
   return url.toString()

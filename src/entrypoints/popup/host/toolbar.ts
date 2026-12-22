@@ -26,6 +26,9 @@ export const toolbarPopupHost: PopupHost = {
     sendMessage("setDifficultWordsEnabled", { enabled }, { tabId, ...TOP_FRAME }),
   togglePageTranslationDiagnostics: (tabId) =>
     sendMessage("togglePageTranslationDiagnostics", undefined, { tabId, ...TOP_FRAME }),
+  getMangaTabState: (tabId) => sendMessage("getMangaTabState", undefined, { tabId, ...TOP_FRAME }),
+  setMangaEnabled: (tabId, enabled) =>
+    sendMessage("setMangaEnabled", { enabled }, { tabId, ...TOP_FRAME }),
   canScriptTab: async (tabId) => {
     try {
       await browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: () => {} })

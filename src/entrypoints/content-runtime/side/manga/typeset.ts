@@ -1,0 +1,519 @@
+import type { MangaBlock, MangaBox } from "@/utils/manga/contract"
+
+// Sets a translation into the place the original lettering took, from what the server says
+// of each block: its box, angle, writing direction, line count and speech bubble. A port of
+// the typesetter the manga tests were judged with (read-frog-manga-ocr-test/tools/typeset_v1.py),
+// which only set Chinese: this one measures with the browser's fonts, and keeps words whole in
+// the languages that have to.
+
+/** Vertical forms of the punctuation a column turns. */
+const VERTICAL_FORMS: Record<string, string> = {
+  "，": "︐",
+  "、": "︑",
+  "。": "︒",
+  "：": "︓",
+  "；": "︔",
+  "！": "︕",
+  "？": "︖",
+  "…": "︙",
+  "—": "︱",
+  "─": "︱",
+  "（": "︵",
+  "）": "︶",
+  "(": "︵",
+  ")": "︶",
+  "「": "﹁",
+  "」": "﹂",
+  "『": "﹃",
+  "』": "﹄",
+  "《": "︽",
+  "》": "︾",
+  "“": "﹁",
+  "”": "﹂",
+  ",": "︐",
+  ".": "︒",
+  "!": "︕",
+  "?": "︖",
+  "~": "︴",
+  "～": "︴",
+}
+
+/** Punctuation that never starts a line: it stays at the end of the one before. */
+const NO_LINE_START = new Set("，。！？、：；…）」』》”’,.!?:;)]~～")
+/** The same, turned for a column. */
+const NO_COLUMN_START = new Set([...NO_LINE_START].map((char) => VERTICAL_FORMS[char] ?? char))
+
+/** Scripts that take a hyphen where a word is cut. */
+const HYPHENATED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u
+/** Scripts that put no space between words, and still don't break inside one. */
+const UNSPACED = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
+
+const MIN_FONT_PX = 10
+const MAX_FONT_PX = 72
+const LINE_HEIGHT = 1.25
+const VERTICAL_STEP = 1.06
+const COLUMN_WIDTH = 1.22
+/** Blocks of lines that just fit inside an oval, as parts of its width and height. */
+const OVAL_FITS = [
+  [0.82, 0.57],
+  [0.9, 0.43],
+] as const
+
+/** The width of `text` set at `size` px. */
+export type MeasureText = (text: string, size: number) => number
+
+interface Area {
+  width: number
+  height: number
+  centerX: number
+  centerY: number
+}
+
+export interface TypesetLayout {
+  mode: "horizontal" | "vertical"
+  /** Font size, in the page's pixels. */
+  size: number
+  /** The lines, top to bottom; for vertical text, each column's cells, right to left. */
+  lines: string[][]
+  /** The centre of the text, in the page's pixels. */
+  centerX: number
+  centerY: number
+  /** The text's size before it is turned. */
+  width: number
+  height: number
+  /** Degrees clockwise. */
+  angle: number
+  /** The outline's width, 0 for none. */
+  strokeWidth: number
+}
+
+/** About the smallest lettering that can still be read with the whole page on a screen. */
+export function readableFontSize(pageWidth: number, pageHeight: number): number {
+  return Math.max(MIN_FONT_PX, Math.min(pageWidth, pageHeight) / 80)
+}
+
+/** Whether a language sets manga text in columns: Chinese and Japanese do. */
+export function writesInColumns(targetLanguage: string): boolean {
+  const code = targetLanguage.toLowerCase()
+  return ["zh", "ja", "cmn", "yue", "jpn", "zho"].some(
+    (prefix) => code === prefix || code.startsWith(`${prefix}-`),
+  )
+}
+
+/** Characters that break anywhere: the CJK scripts and their punctuation. */
+function breaksAnywhere(char: string): boolean {
+  return /[⺀-鿿가-힯豈-﫿︰-﹏＀-￯　-〿]/u.test(char)
+}
+
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+const characterSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
+/** The words of a text without spaces, each with the punctuation that belongs to it. */
+function unspacedWords(text: string): string[] {
+  const words: string[] = []
+  for (const { segment, isWordLike } of wordSegmenter.segment(text)) {
+    const before = words.at(-1)
+    const opens = /^[\p{Ps}\p{Pi}]/u.test(segment)
+    if (before && ((!isWordLike && !opens) || !/[\p{L}\p{N}]/u.test(before))) {
+      words[words.length - 1] = before + segment
+    } else {
+      words.push(segment)
+    }
+  }
+  return words
+}
+
+/** Whether a line may end between a word and what follows it without a space. */
+function endsWord(word: string, next: string): boolean {
+  if (/[ ，。、！？：；）」』》～]$/u.test(word)) return true
+  return /\p{L}(?:[-‐–—]|\.{2,}|…+)$/u.test(word) && /\p{L}/u.test(next)
+}
+
+/**
+ * What a line may break between: each CJK character on its own, a word with the spaces after
+ * it, and punctuation that may not start a line glued to what comes before.
+ */
+export function lineTokens(text: string): string[] {
+  const tokens: string[] = []
+  let word = ""
+  const flush = () => {
+    if (word) tokens.push(...(UNSPACED.test(word) ? unspacedWords(word) : [word]))
+    word = ""
+  }
+  for (const char of text) {
+    if (char === "\n") {
+      flush()
+      tokens.push("\n")
+    } else if (NO_LINE_START.has(char) && (word || tokens.length > 0)) {
+      if (word) word += char
+      else if (tokens.at(-1) !== "\n") tokens[tokens.length - 1] += char
+      else word = char
+    } else if (breaksAnywhere(char)) {
+      flush()
+      tokens.push(char)
+    } else if (char === " ") {
+      word += char
+      flush()
+    } else {
+      if (endsWord(word, char)) flush()
+      word += char
+    }
+  }
+  flush()
+  return tokens
+}
+
+/** What a cut without a hyphen counts as against one with it, when choosing between layouts. */
+const BAD_CUT = 100
+
+/** Cuts a word too wide for the line, with a hyphen between two letters wherever it can. */
+function cutWord(word: string, size: number, width: number, measure: MeasureText) {
+  const pieces: string[] = []
+  let cuts = 0
+  let rest = Array.from(characterSegmenter.segment(word), ({ segment }) => segment)
+  while (rest.length > 1 && measure(rest.join("").trimEnd(), size) > width) {
+    let cut = 1
+    let hyphen = ""
+    for (let at = 1; at < rest.length; at++) {
+      const piece = rest.slice(0, at).join("")
+      if (measure(piece, size) > width) break
+      // Two letters at least on either side.
+      const around = rest.slice(Math.max(0, at - 2), at + 2)
+      const inWord = around.length === 4 && around.every((char) => HYPHENATED.test(char))
+      if (inWord && measure(`${piece}-`, size) <= width) {
+        cut = at
+        hyphen = "-"
+      } else if (!hyphen) {
+        cut = at
+      }
+    }
+    pieces.push(rest.slice(0, cut).join("") + hyphen)
+    cuts += hyphen ? 1 : BAD_CUT
+    rest = rest.slice(cut)
+  }
+  pieces.push(rest.join(""))
+  return { pieces, cuts }
+}
+
+/** Fills lines with tokens, and tells what it took: 1 for each hyphen, `BAD_CUT` without one. */
+export function wrapHorizontal(
+  tokens: string[],
+  size: number,
+  width: number,
+  measure: MeasureText,
+): { lines: string[]; cuts: number } {
+  const lines: string[] = []
+  let line = ""
+  let cuts = 0
+  for (const token of tokens) {
+    if (token === "\n") {
+      lines.push(line.trimEnd())
+      line = ""
+      continue
+    }
+    if (measure((line + token).trimEnd(), size) <= width) {
+      line += token
+      continue
+    }
+    if (line.trim()) lines.push(line.trimEnd())
+    line = token.trimStart()
+    if (measure(token.trimEnd(), size) > width) {
+      const word = cutWord(token, size, width, measure)
+      cuts += word.cuts
+      lines.push(...word.pieces.slice(0, -1))
+      line = word.pieces.at(-1)!.trimStart()
+    }
+  }
+  if (line.trim()) lines.push(line.trimEnd())
+  return { lines, cuts }
+}
+
+/**
+ * Fits a text into one of the areas: with as few words cut as a readable size allows, and then
+ * as large as it goes. Smaller than that only when nothing else fits.
+ */
+export function fitHorizontal(
+  text: string,
+  areas: Area[],
+  sourceSize: number,
+  readableSize: number,
+  measure: MeasureText,
+): { size: number; lines: string[]; area: Area } {
+  const tokens = lineTokens(text)
+  for (const [smallest, mostCuts] of [
+    [readableSize, BAD_CUT - 1],
+    [MIN_FONT_PX, Number.POSITIVE_INFINITY],
+  ] as const) {
+    let best: { size: number; lines: string[]; area: Area; cuts: number } | null = null
+    for (const area of areas) {
+      for (let size = largestSize(sourceSize, area); size >= smallest; size--) {
+        if (best?.cuts === 0 && size <= best.size) break
+        const { lines, cuts } = wrapHorizontal(tokens, size, area.width, measure)
+        if (
+          cuts > mostCuts ||
+          lines.length * size * LINE_HEIGHT > area.height ||
+          lines.some((line) => measure(line, size) > area.width * 1.04)
+        ) {
+          continue
+        }
+        if (!best || cuts < best.cuts || (cuts === best.cuts && size > best.size)) {
+          best = { size, lines, area, cuts }
+        }
+      }
+    }
+    if (best) return best
+  }
+  const area = areas[0]!
+  return {
+    size: MIN_FONT_PX,
+    lines: wrapHorizontal(tokens, MIN_FONT_PX, area.width, measure).lines,
+    area,
+  }
+}
+
+/** A column's cells: one character each, except that a number of one or two digits stays whole. */
+export function columnCells(text: string): string[] {
+  const cells: string[] = []
+  for (const match of text.matchAll(/(?<!\d)\d{1,2}(?!\d)|[^\n]/gu)) {
+    const cell = match[0]
+    cells.push(VERTICAL_FORMS[cell] ?? cell)
+  }
+  return cells
+}
+
+export function fitVertical(
+  text: string,
+  width: number,
+  height: number,
+  maxSize: number,
+): { size: number; columns: string[][] } {
+  const cells = columnCells(text)
+  const split = (perColumn: number) => {
+    const columns: string[][] = []
+    for (let index = 0; index < cells.length; index += perColumn) {
+      columns.push(cells.slice(index, index + perColumn))
+    }
+    return columns
+  }
+  for (let size = Math.floor(maxSize); size >= MIN_FONT_PX; size--) {
+    const step = size * VERTICAL_STEP
+    let perColumn = Math.max(1, Math.floor(height / step))
+    // As many columns, evened out, so the last doesn't hold one stray character.
+    const count = Math.ceil(cells.length / perColumn)
+    perColumn = Math.max(1, Math.ceil(cells.length / count))
+    const columns = split(perColumn)
+    for (let index = 1; index < columns.length; index++) {
+      while (columns[index]!.length > 0 && NO_COLUMN_START.has(columns[index]![0]!)) {
+        columns[index - 1]!.push(columns[index]!.shift()!)
+      }
+    }
+    const filled = columns.filter((column) => column.length > 0)
+    const tallest = Math.max(...filled.map((column) => column.length))
+    if (filled.length * size * COLUMN_WIDTH <= width && tallest * step <= height * 1.08) {
+      return { size, columns: filled }
+    }
+  }
+  const step = MIN_FONT_PX * VERTICAL_STEP
+  return { size: MIN_FONT_PX, columns: split(Math.max(1, Math.floor(height / step))) }
+}
+
+/** An area centred where the original was, or as near to there as keeps it inside the bubble. */
+function areaInBubble(bubble: MangaBox, box: MangaBox, width: number, height: number): Area {
+  const [x0, y0, x1, y1] = bubble
+  // With a margin, as far as the area leaves room for one.
+  const reachX = Math.min(width / 2 + (x1 - x0) * 0.06, (x1 - x0) / 2)
+  const reachY = Math.min(height / 2 + (y1 - y0) * 0.06, (y1 - y0) / 2)
+  return {
+    width,
+    height,
+    centerX: Math.min(Math.max((box[0] + box[2]) / 2, x0 + reachX), x1 - reachX),
+    centerY: Math.min(Math.max((box[1] + box[3]) / 2, y0 + reachY), y1 - reachY),
+  }
+}
+
+/** Where a block's text may go: its box, a little more, or most of its bubble when alone in it. */
+export function textArea(
+  box: MangaBox,
+  angle: number,
+  bubble: MangaBox | null,
+  sharesBubble: boolean,
+): Area {
+  const [x0, y0, x1, y1] = box
+  const boxWidth = x1 - x0
+  const boxHeight = y1 - y0
+  const centerX = (x0 + x1) / 2
+  const centerY = (y0 + y1) / 2
+  if (angle) {
+    // The upright area inside the turned text's box.
+    const theta = (Math.abs(angle) * Math.PI) / 180
+    const cos2 = Math.max(1e-6, Math.cos(2 * theta))
+    let width = Math.max(20, (boxWidth * Math.cos(theta) - boxHeight * Math.sin(theta)) / cos2)
+    let height = Math.max(20, (boxHeight * Math.cos(theta) - boxWidth * Math.sin(theta)) / cos2)
+    if (width <= 20 || height <= 20 || Math.abs(angle) > 35) {
+      width = boxWidth * 0.9
+      height = boxHeight * 0.6
+    }
+    return { width, height, centerX, centerY }
+  }
+  const width = boxWidth * 1.1
+  const height = boxHeight * 1.1
+  if (!bubble || sharesBubble) return { width, height, centerX, centerY }
+  // Alone in its bubble, the text may take most of it, centred near where the original was.
+  const bubbleWidth = bubble[2] - bubble[0]
+  const bubbleHeight = bubble[3] - bubble[1]
+  return areaInBubble(
+    bubble,
+    box,
+    Math.min(Math.max(width, bubbleWidth * 0.66), bubbleWidth * 0.82),
+    Math.min(Math.max(height, bubbleHeight * 0.66), bubbleHeight * 0.82),
+  )
+}
+
+/** The part of a bubble that is nearer to one text than to the others in it. */
+function shareOfBubble(bubble: MangaBox, box: MangaBox, others: MangaBox[]): MangaBox {
+  let [x0, y0, x1, y1] = bubble
+  for (const other of others) {
+    const left = box[0] - other[2]
+    const right = other[0] - box[2]
+    const above = box[1] - other[3]
+    const below = other[1] - box[3]
+    const gap = Math.max(left, right, above, below)
+    if (gap === left) x0 = Math.max(x0, box[0] - gap / 2)
+    else if (gap === right) x1 = Math.min(x1, box[2] + gap / 2)
+    else if (gap === above) y0 = Math.max(y0, box[1] - gap / 2)
+    else y1 = Math.min(y1, box[3] + gap / 2)
+  }
+  return [x0, y0, x1, y1]
+}
+
+/**
+ * Where lines may go in a bubble that was lettered in columns: over the width the columns left
+ * free, and the wider the lower, or the corners would stick out of a round bubble.
+ */
+function lineAreas(box: MangaBox, bubble: MangaBox, others: MangaBox[]): Area[] {
+  const share = shareOfBubble(bubble, box, others)
+  let width = share[2] - share[0]
+  let height = share[3] - share[1]
+  if (others.length > 0) {
+    // One oval of a double bubble: how large it is, only its lettering tells.
+    width = Math.min(width, (box[2] - box[0]) * 1.8)
+    height = Math.min(height, (box[3] - box[1]) * 1.35)
+  }
+  // Lettering off the middle: the rest of the bubble's box is then its spikes or its tail.
+  const center = (box[0] + box[2]) / 2
+  const room = 2 * Math.min(center - bubble[0], bubble[2] - center)
+  return OVAL_FITS.map(([wide, high]) =>
+    areaInBubble(share, box, Math.min(width * wide, room), height * high),
+  )
+}
+
+/** The size to start from: a little over the original's, as far as the area has room for it. */
+function largestSize(sourceSize: number, area: Area): number {
+  return Math.floor(Math.max(12, Math.min(sourceSize * 1.25, area.width, area.height, MAX_FONT_PX)))
+}
+
+/** Lays a block's translation out; null for a block without one. */
+export function typesetBlock(
+  block: Pick<
+    MangaBlock,
+    "box" | "angle" | "vertical" | "lineCount" | "bubble" | "outline" | "text"
+  >,
+  options: {
+    /** The boxes of the other blocks in the same bubble. */
+    others: MangaBox[]
+    /** Whether vertical lettering stays in columns. */
+    columns: boolean
+    readableSize: number
+    measure: MeasureText
+  },
+): TypesetLayout | null {
+  const text = block.text?.trim()
+  if (!text) return null
+  const area = textArea(block.box, block.angle, block.bubble, options.others.length > 0)
+  const [x0, y0, x1, y1] = block.box
+  const lineCount = Math.max(1, block.lineCount)
+  const sourceSize = block.angle
+    ? (area.height / lineCount) * 0.82
+    : ((block.vertical ? x1 - x0 : y1 - y0) / lineCount) * 0.82
+  const upright = block.vertical && !block.angle
+
+  if (upright && options.columns) {
+    const { size, columns } = fitVertical(
+      text,
+      area.width,
+      area.height,
+      largestSize(sourceSize, area),
+    )
+    return {
+      mode: "vertical",
+      size,
+      lines: columns,
+      centerX: area.centerX,
+      centerY: area.centerY,
+      width: columns.length * size * COLUMN_WIDTH,
+      height: Math.max(...columns.map((column) => column.length)) * size * VERTICAL_STEP,
+      angle: 0,
+      strokeWidth: block.outline ? Math.max(2, Math.floor(size / 9)) : 0,
+    }
+  }
+  const areas =
+    upright && block.bubble ? [area, ...lineAreas(block.box, block.bubble, options.others)] : [area]
+  const fit = fitHorizontal(text, areas, sourceSize, options.readableSize, options.measure)
+  return {
+    mode: "horizontal",
+    size: fit.size,
+    lines: fit.lines.map((line) => [line]),
+    centerX: fit.area.centerX,
+    centerY: fit.area.centerY,
+    width: Math.max(...fit.lines.map((line) => options.measure(line, fit.size))),
+    height: fit.lines.length * fit.size * LINE_HEIGHT,
+    angle: block.angle,
+    strokeWidth: block.outline ? Math.max(2, Math.floor(fit.size / 9)) : 0,
+  }
+}
+
+export function drawTypesetBlock(
+  context: CanvasRenderingContext2D,
+  layout: TypesetLayout,
+  font: (size: number) => string,
+  fill: string,
+  stroke: string,
+) {
+  context.save()
+  context.translate(layout.centerX, layout.centerY)
+  if (layout.angle) context.rotate((layout.angle * Math.PI) / 180)
+  context.textBaseline = "middle"
+  context.lineJoin = "round"
+  context.fillStyle = fill
+  context.strokeStyle = stroke
+  context.lineWidth = layout.strokeWidth * 2
+  const paint = (text: string, x: number, y: number) => {
+    if (layout.strokeWidth) context.strokeText(text, x, y)
+    context.fillText(text, x, y)
+  }
+  if (layout.mode === "horizontal") {
+    context.font = font(layout.size)
+    context.textAlign = "center"
+    const lineHeight = layout.size * LINE_HEIGHT
+    layout.lines.forEach(([line], index) => {
+      paint(line!, 0, -layout.height / 2 + lineHeight * (index + 0.5))
+    })
+  } else {
+    context.textAlign = "center"
+    const step = layout.size * VERTICAL_STEP
+    const columnWidth = layout.size * COLUMN_WIDTH
+    layout.lines.forEach((column, columnIndex) => {
+      const x = layout.width / 2 - columnWidth * (columnIndex + 0.5)
+      column.forEach((cell, cellIndex) => {
+        // Two digits share a cell: smaller, side by side.
+        context.font = font(layout.size)
+        const cellWidth = context.measureText(cell).width
+        if (cellWidth > layout.size * 1.05) {
+          context.font = font(Math.max(8, (layout.size * layout.size) / cellWidth))
+        }
+        paint(cell, x, -layout.height / 2 + step * (cellIndex + 0.5))
+      })
+    })
+  }
+  context.restore()
+}

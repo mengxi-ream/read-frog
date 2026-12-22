@@ -943,6 +943,10 @@ options:
       empty:
         title: "지금은 테스트 중인 기능이 없습니다"
         description: "새 기능의 테스트가 시작되면 여기에 표시됩니다. 앞으로의 계획은 로드맵에서 확인하세요."
+      features:
+        manga:
+          title: "만화 번역"
+          description: "지원하는 만화 사이트에서 플로팅 버튼 위의 버튼으로 만화 페이지를 내 언어로 번역합니다"
   shortcuts:
     title: 단축키
     pageDescription: 읽는 중에 번역, 읽기, AI 액션을 실행하는 키를 설정합니다.
@@ -2816,3 +2820,61 @@ connectedApps:
       notepadMissing: "지금 연결된 Maimemo 계정에 “$1”이(가) 없습니다. 다른 단어장을 고르거나 새로 만드세요."
       createFailed: "단어장을 만들지 못했습니다. Maimemo 메시지: $1"
       wordOnly: "Maimemo에는 단어만 저장됩니다. 다른 필드는 저장되지 않습니다."
+manga:
+  button:
+    translate: "만화 번역"
+    "on": "켜짐 · 클릭하면 원래 만화로"
+  hint:
+    title: "여기를 눌러 만화를 번역하세요"
+    description: "켜 두면 읽는 곳마다 번역합니다"
+    close: "닫기"
+  bar:
+    working: "번역 중…"
+    queued: "대기 중 · 약 $1초"
+    failed: "번역하지 못했습니다"
+    retry: "다시 시도"
+    holdToPeek: "길게 눌러 원본 보기"
+    cancel: "이 페이지는 번역하지 않기"
+    close: "닫기"
+    restore: "이 페이지 원본으로"
+  dialog:
+    login:
+      title: "로그인하고 만화 번역하기"
+      description: "로그인하면 무료 만화 번역 한도가 있습니다."
+    free:
+      title: "무료 만화 번역 페이지를 다 썼습니다"
+      description: "Pro로 업그레이드하면 만화를 바로 이어서 번역합니다."
+      benefit1: "매달 만화 500페이지 번역, 무료 플랜은 모두 $1페이지"
+      benefit2: "매달 웹페이지 약 3,000개, 비디오 자막 약 200시간"
+      benefit3: "노트 무제한, 플래시카드 복습 무제한"
+      note: "만화는 페이지 단위로 세며, 내장 AI의 주간 한도와 따로입니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
+    paid:
+      title: "이번 달 만화 번역 페이지를 다 썼습니다"
+    pro:
+      description: "Pro는 매달 $1페이지이며 $2에 다시 채워집니다. Ultra는 매달 1,400페이지로, 업그레이드하면 바로 이어서 번역합니다."
+    ultra:
+      description: "Ultra는 매달 $1페이지이며 $2에 다시 채워집니다. 아직 번역하지 않은 페이지는 원본 그대로입니다."
+      ok: "확인"
+    short:
+      title: "남은 페이지가 부족합니다"
+      description: "남은 페이지는 $1페이지인데, 이 긴 이미지는 $2페이지로 셉니다."
+  toast:
+    notFound:
+      title: "이 페이지에서 아직 만화 이미지를 찾지 못했습니다"
+      description: "이미지가 나타나면 자동으로 번역을 시작합니다."
+    blocked:
+      title: "이 사이트는 확장 프로그램이 만화 이미지를 읽지 못하게 합니다"
+      description: "여기서는 당분간 번역할 수 없어 만화 번역을 껐습니다."
+    unavailable:
+      title: "지금은 만화 번역을 사용할 수 없습니다"
+      description: "일단 껐습니다. 잠시 후 다시 켜 보세요."
+  usage:
+    title: "만화 번역 한도"
+    description: "만화 사이트의 만화 페이지를 내 언어로 번역하며, 페이지 단위로 셉니다"
+    pools:
+      free: "무료 페이지"
+      monthly: "월간 페이지"
+    remainingOf: "$1 / $2페이지 남음"
+    used: "$1페이지 사용"
+    resetsOn: "$1 초기화"
+    loadError: "사용량을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."

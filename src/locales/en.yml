@@ -944,6 +944,10 @@ options:
       empty:
         title: "Nothing in beta right now"
         description: "New features show up here when they open for testing. To see what's coming next, check the roadmap."
+      features:
+        manga:
+          title: "Manga translation"
+          description: "On supported manga sites, a button above the floating button translates the manga pages into your language"
   shortcuts:
     title: Shortcuts
     pageDescription: Set the keys that translate, read aloud and run AI actions while you read.
@@ -2963,3 +2967,61 @@ connectedApps:
       notepadMissing: "“$1” isn't in the Maimemo account connected now. Pick another, or make one."
       createFailed: "Couldn't make the notepad. Maimemo said: $1"
       wordOnly: "Maimemo keeps only the word itself; other fields aren't saved."
+manga:
+  button:
+    translate: "Translate manga"
+    "on": "On · click to see the original manga"
+  hint:
+    title: "Click here to translate manga"
+    description: "Once on, pages are translated as you read"
+    close: "Close"
+  bar:
+    working: "Translating…"
+    queued: "Queued · about $1 s"
+    failed: "Not translated"
+    retry: "Retry"
+    holdToPeek: "Hold to see the original"
+    cancel: "Don't translate this page"
+    close: "Close"
+    restore: "Show this page's original"
+  dialog:
+    login:
+      title: "Log in to translate manga"
+      description: "Logging in gives you free manga translation pages."
+    free:
+      title: "Your free manga translation pages are used up"
+      description: "Upgrade to Pro and the manga keeps translating right away."
+      benefit1: "500 manga pages a month, $1 in total on Free"
+      benefit2: "About 3,000 web pages and about 200 hours of video subtitles a month"
+      benefit3: "Unlimited notes and flashcard reviews"
+      note: "Manga is counted by page, apart from Built-in AI's weekly allowance. Pages not yet translated stay as they are."
+    paid:
+      title: "This month's manga translation pages are used up"
+    pro:
+      description: "Pro has $1 pages a month, back on $2. Ultra has 1,400 a month: upgrade and the manga keeps translating right away."
+    ultra:
+      description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
+      ok: "Got it"
+    short:
+      title: "Not enough pages left for this one"
+      description: "Pages left: $1. This long page counts as $2."
+  toast:
+    notFound:
+      title: "No manga pages found on this page yet"
+      description: "Translation starts on its own once the pages show up."
+    blocked:
+      title: "This site doesn't let extensions read its manga pages"
+      description: "Manga can't be translated here for now, so manga translation is off."
+    unavailable:
+      title: "Manga translation isn't available right now"
+      description: "It's off for now. Try turning it on again in a little while."
+  usage:
+    title: "Manga translation pages"
+    description: "Translate manga pages on manga sites, counted by page"
+    pools:
+      free: "Free pages"
+      monthly: "Monthly pages"
+    remainingOf: "$1 / $2 pages left"
+    used: "Used $1 pages"
+    resetsOn: "Resets on $1"
+    loadError: "Unable to load your pages. Please try again later."

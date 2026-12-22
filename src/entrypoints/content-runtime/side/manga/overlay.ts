@@ -1,0 +1,551 @@
+import type { Box, MangaPageElement } from "./page-geometry"
+import type { PreparedMangaPage } from "./render"
+import { NOTRANSLATE_CLASS, OVERLAY_HOST_ATTRIBUTE } from "@/utils/constants/dom-labels"
+import { MANGA_PAGE_UI_CSS } from "@/utils/content-ui-css"
+import { placeForBar } from "./bar-place"
+import {
+  clippingAncestors,
+  drawnRect,
+  isFixedIn,
+  isShown,
+  layoutPlace,
+  sharedBox,
+  stackingIndex,
+} from "./page-geometry"
+import { drawMangaPageBand } from "./render"
+
+const DRAWING_TAG = "read-frog-manga-page"
+const BAR_TAG = "read-frog-manga-bar"
+const Z_INDEX_PROPERTY = "--rf-manga-z"
+/** The side of the square that tells where a layer is and how large the site shows it. */
+const PROBE_PX = 100
+/** A canvas taller than this many device pixels is drawn in several, which every browser takes. */
+const BAND_HEIGHT = 4096
+/** The most device pixels one page's drawing takes; a bigger page is drawn a little softer. */
+const PIXEL_BUDGET = 24_000_000
+/**
+ * The least room the bar looks for, whatever it says at the moment: it stays where it is as a
+ * page goes from one state to the next. Only one that says more takes its own width.
+ */
+const BAR_SIZE = { width: 160, height: 32 }
+
+/** Events that would reach the site's own handlers (turning the page on a click) past the bar. */
+const CONTAINED_EVENTS = [
+  "click",
+  "dblclick",
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "touchstart",
+  "touchend",
+  "contextmenu",
+  "keydown",
+  "keyup",
+] as const
+
+// Page CSS can't reach into the shadow tree, and an !important :host rule wins over the page's
+// own !important ones, so these hold whatever the site's stylesheets say about unknown elements.
+// They win over the host's inline style too, so its z-index comes by a custom property, which
+// `all` leaves alone, as it does the direction.
+const HOST_CSS = `
+:host {
+  all: initial !important;
+  direction: ltr !important;
+  display: block !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  overflow-anchor: none !important;
+  pointer-events: none !important;
+  visibility: inherit !important;
+  z-index: var(${Z_INDEX_PROPERTY}, auto) !important;
+}
+:host([data-fixed]) {
+  position: fixed !important;
+}
+.rf-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: ${PROBE_PX}px;
+  height: ${PROBE_PX}px;
+  visibility: hidden;
+}
+.rf-frame {
+  position: absolute;
+  overflow-y: clip;
+}
+.rf-frame.rf-drawing {
+  overflow: hidden;
+}
+.rf-bands,
+.rf-bands > canvas {
+  position: absolute;
+}
+.rf-bands > canvas {
+  left: 0;
+  width: 100%;
+}
+.rf-bar-slot {
+  position: sticky;
+  width: 100%;
+  height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-right: 8px;
+  padding-top: 8px;
+  pointer-events: none;
+}
+.rf-bar-slot[data-followed] {
+  position: absolute;
+}
+`
+
+let sharedSheet: CSSStyleSheet | null | undefined
+
+function styleShadowRoot(root: ShadowRoot) {
+  const css = `${MANGA_PAGE_UI_CSS}\n${HOST_CSS}`
+  if (sharedSheet === undefined) {
+    try {
+      sharedSheet = new CSSStyleSheet()
+      sharedSheet.replaceSync(css)
+    } catch {
+      sharedSheet = null
+    }
+  }
+  if (sharedSheet) {
+    try {
+      root.adoptedStyleSheets = [sharedSheet]
+      return
+    } catch {
+      // Firefox may refuse a sheet made in the content script's world for the page's tree.
+    }
+  }
+  const style = document.createElement("style")
+  style.textContent = css
+  root.append(style)
+}
+
+/** An element of ours among the site's, with a frame in it, over some part of the page. */
+class Layer {
+  readonly host: HTMLElement
+  readonly frame = document.createElement("div")
+  private readonly probe = document.createElement("div")
+  private zIndex = ""
+
+  constructor(tag: string) {
+    this.host = document.createElement(tag)
+    this.host.classList.add(NOTRANSLATE_CLASS)
+    this.host.setAttribute(OVERLAY_HOST_ATTRIBUTE, "")
+    // Closed: the picture under a translation may be one the page itself can't read, when the
+    // background got it with the reader's cookies, and an open root would give the page the
+    // canvases its lettering is drawn on.
+    const root = this.host.attachShadow({ mode: "closed" })
+    styleShadowRoot(root)
+    this.probe.className = "rf-probe"
+    this.frame.className = "rf-frame"
+    root.append(this.probe, this.frame)
+  }
+
+  /**
+   * Whether it is in a part of the page that is laid out, and shown the right way round: a
+   * reader may mirror the row its pages are in, and mirror each of them back.
+   */
+  get isUpright() {
+    const before = this.probe.getBoundingClientRect()
+    this.probe.style.translate = "100% 100%"
+    const after = this.probe.getBoundingClientRect()
+    this.probe.style.translate = ""
+    return after.left > before.left && after.top > before.top
+  }
+
+  /** Turns the window's pixels into the layer's own: the site may show what it is in scaled. */
+  ruler(): (box: Box) => Box {
+    const { left, top, width, height } = this.probe.getBoundingClientRect()
+    const scaleX = width / PROBE_PX || 1
+    const scaleY = height / PROBE_PX || 1
+    return (box) => ({
+      left: (box.left - left) / scaleX,
+      top: (box.top - top) / scaleY,
+      width: box.width / scaleX,
+      height: box.height / scaleY,
+    })
+  }
+
+  /**
+   * Where `element` is in the window as the layer's ruler is read. Safari tells where a moving
+   * thing is at the very moment it is asked, so two answers in a row are of two places: the
+   * element was halfway between those before and after the ruler.
+   */
+  measure(element: Element): { rect: Box; toLayer: (box: Box) => Box } {
+    const before = element.getBoundingClientRect()
+    const toLayer = this.ruler()
+    const after = element.getBoundingClientRect()
+    const halfway = (key: keyof Box) => (before[key] + after[key]) / 2
+    const rect = {
+      left: halfway("left"),
+      top: halfway("top"),
+      width: halfway("width"),
+      height: halfway("height"),
+    }
+    return { rect, toLayer }
+  }
+
+  setZIndex(zIndex: string) {
+    // Set only when it changed: the controller hears of every inline style that is.
+    if (zIndex === this.zIndex) return
+    this.zIndex = zIndex
+    this.host.style.setProperty(Z_INDEX_PROPERTY, zIndex)
+  }
+}
+
+function setBox({ style }: HTMLElement, { left, top, width, height }: Box) {
+  style.left = `${left}px`
+  style.top = `${top}px`
+  style.width = `${width}px`
+  style.height = `${height}px`
+}
+
+/** The end of <body>, or of the element in full screen, outside of which nothing is drawn. */
+function outerContainer(element: MangaPageElement): Element {
+  const fullscreen = document.fullscreenElement
+  const holds = fullscreen && fullscreen !== element && fullscreen.contains(element)
+  return holds ? fullscreen : (document.body ?? document.documentElement)
+}
+
+/** What doesn't change as the page scrolls. */
+interface Surroundings {
+  container: Element
+  fixed: boolean
+  /** The page's z-index in `container`. */
+  zIndex: string
+  /** The boxes that clip the page, and those of them that don't clip the drawing by themselves. */
+  panes: Element[]
+  drawingPanes: Element[]
+}
+
+/**
+ * What manga translation lays over one page: its lettering, and its bar.
+ *
+ * The lettering goes beside the picture, at the end of what holds it. There it moves, fades and
+ * is clipped with the page, and lies under the site's menus as the page does, without our doing;
+ * it takes no room, so nothing of the site's moves. Where the site's own rules go by a picture's
+ * neighbours all the same, it goes to the end of <body> instead.
+ *
+ * The bar is always there: it has to be above the layers a reader lays over its pages to catch
+ * clicks, and clear of its menus (./bar-place.ts).
+ */
+export class MangaPageOverlay {
+  /** Takes the page's bar (ui/page-bars.tsx). */
+  readonly barSlot = document.createElement("div")
+  private readonly drawing = new Layer(DRAWING_TAG)
+  private readonly bar = new Layer(BAR_TAG)
+  private readonly bands = document.createElement("div")
+  private prepared: PreparedMangaPage | null = null
+  private canvases: HTMLCanvasElement[] = []
+  /** The device pixels the drawing was made for; null while nothing is drawn. */
+  private drawnSize: { width: number; height: number } | null = null
+  /** The page's size in the window. */
+  private pageSize = { width: 0, height: 0 }
+  private near = true
+  private covered = false
+  private peeking = false
+  private visible = false
+  private barState: "none" | "waiting" | "out" = "none"
+  /** Whether the drawing goes beside the picture. */
+  private beside = true
+  /** Where the picture was when the overlay was put over it: see `whereabouts`. */
+  private placedFor = ""
+  private surroundings: Surroundings | null = null
+
+  constructor(readonly element: MangaPageElement) {
+    this.bands.className = "rf-bands"
+    this.drawing.frame.classList.add("rf-drawing")
+    this.drawing.frame.append(this.bands)
+    this.barSlot.className = `rf-bar-slot ${NOTRANSLATE_CLASS} text-base antialiased font-sans text-foreground`
+    this.bar.frame.append(this.barSlot)
+    for (const type of CONTAINED_EVENTS) {
+      this.bar.host.addEventListener(type, (event) => event.stopPropagation())
+    }
+  }
+
+  /** What shows of the page, for the pointer; null while it isn't shown. */
+  get screenRect(): DOMRect | null {
+    if (!this.visible) return null
+    const rect = this.bar.frame.getBoundingClientRect()
+    return rect.width > 0 ? rect : null
+  }
+
+  /** The translation to draw: `align` then draws it. */
+  setResult(prepared: PreparedMangaPage | null) {
+    this.prepared = prepared
+    this.drawnSize = null
+    if (!prepared) this.removeDrawing()
+  }
+
+  get hasResult() {
+    return this.prepared !== null
+  }
+
+  /**
+   * Near the screen it keeps its drawing. Far from it, the drawing's memory goes, and its bar
+   * takes no room: nothing puts that over the page again there, and where the page was before
+   * the window changed, it would make the site scroll further than it goes.
+   */
+  setNear(near: boolean) {
+    this.near = near
+    if (near) return
+    this.removeDrawing()
+    this.bar.frame.style.display = "none"
+  }
+
+  /** Whether another page lies over this one: then nothing of it shows, its bar neither. */
+  setCovered(covered: boolean) {
+    this.covered = covered
+  }
+
+  /** Whether the page has a bar, and whether that is out or waits for the pointer. */
+  setBar(state: "none" | "waiting" | "out") {
+    if (state === this.barState) return
+    const had = this.barState !== "none"
+    this.barState = state
+    if (state === "none") {
+      this.bar.host.remove()
+      return
+    }
+    if (!had) this.place(true)
+    this.placeBar()
+  }
+
+  setPeeking(peeking: boolean) {
+    this.peeking = peeking
+    this.bands.style.visibility = peeking ? "hidden" : ""
+  }
+
+  get isPeeking() {
+    return this.peeking
+  }
+
+  /**
+   * Puts the overlay over the picture as it is now. `full` also reads again what only changes
+   * with the page's layout.
+   */
+  align(full = false) {
+    this.place(full)
+    if (!this.visible) return
+    const size = this.deviceSize()
+    const drawn = this.drawnSize
+    if (
+      !drawn ||
+      Math.abs(drawn.width - size.width) > drawn.width * 0.02 ||
+      Math.abs(drawn.height - size.height) > drawn.height * 0.02
+    ) {
+      this.paint()
+    }
+    this.placeBar()
+  }
+
+  /**
+   * Goes with the picture where it moved since, and says whether it did. A drawing of another
+   * size is only stretched on the way, as making it again takes more than a frame has: `align`
+   * does once the picture is still.
+   */
+  trail(): boolean {
+    if (this.whereabouts() === this.placedFor) return false
+    this.place()
+    if (this.visible && !this.drawnSize) this.paint()
+    return true
+  }
+
+  /** The page scrolled, or a pane in it. */
+  followScroll() {
+    this.trail()
+    // One that waits for the pointer is placed as it comes out.
+    if (this.barState === "out") this.placeBar()
+  }
+
+  /**
+   * Takes the drawing from beside the picture for good; false when it isn't there. The rule
+   * that says which pictures are pages may go by their neighbours (`:only-child`).
+   */
+  leavePicture(): boolean {
+    if (!this.beside || !this.drawing.host.isConnected) return false
+    this.beside = false
+    this.place(true)
+    return true
+  }
+
+  /** Puts the bar where it can be seen and clicked, by what the site has over the page now. */
+  private placeBar() {
+    const seen = this.barState === "none" ? null : this.screenRect
+    if (!seen || !this.surroundings) return
+    const { fixed, panes, zIndex, container } = this.surroundings
+    const width = Math.max(BAR_SIZE.width, this.barSlot.firstElementChild?.clientWidth ?? 0)
+    const place = placeForBar(this.element, seen, { ...BAR_SIZE, width }, zIndex, container)
+    this.bar.setZIndex(place.zIndex)
+    this.barSlot.style.visibility = place.covered ? "hidden" : ""
+    // Scrolled with the page, the browser holds the bar at the window's top without a jolt. A
+    // page in a pane, or fixed, is followed, and its bar put where that comes to.
+    const followed = fixed || panes.length > 0
+    this.barSlot.toggleAttribute("data-followed", followed)
+    const top = followed ? Math.max(0, place.top - seen.top) : place.top
+    const { height } = this.bar.ruler()({ left: 0, top: 0, width: 0, height: top })
+    this.barSlot.style.top = `${height}px`
+  }
+
+  /**
+   * Where the picture is from the overlay's layers, and how much it shows: the same while they
+   * scroll as one.
+   */
+  private whereabouts(): string {
+    if (this.covered || !isShown(this.element)) return "hidden"
+    const rect = this.element.getBoundingClientRect()
+    const places = [this.drawing, this.bar]
+      .filter((layer) => layer.host.isConnected)
+      .flatMap((layer) => Object.values(layer.ruler()(rect)))
+    return [
+      ...places.map((value) => value.toFixed(2)),
+      getComputedStyle(this.element).opacity,
+    ].join(" ")
+  }
+
+  private place(full = false) {
+    const { element, drawing, bar } = this
+    const { width, height } = element.getBoundingClientRect()
+    this.visible = width >= 2 && height >= 2 && !this.covered && isShown(element)
+    if (!this.visible) {
+      drawing.frame.style.display = "none"
+      bar.frame.style.display = "none"
+      this.placedFor = this.whereabouts()
+      return
+    }
+    const container = outerContainer(element)
+    const moved = [this.joinDrawing(container), this.joinBar(container)].includes(true)
+    if (full || moved || !this.surroundings) this.surroundings = this.lookAround(container)
+
+    const { rect, toLayer: toDrawing } = drawing.measure(element)
+    const style = getComputedStyle(element)
+    const { drawn, content } = drawnRect(element, rect, style)
+    const crop = /cover|none/.test(style.objectFit) ? [drawn, content] : [drawn]
+    const shownOf = (panes: Element[]) =>
+      sharedBox([...crop, ...panes.map((pane) => pane.getBoundingClientRect())])
+    const clip = shownOf(this.surroundings.drawingPanes)
+    const seen = shownOf(this.surroundings.panes)
+    const toBar = bar.ruler()
+    this.placedFor = this.whereabouts()
+    this.pageSize = drawn
+
+    drawing.frame.style.display = clip ? "" : "none"
+    if (clip) {
+      const frame = toDrawing(clip)
+      const page = toDrawing(drawn)
+      setBox(drawing.frame, frame)
+      setBox(this.bands, { ...page, left: page.left - frame.left, top: page.top - frame.top })
+      // What holds the picture fades both; what the picture does itself, its drawing has to do.
+      drawing.frame.style.opacity = style.opacity
+    }
+    // No more than what shows: over a pane's whole strip, it would make the window scroll.
+    bar.frame.style.display = seen && this.near ? "" : "none"
+    if (seen) setBox(bar.frame, toBar(seen))
+  }
+
+  /** Whether the drawing went somewhere else in the page. */
+  private joinDrawing(container: Element): boolean {
+    if (!this.prepared || !this.near) return false
+    const { host } = this.drawing
+    const holder = this.element.closest("picture")?.parentElement ?? this.element.parentElement
+    const parent = this.beside && holder ? holder : container
+    if (host.parentNode === parent) return false
+    const before = layoutPlace(this.element)
+    parent.append(host)
+    if (parent === container) return true
+    if (layoutPlace(this.element) !== before || !this.drawing.isUpright) {
+      this.beside = false
+      this.joinDrawing(container)
+    }
+    return true
+  }
+
+  private joinBar(container: Element): boolean {
+    if (this.barState === "none" || this.bar.host.parentNode === container) return false
+    container.append(this.bar.host)
+    return true
+  }
+
+  private lookAround(container: Element): Surroundings {
+    const { element, drawing, bar } = this
+    const fixed = isFixedIn(element, container)
+    const zIndex = stackingIndex(element, container)
+    const panes = clippingAncestors(element, container)
+    bar.host.toggleAttribute("data-fixed", fixed)
+    const parent = drawing.host.parentElement
+    if (parent) {
+      drawing.host.toggleAttribute("data-fixed", isFixedIn(element, parent))
+      drawing.setZIndex(stackingIndex(element, parent))
+    }
+    const holder = drawing.host.offsetParent
+    return {
+      container,
+      fixed,
+      zIndex,
+      panes,
+      drawingPanes: panes.filter((pane) => !holder || (pane !== holder && holder.contains(pane))),
+    }
+  }
+
+  /** The device pixels the drawing takes at the page's size. */
+  private deviceSize() {
+    const dpr = window.devicePixelRatio || 1
+    const pixels = this.pageSize.width * this.pageSize.height * dpr * dpr
+    const scale = dpr * Math.min(1, Math.sqrt(PIXEL_BUDGET / pixels))
+    return {
+      width: Math.max(1, Math.round(this.pageSize.width * scale)),
+      height: Math.max(1, Math.round(this.pageSize.height * scale)),
+    }
+  }
+
+  private removeDrawing() {
+    for (const canvas of this.canvases) {
+      canvas.width = 0
+      canvas.height = 0
+      canvas.remove()
+    }
+    this.canvases = []
+    this.drawnSize = null
+    this.drawing.host.remove()
+  }
+
+  private paint() {
+    const prepared = this.prepared
+    if (!prepared || !this.near) return
+    const target = this.deviceSize()
+    const count = Math.ceil(target.height / BAND_HEIGHT)
+    while (this.canvases.length > count) this.canvases.pop()!.remove()
+    while (this.canvases.length < count) {
+      const canvas = document.createElement("canvas")
+      this.bands.append(canvas)
+      this.canvases.push(canvas)
+    }
+    const scaleX = target.width / prepared.width
+    const scaleY = target.height / prepared.height
+    this.canvases.forEach((canvas, index) => {
+      const bandTop = index * BAND_HEIGHT
+      const bandHeight = Math.min(BAND_HEIGHT, target.height - bandTop)
+      canvas.width = target.width
+      canvas.height = bandHeight
+      canvas.style.top = `${(bandTop / target.height) * 100}%`
+      canvas.style.height = `${(bandHeight / target.height) * 100}%`
+      const context = canvas.getContext("2d")
+      if (!context) return
+      drawMangaPageBand(context, prepared, scaleX, scaleY, bandTop / scaleY, bandHeight / scaleY)
+    })
+    this.drawnSize = target
+  }
+
+  destroy() {
+    this.removeDrawing()
+    this.bar.host.remove()
+  }
+}

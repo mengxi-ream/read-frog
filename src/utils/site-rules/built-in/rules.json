@@ -4646,5 +4646,1735 @@
     "description": "raea.io draws its letter's display lines ([data-ink]) as canvas ink and makes their DOM text transparent, so a translation inside them never shows. Recoloring only the translation is not enough: the ink keeps drawing the English over a translation-only swap, and a bilingual translation breaks the ink's resize handler. While a translation is on the page, show the lines as plain text and hide the canvas, the site's own fallback when the ink fails to load. `body` outranks the site's rule without !important, so translation styles keep their colors",
     "matches": "raea.io",
     "injectedCss": "body .letter.ink-on [data-ink] { color: var(--foreground); }\n.letter > canvas[aria-hidden='true'] { display: none; }"
+  },
+  {
+    "id": "manga-fanbox",
+    "matches": "*.fanbox.cc",
+    "manga": {
+      "images": ["[class^='LazyImage__ImageWrapper'] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ko-comic",
+    "matches": "*comic.naver.com",
+    "manga": {
+      "images": [".toon_view_lst img", ".wt_viewer img", ".swiper-slide img"],
+      "ignoreSources": ["bg_transparency.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ko-commic",
+    "matches": [
+      "funbe*.com",
+      "happytoon01.com",
+      "tkor*.com",
+      "toonkor*.org",
+      "www.twmanga.com",
+      "www.mgeko.cc",
+      "greentoon.net",
+      "dynasty-scans.com",
+      "mangaoi.net"
+    ],
+    "manga": {
+      "images": [
+        "#toon_content_imgs img",
+        "#toon_img img",
+        ".webtoon-read-section img",
+        "img.i-amphtml-fill-content",
+        "#chapter-reader img",
+        ".toon_content img",
+        "#image img",
+        ".item-chapter img"
+      ],
+      "ignoreSources": ["loading.svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangaplus-shueisha",
+    "matches": "mangaplus.shueisha.*",
+    "manga": {
+      "images": [".zao-surface .zao-image", ".story-see-content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-zebrack-shueisha",
+    "matches": ["zebrack-comic.shueisha.*", "mangamillion.shueisha.co.jp"],
+    "manga": {
+      "images": [".eAvsta_root img.G54Y0W_page"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-rawlazy",
+    "matches": "rawlazy.io",
+    "manga": {
+      "images": [".z_content img"],
+      "ignoreSources": ["load.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-klz9",
+    "matches": "klz9.com/*chapter*",
+    "manga": {
+      "images": [".chapter-img", "main img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-nyxscans",
+    "matches": "nyxscans.com/series/*/*",
+    "manga": {
+      "images": ["figure img[src*=nyxscans]"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-toptoon",
+    "matches": "toptoon.com",
+    "manga": {
+      "images": [".comic_img img", ".comic_img canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hentairox-com",
+    "matches": "hentairox.com",
+    "manga": {
+      "images": [".container img[class*='image']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comemh8",
+    "matches": "www.comemh8.com",
+    "manga": {
+      "images": [".img-box img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-fhentai",
+    "matches": "fhentai.net",
+    "manga": {
+      "images": ["img[loading='lazy']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-baramangaonline",
+    "matches": "baramangaonline.com",
+    "manga": {
+      "images": [".entry-inner > div > a > img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hitomi",
+    "matches": ["hitomi.la", "hitomi.si"],
+    "manga": {
+      "images": ["#comicImages img", "#mobileImages img", ".chapter-img > img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-acgmhh",
+    "matches": "acgmhh.com",
+    "manga": {
+      "images": [".manga-picture img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-jmanga",
+    "matches": ["jmanga.*", "*.jmanga.*"],
+    "manga": {
+      "images": [".container-reader-chapter img"],
+      "ignoreSources": ["data:image/gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-twicomi",
+    "matches": "https://twicomi.com/manga*",
+    "manga": {
+      "images": [".image img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-wnacg",
+    "matches": ["wnacg.com", "www.wnacg.com", "www.wn02.cc", "www.wnacg.ru", "www.wnacg*.cc"],
+    "manga": {
+      "images": ["#imgarea img", "#img_list img", "#content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-readcomicsonline",
+    "matches": "readcomicsonline.ru",
+    "manga": {
+      "images": ["#all img.img-responsive", "#ppp img.img-responsive", "img#reader-img"],
+      "ignoreSources": ["data:image/gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-nhentai",
+    "matches": ["nhentai.net", "6hentai.net", "nhentai.com", "vortexscans.org"],
+    "manga": {
+      "images": ["#image-container img", ".image-container img", "div[id^=page] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-kemono",
+    "matches": ["kemono.su", "kemono.cr", "pawchive.pw"],
+    "manga": {
+      "images": [
+        ".post__thumbnail figure img",
+        "[class*='_imageList_'] a[class*='_imageLink_'] > img"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-iframe-manga",
+    "matches": ["freeonlinehd.site", "weebrook.com"],
+    "manga": {
+      "images": [".page-break img[class*='lazyloaded']"],
+      "ignoreSources": ["blank.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-toonily",
+    "matches": "toonily.com",
+    "manga": {
+      "images": [".page-break.no-gaps img"],
+      "ignoreSources": ["blank.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangadistrict-manhwaclan",
+    "matches": [
+      "mangadistrict2.com",
+      "manhwaclan.com",
+      "manhuaread.com",
+      "www.mangaread.org",
+      "mangaforfree.net",
+      "bakamh.com",
+      "yakshascans.com",
+      "topcomicporno.com",
+      "toonclash.com",
+      "rawdex.net",
+      "reset-scans.org",
+      "cultivationmanhua.com",
+      "freeonlinehd.site",
+      "weebrook.com"
+    ],
+    "manga": {
+      "images": [".page-break.no-gaps img", ".page-break img[class*='lazyloaded']"],
+      "ignoreSources": ["blank.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-wn01",
+    "matches": "www.wn01.*",
+    "manga": {
+      "images": ["#img_list img", "#content img[id*=img]"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-pixhentai-com",
+    "matches": ["pixhentai.com", "kaynscan.org"],
+    "manga": {
+      "images": [".thumbnail img", "figure img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwaclub",
+    "matches": "manhwaclub.net",
+    "manga": {
+      "images": [".reading-content .page-break.no-gaps img.wp-manga-chapter-img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-jinmangas",
+    "matches": "jinmangas.com",
+    "manga": {
+      "images": [".reading-content .page-break.no-gaps img.wp-manga-chapter-img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwaread",
+    "matches": ["manhwaread.com", "www.manhwaread.com"],
+    "manga": {
+      "images": [
+        "#imagesList img.reading-image",
+        "#imagesList .reading-page img",
+        "#imagesList img"
+      ],
+      "ignoreSources": ["data:,"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwabuddy",
+    "matches": "manhwabuddy.com",
+    "manga": {
+      "images": [".reading-content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-wto-to",
+    "matches": "wto.to",
+    "manga": {
+      "images": ["div[name='image-item'] > div > img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-pash-up",
+    "matches": "pash-up.jp",
+    "manga": {
+      "images": ["#canvasCluster canvas", "#viewport1 canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-bookwalker",
+    "matches": "*.bookwalker.jp",
+    "manga": {
+      "images": ["#renderer .currentScreen canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-h-comic-canvas",
+    "matches": [
+      "www.sukima.me",
+      "piccoma.com",
+      "jmcomic-zzz.one",
+      "comix.to",
+      "comix.ws",
+      "pocket.shonenmagazine.com",
+      "youngchampion.jp",
+      "manga-one.com",
+      "book.dmm.com"
+    ],
+    "manga": {
+      "images": [
+        ".slick-track canvas",
+        ".PCM-viewer2_canvas_wrap canvas",
+        ".scramble-page canvas",
+        ".center img",
+        ".rpage-main__inner img",
+        ".rpage-page__img[data]",
+        ".c-viewer__comic canvas",
+        ".-cv-page-canvas canvas",
+        "[class*='slide_container'] img",
+        ".page canvas"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwaweb",
+    "matches": "manhwaweb.com/leer/*",
+    "manga": {
+      "images": [
+        "img[src^='https://img2mw.xyz/manhwas/']",
+        ".flex.flex-col.items-center.w-full img.w-full"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-kencomics-com",
+    "matches": "kencomics.com/series/*/chapter-*",
+    "manga": {
+      "images": [".comic-images-wrapper .image-container img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-wmanhua",
+    "matches": "www.wmanhua.com/chapter/*",
+    "manga": {
+      "images": ["#comicContainer .images img.comic-image"],
+      "ignoreSources": ["/resource/image/loading.svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-18mh",
+    "matches": "18mh.net/comic/chapter/*",
+    "manga": {
+      "images": ["main[data-comic-info] > section > img"],
+      "ignoreSources": ["/static/frontend/images/loading.svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-v-comic",
+    "matches": [
+      "newmanhwa.com",
+      "ex.fangliding.*",
+      "fxfx302.com",
+      "comic-meteor.jp",
+      "klmanga.*",
+      "readallcomics.com",
+      "e-hentai.org",
+      "nhentai.xxx",
+      "mangatoto.com",
+      "batotoo.com",
+      "mangatoto.net",
+      "ranfren.neocities.org",
+      "readmanga18.com",
+      "manga18.club",
+      "utoon.net",
+      "manhuapica.com",
+      "m.ac.qq.com",
+      "rawdevart.art",
+      "manga-shinchan.com",
+      "cn.twbzmg.com",
+      "mangalib.org",
+      "yaoimangaonline.com",
+      "nhentaiyaoi.net",
+      "www.orchisasia.org",
+      "novelcrow.com",
+      "www.comic-ryu.jp",
+      "www.177picyy.com",
+      "yymanhua.com",
+      "www.antbyw.com",
+      "www.ctccomic.com",
+      "nyaa.fan",
+      "www.mangago.me",
+      "rinkocomics.com",
+      "rokaricomics.com",
+      "hanimeone.me",
+      "roliascan.com",
+      "novelpia.com",
+      "manhwaraw18.com",
+      "nhentai.to",
+      "www.zerobywai.com",
+      "www.zerobyw33.com/pc/view/*",
+      "toongod.cc",
+      "kingofshojo.com",
+      "weebcentral.com",
+      "*.mrblue.com",
+      "jumptoon-next.com",
+      "www.mangasincensura.com",
+      "lrr.tvc-16.science",
+      "mangarawad.org",
+      "mangarawad.blog",
+      "mangarawad.buzz",
+      "mangaflame.org",
+      "manhwa404.com",
+      "manhwahentai.io",
+      "beehentai.com",
+      "xmanga.org",
+      "rokuhentai.com",
+      "rawkuma.net",
+      "florascans.net",
+      "comic.mf-fleur.jp",
+      "wfwf395.com",
+      "wfwf399.com",
+      "komiic.com",
+      "manhwaus.org",
+      "manga18.me",
+      "www.tichct.org",
+      "manhuaplus.org",
+      "www.manhuazhan.com",
+      "momon-ga.com",
+      "blossommanga.com",
+      "w226.npdn.top",
+      "www.hmttmh.com",
+      "rawkuma.com",
+      "komiku.com",
+      "komiku.one",
+      "manga18fx.cc",
+      "rule34.xxx",
+      "webtoonraw.com",
+      "sololevelingfree.vip",
+      "topreadmanga.com",
+      "kissmanga.in",
+      "revengeoftheiron-bloodedswordhound.one",
+      "www.wn03.ru",
+      "02.ikiru.wtf",
+      "mangahub.ru",
+      "ezmanga.org",
+      "magustoon.org",
+      "manhwa18.net",
+      "violetscans.org",
+      "www.publicdiplomacymagazine.com",
+      "raw1001.net",
+      "mkissa.to",
+      "syosetu.si",
+      "www.iqiyi.com/manhua/*",
+      "mangarawjp.me",
+      "cartoonporn.to",
+      "e621.net",
+      "kagane.to",
+      "soraraw.com",
+      "qimanga.com",
+      "gomuraw.biz",
+      "webtoonscan.com",
+      "www.zipcomic.com",
+      "batcave.biz",
+      "www.twbzmg.com",
+      "demonicscans.org",
+      "18comic.vip",
+      "www.wn09.shop",
+      "nyraxmanga.com",
+      "tiamanhwa.net",
+      "www.yinmh.com",
+      "www.manhwas.men",
+      "*.uzakichanmanga.com",
+      "book18.fans",
+      "mangayun.com",
+      "violetmanga.com",
+      "m.fanfox.net",
+      "comics.8muses.com",
+      "comicland.org",
+      "mangahub.io"
+    ],
+    "excludeMatches": ["ranfren.neocities.org/main*"],
+    "manga": {
+      "images": [
+        "#reader figure img.is-loaded",
+        "#img",
+        ".image-view img",
+        "#content img",
+        ".render .z_content img",
+        ".render img",
+        ".z_content img",
+        "center img.bgimglazy-load",
+        "#i3 #img",
+        "#sd img",
+        "#readerContainer img",
+        "#p2pReader [data-sentry-component='BouncyImage'] img",
+        "div[name='image-item'] img",
+        "img.page-img",
+        "#viewer img",
+        "center img",
+        ".image_story img",
+        ".read-content img",
+        ".reading-content .page-break img",
+        "figure img[src*=nyxscans]",
+        "#chapter-images-id img",
+        "#chapter-images img",
+        ".comic-pic",
+        ".chapter-img img",
+        ".tiup_body div p img",
+        ".item__list-lists figure img",
+        ".comic-contain div amp-img img",
+        ".xo_ct img",
+        ".row div div p img",
+        ".post-fotos li a img",
+        ".page-break.no-gaps img",
+        ".page-break img",
+        ".swiper-slide img[class*='comic-img']",
+        ".single-content img",
+        "#cp_img img",
+        "#jameson_manhua img",
+        "#jamesonreadtouch img",
+        "img#cc-comic",
+        ".chapter-img img.loaded",
+        "#pic_container img[style='']",
+        ".chapter-image.loaded",
+        "#current-page-image",
+        "#chapter-images-container .comic-image[src^=http]",
+        ".comic-content img",
+        ".img-wrap img",
+        "#image-container img",
+        ".reading-content img",
+        ".page-break > img",
+        "#readerarea img",
+        "[class*='flex-1 flex flex-col pb-4 cursor-pointer gap-4'] img",
+        "#root img",
+        "section img[data-nimg]",
+        ".cc-imagewrapper img",
+        "img.reader-image",
+        ".page-chapter img",
+        ".manga-image",
+        ".chapter-image img",
+        "div > img[alt='preview']",
+        "img.site-reader__image[src]",
+        "img.ts-main-image",
+        "section[data-image-data] img",
+        ".manga-content__image img",
+        "img.v-img",
+        "img.comicImage",
+        ".gallery-item img",
+        ".readImg img",
+        "p.chapter>img.lazy",
+        "#post-hentai img",
+        "img[ng-img='true']",
+        "#comicContain img",
+        "#fit-to-screen > .flexi img",
+        "#chapter_boxImages img.image-chapter",
+        "div.relative img.object-contain",
+        "div.page-break img.wp-manga-chapter-img",
+        "div.entry-content p img",
+        "div#img_list img",
+        "[data-chapter-type='manga'] section[oncontextmenu] img",
+        ".reader-viewer-scan img[src]",
+        ".r-page-img[src*='jpg']",
+        ".image-container img",
+        ".m18-reading img[src*=jpg]",
+        ".ip-reader-pages > div > img",
+        ".container-reader-chapter .iv-card img.image-vertical",
+        "#readerarea img.ts-main-image",
+        "img#fimg",
+        "img.reader-page__img",
+        ".main-container img",
+        ".MainContainer .ng-scope img",
+        ".images-list img",
+        "img#image",
+        "img.comic-thumb",
+        "img.content__img",
+        ".blob-image-page img",
+        ".swiper-horizontal-reader .swiper-slide img",
+        ".r-page img",
+        "data-reader-page img",
+        ".viewer-canvas img",
+        ".reader__item-wrap img",
+        "amp-img img",
+        "img.imgholder",
+        "img.lazy_img",
+        "#v-container img",
+        "img.wp-manga-chapter-img",
+        ".left .image img",
+        "#chapter_imgs img",
+        "img.aligncenter",
+        ".reader-page-wrap > img",
+        "#mangareader img"
+      ],
+      "ignoreSources": [
+        "loading.gif",
+        "load.gif",
+        "preloader.gif",
+        "ajax-loader.gif",
+        "readerarea.svg",
+        "image/gif",
+        "/static/loading.gif"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-omegascans-org",
+    "matches": "omegascans.org/series/*/*",
+    "manga": {
+      "images": ["#content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-globalcomix",
+    "matches": ["globalcomix.com/read/*", "globalcomix.com/c/*/chapters/*/*/*"],
+    "manga": {
+      "images": ["#root img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-tapas",
+    "matches": ["tapas.io/episode/*", "tapas.io/series/*"],
+    "manga": {
+      "images": ["img.content__img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-jcomic",
+    "matches": "jcomic.net/page/*",
+    "manga": {
+      "images": ["img.comic-thumb"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-park",
+    "matches": "manga-park.com",
+    "manga": {
+      "images": [".manga-image"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-colamanga",
+    "matches": "www.colamanga.com",
+    "manga": {
+      "images": [".mh_comicpic img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ganganonline",
+    "matches": "*.ganganonline.com",
+    "manga": {
+      "images": ["img[decoding='async']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-bato",
+    "matches": ["bato.to", "battwo.com", "bato.si", "mto.to"],
+    "manga": {
+      "images": [
+        "#viewer img",
+        "div[name='image-item'] > div > img",
+        "[data-name='image-item'] img"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-asuracomic",
+    "matches": "asuracomic.net",
+    "manga": {
+      "images": ["img[alt^='chapter page']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-asurascanz",
+    "matches": "asurascanz.com",
+    "manga": {
+      "images": ["#readerarea img[loading='lazy'][alt*=' - PAGE ']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-asurascans",
+    "matches": "asurascans.com",
+    "manga": {
+      "images": ["[data-page] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-lezhinus-virtual-reader",
+    "matches": ["https://www.lezhinus.com/*/comic/*", "https://www.lezhinus.com/comic/*"],
+    "manga": {
+      "images": [".scroll-view [data-cut-index] > img[src^='blob:']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-lezhinus",
+    "matches": ["www.lezhinus.com/*/comic/*", "www.lezhinus.com/comic/*"],
+    "manga": {
+      "images": [
+        "#scroll-list img",
+        "[class^='scrollView'] img",
+        "[class^='scrollView'] canvas",
+        ".scroll-view [data-cut-index] > img[src*='/contents/scrolls/']"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-allmanga",
+    "matches": "allmanga.to",
+    "manga": {
+      "images": ["#pictureViewer img"],
+      "ignoreSources": ["data:image/gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-allporncomic",
+    "matches": "allporncomic.com",
+    "manga": {
+      "images": [".read-container img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangaz",
+    "matches": "*.mangaz.com",
+    "manga": {
+      "images": [".page_image canvas", ".page_image img"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-girls-h-comics",
+    "matches": "girls-h-comics.com",
+    "manga": {
+      "images": [".moviebese img"],
+      "ignoreSources": ["data:image/gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-web-ace",
+    "matches": "web-ace.*",
+    "manga": {
+      "images": ["img.viewerFixedImage"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-omegascans",
+    "matches": ["reaperscans.com", "www.omegascans.org"],
+    "manga": {
+      "images": [
+        "main #content .container .flex-col img[data-src]",
+        "main #content .container .flex-col img[src]"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-zerobywzz",
+    "matches": "www.zerobywzz.com",
+    "manga": {
+      "images": [".uk-text-center img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-dokusho-ojikan-jp",
+    "matches": "dokusho-ojikan.jp",
+    "manga": {
+      "images": [".content.zoomable canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-newtoki468",
+    "matches": "newtoki*.com",
+    "manga": {
+      "images": ["p>img"],
+      "ignoreSources": ["loading-image.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-smokingbehindthesupermarket-com",
+    "matches": "smokingbehindthesupermarket.com",
+    "manga": {
+      "images": ["#content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-idmzj",
+    "matches": "m.idmzj.com",
+    "manga": {
+      "images": [".scrollbar-demo-item img", "#commicBox div img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-bomtoon",
+    "matches": "www.bomtoon.com",
+    "manga": {
+      "images": ["img[src*=bomtoon]", ".printView canvas"],
+      "canvas": true,
+      "ignoreSources": [".svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-yamibo",
+    "matches": "www.yamibo.com",
+    "manga": {
+      "images": [".img-responsive", ".needsclick img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-copymanga",
+    "matches": "www.copymanga.site",
+    "manga": {
+      "images": [".comicContent-list img", ".van-image img"],
+      "ignoreSources": ["loading.jpg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-readcomiconline",
+    "matches": ["readcomiconline.li", "rcostation.xyz"],
+    "manga": {
+      "images": ["#divImage img", ".page-chapter img", "div[style*='images/loading.gif'] img"],
+      "ignoreSources": ["blank.gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-earthstar-com",
+    "matches": "comic-earthstar.com/episode/*",
+    "manga": {
+      "images": [".js-page-area canvas.page-image.js-page-image"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-championcross-jp",
+    "matches": "https://championcross.jp",
+    "manga": {
+      "images": [
+        ".js-page-area canvas",
+        "img.page-image.js-page-image",
+        "img[class$=\"_page\"]",
+        "[class='-cv-page-canvas'] canvas"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-zenon",
+    "matches": "comic-zenon.com",
+    "manga": {
+      "images": ["canvas.page-image.js-page-image", ".link-slot img", ".page-area img"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mechacomic-jp",
+    "matches": "mechacomic.jp",
+    "manga": {
+      "images": ["img[class*='PageContainer__Image']"],
+      "ignoreSources": ["data:image/gif", "data:image/png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-shonenjumpplus-episode",
+    "matches": "shonenjumpplus.com/episode/*",
+    "manga": {
+      "images": [
+        ".js-page-area canvas.js-page-image",
+        "img.page-image.js-page-image",
+        ".link-slot img"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-shonenjumpplus",
+    "matches": [
+      "shonenjumpplus.com",
+      "viewer.heros-web.com",
+      "comic-days.com",
+      "www.corocoro.jp",
+      "tonarinoyj.jp",
+      "rimacomiplus.jp",
+      "kuragebunch.com",
+      "comic-gardo.com",
+      "ichicomi.com",
+      "rookie.shonenjump.com"
+    ],
+    "manga": {
+      "images": [
+        ".js-page-area canvas",
+        "img.page-image.js-page-image",
+        "img[class$=\"_page\"]",
+        "[class='-cv-page-canvas'] canvas",
+        ".link-slot img",
+        ".c-viewer__comic img",
+        ".c-viewer__comic canvas",
+        "img.js-page-image"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-top",
+    "matches": "comic-top.com",
+    "manga": {
+      "images": [".page-wrapper img", ".reader-area img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangafire",
+    "matches": "mangafire.to",
+    "manga": {
+      "images": [
+        "#page-wrapper img",
+        ".reader__page img.reader-img",
+        ".swiper-slide-active .reader-img",
+        ".reader-page img.reader-page__image"
+      ],
+      "ignoreSources": ["data:,"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-jumptoon",
+    "matches": "jumptoon.com",
+    "manga": {
+      "images": ["#viewer-scroller canvas", "body canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-trail",
+    "matches": "comic-trail.com",
+    "manga": {
+      "images": ["p.js-page-area"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-walker",
+    "matches": "comic-walker.com",
+    "manga": {
+      "images": ["[class^='_mainScreen'] canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comick",
+    "matches": ["comick.io", "comick.art"],
+    "manga": {
+      "images": [".reader-container div[id*=\"page\"] img", ".overflow-auto.select-none > img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manga18fx",
+    "matches": ["manga18fx.com", "bakamh.ru"],
+    "manga": {
+      "images": [".page-break img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwa-raw",
+    "matches": ["manhwa-raw.com", "ero18x.com", "mangaforfree.com"],
+    "manga": {
+      "images": [".reading-content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-managall",
+    "matches": "s1.managall.com",
+    "manga": {
+      "images": ["#viewContent img"],
+      "ignoreSources": ["data:image/gif"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwato",
+    "matches": "manhwato.com",
+    "manga": {
+      "images": [".page-chapter img", ".mt-pages .mt-page img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwatop",
+    "matches": "manhwatop.com",
+    "manga": {
+      "images": [".page-break img:not(.lazyloading)[src*=\"https://\"]"],
+      "ignoreSources": ["loading6.svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-pixiv",
+    "matches": "www.pixiv.net",
+    "manga": {
+      "images": [
+        "[data-page] > img[src]",
+        "[dir='vert'] > div > div:first-child img",
+        "[dir='vert'] > div > div:nth-child(2) img",
+        ".img-wrapper img[class='page']",
+        ".work-thumb",
+        "[role=\"presentation\"] img",
+        ".manga-page img[src*=\"webp\"]",
+        ".manga-page .c-relative img[src*=\"jpg\"]",
+        ".zoomable-area img",
+        ".manga-page img",
+        "[class*='style_manga-pages__'] > [class*='style_manga-page__'] > a > img[src]"
+      ],
+      "ignoreSources": ["/100x100/", "/user-profile/"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-nicovideo",
+    "matches": ["manga.nicovideo.jp/watch/mg*", "seiga.nicovideo.*/watch/mg*"],
+    "manga": {
+      "images": [".page .note canvas:first-child", ".page .note > img:first-child"],
+      "canvas": true,
+      "ignoreSources": ["placeholder.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-h5-nicovideo",
+    "matches": "sp.*.nicovideo.*/watch/mg*",
+    "manga": {
+      "images": [".react-swipe-container canvas", "[role=\"presentation\"] canvas"],
+      "canvas": true,
+      "ignoreSources": ["placeholder.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-fuz",
+    "matches": "comic-fuz.com",
+    "manga": {
+      "images": [
+        "[class*='viewer_wrapper'] img",
+        "[class*='InternalViewer_viewer'] img",
+        "[class*='InternalViewer_verticalViewer'] img"
+      ],
+      "ignoreSources": [".svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangadex",
+    "matches": "mangadex.org",
+    "manga": {
+      "images": [
+        "[class*='reader-pages'] img",
+        "img[class*='img sp limit-width limit-height mx-auto']"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-atsu-moe",
+    "matches": "atsu.moe/read/*",
+    "manga": {
+      "images": ["img[src*='/static/pages/']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-kuaikanmanhua",
+    "matches": "www.kuaikanmanhua.com",
+    "manga": {
+      "images": [".img-box img", ".comic-pics img"],
+      "ignoreSources": ["data:image/gif;", "/image/141224/90rfivtqc.jpg-t.w1280.jpg.h"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-sexkomix2",
+    "matches": "sexkomix2.com",
+    "manga": {
+      "images": [".fancybox img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangapark",
+    "matches": ["mangapark.net", "mangapark.to", "mangapark.org"],
+    "manga": {
+      "images": ["div[data-name='image-show'] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-templetoons",
+    "matches": "templetoons.com",
+    "manga": {
+      "images": ["img[alt^='Chapter']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-poipiku",
+    "matches": "poipiku.com",
+    "manga": {
+      "images": [".IllustItemThumb img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-batocomic",
+    "matches": ["batocomic.net", "zbato.org"],
+    "manga": {
+      "images": ["div[name='image-item'] img", "div[class*='item'] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangasuika",
+    "matches": "www.mangasuika.com",
+    "manga": {
+      "images": [".box_doc img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-firemanga",
+    "matches": "www.firemanga.com",
+    "manga": {
+      "images": [".imageChap img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-lmanga",
+    "matches": "www.lmanga.com",
+    "manga": {
+      "images": [".ng-scope img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ganma",
+    "matches": ["share.ganma.jp", "ganma.jp/web/reader/*"],
+    "manga": {
+      "images": [
+        "div[data-testid*=\"ReaderFrameForHorizontal\"] div.flex.flex-row-reverse div img",
+        "div > img"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwahub",
+    "matches": ["manhwahub.net", "manhuatop.org", "aedexnox.vxviral.xyz"],
+    "manga": {
+      "images": [".page-break img", ".reader-content figure.reader-image img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-skebetter",
+    "matches": "skebetter.com/author/*/manga/*",
+    "manga": {
+      "images": ["main .list-item-article div.mt-3 > img[src^='http']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hentaizap",
+    "matches": "hentaizap.com",
+    "manga": {
+      "images": [".fw_img img#fimg:first-of-type", "#readerApp img#readerImg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-younganimal",
+    "matches": "younganimal.com",
+    "manga": {
+      "images": ["#xCVPages img", "#xCVPages canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-bilibili-manga",
+    "matches": "manga.bilibili.com",
+    "manga": {
+      "images": [".image-container canvas", "canvas#aniber-reader.aniber-reader-stage"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-growl",
+    "matches": "comic-growl.com",
+    "manga": {
+      "images": [".-cv-page-content img", ".-cv-page-content canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhuabika",
+    "matches": "manhuabika.com",
+    "manga": {
+      "images": ["#chapter-images-id img[class*=\"lazyloaded\"]", "img.vw-image"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-action",
+    "matches": "comic-action.com",
+    "manga": {
+      "images": ["canvas.page-image"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-animatebookstore",
+    "matches": "www.animatebookstore.com",
+    "manga": {
+      "images": [".view-sheet-container canvas", ".viewport canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hanime1",
+    "matches": "hanime1.me",
+    "manga": {
+      "images": ["#comic-content-wrapper img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-rawotaku",
+    "matches": "rawotaku.com",
+    "manga": {
+      "images": [".iv-card.loader.shuffled.active img", ".iv-card.loader.shuffled img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-pixiv-app",
+    "matches": "pixiv.app",
+    "manga": {
+      "images": [".relative > img[data-nimg]"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-speed-manga",
+    "matches": ["speed-manga.com", "evascans.net"],
+    "manga": {
+      "images": ["#readerarea img"],
+      "ignoreSources": [".svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-cmoa",
+    "matches": ["booklive.jp", "www.yomonga.com", "www.cmoa.jp"],
+    "manga": {
+      "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
+      "strips": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-televikun-super-hero-comics",
+    "matches": "televikun-super-hero-comics.com",
+    "manga": {
+      "images": [".pt-img"],
+      "strips": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-global-manga",
+    "matches": "global.manga-up.com",
+    "manga": {
+      "images": ["[class*='page_container'] img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangaball",
+    "matches": "mangaball.net",
+    "manga": {
+      "images": ["#mangaPages img"],
+      "ignoreSources": ["data:image/svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangadna",
+    "matches": "mangadna.com",
+    "manga": {
+      "images": [".read-content img.loading.myx01[data-src][alt*=' Page ']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-yanmaga-jp",
+    "matches": ["yanmaga.jp/viewer/*", "viewer.bookhodai.jp"],
+    "manga": {
+      "images": [".pt-img", ".slick-slide img", "img[id*='r-bannerImg-after_viewer']"],
+      "strips": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-tkr-manga",
+    "matches": "tkr*.com",
+    "manga": {
+      "images": ["#tnimg img", "div#tnimg img.lazyload-img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mgread-io",
+    "matches": "mgread.io",
+    "manga": {
+      "images": ["div#chapter-content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwa18-com",
+    "matches": "manhwa18.com",
+    "manga": {
+      "images": ["div#chapter-content img[data-src]"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-play-comipo-app",
+    "matches": "play.comipo.app",
+    "manga": {
+      "images": [
+        "div[data-testid*=\"placeholder\"] > img",
+        "div[class*=\"_placeholder_\"] > img[class*=\"_page_\"]"
+      ]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangafreak",
+    "matches": "ww2.mangafreak.me",
+    "manga": {
+      "images": ["img#gohere"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-page-kakao",
+    "matches": "page.kakao.com",
+    "manga": {
+      "images": [".image-container img[loading='lazy']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-arenascan",
+    "matches": ["arenascan.com", "luvyaa.my.id"],
+    "manga": {
+      "images": ["#readerarea img"],
+      "ignoreSources": [".svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hentai-name",
+    "matches": "www.hentai.name",
+    "manga": {
+      "images": ["#image-container img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-dlsite",
+    "matches": "*.dlsite.com",
+    "manga": {
+      "images": [
+        "[class*=\"_page_container\"] img",
+        "[class*=\"_page_container\"] canvas",
+        "[class*=\"imageViewerRender\"] canvas",
+        ".area-main img",
+        "#main li>img",
+        "ul.contents-img li > img",
+        ".work_parts_multitype_item img"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-a-i-manga-com",
+    "matches": "a-i-manga.com",
+    "manga": {
+      "images": ["img.transition-opacity"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhuaus-com",
+    "matches": ["manhuaus.com", "manhuahot.com"],
+    "manga": {
+      "images": ["div.page-break > img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-toondex",
+    "matches": "toondex.co",
+    "manga": {
+      "images": ["img[id*='row']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-jestful",
+    "matches": "jestful.net",
+    "manga": {
+      "images": ["#list-imga > p img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manwadd",
+    "matches": ["manwadd.cc", "manwadb.cc", "manwadb.xyz", "manwath.cc", "manwa.me", "manwa*.*"],
+    "manga": {
+      "images": [".img-content img", "#showimgcontent figure.cImg > img[src^='blob:']"],
+      "ignoreSources": ["imagecover3.jpg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-saucemanhwa",
+    "matches": ["saucemanhwa.com", "saucemanhwa.org"],
+    "manga": {
+      "images": [".chapter-content img", ".image-item img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-kaijimanga",
+    "matches": ["w9.kaijimanga.com", "rawfree.*", "failurframe.com/comic/*"],
+    "manga": {
+      "images": [".entry-content img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangakoinu",
+    "matches": "www.mangakoinu.com",
+    "manga": {
+      "images": [".more-box img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comicmanga",
+    "matches": "comicmanga.cc",
+    "manga": {
+      "images": [".images-chapter img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangajikan",
+    "matches": "www.mangajikan.com",
+    "manga": {
+      "images": [".more-box img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-manhwaden",
+    "matches": "www.manhwaden.com",
+    "manga": {
+      "images": [".read-container p img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-sololevelingmangafree",
+    "matches": "www.sololevelingmangafree.com",
+    "manga": {
+      "images": [".entry-inner p img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-dvamh-vzwp7",
+    "matches": "dvamh-vzwp7.top",
+    "manga": {
+      "images": ["#default-tab-thumbnail img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-palcy",
+    "matches": "palcy.jp",
+    "manga": {
+      "images": ["ul.pages li img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-xbato",
+    "matches": "xbato.com",
+    "manga": {
+      "images": ["div[name=\"image-items\"] img", "#viewer div img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-comic-store-viewer-pixiv-net",
+    "matches": "comic-store-viewer.pixiv.net",
+    "manga": {
+      "images": ["#renderer .currentScreen canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-hentaipaw",
+    "matches": ["hentaipaw.com", "ja.hentaipaw.com"],
+    "manga": {
+      "images": [".yarl__carousel img", ".yarl__container .yarl__fullsize img"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mn4u",
+    "matches": "mn4u.net",
+    "manga": {
+      "images": ["#list-imga img", ".reader-pages > figure.reader-page > img.reader-image"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-img-ob-src",
+    "matches": ["imhentai.xxx", "www.webtoons.com", "m.webtoons.com", "about.webtoon.com"],
+    "manga": {
+      "images": [".next_img img", ".viewer_img img"],
+      "ignoreSources": ["bg_transparency.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-18comic",
+    "matches": "18comic.vip",
+    "manga": {
+      "images": [".scramble-page canvas", ".scramble-page img"],
+      "canvas": true,
+      "ignoreSources": ["blank.jpg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-lezhin",
+    "matches": ["lezhin.com", "www.lezhin.com"],
+    "manga": {
+      "images": [
+        "div[class*='scrollViewCut'] img",
+        "div[class*='scrollViewCut'] canvas",
+        "div[data-cut-index] img",
+        "div[data-cut-index] canvas",
+        ".scroll-view > div > img"
+      ],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-beltoon",
+    "matches": "www.beltoon.jp/viewer/*",
+    "manga": {
+      "images": ["#__next .printView div[width][height] > img[alt='image']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ridibooks-preview",
+    "matches": "ridibooks.com/books/*/preview*",
+    "manga": {
+      "images": ["div[role='region'] img[src^='blob:']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ridibooks-com",
+    "matches": "ridibooks.com",
+    "manga": {
+      "images": ["div[role='region'] img[data-index]", "#viewer img[data-index]", "img.wv-sio22q"],
+      "ignoreSources": ["data:image/svg"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-webtoon-kakao-com",
+    "matches": "webtoon.kakao.com/viewer/*",
+    "manga": {
+      "images": ["main [data-index] img[src^='blob:']"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-www-sunday-webry-com",
+    "matches": "www.sunday-webry.com",
+    "manga": {
+      "images": ["canvas.page-image"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-ynjn",
+    "matches": "ynjn.jp",
+    "manga": {
+      "images": [".swiper-slide canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-mangalove",
+    "matches": "mangalove.me",
+    "manga": {
+      "images": [".imgWrap canvas"],
+      "canvas": true
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-t1-xtoon2-com",
+    "matches": "t1.xtoon2.com",
+    "manga": {
+      "images": ["img.lazy-read"],
+      "ignoreSources": ["/bg_detail.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-t1-xtoon365-com",
+    "matches": "t1.xtoon365.com",
+    "manga": {
+      "images": ["img.lazy-read"],
+      "ignoreSources": ["/bg_detail.png"]
+    },
+    "minExtensionVersion": "1.70.1"
+  },
+  {
+    "id": "manga-read-amazon",
+    "matches": ["read.amazon.com", "read.amazon.co.jp"],
+    "manga": {
+      "images": [".kg-full-page-img img"]
+    },
+    "minExtensionVersion": "1.70.1"
   }
 ]

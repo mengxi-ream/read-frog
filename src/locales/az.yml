@@ -944,6 +944,10 @@ options:
       empty:
         title: "Hazırda beta funksiya yoxdur"
         description: "Yeni funksiyalar sınaq üçün açılanda burada görünəcək. Növbəti nələrin gəldiyini görmək üçün inkişaf planına baxın."
+      features:
+        manga:
+          title: "Manqa tərcüməsi"
+          description: "Dəstəklənən manqa saytlarında üzən düymənin üstündəki düymə manqa səhifələrini sizin dilinizə tərcümə edir"
   shortcuts:
     title: Qısayollar
     pageDescription: Oxuyarkən tərcümə, səsləndirmə və süni intellekt əməliyyatlarını başladan düymələri təyin edin.
@@ -2814,3 +2818,61 @@ connectedApps:
       notepadMissing: "“$1” hazırda qoşulmuş Maimemo hesabında yoxdur. Başqa siyahı seçin və ya yenisini yaradın."
       createFailed: "Siyahı yaratmaq olmadı. Maimemo-nun cavabı: $1"
       wordOnly: "Maimemo yalnız sözün özünü saxlayır; digər sahələr saxlanılmır."
+manga:
+  button:
+    translate: "Manqanı tərcümə et"
+    "on": "Açıqdır · orijinal manqa üçün klikləyin"
+  hint:
+    title: "Manqanı tərcümə etmək üçün bura klikləyin"
+    description: "Açıq olanda səhifələr oxuduqca tərcümə olunur"
+    close: "Bağla"
+  bar:
+    working: "Tərcümə olunur…"
+    queued: "Növbədə · təxminən $1 san"
+    failed: "Tərcümə olunmadı"
+    retry: "Yenidən cəhd et"
+    holdToPeek: "Orijinalı görmək üçün basılı saxlayın"
+    cancel: "Bu səhifəni tərcümə etmə"
+    close: "Bağla"
+    restore: "Bu səhifənin orijinalını göstər"
+  dialog:
+    login:
+      title: "Manqanı tərcümə etmək üçün daxil olun"
+      description: "Daxil olanda pulsuz manqa tərcüməsi səhifələriniz olur."
+    free:
+      title: "Pulsuz manqa tərcüməsi səhifələriniz bitdi"
+      description: "Pro-ya keçin, manqa dərhal tərcümə olunmağa davam etsin."
+      benefit1: "Ayda 500 manqa səhifəsi, pulsuz planda cəmi $1"
+      benefit2: "Ayda təxminən 3 000 veb səhifə və təxminən 200 saat video subtitri"
+      benefit3: "Limitsiz qeydlər və kart təkrarı"
+      note: "Manqa səhifə ilə sayılır, daxili süni intellektin həftəlik kvotasından ayrıdır. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
+    paid:
+      title: "Bu ayın manqa tərcüməsi səhifələri bitdi"
+    pro:
+      description: "Pro-da ayda $1 səhifə var, $2 tarixində yenilənir. Ultra-da ayda 1 400: keçin, manqa dərhal tərcümə olunmağa davam etsin."
+    ultra:
+      description: "Ultra-da ayda $1 səhifə var, $2 tarixində yenilənir. Hələ tərcümə olunmamış səhifələr olduğu kimi qalır."
+      ok: "Aydındır"
+    short:
+      title: "Qalan səhifələr bu şəkil üçün çatmır"
+      description: "Qalan səhifə: $1. Bu uzun şəkil $2 səhifə sayılır."
+  toast:
+    notFound:
+      title: "Bu səhifədə hələ manqa səhifəsi tapılmadı"
+      description: "Səhifələr görünəndə tərcümə özü başlayacaq."
+    blocked:
+      title: "Bu sayt genişləndirmələrin manqa səhifələrini oxumasına icazə vermir"
+      description: "Burada hələlik tərcümə etmək olmur, ona görə manqa tərcüməsi söndürüldü."
+    unavailable:
+      title: "Manqa tərcüməsi indi əlçatan deyil"
+      description: "Hələlik söndürüldü. Bir azdan yenidən açmağa çalışın."
+  usage:
+    title: "Manqa tərcüməsi səhifələri"
+    description: "Manqa saytlarındakı manqa səhifələrini tərcümə edir, səhifə ilə sayılır"
+    pools:
+      free: "Pulsuz səhifələr"
+      monthly: "Aylıq səhifələr"
+    remainingOf: "$1 / $2 səhifə qalıb"
+    used: "$1 səhifə istifadə olunub"
+    resetsOn: "$1 tarixində sıfırlanır"
+    loadError: "Kvotanızı yükləmək mümkün olmadı. Daha sonra yenidən cəhd edin."

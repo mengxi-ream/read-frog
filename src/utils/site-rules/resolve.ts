@@ -136,7 +136,7 @@ const selectorValidity = new Map<string, boolean>()
  * `element.matches()`, so each entry is probed individually and invalid ones
  * are dropped with a warning.
  */
-function isValidSelector(selector: string): boolean {
+export function isValidSelector(selector: string): boolean {
   if (typeof document === "undefined") {
     // Non-DOM environment (pure unit tests): trust the selector.
     return true

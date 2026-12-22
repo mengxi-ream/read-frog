@@ -169,6 +169,7 @@ describe("the names of the sync format", () => {
         "reflowLatexmlTextBoxes",
         "injectedCss",
         "injectedCss_add",
+        "manga",
         "enabled",
       ]),
     )
@@ -328,6 +329,7 @@ const STAYS_ON_THE_DEVICE = [
   "betaExperience.sidePanel",
   // Kept only for a browser still on a build that kept cloud sync in the beta (beta-experience.ts).
   "betaExperience.cloudSync",
+  "betaExperience.manga",
 ]
 
 describe("every leaf of the config schema", () => {

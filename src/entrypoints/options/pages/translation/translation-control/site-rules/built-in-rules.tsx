@@ -9,7 +9,10 @@ import { useActiveBuiltInSiteRules } from "./use-active-built-in-rules"
 const PAGE_SIZE = 50
 
 export function BuiltInRules() {
-  const builtInRules = useActiveBuiltInSiteRules()
+  const activeRules = useActiveBuiltInSiteRules()
+  // The manga sites (rules with `manga`) only tell manga translation where a site's pages
+  // are, and change nothing about page translation, so they are not listed here.
+  const builtInRules = useMemo(() => activeRules.filter((rule) => !rule.manga), [activeRules])
   const [search, setSearch] = useState("")
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 

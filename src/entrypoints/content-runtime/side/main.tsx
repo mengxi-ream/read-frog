@@ -27,6 +27,7 @@ import { getLocalThemeMode } from "@/utils/theme"
 import App from "./app"
 import { store } from "./atoms"
 import { bindInPagePanel } from "./in-page-panel"
+import { getMangaController } from "./manga/controller"
 
 const ReactQueryDevtools = import.meta.env.DEV
   ? lazy(() =>
@@ -126,4 +127,5 @@ export async function runSideContent(ctx: ContentScriptContext) {
 
   ui.mount()
   ctx.onInvalidated(keepShadowHostRendered(ui.shadowHost))
+  ctx.onInvalidated(() => getMangaController().dispose())
 }

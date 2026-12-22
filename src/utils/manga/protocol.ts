@@ -1,0 +1,124 @@
+import type {
+  MangaBlock,
+  MangaCanvasDraw,
+  MangaPatch,
+  MangaQuotaExceededData,
+  MangaUsage,
+} from "./contract"
+
+/**
+ * The port a page's manga translation talks to the background over (background/manga). The
+ * background makes every API call: a content script's oRPC client can't read a stream, and
+ * the background keeps the account's token bucket for every tab. A port and not one message
+ * per page, so the background can tell the page where a page stands in the line, and so the
+ * pages of a closed tab leave the line.
+ */
+export const MANGA_PORT_NAME = "manga"
+
+/**
+ * What an `<img>` in Chrome asks for. Every fetch of a page's picture sends this, from the
+ * background and from the page alike, so a site that picks the format by it sends every reader
+ * the same file, whatever their browser: one page, one fingerprint, one cache entry.
+ */
+export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
+
+/** A picture's server that sends nothing for this long isn't going to. */
+export const MANGA_FETCH_TIMEOUT_MS = 30_000
+
+/**
+ * Where a page's picture comes from. The background fetches a `url` itself, as the page
+ * referred to it; `bytes` are a file the page got hold of, as the site served it (a `blob:`
+ * picture, or one only the page may read), or else a PNG of the pixels it shows; a `canvas`
+ * page is the files a site's reader drew from, and how it drew them.
+ */
+export type MangaSourceRequest =
+  | { kind: "url"; url: string; referrer: string }
+  | { kind: "bytes"; base64: string }
+  | {
+      kind: "canvas"
+      width: number
+      height: number
+      /** Each file's bytes, base64. */
+      sources: string[]
+      draws: MangaCanvasDraw[]
+    }
+
+export type MangaPortRequest =
+  | {
+      type: "translate"
+      id: string
+      source: MangaSourceRequest
+      targetLanguage: string
+      /** Its place in the line: 0 for the page on screen, then by distance from it. */
+      priority: number
+    }
+  | { type: "priority"; id: string; priority: number }
+  /**
+   * `force` stops the page whatever it is doing: the reader closed it, or it is gone from where
+   * it was shown. Otherwise a page already uploading is let finish, as one still to go is
+   * dropped: the reader moved on.
+   */
+  | { type: "cancel"; id: string; force: boolean }
+  /** Keeps a Chrome service worker awake while pages wait in its line. */
+  | { type: "ping" }
+
+export interface MangaPageResult {
+  /** The size the boxes and patches are in. */
+  width: number
+  height: number
+  patches: MangaPatch[]
+  blocks: MangaBlock[]
+}
+
+/** Why a page's picture can't be sent. */
+export interface MangaReadFailure {
+  /**
+   * `refused`: its server doesn't give it to us, with `status`. `unreachable`: it didn't come
+   * this time, for the network or a server in trouble. `unusable`: nothing in it can be sent:
+   * a format the server doesn't read, a canvas past the contract's limits or one that can't be
+   * read back.
+   */
+  reason: "refused" | "unreachable" | "unusable"
+  status: number | null
+}
+
+export type MangaFailure =
+  | { kind: "signedOut" }
+  | { kind: "restricted" }
+  | { kind: "quota"; data: MangaQuotaExceededData }
+  /** The server can't read the picture: trying again won't help. */
+  | { kind: "rejected" }
+  /** The background couldn't get the picture that way: the page may have another. */
+  | ({ kind: "unreadable" } & MangaReadFailure)
+  /** An animated picture, one too small, or a placeholder: left as it is. */
+  | { kind: "skipped" }
+  /** Waited too long for its turn. */
+  | { kind: "busy" }
+  | { kind: "failed" }
+
+export type MangaPortResponse =
+  /** Waiting its turn in the token bucket, which comes at `startsAt` (ms since the epoch). */
+  | { type: "queued"; id: string; startsAt: number }
+  | { type: "working"; id: string }
+  | { type: "result"; id: string; result: MangaPageResult }
+  | { type: "failure"; id: string; failure: MangaFailure }
+
+/** What turning manga translation on found: whether the account may, and how much is left. */
+export type MangaPrepareResult =
+  | { kind: "ok"; usage: MangaUsage }
+  | { kind: "signedOut" }
+  | { kind: "restricted" }
+  /** The server couldn't tell: it is let try, and each page then says. */
+  | { kind: "unknown" }
+
+/** Whether the account may use manga translation while it is in beta. */
+export type MangaAccess = "allowed" | "denied" | "signedOut" | "unknown"
+
+/** A tab's manga translation, as the popup's tile shows it. */
+export interface MangaTabState {
+  /** A reading page of a supported site, with the Beta on, and no account known to be kept out. */
+  available: boolean
+  enabled: boolean
+  /** The manga button shows in the page, above the floating button: the popup has no tile. */
+  inPage: boolean
+}
