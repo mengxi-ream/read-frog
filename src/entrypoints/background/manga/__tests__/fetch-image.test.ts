@@ -46,6 +46,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   Reflect.deleteProperty(browser, "declarativeNetRequest")
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -178,12 +179,11 @@ describe("a picture that doesn't come", () => {
   }
 
   it("is given up after a while, as one that can't be reached", async () => {
-    const timeout = new AbortController()
-    vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal)
+    vi.useFakeTimers()
     neverAnswered()
     const picture = fetchMangaImage(PICTURE, PAGE)
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    timeout.abort(new DOMException("Timed out", "TimeoutError"))
+    picture.catch(() => {})
+    await vi.advanceTimersByTimeAsync(30_000)
     await expect(picture).rejects.toMatchObject({ status: null, refused: false })
   })
 

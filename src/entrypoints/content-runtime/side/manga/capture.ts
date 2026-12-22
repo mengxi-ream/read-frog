@@ -14,9 +14,8 @@ import {
 } from "@/utils/manga/canvas-protocol"
 import { fetchPageImage } from "@/utils/manga/fetch-page-image"
 import { sendMessage } from "@/utils/message"
+import { layoutOffset } from "./page-geometry"
 
-/** A canvas page's files take as long as its site's servers do; this long, they aren't coming. */
-const READ_TIMEOUT_MS = 30_000
 /** The size of a canvas's small copy, in pixels. */
 const PRINT_PIXELS = 16_384
 
@@ -32,12 +31,31 @@ function isSvgAddress(address: string): boolean {
 }
 
 /**
- * Names the picture an `<img>` shows or is loading (see `MangaPageLook`); null while the site
- * has something else in its place.
+ * Names the picture an `<img>` shows or is loading; null while the site has something else in
+ * its place.
  */
-export function imageKey(image: HTMLImageElement): string | null {
+function imageKey(image: HTMLImageElement): string | null {
   const address = imageAddress(image)
-  return address && !isSvgAddress(address) ? `img:${address}` : null
+  if (!address || isSvgAddress(address)) return null
+  const sources = image.closest("picture")?.querySelectorAll("source") ?? []
+  const sizes = [...sources, image].map(({ srcset }) => srcset).filter(Boolean)
+  // The browser takes another file of these as the window or the zoom changes, for the same page.
+  return `img:${sizes.length > 0 ? [image.src, ...sizes].join(" ") : address}`
+}
+
+function stripsOf(box: HTMLElement): HTMLImageElement[] {
+  return [...box.querySelectorAll("img")]
+}
+
+/**
+ * Names the picture a page shows or is loading, as far as its addresses tell (see
+ * `MangaPageLook`): null for a canvas, which has none.
+ */
+export function pageKey(element: MangaPageElement): string | null {
+  if (element instanceof HTMLImageElement) return imageKey(element)
+  if (element instanceof HTMLCanvasElement) return null
+  const keys = stripsOf(element).map(imageKey)
+  return keys.length > 0 && !keys.includes(null) ? `strips:${keys.join(" ")}` : null
 }
 
 /**
@@ -60,26 +78,45 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 async function readFile(url: string): Promise<string | null> {
   try {
-    const response = await fetchPageImage(url)
-    return response.ok ? await blobToBase64(await response.blob()) : null
+    return await blobToBase64(await fetchPageImage(url))
   } catch {
     return null
   }
 }
 
+/** The width layout gives `element`, with the fractions `offsetWidth` rounds away. */
+function layoutWidth(element: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(element).width) || element.offsetWidth
+}
+
+/** An `<img>`, or the strips of a page put together again, as large as the site's files are. */
+function copyPicture(element: MangaPageElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas")
+  if (element instanceof HTMLImageElement) {
+    canvas.width = element.naturalWidth
+    canvas.height = element.naturalHeight
+    canvas.getContext("2d")?.drawImage(element, 0, 0)
+    return canvas
+  }
+  const strips = stripsOf(element)
+  const scale = strips[0]!.naturalWidth / layoutWidth(strips[0]!)
+  canvas.width = Math.round(layoutWidth(element) * scale)
+  canvas.height = Math.round(element.offsetHeight * scale)
+  const context = canvas.getContext("2d")
+  const box = layoutOffset(element)
+  for (const strip of strips) {
+    const { left, top } = layoutOffset(strip)
+    const [x, y] = [(left - box.left) * scale, (top - box.top) * scale]
+    context?.drawImage(strip, Math.round(x), Math.round(y))
+  }
+  return canvas
+}
+
 /** The pixels on screen as a PNG; null when the site's picture comes from another origin. */
 async function readPixels(element: MangaPageElement): Promise<string | null> {
   try {
-    let canvas: HTMLCanvasElement
-    if (element instanceof HTMLCanvasElement) {
-      canvas = element
-    } else {
-      if (!element.complete || !element.naturalWidth) return null
-      canvas = document.createElement("canvas")
-      canvas.width = element.naturalWidth
-      canvas.height = element.naturalHeight
-      canvas.getContext("2d")?.drawImage(element, 0, 0)
-    }
+    if (!(element instanceof HTMLCanvasElement) && !isLoaded(element)) return null
+    const canvas = element instanceof HTMLCanvasElement ? element : copyPicture(element)
     const blob = await new Promise<Blob | null>((resolve, reject) => {
       try {
         canvas.toBlob(resolve, "image/png")
@@ -166,11 +203,16 @@ export interface MangaPageLook {
   key: string | null
 }
 
+function isLoaded(element: MangaPageElement): boolean {
+  const pictures = element instanceof HTMLImageElement ? [element] : stripsOf(element)
+  return pictures.length > 0 && pictures.every((image) => image.complete && image.naturalWidth > 0)
+}
+
 /** Looks at a page: null while its picture isn't there, still loading or not all drawn. */
 export function lookAtPage(element: MangaPageElement): MangaPageLook | null {
-  if (element instanceof HTMLImageElement) {
-    const key = imageKey(element)
-    return key && element.complete && element.naturalWidth ? { key } : null
+  if (!(element instanceof HTMLCanvasElement)) {
+    const key = pageKey(element)
+    return key && isLoaded(element) ? { key } : null
   }
   const state = recordedState(element)
   if (state?.drawing) return null
@@ -201,19 +243,15 @@ async function readSourceFile(file: MangaCanvasSourceFile): Promise<string | Man
 async function readDrawing(
   canvas: HTMLCanvasElement,
 ): Promise<MangaSourceRequest | MangaReadFailure> {
-  const recipe = await new Promise<MangaCanvasRecipe | null | "timeout">((resolve) => {
-    const finish = (value: MangaCanvasRecipe | null | "timeout") => {
-      clearTimeout(timer)
-      stop()
-      resolve(value)
-    }
-    const timer = setTimeout(() => finish("timeout"), READ_TIMEOUT_MS)
+  // The recorder always replies: it gives a file up by itself when its server falls silent.
+  const recipe = await new Promise<MangaCanvasRecipe | null>((resolve) => {
     const { ask, stop } = askRecorder(canvas, MANGA_CANVAS_READ_EVENT, (reply) => {
-      if ("recipe" in reply) finish(reply.recipe)
+      if (!("recipe" in reply)) return
+      stop()
+      resolve(reply.recipe)
     })
     ask()
   })
-  if (recipe === "timeout") return { reason: "unreachable", status: null }
   if (!recipe) return UNUSABLE
   const { width, height, draws } = recipe
   const files = await Promise.all(recipe.sources.map(readSourceFile))
@@ -227,7 +265,8 @@ async function readDrawing(
  * by its address, which the background fetches (the site's bytes as served, with no CORS in the
  * way), or by its file, read by the page (a `blob:` picture, or one only the page may fetch); a
  * canvas by its reader's files and draws; and last either by the pixels it shows, which make
- * other bytes than the site's and so are cached for this reader only.
+ * other bytes than the site's and so are cached for this reader only. A page in strips has only
+ * its pixels, as no file of the site's is the whole page.
  */
 export type MangaCaptureMethod = "address" | "file" | "drawing" | "pixels"
 
@@ -252,7 +291,7 @@ export async function captureMangaPage(
     }
     const file = address && (after === null || after === "address") && (await readFile(address))
     if (file) return { kind: "source", method: "file", source: { kind: "bytes", base64: file } }
-  } else if (after === null) {
+  } else if (element instanceof HTMLCanvasElement && after === null) {
     const state = recordedState(element)
     if (state && state.picture !== null) {
       const drawing = await readDrawing(element)

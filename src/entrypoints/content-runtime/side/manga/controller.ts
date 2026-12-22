@@ -25,9 +25,10 @@ import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { getMangaSite } from "@/utils/manga/site"
 import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
-import { captureMangaPage, imageAddress, imageKey, lookAtPage } from "./capture"
+import { captureMangaPage, imageAddress, lookAtPage, pageKey } from "./capture"
 import { MangaPageOverlay } from "./overlay"
-import { isShown } from "./page-geometry"
+import { coveredPages, isShown } from "./page-geometry"
+import { isReadingSize, withoutCovers } from "./reading-page"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
@@ -40,6 +41,8 @@ const AHEAD = 3
 const DWELL_MS = 500
 /** Turned on, and no page found this long after: the reader is told. */
 const NOT_FOUND_AFTER_MS = 3000
+/** While it is on, the button stays this long without a page: a reader may be between two. */
+const LEFT_AFTER_MS = 5000
 /** A finished page's bar shows this long, then waits for the pointer. */
 const DONE_BAR_MS = 2000
 /** Pages in a row that couldn't be translated: manga translation stops after them. */
@@ -74,7 +77,7 @@ export interface MangaPageView {
   /** A finished page's bar is out: it just finished, or the pointer is over the page. */
   barOut: boolean
   peeking: boolean
-  /** Failed for good, unless the site's page is loaded again. */
+  /** Can't be read before the site's page is loaded again, or its reader draws it again. */
   needsReload: boolean
 }
 
@@ -90,7 +93,7 @@ export type MangaDialog =
     }
 
 export interface MangaSnapshot {
-  /** The button shows: a reading page of a manga site, the Beta on, an account that may. */
+  /** The button shows: a reading page, the Beta on, and no account known to be kept out. */
   available: boolean
   enabled: boolean
   /** Turning on is under way: the allowance is being asked for. */
@@ -112,7 +115,7 @@ interface Page {
   startsAt: number | null
   /** The background's request for this page, while one runs. */
   job: string | null
-  /** The background sent it to the server: it finishes even if the reader moves on. */
+  /** The background sent it to the server: it finishes even if the reader scrolls on. */
   sent: boolean
   method: MangaCaptureMethod | null
   attempts: number
@@ -133,10 +136,6 @@ interface Page {
 }
 
 type TurnOnTrigger = "button" | "popup" | "restore"
-
-function isPageElement(element: Element): element is MangaPageElement {
-  return element instanceof HTMLImageElement || element instanceof HTMLCanvasElement
-}
 
 function isTyping() {
   const active = document.activeElement
@@ -274,7 +273,7 @@ export class MangaController {
       this.betaOn() &&
       this.access !== null &&
       this.access !== "denied" &&
-      (this.pages.size > 0 || this.enabled)
+      (this.pages.size > 0 || (this.enabled && Date.now() - this.hadPagesAt < LEFT_AFTER_MS))
     )
   }
 
@@ -335,6 +334,8 @@ export class MangaController {
     }
   }
 
+  /** When a page was last on the page. */
+  private hadPagesAt = 0
   private hearingMoves = false
 
   /**
@@ -421,8 +422,11 @@ export class MangaController {
           this.applyNear(page)
         }
       },
-      // `scrollMargin` is for the pages of a slider or a pane, which clips them.
-      { rootMargin: "150%", scrollMargin: "150%" },
+      // `scrollMargin` counts for the window, and for the pages of a slider or a pane, which clips
+      // them. With `rootMargin` too, Chrome and Safari would take eight windows' height for near.
+      "scrollMargin" in IntersectionObserver.prototype
+        ? { scrollMargin: "150%" }
+        : { rootMargin: "150%" },
     )
     this.resizeObserver = new ResizeObserver(() => this.scheduleAlign())
     document.addEventListener("load", this.onLoad, true)
@@ -464,9 +468,11 @@ export class MangaController {
   }
 
   private onLoad = (event: Event) => {
-    if (!(event.target instanceof HTMLImageElement)) return
+    const image = event.target
+    if (!(image instanceof HTMLImageElement)) return
     this.scheduleScan()
-    const page = this.pages.get(event.target)
+    // The page itself, or a strip of it.
+    const page = [...this.pages.values()].find(({ element }) => element.contains(image))
     if (page) this.onPicture(page)
   }
 
@@ -487,7 +493,7 @@ export class MangaController {
   /** A page's picture came or went, or its reader put another page there, or the rest of this one. */
   private onPicture(page: Page) {
     const look = lookAtPage(page.element)
-    const key = look ? look.key : this.keyOf(page.element)
+    const key = look ? look.key : pageKey(page.element)
     // A canvas that can't be read has no name: drawn on again, it may be another page, to be
     // tried in its turn until it is clear that the site has none that can.
     const unnamed = key === null && page.status === "failed" && !this.readable
@@ -578,11 +584,19 @@ export class MangaController {
     return page.near && (page.visibleArea === 0 || page.onScreen || page.priority !== null)
   }
 
-  /** Which pages the reader sees: of pages stacked in one place, the one that isn't hidden. */
+  /** Which pages the reader sees: of pages stacked in one place, the one that shows. */
   private updateOnScreen() {
+    const pages = [...this.pages.values()]
+    const inWindow = pages.filter((page) => page.visibleArea > 0 && isShown(page.element))
+    // One that turned out to have no picture may be a layer over the page.
+    const covered = coveredPages(
+      inWindow.map(({ element }) => element),
+      new Set(inWindow.filter(({ waiting }) => !waiting).map(({ element }) => element)),
+    )
     let turned = false
-    for (const page of this.pages.values()) {
-      const onScreen = page.visibleArea > 0 && isShown(page.element)
+    for (const page of pages) {
+      page.overlay.setCovered(covered.has(page.element))
+      const onScreen = inWindow.includes(page) && !covered.has(page.element)
       if (onScreen === page.onScreen) continue
       page.onScreen = onScreen
       turned = true
@@ -622,6 +636,13 @@ export class MangaController {
       this.resolveSite()
       this.emit()
     }
+    if (this.pages.size > 0) {
+      this.hadPagesAt = Date.now()
+    } else {
+      // A reader may open its pages with nothing but a change of size.
+      this.scan()
+      if (this.snapshot.available && !this.isAvailable()) this.emit()
+    }
     this.updateOnScreen()
     for (const page of this.laidOver()) page.overlay.align(true)
     // Not every canvas says that it was drawn.
@@ -643,6 +664,8 @@ export class MangaController {
         !found.has(element) && this.isCandidate(element, site) && overlay.leavePicture(),
     )
     if (crowded.length > 0) found = this.findPages(site)
+    // Asked of a page of the site once: a reader that makes its pages smaller is still one.
+    if (this.pages.size === 0 && ![...found].some(isReadingSize)) return
     let changed = false
     let turned = false
     for (const page of [...this.pages.values()]) {
@@ -657,7 +680,7 @@ export class MangaController {
       if (!page) {
         this.addPage(element)
         changed = true
-      } else if (element instanceof HTMLImageElement && this.keyOf(element) !== page.key) {
+      } else if (!(element instanceof HTMLCanvasElement) && pageKey(element) !== page.key) {
         // Another page's picture, still loading: a loaded one has told.
         this.onPicture(page)
       }
@@ -677,13 +700,12 @@ export class MangaController {
 
   private findPages(site: MangaSite): Set<MangaPageElement> {
     const found = new Set<MangaPageElement>()
-    for (const element of document.querySelectorAll(site.imageSelector)) {
-      const pictures = isPageElement(element) ? [element] : element.querySelectorAll("img, canvas")
-      for (const picture of pictures) {
-        if (isPageElement(picture) && this.isCandidate(picture, site)) found.add(picture)
-      }
+    for (const element of document.querySelectorAll<HTMLElement>(site.imageSelector)) {
+      const isPage = site.strips || element.matches("img, canvas")
+      const pages = isPage ? [element] : element.querySelectorAll<HTMLElement>("img, canvas")
+      for (const page of pages) if (this.isCandidate(page, site)) found.add(page)
     }
-    return found
+    return withoutCovers(found)
   }
 
   private isCandidate(element: MangaPageElement, site: MangaSite) {
@@ -698,16 +720,12 @@ export class MangaController {
     return rect.width >= MIN_DISPLAY_PX && rect.height >= MIN_DISPLAY_PX
   }
 
-  private keyOf(element: MangaPageElement): string | null {
-    return element instanceof HTMLImageElement ? imageKey(element) : null
-  }
-
   private addPage(element: MangaPageElement) {
     const page: Page = {
       id: `${this.session}-${this.nextPageId++}`,
       element,
       overlay: new MangaPageOverlay(element),
-      key: this.keyOf(element),
+      key: pageKey(element),
       status: "idle",
       waiting: false,
       startsAt: null,
@@ -735,6 +753,8 @@ export class MangaController {
 
   private removePage(page: Page) {
     this.cancelJob(page, true)
+    // Its picture may still be being read, to be sent then.
+    page.generation++
     this.visibleObserver?.unobserve(page.element)
     this.nearObserver?.unobserve(page.element)
     this.resizeObserver?.unobserve(page.element)
@@ -1069,6 +1089,8 @@ export class MangaController {
 
   private follow() {
     if (!this.showing) return
+    // A reader may move its pages in the document instead of adding and removing them.
+    this.ordered = null
     const wanted = this.wantedPages()
     for (const page of this.pages.values()) {
       const priority = wanted.get(page) ?? null

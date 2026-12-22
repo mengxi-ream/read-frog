@@ -10,8 +10,12 @@ export const mangaSiteRuleSchema = z.object({
   // element of another kind stands for the pictures inside it.
   images: z.array(z.string()).min(1),
   // The reader draws its pages on a canvas: a script in the page records how (see
-  // entrypoints/manga-canvas.content), for these hosts only, which `MANGA_CANVAS_MATCHES` lists.
+  // entrypoints/manga-canvas.content). It comes only to the hosts of the rules this version
+  // ships with (`MANGA_CANVAS_MATCHES`), not to those of a rule published since, or a user's own.
   canvas: z.boolean().optional(),
+  // The reader cuts each page into strips and lays them over one another: an element of `images`
+  // that is no picture holds one page, put together again from all the pictures in it.
+  strips: z.boolean().optional(),
   // A picture whose address has one of these in it is a placeholder, such as a spinner, not
   // a page.
   ignoreSources: z.array(z.string()).optional(),

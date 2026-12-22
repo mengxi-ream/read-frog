@@ -289,7 +289,7 @@ export interface SiteIntroEventProperties {
 /**
  * A site intro card's events, built in the background, which owns the intro's record and
  * adds the sender tab's `site_domain`. A card stays until someone closes it, so dismissed
- * has no timeout.
+ * has no timeout. The manga button's hint goes by itself, and nothing is sent for that.
  */
 export type SiteIntroEvent =
   | { event: "site_intro_shown"; properties: SiteIntroEventProperties }

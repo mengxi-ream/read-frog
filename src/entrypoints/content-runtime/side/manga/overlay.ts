@@ -24,8 +24,8 @@ const BAND_HEIGHT = 4096
 /** The most device pixels one page's drawing takes; a bigger page is drawn a little softer. */
 const PIXEL_BUDGET = 24_000_000
 /**
- * The room the bar looks for, whatever it says at the moment: it stays where it is as a page
- * goes from one state to the next.
+ * The least room the bar looks for, whatever it says at the moment: it stays where it is as a
+ * page goes from one state to the next. Only one that says more takes its own width.
  */
 const BAR_SIZE = { width: 160, height: 32 }
 
@@ -149,9 +149,16 @@ class Layer {
     root.append(this.probe, this.frame)
   }
 
-  /** Whether it is in the page, and in a part of it that is laid out. */
-  get isLaidOut() {
-    return this.probe.getBoundingClientRect().width > 0
+  /**
+   * Whether it is in a part of the page that is laid out, and shown the right way round: a
+   * reader may mirror the row its pages are in, and mirror each of them back.
+   */
+  get isUpright() {
+    const before = this.probe.getBoundingClientRect()
+    this.probe.style.translate = "100% 100%"
+    const after = this.probe.getBoundingClientRect()
+    this.probe.style.translate = ""
+    return after.left > before.left && after.top > before.top
   }
 
   /** Turns the window's pixels into the layer's own: the site may show what it is in scaled. */
@@ -243,6 +250,7 @@ export class MangaPageOverlay {
   /** The page's size in the window. */
   private pageSize = { width: 0, height: 0 }
   private near = true
+  private covered = false
   private peeking = false
   private visible = false
   private barState: "none" | "waiting" | "out" = "none"
@@ -281,10 +289,21 @@ export class MangaPageOverlay {
     return this.prepared !== null
   }
 
-  /** Near the screen it keeps its drawing; far from it, the drawing's memory goes. */
+  /**
+   * Near the screen it keeps its drawing. Far from it, the drawing's memory goes, and its bar
+   * takes no room: nothing puts that over the page again there, and where the page was before
+   * the window changed, it would make the site scroll further than it goes.
+   */
   setNear(near: boolean) {
     this.near = near
-    if (!near) this.removeDrawing()
+    if (near) return
+    this.removeDrawing()
+    this.bar.frame.style.display = "none"
+  }
+
+  /** Whether another page lies over this one: then nothing of it shows, its bar neither. */
+  setCovered(covered: boolean) {
+    this.covered = covered
   }
 
   /** Whether the page has a bar, and whether that is out or waits for the pointer. */
@@ -381,7 +400,7 @@ export class MangaPageOverlay {
    * scroll as one.
    */
   private whereabouts(): string {
-    if (!isShown(this.element)) return "hidden"
+    if (this.covered || !isShown(this.element)) return "hidden"
     const rect = this.element.getBoundingClientRect()
     const places = [this.drawing, this.bar]
       .filter((layer) => layer.host.isConnected)
@@ -395,7 +414,7 @@ export class MangaPageOverlay {
   private place(full = false) {
     const { element, drawing, bar } = this
     const { width, height } = element.getBoundingClientRect()
-    this.visible = width >= 2 && height >= 2 && isShown(element)
+    this.visible = width >= 2 && height >= 2 && !this.covered && isShown(element)
     if (!this.visible) {
       drawing.frame.style.display = "none"
       bar.frame.style.display = "none"
@@ -428,7 +447,7 @@ export class MangaPageOverlay {
       drawing.frame.style.opacity = style.opacity
     }
     // No more than what shows: over a pane's whole strip, it would make the window scroll.
-    bar.frame.style.display = seen ? "" : "none"
+    bar.frame.style.display = seen && this.near ? "" : "none"
     if (seen) setBox(bar.frame, toBar(seen))
   }
 
@@ -442,7 +461,7 @@ export class MangaPageOverlay {
     const before = layoutPlace(this.element)
     parent.append(host)
     if (parent === container) return true
-    if (layoutPlace(this.element) !== before || !this.drawing.isLaidOut) {
+    if (layoutPlace(this.element) !== before || !this.drawing.isUpright) {
       this.beside = false
       this.joinDrawing(container)
     }

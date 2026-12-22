@@ -492,6 +492,31 @@ describe("leaving a page", () => {
     ])
   })
 
+  // A long strip is made to fit a request, which takes a moment, and needs the whole bucket.
+  it("keeps a page left as it was being prepared out of the others' way", async () => {
+    const { dispatchMangaPort } = await load()
+    translateMock.mockImplementation(async () => streamOf([ERASED, TRANSLATED, done(false)]))
+    const page = connect(dispatchMangaPort)
+    for (const id of ["p1", "p2", "p3", "p4"]) page.translate(id)
+    await vi.advanceTimersByTimeAsync(0)
+
+    let prepared: ((page: unknown) => void) | undefined
+    prepareMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          prepared = resolve
+        }),
+    )
+    page.translate("strip", 0)
+    page.send({ type: "cancel", id: "strip", force: false })
+    prepared!({ fingerprint: "strip", page: { kind: "image", data: "AAAA" }, pages: 4 })
+    page.translate("p5")
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(page.typesOf("p5")).toContain("result")
+    expect(page.typesOf("strip")).toEqual([])
+  })
+
   it("stops every page of a tab that closed, whatever it was doing", async () => {
     const { dispatchMangaPort } = await load()
     translateMock.mockImplementation(async (_: unknown, options: { signal: AbortSignal }) =>

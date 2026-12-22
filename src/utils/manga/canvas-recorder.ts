@@ -201,7 +201,8 @@ function scaleOf({ width, height, draws }: Picture): number {
   return Math.min(
     Math.max(1, Math.sqrt(drawnFrom / drawn)),
     MANGA_CANVAS_MAX_SIDE_PX / Math.max(width, height),
-    Math.sqrt(MANGA_CANVAS_MAX_PIXELS / (width * height)),
+    // A side may be rounded up.
+    Math.sqrt(MANGA_CANVAS_MAX_PIXELS / ((width + 1) * (height + 1))),
   )
 }
 
@@ -485,20 +486,21 @@ export function installMangaCanvasRecorder(): void {
   ] as (RecordedContext | undefined)[]
   for (const prototype of contexts) {
     onCall(prototype, "drawImage", (context, [image, ...place]: [unknown, ...number[]]) => {
-      const { canvas } = context
+      const { canvas, globalAlpha, globalCompositeOperation } = context
       const picture = pictureOf(image, canvas)
-      if (!picture) return
+      if (!picture || globalAlpha === 0) return
       const { width, height } = picture
       const from = place.length >= 8 ? areaOf(place) : ([0, 0, width, height] as const)
       const [x, y, w = width, h = height] = place.slice(place.length >= 8 ? 4 : 0)
       const [to, upright] = landing(context, areaOf([x!, y!, w, h]))
       if (!from[2] || !from[3] || !to[2] || !to[3]) return
       const all: Area = [0, 0, to[2], to[3]]
+      if (globalCompositeOperation === "copy") wipe(canvas)
       drawOver(
         canvas,
-        upright
+        upright && /^(?:source-over|copy)$/.test(globalCompositeOperation)
           ? placed(picture, from, to)
-          : // Turned: the contract has no draw for it.
+          : // Turned, or mixed with what is there: the contract has no draw for it.
             placed(whole(unknownSource(), to[2], to[3]), all, to),
       )
     })
@@ -657,12 +659,7 @@ export function installMangaCanvasRecorder(): void {
 
   async function readSource(source: Source): Promise<MangaCanvasSourceFile> {
     try {
-      let blob = source.blob
-      if (!blob) {
-        const response = await fetchPageImage(source.url!, originalFetch)
-        if (!response.ok) throw new Error(String(response.status))
-        blob = await response.blob()
-      }
+      const blob = source.blob ?? (await fetchPageImage(source.url!, originalFetch))
       return { base64: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), url: null }
     } catch {
       // Another origin's file without CORS: the extension may fetch it itself.

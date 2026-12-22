@@ -14,8 +14,8 @@ const PREPARED: PreparedMangaPage = {
 
 // ------------------------------------------------------------------ a layout, which jsdom hasn't
 
-/** Where things are in the window, and by how much what is in them is scaled. */
-const places = new Map<Element, { rect: DOMRect; scale?: number }>()
+/** Where things are in the window, and by how much what is in them is scaled, and mirrored. */
+const places = new Map<Element, { rect: DOMRect; scale?: number; mirrored?: boolean }>()
 /** How far the page's slide goes from one question to the next, as Safari answers them. */
 let slideBy = 0
 let slid = 0
@@ -61,13 +61,19 @@ beforeEach(() => {
     slid += slideBy
     const root = this.getRootNode()
     if (root instanceof ShadowRoot && root.host.isConnected) {
-      const { rect, scale = 1 } = places.get(root.host.parentElement!) ?? { rect: new DOMRect() }
+      const {
+        rect,
+        scale = 1,
+        mirrored,
+      } = places.get(root.host.parentElement!) ?? { rect: new DOMRect() }
+      const aside = (this as HTMLElement).style.translate ? 100 : 0
       const [left, top, width, height] = this.matches(".rf-probe")
-        ? [0, 0, 100, 100]
+        ? [aside, aside, 100, 100]
         : boxOf(this as HTMLElement).map((value) => value || 0)
       const onSlide = root.host.parentElement !== document.body
       return new DOMRect(
-        rect.left + left! * scale + (onSlide ? slid : 0),
+        (mirrored ? rect.right - (left! + width!) * scale : rect.left + left! * scale) +
+          (onSlide ? slid : 0),
         rect.top + top! * scale,
         width! * scale,
         height! * scale,
@@ -125,6 +131,17 @@ describe("where a page's lettering and its bar go", () => {
     overlay.setResult(PREPARED)
     overlay.align()
     expect(drawing()?.parentElement).toBe(document.body)
+  })
+
+  // To turn its pages from right to left, say: its row is mirrored, and each of them back.
+  it("puts the lettering in <body> where it would show mirrored beside the picture", () => {
+    openLayers()
+    const { overlay, holder } = pageIn([""])
+    places.set(holder, { rect: new DOMRect(0, 0, 1280, 1200), mirrored: true })
+    overlay.setResult(PREPARED)
+    overlay.align()
+    expect(drawing()?.parentElement).toBe(document.body)
+    expect(boxOf(frameOf(drawing()))).toEqual([100, 50, 800, 1200])
   })
 
   // A translation that comes as the reader turns to its page.
@@ -204,6 +221,26 @@ describe("how much of the page they take", () => {
     expect(overlay.barSlot.style.top).toBe("0px")
   })
 
+  // Nothing puts a bar over its page there. Left where that was before the window got narrower,
+  // it would make the site scroll sideways, and past its end.
+  it("is nothing far from the screen", () => {
+    openLayers()
+    const { overlay } = pageIn([""])
+    overlay.setBar("out")
+    overlay.align()
+    overlay.setNear(false)
+    expect(frameOf(bar()).style.display).toBe("none")
+
+    // What it says may still change, such as for a page the server is working on.
+    overlay.setBar("none")
+    overlay.setBar("waiting")
+    expect(frameOf(bar()).style.display).toBe("none")
+
+    overlay.setNear(true)
+    overlay.align()
+    expect(frameOf(bar()).style.display).toBe("")
+  })
+
   it("follows the site's zoom", () => {
     openLayers()
     const { overlay, holder, picture } = pageIn([""])
@@ -276,6 +313,22 @@ describe("an overlay whose picture moves", () => {
     picture.removeAttribute("style")
     expect(overlay.trail()).toBe(true)
     expect(frameOf(drawing()).style.display).toBe("")
+  })
+
+  it("goes as soon as another page lies over its picture", () => {
+    openLayers()
+    const { overlay } = pageIn([])
+    overlay.setResult(PREPARED)
+    overlay.setBar("out")
+    overlay.align()
+
+    overlay.setCovered(true)
+    overlay.trail()
+    expect([drawing(), bar()].map((host) => frameOf(host).style.display)).toEqual(["none", "none"])
+
+    overlay.setCovered(false)
+    overlay.trail()
+    expect([drawing(), bar()].map((host) => frameOf(host).style.display)).toEqual(["", ""])
   })
 })
 

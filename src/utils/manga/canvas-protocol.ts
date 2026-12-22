@@ -20,8 +20,8 @@ export const MANGA_CANVAS_READ_EVENT = "read-frog-manga-canvas-read"
 export const MANGA_CANVAS_REPLY_EVENT = "read-frog-manga-canvas-reply"
 
 /**
- * Dispatched by the recorder on a canvas once its reader stopped drawing on it for a moment, and
- * before that as soon as the page it was done with is no longer there.
+ * Dispatched by the recorder on a canvas once a page is drawn: its reader stopped for a moment,
+ * or goes on drawing the same one. And before that, as soon as the page that was there is gone.
  */
 export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
 

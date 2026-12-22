@@ -225,6 +225,8 @@ describe("a canvas page", () => {
     ],
     ["more draws", { draws: strips(MANGA_MAX_CANVAS_DRAWS + 1, 2) }],
     ["larger files", { sources: [bytesToBase64(large), bytesToBase64(large)] }],
+    ["a taller file", { sources: [jpegFile(800, 20_000), files[1]!].map(bytesToBase64) }],
+    ["a file of more pixels", { sources: [files[0]!, jpegFile(8_000, 6_000)].map(bytesToBase64) }],
   ])("goes as the picture it makes, with %s than a request carries", async (_, overrides) => {
     const drawn = stubCanvas()
     const page = canvas(overrides)
@@ -247,6 +249,7 @@ describe("a canvas page", () => {
     ["a draw between pixels", { draws: [{ ...draws[0]!, dx: 0.5 }] }],
     ["a draw from before the file's start", { draws: [{ ...draws[0]!, sx: -1 }] }],
     ["no draws", { draws: [] }],
+    ["a file that is no picture", { sources: ["AAAA", bytesToBase64(files[1]!)] }],
   ])("can't send a page with %s", async (_, overrides) => {
     await expect(prepareMangaPage(canvas(overrides), signal)).rejects.toBeInstanceOf(
       MangaUnreadablePageError,

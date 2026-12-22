@@ -1,6 +1,7 @@
 import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
-import { MANGA_FETCH_TIMEOUT_MS, MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
+import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
+import { readPictureFile } from "@/utils/manga/read-picture-file"
 
 const log = createLogger("background/manga/fetch-image")
 
@@ -101,8 +102,9 @@ function isPrivateHost(host: string): boolean {
  * How the background may ask for a picture at `url` for the page at `referrer`; null when it
  * may not. The page names the address, and the background reaches further than a page does: a
  * hostile one would have it ask elsewhere in the reader's name, and learn from how that went.
- * So cookies go to the page's own site only, and no page from outside the reader's network has
- * anything asked for inside it.
+ * So cookies go to the page's own site only, and a page from outside the reader's network can
+ * name nothing inside it. Where a redirect leads shows only once that has answered: one into
+ * the network is followed, without cookies, and what it answers is dropped.
  */
 function credentialsFor(url: string, referrer: string): RequestCredentials | null {
   const picture = new URL(url)
@@ -121,20 +123,19 @@ export async function fetchMangaImage(
   const credentials = credentialsFor(url, referrer)
   if (!credentials) throw new Error("Not a picture's address")
   return await withReferer(url, referrer, async () => {
-    const timeout = AbortSignal.timeout(MANGA_FETCH_TIMEOUT_MS)
-    const options = {
-      headers: { Accept: MANGA_IMAGE_ACCEPT },
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    }
     try {
-      let response = await fetch(url, { ...options, credentials, redirect: "manual" })
-      if (response.type === "opaqueredirect") {
-        // To wherever the site says: the cookies were for the address the page named.
-        response = await fetch(url, { ...options, credentials: "omit" })
-        if (!credentialsFor(response.url, referrer)) throw new MangaImageFetchError(null)
-      }
-      if (!response.ok) throw new MangaImageFetchError(response.status)
-      return new Uint8Array(await response.arrayBuffer())
+      const file = await readPictureFile(async (unlessSilent) => {
+        const options = { headers: { Accept: MANGA_IMAGE_ACCEPT }, signal: unlessSilent }
+        let response = await fetch(url, { ...options, credentials, redirect: "manual" })
+        if (response.type === "opaqueredirect") {
+          // To wherever the site says: the cookies were for the address the page named.
+          response = await fetch(url, { ...options, credentials: "omit" })
+          if (!credentialsFor(response.url, referrer)) throw new MangaImageFetchError(null)
+        }
+        if (!response.ok) throw new MangaImageFetchError(response.status)
+        return response
+      }, signal)
+      return new Uint8Array(await file.arrayBuffer())
     } catch (error) {
       if (signal?.aborted || error instanceof MangaImageFetchError) throw error
       throw new MangaImageFetchError(null)

@@ -1,18 +1,22 @@
-import { MANGA_FETCH_TIMEOUT_MS, MANGA_IMAGE_ACCEPT } from "./protocol"
+import { MANGA_IMAGE_ACCEPT } from "./protocol"
+import { readPictureFile } from "./read-picture-file"
 
 /**
- * A picture asked for from the page itself. A server that lets every origin read its pictures
- * (`Access-Control-Allow-Origin: *`) can only be asked without cookies: with them, the browser
- * keeps its answer from the page.
+ * A picture's file, asked for from the page itself. A server that lets every origin read its
+ * pictures (`Access-Control-Allow-Origin: *`) can only be asked without cookies: with them, the
+ * browser keeps its answer from the page.
  */
-export async function fetchPageImage(
-  url: string,
-  request: typeof fetch = fetch,
-): Promise<Response> {
-  if (!url.startsWith("http")) return await request(url)
+export async function fetchPageImage(url: string, request: typeof fetch = fetch): Promise<Blob> {
+  return await readPictureFile(async (signal) => {
+    const response = await ask(url, request, signal)
+    if (!response.ok) throw new Error(`The picture answered ${response.status}`)
+    return response
+  })
+}
+
+async function ask(url: string, request: typeof fetch, signal: AbortSignal): Promise<Response> {
+  if (!url.startsWith("http")) return await request(url, { signal })
   const headers = { Accept: MANGA_IMAGE_ACCEPT }
-  // For both: a server that kept the first one waiting would keep the second.
-  const signal = AbortSignal.timeout(MANGA_FETCH_TIMEOUT_MS)
   try {
     return await request(url, { credentials: "include", headers, signal })
   } catch {

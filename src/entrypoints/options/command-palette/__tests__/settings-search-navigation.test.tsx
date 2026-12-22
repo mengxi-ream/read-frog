@@ -25,7 +25,7 @@ const mockedSectionScroll = vi.hoisted(() => ({
     .mockResolvedValue(true),
 }))
 
-// None is in beta now: one stands in for a feature in testing, unless `none`.
+// One stands in for a feature in testing, unless `none`.
 const mockedBetaFeatures = vi.hoisted(() => ({ none: false }))
 vi.mock("@/utils/beta-features", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/utils/beta-features")>()

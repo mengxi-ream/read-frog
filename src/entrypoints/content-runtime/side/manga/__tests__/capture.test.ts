@@ -269,7 +269,7 @@ function looksWhenTold(canvas: HTMLCanvasElement) {
   return looks
 }
 
-async function captured(element: HTMLCanvasElement | HTMLImageElement) {
+async function captured(element: HTMLElement) {
   // The page reads files as data URLs, which takes a FileReader's timers.
   const capture = captureMangaPage(element)
   await vi.advanceTimersByTimeAsync(1000)
@@ -480,6 +480,17 @@ describe("what a canvas page is sent as", () => {
     expect(MANGA_CANVAS_MAX_PIXELS).toBe(MANGA_MAX_PIXELS)
   })
 
+  // Its sides come out between two pixels, and rounded up they would be too many.
+  it("never a pixel more than a request may be", async () => {
+    installRecorder()
+    const canvas = canvasOf(1000, 1500)
+    draw(canvas, picture("p1.jpg", { width: 8_000, height: 12_000 }), 0, 0, 1000, 1500)
+    await settle()
+    const { source } = (await captured(canvas)) as { source: { width: number; height: number } }
+    expect(source.width * source.height).toBeLessThanOrEqual(MANGA_MAX_PIXELS)
+    expect(source.width * source.height).toBeGreaterThan(MANGA_MAX_PIXELS * 0.99)
+  })
+
   it("only the page it shows, once that one's parts took the place of the one before", async () => {
     installRecorder()
     const canvas = canvasOf()
@@ -490,6 +501,29 @@ describe("what a canvas page is sent as", () => {
     draw(canvas, picture("mark.gif", { width: 1, height: 1 }), -1, -1)
     await settle()
     expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(2) })
+  })
+
+  // The last page over the next one, more and more see-through, and once not to be seen at all.
+  it("only the page it shows, after its reader faded the one before out", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    drawPage(canvas, 2)
+    const context = contextOf(canvas)
+    context.globalAlpha = 0
+    context.drawImage(picture("p1.jpg"), 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(2) })
+  })
+
+  it("only what its reader put in the place of all there was", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    drawPage(canvas, 1)
+    const context = contextOf(canvas)
+    context.globalCompositeOperation = "copy"
+    context.drawImage(picture("p2.jpg", { width: 400 }), 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ source: { sources: [fileOf("p2")] } })
   })
 
   it("without what its reader painted over, and with what it only dimmed", async () => {
@@ -525,6 +559,14 @@ describe("what a canvas page is sent as", () => {
         const context = contextOf(canvas)
         context.transform = { a: 0, b: 1, c: -1, d: 0, e: 800, f: 0 }
         context.drawImage(picture("wide.jpg", { width: 1200, height: 800, readable: true }), 0, 0)
+      },
+    ],
+    [
+      "a page under what is there",
+      (canvas: Canvas) => {
+        const context = contextOf(canvas)
+        context.globalCompositeOperation = "destination-over"
+        context.drawImage(picture("p2.jpg", { readable: true }), 0, 0)
       },
     ],
     [
@@ -759,6 +801,98 @@ describe("an <img> page", () => {
     expect(fetchMock.mock.calls.map(([, init]) => init)).toEqual([
       expect.objectContaining({ credentials: "include", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
       expect.objectContaining({ credentials: "omit", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
+    ])
+  })
+})
+
+describe("an <img> page's key", () => {
+  /** The size of its file the browser has taken for now. */
+  function show(image: HTMLImageElement, size: number) {
+    Object.defineProperty(image, "currentSrc", {
+      value: `https://img.manga.example/p1.jpg?w=${size}`,
+      configurable: true,
+    })
+  }
+
+  it("stays the same whichever size of its file the window's width calls for", () => {
+    const image = picture("p1.jpg?w=1080")
+    image.srcset = "p1.jpg?w=640 640w, p1.jpg?w=1080 1080w"
+    show(image, 640)
+    const key = lookAtPage(image)!.key
+    show(image, 1080)
+    expect(lookAtPage(image)!.key).toBe(key)
+
+    // The reader put the next page there.
+    image.srcset = "p2.jpg?w=640 640w, p2.jpg?w=1080 1080w"
+    expect(lookAtPage(image)!.key).not.toBe(key)
+  })
+
+  it("goes by the sources of its <picture> too", () => {
+    const image = picture("p1.jpg")
+    const source = document.createElement("source")
+    source.srcset = "p1.webp"
+    const holder = document.createElement("picture")
+    holder.append(source, image)
+    show(image, 640)
+    const key = lookAtPage(image)!.key
+    show(image, 1080)
+    expect(lookAtPage(image)!.key).toBe(key)
+    source.srcset = "p2.webp"
+    expect(lookAtPage(image)!.key).not.toBe(key)
+  })
+
+  it("is its address without either: a lazy reader changes only that", () => {
+    const image = picture("p1.jpg")
+    expect(lookAtPage(image)!.key).toBe("img:https://img.manga.example/p1.jpg")
+  })
+})
+
+describe("a page its reader shows in strips", () => {
+  /** As SpeedBinb lays them out: 842 pixels in 421, each strip over the end of the last. */
+  function stripPage() {
+    const box = document.createElement("div")
+    const strips = [408, 400, 402].map((height, index) =>
+      picture(`p1-${index}.jpg`, { width: 842, height, readable: true }),
+    )
+    box.append(...strips)
+    document.body.append(box)
+    const place = (element: HTMLElement, top: number, width: number, height: number) =>
+      Object.defineProperties(element, {
+        offsetTop: { value: top },
+        offsetLeft: { value: 10 },
+        offsetWidth: { value: width },
+        offsetHeight: { value: height },
+      })
+    place(box, 50, 420, 600)
+    strips.forEach((strip, index) => place(strip, 50 + [0, 202, 400][index]!, 421, 200))
+    return { box, strips }
+  }
+
+  it("is there once all of them are, under a name of its own", () => {
+    const { box, strips } = stripPage()
+    const key = lookAtPage(box)!.key
+    Object.defineProperty(strips[2]!, "complete", { value: false })
+    expect(lookAtPage(box)).toBeNull()
+
+    Object.defineProperty(strips[2]!, "complete", { value: true })
+    strips[2]!.src = "https://img.manga.example/p2-2.jpg"
+    expect(lookAtPage(box)!.key).not.toBe(key)
+    box.replaceChildren()
+    expect(lookAtPage(box)).toBeNull()
+  })
+
+  it("is sent as one picture, as large as the site's files are", async () => {
+    const { box, strips } = stripPage()
+    const drawImage = vi.spyOn(Context.prototype, "drawImage")
+    const capture = await captured(box)
+
+    expect(capture).toMatchObject({ kind: "source", method: "pixels" })
+    const { canvas } = drawImage.mock.contexts[0] as { canvas: HTMLCanvasElement }
+    expect([canvas.width, canvas.height]).toEqual([840, 1200])
+    expect(drawImage.mock.calls).toEqual([
+      [strips[0], 0, 0],
+      [strips[1], 0, 404],
+      [strips[2], 0, 800],
     ])
   })
 })

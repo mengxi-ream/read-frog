@@ -41,6 +41,7 @@ vi.mock("@/utils/manga/site", () => ({
           ruleIds: ["manga-test"],
           imageSelector: ".page:not(.crowded)",
           canvas: true,
+          strips: true,
           ignoreSources: [],
         },
 }))
@@ -65,6 +66,7 @@ vi.mock("../overlay", () => ({
       return leavePictureMock(this.element)
     }
     setBar() {}
+    setCovered() {}
     setNear(near: boolean) {
       setNearMock(this.element, near)
     }
@@ -369,6 +371,7 @@ beforeEach(() => {
       },
     } as never
   })
+  document.elementsFromPoint = () => []
   chapter(10)
 })
 
@@ -380,6 +383,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   document.body.replaceChildren()
+  Reflect.deleteProperty(document, "elementsFromPoint")
 })
 
 describe("following the reader", () => {
@@ -487,6 +491,51 @@ describe("following the reader", () => {
     expect(sentPages()).toEqual([1, 8])
   })
 
+  // Read over a slow connection, a page's picture may come once its reader is at the next one.
+  it("sends no page whose element went as its picture was being read", async () => {
+    chapter(1)
+    const controller = await load()
+    scrollTo(1)
+    let read: (() => void) | undefined
+    const capture = captureMock.getMockImplementation()!
+    captureMock.mockImplementationOnce(async (...args) => {
+      await new Promise<void>((resolve) => {
+        read = resolve
+      })
+      return await capture(...args)
+    })
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(0)
+
+    pages()[0]!.remove()
+    addPage(2)
+    await vi.advanceTimersByTimeAsync(300)
+    read!()
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([2])
+  })
+
+  // It keeps a few around the one that shows, and puts the first behind the last on a turn.
+  it("sends the next pages of a reader that moves its elements", async () => {
+    chapter(6)
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([1, 2, 3, 4])
+
+    for (const page of [1, 2, 3]) {
+      const element = pages()[0]!
+      expect(element.getAttribute("src")).toContain(`/${page}.jpg`)
+      document.body.append(element)
+      element.setAttribute("src", `https://manga.example/c1/${page + 6}.jpg`)
+    }
+    scrollTo(1)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(new Set(sentPages().slice(4))).toEqual(new Set([5, 6, 7]))
+  })
+
   // A strip adds the pages to come as the reader goes: that is no move of theirs.
   it("follows the reader by where they stay in a strip that grows", async () => {
     chapter(12)
@@ -558,6 +607,40 @@ describe("following the reader", () => {
   })
 
   // The rule finds a picture that has no neighbour, and its translation is one.
+  // None is hidden: the page that shows is the one on top.
+  it("takes a stack of pages for the one on top", async () => {
+    chapter(10)
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 800, PAGE_HEIGHT),
+    )
+    let top = 1
+    document.elementsFromPoint = () => [pages()[top - 1]!, ...pages()]
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sentPages()).toEqual([1, 2, 3, 4])
+    expect(translations().map((message) => message.priority)).toEqual([0, 2, 3, 4])
+
+    top = 4
+    await vi.advanceTimersByTimeAsync(1_600)
+    expect(sentPages()).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
+  // It has one more canvas over each page, which never gets a picture.
+  it("finds the page under an empty layer of its size", async () => {
+    canvasChapter(["a", null])
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 800, PAGE_HEIGHT),
+    )
+    document.elementsFromPoint = () => pages().reverse()
+    const controller = await load()
+    seeOnly("all")
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(sentKeys()).toEqual(["a"])
+  })
+
   it("keeps a page that its own translation hides from the site's rules", async () => {
     const controller = await load()
     scrollTo(1)
@@ -650,6 +733,97 @@ describe("following the reader", () => {
 })
 
 // The browser keeps a page that is left, and brings it back as it was, but for its port.
+describe("telling a chapter from the rest of the site", () => {
+  /** What the site's rules find on this page, as large as `size`; those with a link are covers. */
+  function sitePage(size: [number, number], ...links: (string | null)[]) {
+    chapter(links.length)
+    const found = pages()
+    links.forEach((href, index) => {
+      if (href === null) return
+      const link = document.createElement("a")
+      link.href = href
+      found[index]!.replaceWith(link)
+      link.append(found[index]!)
+    })
+    resize(size)
+  }
+
+  function resize([width, height]: [number, number]) {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({ x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, width, height }) as DOMRect,
+    )
+  }
+
+  function restoring() {
+    const other = sendMessageMock.getMockImplementation()!
+    sendMessageMock.mockImplementation(async (type, data) =>
+      type === "getMangaTabSite" ? window.location.hostname : await other(type, data),
+    )
+  }
+
+  it.each([
+    ["a list of series", [600, 400], ["/series/1", "/series/2", "/series/3", "/series/4"]],
+    ["a series' own page", [300, 450], [null]],
+  ] as const)(
+    "shows no button on %s, and sends nothing there by itself",
+    async (_, size, links) => {
+      restoring()
+      sitePage([...size], ...links)
+      const controller = await load()
+      seeOnly("all")
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: false })
+      expect(translations()).toEqual([])
+    },
+  )
+
+  it("sends the pages of a chapter, not the covers under it", async () => {
+    restoring()
+    sitePage([800, 1200], null, null, "/series/1", "/series/2", "/series/3")
+    await load()
+    seeOnly("all")
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(sentPages()).toEqual([1, 2])
+  })
+
+  it("finds a reader opened over the series' page, and keeps its pages when they get small", async () => {
+    sitePage([300, 450], null)
+    const controller = await load()
+    expect(controller.getSnapshot().available).toBe(false)
+
+    // Only a style sheet changes: nothing tells of it.
+    resize([800, 1200])
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(controller.getSnapshot().available).toBe(true)
+
+    resize([300, 450])
+    addPage(2)
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(controller.getSnapshot().available).toBe(true)
+  })
+
+  it("takes the button away once the reader left the chapter, though manga stays on", async () => {
+    const controller = await load()
+    scrollTo(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(1000)
+
+    // Between two pages, a reader may show none for a moment.
+    document.body.replaceChildren()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(controller.getSnapshot()).toMatchObject({ available: false, enabled: true })
+
+    chapter(3)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(controller.getSnapshot()).toMatchObject({ available: true, enabled: true })
+  })
+})
+
 describe("coming back to a page with the browser's Back", () => {
   function leave() {
     window.dispatchEvent(new Event("pagehide"))
@@ -793,6 +967,28 @@ describe("a page whose picture isn't there yet", () => {
   })
 
   // Drawn in a way the recorder doesn't see, or on a site without one.
+  it("goes once the last strip of it loaded, as one page", async () => {
+    canvasChapter([null, "b"])
+    const [box] = pages().map((canvas) => {
+      const strips = document.createElement("div")
+      for (const { name, value } of canvas.attributes) strips.setAttribute(name, value)
+      strips.append(document.createElement("img"), document.createElement("img"))
+      canvas.replaceWith(strips)
+      return strips
+    })
+    const controller = await load()
+    seeOnly(1)
+    await controller.turnOn("button")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sentKeys()).toEqual(["b"])
+
+    box!.removeAttribute("data-loading")
+    box!.setAttribute("data-key", "a")
+    box!.lastElementChild!.dispatchEvent(new Event("load"))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentKeys()).toEqual(["b", "a"])
+  })
+
   it("goes within a second when nothing tells that its canvas is drawn", async () => {
     canvasChapter(["a", null])
     const controller = await load()

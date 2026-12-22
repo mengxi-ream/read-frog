@@ -22,7 +22,7 @@ export const MANGA_PORT_NAME = "manga"
  */
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
-/** A picture's server that takes longer than this isn't going to answer. */
+/** A picture's server that sends nothing for this long isn't going to. */
 export const MANGA_FETCH_TIMEOUT_MS = 30_000
 
 /**
@@ -54,8 +54,9 @@ export type MangaPortRequest =
     }
   | { type: "priority"; id: string; priority: number }
   /**
-   * `force` stops the page whatever it is doing: the reader closed it. Otherwise a page
-   * already uploading is let finish, as one still to go is dropped: the reader moved on.
+   * `force` stops the page whatever it is doing: the reader closed it, or it is gone from where
+   * it was shown. Otherwise a page already uploading is let finish, as one still to go is
+   * dropped: the reader moved on.
    */
   | { type: "cancel"; id: string; force: boolean }
   /** Keeps a Chrome service worker awake while pages wait in its line. */
@@ -115,7 +116,7 @@ export type MangaAccess = "allowed" | "denied" | "signedOut" | "unknown"
 
 /** A tab's manga translation, as the popup's tile shows it. */
 export interface MangaTabState {
-  /** A reading page of a supported site, with the Beta on and an account that may. */
+  /** A reading page of a supported site, with the Beta on, and no account known to be kept out. */
   available: boolean
   enabled: boolean
   /** The manga button shows in the page, above the floating button: the popup has no tile. */

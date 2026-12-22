@@ -3,8 +3,8 @@ import type { MangaBlock, MangaBox } from "@/utils/manga/contract"
 // Sets a translation into the place the original lettering took, from what the server says
 // of each block: its box, angle, writing direction, line count and speech bubble. A port of
 // the typesetter the manga tests were judged with (read-frog-manga-ocr-test/tools/typeset_v1.py),
-// measuring with the browser's fonts, and wrapping words rather than characters in scripts
-// that put spaces between words.
+// which only set Chinese: this one measures with the browser's fonts, and keeps words whole in
+// the languages that have to.
 
 /** Vertical forms of the punctuation a column turns. */
 const VERTICAL_FORMS: Record<string, string> = {
@@ -43,14 +43,31 @@ const NO_LINE_START = new Set("，。！？、：；…）」』》”’,.!?:;)
 /** The same, turned for a column. */
 const NO_COLUMN_START = new Set([...NO_LINE_START].map((char) => VERTICAL_FORMS[char] ?? char))
 
+/** Scripts that take a hyphen where a word is cut. */
+const HYPHENATED = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u
+/** Scripts that put no space between words, and still don't break inside one. */
+const UNSPACED = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u
+
 const MIN_FONT_PX = 10
 const MAX_FONT_PX = 72
 const LINE_HEIGHT = 1.25
 const VERTICAL_STEP = 1.06
 const COLUMN_WIDTH = 1.22
+/** Blocks of lines that just fit inside an oval, as parts of its width and height. */
+const OVAL_FITS = [
+  [0.82, 0.57],
+  [0.9, 0.43],
+] as const
 
 /** The width of `text` set at `size` px. */
 export type MeasureText = (text: string, size: number) => number
+
+interface Area {
+  width: number
+  height: number
+  centerX: number
+  centerY: number
+}
 
 export interface TypesetLayout {
   mode: "horizontal" | "vertical"
@@ -70,6 +87,11 @@ export interface TypesetLayout {
   strokeWidth: number
 }
 
+/** About the smallest lettering that can still be read with the whole page on a screen. */
+export function readableFontSize(pageWidth: number, pageHeight: number): number {
+  return Math.max(MIN_FONT_PX, Math.min(pageWidth, pageHeight) / 80)
+}
+
 /** Whether a language sets manga text in columns: Chinese and Japanese do. */
 export function writesInColumns(targetLanguage: string): boolean {
   const code = targetLanguage.toLowerCase()
@@ -83,6 +105,30 @@ function breaksAnywhere(char: string): boolean {
   return /[⺀-鿿가-힯豈-﫿︰-﹏＀-￯　-〿]/u.test(char)
 }
 
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" })
+const characterSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
+
+/** The words of a text without spaces, each with the punctuation that belongs to it. */
+function unspacedWords(text: string): string[] {
+  const words: string[] = []
+  for (const { segment, isWordLike } of wordSegmenter.segment(text)) {
+    const before = words.at(-1)
+    const opens = /^[\p{Ps}\p{Pi}]/u.test(segment)
+    if (before && ((!isWordLike && !opens) || !/[\p{L}\p{N}]/u.test(before))) {
+      words[words.length - 1] = before + segment
+    } else {
+      words.push(segment)
+    }
+  }
+  return words
+}
+
+/** Whether a line may end between a word and what follows it without a space. */
+function endsWord(word: string, next: string): boolean {
+  if (/[ ，。、！？：；）」』》～]$/u.test(word)) return true
+  return /\p{L}(?:[-‐–—]|\.{2,}|…+)$/u.test(word) && /\p{L}/u.test(next)
+}
+
 /**
  * What a line may break between: each CJK character on its own, a word with the spaces after
  * it, and punctuation that may not start a line glued to what comes before.
@@ -91,7 +137,7 @@ export function lineTokens(text: string): string[] {
   const tokens: string[] = []
   let word = ""
   const flush = () => {
-    if (word) tokens.push(word)
+    if (word) tokens.push(...(UNSPACED.test(word) ? unspacedWords(word) : [word]))
     word = ""
   }
   for (const char of text) {
@@ -109,8 +155,7 @@ export function lineTokens(text: string): string[] {
       word += char
       flush()
     } else {
-      // A space before ends the word that had it.
-      if (word.endsWith(" ")) flush()
+      if (endsWord(word, char)) flush()
       word += char
     }
   }
@@ -118,30 +163,49 @@ export function lineTokens(text: string): string[] {
   return tokens
 }
 
-function breakLongToken(token: string, size: number, width: number, measure: MeasureText) {
+/** What a cut without a hyphen counts as against one with it, when choosing between layouts. */
+const BAD_CUT = 100
+
+/** Cuts a word too wide for the line, with a hyphen between two letters wherever it can. */
+function cutWord(word: string, size: number, width: number, measure: MeasureText) {
   const pieces: string[] = []
-  let piece = ""
-  for (const char of token) {
-    if (piece && measure(piece + char, size) > width) {
-      pieces.push(piece)
-      piece = char
-    } else {
-      piece += char
+  let cuts = 0
+  let rest = Array.from(characterSegmenter.segment(word), ({ segment }) => segment)
+  while (rest.length > 1 && measure(rest.join("").trimEnd(), size) > width) {
+    let cut = 1
+    let hyphen = ""
+    for (let at = 1; at < rest.length; at++) {
+      const piece = rest.slice(0, at).join("")
+      if (measure(piece, size) > width) break
+      // Two letters at least on either side.
+      const around = rest.slice(Math.max(0, at - 2), at + 2)
+      const inWord = around.length === 4 && around.every((char) => HYPHENATED.test(char))
+      if (inWord && measure(`${piece}-`, size) <= width) {
+        cut = at
+        hyphen = "-"
+      } else if (!hyphen) {
+        cut = at
+      }
     }
+    pieces.push(rest.slice(0, cut).join("") + hyphen)
+    cuts += hyphen ? 1 : BAD_CUT
+    rest = rest.slice(cut)
   }
-  if (piece) pieces.push(piece)
-  return pieces
+  pieces.push(rest.join(""))
+  return { pieces, cuts }
 }
 
+/** Fills lines with tokens, and tells what it took: 1 for each hyphen, `BAD_CUT` without one. */
 export function wrapHorizontal(
-  text: string,
+  tokens: string[],
   size: number,
   width: number,
   measure: MeasureText,
-): string[] {
+): { lines: string[]; cuts: number } {
   const lines: string[] = []
   let line = ""
-  for (const token of lineTokens(text)) {
+  let cuts = 0
+  for (const token of tokens) {
     if (token === "\n") {
       lines.push(line.trimEnd())
       line = ""
@@ -152,33 +216,59 @@ export function wrapHorizontal(
       continue
     }
     if (line.trim()) lines.push(line.trimEnd())
-    // A word wider than the whole line goes over several.
-    const pieces =
-      measure(token.trimEnd(), size) > width ? breakLongToken(token, size, width, measure) : [token]
-    for (const piece of pieces.slice(0, -1)) lines.push(piece)
-    line = pieces.at(-1)!.trimStart()
-  }
-  if (line.trim()) lines.push(line.trimEnd())
-  return lines
-}
-
-export function fitHorizontal(
-  text: string,
-  width: number,
-  height: number,
-  maxSize: number,
-  measure: MeasureText,
-): { size: number; lines: string[] } {
-  for (let size = Math.floor(maxSize); size >= MIN_FONT_PX; size--) {
-    const lines = wrapHorizontal(text, size, width, measure)
-    if (
-      lines.length * size * LINE_HEIGHT <= height &&
-      lines.every((line) => measure(line, size) <= width * 1.04)
-    ) {
-      return { size, lines }
+    line = token.trimStart()
+    if (measure(token.trimEnd(), size) > width) {
+      const word = cutWord(token, size, width, measure)
+      cuts += word.cuts
+      lines.push(...word.pieces.slice(0, -1))
+      line = word.pieces.at(-1)!.trimStart()
     }
   }
-  return { size: MIN_FONT_PX, lines: wrapHorizontal(text, MIN_FONT_PX, width, measure) }
+  if (line.trim()) lines.push(line.trimEnd())
+  return { lines, cuts }
+}
+
+/**
+ * Fits a text into one of the areas: with as few words cut as a readable size allows, and then
+ * as large as it goes. Smaller than that only when nothing else fits.
+ */
+export function fitHorizontal(
+  text: string,
+  areas: Area[],
+  sourceSize: number,
+  readableSize: number,
+  measure: MeasureText,
+): { size: number; lines: string[]; area: Area } {
+  const tokens = lineTokens(text)
+  for (const [smallest, mostCuts] of [
+    [readableSize, BAD_CUT - 1],
+    [MIN_FONT_PX, Number.POSITIVE_INFINITY],
+  ] as const) {
+    let best: { size: number; lines: string[]; area: Area; cuts: number } | null = null
+    for (const area of areas) {
+      for (let size = largestSize(sourceSize, area); size >= smallest; size--) {
+        if (best?.cuts === 0 && size <= best.size) break
+        const { lines, cuts } = wrapHorizontal(tokens, size, area.width, measure)
+        if (
+          cuts > mostCuts ||
+          lines.length * size * LINE_HEIGHT > area.height ||
+          lines.some((line) => measure(line, size) > area.width * 1.04)
+        ) {
+          continue
+        }
+        if (!best || cuts < best.cuts || (cuts === best.cuts && size > best.size)) {
+          best = { size, lines, area, cuts }
+        }
+      }
+    }
+    if (best) return best
+  }
+  const area = areas[0]!
+  return {
+    size: MIN_FONT_PX,
+    lines: wrapHorizontal(tokens, MIN_FONT_PX, area.width, measure).lines,
+    area,
+  }
 }
 
 /** A column's cells: one character each, except that a number of one or two digits stays whole. */
@@ -227,11 +317,18 @@ export function fitVertical(
   return { size: MIN_FONT_PX, columns: split(Math.max(1, Math.floor(height / step))) }
 }
 
-interface Area {
-  width: number
-  height: number
-  centerX: number
-  centerY: number
+/** An area centred where the original was, or as near to there as keeps it inside the bubble. */
+function areaInBubble(bubble: MangaBox, box: MangaBox, width: number, height: number): Area {
+  const [x0, y0, x1, y1] = bubble
+  // With a margin, as far as the area leaves room for one.
+  const reachX = Math.min(width / 2 + (x1 - x0) * 0.06, (x1 - x0) / 2)
+  const reachY = Math.min(height / 2 + (y1 - y0) * 0.06, (y1 - y0) / 2)
+  return {
+    width,
+    height,
+    centerX: Math.min(Math.max((box[0] + box[2]) / 2, x0 + reachX), x1 - reachX),
+    centerY: Math.min(Math.max((box[1] + box[3]) / 2, y0 + reachY), y1 - reachY),
+  }
 }
 
 /** Where a block's text may go: its box, a little more, or most of its bubble when alone in it. */
@@ -244,8 +341,8 @@ export function textArea(
   const [x0, y0, x1, y1] = box
   const boxWidth = x1 - x0
   const boxHeight = y1 - y0
-  let centerX = (x0 + x1) / 2
-  let centerY = (y0 + y1) / 2
+  const centerX = (x0 + x1) / 2
+  const centerY = (y0 + y1) / 2
   if (angle) {
     // The upright area inside the turned text's box.
     const theta = (Math.abs(angle) * Math.PI) / 180
@@ -258,25 +355,61 @@ export function textArea(
     }
     return { width, height, centerX, centerY }
   }
-  let width = boxWidth * 1.1
-  let height = boxHeight * 1.1
-  if (bubble && !sharesBubble) {
-    // Alone in its bubble, the text may take most of it, centred near where the original was.
-    const [bx0, by0, bx1, by1] = bubble
-    const bubbleWidth = bx1 - bx0
-    const bubbleHeight = by1 - by0
-    width = Math.min(Math.max(width, bubbleWidth * 0.66), bubbleWidth * 0.82)
-    height = Math.min(Math.max(height, bubbleHeight * 0.66), bubbleHeight * 0.82)
-    centerX = Math.min(
-      Math.max(centerX, bx0 + width / 2 + bubbleWidth * 0.06),
-      bx1 - width / 2 - bubbleWidth * 0.06,
-    )
-    centerY = Math.min(
-      Math.max(centerY, by0 + height / 2 + bubbleHeight * 0.06),
-      by1 - height / 2 - bubbleHeight * 0.06,
-    )
+  const width = boxWidth * 1.1
+  const height = boxHeight * 1.1
+  if (!bubble || sharesBubble) return { width, height, centerX, centerY }
+  // Alone in its bubble, the text may take most of it, centred near where the original was.
+  const bubbleWidth = bubble[2] - bubble[0]
+  const bubbleHeight = bubble[3] - bubble[1]
+  return areaInBubble(
+    bubble,
+    box,
+    Math.min(Math.max(width, bubbleWidth * 0.66), bubbleWidth * 0.82),
+    Math.min(Math.max(height, bubbleHeight * 0.66), bubbleHeight * 0.82),
+  )
+}
+
+/** The part of a bubble that is nearer to one text than to the others in it. */
+function shareOfBubble(bubble: MangaBox, box: MangaBox, others: MangaBox[]): MangaBox {
+  let [x0, y0, x1, y1] = bubble
+  for (const other of others) {
+    const left = box[0] - other[2]
+    const right = other[0] - box[2]
+    const above = box[1] - other[3]
+    const below = other[1] - box[3]
+    const gap = Math.max(left, right, above, below)
+    if (gap === left) x0 = Math.max(x0, box[0] - gap / 2)
+    else if (gap === right) x1 = Math.min(x1, box[2] + gap / 2)
+    else if (gap === above) y0 = Math.max(y0, box[1] - gap / 2)
+    else y1 = Math.min(y1, box[3] + gap / 2)
   }
-  return { width, height, centerX, centerY }
+  return [x0, y0, x1, y1]
+}
+
+/**
+ * Where lines may go in a bubble that was lettered in columns: over the width the columns left
+ * free, and the wider the lower, or the corners would stick out of a round bubble.
+ */
+function lineAreas(box: MangaBox, bubble: MangaBox, others: MangaBox[]): Area[] {
+  const share = shareOfBubble(bubble, box, others)
+  let width = share[2] - share[0]
+  let height = share[3] - share[1]
+  if (others.length > 0) {
+    // One oval of a double bubble: how large it is, only its lettering tells.
+    width = Math.min(width, (box[2] - box[0]) * 1.8)
+    height = Math.min(height, (box[3] - box[1]) * 1.35)
+  }
+  // Lettering off the middle: the rest of the bubble's box is then its spikes or its tail.
+  const center = (box[0] + box[2]) / 2
+  const room = 2 * Math.min(center - bubble[0], bubble[2] - center)
+  return OVAL_FITS.map(([wide, high]) =>
+    areaInBubble(share, box, Math.min(width * wide, room), height * high),
+  )
+}
+
+/** The size to start from: a little over the original's, as far as the area has room for it. */
+function largestSize(sourceSize: number, area: Area): number {
+  return Math.floor(Math.max(12, Math.min(sourceSize * 1.25, area.width, area.height, MAX_FONT_PX)))
 }
 
 /** Lays a block's translation out; null for a block without one. */
@@ -285,20 +418,32 @@ export function typesetBlock(
     MangaBlock,
     "box" | "angle" | "vertical" | "lineCount" | "bubble" | "outline" | "text"
   >,
-  options: { sharesBubble: boolean; columns: boolean; measure: MeasureText },
+  options: {
+    /** The boxes of the other blocks in the same bubble. */
+    others: MangaBox[]
+    /** Whether vertical lettering stays in columns. */
+    columns: boolean
+    readableSize: number
+    measure: MeasureText
+  },
 ): TypesetLayout | null {
   const text = block.text?.trim()
   if (!text) return null
-  const area = textArea(block.box, block.angle, block.bubble, options.sharesBubble)
+  const area = textArea(block.box, block.angle, block.bubble, options.others.length > 0)
   const [x0, y0, x1, y1] = block.box
   const lineCount = Math.max(1, block.lineCount)
   const sourceSize = block.angle
     ? (area.height / lineCount) * 0.82
     : ((block.vertical ? x1 - x0 : y1 - y0) / lineCount) * 0.82
-  const maxSize = Math.max(12, Math.min(sourceSize * 1.25, area.width, area.height, MAX_FONT_PX))
+  const upright = block.vertical && !block.angle
 
-  if (block.vertical && !block.angle && options.columns) {
-    const { size, columns } = fitVertical(text, area.width, area.height, maxSize)
+  if (upright && options.columns) {
+    const { size, columns } = fitVertical(
+      text,
+      area.width,
+      area.height,
+      largestSize(sourceSize, area),
+    )
     return {
       mode: "vertical",
       size,
@@ -311,21 +456,22 @@ export function typesetBlock(
       strokeWidth: block.outline ? Math.max(2, Math.floor(size / 9)) : 0,
     }
   }
-  const { size, lines } = fitHorizontal(text, area.width, area.height, maxSize, options.measure)
+  const areas =
+    upright && block.bubble ? [area, ...lineAreas(block.box, block.bubble, options.others)] : [area]
+  const fit = fitHorizontal(text, areas, sourceSize, options.readableSize, options.measure)
   return {
     mode: "horizontal",
-    size,
-    lines: lines.map((line) => [line]),
-    centerX: area.centerX,
-    centerY: area.centerY,
-    width: Math.max(...lines.map((line) => options.measure(line, size))),
-    height: lines.length * size * LINE_HEIGHT,
+    size: fit.size,
+    lines: fit.lines.map((line) => [line]),
+    centerX: fit.area.centerX,
+    centerY: fit.area.centerY,
+    width: Math.max(...fit.lines.map((line) => options.measure(line, fit.size))),
+    height: fit.lines.length * fit.size * LINE_HEIGHT,
     angle: block.angle,
-    strokeWidth: block.outline ? Math.max(2, Math.floor(size / 9)) : 0,
+    strokeWidth: block.outline ? Math.max(2, Math.floor(fit.size / 9)) : 0,
   }
 }
 
-/** Draws a laid-out block; the context's font family and colours are set by the caller. */
 export function drawTypesetBlock(
   context: CanvasRenderingContext2D,
   layout: TypesetLayout,

@@ -134,6 +134,8 @@ async function translatePage(
     post(job.port, { type: "failure", id: job.id, failure })
     return
   }
+  // Cancelled meanwhile, it would wait in the line all the same, and hold up those behind it.
+  if (signal.aborted) return
 
   const { fingerprint, page, pages } = prepared
   // A probe first, without the picture: a page the server knows needs no upload. A probe goes

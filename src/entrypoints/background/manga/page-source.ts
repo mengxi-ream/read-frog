@@ -114,18 +114,16 @@ function checkSize(info: MangaImageInfo) {
     throw new MangaSkippedPageError("small")
 }
 
+function isWithinLimits({ width, height }: { width: number; height: number }) {
+  return Math.max(width, height) <= MANGA_MAX_SIDE_PX && width * height <= MANGA_MAX_PIXELS
+}
+
 async function prepareImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
   // What a lazy reader shows until the page's own picture comes.
   if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder")
   const info = readInfo(bytes)
   checkSize(info)
-  if (
-    bytes.length <= MANGA_MAX_IMAGE_BYTES &&
-    Math.max(info.width, info.height) <= MANGA_MAX_SIDE_PX &&
-    info.width * info.height <= MANGA_MAX_PIXELS
-  ) {
-    return await asImage(bytes)
-  }
+  if (bytes.length <= MANGA_MAX_IMAGE_BYTES && isWithinLimits(info)) return await asImage(bytes)
   const bitmap = await decode(bytes)
   try {
     return await asImage(await toJpeg(bitmap))
@@ -154,12 +152,7 @@ async function assemble(
 
 async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPage> {
   const { width, height, draws } = source
-  if (
-    source.sources.length === 0 ||
-    draws.length === 0 ||
-    Math.max(width, height) > MANGA_MAX_SIDE_PX ||
-    width * height > MANGA_MAX_PIXELS
-  ) {
+  if (source.sources.length === 0 || draws.length === 0 || !isWithinLimits(source)) {
     throw new MangaUnreadablePageError("A canvas page out of the contract's bounds")
   }
   if (Math.min(width, height) < MANGA_MIN_SIDE_PX) throw new MangaSkippedPageError("small")
@@ -183,7 +176,8 @@ async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPa
   if (
     files.length > MANGA_MAX_CANVAS_SOURCES ||
     draws.length > MANGA_MAX_CANVAS_DRAWS ||
-    files.reduce((sum, file) => sum + file.length, 0) > MANGA_MAX_IMAGE_BYTES
+    files.reduce((sum, file) => sum + file.length, 0) > MANGA_MAX_IMAGE_BYTES ||
+    !files.map(readInfo).every(isWithinLimits)
   ) {
     // More than a request carries: it goes as the picture it makes.
     return await asImage(await toJpeg(await assemble(source, files)))

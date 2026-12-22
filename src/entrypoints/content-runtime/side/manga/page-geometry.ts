@@ -1,7 +1,8 @@
 // Where a manga page is on screen, and what of the site's is around and over it. All in viewport
 // pixels.
 
-export type MangaPageElement = HTMLImageElement | HTMLCanvasElement
+/** A page: its `<img>` or `<canvas>`, or the box of one that its reader shows in strips. */
+export type MangaPageElement = HTMLElement
 
 export interface Box {
   left: number
@@ -51,8 +52,12 @@ export function drawnRect(
       px(style.paddingBottom)) *
       scaleY
   const content: Box = { left, top, width, height }
-  const naturalWidth = element instanceof HTMLImageElement ? element.naturalWidth : element.width
-  const naturalHeight = element instanceof HTMLImageElement ? element.naturalHeight : element.height
+  const [naturalWidth, naturalHeight] =
+    element instanceof HTMLImageElement
+      ? [element.naturalWidth, element.naturalHeight]
+      : element instanceof HTMLCanvasElement
+        ? [element.width, element.height]
+        : [0, 0]
   const fit = style.objectFit || "fill"
   if (fit === "fill" || !naturalWidth || !naturalHeight || width <= 0 || height <= 0) {
     return { drawn: content, content }
@@ -82,16 +87,22 @@ export function drawnRect(
   }
 }
 
-/**
- * Where layout puts `element` and how large, whatever a transform makes of that: to see whether
- * something moved it, also while its reader slides or zooms it.
- */
-export function layoutPlace(element: HTMLElement): string {
+/** How far right and down layout puts `element`, whatever a transform makes of that. */
+export function layoutOffset(element: HTMLElement): { left: number; top: number } {
   let [left, top] = [0, 0]
   for (let node: Element | null = element; node instanceof HTMLElement; node = node.offsetParent) {
     left += node.offsetLeft
     top += node.offsetTop
   }
+  return { left, top }
+}
+
+/**
+ * Where layout puts `element` and how large: to see whether something moved it, also while its
+ * reader slides or zooms it.
+ */
+export function layoutPlace(element: HTMLElement): string {
+  const { left, top } = layoutOffset(element)
   return [left, top, element.offsetWidth, element.offsetHeight].join(" ")
 }
 
@@ -112,6 +123,52 @@ export function isShown(element: Element): boolean {
   }
   const style = getComputedStyle(element)
   return style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0"
+}
+
+/** Where a page is looked at to see whether another lies over it, in parts of what shows of it. */
+const LOOKED_AT = [
+  [0.5, 0.5],
+  [0.2, 0.2],
+  [0.8, 0.8],
+] as const
+
+/**
+ * Those of `pages` that one of `opaque` lies over. A reader may keep its whole chapter in one
+ * place, none of it hidden, and turn the pages by which one is on top.
+ */
+export function coveredPages(
+  pages: readonly MangaPageElement[],
+  opaque: ReadonlySet<Element>,
+): Set<MangaPageElement> {
+  const inWindow = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+  const places = pages.flatMap((page) => {
+    const place = sharedBox([page.getBoundingClientRect(), inWindow])
+    return place ? { page, place } : []
+  })
+  // The pages of a stack are looked at in the same places.
+  const hits = new Map<string, Element[]>()
+  const hitsAt = (x: number, y: number) => {
+    const key = `${x} ${y}`
+    if (!hits.has(key)) hits.set(key, document.elementsFromPoint(x, y))
+    return hits.get(key)!
+  }
+  const covered = places.filter(({ page, place }) => {
+    const { left, top, width, height } = place
+    const isStacked = places.some((other) => {
+      if (other.page === page || !opaque.has(other.page)) return false
+      const shared = sharedBox([place, other.place])
+      return shared !== null && shared.width * shared.height > (width * height) / 2
+    })
+    // One that lets the pointer through isn't found at a point, whatever is over it.
+    if (!isStacked || getComputedStyle(page).pointerEvents === "none") return false
+    return LOOKED_AT.every(([x, y]) => {
+      const seen = hitsAt(left + width * x, top + height * y).find(
+        (element) => element === page || opaque.has(element),
+      )
+      return seen !== undefined && seen !== page
+    })
+  })
+  return new Set(covered.map(({ page }) => page))
 }
 
 /** Whether an element without a z-index keeps the ones inside it to itself all the same. */

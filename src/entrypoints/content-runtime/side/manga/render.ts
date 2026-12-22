@@ -1,10 +1,10 @@
 import type { LanguageTag } from "@read-frog/definitions"
 import type { TypesetLayout } from "./typeset"
-import type { MangaPatch } from "@/utils/manga/contract"
+import type { MangaBlock, MangaPatch } from "@/utils/manga/contract"
 import type { MangaPageResult } from "@/utils/manga/protocol"
 import { getLanguageDirection } from "@read-frog/definitions"
 import { base64ToBytes } from "@/utils/base64"
-import { drawTypesetBlock, typesetBlock, writesInColumns } from "./typeset"
+import { drawTypesetBlock, readableFontSize, typesetBlock, writesInColumns } from "./typeset"
 
 const SANS = `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`
 
@@ -62,7 +62,7 @@ export interface PreparedMangaPage {
   patches: PreparedPatch[]
   texts: PreparedText[]
   font: (size: number) => string
-  /** The target language's: a canvas otherwise sets text in the direction of the site. */
+  /** The target language's: a canvas otherwise goes by what it is in, here left to right. */
   direction: "ltr" | "rtl"
 }
 
@@ -125,20 +125,17 @@ export async function prepareMangaPage(
     context.font = font(size)
     return context.measureText(text).width
   }
-  const bubbleUse = new Map<string, number>()
-  for (const block of result.blocks) {
-    if (block.bubble) {
-      const key = block.bubble.join(",")
-      bubbleUse.set(key, (bubbleUse.get(key) ?? 0) + 1)
-    }
-  }
+  const bubbleOf = (block: MangaBlock) => block.bubble?.join(",")
   const columns = writesInColumns(targetLanguage)
   const texts: PreparedText[] = []
   for (const block of result.blocks) {
     if (!erased.has(block.id)) continue
     const layout = typesetBlock(block, {
-      sharesBubble: !!block.bubble && (bubbleUse.get(block.bubble.join(",")) ?? 0) > 1,
+      others: result.blocks
+        .filter((other) => other !== block && block.bubble && bubbleOf(other) === bubbleOf(block))
+        .map((other) => other.box),
       columns,
+      readableSize: readableFontSize(result.width, result.height),
       measure,
     })
     if (!layout) continue

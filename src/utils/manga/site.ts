@@ -11,8 +11,16 @@ export interface MangaSite {
   imageSelector: string
   /** Whether the site's reader draws pages on a canvas. */
   canvas: boolean
+  /** Whether what `imageSelector` finds holds one page in strips, where it isn't a picture. */
+  strips: boolean
   /** A picture whose address contains one of these is a placeholder. */
   ignoreSources: string[]
+}
+
+/** A site's front page, where its rules find nothing but covers and banners. */
+function isFrontPage(url: string): boolean {
+  const { pathname, search, hash } = new URL(url)
+  return pathname === "/" && !search && !hash
 }
 
 /**
@@ -28,13 +36,14 @@ export function resolveMangaSite(
 ): MangaSite | null {
   const disabled = new Set(disabledBuiltInRuleIds)
   const matched = [
-    ...builtInRules.filter((rule) => !disabled.has(rule.id)),
+    ...(isFrontPage(url) ? [] : builtInRules.filter((rule) => !disabled.has(rule.id))),
     ...userRules.filter((rule) => rule.enabled !== false),
   ].filter((rule) => rule.manga && urlMatchesRule(url, rule))
 
   const selectors = new Set<string>()
   const ignoreSources = new Set<string>()
   let canvas = false
+  let strips = false
   for (const rule of matched) {
     for (const selector of rule.manga!.images) {
       const trimmed = selector.trim()
@@ -44,12 +53,14 @@ export function resolveMangaSite(
       if (source) ignoreSources.add(source)
     }
     canvas ||= rule.manga!.canvas === true
+    strips ||= rule.manga!.strips === true
   }
   if (selectors.size === 0) return null
   return {
     ruleIds: matched.map((rule) => rule.id),
     imageSelector: [...selectors].join(","),
     canvas,
+    strips,
     ignoreSources: [...ignoreSources],
   }
 }

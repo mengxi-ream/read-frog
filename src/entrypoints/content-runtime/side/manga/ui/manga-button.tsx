@@ -41,6 +41,8 @@ export function MangaButton({ side }: { side: FloatingButtonSide }) {
         expanded: true,
         className: cn("pointer-events-auto", hint && "ring-4 ring-accent/25"),
       })}
+      // The site keeps the focus: with it here, Space would turn manga off instead of reading on.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => controller.onButtonClick()}
     />
   )

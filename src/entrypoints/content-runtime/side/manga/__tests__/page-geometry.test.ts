@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
-import { clippingAncestors, drawnRect, stackingIndex } from "../page-geometry"
+import { clippingAncestors, coveredPages, drawnRect, stackingIndex } from "../page-geometry"
 
 /** A picture in `wrappers`, outermost first, each given its inline style. */
 function pictureIn(wrappers: string[], pictureStyle = "") {
@@ -19,6 +19,7 @@ function pictureIn(wrappers: string[], pictureStyle = "") {
 
 afterEach(() => {
   document.body.replaceChildren()
+  Reflect.deleteProperty(document, "elementsFromPoint")
 })
 
 describe("the z-index that has something in <body> right above a page", () => {
@@ -56,6 +57,57 @@ it("finds the panes that clip a page, not the container itself", () => {
   const [outer, , inner] = [...document.querySelectorAll("div")]
   expect(clippingAncestors(picture, document.body)).toEqual([inner, outer])
   expect(clippingAncestors(picture, outer!)).toEqual([inner])
+})
+
+describe("the pages another one lies over", () => {
+  /** Pages at these places, each over the ones before it. */
+  function pagesAt(places: [left: number, top: number, width: number, height: number][]) {
+    const pages = places.map((place) => {
+      const picture = pictureIn([])
+      picture.getBoundingClientRect = () => new DOMRect(...place)
+      return picture
+    })
+    document.elementsFromPoint = (x, y) =>
+      [...pages].reverse().filter((page) => {
+        const { left, right, top, bottom } = page.getBoundingClientRect()
+        return page.style.pointerEvents !== "none" && x > left && x < right && y > top && y < bottom
+      })
+    return pages
+  }
+
+  const FULL = [100, 0, 500, 700] as const
+
+  it("are all of a stack but the one on top", () => {
+    const pages = pagesAt([[...FULL], [...FULL], [...FULL]])
+    expect([...coveredPages(pages, new Set(pages))]).toEqual(pages.slice(0, 2))
+  })
+
+  it("are none side by side, or where the next one only comes over an edge", () => {
+    const pages = pagesAt([
+      [0, 0, 500, 700],
+      [496, 0, 500, 700],
+      [0, 650, 500, 700],
+    ])
+    expect([...coveredPages(pages, new Set(pages))]).toEqual([])
+  })
+
+  it("don't count one that still shows beside the one being drawn over it", () => {
+    const pages = pagesAt([[...FULL], [260, 0, 500, 700]])
+    expect([...coveredPages(pages, new Set(pages))]).toEqual([])
+  })
+
+  // An empty canvas for a reader's marks, say.
+  it("don't count one that only something see-through lies over", () => {
+    const [under, page, layer] = pagesAt([[...FULL], [...FULL], [...FULL]])
+    const opaque = new Set([under!, page!])
+    expect([...coveredPages([under!, page!, layer!], opaque)]).toEqual([under])
+  })
+
+  it("don't count one that lets the pointer through, which nothing tells of", () => {
+    const pages = pagesAt([[...FULL], [...FULL]])
+    pages[0]!.style.pointerEvents = "none"
+    expect([...coveredPages(pages, new Set(pages))]).toEqual([])
+  })
 })
 
 // A 200 × 300 picture in a box of 600 × 300 pixels, shown at half its size.

@@ -25,7 +25,7 @@ const RESULT: MangaPageResult = {
   ],
 }
 
-/** A canvas's context on a page whose own text goes `direction`, as the page's canvases inherit it. */
+/** The context of a canvas in something whose text goes `direction`, which it inherits. */
 function contextOn(direction: CanvasDirection) {
   const saved: CanvasDirection[] = []
   const lettering: CanvasDirection[] = []
@@ -38,7 +38,10 @@ function contextOn(direction: CanvasDirection) {
     },
     fillText: () => lettering.push(context.direction),
     strokeText: () => lettering.push(context.direction),
-    measureText: (text: string) => ({ width: text.length * 10 }),
+    font: "",
+    measureText: (text: string) => ({
+      width: (text.length * Number(/(\d+)px/.exec(context.font)![1])) / 2,
+    }),
     clearRect: () => {},
     scale: () => {},
     translate: () => {},
@@ -69,5 +72,44 @@ describe("the direction lettering is set in", () => {
     drawMangaPageBand(context, await prepareMangaPage(RESULT, language), 1, 1, 0, 1200)
     expect(lettering.length).toBeGreaterThan(0)
     expect(new Set(lettering)).toEqual(new Set([direction]))
+  })
+})
+
+describe("where and how large a page's texts are set", () => {
+  async function textsOf(result: MangaPageResult) {
+    const { context } = contextOn("ltr")
+    vi.stubGlobal("createImageBitmap", async () => ({ close: () => {} }))
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        getContext = () => context
+      },
+    )
+    return (await prepareMangaPage(result, "en")).texts.map(({ layout }) => layout)
+  }
+  const column = { ...RESULT.blocks[0]!, vertical: true, outline: false }
+
+  it("keeps two texts of one bubble where each of them was", async () => {
+    const bubble: [number, number, number, number] = [100, 100, 400, 300]
+    const [right, left] = await textsOf({
+      ...RESULT,
+      patches: [{ ...RESULT.patches[0]!, blockIds: [0, 1] }],
+      blocks: [
+        { ...column, bubble, id: 0, box: [290, 120, 340, 260], text: "Now" },
+        { ...column, bubble, id: 1, box: [150, 140, 200, 280], text: "Then" },
+      ],
+    })
+    expect(right!.centerX).toBeCloseTo(315)
+    expect(left!.centerX).toBeCloseTo(175)
+  })
+
+  it("hyphenates sooner on a larger page, which is shown smaller", async () => {
+    const blocks = [{ ...column, box: [100, 100, 170, 400] as const, text: "Unbelievable" }]
+    const lines = async (width: number, height: number) => {
+      const result = { ...RESULT, width, height, blocks } as unknown as MangaPageResult
+      return (await textsOf(result))[0]!.lines.flat()
+    }
+    expect(await lines(800, 1200)).toEqual(["Unbelievable"])
+    expect(await lines(1600, 2400)).toEqual(["Unbeli-", "evable"])
   })
 })
