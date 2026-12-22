@@ -39,46 +39,73 @@ export class MangaUnreadablePageError extends Error {
   }
 }
 
+type MangaCanvasSource = Extract<MangaSourceRequest, { kind: "canvas" }>
+
 async function sha256Hex(data: Uint8Array<ArrayBuffer>): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data))
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
+/** A canvas of white paper: a JPEG has no transparency, and see-through would come out black. */
+function paper(width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height)
+  const context = canvas.getContext("2d")
+  if (!context) throw new MangaUnreadablePageError("No 2D context to draw the page on")
+  context.fillStyle = "#ffffff"
+  context.fillRect(0, 0, width, height)
+  return { canvas, context }
+}
+
 /**
- * The picture made small enough for a request: within `MANGA_MAX_SIDE_PX` a side,
- * `MANGA_MAX_PIXELS` in all and `MANGA_MAX_IMAGE_BYTES` as a file, a JPEG. Its fingerprint is
- * then of these bytes, and another reader's encoder may make others: such a page is cached for
- * this reader only. The boxes come back in its pixels, which the page scales to the picture.
+ * The picture made to fit a request: within `MANGA_MAX_SIDE_PX` a side, `MANGA_MAX_PIXELS` in
+ * all and `MANGA_MAX_IMAGE_BYTES` as a file, a JPEG. Its fingerprint is then of these bytes,
+ * and another reader's encoder may make others: such a page is cached for this reader only. The
+ * boxes come back in its pixels, which the page scales to the picture.
  */
-async function shrink(
-  bytes: Uint8Array<ArrayBuffer>,
-  info: MangaImageInfo,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const bitmap = await createImageBitmap(new Blob([bytes], { type: info.type }))
-  try {
-    let scale = Math.min(
-      1,
-      MANGA_MAX_SIDE_PX / Math.max(bitmap.width, bitmap.height),
-      Math.sqrt(MANGA_MAX_PIXELS / (bitmap.width * bitmap.height)),
-    )
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const width = Math.max(1, Math.floor(bitmap.width * scale))
-      const height = Math.max(1, Math.floor(bitmap.height * scale))
-      const canvas = new OffscreenCanvas(width, height)
-      const context = canvas.getContext("2d")
-      if (!context) throw new MangaUnreadablePageError("No 2D context to shrink the picture")
-      // A JPEG has no transparency: what is see-through would come out black, as the lettering is.
-      context.fillStyle = "#ffffff"
-      context.fillRect(0, 0, width, height)
-      context.drawImage(bitmap, 0, 0, width, height)
-      const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 })
-      if (blob.size <= MANGA_MAX_IMAGE_BYTES) return new Uint8Array(await blob.arrayBuffer())
-      scale *= Math.sqrt(MANGA_MAX_IMAGE_BYTES / blob.size) * 0.95
-    }
-    throw new MangaUnreadablePageError("The picture stays too large")
-  } finally {
-    bitmap.close()
+async function toJpeg(picture: ImageBitmap | OffscreenCanvas): Promise<Uint8Array<ArrayBuffer>> {
+  let scale = Math.min(
+    1,
+    MANGA_MAX_SIDE_PX / Math.max(picture.width, picture.height),
+    Math.sqrt(MANGA_MAX_PIXELS / (picture.width * picture.height)),
+  )
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const width = Math.max(1, Math.floor(picture.width * scale))
+    const height = Math.max(1, Math.floor(picture.height * scale))
+    const { canvas, context } = paper(width, height)
+    context.drawImage(picture, 0, 0, width, height)
+    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 })
+    if (blob.size <= MANGA_MAX_IMAGE_BYTES) return new Uint8Array(await blob.arrayBuffer())
+    scale *= Math.sqrt(MANGA_MAX_IMAGE_BYTES / blob.size) * 0.95
   }
+  throw new MangaUnreadablePageError("The picture stays too large")
+}
+
+function readInfo(bytes: Uint8Array<ArrayBuffer>): MangaImageInfo {
+  const info = readMangaImageInfo(bytes)
+  if (!info) throw new MangaUnreadablePageError("Not a picture the server reads")
+  return info
+}
+
+async function decode(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
+  return await createImageBitmap(new Blob([bytes], { type: readInfo(bytes).type }))
+}
+
+/** What a request for the picture in `bytes` carries. */
+async function asImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
+  const { width, height } = readInfo(bytes)
+  return {
+    fingerprint: await sha256Hex(bytes),
+    page: { kind: "image", data: bytesToBase64(bytes) },
+    pages: mangaPageCount(width, height),
+  }
+}
+
+function isSvg(bytes: Uint8Array): boolean {
+  const start = new TextDecoder().decode(bytes.subarray(0, 1024))
+  // A comment ends at its first "-->": one free to run on would take for ever over many of them.
+  return /^\s*(?:<\?xml[^>]*>\s*|<!--(?:(?!-->).)*-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/is.test(
+    start,
+  )
 }
 
 function checkSize(info: MangaImageInfo) {
@@ -88,19 +115,22 @@ function checkSize(info: MangaImageInfo) {
 }
 
 async function prepareImage(bytes: Uint8Array<ArrayBuffer>): Promise<PreparedMangaPage> {
-  const info = readMangaImageInfo(bytes)
-  if (!info) throw new MangaUnreadablePageError("Not a picture the server reads")
+  // What a lazy reader shows until the page's own picture comes.
+  if (isSvg(bytes)) throw new MangaSkippedPageError("a placeholder")
+  const info = readInfo(bytes)
   checkSize(info)
-  const fits =
+  if (
     bytes.length <= MANGA_MAX_IMAGE_BYTES &&
     Math.max(info.width, info.height) <= MANGA_MAX_SIDE_PX &&
     info.width * info.height <= MANGA_MAX_PIXELS
-  const sent = fits ? bytes : await shrink(bytes, info)
-  const sentInfo = fits ? info : (readMangaImageInfo(sent) ?? info)
-  return {
-    fingerprint: await sha256Hex(sent),
-    page: { kind: "image", data: bytesToBase64(sent) },
-    pages: mangaPageCount(sentInfo.width, sentInfo.height),
+  ) {
+    return await asImage(bytes)
+  }
+  const bitmap = await decode(bytes)
+  try {
+    return await asImage(await toJpeg(bitmap))
+  } finally {
+    bitmap.close()
   }
 }
 
@@ -108,15 +138,25 @@ function isWholeNumber(value: number) {
   return Number.isInteger(value) && value >= 0
 }
 
-async function prepareCanvas(
-  source: Extract<MangaSourceRequest, { kind: "canvas" }>,
-): Promise<PreparedMangaPage> {
+/** Draws a canvas page as its site's reader did, from its files. */
+async function assemble(
+  { width, height, draws }: MangaCanvasSource,
+  files: Uint8Array<ArrayBuffer>[],
+): Promise<OffscreenCanvas> {
+  const { canvas, context } = paper(width, height)
+  const bitmaps = await Promise.all(files.map(decode))
+  for (const { source, sx, sy, sw, sh, dx, dy, dw, dh } of draws) {
+    context.drawImage(bitmaps[source]!, sx, sy, sw, sh, dx, dy, dw, dh)
+  }
+  for (const bitmap of bitmaps) bitmap.close()
+  return canvas
+}
+
+async function prepareCanvas(source: MangaCanvasSource): Promise<PreparedMangaPage> {
   const { width, height, draws } = source
   if (
     source.sources.length === 0 ||
-    source.sources.length > MANGA_MAX_CANVAS_SOURCES ||
     draws.length === 0 ||
-    draws.length > MANGA_MAX_CANVAS_DRAWS ||
     Math.max(width, height) > MANGA_MAX_SIDE_PX ||
     width * height > MANGA_MAX_PIXELS
   ) {
@@ -124,9 +164,6 @@ async function prepareCanvas(
   }
   if (Math.min(width, height) < MANGA_MIN_SIDE_PX) throw new MangaSkippedPageError("small")
   const files = source.sources.map(base64ToBytes)
-  if (files.reduce((sum, file) => sum + file.length, 0) > MANGA_MAX_IMAGE_BYTES) {
-    throw new MangaUnreadablePageError("A canvas page's files are too large")
-  }
   for (const draw of draws) {
     const values: Array<keyof MangaCanvasDraw> = [
       "source",
@@ -142,6 +179,14 @@ async function prepareCanvas(
     if (!values.every((key) => isWholeNumber(draw[key])) || draw.source >= files.length) {
       throw new MangaUnreadablePageError("A canvas draw the contract can't carry")
     }
+  }
+  if (
+    files.length > MANGA_MAX_CANVAS_SOURCES ||
+    draws.length > MANGA_MAX_CANVAS_DRAWS ||
+    files.reduce((sum, file) => sum + file.length, 0) > MANGA_MAX_IMAGE_BYTES
+  ) {
+    // More than a request carries: it goes as the picture it makes.
+    return await asImage(await toJpeg(await assemble(source, files)))
   }
   const sourceHashes = await Promise.all(files.map(sha256Hex))
   const fingerprintInput = new TextEncoder().encode(

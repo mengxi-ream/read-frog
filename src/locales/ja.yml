@@ -2855,6 +2855,9 @@ manga:
     ultra:
       description: "Ultra は毎月 $1 ページで、$2に戻ります。まだ翻訳していないページは元のままです。"
       ok: "OK"
+    short:
+      title: "残りのページ数が足りません"
+      description: "残りは $1 ページですが、この縦長の画像は $2 ページ分です。"
   toast:
     notFound:
       title: "このページで漫画の画像がまだ見つかりません"

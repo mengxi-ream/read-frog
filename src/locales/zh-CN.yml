@@ -2865,6 +2865,9 @@ manga:
     ultra:
       description: "Ultra 每月 $1 页，$2恢复。还没翻的页保持原图。"
       ok: "知道了"
+    short:
+      title: "剩下的页数不够翻这一张"
+      description: "还剩 $1 页，这张长图算 $2 页。"
   toast:
     notFound:
       title: "这一页还没找到漫画图片"

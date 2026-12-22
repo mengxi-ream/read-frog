@@ -208,7 +208,11 @@ interface ProtocolMap {
   getMangaAccess: (data?: { fresh?: boolean }) => MangaAccess
   /** The allowance, asked of the server: as manga translation turns on, and on the usage page. */
   fetchMangaUsage: () => MangaPrepareResult
-  /** The site the sender's tab has manga translation on for; null while it is off. */
+  /**
+   * The site the sender's tab has manga translation on for, for its next page to start with it.
+   * Null once the reader turned it off, or it can't work there; it stays when it only stopped for
+   * now, after failures or with the allowance used up.
+   */
   getMangaTabSite: () => string | null
   setMangaTabSite: (data: { site: string | null }) => void
   reportMangaBlocked: (data: { ruleId: string; status: number | null }) => void

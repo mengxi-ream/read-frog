@@ -21,21 +21,6 @@ import { useMangaSnapshot } from "./use-manga"
 const TOOLBAR_BUTTON =
   "flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 px-2 text-[13px] outline-none hover:bg-muted focus-visible:bg-muted"
 
-/** Events that would reach the site's own handlers (turning the page on a click) past the bar. */
-const CONTAINED_EVENTS = [
-  "click",
-  "dblclick",
-  "pointerdown",
-  "pointerup",
-  "mousedown",
-  "mouseup",
-  "touchstart",
-  "touchend",
-  "contextmenu",
-  "keydown",
-  "keyup",
-] as const
-
 /** Each page's bar, in its overlay, over the page's top right corner. */
 export function MangaPageBars() {
   const { pages } = useMangaSnapshot()
@@ -46,15 +31,6 @@ function PageBarPortal({ page }: { page: MangaPageView }) {
   const { theme } = useTheme()
   const slot = page.slot
   useLayoutEffect(() => applyTheme(slot, theme), [slot, theme])
-  useEffect(() => {
-    // The overlay sits in <body>: without this, a click on the bar would bubble to the site.
-    const host = (slot.getRootNode() as ShadowRoot).host
-    const stop = (event: Event) => event.stopPropagation()
-    for (const type of CONTAINED_EVENTS) host?.addEventListener(type, stop)
-    return () => {
-      for (const type of CONTAINED_EVENTS) host?.removeEventListener(type, stop)
-    }
-  }, [slot])
   return createPortal(<PageBar page={page} />, slot)
 }
 
@@ -78,27 +54,28 @@ function CloseButton({ id, label }: { id: string; label: string }) {
   )
 }
 
-function useSecondsUntil(at: number | null) {
+function QueuedLabel({ startsAt }: { startsAt: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (at === null) return undefined
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [at])
-  return at === null ? 0 : Math.max(1, Math.ceil((at - now) / 1000))
+  }, [])
+  return i18n.t("manga.bar.queued", [Math.max(1, Math.ceil((startsAt - now) / 1000))])
 }
 
 function PageBar({ page }: { page: MangaPageView }) {
   const controller = getMangaController()
-  const seconds = useSecondsUntil(page.status === "queued" ? page.startsAt : null)
   return (
     <div
       data-testid="manga-page-bar"
       data-status={page.status}
       className={cn(
         "pointer-events-auto transition-opacity duration-300",
-        !page.barOut && "opacity-0 focus-within:opacity-100",
+        !page.barOut &&
+          "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
       )}
+      // The site keeps the focus: with it here, the keys that turn its pages would do nothing.
+      onMouseDown={(event) => event.preventDefault()}
     >
       <div data-slot="selection-toolbar-surface" className="relative">
         <div
@@ -128,7 +105,8 @@ function PageBar({ page }: { page: MangaPageView }) {
                 )}
               >
                 <IconClock className="size-4" />
-                {i18n.t("manga.bar.queued", [seconds])}
+                {/* Counted from when it is told, not from when the bar came. */}
+                <QueuedLabel key={page.startsAt} startsAt={page.startsAt ?? 0} />
               </span>
               <CloseButton id={page.id} label={i18n.t("manga.bar.cancel")} />
             </>
@@ -146,10 +124,12 @@ function PageBar({ page }: { page: MangaPageView }) {
               <button
                 type="button"
                 className={cn(TOOLBAR_BUTTON, "pr-2.5")}
-                onClick={() => controller.retry(page.id)}
+                onClick={() =>
+                  page.needsReload ? window.location.reload() : controller.retry(page.id)
+                }
               >
                 <IconRefresh className="size-4" />
-                {i18n.t("manga.bar.retry")}
+                {page.needsReload ? i18n.t("errorRecovery.refreshPage") : i18n.t("manga.bar.retry")}
               </button>
               <CloseButton id={page.id} label={i18n.t("manga.bar.close")} />
             </>

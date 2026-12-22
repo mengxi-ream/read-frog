@@ -2855,6 +2855,9 @@ manga:
     ultra:
       description: "Ultra có $1 trang mỗi tháng, được cấp lại vào $2. Những trang chưa dịch vẫn giữ nguyên."
       ok: "Đã hiểu"
+    short:
+      title: "Không đủ số trang cho hình này"
+      description: "Số trang còn lại: $1. Hình dài này được tính là $2 trang."
   toast:
     notFound:
       title: "Chưa tìm thấy trang manga nào trên trang này"

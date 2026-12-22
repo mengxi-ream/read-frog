@@ -1,6 +1,6 @@
 import { browser } from "#imports"
 import { createLogger } from "@/utils/logging/logger"
-import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
+import { MANGA_FETCH_TIMEOUT_MS, MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 
 const log = createLogger("background/manga/fetch-image")
 
@@ -76,23 +76,67 @@ async function withReferer<T>(url: string, referrer: string, run: () => Promise<
   }
 }
 
+/**
+ * The site a host belongs to, by its name: "manga.example" for "img.manga.example". A name of
+ * up to three letters before a country's two is taken for a part of the ending, as in "co.jp":
+ * where it isn't, two hosts of one site count as two sites, and cookies stay home.
+ */
+function siteOf(host: string): string {
+  const labels = host.split(".")
+  if (/^[\d.]+$|:/.test(host) || labels.length < 3) return host
+  const [second, top] = labels.slice(-2) as [string, string]
+  return labels.slice(top.length === 2 && second.length <= 3 ? -3 : -2).join(".")
+}
+
+/** This computer, or the network it is on. */
+function isPrivateHost(host: string): boolean {
+  return (
+    /^(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+$/.test(host) ||
+    /^\[(?:::1?|f[cde].*|::ffff:.*)\]$/.test(host) ||
+    /^(?:0\.0\.0\.0|localhost|.*\.(?:localhost|local|internal|lan))$/.test(host)
+  )
+}
+
+/**
+ * How the background may ask for a picture at `url` for the page at `referrer`; null when it
+ * may not. The page names the address, and the background reaches further than a page does: a
+ * hostile one would have it ask elsewhere in the reader's name, and learn from how that went.
+ * So cookies go to the page's own site only, and no page from outside the reader's network has
+ * anything asked for inside it.
+ */
+function credentialsFor(url: string, referrer: string): RequestCredentials | null {
+  const picture = new URL(url)
+  const page = new URL(referrer)
+  if (!/^https?:$/.test(picture.protocol)) return null
+  if (isPrivateHost(picture.hostname) && !isPrivateHost(page.hostname)) return null
+  return siteOf(picture.hostname) === siteOf(page.hostname) ? "include" : "omit"
+}
+
 /** The picture at `url` as the site serves it, asked for as the page at `referrer` would. */
 export async function fetchMangaImage(
   url: string,
   referrer: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
+  const credentials = credentialsFor(url, referrer)
+  if (!credentials) throw new Error("Not a picture's address")
   return await withReferer(url, referrer, async () => {
+    const timeout = AbortSignal.timeout(MANGA_FETCH_TIMEOUT_MS)
+    const options = {
+      headers: { Accept: MANGA_IMAGE_ACCEPT },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    }
     try {
-      const response = await fetch(url, {
-        credentials: "include",
-        headers: { Accept: MANGA_IMAGE_ACCEPT },
-        signal,
-      })
+      let response = await fetch(url, { ...options, credentials, redirect: "manual" })
+      if (response.type === "opaqueredirect") {
+        // To wherever the site says: the cookies were for the address the page named.
+        response = await fetch(url, { ...options, credentials: "omit" })
+        if (!credentialsFor(response.url, referrer)) throw new MangaImageFetchError(null)
+      }
       if (!response.ok) throw new MangaImageFetchError(response.status)
       return new Uint8Array(await response.arrayBuffer())
     } catch (error) {
-      if (signal.aborted || error instanceof MangaImageFetchError) throw error
+      if (signal?.aborted || error instanceof MangaImageFetchError) throw error
       throw new MangaImageFetchError(null)
     }
   })

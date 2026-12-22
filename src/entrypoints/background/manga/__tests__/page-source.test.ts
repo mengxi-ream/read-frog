@@ -1,8 +1,15 @@
+import type { MangaPageSource } from "@/utils/manga/contract"
 import { createHash } from "node:crypto"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { bytesToBase64 } from "@/utils/base64"
+import { base64ToBytes, bytesToBase64 } from "@/utils/base64"
 import { gifFile, jpegFile, pngFile } from "@/utils/manga/__tests__/image-files"
-import { MANGA_MAX_IMAGE_BYTES, MANGA_MAX_PIXELS, MANGA_MAX_SIDE_PX } from "@/utils/manga/contract"
+import {
+  MANGA_MAX_CANVAS_DRAWS,
+  MANGA_MAX_CANVAS_SOURCES,
+  MANGA_MAX_IMAGE_BYTES,
+  MANGA_MAX_PIXELS,
+  MANGA_MAX_SIDE_PX,
+} from "@/utils/manga/contract"
 import { MangaSkippedPageError, MangaUnreadablePageError, prepareMangaPage } from "../page-source"
 
 const sha256 = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex")
@@ -12,21 +19,23 @@ function asBytes(file: Uint8Array) {
   return { kind: "bytes", base64: bytesToBase64(file) } as const
 }
 
-/** What the browser draws a picture too big to send into: a JPEG of the size drawn. */
+/** What the browser draws a page into that can't go as it is: a JPEG of the size drawn. */
 function stubCanvas(fileSize: (width: number, height: number) => number = () => 500_000) {
   const drawn: { width: number; height: number; on: string[] }[] = []
+  let files = 0
   vi.stubGlobal(
     "createImageBitmap",
     vi.fn<(blob: Blob) => Promise<unknown>>(async (blob) => {
+      const file = files++
       const { readMangaImageInfo } = await import("@/utils/manga/image-info")
       const info = readMangaImageInfo(new Uint8Array(await blob.arrayBuffer()))!
-      return { width: info.width, height: info.height, close: () => {} }
+      return { width: info.width, height: info.height, close: () => {}, file }
     }),
   )
   vi.stubGlobal(
     "OffscreenCanvas",
     class {
-      private readonly on: string[] = []
+      readonly on: string[] = []
       constructor(
         readonly width: number,
         readonly height: number,
@@ -38,7 +47,11 @@ function stubCanvas(fileSize: (width: number, height: number) => number = () => 
           fillRect(...area: number[]) {
             on.push(`${this.fillStyle} ${area.join(",")}`)
           },
-          drawImage: () => on.push("picture"),
+          drawImage(picture: { file: number } | { on: string[] }, ...place: number[]) {
+            // Another canvas brings what is on it.
+            if ("on" in picture) on.push(...picture.on)
+            else on.push(`file ${picture.file} ${place.join(",")}`)
+          },
         }
       }
       async convertToBlob() {
@@ -51,6 +64,13 @@ function stubCanvas(fileSize: (width: number, height: number) => number = () => 
     },
   )
   return drawn
+}
+
+const svgFile = (text: string) => new TextEncoder().encode(text)
+
+/** The picture a request carries. */
+function sentFile(page: MangaPageSource) {
+  return base64ToBytes((page as Extract<MangaPageSource, { kind: "image" }>).data)
 }
 
 beforeEach(() => {
@@ -83,15 +103,24 @@ describe("a picture's page", () => {
     ["an animated picture", gifFile(640, 960, 2)],
     ["an icon", pngFile(180, 180)],
     ["a banner", pngFile(1200, 150)],
+    // Whatever its address: "/image?id=3" says nothing.
+    ["a lazy reader's placeholder", svgFile("<svg xmlns='http://www.w3.org/2000/svg'/>")],
+    [
+      "one with all that may come before",
+      svgFile(`<?xml version="1.0"?>\n<!-- A --> <!-- B -->\n<!DOCTYPE svg>\n<svg width="8">`),
+    ],
   ])("leaves %s as it is", async (_, file) => {
     await expect(prepareMangaPage(asBytes(file), signal)).rejects.toBeInstanceOf(
       MangaSkippedPageError,
     )
   })
 
-  it("can't send a file the server doesn't read", async () => {
-    const page = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>")
-    await expect(prepareMangaPage(asBytes(page), signal)).rejects.toBeInstanceOf(
+  it.each([
+    ["a page that says no, with an icon on it", "<!doctype html><title>403</title><svg></svg>"],
+    ["nothing but comments", "<!---->".repeat(140)],
+  ])("can't send %s", async (_, text) => {
+    const file = new TextEncoder().encode(text)
+    await expect(prepareMangaPage(asBytes(file), signal)).rejects.toBeInstanceOf(
       MangaUnreadablePageError,
     )
   })
@@ -111,10 +140,7 @@ describe("a picture's page", () => {
       expect(Math.max(size!.width, size!.height)).toBeLessThanOrEqual(MANGA_MAX_SIDE_PX)
       // The same shape, as near the limit as it goes.
       expect(size!.width / size!.height).toBeCloseTo(width / height, 2)
-      const sent = Uint8Array.from(atob((prepared.page as { data: string }).data), (char) =>
-        char.charCodeAt(0),
-      )
-      expect(prepared.fingerprint).toBe(sha256(sent))
+      expect(prepared.fingerprint).toBe(sha256(sentFile(prepared.page)))
       expect(prepared.pages).toBe(Math.max(1, Math.ceil(size!.height / (size!.width * 3))))
     },
   )
@@ -124,7 +150,7 @@ describe("a picture's page", () => {
     const drawn = stubCanvas()
     await prepareMangaPage(asBytes(pngFile(8_000, 6_000)), signal)
     const [{ width, height, on }] = drawn as [(typeof drawn)[number]]
-    expect(on).toEqual([`#ffffff 0,0,${width},${height}`, "picture"])
+    expect(on).toEqual([`#ffffff 0,0,${width},${height}`, `file 0 0,0,${width},${height}`])
   })
 
   it("draws a picture again, smaller, until its file fits", async () => {
@@ -177,8 +203,46 @@ describe("a canvas page", () => {
     })
   })
 
+  const strips = (count: number, sources: number) =>
+    Array.from({ length: count }, (_, index) => {
+      const area = { x: 0, y: index * 2, w: 800, h: 2 }
+      const from = { sx: area.x, sy: area.y, sw: area.w, sh: area.h }
+      return { source: index % sources, ...from, dx: area.x, dy: area.y, dw: area.w, dh: area.h }
+    })
+  const large = new Uint8Array(MANGA_MAX_IMAGE_BYTES / 2 + 1)
+  large.set(files[0]!)
+
+  // All of it, in its order: the last strip may lie over the first.
   it.each([
-    ["more files than a request carries", { sources: Array.from({ length: 5 }, () => "AAAA") }],
+    [
+      "more files",
+      {
+        sources: Array.from({ length: MANGA_MAX_CANVAS_SOURCES + 1 }, () =>
+          bytesToBase64(files[0]!),
+        ),
+        draws: strips(MANGA_MAX_CANVAS_SOURCES + 1, MANGA_MAX_CANVAS_SOURCES + 1),
+      },
+    ],
+    ["more draws", { draws: strips(MANGA_MAX_CANVAS_DRAWS + 1, 2) }],
+    ["larger files", { sources: [bytesToBase64(large), bytesToBase64(large)] }],
+  ])("goes as the picture it makes, with %s than a request carries", async (_, overrides) => {
+    const drawn = stubCanvas()
+    const page = canvas(overrides)
+    const prepared = await prepareMangaPage(page, signal)
+
+    const [{ width, height, on }] = drawn as [(typeof drawn)[number]]
+    expect([width, height]).toEqual([800, 1200])
+    expect(on.filter((entry) => entry.startsWith("file"))).toEqual(
+      page.draws.map(
+        ({ source, sx, sy, sw, sh, dx, dy, dw, dh }) =>
+          `file ${source} ${[sx, sy, sw, sh, dx, dy, dw, dh].join(",")}`,
+      ),
+    )
+    expect(prepared.page.kind).toBe("image")
+    expect(prepared.fingerprint).toBe(sha256(sentFile(prepared.page)))
+  })
+
+  it.each([
     ["a draw of a file it doesn't have", { draws: [{ ...draws[0]!, source: 2 }] }],
     ["a draw between pixels", { draws: [{ ...draws[0]!, dx: 0.5 }] }],
     ["a draw from before the file's start", { draws: [{ ...draws[0]!, sx: -1 }] }],

@@ -2855,6 +2855,9 @@ manga:
     ultra:
       description: "Ultra'da ayda $1 sayfa var, $2 tarihinde yenilenir. Henüz çevrilmemiş sayfalar olduğu gibi kalır."
       ok: "Anladım"
+    short:
+      title: "Kalan sayfalar bu görsele yetmiyor"
+      description: "Kalan sayfa: $1. Bu uzun görsel $2 sayfa sayılır."
   toast:
     notFound:
       title: "Bu sayfada henüz manga sayfası bulunamadı"

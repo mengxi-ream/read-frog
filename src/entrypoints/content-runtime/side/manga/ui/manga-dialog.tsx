@@ -32,6 +32,37 @@ function formatPages(pages: number): string {
   return new Intl.NumberFormat(getUiLocale()).format(pages)
 }
 
+/**
+ * What ran out: the allowance, or, for a long strip, only more of it than is left. That one says
+ * how much there is of both, or the reader would take the pages left for used.
+ */
+function QuotaHeader({
+  short,
+  title,
+  description,
+}: {
+  short: Extract<MangaDialogState, { kind: "quota" }>["short"]
+  title: string
+  description: string
+}) {
+  return (
+    <DialogHeader>
+      <DialogTitle>{short ? i18n.t("manga.dialog.short.title") : title}</DialogTitle>
+      <DialogDescription>
+        {short && (
+          <span className="block">
+            {i18n.t("manga.dialog.short.description", [
+              formatPages(short.left),
+              formatPages(short.needed),
+            ])}
+          </span>
+        )}
+        {description}
+      </DialogDescription>
+    </DialogHeader>
+  )
+}
+
 function openWebsite(url: string) {
   getMangaController().closeDialog()
   void sendMessage("openPage", { url, active: true })
@@ -81,10 +112,11 @@ export function MangaDialog() {
         )}
         {shown?.kind === "quota" && shown.plan === "free" && (
           <>
-            <DialogHeader>
-              <DialogTitle>{i18n.t("manga.dialog.free.title")}</DialogTitle>
-              <DialogDescription>{i18n.t("manga.dialog.free.description")}</DialogDescription>
-            </DialogHeader>
+            <QuotaHeader
+              short={shown.short}
+              title={i18n.t("manga.dialog.free.title")}
+              description={i18n.t("manga.dialog.free.description")}
+            />
             <ul className="flex flex-col gap-2">
               {FREE_BENEFITS.map((benefit) => (
                 <li key={benefit} className="flex items-start gap-2 text-sm text-foreground">
@@ -117,15 +149,14 @@ export function MangaDialog() {
         )}
         {shown?.kind === "quota" && shown.plan === "pro" && (
           <>
-            <DialogHeader>
-              <DialogTitle>{i18n.t("manga.dialog.paid.title")}</DialogTitle>
-              <DialogDescription>
-                {i18n.t("manga.dialog.pro.description", [
-                  formatPages(shown.limitPages),
-                  formatResetDate(shown.resetAt),
-                ])}
-              </DialogDescription>
-            </DialogHeader>
+            <QuotaHeader
+              short={shown.short}
+              title={i18n.t("manga.dialog.paid.title")}
+              description={i18n.t("manga.dialog.pro.description", [
+                formatPages(shown.limitPages),
+                formatResetDate(shown.resetAt),
+              ])}
+            />
             <DialogFooter className="flex-col sm:flex-col sm:justify-start">
               <Button
                 type="button"
@@ -140,15 +171,14 @@ export function MangaDialog() {
         )}
         {shown?.kind === "quota" && shown.plan === "ultra" && (
           <>
-            <DialogHeader>
-              <DialogTitle>{i18n.t("manga.dialog.paid.title")}</DialogTitle>
-              <DialogDescription>
-                {i18n.t("manga.dialog.ultra.description", [
-                  formatPages(shown.limitPages),
-                  formatResetDate(shown.resetAt),
-                ])}
-              </DialogDescription>
-            </DialogHeader>
+            <QuotaHeader
+              short={shown.short}
+              title={i18n.t("manga.dialog.paid.title")}
+              description={i18n.t("manga.dialog.ultra.description", [
+                formatPages(shown.limitPages),
+                formatResetDate(shown.resetAt),
+              ])}
+            />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => controller.closeDialog()}>
                 {i18n.t("manga.dialog.ultra.ok")}

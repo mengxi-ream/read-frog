@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { MANGA_CANVAS_DRAWN_EVENT } from "@/utils/manga/canvas-protocol"
+import {
+  MANGA_CANVAS_DRAWN_EVENT,
+  MANGA_CANVAS_MAX_PIXELS,
+  MANGA_CANVAS_MAX_SIDE_PX,
+} from "@/utils/manga/canvas-protocol"
 import { installMangaCanvasRecorder } from "@/utils/manga/canvas-recorder"
+import { MANGA_MAX_PIXELS, MANGA_MAX_SIDE_PX } from "@/utils/manga/contract"
 import { MANGA_IMAGE_ACCEPT } from "@/utils/manga/protocol"
 import { captureMangaPage, lookAtPage } from "../capture"
 
@@ -18,18 +23,31 @@ let shown = new WeakMap<object, string>()
 /** The canvases with another origin's pictures on them, which can't be read back. */
 let tainted = new WeakSet<object>()
 
+type Canvas = HTMLCanvasElement | OffscreenCanvas
+
 /** The class anew for every test: the recorder wraps its methods. */
 function createContextClass() {
   return class {
     globalCompositeOperation = "source-over"
-    constructor(readonly canvas: HTMLCanvasElement) {}
+    globalAlpha = 1
+    fillStyle: string | object = "#000000"
+    transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+    constructor(readonly canvas: Canvas) {}
     getTransform() {
-      return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+      return this.transform
     }
     clearRect(..._area: number[]) {
       shown.delete(this.canvas)
     }
-    drawImage(image: HTMLImageElement | HTMLCanvasElement, ..._place: number[]) {
+    fillRect(..._area: number[]) {}
+    putImageData(_data: { width: number; height: number }, ..._place: number[]) {
+      shown.set(this.canvas, "pixels")
+    }
+    transferFromImageBitmap(bitmap: object) {
+      shown.set(this.canvas, shown.get(bitmap) ?? "")
+      if (tainted.has(bitmap)) tainted.add(this.canvas)
+    }
+    drawImage(image: object, ..._place: number[]) {
       if (image === this.canvas) {
         // One pixel of it all over it.
         if (shown.get(this.canvas)) shown.set(this.canvas, "one colour")
@@ -40,6 +58,7 @@ function createContextClass() {
         if (image.crossOrigin === null) tainted.add(this.canvas)
         return
       }
+      if (image instanceof HTMLVideoElement) shown.set(this.canvas, "a frame")
       if (shown.has(image)) shown.set(this.canvas, shown.get(image)!)
       if (tainted.has(image)) tainted.add(this.canvas)
     }
@@ -47,6 +66,60 @@ function createContextClass() {
 }
 
 let Context = createContextClass()
+
+/** Paints without saying what. */
+function createWebGLClass() {
+  return class {
+    constructor(readonly canvas: Canvas) {}
+    drawArrays() {
+      shown.set(this.canvas, `${shown.get(this.canvas) ?? ""}painted;`)
+    }
+  }
+}
+
+let WebGL = createWebGLClass()
+
+class Bitmap {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+    from: object,
+  ) {
+    if (shown.has(from)) shown.set(this, shown.get(from)!)
+    if (tainted.has(from)) tainted.add(this)
+  }
+}
+
+function createOffscreenClasses() {
+  const OffscreenContext = createContextClass()
+  class Offscreen {
+    #width: number
+    #height: number
+    constructor(width: number, height: number) {
+      this.#width = width
+      this.#height = height
+    }
+    get width() {
+      return this.#width
+    }
+    set width(width) {
+      this.#width = width
+    }
+    get height() {
+      return this.#height
+    }
+    set height(height) {
+      this.#height = height
+    }
+    getContext() {
+      return new OffscreenContext(this as unknown as OffscreenCanvas)
+    }
+    transferToImageBitmap() {
+      return new Bitmap(this.#width, this.#height, this)
+    }
+  }
+  return { OffscreenContext, Offscreen }
+}
 
 function canvasOf(width = 800, height = 1200) {
   const canvas = document.createElement("canvas")
@@ -69,15 +142,42 @@ function picture(name: string, { width = 800, height = 1200, readable = false } 
   return image
 }
 
-/** As the site's reader calls it, past the recorder. */
-function draw(canvas: HTMLCanvasElement, image: HTMLImageElement, ...place: number[]) {
-  new Context(canvas).drawImage(image, ...place)
+/** As the site's reader has it, past the recorder. */
+function contextOf(canvas: Canvas) {
+  return canvas.getContext("2d") as unknown as InstanceType<typeof Context>
+}
+
+function draw(canvas: Canvas, image: object, ...place: number[]) {
+  contextOf(canvas).drawImage(image, ...place)
 }
 
 /** The top and bottom halves of a page, from one file each. */
-function drawHalf(canvas: HTMLCanvasElement, half: 0 | 1, page = 1) {
+function drawHalf(canvas: Canvas, half: 0 | 1, page = 1) {
   const file = picture(`p${page}-${half}.jpg`, { height: 600 })
   draw(canvas, file, 0, 0, 800, 600, 0, half * 600, 800, 600)
+}
+
+function drawPage(canvas: Canvas, page: number) {
+  drawHalf(canvas, 0, page)
+  drawHalf(canvas, 1, page)
+}
+
+/** A picture's file as it is sent. */
+const fileOf = (name: string) => base64(`file of https://img.manga.example/${name}.jpg`)
+
+/** What the server is to put page `page` of `drawPage` together from. */
+function halvesOf(page: number) {
+  const place = { sx: 0, sy: 0, sw: 800, sh: 600, dx: 0, dw: 800, dh: 600 }
+  return {
+    kind: "canvas",
+    width: 800,
+    height: 1200,
+    sources: [fileOf(`p${page}-0`), fileOf(`p${page}-1`)],
+    draws: [
+      { source: 0, ...place, dy: 0 },
+      { source: 1, ...place, dy: 600 },
+    ],
+  }
 }
 
 // ------------------------------------------------------------------ the recorder in the page
@@ -107,6 +207,16 @@ beforeEach(() => {
   tainted = new WeakSet()
   Context = createContextClass()
   vi.stubGlobal("CanvasRenderingContext2D", Context)
+  vi.stubGlobal("ImageBitmapRenderingContext", Context)
+  WebGL = createWebGLClass()
+  vi.stubGlobal("WebGL2RenderingContext", WebGL)
+  const { OffscreenContext, Offscreen } = createOffscreenClasses()
+  vi.stubGlobal("OffscreenCanvasRenderingContext2D", OffscreenContext)
+  vi.stubGlobal("OffscreenCanvas", Offscreen)
+  vi.stubGlobal("ImageBitmap", Bitmap)
+  vi.stubGlobal("createImageBitmap", async (from: Canvas) => {
+    return new Bitmap(from.width, from.height, from)
+  })
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (
     this: HTMLCanvasElement,
   ) {
@@ -160,7 +270,7 @@ function looksWhenTold(canvas: HTMLCanvasElement) {
 }
 
 async function captured(element: HTMLCanvasElement | HTMLImageElement) {
-  // The recorder and the page read files as data URLs, which takes a FileReader's timers.
+  // The page reads files as data URLs, which takes a FileReader's timers.
   const capture = captureMangaPage(element)
   await vi.advanceTimersByTimeAsync(1000)
   return await capture
@@ -214,9 +324,8 @@ describe("a canvas its reader hasn't finished", () => {
     const canvas = canvasOf()
     const looks = looksWhenTold(canvas)
     const frame = setInterval(() => {
-      new Context(canvas).clearRect(0, 0, 800, 1200)
-      drawHalf(canvas, 0)
-      drawHalf(canvas, 1)
+      contextOf(canvas).clearRect(0, 0, 800, 1200)
+      drawPage(canvas, 1)
     }, 16)
     await vi.advanceTimersByTimeAsync(700)
     clearInterval(frame)
@@ -225,9 +334,37 @@ describe("a canvas its reader hasn't finished", () => {
     expect(new Set(looks).size).toBe(1)
   })
 
+  it("is another picture each time WebGL painted it", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    const looks = looksWhenTold(canvas)
+    for (let page = 1; page <= 2; page++) {
+      new WebGL(canvas).drawArrays()
+      await settle()
+    }
+    expect(looks).toEqual([expect.any(String), expect.any(String)])
+    expect(looks[0]).not.toBe(looks[1])
+  })
+
+  // Frames of something else than files: neither quiet nor the same twice, as far as can be told.
+  it("is taken as it is after a second, when it never rests and can't be told", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    const looks = looksWhenTold(canvas)
+    const frame = setInterval(() => {
+      contextOf(canvas).putImageData({ width: 800, height: 1200 }, 0, 0)
+    }, 16)
+    await vi.advanceTimersByTimeAsync(900)
+    expect(looks).toEqual([])
+    await vi.advanceTimersByTimeAsync(400)
+    clearInterval(frame)
+    expect(looks).toEqual([expect.stringMatching(/^print:/)])
+  })
+
   it.each([
     ["draws the next one over it", (canvas: HTMLCanvasElement) => drawHalf(canvas, 0, 2)],
-    ["clears it", (canvas) => new Context(canvas).clearRect(0, 0, 800, 1200)],
+    ["clears it", (canvas) => contextOf(canvas).clearRect(0, 0, 800, 1200)],
+    ["paints over it with WebGL", (canvas) => new WebGL(canvas).drawArrays()],
     ["sets the canvas's size again", (canvas) => (canvas.width = 800)],
   ] as [string, (canvas: HTMLCanvasElement) => void][])(
     "is told to be gone as soon as its reader %s",
@@ -242,8 +379,7 @@ describe("a canvas its reader hasn't finished", () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(looks).toEqual([undefined])
 
-      drawHalf(canvas, 0, 2)
-      drawHalf(canvas, 1, 2)
+      drawPage(canvas, 2)
       await settle()
       expect(looks).toEqual([undefined, lookAtPage(canvas)!.key])
     },
@@ -270,22 +406,19 @@ describe("a canvas page's key", () => {
   it("comes back with the page, drawn again on the same canvas or another", async () => {
     installRecorder()
     const canvas = canvasOf()
-    drawHalf(canvas, 0)
-    drawHalf(canvas, 1)
+    drawPage(canvas, 1)
     await settle()
     const key = lookAtPage(canvas)!.key
 
     // To fade it in, or because the window came back.
-    drawHalf(canvas, 0)
-    drawHalf(canvas, 1)
+    drawPage(canvas, 1)
     await settle()
     expect(lookAtPage(canvas)!.key).toBe(key)
 
     draw(canvas, picture("p2.jpg"), 0, 0)
     await settle()
     const other = canvasOf()
-    drawHalf(other, 0)
-    drawHalf(other, 1)
+    drawPage(other, 1)
     await settle()
     expect(lookAtPage(other)!.key).toBe(key)
   })
@@ -316,9 +449,103 @@ describe("what a canvas page is sent as", () => {
         width: 800,
         height: 1200,
         sources: [base64("file of https://img.manga.example/p1.jpg")],
-        draws: [{ source: 0, sx: 50, sy: 20, sw: 950, sh: 1380, dx: 0, dy: 0, dw: 950, dh: 1380 }],
+        draws: [{ source: 0, sx: 50, sy: 20, sw: 800, sh: 1200, dx: 0, dy: 0, dw: 800, dh: 1200 }],
       },
     })
+  })
+
+  // A canvas as small as the window has lettering that can't be read; its files don't.
+  it("as large as its files are, and no larger than a request may be", async () => {
+    installRecorder()
+    const [small, strip] = [canvasOf(400, 600), canvasOf(400, 8_000)]
+    draw(small, picture("p1.jpg"), 0, 0, 400, 600)
+    draw(strip, picture("strip.jpg", { width: 1600, height: 32_000 }), 0, 0, 400, 8_000)
+    await settle()
+    const whole = { source: 0, sx: 0, sy: 0, dx: 0, dy: 0 }
+    expect(await captured(small)).toMatchObject({
+      source: {
+        width: 800,
+        height: 1200,
+        draws: [{ ...whole, sw: 800, sh: 1200, dw: 800, dh: 1200 }],
+      },
+    })
+    expect(await captured(strip)).toMatchObject({
+      source: {
+        width: 819,
+        height: 16_384,
+        draws: [{ ...whole, sw: 1600, sh: 32_000, dh: 16_384 }],
+      },
+    })
+    expect(MANGA_CANVAS_MAX_SIDE_PX).toBe(MANGA_MAX_SIDE_PX)
+    expect(MANGA_CANVAS_MAX_PIXELS).toBe(MANGA_MAX_PIXELS)
+  })
+
+  it("only the page it shows, once that one's parts took the place of the one before", async () => {
+    installRecorder()
+    const canvas = canvasOf()
+    drawPage(canvas, 1)
+    await settle()
+    drawPage(canvas, 2)
+    // A reader marks a page as drawn so: nothing of it is on the canvas.
+    draw(canvas, picture("mark.gif", { width: 1, height: 1 }), -1, -1)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(2) })
+  })
+
+  it("without what its reader painted over, and with what it only dimmed", async () => {
+    installRecorder()
+    const [painted, dimmed] = [canvasOf(), canvasOf()]
+    for (const canvas of [painted, dimmed]) {
+      drawPage(canvas, 1)
+      const context = contextOf(canvas)
+      context.fillStyle = canvas === painted ? "#3b3b3b" : "rgba(0, 0, 0, 0.3)"
+      context.fillRect(0, 0, 800, 1200)
+      drawHalf(canvas, 0, 2)
+    }
+    await settle()
+    expect(await captured(painted)).toMatchObject({ source: { sources: [fileOf("p2-0")] } })
+    expect(await captured(dimmed)).toMatchObject({
+      source: { sources: [fileOf("p1-1"), fileOf("p2-0")] },
+    })
+  })
+
+  // Nothing says what these show, so what lies under them must not be sent for them.
+  it.each([
+    [
+      "a video's frame",
+      (canvas: Canvas) => draw(canvas, document.createElement("video"), 0, 0, 800, 1200),
+    ],
+    [
+      "pixels it worked out",
+      (canvas: Canvas) => contextOf(canvas).putImageData({ width: 800, height: 1200 }, 0, 0),
+    ],
+    [
+      "a page on its side",
+      (canvas: Canvas) => {
+        const context = contextOf(canvas)
+        context.transform = { a: 0, b: 1, c: -1, d: 0, e: 800, f: 0 }
+        context.drawImage(picture("wide.jpg", { width: 1200, height: 800, readable: true }), 0, 0)
+      },
+    ],
+    [
+      "a canvas painted with WebGL",
+      (canvas: Canvas) => {
+        const work = document.createElement("canvas")
+        work.width = 800
+        work.height = 1200
+        new WebGL(work).drawArrays()
+        draw(canvas, work, 0, 0)
+      },
+    ],
+  ])("its pixels, when its reader draws %s", async (_, turn) => {
+    installRecorder()
+    const canvas = canvasOf()
+    draw(canvas, picture("p1.jpg", { readable: true }), 0, 0)
+    await settle()
+    turn(canvas)
+    await settle()
+    expect(lookAtPage(canvas)?.key).toMatch(/^print:/)
+    expect(await captured(canvas)).toMatchObject({ kind: "source", method: "pixels" })
   })
 
   // Read before the answer, on a slow connection: not a site that keeps its pictures.
@@ -370,17 +597,105 @@ describe("what a canvas page is sent as", () => {
     expect(await captured(canvas)).toEqual({ kind: "unreadable", ...failure })
   })
 
-  it("its pixels, when it is drawn from more files than a request carries", async () => {
+  // The background puts together what a request can't carry; past some number, no page is.
+  it("all its files when they are many, and its pixels when they are too many", async () => {
     installRecorder()
-    const [readable, kept] = [canvasOf(), canvasOf()]
-    for (let slice = 0; slice < 5; slice++) {
-      const place = [0, slice * 240, 800, 240] as const
-      draw(readable, picture(`s${slice}.jpg`, { height: 240, readable: true }), ...place)
-      draw(kept, picture(`s${slice}.jpg`, { height: 240 }), ...place)
+    const drawnFrom = (files: number, readable: boolean) => {
+      const canvas = canvasOf()
+      const height = 1200 / files
+      for (let slice = 0; slice < files; slice++) {
+        const file = picture(`s${slice}.jpg`, { height, readable })
+        draw(canvas, file, 0, slice * height, 800, height)
+      }
+      return canvas
     }
+    const [some, readable, kept] = [drawnFrom(24, false), drawnFrom(40, true), drawnFrom(40, false)]
     await settle()
+    const capture = await captured(some)
+    expect(capture).toMatchObject({ kind: "source", method: "drawing" })
+    expect(capture).toHaveProperty("source.sources.length", 24)
     expect(await captured(readable)).toMatchObject({ kind: "source", method: "pixels" })
     expect(await captured(kept)).toEqual({ kind: "unreadable", reason: "unusable", status: null })
+  })
+})
+
+describe("a page its reader puts together out of sight", () => {
+  it.each([
+    ["a canvas in no document", () => document.createElement("canvas"), (work: Canvas) => work],
+    ["a canvas with no element", () => new OffscreenCanvas(1, 1), (work: Canvas) => work],
+    [
+      "a bitmap of such a canvas",
+      () => new OffscreenCanvas(1, 1),
+      async (work: Canvas) => await createImageBitmap(work),
+    ],
+    [
+      "the bitmap such a canvas turns into",
+      () => new OffscreenCanvas(1, 1),
+      (work: Canvas) => (work as OffscreenCanvas).transferToImageBitmap(),
+    ],
+  ])("is told by its files, drawn from %s", async (_, create, finished) => {
+    installRecorder()
+    const work = create()
+    const pages = [canvasOf(), canvasOf()]
+    for (const [index, page] of pages.entries()) {
+      // One canvas for all of them, cleared by setting its size.
+      work.width = 800
+      work.height = 1200
+      drawPage(work, index + 1)
+      draw(page, await finished(work), 0, 0)
+    }
+    await settle()
+    expect(lookAtPage(pages[0]!)!.key).not.toBe(lookAtPage(pages[1]!)!.key)
+    for (const [index, page] of pages.entries()) {
+      expect(await captured(page)).toMatchObject({ method: "drawing", source: halvesOf(index + 1) })
+    }
+  })
+
+  it("is told by the bitmap handed to its canvas, which takes the picture with it", async () => {
+    installRecorder()
+    const work = new OffscreenCanvas(800, 1200)
+    const pages = [canvasOf(), canvasOf()]
+    for (const [index, page] of pages.entries()) {
+      // The second page is only as long as this.
+      if (index === 0) drawPage(work, 1)
+      else drawHalf(work, 0, 2)
+      contextOf(page).transferFromImageBitmap(work.transferToImageBitmap())
+    }
+    await settle()
+    expect(await captured(pages[0]!)).toMatchObject({ method: "drawing", source: halvesOf(1) })
+    expect(await captured(pages[1]!)).toMatchObject({ source: { sources: [fileOf("p2-0")] } })
+  })
+
+  // The reader goes on with the next page while the browser still makes the bitmap.
+  it("is what its bitmap was made of, whatever is drawn there since", async () => {
+    installRecorder()
+    const work = new OffscreenCanvas(800, 1200)
+    const page = canvasOf()
+    drawHalf(work, 0, 1)
+    const bitmap = createImageBitmap(work)
+    drawHalf(work, 1, 2)
+    draw(page, await bitmap, 0, 0)
+    await settle()
+    expect(await captured(page)).toMatchObject({ source: { sources: [fileOf("p1-0")] } })
+  })
+
+  // Scrambled there, or with a margin that isn't part of the page.
+  it("is told as it lands: cut, moved and scaled", async () => {
+    installRecorder()
+    const work = document.createElement("canvas")
+    work.width = 1000
+    work.height = 1200
+    draw(work, picture("p1.jpg"), 100, 0)
+    const page = canvasOf(400, 600)
+    draw(page, work, 100, 0, 800, 1200, 0, 0, 400, 600)
+    await settle()
+    expect(await captured(page)).toMatchObject({
+      source: {
+        width: 800,
+        height: 1200,
+        draws: [{ source: 0, sx: 0, sy: 0, sw: 800, sh: 1200, dx: 0, dy: 0, dw: 800, dh: 1200 }],
+      },
+    })
   })
 })
 
@@ -401,6 +716,14 @@ describe("a recorder that came late", () => {
     draw(canvas, picture("p2.jpg"), 0, 0)
     await settle()
     expect(await captured(canvas)).toMatchObject({ kind: "source", method: "drawing" })
+
+    // Made for this page, so it wasn't there before.
+    const work = new OffscreenCanvas(800, 1200)
+    drawPage(work, 3)
+    contextOf(canvas).clearRect(0, 0, 800, 1200)
+    draw(canvas, work, 0, 0)
+    await settle()
+    expect(await captured(canvas)).toMatchObject({ method: "drawing", source: halvesOf(3) })
   })
 })
 
@@ -434,8 +757,8 @@ describe("an <img> page", () => {
       source: { kind: "bytes", base64: base64("the file") },
     })
     expect(fetchMock.mock.calls.map(([, init]) => init)).toEqual([
-      { credentials: "include", headers: { Accept: MANGA_IMAGE_ACCEPT } },
-      { credentials: "omit", headers: { Accept: MANGA_IMAGE_ACCEPT } },
+      expect.objectContaining({ credentials: "include", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
+      expect.objectContaining({ credentials: "omit", headers: { Accept: MANGA_IMAGE_ACCEPT } }),
     ])
   })
 })

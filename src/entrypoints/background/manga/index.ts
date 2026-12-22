@@ -17,12 +17,7 @@ import { browser, storage } from "#imports"
 import { mayBeSignedIn, readApiSession } from "@/utils/auth/api-session"
 import { bytesToBase64 } from "@/utils/base64"
 import { createLogger } from "@/utils/logging/logger"
-import {
-  MANGA_MAX_IMAGE_BYTES,
-  MANGA_RATE_BURST,
-  MANGA_RATE_REFILL_MS,
-  MangaUsageSchema,
-} from "@/utils/manga/contract"
+import { MANGA_RATE_BURST, MANGA_RATE_REFILL_MS, MangaUsageSchema } from "@/utils/manga/contract"
 import { MANGA_GATED_FEATURE_KEY, mangaOrpcClient } from "@/utils/manga/orpc"
 import { MANGA_PORT_NAME } from "@/utils/manga/protocol"
 import { onMessage } from "@/utils/message"
@@ -378,12 +373,9 @@ export function setupMangaHandlers(): void {
   })
   onMessage("fetchMangaImageBytes", async ({ data }) => {
     try {
-      const bytes = await fetchMangaImage(data.url, data.referrer, AbortSignal.timeout(30_000))
-      if (bytes.length > MANGA_MAX_IMAGE_BYTES) return { reason: "unusable", status: null }
-      return { base64: bytesToBase64(bytes) }
+      return { base64: bytesToBase64(await fetchMangaImage(data.url, data.referrer)) }
     } catch (error) {
-      if (error instanceof MangaImageFetchError) return toReadFailure(error)
-      return { reason: "unreachable", status: null }
+      return toReadFailure(error)
     }
   })
   onMessage("reportMangaBlocked", async ({ data, sender }) => {

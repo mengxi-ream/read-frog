@@ -1,4 +1,4 @@
-import type { MangaPageElement } from "./overlay"
+import type { MangaPageElement } from "./page-geometry"
 import type {
   MangaCanvasRecipe,
   MangaCanvasReply,

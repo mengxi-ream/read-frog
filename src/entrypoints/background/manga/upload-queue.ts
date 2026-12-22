@@ -30,9 +30,8 @@ interface Waiter {
 
 /**
  * The account's token bucket, kept here as the server keeps it, so requests go out when the
- * server will take them and `MANGA_RATE_LIMITED` stays rare: another tab or device can still
- * cause it, and so can a busy GPU. One for the browser: every tab's pages count against the
- * same account.
+ * server will take them and `MANGA_RATE_LIMITED` stays rare: another device can still cause it,
+ * and so can a busy GPU. One for the browser: every tab's pages count against the same account.
  *
  * Two counts. `tokens` is what the server has, as far as this browser knows: refilled, never
  * more than the burst, less what requests took when they reached it. `held` is what requests on

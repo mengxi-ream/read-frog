@@ -155,7 +155,7 @@ describe("mangaUploadQueue", () => {
     expect(went).toHaveLength(4)
   })
 
-  // The server keeps its own count: another tab or device spent tokens, or the GPU is busy.
+  // The server keeps its own count: another device spent tokens, or the GPU is busy.
   it("waits as long as the server says after it refused a request", async () => {
     const start = Date.now()
     const queue = new MangaUploadQueue(RATE)

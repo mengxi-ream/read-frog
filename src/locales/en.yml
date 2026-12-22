@@ -3002,6 +3002,9 @@ manga:
     ultra:
       description: "Ultra has $1 pages a month, back on $2. Pages not yet translated stay as they are."
       ok: "Got it"
+    short:
+      title: "Not enough pages left for this one"
+      description: "Pages left: $1. This long page counts as $2."
   toast:
     notFound:
       title: "No manga pages found on this page yet"

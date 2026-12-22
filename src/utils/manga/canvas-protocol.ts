@@ -25,6 +25,14 @@ export const MANGA_CANVAS_REPLY_EVENT = "read-frog-manga-canvas-reply"
  */
 export const MANGA_CANVAS_DRAWN_EVENT = "read-frog-manga-canvas-drawn"
 
+/**
+ * The largest page a request may carry: the contract's `MANGA_MAX_SIDE_PX` and
+ * `MANGA_MAX_PIXELS`. From there, they would bring its schemas into every page the recorder is
+ * in, five times its own size.
+ */
+export const MANGA_CANVAS_MAX_SIDE_PX = 16_384
+export const MANGA_CANVAS_MAX_PIXELS = 40_000_000
+
 /** What the recorder knows of a canvas. */
 export interface MangaCanvasState {
   /** Its reader drew on it a moment ago and may not be done: the drawn event follows. */

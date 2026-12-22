@@ -1,6 +1,6 @@
 import type { Browser } from "#imports"
 import type { MangaCaptureMethod, MangaCaptureResult } from "./capture"
-import type { MangaPageElement } from "./overlay"
+import type { MangaPageElement } from "./page-geometry"
 import type { PreparedMangaPage } from "./render"
 import type { Config } from "@/types/config/config"
 import type { MangaQuotaExceededData, MangaUsage } from "@/utils/manga/contract"
@@ -27,6 +27,7 @@ import { sendMessage } from "@/utils/message"
 import { URL_CHANGE_EVENT } from "../../host/listen"
 import { captureMangaPage, imageAddress, imageKey, lookAtPage } from "./capture"
 import { MangaPageOverlay } from "./overlay"
+import { isShown } from "./page-geometry"
 import { drawsAnything, prepareMangaPage, releaseMangaPage } from "./render"
 
 const log = createLogger("content-runtime/manga")
@@ -41,7 +42,7 @@ const DWELL_MS = 500
 const NOT_FOUND_AFTER_MS = 3000
 /** A finished page's bar shows this long, then waits for the pointer. */
 const DONE_BAR_MS = 2000
-/** Pages failing in a row, each after its one retry, that stop manga translation. */
+/** Pages in a row that couldn't be translated: manga translation stops after them. */
 const MAX_FAILURES_IN_A_ROW = 3
 /** The first try and one retry. */
 const MAX_ATTEMPTS = 2
@@ -49,6 +50,8 @@ const PING_MS = 20_000
 const TICK_MS = 1000
 /** Pages are followed frame by frame until they have been still this long. */
 const STILL_MS = 300
+/** A transition's end counts too: a page that faded out is only then hidden. */
+const STIRRING_EVENTS = ["transitionrun", "transitionend", "animationstart", "animationend"]
 /** Results kept for pages the site may show again. */
 const MAX_CACHED_RESULTS = 150
 const HINT_DELAY_MS = 2000
@@ -71,11 +74,20 @@ export interface MangaPageView {
   /** A finished page's bar is out: it just finished, or the pointer is over the page. */
   barOut: boolean
   peeking: boolean
+  /** Failed for good, unless the site's page is loaded again. */
+  needsReload: boolean
 }
 
 export type MangaDialog =
   | { kind: "login" }
-  | { kind: "quota"; plan: "free" | "pro" | "ultra"; limitPages: number; resetAt: string | null }
+  | {
+      kind: "quota"
+      plan: "free" | "pro" | "ultra"
+      limitPages: number
+      resetAt: string | null
+      /** Some pages are left, but not as many as a long strip counts. */
+      short: { left: number; needed: number } | null
+    }
 
 export interface MangaSnapshot {
   /** The button shows: a reading page of a manga site, the Beta on, an account that may. */
@@ -106,11 +118,12 @@ interface Page {
   attempts: number
   /** The background left it alone: animated, or too small. */
   skipped: boolean
-  /** The reader closed its bar: it stays as it is until manga translation turns on again. */
-  dismissed: boolean
+  needsReload: boolean
   result: MangaPageResult | null
   prepared: PreparedMangaPage | null
+  /** How much of it is in the window, where its reader may still hide it. */
   visibleArea: number
+  onScreen: boolean
   near: boolean
   hovered: boolean
   doneAt: number | null
@@ -153,6 +166,8 @@ export class MangaController {
    */
   private showing = false
   private starting = false
+  /** Counts the times turning on was asked for, to know an answer that comes too late. */
+  private asks = 0
   private dialog: MangaDialog | null = null
   private hint: "waiting" | "pending" | "shown" | "done" = "waiting"
   private hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -170,6 +185,11 @@ export class MangaController {
   /** The background's requests, by id, until each answers or is cancelled. */
   private readonly jobs = new Map<string, Page>()
   private readonly results = new Map<string, MangaPageResult>()
+  /**
+   * The pages the reader closed, by `closedKey`: they stay as they are until manga translation
+   * turns on again, also when the reader turns away and back.
+   */
+  private readonly closed = new Set<string>()
   private nextPageId = 0
   private nextJobId = 0
   private readonly session = Math.random().toString(36).slice(2, 10)
@@ -215,18 +235,25 @@ export class MangaController {
   private emit() {
     const pages: MangaPageView[] = []
     for (const page of this.orderedPages()) {
-      if (page.status === "idle") continue
+      if (page.status === "idle") {
+        page.overlay.setBar("none")
+        continue
+      }
+      const barOut =
+        page.status !== "done" ||
+        page.hovered ||
+        page.overlay.isPeeking ||
+        (page.doneAt !== null && Date.now() - page.doneAt < DONE_BAR_MS)
+      page.overlay.setBar(barOut ? "out" : "waiting")
       pages.push({
         id: page.id,
         status: page.status,
         startsAt: page.startsAt,
         slot: page.overlay.barSlot,
-        barOut:
-          page.status !== "done" ||
-          page.hovered ||
-          page.overlay.isPeeking ||
-          (page.doneAt !== null && Date.now() - page.doneAt < DONE_BAR_MS),
+        barOut,
         peeking: page.overlay.isPeeking,
+        // Without its id, the extension was updated or reloaded since: nothing here reaches it.
+        needsReload: page.needsReload || !browser.runtime?.id,
       })
     }
     this.snapshot = {
@@ -281,7 +308,7 @@ export class MangaController {
       this.hideHint(null)
     }
     this.emit()
-    if (this.enabled) this.scheduleFollow(true)
+    if (this.enabled) this.lookAgain()
   }
 
   setButtonMounted(mounted: boolean) {
@@ -313,19 +340,42 @@ export class MangaController {
   /**
    * A single-page app's moves, which the host part reports (host/listen.ts), heard on every
    * page while the Beta is on: the tick notices them too, but runs on reading pages only, and
-   * a reader comes to one from a page that isn't.
+   * a reader comes to one from a page that isn't. And the browser's Back and Forward, which may
+   * bring a page back as it was left.
    */
   private hearMoves(hear: boolean) {
     if (hear === this.hearingMoves) return
     this.hearingMoves = hear
-    if (hear) window.addEventListener(URL_CHANGE_EVENT, this.onMove)
-    else window.removeEventListener(URL_CHANGE_EVENT, this.onMove)
+    const change = hear ? "addEventListener" : "removeEventListener"
+    window[change](URL_CHANGE_EVENT, this.onMove)
+    window[change]("pagehide", this.onPageHide)
+    window[change]("pageshow", this.onPageShow)
   }
 
   private onMove = () => {
     if (window.location.href === this.url) return
     this.resolveSite()
     this.emit()
+  }
+
+  // While the browser keeps a page it left, the port to the background is of no use: Chrome
+  // closes it and tells the page nothing, not even by failing when it is written to, and in
+  // Firefox what the background says is lost. So it ends as the page is left.
+  private onPageHide = () => this.losePort()
+
+  private onPageShow = (event: Event) => {
+    if (!(event as PageTransitionEvent).persisted) return
+    // One may have been opened as the page was on its way out.
+    this.losePort()
+    // What was asked of the background before gets no answer either.
+    this.asks++
+    this.starting = false
+    for (const page of this.pages.values()) if (page.status === "working") this.drop(page)
+    if (this.access === null) this.accessAsked = false
+    if (!this.enabled) this.restoreChecked = false
+    if (this.pages.size > 0) this.askBackground()
+    this.emit()
+    this.awaitStay()
   }
 
   private startWatching() {
@@ -343,14 +393,22 @@ export class MangaController {
     })
     this.visibleObserver = new IntersectionObserver(
       (entries) => {
+        const moved: Page[] = []
         for (const entry of entries) {
           const page = this.pages.get(entry.target as MangaPageElement)
           if (!page) continue
-          page.visibleArea = entry.isIntersecting
+          const area = entry.isIntersecting
             ? entry.intersectionRect.width * entry.intersectionRect.height
             : 0
+          // A page just found further down says so too: the reader didn't move for that.
+          if (area === page.visibleArea) continue
+          page.visibleArea = area
+          moved.push(page)
         }
-        this.scheduleFollow()
+        this.updateOnScreen()
+        // The hidden pages of a stack are near until it comes into the window.
+        for (const page of moved) if (!this.isNear(page)) this.applyNear(page)
+        if (moved.length > 0) this.awaitStay()
       },
       { threshold: [0, 0.01, 0.1, 0.25, 0.5, 0.75, 1] },
     )
@@ -363,7 +421,8 @@ export class MangaController {
           this.applyNear(page)
         }
       },
-      { rootMargin: "150% 0px 150% 0px" },
+      // `scrollMargin` is for the pages of a slider or a pane, which clips them.
+      { rootMargin: "150%", scrollMargin: "150%" },
     )
     this.resizeObserver = new ResizeObserver(() => this.scheduleAlign())
     document.addEventListener("load", this.onLoad, true)
@@ -371,8 +430,7 @@ export class MangaController {
     document.addEventListener(MANGA_CANVAS_DRAWN_EVENT, this.onCanvasDrawn, true)
     document.addEventListener("fullscreenchange", this.onFullscreenChange)
     document.addEventListener("pointermove", this.onPointerMove, { passive: true })
-    document.addEventListener("transitionrun", this.stir, true)
-    document.addEventListener("animationstart", this.stir, true)
+    for (const type of STIRRING_EVENTS) document.addEventListener(type, this.stir, true)
     window.addEventListener("resize", this.onResize)
     this.tickTimer = setInterval(() => this.tick(), TICK_MS)
   }
@@ -393,8 +451,7 @@ export class MangaController {
     document.removeEventListener(MANGA_CANVAS_DRAWN_EVENT, this.onCanvasDrawn, true)
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("pointermove", this.onPointerMove)
-    document.removeEventListener("transitionrun", this.stir, true)
-    document.removeEventListener("animationstart", this.stir, true)
+    for (const type of STIRRING_EVENTS) document.removeEventListener(type, this.stir, true)
     window.removeEventListener("resize", this.onResize)
     clearInterval(this.tickTimer)
     clearTimeout(this.scanTimer)
@@ -431,13 +488,16 @@ export class MangaController {
   private onPicture(page: Page) {
     const look = lookAtPage(page.element)
     const key = look ? look.key : this.keyOf(page.element)
-    if (key !== page.key) {
-      const turned = page.key !== null
+    // A canvas that can't be read has no name: drawn on again, it may be another page, to be
+    // tried in its turn until it is clear that the site has none that can.
+    const unnamed = key === null && page.status === "failed" && !this.readable
+    if (key !== page.key || unnamed) {
+      const turned = page.key !== null || unnamed
       this.resetPage(page)
       page.key = key
       this.emit()
       // The reader has to stay on a page they turned to as on one they scrolled to.
-      if (turned) this.scheduleFollow()
+      if (turned) this.awaitStay()
     }
     if (!look || !this.showing || !this.isUntried(page)) return
     if (!this.showKept(page)) this.lookAgain()
@@ -463,7 +523,7 @@ export class MangaController {
         }
         continue
       }
-      const rect = page.near ? page.overlay.screenRect : null
+      const rect = page.overlay.screenRect
       const hovered =
         !!rect &&
         this.pointer.x >= rect.left &&
@@ -486,7 +546,7 @@ export class MangaController {
     }, 250)
   }
 
-  /** Overlays realigned on the next frame: all of them, or (`scrolled`) those a scroll can move. */
+  /** Overlays put over their pages on the next frame; `scrolled` when nothing else moved those. */
   private scheduleAlign(scrolled = false) {
     this.alignAll ||= !scrolled
     if (this.alignFrame !== null) return
@@ -495,7 +555,8 @@ export class MangaController {
       const all = this.alignAll
       this.alignAll = false
       for (const page of this.laidOver()) {
-        if (all || page.overlay.followsScroll) page.overlay.align()
+        if (all) page.overlay.align()
+        else page.overlay.followScroll()
       }
     })
   }
@@ -505,8 +566,29 @@ export class MangaController {
   /** The pages near the screen that have something over them. */
   private laidOver(): Page[] {
     return [...this.pages.values()].filter(
-      (page) => page.near && (page.overlay.hasResult || page.status !== "idle"),
+      (page) => this.isNear(page) && (page.overlay.hasResult || page.status !== "idle"),
     )
+  }
+
+  /**
+   * Near the screen, and no page that its reader hides there: one that stacks its pages has all
+   * of them near. Of those only the next ones count.
+   */
+  private isNear(page: Page) {
+    return page.near && (page.visibleArea === 0 || page.onScreen || page.priority !== null)
+  }
+
+  /** Which pages the reader sees: of pages stacked in one place, the one that isn't hidden. */
+  private updateOnScreen() {
+    let turned = false
+    for (const page of this.pages.values()) {
+      const onScreen = page.visibleArea > 0 && isShown(page.element)
+      if (onScreen === page.onScreen) continue
+      page.onScreen = onScreen
+      turned = true
+      this.applyNear(page)
+    }
+    if (turned) this.awaitStay()
   }
 
   /**
@@ -523,6 +605,7 @@ export class MangaController {
 
   private trail = () => {
     this.trailFrame = null
+    this.updateOnScreen()
     for (const page of this.laidOver()) {
       if (page.overlay.trail()) this.stirredAt = Date.now()
     }
@@ -539,9 +622,8 @@ export class MangaController {
       this.resolveSite()
       this.emit()
     }
-    for (const page of this.laidOver()) {
-      if (page.element.isConnected) page.overlay.align(true)
-    }
+    this.updateOnScreen()
+    for (const page of this.laidOver()) page.overlay.align(true)
     // Not every canvas says that it was drawn.
     if ([...this.pages.values()].some((page) => page.waiting)) this.lookAgain()
     if (this.snapshot.pages.some((view) => view.status === "done" && view.barOut)) {
@@ -554,19 +636,18 @@ export class MangaController {
   private scan() {
     const site = this.site
     if (!site || this.disposed) return
-    const found = new Set<MangaPageElement>()
-    for (const element of document.querySelectorAll(site.imageSelector)) {
-      if (isPageElement(element)) {
-        if (this.isCandidate(element, site)) found.add(element)
-        continue
-      }
-      for (const inner of element.querySelectorAll("img, canvas")) {
-        if (isPageElement(inner) && this.isCandidate(inner, site)) found.add(inner)
-      }
-    }
+    let found = this.findPages(site)
+    // A rule may go by a picture's neighbours (`:only-child`), and its translation is one.
+    const crowded = [...this.pages.values()].filter(
+      ({ element, overlay }) =>
+        !found.has(element) && this.isCandidate(element, site) && overlay.leavePicture(),
+    )
+    if (crowded.length > 0) found = this.findPages(site)
     let changed = false
+    let turned = false
     for (const page of [...this.pages.values()]) {
       if (!found.has(page.element)) {
+        turned ||= page.onScreen
         this.removePage(page)
         changed = true
       }
@@ -585,12 +666,24 @@ export class MangaController {
       this.ordered = null
       if (this.pages.size > 0) {
         toastManager.close(MANGA_TOAST_IDS.notFound)
-        void this.askAccess()
-        void this.checkRestore()
+        this.askBackground()
       }
       this.emit()
-      this.scheduleFollow(true)
+      // Many sites add and swap pages as the reader goes past them: that hurries nothing.
+      if (turned || this.followTimer === undefined) this.awaitStay()
     }
+    this.updateOnScreen()
+  }
+
+  private findPages(site: MangaSite): Set<MangaPageElement> {
+    const found = new Set<MangaPageElement>()
+    for (const element of document.querySelectorAll(site.imageSelector)) {
+      const pictures = isPageElement(element) ? [element] : element.querySelectorAll("img, canvas")
+      for (const picture of pictures) {
+        if (isPageElement(picture) && this.isCandidate(picture, site)) found.add(picture)
+      }
+    }
+    return found
   }
 
   private isCandidate(element: MangaPageElement, site: MangaSite) {
@@ -623,10 +716,11 @@ export class MangaController {
       method: null,
       attempts: 0,
       skipped: false,
-      dismissed: false,
+      needsReload: false,
       result: null,
       prepared: null,
       visibleArea: 0,
+      onScreen: false,
       near: false,
       hovered: false,
       doneAt: null,
@@ -659,9 +753,11 @@ export class MangaController {
     page.startsAt = null
     page.attempts = 0
     page.skipped = false
-    page.dismissed = false
+    page.needsReload = false
     page.result = null
     page.doneAt = null
+    // It had no name to be known by, so it can't be told whether this is it again.
+    this.closed.delete(page.id)
     if (page.prepared) releaseMangaPage(page.prepared)
     page.prepared = null
     page.overlay.setResult(null)
@@ -678,6 +774,11 @@ export class MangaController {
   }
 
   // ---------------------------------------------------------------- access, turning on and off
+
+  private askBackground() {
+    void this.askAccess()
+    void this.checkRestore()
+  }
 
   private async askAccess() {
     if (this.accessAsked || !this.site) return
@@ -719,6 +820,7 @@ export class MangaController {
 
   async turnOn(trigger: TurnOnTrigger) {
     if (this.enabled || this.starting || !this.site || !this.betaOn()) return
+    const ask = ++this.asks
     this.starting = true
     this.emit()
     let prepared: MangaPrepareResult
@@ -727,8 +829,13 @@ export class MangaController {
     } catch {
       prepared = { kind: "unknown" }
     }
+    if (this.disposed || ask !== this.asks) return
     this.starting = false
-    if (this.disposed) return
+    // The reader may have left the reading page meanwhile, or switched the Beta off.
+    if (!this.site || !this.betaOn()) {
+      this.emit()
+      return
+    }
     switch (prepared.kind) {
       case "signedOut":
         this.access = "signedOut"
@@ -742,7 +849,7 @@ export class MangaController {
       case "ok":
         this.access = "allowed"
         if (prepared.usage.remainingPages <= 0) {
-          if (trigger !== "restore") this.openQuotaDialog(prepared.usage)
+          if (trigger !== "restore") this.openQuotaDialog(prepared.usage, null)
           this.emit()
           return
         }
@@ -754,8 +861,8 @@ export class MangaController {
     this.showing = true
     this.failuresInARow = 0
     this.unreadableInARow = 0
+    this.closed.clear()
     for (const page of this.pages.values()) {
-      page.dismissed = false
       // Sent before it went off, and still under way.
       if (page.job) page.status = "working"
     }
@@ -763,7 +870,7 @@ export class MangaController {
     this.applyCachedResults()
     this.emit()
     if (trigger !== "restore") this.armNotFound()
-    this.scheduleFollow(true)
+    this.followNow()
   }
 
   /** Back to the site's own pages: what wasn't sent won't be; results are kept for later. */
@@ -790,14 +897,16 @@ export class MangaController {
   /**
    * The allowance ran out: the button goes back to off, to ask again on a click, for a reader
    * who upgraded or whose month began anew. The pages translated so far stay, and so do those
-   * the server is working on, which it charged for; the others go back to the site's own.
+   * the server is working on, which may still come and be charged for; the others go back to the
+   * site's own.
    */
   private runOut(data: MangaQuotaExceededData) {
     this.goOff()
     for (const page of this.pages.values()) {
       if (page.status !== "done" && !page.sent) this.drop(page)
     }
-    this.openQuotaDialog(data)
+    const { remainingPages: left, pages: needed } = data
+    this.openQuotaDialog(data, left > 0 ? { left, needed } : null)
   }
 
   private goOff() {
@@ -811,7 +920,7 @@ export class MangaController {
   private armNotFound() {
     clearTimeout(this.notFoundTimer)
     this.notFoundTimer = setTimeout(() => {
-      if (!this.enabled || this.pages.size > 0) return
+      if (!this.enabled || !this.site || this.pages.size > 0) return
       toastManager.add({
         id: MANGA_TOAST_IDS.notFound,
         type: "warning",
@@ -852,13 +961,11 @@ export class MangaController {
     this.emit()
   }
 
-  private openQuotaDialog(data: Pick<MangaUsage, "plan" | "limitPages" | "resetAt">) {
-    this.openDialog({
-      kind: "quota",
-      plan: data.plan,
-      limitPages: data.limitPages,
-      resetAt: data.resetAt,
-    })
+  private openQuotaDialog(
+    { plan, limitPages, resetAt }: Pick<MangaUsage, "plan" | "limitPages" | "resetAt">,
+    short: { left: number; needed: number } | null,
+  ) {
+    this.openDialog({ kind: "quota", plan, limitPages, resetAt, short })
   }
 
   closeDialog() {
@@ -917,60 +1024,57 @@ export class MangaController {
 
   // ---------------------------------------------------------------- following the reader
 
-  private scheduleFollow(now = false) {
+  /** The reader moved: they are followed once they stay. */
+  private awaitStay() {
     clearTimeout(this.followTimer)
     this.followTimer = undefined
     if (!this.showing) return
-    if (now) {
-      this.follow()
-      return
-    }
-    this.followTimer = setTimeout(() => {
-      this.followTimer = undefined
-      this.follow()
-    }, DWELL_MS)
+    this.followTimer = setTimeout(() => this.followNow(), DWELL_MS)
   }
 
-  /** The picture a page was waiting for may be there. */
+  private followNow() {
+    clearTimeout(this.followTimer)
+    this.followTimer = undefined
+    this.follow()
+  }
+
+  /** Something else than the reader changed, such as a picture that came. */
   private lookAgain() {
     // On the move, the reader is followed once they stay.
     if (this.followTimer === undefined) this.follow()
   }
 
   /** The pages to translate now, by priority: the page on screen 0, others on screen 1, then ahead. */
-  private computeWindow(): Map<Page, number> {
-    const window = new Map<Page, number>()
+  private wantedPages(): Map<Page, number> {
+    const wanted = new Map<Page, number>()
     const ordered = this.orderedPages().filter((page) => !page.skipped)
-    if (ordered.length === 0) return window
-    const visible = ordered.filter((page) => page.visibleArea > 0)
-    let last: number
-    if (visible.length > 0) {
-      let current = visible[0]!
-      for (const page of visible) if (page.visibleArea > current.visibleArea) current = page
-      for (const page of visible) window.set(page, page === current ? 0 : 1)
-      last = ordered.indexOf(visible.at(-1)!)
+    const onScreen = ordered.filter((page) => page.onScreen)
+    let next: number
+    if (onScreen.length > 0) {
+      let current = onScreen[0]!
+      for (const page of onScreen) if (page.visibleArea > current.visibleArea) current = page
+      for (const page of onScreen) wanted.set(page, page === current ? 0 : 1)
+      next = ordered.indexOf(onScreen.at(-1)!) + 1
     } else {
-      const next = ordered.findIndex((page) => page.element.getBoundingClientRect().top >= 0)
-      if (next === -1) return window
-      last = next - 1
+      // The pages below the window are still to come. In a reader that goes sideways none is
+      // below it, and the pages the reader passed are as high up as the others.
+      next = ordered.findIndex(
+        (page) => page.element.getBoundingClientRect().top >= window.innerHeight,
+      )
+      if (next === -1) return wanted
     }
-    for (
-      let index = last + 1, ahead = 0;
-      index < ordered.length && ahead < AHEAD;
-      index++, ahead++
-    ) {
-      window.set(ordered[index]!, 2 + ahead)
-    }
-    return window
+    ordered.slice(next, next + AHEAD).forEach((page, ahead) => wanted.set(page, 2 + ahead))
+    return wanted
   }
 
   private follow() {
     if (!this.showing) return
-    const window = this.computeWindow()
+    const wanted = this.wantedPages()
     for (const page of this.pages.values()) {
-      const priority = window.get(page) ?? null
+      const priority = wanted.get(page) ?? null
       const moved = priority !== page.priority
       page.priority = priority
+      if (moved) this.applyNear(page)
       if (priority === null) {
         page.waiting = false
         if ((page.status === "queued" || page.status === "working") && !page.sent) this.drop(page)
@@ -986,7 +1090,11 @@ export class MangaController {
   }
 
   private isUntried(page: Page) {
-    return page.status === "idle" && !page.dismissed && !page.result
+    return page.status === "idle" && !page.result && !this.closed.has(this.closedKey(page))
+  }
+
+  private closedKey(page: Page) {
+    return page.key ?? page.id
   }
 
   /** Lets go of a page that isn't sent yet. */
@@ -1028,9 +1136,10 @@ export class MangaController {
       return
     }
     page.key = look.key
-    if (this.showKept(page)) return
+    if (this.closed.has(this.closedKey(page)) || this.showKept(page)) return
     // After the allowance ran out, the pages kept from before still show.
     if (!this.enabled) return
+    page.needsReload = false
     page.status = "working"
     this.emit()
     await this.submit(page, null)
@@ -1057,6 +1166,7 @@ export class MangaController {
     if (capture.kind === "missed") {
       // Not the site's doing: it doesn't count towards the failures that stop manga translation.
       page.status = "failed"
+      page.needsReload = true
       this.emit()
       return
     }
@@ -1070,37 +1180,46 @@ export class MangaController {
       return
     }
     const id = `${this.session}-job-${this.nextJobId++}`
-    page.job = id
-    page.sent = false
-    page.method = capture.method
-    page.status = "working"
-    this.jobs.set(id, page)
-    this.post({
+    const posted = this.post({
       type: "translate",
       id,
       source: capture.source,
       targetLanguage: this.targetLanguage,
       priority: page.priority,
     })
+    if (!posted) {
+      this.onTryFailed(page)
+      return
+    }
+    page.job = id
+    page.sent = false
+    page.method = capture.method
+    page.status = "working"
+    this.jobs.set(id, page)
     this.emit()
   }
 
   private cancelJob(page: Page, force: boolean) {
-    if (!page.job) return
-    this.post({ type: "cancel", id: page.job, force })
-    this.jobs.delete(page.job)
+    const id = page.job
+    if (!id) return
+    // First, or a port found dead here would have the page sent again.
+    this.jobs.delete(id)
     page.job = null
     page.sent = false
+    this.post({ type: "cancel", id, force })
   }
 
   // ---------------------------------------------------------------- the port
 
-  private post(message: MangaPortRequest) {
+  /** False when it didn't go: the port was dead, and a new one is opened next time. */
+  private post(message: MangaPortRequest): boolean {
     try {
       this.ensurePort().postMessage(message)
+      return true
     } catch (error) {
       log.warn("Manga port closed", { error })
-      this.port = null
+      if (this.losePort()) this.lookAgain()
+      return false
     }
   }
 
@@ -1109,10 +1228,13 @@ export class MangaController {
     const port = browser.runtime.connect({ name: MANGA_PORT_NAME })
     port.onMessage.addListener((message: MangaPortResponse) => this.onPortMessage(message))
     port.onDisconnect.addListener(() => {
-      if (this.port === port) this.port = null
-      clearInterval(this.pingTimer)
-      this.pingTimer = undefined
-      this.onPortLost()
+      if (this.port !== port) return
+      // The background restarted, or is gone: what it had counts as tried, or a page that brings
+      // it down would do so for ever.
+      const lost = [...this.jobs.values()]
+      this.losePort()
+      if (this.enabled) for (const page of lost) this.onTryFailed(page)
+      this.emit()
     })
     this.port = port
     this.pingTimer = setInterval(() => {
@@ -1121,10 +1243,13 @@ export class MangaController {
     return port
   }
 
-  /** The background restarted: the pages it had are sent again. */
-  private onPortLost() {
-    if (this.disposed || !browser.runtime?.id) return
+  /** Ends the port, and with it what the background was doing here: true when that was something. */
+  private losePort(): boolean {
+    const { port } = this
     const lost = [...this.jobs.values()]
+    this.port = null
+    clearInterval(this.pingTimer)
+    this.pingTimer = undefined
     this.jobs.clear()
     for (const page of lost) {
       page.job = null
@@ -1133,16 +1258,16 @@ export class MangaController {
       page.status = "idle"
       page.startsAt = null
     }
-    if (lost.length > 0) {
-      this.emit()
-      this.scheduleFollow(true)
-    }
+    try {
+      port?.disconnect()
+    } catch {}
+    return lost.length > 0
   }
 
   private onPortMessage(message: MangaPortResponse) {
     const page = this.jobs.get(message.id)
     if (!page) return
-    if (message.type !== "failure") this.readable = true
+    if (message.type !== "failure" || message.failure.kind === "skipped") this.readable = true
     switch (message.type) {
       case "queued":
         // Also a page that was sent: the server had no room for it, and it goes only if the
@@ -1193,7 +1318,7 @@ export class MangaController {
       }
     }
     page.result = result
-    if (!this.showing || page.dismissed) {
+    if (!this.showing) {
       page.status = "idle"
       this.emit()
       return
@@ -1218,8 +1343,9 @@ export class MangaController {
 
   /** Near the screen a page's translation is drawn; far from it, its memory goes. */
   private applyNear(page: Page) {
-    page.overlay.setNear(page.near)
-    if (!page.near) {
+    const near = this.isNear(page)
+    page.overlay.setNear(near)
+    if (!near) {
       if (page.prepared) {
         releaseMangaPage(page.prepared)
         page.prepared = null
@@ -1235,7 +1361,8 @@ export class MangaController {
     const result = page.result
     void prepareMangaPage(result, this.targetLanguage)
       .then((prepared) => {
-        if (generation !== page.generation || page.result !== result || !page.near) {
+        const wanted = generation === page.generation && page.result === result
+        if (!wanted || page.prepared || !this.isNear(page)) {
           releaseMangaPage(prepared)
           return
         }
@@ -1273,7 +1400,7 @@ export class MangaController {
         page.skipped = true
         page.status = "idle"
         this.emit()
-        this.scheduleFollow(true)
+        this.lookAgain()
         return
       case "unreadable":
         void this.submit(page, page.method, failure)
@@ -1313,6 +1440,11 @@ export class MangaController {
   private fail(page: Page, unreadable: MangaReadFailure | null) {
     page.status = "failed"
     page.startsAt = null
+    if (unreadable?.reason === "unusable" && this.readable) {
+      // Something odd among the site's pictures: nothing to stop for.
+      this.emit()
+      return
+    }
     this.failuresInARow++
     this.unreadableInARow = unreadable ? this.unreadableInARow + 1 : 0
     this.emit()
@@ -1330,7 +1462,6 @@ export class MangaController {
     const page = this.findPage(id)
     if (!page || !this.enabled) return
     page.attempts = 0
-    page.dismissed = false
     this.failuresInARow = 0
     this.unreadableInARow = 0
     if (page.priority === null) page.priority = AHEAD + 2
@@ -1341,9 +1472,9 @@ export class MangaController {
   dismiss(id: string) {
     const page = this.findPage(id)
     if (!page) return
+    this.closed.add(this.closedKey(page))
     this.cancelJob(page, true)
     page.generation++
-    page.dismissed = true
     page.waiting = false
     page.status = "idle"
     page.startsAt = null
@@ -1397,11 +1528,7 @@ export class MangaController {
     this.disposed = true
     clearTimeout(this.hintTimer)
     clearTimeout(this.notFoundTimer)
-    clearInterval(this.pingTimer)
-    try {
-      this.port?.disconnect()
-    } catch {}
-    this.port = null
+    this.losePort()
   }
 }
 

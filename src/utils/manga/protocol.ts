@@ -22,6 +22,9 @@ export const MANGA_PORT_NAME = "manga"
  */
 export const MANGA_IMAGE_ACCEPT = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
+/** A picture's server that takes longer than this isn't going to answer. */
+export const MANGA_FETCH_TIMEOUT_MS = 30_000
+
 /**
  * Where a page's picture comes from. The background fetches a `url` itself, as the page
  * referred to it; `bytes` are a file the page got hold of, as the site served it (a `blob:`
@@ -86,7 +89,7 @@ export type MangaFailure =
   | { kind: "rejected" }
   /** The background couldn't get the picture that way: the page may have another. */
   | ({ kind: "unreadable" } & MangaReadFailure)
-  /** An animated picture, or one too small: left as it is. */
+  /** An animated picture, one too small, or a placeholder: left as it is. */
   | { kind: "skipped" }
   /** Waited too long for its turn. */
   | { kind: "busy" }
