@@ -16,9 +16,13 @@ const ERROR_STATE_AUTO_HIDE_MS = 5_000
 const NO_SUBTITLES_PROMPT_AUTO_HIDE_MS = 10_000
 const NO_SUBTITLES_PROMPT_RECHECK_MS = 2_000
 
-/** Read when the prompt is due to go: a button disabled under focus never fires blur. */
+// A tap leaves `:hover` set until the next one, so a touched prompt is not hovered. A disabled
+// button is a request still being checked.
+const NO_SUBTITLES_PROMPT_IN_USE_SELECTOR =
+  ":hover:not([data-touched]), :has(:focus-visible), :has(:disabled)"
+
 function isNoSubtitlesPromptInUse(): boolean {
-  return !!subtitlesStore.get(noSubtitlesPromptAtom)?.matches(":hover, :has(:focus-visible)")
+  return !!subtitlesStore.get(noSubtitlesPromptAtom)?.matches(NO_SUBTITLES_PROMPT_IN_USE_SELECTOR)
 }
 
 function cueIdentityKey(fragment: Pick<SubtitlesFragment, "start" | "end" | "text">): string {

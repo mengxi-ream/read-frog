@@ -18,15 +18,18 @@ const OFFER_TEXT_KEY = {
   quotaUsedUp: "subtitles.noSubtitlesPrompt.quotaUsedUp",
 } as const satisfies Record<NoSubtitlesOffer["kind"], string>
 
-/** Takes the error message's place on a video without subtitles that AI can transcribe. */
+/** Takes the error message's place on a site where AI can make subtitles. */
 export function NoSubtitlesPrompt() {
   const setPrompt = useSetAtom(noSubtitlesPromptAtom)
+  const [touched, setTouched] = useState(false)
   const offer = useNoSubtitlesOffer()
   const text = i18n.t(OFFER_TEXT_KEY[offer.kind])
 
   return (
     <div
       ref={setPrompt}
+      data-touched={touched || undefined}
+      onPointerEnter={(event) => setTouched(event.pointerType === "touch")}
       className={`${STATE_MESSAGE_CLASS} pointer-events-auto absolute bottom-18 left-4 flex min-h-10 max-w-[calc(100%-2rem)] items-center gap-3 rounded-lg bg-black/60 px-3 py-1.5 text-sm font-medium text-white shadow-[0_4px_16px_rgba(0,0,0,0.35)] backdrop-blur-sm has-[button]:pr-1.5`}
     >
       <span className="truncate" title={text}>

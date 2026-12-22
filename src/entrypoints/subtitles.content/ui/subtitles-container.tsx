@@ -2,7 +2,10 @@ import { useAtomValue } from "jotai"
 import { use } from "react"
 import { AnchoredToastProvider } from "@/components/ui/base-ui/toast"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
-import { subtitlesAnchoredToastManager } from "@/utils/subtitles/toast"
+import {
+  setAiSubtitlesPlayerToastAnchor,
+  subtitlesAnchoredToastManager,
+} from "@/utils/subtitles/toast"
 import { subtitlesDisplayAtom, subtitlesShowContentAtom, subtitlesShowStateAtom } from "../atoms"
 import { WordLookupCard } from "../learning/word-lookup-card"
 import { NoSubtitlesPrompt } from "./no-subtitles-prompt"
@@ -19,6 +22,7 @@ export function SubtitlesContainer() {
   const showState = useAtomValue(subtitlesShowStateAtom)
   const showContent = useAtomValue(subtitlesShowContentAtom)
   const { embedded } = useSubtitlesUI()
+  const menuInControls = isMenuInControls(embedded)
   const aiWaitMessage = useAiSubtitlesWaitMessage(showState === "loading")
   // Portals into this host rather than the docked toast host, which hangs off
   // document.body: this one lives inside the player, so an anchored toast can
@@ -46,10 +50,18 @@ export function SubtitlesContainer() {
         )}
       </div>
 
-      {!isMenuInControls(embedded) && (
+      {!menuInControls && (
         <div className="absolute inset-0 z-40 overflow-visible">
           <SubtitlesSettingsPanel />
         </div>
+      )}
+
+      {!menuInControls && (
+        <div
+          ref={setAiSubtitlesPlayerToastAnchor}
+          aria-hidden
+          className="absolute inset-x-4 bottom-18 h-px"
+        />
       )}
 
       <WordLookupCard />

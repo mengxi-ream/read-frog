@@ -15,6 +15,7 @@ interface SubtitlesUIContextValue {
   requestAiSubtitles: () => Promise<void>
   isLiveContent: () => Promise<boolean>
   isPrivateVideo: () => Promise<boolean>
+  canOfferAiSubtitles: () => Promise<boolean>
   supportsAiSubtitles: boolean
   supportsSidebar: boolean
   generateVideoSummary: (config: Config, videoId?: string | null) => Promise<string | null>
@@ -57,6 +58,7 @@ export function SubtitlesProviders({
       requestAiSubtitles: adapter.requestAiSubtitles,
       isLiveContent: adapter.isLiveContent,
       isPrivateVideo: adapter.isPrivateVideo,
+      canOfferAiSubtitles: adapter.canOfferAiSubtitles,
       supportsAiSubtitles: adapter.supportsAiSubtitles,
       supportsSidebar: adapter.supportsSidebar,
       generateVideoSummary: adapter.generateVideoSummary,

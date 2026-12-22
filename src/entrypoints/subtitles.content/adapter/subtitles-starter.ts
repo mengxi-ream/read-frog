@@ -17,6 +17,7 @@ import { resolveProviderRefForCapability } from "@/utils/providers/provider-regi
 import { NoSubtitlesError, ToastSubtitlesError, VideoNotFoundError } from "@/utils/subtitles/errors"
 import { showAiSubtitlesWallToast, showSubtitlesErrorToast } from "@/utils/subtitles/toast"
 import { adPlayingAtom, subtitlesStore } from "../atoms"
+import { isMenuInControls } from "../ui/subtitles-settings-panel/menu-placement"
 
 export interface SubtitlesStartOptions {
   analyticsContext?: FeatureUsageContext<"video_subtitles">
@@ -252,7 +253,7 @@ export class SubtitlesStarter {
       const errorMessage = error instanceof Error ? error.message : String(error)
       const action = error instanceof ToastSubtitlesError ? error.action : undefined
       // The source is still AI here: the revert to native after this hides the player, so a failed
-      // AI start is told in a toast over its control, never on the player.
+      // AI start is told in a toast, never in the player's message.
       const isAiSource = this.subtitlesSwitch.source === SUBTITLES_SOURCE.AI
 
       if (error instanceof ToastSubtitlesError || isAiSource) {
@@ -264,7 +265,9 @@ export class SubtitlesStarter {
       } else if (
         error instanceof NoSubtitlesError &&
         this.subtitlesSwitch.supportsAiSubtitles &&
-        !this.config.silentErrors
+        !this.config.silentErrors &&
+        // The offer is drawn over the video, where such a player lets nothing be pressed.
+        !isMenuInControls(this.config.embedded)
       ) {
         this.getScheduler()?.setState("error", { message: errorMessage, offersAiSubtitles: true })
       } else {

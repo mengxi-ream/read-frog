@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   account: {
     isSignedIn: true,
     isSessionPending: false,
+    isSessionUnread: false,
     status: null as number | null,
     usage: undefined as { plan: string; remainingMinutes: number } | undefined,
     isFetching: false,
@@ -20,6 +21,7 @@ vi.mock("@/components/usage/ai-subtitles-usage", () => ({
   useAiSubtitlesUsage: () => ({
     isSignedIn: mocks.account.isSignedIn,
     isSessionPending: mocks.account.isSessionPending,
+    isSessionUnread: mocks.account.isSessionUnread,
     status: mocks.account.status,
     usageQuery: { data: mocks.account.usage, isFetching: mocks.account.isFetching },
   }),
@@ -27,7 +29,7 @@ vi.mock("@/components/usage/ai-subtitles-usage", () => ({
 vi.mock("@/utils/credit-packs", () => ({ canBuyCreditPack: mocks.canBuyCreditPack }))
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
 
-async function renderPrompt({ live = false, privateVideo = false } = {}) {
+async function renderPrompt({ live = false, privateVideo = false, offerable = true } = {}) {
   const requestAiSubtitles = vi.fn<() => Promise<void>>().mockResolvedValue()
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -37,6 +39,7 @@ async function renderPrompt({ live = false, privateVideo = false } = {}) {
             requestAiSubtitles,
             isLiveContent: async () => live,
             isPrivateVideo: async () => privateVideo,
+            canOfferAiSubtitles: async () => offerable,
           } as any
         }
       >
@@ -53,6 +56,7 @@ describe("NoSubtitlesPrompt", () => {
     Object.assign(mocks.account, {
       isSignedIn: true,
       isSessionPending: false,
+      isSessionUnread: false,
       status: null,
       usage: { plan: "pro", remainingMinutes: 60 },
       isFetching: false,
@@ -80,6 +84,10 @@ describe("NoSubtitlesPrompt", () => {
   it.each([
     ["a paid account", {}],
     ["an account whose usage could not be read", { usage: undefined, status: 500 }],
+    [
+      "an account whose session could not be read",
+      { isSignedIn: false, isSessionUnread: true, usage: undefined },
+    ],
   ])("requests AI subtitles once for %s", async (_, account) => {
     Object.assign(mocks.account, account)
     const { requestAiSubtitles } = await renderPrompt()
@@ -106,6 +114,7 @@ describe("NoSubtitlesPrompt", () => {
   it.each([
     ["a live stream", { live: true }, {}],
     ["a private video", { privateVideo: true }, {}],
+    ["a video the site rules out", { offerable: false }, {}],
     ["an account still being read", {}, { usage: undefined, isFetching: true }],
   ])("offers nothing for %s", async (_, video, account) => {
     Object.assign(mocks.account, account)

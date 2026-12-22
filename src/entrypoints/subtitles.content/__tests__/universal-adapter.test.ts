@@ -1673,6 +1673,19 @@ describe("universalVideoAdapter", () => {
 
       expect(scheduler.setState).toHaveBeenLastCalledWith("error", stateData)
     })
+
+    it("offers nothing in an iframe player, whose controls cover the offer", async () => {
+      const { adapter, scheduler } = setUpVideoWithoutSubtitles()
+      ;(adapter as any).config.embedded = true
+      ;(adapter as any).subtitlesSwitch.fetchers.ai = vi.fn<() => unknown>()
+      vi.stubGlobal("window", { self: {}, top: {} })
+
+      await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE)
+
+      expect(scheduler.setState).toHaveBeenLastCalledWith("error", {
+        message: new NoSubtitlesError().message,
+      })
+    })
   })
 
   it("replaceSourceTrackWindow drops cues that overlap the window by interval", () => {

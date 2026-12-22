@@ -29,7 +29,7 @@ vi.mock("../dom", () => ({
 }))
 
 describe("x AI subtitles", () => {
-  const { createAiSubtitlesContext, isLiveContent } = getXcomConfig()
+  const { createAiSubtitlesContext, canOfferAiSubtitles, isLiveContent } = getXcomConfig()
 
   beforeEach(() => {
     mocks.postUrl = POST_URL
@@ -69,6 +69,18 @@ describe("x AI subtitles", () => {
     mocks.postUrl = POST_URL
     mocks.video = null
     await expect(createAiSubtitlesContext?.()).resolves.toBeNull()
+  })
+
+  it("offers no AI subtitles on a GIF or an ad, which has no post, but does before the metadata", async () => {
+    mocks.video = { duration: Number.NaN, poster: POSTER }
+    await expect(canOfferAiSubtitles?.()).resolves.toBe(true)
+
+    mocks.postUrl = null
+    await expect(canOfferAiSubtitles?.()).resolves.toBe(false)
+
+    mocks.postUrl = POST_URL
+    mocks.video = { duration: 4, poster: GIF_POSTER }
+    await expect(canOfferAiSubtitles?.()).resolves.toBe(false)
   })
 
   it.each([

@@ -13,10 +13,10 @@ export type NoSubtitlesOffer =
   | { kind: "transcribe" }
   | { kind: "quotaUsedUp"; action: ErrorAction | null }
 
-/** False until the platform answers: AI can't transcribe a live stream or a private video. */
-function useCanTranscribeVideo(): boolean {
-  const { isLiveContent, isPrivateVideo } = useSubtitlesUI()
-  const [canTranscribe, setCanTranscribe] = useState(false)
+/** False until the platform answers, and for a live stream or a private video, which AI can't take. */
+function useCanOfferAi(): boolean {
+  const { isLiveContent, isPrivateVideo, canOfferAiSubtitles } = useSubtitlesUI()
+  const [canOffer, setCanOffer] = useState(false)
 
   useEffect(() => {
     let current = true
@@ -24,34 +24,39 @@ function useCanTranscribeVideo(): boolean {
     void Promise.all([
       isLiveContent().catch(() => false),
       isPrivateVideo().catch(() => false),
-    ]).then(([live, privateVideo]) => {
-      if (current) setCanTranscribe(!live && !privateVideo)
+      canOfferAiSubtitles().catch(() => true),
+    ]).then(([live, privateVideo, offerable]) => {
+      if (current) setCanOffer(!live && !privateVideo && offerable)
     })
     return () => {
       current = false
     }
-  }, [isLiveContent, isPrivateVideo])
+  }, [isLiveContent, isPrivateVideo, canOfferAiSubtitles])
 
-  return canTranscribe
+  return canOffer
 }
 
 /** What a reader whose video has no subtitles can do next; "none" while that is being found out. */
 export function useNoSubtitlesOffer(): NoSubtitlesOffer {
-  const canTranscribe = useCanTranscribeVideo()
-  const { isSignedIn, isSessionPending, usageQuery, status } = useAiSubtitlesUsage({
-    enabled: canTranscribe,
-  })
+  const canOffer = useCanOfferAi()
+  const { isSignedIn, isSessionPending, isSessionUnread, usageQuery, status } = useAiSubtitlesUsage(
+    {
+      enabled: canOffer,
+    },
+  )
   const usage = usageQuery.data
   const quotaUsedUp = !!usage && usage.plan !== "free" && usage.remainingMinutes <= 0
   const quotaActionQuery = useQuery({
     queryKey: ["ai-subtitles-quota-action", usage?.plan],
     queryFn: async () => (await getAiSubtitlesQuotaAction(usage?.plan)) ?? null,
-    enabled: canTranscribe && quotaUsedUp,
+    enabled: canOffer && quotaUsedUp,
     staleTime: 60_000,
     meta: { suppressToast: true },
   })
 
-  if (!canTranscribe || isSessionPending) return { kind: "none" }
+  if (!canOffer || isSessionPending) return { kind: "none" }
+  // It may be a paid account: the click reads the session again, and asks a guest to log in.
+  if (isSessionUnread) return { kind: "transcribe" }
   // As in the panel's row, a guest is offered the plan it would still lack after signing in.
   if (!isSignedIn || status === 401 || status === 403 || usage?.plan === "free") {
     return {
