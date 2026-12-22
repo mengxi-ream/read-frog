@@ -2448,6 +2448,11 @@ subtitles:
     seconds: "~$1 giây"
     minutes: "~$1 phút"
   aiSubtitlesHint: "Phụ đề chính xác được tạo bằng công nghệ nhận dạng giọng nói AI tiên tiến, dùng được ngay cả khi không có phụ đề chính thức. Bạn cứ tiếp tục xem video trong lúc tạo; phụ đề sẽ tự hiện khi xong."
+  noSubtitlesPrompt:
+    none: "Không có phụ đề"
+    tryAi: "Không có phụ đề. Thử dùng AI"
+    transcribe: "Dùng AI"
+    quotaUsedUp: "Đã hết hạn mức phụ đề AI"
   requestAiSubtitles: Yêu cầu phụ đề AI
   usingAiSubtitles: Đang dùng phụ đề AI
   settings: Cài đặt phụ đề

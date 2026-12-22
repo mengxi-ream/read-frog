@@ -2458,6 +2458,11 @@ subtitles:
     seconds: "約 $1 秒"
     minutes: "約 $1 分鐘"
   aiSubtitlesHint: "透過先進 AI 辨識語音生成準確字幕，無官方字幕時依然可用。產生期間可以繼續看影片，字幕好了會自動出現。"
+  noSubtitlesPrompt:
+    none: "沒有字幕"
+    tryAi: "沒有字幕，可用 AI 轉錄"
+    transcribe: "AI 轉錄"
+    quotaUsedUp: "AI 字幕額度已用完"
   requestAiSubtitles: 請求 AI 字幕
   usingAiSubtitles: 正在使用 AI 字幕
   settings: 字幕設定

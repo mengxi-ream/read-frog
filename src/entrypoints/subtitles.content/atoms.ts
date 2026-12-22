@@ -72,6 +72,9 @@ export const subtitlesSettingsPanelOpenAtom = atom<boolean>(false)
 
 export const subtitlesSettingsPanelViewAtom = atom<ViewId>(ROOT_VIEW)
 
+/** The "no subtitles" prompt while it is on the player, so the scheduler can see it is in use. */
+export const noSubtitlesPromptAtom = atom<HTMLElement | null>(null)
+
 export const subtitlesTranslateButtonAtom = atom<HTMLElement | null>(null)
 
 export const subtitlesSidebarOpenAtom = atom<boolean>(false)

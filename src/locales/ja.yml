@@ -2448,6 +2448,11 @@ subtitles:
     seconds: "約$1秒"
     minutes: "約$1分"
   aiSubtitlesHint: "先進的なAI音声認識により正確な字幕を生成。公式字幕がない動画でも利用できます。生成中も動画を見続けられます。字幕は準備ができ次第表示されます。"
+  noSubtitlesPrompt:
+    none: "字幕がありません"
+    tryAi: "字幕なし・AIで生成できます"
+    transcribe: "AIで生成"
+    quotaUsedUp: "AI字幕の利用枠を使い切りました"
   requestAiSubtitles: AI字幕をリクエスト
   usingAiSubtitles: AI字幕を使用中
   settings: 字幕設定

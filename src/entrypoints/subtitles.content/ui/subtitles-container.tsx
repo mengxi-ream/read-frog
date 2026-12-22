@@ -5,6 +5,7 @@ import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-ho
 import { subtitlesAnchoredToastManager } from "@/utils/subtitles/toast"
 import { subtitlesDisplayAtom, subtitlesShowContentAtom, subtitlesShowStateAtom } from "../atoms"
 import { WordLookupCard } from "../learning/word-lookup-card"
+import { NoSubtitlesPrompt } from "./no-subtitles-prompt"
 import { StateMessage } from "./state-message"
 import { SubtitlesSettingsPanel } from "./subtitles-settings-panel"
 import { isMenuInControls } from "./subtitles-settings-panel/menu-placement"
@@ -32,11 +33,15 @@ export function SubtitlesContainer() {
         {isVisible && (
           <>
             <SubtitlesView showContent={showContent} />
-            <StateMessage
-              state={showState}
-              message={aiWaitMessage ?? stateData?.message}
-              requestId={stateData?.requestId}
-            />
+            {showState === "error" && stateData?.offersAiSubtitles ? (
+              <NoSubtitlesPrompt />
+            ) : (
+              <StateMessage
+                state={showState}
+                message={aiWaitMessage ?? stateData?.message}
+                requestId={stateData?.requestId}
+              />
+            )}
           </>
         )}
       </div>

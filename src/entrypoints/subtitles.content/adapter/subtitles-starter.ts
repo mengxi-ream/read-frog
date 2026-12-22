@@ -55,7 +55,7 @@ type SubtitlesStarterDeps = Pick<
   >
   subtitlesSwitch: Pick<
     SubtitlesSwitch,
-    "source" | "handleToggleSubtitles" | "switchSubtitlesFetcher"
+    "source" | "supportsAiSubtitles" | "handleToggleSubtitles" | "switchSubtitlesFetcher"
   >
 }
 
@@ -261,6 +261,12 @@ export class SubtitlesStarter {
         this.getScheduler()?.setState("idle")
         const showToast = isAiSource ? showAiSubtitlesWallToast : showSubtitlesErrorToast
         showToast(errorMessage, action)
+      } else if (
+        error instanceof NoSubtitlesError &&
+        this.subtitlesSwitch.supportsAiSubtitles &&
+        !this.config.silentErrors
+      ) {
+        this.getScheduler()?.setState("error", { message: errorMessage, offersAiSubtitles: true })
       } else {
         this.getScheduler()?.setState("error", {
           message: this.config.silentErrors ? "" : errorMessage,

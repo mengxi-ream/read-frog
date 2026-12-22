@@ -1656,6 +1656,23 @@ describe("universalVideoAdapter", () => {
       })
       expect(scheduler.isActive()).toBe(true)
     })
+
+    it.each([
+      [
+        "offers AI subtitles where AI can make them",
+        false,
+        { message: new NoSubtitlesError().message, offersAiSubtitles: true },
+      ],
+      ["offers nothing on a player that hides its errors", true, { message: "" }],
+    ])("%s", async (_, silentErrors, stateData) => {
+      const { adapter, scheduler } = setUpVideoWithoutSubtitles()
+      ;(adapter as any).config.silentErrors = silentErrors
+      ;(adapter as any).subtitlesSwitch.fetchers.ai = vi.fn<() => unknown>()
+
+      await (adapter as any).subtitlesSwitch.switchSubtitlesFetcher(SUBTITLES_SOURCE.NATIVE)
+
+      expect(scheduler.setState).toHaveBeenLastCalledWith("error", stateData)
+    })
   })
 
   it("replaceSourceTrackWindow drops cues that overlap the window by interval", () => {

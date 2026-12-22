@@ -2446,6 +2446,11 @@ subtitles:
     seconds: "~$1 san"
     minutes: "~$1 dəq"
   aiSubtitlesHint: "Təkmil süni intellektlə nitqin tanınması dəqiq subtitrlər yaradır. Rəsmi subtitrlər olmadıqda da əlçatandır. Yaradılarkən videoya baxmağa davam edin; subtitrlər hazır olanda özü görünəcək."
+  noSubtitlesPrompt:
+    none: "Subtitr yoxdur"
+    tryAi: "Subtitr yoxdur. Sİ-ni sına"
+    transcribe: "Sİ ilə yarat"
+    quotaUsedUp: "Sİ subtitr kvotası bitib"
   requestAiSubtitles: Süni intellekt subtitrləri istə
   usingAiSubtitles: Süni intellekt subtitrlərindən istifadə olunur
   settings: Subtitr ayarları

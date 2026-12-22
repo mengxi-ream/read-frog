@@ -3,6 +3,7 @@ import {
   adPlayingAtom,
   currentSubtitleAtom,
   currentTimeMsAtom,
+  noSubtitlesPromptAtom,
   subtitlesStateAtom,
   subtitlesStore,
   translatedTrackAtom,
@@ -11,6 +12,14 @@ import {
 } from "./atoms"
 
 const ERROR_STATE_AUTO_HIDE_MS = 5_000
+/** Longer than a plain error: it has a button to reach. */
+const NO_SUBTITLES_PROMPT_AUTO_HIDE_MS = 10_000
+const NO_SUBTITLES_PROMPT_RECHECK_MS = 2_000
+
+/** Read when the prompt is due to go: a button disabled under focus never fires blur. */
+function isNoSubtitlesPromptInUse(): boolean {
+  return !!subtitlesStore.get(noSubtitlesPromptAtom)?.matches(":hover, :has(:focus-visible)")
+}
 
 function cueIdentityKey(fragment: Pick<SubtitlesFragment, "start" | "end" | "text">): string {
   return `${fragment.start}\0${fragment.end}\0${fragment.text}`
@@ -212,12 +221,21 @@ export class SubtitlesScheduler {
     this.updateState()
 
     if (state === "error" && !data?.persistent) {
-      this.errorAutoHideTimeoutId = setTimeout(() => {
-        if (this.currentState.state === "error") {
-          this.setState("idle")
-        }
-      }, ERROR_STATE_AUTO_HIDE_MS)
+      this.scheduleErrorAutoHide(
+        data?.offersAiSubtitles ? NO_SUBTITLES_PROMPT_AUTO_HIDE_MS : ERROR_STATE_AUTO_HIDE_MS,
+      )
     }
+  }
+
+  private scheduleErrorAutoHide(delayMs: number) {
+    this.errorAutoHideTimeoutId = setTimeout(() => {
+      if (this.currentState.state !== "error") return
+      if (this.currentState.offersAiSubtitles && isNoSubtitlesPromptInUse()) {
+        this.scheduleErrorAutoHide(NO_SUBTITLES_PROMPT_RECHECK_MS)
+        return
+      }
+      this.setState("idle")
+    }, delayMs)
   }
 
   reset() {

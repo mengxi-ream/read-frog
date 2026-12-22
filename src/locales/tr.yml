@@ -2448,6 +2448,11 @@ subtitles:
     seconds: "~$1 sn"
     minutes: "~$1 dk"
   aiSubtitlesHint: "Gelişmiş yapay zeka ses tanıma ile doğru altyazılar oluşturulur; resmi altyazı olmadığında da kullanılabilir. Oluşturulurken izlemeye devam edebilirsiniz; altyazılar hazır olunca kendiliğinden görünür."
+  noSubtitlesPrompt:
+    none: "Altyazı yok"
+    tryAi: "Altyazı yok. Yapay zekayı dene"
+    transcribe: "Yapay zeka kullan"
+    quotaUsedUp: "Yapay zeka altyazı kotası doldu"
   requestAiSubtitles: Yapay zeka altyazısı iste
   usingAiSubtitles: Yapay zeka altyazısı kullanılıyor
   settings: Altyazı ayarları
