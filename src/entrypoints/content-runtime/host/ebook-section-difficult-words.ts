@@ -335,7 +335,7 @@ export async function markEbookSection(): Promise<() => void> {
 
   // Taken as the page takes it: while the page marks here, as on, it can
   // always be switched off, whatever became of the account; and while the
-  // account may use difficult words. Looked at again as marking starts or
+  // reader is signed in. Looked at again as marking starts or
   // stops here, the settings change, and the reader comes back to the book,
   // as the page asks again for its own key.
   const bindShortcut = async () => {
@@ -346,12 +346,10 @@ export async function markEbookSection(): Promise<() => void> {
       : ""
     let wanted = !isShortcutEmpty(key) && isValidShortcut(key)
     if (wanted && !layer) {
-      const access = await sendMessage("getDifficultWordsAccess", undefined).catch(
-        () => "unknown" as const,
-      )
+      const signedIn = await sendMessage("getDifficultWordsSignedIn", undefined).catch(() => true)
       // Looked at again meanwhile: the later look decides.
       if (disposed || run !== binding) return
-      wanted = access === "allowed" || access === "unknown"
+      wanted = signedIn
     }
     if (wanted && shortcut && shortcutKey === key) return
     releaseShortcut()

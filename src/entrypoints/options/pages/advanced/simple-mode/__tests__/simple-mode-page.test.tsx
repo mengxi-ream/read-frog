@@ -40,11 +40,6 @@ vi.mock("@/utils/atoms/config", () => ({
   configFieldsAtomMap: { siteIntros: siteIntrosAtom },
 }))
 
-const difficultWords = vi.hoisted(() => ({ access: "allowed" as string | undefined }))
-vi.mock("@/utils/difficult-words/tab-state", () => ({
-  useDifficultWordsAccess: () => ({ data: difficultWords.access }),
-}))
-
 function renderAt(entry: string) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
@@ -55,29 +50,8 @@ function renderAt(entry: string) {
 
 describe("simple mode page", () => {
   afterEach(() => {
-    difficultWords.access = "allowed"
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
-  })
-
-  it("has difficult words' switch for every account but one it is closed to", () => {
-    const row = () => document.getElementById(getSimpleModeRowId("difficultWords"))
-
-    for (const access of ["allowed", "unknown", "signedOut"]) {
-      difficultWords.access = access
-      const { unmount } = render(
-        <MemoryRouter>
-          <SimpleModePage />
-        </MemoryRouter>,
-      )
-      expect({ access, shown: row() !== null }).toEqual({ access, shown: true })
-      unmount()
-    }
-
-    difficultWords.access = "denied"
-    renderAt("/advanced/simple-mode")
-    expect(row()).toBeNull()
-    expect(document.getElementById(getSimpleModeRowId("sidePanel"))).toBeInTheDocument()
   })
 
   it("has no side panel switch on a phone, which has no side panel", () => {

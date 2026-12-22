@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(...args: any[]) => Promise<unknown>>(),
   openLogIn: vi.fn<() => void>(),
   openInNewTab: vi.fn<(url: string) => Promise<void>>(async () => {}),
-  access: "allowed" as string | undefined,
+  signedIn: true,
 }))
 
 vi.mock("@/utils/message", () => ({ sendMessage: mocks.sendMessage }))
@@ -22,7 +22,7 @@ vi.mock("@/components/ui/base-ui/toast", () => ({
 }))
 vi.mock("@/utils/i18n", () => ({ i18n: { t: (key: string) => key } }))
 vi.mock("@/utils/difficult-words/tab-state", () => ({
-  useDifficultWordsAccess: () => ({ data: mocks.access }),
+  useDifficultWordsSignedIn: () => ({ data: mocks.signedIn }),
 }))
 vi.mock("@/components/user-account-menu/shared", () => ({ openLogIn: mocks.openLogIn }))
 vi.mock("@/utils/navigation", () => ({ openInNewTab: mocks.openInNewTab }))
@@ -99,7 +99,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  mocks.access = "allowed"
+  mocks.signedIn = true
   siteBlocked.value = false
   vi.unstubAllEnvs()
   vi.clearAllMocks()
@@ -164,7 +164,7 @@ describe("popup tiles", () => {
     })
 
     it("sends a signed-out reader to log in", async () => {
-      mocks.access = "signedOut"
+      mocks.signedIn = false
       renderTiles()
 
       fireEvent.click(await screen.findByRole("button", { name: SCAN }))
@@ -177,12 +177,8 @@ describe("popup tiles", () => {
       )
     })
 
-    it("is not there for an account it is closed to, unless the page is marked", async () => {
-      mocks.access = "denied"
-      const { unmount } = renderTiles()
-      expect((await tileRow()).names).toEqual([FILES, PANEL, SETTINGS])
-      unmount()
-
+    it("still clears a marked page once the reader is signed out", async () => {
+      mocks.signedIn = false
       mocks.sendMessage.mockImplementation(async (type: string) =>
         type === "getDifficultWordsState" ? { enabled: true, count: 3 } : undefined,
       )

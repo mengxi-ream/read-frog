@@ -11,7 +11,7 @@ import { onMessage } from "@/utils/message"
 import { SessionCacheGroupRegistry } from "../../utils/session-cache/session-cache-group-registry"
 import { noteConfigSyncSessionChange } from "./config-sync"
 import { forgetMaimemoToken } from "./connected-apps"
-import { clearDifficultWordsAccessCache, noteDifficultWordsAccount } from "./difficult-words"
+import { clearDifficultWordsSignedOut, noteDifficultWordsAccount } from "./difficult-words"
 import { clearHostedAiStatusCache } from "./hosted-ai-status"
 import { clearTTSPlanCache } from "./tts-synthesize"
 
@@ -46,7 +46,7 @@ export function proxyFetch() {
     await Promise.all([
       sessionCache.clear(),
       clearHostedAiStatusCache(),
-      clearDifficultWordsAccessCache(),
+      clearDifficultWordsSignedOut(),
     ])
   }
 

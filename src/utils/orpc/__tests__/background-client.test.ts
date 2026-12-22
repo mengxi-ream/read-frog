@@ -9,8 +9,8 @@ const { fetchWithSessionTokenMock } = vi.hoisted(() => ({
 
 vi.mock("../../auth/safari-session", () => ({ fetchWithSessionToken: fetchWithSessionTokenMock }))
 
-function allowed() {
-  return Response.json({ json: { allowed: true }, meta: [] })
+function noProfiles() {
+  return Response.json({ json: [], meta: [] })
 }
 
 describe("backgroundOrpcClient", () => {
@@ -18,8 +18,8 @@ describe("backgroundOrpcClient", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    plainFetch.mockImplementation(async () => allowed())
-    fetchWithSessionTokenMock.mockImplementation(async () => allowed())
+    plainFetch.mockImplementation(async () => noProfiles())
+    fetchWithSessionTokenMock.mockImplementation(async () => noProfiles())
     vi.stubGlobal("fetch", plainFetch)
   })
 
@@ -31,13 +31,11 @@ describe("backgroundOrpcClient", () => {
   it("calls the API with the session-carrying fetch in Safari", async () => {
     vi.stubEnv("BROWSER", "safari")
 
-    await expect(
-      backgroundOrpcClient.featureAccess.status({ featureKey: "difficult_words" }),
-    ).resolves.toEqual({ allowed: true })
+    await expect(backgroundOrpcClient.vocab.profiles()).resolves.toEqual([])
 
     expect(fetchWithSessionTokenMock).toHaveBeenCalledOnce()
     const [request, init] = fetchWithSessionTokenMock.mock.calls[0]!
-    expect((request as Request).url).toBe(`${env.WXT_API_URL}${ORPC_PREFIX}/featureAccess/status`)
+    expect((request as Request).url).toBe(`${env.WXT_API_URL}${ORPC_PREFIX}/vocab/profiles`)
     expect(init).toMatchObject({ credentials: "include" })
     expect(plainFetch).not.toHaveBeenCalled()
   })
@@ -45,7 +43,7 @@ describe("backgroundOrpcClient", () => {
   it.each(["chrome", "edge", "firefox"])("calls the API with plain fetch in %s", async (target) => {
     vi.stubEnv("BROWSER", target)
 
-    await backgroundOrpcClient.featureAccess.status({ featureKey: "difficult_words" })
+    await backgroundOrpcClient.vocab.profiles()
 
     expect(plainFetch).toHaveBeenCalledOnce()
     expect(fetchWithSessionTokenMock).not.toHaveBeenCalled()

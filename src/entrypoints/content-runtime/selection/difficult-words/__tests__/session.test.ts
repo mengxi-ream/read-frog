@@ -15,7 +15,7 @@ import type {
   DifficultWordsScannerOptions,
 } from "@/utils/difficult-words/scanner"
 import type { DifficultWordAsk, DifficultWordSeen } from "@/utils/difficult-words/types"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest"
 import { DIFFICULT_WORD_HOVER_ATTRIBUTE } from "@/utils/difficult-words/styles"
 import { DifficultWordsSession } from "../session"
 
@@ -1113,7 +1113,14 @@ describe("the book sections of the ebook reader, frames marking their own words"
     })
   })
 
-  it("starts a section opened after a refusal as signed out asking nothing, until the reader is back", () => {
+  it("starts a section opened after a refusal as signed out asking nothing, until the reader is signed in again", async () => {
+    let signedIn = false
+    mocks.sendMessage.mockImplementation((type: string) =>
+      Promise.resolve(type === "getDifficultWordsSignedIn" ? signedIn : undefined),
+    )
+    onTestFinished(() => {
+      mocks.sendMessage.mockImplementation(() => Promise.resolve())
+    })
     session = createSession()
     session.receiveFrameEvent(7, "a", { kind: "hello" })
     session.receiveFrameEvent(7, "a", { kind: "failure", failure: { kind: "signedOut" } })
@@ -1122,9 +1129,15 @@ describe("the book sections of the ebook reader, frames marking their own words"
     session.receiveFrameEvent(8, "b", { kind: "hello" })
     expect(sentTo(8)).toEqual([{ kind: "start", asking: true, hidden: [], signedOut: true }])
 
-    // Back signed in: every section asks again, the one started meanwhile too.
+    // Back still signed out: nothing asks again.
     setVisibility("visible")
-    return vi.waitFor(() => {
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sentTo(8).at(-1)).toMatchObject({ kind: "start" })
+
+    // Back signed in: every section asks again, the one started meanwhile too.
+    signedIn = true
+    setVisibility("visible")
+    await vi.waitFor(() => {
       expect(sentTo(8).at(-1)).toEqual({ kind: "resume" })
       expect(sentTo(7).at(-1)).toEqual({ kind: "resume" })
     })

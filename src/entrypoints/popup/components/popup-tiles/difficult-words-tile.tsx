@@ -1,4 +1,4 @@
-import type { DifficultWordsAccess, DifficultWordsTabState } from "@/utils/difficult-words/types"
+import type { DifficultWordsTabState } from "@/utils/difficult-words/types"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useEffect, useState } from "react"
@@ -24,18 +24,6 @@ import { TileButton, TileTooltipContent } from "./tile"
 /** While the page is being marked, its count is read again this often. */
 const STATE_POLL_MS = 1_000
 const NOT_STARTED: DifficultWordsTabState = { enabled: false, count: 0 }
-
-/**
- * Whether the tile shows: to every account but one the server keeps difficult words from
- * while it is in testing, and there too while the page is marked, so the marks can be cleared.
- * Shown while the account's answer is on its way, so the row does not change under the cursor.
- */
-export function isDifficultWordsTileShown(
-  access: DifficultWordsAccess | undefined,
-  state: DifficultWordsTabState,
-): boolean {
-  return access !== "denied" || state.enabled
-}
 
 function useActiveTabId() {
   const [tabId, setTabId] = useState<number | null>(null)
@@ -83,10 +71,11 @@ export function useDifficultWordsScan(enabled: boolean) {
  * signed-out reader is sent to log in.
  */
 export function DifficultWordsTile({
-  access,
+  signedIn,
   scan,
 }: {
-  access: DifficultWordsAccess | undefined
+  /** `undefined` while it is being asked: the tile shows as for a signed-in reader. */
+  signedIn: boolean | undefined
   scan: ReturnType<typeof useDifficultWordsScan>
 }) {
   const difficultWords = useAtomValue(configFieldsAtomMap.difficultWords)
@@ -99,7 +88,7 @@ export function DifficultWordsTile({
   const { tabId, state, toggle } = scan
   const name = i18n.t("difficultWords.name")
 
-  if (access === "signedOut" && !state.enabled) {
+  if (signedIn === false && !state.enabled) {
     return (
       <Tooltip>
         <TooltipTrigger render={<TileButton icon={highlight} label={name} onClick={openLogIn} />} />
