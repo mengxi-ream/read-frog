@@ -430,8 +430,8 @@ describe("floatingButton controls", () => {
     renderFloatingButton()
 
     const mainButton = getMainButton()
-    // Translate, the toolkit, close, lock and settings; difficult words is not open to this
-    // account.
+    // Translate, the toolkit, close, lock and settings; difficult words needs a signed-in
+    // reader.
     expect(screen.getAllByRole("button")).toHaveLength(5)
 
     fireEvent.pointerDown(mainButton, {

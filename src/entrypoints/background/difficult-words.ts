@@ -628,7 +628,7 @@ function keepFirstSession(): Promise<void> {
   })
 }
 
-/** The server refused a scan as signed out: the session cookie is there, but its session is over. */
+/** The server refused a scan as signed out, which the session cookie alone may not tell. */
 async function noteSignedOut() {
   await storage.setItem<number>(SIGNED_OUT_KEY, Date.now()).catch(() => {})
 }
