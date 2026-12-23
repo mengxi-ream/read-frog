@@ -2056,6 +2056,9 @@ options:
       title: Voice
       selectPlaceholder: Select a voice
       noVoicesFound: No voices found
+      preview: Preview $1
+      stopPreview: Stop $1
+      previewFailed: Couldn’t play $1. Try again
       readFrog:
         title: Use Read Frog voice
         description: Read aloud with Read Frog’s speech service when on, or Microsoft Edge’s when off.
