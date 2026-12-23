@@ -1,16 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useAtomValue } from "jotai"
 import { env } from "@/env"
-import { configFieldsAtomMap } from "@/utils/atoms/config"
-import {
-  getBlogLocaleFromUILanguage,
-  getLastViewedBlogDate,
-  getLatestBlogDate,
-  hasNewBlogPost,
-  saveLastViewedBlogDate,
-} from "@/utils/blog"
+import { useLatestBlogPostQuery } from "@/hooks/use-latest-blog-post-query"
+import { getLastViewedBlogDate, hasNewBlogPost, saveLastViewedBlogDate } from "@/utils/blog"
 import { openInNewTab } from "@/utils/navigation"
-import { version } from "../../../../package.json"
 
 /**
  * The newest post on the Read Frog blog, for the More menu's "What's New": whether there is one
@@ -18,18 +10,13 @@ import { version } from "../../../../package.json"
  */
 export function useLatestBlogPost() {
   const queryClient = useQueryClient()
-  const uiLanguage = useAtomValue(configFieldsAtomMap.uiLanguage)
-  const blogLocale = getBlogLocaleFromUILanguage(uiLanguage)
 
   const { data: lastViewedDate } = useQuery({
     queryKey: ["last-viewed-blog-date"],
     queryFn: getLastViewedBlogDate,
   })
 
-  const { data: latestBlogPost } = useQuery({
-    queryKey: ["latest-blog-post", blogLocale],
-    queryFn: () => getLatestBlogDate(`${env.WXT_WEBSITE_URL}/api/blog/latest`, blogLocale, version),
-  })
+  const { data: latestBlogPost } = useLatestBlogPostQuery()
 
   const open = async () => {
     if (latestBlogPost) {

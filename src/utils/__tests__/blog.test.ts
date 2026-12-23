@@ -1,13 +1,25 @@
 import { semanticVersionSchema } from "@read-frog/definitions"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeBrowser } from "wxt/testing/fake-browser"
 import { z } from "zod"
 import {
   buildBilibiliEmbedUrl,
   extractBilibiliVideoId,
   getBlogLocaleFromUILanguage,
+  getLastViewedBlogDate,
+  getLatestBlogDate,
   hasNewBlogPost,
   resolveBlogLocale,
+  saveLastViewedBlogDate,
 } from "../blog"
+
+const { sendMessageMock } = vi.hoisted(() => ({
+  sendMessageMock: vi.fn<(type: string, data: { url: string }) => Promise<unknown>>(),
+}))
+
+vi.mock("../message", () => ({
+  sendMessage: (type: string, data: { url: string }) => sendMessageMock(type, data),
+}))
 
 describe("hasNewBlogPost", () => {
   const baseDate = new Date("2025-01-01")
@@ -221,5 +233,62 @@ describe("resolveBlogLocale", () => {
     expect(resolveBlogLocale("   ")).toBe("en")
     expect(resolveBlogLocale(null)).toBe("en")
     expect(resolveBlogLocale(undefined)).toBe("en")
+  })
+})
+
+describe("getLatestBlogDate", () => {
+  beforeEach(() => {
+    sendMessageMock.mockReset()
+    sendMessageMock.mockResolvedValue({ status: 200, body: "null" })
+  })
+
+  async function requestedUrl(...args: Parameters<typeof getLatestBlogDate>) {
+    await getLatestBlogDate(...args)
+    return new URL(sendMessageMock.mock.calls[0]![1].url)
+  }
+
+  it.each(["guest", "free", "pro", "ultra"] as const)("names the %s audience", async (audience) => {
+    const url = await requestedUrl("https://readfrog.app/api/blog/latest", "ja", "1.70.1", audience)
+
+    expect(url.searchParams.get("locale")).toBe("ja")
+    expect(url.searchParams.get("extensionVersion")).toBe("1.70.1")
+    expect(url.searchParams.get("audience")).toBe(audience)
+  })
+
+  it("leaves the audience out when it is unknown", async () => {
+    const url = await requestedUrl("https://readfrog.app/api/blog/latest", "en", "1.70.1")
+
+    expect(url.searchParams.has("audience")).toBe(false)
+  })
+
+  it("caches each audience's answer under its own URL", async () => {
+    await getLatestBlogDate("https://readfrog.app/api/blog/latest", "en", "1.70.1", "free")
+    await getLatestBlogDate("https://readfrog.app/api/blog/latest", "en", "1.70.1", "pro")
+
+    const [free, pro] = sendMessageMock.mock.calls.map(([, data]) => data)
+    expect(free).toMatchObject({ cacheConfig: { enabled: true } })
+    expect(pro).toMatchObject({ cacheConfig: { enabled: true } })
+    expect(free!.url).not.toBe(pro!.url)
+  })
+})
+
+describe("saveLastViewedBlogDate", () => {
+  beforeEach(() => {
+    fakeBrowser.reset()
+  })
+
+  it("saves the first date and later ones", async () => {
+    await saveLastViewedBlogDate(new Date("2026-11-10T00:00:00Z"))
+    expect(await getLastViewedBlogDate()).toEqual(new Date("2026-11-10T00:00:00Z"))
+
+    await saveLastViewedBlogDate(new Date("2026-11-20T00:00:00Z"))
+    expect(await getLastViewedBlogDate()).toEqual(new Date("2026-11-20T00:00:00Z"))
+  })
+
+  it("never moves the date back", async () => {
+    await saveLastViewedBlogDate(new Date("2026-11-20T00:00:00Z"))
+    await saveLastViewedBlogDate(new Date("2026-11-10T00:00:00Z"))
+
+    expect(await getLastViewedBlogDate()).toEqual(new Date("2026-11-20T00:00:00Z"))
   })
 })

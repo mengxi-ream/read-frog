@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
 import type { Plan } from "@/components/badges/plan-badge"
+import type { AccountAudience } from "@/components/user-account-menu/shared"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import * as React from "react"
@@ -11,7 +12,7 @@ const getBlogLocaleFromUILanguageMock = vi.fn<(...args: any[]) => any>(() => "zh
 const getLastViewedBlogDateMock = vi.fn<(...args: any[]) => any>()
 const getLatestBlogDateMock = vi.fn<(...args: any[]) => any>()
 const saveLastViewedBlogDateMock = vi.fn<(...args: any[]) => any>()
-const useResolvedAccountPlanMock = vi.fn<() => Plan | null | undefined>(() => null)
+const useAccountAudienceMock = vi.fn<() => AccountAudience | null | undefined>(() => "guest")
 const useGiftDialogHoldsWhatsNewMock = vi.fn<() => boolean>(() => false)
 
 vi.mock("#imports", () => ({
@@ -111,7 +112,12 @@ vi.mock("@/components/ui/base-ui/popover", async () => {
 })
 
 vi.mock("@/components/user-account-menu/shared", () => ({
-  useResolvedAccountPlan: () => useResolvedAccountPlanMock(),
+  useAccountAudience: () => useAccountAudienceMock(),
+  // Derived as the real hook derives it.
+  useResolvedAccountPlan: () => {
+    const audience = useAccountAudienceMock()
+    return audience === "guest" ? null : audience
+  },
 }))
 
 vi.mock("../../pages/gift/use-gift-status", () => ({
@@ -191,7 +197,7 @@ const promotionPost = { ...latestBlogPost, type: "promotion" }
 
 afterEach(() => {
   vi.clearAllMocks()
-  useResolvedAccountPlanMock.mockReturnValue(null)
+  useAccountAudienceMock.mockReturnValue("guest")
   useGiftDialogHoldsWhatsNewMock.mockReturnValue(false)
 })
 
@@ -214,6 +220,7 @@ describe("whatsNewFooter", () => {
         "https://www.readfrog.app/api/blog/latest",
         "zh",
         expect.stringMatching(/^\d+\.\d+\.\d+$/),
+        "guest",
       )
     })
 
@@ -282,7 +289,7 @@ describe("whatsNewFooter", () => {
   it.each<Plan>(["pro", "ultra"])(
     "does not auto-open or mark a promotion as viewed for %s accounts",
     async (plan) => {
-      useResolvedAccountPlanMock.mockReturnValue(plan)
+      useAccountAudienceMock.mockReturnValue(plan)
       getLatestBlogDateMock.mockResolvedValue(promotionPost)
       getLastViewedBlogDateMock.mockResolvedValue(null)
       saveLastViewedBlogDateMock.mockResolvedValue(undefined)
@@ -299,28 +306,71 @@ describe("whatsNewFooter", () => {
     },
   )
 
-  it("auto-opens a promotion only once the plan turns out to be free", async () => {
-    useResolvedAccountPlanMock.mockReturnValue(undefined)
+  it("asks for nothing while the plan loads, and opens a promotion once it turns out free", async () => {
+    useAccountAudienceMock.mockReturnValue(undefined)
     getLatestBlogDateMock.mockResolvedValue(promotionPost)
     getLastViewedBlogDateMock.mockResolvedValue(null)
     saveLastViewedBlogDateMock.mockResolvedValue(undefined)
 
     const { rerender } = renderWhatsNewFooter()
 
-    await screen.findByRole("button", { name: "options.whatsNew.title" })
     await act(async () => {
-      await Promise.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 20))
     })
-    expect(screen.queryByTestId("whats-new-popover-content")).not.toBeInTheDocument()
+    expect(getLatestBlogDateMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole("button", { name: "options.whatsNew.title" })).not.toBeInTheDocument()
 
-    useResolvedAccountPlanMock.mockReturnValue("free")
+    useAccountAudienceMock.mockReturnValue("free")
     rerender()
 
     expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
+    expect(getLatestBlogDateMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      "zh",
+      expect.any(String),
+      "free",
+    )
+  })
+
+  it("asks for posts meant for everyone when it cannot tell who is reading", async () => {
+    useAccountAudienceMock.mockReturnValue(null)
+    getLatestBlogDateMock.mockResolvedValue({ ...latestBlogPost, type: "update" })
+    getLastViewedBlogDateMock.mockResolvedValue(null)
+    saveLastViewedBlogDateMock.mockResolvedValue(undefined)
+
+    renderWhatsNewFooter()
+
+    expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
+    expect(getLatestBlogDateMock).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      "zh",
+      expect.any(String),
+      undefined,
+    )
+  })
+
+  it("asks again and shows the new plan's post once the plan changes", async () => {
+    useAccountAudienceMock.mockReturnValue("free")
+    getLatestBlogDateMock.mockImplementation(async (...args: unknown[]) =>
+      args[3] === "pro"
+        ? { ...latestBlogPost, title: "For Pro", type: "update" }
+        : { ...latestBlogPost, title: "For Free", type: "update" },
+    )
+    getLastViewedBlogDateMock.mockResolvedValue(null)
+    saveLastViewedBlogDateMock.mockResolvedValue(undefined)
+
+    const { rerender } = renderWhatsNewFooter()
+    expect(await screen.findByText("For Free")).toBeInTheDocument()
+
+    useAccountAudienceMock.mockReturnValue("pro")
+    rerender()
+
+    expect(await screen.findByText("For Pro")).toBeInTheDocument()
+    expect(getLatestBlogDateMock.mock.calls.map((args) => args[3])).toEqual(["free", "pro"])
   })
 
   it("auto-opens a non-promotion post for paid accounts", async () => {
-    useResolvedAccountPlanMock.mockReturnValue("ultra")
+    useAccountAudienceMock.mockReturnValue("ultra")
     getLatestBlogDateMock.mockResolvedValue({ ...latestBlogPost, type: "update" })
     getLastViewedBlogDateMock.mockResolvedValue(null)
     saveLastViewedBlogDateMock.mockResolvedValue(undefined)
