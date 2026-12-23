@@ -43,6 +43,10 @@ async function openList() {
   fireEvent.click(screen.getByRole("combobox", { name: "Fallback voice" }))
   await screen.findByRole("listbox")
   await waitFor(() => expect(row("en-US-AvaNeural")).toHaveAttribute("data-highlighted"))
+  // Focus reaches the search box a frame after the highlight.
+  await waitFor(() =>
+    expect(screen.getByPlaceholderText("options.tts.voice.selectPlaceholder")).toHaveFocus(),
+  )
   return view
 }
 

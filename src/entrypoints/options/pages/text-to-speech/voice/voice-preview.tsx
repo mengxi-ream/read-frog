@@ -95,7 +95,6 @@ const PREVIEW_BUTTON_CLASS = cn(
   "hover:bg-background dark:hover:bg-background",
 )
 
-/** Whether `target` is a preview button or inside one. */
 export function isVoicePreviewButton(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-voice-preview]") !== null
 }
