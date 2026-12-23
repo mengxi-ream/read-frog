@@ -380,6 +380,62 @@ describe("whatsNewFooter", () => {
     expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
   })
 
+  it("keeps the card open while a signed-out session is read again", async () => {
+    getLatestBlogDateMock.mockResolvedValue({ ...latestBlogPost, type: "update" })
+    getLastViewedBlogDateMock.mockResolvedValue(null)
+    saveLastViewedBlogDateMock.mockResolvedValue(undefined)
+
+    const { rerender } = renderWhatsNewFooter()
+    expect(await screen.findByTestId("whats-new-popover-content")).toBeInTheDocument()
+    const trigger = screen.getByRole("button", { name: "options.whatsNew.title" })
+
+    // better-auth reads a signed-out session again as pending, as when the tab is shown again.
+    useAccountAudienceMock.mockReturnValue(undefined)
+    rerender()
+    useAccountAudienceMock.mockReturnValue("guest")
+    rerender()
+
+    expect(screen.getByRole("button", { name: "options.whatsNew.title" })).toBe(trigger)
+    expect(screen.getByTestId("whats-new-popover-content")).toBeInTheDocument()
+    expect(getLatestBlogDateMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["a sale", { type: "promotion", date: new Date("2026-03-25T12:00:00.000Z") }],
+    ["an older post already read", { type: "update", date: new Date("2026-03-01T12:00:00.000Z") }],
+  ])(
+    "does not carry an open card over to the new plan's newest post when it is %s",
+    async (_, proPost) => {
+      let lastViewed: Date | null = null
+      getLastViewedBlogDateMock.mockImplementation(async () => lastViewed)
+      saveLastViewedBlogDateMock.mockImplementation(async (date: Date) => {
+        lastViewed = date
+      })
+      useAccountAudienceMock.mockReturnValue("free")
+      getLatestBlogDateMock.mockImplementation(async (...args: unknown[]) =>
+        args[3] === "pro"
+          ? { ...latestBlogPost, ...proPost, title: "For Pro", url: "/blog/for-pro" }
+          : { ...latestBlogPost, title: "For Free", url: "/blog/for-free", type: "update" },
+      )
+
+      const { rerender } = renderWhatsNewFooter()
+      expect(await screen.findByText("For Free")).toBeInTheDocument()
+      await waitFor(() => expect(saveLastViewedBlogDateMock).toHaveBeenCalledOnce())
+
+      // Upgraded in another tab while the card stayed open.
+      useAccountAudienceMock.mockReturnValue("pro")
+      rerender()
+      await waitFor(() => expect(getLatestBlogDateMock).toHaveBeenCalledTimes(2))
+      await screen.findByRole("button", { name: "options.whatsNew.title" })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+
+      expect(screen.queryByTestId("whats-new-popover-content")).not.toBeInTheDocument()
+      expect(saveLastViewedBlogDateMock).toHaveBeenCalledOnce()
+    },
+  )
+
   it("stays shut while the gift dialog holds it, and opens once it lets go", async () => {
     useGiftDialogHoldsWhatsNewMock.mockReturnValue(true)
     getLatestBlogDateMock.mockResolvedValue({ ...latestBlogPost, type: "update" })

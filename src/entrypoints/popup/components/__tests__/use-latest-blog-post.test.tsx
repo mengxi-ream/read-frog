@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fakeBrowser } from "wxt/testing/fake-browser"
 import { getLastViewedBlogDate, saveLastViewedBlogDate } from "@/utils/blog"
-import { useLatestBlogPost } from "../use-latest-blog-post"
+import { OPEN_WAIT_FOR_POST_MS, useLatestBlogPost } from "../use-latest-blog-post"
 
 interface SessionState {
   data: { user: { id: string } } | null
@@ -206,6 +206,70 @@ describe("useLatestBlogPost", () => {
     await waitFor(() => expect(result.current.hasNewPost).toBe(true))
     expect(requestedUrls().at(-1)?.searchParams.get("audience")).toBe("pro")
     expect(await openedUrl(result)).toBe("https://www.readfrog.app/blog/for-pro")
+  })
+
+  it("keeps the post while a signed-out session is read again", async () => {
+    const { result, rerender } = renderLatestBlogPost()
+    await waitFor(() => expect(result.current.hasNewPost).toBe(true))
+
+    // better-auth reads a signed-out session again as pending, as when the tab is shown again.
+    session.current = { data: null, isPending: true, error: null }
+    rerender()
+    expect(result.current.hasNewPost).toBe(true)
+
+    session.current = { data: null, isPending: false, error: null }
+    rerender()
+    expect(result.current.hasNewPost).toBe(true)
+    expect(requestedUrls()).toHaveLength(1)
+  })
+
+  it("opens the reader's post when What's New is clicked before their plan arrives", async () => {
+    let resolveBilling!: (value: { plan: string }) => void
+    billingStatusMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveBilling = resolve
+      }),
+    )
+    session.current = SIGNED_IN
+    const { result } = renderLatestBlogPost()
+    await waitFor(() => expect(billingStatusMock).toHaveBeenCalled())
+
+    let opening!: Promise<void>
+    act(() => {
+      opening = result.current.open()
+    })
+    await act(async () => {
+      resolveBilling({ plan: "pro" })
+    })
+    await act(() => opening)
+
+    expect(openInNewTabMock).toHaveBeenCalledExactlyOnceWith(
+      "https://www.readfrog.app/blog/for-pro",
+    )
+    expect(await getLastViewedBlogDate()).toEqual(new Date("2026-11-20T00:00:00Z"))
+  })
+
+  it("opens the blog's index when the plan does not arrive in time", async () => {
+    billingStatusMock.mockReturnValue(new Promise(() => {}))
+    session.current = SIGNED_IN
+    const { result } = renderLatestBlogPost()
+    await waitFor(() => expect(billingStatusMock).toHaveBeenCalled())
+
+    vi.useFakeTimers()
+    try {
+      let opening!: Promise<void>
+      act(() => {
+        opening = result.current.open()
+      })
+      await act(() => vi.advanceTimersByTimeAsync(OPEN_WAIT_FOR_POST_MS))
+      await act(() => opening)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(openInNewTabMock).toHaveBeenCalledExactlyOnceWith("https://www.readfrog.app/blog")
+    expect(sendMessageMock).not.toHaveBeenCalled()
+    expect(await getLastViewedBlogDate()).toBeNull()
   })
 
   it("never moves the last-viewed date back when the reader's newest post is an older one", async () => {
